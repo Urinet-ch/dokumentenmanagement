@@ -4,6 +4,7 @@ import ch.urinet.archiv.ablage.domain.DateiStrom;
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
 import ch.urinet.archiv.integration.application.webseite.StreamLauf;
 import ch.urinet.archiv.integration.application.webseite.StreamWaechter;
+import jakarta.transaction.Status;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -130,6 +131,50 @@ class LeseTokenGrenzenTest {
         assertThat(g.belegteStreams(A)).as("nach dem Senden frei").isEqualTo(1);
         g.streamen(A, () -> strom(10), s -> s, () -> { });
         assertThat(abgelehnt).containsExactly(ZuVieleAnfragen.Grund.LAEUFT, ZuVieleAnfragen.Grund.LAEUFT);
+    }
+
+    @Test
+    void ohneCommitDesProtokollsSindPlatzUndDateiSofortFrei() {
+        LeseTokenGrenzen g = grenzen(steht());
+        AtomicBoolean abgebrochen = new AtomicBoolean();
+        StreamLauf lauf = g.streamen(A, () -> new DateiStrom(InputStream.nullInputStream(), 10,
+                () -> abgebrochen.set(true)), s -> s, () -> { }).lauf();
+        assertThat(g.belegteStreams()).isEqualTo(1);
+        LeseTokenGrenzen.freigabeOhneCommit(lauf).afterCompletion(Status.STATUS_ROLLEDBACK);
+        assertThat(g.belegteStreams()).as("Leerlauf eine Minute, also sofort freigegeben").isZero();
+        assertThat(abgebrochen).as("Speicherverbindung verworfen").isTrue();
+        assertThat(lauf.ende()).isEqualTo(StreamLauf.Ende.ABBRUCH);
+    }
+
+    @Test
+    void nachDemCommitBleibtDerPlatzBisZumSenden() throws IOException {
+        LeseTokenGrenzen g = grenzen(steht());
+        StreamLauf lauf = g.streamen(A, () -> strom(10), s -> s, () -> { }).lauf();
+        LeseTokenGrenzen.freigabeOhneCommit(lauf).afterCompletion(Status.STATUS_COMMITTED);
+        assertThat(g.belegteStreams()).isEqualTo(1);
+        lauf.senden(new ByteArrayOutputStream());
+        assertThat(g.belegteStreams()).isZero();
+    }
+
+    @Test
+    void brichtDerClientAbIstDerPlatzSofortFrei() {
+        LeseTokenGrenzen g = grenzen(steht());
+        AtomicBoolean abgebrochen = new AtomicBoolean();
+        StreamLauf lauf = g.streamen(A, () -> new DateiStrom(new InputStream() {
+            @Override
+            public int read() {
+                return 'x';
+            }
+        }, 3L * StreamLauf.BLOCK_GROESSE, () -> abgebrochen.set(true)), s -> s, () -> { }).lauf();
+        assertThatThrownBy(() -> lauf.senden(new OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+                throw new IOException("Client weg");
+            }
+        })).isInstanceOf(IOException.class);
+        assertThat(g.belegteStreams()).isZero();
+        assertThat(abgebrochen).isTrue();
+        assertThat(lauf.ende()).isEqualTo(StreamLauf.Ende.ABBRUCH);
     }
 
     @Test

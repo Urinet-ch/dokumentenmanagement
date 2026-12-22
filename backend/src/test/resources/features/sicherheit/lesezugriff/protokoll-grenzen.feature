@@ -4,7 +4,8 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4 und 50.5)
   Jedes Anzeigen und Herunterladen über ein Lese-Token steht wie bei Benutzern im Zugriffsprotokoll, jede Suche als
   «SUCHEN» nur mit Modus, Seite und Trefferzahl (OD-7). Ohne Protokolleintrag gibt es keine Antwort. Anfragen, Suchen
   und gleichzeitige Streams sind je Token begrenzt wie bei den Lese-Schlüsseln der Webseiten-Schnittstelle (OD-12); die
-  Szenarien laufen mit den kleinen Testwerten des Profils test (Anfragen Spitze 40, Suche Spitze 6, 2 Streams je Token).
+  Szenarien laufen mit den kleinen Testwerten des Profils test (Anfragen Spitze 40, Suche Spitze 6, 2 Streams je Token)
+  und einem Stream-Leerlauf von 60 s: Ein Platz, der binnen 2 s frei wird, belegt die sofortige Freigabe.
   Alle Dokumente, Dateien und Tokens sind synthetisch.
 
   Hintergrund:
@@ -35,7 +36,7 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4 und 50.5)
     Dann antwortet das Archiv dem Lese-Token mit Status 500 und Fehlercode «INTERNER_FEHLER»
     Wenn das Lese-Token «mac» die Datei von «P_NORMAL» mit «» holt
     Dann antwortet das Archiv dem Lese-Token mit Status 500 und Fehlercode «INTERNER_FEHLER»
-    Und belegen die Lese-Tokens nach höchstens 10 Sekunden noch 0 Plätze für Streams
+    Und belegen die Lese-Tokens nach höchstens 2 Sekunden noch 0 Plätze für Streams
 
   @req-6.2
   Szenario: Jede Suche des Lese-Tokens steht als SUCHEN ohne Suchbegriff und Filterwerte im Protokoll
@@ -103,7 +104,7 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4 und 50.5)
     Wenn das Lese-Token «zweites» einen Stream für «P_INTERN» öffnet und nur den Anfang liest
     Dann liefert der Stream des Lese-Tokens Status 200
     Wenn der Client den ersten offenen Stream des Lese-Tokens schliesst
-    Dann belegen die Lese-Tokens nach höchstens 10 Sekunden noch 2 Plätze für Streams
+    Dann belegen die Lese-Tokens nach höchstens 2 Sekunden noch 2 Plätze für Streams
     Wenn das Lese-Token «mac» einen Stream für «P_INTERN» öffnet und nur den Anfang liest
     Dann liefert der Stream des Lese-Tokens Status 200
 

@@ -75,7 +75,6 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.transaction.Status;
-import jakarta.transaction.Synchronization;
 import jakarta.transaction.TransactionSynchronizationRegistry;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
@@ -686,19 +685,7 @@ public class DokumentResource {
         try {
             // Scheitert danach der Commit mit dem Protokolleintrag (500), beginnt senden() nie: dann sofort freigeben
             if (transaktionen.getTransactionStatus() == Status.STATUS_ACTIVE) {
-                transaktionen.registerInterposedSynchronization(new Synchronization() {
-                    @Override
-                    public void beforeCompletion() {
-                        // nichts vor dem Commit
-                    }
-
-                    @Override
-                    public void afterCompletion(int status) {
-                        if (status != Status.STATUS_COMMITTED) {
-                            stream.lauf().abbrechen();
-                        }
-                    }
-                });
+                transaktionen.registerInterposedSynchronization(LeseTokenGrenzen.freigabeOhneCommit(stream.lauf()));
             }
             StreamingOutput ausgabe = stream.lauf()::senden;
             return Response.ok(ausgabe, Ansicht.anzeigbarerTyp(stream.geoeffnet().schluessel())

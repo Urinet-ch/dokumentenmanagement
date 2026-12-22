@@ -10,6 +10,8 @@ import ch.urinet.archiv.integration.application.webseite.WebseitenGrenzenKennzah
 import ch.urinet.archiv.integration.domain.webseite.Grenzklasse;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.time.Clock;
@@ -145,6 +147,28 @@ public class LeseTokenGrenzen {
                 platz.close();
             }
         }
+    }
+
+    /**
+     * Synchronisation für die Transaktion mit dem Protokolleintrag {@code HERUNTERLADEN}: Wird sie nicht festgeschrieben
+     * (Protokollausfall, 500), beginnt das Senden nie; dann gibt sie Platz und Speicherverbindung sofort frei, statt
+     * auf den Leerlauf zu warten.
+     */
+    public static Synchronization freigabeOhneCommit(StreamLauf lauf) {
+        Objects.requireNonNull(lauf, "lauf");
+        return new Synchronization() {
+            @Override
+            public void beforeCompletion() {
+                // nichts vor dem Commit
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status != Status.STATUS_COMMITTED) {
+                    lauf.abbrechen();
+                }
+            }
+        };
     }
 
     /** Ein gestarteter Stream: das Ergebnis des Öffnens (z. B. für den Dateinamen) und der laufende Stream. */
