@@ -262,7 +262,7 @@ start_minio() {
     --memory 128m --cpus 0.1 --tmpfs /tmp/daten \
     --publish 127.0.0.1::9000 \
     --env "MINIO_ROOT_USER=$minio_id" --env "MINIO_ROOT_PASSWORD=$minio_secret" \
-    cgr.dev/chainguard/minio:latest@sha256:e4d7e793dd1057d6b5c1157100022f00b3f78ca562aded06e88a6c32f75cb9a6 \
+    cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b \
     server /tmp/daten >/dev/null
   port=$(docker port "$project-minio" 9000/tcp)
   port=${port##*:}
