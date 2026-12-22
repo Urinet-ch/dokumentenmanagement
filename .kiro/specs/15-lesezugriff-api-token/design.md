@@ -81,6 +81,32 @@ Mac (Abfrage-Skript) ── HTTPS, Authorization: Bearer <Lese-Token> ──▶ 
 | `GET /api/v1/dokumentarten` | ja | keine |
 | alle übrigen, auch `/public/`, Eingangskorb-Liste, Chat, Wissen, Export, Steuer | nein | 403 `VERWEIGERT` |
 
+Fehlercodes für ein Lese-Token (keine neuen Codes): 400 `ANFRAGE_UNGUELTIG` für `variante=arbeitsfassung`,
+`ansicht=vorschau` und ungültige Parameter; 401 `NICHT_ANGEMELDET` nach Ablauf oder Widerruf; 403
+`NICHT_ERLAUBT` an jedem anderen Endpunkt und mit jeder anderen Methode als `GET` (auch `HEAD`); 404
+`NICHT_GEFUNDEN` für fremde, unbekannte, ungültige und verworfene IDs, ununterscheidbar. Ein Suchfilter
+`status=VERWORFEN` ergibt für das Token ein leeres Ergebnis ohne Aufruf der Modelle.
+
+### Umsetzung 50.1–50.3
+- Freischaltung mit eigener Erklärung `@ErlaubtLesen` (ohne Parameter) statt `@ErlaubtScope` mit mehreren
+  Scopes. Gründe: Die Lese-Freischaltung folgt anderen Regeln als die schreibenden Scopes (`GET` statt
+  `POST`, A2 bzw. `@AlleArchivRollen` statt A1, Inhaber-Sicht und Prüfung der Dokument-ID im Filter);
+  `@ErlaubtScope` bleibt einwertig, damit eine Methode nie zugleich für `lesen` und einen schreibenden Scope
+  offen ist. Der `ZugangFilter` lässt `lesen` nie über `@ErlaubtScope` zu, und `EndpunktWaechterTest` führt
+  die vollständige Liste der vier Lese-Endpunkte, verlangt dort `api-token:lesen` in `@RolesAllowed` und
+  verbietet es überall sonst.
+- Sichtbarkeit: Die Ressourcen bilden das Token mit `LeseToken.benutzer` auf die Sichtregel der Rolle
+  `inhaber` ab; Listen, Treffer, Zähler, Facetten, Auszüge und Dateinamen laufen damit durch dieselben
+  Abfragen wie für Benutzer. Bei `{id}` prüft der Filter vor dem Laden den Port `LeseTokenSicht`
+  (Inhaber-Sicht im Schema des Token-Mandanten, nicht verworfen); `VERWEIGERT` steht ohne Rolle im Protokoll.
+  Verweise auf Wissensseiten bleiben in den Metadaten für das Token leer (OD-10).
+- Datei: Für das Token immer der geschützte Stream (wie beim Treuhänder im Privatmandanten), auch bei
+  `Accept: application/json`; `Cache-Control: private, no-store`, Übertragung in Blöcken. Token, Ablauf und
+  Widerruf prüft die Anmeldung bei jeder Anfrage ohne Prüf-Cache, also vor jedem Stream. `ANZEIGEN` und
+  `HERUNTERLADEN` schreibt der bestehende `ZugriffProtokollInterceptor` synchron mit `token:<id>` (Req 6.1).
+- Offen in 50.4 und 50.5: Eintrag `SUCHEN`, Filter nach Token im Protokoll, Grenzen je Token einschliesslich
+  der Zahl gleichzeitiger Streams (Req 7.2).
+
 Die Endpunkte gehören zur App-API, nicht zu einem versionierten Vertrag. Änderungen dort können das
 Abfrage-Skript brechen; die Cucumber-Szenarien von Spec 15 sichern das Verhalten.
 

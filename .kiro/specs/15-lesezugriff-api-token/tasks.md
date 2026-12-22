@@ -42,14 +42,14 @@ Server, Secrets oder VPS.
   - _Abhängig von: 49.1_
 
 ## Welle 50 — Lesende Endpunkte
-- [ ] 50.1 Freischaltung der Lese-Endpunkte [Backend]
+- [x] 50.1 Freischaltung der Lese-Endpunkte [Backend]
   - Suche, Metadaten, Datei und Dokumentarten für `lesen` freischalten; Mehrfach-Scope oder eigene
     Annotation; nur `GET`/`HEAD`.
   - `EndpunktWaechterTest` um die vollständige Liste erweitern; alle übrigen Endpunkte 403.
   - _Anforderungen: 1.2–1.4, 3.1–3.4, 10.1, 10.2_
   - _Abhängig von: 49.3_
 
-- [ ] 50.2 Sichtbarkeit für Lese-Tokens [Backend]
+- [x] 50.2 Sichtbarkeit für Lese-Tokens [Backend]
   - Identität `api-token:lesen` in der bestehenden Sichtbarkeitsprüfung wie `inhaber` für A2–A4,
     einschliesslich `PERSONAL`; archivierte Dokumente und Eingangskorb, verworfene nie; 404
     ununterscheidbar; Mandant nur aus dem Token; keine Ausblendung im Privatmandanten.
@@ -59,6 +59,9 @@ Server, Secrets oder VPS.
 - [ ] 50.3 Datei als Stream [Backend]
   - Immer Stream in Blöcken (Weg des Treuhänders im Privatmandanten), nur `pdfa` und `original`,
     nur `ansicht=download`; Prüfung vor jedem Stream.
+  - Stand 22.12.2026: Stream, Varianten, Ansicht und Prüfung vor dem Stream umgesetzt (`lesen.feature`,
+    `@req-3.3`, `@req-3.5`); offen ist die Zahl gleichzeitiger Streams je Token aus Req 7.2, die mit 50.5
+    kommt. Darum noch nicht abgehakt.
   - _Anforderungen: 3.3, 3.5, 7.2_
   - _Abhängig von: 50.2_
 

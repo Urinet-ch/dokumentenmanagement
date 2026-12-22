@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.TestRerankerPort;
 import ch.urinet.archiv.ki.domain.Kopfzeile;
 import ch.urinet.archiv.ki.domain.Vektortext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.LeseTokenTestbestand;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -85,6 +86,9 @@ public class HybridSchritte {
 
     @Inject
     VerarbeitungTestHilfe verarbeitung;
+
+    @Inject
+    LeseTokenTestbestand leseTokens;
 
     private final String lauf = "lauf" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
@@ -187,13 +191,23 @@ public class HybridSchritte {
 
     @Wenn("«{word}» hybrid sucht mit:")
     public void hybridSuchen(String benutzer, DataTable tabelle) {
+        hybridSuchen(given().auth().oauth2(Testanmeldung.token(benutzer)), tabelle);
+    }
+
+    /** Spec 15, Req 3.1: dieselbe Suche mit einem Lese-Token ({@link LeseTokenTestbestand}). */
+    @Wenn("das Lese-Token «{word}» hybrid sucht mit:")
+    public void leseTokenSucht(String token, DataTable tabelle) {
+        hybridSuchen(given().header("Authorization", "Bearer " + leseTokens.wert(token)), tabelle);
+    }
+
+    private void hybridSuchen(RequestSpecification anmeldung, DataTable tabelle) {
         List<String[]> parameter = new ArrayList<>();
         parameter.add(new String[] {"modus", "hybrid"});
         tabelle.asLists().forEach(z -> parameter.add(new String[] {z.get(0), z.get(1)}));
         // das Journal zeigt danach nur, was diese Suche an die Modelle sendet
         KiWireMock.client().resetRequests();
         long start = System.nanoTime();
-        antwort = suchen(benutzer, parameter);
+        antwort = suchen(anmeldung, parameter);
         dauerMs = (System.nanoTime() - start) / 1_000_000;
     }
 
@@ -548,7 +562,11 @@ public class HybridSchritte {
     }
 
     private Response suchen(String benutzer, List<String[]> parameter) {
-        RequestSpecification anfrage = given().auth().oauth2(Testanmeldung.token(benutzer)).urlEncodingEnabled(true);
+        return suchen(given().auth().oauth2(Testanmeldung.token(benutzer)), parameter);
+    }
+
+    private Response suchen(RequestSpecification anmeldung, List<String[]> parameter) {
+        RequestSpecification anfrage = anmeldung.urlEncodingEnabled(true);
         Map<String, List<String>> werte = new LinkedHashMap<>();
         parameter.forEach(p -> werte.computeIfAbsent(p[0], k -> new ArrayList<>()).add(p[1]));
         werte.computeIfAbsent("tag", k -> new ArrayList<>()).add(lauf);

@@ -51,8 +51,11 @@
 
    Die Fälle 1 und 2 werden mit der Aktion `VERWEIGERT` protokolliert (Req 10.7). Endpunkte ohne
    Dokumentbezug (A1, A11–A14) prüfen per `@RolesAllowed`, API-Tokens per Scope (Req 2.5).
-   Scope `lesen` erhält die Identitätsrolle `api-token:lesen`, aber bis zur Freischaltung in Welle 50
-   keinen Endpunkt und kein Recht der Rechtematrix. Die Verwaltung bleibt A14 vorbehalten.
+   Scope `lesen` erhält die Identitätsrolle `api-token:lesen` und seit Spec 15, Aufgabe 50.1 nur die
+   Lese-Endpunkte mit `@ErlaubtLesen` (`GET /dokumente`, `GET /dokumente/{id}`, `GET /dokumente/{id}/datei`,
+   `GET /dokumentarten`), jeweils nur mit `GET`; dort liest es mit der Sicht der Rolle `inhaber` im Mandanten
+   des Tokens, verworfene Dokumente gelten als nicht vorhanden (404). Jeder andere Endpunkt antwortet 403.
+   Die Verwaltung bleibt A14 vorbehalten.
 
 ## Betrachtete Alternativen
 - **Weiter gefasste Rollen**, z. B. ein `mitarbeiter`, der bestätigt oder `INTERN` liest:
@@ -89,6 +92,13 @@ Entscheid Fabian vom 22.12.2026: Der Scope `lesen` erhält A2–A4 mit der Inhab
 Mandanten, einschliesslich `PERSONAL` und Eingangskorb, aber keine weiteren Matrixrechte. Die
 Scope-Freischaltung beschränkt ihn auf die Lese-Endpunkte nach Spec 15, Requirement 3; A14 umfasst
 die Ausstellung durch den Inhaber. Ablauf, Halter und Ausstellung regelt Spec 15, Requirement 2.
+
+Umsetzung (Spec 15, Aufgaben 50.1–50.3): Die Freischaltung trägt die eigene Erklärung `@ErlaubtLesen`
+statt `@ErlaubtScope`, weil sie andere Regeln hat (nur `GET`, A2 bzw. `@AlleArchivRollen`, Inhaber-Sicht
+mit Prüfung der Dokument-ID); `EndpunktWaechterTest` führt die vollständige Liste und verbietet die
+Kombination mit `@ErlaubtScope`. Die Sicht entsteht an derselben Stelle wie für Benutzer (Sichtregel der
+Rolle `inhaber`), damit kein zweiter Filter entsteht; Wissensbasis-Verweise in den Metadaten bleiben für
+das Token leer (OD-10), Dateien kommen immer als Stream (OD-5).
 
 ## Verweise
 - Req 1.4, 2.1–2.24, 10.7, 11.10

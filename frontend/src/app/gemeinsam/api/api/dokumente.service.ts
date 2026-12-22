@@ -349,7 +349,7 @@ export class DokumenteService extends BaseService {
 
     /**
      * Dokumente suchen
-     * Volltext (deutsche Stammformen; Titel, Partner, Tags, OCR-Text) mit Filtern; alle Filter mit «und», mehrere tag müssen alle stehen. Eine exakte Belegnummer als q steht zuerst. Nur sichtbare Dokumente, auch in gesamt (Req 2.3). Ohne status keine verworfenen Dokumente. Mit modus&#x3D;hybrid Volltext und semantische Suche mit Reranker (Spec 02, Req 2.2, 2.7): q Pflicht, ohne sortierung&#x3D;DATUM, seite und groesse; höchstens 30 Treffer ohne Blättern, degradiert bei Rückfall auf den Volltext. Klassifikationsfilter als wiederholbare Parameter klassifikation.&lt;code&gt;&#x3D;&lt;wert&gt;; Antwort enthält sichtbarkeitsgeprüfte Facetten. Ungültige Parameter → 400 ANFRAGE_UNGUELTIG.
+     * Volltext (deutsche Stammformen; Titel, Partner, Tags, OCR-Text) mit Filtern; alle Filter mit «und», mehrere tag müssen alle stehen. Eine exakte Belegnummer als q steht zuerst. Nur sichtbare Dokumente, auch in gesamt (Req 2.3). Ohne status keine verworfenen Dokumente. Mit modus&#x3D;hybrid Volltext und semantische Suche mit Reranker (Spec 02, Req 2.2, 2.7): q Pflicht, ohne sortierung&#x3D;DATUM, seite und groesse; höchstens 30 Treffer ohne Blättern, degradiert bei Rückfall auf den Volltext. Klassifikationsfilter als wiederholbare Parameter klassifikation.&lt;code&gt;&#x3D;&lt;wert&gt;; Antwort enthält sichtbarkeitsgeprüfte Facetten. Ungültige Parameter → 400 ANFRAGE_UNGUELTIG. Ein Lese-Token (Spec 15) sucht mit der Sicht der Rolle inhaber; status&#x3D;VERWORFEN ergibt für das Token keine Treffer.
      * @endpoint get /api/v1/dokumente
      * @param art Code der Dokumentart
      * @param belegnummer exakte Belegnummer
@@ -649,7 +649,7 @@ export class DokumenteService extends BaseService {
 
     /**
      * Datei eines Dokuments herunterladen
-     * Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.
+     * Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec 15) erhält immer den geschützten Stream, nie eine vorsignierte Adresse, und nur variante pdfa oder original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG.
      * @endpoint get /api/v1/dokumente/{id}/datei
      * @param id 
      * @param ansicht 
@@ -743,7 +743,7 @@ export class DokumenteService extends BaseService {
 
     /**
      * Metadaten eines Dokuments lesen
-     * Unsichtbare und fremde Dokumente → 404 NICHT_GEFUNDEN (Req 1.4, 2.3).
+     * Unsichtbare und fremde Dokumente → 404 NICHT_GEFUNDEN (Req 1.4, 2.3). Ein Lese-Token (Spec 15) liest mit der Sicht der Rolle inhaber; verworfene Dokumente → 404, ohne Verweise auf Wissensseiten (Wissensbasis ausgeschlossen).
      * @endpoint get /api/v1/dokumente/{id}
      * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

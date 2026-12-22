@@ -1,7 +1,7 @@
 # language: de
 @spec-15
 Funktionalität: Lese-Tokens ausstellen und verwalten
-  Die Freischaltung von Lese-Endpunkten folgt in Welle 50.
+  Was ein Lese-Token lesen darf, beschreibt lesen.feature (Welle 50).
 
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
@@ -78,10 +78,3 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
     Angenommen der Mandant «urinet» ist privat konfiguriert
     Wenn das Lese-Kommando für «urinet» das Token «privat» mit Ablauf «morgen» ausstellt
     Dann das Lese-Kommando endet mit Exit 0
-
-  @teilnachweis-1.2
-  Szenario: Bis zur Freischaltung erreicht das Lese-Token keine Dokumentliste
-    Wenn «inhaber-urinet» das Lese-Token «geschlossen» mit Ablauf «morgen» und Bestätigung true anlegt
-    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
-    Wenn das Token «geschlossen» GET «/api/v1/dokumente» mit einem leeren JSON-Objekt aufruft
-    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403
