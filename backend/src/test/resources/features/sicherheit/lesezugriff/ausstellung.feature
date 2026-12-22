@@ -64,6 +64,15 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
     Und das Lese-Token «kommando» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_ANLEGEN» mit Halter und Ablauf
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 
+  @req-2.2
+  Szenario: Das Kommando verlangt einen begrenzten Ablauf
+    Wenn das Lese-Kommando für «urinet» das Token «kommandoohne» mit Ablauf «ohne» ausstellt
+    Dann das Lese-Kommando endet mit Exit 1
+    Und in «urinet» ist kein Lese-Token «kommandoohne» angelegt
+    Wenn das Lese-Kommando für «urinet» das Token «kommandospaet» mit Ablauf «zu-spaet» ausstellt
+    Dann das Lese-Kommando endet mit Exit 1
+    Und in «urinet» ist kein Lese-Token «kommandospaet» angelegt
+
   @teilnachweis-5.3
   Szenario: Ein Lese-Token kann für den Privatmandanten ausgestellt werden
     Angenommen der Mandant «urinet» ist privat konfiguriert

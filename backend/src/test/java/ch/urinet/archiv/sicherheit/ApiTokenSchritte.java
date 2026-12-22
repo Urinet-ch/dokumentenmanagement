@@ -258,8 +258,12 @@ public class ApiTokenSchritte {
     public void leseTokenPerKommando(String mandant, String name, String ablauf) {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
-        exitCode = kommando.ausfuehren(List.of("erstellen", mandant, "Probe " + name, "lesen",
-                        "--gueltig-bis", datum(ablauf).toString(), "--halter", "person-synthetisch"),
+        List<String> argumente = new ArrayList<>(List.of("erstellen", mandant, "Probe " + name, "lesen",
+                "--halter", "person-synthetisch"));
+        if (!ablauf.equals("ohne")) {
+            argumente.addAll(List.of("--gueltig-bis", datum(ablauf).toString()));
+        }
+        exitCode = kommando.ausfuehren(argumente,
                 new PrintStream(aus, true, StandardCharsets.UTF_8), new PrintStream(fehler, true, StandardCharsets.UTF_8));
         kommandoFehler = fehler.toString(StandardCharsets.UTF_8);
         if (exitCode == 0) {
