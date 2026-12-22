@@ -23,7 +23,7 @@ Server, Secrets oder VPS.
   - Nachgeführt im Spec-Entwurf vor dem Merge (noch nicht umgesetzt): Kriterien 1.5, 2.1, 2.2,
     2.4, 2.5, 2.7, 2.8, 3.1, 3.3, 3.5, 3.6, 4.2–4.4, 5.1–5.3, 6.2, 7.1–7.3, 8.1, 9.3, 10.1, 11.1.
 
-- [ ] 49.2 Folgeänderungen an bestehenden Dokumenten [Backend]
+- [x] 49.2 Folgeänderungen an bestehenden Dokumenten [Backend]
   - Gemäss design.md «Folgeänderungen»: Spec 01 (2.5, 2.6, 10.2), ADR-009, ADR-014, Spec 13
     (Prüfbereich B16 in Requirement 3 und design.md), `tech.md` Regel 7,
     `docs/geheimnisse-rotieren.md`.

@@ -114,6 +114,24 @@ Abdeckungsnotiz.
 | B13 | Sicherung und Wiederherstellung | 1 | Verschlüsselung vor dem Runner, Trennung der Schlüssel, Anhängen-only bei Hostpoint, Probe-Schlüssel und Probe-Netz, Vollständigkeit der Notfallunterlagen. | `deploy/backup/`, `deploy/probe/`, `sicherung/`, `docs/wiederherstellung.md`, `docs/notfall/notfallunterlagen.md` |
 | B14 | Protokollierung, Fehler, Datenschutz | 1 | Keine Inhalte, Beträge oder Personendaten in Logs und CI-Ausgaben; Problem Details ohne interne Angaben; Alarme für sicherheitsrelevante Ereignisse. | `gemeinsam/` (Fehler), Log-Aufrufe im Backend, `docs/alarme.md` |
 | B15 | Lokale Werkzeuge | 3 | Token-Datei, TLS-Prüfung, Pfade, Ausgabe nur ausserhalb des Repos. | `tools/` |
+| B16 | Lesezugriff per API-Token | vor Ausstellung | Scope und Methoden, Inhaber-Sicht und Mandantentrennung, Dokumentstatus, Ablauf und Widerruf auch bei Streams; Ausstellung und Bestätigung, einmalige Anzeige, Protokollierung und Verhalten bei Protokollausfall; Grenzen, Last und Kosten einschliesslich hybrider Suche; Tailnet-Zugangsweg; Token-Ablage und Ausgaben auf dem Mac. Siehe Leitfragen unten. | Spec 15, Requirements und Design; `sicherheit/`, `suche/`, `dokument/`, `protokoll/`, Verwaltung und Abfrage-Skript |
+
+Für B4 und B15 sind die Rückwirkungen von B16 zu prüfen.
+
+### B16: Leitfragen (Spec 15, Entscheid Fabian 22.12.2026)
+- Entsprechen Endpunkte, Methoden und Rechte der Scope-Freischaltung nach Spec 15, auch bei
+  unterschiedlichen Pfadschreibweisen?
+- Gilt die Sichtbarkeit im eigenen Mandanten und für alle Status in Treffern, Zählern, Facetten,
+  Auszügen und Dateinamen?
+- Wirken Ablauf und Widerruf wie vorgesehen, auch bei laufenden Streams?
+- Sind die serverseitige Bestätigung, einmalige Anzeige, Browser-Cache, Service Worker und Logs sowie
+  die Protokollierung jeder Ausstellung gemäss Spec 15 geprüft? Ist der Umfang einer
+  Inhaber-Sitzung berücksichtigt?
+- Sind Grenzen, Last, Kosten der hybriden Suche, Dauer eines vollständigen Abrufs und dessen
+  Nachvollziehbarkeit im Protokoll geprüft?
+- Werden Abrufe protokolliert und bleibt die Antwort bei Ausfall des Protokolls aus?
+- Wird der Tailnet-Zugangsweg anhand des vorgesehenen, vom Zugangsweg gesetzten Merkmals durchgesetzt?
+- Bleibt das Token aus Logs, Fehlermeldungen, Metriken, Shell-Historie und Skriptausgaben fern?
 
 ## Methoden und Werkzeuge
 | Methode | Inhalt | Bereiche |

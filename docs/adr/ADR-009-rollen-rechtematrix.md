@@ -82,6 +82,12 @@
 Die Sichtbarkeit von Wissensseiten ergibt sich aus Hülle und Mindeststufe und läuft über den
 `VertraulichkeitFilter`, siehe ADR-013. Spec 04, Requirement 12.1 ergänzt die Matrix um die Zeilen A15–A19.
 
+## Nachtrag 22.12.2026 (Spec 15, Req 2.5)
+Entscheid Fabian vom 22.12.2026: Der Scope `lesen` erhält A2–A4 mit der Inhaber-Sicht im eigenen
+Mandanten, einschliesslich `PERSONAL` und Eingangskorb, aber keine weiteren Matrixrechte. Die
+Scope-Freischaltung beschränkt ihn auf die Lese-Endpunkte nach Spec 15, Requirement 3; A14 umfasst
+die Ausstellung durch den Inhaber. Ablauf, Halter und Ausstellung regelt Spec 15, Requirement 2.
+
 ## Verweise
 - Req 1.4, 2.1–2.24, 10.7, 11.10
 - P3, P17; `product.md` (Benutzer und Rollen)

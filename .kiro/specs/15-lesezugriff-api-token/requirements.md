@@ -9,9 +9,9 @@ möglich (Keycloak, Spec 01, 2.1).
 
 **Status:** Entwurf. Die Entscheide OD-1 bis OD-12 sind von Fabian am 22.12.2026 getroffen
 (Aufgabe 49.1) und in der [Entscheidvorlage](entscheidvorlage.md) festgehalten; die Kriterien
-unten sind danach nachgeführt. Dieser Entwurf ändert weder Code noch bestehende Specs; die
-Folgeänderungen an Spec 01, Spec 13, ADR-009, ADR-014, `tech.md` und
-`docs/geheimnisse-rotieren.md` stehen in `design.md` und werden mit Aufgabe 49.2 nachgeführt.
+unten sind danach nachgeführt. Die Folgeänderungen an Spec 01, Spec 13, ADR-009, ADR-014, `tech.md`
+und `docs/geheimnisse-rotieren.md` nach `design.md` sind mit Aufgabe 49.2 nachgeführt; die technische
+Umsetzung folgt in den weiteren Aufgaben.
 
 Leitplanken: Der Lesezugriff ist kein neuer Parallelweg. Er verwendet die bestehenden Endpunkte,
 Services, Sichtbarkeitsregeln (Spec 01, 2.3 und 2.6), das Zugriffsprotokoll (Spec 01, Requirement
