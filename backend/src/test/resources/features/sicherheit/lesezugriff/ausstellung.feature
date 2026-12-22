@@ -73,7 +73,7 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
     Dann das Lese-Kommando endet mit Exit 1
     Und in «urinet» ist kein Lese-Token «kommandospaet» angelegt
 
-  @teilnachweis-5.3
+  @teilnachweis-5.3 @infra-privat-konfiguration-testaufraeumen
   Szenario: Ein Lese-Token kann für den Privatmandanten ausgestellt werden
     Angenommen der Mandant «urinet» ist privat konfiguriert
     Wenn das Lese-Kommando für «urinet» das Token «privat» mit Ablauf «morgen» ausstellt

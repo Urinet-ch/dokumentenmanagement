@@ -62,6 +62,10 @@ public class BenutzerVerzeichnisPflege {
                 Optional.empty(), false, VerzeichnisEintrag.Anlass.AKTION, Optional.empty()));
     }
 
+    /**
+     * Erste Zeile eines Lese-Tokens mit dem Namen des Halters. Anlass {@code AKTION} wie jede andere Token-Zeile:
+     * {@code ANLAGE} und {@code UEBERNAHME} stehen für Personen, die der Verwaltungsabgleich als UUID liest.
+     */
     @Transactional(Transactional.TxType.MANDATORY)
     public void tokenAnlegen(MandantCode mandant, String benutzer, String halter, Instant erstellt,
                              Optional<String> erfasstVon) {
@@ -69,7 +73,7 @@ public class BenutzerVerzeichnisPflege {
         String name = anzeigename(mandant, halter).orElse(halter);
         verzeichnis.einfuegen(Optional.of(mandant), new BenutzerVerzeichnis.Neu(benutzer, Optional.of(name),
                 Optional.of(VerzeichnisEintrag.ROLLE_API_TOKEN), Optional.of(erstellt), false,
-                VerzeichnisEintrag.Anlass.ANLAGE, erfasstVon));
+                VerzeichnisEintrag.Anlass.AKTION, erfasstVon));
     }
 
     /**
