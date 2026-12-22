@@ -11,6 +11,7 @@ import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.application.ApiTokenPruefGrenzenTeststeuerung;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
@@ -560,8 +561,10 @@ public class ApiTokenSchritte {
                             () -> TestAblage.loeschen(eintrag.getKey(), "eingang/",
                                     s -> ordner.stream().anyMatch(s::contains)));
                 })),
-                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () ->
-                        ausfuehren("delete from public.api_client where id = ?", id))),
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () -> {
+                    lesenTokenWiderrufen(id);
+                    ausfuehren("delete from public.api_client where id = ?", id);
+                })),
                 () -> assertAll("Testmandanten entfernen", mandanten.stream().<Executable>map(code -> () ->
                         assertAll("Mandant entfernen",
                                 () -> ausfuehren("delete from public.api_client where mandant = ?", code),
@@ -571,6 +574,22 @@ public class ApiTokenSchritte {
     private void merken(String name, String token) {
         tokens.put(name, token);
         tokenIds.add(ApiToken.lesen(token).orElseThrow().id());
+    }
+
+    private void lesenTokenWiderrufen(String id) {
+        String name = tokens.entrySet().stream()
+                .filter(e -> ApiToken.lesen(e.getValue()).map(t -> t.id().equals(id)).orElse(false))
+                .map(Map.Entry::getKey).findFirst().orElseThrow();
+        String mandant = tokenMandant.get(name);
+        if (mandant == null) {
+            throw new IllegalStateException("Mandant des Test-Tokens fehlt");
+        }
+        MandantCode code = new MandantCode(mandant);
+        verwaltung.liste(code).stream()
+                .filter(client -> client.id().equals(id))
+                .filter(client -> client.scope() == ApiTokenScope.LESEN && client.aktiv())
+                .findFirst()
+                .ifPresent(client -> verwaltung.widerrufen(code, id, Optional.empty()));
     }
 
     private void geheimnisseFehlenIn(String text) {
