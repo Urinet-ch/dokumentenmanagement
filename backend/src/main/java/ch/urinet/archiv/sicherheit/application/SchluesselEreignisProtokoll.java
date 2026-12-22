@@ -45,7 +45,15 @@ public class SchluesselEreignisProtokoll {
 
     @Transactional
     public void erfassen(ApiClient client, ProtokollAktion aktion, Optional<String> benutzer) {
-        erfassen(new MandantCode(client.mandant()), client.id(), aktion, benutzer);
+        if (client.halter().isPresent()) {
+            ZugriffEintrag eintrag = new ZugriffEintrag(benutzer,
+                    benutzer.filter(b -> !b.equals("system:kommando")).map(ignored -> "INHABER"), aktion,
+                    Optional.empty(), Optional.empty(), ProtokollDetails.token(client.id(),
+                    client.halter().orElseThrow(), client.gueltigBis().orElseThrow()));
+            protokoll.schreiben(new MandantCode(client.mandant()), eintrag);
+        } else {
+            erfassen(new MandantCode(client.mandant()), client.id(), aktion, benutzer);
+        }
     }
 
     @Transactional

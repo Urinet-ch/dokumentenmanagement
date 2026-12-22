@@ -71,6 +71,25 @@ class SchluesselEreignisProtokollTest {
                 SchluesselEreignisProtokoll.Pruefgrund.GEHEIMNIS_UNGUELTIG)).doesNotThrowAnyException();
     }
 
+    @Test
+    void leseTokenEreignisEnthaeltHalterAblaufUndAusstellendenBenutzer() {
+        Instant ablauf = Instant.parse("2027-01-01T00:00:00Z");
+        ApiClient client = new ApiClient("abcdefgh1234", "urinet", "Probe", ApiTokenScope.LESEN, true,
+                Instant.parse("2026-12-01T00:00:00Z"), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.of(ablauf), false, Optional.of("person-synthetisch"));
+        InMemoryZugriffProtokoll adapter = new InMemoryZugriffProtokoll(eintrag -> { });
+        SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(
+                adapter, new SchluesselEreignisSchreiber(adapter), new StellbareUhr());
+        protokoll.erfassen(client, ProtokollAktion.SCHLUESSEL_ANLEGEN, Optional.of("system:kommando"));
+        assertThat(adapter.eintraege()).singleElement().satisfies(e -> {
+            assertThat(e.mandant()).contains(new MandantCode("urinet"));
+            assertThat(e.eintrag().benutzer()).contains("system:kommando");
+            assertThat(e.eintrag().details().tokenId()).isEqualTo(client.id());
+            assertThat(e.eintrag().details().tokenAusstellung().halter()).isEqualTo("person-synthetisch");
+            assertThat(e.eintrag().details().tokenAusstellung().gueltigBis()).isEqualTo(ablauf);
+        });
+    }
+
     private static final class StellbareUhr extends Clock {
         private Instant jetzt = Instant.parse("2026-12-09T12:00:00Z");
 

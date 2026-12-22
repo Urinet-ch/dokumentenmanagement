@@ -1,0 +1,78 @@
+# language: de
+@spec-15
+Funktionalität: Lese-Tokens ausstellen und verwalten
+  Die Freischaltung von Lese-Endpunkten folgt in Welle 50.
+
+  Hintergrund:
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und alle Logeinträge werden mitgeschnitten
+
+  @req-1.1 @req-2.1 @req-2.4 @req-2.7 @req-6.3
+  Szenario: Inhaber stellt nach Bestätigung ein Lese-Token aus
+    Wenn «inhaber-urinet» das Lese-Token «lesen» mit Ablauf «morgen» und Bestätigung true anlegt
+    Dann enthält die Antwort das Token «lesen» genau dieses eine Mal, nicht zwischenspeicherbar
+    Und das Lese-Token «lesen» ist dem Inhaber «inhaber-urinet» zugeordnet und nur als Prüfwert gespeichert
+    Wenn «inhaber-urinet» die Tokens auflistet
+    Dann die Lese-Token-Liste enthält «lesen» mit Halter «inhaber-urinet» und ohne Geheimnis
+    Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @req-2.2 @req-2.7
+  Szenario: Ohne Bestätigung oder mit ungültigem Ablauf wird nicht ausgestellt
+    Wenn «inhaber-urinet» das Lese-Token «unbestaetigt» mit Ablauf «morgen» und Bestätigung false anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und in «urinet» ist kein Lese-Token «unbestaetigt» angelegt
+    Wenn «inhaber-urinet» das Lese-Token «fehlt» mit Ablauf «morgen» und Bestätigung fehlt anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und in «urinet» ist kein Lese-Token «fehlt» angelegt
+    Wenn «inhaber-urinet» das Lese-Token «ohne» mit Ablauf «ohne» und Bestätigung true anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und in «urinet» ist kein Lese-Token «ohne» angelegt
+    Wenn «inhaber-urinet» das Lese-Token «spaet» mit Ablauf «zu-spaet» und Bestätigung true anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und in «urinet» ist kein Lese-Token «spaet» angelegt
+
+  @req-2.5 @req-2.8
+  Szenario: Ablauf ändern und Lese-Token widerrufen
+    Wenn «inhaber-urinet» das Lese-Token «verwaltung» mit Ablauf «morgen» und Bestätigung true anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Und das Lese-Token «verwaltung» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_ANLEGEN» mit Halter und Ablauf
+    Wenn «inhaber-urinet» den Ablauf des Tokens «verwaltung» auf «zu-spaet» setzt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Wenn «inhaber-urinet» den Ablauf des Tokens «verwaltung» entfernt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Wenn «inhaber-urinet» den Ablauf des Tokens «verwaltung» auf «in-einem-jahr» setzt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Und das Lese-Token «verwaltung» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_AENDERN» mit Halter und Ablauf
+    Wenn «inhaber-urinet» das Token «verwaltung» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Und das Lese-Token «verwaltung» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_WIDERRUF» mit Halter und Ablauf
+    Wenn das Token «verwaltung» die Tokens auflistet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
+
+  @req-2.3
+  Szenario: Ablauf wird bei jeder Anfrage geprüft
+    Wenn «inhaber-urinet» das Lese-Token «ablauf» mit Ablauf «morgen» und Bestätigung true anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Angenommen das Ablaufdatum des Tokens «ablauf» liegt in der Vergangenheit
+    Wenn das Token «ablauf» die Tokens auflistet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
+
+  @req-2.1
+  Szenario: Ein Lese-Token entsteht auch per Kommando
+    Wenn das Lese-Kommando für «urinet» das Token «kommando» mit Ablauf «morgen» ausstellt
+    Dann das Lese-Kommando endet mit Exit 0
+    Und das Lese-Token «kommando» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_ANLEGEN» mit Halter und Ablauf
+    Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @teilnachweis-5.3
+  Szenario: Ein Lese-Token kann für den Privatmandanten ausgestellt werden
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Wenn das Lese-Kommando für «urinet» das Token «privat» mit Ablauf «morgen» ausstellt
+    Dann das Lese-Kommando endet mit Exit 0
+
+  @teilnachweis-1.2
+  Szenario: Bis zur Freischaltung erreicht das Lese-Token keine Dokumentliste
+    Wenn «inhaber-urinet» das Lese-Token «geschlossen» mit Ablauf «morgen» und Bestätigung true anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Wenn das Token «geschlossen» GET «/api/v1/dokumente» mit einem leeren JSON-Objekt aufruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403

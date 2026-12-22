@@ -337,6 +337,20 @@ class ApiTokenPruefungTest {
     }
 
     @Test
+    void leseTokenWirdOhnePruefCacheBeiJederAnfrageGeprueft() {
+        ApiToken token = ApiToken.neu(zufall);
+        ApiClient client = new ApiClient(token.id(), "urinet", "Probe", ApiTokenScope.LESEN, true, START,
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(START.plusSeconds(30)), false,
+                Optional.of("person-synthetisch"));
+        register.eintraege.put(token.id(), new ApiClientRegister.Zugang(client, "hash:" + token.geheimnis()));
+        assertThat(pruefung.pruefen(token)).isPresent();
+        assertThat(pruefung.pruefen(token)).isPresent();
+        assertThat(hasher.vergleiche).isEqualTo(2);
+        register.aktivSetzen(token.id(), false);
+        assertThat(pruefung.pruefen(token)).isEmpty();
+    }
+
+    @Test
     void erfolgreicherWebseitenSchluesselNutztDenPruefCacheAberFalschesGeheimnisNicht() {
         ApiToken token = register.anlegenWebseite(ApiToken.neu(zufall), true, Optional.empty());
 
@@ -666,7 +680,7 @@ class ApiTokenPruefungTest {
             ApiClient client = zugang.client();
             eintraege.put(id, new Zugang(new ApiClient(client.id(), client.mandant(), client.name(), client.scope(),
                     aktiv, client.erstellt(), client.zuletzt(), client.webseite(), client.hoechsteStufe(),
-                    client.gueltigBis(), client.absenderPruefen()), zugang.hash()));
+                    client.gueltigBis(), client.absenderPruefen(), client.halter()), zugang.hash()));
         }
 
         @Override

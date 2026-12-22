@@ -109,6 +109,38 @@ class ZugangFilterScopeTest {
     }
 
     @Test
+    void leseScopeErhaeltOhneFreigabeKeinenZugang() {
+        TokenWiderruf widerruf = new TokenWiderruf() {
+            @Override
+            public boolean widerrufen(String benutzer, Instant ausgestellt) {
+                return false;
+            }
+
+            @Override
+            public void setzen(String benutzer, Instant ab) {
+            }
+
+            @Override
+            public int aufraeumen(Instant vor) {
+                return 0;
+            }
+        };
+        ZugangFilter lesen = new ZugangFilter(tokenIdentitaet(ApiTokenScope.LESEN),
+                new MandantAufloesung(null, () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")),
+                        code -> Optional.of("m_urinet")),
+                new Berechtigung((benutzer, id) -> true,
+                        (benutzerId, rolle, aktion, dokumentId, grund) -> verweigert.add(aktion)),
+                widerruf, ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+
+        for (String methode : List.of("generator", "nurImport", "ohneScope")) {
+            assertThatThrownBy(() -> lesen.pruefen(ressource(methode), anfrage()))
+                    .as(methode)
+                    .isInstanceOfSatisfying(Verweigerung.class,
+                            v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+        }
+    }
+
+    @Test
     void widerrufenesBenutzertokenErhaelt401VorDerAktion() {
         TokenWiderruf widerruf = new TokenWiderruf() {
             @Override
@@ -383,8 +415,7 @@ class ZugangFilterScopeTest {
             case "isAnonymous" -> false;
             case "getPrincipal" -> principal;
             case "getAttribute" -> TokenIdentitaet.SCOPE.equals(args[0]) ? scope : null;
-            case "getRoles" -> java.util.Set.of(scope == ApiTokenScope.GENERATOR
-                    ? ApiTokenScope.ROLLE_GENERATOR : ApiTokenScope.ROLLE_IMPORT);
+            case "getRoles" -> java.util.Set.of(scope.rolle());
             default -> null;
         });
     }

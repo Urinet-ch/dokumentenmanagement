@@ -142,6 +142,7 @@ public class EndpunktWaechterTest {
                             throw new IllegalStateException("JAX-RS-Methode ohne Umsetzung oder HTTP-Verb: "
                                     + ressource.getName() + "." + deklarationen.getFirst().getName());
                         }
+
                         String methodenPfad = deklarationen.stream().map(m -> m.getAnnotation(Path.class))
                                 .filter(Objects::nonNull).map(Path::value).findFirst().orElse("");
                         String pfad = normalisiert(klassenPfad + "/" + methodenPfad);
@@ -172,6 +173,13 @@ public class EndpunktWaechterTest {
                 });
         return endpunkte.stream().sorted(java.util.Comparator.comparing(InventarEndpunkt::pfad)
                 .thenComparing(InventarEndpunkt::methode)).toList();
+    }
+
+    @Test
+    void leseScopeHatNochKeineFreigegebenenEndpunkte() {
+        assertThat(inventarEndpunkte())
+                .noneMatch(endpunkt -> endpunkt.rechte().contains(ApiTokenScope.ROLLE_LESEN)
+                        || endpunkt.rechte().contains("Scope lesen"));
     }
 
     private static String rechte(Method methode, ErfordertAktion aktion, ErlaubtScope scope,

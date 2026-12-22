@@ -19,14 +19,14 @@ export function heuteInZurich(): string {
   return DATUMSFORMAT.format(Date.now());
 }
 
-export function spaetestesAblaufdatum(heute = heuteInZurich()): string {
+export function spaetestesAblaufdatum(heute = heuteInZurich(), jahre = 5): string {
   const [jahr, monat, tag] = heute.split('-').map(Number);
-  const neuesJahr = jahr + 5;
+  const neuesJahr = jahr + jahre;
   const letzterTag = new Date(Date.UTC(neuesJahr, monat, 0)).getUTCDate();
   return `${neuesJahr}-${String(monat).padStart(2, '0')}-${String(Math.min(tag, letzterTag)).padStart(2, '0')}`;
 }
 
-export function ablaufdatumGueltig(datum: string, heute = heuteInZurich()): boolean {
+export function ablaufdatumGueltig(datum: string, heute = heuteInZurich(), jahre = 5): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) {
     return false;
   }
@@ -35,7 +35,7 @@ export function ablaufdatumGueltig(datum: string, heute = heuteInZurich()): bool
     !Number.isNaN(geprueft.getTime()) &&
     geprueft.toISOString().slice(0, 10) === datum &&
     datum >= heute &&
-    datum <= spaetestesAblaufdatum(heute)
+    datum <= spaetestesAblaufdatum(heute, jahre)
   );
 }
 
@@ -45,7 +45,8 @@ export function ablaufdatumText(token: ApiToken): string | null {
   if (!Number.isFinite(zeitpunkt)) {
     return null;
   }
-  const ende = token.scope === 'generator' || token.scope === 'import' ? zeitpunkt - 1 : zeitpunkt;
+  const ende = token.scope === 'generator' || token.scope === 'import' || token.scope === 'lesen'
+    ? zeitpunkt - 1 : zeitpunkt;
   return DATUMSFORMAT.format(ende);
 }
 

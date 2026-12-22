@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -33,6 +34,7 @@ class ApiTokenVerwaltungTest {
 
     private final List<Optional<Instant>> gesetzt = new ArrayList<>();
     private boolean abgelaufen;
+    private ApiClient leseClient;
 
     private ApiTokenVerwaltung verwaltung(String jetzt) {
         return new ApiTokenVerwaltung(new Register(), new GeheimnisHasher() {
@@ -137,10 +139,27 @@ class ApiTokenVerwaltungTest {
                         f -> assertThat(f.code()).isEqualTo(Fehlercode.API_TOKEN_ABGELAUFEN));
     }
 
+    @Test
+    void leseTokenVerlaengernIstAufEinJahrBegrenztUndAblaufBleibtPflicht() {
+        leseClient = new ApiClient(ID, MANDANT.wert(), "Probe", ApiTokenScope.LESEN, true,
+                Instant.parse("2026-06-01T12:00:00Z"), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.of(Instant.parse("2026-12-01T12:00:00Z")), false, Optional.of("person-synthetisch"));
+        ApiTokenVerwaltung verwaltung = verwaltung("2026-06-10T12:00:00Z");
+        assertThatThrownBy(() -> verwaltung.gueltigBisSetzen(MANDANT, ID, LocalDate.parse("2027-06-11")))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThatThrownBy(() -> verwaltung.gueltigBisEntfernen(MANDANT, ID))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(gesetzt).isEmpty();
+        verwaltung.gueltigBisSetzen(MANDANT, ID, LocalDate.parse("2027-06-10"));
+        assertThat(gesetzt).containsExactly(Optional.of(Instant.parse("2027-06-10T22:00:00Z")));
+    }
+
     private final class Register implements ApiClientRegister {
         @Override
         public Optional<Zugang> finden(String id) {
-            return Optional.empty();
+            return Optional.ofNullable(leseClient).map(client -> new Zugang(client, "synthetisch"));
         }
 
         @Override
@@ -173,6 +192,12 @@ class ApiTokenVerwaltungTest {
                 return false;
             }
             gesetzt.add(zeit);
+            if (leseClient != null) {
+                leseClient = new ApiClient(leseClient.id(), leseClient.mandant(), leseClient.name(),
+                        leseClient.scope(), leseClient.aktiv(), leseClient.erstellt(), leseClient.zuletzt(),
+                        leseClient.webseite(), leseClient.hoechsteStufe(), zeit, leseClient.absenderPruefen(),
+                        leseClient.halter());
+            }
             return true;
         }
 

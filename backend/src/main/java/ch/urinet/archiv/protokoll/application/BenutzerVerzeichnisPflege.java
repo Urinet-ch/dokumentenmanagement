@@ -38,24 +38,38 @@ public class BenutzerVerzeichnisPflege {
      */
     @Transactional(Transactional.TxType.MANDATORY)
     public void nachfuehren(Benutzerangaben angaben) {
+        nachfuehren(Optional.empty(), angaben);
+    }
+
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void nachfuehren(Optional<MandantCode> mandant, Benutzerangaben angaben) {
         String benutzer = angaben.benutzer();
         if (angaben.verweigert()) {
-            angaben.neueZeile(verzeichnis.letzter(Optional.empty(), benutzer)).ifPresent(zeile -> einfuegen(benutzer,
+            angaben.neueZeile(verzeichnis.letzter(mandant, benutzer)).ifPresent(zeile -> einfuegen(mandant, benutzer,
                     zeile));
             return;
         }
-        verzeichnis.sperren(Optional.empty(), benutzer, BenutzerVerzeichnis.Sperre.AKTION);
-        if (angaben.neueZeile(verzeichnis.letzter(Optional.empty(), benutzer)).isEmpty()) {
+        verzeichnis.sperren(mandant, benutzer, BenutzerVerzeichnis.Sperre.AKTION);
+        if (angaben.neueZeile(verzeichnis.letzter(mandant, benutzer)).isEmpty()) {
             return;
         }
-        verzeichnis.sperren(Optional.empty(), benutzer, BenutzerVerzeichnis.Sperre.EINFUEGEN);
-        angaben.neueZeile(verzeichnis.letzter(Optional.empty(), benutzer)).ifPresent(zeile -> einfuegen(benutzer,
+        verzeichnis.sperren(mandant, benutzer, BenutzerVerzeichnis.Sperre.EINFUEGEN);
+        angaben.neueZeile(verzeichnis.letzter(mandant, benutzer)).ifPresent(zeile -> einfuegen(mandant, benutzer,
                 zeile));
     }
 
-    private void einfuegen(String benutzer, Benutzerangaben.NeueZeile zeile) {
-        verzeichnis.einfuegen(Optional.empty(), new BenutzerVerzeichnis.Neu(benutzer, zeile.name(), zeile.rolle(),
+    private void einfuegen(Optional<MandantCode> mandant, String benutzer, Benutzerangaben.NeueZeile zeile) {
+        verzeichnis.einfuegen(mandant, new BenutzerVerzeichnis.Neu(benutzer, zeile.name(), zeile.rolle(),
                 Optional.empty(), false, VerzeichnisEintrag.Anlass.AKTION, Optional.empty()));
+    }
+
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void tokenAnlegen(MandantCode mandant, String benutzer, String halter, Instant erstellt,
+                             Optional<String> erfasstVon) {
+        verzeichnis.sperren(Optional.of(mandant), benutzer, BenutzerVerzeichnis.Sperre.ABSCHLUSS);
+        verzeichnis.einfuegen(Optional.of(mandant), new BenutzerVerzeichnis.Neu(benutzer, Optional.of(halter),
+                Optional.of(VerzeichnisEintrag.ROLLE_API_TOKEN), Optional.of(erstellt), false,
+                VerzeichnisEintrag.Anlass.ANLAGE, erfasstVon));
     }
 
     /**

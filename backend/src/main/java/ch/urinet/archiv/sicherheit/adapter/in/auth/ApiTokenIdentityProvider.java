@@ -65,7 +65,7 @@ public class ApiTokenIdentityProvider implements IdentityProvider<ApiTokenAnfrag
                 .addRole(client.scope().rolle())
                 .addAttribute(TokenIdentitaet.MANDANT, client.mandant())
                 .addAttribute(TokenIdentitaet.SCOPE, client.scope())
-                .addAttribute(TokenIdentitaet.NAME, client.name());
+                .addAttribute(TokenIdentitaet.NAME, client.halter().orElse(client.name()));
         client.webseite().ifPresent(webseite -> builder.addAttribute(TokenIdentitaet.WEBSEITE, webseite));
         client.hoechsteStufe().ifPresent(stufe -> builder.addAttribute(TokenIdentitaet.HOECHSTE_STUFE, stufe));
         if (client.scope().webseitenSchluessel()) {

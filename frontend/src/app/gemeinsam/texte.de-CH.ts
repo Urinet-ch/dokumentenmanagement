@@ -2150,7 +2150,15 @@ export const TEXTE = {
   apiTokens: {
     titel: 'API-Tokens',
     einleitung:
-      'API-Tokens dieses Mandanten und ihre letzte Nutzung. Ein Token-Geheimnis wird hier nie angezeigt.',
+      'API-Tokens dieses Mandanten und ihre letzte Nutzung.',
+    leseTokenAusstellen: 'Lese-Token ausstellen',
+    halter: 'Halter',
+    umfang: 'Das Token erhält Zugriff auf alle Dokumente dieses Mandanten wie der Inhaber, einschliesslich PERSONAL und Eingangskorb. Das gewählte Ablaufdatum gilt einschliesslich; nutzbar nur im Tailnet.',
+    umfangBestaetigen: 'Umfang und Ablaufdatum ausdrücklich bestätigen',
+    einmalig: 'Das Geheimnis wird nur jetzt angezeigt. Direkt im Schlüsselbund ablegen.',
+    geheimnisSchliessen: 'Geheimnis schliessen',
+    fehlerAusstellung: 'Das Lese-Token konnte nicht ausgestellt werden. Eingaben und Verbindung prüfen.',
+    leseAblaufUngueltig: 'Ein Datum von heute bis höchstens ein Jahr in die Zukunft wählen.',
     laden: 'API-Tokens werden geladen …',
     keine: 'Es gibt keine API-Tokens.',
     name: 'Name',

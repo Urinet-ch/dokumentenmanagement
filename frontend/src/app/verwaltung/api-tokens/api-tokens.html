@@ -3,6 +3,37 @@
   <h1>{{ texte.titel }}</h1>
   <p>{{ texte.einleitung }}</p>
 </div>
+@if (geheimnis()) {
+  <div class="karte" role="status">
+    <p>{{ texte.einmalig }}</p>
+    <code data-test="geheimnis">{{ geheimnis() }}</code>
+    <button mat-button type="button" (click)="geheimnis.set(null)">{{ texte.geheimnisSchliessen }}</button>
+  </div>
+} @else if (ausstellungOffen()) {
+  <div class="karte ausstellung">
+    <h2>{{ texte.leseTokenAusstellen }}</h2>
+    <label for="neuer-name">{{ texte.name }}</label>
+    <input id="neuer-name" type="text" maxlength="100" [value]="neuerName()"
+           (input)="neuerName.set(eingabe($event))" />
+    <label for="neuer-ablauf">{{ texte.ablaufdatumEingeben }}</label>
+    <input id="neuer-ablauf" type="date" [min]="heute" [max]="spaetesterLeseAblauf"
+           [value]="neuerAblauf()" (input)="neuerAblauf.set(eingabe($event))" />
+    <p>{{ texte.umfang }}</p>
+    <label class="umfang">
+      <input type="checkbox" [checked]="umfangBestaetigt()"
+             (change)="umfangBestaetigt.set($any($event.target).checked)" />
+      {{ texte.umfangBestaetigen }}
+    </label>
+    <button mat-flat-button type="button" (click)="ausstellen()"
+            [disabled]="ausstellungLaeuft() || !neuerName().trim() || !umfangBestaetigt() || !ablaufdatumGueltig(neuerAblauf(), heute, 1)">
+      {{ texte.leseTokenAusstellen }}
+    </button>
+    <button mat-button type="button" [disabled]="ausstellungLaeuft()"
+            (click)="ausstellungOffen.set(false); umfangBestaetigt.set(false)">{{ texte.abbrechen }}</button>
+  </div>
+} @else {
+  <button mat-flat-button type="button" (click)="ausstellungOffen.set(true)">{{ texte.leseTokenAusstellen }}</button>
+}
 <p class="meldung" role="status" aria-live="polite">{{ meldung() }}</p>
 @if (fehler()) {
   <p class="hinweis gefahr" role="alert">{{ fehler() }}</p>
@@ -25,6 +56,7 @@
           <tr>
             <th scope="col">{{ texte.name }}</th>
             <th scope="col">{{ texte.scope }}</th>
+            <th scope="col">{{ texte.halter }}</th>
             <th scope="col">{{ texte.erstellt }}</th>
             <th scope="col">{{ texte.zuletzt }}</th>
             <th scope="col">{{ texte.ablaufdatum }}</th>
@@ -37,6 +69,7 @@
             <tr>
               <td><bdi class="wert name">{{ token.name }}</bdi></td>
               <td><code class="pille mono">{{ scopeText(token.scope) }}</code></td>
+              <td><bdi>{{ token.halter ?? '–' }}</bdi></td>
               <td class="zeit">
                 <time [attr.datetime]="token.erstellt ?? null">{{ zeitpunkt(token.erstellt) }}</time>
               </td>
@@ -85,7 +118,7 @@
               (token.aktiv === true && bestaetigung() === token.id)
             ) {
               <tr class="zusatz">
-                <td colspan="7">
+                <td colspan="8">
                   <div class="zusatz-inhalt">
                     @if (token.aktiv === true && !token.gueltigBis && langeUngenutzt(token)) {
                       <p class="gefahrtext">{{ texte.hinweisOhneAblauf }}</p>
@@ -103,19 +136,19 @@
                             type="date"
                             [value]="ablaufWert(token)"
                             [min]="heute"
-                            [max]="spaetestesAblaufdatum"
+                            [max]="token.scope === 'lesen' ? spaetesterLeseAblauf : spaetestesAblaufdatum"
                             [disabled]="ablaufLaeuft() !== null"
                             (input)="ablaufdatumAendern(token, $event)"
                           />
                           <button
                             mat-flat-button
                             type="button"
-                            [disabled]="ablaufLaeuft() !== null || !ablaufdatumGueltig(ablaufWert(token), heute)"
+                            [disabled]="ablaufLaeuft() !== null || !ablaufdatumGueltig(ablaufWert(token), heute, token.scope === 'lesen' ? 1 : 5)"
                             (click)="ablaufSpeichern(token)"
                           >
                             {{ texte.ablaufSpeichern }}
                           </button>
-                          @if (token.gueltigBis) {
+                          @if (token.gueltigBis && token.scope !== 'lesen') {
                             <button
                               mat-button
                               type="button"
