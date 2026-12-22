@@ -7,15 +7,17 @@ Befehle:
     python3 tools/archiv_lesen.py holen <id> [--variante pdfa|original] --ziel <datei oder ordner> [--ueberschreiben]
 
 Token (tech.md, Regel 7, Nachtrag Spec 15): Standard ist der macOS-Schlüsselbund, Eintrag vom Typ «generisches
-Passwort» mit dem Dienstnamen `urinet-archiv-lesen` (anpassbar mit --dienst) und dem Mandanten als Konto (--konto).
-Gelesen wird mit `security find-generic-password -s <dienst> [-a <konto>] -w` als Unterprozess; der Wert steht
-damit weder in der Prozessliste noch in einer Umgebungsvariable. Rückfall: Datei mit Rechten 600 (--token-datei,
+Passwort» mit dem Dienstnamen `urinet-archiv-lesen` (anpassbar mit --dienst) und dem Mandanten als Konto (--konto,
+Pflicht; das Skript meldet den verwendeten Mandanten auf stderr). Gelesen wird mit
+`security find-generic-password -s <dienst> -a <konto> -w` als Unterprozess; der Wert steht damit weder in der
+Prozessliste noch in einer Umgebungsvariable. Rückfall: Datei mit Rechten 600 (--token-datei,
 sonst ~/.config/urinet-archiv/lesen-token, falls vorhanden). Ein Token als Argument oder Umgebungsvariable gibt es
 nicht. Das Token steht nur im Header «Authorization» der Anfrage und nie in Ausgabe, Fehlermeldung oder Datei.
 
 Adresse: --url oder `url` in der Konfigurationsdatei (~/.config/urinet-archiv/lesen.json, anpassbar mit
---konfiguration; weitere Schlüssel `dienst`, `konto`, `token_datei`). Nur `https://` mit TLS-Prüfung; `http://` nur für
-localhost, 127.0.0.1 und ::1. Weiterleitungen werden nie verfolgt, Proxys aus der Umgebung nicht verwendet.
+--konfiguration; weitere erlaubte Schlüssel `dienst`, `konto`, `token_datei`, sonst Abbruch). Nur `https://` mit
+TLS-Prüfung; `http://` nur für localhost, 127.0.0.1 und ::1. Weiterleitungen werden nie verfolgt, Proxys aus der
+Umgebung nicht verwendet.
 
 Anleitung zur Ablage: tools/README.md, Abschnitt «Lesezugriff vom Mac». Nur Python-Standardbibliothek.
 """
@@ -23,6 +25,7 @@ Anleitung zur Ablage: tools/README.md, Abschnitt «Lesezugriff vom Mac». Nur Py
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -45,7 +48,11 @@ REPO = Path(__file__).resolve().parents[1]
 ZEITLIMIT = 60
 BLOCK = 64 * 1024
 GESCHUETZT = "[geschützt]"
-STEUERZEICHEN = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+# ANSI-Folgen, Steuerzeichen (ohne \t und \n) und Unicode-Richtungszeichen (Trojan Source)
+STEUERZEICHEN = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]"
+                           r"|[\x00-\x08\x0b-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+FELDZEICHEN = re.compile(r"[\t\n\r]+")
+KONFIGURATION_SCHLUESSEL = frozenset({"url", "dienst", "konto", "token_datei"})
 EXIT_FEHLER = 1
 EXIT_ZU_VIELE = 75
 
@@ -83,12 +90,13 @@ def _token_pruefen(roh: bytes, quelle: str) -> _Geheimnis:
     return _Geheimnis(roh.decode("ascii"))
 
 
-def token_aus_schluesselbund(dienst: str, konto: str | None) -> _Geheimnis | None:
-    """Liest das Token mit `security`; None, wenn kein Eintrag oder kein Schlüsselbund vorhanden ist."""
-    befehl = ["security", "find-generic-password", "-s", dienst]
-    if konto:
-        befehl += ["-a", konto]
-    befehl.append("-w")
+def token_aus_schluesselbund(dienst: str, konto: str) -> _Geheimnis | None:
+    """Liest das Token mit `security`; None, wenn kein Eintrag oder kein Schlüsselbund vorhanden ist.
+
+    Das Konto (Mandant) ist Pflicht: ohne `-a` lieferte `security` den ersten Eintrag des Dienstes, womöglich das
+    Token eines anderen Mandanten.
+    """
+    befehl = ["security", "find-generic-password", "-s", dienst, "-a", konto, "-w"]
     try:
         ergebnis = subprocess.run(befehl, capture_output=True, timeout=30, check=False)
     except (FileNotFoundError, PermissionError, subprocess.TimeoutExpired):
@@ -99,22 +107,34 @@ def token_aus_schluesselbund(dienst: str, konto: str | None) -> _Geheimnis | Non
 
 
 def token_aus_datei(pfad: Path) -> _Geheimnis:
-    if not pfad.is_file():
-        raise LeseFehler(f"Keine Token-Datei unter {pfad}.")
-    info = pfad.stat()
-    if stat.S_IMODE(info.st_mode) & 0o077:
-        raise LeseFehler(f"Die Token-Datei {pfad} ist für andere lesbar. Bitte mit «chmod 600 {pfad}» schützen.")
-    if hasattr(os, "getuid") and info.st_uid != os.getuid():
-        raise LeseFehler(f"Die Token-Datei {pfad} gehört einem anderen Benutzer.")
+    # Öffnen ohne Symlink und Prüfen auf demselben Deskriptor: kein Wechsel der Datei zwischen Prüfung und Lesen.
     try:
-        roh = pfad.read_bytes()
+        deskriptor = os.open(pfad, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    except FileNotFoundError:
+        raise LeseFehler(f"Keine Token-Datei unter {pfad}.") from None
     except OSError:
-        raise LeseFehler("Die Token-Datei kann nicht gelesen werden.") from None
+        raise LeseFehler(f"Die Token-Datei {pfad} kann nicht geöffnet werden (kein Symlink erlaubt).") from None
+    with os.fdopen(deskriptor, "rb") as datei:
+        info = os.fstat(datei.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise LeseFehler(f"{pfad} ist keine gewöhnliche Datei.")
+        if stat.S_IMODE(info.st_mode) & 0o077:
+            raise LeseFehler(f"Die Token-Datei {pfad} ist für andere lesbar. "
+                             f"Bitte mit «chmod 600 {pfad}» schützen.")
+        if hasattr(os, "getuid") and info.st_uid != os.getuid():
+            raise LeseFehler(f"Die Token-Datei {pfad} gehört einem anderen Benutzer.")
+        try:
+            roh = datei.read(4096)
+        except OSError:
+            raise LeseFehler("Die Token-Datei kann nicht gelesen werden.") from None
     return _token_pruefen(roh, "der Token-Datei")
 
 
 def token_lesen(dienst: str, konto: str | None, token_datei: Path | None,
                 rueckfall: Path | None = None) -> _Geheimnis:
+    if not konto:
+        raise LeseFehler("Kein Mandant: bitte --konto <mandant> angeben oder «konto» in der Konfigurationsdatei "
+                         "eintragen (Konto des Eintrags im Schlüsselbund).")
     if token_datei is not None:
         return token_aus_datei(token_datei)
     token = token_aus_schluesselbund(dienst, konto)
@@ -123,18 +143,22 @@ def token_lesen(dienst: str, konto: str | None, token_datei: Path | None,
     rueckfall = rueckfall or STANDARD_TOKEN_DATEI
     if rueckfall.exists():
         return token_aus_datei(rueckfall)
-    raise LeseFehler(f"Kein Token im Schlüsselbund (Dienst «{dienst}»"
-                     + (f", Konto «{konto}»" if konto else "")
-                     + ") und keine Token-Datei. Ablage siehe tools/README.md, «Lesezugriff vom Mac».")
+    raise LeseFehler(f"Kein Token im Schlüsselbund (Dienst «{dienst}», Konto «{_sauber(konto)}») und keine "
+                     "Token-Datei. Ablage siehe tools/README.md, «Lesezugriff vom Mac».")
 
 
 def adresse_pruefen(url: str | None) -> str:
     if not url:
         raise LeseFehler("Keine Adresse: bitte --url angeben oder «url» in der Konfigurationsdatei eintragen.")
     adresse = url.rstrip("/")
-    teile = urllib.parse.urlsplit(adresse)
+    try:
+        teile = urllib.parse.urlsplit(adresse)
+        teile.port
+    except ValueError:
+        raise LeseFehler(f"Die Adresse {_sauber(adresse)} ist ungültig (Port oder Schreibweise).") from None
     erlaubt = teile.scheme == "https" or teile.scheme == "http" and teile.hostname in LOKALE_HOSTS
-    if not teile.hostname or not erlaubt or teile.username or teile.password or teile.query or teile.fragment:
+    if (not teile.hostname or not erlaubt or "@" in teile.netloc or teile.query or teile.fragment
+            or STEUERZEICHEN.search(adresse) or any(z.isspace() for z in adresse)):
         raise LeseFehler(f"Die Adresse {_sauber(adresse)} ist nicht erlaubt. Bitte https:// ohne Anmeldedaten "
                          "verwenden (http:// nur für localhost).")
     return adresse
@@ -199,8 +223,8 @@ def _anfrage(adresse: str, pfad: str, token: _Geheimnis, parameter: list[tuple[s
         return _oeffner().open(anfrage, timeout=ZEITLIMIT)
     except urllib.error.HTTPError as fehler:
         raise _http_fehler(fehler, token) from None
-    except (urllib.error.URLError, OSError) as fehler:
-        grund = getattr(fehler, "reason", fehler)
+    except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as fehler:
+        grund = getattr(fehler, "reason", None) or type(fehler).__name__
         raise LeseFehler(_sauber(f"Das Archiv ist nicht erreichbar: {grund}", token)) from None
 
 
@@ -249,7 +273,7 @@ def treffer_text(ergebnis: dict) -> str:
         status = t.get("status") or ""
         marke = " [ungeprüft]" if status == "EINGANGSKORB" else ""
         felder = [t.get("id") or "", t.get("datum") or "-", t.get("art") or "-", (t.get("titel") or "") + marke]
-        zeilen.append("  ".join(STEUERZEICHEN.sub("", str(f)) for f in felder))
+        zeilen.append("  ".join(FELDZEICHEN.sub(" ", STEUERZEICHEN.sub("", str(f))) for f in felder))
     return "\n".join(zeilen)
 
 
@@ -334,9 +358,13 @@ def konfiguration_lesen(pfad: Path) -> dict:
         raise LeseFehler(f"Die Konfigurationsdatei {pfad} ist kein gültiges JSON.") from None
     if not isinstance(daten, dict):
         raise LeseFehler(f"Die Konfigurationsdatei {pfad} muss ein JSON-Objekt enthalten.")
-    for schluessel in ("token", "passwort", "geheimnis"):
-        if schluessel in daten:
-            raise LeseFehler(f"Die Konfigurationsdatei {pfad} darf kein Token enthalten (Schlüssel «{schluessel}»).")
+    fremd = set(daten) - KONFIGURATION_SCHLUESSEL
+    if fremd:
+        # Weder Werte noch Namen nennen: auch ein Schlüsselname könnte ein versehentlich eingefügtes Token sein.
+        raise LeseFehler(f"Die Konfigurationsdatei {pfad} enthält {len(fremd)} unbekannte Schlüssel; erlaubt sind "
+                         + ", ".join(sorted(KONFIGURATION_SCHLUESSEL)) + ". Ein Token gehört nie in diese Datei.")
+    if any(not isinstance(wert, str) for wert in daten.values()):
+        raise LeseFehler(f"Die Konfigurationsdatei {pfad} darf nur Zeichenketten enthalten.")
     return daten
 
 
@@ -345,7 +373,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--url", help="Basis-Adresse des Archivs (https://…)")
     p.add_argument("--konfiguration", type=Path, default=STANDARD_KONFIGURATION, help="JSON-Konfigurationsdatei")
     p.add_argument("--dienst", help=f"Dienstname im Schlüsselbund (Standard {STANDARD_DIENST})")
-    p.add_argument("--konto", help="Konto im Schlüsselbund (Mandant)")
+    p.add_argument("--konto", help="Konto im Schlüsselbund = Mandant (Pflicht, auch über die Konfiguration)")
     p.add_argument("--token-datei", type=Path, help="Rückfall: Datei mit Rechten 600 statt Schlüsselbund")
     befehle = p.add_subparsers(dest="befehl", required=True)
     s = befehle.add_parser("suchen", help="Volltext- oder hybride Suche")
@@ -376,8 +404,9 @@ def main(argv: list[str] | None = None) -> int:
         adresse = adresse_pruefen(argumente.url or konfiguration.get("url"))
         datei = argumente.token_datei or (Path(konfiguration["token_datei"]).expanduser()
                                           if konfiguration.get("token_datei") else None)
-        token = token_lesen(argumente.dienst or konfiguration.get("dienst") or STANDARD_DIENST,
-                            argumente.konto or konfiguration.get("konto"), datei)
+        konto = argumente.konto or konfiguration.get("konto")
+        token = token_lesen(argumente.dienst or konfiguration.get("dienst") or STANDARD_DIENST, konto, datei)
+        print(f"archiv_lesen: Mandant «{_sauber(konto)}»", file=sys.stderr)
         if argumente.befehl == "suchen":
             ergebnis = suchen(adresse, token, argumente)
             text = json.dumps(ergebnis, ensure_ascii=False, indent=2) if argumente.json else treffer_text(ergebnis)

@@ -46,6 +46,21 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(inhalt)
 
 
+class _Proxy(BaseHTTPRequestHandler):
+    anfragen: list = []
+
+    def log_message(self, *argumente):
+        pass
+
+    def do_GET(self):
+        type(self).anfragen.append(self.path)
+        self.send_response(502)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    do_CONNECT = do_GET
+
+
 def _json(daten, status=200, **kopf):
     return status, {"Content-Type": "application/json", **kopf}, json.dumps(daten).encode()
 
@@ -85,7 +100,7 @@ class ArchivLesenTest(unittest.TestCase):
         aus, fehler = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(aus), contextlib.redirect_stderr(fehler):
             code = archiv_lesen.main(["--url", self.url, "--konfiguration", str(self.tmp / "keine.json"),
-                                      *argumente])
+                                      "--konto", "firma", *argumente])
         ausgabe = aus.getvalue() + fehler.getvalue()
         self.assertNotIn(TOKEN, ausgabe)
         self.assertNotIn(TOKEN[8:24], ausgabe)
@@ -100,6 +115,26 @@ class ArchivLesenTest(unittest.TestCase):
                          self.security)
         self.assertEqual("Bearer " + TOKEN, _Handler.anfragen[0]["kopf"]["Authorization"])
         self.assertIn('"titel": "Beleg"', aus)
+
+    def test_konto_ist_pflicht_und_wird_gemeldet(self):
+        aus, fehler = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(aus), contextlib.redirect_stderr(fehler):
+            code = archiv_lesen.main(["--url", self.url, "--konfiguration", str(self.tmp / "k.json"), "zeigen", ID])
+        self.assertEqual(1, code)
+        self.assertIn("Kein Mandant", fehler.getvalue())
+        self.assertEqual([], self.security)
+        self.assertEqual([], _Handler.anfragen)
+
+        konfiguration = self.tmp / "lesen.json"
+        konfiguration.write_text(json.dumps({"url": self.url, "konto": "privat"}))
+        _Handler.routen["/api/v1/dokumente/" + ID] = _json({"id": ID})
+        aus, fehler = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(aus), contextlib.redirect_stderr(fehler):
+            code = archiv_lesen.main(["--konfiguration", str(konfiguration), "zeigen", ID])
+        self.assertEqual(0, code)
+        self.assertEqual(["-a", "privat"], self.security[0][4:6])
+        self.assertIn("Mandant «privat»", fehler.getvalue())
+        self.assertIn("Mandant «firma»", self.lauf("zeigen", ID)[2])
 
     def test_dienstname_konfigurierbar(self):
         _Handler.routen["/api/v1/dokumentarten"] = _json([])
@@ -144,14 +179,30 @@ class ArchivLesenTest(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("für andere lesbar", fehler)
 
-    def test_konfiguration_mit_token_wird_abgelehnt(self):
-        konfiguration = self.tmp / "lesen.json"
-        konfiguration.write_text(json.dumps({"url": self.url, "token": TOKEN}))
-        aus, fehler = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(aus), contextlib.redirect_stderr(fehler):
-            code = archiv_lesen.main(["--konfiguration", str(konfiguration), "zeigen", ID])
+    def test_konfiguration_nur_erlaubte_schluessel(self):
+        for daten in ({"url": self.url, "token": TOKEN}, {"url": self.url, "konto": "firma", "bearer": TOKEN},
+                      {"url": self.url, "konto": "firma", TOKEN: "x"}, {"url": self.url, "konto": ["firma"]}):
+            with self.subTest(schluessel=sorted(daten)[0][:5]):
+                konfiguration = self.tmp / "lesen.json"
+                konfiguration.write_text(json.dumps(daten))
+                aus, fehler = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(aus), contextlib.redirect_stderr(fehler):
+                    code = archiv_lesen.main(["--konfiguration", str(konfiguration), "zeigen", ID])
+                self.assertEqual(1, code)
+                self.assertNotIn(TOKEN[8:24], aus.getvalue() + fehler.getvalue())
+        self.assertEqual([], self.security)
+        self.assertEqual([], _Handler.anfragen)
+
+    def test_token_datei_als_symlink_abgelehnt(self):
+        echt = self.tmp / "echt"
+        echt.write_text(TOKEN)
+        echt.chmod(0o600)
+        verweis = self.tmp / "verweis"
+        verweis.symlink_to(echt)
+        code, _, fehler = self.lauf("--token-datei", str(verweis), "zeigen", ID)
         self.assertEqual(1, code)
-        self.assertNotIn(TOKEN, aus.getvalue() + fehler.getvalue())
+        self.assertIn("Symlink", fehler)
+        self.assertEqual([], _Handler.anfragen)
 
     def test_kein_argument_und_keine_umgebungsvariable_fuer_das_token(self):
         hilfe = archiv_lesen.parser().format_help()
@@ -175,6 +226,19 @@ class ArchivLesenTest(unittest.TestCase):
         self.assertIn("seite=2", pfad)
         self.assertIn("art=EINGANGSRECHNUNG", pfad)
         self.assertNotIn("modus", pfad)
+
+    def test_ausgabe_ohne_zeilenumbruch_und_richtungszeichen(self):
+        _Handler.routen["/api/v1/dokumente"] = _json({"treffer": [
+            {"id": ID, "titel": "Rech\nnung\t\u202egnunhcer\u2066x\u2069", "art": "A\r\nB"}],
+            "gesamt": 1, "seite": 0})
+        code, aus, _ = self.lauf("suchen", "x")
+        self.assertEqual(0, code)
+        self.assertEqual(2, len(aus.splitlines()))
+        for zeichen in ("\t", "\r", "\u202e", "\u2066", "\u2069"):
+            self.assertNotIn(zeichen, aus)
+        _Handler.routen["/api/v1/dokumente/" + ID] = _json({"id": ID, "titel": "a\u202bb\u2067c"})
+        code, aus, _ = self.lauf("zeigen", ID)
+        self.assertIn('"titel": "abc"', aus)
 
     def test_suchen_hybrid(self):
         _Handler.routen["/api/v1/dokumente"] = _json({"treffer": [], "gesamt": 0, "seite": 0, "groesse": 30,
@@ -226,6 +290,24 @@ class ArchivLesenTest(unittest.TestCase):
         self.assertEqual([], [p for p in self.tmp.iterdir() if p.name.startswith(".archiv-lesen-")])
         self.assertNotIn(TOKEN.encode(), (ordner / "boese.pdf").read_bytes())
 
+    def test_holen_dateiname_ohne_pfad_traversal(self):
+        faelle = (('attachment; filename="../../../etc/passwd"', "passwd"),
+                  ('attachment; filename="/tmp/abs.pdf"', "abs.pdf"),
+                  ('attachment; filename="a/../../b.pdf"', "b.pdf"),
+                  ("attachment; filename*=UTF-8''..%2F..%2Fkodiert.pdf", "kodiert.pdf"),
+                  ('attachment; filename="..\\..\\win.pdf"', "win.pdf"),
+                  ('attachment; filename=".."', ID + ".pdf"),
+                  ('attachment; filename="...."', ID + ".pdf"),
+                  ("attachment", ID + ".pdf"))
+        for kopf, erwartet in faelle:
+            with self.subTest(kopf=kopf):
+                ordner = Path(tempfile.mkdtemp(dir=self.tmp))
+                _Handler.routen[f"/api/v1/dokumente/{ID}/datei"] = (
+                    200, {"Content-Type": "application/pdf", "Content-Disposition": kopf}, PDF)
+                self.assertEqual(0, self.lauf("holen", ID, "--ziel", str(ordner))[0])
+                self.assertEqual([erwartet], [p.name for p in ordner.iterdir()])
+        self.assertFalse((self.tmp.parent / "kodiert.pdf").exists())
+
     def test_holen_lehnt_adresse_statt_stream_ab(self):
         _Handler.routen[f"/api/v1/dokumente/{ID}/datei"] = _json({"url": "https://speicher.example/x"})
         ziel = self.tmp / "x.pdf"
@@ -268,6 +350,61 @@ class ArchivLesenTest(unittest.TestCase):
         self.assertIn("Erneut versuchen in 17 Sekunden", fehler)
         self.assertIn("ZU_VIELE_ANFRAGEN", fehler)
 
+    def test_weiterleitungen_aller_art_werden_nicht_verfolgt(self):
+        _Handler.routen["/fremd"] = _json({"id": ID})
+        for status in (301, 302, 303, 307, 308):
+            with self.subTest(status=status):
+                _Handler.routen["/api/v1/dokumente/" + ID] = (status, {"Location": self.url + "/fremd"}, b"")
+                code, _, fehler = self.lauf("zeigen", ID)
+                self.assertEqual(1, code)
+                self.assertIn(f"Weiterleitung (HTTP {status})", fehler)
+        self.assertEqual([], [a for a in _Handler.anfragen if a["pfad"] == "/fremd"])
+
+    def test_proxy_aus_der_umgebung_wird_nicht_verwendet(self):
+        proxy = ThreadingHTTPServer(("127.0.0.1", 0), _Proxy)
+        threading.Thread(target=proxy.serve_forever, daemon=True).start()
+        self.addCleanup(proxy.server_close)
+        self.addCleanup(proxy.shutdown)
+        adresse = f"http://127.0.0.1:{proxy.server_address[1]}"
+        _Proxy.anfragen = []
+        _Handler.routen["/api/v1/dokumente/" + ID] = _json({"id": ID})
+        umgebung = {name: adresse for name in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY",
+                                               "all_proxy", "ALL_PROXY")}
+        with mock.patch.dict(os.environ, umgebung):
+            os.environ.pop("no_proxy", None)
+            os.environ.pop("NO_PROXY", None)
+            self.assertEqual(0, self.lauf("zeigen", ID)[0])
+        self.assertEqual([], _Proxy.anfragen)
+        self.assertEqual(1, len(_Handler.anfragen))
+
+    def test_ungueltige_adresse_und_nicht_erreichbar(self):
+        for url in ("http://127.0.0.1:99999", "http://127.0.0.1:abc", "http://[::1", "https://archiv.example:-1"):
+            with self.subTest(url=url):
+                code, _, fehler = self._ohne_lauf(url)
+                self.assertEqual(1, code)
+                self.assertIn("Adresse", fehler)
+        frei = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        port = frei.server_address[1]
+        frei.server_close()
+        code, _, fehler = self._ohne_lauf(f"http://127.0.0.1:{port}")
+        self.assertEqual(1, code)
+        self.assertIn("nicht erreichbar", fehler)
+
+    def test_ungueltige_antwort_des_servers(self):
+        with mock.patch.object(archiv_lesen.urllib.request.OpenerDirector, "open",
+                               side_effect=archiv_lesen.http.client.BadStatusLine("x")):
+            code, _, fehler = self.lauf("zeigen", ID)
+        self.assertEqual(1, code)
+        self.assertIn("nicht erreichbar", fehler)
+
+    def _ohne_lauf(self, url):
+        aus, fehler = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(aus), contextlib.redirect_stderr(fehler):
+            code = archiv_lesen.main(["--url", url, "--konfiguration", str(self.tmp / "k.json"), "--konto", "firma",
+                                      "zeigen", ID])
+        self.assertNotIn(TOKEN, aus.getvalue() + fehler.getvalue())
+        return code, aus.getvalue(), fehler.getvalue()
+
     def test_weiterleitung_wird_nicht_verfolgt(self):
         _Handler.routen["/api/v1/dokumente/" + ID] = (302, {"Location": self.url + "/fremd"}, b"")
         _Handler.routen["/fremd"] = _json({"id": ID})
@@ -283,6 +420,8 @@ class ArchivLesenTest(unittest.TestCase):
 
     def test_nur_https_ausser_localhost(self):
         for url in ("http://archiv.example", "http://192.0.2.10:8080", "ftp://127.0.0.1",
+                    "http://localhost.evil.example", "http://127.0.0.1@evil.example", "http://127.0.0.1.evil.example",
+                    "http://evil.example#@127.0.0.1", "http://evil.example\\@127.0.0.1", "http://local host",
                     "https://nutzer:pw@archiv.example", "https://archiv.example/?x=1", "archiv.example"):
             with self.subTest(url=url):
                 aus, fehler = io.StringIO(), io.StringIO()
@@ -322,7 +461,8 @@ class ArchivLesenTest(unittest.TestCase):
         datei.chmod(0o600)
         _Handler.routen["/api/v1/dokumente/" + ID] = _json({"detail": TOKEN}, status=401)
         ergebnis = subprocess.Popen([sys.executable, "-I", str(SKRIPT), "--url", self.url, "--konfiguration",
-                                     str(self.tmp / "k.json"), "--token-datei", str(datei), "zeigen", ID],
+                                     str(self.tmp / "k.json"), "--konto", "firma", "--token-datei", str(datei),
+                                     "zeigen", ID],
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={"PATH": os.defpath})
         aus, fehler = ergebnis.communicate(timeout=60)
         self.assertEqual(1, ergebnis.returncode)

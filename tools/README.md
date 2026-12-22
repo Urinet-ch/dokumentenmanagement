@@ -225,8 +225,10 @@ ab). Die Adresse ist der Zugangsweg im Tailnet aus der Betriebsdokumentation; si
 ```json
 {"url": "https://archiv.example", "konto": "<mandant>"}
 ```
-Weitere Schlüssel: `dienst` (Standard `urinet-archiv-lesen`), `token_datei` (Rückfall-Datei). Die Optionen `--url`,
-`--konto`, `--dienst`, `--token-datei` und `--konfiguration` haben Vorrang.
+Weitere Schlüssel: `dienst` (Standard `urinet-archiv-lesen`), `token_datei` (Rückfall-Datei); andere Schlüssel
+lehnt das Skript ab. Die Optionen `--url`, `--konto`, `--dienst`, `--token-datei` und `--konfiguration` haben
+Vorrang. Das Konto (Mandant) ist Pflicht, weil `security` ohne Konto den ersten Eintrag des Dienstes liefern würde,
+womöglich das Token eines anderen Mandanten; das Skript meldet den verwendeten Mandanten auf stderr.
 ```sh
 python3 tools/archiv_lesen.py suchen "Stromrechnung" --seite 1
 python3 tools/archiv_lesen.py suchen "Versicherung Auto" --hybrid
