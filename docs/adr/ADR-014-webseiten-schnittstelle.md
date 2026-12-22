@@ -74,6 +74,15 @@ gelten mit dem Merge des Spec-PR.
 - Zwei OpenAPI-Beschreibungen: die der App (Angular-Client) und der Vertrag der Webseiten-Schnittstelle, mit eigener
   Prüfung in der CI.
 
+## Nachtrag 22.12.2026 (Spec 15)
+Entscheid Fabian vom 22.12.2026: Für den Scope `lesen` ist ein Ablaufdatum Pflicht und höchstens
+ein Jahr nach Ausstellung zulässig. Die Abweichung von «kein Ablauf» gilt damit auch für diesen
+Scope; für `lesen` gibt es keinen Prüf-Cache. Je Lese-Token gelten dieselben Grenzen und Startwerte
+wie je Lese-Schlüssel der Webseiten-Schnittstelle, einschliesslich Such- und Stream-Grenzen, unter
+eigenen Konfigurationsschlüsseln (Spec 15, Requirements 2 und 7). Für `generator` und `import`
+ist seit Option O.7 ein Ablaufdatum optional (Spec 01, 2.5); die frühere Aussage in «Folgen» ist
+insoweit überholt.
+
 ## Verweise
 - `.kiro/specs/03-zweiter-mandant/requirements.md`, Requirements 3, 5, 7, 9–15
 - `.kiro/specs/03-zweiter-mandant/design.md`, Overview und Abschnitte «Webseiten-Schnittstelle»

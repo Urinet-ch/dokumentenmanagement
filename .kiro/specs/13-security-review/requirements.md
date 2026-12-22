@@ -40,7 +40,7 @@ Befund verletzt, und tragen deren `@spec-NN` und `@req-<x.y>` (Requirement 7.3).
 ## Glossar
 - **Review** – die Prüfung nach dieser Spec: Bedrohungsmodell, automatische Analyse, manueller Code-Review, dynamische
   Prüfung, Prüfung im Betrieb, Bericht.
-- **Prüfbereich** – einer der 15 Bereiche B1 bis B15 aus Requirement 3 mit seinen Leitfragen (`design.md`,
+- **Prüfbereich** – einer der 16 Bereiche B1 bis B16 aus Requirement 3 mit seinen Leitfragen (`design.md`,
   «Prüfbereiche»).
 - **Priorität** – 1: vor dem ersten echten Beleg geprüft; 2: vor dem Gate Phase 3 (VHF/GSK-Archiv online); 3: danach.
 - **Befund** – eine bestätigte oder vermutete Schwachstelle mit Kennung `SR-<Bereich>-<Nr.>`, Stufe und Status
@@ -168,6 +168,10 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
 17. Die Bereiche B1, B3, B5 und B8 SOLLEN eine Zweitlesung durch einen unabhängigen Claude-Agenten ohne Zugriff auf die
     erste Lesung erhalten, der deren Befunde dabei nicht kennt; die Ergebnisse beider Lesungen stehen im Bericht.
     Nachweis: Dokument.
+18. Das Review SOLL B16 «Lesezugriff per API-Token» vor Ausstellung eines Lese-Tokens prüfen: Scope-Bindung,
+    Sichtbarkeit, Ausstellung in der Verwaltung, Protokoll, Grenzen und Kosten, Erreichbarkeit und Ablage auf dem Mac;
+    Rückwirkungen auf B4 und B15. B16 ist ohne offenen Befund der Stufe `hoch` oder `kritisch` abzunehmen
+    (Spec 15, Requirements 11.1 und 11.2; entschieden von Fabian am 22.12.2026). Nachweis: Dokument (Bericht B16).
 
 ### Requirement 4: Automatische Analyse
 **User Story:** Als Fabian möchte ich bekannte Schwachstellen in Code, Abhängigkeiten und Images automatisch und
