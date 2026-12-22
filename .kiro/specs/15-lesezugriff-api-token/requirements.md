@@ -209,10 +209,10 @@ Skript nutzen, damit ich es nie kopieren oder anzeigen muss.
    Dokument (Nachtrag `tech.md`, Regel 7).
 2. Das Abfrage-Skript SOLL das Token nie ausgeben, loggen, in Fehlermeldungen oder Dateien schreiben
    und keiner Weiterleitung folgen; `http://` SOLL nur für lokale Adressen zulässig sein (wie
-   `tools/archiv_client.py`). Nachweis: `unittest`.
+   `tools/archiv_client.py`). Nachweis: JUnit bzw. `unittest` (`tools/tests/test_archiv_lesen.py`).
 3. Das Abfrage-Skript SOLL mindestens Suchen (Volltext und hybrid), Metadaten anzeigen und Datei
-   herunterladen anbieten und nur die Python-Standardbibliothek verwenden. Nachweis: `unittest` und
-   manuell [Fabian].
+   herunterladen anbieten und nur die Python-Standardbibliothek verwenden. Nachweis: JUnit bzw.
+   `unittest` (`tools/tests/test_archiv_lesen.py`) und manuell [Fabian].
 4. Die Anleitung SOLL die Ablage im Schlüsselbund so beschreiben, dass der Wert weder in der
    Shell-Historie noch im Chat, im Repository oder in Logs landet. Nachweis: Dokument.
 
