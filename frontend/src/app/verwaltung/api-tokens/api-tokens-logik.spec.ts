@@ -83,6 +83,12 @@ describe('API-Token-Logik', () => {
     expect(spaetestesAblaufdatum('2024-02-29')).toBe('2029-02-28');
   });
 
+  it('begrenzt Lese-Tokens auf ein Kalenderjahr und zeigt den letzten gültigen Tag', () => {
+    expect(ablaufdatumGueltig('2029-02-28', '2028-02-29', 1)).toBe(true);
+    expect(ablaufdatumGueltig('2029-03-01', '2028-02-29', 1)).toBe(false);
+    expect(ablaufdatumText({ scope: 'lesen', gueltigBis: '2026-03-01T23:00:00Z' })).toBe('2026-03-01');
+  });
+
   it('warnt nur bei aktiven, unbefristeten Tokens mit mindestens einem Jahr ohne Nutzung', () => {
     const jetzt = Date.parse('2026-01-01T00:00:00Z');
     expect(langeUngenutzt({ aktiv: true, erstellt: '2024-12-31T23:59:59Z' }, jetzt)).toBe(true);

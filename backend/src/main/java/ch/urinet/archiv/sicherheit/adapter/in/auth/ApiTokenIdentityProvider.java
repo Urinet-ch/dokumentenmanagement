@@ -4,6 +4,8 @@ import ch.urinet.archiv.sicherheit.application.ApiTokenPruefung;
 import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokoll;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.application.WebseitenAbsenderPruefung;
+import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnis;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import io.quarkus.security.AuthenticationFailedException;
@@ -17,6 +19,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
+import java.util.Optional;
+
 /**
  * Prüft das API-Token ({@link ApiTokenPruefung}, blockierend auf einem Worker-Thread) und baut die Identität: Principal
  * {@code token:<id>}, Attribute Mandant und Scope, als einzige Rolle die Scope-Rolle; keine Archiv-Rolle (Req 2.5).
@@ -29,13 +33,16 @@ public class ApiTokenIdentityProvider implements IdentityProvider<ApiTokenAnfrag
     private final ApiTokenPruefung pruefung;
     private final WebseitenAbsenderPruefung absenderPruefung;
     private final SchluesselEreignisProtokoll ereignisse;
+    private final BenutzerVerzeichnis benutzerVerzeichnis;
 
     @Inject
     public ApiTokenIdentityProvider(ApiTokenPruefung pruefung, WebseitenAbsenderPruefung absenderPruefung,
-                                    SchluesselEreignisProtokoll ereignisse) {
+                                    SchluesselEreignisProtokoll ereignisse,
+                                    BenutzerVerzeichnis benutzerVerzeichnis) {
         this.pruefung = pruefung;
         this.absenderPruefung = absenderPruefung;
         this.ereignisse = ereignisse;
+        this.benutzerVerzeichnis = benutzerVerzeichnis;
     }
 
     @Override
@@ -59,13 +66,15 @@ public class ApiTokenIdentityProvider implements IdentityProvider<ApiTokenAnfrag
         });
     }
 
-    private static SecurityIdentity identitaet(ApiClient client) {
+    private SecurityIdentity identitaet(ApiClient client) {
+        String name = client.halter().flatMap(halter -> benutzerVerzeichnis.anzeigename(
+                Optional.of(new MandantCode(client.mandant())), halter)).orElse(client.name());
         QuarkusSecurityIdentity.Builder builder = QuarkusSecurityIdentity.builder()
                 .setPrincipal(new QuarkusPrincipal(ApiToken.principal(client.id())))
                 .addRole(client.scope().rolle())
                 .addAttribute(TokenIdentitaet.MANDANT, client.mandant())
                 .addAttribute(TokenIdentitaet.SCOPE, client.scope())
-                .addAttribute(TokenIdentitaet.NAME, client.name());
+                .addAttribute(TokenIdentitaet.NAME, name);
         client.webseite().ifPresent(webseite -> builder.addAttribute(TokenIdentitaet.WEBSEITE, webseite));
         client.hoechsteStufe().ifPresent(stufe -> builder.addAttribute(TokenIdentitaet.HOECHSTE_STUFE, stufe));
         if (client.scope().webseitenSchluessel()) {

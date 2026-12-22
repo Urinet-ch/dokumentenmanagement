@@ -19,11 +19,13 @@ export interface ApiTokenNeu {
      * Gültig bis einschliesslich dieses Tages
      */
     gueltigBis?: string | null;
+    umfangBestaetigt?: boolean;
 }
 export namespace ApiTokenNeu {
     export const ScopeEnum = {
         Generator: 'generator',
         Import: 'import',
+        Lesen: 'lesen',
     } as const;
     export type ScopeEnum = typeof ScopeEnum[keyof typeof ScopeEnum];
 }

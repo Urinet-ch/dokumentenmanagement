@@ -1,10 +1,14 @@
 package ch.urinet.archiv.sicherheit.adapter.in.kommando;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.io.PrintStream;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,7 +20,8 @@ import java.util.Optional;
 @ApplicationScoped
 public class TokenKommando {
 
-    public static final String AUFRUF = "Aufruf: archiv token erstellen <mandant> <name> <scope: generator|import>";
+    public static final String AUFRUF = "Aufruf: archiv token erstellen <mandant> <name> "
+            + "<scope: generator|import|lesen> [--gueltig-bis JJJJ-MM-TT --halter KENNUNG]";
 
     private final ApiTokenVerwaltung verwaltung;
 
@@ -24,15 +29,29 @@ public class TokenKommando {
         this.verwaltung = verwaltung;
     }
 
-    public record Aufruf(String mandant, String name, String scope) {
+    public record Aufruf(String mandant, String name, String scope, Optional<String> gueltigBis,
+                         Optional<String> halter) {
     }
 
     /** Prüft die Argumente nach {@code token}, ohne die Anwendung zu brauchen; leer bei falschem Aufruf. */
     public static Optional<Aufruf> lesen(List<String> argumente) {
-        if (argumente.size() != 4 || !argumente.getFirst().equals("erstellen")) {
+        if (argumente.size() < 4 || !argumente.getFirst().equals("erstellen")
+                || (argumente.size() - 4) % 2 != 0) {
             return Optional.empty();
         }
-        return Optional.of(new Aufruf(argumente.get(1), argumente.get(2), argumente.get(3)));
+        String datum = null;
+        String halter = null;
+        for (int i = 4; i < argumente.size(); i += 2) {
+            if (argumente.get(i).equals("--gueltig-bis") && datum == null) {
+                datum = argumente.get(i + 1);
+            } else if (argumente.get(i).equals("--halter") && halter == null) {
+                halter = argumente.get(i + 1);
+            } else {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(new Aufruf(argumente.get(1), argumente.get(2), argumente.get(3),
+                Optional.ofNullable(datum), Optional.ofNullable(halter)));
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
@@ -42,8 +61,16 @@ public class TokenKommando {
             return 2;
         }
         try {
-            ApiTokenVerwaltung.Erstellt erstellt = verwaltung.erstellen(aufruf.get().mandant(), aufruf.get().name(),
-                    aufruf.get().scope());
+            Aufruf daten = aufruf.orElseThrow();
+            Optional<LocalDate> datum;
+            try {
+                datum = daten.gueltigBis().map(LocalDate::parse);
+            } catch (DateTimeParseException e) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            ApiTokenVerwaltung.Erstellt erstellt = verwaltung.erstellen(daten.mandant(), daten.name(),
+                    daten.scope(), datum, daten.scope().equals("lesen") ? Optional.of(Benutzerangaben.SYSTEM_KOMMANDO)
+                            : Optional.empty(), daten.halter());
             fehler.printf("API-Token %s für Mandant %s (Scope %s) angelegt; es wird nur jetzt angezeigt.%n",
                     erstellt.client().id(), erstellt.client().mandant(), erstellt.client().scope().code());
             aus.println(erstellt.token().text());

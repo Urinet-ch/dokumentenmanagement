@@ -275,7 +275,7 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import", "webseite-lesen", "webseite-erfassung" ]
+            "enum" : [ "generator", "import", "webseite-lesen", "webseite-erfassung", "lesen" ]
           },
           "aktiv" : {
             "type" : "boolean"
@@ -307,6 +307,9 @@
           },
           "absenderPruefen" : {
             "type" : "boolean"
+          },
+          "halter" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -332,7 +335,7 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import" ]
+            "enum" : [ "generator", "import", "lesen" ]
           },
           "erstellt" : {
             "$ref" : "#/components/schemas/Instant"
@@ -362,7 +365,7 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import" ]
+            "enum" : [ "generator", "import", "lesen" ]
           },
           "gueltigBis" : {
             "description" : "Gültig bis einschliesslich dieses Tages",
@@ -372,6 +375,9 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "umfangBestaetigt" : {
+            "type" : "boolean"
           }
         }
       },

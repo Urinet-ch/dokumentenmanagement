@@ -61,7 +61,8 @@ class ApiTokenPruefungTest {
             new MicrometerUnbekannteSchluesselIdMeldung(registry);
     private final SchluesselEreignisProtokoll ereignisProtokoll =
             new SchluesselEreignisProtokoll(protokollAdapter,
-                    new SchluesselEreignisSchreiber(protokollAdapter), uhr);
+                    new SchluesselEreignisSchreiber(protokollAdapter),
+                    SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), uhr);
     private final ApiTokenPruefung pruefung = new ApiTokenPruefung(register, hasher, uhr,
             new HashSperre(2, Duration.ofMillis(200)), new ApiTokenPruefGrenzen(
             new ApiTokenPruefGrenzen.Einstellung(100, 100, 100), uhr), Duration.ofMinutes(5), SIGNIERER,
@@ -80,7 +81,8 @@ class ApiTokenPruefungTest {
             throw new IllegalStateException("Protokoll nicht verfügbar");
         });
         SchluesselEreignisProtokoll ereignisse = new SchluesselEreignisProtokoll(nichtVerfuegbar,
-                new SchluesselEreignisSchreiber(nichtVerfuegbar), uhr);
+                new SchluesselEreignisSchreiber(nichtVerfuegbar),
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), uhr);
         ApiTokenPruefung pruefungMitFehler = new ApiTokenPruefung(register, hasher, uhr,
                 new HashSperre(2, Duration.ofMillis(200)), new ApiTokenPruefGrenzen(
                 new ApiTokenPruefGrenzen.Einstellung(100, 100, 100), uhr), Duration.ofMinutes(5), SIGNIERER,
@@ -333,6 +335,20 @@ class ApiTokenPruefungTest {
     void generatorTokenIstAmAblaufzeitpunktUngueltig() {
         ApiToken token = register.anlegen(ApiToken.neu(zufall), ApiTokenScope.GENERATOR, Optional.of(START));
 
+        assertThat(pruefung.pruefen(token)).isEmpty();
+    }
+
+    @Test
+    void leseTokenWirdOhnePruefCacheBeiJederAnfrageGeprueft() {
+        ApiToken token = ApiToken.neu(zufall);
+        ApiClient client = new ApiClient(token.id(), "urinet", "Probe", ApiTokenScope.LESEN, true, START,
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(START.plusSeconds(30)), false,
+                Optional.of("person-synthetisch"));
+        register.eintraege.put(token.id(), new ApiClientRegister.Zugang(client, "hash:" + token.geheimnis()));
+        assertThat(pruefung.pruefen(token)).isPresent();
+        assertThat(pruefung.pruefen(token)).isPresent();
+        assertThat(hasher.vergleiche).isEqualTo(2);
+        register.aktivSetzen(token.id(), false);
         assertThat(pruefung.pruefen(token)).isEmpty();
     }
 
@@ -666,7 +682,7 @@ class ApiTokenPruefungTest {
             ApiClient client = zugang.client();
             eintraege.put(id, new Zugang(new ApiClient(client.id(), client.mandant(), client.name(), client.scope(),
                     aktiv, client.erstellt(), client.zuletzt(), client.webseite(), client.hoechsteStufe(),
-                    client.gueltigBis(), client.absenderPruefen()), zugang.hash()));
+                    client.gueltigBis(), client.absenderPruefen(), client.halter()), zugang.hash()));
         }
 
         @Override

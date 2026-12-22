@@ -1,6 +1,12 @@
-Unter «API-Tokens» sehen Sie die Zugänge, mit denen Programme ohne Anmeldung ins Archiv schreiben oder lesen, zum Beispiel Generatoren für Rechnungen oder der Import des Altbestands. Die Seite zeigt je Token Name, Scope, wann es erstellt und zuletzt genutzt wurde, das Ablaufdatum und den Status «Aktiv», «Abgelaufen» oder «Widerrufen». Das Geheimnis eines Tokens zeigt die App nie an.
+Unter «API-Tokens» stehen die Zugänge, mit denen Programme ohne Anmeldung das Archiv nutzen. Die Seite zeigt je Token Name, Scope, Halter, Erstellung, letzte Nutzung, Ablaufdatum und Status «Aktiv», «Abgelaufen» oder «Widerrufen».
 
-Neue Tokens stellen Sie nicht auf dieser Seite aus. Wie ein neues Token entsteht, steht in den Unterlagen für den Betrieb des Archivs.
+## Lese-Token ausstellen
+1. «Lese-Token ausstellen» wählen und einen Namen eingeben.
+2. Ein Ablaufdatum von heute bis höchstens ein Jahr in der Zukunft wählen. Der gewählte Tag gilt einschliesslich.
+3. Den angezeigten Umfang prüfen und ausdrücklich bestätigen. Anschliessend «Lese-Token ausstellen» wählen.
+4. Das Geheimnis sicher aufbewahren. Es wird nur jetzt angezeigt; nach dem Schliessen kann es nicht erneut angezeigt werden.
+
+Der angemeldete Inhaber ist der Halter. Bis zur Freischaltung der Lese-Endpunkte kann das Lese-Token noch keine Dokumente lesen. Ausstellen, Verlängern und Widerrufen werden ohne Geheimnis protokolliert.
 
 ## Webseiten-Schlüssel
 Für eine Webseite gibt es getrennte Schlüssel zum Lesen und zur Erfassung. Die Person, die WordPress verwaltet, trägt sie in den Plugin-Einstellungen ein; angezeigt werden sie dort später nicht mehr. Leere Schlüsselfelder behalten den bisherigen Wert.
@@ -10,8 +16,8 @@ Das Plugin darf erst eingesetzt werden, wenn der Änderungs-Feed zur sofortigen 
 
 ## Ablaufdatum setzen
 1. Öffnen Sie beim Token «Aktionen» und wählen Sie «Ablaufdatum ändern».
-2. Wählen Sie unter «Gültig bis einschliesslich» ein Datum, frühestens heute und höchstens fünf Jahre in der Zukunft.
-3. Wählen Sie «Ablaufdatum speichern». Mit «Ablaufdatum entfernen» gilt das Token wieder ohne Ablauf.
+2. Wählen Sie unter «Gültig bis einschliesslich» ein Datum, frühestens heute und höchstens fünf Jahre in der Zukunft; bei Lese-Tokens höchstens ein Jahr.
+3. Wählen Sie «Ablaufdatum speichern». Bei Generator- und Import-Tokens kann das Ablaufdatum entfernt werden; bei Lese-Tokens ist es Pflicht.
 
 Ein abgelaufenes Token lässt sich nicht verlängern. Widerrufen Sie es und stellen Sie ein neues Token aus.
 

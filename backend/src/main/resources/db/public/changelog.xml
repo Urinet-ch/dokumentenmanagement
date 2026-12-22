@@ -31,4 +31,5 @@
     <include file="changesets/047-mandant-register-haertung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/230-auftrag-alarm.xml" relativeToChangelogFile="true"/>
     <include file="changesets/235-sammelpostfach.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/236-api-token-lesen.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

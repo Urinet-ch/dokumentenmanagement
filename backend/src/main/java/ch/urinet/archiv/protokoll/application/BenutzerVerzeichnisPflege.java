@@ -24,6 +24,10 @@ public class BenutzerVerzeichnisPflege {
         this.verzeichnis = verzeichnis;
     }
 
+    public Optional<String> anzeigename(MandantCode mandant, String benutzer) {
+        return verzeichnis.anzeigename(Optional.of(mandant), benutzer);
+    }
+
     /**
      * Zur Aktion einer Kennung im Mandanten der Anfrage; fügt nur ein, wenn sich etwas geändert hat. Die geteilte
      * Sperre hält einen Austritt oder Widerruf derselben Kennung an, bis die Aktion festgeschrieben ist; nur wer
@@ -40,8 +44,8 @@ public class BenutzerVerzeichnisPflege {
     public void nachfuehren(Benutzerangaben angaben) {
         String benutzer = angaben.benutzer();
         if (angaben.verweigert()) {
-            angaben.neueZeile(verzeichnis.letzter(Optional.empty(), benutzer)).ifPresent(zeile -> einfuegen(benutzer,
-                    zeile));
+            angaben.neueZeile(verzeichnis.letzter(Optional.empty(), benutzer))
+                    .ifPresent(zeile -> einfuegen(benutzer, zeile));
             return;
         }
         verzeichnis.sperren(Optional.empty(), benutzer, BenutzerVerzeichnis.Sperre.AKTION);
@@ -49,13 +53,27 @@ public class BenutzerVerzeichnisPflege {
             return;
         }
         verzeichnis.sperren(Optional.empty(), benutzer, BenutzerVerzeichnis.Sperre.EINFUEGEN);
-        angaben.neueZeile(verzeichnis.letzter(Optional.empty(), benutzer)).ifPresent(zeile -> einfuegen(benutzer,
-                zeile));
+        angaben.neueZeile(verzeichnis.letzter(Optional.empty(), benutzer))
+                .ifPresent(zeile -> einfuegen(benutzer, zeile));
     }
 
     private void einfuegen(String benutzer, Benutzerangaben.NeueZeile zeile) {
         verzeichnis.einfuegen(Optional.empty(), new BenutzerVerzeichnis.Neu(benutzer, zeile.name(), zeile.rolle(),
                 Optional.empty(), false, VerzeichnisEintrag.Anlass.AKTION, Optional.empty()));
+    }
+
+    /**
+     * Erste Zeile eines Lese-Tokens mit dem Namen des Halters. Anlass {@code AKTION} wie jede andere Token-Zeile:
+     * {@code ANLAGE} und {@code UEBERNAHME} stehen für Personen, die der Verwaltungsabgleich als UUID liest.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void tokenAnlegen(MandantCode mandant, String benutzer, String halter, Instant erstellt,
+                             Optional<String> erfasstVon) {
+        verzeichnis.sperren(Optional.of(mandant), benutzer, BenutzerVerzeichnis.Sperre.ABSCHLUSS);
+        String name = anzeigename(mandant, halter).orElse(halter);
+        verzeichnis.einfuegen(Optional.of(mandant), new BenutzerVerzeichnis.Neu(benutzer, Optional.of(name),
+                Optional.of(VerzeichnisEintrag.ROLLE_API_TOKEN), Optional.of(erstellt), false,
+                VerzeichnisEintrag.Anlass.AKTION, erfasstVon));
     }
 
     /**

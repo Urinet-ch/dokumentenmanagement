@@ -255,6 +255,13 @@ public class ExportSchritte {
         aufraeumen();
     }
 
+    /** Setzt nach «der Mandant … ist privat konfiguriert» die vorherige Konfiguration wieder ein. */
+    @After("@infra-privat-konfiguration-testaufraeumen")
+    public void privatKonfigurationAufraeumen() {
+        konfigurationenWiederherstellen();
+        vorherigeKonfigurationen.clear();
+    }
+
     @After("@infra-jahresfreigabe-widerruf-export-testaufraeumen")
     public void widerrufExportAufraeumen() {
         assertAll("Widerrufsexport zurücksetzen",

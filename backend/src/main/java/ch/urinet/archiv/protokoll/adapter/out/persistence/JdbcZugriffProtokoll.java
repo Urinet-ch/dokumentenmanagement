@@ -101,8 +101,9 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         }
         Set<String> nachgefuehrt = new HashSet<>();
         for (ZugriffEintrag eintrag : eintraege) {
-            eintrag.benutzer().filter(nachgefuehrt::add).ifPresent(benutzer -> verzeichnis.nachfuehren(
-                    new Benutzerangaben(benutzer, namen.name(benutzer), VerzeichnisEintrag.istToken(benutzer)
+            eintrag.benutzer().filter(benutzer -> !benutzer.equals(Benutzerangaben.SYSTEM_KOMMANDO))
+                    .filter(nachgefuehrt::add).ifPresent(benutzer -> verzeichnis.nachfuehren(new Benutzerangaben(
+                            benutzer, namen.name(benutzer), VerzeichnisEintrag.istToken(benutzer)
                             ? Optional.of(VerzeichnisEintrag.ROLLE_API_TOKEN) : eintrag.rolle(),
                             eintrag.aktion() == ProtokollAktion.VERWEIGERT)));
         }
@@ -174,6 +175,10 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         }
         if (details.tokenId() != null) {
             knoten.put("tokenId", details.tokenId());
+        }
+        if (details.tokenAusstellung() != null) {
+            knoten.put("halter", details.tokenAusstellung().halter());
+            knoten.put("gueltigBis", details.tokenAusstellung().gueltigBis().toString());
         }
         if (details.steuerMarkierungId() != null) {
             knoten.put("steuerMarkierungId", details.steuerMarkierungId().toString());

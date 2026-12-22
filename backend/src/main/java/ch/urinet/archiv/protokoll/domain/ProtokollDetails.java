@@ -1,5 +1,6 @@
 package ch.urinet.archiv.protokoll.domain;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
@@ -25,7 +26,7 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
                                FristKonflikt fristKonflikt, Kontakte kontakte, Konfiguration konfiguration,
                                String kanal, String tokenId, WissensEntscheid wissensEntscheid,
                                Integer wissensImportSeiten, Verwaltung verwaltung, UUID steuerMarkierungId,
-                               UUID stapelId) {
+                               UUID stapelId, TokenAusstellung tokenAusstellung) {
 
     public static final ProtokollDetails KEINE = new ProtokollDetails(null, null, null);
     private static final Pattern TOKEN_ID = Pattern.compile("^[a-z0-9]{12}$");
@@ -40,7 +41,7 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         if (verwaltung != null && (grund != null || sha256 != null || fehlercode != null || regelAenderung != null
                 || fristKonflikt != null || kontakte != null || konfiguration != null || tokenId != null
                 || wissensEntscheid != null || wissensImportSeiten != null || steuerMarkierungId != null
-                || stapelId != null)) {
+                || stapelId != null || tokenAusstellung != null)) {
             throw new IllegalArgumentException("Verwaltungsdetails dürfen nicht mit anderen Details vermischt werden");
         }
         if (wissensImportSeiten != null && (wissensImportSeiten < 0 || wissensImportSeiten > 200)) {
@@ -64,6 +65,14 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         if (tokenId != null && !TOKEN_ID.matcher(tokenId).matches()) {
             throw new IllegalArgumentException("tokenId ist keine Token-ID");
         }
+    }
+
+    public ProtokollDetails(String grund, String sha256, String fehlercode, RegelAenderung regelAenderung,
+                            FristKonflikt fristKonflikt, Kontakte kontakte, Konfiguration konfiguration,
+                            String kanal, String tokenId, WissensEntscheid wissensEntscheid,
+                            Integer wissensImportSeiten, Verwaltung verwaltung, UUID steuerMarkierungId, UUID stapelId) {
+        this(grund, sha256, fehlercode, regelAenderung, fristKonflikt, kontakte, konfiguration, kanal, tokenId,
+                wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId, stapelId, null);
     }
 
     public ProtokollDetails(String grund, String sha256, String fehlercode, RegelAenderung regelAenderung,
@@ -177,13 +186,14 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         return grund == null && sha256 == null && fehlercode == null && regelAenderung == null
                 && fristKonflikt == null && kontakte == null && konfiguration == null && kanal == null
                 && tokenId == null && wissensEntscheid == null && wissensImportSeiten == null && verwaltung == null
-                && steuerMarkierungId == null && stapelId == null;
+                && steuerMarkierungId == null && stapelId == null && tokenAusstellung == null;
     }
 
     /** Dieselben Details mit dem Kanal {@code kanal}. */
     public ProtokollDetails mitKanal(String kanal) {
         return new ProtokollDetails(grund, sha256, fehlercode, regelAenderung, fristKonflikt, kontakte, konfiguration,
-                kanal, tokenId, wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId, stapelId);
+                kanal, tokenId, wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId, stapelId,
+                tokenAusstellung);
     }
 
     /** Details eines Eintrags zu einem API-Token: dessen ID (kein Geheimnis). */
@@ -194,6 +204,18 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
     /** Details einer fehlgeschlagenen Schlüsselprüfung: Kennung und kontrollierter Ablehnungsgrund. */
     public static ProtokollDetails token(String tokenId, String grund) {
         return new ProtokollDetails(grund, null, null, null, null, null, null, null, tokenId);
+    }
+
+    public static ProtokollDetails token(String tokenId, String halter, Instant gueltigBis) {
+        return new ProtokollDetails(null, null, null, null, null, null, null, null, tokenId, null, null, null,
+                null, null, new TokenAusstellung(halter, gueltigBis));
+    }
+
+    public record TokenAusstellung(String halter, Instant gueltigBis) {
+        public TokenAusstellung {
+            Objects.requireNonNull(halter);
+            Objects.requireNonNull(gueltigBis);
+        }
     }
 
     /**

@@ -233,6 +233,7 @@ components:
           - import
           - webseite-lesen
           - webseite-erfassung
+          - lesen
         aktiv:
           type: boolean
         erstellt:
@@ -261,6 +262,10 @@ components:
           - type: "null"
         absenderPruefen:
           type: boolean
+        halter:
+          type:
+          - string
+          - "null"
     ApiTokenAblauf:
       type: object
       required:
@@ -282,6 +287,7 @@ components:
           enum:
           - generator
           - import
+          - lesen
         erstellt:
           $ref: "#/components/schemas/Instant"
         gueltigBis:
@@ -309,6 +315,7 @@ components:
           enum:
           - generator
           - import
+          - lesen
         gueltigBis:
           description: Gültig bis einschliesslich dieses Tages
           type:
@@ -317,6 +324,8 @@ components:
           anyOf:
           - $ref: "#/components/schemas/LocalDate"
           - type: "null"
+        umfangBestaetigt:
+          type: boolean
     Art:
       type: string
       enum:

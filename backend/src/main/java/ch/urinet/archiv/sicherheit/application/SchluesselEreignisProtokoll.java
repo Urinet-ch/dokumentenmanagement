@@ -2,6 +2,8 @@ package ch.urinet.archiv.sicherheit.application;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
+import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
@@ -29,23 +31,38 @@ public class SchluesselEreignisProtokoll {
 
     private final ZugriffProtokoll protokoll;
     private final SchluesselEreignisSchreiber schreiber;
+    private final BenutzerVerzeichnisPflege benutzerVerzeichnis;
     private final Clock uhr;
     private final Map<Schluesselgrund, Instant> zuletztGemeldet = new ConcurrentHashMap<>();
 
     @Inject
-    public SchluesselEreignisProtokoll(ZugriffProtokoll protokoll, SchluesselEreignisSchreiber schreiber) {
-        this(protokoll, schreiber, Clock.systemUTC());
+    public SchluesselEreignisProtokoll(ZugriffProtokoll protokoll, SchluesselEreignisSchreiber schreiber,
+                                       BenutzerVerzeichnisPflege benutzerVerzeichnis) {
+        this(protokoll, schreiber, benutzerVerzeichnis, Clock.systemUTC());
     }
 
-    SchluesselEreignisProtokoll(ZugriffProtokoll protokoll, SchluesselEreignisSchreiber schreiber, Clock uhr) {
+    SchluesselEreignisProtokoll(ZugriffProtokoll protokoll, SchluesselEreignisSchreiber schreiber,
+                                BenutzerVerzeichnisPflege benutzerVerzeichnis, Clock uhr) {
         this.protokoll = protokoll;
         this.schreiber = schreiber;
+        this.benutzerVerzeichnis = benutzerVerzeichnis;
         this.uhr = uhr;
     }
 
     @Transactional
     public void erfassen(ApiClient client, ProtokollAktion aktion, Optional<String> benutzer) {
-        erfassen(new MandantCode(client.mandant()), client.id(), aktion, benutzer);
+        if (client.halter().isPresent()) {
+            MandantCode mandant = new MandantCode(client.mandant());
+            String halter = benutzerVerzeichnis.anzeigename(mandant, client.halter().orElseThrow())
+                    .orElse(client.halter().orElseThrow());
+            ZugriffEintrag eintrag = new ZugriffEintrag(benutzer,
+                    benutzer.filter(b -> !b.equals(Benutzerangaben.SYSTEM_KOMMANDO)).map(ignored -> "INHABER"), aktion,
+                    Optional.empty(), Optional.empty(), ProtokollDetails.token(client.id(),
+                    halter, client.gueltigBis().orElseThrow()));
+            protokoll.schreiben(mandant, eintrag);
+        } else {
+            erfassen(new MandantCode(client.mandant()), client.id(), aktion, benutzer);
+        }
     }
 
     @Transactional
