@@ -197,7 +197,8 @@ public class HybridSchritte {
     /** Spec 15, Req 3.1: dieselbe Suche mit einem Lese-Token ({@link LeseTokenTestbestand}). */
     @Wenn("das Lese-Token «{word}» hybrid sucht mit:")
     public void leseTokenSucht(String token, DataTable tabelle) {
-        hybridSuchen(given().header("Authorization", "Bearer " + leseTokens.wert(token)), tabelle);
+        hybridSuchen(given().header("Authorization", "Bearer " + leseTokens.wert(token))
+                .header("X-Archiv-Zugangsweg", "tailnet"), tabelle);
     }
 
     private void hybridSuchen(RequestSpecification anmeldung, DataTable tabelle) {

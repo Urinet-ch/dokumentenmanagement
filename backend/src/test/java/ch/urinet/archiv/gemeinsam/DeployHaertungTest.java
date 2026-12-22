@@ -350,7 +350,7 @@ class DeployHaertungTest {
                 .containsEntry("traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.ipstrategy.depth",
                         "0")
                 .containsEntry("traefik.http.routers.archiv-api.middlewares",
-                        "archiv-sts,archiv-drossel,archiv-api-gleichzeitig")
+                        "archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig")
                 .doesNotContainKeys(
                         "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requestheadername",
                         "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requesthost");
