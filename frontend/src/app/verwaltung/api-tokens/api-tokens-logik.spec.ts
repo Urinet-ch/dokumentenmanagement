@@ -2,6 +2,7 @@ import { ApiToken } from '../../gemeinsam/api';
 import {
   ablaufdatumGueltig,
   ablaufdatumText,
+  ausstellungMoeglich,
   heuteInZurich,
   langeUngenutzt,
   scopeText,
@@ -96,5 +97,17 @@ describe('API-Token-Logik', () => {
     expect(langeUngenutzt({ aktiv: true, erstellt: '2024-01-01T00:00:00Z', gueltigBis: '2027-01-01' }, jetzt))
       .toBe(false);
     expect(heuteInZurich()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('verlangt für die Ausstellung Name und Bestätigung, beim Lese-Token zusätzlich ein Datum', () => {
+    const heute = '2026-12-22';
+    expect(ausstellungMoeglich('generator', 'Probe', '', true, heute)).toBe(true);
+    expect(ausstellungMoeglich('generator', 'Probe', '2031-12-22', true, heute)).toBe(true);
+    expect(ausstellungMoeglich('generator', 'Probe', '2031-12-23', true, heute)).toBe(false);
+    expect(ausstellungMoeglich('generator', 'Probe', '', false, heute)).toBe(false);
+    expect(ausstellungMoeglich('generator', ' ', '', true, heute)).toBe(false);
+    expect(ausstellungMoeglich('lesen', 'Probe', '', true, heute)).toBe(false);
+    expect(ausstellungMoeglich('lesen', 'Probe', '2027-12-22', true, heute)).toBe(true);
+    expect(ausstellungMoeglich('lesen', 'Probe', '2027-12-23', true, heute)).toBe(false);
   });
 });

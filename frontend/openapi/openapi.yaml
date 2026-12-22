@@ -317,7 +317,8 @@ components:
           - import
           - lesen
         gueltigBis:
-          description: Gültig bis einschliesslich dieses Tages
+          description: "Gültig bis einschliesslich dieses Tages; `lesen` Pflicht und\
+            \ höchstens ein Jahr, `generator` optional und höchstens fünf Jahre voraus"
           type:
           - string
           - "null"
@@ -326,6 +327,8 @@ components:
           - type: "null"
         umfangBestaetigt:
           type: boolean
+          description: Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen`
+            und `generator`
     Art:
       type: string
       enum:
@@ -5247,7 +5250,8 @@ paths:
         - inhaber
     post:
       summary: API-Token anlegen
-      description: Das Token steht nur in dieser Antwort.
+      description: Das Token steht nur in dieser Antwort. Scopes `lesen` und `generator`
+        verlangen `umfangBestaetigt`.
       tags:
       - API-Tokens
       requestBody:

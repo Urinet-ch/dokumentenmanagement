@@ -77,3 +77,19 @@ export function langeUngenutzt(token: ApiToken, jetzt = Date.now()): boolean {
 export function scopeText(scope: string | undefined): string {
   return scope || '–';
 }
+
+/** Scopes, die die Verwaltungsseite ausstellt; `import` bietet sie nicht an. */
+export type AusstellbarerScope = 'lesen' | 'generator';
+
+/** Höchstdauer in Jahren: Lese-Token ein Jahr (Pflicht), Generator-Token fünf Jahre (freiwillig). */
+export function hoechstdauerJahre(scope: AusstellbarerScope): number {
+  return scope === 'lesen' ? 1 : 5;
+}
+
+/** Ausstellen erst mit Name, bestätigtem Umfang und gültigem Ablauf (beim Generator darf das Datum fehlen). */
+export function ausstellungMoeglich(
+  scope: AusstellbarerScope, name: string, datum: string, bestaetigt: boolean, heute = heuteInZurich(),
+): boolean {
+  return !!name.trim() && bestaetigt
+    && ((scope === 'generator' && datum === '') || ablaufdatumGueltig(datum, heute, hoechstdauerJahre(scope)));
+}

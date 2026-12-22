@@ -90,8 +90,9 @@ Import einem Quelllauf zu. Nur Python-Standardbibliothek (ab 3.10).
 
 ### Einrichten
 
-1. Für Generator-Uploads stellt der Inhaber ein API-Token vom Scope `generator` aus; für den Quellen-Aufruf braucht
-   es ein eigenes Token vom Scope `import` (`POST /api/v1/api-tokens`). Ein Token wird nur einmal angezeigt.
+1. Für Generator-Uploads stellt der Inhaber ein API-Token vom Scope `generator` aus (Verwaltung, Seite «API-Tokens»,
+   nach Bestätigung des Umfangs); für den Quellen-Aufruf braucht es ein eigenes Token vom Scope `import`
+   (`POST /api/v1/api-tokens`). Ein Token wird nur einmal angezeigt.
 2. Das gerade verwendete Token in eine Datei mit Rechten 600 legen, Standard `~/.config/urinet-archiv/token`, ein
    anderer Pfad über `ARCHIV_TOKEN_DATEI`. Das Token selbst nie in den Code oder in eine Umgebungsvariable
    (tech.md Regel 7):

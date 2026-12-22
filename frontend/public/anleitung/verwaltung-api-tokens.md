@@ -1,12 +1,21 @@
 Unter «API-Tokens» stehen die Zugänge, mit denen Programme ohne Anmeldung das Archiv nutzen. Die Seite zeigt je Token Name, Scope, Halter, Erstellung, letzte Nutzung, Ablaufdatum und Status «Aktiv», «Abgelaufen» oder «Widerrufen».
 
 ## Lese-Token ausstellen
-1. «Lese-Token ausstellen» wählen und einen Namen eingeben.
+1. «API-Token ausstellen» wählen, unter «Art des Tokens» «Lese-Token» lassen und einen Namen eingeben.
 2. Ein Ablaufdatum von heute bis höchstens ein Jahr in der Zukunft wählen. Der gewählte Tag gilt einschliesslich.
 3. Den angezeigten Umfang prüfen und ausdrücklich bestätigen. Anschliessend «Lese-Token ausstellen» wählen.
 4. Das Geheimnis sicher aufbewahren. Es wird nur jetzt angezeigt; nach dem Schliessen kann es nicht erneut angezeigt werden.
 
 Der angemeldete Inhaber ist der Halter. Bis zur Freischaltung der Lese-Endpunkte kann das Lese-Token noch keine Dokumente lesen. Ausstellen, Verlängern und Widerrufen werden ohne Geheimnis protokolliert.
+
+## Generator-Token ausstellen
+Ein Generator-Token braucht ein Programm, das fertige Dokumente mit Metadaten ins Archiv einliefert, zum Beispiel ein Rechnungsgenerator.
+1. «API-Token ausstellen» wählen, unter «Art des Tokens» «Generator-Token» wählen und einen Namen eingeben.
+2. Optional ein Ablaufdatum von heute bis höchstens fünf Jahre in der Zukunft wählen. Der gewählte Tag gilt einschliesslich; ohne Datum gilt das Token bis zum Widerruf.
+3. Den Umfang «Dokumente einliefern» prüfen und ausdrücklich bestätigen. Anschliessend «Generator-Token ausstellen» wählen.
+4. Das Geheimnis sicher aufbewahren. Es wird nur jetzt angezeigt; nach dem Schliessen kann es nicht erneut angezeigt werden.
+
+Ein Generator-Token liest keine Dokumente und verwaltet keine Tokens. Ausstellen, Ablaufänderung und Widerruf werden ohne Geheimnis protokolliert. Tokens für den Drive-Import (Scope «import») bietet die Seite nicht an.
 
 ## Webseiten-Schlüssel
 Für eine Webseite gibt es getrennte Schlüssel zum Lesen und zur Erfassung. Die Person, die WordPress verwaltet, trägt sie in den Plugin-Einstellungen ein; angezeigt werden sie dort später nicht mehr. Leere Schlüsselfelder behalten den bisherigen Wert.

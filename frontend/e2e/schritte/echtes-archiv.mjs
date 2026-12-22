@@ -377,7 +377,7 @@ Then('hat die PWA die API-Tokens nicht abgerufen', async function () {
 
 When('ich ein Lese-Token zur Ausstellung vorbereite', async function () {
   this.leseTokenName = `E2E Lesen ${randomUUID()}`;
-  await this.seite.getByRole('button', { name: 'Lese-Token ausstellen', exact: true }).click();
+  await this.seite.getByRole('button', { name: 'API-Token ausstellen', exact: true }).click();
   await this.seite.getByLabel('Name', { exact: true }).fill(this.leseTokenName);
   const ablauf = this.seite.getByLabel('Gültig bis einschliesslich');
   await ablauf.fill(await ablauf.getAttribute('min'));
@@ -395,7 +395,26 @@ When('ich den Umfang des Lese-Tokens bestätige und es ausstelle', async functio
   await this.seite.locator('[data-test=geheimnis]').waitFor();
 });
 
-Then('wird das Lese-Token nur einmal angezeigt und anschliessend widerrufen', async function () {
+When('ich ein Generator-Token zur Ausstellung vorbereite', async function () {
+  this.leseTokenName = `E2E Generator ${randomUUID()}`;
+  await this.seite.getByRole('button', { name: 'API-Token ausstellen', exact: true }).click();
+  await this.seite.getByRole('radio', { name: 'Generator-Token', exact: true }).check();
+  await this.seite.getByLabel('Name', { exact: true }).fill(this.leseTokenName);
+});
+
+Then('ist die Generator-Ausstellung bis zur ausdrücklichen Bestätigung gesperrt', async function () {
+  assert.equal(await this.seite.getByRole('button', { name: 'Generator-Token ausstellen', exact: true }).isDisabled(), true);
+  const umfang = await this.seite.locator('.ausstellung').innerText();
+  assert.ok(umfang.includes('Dokumente einliefern') && umfang.includes('fünf Jahre'));
+});
+
+When('ich den Umfang des Generator-Tokens bestätige und es ohne Ablaufdatum ausstelle', async function () {
+  await this.seite.getByLabel('Umfang «Dokumente einliefern» ausdrücklich bestätigen').check();
+  await this.seite.getByRole('button', { name: 'Generator-Token ausstellen', exact: true }).click();
+  await this.seite.locator('[data-test=geheimnis]').waitFor();
+});
+
+async function einmalAngezeigtUndWiderrufen() {
   const geheimnis = await this.seite.locator('[data-test=geheimnis]').textContent();
   assert.ok(geheimnis?.startsWith('ua_'));
   await this.seite.getByRole('button', { name: 'Geheimnis schliessen' }).click();
@@ -407,4 +426,7 @@ Then('wird das Lese-Token nur einmal angezeigt und anschliessend widerrufen', as
   await this.seite.getByRole('menuitem', { name: 'Token widerrufen', exact: true }).click();
   await zeile.getByRole('button', { name: 'Widerruf bestätigen', exact: true }).click();
   await this.seite.getByRole('status').filter({ hasText: 'Das API-Token wurde widerrufen.' }).waitFor();
-});
+}
+
+Then('wird das Lese-Token nur einmal angezeigt und anschliessend widerrufen', einmalAngezeigtUndWiderrufen);
+Then('wird das Generator-Token nur einmal angezeigt und anschliessend widerrufen', einmalAngezeigtUndWiderrufen);

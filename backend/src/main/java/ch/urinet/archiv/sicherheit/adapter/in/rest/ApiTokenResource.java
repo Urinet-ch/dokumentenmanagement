@@ -40,6 +40,7 @@ import java.util.Optional;
 /**
  * API-Tokens des eigenen Mandanten verwalten (A14, nur {@code inhaber}; Req 2.5, 2.20). Der Mandant kommt nur aus der
  * Anmeldung. Das Token steht einzig in der Antwort auf {@code POST} und wird danach nirgends mehr ausgegeben.
+ * {@code lesen} und {@code generator} verlangen die ausdrückliche Bestätigung des Umfangs (Entscheid Fabian 22.12.2026).
  */
 @Path("/api-tokens")
 @Tag(name = "API-Tokens")
@@ -63,8 +64,11 @@ public class ApiTokenResource {
     public record ApiTokenNeuDto(
             @Schema(required = true, maxLength = 100, description = "Bezeichnung, z. B. «Rechnungsgenerator»") String name,
             @Schema(required = true, enumeration = {"generator", "import", "lesen"}) String scope,
-            @Schema(format = "date", nullable = true, description = "Gültig bis einschliesslich dieses Tages")
-            LocalDate gueltigBis, Boolean umfangBestaetigt) {
+            @Schema(format = "date", nullable = true, description = "Gültig bis einschliesslich dieses Tages; "
+                    + "`lesen` Pflicht und höchstens ein Jahr, `generator` optional und höchstens fünf Jahre voraus")
+            LocalDate gueltigBis,
+            @Schema(description = "Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen` und `generator`")
+            Boolean umfangBestaetigt) {
     }
 
     @Schema(name = "ApiTokenAblauf")
@@ -112,14 +116,21 @@ public class ApiTokenResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @ErfordertAktion(Aktion.A14)
     @RolesAllowed("inhaber")
-    @Operation(summary = "API-Token anlegen", description = "Das Token steht nur in dieser Antwort.")
+    @Operation(summary = "API-Token anlegen", description = "Das Token steht nur in dieser Antwort. Scopes `lesen` und "
+            + "`generator` verlangen `umfangBestaetigt`.")
     @APIResponse(responseCode = "201", description = "Angelegt",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = ApiTokenErstelltDto.class)))
     public Response erstellen(ApiTokenNeuDto neu) {
         MandantCode mandant = mandant();
-        boolean lesen = neu != null && ApiTokenScope.LESEN.code().equals(neu.scope());
-        if (lesen && (!Boolean.TRUE.equals(neu.umfangBestaetigt()) || neu.gueltigBis() == null)) {
+        Optional<ApiTokenScope> scope = Optional.ofNullable(neu).map(ApiTokenNeuDto::scope)
+                .flatMap(ApiTokenScope::ausCode);
+        boolean lesen = scope.filter(ApiTokenScope.LESEN::equals).isPresent();
+        if (scope.filter(s -> s == ApiTokenScope.LESEN || s == ApiTokenScope.GENERATOR).isPresent()
+                && !Boolean.TRUE.equals(neu.umfangBestaetigt())) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        if (lesen && neu.gueltigBis() == null) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         String benutzer = identitaet.getPrincipal().getName();
