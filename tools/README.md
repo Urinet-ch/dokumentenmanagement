@@ -4,6 +4,8 @@
 | --- | --- |
 | `archiv_client.py` | Client für Generator-Uploads und Quellimporte (Spec 01, Req 11.4, 11.5, 11.9; Spec 09, Req 10.7) |
 | `test_archiv_client.py` | Tests zum Client: `python3 -m unittest tools/test_archiv_client.py` |
+| `archiv_lesen.py` | Abfrage-Skript für den Lesezugriff per Lese-Token vom Mac: suchen, zeigen, holen (Spec 15, Req 9); Anleitung unten, «Lesezugriff vom Mac» |
+| `tests/test_archiv_lesen.py` | Tests zum Abfrage-Skript mit lokalem Testserver und Schlüsselbund-Attrappe: `python3 -m unittest tools/tests/test_archiv_lesen.py` |
 | `test_pruefe_speicherbudget.py` | Tests für das Deploy-Speicherbudget: `python3 -m unittest tools/test_pruefe_speicherbudget.py` |
 | `wechsel/vorflug.sh` | Vorflug-Prüfung vor dem Deploy: Secrets/Variablen des Deploy-Workflows vorhanden und gültig, lesend, ohne Werte ([Anleitung](../docs/betrieb/vorflug.md)); Tests: `tools/tests/vorflug-test.sh` |
 | `restore-alarm-test/` | Isolierter Test der Monitoring-Regel für den 35-Tage-Alarm mit synthetischen Zeitreihen |
@@ -187,3 +189,51 @@ Einträge.
 Der lokale Nachlauf zählt 409 `BELEGNUMMER_VERGEBEN` als «schon vorhanden». Das Archiv lehnt diesen Upload jedoch
 vor der Zuordnung zum Quelllauf ab und erhöht dessen Zähler nicht. Darum können die lokalen Zähler des Nachlaufs
 und die Zähler des serverseitigen Quelllaufs voneinander abweichen; die Nummernkonflikte bleiben im Ausgabeordner.
+
+## Lesezugriff vom Mac `archiv_lesen.py`
+Spec 15, Requirement 9: Das Skript fragt das Archiv mit einem Lese-Token ab (nur Python-Standardbibliothek). Es
+liest das Token aus dem macOS-Schlüsselbund, schickt es nur im Header `Authorization` und gibt es nie aus, auch
+nicht in Fehlermeldungen. Weiterleitungen folgt es nicht; `http://` ist nur für localhost erlaubt, sonst gilt
+`https://` mit TLS-Prüfung.
+
+### Token im Schlüsselbund ablegen
+Das Token nie in den Chat, ins Repository, in eine Notiz oder in eine Befehlszeile kopieren.
+1. Token ausstellen (Kommando oder Verwaltung, Spec 15, Requirement 2); das Geheimnis erscheint nur einmal.
+2. Im Terminal den Eintrag anlegen und den Wert **nicht** auf die Befehlszeile schreiben: `-w` steht am Ende ohne
+   Wert, dann fragt `security` verdeckt nach dem Passwort. So landet der Wert weder in der Shell-Historie noch in
+   der Prozessliste.
+   ```sh
+   security add-generic-password -U -s urinet-archiv-lesen -a <mandant> -w
+   ```
+   `<mandant>` ist der Code des Mandanten, für den das Token gilt. Bei der Abfrage «password data for new item»
+   das Geheimnis einfügen und mit der Wiederholung bestätigen.
+3. Die Zwischenablage danach leeren, z. B. mit `pbcopy < /dev/null`.
+4. Prüfen, ohne den Wert anzuzeigen: `security find-generic-password -s urinet-archiv-lesen -a <mandant>`
+   (ohne `-w` zeigt `security` nur die Attribute).
+
+Verlängern oder ersetzen: Schritt 2 wiederholen (`-U` überschreibt den Eintrag). Widerrufen: Token im Archiv
+widerrufen, dann `security delete-generic-password -s urinet-archiv-lesen -a <mandant>`.
+
+Rückfall ohne Schlüsselbund (`tech.md`, Regel 7): Datei mit Rechten 600, ebenfalls ohne Wert in der Befehlszeile,
+z. B. aus der Zwischenablage: `(umask 077 && mkdir -p ~/.config/urinet-archiv && pbpaste >
+~/.config/urinet-archiv/lesen-token)`, danach Zwischenablage leeren. Das Skript bricht ab, wenn die Datei für andere
+lesbar ist. Ein Token als Umgebungsvariable oder Argument nimmt das Skript nicht an.
+
+### Konfiguration und Aufruf
+Adresse und Konto stehen in `~/.config/urinet-archiv/lesen.json` (nie das Token; das Skript lehnt die Datei sonst
+ab). Die Adresse ist der Zugangsweg im Tailnet aus der Betriebsdokumentation; sie gehört nicht ins Repository.
+```json
+{"url": "https://archiv.example", "konto": "<mandant>"}
+```
+Weitere Schlüssel: `dienst` (Standard `urinet-archiv-lesen`), `token_datei` (Rückfall-Datei). Die Optionen `--url`,
+`--konto`, `--dienst`, `--token-datei` und `--konfiguration` haben Vorrang.
+```sh
+python3 tools/archiv_lesen.py suchen "Stromrechnung" --seite 1
+python3 tools/archiv_lesen.py suchen "Versicherung Auto" --hybrid
+python3 tools/archiv_lesen.py suchen --art EINGANGSRECHNUNG --von 2026-01-01 --json
+python3 tools/archiv_lesen.py zeigen <id>
+python3 tools/archiv_lesen.py holen <id> --variante original --ziel ~/Downloads/
+```
+`suchen` kennzeichnet Dokumente im Eingangskorb mit `[ungeprüft]` (KI-Vorschläge noch nicht bestätigt). `holen`
+schreibt die Datei als Stream in eine Datei oder einen Ordner ausserhalb des Repositorys und überschreibt nur mit
+`--ueberschreiben`. Bei HTTP 429 meldet das Skript die Wartezeit aus `Retry-After` und endet mit Code 75.

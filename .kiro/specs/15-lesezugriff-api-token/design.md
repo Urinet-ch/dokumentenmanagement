@@ -193,8 +193,10 @@ die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen und Adressen stehen 
 - Das Abfrage-Skript (`tools/archiv_lesen.py`, nur Standardbibliothek) liest den Wert mit
   `security find-generic-password -s <dienst> -a <mandant> -w` als Unterprozess, hält ihn nur im
   Speicher und gibt ihn nie aus. Rückfall: Datei mit Rechten 600 nach `tech.md`, Regel 7.
-- Befehle: `suchen <begriff> [--hybrid] [filter]`, `zeigen <id>`, `holen <id> [--original]
-  [--ziel <ordner>]`.
+- Befehle: `suchen <begriff> [--hybrid] [filter]`, `zeigen <id>`, `holen <id> [--variante pdfa|original]
+  --ziel <datei oder ordner> [--ueberschreiben]`. Dienstname im Schlüsselbund `urinet-archiv-lesen` (anpassbar),
+  Konto = Mandant; Adresse aus `--url` oder `~/.config/urinet-archiv/lesen.json`. Anleitung: `tools/README.md`,
+  «Lesezugriff vom Mac» (Umsetzung 51.2).
 - Kein Token als Befehlsargument oder Umgebungsvariable, nur `https://` (ausser localhost), keine
   Weiterleitungen, Dateien mit sicherem Namen und ohne Überschreiben.
 
