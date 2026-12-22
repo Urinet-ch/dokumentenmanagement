@@ -24,6 +24,10 @@ public class BenutzerVerzeichnisPflege {
         this.verzeichnis = verzeichnis;
     }
 
+    public Optional<String> anzeigename(MandantCode mandant, String benutzer) {
+        return verzeichnis.anzeigename(Optional.of(mandant), benutzer);
+    }
+
     /**
      * Zur Aktion einer Kennung im Mandanten der Anfrage; fügt nur ein, wenn sich etwas geändert hat. Die geteilte
      * Sperre hält einen Austritt oder Widerruf derselben Kennung an, bis die Aktion festgeschrieben ist; nur wer
@@ -67,7 +71,8 @@ public class BenutzerVerzeichnisPflege {
     public void tokenAnlegen(MandantCode mandant, String benutzer, String halter, Instant erstellt,
                              Optional<String> erfasstVon) {
         verzeichnis.sperren(Optional.of(mandant), benutzer, BenutzerVerzeichnis.Sperre.ABSCHLUSS);
-        verzeichnis.einfuegen(Optional.of(mandant), new BenutzerVerzeichnis.Neu(benutzer, Optional.of(halter),
+        String name = anzeigename(mandant, halter).orElse(halter);
+        verzeichnis.einfuegen(Optional.of(mandant), new BenutzerVerzeichnis.Neu(benutzer, Optional.of(name),
                 Optional.of(VerzeichnisEintrag.ROLLE_API_TOKEN), Optional.of(erstellt), false,
                 VerzeichnisEintrag.Anlass.ANLAGE, erfasstVon));
     }

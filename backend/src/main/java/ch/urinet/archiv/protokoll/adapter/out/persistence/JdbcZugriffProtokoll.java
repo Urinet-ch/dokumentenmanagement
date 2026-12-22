@@ -101,7 +101,8 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         }
         Set<String> nachgefuehrt = new HashSet<>();
         for (ZugriffEintrag eintrag : eintraege) {
-            eintrag.benutzer().filter(nachgefuehrt::add).ifPresent(benutzer -> verzeichnis.nachfuehren(mandant,
+            eintrag.benutzer().filter(benutzer -> !benutzer.equals(Benutzerangaben.SYSTEM_KOMMANDO))
+                    .filter(nachgefuehrt::add).ifPresent(benutzer -> verzeichnis.nachfuehren(mandant,
                     new Benutzerangaben(benutzer, namen.name(benutzer), VerzeichnisEintrag.istToken(benutzer)
                             ? Optional.of(VerzeichnisEintrag.ROLLE_API_TOKEN) : eintrag.rolle(),
                             eintrag.aktion() == ProtokollAktion.VERWEIGERT)));

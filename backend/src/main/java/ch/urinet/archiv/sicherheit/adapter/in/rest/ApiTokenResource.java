@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
@@ -48,11 +49,14 @@ public class ApiTokenResource {
     private final ApiTokenVerwaltung verwaltung;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
+    private final BenutzerVerzeichnisPflege benutzerVerzeichnis;
 
-    public ApiTokenResource(ApiTokenVerwaltung verwaltung, MandantAufloesung aufloesung, SecurityIdentity identitaet) {
+    public ApiTokenResource(ApiTokenVerwaltung verwaltung, MandantAufloesung aufloesung, SecurityIdentity identitaet,
+                            BenutzerVerzeichnisPflege benutzerVerzeichnis) {
         this.verwaltung = verwaltung;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
+        this.benutzerVerzeichnis = benutzerVerzeichnis;
     }
 
     @Schema(name = "ApiTokenNeu")
@@ -76,11 +80,11 @@ public class ApiTokenResource {
             @Schema(nullable = true) String webseite, @Schema(nullable = true) String hoechsteStufe,
             @Schema(nullable = true) Instant gueltigBis, boolean absenderPruefen, @Schema(nullable = true) String halter) {
 
-        static ApiTokenDto aus(ApiClient client) {
+        static ApiTokenDto aus(ApiClient client, String halter) {
             return new ApiTokenDto(client.id(), client.name(), client.scope().code(), client.aktiv(),
                     client.erstellt(), client.zuletzt().orElse(null), client.webseite().orElse(null),
                     client.hoechsteStufe().orElse(null), client.gueltigBis().orElse(null), client.absenderPruefen(),
-                    client.halter().orElse(null));
+                    halter);
         }
     }
 
@@ -96,7 +100,10 @@ public class ApiTokenResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "API-Tokens des Mandanten auflisten (ohne Geheimnis)")
     public List<ApiTokenDto> liste() {
-        return verwaltung.liste(mandant()).stream().map(ApiTokenDto::aus).toList();
+        MandantCode mandant = mandant();
+        return verwaltung.liste(mandant).stream().map(client -> ApiTokenDto.aus(client,
+                client.halter().flatMap(halter -> benutzerVerzeichnis.anzeigename(mandant, halter)).orElse(null)))
+                .toList();
     }
 
     @POST

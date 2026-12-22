@@ -17,6 +17,11 @@ public interface BenutzerVerzeichnis {
     /** Die zuletzt eingefügte Zeile der Kennung. */
     Optional<VerzeichnisEintrag> letzter(Optional<MandantCode> mandant, String benutzer);
 
+    /** Der zuletzt bekannte, für Personen lesbare Name der stabilen Kennung. */
+    default Optional<String> anzeigename(Optional<MandantCode> mandant, String benutzer) {
+        return letzter(mandant, benutzer).flatMap(VerzeichnisEintrag::name);
+    }
+
     /** Fügt eine Zeile ein; {@code zeit} und, wo nicht angegeben, {@code gueltig_von} setzt die Datenbank. */
     void einfuegen(Optional<MandantCode> mandant, Neu neu);
 

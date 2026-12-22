@@ -48,7 +48,8 @@ class ApiTokenVerwaltungTest {
                 return hash.equals("hash:" + geheimnis);
             }
         }, code -> Optional.of("m_" + code.wert()), new HashSperre(1, Duration.ZERO),
-                new BenutzerVerzeichnisPflege(null), Clock.fixed(Instant.parse(jetzt), ZoneOffset.UTC),
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null),
+                Clock.fixed(Instant.parse(jetzt), ZoneOffset.UTC),
                 SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })));
     }
 

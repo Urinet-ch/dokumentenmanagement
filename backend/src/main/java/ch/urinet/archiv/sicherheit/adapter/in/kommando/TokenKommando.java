@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.kommando;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -68,7 +69,7 @@ public class TokenKommando {
                 throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
             }
             ApiTokenVerwaltung.Erstellt erstellt = verwaltung.erstellen(daten.mandant(), daten.name(),
-                    daten.scope(), datum, daten.scope().equals("lesen") ? Optional.of("system:kommando")
+                    daten.scope(), datum, daten.scope().equals("lesen") ? Optional.of(Benutzerangaben.SYSTEM_KOMMANDO)
                             : Optional.empty(), daten.halter());
             fehler.printf("API-Token %s für Mandant %s (Scope %s) angelegt; es wird nur jetzt angezeigt.%n",
                     erstellt.client().id(), erstellt.client().mandant(), erstellt.client().scope().code());

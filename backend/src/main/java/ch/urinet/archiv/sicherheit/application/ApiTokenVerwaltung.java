@@ -143,8 +143,9 @@ public class ApiTokenVerwaltung {
         }
         ApiClient client = register.finden(id).map(ApiClientRegister.Zugang::client)
                 .orElseThrow(() -> new IllegalStateException("API-Token nach dem Widerruf nicht lesbar"));
-        benutzerVerzeichnis.tokenWiderrufen(mandant, ApiToken.principal(id), client.halter().orElse(client.name()), client.erstellt(),
-                erfasstVon);
+        String name = client.halter().flatMap(halter -> benutzerVerzeichnis.anzeigename(mandant, halter))
+                .orElse(client.name());
+        benutzerVerzeichnis.tokenWiderrufen(mandant, ApiToken.principal(id), name, client.erstellt(), erfasstVon);
         ereignisse.erfassen(client, ProtokollAktion.SCHLUESSEL_WIDERRUF, erfasstVon);
         LOG.infof("API-Token widerrufen: id=%s mandant=%s", id, mandant.wert());
     }

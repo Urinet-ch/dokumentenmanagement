@@ -295,7 +295,7 @@ public class ApiTokenSchritte {
         });
         assertThat(abfragen("select name from " + schema(tokenMandant.get(name))
                 + ".benutzer_verzeichnis where benutzer = ? order by id desc limit 1", ApiToken.principal(token.id())))
-                .singleElement().satisfies(z -> assertThat(z.get("name")).isEqualTo(halter));
+                .singleElement().satisfies(z -> assertThat(z.get("name")).isEqualTo(inhaber));
     }
 
     @Dann("die Lese-Token-Liste enthält «{word}» mit Halter «{word}» und ohne Geheimnis")
@@ -304,7 +304,7 @@ public class ApiTokenSchritte {
         List<Map<String, Object>> liste = antwort.jsonPath().getList("");
         assertThat(liste).filteredOn(e -> token.id().equals(e.get("id"))).singleElement()
                 .satisfies(e -> {
-                    assertThat(e).containsEntry("halter", Testanmeldung.sub(inhaber)).containsEntry("scope", "lesen");
+                    assertThat(e).containsEntry("halter", inhaber).containsEntry("scope", "lesen");
                     assertThat(e.get("gueltigBis")).isNotNull();
                 });
         assertThat(antwort.asString()).doesNotContain(token.text(), token.geheimnis());

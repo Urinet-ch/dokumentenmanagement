@@ -399,7 +399,7 @@ Then('wird das Lese-Token nur einmal angezeigt und anschliessend widerrufen', as
   const geheimnis = await this.seite.locator('[data-test=geheimnis]').textContent();
   assert.ok(geheimnis?.startsWith('ua_'));
   await this.seite.getByRole('button', { name: 'Geheimnis schliessen' }).click();
-  assert.equal(await this.seite.locator('[data-test=geheimnis]').count(), 0);
+  await this.seite.locator('[data-test=geheimnis]').waitFor({ state: 'detached' });
   const zeile = this.seite.locator('[data-test=token]').filter({ hasText: this.leseTokenName });
   await zeile.waitFor();
   assert.ok(!(await this.seite.locator('body').innerText()).includes(geheimnis));

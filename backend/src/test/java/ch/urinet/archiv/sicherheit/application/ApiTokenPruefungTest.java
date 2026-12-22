@@ -61,7 +61,8 @@ class ApiTokenPruefungTest {
             new MicrometerUnbekannteSchluesselIdMeldung(registry);
     private final SchluesselEreignisProtokoll ereignisProtokoll =
             new SchluesselEreignisProtokoll(protokollAdapter,
-                    new SchluesselEreignisSchreiber(protokollAdapter), uhr);
+                    new SchluesselEreignisSchreiber(protokollAdapter),
+                    SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), uhr);
     private final ApiTokenPruefung pruefung = new ApiTokenPruefung(register, hasher, uhr,
             new HashSperre(2, Duration.ofMillis(200)), new ApiTokenPruefGrenzen(
             new ApiTokenPruefGrenzen.Einstellung(100, 100, 100), uhr), Duration.ofMinutes(5), SIGNIERER,
@@ -80,7 +81,8 @@ class ApiTokenPruefungTest {
             throw new IllegalStateException("Protokoll nicht verfügbar");
         });
         SchluesselEreignisProtokoll ereignisse = new SchluesselEreignisProtokoll(nichtVerfuegbar,
-                new SchluesselEreignisSchreiber(nichtVerfuegbar), uhr);
+                new SchluesselEreignisSchreiber(nichtVerfuegbar),
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), uhr);
         ApiTokenPruefung pruefungMitFehler = new ApiTokenPruefung(register, hasher, uhr,
                 new HashSperre(2, Duration.ofMillis(200)), new ApiTokenPruefGrenzen(
                 new ApiTokenPruefGrenzen.Einstellung(100, 100, 100), uhr), Duration.ofMinutes(5), SIGNIERER,

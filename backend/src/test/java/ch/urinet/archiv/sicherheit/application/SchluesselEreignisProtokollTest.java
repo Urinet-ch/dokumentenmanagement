@@ -33,7 +33,8 @@ class SchluesselEreignisProtokollTest {
         List<ZugriffEintrag> eintraege = new ArrayList<>();
         InMemoryZugriffProtokoll protokollAdapter = new InMemoryZugriffProtokoll(eintraege::add);
         SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(
-                protokollAdapter, new SchluesselEreignisSchreiber(protokollAdapter), uhr);
+                protokollAdapter, new SchluesselEreignisSchreiber(protokollAdapter),
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), uhr);
 
         protokoll.pruefungFehlgeschlagen(CLIENT, SchluesselEreignisProtokoll.Pruefgrund.GEHEIMNIS_UNGUELTIG);
         protokoll.pruefungFehlgeschlagen(CLIENT, SchluesselEreignisProtokoll.Pruefgrund.GEHEIMNIS_UNGUELTIG);
@@ -65,7 +66,8 @@ class SchluesselEreignisProtokollTest {
             throw new IllegalStateException("Fehlerinhalt darf nicht nach aussen gelangen");
         });
         SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(nichtVerfuegbar,
-                new SchluesselEreignisSchreiber(nichtVerfuegbar), new StellbareUhr());
+                new SchluesselEreignisSchreiber(nichtVerfuegbar),
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), new StellbareUhr());
 
         assertThatCode(() -> protokoll.pruefungFehlgeschlagen(CLIENT,
                 SchluesselEreignisProtokoll.Pruefgrund.GEHEIMNIS_UNGUELTIG)).doesNotThrowAnyException();
@@ -76,16 +78,18 @@ class SchluesselEreignisProtokollTest {
         Instant ablauf = Instant.parse("2027-01-01T00:00:00Z");
         ApiClient client = new ApiClient("abcdefgh1234", "urinet", "Probe", ApiTokenScope.LESEN, true,
                 Instant.parse("2026-12-01T00:00:00Z"), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.of(ablauf), false, Optional.of("person-synthetisch"));
+                Optional.of(ablauf), false, Optional.of("123e4567-e89b-12d3-a456-426614174000"));
         InMemoryZugriffProtokoll adapter = new InMemoryZugriffProtokoll(eintrag -> { });
         SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(
-                adapter, new SchluesselEreignisSchreiber(adapter), new StellbareUhr());
+                adapter, new SchluesselEreignisSchreiber(adapter),
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(
+                        "123e4567-e89b-12d3-a456-426614174000", "Inhaber Beispiel"), new StellbareUhr());
         protokoll.erfassen(client, ProtokollAktion.SCHLUESSEL_ANLEGEN, Optional.of("system:kommando"));
         assertThat(adapter.eintraege()).singleElement().satisfies(e -> {
             assertThat(e.mandant()).contains(new MandantCode("urinet"));
             assertThat(e.eintrag().benutzer()).contains("system:kommando");
             assertThat(e.eintrag().details().tokenId()).isEqualTo(client.id());
-            assertThat(e.eintrag().details().tokenAusstellung().halter()).isEqualTo("person-synthetisch");
+            assertThat(e.eintrag().details().tokenAusstellung().halter()).isEqualTo("Inhaber Beispiel");
             assertThat(e.eintrag().details().tokenAusstellung().gueltigBis()).isEqualTo(ablauf);
         });
     }
