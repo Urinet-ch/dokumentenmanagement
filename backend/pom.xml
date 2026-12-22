@@ -42,7 +42,7 @@
         <wiremock.version>3.13.2</wiremock.version>
         <greenmail.version>2.1.18</greenmail.version>
         <!-- Gleiche Version wie deploy/infomaniak/sftp/pom.xml (ScanEingangVersionTest) -->
-        <sshd.version>2.20.1</sshd.version>
+        <sshd.version>2.21.0</sshd.version>
         <snakeyaml-engine.version>3.2</snakeyaml-engine.version>
     </properties>
 
