@@ -103,7 +103,12 @@ public class LesezugriffSchritte {
     private Response antwort;
     private String letzteAnfrage;
 
-    @After
+    /**
+     * Läuft nach den übrigen Hooks (Cucumber: höhere {@code order} zuerst, Standard 10000): Das Widerrufen der Tokens
+     * schreibt ins Zugriffsprotokoll und braucht darum einen zuvor entfernten Fehler-Trigger
+     * ({@code ZugriffProtokollSchritte}).
+     */
+    @After(order = 5000)
     public void aufraeumen() {
         offeneStreams.forEach(RohClient::close);
         offeneStreams.clear();
