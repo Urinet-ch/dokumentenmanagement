@@ -6,10 +6,17 @@ import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.integration.RohClient;
+import ch.urinet.archiv.sicherheit.application.ApiTokenPruefGrenzen;
+import ch.urinet.archiv.sicherheit.application.LeseTokenGrenzen;
+import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.After;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.restassured.RestAssured;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
@@ -21,6 +28,9 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -43,10 +53,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
- * Schritte zu Spec 15, Aufgaben 50.1–50.3: Ein Lese-Token erreicht nur Suche, Metadaten, Datei und Dokumentarten mit
+ * Schritte zu Spec 15, Aufgaben 50.1–50.5: Ein Lese-Token erreicht nur Suche, Metadaten, Datei und Dokumentarten mit
  * {@code GET}, mit der Sicht der Rolle {@code inhaber} im Mandanten des Tokens, ohne verworfene Dokumente, und erhält
- * Dateien immer als Stream. Dokumente und Dateien sind synthetisch (Datei-Inhalt «PDF/A Name» usw.), tragen einen
- * eigenen Lauf-Tag und werden nach dem Szenario gelöscht; die Tokens räumt {@link LeseTokenTestbestand} auf.
+ * Dateien immer als Stream; jede Suche steht als {@code SUCHEN} im Protokoll, und Anfragen, Suchen und Streams sind je
+ * Token begrenzt. Dokumente und Dateien sind synthetisch (Datei-Inhalt «PDF/A Name» usw.), tragen einen eigenen Lauf-Tag
+ * und werden nach dem Szenario gelöscht; die Tokens räumt {@link LeseTokenTestbestand} auf, offene Streams und eine
+ * geänderte Prüfgrenze setzt {@link #aufraeumen()} zurück.
  */
 public class LesezugriffSchritte {
 
@@ -67,6 +79,24 @@ public class LesezugriffSchritte {
     @Inject
     LeseTokenTestbestand tokens;
 
+    @Inject
+    LeseTokenGrenzen grenzen;
+
+    @Inject
+    ApiTokenPruefGrenzen pruefGrenzen;
+
+    @Inject
+    MeterRegistry registry;
+
+    private final List<RohClient> offeneStreams = new ArrayList<>();
+    private RohClient.Kopf streamKopf;
+    private String streamText;
+    private Response ablehnung;
+    private int ablehnungNr;
+    private int erfolgreich;
+    private ApiTokenPruefGrenzen.Einstellung pruefGrenzenVorher;
+    private final List<Response> abgelehnt = new ArrayList<>();
+
     private final String lauf = "lese" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
     private final Map<String, Long> protokollStand = new HashMap<>();
@@ -75,6 +105,8 @@ public class LesezugriffSchritte {
 
     @After
     public void aufraeumen() {
+        offeneStreams.forEach(RohClient::close);
+        offeneStreams.clear();
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
         try {
@@ -353,6 +385,33 @@ public class LesezugriffSchritte {
         assertThat(falsch).as("Pfadschreibweisen").isEmpty();
     }
 
+    /**
+     * Review #1681: Matrix-Parameter und Schrägstrich am Ende an den Lese-Pfaden. Erwartet ist je Schreibweise ein fester
+     * Status; eine 200 an einem Dokumentpfad gilt nur für das sichtbare Dokument und nennt das verworfene nie, ein 404
+     * kommt mit {@code NICHT_GEFUNDEN} ohne Daten.
+     */
+    @Dann("antwortet das Archiv dem Lese-Token «{word}» an diesen Schreibweisen der Lese-Pfade, mit «{word}» als id und «{word}» als verworfen:")
+    public void schreibweisenLesepfade(String token, String sichtbar, String verworfen, DataTable tabelle) {
+        List<String> falsch = new ArrayList<>();
+        for (Map<String, String> z : tabelle.asMaps()) {
+            String pfad = z.get("pfad").replace("{id}", id(sichtbar).toString())
+                    .replace("{verworfen}", id(verworfen).toString());
+            Response r = given().urlEncodingEnabled(false).header("Authorization", "Bearer " + tokens.wert(token))
+                    .redirects().follow(false).when().get(pfad);
+            int erwartet = Integer.parseInt(z.get("status"));
+            boolean ok = r.statusCode() == erwartet && !r.asString().contains(id(verworfen).toString())
+                    && r.header("Location") == null;
+            if (ok && erwartet == 404) {
+                ok = "NICHT_GEFUNDEN".equals(r.jsonPath().getString("fehlercode"));
+            }
+            if (!ok) {
+                falsch.add(pfad.replace(id(sichtbar).toString(), "{id}").replace(id(verworfen).toString(),
+                        "{verworfen}") + " → " + r.statusCode());
+            }
+        }
+        assertThat(falsch).as("Schreibweisen der Lese-Pfade").isEmpty();
+    }
+
     @Dann("erreicht das Token «{word}» keinen Lese-Endpunkt, mit Dokument «{word}»")
     public void andererScope(String token, String name) {
         for (String pfad : List.of(DOKUMENTE, DOKUMENTE + "/" + id(name), DOKUMENTE + "/" + id(name) + "/datei",
@@ -360,6 +419,300 @@ public class LesezugriffSchritte {
             Response r = mitToken(token).redirects().follow(false).when().get(pfad);
             assertThat(ProblemDetails.pruefen(r, 403)).as(pfad).isEqualTo("NICHT_ERLAUBT");
         }
+    }
+
+    // --- Aufgabe 50.4: Protokoll ---
+
+    @Wenn("das Lese-Token «{word}» die Dokumente von der Adresse «{}» sucht mit «{}»")
+    public void tokenSuchtVonAdresse(String token, String adresse, String anfrage) {
+        letzteAnfrage = anfrage;
+        antwort = suchen(mitToken(token).header("X-Real-Ip", adresse), anfrage);
+    }
+
+    @Wenn("das Lese-Token «{word}» die Metadaten von «{word}» von der Adresse «{}» liest")
+    public void metadatenVonAdresse(String token, String name, String adresse) {
+        antwort = mitToken(token).header("X-Real-Ip", adresse).when().get(DOKUMENTE + "/" + id(name));
+    }
+
+    @Wenn("das Lese-Token «{word}» die Datei von «{word}» von der Adresse «{}» holt")
+    public void dateiVonAdresse(String token, String name, String adresse) {
+        antwort = mitToken(token).header("X-Real-Ip", adresse).redirects().follow(false).when()
+                .get(DOKUMENTE + "/" + id(name) + "/datei");
+    }
+
+    @Dann("hat das Zugriffsprotokoll von «{word}» für das Lese-Token «{word}» {int} Eintrag\\/Einträge «{word}» ohne Dokument")
+    public void protokollOhneDokument(String mandant, String token, int anzahl, String aktion) throws SQLException {
+        assertThat(protokollZaehlen(mandant, "aktion = ? and benutzer = ? and dokument_id is null", aktion,
+                tokens.principal(token))).isEqualTo(anzahl);
+        assertThat(protokollZaehlen(mandant, "aktion = ? and benutzer = ? and dokument_id is not null", aktion,
+                tokens.principal(token))).isZero();
+    }
+
+    /**
+     * Req 6.2, OD-7: der jüngste Eintrag {@code SUCHEN} des Tokens hat genau die Details Modus, Seite und Trefferzahl,
+     * keine Rolle, kein Dokument, die IP der Anfrage, und in keiner Spalte den Suchbegriff oder einen Filterwert.
+     */
+    @Dann("steht zuletzt für das Lese-Token «{word}» im Zugriffsprotokoll von «{word}» «SUCHEN» mit Modus «{word}», Seite {int}, {int} Treffern und der Adresse «{}», ohne Suchbegriff und Filterwerte")
+    public void suchenEintrag(String token, String mandant, String modus, int seite, int treffer, String adresse)
+            throws SQLException {
+        List<String> verboten = new ArrayList<>();
+        for (String paar : letzteAnfrage.split("&")) {
+            String[] teile = paar.split("=", 2);
+            if (teile.length == 2 && !List.of("modus", "seite", "groesse").contains(teile[0])) {
+                verboten.add(teile[1]);
+            }
+        }
+        suchenEintrag(token, mandant, modus, seite, treffer, adresse, verboten);
+    }
+
+    @Dann("steht zuletzt für das Lese-Token «{word}» im Zugriffsprotokoll von «{word}» «SUCHEN» mit Modus «{word}», Seite {int} und {int} Treffern, ohne «{}»")
+    public void suchenEintragOhne(String token, String mandant, String modus, int seite, int treffer, String begriff)
+            throws SQLException {
+        suchenEintrag(token, mandant, modus, seite, treffer, null, List.of(begriff));
+    }
+
+    private void suchenEintrag(String token, String mandant, String modus, int seite, int treffer, String adresse,
+                               List<String> verboten) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select rolle, dokument_id, host(ip) as ip, details::text as details, "
+                        + "z::text as zeile from " + new MandantCode(mandant).schema() + ".zugriff_protokoll z "
+                        + "where aktion = 'SUCHEN' and benutzer = ? order by id desc limit 1")) {
+            abfrage.setString(1, tokens.principal(token));
+            try (ResultSet z = abfrage.executeQuery()) {
+                assertThat(z.next()).as("Eintrag SUCHEN").isTrue();
+                assertThat(z.getString("rolle")).isNull();
+                assertThat(z.getObject("dokument_id")).isNull();
+                if (adresse != null) {
+                    assertThat(z.getString("ip")).isEqualTo(adresse);
+                }
+                Map<String, Object> details = io.restassured.path.json.JsonPath.from(z.getString("details"))
+                        .getMap("");
+                assertThat(details).containsOnlyKeys("modus", "seite", "treffer")
+                        .containsEntry("modus", modus).containsEntry("seite", seite).containsEntry("treffer", treffer);
+                String zeile = z.getString("zeile");
+                assertThat(zeile).doesNotContain(lauf);
+                verboten.forEach(wert -> assertThat(zeile).as("Suchbegriff oder Filterwert").doesNotContain(wert));
+            }
+        }
+    }
+
+    @Dann("hat das Zugriffsprotokoll von «{word}» keinen Eintrag «SUCHEN» eines Benutzers")
+    public void keineBenutzersuche(String mandant) throws SQLException {
+        assertThat(protokollZaehlen(mandant, "aktion = 'SUCHEN' and (benutzer is null or benutzer not like 'token:%')"))
+                .isZero();
+    }
+
+    @Wenn("«{word}» das Zugriffsprotokoll nach dem Lese-Token «{word}» filtert")
+    public void protokollFiltern(String benutzer, String token) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("benutzer", tokens.principal(token))
+                .queryParam("groesse", 100).when().get("/api/v1/protokoll");
+    }
+
+    @Wenn("«{word}» das Zugriffsprotokoll nach dem Lese-Token «{word}» und der Aktion «{word}» filtert")
+    public void protokollFilternMitAktion(String benutzer, String token, String aktion) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("benutzer", tokens.principal(token))
+                .queryParam("aktion", aktion).queryParam("groesse", 100).when().get("/api/v1/protokoll");
+    }
+
+    @Dann("enthält die Protokollseite nur Einträge des Lese-Tokens «{word}» mit den Aktionen «{}»")
+    public void protokollSeite(String token, String aktionen) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        List<Map<String, Object>> eintraege = antwort.jsonPath().getList("eintraege");
+        assertThat(eintraege).isNotEmpty().allSatisfy(e -> {
+            assertThat(e.get("benutzer")).isEqualTo(tokens.principal(token));
+            assertThat(e.get("rolle")).isEqualTo("API_TOKEN");
+        });
+        assertThat(eintraege.stream().map(e -> (String) e.get("aktion")).distinct())
+                .containsExactlyInAnyOrder(aktionen.split(",\\s*"));
+        assertThat(antwort.asString()).doesNotContain(lauf);
+    }
+
+    // --- Aufgabe 50.5: Grenzen ---
+
+    @Wenn("das Lese-Token «{word}» die Dokumente sucht, bis eine Anfrage abgelehnt wird")
+    public void suchenBisAbgelehnt(String token) {
+        bisAbgelehnt(() -> suchen(mitToken(token), "q=Probebeleg"));
+    }
+
+    @Wenn("das Lese-Token «{word}» die Metadaten von «{word}» liest, bis eine Anfrage abgelehnt wird")
+    public void metadatenBisAbgelehnt(String token, String name) {
+        bisAbgelehnt(() -> mitToken(token).when().get(DOKUMENTE + "/" + id(name)));
+    }
+
+    private void bisAbgelehnt(java.util.function.Supplier<Response> anfrage) {
+        ablehnung = null;
+        erfolgreich = 0;
+        for (int i = 1; i <= 120; i++) {
+            Response r = anfrage.get();
+            if (r.statusCode() == 429) {
+                ablehnung = r;
+                ablehnungNr = i;
+                return;
+            }
+            assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+            erfolgreich++;
+        }
+    }
+
+    @Dann("wurde die erste Anfrage des Lese-Tokens zwischen der {int}. und der {int}. abgelehnt")
+    public void ersteAblehnung(int von, int bis) {
+        assertThat(ablehnung).as("keine Ablehnung").isNotNull();
+        assertThat(ablehnungNr).isBetween(von, bis);
+    }
+
+    @Dann("ist die Ablehnung 429 «ZU_VIELE_ANFRAGEN» mit «Retry-After» und dem Grund «{word}», ohne das Token zu nennen")
+    public void ablehnungPruefen(String grund) {
+        assertThat(ProblemDetails.pruefen(ablehnung, 429, "grund")).isEqualTo("ZU_VIELE_ANFRAGEN");
+        assertThat(Integer.parseInt(ablehnung.header("Retry-After"))).isBetween(1, 3600);
+        assertThat(ablehnung.jsonPath().getString("grund")).isEqualTo(grund);
+        String text = ablehnung.asString() + ablehnung.headers();
+        for (String wert : tokens.werte()) {
+            assertThat(text).doesNotContain(wert).doesNotContain(ApiToken.lesen(wert).orElseThrow().id());
+        }
+    }
+
+    @Dann("hat das Zugriffsprotokoll von «{word}» für das Lese-Token «{word}» so viele Einträge «SUCHEN» wie angenommene Suchen")
+    public void suchenNurAngenommene(String mandant, String token) throws SQLException {
+        assertThat(protokollZaehlen(mandant, "aktion = 'SUCHEN' and benutzer = ?", tokens.principal(token)))
+                .isEqualTo(erfolgreich);
+    }
+
+    @Dann("zählt die Kennzahl der Lese-Token-Grenzen für «{word}» mindestens {int}, nur mit dem Grund als Tag")
+    public void kennzahl(String grund, int mindestens) {
+        registry.find("archiv.lese.token.grenze.abgelehnt").meters().forEach(m -> assertThat(m.getId().getTags())
+                .hasSize(1).allMatch(t -> t.getKey().equals("grund")
+                        && List.of("ANFRAGEN", "SUCHE", "LAEUFT").contains(t.getValue())));
+        Counter zaehler = registry.find("archiv.lese.token.grenze.abgelehnt").tag("grund", grund).counter();
+        assertThat(zaehler).isNotNull();
+        assertThat(zaehler.count()).isGreaterThanOrEqualTo(mindestens);
+    }
+
+    @Dann("antwortet das Archiv dem Lese-Token mit Status {int}")
+    public void status(int status) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
+    }
+
+    @Wenn("«{word}» die Dokumente {int} Mal sucht")
+    public void benutzerSucht(String benutzer, int anzahl) {
+        String token = Testanmeldung.token(benutzer);
+        for (int i = 0; i < anzahl; i++) {
+            antwort = suchen(given().auth().oauth2(token), "q=Probebeleg");
+            assertThat(antwort.statusCode()).as("Benutzer bleiben ohne Grenze je Lese-Token").isEqualTo(200);
+        }
+    }
+
+    @Angenommen("«{word}» hat eine Datei von {int} MB")
+    public void grosseDatei(String name, int megabyte) throws SQLException {
+        Ort ort = dokumente.get(name);
+        long laenge = (long) megabyte * 1024 * 1024;
+        InputStream erzeugt = new InputStream() {
+            long gelesen;
+
+            @Override
+            public int read() {
+                return gelesen++ < laenge ? 'x' : -1;
+            }
+
+            @Override
+            public int read(byte[] b, int off, int len) {
+                if (gelesen >= laenge) {
+                    return -1;
+                }
+                int n = (int) Math.min(len, Math.min(laenge - gelesen, 65536));
+                java.util.Arrays.fill(b, off, off + n, (byte) 'x');
+                gelesen += n;
+                return n;
+            }
+        };
+        AbgelegteDatei d = ablage.ablegenEingang(new MandantCode(ort.mandant()), DateiSchluessel.pdfa(JAHR, ort.id()),
+                erzeugt, laenge);
+        ausfuehren("update " + new MandantCode(ort.mandant()).schema() + ".dokument set s3_pdfa = ?, "
+                + "s3_version_pdfa = ?, sha256_pdfa = ? where id = ?", d.schluessel(), d.versionId(), d.sha256(),
+                ort.id());
+    }
+
+    @Wenn("das Lese-Token «{word}» einen Stream für «{word}» öffnet und nur den Anfang liest")
+    public void streamOeffnen(String token, String name) throws IOException {
+        RohClient client = RohClient.get("localhost", RestAssured.port, DOKUMENTE + "/" + id(name) + "/datei",
+                "Authorization: Bearer " + tokens.wert(token), "X-Real-Ip: 192.0.2.77");
+        offeneStreams.add(client);
+        streamKopf = client.kopf();
+        if (streamKopf.status() == 200) {
+            assertThat(client.koerper().readNBytes(1024)).hasSize(1024);
+            streamText = null;
+        } else {
+            streamText = new String(client.koerper().readNBytes((int) streamKopf.laenge()), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Dann("liefert der Stream des Lese-Tokens Status 200")
+    public void streamOk() {
+        assertThat(streamKopf.status()).isEqualTo(200);
+        assertThat(streamKopf.header().get("cache-control")).isEqualTo("private, no-store");
+    }
+
+    @Dann("lehnt der Stream des Lese-Tokens mit 429 «ZU_VIELE_ANFRAGEN», Retry-After 5 und dem Grund «LAEUFT» ab")
+    public void streamAbgelehnt() {
+        assertThat(streamKopf.status()).isEqualTo(429);
+        assertThat(streamKopf.header().get("retry-after")).isEqualTo("5");
+        assertThat(streamText).contains("\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"").contains("\"grund\":\"LAEUFT\"");
+    }
+
+    @Wenn("der Client den ersten offenen Stream des Lese-Tokens schliesst")
+    public void ersterStreamZu() {
+        offeneStreams.getFirst().close();
+    }
+
+    @Dann("belegen die Lese-Tokens nach höchstens {int} Sekunden noch {int} Plätze für Streams")
+    public void plaetze(int sekunden, int anzahl) throws InterruptedException {
+        long bis = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(sekunden);
+        while (grenzen.belegteStreams() != anzahl && System.nanoTime() < bis) {
+            Thread.sleep(50);
+        }
+        assertThat(grenzen.belegteStreams()).isEqualTo(anzahl);
+    }
+
+    @Angenommen("die Schlüsselprüfung lässt je Quelle 10 Fehlversuche in Folge zu und füllt sich kaum nach")
+    public void knappePruefgrenze() {
+        pruefGrenzenVorher = pruefGrenzen.einstellung();
+        pruefGrenzen.einstellen(new ApiTokenPruefGrenzen.Einstellung(0.01, 10, pruefGrenzenVorher.maxQuellen()));
+    }
+
+    @After("@infra-lese-token-pruefgrenze-testaufraeumen")
+    public void pruefgrenzeZuruecksetzen() {
+        if (pruefGrenzenVorher != null) {
+            pruefGrenzen.einstellen(pruefGrenzenVorher);
+            pruefGrenzenVorher = null;
+        }
+    }
+
+    @Wenn("{int} unbekannte Lese-Tokens von der Quelle «{}» die Dokumente suchen")
+    public void unbekannteTokens(int anzahl, String quelle) {
+        abgelehnt.clear();
+        SecureRandom zufall = new SecureRandom();
+        for (int i = 0; i < anzahl; i++) {
+            abgelehnt.add(given().header("Authorization", "Bearer " + ApiToken.neu(zufall).text())
+                    .header("X-Real-Ip", quelle).when().get(DOKUMENTE));
+        }
+    }
+
+    @Dann("werden alle unbekannten Lese-Tokens mit 401 «NICHT_ANGEMELDET» abgelehnt")
+    public void alleUnbekanntenAbgelehnt() {
+        assertThat(abgelehnt).isNotEmpty()
+                .allSatisfy(a -> assertThat(ProblemDetails.pruefen(a, 401)).isEqualTo("NICHT_ANGEMELDET"));
+    }
+
+    @Wenn("ein weiteres unbekanntes Lese-Token von der Quelle «{}» die Dokumente sucht")
+    public void weiteresUnbekanntes(String quelle) {
+        antwort = given().header("Authorization", "Bearer " + ApiToken.neu(new SecureRandom()).text())
+                .header("X-Real-Ip", quelle).when().get(DOKUMENTE);
+    }
+
+    @Dann("wird die Schlüsselprüfung für das Lese-Token mit 429 und dem Grund «SCHLUESSELPRUEFUNG» abgelehnt")
+    public void pruefgrenze429() {
+        assertThat(ProblemDetails.pruefen(antwort, 429, "grund")).isEqualTo("ZU_VIELE_ANFRAGEN");
+        assertThat(antwort.header("Retry-After")).isNotBlank();
+        assertThat(antwort.jsonPath().getString("grund")).isEqualTo("SCHLUESSELPRUEFUNG");
     }
 
     private Response suchen(RequestSpecification spez, String anfrage) {

@@ -134,6 +134,25 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
       | GET     | /public/v1/dokumente                           |
       | GET     | /api/v1/api-tokens                             |
 
+  @req-1.3 @req-4.3
+  Szenario: Matrix-Parameter und Schrägstrich am Ende öffnen an den Lese-Pfaden nichts Zusätzliches
+    Dann antwortet das Archiv dem Lese-Token «mac» an diesen Schreibweisen der Lese-Pfade, mit «L_NORMAL» als id und «L_VERWORFEN» als verworfen:
+      | pfad                                          | status |
+      | /api/v1/dokumente/{id};x=y                    | 200    |
+      | /api/v1/dokumente/{id};x=y/datei              | 200    |
+      | /api/v1/dokumente/{id}/datei;x=y              | 200    |
+      | /api/v1/dokumente;x=y                         | 200    |
+      | /api/v1/dokumentarten;x=y                     | 200    |
+      | /api/v1/dokumente/{verworfen};x=y             | 404    |
+      | /api/v1/dokumente/{verworfen};x=y/datei       | 404    |
+      | /api/v1/dokumente/{verworfen}/datei;x=y       | 404    |
+      | /api/v1/dokumente/                            | 200    |
+      | /api/v1/dokumente/{id}/                       | 200    |
+      | /api/v1/dokumente/{id}/datei/                 | 200    |
+      | /api/v1/dokumentarten/                        | 200    |
+      | /api/v1/dokumente/{verworfen}/                | 404    |
+      | /api/v1/dokumente/{verworfen}/datei/          | 404    |
+
   @req-1.4
   Szenario: Andere Tokens nutzen die Lese-Freischaltung nicht
     Angenommen für «urinet» gibt es zum Vergleich das Token «gen» mit Scope «generator»

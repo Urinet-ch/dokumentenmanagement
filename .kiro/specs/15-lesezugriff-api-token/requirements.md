@@ -48,8 +48,10 @@ Einsicht, aber keine Änderung am Archiv erlaubt.
    an jedem anderen Endpunkt SOLL das Archiv mit HTTP 403 antworten und den Versuch als `VERWEIGERT`
    protokollieren (Spec 01, 10.7). Nachweis: `EndpunktWaechterTest` (Liste der zugelassenen
    Endpunkte) und Cucumber (`@req-1.2`, je ein schreibender Endpunkt aus A1, A6–A10).
-3. Ein Lese-Token SOLL keine HTTP-Methode ausser `GET` und `HEAD` verwenden können, auch nicht an
-   einem zugelassenen Pfad. Nachweis: `EndpunktWaechterTest`.
+3. Ein Lese-Token SOLL keine HTTP-Methode ausser `GET` verwenden können, auch nicht an einem
+   zugelassenen Pfad; auch `HEAD` ergibt HTTP 403 (geändert 22.12.2026 nach Review PR #1681, bisher
+   «ausser `GET` und `HEAD`»: Umgesetzt ist nur `GET`, das ist enger; OD-3 bleibt gewahrt).
+   Nachweis: `EndpunktWaechterTest` und Cucumber (`@req-1.3`).
 4. Ein Lese-Token SOLL nie die Webseiten-Schnittstelle `/public/` und nie die Endpunkte der Scopes
    `generator`, `import`, `webseite-lesen` oder `webseite-erfassung` erreichen; umgekehrt SOLL
    kein anderes Token die Freischaltung für `lesen` nutzen. Nachweis: Cucumber (`@req-1.4`).

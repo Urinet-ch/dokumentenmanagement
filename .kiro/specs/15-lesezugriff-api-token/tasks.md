@@ -30,7 +30,7 @@ Server, Secrets oder VPS.
   - _Anforderungen: 1.5, 2.6, 9.1, 11.1_
   - _Abhängig von: 49.1_
 
-- [ ] 49.3 Scope `lesen`, Datenmodell und Kommando [Backend]
+- [x] 49.3 Scope `lesen`, Datenmodell und Kommando [Backend]
   - `ApiTokenScope.LESEN` mit Rolle `api-token:lesen`; neues Changeset für `public.api_client`
     (Halter, `gueltig_bis` Pflicht für `lesen`).
   - `TokenKommando`: Pflicht-Ablauf, höchstens 1 Jahr, Halter, auch für den Privatmandanten;
@@ -44,7 +44,7 @@ Server, Secrets oder VPS.
 ## Welle 50 — Lesende Endpunkte
 - [x] 50.1 Freischaltung der Lese-Endpunkte [Backend]
   - Suche, Metadaten, Datei und Dokumentarten für `lesen` freischalten; Mehrfach-Scope oder eigene
-    Annotation; nur `GET`/`HEAD`.
+    Annotation; nur `GET` (auch `HEAD` → 403; Req 1.3 geändert 22.12.2026 nach Review PR #1681).
   - `EndpunktWaechterTest` um die vollständige Liste erweitern; alle übrigen Endpunkte 403.
   - _Anforderungen: 1.2–1.4, 3.1–3.4, 10.1, 10.2_
   - _Abhängig von: 49.3_
@@ -56,26 +56,31 @@ Server, Secrets oder VPS.
   - _Anforderungen: 1.5, 3.6, 4.1–4.4, 5.1–5.3, 5.5_
   - _Abhängig von: 50.1_
 
-- [ ] 50.3 Datei als Stream [Backend]
+- [x] 50.3 Datei als Stream [Backend]
   - Immer Stream in Blöcken (Weg des Treuhänders im Privatmandanten), nur `pdfa` und `original`,
     nur `ansicht=download`; Prüfung vor jedem Stream.
   - Stand 22.12.2026: Stream, Varianten, Ansicht und Prüfung vor dem Stream umgesetzt (`lesen.feature`,
-    `@req-3.3`, `@req-3.5`); offen ist die Zahl gleichzeitiger Streams je Token aus Req 7.2, die mit 50.5
-    kommt. Darum noch nicht abgehakt.
+    `@req-3.3`, `@req-3.5`). Die Zahl gleichzeitiger Streams je Token (Req 7.2) kam mit 50.5
+    (`protokoll-grenzen.feature`, `@req-7.2`; `LeseTokenGrenzenTest`); seither in Blöcken von 64 KiB.
   - _Anforderungen: 3.3, 3.5, 7.2_
   - _Abhängig von: 50.2_
 
-- [ ] 50.4 Zugriffsprotokoll für Lese-Tokens [Backend]
+- [x] 50.4 Zugriffsprotokoll für Lese-Tokens [Backend]
   - `ANZEIGEN`, `HERUNTERLADEN`, `VERWEIGERT` mit `token:<id>`; neue Aktion `SUCHEN` ohne Suchbegriff
     mit Trefferzahl; Filter nach Token im Protokoll.
+  - Stand 22.12.2026: `SUCHEN` mit Modus, Seite und Trefferzahl (Changeset `mandant/243`), synchron vor der
+    Antwort, ohne Eintrag 500 statt Treffer; Filter über den bestehenden Parameter `benutzer=token:<id>`
+    (`protokoll-grenzen.feature`, `hybrid.feature`; `SuchenProtokollTest`).
   - _Anforderungen: 6.1–6.4_
   - _Abhängig von: 50.1_
 
-- [ ] 50.5 Grenzen je Lese-Token [Backend]
+- [x] 50.5 Grenzen je Lese-Token [Backend]
   - Grenzen der Lese-Schlüssel der Webseiten-Schnittstelle je Lese-Token übernehmen (Anfragen,
     strengere Suchgrenze, Streams; Startwerte aus Spec 03 design.md «Grenzen») unter eigenen
     Konfigurationsschlüsseln; Fehlversuche je Quelle. Keine eigene Messung (OD-12).
   - Hybride Suche über das Token verbucht Embedding und Reranker mit Zweck `SUCHE`.
+  - Stand 22.12.2026: `archiv.api-token.lesen.*` (design.md «Umsetzung 50.4 und 50.5»), `LeseTokenGrenzen`
+    und `LeseTokenGrenzenFilter`; Fehlversuche je Quelle über die bestehende Prüfgrenze aller API-Tokens.
   - _Anforderungen: 3.1, 7.1–7.4_
   - _Abhängig von: 50.1_
 

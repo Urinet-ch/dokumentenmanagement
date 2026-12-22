@@ -20,4 +20,10 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
 public @interface ErlaubtLesen {
+
+    /**
+     * Zählt für ein Lese-Token zusätzlich in der strengeren Grenze der Suche (Spec 15, Req 7.1; wie die Suche der
+     * Webseiten-Schnittstelle), in beiden Modi; sonst nur in der Grenze der Anfragen ({@link LeseTokenGrenzen}).
+     */
+    boolean suche() default false;
 }
