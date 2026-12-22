@@ -766,6 +766,8 @@ class RealmExportKeycloakTest {
     private static final class PwaBrowser {
         private static final Pattern FORM = Pattern.compile("(?is)<form\\b([^>]*)>(.*?)</form>");
         private static final Pattern ACTION = Pattern.compile("(?i)\\baction\\s*=\\s*['\"]([^'\"]*)['\"]");
+        private static final Pattern INPUT = Pattern.compile("(?i)<input\\b([^>]*)>");
+        private static final Pattern ATTRIBUT = Pattern.compile("(?i)\\b(type|name|value)\\s*=\\s*['\"]([^'\"]*)['\"]");
         private final HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
         private final Map<String, String> cookies = new HashMap<>();
         private final String rueckruf;
@@ -886,7 +888,21 @@ class RealmExportKeycloakTest {
                         throw new IllegalStateException("Anmeldeformular ohne Ziel");
                     }
                     URI ziel = seite.uri().resolve(action.group(1).replace("&amp;", "&"));
-                    String body = werte.entrySet().stream().map(e -> enc(e.getKey()) + "=" + enc(e.getValue()))
+                    // Versteckte Felder wie ein Browser mitsenden (Keycloak 26.8.4 verlangt session_code im Consent).
+                    Map<String, String> felder = new java.util.LinkedHashMap<>();
+                    Matcher input = INPUT.matcher(form.group(2));
+                    while (input.find()) {
+                        Map<String, String> attribute = new HashMap<>();
+                        Matcher attribut = ATTRIBUT.matcher(input.group(1));
+                        while (attribut.find()) {
+                            attribute.put(attribut.group(1).toLowerCase(java.util.Locale.ROOT), attribut.group(2));
+                        }
+                        if ("hidden".equalsIgnoreCase(attribute.get("type")) && attribute.containsKey("name")) {
+                            felder.put(attribute.get("name"), attribute.getOrDefault("value", "").replace("&amp;", "&"));
+                        }
+                    }
+                    felder.putAll(werte);
+                    String body = felder.entrySet().stream().map(e -> enc(e.getKey()) + "=" + enc(e.getValue()))
                             .collect(java.util.stream.Collectors.joining("&"));
                     return senden(HttpRequest.newBuilder(ziel)
                                     .header("Content-Type", "application/x-www-form-urlencoded")
