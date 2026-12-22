@@ -72,7 +72,7 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
     /** Alle Einträge per Batch in der laufenden Transaktion (Req 10.8); scheitert einer, wirft er für alle. */
     @Override
     public void schreiben(List<ZugriffEintrag> eintraege) {
-        schreiben(aufloesung.schema(), Optional.empty(), eintraege);
+        schreiben(aufloesung.schema(), eintraege);
     }
 
     @Override
@@ -80,7 +80,7 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         String schema = mandanten.aktivesSchema(mandant)
                 .filter(mandant.schema()::equals)
                 .orElseThrow(() -> new IllegalStateException("Zugriffsprotokoll ohne aktives Mandantenschema"));
-        schreiben(schema, Optional.of(mandant), List.of(eintrag));
+        schreiben(schema, List.of(eintrag));
     }
 
     @Override
@@ -89,7 +89,7 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         fehlerMelder.nichtProtokolliert(fehlerId, benutzerId, dokumentId, aktion, ursache);
     }
 
-    private void schreiben(String schema, Optional<MandantCode> mandant, List<ZugriffEintrag> eintraege) {
+    private void schreiben(String schema, List<ZugriffEintrag> eintraege) {
         if (!QuarkusTransaction.isActive()) {
             throw new IllegalStateException("Zugriffsprotokoll nur in einer Transaktion");
         }
@@ -102,8 +102,8 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         Set<String> nachgefuehrt = new HashSet<>();
         for (ZugriffEintrag eintrag : eintraege) {
             eintrag.benutzer().filter(benutzer -> !benutzer.equals(Benutzerangaben.SYSTEM_KOMMANDO))
-                    .filter(nachgefuehrt::add).ifPresent(benutzer -> verzeichnis.nachfuehren(mandant,
-                    new Benutzerangaben(benutzer, namen.name(benutzer), VerzeichnisEintrag.istToken(benutzer)
+                    .filter(nachgefuehrt::add).ifPresent(benutzer -> verzeichnis.nachfuehren(new Benutzerangaben(
+                            benutzer, namen.name(benutzer), VerzeichnisEintrag.istToken(benutzer)
                             ? Optional.of(VerzeichnisEintrag.ROLLE_API_TOKEN) : eintrag.rolle(),
                             eintrag.aktion() == ProtokollAktion.VERWEIGERT)));
         }
