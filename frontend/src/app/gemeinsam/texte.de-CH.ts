@@ -2683,6 +2683,7 @@ export const TEXTE = {
       SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
       SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
       WIEDERHERSTELLUNG: 'Manifest-Wiederherstellung protokolliert',
+      SUCHEN: 'Gesucht (Lese-Token)',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',

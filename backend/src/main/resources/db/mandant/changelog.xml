@@ -123,4 +123,5 @@
     <include file="changesets/240-ki-probelauf-annahme.xml" relativeToChangelogFile="true"/>
     <include file="changesets/241-ki-probelauf-annahme-schutz.xml" relativeToChangelogFile="true"/>
     <include file="changesets/242-manifest-wiederherstellung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/243-protokoll-suchen.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

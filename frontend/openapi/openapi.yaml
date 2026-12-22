@@ -3448,6 +3448,7 @@ components:
       - SCHLUESSEL_ROTATION
       - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
       - WIEDERHERSTELLUNG
+      - SUCHEN
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)

@@ -40,6 +40,7 @@ import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.LeseToken;
+import ch.urinet.archiv.sicherheit.application.LeseTokenGrenzen;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
@@ -73,6 +74,8 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
+import jakarta.transaction.Status;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
@@ -128,6 +131,8 @@ public class DokumentResource {
     private final SteuerMarkierungen steuerMarkierungen;
     private final ZugriffProtokoll protokoll;
     private final HttpServerRequest anfrage;
+    private final LeseTokenGrenzen leseGrenzen;
+    private final TransactionSynchronizationRegistry transaktionen;
 
     public DokumentResource(DokumentLesen lesen, DokumentDatei datei, DokumentAendern aendern,
                             DokumentBestaetigen bestaetigen, DokumentVerwerfen verwerfen,
@@ -137,7 +142,8 @@ public class DokumentResource {
                             KlassifikationVerwaltung klassifikationVerwaltung, WissenLesen wissenLesen,
                             KonfigurationLesen konfiguration, SteuerMarkierungen steuerMarkierungen,
                             ZugriffProtokoll protokoll,
-                            HttpServerRequest anfrage) {
+                            HttpServerRequest anfrage, LeseTokenGrenzen leseGrenzen,
+                            TransactionSynchronizationRegistry transaktionen) {
         this.lesen = lesen;
         this.datei = datei;
         this.aendern = aendern;
@@ -155,6 +161,8 @@ public class DokumentResource {
         this.steuerMarkierungen = steuerMarkierungen;
         this.protokoll = protokoll;
         this.anfrage = anfrage;
+        this.leseGrenzen = leseGrenzen;
+        this.transaktionen = transaktionen;
     }
 
     @Schema(name = "Warnung", description = "Hinweis, der die Bestätigung nicht verhindert (Req 8.10)")
@@ -616,7 +624,8 @@ public class DokumentResource {
                                   enumeration = {"download", "vorschau"}, defaultValue = "download")) String ansicht,
                           @QueryParam("nr") @Parameter(description = "Nummer der Datei (nur original und "
                                   + "arbeitsfassung)", schema = @Schema(type = SchemaType.INTEGER, format = "int32",
-                                  minimum = "1", maximum = "9999")) String nr) {
+                                  minimum = "1", maximum = "9999")) String nr,
+                          @Context HttpServerRequest http) {
         MandantCode mandant = aufloesung.pruefen();
         DateiRolle rolle = rolle(variante);
         int nummer = nummer(rolle, nr);
@@ -628,7 +637,10 @@ public class DokumentResource {
         }
         // Lese-Token immer als Stream (Spec 15, OD-5, Req 3.5): Token, Ablauf, Widerruf und Sicht sind in dieser
         // Anfrage geprüft; eine vorsignierte Adresse bliebe nach einem Widerruf gültig.
-        if (leseToken || akteur.rolle() == Rolle.TREUHAENDER
+        if (leseToken) {
+            return leseTokenStream(akteur, mandant, id, rolle, nummer, darstellung, http);
+        }
+        if (akteur.rolle() == Rolle.TREUHAENDER
                 && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT) {
             DokumentDatei.DateiDownload download = datei.streamen(akteur, mandant, id, rolle, nummer, darstellung);
             DateiStrom strom = download.strom();
@@ -652,6 +664,42 @@ public class DokumentResource {
                 ? Response.ok(new DownloadAdresseDto(url.url().toString(), url.gueltigBis()))
                 : Response.status(Response.Status.FOUND).location(url.url());
         return antwort.header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+    }
+
+    /**
+     * Datei an ein Lese-Token (Spec 15, Req 3.5, 7.2): erst ein Stream-Platz des Tokens (sonst 429 {@code LAEUFT} vor
+     * dem Öffnen; der Protokolleintrag dieser Anfrage wird mit der Transaktion zurückgerollt), dann Sichtprüfung und
+     * Datei, gesendet in Blöcken von 64 KiB ({@code StreamLauf}, ADR-010). Platz und Speicherverbindung werden nach dem
+     * Senden, beim Abbruch des Clients oder nach Leerlauf bzw. Zeitlimit frei.
+     */
+    private Response leseTokenStream(Benutzer akteur, MandantCode mandant, UUID id, DateiRolle rolle, int nummer,
+                                     Ansicht darstellung, HttpServerRequest http) {
+        LeseTokenGrenzen.Gestartet<DokumentDatei.DateiDownload> stream = leseGrenzen.streamen(
+                identitaet.getPrincipal().getName(),
+                () -> datei.streamen(akteur, mandant, id, rolle, nummer, darstellung),
+                DokumentDatei.DateiDownload::strom, () -> {
+                    if (!http.response().ended()) {
+                        http.response().close();
+                    }
+                });
+        try {
+            // Scheitert danach der Commit mit dem Protokolleintrag (500), beginnt senden() nie: dann sofort freigeben
+            if (transaktionen.getTransactionStatus() == Status.STATUS_ACTIVE) {
+                transaktionen.registerInterposedSynchronization(LeseTokenGrenzen.freigabeOhneCommit(stream.lauf()));
+            }
+            StreamingOutput ausgabe = stream.lauf()::senden;
+            return Response.ok(ausgabe, Ansicht.anzeigbarerTyp(stream.geoeffnet().schluessel())
+                            .orElse(MediaType.APPLICATION_OCTET_STREAM))
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                    .header(HttpHeaders.CONTENT_LENGTH, stream.lauf().laenge())
+                    .header("Content-Disposition", "attachment; filename=\""
+                            + Ansicht.dateiname(stream.geoeffnet().schluessel()) + "\"")
+                    .build();
+        } catch (RuntimeException e) {
+            // ohne senden() gäbe erst der Leerlauf Platz und Speicherverbindung frei
+            stream.lauf().abbrechen();
+            throw e;
+        }
     }
 
     @Schema(name = "DownloadAdresse", description = "Vorsignierte URL für genau eine Versions-ID (Req 14.6)")

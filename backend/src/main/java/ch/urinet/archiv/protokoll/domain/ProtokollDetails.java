@@ -26,7 +26,7 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
                                FristKonflikt fristKonflikt, Kontakte kontakte, Konfiguration konfiguration,
                                String kanal, String tokenId, WissensEntscheid wissensEntscheid,
                                Integer wissensImportSeiten, Verwaltung verwaltung, UUID steuerMarkierungId,
-                               UUID stapelId, TokenAusstellung tokenAusstellung) {
+                               UUID stapelId, TokenAusstellung tokenAusstellung, Suche suche) {
 
     public static final ProtokollDetails KEINE = new ProtokollDetails(null, null, null);
     private static final Pattern TOKEN_ID = Pattern.compile("^[a-z0-9]{12}$");
@@ -41,7 +41,7 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         if (verwaltung != null && (grund != null || sha256 != null || fehlercode != null || regelAenderung != null
                 || fristKonflikt != null || kontakte != null || konfiguration != null || tokenId != null
                 || wissensEntscheid != null || wissensImportSeiten != null || steuerMarkierungId != null
-                || stapelId != null || tokenAusstellung != null)) {
+                || stapelId != null || tokenAusstellung != null || suche != null)) {
             throw new IllegalArgumentException("Verwaltungsdetails dürfen nicht mit anderen Details vermischt werden");
         }
         if (wissensImportSeiten != null && (wissensImportSeiten < 0 || wissensImportSeiten > 200)) {
@@ -65,6 +65,15 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         if (tokenId != null && !TOKEN_ID.matcher(tokenId).matches()) {
             throw new IllegalArgumentException("tokenId ist keine Token-ID");
         }
+    }
+
+    public ProtokollDetails(String grund, String sha256, String fehlercode, RegelAenderung regelAenderung,
+                            FristKonflikt fristKonflikt, Kontakte kontakte, Konfiguration konfiguration,
+                            String kanal, String tokenId, WissensEntscheid wissensEntscheid,
+                            Integer wissensImportSeiten, Verwaltung verwaltung, UUID steuerMarkierungId, UUID stapelId,
+                            TokenAusstellung tokenAusstellung) {
+        this(grund, sha256, fehlercode, regelAenderung, fristKonflikt, kontakte, konfiguration, kanal, tokenId,
+                wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId, stapelId, tokenAusstellung, null);
     }
 
     public ProtokollDetails(String grund, String sha256, String fehlercode, RegelAenderung regelAenderung,
@@ -186,14 +195,38 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         return grund == null && sha256 == null && fehlercode == null && regelAenderung == null
                 && fristKonflikt == null && kontakte == null && konfiguration == null && kanal == null
                 && tokenId == null && wissensEntscheid == null && wissensImportSeiten == null && verwaltung == null
-                && steuerMarkierungId == null && stapelId == null && tokenAusstellung == null;
+                && steuerMarkierungId == null && stapelId == null && tokenAusstellung == null && suche == null;
     }
 
     /** Dieselben Details mit dem Kanal {@code kanal}. */
     public ProtokollDetails mitKanal(String kanal) {
         return new ProtokollDetails(grund, sha256, fehlercode, regelAenderung, fristKonflikt, kontakte, konfiguration,
                 kanal, tokenId, wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId, stapelId,
-                tokenAusstellung);
+                tokenAusstellung, suche);
+    }
+
+    /** Details eines Eintrags {@code SUCHEN} (Spec 15, Req 6.2): nur Modus, Seite und Trefferzahl. */
+    public static ProtokollDetails suche(Suche suche) {
+        return new ProtokollDetails(null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, Objects.requireNonNull(suche));
+    }
+
+    /**
+     * Suche über ein Lese-Token (Spec 15, Req 6.2, OD-7): Modus ({@value #VOLLTEXT} oder {@value #HYBRID}), Seite (ab 0)
+     * und Zahl der gelieferten Treffer. Bewusst ohne Suchbegriff und ohne Filterwerte: Der Record hat dafür keine Felder.
+     */
+    public record Suche(String modus, int seite, int treffer) {
+        public static final String VOLLTEXT = "volltext";
+        public static final String HYBRID = "hybrid";
+
+        public Suche {
+            if (!VOLLTEXT.equals(modus) && !HYBRID.equals(modus)) {
+                throw new IllegalArgumentException("modus ist volltext oder hybrid");
+            }
+            if (seite < 0 || treffer < 0) {
+                throw new IllegalArgumentException("Seite und Treffer sind nicht negativ");
+            }
+        }
     }
 
     /** Details eines Eintrags zu einem API-Token: dessen ID (kein Geheimnis). */

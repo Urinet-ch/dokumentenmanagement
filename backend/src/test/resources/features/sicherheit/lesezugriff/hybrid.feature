@@ -1,6 +1,6 @@
 # language: de
 @spec-15
-Funktionalität: Hybride Suche per Lese-Token (Aufgabe 50.1)
+Funktionalität: Hybride Suche per Lese-Token (Aufgaben 50.1 und 50.4)
   Ein Lese-Token sucht auch im Modus «hybrid» (OD-4), mit der Sicht der Rolle «inhaber» im Mandanten des Tokens.
   Embedding-Modell und Reranker sind WireMocks wie in der Hybridsuche (Spec 02); jeder Aufruf steht wie bei Benutzern
   mit Zweck SUCHE in «ki_verbrauch». Alle Daten sind synthetisch.
@@ -10,8 +10,8 @@ Funktionalität: Hybride Suche per Lese-Token (Aufgabe 50.1)
     Und die Hybridsuche ist bereit
     Und für «urinet» gibt es das Lese-Token «mac»
 
-  @req-3.1 @req-4.2 @req-10.1
-  Szenario: Das Lese-Token findet hybrid dieselben Dokumente wie der Inhaber und verbucht den Verbrauch
+  @req-3.1 @req-4.2 @req-10.1 @req-6.2
+  Szenario: Das Lese-Token findet hybrid dieselben Dokumente wie der Inhaber, verbucht den Verbrauch und protokolliert die Suche
     Angenommen im Mandanten «urinet» liegen diese Hybrid-Dokumente:
       | name       | art          | text                   | abschnitte | vertraulichkeit | person             |
       | H_POLICE   | VERSICHERUNG | Police UVG Prämie 2026 | 0.1@1-1    | NORMAL          |                    |
@@ -25,3 +25,4 @@ Funktionalität: Hybride Suche per Lese-Token (Aufgabe 50.1)
       | H_PERSONAL | 1/1-1      |
     Und hält «ki_verbrauch» im Mandanten «urinet» je eine Zeile «SUCHE» für das Embedding-Modell und den Reranker fest
     Und hält «ki_verbrauch» im Mandanten «vhf-gsk» keine neue Zeile fest
+    Und steht zuletzt für das Lese-Token «mac» im Zugriffsprotokoll von «urinet» «SUCHEN» mit Modus «hybrid», Seite 0 und 2 Treffern, ohne «Unfallversicherung»
