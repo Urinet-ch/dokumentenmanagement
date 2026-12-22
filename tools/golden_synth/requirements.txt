@@ -13,7 +13,7 @@ pillow==13.0.0
 pillow_heif==1.9.0
 pluggy==1.7.0
 Pygments==2.21.0
-pypdfium2==5.15.1
+pypdfium2==5.15.2
 pytest==9.2.0
 python-stdnum==2.2
 qrbill==1.2.0
