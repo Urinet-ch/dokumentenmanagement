@@ -354,7 +354,10 @@ export async function anfrageWeiterleiten(route, benutzer, { tokenTauschen = tru
       rollen: [rolle],
       mandant,
     } = benutzer;
-    const passkey = url.pathname === '/api/v1/api-tokens' && route.request().method() === 'POST';
+    // Ausstellen und jede Ablaufänderung verlangen die Passkey-Stufe (Spec 01, 2.5; Entscheide 22./23.12.2026)
+    const methode = route.request().method();
+    const passkey = (url.pathname === '/api/v1/api-tokens' && methode === 'POST')
+      || (/^\/api\/v1\/api-tokens\/[^/]+\/gueltig-bis$/.test(url.pathname) && ['PUT', 'DELETE'].includes(methode));
     headers.authorization = `Bearer ${await echtesToken(rolle, mandant, passkey)}`;
   }
   await route.continue({ url: `${backend().api}${url.pathname}${url.search}`, headers });
