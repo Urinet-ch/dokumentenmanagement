@@ -37,6 +37,18 @@ class Handler(BaseHTTPRequestHandler):
                 status = 403
             elif self.command != "GET":
                 status = 405
+            elif server.bucket is not None and self.path == "/api/v1/dokumentarten" and nummer > 1:
+                with server.sperre:
+                    bucket = server.bucket
+                    bucket["zeit"] += 1
+                    bucket["marken"] = min(bucket["spitze"], bucket["marken"]
+                                           + (bucket["zeit"] - bucket["letzte"]) * 0.5)
+                    bucket["letzte"] = bucket["zeit"]
+                    if bucket["marken"] >= 1:
+                        bucket["marken"] -= 1
+                        status = 200
+                    else:
+                        status = 429
             elif server.grenze and nummer > server.grenze:
                 status = 429
             else:
@@ -44,6 +56,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         if status == 302:
             self.send_header("Location", "/weiterleitung")
+        if status == 429:
+            self.send_header("Retry-After", "3")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -78,6 +92,7 @@ class LeseTokenProbeTest(unittest.TestCase):
             server.anfragen = []
             server.routen = {}
             server.grenze = None
+            server.bucket = None
         self.intern = self.pfad / "intern.json"
         self.extern = self.pfad / "extern.json"
         for datei, server in zip((self.intern, self.extern), self.server):
@@ -163,16 +178,29 @@ class LeseTokenProbeTest(unittest.TestCase):
                 self.server[index].routen.clear()
 
     def test_grenzprobe_begrenzt_und_optional(self):
-        self.server[0].grenze = 9 + 3
-        code, aus, _ = self.lauf("--spitze", "4")
+        self.server[0].bucket = {"spitze": 8, "marken": 8, "zeit": 0, "letzte": 0}
+        code, aus, _ = self.lauf("--spitze", "8")
         self.assertEqual(0, code)
         self.assertIn("OK: Anfragegrenze", aus)
-        self.assertEqual(9 + 4 + lese_token_probe.UEBER_SPITZE, len(self.server[0].anfragen))
+        self.assertIn("Retry-After: 3", aus)
+        self.assertRegex(aus, r"angenommen bis HTTP 429: \d+")
+        anzahl = len(self.server[0].anfragen) - 9
+        self.assertGreater(anzahl, 8 + 3)
+        self.assertLessEqual(anzahl, 5 * 8)
+
+    def test_grenzprobe_zaehlt_bis_zum_ersten_429(self):
+        self.server[0].bucket = {"spitze": 8, "marken": 8, "zeit": 0, "letzte": 0}
+        with mock.patch.object(lese_token_probe, "MAX_PARALLEL", 1):
+            code, aus, _ = self.lauf("--spitze", "8")
+        self.assertEqual(0, code)
+        self.assertIn("angenommen bis HTTP 429: 15; Retry-After: 3", aus)
+        self.assertEqual(9 + 16, len(self.server[0].anfragen))
 
     def test_grenzprobe_ohne_429_und_bei_vorherigem_fehler(self):
         code, aus, _ = self.lauf("--spitze", "2")
         self.assertEqual(1, code)
         self.assertIn("kein HTTP 429", aus)
+        self.assertEqual(9 + 5 * 2, len(self.server[0].anfragen))
         self.server[0].anfragen.clear()
         self.server[0].routen[("GET", "/api/v1/wissensseiten")] = 200
         code, aus, _ = self.lauf("--spitze", "2")
@@ -181,9 +209,10 @@ class LeseTokenProbeTest(unittest.TestCase):
         self.assertEqual(9, len(self.server[0].anfragen))
 
     def test_grenzprobe_mit_429_und_zusaetzlichem_fehler(self):
-        original = lese_token_probe._status
+        original = lese_token_probe._antwort
         zaehler = 0
         sperre = threading.Lock()
+        schranke = threading.Barrier(2)
 
         def status(*args):
             nonlocal zaehler
@@ -192,12 +221,54 @@ class LeseTokenProbeTest(unittest.TestCase):
                 nummer = zaehler
             if nummer <= 11:
                 return original(*args)
-            return 500 if nummer == 12 else 429
+            if nummer <= 13:
+                schranke.wait(timeout=5)
+            return (500, None) if nummer == 12 else (429, "3")
 
-        with mock.patch.object(lese_token_probe, "_status", side_effect=status):
+        with mock.patch.object(lese_token_probe, "_antwort", side_effect=status):
             code, aus, _ = self.lauf("--spitze", "2")
         self.assertEqual(1, code)
-        self.assertIn("FEHLER: Anfragegrenze (unerwartete Antwort)", aus)
+        self.assertIn("FEHLER: Anfragegrenze (unerwartete Antwort;", aus)
+
+    def test_grenzprobe_stoppt_nach_429_und_prueft_laufende_anfragen(self):
+        schranke = threading.Barrier(8)
+        freigabe = threading.Event()
+        sperre = threading.Lock()
+        zaehler = 0
+        echtes_wait = lese_token_probe.concurrent.futures.wait
+
+        def antwort(*args):
+            nonlocal zaehler
+            with sperre:
+                zaehler += 1
+                nummer = zaehler
+            schranke.wait(timeout=5)
+            if nummer == 1:
+                return 429, "3"
+            if not freigabe.wait(timeout=5):
+                raise AssertionError("Laufende Anfragen nicht freigegeben")
+            return (500, None) if nummer == 2 else (200, None)
+
+        def warten(*args, **kwargs):
+            ergebnis = echtes_wait(*args, **kwargs)
+            freigabe.set()
+            return ergebnis
+
+        aus = io.StringIO()
+        with mock.patch.object(lese_token_probe, "_antwort", side_effect=antwort), \
+             mock.patch.object(lese_token_probe.concurrent.futures, "wait", side_effect=warten), \
+             contextlib.redirect_stdout(aus):
+            self.assertFalse(lese_token_probe._grenzprobe("synthetisch", None, 100))
+        self.assertEqual(8, zaehler)
+        self.assertIn("unerwartete Antwort", aus.getvalue())
+        self.assertIn("angenommen bis HTTP 429: 0; Retry-After: 3", aus.getvalue())
+
+    def test_retry_after_ohne_unerwartete_inhalte(self):
+        self.assertEqual("nicht vorhanden", lese_token_probe._retry_after(None))
+        self.assertEqual("17", lese_token_probe._retry_after(" 17 "))
+        self.assertEqual("Wed, 21 Oct 2015 07:28:00 +0000",
+                         lese_token_probe._retry_after("Wed, 21 Oct 2015 07:28:00 GMT"))
+        self.assertEqual("ungültig", lese_token_probe._retry_after(TOKEN))
 
     def test_weiterleitung_wird_nicht_verfolgt(self):
         self.server[0].routen[("GET", "/api/v1/dokumentarten")] = 302
