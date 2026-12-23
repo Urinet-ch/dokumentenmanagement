@@ -21,3 +21,14 @@ unverändert und verwendet `archiv-api-oeffentlich`.
 Die Einrichtung und Prüfung erfolgen in der Server-Konfiguration. Bis sie abgeschlossen ist,
 bleibt der Zugriff mit Lese-Token fail-closed. Die Abnahme prüft den API-Zugriff über beide
 Zugangswege mit synthetischen Testdaten.
+
+### Anforderungen an den Tailnet-Router
+- Eigener Entrypoint, der ausschliesslich an die Tailnet-Schnittstelle gebunden ist. Eine reine
+  Host-Regel auf dem öffentlichen Entrypoint genügt nicht.
+- Nur dieser Router verwendet `archiv-api-tailnet`; alle übrigen Router behalten
+  `archiv-api-oeffentlich`.
+- Abnahme zusätzlich mit Negativprobe: Anfrage über den öffentlichen Zugangsweg mit dem Host des
+  Tailnet-Routers ergibt für ein Lese-Token 401.
+- Vertrauensgrenze: Das Merkmal schützt den Weg über Traefik. Dienste in den internen Netzen
+  erreichen die API direkt; für sie gilt weiterhin, dass ein gültiges Lese-Token nötig ist.
+
