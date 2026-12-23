@@ -32,6 +32,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -252,6 +254,46 @@ public class LesezugriffSchritte {
         RequestSpecification spez = mitToken(token).redirects().follow(false);
         parameter(spez, anfrage);
         antwort = spez.when().get(DOKUMENTE + "/" + id(name) + "/datei");
+    }
+
+    /** Wie das Werkzeug tools/archiv_lesen.py: Lese-Token, Zugangsweg tailnet und ein ausdrückliches Accept. */
+    @Wenn("das Lese-Token «{word}» mit Accept «{}» die Datei von «{word}» mit «{}» holt")
+    public void dateiMitAccept(String token, String accept, String name, String anfrage) {
+        RequestSpecification spez = mitToken(token).redirects().follow(false).accept(accept);
+        parameter(spez, anfrage);
+        antwort = spez.when().get(DOKUMENTE + "/" + id(name) + "/datei");
+    }
+
+    /**
+     * Vertrag mit tools/archiv_lesen.py: Accept, Parameter und User-Agent von «holen» stammen aus dem Quelltext des
+     * Werkzeugs, damit eine Änderung dort ohne passendes Backend hier rot wird.
+     */
+    @Wenn("das Lese-Token «{word}» die Datei von «{word}» wie das Werkzeug archiv_lesen.py holt")
+    public void dateiWieWerkzeug(String token, String name) throws IOException {
+        String quelle = Files.readString(werkzeug(), StandardCharsets.UTF_8);
+        Matcher holen = Pattern.compile("/datei\", token,\\s*\\[\\(\"variante\", variante\\), "
+                + "\\(\"ansicht\", \"(\\w+)\"\\)\\], accept=\"([^\"]+)\"\\)").matcher(quelle);
+        Matcher agent = Pattern.compile("\"User-Agent\": \"([^\"]+)\"").matcher(quelle);
+        assertThat(holen.find()).as("Aufruf von /datei in tools/archiv_lesen.py").isTrue();
+        assertThat(agent.find()).as("User-Agent in tools/archiv_lesen.py").isTrue();
+        antwort = mitToken(token).redirects().follow(false).accept(holen.group(2))
+                .header("User-Agent", agent.group(1))
+                .queryParam("variante", "pdfa").queryParam("ansicht", holen.group(1))
+                .when().get(DOKUMENTE + "/" + id(name) + "/datei");
+    }
+
+    private static Path werkzeug() {
+        for (Path kandidat : List.of(Path.of("..", "tools", "archiv_lesen.py"), Path.of("tools", "archiv_lesen.py"))) {
+            if (Files.isRegularFile(kandidat)) {
+                return kandidat;
+            }
+        }
+        throw new IllegalStateException("tools/archiv_lesen.py nicht gefunden");
+    }
+
+    @Dann("hat die Datei-Antwort den Typ «{}»")
+    public void typ(String typ) {
+        assertThat(antwort.contentType()).startsWith(typ);
     }
 
     @Wenn("das Lese-Token «{word}» die Datei von «{word}» als JSON verlangt")

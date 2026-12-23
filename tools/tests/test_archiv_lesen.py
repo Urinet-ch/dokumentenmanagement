@@ -215,17 +215,46 @@ class ArchivLesenTest(unittest.TestCase):
     def test_suchen_volltext_mit_seite(self):
         _Handler.routen["/api/v1/dokumente"] = _json({"treffer": [
             {"id": ID, "datum": "2026-11-30", "art": "EINGANGSRECHNUNG", "titel": "Strom\x1b[31m", "status":
-             "EINGANGSKORB"}], "gesamt": 41, "seite": 2, "groesse": 20})
+             "EINGANGSKORB"}], "gesamt": 41, "seite": 1, "groesse": 20})
         code, aus, _ = self.lauf("suchen", "Strom", "--seite", "2", "--art", "EINGANGSRECHNUNG")
         self.assertEqual(0, code)
         self.assertIn("41 Treffer, Seite 2", aus)
+        self.assertNotIn("keine Treffer auf dieser Seite", aus)
         self.assertIn("Strom [ungeprüft]", aus)
         self.assertNotIn("\x1b", aus)
         pfad = _Handler.anfragen[0]["pfad"]
         self.assertIn("q=Strom", pfad)
-        self.assertIn("seite=2", pfad)
+        self.assertIn("seite=1", pfad)
         self.assertIn("art=EINGANGSRECHNUNG", pfad)
         self.assertNotIn("modus", pfad)
+
+    def test_suchen_seite_eins_ist_die_erste_seite(self):
+        # Befund: «--seite 1» ging als seite=1 (zweite Seite der API) und zeigte «1 Treffer, Seite 1» ohne Zeile.
+        _Handler.routen["/api/v1/dokumente"] = _json({"treffer": [{"id": ID, "titel": "Rechnung"}], "gesamt": 1,
+                                                     "seite": 0, "groesse": 20})
+        code, aus, _ = self.lauf("suchen", "Rechnung", "--seite", "1")
+        self.assertEqual(0, code)
+        self.assertIn("seite=0", _Handler.anfragen[0]["pfad"])
+        self.assertIn("1 Treffer, Seite 1", aus)
+        self.assertIn(ID, aus)
+        code, aus, _ = self.lauf("suchen", "Rechnung")
+        self.assertNotIn("seite=", _Handler.anfragen[1]["pfad"])
+        self.assertIn("1 Treffer, Seite 1", aus)
+
+    def test_suchen_leere_seite_mit_hinweis(self):
+        _Handler.routen["/api/v1/dokumente"] = _json({"treffer": [], "gesamt": 1, "seite": 1, "groesse": 20})
+        code, aus, _ = self.lauf("suchen", "Rechnung", "--seite", "2")
+        self.assertEqual(0, code)
+        self.assertIn("1 Treffer, Seite 2", aus)
+        self.assertIn("keine Treffer auf dieser Seite", aus)
+        _Handler.routen["/api/v1/dokumente"] = _json({"treffer": [], "gesamt": 0, "seite": 0, "groesse": 20})
+        code, aus, _ = self.lauf("suchen", "nichts")
+        self.assertNotIn("keine Treffer auf dieser Seite", aus)
+
+    def test_suchen_seite_unter_eins_abgelehnt(self):
+        for wert in ("0", "-1", "x"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                archiv_lesen.parser().parse_args(["suchen", "x", "--seite", wert])
 
     def test_ausgabe_ohne_zeilenumbruch_und_richtungszeichen(self):
         _Handler.routen["/api/v1/dokumente"] = _json({"treffer": [

@@ -2,7 +2,7 @@
 """Abfrage-Skript für den Lesezugriff per API-Token (Spec 15, Requirement 9, Aufgabe 51.2).
 
 Befehle:
-    python3 tools/archiv_lesen.py suchen "<begriff>" [--hybrid] [--seite N] [--groesse N] [Filter] [--json]
+    python3 tools/archiv_lesen.py suchen "<begriff>" [--hybrid] [--seite N ab 1] [--groesse N] [Filter] [--json]
     python3 tools/archiv_lesen.py zeigen <id>
     python3 tools/archiv_lesen.py holen <id> [--variante pdfa|original] --ziel <datei oder ordner> [--ueberschreiben]
 
@@ -256,7 +256,9 @@ def suchen(adresse: str, token: _Geheimnis, argumente) -> dict:
             raise LeseFehler("Die hybride Suche liefert höchstens 30 Treffer ohne Blättern; --seite und --groesse "
                              "sind dort nicht erlaubt.")
         parameter.append(("modus", "hybrid"))
-    for name, wert in (("seite", argumente.seite), ("groesse", argumente.groesse), ("art", argumente.art),
+    # Die Kommandozeile zählt Seiten ab 1, die API ab 0.
+    seite = argumente.seite - 1 if argumente.seite is not None else None
+    for name, wert in (("seite", seite), ("groesse", argumente.groesse), ("art", argumente.art),
                        ("status", argumente.status), ("datumVon", argumente.von), ("datumBis", argumente.bis),
                        ("geschaeftsjahr", argumente.geschaeftsjahr)):
         if wert is not None:
@@ -266,9 +268,14 @@ def suchen(adresse: str, token: _Geheimnis, argumente) -> dict:
 
 def treffer_text(ergebnis: dict) -> str:
     treffer = ergebnis.get("treffer") or []
-    zeilen = [f"{ergebnis.get('gesamt', len(treffer))} Treffer"
-              + (" (hybrid)" if ergebnis.get("modus") == "hybrid" else f", Seite {ergebnis.get('seite', 0)}")
+    gesamt = ergebnis.get("gesamt", len(treffer))
+    seite = ergebnis.get("seite", 0)
+    seite = seite + 1 if isinstance(seite, int) else 1
+    zeilen = [f"{gesamt} Treffer"
+              + (" (hybrid)" if ergebnis.get("modus") == "hybrid" else f", Seite {seite}")
               + (", nur Volltext (Rückfall)" if ergebnis.get("degradiert") else "")]
+    if not treffer and isinstance(gesamt, int) and gesamt > 0:
+        zeilen.append("  keine Treffer auf dieser Seite")
     for t in treffer:
         status = t.get("status") or ""
         marke = " [ungeprüft]" if status == "EINGANGSKORB" else ""
@@ -368,6 +375,16 @@ def konfiguration_lesen(pfad: Path) -> dict:
     return daten
 
 
+def _seite(wert: str) -> int:
+    try:
+        seite = int(wert)
+    except ValueError:
+        seite = 0
+    if seite < 1:
+        raise argparse.ArgumentTypeError("die Seite zählt ab 1")
+    return seite
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="archiv_lesen.py", description="Lesezugriff auf das Archiv per Lese-Token.")
     p.add_argument("--url", help="Basis-Adresse des Archivs (https://…)")
@@ -379,7 +396,7 @@ def parser() -> argparse.ArgumentParser:
     s = befehle.add_parser("suchen", help="Volltext- oder hybride Suche")
     s.add_argument("begriff", nargs="?")
     s.add_argument("--hybrid", action="store_true", help="hybride Suche (Embedding und Reranker)")
-    s.add_argument("--seite", type=int)
+    s.add_argument("--seite", type=_seite, help="Seite ab 1 (Standard 1)")
     s.add_argument("--groesse", type=int)
     s.add_argument("--art")
     s.add_argument("--status")

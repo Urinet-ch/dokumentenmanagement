@@ -593,6 +593,10 @@ public class DokumentResource {
 
     @GET
     @Path("/{id}/datei")
+    // Die Klasse liefert nur JSON; ohne diese Liste wies die Inhaltsaushandlung «Accept: application/octet-stream»
+    // (tools/archiv_lesen.py) oder den Typ der Datei mit 406 ab. JSON zuerst: */* und die PWA bleiben unverändert.
+    @Produces({MediaType.APPLICATION_JSON, MediaType.APPLICATION_OCTET_STREAM, "application/pdf", "image/jpeg",
+            "image/png", "image/tiff"})
     @ErfordertAktion(Aktion.A2)
     @ErlaubtLesen
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
@@ -609,7 +613,9 @@ public class DokumentResource {
                     + "sonst attachment). "
                     + "Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec 15) "
                     + "erhält immer den geschützten Stream, nie eine vorsignierte Adresse, und nur variante pdfa oder "
-                    + "original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG.")
+                    + "original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream trägt den "
+                    + "Typ der Datei (PDF, Bild, sonst application/octet-stream); «Accept: application/octet-stream», "
+                    + "der Typ der Datei oder */* sind dafür gleichwertig.")
     @APIResponse(responseCode = "200", description = "Geschützter Stream oder URL als JSON",
             content = {@Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = DownloadAdresseDto.class)),
