@@ -37,6 +37,8 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String ADMIN_PASSWORT = "admin-nur-test";
     static final String VERWALTUNG_TESTWERT = "verwaltung-nur-testwert";
     static final String PWA_TEST_URL = "https://pwa.example.invalid";
+    static final String PASSWORTLISTE_ZIEL =
+            "/opt/keycloak/data/password-blacklists/haeufige-passwoerter.txt";
     static String basisUrl;
     static String mailpitUrl;
     static OidcTestIdp oidcTestIdp;
@@ -72,9 +74,7 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
                 .withEnv("ARCHIV_PASSKEY_RP_ID", "localhost")
                 .withCopyFileToContainer(MountableFile.forHostPath(exportTemporaer.toAbsolutePath()),
                         "/opt/keycloak/data/import/realm-export.json")
-                .withCopyFileToContainer(MountableFile.forHostPath(
-                                Path.of("../deploy/infomaniak/keycloak/haeufige-passwoerter.txt").toAbsolutePath()),
-                        "/opt/keycloak/data/password-blacklists/haeufige-passwoerter.txt")
+                .withCopyFileToContainer(passwortliste(), PASSWORTLISTE_ZIEL)
                 .withCopyFileToContainer(MountableFile.forHostPath(
                                 Path.of("../deploy/infomaniak/keycloak/themes/urinet-archiv").toAbsolutePath()),
                         "/opt/keycloak/themes/urinet-archiv")
@@ -114,6 +114,11 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
         }
     }
 
+    static MountableFile passwortliste() {
+        return MountableFile.forHostPath(
+                Path.of("../deploy/infomaniak/keycloak/haeufige-passwoerter.txt").toAbsolutePath());
+    }
+
     /** Dasselbe Image wie die Dev Services, eine Quelle: {@code quarkus.keycloak.devservices.image-name}. */
     static String image() {
         try {
@@ -147,6 +152,7 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
                      .withEnv("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", Boolean.toString(dynamisch))
                      .withCopyFileToContainer(MountableFile.forHostPath(export.toAbsolutePath()),
                              "/opt/keycloak/data/import/realm-export.json")
+                     .withCopyFileToContainer(passwortliste(), PASSWORTLISTE_ZIEL)
                      .withCommand("start-dev", "--import-realm")
                      .withExposedPorts(8080)
                      .waitingFor(Wait.forHttp("/realms/urinet-archiv/.well-known/openid-configuration")
