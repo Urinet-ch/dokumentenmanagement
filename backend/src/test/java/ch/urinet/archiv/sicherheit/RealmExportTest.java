@@ -15,8 +15,9 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.reflect.AnnotatedElement;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -49,7 +50,17 @@ class RealmExportTest {
         assertThat(eintraege).hasSize(10_000).doesNotHaveDuplicates().contains("123456789012");
         assertThat(eintraege).allMatch(eintrag -> eintrag.matches("[a-z0-9]{12,40}"));
         assertThat(Files.readString(Path.of("../deploy/infomaniak/keycloak/Dockerfile")))
-                .contains("infomaniak/keycloak/haeufige-passwoerter.txt /opt/keycloak/data/password-blacklists/haeufige-passwoerter.txt");
+                .contains("infomaniak/keycloak/haeufige-passwoerter.txt /opt/keycloak/data/password-blacklists/haeufige-passwoerter.txt",
+                        "infomaniak/keycloak/passwortliste-lizenz.txt /opt/keycloak/data/archiv-lizenzen/passwortliste-lizenz.txt");
+    }
+
+    @Test
+    void passwortlistenVorlageBewahrtBestehendeRegeln() throws IOException, InterruptedException {
+        Process lauf = new ProcessBuilder("bash",
+                "../deploy/infomaniak/keycloak/test/sr-b2-05-passwortliste-vorlage-test.sh")
+                .redirectErrorStream(true).start();
+        String ausgabe = new String(lauf.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(lauf.waitFor()).as(ausgabe).isZero();
     }
 
     /** Mapper, die den Claim {@code acr} selbst setzen (jeder Typ, an Clients und Client-Scopes); nur Keycloak setzt ihn. */
