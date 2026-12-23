@@ -208,33 +208,28 @@ public class ApiTokenSchritte {
         antwort = posten(gesendet(wert), pfad);
     }
 
+    /** Wie die Verwaltungsseite: mit ausdrücklicher Bestätigung des Umfangs (Pflicht für lesen und generator). */
     @Wenn("«{word}» ein Token «{word}» mit Scope «{word}» anlegt")
     public void perRestAnlegen(String benutzer, String name, String scope) {
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
-                .body(Map.of("name", "Probe " + name, "scope", scope)).when().post(VERWALTUNG);
-        if (antwort.statusCode() == 201) {
-            merken(name, antwort.path("token"));
-            tokenMandant.put(name, benutzer.substring(benutzer.indexOf('-') + 1));
-        }
+        tokenPerRest(benutzer, name, scope, "ohne", "true");
     }
 
     @Wenn("«{word}» ein Token «{word}» mit Scope «{word}» und Ablaufdatum «{word}» anlegt")
     public void perRestAnlegenMitAblauf(String benutzer, String name, String scope, String ablauf) {
-        LocalDate datum = datum(ablauf);
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
-                .body(Map.of("name", "Probe " + name, "scope", scope, "gueltigBis", datum.toString()))
-                .when().post(VERWALTUNG);
-        if (antwort.statusCode() == 201) {
-            merken(name, antwort.path("token"));
-            tokenMandant.put(name, benutzer.substring(benutzer.indexOf('-') + 1));
-        }
+        tokenPerRest(benutzer, name, scope, ablauf, "true");
     }
 
     @Wenn("«{word}» das Lese-Token «{word}» mit Ablauf «{word}» und Bestätigung {word} anlegt")
     public void leseTokenPerRest(String benutzer, String name, String ablauf, String bestaetigt) {
+        tokenPerRest(benutzer, name, "lesen", ablauf, bestaetigt);
+    }
+
+    /** {@code bestaetigt}: {@code true}, {@code false} oder {@code fehlt}; {@code ablauf}: Stichwort oder {@code ohne}. */
+    @Wenn("«{word}» das Token «{word}» mit Scope «{word}», Ablauf «{word}» und Bestätigung {word} anlegt")
+    public void tokenPerRest(String benutzer, String name, String scope, String ablauf, String bestaetigt) {
         Map<String, Object> daten = new HashMap<>();
         daten.put("name", "Probe " + name);
-        daten.put("scope", "lesen");
+        daten.put("scope", scope);
         if (!bestaetigt.equals("fehlt")) {
             daten.put("umfangBestaetigt", Boolean.parseBoolean(bestaetigt));
         }
@@ -247,6 +242,12 @@ public class ApiTokenSchritte {
             merken(name, antwort.path("token"));
             tokenMandant.put(name, benutzer.substring(benutzer.indexOf('-') + 1));
         }
+    }
+
+    @Dann("in «{word}» ist kein Token «{word}» angelegt")
+    public void tokenNichtAngelegt(String mandant, String name) throws SQLException {
+        assertThat(abfragen("select id from public.api_client where mandant = ? and name = ?",
+                mandant, "Probe " + name)).isEmpty();
     }
 
     @Dann("in «{word}» ist kein Lese-Token «{word}» angelegt")
@@ -609,6 +610,8 @@ public class ApiTokenSchritte {
             case "morgen" -> heute.plusDays(1);
             case "in-einem-jahr" -> heute.plusYears(1);
             case "zu-spaet" -> heute.plusYears(1).plusDays(1);
+            case "in-fuenf-jahren" -> heute.plusYears(5);
+            case "fuenf-jahre-und-ein-tag" -> heute.plusYears(5).plusDays(1);
             case "in-sechs-jahren" -> heute.plusYears(6);
             default -> throw new IllegalArgumentException("Unbekanntes Ablaufdatum im Testszenario");
         };

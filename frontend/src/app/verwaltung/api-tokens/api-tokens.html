@@ -11,28 +11,42 @@
   </div>
 } @else if (ausstellungOffen()) {
   <div class="karte ausstellung">
-    <h2>{{ texte.leseTokenAusstellen }}</h2>
+    <h2>{{ neuerScope() === 'lesen' ? texte.leseTokenAusstellen : texte.generatorTokenAusstellen }}</h2>
+    <fieldset class="art">
+      <legend>{{ texte.artWaehlen }}</legend>
+      <label>
+        <input type="radio" name="neuer-scope" value="lesen" [checked]="neuerScope() === 'lesen'"
+               (change)="scopeWaehlen('lesen')" />
+        {{ texte.artLesen }}
+      </label>
+      <label>
+        <input type="radio" name="neuer-scope" value="generator" [checked]="neuerScope() === 'generator'"
+               (change)="scopeWaehlen('generator')" />
+        {{ texte.artGenerator }}
+      </label>
+    </fieldset>
     <label for="neuer-name">{{ texte.name }}</label>
     <input id="neuer-name" type="text" maxlength="100" [value]="neuerName()"
            (input)="neuerName.set(eingabe($event))" />
     <label for="neuer-ablauf">{{ texte.ablaufdatumEingeben }}</label>
-    <input id="neuer-ablauf" type="date" [min]="heute" [max]="spaetesterLeseAblauf"
+    <input id="neuer-ablauf" type="date" [min]="heute"
+           [max]="neuerScope() === 'lesen' ? spaetesterLeseAblauf : spaetestesAblaufdatum"
            [value]="neuerAblauf()" (input)="neuerAblauf.set(eingabe($event))" />
-    <p>{{ texte.umfang }}</p>
+    <p data-test="umfang">{{ neuerScope() === 'lesen' ? texte.umfang : texte.generatorUmfang }}</p>
     <label class="umfang">
       <input type="checkbox" [checked]="umfangBestaetigt()"
              (change)="umfangBestaetigt.set($any($event.target).checked)" />
-      {{ texte.umfangBestaetigen }}
+      {{ neuerScope() === 'lesen' ? texte.umfangBestaetigen : texte.generatorUmfangBestaetigen }}
     </label>
     <button mat-flat-button type="button" (click)="ausstellen()"
-            [disabled]="ausstellungLaeuft() || !neuerName().trim() || !umfangBestaetigt() || !ablaufdatumGueltig(neuerAblauf(), heute, 1)">
-      {{ texte.leseTokenAusstellen }}
+            [disabled]="ausstellungLaeuft() || !ausstellungMoeglich(neuerScope(), neuerName(), neuerAblauf(), umfangBestaetigt(), heute)">
+      {{ neuerScope() === 'lesen' ? texte.leseTokenAusstellen : texte.generatorTokenAusstellen }}
     </button>
     <button mat-button type="button" [disabled]="ausstellungLaeuft()"
-            (click)="ausstellungOffen.set(false); umfangBestaetigt.set(false)">{{ texte.abbrechen }}</button>
+            (click)="ausstellungSchliessen()">{{ texte.abbrechen }}</button>
   </div>
 } @else {
-  <button mat-flat-button type="button" (click)="ausstellungOffen.set(true)">{{ texte.leseTokenAusstellen }}</button>
+  <button mat-flat-button type="button" (click)="ausstellungOffen.set(true)">{{ texte.tokenAusstellen }}</button>
 }
 <p class="meldung" role="status" aria-live="polite">{{ meldung() }}</p>
 @if (fehler()) {

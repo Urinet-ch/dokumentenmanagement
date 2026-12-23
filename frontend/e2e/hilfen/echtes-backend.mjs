@@ -155,7 +155,8 @@ export async function apiTokenAnlegen(rolle, mandant, name, scope) {
       authorization: `Bearer ${await echtesToken(rolle, mandant)}`,
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ name, scope }),
+    // Wie die Verwaltungsseite: lesen und generator verlangen die ausdrückliche Bestätigung des Umfangs.
+    body: JSON.stringify({ name, scope, umfangBestaetigt: true }),
   });
   assert.equal(antwort.status, 201, `API-Token anlegen: Status ${antwort.status}`);
   return antwort.json();

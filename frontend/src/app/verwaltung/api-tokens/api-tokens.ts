@@ -6,7 +6,9 @@ import { ApiToken, APITokensService } from '../../gemeinsam/api';
 import { zeitpunkt } from '../../gemeinsam/format';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import {
+  AusstellbarerScope,
   ablaufdatumGueltig,
+  ausstellungMoeglich,
   ablaufdatumText as zeigeAblaufdatum,
   heuteInZurich,
   langeUngenutzt,
@@ -40,6 +42,7 @@ export class ApiTokens implements OnInit {
   protected readonly heute = heuteInZurich();
   protected readonly spaetestesAblaufdatum = spaetestesAblaufdatum(this.heute);
   protected readonly spaetesterLeseAblauf = spaetestesAblaufdatum(this.heute, 1);
+  protected readonly ausstellungMoeglich = ausstellungMoeglich;
   protected readonly tokens = signal<readonly ApiToken[] | null>(null);
   protected readonly fehler = signal<string | null>(null);
   protected readonly meldung = signal<string | null>(null);
@@ -52,6 +55,7 @@ export class ApiTokens implements OnInit {
   protected readonly ausstellungLaeuft = signal(false);
   protected readonly neuerName = signal('');
   protected readonly neuerAblauf = signal('');
+  protected readonly neuerScope = signal<AusstellbarerScope>('lesen');
   protected readonly umfangBestaetigt = signal(false);
   protected readonly geheimnis = signal<string | null>(null);
 
@@ -179,24 +183,35 @@ export class ApiTokens implements OnInit {
     }
   }
 
+  protected scopeWaehlen(scope: AusstellbarerScope): void {
+    this.neuerScope.set(scope);
+    this.neuerAblauf.set('');
+    this.umfangBestaetigt.set(false);
+  }
+
+  protected ausstellungSchliessen(): void {
+    this.ausstellungOffen.set(false);
+    this.neuerScope.set('lesen');
+    this.neuerName.set('');
+    this.neuerAblauf.set('');
+    this.umfangBestaetigt.set(false);
+  }
+
   protected ausstellen(): void {
     const name = this.neuerName().trim();
     const datum = this.neuerAblauf();
-    if (this.ausstellungLaeuft() || !this.umfangBestaetigt() || !name
-        || !ablaufdatumGueltig(datum, this.heute, 1)) {
+    const scope = this.neuerScope();
+    if (this.ausstellungLaeuft() || !ausstellungMoeglich(scope, name, datum, this.umfangBestaetigt(), this.heute)) {
       return;
     }
     this.ausstellungLaeuft.set(true);
     this.fehler.set(null);
     this.apiTokens.apiV1ApiTokensPost({
-      name, scope: 'lesen', gueltigBis: datum, umfangBestaetigt: true,
+      name, scope, gueltigBis: datum || null, umfangBestaetigt: true,
     }).subscribe({
       next: (erstellt) => {
         this.ausstellungLaeuft.set(false);
-        this.ausstellungOffen.set(false);
-        this.neuerName.set('');
-        this.neuerAblauf.set('');
-        this.umfangBestaetigt.set(false);
+        this.ausstellungSchliessen();
         if (!erstellt.token) {
           this.fehler.set(this.texte.fehlerAusstellung);
           return;

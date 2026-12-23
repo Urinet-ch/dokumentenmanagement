@@ -100,6 +100,13 @@ Kombination mit `@ErlaubtScope`. Die Sicht entsteht an derselben Stelle wie für
 Rolle `inhaber`), damit kein zweiter Filter entsteht; Wissensbasis-Verweise in den Metadaten bleiben für
 das Token leer (OD-10), Dateien kommen immer als Stream (OD-5).
 
+## Nachtrag 22.12.2026 (Generator-Token in der Verwaltung, Req 2.5)
+Entscheid Fabian vom 22.12.2026: A14 umfasst auch das Ausstellen von Tokens vom Scope `generator`
+durch den Inhaber, mit derselben Mechanik wie bei `lesen` (serverseitige Bestätigung des Umfangs
+«Dokumente einliefern», einmalige Anzeige, Protokoll ohne Geheimnis); der Ablauf bleibt nach O.7
+freiwillig und höchstens fünf Jahre voraus. Die Matrix ändert sich nicht: Das Token erreicht weiterhin
+nur die Generator-Endpunkte (`@ErlaubtScope`), keine Lese-Endpunkte und keine Token-Verwaltung.
+
 ## Verweise
 - Req 1.4, 2.1–2.24, 10.7, 11.10
 - P3, P17; `product.md` (Benutzer und Rollen)
