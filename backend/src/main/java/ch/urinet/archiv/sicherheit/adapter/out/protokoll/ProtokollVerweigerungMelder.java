@@ -46,7 +46,7 @@ public class ProtokollVerweigerungMelder implements VerweigerungMelder {
     @Override
     public void verweigert(Optional<String> benutzerId, Optional<Rolle> rolle, Optional<Aktion> aktion,
                            Optional<UUID> dokumentId, Verweigerung.Grund grund) {
-        String fehlercode = grund == Verweigerung.Grund.ZUGANGSWEG ? grund.name() : grund.fehlercode().name();
+        String fehlercode = grund.protokollCode();
         if (grund == Verweigerung.Grund.MANDANT_FEHLT) {
             LOG.infof("Zugriff verweigert ohne Mandanten: fehlercode=%s benutzer=%s", fehlercode,
                     benutzerId.orElse("-"));
