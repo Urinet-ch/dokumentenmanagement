@@ -186,8 +186,12 @@ async function einrichten(welt) {
 }
 
 async function accessToken(welt) {
-  const code = new URL(welt.seite.url()).searchParams.get('code');
-  assert.ok(code, 'Keycloak lieferte keinen Autorisierungscode');
+  const callback = new URL(welt.seite.url());
+  const code = callback.searchParams.get('code');
+  assert.ok(
+    code,
+    `Keycloak lieferte keinen Autorisierungscode (OIDC-Fehler: ${callback.searchParams.get('error') ?? 'keiner'})`,
+  );
   const antwort = await fetch(`${welt.passkey.realm}/protocol/openid-connect/token`, {
     method: 'POST',
     body: new URLSearchParams({
