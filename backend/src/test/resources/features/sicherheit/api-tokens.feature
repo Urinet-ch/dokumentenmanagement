@@ -3,7 +3,9 @@
 Funktionalität: API-Tokens für Skripte
   Generator-Client und Drive-Import melden sich mit einem API-Token `ua_<id>_<geheimnis>` an. Das Token ist an einen
   Mandanten und einen Scope gebunden, wird nur als geschützter Hash gespeichert und ist widerrufbar (Req 2.5).
-  Anlegen, Anzeigen und Widerrufen ist Aktion A14 und nur dem «inhaber» erlaubt (Req 2.20).
+  Anlegen, Anzeigen und Widerrufen ist Aktion A14 und nur dem «inhaber» erlaubt (Req 2.20). Die Verwaltungsseite stellt
+  Tokens mit Scope lesen oder generator aus; beide verlangen serverseitig die ausdrückliche Bestätigung des Umfangs
+  (Entscheid Fabian 22.12.2026). Den Scope import bietet die Seite nicht an.
   Der Scope import erreicht den Upload «/api/v1/dokumente» (A1, Aufgabe 2.4), der Scope generator den Generator
   «/api/v1/dokumente/generator» (A1, Aufgabe 4.7); jede Anfrage sendet eine frische synthetische PDF. Der Schritt
   übernimmt «?art=» in die Metadaten des Generators (sonst PROJEKTDOKUMENT); eine Art aus dem Schema eines anderen
@@ -226,6 +228,41 @@ Funktionalität: API-Tokens für Skripte
       | probe | admin     | 400    | ANFRAGE_UNGUELTIG |
       | probe | webseite-lesen | 400 | ANFRAGE_UNGUELTIG |
       | probe | webseite-erfassung | 400 | ANFRAGE_UNGUELTIG |
+
+  @req-2.5
+  Szenario: Der Inhaber stellt in der Verwaltung ein Generator-Token nach Bestätigung aus
+    Wenn «inhaber-urinet» das Token «generator» mit Scope «generator», Ablauf «ohne» und Bestätigung true anlegt
+    Dann enthält die Antwort das Token «generator» genau dieses eine Mal, nicht zwischenspeicherbar
+    Und das Zugriffsprotokoll von «urinet» hat für das Token «generator» genau einen Eintrag «SCHLUESSEL_ANLEGEN» mit Schlüssel-ID ohne Geheimnis
+    Wenn «inhaber-urinet» das Token «befristet» mit Scope «generator», Ablauf «in-fuenf-jahren» und Bestätigung true anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Und enthält die Antwort das Ablaufdatum «in-fuenf-jahren»
+    Wenn das Token «generator» an «/api/v1/dokumente/generator?art=PROJEKTDOKUMENT» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 202
+    Wenn das Token «generator» an «/api/v1/dokumente» sendet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn das Token «generator» GET «/api/v1/dokumente» mit einem leeren JSON-Objekt aufruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn das Token «generator» GET «/api/v1/dokumentarten» mit einem leeren JSON-Objekt aufruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn das Token «generator» die Tokens auflistet
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn «inhaber-urinet» die Tokens auflistet
+    Dann enthält die Liste das Token «generator» mit aktiv true, ohne Geheimnis und ohne Hash
+    Und kein Logeintrag enthält das Geheimnis eines Tokens
+
+  @req-2.5
+  Szenariogrundriss: Ohne Bestätigung oder mit zu spätem Ablauf stellt die Verwaltung kein Generator-Token aus
+    Wenn «inhaber-urinet» das Token «abgelehnt» mit Scope «<scope>», Ablauf «<ablauf>» und Bestätigung <bestaetigt> anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und in «urinet» ist kein Token «abgelehnt» angelegt
+
+    Beispiele:
+      | scope     | ablauf                  | bestaetigt | fall                        |
+      | generator | ohne                    | fehlt      | Bestätigung fehlt           |
+      | generator | morgen                  | false      | Bestätigung verweigert      |
+      | generator | fuenf-jahre-und-ein-tag | true       | Ablauf mehr als fünf Jahre  |
+      | generator | in-sechs-jahren         | true       | Ablauf mehr als fünf Jahre  |
 
   @req-2.20
   Szenariogrundriss: Ohne Rolle «inhaber» verweigert das Archiv die Token-Verwaltung mit 403

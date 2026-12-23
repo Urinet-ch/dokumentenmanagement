@@ -45,6 +45,63 @@ class ApiTokenResourceTest {
     }
 
     @Test
+    void generatorTokenBrauchtBestaetigungVorDerAusstellung() {
+        MandantAufloesung mandant = new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of(code.schema()));
+        ApiTokenResource resource = new ApiTokenResource(null, mandant, null,
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null));
+        for (var daten : new ApiTokenResource.ApiTokenNeuDto[] {
+                new ApiTokenResource.ApiTokenNeuDto("Probe", "generator", null, null),
+                new ApiTokenResource.ApiTokenNeuDto("Probe", "generator", LocalDate.of(2027, 1, 1), false) }) {
+            assertThatThrownBy(() -> resource.erstellen(daten))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        }
+    }
+
+    @Test
+    void bestaetigtesGeneratorTokenOhneAblaufUndOhneHalter() {
+        AtomicReference<String> gespeicherterScope = new AtomicReference<>();
+        AtomicReference<Optional<LocalDate>> gespeicherterAblauf = new AtomicReference<>();
+        AtomicReference<Optional<String>> gespeicherterHalter = new AtomicReference<>();
+        AtomicReference<Optional<String>> gespeicherterErfasser = new AtomicReference<>();
+        ApiToken token = ApiToken.neu(new SecureRandom());
+        ApiClient client = new ApiClient(token.id(), "urinet", "Probe", ApiTokenScope.GENERATOR, true,
+                Instant.parse("2026-12-22T12:00:00Z"), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), false, Optional.empty());
+        ApiTokenVerwaltung verwaltung = new ApiTokenVerwaltung(null, null, null, null, null,
+                SchluesselEreignisProtokollTesthelfer.mitProtokoll(
+                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { }))) {
+            @Override
+            public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
+                                      Optional<String> erfasstVon, Optional<String> halter) {
+                gespeicherterScope.set(scope);
+                gespeicherterAblauf.set(gueltigBis);
+                gespeicherterErfasser.set(erfasstVon);
+                gespeicherterHalter.set(halter);
+                return new Erstellt(client, token);
+            }
+        };
+        MandantAufloesung mandant = new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of(code.schema()));
+        SecurityIdentity identitaet = (SecurityIdentity) Proxy.newProxyInstance(
+                SecurityIdentity.class.getClassLoader(), new Class<?>[] {SecurityIdentity.class},
+                (proxy, methode, args) -> methode.getName().equals("getPrincipal")
+                        ? (Principal) () -> "inhaber-probe" : null);
+        ApiTokenResource resource = new ApiTokenResource(verwaltung, mandant, identitaet,
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null));
+
+        var antwort = resource.erstellen(new ApiTokenResource.ApiTokenNeuDto("Probe", "generator", null, true));
+
+        assertThat(antwort.getStatus()).isEqualTo(201);
+        assertThat(antwort.getHeaderString("Cache-Control")).isEqualTo("no-store");
+        assertThat(gespeicherterScope.get()).isEqualTo("generator");
+        assertThat(gespeicherterAblauf.get()).isEmpty();
+        assertThat(gespeicherterErfasser.get()).contains("inhaber-probe");
+        assertThat(gespeicherterHalter.get()).isEmpty();
+    }
+
+    @Test
     void halterUuidBleibtGespeichertUndVerwaltungZeigtVerzeichnisnamen() {
         String halterId = "123e4567-e89b-12d3-a456-426614174000";
         String anzeigename = "Inhaber Beispiel";

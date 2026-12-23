@@ -98,11 +98,14 @@ Server, Secrets oder VPS.
   - _Anforderungen: 8.1, 8.2_
   - _Abhängig von: 49.1, 50.1_
 
-- [ ] 51.2 Abfrage-Skript für den Mac [Backend]
+- [x] 51.2 Abfrage-Skript für den Mac [Backend]
   - `tools/archiv_lesen.py` (nur Standardbibliothek): Token aus dem Schlüsselbund, Rückfall Datei
     600; `suchen`, `zeigen`, `holen`; keine Weiterleitungen, nur `https://` ausser localhost.
   - `unittest` mit lokalem Testserver und Attrappe für den Schlüsselbund; Anleitung zur Ablage
     ohne Wert in der Shell-Historie.
+  - Stand 22.12.2026: `tools/archiv_lesen.py`, Tests `tools/tests/test_archiv_lesen.py` (läuft in der CI im Schritt
+    «Workflow- und Betriebsskripte»), Anleitung `tools/README.md` «Lesezugriff vom Mac». Manueller Nachweis 9.3
+    mit echtem Token in 51.5 [Fabian].
   - _Anforderungen: 9.1–9.4_
   - _Abhängig von: 50.3_
 

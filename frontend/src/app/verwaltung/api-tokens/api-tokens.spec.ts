@@ -85,7 +85,7 @@ describe('API-Token-Übersicht', () => {
 
   it('stellt erst mit bestätigtem Umfang ein Token aus und zeigt das Geheimnis einmal', async () => {
     await starten([]);
-    knopf(element, TEXTE.apiTokens.leseTokenAusstellen).click();
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
     fixture.detectChanges();
     const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
     const datum = element.querySelector<HTMLInputElement>('#neuer-ablauf')!;
@@ -108,6 +108,56 @@ describe('API-Token-Übersicht', () => {
     knopf(element, TEXTE.apiTokens.geheimnisSchliessen).click();
     fixture.detectChanges();
     expect(element.textContent).not.toContain('synthetisches-geheimnis');
+  });
+
+  it('stellt ein Generator-Token nach Bestätigung des Umfangs ohne Ablaufdatum aus', async () => {
+    await starten([]);
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    const generator = element.querySelector<HTMLInputElement>('input[type=radio][value=generator]')!;
+    generator.click();
+    fixture.detectChanges();
+    expect(element.querySelector('[data-test=umfang]')?.textContent).toContain('Dokumente einliefern');
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    name.value = 'Rechnungen';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const ausstellen = knopf(element, TEXTE.apiTokens.generatorTokenAusstellen);
+    expect(ausstellen.disabled).toBe(true);
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    expect(ausstellen.disabled).toBe(false);
+    ausstellen.click();
+    fixture.detectChanges();
+    expect(service.apiV1ApiTokensPost).toHaveBeenCalledExactlyOnceWith({
+      name: 'Rechnungen', scope: 'generator', gueltigBis: null, umfangBestaetigt: true,
+    });
+    expect(element.querySelector('[data-test=geheimnis]')?.textContent).toContain('synthetisches-geheimnis');
+  });
+
+  it('erlaubt beim Generator-Token höchstens fünf Jahre und setzt beim Wechsel die Bestätigung zurück', async () => {
+    await starten([]);
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLInputElement>('input[type=radio][value=generator]')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
+    const datum = element.querySelector<HTMLInputElement>('#neuer-ablauf')!;
+    expect(datum.max > datum.min).toBe(true);
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    name.value = 'Rechnungen';
+    name.dispatchEvent(new Event('input'));
+    datum.value = `${Number(datum.max.slice(0, 4)) + 1}${datum.max.slice(4)}`;
+    datum.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    expect(knopf(element, TEXTE.apiTokens.generatorTokenAusstellen).disabled).toBe(true);
+    datum.value = datum.max;
+    datum.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(knopf(element, TEXTE.apiTokens.generatorTokenAusstellen).disabled).toBe(false);
   });
 
   it('zeigt Halter und bietet für Lese-Tokens kein Entfernen des Ablaufs an', async () => {
