@@ -226,9 +226,10 @@ class RealmExportTest {
         }
         assertThat(export.toString()).doesNotContain("localhost");
         assertThat(export.path("eventsEnabled").asBoolean()).isTrue();
+        assertThat(export.path("eventsListeners")).isEmpty();
         assertThat(export.path("adminEventsEnabled").asBoolean()).isTrue();
         assertThat(export.path("adminEventsDetailsEnabled").asBoolean()).isFalse();
-        assertThat(export.path("eventsExpiration").asInt()).isEqualTo(400 * 24 * 60 * 60);
+        assertThat(export.path("eventsExpiration").asInt()).isEqualTo(90 * 24 * 60 * 60);
         assertThat(export.path("attributes").path("adminEventsExpiration").asText()).isEqualTo("34560000");
         assertThat(export.path("accessTokenLifespan").asInt()).isEqualTo(300);
         assertThat(export.path("actionTokenGeneratedByAdminLifespan").asInt()).isEqualTo(86400);
@@ -247,9 +248,11 @@ class RealmExportTest {
         assertThat(mapper.getFirst().path("config").path("access.token.claim").asText()).isEqualTo("true");
         assertThat(export.path("enabledEventTypes"))
                 .extracting(JsonNode::asText)
-                .contains("LOGIN_ERROR", "IDENTITY_PROVIDER_LOGIN", "IDENTITY_PROVIDER_LOGIN_ERROR",
+                .contains("LOGIN", "LOGIN_ERROR", "LOGOUT", "CODE_TO_TOKEN", "REFRESH_TOKEN_ERROR",
+                        "IDENTITY_PROVIDER_LOGIN", "IDENTITY_PROVIDER_LOGIN_ERROR",
                         "IDENTITY_PROVIDER_FIRST_LOGIN_ERROR", "FEDERATED_IDENTITY_LINK",
-                        "REMOVE_FEDERATED_IDENTITY", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL");
+                        "REMOVE_FEDERATED_IDENTITY", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL",
+                        "UPDATE_TOTP", "REMOVE_TOTP");
         assertThat(export.path("authenticationFlows").findValuesAsText("alias"))
                 .contains("google-nur-verknuepft", "google-totp-pflicht");
     }
