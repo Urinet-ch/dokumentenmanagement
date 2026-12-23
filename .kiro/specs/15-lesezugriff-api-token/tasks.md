@@ -91,6 +91,10 @@ Server, Secrets oder VPS.
     Adressen im Repository.
   - Stand 22.12.2026: Repo-Teil umgesetzt; Server-Einrichtung [Infra] bleibt offen. Aufgabe bleibt
     teilweise erledigt und nicht abgehakt.
+  - Stand 23.12.2026: Router `archiv-api-tailnet` vorbereitet (EntryPoint `tailnet`, nur `/api/`,
+    Quellsperre, Merkmal); Gegenstück im Infra-Repo (EntryPoint, `tailscale serve`, Compose-Policy)
+    als eigener PR. Server-Einrichtung (Infra-Merge, Einrichtung, App-Deploy, Abnahme mit
+    Negativprobe) durch den Koordinator; erst danach abhaken.
   - _Anforderungen: 8.1, 8.2_
   - _Abhängig von: 49.1, 50.1_
 
