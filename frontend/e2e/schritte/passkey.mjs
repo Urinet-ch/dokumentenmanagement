@@ -1,11 +1,11 @@
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { createServer } from 'node:http';
 import { backend } from '../hilfen/echtes-backend.mjs';
 
 const PASSWORT = 'Test-Passwort-1';
 const OTP_SECRET = 'urinet-archiv-test-otp-nur-lokal';
+const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 
 function totp(schritt) {
   const zaehler = Buffer.alloc(8);
@@ -86,12 +86,15 @@ async function testbenutzer(welt) {
   const benutzer = await abfrage.json();
   assert.equal(benutzer.length, 1);
   welt.passkey = { realm, adminUrl, name, id: benutzer[0].id, letzterOtpSchritt: -1 };
-  const callbackServer = createServer((anfrage, antwort) => antwort.end('OK'));
-  welt.passkey.callbackServer = callbackServer;
-  await new Promise((weiter, fehler) =>
-    callbackServer.once('error', fehler).listen(0, '127.0.0.1', weiter),
+  welt.passkey.callback = new URL('/anmeldung', basisUrl).toString();
+  welt.passkey.callbackRoute = (adresse) =>
+    adresse.origin === new URL(welt.passkey.callback).origin && adresse.pathname === '/anmeldung';
+  await welt.seite.route(welt.passkey.callbackRoute, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><title>Callback</title>',
+    }),
   );
-  welt.passkey.callback = `http://127.0.0.1:${callbackServer.address().port}/passkey-test-callback`;
   const cdp = await welt.kontext.newCDPSession(welt.seite);
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -123,7 +126,7 @@ function anmeldeUrl(passkey, optionen = {}) {
 }
 
 const amCallback = (passkey) => (url) =>
-  url.origin === new URL(passkey.callback).origin && url.pathname === '/passkey-test-callback';
+  url.origin === new URL(passkey.callback).origin && url.pathname === '/anmeldung';
 
 async function otpEingeben(welt, seite, callback = true) {
   let schritt = Math.floor(Date.now() / 30_000);
@@ -236,7 +239,7 @@ After({ tags: '@infra-passkey-testaufraeumen' }, async function () {
       await pruefeAntwort(antwort, 204, 'Testbenutzer entfernen');
     }
   } finally {
-    this.passkey?.callbackServer?.close();
+    if (this.passkey?.callbackRoute) await this.seite.unroute(this.passkey.callbackRoute);
   }
 });
 
