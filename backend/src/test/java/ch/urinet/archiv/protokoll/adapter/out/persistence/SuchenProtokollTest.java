@@ -41,4 +41,26 @@ class SuchenProtokollTest {
         var suche = new ProtokollDetails.Suche("hybrid", 0, 3);
         assertThat(ProtokollDetails.suche(suche).mitKanal(ProtokollDetails.KANAL_CHAT).suche()).isEqualTo(suche);
     }
+
+    @Test
+    void protokolleinsichtEnthaeltNurFilterartenUndTrefferzahl() throws Exception {
+        var einsicht = new ProtokollDetails.ProtokollEinsicht(true, false, true, true, false, 2, 17);
+        var details = ProtokollDetails.protokollEinsicht(einsicht);
+        var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(details));
+        assertThat(json.size()).isEqualTo(1);
+        var filter = json.path("protokollEinsicht");
+        assertThat(filter.size()).isEqualTo(7);
+        assertThat(filter.path("von").asBoolean()).isTrue();
+        assertThat(filter.path("bis").asBoolean()).isFalse();
+        assertThat(filter.path("benutzer").asBoolean()).isTrue();
+        assertThat(filter.path("dokument").asBoolean()).isTrue();
+        assertThat(filter.path("aktion").asBoolean()).isFalse();
+        assertThat(filter.path("seite").asInt()).isEqualTo(2);
+        assertThat(filter.path("treffer").asLong()).isEqualTo(17);
+        assertThat(details.mitKanal(ProtokollDetails.KANAL_CHAT).protokollEinsicht()).isEqualTo(einsicht);
+        assertThatThrownBy(() -> new ProtokollDetails.ProtokollEinsicht(false, false, false, false, false, -1, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ProtokollDetails.ProtokollEinsicht(false, false, false, false, false, 0, -1))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

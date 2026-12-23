@@ -1350,8 +1350,9 @@ Chat (Req 10.2, 10.7; entschieden von Fabian am 14.11.2026, folgt mit Spec 02, 7
     `erfasst_von`, auch für ein nie genutztes Token (gültig ab `api_client.erstellt`).
   - Einsicht: `GET /api/v1/protokoll?von&bis&benutzer&dokument&aktion&seite&groesse` (A13; Zeitraum `[von, bis)`,
     neueste zuerst, höchstens 100 je Seite; `von` und `bis` nur in den Jahren 1 bis 9999 UTC, sonst 400) liefert je Eintrag Name und Rolle aus der Verzeichniszeile, die zur Zeit
-    des Eintrags galt; `GET /api/v1/protokoll/benutzer` listet das Verzeichnis. Die Einsicht selbst wird nicht
-    protokolliert (keine Aktion der Tabelle oben); verweigerte Aufrufe schon (`VERWEIGERT`, `grund` A13).
+    des Eintrags galt; `GET /api/v1/protokoll/benutzer` listet das Verzeichnis. Jede erfolgreiche Protokollabfrage
+    erzeugt anschliessend einen Eintrag `ANZEIGEN` mit Filterarten und Trefferzahl, ohne Filterwerte; verweigerte
+    Aufrufe stehen als `VERWEIGERT` mit `grund` A13 im Protokoll.
   - Kein Löschpfad (Req 10.9, Nachweis JUnit): `KeinLoeschpfadTest` durchsucht Java-Quellen und Changesets nach
     `UPDATE`, `DELETE` und `TRUNCATE` auf `zugriff_protokoll`, `dokument_version` und `benutzer_verzeichnis`, dazu
     nach Wegen über JPA/Panache (Review PR #88, S5): Entities auf diesen Tabellen (heute `DokumentVersionEintrag`)

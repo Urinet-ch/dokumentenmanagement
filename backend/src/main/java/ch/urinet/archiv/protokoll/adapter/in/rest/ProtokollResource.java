@@ -34,8 +34,7 @@ import java.util.function.Function;
 
 /**
  * Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis des eigenen Mandanten (A13, nur Inhaber; Req 2.19, 10.5,
- * 10.10). Andere Rollen erhalten 403 und einen Eintrag {@code VERWEIGERT} (Req 10.7). Die Einsicht selbst ist eine Liste
- * ohne Dokumentbezug und wird nicht protokolliert (design.md «Protokoll und Manifest»). Parameter kommen als Text,
+ * 10.10). Andere Rollen erhalten 403 und einen Eintrag {@code VERWEIGERT} (Req 10.7). Parameter kommen als Text,
  * damit jede ungültige Angabe 400 {@code ANFRAGE_UNGUELTIG} ergibt. Die Aktionen nennt OpenAPI nur über
  * {@link ProtokollAktion}, damit Filter, Antwort und Enum nicht auseinanderlaufen.
  */
@@ -120,7 +119,7 @@ public class ProtokollResource {
         } catch (IllegalArgumentException e) {
             throw ungueltig();
         }
-        ProtokollZeile.Seite treffer = einsicht.suchen(filter);
+        ProtokollZeile.Seite treffer = einsicht.suchen(filter, identitaet.getPrincipal().getName());
         return new ProtokollSeiteDto(treffer.eintraege().stream().map(ProtokollResource::dto).toList(),
                 treffer.gesamt(), filter.seite(), filter.groesse());
     }

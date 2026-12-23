@@ -185,6 +185,17 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
             knoten.put("seite", details.suche().seite());
             knoten.put("treffer", details.suche().treffer());
         }
+        if (details.protokollEinsicht() != null) {
+            var einsicht = details.protokollEinsicht();
+            ObjectNode filter = knoten.putObject("protokollEinsicht");
+            filter.put("von", einsicht.von());
+            filter.put("bis", einsicht.bis());
+            filter.put("benutzer", einsicht.benutzer());
+            filter.put("dokument", einsicht.dokument());
+            filter.put("aktion", einsicht.aktion());
+            filter.put("seite", einsicht.seite());
+            filter.put("treffer", einsicht.treffer());
+        }
         if (details.steuerMarkierungId() != null) {
             knoten.put("steuerMarkierungId", details.steuerMarkierungId().toString());
         }

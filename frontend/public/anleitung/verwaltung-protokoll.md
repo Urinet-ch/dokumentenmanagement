@@ -6,6 +6,9 @@ Das «Zugriffsprotokoll» zeigt, wer wann was im Archiv getan hat, zum Beispiel 
 3. Wählen Sie «Anzeigen». «Filter zurücksetzen» zeigt wieder alle Einträge.
 4. Mit «Zurück» und «Weiter» blättern Sie durch die Einträge.
 
+Jede Abfrage wird selbst als «Anzeigen» im Protokoll festgehalten. Der Eintrag nennt die verwendeten Filterarten und
+die Trefferzahl, nicht die Filterwerte. Er erscheint erst bei einer späteren Abfrage.
+
 Jeder Eintrag nennt Zeit, Person mit Rolle, Aktion, die IP und, falls vorhanden, Details. Betrifft er ein Dokument, öffnet «Dokument öffnen» die Dokumentansicht. Die Dokument-ID für den Filter kopieren Sie aus der Adresse der Dokumentansicht.
 
 > **Hinweis:** «Verweigert» heisst, dass jemand etwas versucht hat, was seine Rolle nicht darf. «Sperre im Konflikt» heisst, dass eine Änderung die Aufbewahrung eines Dokuments verkürzt hätte; das Archiv hat die Frist belassen.
