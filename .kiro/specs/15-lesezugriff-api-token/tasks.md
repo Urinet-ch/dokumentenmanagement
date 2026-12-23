@@ -95,6 +95,7 @@ Server, Secrets oder VPS.
     Quellsperre, Merkmal); Gegenstück im Infra-Repo (EntryPoint, `tailscale serve`, Compose-Policy)
     als eigener PR. Server-Einrichtung (Infra-Merge, Einrichtung, App-Deploy, Abnahme mit
     Negativprobe) durch den Koordinator; erst danach abhaken.
+  - Folgepunkte erledigt: Reihenfolge der Prüfung, Protokollgrund `ZUGANGSWEG` und zusätzliche Negativfälle.
   - _Anforderungen: 8.1, 8.2_
   - _Abhängig von: 49.1, 50.1_
 

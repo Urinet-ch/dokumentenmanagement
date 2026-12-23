@@ -320,14 +320,36 @@ public class LesezugriffSchritte {
         antwort = tokenAnfrage(token).when().get(DOKUMENTARTEN);
     }
 
-    @Wenn("das Lese-Token «{word}» die Dokumentarten mit Zugangsweg «{word}» liest")
+    @Wenn("das Lese-Token «{word}» die Dokumentarten mit Zugangsweg «{}» liest")
     public void dokumentartenMitZugangsweg(String token, String zugangsweg) {
         antwort = tokenAnfrage(token).header("X-Archiv-Zugangsweg", zugangsweg).when().get(DOKUMENTARTEN);
+    }
+
+    @Wenn("das Lese-Token «{word}» die Dokumentarten mit zweifachem Zugangsweg liest")
+    public void dokumentartenMitZweifachemZugangsweg(String token) {
+        antwort = tokenAnfrage(token).header("X-Archiv-Zugangsweg", "tailnet")
+                .header("X-Archiv-Zugangsweg", "tailnet").when().get(DOKUMENTARTEN);
+    }
+
+    @Wenn("das Lese-Token «{word}» den Pfad «{}» mit Zugangsweg «{}» liest")
+    public void pfadMitZugangsweg(String token, String pfad, String zugangsweg) {
+        antwort = tokenAnfrage(token).header("X-Archiv-Zugangsweg", zugangsweg).when().get(pfad);
+    }
+
+    @Wenn("das Lese-Token «{word}» den Pfad «{}» ohne Zugangsweg liest")
+    public void pfadOhneZugangsweg(String token, String pfad) {
+        antwort = tokenAnfrage(token).when().get(pfad);
     }
 
     @Wenn("der Benutzer «{word}» die Dokumentarten ohne Zugangsweg liest")
     public void benutzerDokumentartenOhneZugangsweg(String benutzer) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get(DOKUMENTARTEN);
+    }
+
+    @Wenn("der Benutzer «{word}» die Dokumentarten mit Zugangsweg liest")
+    public void benutzerDokumentartenMitZugangsweg(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .header("X-Archiv-Zugangsweg", "tailnet").when().get(DOKUMENTARTEN);
     }
 
     @Dann("sind die Dokumentarten für das Lese-Token gleich wie für «{word}»")
@@ -344,7 +366,8 @@ public class LesezugriffSchritte {
 
     @Dann("wird die Zugangsweg-Ablehnung des Lese-Tokens «{word}» als VERWEIGERT protokolliert")
     public void zugangswegVerweigertProtokolliert(String token) throws SQLException {
-        assertThat(protokollZaehlen(tokens.mandant(token), "benutzer = ? and aktion = 'VERWEIGERT'",
+        assertThat(protokollZaehlen(tokens.mandant(token),
+                "benutzer = ? and aktion = 'VERWEIGERT' and details->>'fehlercode' = 'ZUGANGSWEG'",
                 tokens.principal(token))).isEqualTo(1);
     }
 

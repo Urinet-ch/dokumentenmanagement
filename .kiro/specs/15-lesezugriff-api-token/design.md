@@ -191,7 +191,8 @@ Die konkrete Einrichtung gehört in
 die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen und Adressen stehen nicht im Repository.
 Das Merkmal ist `X-Archiv-Zugangsweg: tailnet`. Fehlt es oder hat es einen anderen Wert, antwortet der
 `ZugangFilter` bei Scope `lesen` mit `NICHT_ANGEMELDET` und protokolliert `VERWEIGERT`; Benutzer und
-andere Token-Scopes bleiben unverändert. Ohne Merkmal ist der Zugangsweg nicht Tailnet. Der öffentliche
+andere Token-Scopes bleiben unverändert. Der Protokollcode für diese Verweigerung lautet `ZUGANGSWEG`;
+die Client-Antwort bleibt unverändert. Ohne Merkmal ist der Zugangsweg nicht Tailnet. Der öffentliche
 API-Router entfernt den Header über `archiv-api-oeffentlich`; `archiv-api-tailnet` ist für die spätere
 Einrichtung des Tailnet-Routers vorbereitet, der hier nicht angelegt wird. Die Betriebsanleitung steht
 unter [Zugangsweg für Lese-Token](../../../docs/betrieb/zugangsweg-tailnet.md).

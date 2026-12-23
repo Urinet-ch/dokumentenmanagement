@@ -120,6 +120,40 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
     Dann sind die Dokumentarten für das Lese-Token gleich wie für «inhaber-urinet»
     Wenn der Benutzer «inhaber-urinet» die Dokumentarten ohne Zugangsweg liest
     Dann wird die Dokumentarten-Anfrage des Benutzers erfolgreich beantwortet
+    Wenn der Benutzer «inhaber-urinet» die Dokumentarten mit Zugangsweg liest
+    Dann wird die Dokumentarten-Anfrage des Benutzers erfolgreich beantwortet
+
+  @req-8.1
+  Szenariogrundriss: Ungültige Zugangsweg-Werte werden abgewiesen
+    Wenn das Lese-Token «mac» die Dokumentarten mit Zugangsweg «<wert>» liest
+    Dann antwortet das Archiv dem Lese-Token mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
+    Und enthält die Antwort keine Angaben zum Zugangsweg
+    Und wird die Zugangsweg-Ablehnung des Lese-Tokens «mac» als VERWEIGERT protokolliert
+    Beispiele:
+      | wert         |
+      | anderer-weg  |
+      | Tailnet      |
+      |              |
+
+  @req-8.1
+  Szenario: Ein mehrfacher Zugangsweg wird abgewiesen
+    Wenn das Lese-Token «mac» die Dokumentarten mit zweifachem Zugangsweg liest
+    Dann antwortet das Archiv dem Lese-Token mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
+    Und enthält die Antwort keine Angaben zum Zugangsweg
+    Und wird die Zugangsweg-Ablehnung des Lese-Tokens «mac» als VERWEIGERT protokolliert
+
+  @req-8.1
+  Szenariogrundriss: Chat und Wissen bleiben für Lese-Tokens ausgeschlossen
+    Wenn das Lese-Token «mac» den Pfad «<pfad>» ohne Zugangsweg liest
+    Dann antwortet das Archiv dem Lese-Token mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
+    Und enthält die Antwort keine Angaben zum Zugangsweg
+    Wenn das Lese-Token «mac» den Pfad «<pfad>» mit Zugangsweg «tailnet» liest
+    Dann antwortet das Archiv dem Lese-Token mit Status 403 und Fehlercode «<code>»
+    Beispiele:
+      | pfad                    | code           |
+      | /api/v1/chat/gespraeche | NICHT_ERLAUBT  |
+      | /api/v1/wissen/quellen  | NICHT_ERLAUBT  |
+      | /api/v1/wissensseiten   | NICHT_ERLAUBT  |
 
   @req-1.2 @req-1.4 @req-5.1 @req-10.1 @req-10.2
   Szenario: Ausser den Lese-Endpunkten erreicht das Lese-Token keinen Endpunkt
