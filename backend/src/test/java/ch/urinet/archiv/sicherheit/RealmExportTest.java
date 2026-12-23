@@ -41,17 +41,46 @@ class RealmExportTest {
     private static final String LOKAL = "http://localhost:8080";
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /** Mapper, die den Claim {@code acr} selbst setzen (jeder Typ, an Clients und Client-Scopes); nur Keycloak setzt ihn. */
+    static List<String> acrMapper(JsonNode realm) {
+        List<String> treffer = new ArrayList<>();
+        for (String bereich : List.of("clients", "clientScopes")) {
+            for (JsonNode traeger : realm.path(bereich)) {
+                for (JsonNode mapper : traeger.path("protocolMappers")) {
+                    if ("acr".equals(mapper.path("config").path("claim.name").asText())) {
+                        treffer.add(bereich + "/" + traeger.path(bereich.equals("clients") ? "clientId" : "name").asText()
+                                + "/" + mapper.path("name").asText());
+                    }
+                }
+            }
+        }
+        return treffer;
+    }
+
+    @Test
+    void acrMapperWerdenAuchInClientScopesUndJedenTypsErkannt() throws IOException {
+        JsonNode realm = JSON.readTree("""
+                {"clients": [{"clientId": "a", "protocolMappers": [
+                   {"name": "fest", "protocolMapper": "oidc-hardcoded-claim-mapper",
+                    "config": {"claim.name": "acr", "claim.value": "2"}},
+                   {"name": "anderer", "protocolMapper": "oidc-usermodel-attribute-mapper",
+                    "config": {"claim.name": "mandant"}}]}],
+                 "clientScopes": [{"name": "s", "protocolMappers": [
+                   {"name": "attribut", "protocolMapper": "oidc-usermodel-attribute-mapper",
+                    "config": {"claim.name": "acr"}},
+                   {"name": "stufe", "protocolMapper": "oidc-acr-mapper", "config": {}}]}]}
+                """);
+        assertThat(acrMapper(realm)).containsExactly("clients/a/fest", "clientScopes/s/attribut");
+        assertThat(acrMapper(JSON.readTree(KEYCLOAK.resolve("realm-test.json").toFile())))
+                .as("der Testweg im Test-Realm wird erkannt").contains("clients/archiv-test/test-passkey-acr");
+    }
+
     @Test
     void passkeyStepUpIstAufWebauthnUndStufeZweiBegrenzt() throws IOException {
         JsonNode export = JSON.readTree(KEYCLOAK.resolve("realm-export.json").toFile());
         JsonNode mapping = JSON.readTree(client(export, "archiv-pwa").path("attributes").path("acr.loa.map").asText());
         assertThat(mapping.path("2").asInt()).isEqualTo(2);
-        for (JsonNode client : export.path("clients")) {
-            for (JsonNode mapper : client.path("protocolMappers")) {
-                assertThat(mapper.path("protocolMapper").asText().equals("oidc-hardcoded-claim-mapper")
-                        && mapper.path("config").path("claim.name").asText().equals("acr")).isFalse();
-            }
-        }
+        assertThat(acrMapper(export)).isEmpty();
         JsonNode flows = export.path("authenticationFlows");
         JsonNode stufe = null;
         JsonNode anmeldung = null;

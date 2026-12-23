@@ -282,6 +282,19 @@ schritt_client() {
   local id
   id=$(jq -er '[.[] | select(.clientId == "archiv-pwa") | .id] | if length == 1 then .[0] else error("mehrdeutig") end' \
     "$arbeit/pwa.json") || abbruch "Der Client archiv-pwa fehlt oder ist nicht eindeutig."
+  # Nur Keycloak setzt acr aus der erreichten Stufe; ein eigener Mapper auf den Claim würde den Step-up aushebeln.
+  local fremd scope_id
+  fremd=$(jq -r '[.[0].protocolMappers // [] | .[] | select(.config["claim.name"] == "acr") | "archiv-pwa/" + .name] | join(", ")' \
+    "$arbeit/pwa.json")
+  kc get "clients/$id/default-client-scopes" -r "$realm" > "$arbeit/scopes.json"
+  kc get "clients/$id/optional-client-scopes" -r "$realm" > "$arbeit/optional.json"
+  for scope_id in $(jq -r '.[].id' "$arbeit/scopes.json" "$arbeit/optional.json"); do
+    [[ $scope_id =~ ^[A-Za-z0-9-]+$ ]] || abbruch "Unerwartete Scope-ID bei archiv-pwa."
+    kc get "client-scopes/$scope_id" -r "$realm" > "$arbeit/scope.json"
+    fremd+=$(jq -r '[.protocolMappers // [] | .[] | select(.config["claim.name"] == "acr") | ", Scope " + $n + "/" + .name] | join("")' \
+      --arg n "$(jq -r .name "$arbeit/scope.json")" "$arbeit/scope.json")
+  done
+  [[ -z $fremd ]] || abbruch "Eigene Mapper auf den Claim acr gefunden (${fremd#, }); nichts geändert, manuell prüfen."
   if ! jq -e --arg k "$acr_karte" '.[0].attributes["acr.loa.map"] == $k' "$arbeit/pwa.json" >/dev/null; then
     melden "archiv-pwa: acr.loa.map"
     if [[ $modus == anwenden ]]; then
@@ -290,7 +303,6 @@ schritt_client() {
       echo "Angepasst: archiv-pwa meldet die Passkey-Stufe als acr 2"
     fi
   fi
-  kc get "clients/$id/default-client-scopes" -r "$realm" > "$arbeit/scopes.json"
   if ! jq -e 'any(.[]; .name == "acr")' "$arbeit/scopes.json" >/dev/null; then
     melden "archiv-pwa: Standard-Scope acr"
     if [[ $modus == anwenden ]]; then

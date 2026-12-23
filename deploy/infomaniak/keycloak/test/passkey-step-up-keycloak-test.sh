@@ -64,6 +64,8 @@ docker run -d --name "$client" --network "$netz" --user 1000:1000 --read-only --
   -v "$temp/jq:/usr/local/bin/jq:ro" -v "$temp/arbeit:/arbeit:ro" -v "$temp/admin-passwort:/run/secrets/keycloak_admin:ro" \
   --entrypoint bash "$client_image" -c 'while sleep 60; do :; done' >/dev/null
 
+docker exec "$client" test -s /run/secrets/keycloak_admin ||
+  { echo "Das Admin-Passwort ist im Wegwerf-Container leer oder nicht lesbar." >&2; exit 1; }
 anmelden() {
   docker exec "$client" bash -c \
     'KC_CLI_PASSWORD=$(< /run/secrets/keycloak_admin) exec /opt/keycloak/bin/kcadm.sh config credentials --server http://kc:8080 --realm master --user archiv-admin' \
@@ -106,7 +108,9 @@ form() { # <Realm>
       description: ($e.description // null), konfig: $k[.key]}]' "$temp/form-$1.json"
 }
 client_soll() { # <Realm>
-  kcadm get clients -r "$1" -q clientId=archiv-pwa | jq -c '.[0] | {acr: .attributes["acr.loa.map"], scopes: (.defaultClientScopes | sort)}'
+  kcadm get clients -r "$1" -q clientId=archiv-pwa | jq -c '.[0] | {acr: .attributes["acr.loa.map"],
+    pkce: .attributes["pkce.code.challenge.method"], scopes: (.defaultClientScopes | sort),
+    optional: (.optionalClientScopes | sort), redirects: (.redirectUris | sort), standard: .standardFlowEnabled}'
 }
 
 # 1. Alter Realm: --pruefen meldet Abweichungen und ändert nichts
@@ -116,7 +120,19 @@ grep -q '^Abweichung: Browser-Flow' "$temp/lauf.log"
 [[ $(form urinet-archiv) == "$vorher" ]] || { echo "--pruefen hat den Flow verändert." >&2; exit 1; }
 erwarte 2 "Aufruffehler" vorlage --unbekannt
 
-# 2. Abbruch nach dem Aufbau simulieren: ein unvollständiger, ungebundener Hilfsflow wird verworfen
+# 2. Ein eigener Mapper auf den Claim acr (hier im Standard-Scope profile von archiv-pwa) führt zum Abbruch ohne Änderung
+profil=$(kcadm get client-scopes -r urinet-archiv | jq -r '.[] | select(.name == "profile") | .id')
+kcadm create "client-scopes/$profil/protocol-mappers/models" -r urinet-archiv -s name=fremder-acr \
+  -s protocol=openid-connect -s protocolMapper=oidc-hardcoded-claim-mapper \
+  -s 'config."claim.name"=acr' -s 'config."claim.value"=2' -s 'config."access.token.claim"=true' >/dev/null
+erwarte 1 "fremder acr-Mapper (--pruefen)" vorlage --pruefen
+grep -q 'Scope profile/fremder-acr' "$temp/lauf.log"
+erwarte 1 "fremder acr-Mapper (Einrichtung)" vorlage
+[[ $(form urinet-archiv) == "$vorher" ]] || { echo "Trotz fremdem Mapper wurde der Flow verändert." >&2; exit 1; }
+mapper=$(kcadm get "client-scopes/$profil/protocol-mappers/models" -r urinet-archiv | jq -r '.[] | select(.name == "fremder-acr") | .id')
+kcadm delete "client-scopes/$profil/protocol-mappers/models/$mapper" -r urinet-archiv
+
+# 3. Abbruch nach dem Aufbau simulieren: ein unvollständiger, ungebundener Hilfsflow wird verworfen
 kcadm create authentication/flows -r urinet-archiv -s alias=browser-totp-pflicht-neu -s providerId=basic-flow \
   -s topLevel=true -s builtIn=false >/dev/null
 kcadm create authentication/flows/browser-totp-pflicht-neu/executions/flow -r urinet-archiv \
@@ -125,7 +141,7 @@ erwarte 0 "Einrichtung (mit verworfenem Hilfsflow)" vorlage
 grep -q 'eingerichtet und nachgeprüft' "$temp/lauf.log"
 grep -q 'unvollständigen, ungebundenen Hilfsflow' "$temp/lauf.log"
 
-# 3. Zustand wie im aktuellen Export
+# 4. Zustand wie im aktuellen Export
 [[ $(kcadm get realms/urinet-archiv --fields browserFlow | jq -r .browserFlow) == browser-totp-pflicht ]]
 ist=$(form urinet-archiv)
 soll=$(form soll)
@@ -138,12 +154,12 @@ fi
 kcadm get authentication/flows -r urinet-archiv | jq -e 'all(.[]; (.alias | endswith("-neu")) | not)' >/dev/null
 echo "ok: Browser-Flow, Konfigurationen und archiv-pwa wie im Export"
 
-# 4. Wiederholung ändert nichts
+# 5. Wiederholung ändert nichts
 erwarte 0 "--pruefen nach der Einrichtung" vorlage --pruefen
 erwarte 0 "Wiederholung" vorlage
 ! grep -q '^Angepasst: ' "$temp/lauf.log"
 
-# 5. Fortsetzung nach einem Abbruch zwischen Bindung und Umbenennung
+# 6. Fortsetzung nach einem Abbruch zwischen Bindung und Umbenennung
 kcadm update realms/urinet-archiv -s browserFlow=direct-grant-totp-pflicht >/dev/null
 erwarte 1 "unerwarteter browserFlow" vorlage --pruefen
 kcadm update realms/urinet-archiv -s browserFlow=browser-totp-pflicht >/dev/null
