@@ -13,7 +13,7 @@ from unittest import mock
 
 from tools import archiv_lesen, lese_token_probe
 
-TOKEN = "synthetisch-lesetoken-0123456789abcdef"
+TOKEN = "ua_" + "a" * 12 + "_" + "b" * 43
 ID = "0b9f1c4e-2d3a-4f5b-8c6d-7e8f9a0b1c2d"
 
 
@@ -26,7 +26,8 @@ class Handler(BaseHTTPRequestHandler):
         with server.sperre:
             server.anfragen.append((self.command, self.path, dict(self.headers)))
             nummer = len(server.anfragen)
-        status = server.routen.get((self.command, self.path))
+        status = server.routen.get((self.command, self.path, "X-Archiv-Zugangsweg" in self.headers),
+                                   server.routen.get((self.command, self.path)))
         if status is None:
             if server.oeffentlich:
                 status = 401
@@ -97,17 +98,50 @@ class LeseTokenProbeTest(unittest.TestCase):
     def test_alle_proben_und_schluesselbund(self):
         code, aus, _ = self.lauf()
         self.assertEqual(0, code)
-        self.assertEqual(10, aus.count("OK:"))
+        self.assertEqual(11, aus.count("OK:"))
+        self.assertNotIn("WARNUNG:", aus)
         self.assertIn("NICHT AUSGEFÜHRT: Anfragegrenze", aus)
         self.assertEqual("security", self.security.call_args.args[0][0])
         self.assertEqual(9, len(self.server[0].anfragen))
-        self.assertEqual(1, len(self.server[1].anfragen))
-        for methode, pfad, kopf in self.server[0].anfragen + self.server[1].anfragen:
+        self.assertEqual(2, len(self.server[1].anfragen))
+        for methode, pfad, kopf in self.server[0].anfragen:
             self.assertEqual("Bearer " + TOKEN, kopf["Authorization"])
             if methode != "GET":
                 self.assertEqual("/api/v1/dokumentarten", pfad)
-        self.assertEqual("tailnet", self.server[1].anfragen[0][2]["X-Archiv-Zugangsweg"])
+        mit_merkmal, ohne_merkmal = self.server[1].anfragen
+        self.assertEqual("tailnet", mit_merkmal[2]["X-Archiv-Zugangsweg"])
+        self.assertNotIn("X-Archiv-Zugangsweg", ohne_merkmal[2])
+        for _, _, kopf in self.server[1].anfragen:
+            self.assertNotEqual("Bearer " + TOKEN, kopf["Authorization"])
+            self.assertRegex(kopf["Authorization"], r"^Bearer ua_[a-z0-9]{12}_[A-Za-z0-9_-]{43}$")
+        self.assertIn("OK: Öffentlicher Weg ohne Merkmal", aus)
         self.assertTrue(all("X-Archiv-Zugangsweg" not in a[2] for a in self.server[0].anfragen))
+
+    def test_echtes_token_oeffentlich_nur_mit_option_und_merkmal(self):
+        code, aus, _ = self.lauf("--oeffentlich-mit-echtem-token")
+        self.assertEqual(0, code)
+        self.assertIn("WARNUNG:", aus)
+        mit_merkmal, ohne_merkmal = self.server[1].anfragen
+        self.assertEqual("Bearer " + TOKEN, mit_merkmal[2]["Authorization"])
+        self.assertEqual("tailnet", mit_merkmal[2]["X-Archiv-Zugangsweg"])
+        self.assertNotEqual("Bearer " + TOKEN, ohne_merkmal[2]["Authorization"])
+        self.assertNotIn("X-Archiv-Zugangsweg", ohne_merkmal[2])
+
+    def test_oeffentlicher_weg_ohne_merkmal_erwartet_401(self):
+        self.server[1].routen[("GET", "/api/v1/dokumentarten", False)] = 200
+        code, aus, _ = self.lauf()
+        self.assertEqual(1, code)
+        self.assertIn("FEHLER: Öffentlicher Weg ohne Merkmal (HTTP 200; erwartet 401)", aus)
+        self.assertIn("OK: Öffentlicher Weg (HTTP 401; erwartet 401)", aus)
+
+    def test_zufallstoken_darf_nicht_dem_echten_token_gleichen(self):
+        token = archiv_lesen._Geheimnis(TOKEN)
+        with mock.patch.object(lese_token_probe.secrets, "choice", return_value="a"), \
+             mock.patch.object(lese_token_probe.secrets, "token_urlsafe",
+                               side_effect=["b" * 43, "c" * 43]) as zufall:
+            ungueltig = lese_token_probe._ungueltiges_token(token)
+        self.assertNotEqual(TOKEN, ungueltig.wert())
+        self.assertEqual(2, zufall.call_count)
 
     def test_jede_abweichung_ist_fehler(self):
         faelle = ((0, "GET", "/api/v1/dokumentarten", 401),
@@ -156,9 +190,9 @@ class LeseTokenProbeTest(unittest.TestCase):
             with sperre:
                 zaehler += 1
                 nummer = zaehler
-            if nummer <= 10:
+            if nummer <= 11:
                 return original(*args)
-            return 500 if nummer == 11 else 429
+            return 500 if nummer == 12 else 429
 
         with mock.patch.object(lese_token_probe, "_status", side_effect=status):
             code, aus, _ = self.lauf("--spitze", "2")
