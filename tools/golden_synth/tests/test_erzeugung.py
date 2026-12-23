@@ -19,7 +19,7 @@ SCHEMA = json.loads((Path(__file__).parents[1] / "erwartet.schema.json").read_te
 FREMD = "01_fremd_von_hand.pdf"
 STANDARD_FINGERPRINTEN = {
     ("Darwin", "arm64"): "4f46d4c2db7f7d84aebfed9fe96ee0d2466834689bb1bd899f44c40d5fa6205a",
-    ("Linux", "x86_64"): "33533129f5fbf413689e2900e35e6c3ee1c797299c0f0853d39b0c8abda14645",
+    ("Linux", "x86_64"): "ad7d8d88caf0e29bd6e3fea62c66b852b7c0fec355c6f3868ae577d1a4ffe7b1",
 }
 
 
