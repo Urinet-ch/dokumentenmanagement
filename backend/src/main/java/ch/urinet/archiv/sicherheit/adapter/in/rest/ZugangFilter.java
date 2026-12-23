@@ -34,6 +34,7 @@ import org.jboss.resteasy.reactive.server.ServerRequestFilter;
 
 import java.lang.reflect.Method;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -66,7 +67,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ZugangFilter {
 
     static final String DOKUMENT_ID = "id";
-    private static final String ZUGANGSWEG_HEADER = "X-Archiv-Zugangsweg";
+    static final String ZUGANGSWEG_HEADER = "X-Archiv-Zugangsweg";
 
     private final SecurityIdentity identitaet;
     private final MandantAufloesung aufloesung;
@@ -95,15 +96,18 @@ public class ZugangFilter {
         // Benutzer-ID = Claim sub (quarkus.oidc.token.principal-claim); fehlt er, kein Zugang
         Optional<String> benutzerId = identitaet.isAnonymous() ? Optional.empty()
                 : Optional.ofNullable(identitaet.getPrincipal().getName()).filter(id -> !id.isBlank());
+        ErfordertAktion erklaerung = methode.getAnnotation(ErfordertAktion.class);
+        Optional<Aktion> aktion = Optional.ofNullable(erklaerung).map(ErfordertAktion::value);
+        Object scope = identitaet.getAttribute(TokenIdentitaet.SCOPE);
+        if (LeseToken.ist(scope)) {
+            zugangswegPruefen(anfrage.getHeaders().get(ZUGANGSWEG_HEADER), benutzerId, aktion, berechtigung);
+        }
         MandantCode mandant = null;
         try {
             mandant = aufloesung.pruefen();
         } catch (MandantVerweigert e) {
             berechtigung.ohneMandant(benutzerId);
         }
-        ErfordertAktion erklaerung = methode.getAnnotation(ErfordertAktion.class);
-        Optional<Aktion> aktion = Optional.ofNullable(erklaerung).map(ErfordertAktion::value);
-        Object scope = identitaet.getAttribute(TokenIdentitaet.SCOPE);
         WebseitenZugang webseitenZugang = methode.getAnnotation(WebseitenZugang.class);
         if (webseitenZugang != null) {
             if (benutzerId.isEmpty() || !(scope instanceof ch.urinet.archiv.sicherheit.domain.ApiTokenScope tokenScope)
@@ -154,6 +158,13 @@ public class ZugangFilter {
         }
     }
 
+    static void zugangswegPruefen(List<String> werte, Optional<String> benutzerId, Optional<Aktion> aktion,
+                                 Berechtigung berechtigung) {
+        if (werte == null || werte.size() != 1 || !"tailnet".equals(werte.getFirst())) {
+            berechtigung.leseTokenZugangswegVerweigert(benutzerId, aktion);
+        }
+    }
+
     /**
      * Widerrufene Sitzung (Abmelden überall, Austritt): 401 {@code NICHT_ANGEMELDET}, vor Wissenssperre, Rechtematrix
      * und 404. Auch {@link RollenVerweigerungAbbildung} prüft so, weil {@code @RolesAllowed} vor diesem Filter läuft.
@@ -199,9 +210,6 @@ public class ZugangFilter {
      */
     private void lesenPruefen(Method methode, ContainerRequestContext anfrage, Optional<String> benutzerId,
                               Optional<Aktion> aktion) {
-        if (!"tailnet".equals(anfrage.getHeaderString(ZUGANGSWEG_HEADER))) {
-            berechtigung.leseTokenZugangswegVerweigert(benutzerId, aktion);
-        }
         if (benutzerId.isEmpty() || !methode.isAnnotationPresent(ErlaubtLesen.class)
                 || methode.isAnnotationPresent(ErlaubtScope.class) || !HttpMethod.GET.equals(anfrage.getMethod())) {
             berechtigung.ohneZugang(benutzerId, Optional.empty(), aktion);

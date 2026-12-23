@@ -9,6 +9,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.LeseToken;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
@@ -93,6 +94,12 @@ public class RollenVerweigerungAbbildung {
         Optional<String> benutzerId = identitaet.isAnonymous() ? Optional.empty()
                 : Optional.ofNullable(identitaet.getPrincipal().getName()).filter(id -> !id.isBlank());
         try {
+            Optional<Aktion> aktion = Optional.ofNullable(methode)
+                    .map(m -> m.getAnnotation(ErfordertAktion.class)).map(ErfordertAktion::value);
+            if (LeseToken.ist(identitaet.getAttribute(TokenIdentitaet.SCOPE))) {
+                ZugangFilter.zugangswegPruefen(kontext.request().headers().getAll(ZugangFilter.ZUGANGSWEG_HEADER),
+                        benutzerId, aktion, berechtigung);
+            }
             MandantCode mandant = null;
             try {
                 mandant = aufloesung.pruefen();
@@ -109,8 +116,6 @@ public class RollenVerweigerungAbbildung {
                     && !wissen.freigeschaltet(mandant)) {
                 return ProblemAbbildung.antwort(ProblemAntwort.fuer(Fehlercode.WISSEN_NICHT_FREIGESCHALTET));
             }
-            Optional<Aktion> aktion = Optional.ofNullable(methode)
-                    .map(m -> m.getAnnotation(ErfordertAktion.class)).map(ErfordertAktion::value);
             berechtigung.ohneZugang(benutzerId, rolle, aktion);
             throw new IllegalStateException("Berechtigung hat nicht verweigert");
         } catch (Verweigerung v) {

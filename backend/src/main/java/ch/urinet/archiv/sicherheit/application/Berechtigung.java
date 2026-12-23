@@ -130,7 +130,7 @@ public class Berechtigung {
     /** Lese-Token ausserhalb des vorgesehenen Zugangswegs: protokolliert als VERWEIGERT, Antwort bleibt allgemein 401. */
     public void leseTokenZugangswegVerweigert(Optional<String> tokenPrincipal, Optional<Aktion> aktion) {
         melder.verweigert(tokenPrincipal, Optional.empty(), aktion, Optional.empty(),
-                Verweigerung.Grund.NICHT_ERLAUBT);
+                Verweigerung.Grund.ZUGANGSWEG);
         throw new FachFehler(Fehlercode.NICHT_ANGEMELDET);
     }
 
