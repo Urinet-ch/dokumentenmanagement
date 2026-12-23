@@ -11,7 +11,7 @@
   "offlineSessionIdleTimeout": 1800,
   "offlineSessionMaxLifespanEnabled": true,
   "offlineSessionMaxLifespan": 2592000,
-  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "passwordPolicy": "length(12) and notUsername and notEmail and passwordBlacklist(haeufige-passwoerter.txt)",
   "smtpServer": {
     "host": "mailpit",
     "port": "1025",

@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.lang.reflect.AnnotatedElement;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -40,6 +41,16 @@ class RealmExportTest {
             "saml.signing.private.key", "saml.encryption.private.key");
     private static final String LOKAL = "http://localhost:8080";
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Test
+    void passwortlisteIstImImageUndEnthaeltHaeufigeEintraege() throws IOException {
+        Path liste = Path.of("../deploy/infomaniak/keycloak/haeufige-passwoerter.txt");
+        List<String> eintraege = Files.readAllLines(liste);
+        assertThat(eintraege).hasSize(10_000).doesNotHaveDuplicates().contains("123456789012");
+        assertThat(eintraege).allMatch(eintrag -> eintrag.matches("[a-z0-9]{12,40}"));
+        assertThat(Files.readString(Path.of("../deploy/infomaniak/keycloak/Dockerfile")))
+                .contains("infomaniak/keycloak/haeufige-passwoerter.txt /opt/keycloak/data/password-blacklists/haeufige-passwoerter.txt");
+    }
 
     /** Mapper, die den Claim {@code acr} selbst setzen (jeder Typ, an Clients und Client-Scopes); nur Keycloak setzt ihn. */
     static List<String> acrMapper(JsonNode realm) {
@@ -233,7 +244,8 @@ class RealmExportTest {
         assertThat(export.path("attributes").path("adminEventsExpiration").asText()).isEqualTo("34560000");
         assertThat(export.path("accessTokenLifespan").asInt()).isEqualTo(300);
         assertThat(export.path("actionTokenGeneratedByAdminLifespan").asInt()).isEqualTo(86400);
-        assertThat(export.path("passwordPolicy").asText()).isEqualTo("length(12) and notUsername and notEmail");
+        assertThat(export.path("passwordPolicy").asText()).isEqualTo(
+                "length(12) and notUsername and notEmail and passwordBlacklist(haeufige-passwoerter.txt)");
         List<JsonNode> mapper = new ArrayList<>();
         client(export, "archiv-pwa").path("protocolMappers").forEach(k -> {
             if ("auth_time".equals(k.path("name").asText())) {

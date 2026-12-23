@@ -32,6 +32,7 @@ RUN set -eu; \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=1000:0 /opt/keycloak/ /opt/keycloak/
 COPY --chown=1000:0 keycloak/realm-export.json /opt/keycloak/data/import/realm-export.json
+COPY --chown=1000:0 infomaniak/keycloak/haeufige-passwoerter.txt /opt/keycloak/data/password-blacklists/haeufige-passwoerter.txt
 RUN mkdir -p /opt/keycloak/data/archiv-export \
     && chown 1000:1000 /opt/keycloak/data/archiv-export \
     && chmod 0700 /opt/keycloak/data/archiv-export

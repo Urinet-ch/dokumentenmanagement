@@ -253,6 +253,23 @@ Given(
   },
 );
 
+When('er ein Passwort aus der Passwortliste zur Änderung eingibt', { timeout: 90_000 }, async function () {
+  await this.seite.goto(anmeldeUrl(this.passkey, { kc_action: 'UPDATE_PASSWORD' }));
+  await this.seite.locator('#password-new').fill('123456789012');
+  await this.seite.locator('#password-confirm').fill('123456789012');
+  await this.seite.locator('#kc-form-buttons input[name=login]').click();
+});
+
+Then('weist Keycloak das Passwort ab und nimmt ein anderes Passwort an', { timeout: 90_000 }, async function () {
+  await this.seite.locator('#input-error-password').waitFor();
+  assert.ok((await this.seite.locator('#input-error-password').innerText()).trim());
+  await this.seite.locator('#password-new').fill('Synthetisch-Neu-2847!');
+  await this.seite.locator('#password-confirm').fill('Synthetisch-Neu-2847!');
+  await this.seite.locator('#kc-form-buttons input[name=login]').click();
+  await this.seite.waitForURL(amCallback(this.passkey));
+  assert.equal(new URL(this.seite.url()).searchParams.get('kc_action_status'), 'success');
+});
+
 Given('ein Testbenutzer hat einen Passkey eingerichtet', { timeout: 90_000 }, async function () {
   await testbenutzer(this);
   await passwortAnmelden(this, this.seite);

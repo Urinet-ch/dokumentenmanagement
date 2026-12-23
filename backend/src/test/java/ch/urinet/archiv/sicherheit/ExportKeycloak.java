@@ -73,6 +73,9 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
                 .withCopyFileToContainer(MountableFile.forHostPath(exportTemporaer.toAbsolutePath()),
                         "/opt/keycloak/data/import/realm-export.json")
                 .withCopyFileToContainer(MountableFile.forHostPath(
+                                Path.of("../deploy/infomaniak/keycloak/haeufige-passwoerter.txt").toAbsolutePath()),
+                        "/opt/keycloak/data/password-blacklists/haeufige-passwoerter.txt")
+                .withCopyFileToContainer(MountableFile.forHostPath(
                                 Path.of("../deploy/infomaniak/keycloak/themes/urinet-archiv").toAbsolutePath()),
                         "/opt/keycloak/themes/urinet-archiv")
                 .withCommand("start-dev", "--import-realm")
