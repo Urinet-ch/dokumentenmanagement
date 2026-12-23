@@ -93,14 +93,18 @@ async function testbenutzer(welt) {
     letzterOtpSchritt: -1,
     callbackCode: null,
     callbackFehler: null,
+    callbackFelder: [],
   };
   welt.passkey.callback = new URL('/anmeldung', basisUrl).toString();
   welt.passkey.callbackRoute = (adresse) =>
     adresse.origin === new URL(welt.passkey.callback).origin && adresse.pathname === '/anmeldung';
   await welt.seite.route(welt.passkey.callbackRoute, async (route) => {
     const rueckruf = new URL(route.request().url());
-    welt.passkey.callbackCode = rueckruf.searchParams.get('code');
-    welt.passkey.callbackFehler = rueckruf.searchParams.get('error');
+    const abfrage = rueckruf.searchParams;
+    const fragment = new URLSearchParams(rueckruf.hash.slice(1));
+    welt.passkey.callbackCode = abfrage.get('code') ?? fragment.get('code');
+    welt.passkey.callbackFehler = abfrage.get('error') ?? fragment.get('error');
+    welt.passkey.callbackFelder = [...new Set([...abfrage.keys(), ...fragment.keys()])];
     await route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: '<!doctype html><title>Callback</title>',
@@ -124,6 +128,7 @@ function anmeldeUrl(passkey, optionen = {}) {
   const verifier = randomBytes(32).toString('base64url');
   passkey.callbackCode = null;
   passkey.callbackFehler = null;
+  passkey.callbackFelder = [];
   const parameter = new URLSearchParams({
     client_id: 'archiv-pwa',
     response_type: 'code',
@@ -199,10 +204,19 @@ async function einrichten(welt) {
 }
 
 async function accessToken(welt) {
-  const code = welt.passkey.callbackCode;
+  const callback = new URL(welt.seite.url());
+  const parameter = new URLSearchParams(callback.hash.slice(1));
+  const code = welt.passkey.callbackCode ?? callback.searchParams.get('code') ?? parameter.get('code');
+  const callbackFelder = [
+    ...new Set([
+      ...welt.passkey.callbackFelder,
+      ...callback.searchParams.keys(),
+      ...parameter.keys(),
+    ]),
+  ].join(', ') || 'keine';
   assert.ok(
     code,
-    `Keycloak lieferte keinen Autorisierungscode (OIDC-Fehler: ${welt.passkey.callbackFehler ?? 'keiner'})`,
+    `Keycloak lieferte keinen Autorisierungscode (OIDC-Fehler: ${welt.passkey.callbackFehler ?? 'keiner'}; Callback-Felder: ${callbackFelder})`,
   );
   const antwort = await fetch(`${welt.passkey.realm}/protocol/openid-connect/token`, {
     method: 'POST',
