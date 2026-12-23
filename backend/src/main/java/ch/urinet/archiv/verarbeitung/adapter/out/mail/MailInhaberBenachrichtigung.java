@@ -286,6 +286,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case ABGLEICH -> "UriNet Archiv: Abweichung in der Benutzerverwaltung";
             case VERWALTUNGSALARM -> "UriNet Archiv: Alarm der Benutzerverwaltung";
             case SCAN -> "UriNet Archiv: Scan-Eingang " + befund.gegenstand() + " fehlgeschlagen";
+            case PASSKEY -> "UriNet Archiv: Neuer Passkey eingerichtet";
         };
     }
 
@@ -338,13 +339,26 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Verwaltungsalarms fehlt")
                     + "\nVorgang: " + befund.gegenstand()
                     + "\n\nDen Betreiber zur Klärung benachrichtigen.";
+            case PASSKEY -> "Aktion: " + befund.status() + "\nBenutzer: " + benutzerKennung(befund.gegenstand())
+                    + "\nPasskey: " + befund.gegenstand() + "\nEingerichtet: "
+                    + (befund.erstmals() == null ? "unbekannt" : befund.erstmals().toString())
+                    + "\n\nEin Benutzer dieses Mandanten hat einen neuen Passkey eingerichtet. Ist das nicht "
+                    + "erwartet, in der Verwaltung beim Benutzer die Passkeys entfernen oder den Zugang zurücksetzen "
+                    + "und den Betreiber benachrichtigen.";
             case SCAN -> "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
                     + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
         };
         return "Mandant: " + mandant.wert() + "\n" + was
                 + (Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
-                || Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status()) ? "\n"
+                || Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
+                || befund.quelle() == Befund.Quelle.PASSKEY ? "\n"
                 : "\n\nZu diesem Befund kommt keine weitere Mail, bis er behoben ist.\n");
+    }
+
+    /** Benutzer-ID aus dem Gegenstand «<benutzer-id>-<kennung>» eines Passkey-Befunds. */
+    static String benutzerKennung(String gegenstand) {
+        int trenner = gegenstand.lastIndexOf('-');
+        return trenner > 0 ? gegenstand.substring(0, trenner) : gegenstand;
     }
 
     static String betreff(UUID dokumentId) {

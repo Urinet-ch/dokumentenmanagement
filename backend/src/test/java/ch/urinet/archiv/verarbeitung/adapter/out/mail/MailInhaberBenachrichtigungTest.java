@@ -312,4 +312,17 @@ class MailInhaberBenachrichtigungTest {
             assertThat(mail.getText()).doesNotContain("@", "://");
         });
     }
+
+    @Test
+    void neuerPasskeyNenntBenutzerKennungUndZeitOhneGeraetedaten() {
+        Befund befund = new Befund(Befund.Quelle.PASSKEY, "1b2c3d4e-0000-4000-8000-000000000001-0123456789ab",
+                Befund.PASSKEY_EINGERICHTET, Instant.parse("2026-12-23T08:00:00Z"));
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund)).isEqualTo("UriNet Archiv: Neuer Passkey eingerichtet");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
+                .contains("Aktion: PASSKEY_EINGERICHTET", "Benutzer: 1b2c3d4e-0000-4000-8000-000000000001\n",
+                        "Passkey: 1b2c3d4e-0000-4000-8000-000000000001-0123456789ab", "2026-12-23T08:00:00Z",
+                        "Passkeys entfernen")
+                .doesNotContain("keine weitere Mail");
+    }
+
 }

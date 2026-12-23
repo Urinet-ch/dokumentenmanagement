@@ -343,15 +343,30 @@ public class ApiTokenSchritte {
     @Wenn("«{word}» den Ablauf des Tokens «{word}» auf «{word}» setzt")
     public void ablaufSetzen(String benutzer, String name, String ablauf) {
         String id = ApiToken.lesen(tokens.get(name)).orElseThrow().id();
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
+        antwort = given().auth().oauth2(Testanmeldung.passkeyToken(benutzer)).contentType(ContentType.JSON)
                 .body(Map.of("gueltigBis", datum(ablauf).toString()))
                 .when().put(VERWALTUNG + "/" + id + "/gueltig-bis");
+    }
+
+    @Wenn("«{word}» ohne Passkey-Stufe den Ablauf des Tokens «{word}» auf «{word}» setzt")
+    public void ablaufOhnePasskeySetzen(String benutzer, String name, String ablauf) {
+        String id = ApiToken.lesen(tokens.get(name)).orElseThrow().id();
+        antwort = given().auth().oauth2(Testanmeldung.token("archiv-test-einfach", benutzer)).contentType(ContentType.JSON)
+                .body(Map.of("gueltigBis", datum(ablauf).toString()))
+                .when().put(VERWALTUNG + "/" + id + "/gueltig-bis");
+    }
+
+    @Wenn("«{word}» ohne Passkey-Stufe den Ablauf des Tokens «{word}» entfernt")
+    public void ablaufOhnePasskeyEntfernen(String benutzer, String name) {
+        String id = ApiToken.lesen(tokens.get(name)).orElseThrow().id();
+        antwort = given().auth().oauth2(Testanmeldung.token("archiv-test-einfach", benutzer)).when()
+                .delete(VERWALTUNG + "/" + id + "/gueltig-bis");
     }
 
     @Wenn("«{word}» den Ablauf des Tokens «{word}» ohne Datum setzt")
     public void ablaufOhneDatumSetzen(String benutzer, String name) {
         String id = ApiToken.lesen(tokens.get(name)).orElseThrow().id();
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
+        antwort = given().auth().oauth2(Testanmeldung.passkeyToken(benutzer)).contentType(ContentType.JSON)
                 .body(Map.of())
                 .when().put(VERWALTUNG + "/" + id + "/gueltig-bis");
     }
@@ -359,7 +374,7 @@ public class ApiTokenSchritte {
     @Wenn("«{word}» den Ablauf des Tokens «{word}» entfernt")
     public void ablaufEntfernen(String benutzer, String name) {
         String id = ApiToken.lesen(tokens.get(name)).orElseThrow().id();
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+        antwort = given().auth().oauth2(Testanmeldung.passkeyToken(benutzer)).when()
                 .delete(VERWALTUNG + "/" + id + "/gueltig-bis");
     }
 

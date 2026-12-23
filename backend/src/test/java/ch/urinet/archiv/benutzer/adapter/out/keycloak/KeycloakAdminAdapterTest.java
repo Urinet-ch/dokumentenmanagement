@@ -266,6 +266,33 @@ class KeycloakAdminAdapterTest {
     }
 
     @Test
+    void passkeyKennungenNurDesMandantenNurPasskeysUndOhneCredentialId() {
+        String eigener = "9a735b70-5648-42db-8391-1abe070391cb";
+        String fremder = "0b735b70-5648-42db-8391-1abe070391cc";
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(USERS)).withQueryParam("first", equalTo("0"))
+                .withQueryParam("max", equalTo("50"))
+                .willReturn(okJson("""
+                        [{"id":"%s","attributes":{"mandant":["urinet"]}},
+                         {"id":"%s","attributes":{"mandant":["vhf-gsk"]}}]
+                        """.formatted(eigener, fremder))));
+        server.stubFor(get(urlPathEqualTo(USERS + "/" + eigener + "/credentials")).willReturn(okJson("""
+                [{"id":"pw-1","type":"password"},{"id":"otp-1","type":"otp"},
+                 {"id":"pk-1","type":"webauthn-passwordless","userLabel":"Geraet A","createdDate":1766476800000},
+                 {"id":"wa-1","type":"webauthn"}]
+                """)));
+
+        var kennungen = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).passkeyKennungen("urinet")
+                .orElseThrow();
+
+        assertThat(kennungen).containsExactly(new IdentitaetsDienst.PasskeyKennung(eigener,
+                KeycloakAdminAdapter.passkeyKennung("pk-1"), Instant.ofEpochMilli(1766476800000L)));
+        assertThat(kennungen.getFirst().kennung()).hasSize(12).doesNotContain("pk-1");
+        assertThat(kennungen.toString()).doesNotContain("Geraet");
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/" + fremder + "/credentials")));
+    }
+
+    @Test
     void abgleichMeldetTechnischeKeycloakRollenNichtAlsFremd() {
         String id = "9a735b70-5648-42db-8391-1abe070391cb";
         tokenAntwort();

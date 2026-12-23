@@ -44,6 +44,7 @@ Dokumente sind dann ohnehin lesbar. Das Dienstkonto fügt **neue** Möglichkeite
 
 | Möglichkeit mit dem Dienstkonto | Eingrenzung | Restrisiko |
 | --- | --- | --- |
+| Passkey unbemerkt einem fremden Gerät hinzufügen (z. B. für den Step-up der API-Tokens) | Alarm-Mail je neu eingerichtetem Passkey (6.7, Entscheid Fabian 23.12.2026), Takt der Überwachung (Standard 15 Minuten); Entfernen in der Verwaltung | Einrichtung bleibt bis zum nächsten Takt unbemerkt |
 | Benutzer anlegen, auch mit Rolle `inhaber`, in jedem Mandanten | nur `manage-users`; Alarm bei jeder Vergabe von `inhaber` (6.7); täglicher Abgleich meldet jede Rolle `inhaber` ohne Vorgang im Protokoll (6.5); Keycloak-Admin-Ereignisse als zweite Spur (6.9) | Einbruch bleibt bis zum Alarm unbemerkt (höchstens Minuten bis 24 h) |
 | Passwörter setzen, Zugangsdaten zurücksetzen, Benutzer übernehmen | das Archiv ruft `reset-password` nie auf (ArchUnit); technisch erlaubt `manage-users` es dennoch; Ereignisse (Admin-Ereignisse) und Abgleich erfassen Änderungen von Zugangsdaten | wie oben |
 | Realm, Clients, Identity Provider, Authentifizierungsflüsse, Redirect-URIs ändern | **nicht möglich**: Dienstkonto ohne `manage-realm`, `manage-clients`, `manage-identity-providers`, `manage-authorization`, `realm-admin`; kein Zugang zum Realm `master` | keines |

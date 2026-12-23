@@ -109,6 +109,21 @@ Funktionalität: API-Tokens für Skripte
     Wenn «inhaber-urinet» den Ablauf des Tokens «vorhanden» ohne Datum setzt
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 422 und Fehlercode «PFLICHTFELD_FEHLT»
 
+  @req-2.5 @req-2.20
+  Szenario: Ablaufänderungen benötigen die Passkey-Stufe (Entscheid Fabian 23.12.2026)
+    Wenn «inhaber-urinet» ein Token «verlaengert» mit Scope «lesen» und Ablaufdatum «morgen» anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Angenommen der Stand des Zugriffsprotokolls von «urinet» ist für die Tokens gemerkt
+    Wenn «inhaber-urinet» ohne Passkey-Stufe den Ablauf des Tokens «verlaengert» auf «in-einem-jahr» setzt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «ZWEITER_FAKTOR_NOETIG»
+    Und das Zugriffsprotokoll von «urinet» enthält seit dem gemerkten Stand die Passkey-Verweigerung
+    Wenn «inhaber-urinet» die Tokens auflistet
+    Dann hat das Token «verlaengert» in der Liste das Ablaufdatum «morgen»
+    Wenn «inhaber-urinet» ohne Passkey-Stufe den Ablauf des Tokens «verlaengert» entfernt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «ZWEITER_FAKTOR_NOETIG»
+    Wenn «inhaber-urinet» den Ablauf des Tokens «verlaengert» auf «in-einem-jahr» setzt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+
   @req-2.5
   Szenario: Inhaber kann Ablauf über REST setzen und entfernen
     Wenn «inhaber-urinet» ein Token «verwaltet» mit Scope «import» und Ablaufdatum «morgen» anlegt

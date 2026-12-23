@@ -148,7 +148,10 @@ Abfrage-Skript brechen; die Cucumber-Szenarien von Spec 15 sichern das Verhalten
   Passkey-Anmeldung; das Backend prüft Authentisierungsstufe und Anmeldezeit im Access-Token. Ohne
   gültigen Nachweis antwortet es mit HTTP 403 `ZWEITER_FAKTOR_NOETIG`, legt nichts an und
   protokolliert `VERWEIGERT`. Dies gilt ebenso für die Scopes `generator` und `import`. Das
-  Betreiber-Kommando sowie Anzeigen, Verlängern und Widerrufen benötigen keinen Step-up.
+  Betreiber-Kommando sowie Anzeigen und Widerrufen benötigen keinen Step-up.
+- Entscheid Fabian 23.12.2026: Jede Änderung des Ablaufdatums (`PUT`/`DELETE .../gueltig-bis`: Verlängern,
+  Verkürzen, Entfernen) verlangt dieselbe Passkey-Prüfung; die PWA öffnet die Änderung nach dem Step-up wieder.
+  Jeder neu eingerichtete Passkey löst eine Alarm-Mail aus (Spec 06, Req 6.7).
 - A14 bleibt der Rolle `inhaber` vorbehalten. Beim Scope `lesen` verlangt die App eine
   ausdrückliche Bestätigung, die den Umfang nennt: alle Dokumente des Mandanten wie der Inhaber,
   auch `PERSONAL` und Eingangskorb, Ablaufdatum, nur im Tailnet nutzbar.

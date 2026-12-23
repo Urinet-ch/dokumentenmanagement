@@ -75,6 +75,55 @@ class ApiTokenResourceTest {
     }
 
     @Test
+    void ablaufAendernVerlangtPasskeyUndAendertOhneNichts() {
+        Instant jetzt = Instant.parse("2026-12-23T12:00:00Z");
+        JsonWebToken jwt = (JsonWebToken) Proxy.newProxyInstance(JsonWebToken.class.getClassLoader(),
+                new Class<?>[] {JsonWebToken.class}, (proxy, methode, args) -> switch (methode.getName()) {
+                    case "getName" -> "inhaber-probe";
+                    case "getClaim" -> "auth_time".equals(args[0]) ? jetzt.getEpochSecond() : "1";
+                    default -> null;
+                });
+        SecurityIdentity identitaet = (SecurityIdentity) Proxy.newProxyInstance(
+                SecurityIdentity.class.getClassLoader(), new Class<?>[] {SecurityIdentity.class},
+                (proxy, methode, args) -> switch (methode.getName()) {
+                    case "getPrincipal" -> jwt;
+                    case "getRoles" -> Set.of("inhaber");
+                    default -> null;
+                });
+        List<Verweigerung.Grund> gemeldet = new java.util.ArrayList<>();
+        var passkey = new ApiTokenPasskeyPruefung(identitaet,
+                (benutzer, rolle, aktion, dokument, grund) -> gemeldet.add(grund),
+                Duration.ofMinutes(5), Clock.fixed(jetzt, java.time.ZoneOffset.UTC));
+        List<String> geaendert = new java.util.ArrayList<>();
+        ApiTokenVerwaltung verwaltung = new ApiTokenVerwaltung(null, null, null, null, null,
+                SchluesselEreignisProtokollTesthelfer.mitProtokoll(
+                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { }))) {
+            @Override
+            public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum, Optional<String> von) {
+                geaendert.add("setzen");
+            }
+
+            @Override
+            public void gueltigBisEntfernen(MandantCode mandant, String id, Optional<String> von) {
+                geaendert.add("entfernen");
+            }
+        };
+        MandantAufloesung mandant = new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of(code.schema()));
+        ApiTokenResource resource = new ApiTokenResource(verwaltung, mandant, identitaet, null, passkey);
+        assertThatThrownBy(() -> resource.gueltigBisSetzen("probe",
+                new ApiTokenResource.ApiTokenAblaufDto(LocalDate.of(2027, 12, 1))))
+                .isInstanceOfSatisfying(Verweigerung.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ZWEITER_FAKTOR_NOETIG));
+        assertThatThrownBy(() -> resource.gueltigBisEntfernen("probe"))
+                .isInstanceOfSatisfying(Verweigerung.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ZWEITER_FAKTOR_NOETIG));
+        assertThat(gemeldet).containsExactly(Verweigerung.Grund.ZWEITER_FAKTOR_NOETIG,
+                Verweigerung.Grund.ZWEITER_FAKTOR_NOETIG);
+        assertThat(geaendert).isEmpty();
+    }
+
+    @Test
     void gueltigerPasskeyErlaubtDieAusstellungAllerScopes() {
         Instant jetzt = Instant.parse("2026-12-22T12:00:00Z");
         JsonWebToken jwt = (JsonWebToken) Proxy.newProxyInstance(JsonWebToken.class.getClassLoader(),

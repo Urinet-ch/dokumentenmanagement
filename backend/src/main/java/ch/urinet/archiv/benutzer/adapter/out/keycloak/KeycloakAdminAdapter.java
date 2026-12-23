@@ -190,6 +190,57 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     }
 
     @Override
+    public Optional<List<PasskeyKennung>> passkeyKennungen(String mandant) {
+        Objects.requireNonNull(mandant);
+        List<PasskeyKennung> ergebnis = new ArrayList<>();
+        long offset = 0;
+        while (true) {
+            String query = "q=" + query("mandant:" + mandant) + "&max=" + MAX_SEITENGROESSE + "&first=" + offset;
+            JsonNode treffer = json(request("GET", admin("/users"), query, null, true, Set.of()));
+            if (!treffer.isArray() || treffer.size() > MAX_SEITENGROESSE) {
+                throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+            }
+            for (JsonNode eintrag : treffer) {
+                if (!mandantPasst(eintrag, mandant)) {
+                    continue;
+                }
+                String id = eintrag.path("id").asText();
+                if (!id.matches("[A-Za-z0-9-]{1,40}")) {
+                    throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+                }
+                JsonNode credentials = json(request("GET", user(id) + "/credentials", null, null, true, Set.of()));
+                if (!credentials.isArray()) {
+                    throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+                }
+                for (JsonNode credential : credentials) {
+                    String credentialId = credential.path("id").asText();
+                    if (!PASSKEY_TYP.equals(credential.path("type").asText()) || credentialId.isEmpty()) {
+                        continue;
+                    }
+                    Instant eingerichtet = credential.path("createdDate").canConvertToLong()
+                            ? Instant.ofEpochMilli(credential.path("createdDate").asLong()) : null;
+                    ergebnis.add(new PasskeyKennung(id, passkeyKennung(credentialId), eingerichtet));
+                }
+            }
+            if (treffer.size() < MAX_SEITENGROESSE) {
+                return Optional.of(List.copyOf(ergebnis));
+            }
+            offset += treffer.size();
+        }
+    }
+
+    /** Nicht umkehrbare, stabile Kennung eines Credentials: die ersten 12 Hex-Zeichen von SHA-256 der ID. */
+    static String passkeyKennung(String credentialId) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(credentialId.getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash, 0, 6);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Override
     public Benutzer benutzerLesen(String mandant, String id) {
         return benutzer(benutzerAbrufen(mandant, id), mandant);
     }

@@ -292,6 +292,42 @@ describe('API-Token-Übersicht', () => {
     expect(element.textContent).toContain(TEXTE.apiTokens.ablaufGespeichert);
   });
 
+  it('fordert beim Verlängern ohne Passkey-Stufe die Passkey-Anmeldung an', async () => {
+    await starten();
+    service.apiV1ApiTokensTokenIdGueltigBisPut.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 403, error: { fehlercode: 'ZWEITER_FAKTOR_NOETIG' },
+    })));
+    await aktion(TEXTE.apiTokens.ablaufAendern);
+    const input = zeile().querySelector<HTMLInputElement>('input[type=date]')!;
+    input.value = input.min;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    knopf(zeile(), TEXTE.apiTokens.ablaufSpeichern).click();
+    expect(anmeldung.anmelden).toHaveBeenCalledOnce();
+    const [ziel, neu, fortsetzung, acr] = anmeldung.anmelden.mock.calls[0];
+    expect([ziel, neu, acr]).toEqual(['/verwaltung/api-tokens', true, '2']);
+    expect(JSON.parse(fortsetzung)).toEqual({
+      typ: 'api-token-ablauf', id: TOKEN.id, datum: input.min, benutzer: 'probe', mandant: 'probe',
+    });
+    expect(element.textContent).not.toContain(TEXTE.apiTokens.fehlerRecht);
+  });
+
+  it('öffnet nach der Passkey-Anmeldung die Ablaufänderung mit dem gewählten Datum, ohne zu speichern', async () => {
+    await starten([TOKEN], of([TOKEN]), JSON.stringify({
+      typ: 'api-token-ablauf', id: TOKEN.id, datum: '2027-03-04', benutzer: 'probe', mandant: 'probe',
+    }));
+    expect(zeile().querySelector<HTMLInputElement>('input[type=date]')?.value).toBe('2027-03-04');
+    expect(service.apiV1ApiTokensTokenIdGueltigBisPut).not.toHaveBeenCalled();
+  });
+
+  it('meldet eine Ablauf-Fortsetzung für ein nicht mehr vorhandenes Token', async () => {
+    await starten([], of([]), JSON.stringify({
+      typ: 'api-token-ablauf', id: 'weg', datum: null, benutzer: 'probe', mandant: 'probe',
+    }));
+    expect(element.textContent).toContain(TEXTE.apiTokens.nichtMehrVorhanden);
+    expect(service.apiV1ApiTokensTokenIdGueltigBisDelete).not.toHaveBeenCalled();
+  });
+
   it('entfernt ein Ablaufdatum erst durch die ausdrückliche Aktion', async () => {
     await starten([{ ...TOKEN, gueltigBis: '2027-01-02T00:00:00Z' }]);
     await aktion(TEXTE.apiTokens.ablaufAendern);

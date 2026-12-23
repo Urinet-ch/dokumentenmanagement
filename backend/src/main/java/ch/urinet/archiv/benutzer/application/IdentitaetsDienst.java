@@ -87,6 +87,25 @@ public interface IdentitaetsDienst {
     record Zugangserneuerung(int entferntePasskeys, Instant einladungSeit) {
     }
 
+    /**
+     * Ein eingerichteter Passkey für den Passkey-Alarm (Entscheid Fabian 23.12.2026): Benutzer-ID, eine nicht
+     * umkehrbare Kennung des Credentials (nie dessen ID, Bezeichnung oder Gerätedaten) und, falls bekannt, der
+     * Zeitpunkt der Einrichtung.
+     */
+    record PasskeyKennung(String benutzerId, String kennung, Instant eingerichtet) {
+        public PasskeyKennung {
+            if (benutzerId == null || !benutzerId.matches("[A-Za-z0-9-]{1,40}")
+                    || kennung == null || !kennung.matches("[0-9a-f]{12}")) {
+                throw new IllegalArgumentException("Ungültige Passkey-Kennung");
+            }
+        }
+    }
+
+    /** Alle eingerichteten Passkeys der Benutzer des Mandanten; ohne angebundenen Identitätsdienst leer. */
+    default java.util.Optional<List<PasskeyKennung>> passkeyKennungen(String mandant) {
+        return java.util.Optional.empty();
+    }
+
     record Neuanlage(String benutzername, String email, String vorname, String nachname) {
         @Override
         public String toString() {
