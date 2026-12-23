@@ -153,6 +153,7 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
       | pfad                    | code           |
       | /api/v1/chat/gespraeche | NICHT_ERLAUBT  |
       | /api/v1/wissen/quellen  | NICHT_ERLAUBT  |
+      | /api/v1/wissensseiten   | NICHT_ERLAUBT  |
 
   @req-1.2 @req-1.4 @req-5.1 @req-10.1 @req-10.2
   Szenario: Ausser den Lese-Endpunkten erreicht das Lese-Token keinen Endpunkt

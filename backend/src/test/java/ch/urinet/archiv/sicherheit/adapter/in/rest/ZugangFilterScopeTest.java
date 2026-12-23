@@ -29,7 +29,6 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ResourceInfo;
-import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.UriInfo;
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -136,13 +135,6 @@ class ZugangFilterScopeTest {
         }
     }
 
-    @Path("/wissensseiten")
-    static class WissensEndpunkt {
-        @AlleArchivRollen
-        void lesen() {
-        }
-    }
-
     private record Meldung(Optional<String> benutzer, Optional<ch.urinet.archiv.sicherheit.domain.Rolle> rolle,
                            Optional<Aktion> aktion, Optional<UUID> dokument, Verweigerung.Grund grund) {
     }
@@ -238,7 +230,7 @@ class ZugangFilterScopeTest {
                                 new Meldung(benutzerId, rolle, aktion, dokumentId, grund))),
                 keinWiderruf(), ch.urinet.archiv.wissen.FesteWissensfreischaltung.aus(), (benutzer, id) -> false);
         for (ResourceInfo ziel : List.of(leseRessource("artenLesen"), ressource("ohneScope"),
-                ressource(WissensEndpunkt.class.getDeclaredMethod("lesen")))) {
+                ressource(WissensquellenResource.class.getDeclaredMethod("quellen")))) {
             assertThatThrownBy(() -> lesen.pruefen(ziel, anfrageOhneZugangsweg("GET", null)))
                     .isInstanceOfSatisfying(FachFehler.class,
                             fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ANGEMELDET));
@@ -253,7 +245,7 @@ class ZugangFilterScopeTest {
                         code -> Optional.of("m_urinet")),
                 new Berechtigung((benutzer, id) -> true, (benutzerId, rolle, aktion, dokumentId, grund) -> {}),
                 keinWiderruf(), ch.urinet.archiv.wissen.FesteWissensfreischaltung.aus(), (benutzer, id) -> false);
-        ResourceInfo ziel = ressource(WissensEndpunkt.class.getDeclaredMethod("lesen"));
+        ResourceInfo ziel = ressource(WissensquellenResource.class.getDeclaredMethod("quellen"));
         assertThatThrownBy(() -> lesen.pruefen(ziel, anfrageOhneZugangsweg("GET", null)))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ANGEMELDET));
