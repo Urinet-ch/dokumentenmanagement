@@ -241,6 +241,8 @@ python3 tools/archiv_lesen.py suchen --art EINGANGSRECHNUNG --von 2026-01-01 --j
 python3 tools/archiv_lesen.py zeigen <id>
 python3 tools/archiv_lesen.py holen <id> --variante original --ziel ~/Downloads/
 ```
+`suchen --seite` zählt ab 1 (Standard 1; die API zählt intern ab 0, `--json` gibt deren Antwort unverändert mit
+`seite` ab 0 aus). Ist eine Seite leer, obwohl es Treffer gibt, meldet `suchen` «keine Treffer auf dieser Seite».
 `suchen` kennzeichnet Dokumente im Eingangskorb mit `[ungeprüft]` (KI-Vorschläge noch nicht bestätigt). `holen`
 schreibt die Datei als Stream in eine Datei oder einen Ordner ausserhalb des Repositorys und überschreibt nur mit
 `--ueberschreiben`. Bei HTTP 429 meldet das Skript die Wartezeit aus `Retry-After` und endet mit Code 75.

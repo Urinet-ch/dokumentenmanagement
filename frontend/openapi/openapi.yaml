@@ -7263,7 +7263,9 @@ paths:
         \ sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.\
         \ Ein Lese-Token (Spec 15) erhält immer den geschützten Stream, nie eine vorsignierte\
         \ Adresse, und nur variante pdfa oder original mit ansicht download; arbeitsfassung\
-        \ und vorschau → 400 ANFRAGE_UNGUELTIG."
+        \ und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream trägt den Typ der Datei\
+        \ (PDF, Bild, sonst application/octet-stream); «Accept: application/octet-stream»\
+        , der Typ der Datei oder */* sind dafür gleichwertig."
       tags:
       - Dokumente
       parameters:
