@@ -94,7 +94,8 @@ Import einem Quelllauf zu. Nur Python-Standardbibliothek (ab 3.10).
 
 1. Für Generator-Uploads stellt der Inhaber ein API-Token vom Scope `generator` aus (Verwaltung, Seite «API-Tokens»,
    nach Bestätigung des Umfangs); für den Quellen-Aufruf braucht es ein eigenes Token vom Scope `import`
-   (`POST /api/v1/api-tokens`). Ein Token wird nur einmal angezeigt.
+   (`POST /api/v1/api-tokens`). Für die Ausstellung über Verwaltung oder API ist eine frische Passkey-Anmeldung
+   erforderlich; das Betreiber-Kommando benötigt sie nicht. Ein Token wird nur einmal angezeigt.
 2. Das gerade verwendete Token in eine Datei mit Rechten 600 legen, Standard `~/.config/urinet-archiv/token`, ein
    anderer Pfad über `ARCHIV_TOKEN_DATEI`. Das Token selbst nie in den Code oder in eine Umgebungsvariable
    (tech.md Regel 7):
@@ -199,7 +200,8 @@ nicht in Fehlermeldungen. Weiterleitungen folgt es nicht; `http://` ist nur für
 
 ### Token im Schlüsselbund ablegen
 Das Token nie in den Chat, ins Repository, in eine Notiz oder in eine Befehlszeile kopieren.
-1. Token ausstellen (Kommando oder Verwaltung, Spec 15, Requirement 2); das Geheimnis erscheint nur einmal.
+1. Token ausstellen (Kommando oder Verwaltung, Spec 15, Requirement 2); in der Verwaltung ist eine frische
+   Passkey-Anmeldung erforderlich. Das Geheimnis erscheint nur einmal.
 2. Im Terminal den Eintrag anlegen und den Wert **nicht** auf die Befehlszeile schreiben: `-w` steht am Ende ohne
    Wert, dann fragt `security` verdeckt nach dem Passwort. So landet der Wert weder in der Shell-Historie noch in
    der Prozessliste.

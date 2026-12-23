@@ -1,5 +1,21 @@
 Unter «API-Tokens» stehen die Zugänge, mit denen Programme ohne Anmeldung das Archiv nutzen. Die Seite zeigt je Token Name, Scope, Halter, Erstellung, letzte Nutzung, Ablaufdatum und Status «Aktiv», «Abgelaufen» oder «Widerrufen».
 
+## Passkey für die Ausstellung
+Für die Ausstellung ist eine frische Bestätigung mit Passkey erforderlich (Passwort und Code aus der Authenticator-App genügen
+dafür nicht). Richten Sie darum vor der ersten Ausstellung einen Passkey ein:
+
+1. Oben rechts mit Ihrem Namen «Mein Konto» öffnen und unter «Anmeldung und Sicherheit» «Passkeys verwalten» wählen (oder im
+   Ausstellen-Dialog den Link «Passkey in der Kontoverwaltung einrichten»).
+2. In der Kontoverwaltung unter «Passwortlos» «Passkey einrichten» wählen; falls verlangt, zuerst mit Passwort und Code bestätigen.
+3. Dem Passkey einen Namen geben und mit Fingerabdruck, Gesicht oder PIN des Geräts bestätigen.
+
+Wählen Sie danach im Ausstellen-Dialog «Lese-Token ausstellen» beziehungsweise «Generator-Token ausstellen». Fehlt eine Passkey-Bestätigung der letzten fünf Minuten, leitet das Archiv
+zur Anmeldeseite, die nur den Passkey verlangt; danach öffnet sich der Dialog mit Ihren Angaben erneut, und Sie wählen die Schaltfläche
+nochmals. Ohne eingerichteten Passkey meldet die Anmeldeseite, dass die Einrichtung der Zugangsdaten erforderlich ist; kehren
+Sie dann ins Archiv zurück und richten Sie zuerst den Passkey ein. Dasselbe gilt für jede Änderung des Ablaufdatums (Verlängern, Verkürzen,
+Entfernen): Nach der Passkey-Bestätigung öffnet sich die Änderung mit dem gewählten Datum erneut; dann nochmals speichern.
+Anzeigen und Widerrufen benötigen keinen Passkey.
+
 ## Lese-Token ausstellen
 1. «API-Token ausstellen» wählen, unter «Art des Tokens» «Lese-Token» lassen und einen Namen eingeben.
 2. Ein Ablaufdatum von heute bis höchstens ein Jahr in der Zukunft wählen. Der gewählte Tag gilt einschliesslich.

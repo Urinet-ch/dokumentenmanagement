@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { request } from 'playwright';
 import { basisUrl } from './keycloak-attrappe.mjs';
 
 const PASSWORT = 'Test-Passwort-1';
@@ -58,30 +59,39 @@ function letzteSchritte() {
 }
 
 /** Echtes Access-Token des Testbenutzers «<rolle>-<mandant>» (z. B. inhaber-urinet), solange es noch 30 s gilt. */
-export async function echtesToken(rolle, mandant) {
+export async function echtesToken(rolle, mandant, passkey = false) {
   const name = mandant === 'fabian-aschwanden' && rolle === 'inhaber'
     ? 'inhaber-privat-archiv'
     : `${rolle}-${mandant}`;
-  const vorhanden = tokens.get(name);
+  const schluessel = `${name}/${passkey ? 'passkey' : 'standard'}`;
+  const vorhanden = tokens.get(schluessel);
   if (vorhanden && vorhanden.gueltigBis > Date.now() + 30_000) {
     return vorhanden.wert;
   }
-  if (!abrufe.has(name)) {
-    abrufe.set(
-      name,
-      tokenHolen(name).finally(() => abrufe.delete(name)),
-    );
+  if (abrufe.has(name)) {
+    await abrufe.get(name);
+    return echtesToken(rolle, mandant, passkey);
   }
+  abrufe.set(name, tokenHolen(name, schluessel, passkey).finally(() => abrufe.delete(name)));
   return abrufe.get(name);
 }
 
-async function tokenHolen(name) {
+async function tokenHolen(name, schluessel, passkey) {
   let schritt = Math.floor(Date.now() / 30_000);
-  if ((letzteSchritte()[name] ?? -1) >= schritt) {
+  if ((letzteSchritte()[name] ?? -1) >= schritt || (schritt + 1) * 30_000 - Date.now() < 6_000) {
     await new Promise((weiter) => setTimeout(weiter, (schritt + 1) * 30_000 - Date.now() + 100));
     schritt = Math.floor(Date.now() / 30_000);
   }
   writeFileSync(SCHRITTE, JSON.stringify({ ...letzteSchritte(), [name]: schritt }));
+  const inhalt = passkey ? await browserToken(name, schritt) : await direktesToken(name, schritt);
+  tokens.set(schluessel, {
+    wert: inhalt.access_token,
+    gueltigBis: Date.now() + inhalt.expires_in * 1000,
+  });
+  return inhalt.access_token;
+}
+
+async function direktesToken(name, schritt) {
   const antwort = await fetch(`${backend().keycloak}/protocol/openid-connect/token`, {
     method: 'POST',
     body: new URLSearchParams({
@@ -95,12 +105,69 @@ async function tokenHolen(name) {
   if (!antwort.ok) {
     throw new Error(`Anmeldung von ${name} am Test-Realm fehlgeschlagen: ${antwort.status}`);
   }
-  const inhalt = await antwort.json();
-  tokens.set(name, {
-    wert: inhalt.access_token,
-    gueltigBis: Date.now() + inhalt.expires_in * 1000,
+  return antwort.json();
+}
+
+async function browserToken(name, schritt) {
+  const kontext = await request.newContext();
+  const rueckruf = 'https://example.invalid/callback';
+  const cookies = new Map();
+  try {
+    const url = new URL(`${backend().keycloak}/protocol/openid-connect/auth`);
+    url.search = new URLSearchParams({
+      client_id: 'archiv-test', response_type: 'code', scope: 'openid', redirect_uri: rueckruf,
+    }).toString();
+    let antwort = await kontext.get(url.toString(), { maxRedirects: 0 });
+    cookiesMerken(antwort, cookies);
+    antwort = await formular(kontext, cookies, antwort, 'password', { username: name, password: PASSWORT });
+    antwort = await formular(kontext, cookies, antwort, 'otp', { otp: totp(schritt) });
+    const ziel = antwort.headers().location;
+    assert.ok(ziel?.startsWith(`${rueckruf}?`), 'Testanmeldung: unerwartete Weiterleitung');
+    const code = new URL(ziel).searchParams.get('code');
+    assert.ok(code, 'Testanmeldung: Code fehlt');
+    const token = await kontext.post(`${backend().keycloak}/protocol/openid-connect/token`, {
+      form: { grant_type: 'authorization_code', client_id: 'archiv-test', redirect_uri: rueckruf, code },
+    });
+    assert.equal(token.status(), 200, 'Testanmeldung: Token-Endpunkt');
+    return token.json();
+  } finally {
+    await kontext.dispose();
+  }
+}
+
+function cookiesMerken(antwort, cookies) {
+  for (const header of antwort.headersArray().filter((eintrag) => eintrag.name.toLowerCase() === 'set-cookie')) {
+    const [paar, ...optionen] = header.value.split(';');
+    const trennung = paar.indexOf('=');
+    if (trennung < 0) continue;
+    const name = paar.slice(0, trennung);
+    if (optionen.some((option) => /^\s*max-age=0\s*$/i.test(option))) cookies.delete(name);
+    else cookies.set(name, paar.slice(trennung + 1));
+  }
+}
+
+async function formular(kontext, cookies, antwort, feld, daten) {
+  assert.equal(antwort.status(), 200, 'Testanmeldung: Formular nicht erreichbar');
+  const html = await antwort.text();
+  const formen = [...html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)];
+  const form = formen.find((eintrag) => eintrag[2].includes(`name="${feld}"`));
+  assert.ok(form, 'Testanmeldung: Formularfeld fehlt');
+  const action = form[1].match(/\baction\s*=\s*['"]([^'"]*)['"]/i)?.[1];
+  assert.ok(action, 'Testanmeldung: Formularziel fehlt');
+  const versteckt = {};
+  for (const input of form[2].matchAll(/<input\b([^>]*)>/gi)) {
+    const attribute = Object.fromEntries([...input[1].matchAll(/\b(type|name|value)\s*=\s*['"]([^'"]*)['"]/gi)]
+      .map((treffer) => [treffer[1].toLowerCase(), treffer[2]]));
+    if (attribute.type?.toLowerCase() === 'hidden' && attribute.name) {
+      versteckt[attribute.name] = (attribute.value ?? '').replaceAll('&amp;', '&');
+    }
+  }
+  const folgende = await kontext.post(new URL(action.replaceAll('&amp;', '&'), antwort.url()).toString(), {
+    form: { ...versteckt, ...daten }, maxRedirects: 0,
+    headers: { cookie: [...cookies].map(([name, wert]) => `${name}=${wert}`).join('; ') },
   });
-  return inhalt.access_token;
+  cookiesMerken(folgende, cookies);
+  return folgende;
 }
 
 /**
@@ -152,7 +219,7 @@ export async function apiTokenAnlegen(rolle, mandant, name, scope) {
   const antwort = await fetch(`${backend().api}/api/v1/api-tokens`, {
     method: 'POST',
     headers: {
-      authorization: `Bearer ${await echtesToken(rolle, mandant)}`,
+      authorization: `Bearer ${await echtesToken(rolle, mandant, true)}`,
       'content-type': 'application/json',
     },
     // Wie die Verwaltungsseite: lesen und generator verlangen die ausdrückliche Bestätigung des Umfangs.
@@ -287,7 +354,11 @@ export async function anfrageWeiterleiten(route, benutzer, { tokenTauschen = tru
       rollen: [rolle],
       mandant,
     } = benutzer;
-    headers.authorization = `Bearer ${await echtesToken(rolle, mandant)}`;
+    // Ausstellen und jede Ablaufänderung verlangen die Passkey-Stufe (Spec 01, 2.5; Entscheide 22./23.12.2026)
+    const methode = route.request().method();
+    const passkey = (url.pathname === '/api/v1/api-tokens' && methode === 'POST')
+      || (/^\/api\/v1\/api-tokens\/[^/]+\/gueltig-bis$/.test(url.pathname) && ['PUT', 'DELETE'].includes(methode));
+    headers.authorization = `Bearer ${await echtesToken(rolle, mandant, passkey)}`;
   }
   await route.continue({ url: `${backend().api}${url.pathname}${url.search}`, headers });
 }

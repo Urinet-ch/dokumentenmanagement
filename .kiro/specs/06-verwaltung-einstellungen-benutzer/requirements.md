@@ -417,6 +417,14 @@ auffälliger Häufung gewarnt werden, damit ein Missbrauch auffällt.
    Muster von `docs/alarme.md`): jede Vergabe der Rolle `inhaber`; mindestens 10 Aktionen der Verwaltung in 10 Minuten;
    mindestens 5 `VERWEIGERT` an Endpunkten der Verwaltung in 10 Minuten; jede `BENUTZER_ABWEICHUNG`; ein Fehler
    `IDENTITAETSDIENST_FEHLER` mit 401 oder 403 des Dienstkontos. Die Mail SOLL nur Aktion, Zahl, Zeit und IDs nennen.
+   Wiederholte Ablehnungen des Dienstkontos SOLLEN je Status und Mandant nur eine Mail auslösen, bis eine Anfrage des
+   Dienstkontos wieder gelingt (frühestens eine Stunde danach wieder eine; Nachreview #1690, weil die Überwachung
+   Keycloak nun in jedem Takt abfragt). Nachweis: JUnit (`JdbcDienstkontoAlarmTest`).
+   **Entscheid Fabian 23.12.2026:** Ebenso SOLL jeder neu eingerichtete Passkey eines Benutzers des Mandanten genau eine
+   Alarm-Mail auslösen (`PASSKEY_EINGERICHTET`, mit Benutzer-ID, nicht umkehrbarer Kennung des Passkeys und Zeitpunkt der
+   Einrichtung, ohne Bezeichnung oder Gerätedaten). Die Überwachung liest die Passkeys je Takt über das Dienstkonto; ein
+   entfernter Passkey erledigt seinen Alarm ohne Mail. Nachweis: JUnit (`UeberwachungTest`, `KeycloakAdminAdapterTest`,
+   `MailInhaberBenachrichtigungTest`).
 8. Das Archiv SOLL die Protokolleinträge der Verwaltung wie alle anderen anfügend und ohne Änderungs- und Löschpfad
    führen (Spec 01, 10.3, 10.9); der Inhaber SOLL sie unter `/verwaltung/protokoll` nach Aktion, Zeitraum und Benutzer
    filtern können (A13). Nachweis: JUnit (`KeinLoeschpfadTest`, Rechte der DB-Rolle unverändert).

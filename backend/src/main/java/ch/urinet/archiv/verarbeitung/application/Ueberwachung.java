@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -36,6 +37,7 @@ public class Ueberwachung {
     private final SicherungUeberwachung sicherung;
     private final VorgangUeberwachung vorgaenge;
     private final AbgleichAlarmQuelle abgleich;
+    private final PasskeyUeberwachung passkeys;
     private final AlarmSpeicher alarme;
     private final InhaberBenachrichtigung benachrichtigung;
     private final Duration grenze;
@@ -49,10 +51,20 @@ public class Ueberwachung {
     public Ueberwachung(MandantRegister register, DokumentUeberwachung dokumente, ManifestUeberwachung manifeste,
                         SicherungUeberwachung sicherung, VorgangUeberwachung vorgaenge,
                         AbgleichAlarmQuelle abgleich, AlarmSpeicher alarme,
+                        InhaberBenachrichtigung benachrichtigung, Duration grenze, String betrieb) {
+        this(register, dokumente, manifeste, sicherung, vorgaenge, abgleich, m -> Optional.empty(), alarme,
+                benachrichtigung, grenze, betrieb);
+    }
+
+    @Inject
+    public Ueberwachung(MandantRegister register, DokumentUeberwachung dokumente, ManifestUeberwachung manifeste,
+                        SicherungUeberwachung sicherung, VorgangUeberwachung vorgaenge,
+                        AbgleichAlarmQuelle abgleich, PasskeyUeberwachung passkeys, AlarmSpeicher alarme,
                         InhaberBenachrichtigung benachrichtigung,
                         @ConfigProperty(name = "archiv.ueberwachung.grenze") Duration grenze,
                         @ConfigProperty(name = "archiv.ueberwachung.betrieb-mandant") String betrieb) {
         this.betrieb = pruefeEinstellungen(grenze, betrieb);
+        this.passkeys = passkeys;
         this.register = register;
         this.dokumente = dokumente;
         this.manifeste = manifeste;
@@ -112,6 +124,7 @@ public class Ueberwachung {
             gemeldet += quelle(mandant, Befund.Quelle.MANIFEST, () -> manifeste.befunde(mandant));
             gemeldet += quelle(mandant, Befund.Quelle.VERWALTUNG, () -> Optional.of(vorgaenge.ungeklaert(mandant)));
             gemeldet += abgleichMelden(mandant);
+            gemeldet += quelle(mandant, Befund.Quelle.PASSKEY, () -> passkeys.eingerichtet(mandant));
         }
         if (mandanten.contains(betrieb)) {
             gemeldet += quelle(betrieb, Befund.Quelle.SICHERUNG, sicherung::befunde);

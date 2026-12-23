@@ -3,6 +3,23 @@
 @spec-01 @browser
 Funktionalität: API-Tokens in der PWA
 
+  @req-2.5 @passkey @infra-passkey-testaufraeumen
+  Szenario: Passkey-Step-up meldet die Authentisierungsstufe im Access-Token
+    Angenommen ein Testbenutzer hat einen Passkey eingerichtet
+    Wenn er die Passkey-Stufe für die Token-Ausstellung anfordert
+    Dann enthält das Access-Token die Passkey-Stufe und eine frische Anmeldezeit
+
+  @req-2.5 @passkey @infra-passkey-testaufraeumen
+  Szenario: Die gewöhnliche Anmeldung bleibt ohne Passkey-Stufe
+    Angenommen ein Testbenutzer ist mit Passwort und TOTP angemeldet
+    Dann meldet das Access-Token der gewöhnlichen Anmeldung nicht die Passkey-Stufe
+
+  @req-2.5 @passkey @infra-passkey-testaufraeumen
+  Szenario: Passwort und TOTP allein erreichen die Passkey-Stufe nicht
+    Angenommen ein Testbenutzer ohne Passkey existiert
+    Wenn er die Passkey-Stufe mit Passwort und TOTP anfordert
+    Dann ist die Passkey-Anmeldung noch nicht abgeschlossen
+
   @req-2.5
   Szenario: Inhaber sieht die Nutzung und widerruft ein API-Token
     Angenommen die PWA spricht mit dem Archiv im Testmodus

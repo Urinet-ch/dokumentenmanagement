@@ -83,6 +83,31 @@ class OtpPruefungTest {
         assertThat(OtpPruefung.passkeyOderOtp(browser, config)).isFalse();
     }
 
+    @Test
+    void stepUpVerlangtBasisauthentisierungUndWebauthn() {
+        Map<String, Object> loa = new HashMap<>(schritt(2, "conditional-level-of-authentication", "REQUIRED"));
+        loa.put("authenticationConfig", "loa-id");
+        Map<String, Object> bedingung = new HashMap<>(schritt(4, "conditional-credential", "REQUIRED"));
+        bedingung.put("authenticationConfig", "otp-id");
+        List<Map<String, Object>> browser = new ArrayList<>(List.of(
+                schritt(0, "auth-cookie", "ALTERNATIVE"), ablauf(0, "ALTERNATIVE"),
+                ablauf(1, "CONDITIONAL"), loa, ablauf(2, "REQUIRED"),
+                schritt(3, "auth-username-password-form", "REQUIRED"), ablauf(3, "CONDITIONAL"),
+                bedingung, schritt(4, "auth-otp-form", "REQUIRED"), ablauf(1, "CONDITIONAL"),
+                loa, schritt(2, "webauthn-authenticator-passwordless", "REQUIRED")));
+        Map<String, String> otp = Map.of("credentials", "webauthn-passwordless", "included", "false");
+        Map<String, String> eins = Map.of("loa-condition-level", "1", "loa-max-age", "36000");
+        Map<String, String> zwei = Map.of("loa-condition-level", "2", "loa-max-age", "0");
+        assertThat(OtpPruefung.passkeyStepUp(browser, otp, eins, zwei)).isTrue();
+        assertThat(OtpPruefung.passkeyStepUp(browser, otp, eins, eins)).isFalse();
+        assertThat(OtpPruefung.passkeyStepUp(browser, Map.of("credentials", "password"), eins, zwei)).isFalse();
+        browser.set(8, schritt(4, "auth-otp-form", "DISABLED"));
+        assertThat(OtpPruefung.passkeyStepUp(browser, otp, eins, zwei)).isFalse();
+        browser.set(8, schritt(4, "auth-otp-form", "REQUIRED"));
+        browser.set(11, schritt(2, "auth-otp-form", "REQUIRED"));
+        assertThat(OtpPruefung.passkeyStepUp(browser, otp, eins, zwei)).isFalse();
+    }
+
     private static Map<String, Object> schritt(int ebene, String anbieter, String anforderung) {
         return Map.of("level", ebene, "providerId", anbieter, "requirement", anforderung, "authenticationFlow", false);
     }

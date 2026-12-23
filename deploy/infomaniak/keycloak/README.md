@@ -255,6 +255,63 @@ Mit `PASSKEY_PLAYWRIGHT_VERZEICHNIS=<Verzeichnis mit node_modules/playwright>` r
 macOS mit Colima im Home-Verzeichnis) und `KEYCLOAK_CLIENT_IMAGE` (z. B. ein aus dem Dockerfile gebautes Image) anpassbar. Beide
 Tests laufen nicht in der CI.
 
+## Passkey-Step-up für API-Tokens nachrüsten (Spec 01, Req 2.5, A14)
+Entscheid Fabian 22.12.2026: Die Ausstellung eines API-Tokens (`POST /api/v1/api-tokens`, Scopes `lesen`, `generator`, `import`)
+verlangt eine frische Bestätigung mit Passkey. Der Realm-Export führt dafür im Browser-Flow `browser-totp-pflicht` zwei Stufen
+(«Conditional – Level of Authentication»): Stufe 1 ist die bisherige Anmeldung (`browser-totp-pflicht-formulare` unverändert,
+Konfiguration `api-token-loa-1`, Höchstdauer 36000 s), Stufe 2 verlangt `webauthn-authenticator-passwordless` (Konfiguration
+`api-token-loa-2`, Höchstdauer 0, also bei jeder Anforderung neu). Der Client `archiv-pwa` meldet Stufe 2 mit `acr.loa.map`
+`{"2":2}` als `acr` `2`. Stufe 2 läuft nur, wenn die PWA sie mit `acr_values=2` anfordert; die gewöhnliche Anmeldung, die
+Anmeldung mit Passkey und SSO bleiben unverändert (belegt durch die `@passkey`-Szenarien gegen den Export und gegen einen
+nachgerüsteten Realm).
+
+Der Realm-Import wirkt nur beim ersten Start; der Deploy ändert den bestehenden Realm **nicht**. Auf der VPS zieht
+[`passkey-step-up-vorlage.sh`](./passkey-step-up-vorlage.sh) den Step-up nach, einmalig von Hand im Wegwerf-Container wie die
+anderen Vorlagen (Ablegen, `jq`, Rechte und `vorlage-ausfuehren.sh` wie im Abschnitt «Passkey-Realm nachrüsten»). Voraussetzung
+ist der Stand nach `passkey-einrichten-vorlage.sh`. Die Vorlage baut den neuen Browser-Flow vollständig unter dem Hilfsnamen
+`browser-totp-pflicht-neu` auf, bindet ihn mit einer einzigen Änderung des Realms, entfernt danach den alten Flow und benennt die
+Hilfsnamen auf die Namen des Exports um; zu keinem Zeitpunkt gilt eine Anmeldung ohne zweiten Faktor. Ein abgebrochener Lauf
+setzt beim nächsten Aufruf am erkannten Zustand fort. Dazu setzt sie `acr.loa.map` bei `archiv-pwa` und prüft den Standard-Scope
+`acr` und die Required Action `webauthn-register-passwordless`. Unerwartete Zustände (anderer `browserFlow`, andere Form des
+Flows, direkte Bindung des Flows an einen Client oder Identity Provider) führen zum Abbruch ohne Änderung.
+
+```text
+passkey-step-up-vorlage.sh [--pruefen]
+  --pruefen  nur lesen: Exit 0 = nichts zu tun, Exit 10 = Änderungen nötig, Exit 1 = Fehler oder unerwarteter Zustand
+Umgebung: KC_REALM (urinet-archiv), KCADM
+```
+Zeitpunkt: vor oder nach dem Deploy des Backends. Die Stufen wirken nur auf Anforderung und ändern die Anmeldung nicht; bis
+die Vorlage gelaufen ist, verweigert das neue Backend jede Ausstellung über die API (403 `ZWEITER_FAKTOR_NOETIG`, das
+Admin-Kommando bleibt ohne Step-up). Die Vorlage wie die anderen per `scp` nach `/opt/archiv-werkzeuge/keycloak/` legen
+(`chmod -R a+rX /opt/archiv-werkzeuge`), zuerst `--pruefen` (erwartet Exit 10), dann ohne Option (einrichten und nachprüfen),
+dann noch einmal `--pruefen` (erwartet Exit 0):
+
+```sh
+sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+  run --rm --no-deps -T -l traefik.enable=false \
+  -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -Xss512k" \
+  -v "/opt/archiv-werkzeuge/jq:/usr/local/bin/jq:ro" -v "/opt/archiv-werkzeuge/keycloak:/arbeit:ro" \
+  --entrypoint bash kc \
+  /arbeit/vorlage-ausfuehren.sh /arbeit/passkey-step-up-vorlage.sh --pruefen
+echo "Exit: $?"
+```
+Rückweg: Der alte Flow ist nach dem Lauf entfernt; ein Rückbau heisst, `browserFlow` auf einen Flow ohne Stufen zu setzen. Das ist
+nicht nötig, solange keine Anforderung mit `acr_values` kommt, denn ohne sie läuft nur Stufe 1.
+
+**Passkey für den Inhaber registrieren** (nach dem Nachrüsten): Im Archiv «Mein Konto», «Passkeys verwalten»; in der
+Kontoverwaltung unter «Passwortlos» «Passkey einrichten», nach Aufforderung mit Passwort und TOTP bestätigen, Namen vergeben und
+am Gerät bestätigen. Danach in der Verwaltung «API-Tokens» ausstellen: Die Anmeldeseite verlangt nur den Passkey. Ohne
+eingerichteten Passkey meldet sie «Einrichtung der Zugangsdaten erforderlich» und stellt nichts aus.
+
+Tests (lokal, synthetische Werte, nicht in der CI):
+
+```sh
+bash -n deploy/infomaniak/keycloak/passkey-step-up-vorlage.sh
+bash deploy/infomaniak/keycloak/test/passkey-step-up-keycloak-test.sh   # Wegwerf-Keycloak mit dem Realm vor dem Step-up
+```
+Der Echt-Test importiert den Export vor dem Step-up, führt die Vorlage aus (auch nach einem simulierten Abbruch vor und nach der
+Bindung) und vergleicht Flow, Konfigurationen und `archiv-pwa` mit dem aktuellen Export, der als zweiter Realm importiert wird.
+
 ## Passkey-Ereignisse auflisten (Aufgabe 24.3, Ereignis-Probe)
 Die Admin-Konsole ist über Traefik nicht öffentlich. Für die Probe aus Req 10.7 (`UPDATE_CREDENTIAL` nach dem Einrichten,
 `REMOVE_CREDENTIAL` nach dem Entfernen eines Passkeys) listet

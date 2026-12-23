@@ -8,6 +8,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.AbgleichAlarmQuelle;
+import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -34,6 +35,62 @@ class JdbcDienstkontoAlarmTest {
     @Inject DienstkontoAlarm alarm;
     @Inject AbgleichAlarmQuelle quelle;
     @Inject AgroalDataSource datenquelle;
+    @Inject AlarmSpeicher speicher;
+    @Inject ch.urinet.archiv.mandant.application.MandantRegister register;
+
+    @Test
+    void wiederholteAblehnungenErgebenBisZurErledigungGenauEineMail() throws Exception {
+        vorbereiten(URINET);
+        vorbereiten(VHF);
+        int mails = 0;
+        for (int takt = 0; takt < 4; takt++) {
+            TaktThread.ausfuehren("dienstkonto-takt", () -> alarm.vormerken(401));
+            mails += zustellen(URINET);
+        }
+        assertThat(mails).as("vier Takte mit 401").isEqualTo(1);
+        register.aktive().forEach(mandant -> zustellen(mandant.code())); // realmweit vorgemerkt
+
+        assertThat(alarm.erledigen()).as("nichts wartet mehr auf den Versand").isFalse();
+        TaktThread.ausfuehren("dienstkonto-takt", () -> alarm.vormerken(401));
+        assertThat(zustellen(URINET)).as("innerhalb einer Stunde nach der Erledigung gedämpft").isZero();
+
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + URINET.schema() + ".alarm "
+                     + "set erledigt = clock_timestamp() - interval '2 hours' where schluessel = ?")) {
+            aendern.setString(1, "verwaltungsalarm:dienstkonto:DIENSTKONTO_UNAUTORISIERT");
+            aendern.executeUpdate();
+        }
+        TaktThread.ausfuehren("dienstkonto-takt", () -> alarm.vormerken(401));
+        assertThat(zustellen(URINET)).as("neue Ablehnung nach der Erledigung").isEqualTo(1);
+    }
+
+    @Test
+    void erledigenWartetAufNochNichtVersandteAlarme() throws Exception {
+        vorbereiten(URINET);
+        vorbereiten(VHF);
+        TaktThread.ausfuehren("dienstkonto-takt", () -> alarm.vormerken(403));
+        assertThat(alarm.erledigen()).isTrue();
+        assertThat(schluessel(URINET)).contains("verwaltungsalarm:dienstkonto:DIENSTKONTO_VERBOTEN");
+        assertThat(zustellen(URINET)).isEqualTo(1);
+        register.aktive().forEach(mandant -> zustellen(mandant.code()));
+        assertThat(alarm.erledigen()).isFalse();
+    }
+
+    /** Ein Überwachungstakt für die Dienstkonto-Alarme: beanspruchen, «zustellen», bestätigen. */
+    private int zustellen(MandantCode mandant) {
+        int zugestellt = 0;
+        for (Befund befund : quelle.offene(mandant)) {
+            if (!Befund.DIENSTKONTO.equals(befund.gegenstand())) {
+                continue;
+            }
+            var anspruch = speicher.beanspruchen(mandant, befund);
+            if (anspruch.isPresent()) {
+                speicher.bestaetigen(mandant, befund, anspruch.get());
+                zugestellt++;
+            }
+        }
+        return zugestellt;
+    }
 
     @Test
     void mandantenalarmBleibtAuchBeiRollbackUndIstIsoliert() throws Exception {
@@ -92,6 +149,18 @@ class JdbcDienstkontoAlarmTest {
     }
 
     private void vorbereiten(MandantCode code) throws Exception {
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement pruefen = verbindung.prepareStatement("select 1 from public.mandant where code = ?")) {
+            pruefen.setString(1, code.wert());
+            try (ResultSet zeile = pruefen.executeQuery()) {
+                if (zeile.next()) {
+                    try (PreparedStatement loeschen = verbindung.prepareStatement("delete from " + code.schema()
+                            + ".alarm where starts_with(schluessel, 'verwaltungsalarm:dienstkonto:')")) {
+                        loeschen.executeUpdate();
+                    }
+                }
+            }
+        }
         try (Connection verbindung = datenquelle.getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement("select 1 from public.mandant where code = ?")) {
             abfrage.setString(1, code.wert());

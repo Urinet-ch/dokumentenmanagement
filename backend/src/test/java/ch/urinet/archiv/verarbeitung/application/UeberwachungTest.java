@@ -133,6 +133,34 @@ class UeberwachungTest {
     }
 
     @Test
+    void neuerPasskeyWirdGenauEinmalGemeldetUndOhneAnbindungNichtAbgeglichen() {
+        var passkey = new Befund(Befund.Quelle.PASSKEY, UUID.randomUUID() + "-0123456789ab",
+                Befund.PASSKEY_EINGERICHTET, Instant.parse("2026-12-23T08:00:00Z"));
+        Map<MandantCode, Optional<List<Befund>>> stand = new HashMap<>(Map.of(URINET, Optional.of(List.of(passkey)),
+                VHF, Optional.empty()));
+        DokumentUeberwachung keine = new DokumentUeberwachung() {
+            @Override
+            public List<Befund> laengerAls(MandantCode mandant, Duration grenze) {
+                return List.of();
+            }
+
+            @Override
+            public Map<String, Long> anzahlJeStatus(MandantCode mandant) {
+                return Map.of();
+            }
+        };
+        Ueberwachung ueberwachung = new Ueberwachung(register(List.of(URINET, VHF)), keine, m -> Optional.empty(),
+                Optional::empty, m -> List.of(), m -> List.of(), stand::get, speicher, post, Duration.ofHours(1),
+                "urinet");
+
+        assertThat(ueberwachung.pruefen()).isEqualTo(1);
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(post.zugestellt).containsOnlyKeys(passkey).containsEntry(passkey, URINET);
+        assertThat(speicher.abgeglichen.stream().filter(Befund.Quelle.PASSKEY::equals))
+                .as("ohne Anbindung (VHF) wird nichts abgeglichen").hasSize(2);
+    }
+
+    @Test
     void einFehlerBeiEinemMandantenHaeltDieAnderenNichtAuf() {
         Ueberwachung ueberwachung = new Ueberwachung(register(List.of(VHF, URINET)), new DokumentUeberwachung() {
             @Override

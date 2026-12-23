@@ -51,13 +51,15 @@ public class ApiTokenResource {
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
     private final BenutzerVerzeichnisPflege benutzerVerzeichnis;
+    private final ApiTokenPasskeyPruefung passkey;
 
     public ApiTokenResource(ApiTokenVerwaltung verwaltung, MandantAufloesung aufloesung, SecurityIdentity identitaet,
-                            BenutzerVerzeichnisPflege benutzerVerzeichnis) {
+                            BenutzerVerzeichnisPflege benutzerVerzeichnis, ApiTokenPasskeyPruefung passkey) {
         this.verwaltung = verwaltung;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
         this.benutzerVerzeichnis = benutzerVerzeichnis;
+        this.passkey = passkey;
     }
 
     @Schema(name = "ApiTokenNeu")
@@ -123,6 +125,7 @@ public class ApiTokenResource {
                     schema = @Schema(implementation = ApiTokenErstelltDto.class)))
     public Response erstellen(ApiTokenNeuDto neu) {
         MandantCode mandant = mandant();
+        passkey.pruefen();
         Optional<ApiTokenScope> scope = Optional.ofNullable(neu).map(ApiTokenNeuDto::scope)
                 .flatMap(ApiTokenScope::ausCode);
         boolean lesen = scope.filter(ApiTokenScope.LESEN::equals).isPresent();
@@ -157,10 +160,12 @@ public class ApiTokenResource {
             @PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId,
             @RequestBody(description = "Neues Ablaufdatum, gültig bis einschliesslich dieses Tages")
             ApiTokenAblaufDto ablauf) {
+        MandantCode mandant = mandant();
+        passkey.pruefen();
         if (ablauf == null || ablauf.gueltigBis() == null) {
             throw new FachFehler(Fehlercode.PFLICHTFELD_FEHLT);
         }
-        verwaltung.gueltigBisSetzen(mandant(), tokenId, ablauf.gueltigBis(),
+        verwaltung.gueltigBisSetzen(mandant, tokenId, ablauf.gueltigBis(),
                 Optional.of(identitaet.getPrincipal().getName()));
     }
 
@@ -173,7 +178,9 @@ public class ApiTokenResource {
     @APIResponse(responseCode = "204", description = "Ablaufdatum entfernt")
     public void gueltigBisEntfernen(
             @PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId) {
-        verwaltung.gueltigBisEntfernen(mandant(), tokenId, Optional.of(identitaet.getPrincipal().getName()));
+        MandantCode mandant = mandant();
+        passkey.pruefen();
+        verwaltung.gueltigBisEntfernen(mandant, tokenId, Optional.of(identitaet.getPrincipal().getName()));
     }
 
     @DELETE

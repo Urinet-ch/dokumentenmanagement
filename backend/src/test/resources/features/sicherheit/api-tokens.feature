@@ -15,6 +15,32 @@ Funktionalität: API-Tokens für Skripte
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Und alle Logeinträge werden mitgeschnitten
 
+  @req-2.5 @req-2.20
+  Szenariogrundriss: Die Ausstellung benötigt die Passkey-Stufe
+    Angenommen der Stand des Zugriffsprotokolls von «urinet» ist für die Tokens gemerkt
+    Wenn «inhaber-urinet» ohne Passkey-Stufe ein Token «abgelehnt» mit Scope «<scope>» anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «ZWEITER_FAKTOR_NOETIG»
+    Und in «urinet» ist kein Token «abgelehnt» angelegt
+    Und das Zugriffsprotokoll von «urinet» enthält seit dem gemerkten Stand die Passkey-Verweigerung
+
+    Beispiele:
+      | scope     |
+      | lesen     |
+      | generator |
+      | import    |
+
+  @req-2.5 @req-2.20
+  Szenariogrundriss: Mit Passkey-Stufe werden alle drei Scopes ausgestellt
+    Wenn «inhaber-urinet» ein Token «passkey» mit Scope «<scope>» und Ablaufdatum «morgen» anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Und enthält die Antwort das Token «passkey» genau dieses eine Mal, nicht zwischenspeicherbar
+
+    Beispiele:
+      | scope     |
+      | lesen     |
+      | generator |
+      | import    |
+
   @req-2.5
   Szenario: Ein Token erreicht die Endpunkte seines Scopes
     Angenommen für «urinet» gibt es das Token «import» mit Scope «import»
@@ -82,6 +108,21 @@ Funktionalität: API-Tokens für Skripte
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
     Wenn «inhaber-urinet» den Ablauf des Tokens «vorhanden» ohne Datum setzt
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 422 und Fehlercode «PFLICHTFELD_FEHLT»
+
+  @req-2.5 @req-2.20
+  Szenario: Ablaufänderungen benötigen die Passkey-Stufe (Entscheid Fabian 23.12.2026)
+    Wenn «inhaber-urinet» ein Token «verlaengert» mit Scope «lesen» und Ablaufdatum «morgen» anlegt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 201
+    Angenommen der Stand des Zugriffsprotokolls von «urinet» ist für die Tokens gemerkt
+    Wenn «inhaber-urinet» ohne Passkey-Stufe den Ablauf des Tokens «verlaengert» auf «in-einem-jahr» setzt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «ZWEITER_FAKTOR_NOETIG»
+    Und das Zugriffsprotokoll von «urinet» enthält seit dem gemerkten Stand die Passkey-Verweigerung
+    Wenn «inhaber-urinet» die Tokens auflistet
+    Dann hat das Token «verlaengert» in der Liste das Ablaufdatum «morgen»
+    Wenn «inhaber-urinet» ohne Passkey-Stufe den Ablauf des Tokens «verlaengert» entfernt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «ZWEITER_FAKTOR_NOETIG»
+    Wenn «inhaber-urinet» den Ablauf des Tokens «verlaengert» auf «in-einem-jahr» setzt
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
 
   @req-2.5
   Szenario: Inhaber kann Ablauf über REST setzen und entfernen

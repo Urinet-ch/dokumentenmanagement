@@ -156,7 +156,7 @@ export class AnmeldungService {
     if (this.angemeldet()) await this.erneuern();
   }
 
-  async anmelden(ziel = '/', neuAuthentifizieren = false, fortsetzung?: string): Promise<void> {
+  async anmelden(ziel = '/', neuAuthentifizieren = false, fortsetzung?: string, acr?: string): Promise<void> {
     const vorgang: Vorgang = { state: zufall(), nonce: zufall(), verifier: zufall(48), ziel: sicheresZiel(ziel),
       fortsetzung: neuAuthentifizieren ? fortsetzung : undefined };
     this.abgeschlosseneFortsetzung = null;
@@ -171,7 +171,10 @@ export class AnmeldungService {
       code_challenge: await codeChallengeS256(vorgang.verifier),
       code_challenge_method: 'S256',
     });
-    if (neuAuthentifizieren) {
+    if (neuAuthentifizieren && acr) {
+      // Stufe mit eigener Höchstdauer 0 im Realm: Keycloak verlangt nur diese Stufe neu (z. B. den Passkey).
+      parameter.set('acr_values', acr);
+    } else if (neuAuthentifizieren) {
       parameter.set('max_age', '0');
       parameter.set('prompt', 'login');
     }

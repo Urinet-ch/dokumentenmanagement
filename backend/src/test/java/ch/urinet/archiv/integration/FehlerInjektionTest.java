@@ -893,7 +893,7 @@ class FehlerInjektionTest {
         String ablauf = "{\"gueltigBis\":\"" + LocalDate.now(ZoneId.of("Europe/Zurich")).plusDays(1) + "\"}";
         try {
             for (String mandant : List.of("urinet", "vhf-gsk")) {
-                String anmeldung = Testanmeldung.token("inhaber-" + mandant);
+                String anmeldung = Testanmeldung.passkeyToken("inhaber-" + mandant);
                 given().auth().oauth2(anmeldung).when().get("/api/v1/api-tokens").then().statusCode(200);
                 var erstellt = given().auth().oauth2(anmeldung).contentType("application/json").body(body)
                         .when().post("/api/v1/api-tokens");

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { ApiToken, APITokensService } from '../../gemeinsam/api';
+import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { ApiTokens } from './api-tokens';
 
@@ -24,19 +25,28 @@ describe('API-Token-Übersicht', () => {
     apiV1ApiTokensTokenIdGueltigBisPut: vi.fn(),
     apiV1ApiTokensTokenIdGueltigBisDelete: vi.fn(),
   };
+  const anmeldung = {
+    fortsetzungEntnehmen: vi.fn(),
+    benutzer: vi.fn(() => ({ id: 'probe', mandant: 'probe' })),
+    anmelden: vi.fn<(ziel: string, neu: boolean, fortsetzung: string, acr: string) => Promise<void>>()
+      .mockResolvedValue(undefined),
+  };
 
   async function starten(
     tokens: ApiToken[] = [TOKEN],
     antwort: Observable<ApiToken[]> = of(tokens),
+    fortsetzung: string | null = null,
   ) {
     service.apiV1ApiTokensGet.mockReset().mockReturnValue(antwort);
     service.apiV1ApiTokensPost.mockReset().mockReturnValue(of({ token: 'synthetisches-geheimnis' }));
     service.apiV1ApiTokensTokenIdDelete.mockReset().mockReturnValue(of(undefined));
     service.apiV1ApiTokensTokenIdGueltigBisPut.mockReset().mockReturnValue(of(undefined));
     service.apiV1ApiTokensTokenIdGueltigBisDelete.mockReset().mockReturnValue(of(undefined));
+    anmeldung.fortsetzungEntnehmen.mockReset().mockReturnValue(fortsetzung);
+    anmeldung.anmelden.mockClear();
     TestBed.configureTestingModule({
       imports: [ApiTokens],
-      providers: [{ provide: APITokensService, useValue: service }],
+      providers: [{ provide: APITokensService, useValue: service }, { provide: AnmeldungService, useValue: anmeldung }],
     });
     fixture = TestBed.createComponent(ApiTokens);
     element = fixture.nativeElement as HTMLElement;
@@ -108,6 +118,79 @@ describe('API-Token-Übersicht', () => {
     knopf(element, TEXTE.apiTokens.geheimnisSchliessen).click();
     fixture.detectChanges();
     expect(element.textContent).not.toContain('synthetisches-geheimnis');
+  });
+
+  it('fordert nach serverseitiger Ablehnung eine frische Passkey-Anmeldung an', async () => {
+    await starten([]);
+    service.apiV1ApiTokensPost.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 403, error: { fehlercode: 'ZWEITER_FAKTOR_NOETIG' },
+    })));
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    const datum = element.querySelector<HTMLInputElement>('#neuer-ablauf')!;
+    name.value = 'Probe';
+    name.dispatchEvent(new Event('input'));
+    datum.value = datum.min;
+    datum.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    knopf(element, TEXTE.apiTokens.leseTokenAusstellen).click();
+    expect(anmeldung.anmelden).toHaveBeenCalledOnce();
+    const [ziel, neu, fortsetzung, acr] = anmeldung.anmelden.mock.calls[0];
+    expect([ziel, neu, acr]).toEqual(['/verwaltung/api-tokens', true, '2']);
+    expect(JSON.parse(fortsetzung)).toMatchObject({ name: 'Probe', scope: 'lesen', benutzer: 'probe' });
+    expect(element.querySelector('[data-test=geheimnis]')).toBeNull();
+  });
+
+  it('meldet eine fehlgeschlagene Passkey-Anmeldung, ohne erneut auszustellen', async () => {
+    await starten([]);
+    anmeldung.anmelden.mockRejectedValueOnce(new Error('Anmeldung fehlgeschlagen'));
+    service.apiV1ApiTokensPost.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 403, error: { fehlercode: 'ZWEITER_FAKTOR_NOETIG' },
+    })));
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    const datum = element.querySelector<HTMLInputElement>('#neuer-ablauf')!;
+    name.value = 'Probe';
+    name.dispatchEvent(new Event('input'));
+    datum.value = datum.min;
+    datum.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    knopf(element, TEXTE.apiTokens.leseTokenAusstellen).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.apiTokens.fehlerPasskey);
+    expect(service.apiV1ApiTokensPost).toHaveBeenCalledOnce();
+  });
+
+  it('öffnet nach der Anmeldung den vorbereiteten Dialog, ohne automatisch auszustellen', async () => {
+    await starten([], of([]), JSON.stringify({
+      typ: 'api-token', benutzer: 'probe', mandant: 'probe', name: 'Probe',
+      scope: 'generator', datum: '', bestaetigt: true,
+    }));
+    expect(element.querySelector<HTMLInputElement>('#neuer-name')?.value).toBe('Probe');
+    expect(element.querySelector<HTMLInputElement>('input[value=generator]')?.checked).toBe(true);
+    expect(service.apiV1ApiTokensPost).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '{',
+    JSON.stringify({
+      typ: 'api-token', benutzer: 'andere-identitaet', mandant: 'probe', name: 'Probe',
+      scope: 'generator', datum: '', bestaetigt: true,
+    }),
+    JSON.stringify({
+      typ: 'api-token', benutzer: 'probe', mandant: 'anderer-mandant', name: 'Probe',
+      scope: 'generator', datum: '', bestaetigt: true,
+    }),
+  ])('verwirft eine ungültige oder fremde Fortsetzung sichtbar', async (fortsetzung) => {
+    await starten([], of([]), fortsetzung);
+    expect(element.querySelector('#neuer-name')).toBeNull();
+    expect(element.textContent).toContain(TEXTE.apiTokens.fehlerPasskey);
+    expect(service.apiV1ApiTokensPost).not.toHaveBeenCalled();
   });
 
   it('stellt ein Generator-Token nach Bestätigung des Umfangs ohne Ablaufdatum aus', async () => {
@@ -207,6 +290,51 @@ describe('API-Token-Übersicht', () => {
     });
     expect(service.apiV1ApiTokensGet).toHaveBeenCalledTimes(2);
     expect(element.textContent).toContain(TEXTE.apiTokens.ablaufGespeichert);
+  });
+
+  it('fordert beim Verlängern ohne Passkey-Stufe die Passkey-Anmeldung an', async () => {
+    await starten();
+    service.apiV1ApiTokensTokenIdGueltigBisPut.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 403, error: { fehlercode: 'ZWEITER_FAKTOR_NOETIG' },
+    })));
+    await aktion(TEXTE.apiTokens.ablaufAendern);
+    const input = zeile().querySelector<HTMLInputElement>('input[type=date]')!;
+    input.value = input.min;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    knopf(zeile(), TEXTE.apiTokens.ablaufSpeichern).click();
+    expect(anmeldung.anmelden).toHaveBeenCalledOnce();
+    const [ziel, neu, fortsetzung, acr] = anmeldung.anmelden.mock.calls[0];
+    expect([ziel, neu, acr]).toEqual(['/verwaltung/api-tokens', true, '2']);
+    expect(JSON.parse(fortsetzung)).toEqual({
+      typ: 'api-token-ablauf', id: TOKEN.id, datum: input.min, benutzer: 'probe', mandant: 'probe',
+    });
+    expect(element.textContent).not.toContain(TEXTE.apiTokens.fehlerRecht);
+  });
+
+  it('öffnet nach der Passkey-Anmeldung die Ablaufänderung mit dem gewählten Datum, ohne zu speichern', async () => {
+    await starten([TOKEN], of([TOKEN]), JSON.stringify({
+      typ: 'api-token-ablauf', id: TOKEN.id, datum: '2027-03-04', benutzer: 'probe', mandant: 'probe',
+    }));
+    expect(zeile().querySelector<HTMLInputElement>('input[type=date]')?.value).toBe('2027-03-04');
+    expect(service.apiV1ApiTokensTokenIdGueltigBisPut).not.toHaveBeenCalled();
+  });
+
+  it('meldet eine Ablauf-Fortsetzung für ein widerrufenes Token als nicht mehr bearbeitbar', async () => {
+    await starten([{ ...TOKEN, aktiv: false }], of([{ ...TOKEN, aktiv: false }]), JSON.stringify({
+      typ: 'api-token-ablauf', id: TOKEN.id, datum: '2027-03-04', benutzer: 'probe', mandant: 'probe',
+    }));
+    expect(element.textContent).toContain(TEXTE.apiTokens.nichtMehrBearbeitbar);
+    expect(element.textContent).not.toContain(TEXTE.apiTokens.nichtMehrVorhanden);
+    expect(service.apiV1ApiTokensTokenIdGueltigBisPut).not.toHaveBeenCalled();
+  });
+
+  it('meldet eine Ablauf-Fortsetzung für ein nicht mehr vorhandenes Token', async () => {
+    await starten([], of([]), JSON.stringify({
+      typ: 'api-token-ablauf', id: 'weg', datum: null, benutzer: 'probe', mandant: 'probe',
+    }));
+    expect(element.textContent).toContain(TEXTE.apiTokens.nichtMehrVorhanden);
+    expect(service.apiV1ApiTokensTokenIdGueltigBisDelete).not.toHaveBeenCalled();
   });
 
   it('entfernt ein Ablaufdatum erst durch die ausdrückliche Aktion', async () => {

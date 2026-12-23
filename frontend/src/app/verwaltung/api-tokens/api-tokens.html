@@ -12,6 +12,9 @@
 } @else if (ausstellungOffen()) {
   <div class="karte ausstellung">
     <h2>{{ neuerScope() === 'lesen' ? texte.leseTokenAusstellen : texte.generatorTokenAusstellen }}</h2>
+    <p>{{ texte.passkeyHinweis }}
+      @if (passkeysUrl) { <a [href]="passkeysUrl">{{ texte.passkeyEinrichten }}</a> }
+    </p>
     <fieldset class="art">
       <legend>{{ texte.artWaehlen }}</legend>
       <label>

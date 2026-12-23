@@ -722,7 +722,7 @@ abstract class MandantenIsolationIT {
         var tokenB = apiTokenVerwaltung.erstellen("vhf-gsk", "Isolationsprobe", "generator");
         String fremdeId = tokenB.client().id();
         String unbekannteId = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        String tokenA = Testanmeldung.token("inhaber-urinet");
+        String tokenA = Testanmeldung.passkeyToken("inhaber-urinet");
         try {
             String listeB = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
                     .get("/api/v1/api-tokens").then().statusCode(200).extract().asString();

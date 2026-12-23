@@ -107,6 +107,13 @@ durch den Inhaber, mit derselben Mechanik wie bei `lesen` (serverseitige Bestät
 freiwillig und höchstens fünf Jahre voraus. Die Matrix ändert sich nicht: Das Token erreicht weiterhin
 nur die Generator-Endpunkte (`@ErlaubtScope`), keine Lese-Endpunkte und keine Token-Verwaltung.
 
+## Nachtrag 22.12.2026 (Passkey-Step-up, Req 2.5)
+Entscheid Fabian vom 22.12.2026: Die Ausstellung von API-Tokens über A14 und die API verlangt eine
+frische Passkey-Anmeldung für `lesen`, `generator` und `import`. Das Backend prüft den Nachweis;
+ohne ihn wird nichts angelegt und `VERWEIGERT` protokolliert. Entscheid Fabian vom 23.12.2026: Dasselbe gilt für
+jede Änderung des Ablaufdatums (Verlängern, Verkürzen, Entfernen). Das Betreiber-Kommando sowie Anzeigen und
+Widerrufen bleiben ohne Step-up. Die Rollenmatrix bleibt unverändert.
+
 ## Verweise
 - Req 1.4, 2.1–2.24, 10.7, 11.10
 - P3, P17; `product.md` (Benutzer und Rollen)

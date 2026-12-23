@@ -2157,6 +2157,9 @@ export const TEXTE = {
     artGenerator: 'Generator-Token',
     leseTokenAusstellen: 'Lese-Token ausstellen',
     generatorTokenAusstellen: 'Generator-Token ausstellen',
+    passkeyHinweis: 'Für die Ausstellung ist eine frische Anmeldung mit Passkey erforderlich.',
+    passkeyEinrichten: 'Passkey in der Kontoverwaltung einrichten',
+    fehlerPasskey: 'Die Passkey-Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen.',
     halter: 'Halter',
     umfang: 'Das Token erhält Zugriff auf alle Dokumente dieses Mandanten wie der Inhaber, einschliesslich PERSONAL und Eingangskorb. Das gewählte Ablaufdatum gilt einschliesslich; nutzbar nur im Tailnet.',
     umfangBestaetigen: 'Umfang und Ablaufdatum ausdrücklich bestätigen',
@@ -2197,6 +2200,7 @@ export const TEXTE = {
     abbrechen: 'Abbrechen',
     widerrufErfolgreich: 'Das API-Token wurde widerrufen.',
     nichtMehrVorhanden: 'Das API-Token ist nicht mehr vorhanden. Die Liste wurde neu geladen.',
+    nichtMehrBearbeitbar: 'Das Ablaufdatum dieses API-Tokens lässt sich nicht mehr ändern, weil es abgelaufen oder widerrufen ist.',
     fehlerRecht: 'Für diese Aktion fehlt Ihnen das Recht.',
     fehlerLaden:
       'Die API-Tokens konnten nicht geladen werden. Bitte prüfen Sie die Verbindung und laden Sie neu.',

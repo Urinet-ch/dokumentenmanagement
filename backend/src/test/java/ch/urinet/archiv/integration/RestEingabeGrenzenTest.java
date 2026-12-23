@@ -307,7 +307,7 @@ class RestEingabeGrenzenTest {
     void jsonFelderUeberschreitenIhreOpenApiMaxLengthGrenzeNichtUnbemerkt() throws IOException {
         JsonNode openApi = JSON.readTree(OPENAPI.toFile());
         List<String> geprueft = new ArrayList<>();
-        String token = Testanmeldung.token("inhaber-urinet");
+        String token = Testanmeldung.passkeyToken("inhaber-urinet");
 
         try (LogMitschnitt logs = LogMitschnitt.starten()) {
             openApi.path("paths").fields().forEachRemaining(pfad -> pfad.getValue().fields().forEachRemaining(operation -> {

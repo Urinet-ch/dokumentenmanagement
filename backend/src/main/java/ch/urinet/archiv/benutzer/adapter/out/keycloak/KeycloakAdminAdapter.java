@@ -91,6 +91,9 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     private final Clock clock;
     private final DienstkontoAlarm dienstkontoAlarm;
     private final Object tokenSperre = new Object();
+    /** Ein Dienstkonto-Alarm könnte offen sein (auch nach einem Neustart); die nächste erfolgreiche Anfrage erledigt ihn. */
+    private final java.util.concurrent.atomic.AtomicBoolean dienstkontoAlarmOffen =
+            new java.util.concurrent.atomic.AtomicBoolean(true);
     private final Object schutzschalterSperre = new Object();
     private volatile Token token;
     private Instant fehlerfensterBeginn;
@@ -119,10 +122,26 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     }
 
     private void dienstkontoAlarmVormerken(int status) {
+        dienstkontoAlarmOffen.set(true);
         try {
             dienstkontoAlarm.vormerken(status);
         } catch (RuntimeException e) {
             LOG.errorf("Dienstkonto-Alarm nicht vorgemerkt: Fehler-ID %s, Ursache %s.",
+                    UUID.randomUUID(), Ursachen.kette(e));
+        }
+    }
+
+    private void dienstkontoAlarmErledigen() {
+        if (!dienstkontoAlarmOffen.compareAndSet(true, false)) {
+            return;
+        }
+        try {
+            if (dienstkontoAlarm.erledigen()) {
+                dienstkontoAlarmOffen.set(true); // ein Alarm wartet noch auf den Versand
+            }
+        } catch (RuntimeException e) {
+            dienstkontoAlarmOffen.set(true);
+            LOG.errorf("Dienstkonto-Alarm nicht erledigt: Fehler-ID %s, Ursache %s.",
                     UUID.randomUUID(), Ursachen.kette(e));
         }
     }
@@ -186,6 +205,57 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
             if (offset > Integer.MAX_VALUE) {
                 throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
             }
+        }
+    }
+
+    @Override
+    public Optional<List<PasskeyKennung>> passkeyKennungen(String mandant) {
+        Objects.requireNonNull(mandant);
+        List<PasskeyKennung> ergebnis = new ArrayList<>();
+        long offset = 0;
+        while (true) {
+            String query = "q=" + query("mandant:" + mandant) + "&max=" + MAX_SEITENGROESSE + "&first=" + offset;
+            JsonNode treffer = json(request("GET", admin("/users"), query, null, true, Set.of()));
+            if (!treffer.isArray() || treffer.size() > MAX_SEITENGROESSE) {
+                throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+            }
+            for (JsonNode eintrag : treffer) {
+                if (!mandantPasst(eintrag, mandant)) {
+                    continue;
+                }
+                String id = eintrag.path("id").asText();
+                if (!id.matches("[A-Za-z0-9-]{1,40}")) {
+                    throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+                }
+                JsonNode credentials = json(request("GET", user(id) + "/credentials", null, null, true, Set.of()));
+                if (!credentials.isArray()) {
+                    throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+                }
+                for (JsonNode credential : credentials) {
+                    String credentialId = credential.path("id").asText();
+                    if (!PASSKEY_TYP.equals(credential.path("type").asText()) || credentialId.isEmpty()) {
+                        continue;
+                    }
+                    Instant eingerichtet = credential.path("createdDate").canConvertToLong()
+                            ? Instant.ofEpochMilli(credential.path("createdDate").asLong()) : null;
+                    ergebnis.add(new PasskeyKennung(id, passkeyKennung(credentialId), eingerichtet));
+                }
+            }
+            if (treffer.size() < MAX_SEITENGROESSE) {
+                return Optional.of(List.copyOf(ergebnis));
+            }
+            offset += treffer.size();
+        }
+    }
+
+    /** Nicht umkehrbare, stabile Kennung eines Credentials: die ersten 12 Hex-Zeichen von SHA-256 der ID. */
+    static String passkeyKennung(String credentialId) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(credentialId.getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash, 0, 6);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -827,6 +897,9 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                 int status = response.statusCode();
                 if (status >= 200 && status < 300 || weitereErfolge.contains(status)) {
                     erfolg();
+                    if (mitToken) {
+                        dienstkontoAlarmErledigen();
+                    }
                     return new Antwort(status, response.body(), response.headers().firstValue("Location").orElse(null));
                 }
                 if (status >= 500) {

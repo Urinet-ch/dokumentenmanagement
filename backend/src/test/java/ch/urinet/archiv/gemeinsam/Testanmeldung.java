@@ -9,6 +9,13 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.HttpCookie;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -16,6 +23,8 @@ import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 
@@ -72,6 +81,100 @@ public final class Testanmeldung {
             }
             return token.wert();
         }
+    }
+
+    /** Test-Client mit synthetischer Passkey-Stufe; Browser-Anmeldung setzt das echte auth_time im Test-Realm. */
+    public static String passkeyToken(String benutzer) {
+        String realmUrl = server();
+        synchronized (anmeldeSperre(realmUrl, benutzer)) {
+            String schluessel = "passkey/" + benutzer;
+            Token token = TOKENS.get(schluessel);
+            if (token != null && token.gueltigBis() >= sekunden() + 30) return token.wert();
+            try {
+                HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+                Map<String, String> cookies = new java.util.HashMap<>();
+                String rueckruf = "https://example.invalid/callback";
+                String url = realmUrl + "/protocol/openid-connect/auth?client_id=archiv-test"
+                        + "&response_type=code&scope=openid&redirect_uri=" + enc(rueckruf);
+                HttpResponse<String> seite = senden(client, cookies, HttpRequest.newBuilder(URI.create(url)).GET());
+                seite = formular(client, cookies, seite, "password", Map.of("username", benutzer, "password", PASSWORT));
+                String otp = totp(OTP_SECRET, freierSchritt(realmUrl + "/" + benutzer) * 30);
+                seite = formular(client, cookies, seite, "otp", Map.of("otp", otp));
+                String ziel = seite.headers().firstValue("location").orElseThrow();
+                if (!ziel.startsWith(rueckruf + "?")) {
+                    throw new IllegalStateException("Testanmeldung: unerwartete Weiterleitung");
+                }
+                String code = java.util.Arrays.stream(URI.create(ziel).getRawQuery().split("&"))
+                        .filter(teil -> teil.startsWith("code=")).findFirst().orElseThrow().substring(5);
+                Response antwort = given().formParam("grant_type", "authorization_code")
+                        .formParam("client_id", "archiv-test").formParam("redirect_uri", rueckruf)
+                        .formParam("code", URLDecoder.decode(code, StandardCharsets.UTF_8))
+                        .post(realmUrl + "/protocol/openid-connect/token");
+                if (antwort.statusCode() != 200) {
+                    throw new IllegalStateException("Testanmeldung: Token-Endpunkt " + antwort.statusCode());
+                }
+                token = new Token(antwort.path("access_token"), sekunden() + antwort.<Integer>path("expires_in"));
+                TOKENS.put(schluessel, token);
+                return token.wert();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    private static HttpResponse<String> formular(HttpClient client, Map<String, String> cookies,
+                                                 HttpResponse<String> seite, String feld, Map<String, String> werte)
+            throws IOException, InterruptedException {
+        if (seite.statusCode() != 200) {
+            String pfad = seite.headers().firstValue("location").map(URI::create).map(URI::getPath).orElse("-");
+            throw new IllegalStateException("Testanmeldung: Formular " + feld + " HTTP " + seite.statusCode()
+                    + ", Weiterleitung " + pfad);
+        }
+        Matcher formen = Pattern.compile("(?is)<form\\b([^>]*)>(.*?)</form>").matcher(seite.body());
+        while (formen.find()) {
+            if (!formen.group(2).contains("name=\"" + feld + "\"")) continue;
+            Matcher ziel = Pattern.compile("(?i)\\baction\\s*=\\s*['\"]([^'\"]*)['\"]").matcher(formen.group(1));
+            if (!ziel.find()) throw new IllegalStateException("Testanmeldung: Formular ohne Ziel");
+            Map<String, String> daten = new java.util.LinkedHashMap<>();
+            Matcher inputs = Pattern.compile("(?i)<input\\b([^>]*)>").matcher(formen.group(2));
+            while (inputs.find()) {
+                Matcher attrs = Pattern.compile("(?i)\\b(type|name|value)\\s*=\\s*['\"]([^'\"]*)['\"]")
+                        .matcher(inputs.group(1));
+                Map<String, String> felder = new java.util.HashMap<>();
+                while (attrs.find()) felder.put(attrs.group(1).toLowerCase(Locale.ROOT), attrs.group(2));
+                if ("hidden".equalsIgnoreCase(felder.get("type")) && felder.containsKey("name")) {
+                    daten.put(felder.get("name"), felder.getOrDefault("value", "").replace("&amp;", "&"));
+                }
+            }
+            daten.putAll(werte);
+            String body = daten.entrySet().stream().map(e -> enc(e.getKey()) + "=" + enc(e.getValue()))
+                    .collect(java.util.stream.Collectors.joining("&"));
+            URI adresse = seite.uri().resolve(ziel.group(1).replace("&amp;", "&"));
+            return senden(client, cookies, HttpRequest.newBuilder(adresse)
+                    .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)));
+        }
+        throw new IllegalStateException("Testanmeldung: Formularfeld fehlt");
+    }
+
+    private static HttpResponse<String> senden(HttpClient client, Map<String, String> cookies, HttpRequest.Builder anfrage)
+            throws IOException, InterruptedException {
+        if (!cookies.isEmpty()) {
+            anfrage.header("Cookie", cookies.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
+                    .collect(java.util.stream.Collectors.joining("; ")));
+        }
+        HttpResponse<String> antwort = client.send(anfrage.build(), HttpResponse.BodyHandlers.ofString());
+        antwort.headers().allValues("set-cookie").stream().flatMap(c -> HttpCookie.parse(c).stream()).forEach(c -> {
+            if (c.hasExpired()) cookies.remove(c.getName());
+            else cookies.put(c.getName(), c.getValue());
+        });
+        return antwort;
+    }
+
+    private static String enc(String wert) {
+        return URLEncoder.encode(wert, StandardCharsets.UTF_8);
     }
 
     static String fehlergrund(Response antwort) {
