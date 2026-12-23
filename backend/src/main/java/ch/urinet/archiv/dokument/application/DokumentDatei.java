@@ -51,7 +51,7 @@ public class DokumentDatei {
                                   Ansicht ansicht) {
         Dateiort ort = finden(Sichtregel.fuer(benutzer), id, rolle, nr);
         return new DateiDownload(ablage.oeffnen(mandant, ort.ort(), ort.schluessel(), ort.versionId()),
-                ort.schluessel(), ansicht);
+                ort.schluessel(), ansicht, ort.mime());
     }
 
     /** Wie oben für eine beliebige Sicht, z. B. die der Webseiten-Schnittstelle (Spec 03, Aufgabe 11.2). */
@@ -72,13 +72,13 @@ public class DokumentDatei {
         if (!pfad.schluessel().docId().equals(id) || pfad.schluessel().rolle() != rolle) {
             throw new IllegalStateException("Gespeicherter Pfad passt nicht zum Dokument " + id);
         }
-        return new Dateiort(pfad.ort(), pfad.schluessel(), fundstelle.versionId());
+        return new Dateiort(pfad.ort(), pfad.schluessel(), fundstelle.versionId(), fundstelle.mime());
     }
 
     /** Ort einer Version im Object Storage: Bereich, Schlüssel und S3-Versions-ID. */
-    public record Dateiort(Ablageort ort, DateiSchluessel schluessel, String versionId) {
+    public record Dateiort(Ablageort ort, DateiSchluessel schluessel, String versionId, String mime) {
     }
 
-    public record DateiDownload(DateiStrom strom, DateiSchluessel schluessel, Ansicht ansicht) {
+    public record DateiDownload(DateiStrom strom, DateiSchluessel schluessel, Ansicht ansicht, String mime) {
     }
 }

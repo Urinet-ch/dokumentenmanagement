@@ -593,17 +593,16 @@ public class DokumentResource {
 
     @GET
     @Path("/{id}/datei")
-    // Die Klasse liefert nur JSON; ohne diese Liste wies die Inhaltsaushandlung «Accept: application/octet-stream»
-    // (tools/archiv_lesen.py) oder den Typ der Datei mit 406 ab. JSON zuerst: */* und die PWA bleiben unverändert.
+    // JSON bleibt für die PWA verfügbar; Originale können weitere gespeicherte Medientypen tragen.
     @Produces({MediaType.APPLICATION_JSON, MediaType.APPLICATION_OCTET_STREAM, "application/pdf", "image/jpeg",
-            "image/png", "image/tiff"})
+            "image/png", "image/tiff", MediaType.WILDCARD})
     @ErfordertAktion(Aktion.A2)
     @ErlaubtLesen
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
     @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN)
     @Operation(summary = "Datei eines Dokuments herunterladen",
             description = "Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als "
-                    + "geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. "
+                    + "geschützten API-Stream. "
                     + "Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens "
                     + "5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), "
                     + "kommt diese Adresse als JSON mit 200. "
@@ -613,13 +612,14 @@ public class DokumentResource {
                     + "sonst attachment). "
                     + "Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec 15) "
                     + "erhält immer den geschützten Stream, nie eine vorsignierte Adresse, und nur variante pdfa oder "
-                    + "original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream trägt den "
-                    + "Typ der Datei (PDF, Bild, sonst application/octet-stream); «Accept: application/octet-stream», "
+                    + "original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream "
+                    + "für ein Lese-Token trägt den gespeicherten Typ der Datei; fehlt dieser, gilt der anzeigbare Typ "
+                    + "der Endung oder application/octet-stream. «Accept: application/octet-stream», "
                     + "der Typ der Datei oder */* sind dafür gleichwertig.")
     @APIResponse(responseCode = "200", description = "Geschützter Stream oder URL als JSON",
             content = {@Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = DownloadAdresseDto.class)),
-                    @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM)})
+                    @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM), @Content(mediaType = MediaType.WILDCARD)})
     @APIResponse(responseCode = "302", description = "Weiterleitung auf die vorsignierte URL",
             headers = @Header(name = "Location", description = "vorsignierte URL, nur für GET"))
     public Response datei(@PathParam("id") UUID id, @Context HttpHeaders kopf,
@@ -694,8 +694,10 @@ public class DokumentResource {
                 transaktionen.registerInterposedSynchronization(LeseTokenGrenzen.freigabeOhneCommit(stream.lauf()));
             }
             StreamingOutput ausgabe = stream.lauf()::senden;
-            return Response.ok(ausgabe, Ansicht.anzeigbarerTyp(stream.geoeffnet().schluessel())
-                            .orElse(MediaType.APPLICATION_OCTET_STREAM))
+            String mime = stream.geoeffnet().mime();
+            String typ = mime == null ? Ansicht.anzeigbarerTyp(stream.geoeffnet().schluessel())
+                    .orElse(MediaType.APPLICATION_OCTET_STREAM) : mime;
+            return Response.ok(ausgabe, typ)
                     .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
                     .header(HttpHeaders.CONTENT_LENGTH, stream.lauf().laenge())
                     .header("Content-Disposition", "attachment; filename=\""
