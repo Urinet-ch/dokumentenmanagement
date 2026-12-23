@@ -649,7 +649,7 @@ export class DokumenteService extends BaseService {
 
     /**
      * Datei eines Dokuments herunterladen
-     * Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec 15) erhält immer den geschützten Stream, nie eine vorsignierte Adresse, und nur variante pdfa oder original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream trägt den Typ der Datei (PDF, Bild, sonst application/octet-stream); «Accept: application/octet-stream», der Typ der Datei oder *_/_* sind dafür gleichwertig.
+     * Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream. Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec 15) erhält immer den geschützten Stream, nie eine vorsignierte Adresse, und nur variante pdfa oder original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream für ein Lese-Token trägt den gespeicherten Typ der Datei; fehlt dieser, gilt der anzeigbare Typ der Endung oder application/octet-stream. «Accept: application/octet-stream», der Typ der Datei oder *_/_* sind dafür gleichwertig.
      * @endpoint get /api/v1/dokumente/{id}/datei
      * @param id 
      * @param ansicht 
@@ -659,10 +659,10 @@ export class DokumenteService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<DownloadAdresse>;
-    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<DownloadAdresse>>;
-    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<DownloadAdresse>>;
-    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream' | '*/*', context?: HttpContext, transferCache?: boolean}): Observable<DownloadAdresse>;
+    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream' | '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<DownloadAdresse>>;
+    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream' | '*/*', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<DownloadAdresse>>;
+    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream' | '*/*', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdDateiGet.');
         }
@@ -703,7 +703,8 @@ export class DokumenteService extends BaseService {
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
             'application/json',
-            'application/octet-stream'
+            'application/octet-stream',
+            '*/*'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);

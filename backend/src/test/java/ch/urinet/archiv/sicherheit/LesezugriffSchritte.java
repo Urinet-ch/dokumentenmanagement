@@ -182,6 +182,34 @@ public class LesezugriffSchritte {
                 markierung, JAHR, Testanmeldung.sub("inhaber-urinet"));
     }
 
+    @Angenommen("«{word}» hat ein synthetisches Original Nr. 2 mit Endung «{}» und Typ «{}»")
+    public void weiteresOriginal(String name, String endung, String mime) throws SQLException {
+        Ort ort = dokumente.get(name);
+        AbgelegteDatei datei = ablegen(ort.mandant(), DateiSchluessel.original(JAHR, ort.id(), 2, endung),
+                "Weiteres Original " + name);
+        ausfuehren("insert into " + new MandantCode(ort.mandant()).schema()
+                        + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, s3_version, mime, groesse) "
+                        + "values (?, 2, 'ORIGINAL', ?, ?, ?, ?, ?)",
+                ort.id(), datei.sha256(), datei.schluessel(), datei.versionId(), mime.isEmpty() ? null : mime,
+                datei.groesse());
+    }
+
+    @Wenn("der Benutzer «{word}» die Datei von «{word}» als JSON verlangt")
+    public void benutzerDateiAlsJson(String benutzer, String name) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).redirects().follow(false)
+                .accept("application/json").when().get(DOKUMENTE + "/" + id(name) + "/datei");
+    }
+
+    @Dann("erhält der Benutzer die Download-Adresse als JSON")
+    public void benutzerErhaeltAdresse() {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.contentType()).startsWith("application/json");
+        assertThat(antwort.header("Location")).isNull();
+        assertThat(antwort.header("Cache-Control")).contains("no-store");
+        assertThat(antwort.jsonPath().getString("url")).isNotBlank();
+        assertThat(antwort.jsonPath().getString("gueltigBis")).isNotBlank();
+    }
+
     @Wenn("das Lese-Token «{word}» die Dokumente sucht mit «{}»")
     public void tokenSucht(String token, String anfrage) {
         letzteAnfrage = anfrage;
@@ -293,7 +321,7 @@ public class LesezugriffSchritte {
 
     @Dann("hat die Datei-Antwort den Typ «{}»")
     public void typ(String typ) {
-        assertThat(antwort.contentType()).startsWith(typ);
+        assertThat(antwort.contentType().split(";")[0]).isEqualTo(typ);
     }
 
     @Wenn("das Lese-Token «{word}» die Datei von «{word}» als JSON verlangt")

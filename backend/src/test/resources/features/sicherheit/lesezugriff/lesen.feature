@@ -100,12 +100,48 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
       | application/octet-stream |
       | */*                      |
       | application/pdf          |
+      | image/heic               |
 
   @req-3.5 @req-9.3
   Szenario: Das Werkzeug archiv_lesen.py erhält die Datei mit genau seiner Anfrage
     Wenn das Lese-Token «mac» die Datei von «L_NORMAL» wie das Werkzeug archiv_lesen.py holt
     Dann erhält das Lese-Token den Datei-Stream «PDF/A L_NORMAL» ohne Object-Storage-Adresse
     Und hat die Datei-Antwort den Typ «application/pdf»
+
+  @req-3.3 @req-3.5
+  Szenariogrundriss: Weitere Originaltypen kommen mit ihrem gespeicherten Typ als Download
+    Angenommen «L_NORMAL» hat ein synthetisches Original Nr. 2 mit Endung «<endung>» und Typ «<typ>»
+    Wenn das Lese-Token «mac» mit Accept «<accept>» die Datei von «L_NORMAL» mit «variante=original&nr=2» holt
+    Dann erhält das Lese-Token den Datei-Stream «Weiteres Original L_NORMAL» ohne Object-Storage-Adresse
+    Und hat die Datei-Antwort den Typ «<typ>»
+
+    Beispiele:
+      | endung | typ            | accept                   |
+      | heic   | image/heic     | application/octet-stream |
+      | heic   | image/heic     | */*                      |
+      | heic   | image/heic     | image/heic               |
+      | heif   | image/heif     | application/octet-stream |
+      | heif   | image/heif     | */*                      |
+      | heic   | image/heif     | */*                      |
+      | eml    | message/rfc822 | application/octet-stream |
+      | eml    | message/rfc822 | */*                      |
+
+  @req-3.3 @req-3.5
+  Szenariogrundriss: Ein Original ohne gespeicherten Typ nutzt den bisherigen Rückfall
+    Angenommen «L_NORMAL» hat ein synthetisches Original Nr. 2 mit Endung «<endung>» und Typ «»
+    Wenn das Lese-Token «mac» mit Accept «*/*» die Datei von «L_NORMAL» mit «variante=original&nr=2» holt
+    Dann erhält das Lese-Token den Datei-Stream «Weiteres Original L_NORMAL» ohne Object-Storage-Adresse
+    Und hat die Datei-Antwort den Typ «<typ>»
+
+    Beispiele:
+      | endung | typ                      |
+      | heic   | application/octet-stream |
+      | pdf    | application/pdf          |
+
+  @req-3.5
+  Szenario: Ein angemeldeter Benutzer erhält mit JSON weiterhin die Download-Adresse
+    Wenn der Benutzer «inhaber-urinet» die Datei von «L_NORMAL» als JSON verlangt
+    Dann erhält der Benutzer die Download-Adresse als JSON
 
   @req-3.3
   Szenario: Arbeitsfassung und Vorschau sind für das Lese-Token ausgeschlossen

@@ -492,7 +492,7 @@ class DateiStreamTest {
     void lesestreamVerlangtPdfVorDemSpeicherzugriff(String endung) {
         UUID id = UUID.randomUUID();
         var ziel = new WebseiteDatei.Stream(new DokumentDatei.Dateiort(Ablageort.values()[0],
-                DateiSchluessel.original(2026, id, 1, endung), "v1"));
+                DateiSchluessel.original(2026, id, 1, endung), "v1", "application/pdf"));
         WebseiteDatei datei = new WebseiteDatei(null, null, null) {
             @Override
             public Ziel vorbereiten(MandantCode mandant, Lesezugriff zugriff, UUID dokument,
@@ -518,7 +518,7 @@ class DateiStreamTest {
                 ch.urinet.archiv.sicherheit.domain.Rolle.GESCHAEFTSSTELLE);
         var sichtregel = ch.urinet.archiv.sicherheit.domain.Sichtregel.fuerWebseitenErfassung("web-probe");
         var ort = new DokumentDatei.Dateiort(Ablageort.values()[0],
-                new DateiSchluessel(2026, id, DateiRolle.ORIGINAL, 1, "pdf"), "v-original");
+                new DateiSchluessel(2026, id, DateiRolle.ORIGINAL, 1, "pdf"), "v-original", "application/pdf");
         WebseiteDatei datei = new WebseiteDatei(null, null, null) {
             @Override
             public DokumentDatei.Dateiort erfassungVorbereiten(
@@ -578,7 +578,7 @@ class DateiStreamTest {
     void speicherNichtErreichbarBeimOeffnenGibtPlatzFreiUndProtokolliertNicht() {
         AtomicInteger protokolliert = new AtomicInteger();
         var ziel = new WebseiteDatei.Stream(new DokumentDatei.Dateiort(Ablageort.values()[0],
-                new DateiSchluessel(2026, UUID.randomUUID(), DateiRolle.PDFA, 0, "pdf"), "v1"));
+                new DateiSchluessel(2026, UUID.randomUUID(), DateiRolle.PDFA, 0, "pdf"), "v1", "application/pdf"));
         // ohne Mockito: Unterklasse ohne Datenbank und Proxy für den Port
         WebseiteDatei datei = new WebseiteDatei(null, null, null) {
             @Override
@@ -632,7 +632,7 @@ class DateiStreamTest {
                 ch.urinet.archiv.sicherheit.domain.Rolle.GESCHAEFTSSTELLE);
         var sicht = ch.urinet.archiv.sicherheit.domain.Sichtregel.fuerWebseitenErfassung("synthetisch");
         var ort = new DokumentDatei.Dateiort(Ablageort.values()[0],
-                new DateiSchluessel(2026, id, DateiRolle.ORIGINAL, 1, "pdf"), "v1");
+                new DateiSchluessel(2026, id, DateiRolle.ORIGINAL, 1, "pdf"), "v1", "application/pdf");
         WebseiteDatei datei = new WebseiteDatei(null, null, null) {
             @Override
             public Ziel vorbereiten(MandantCode mandant, Lesezugriff zugriff, UUID dokument,

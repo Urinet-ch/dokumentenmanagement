@@ -7252,8 +7252,7 @@ paths:
     get:
       summary: Datei eines Dokuments herunterladen
       description: "Treuhänder im Privatmandanten erhalten die gespeicherte Version\
-        \ nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link\
-        \ wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere\
+        \ nach Sichtprüfung als geschützten API-Stream. Im Firmenmandanten und für andere\
         \ Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req\
         \ 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA),\
         \ kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr),\
@@ -7263,8 +7262,9 @@ paths:
         \ sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.\
         \ Ein Lese-Token (Spec 15) erhält immer den geschützten Stream, nie eine vorsignierte\
         \ Adresse, und nur variante pdfa oder original mit ansicht download; arbeitsfassung\
-        \ und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream trägt den Typ der Datei\
-        \ (PDF, Bild, sonst application/octet-stream); «Accept: application/octet-stream»\
+        \ und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream für ein Lese-Token trä\
+        gt den gespeicherten Typ der Datei; fehlt dieser, gilt der anzeigbare Typ\
+        \ der Endung oder application/octet-stream. «Accept: application/octet-stream»\
         , der Typ der Datei oder */* sind dafür gleichwertig."
       tags:
       - Dokumente
@@ -7307,6 +7307,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/DownloadAdresse"
             application/octet-stream: {}
+            '*/*': {}
         "302":
           description: Weiterleitung auf die vorsignierte URL
           headers:

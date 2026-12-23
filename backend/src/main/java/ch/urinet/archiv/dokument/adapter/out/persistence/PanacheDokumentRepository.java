@@ -199,9 +199,11 @@ public class PanacheDokumentRepository implements DokumentRepository {
     public Optional<DateiFundstelle> dateiFinden(UUID id, Sichtregel regel, DateiRolle rolle, int nr) {
         VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
         String sql = rolle == DateiRolle.PDFA
-                ? "select d.s3_pdfa, d.s3_version_pdfa from dokument d where d.id = :id and d.status <> 'VERWORFEN' "
+                ? "select d.s3_pdfa, d.s3_version_pdfa, 'application/pdf' from dokument d "
+                + "where d.id = :id and d.status <> 'VERWORFEN' "
                 + "and d.s3_pdfa is not null and d.s3_version_pdfa is not null and " + sicht.bedingung()
-                : "select f.s3_schluessel, f.s3_version from dokument d join dokument_datei f on f.dokument_id = d.id "
+                : "select f.s3_schluessel, f.s3_version, f.mime from dokument d "
+                + "join dokument_datei f on f.dokument_id = d.id "
                 + "where d.id = :id and d.status <> 'VERWORFEN' and f.rolle = :rolle and f.nr = :nr "
                 + "and f.status = 'AKTIV' and f.s3_version is not null and " + sicht.bedingung();
         var abfrage = DokumentEintrag.getEntityManager().createNativeQuery(sql).setParameter("id", id);
@@ -211,7 +213,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
         }
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = abfrage.getResultList();
-        return zeilen.stream().findFirst().map(z -> new DateiFundstelle((String) z[0], (String) z[1]));
+        return zeilen.stream().findFirst().map(z -> new DateiFundstelle((String) z[0], (String) z[1], (String) z[2]));
     }
 
     @Override
