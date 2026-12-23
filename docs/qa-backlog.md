@@ -9,7 +9,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
-| M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
+| M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Umgesetzt; Gesamtnachweis offen. |
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
 | #1275 | `docs/ci-optimierung/deploy-diagnose-gate.md` | Deploy-Diagnose-Gate vorbereiten und den veralteten Workflow-Patch bei Bedarf neu erstellen. | Offen; abhängig vom Gate, keine Umsetzung ohne erneute Prüfung des aktuellen Stands. |
