@@ -261,6 +261,17 @@ public class EndpunktWaechterTest {
     }
 
     @Test
+    void dokumentbestaetigungErfordertA8UndA7() throws NoSuchMethodException {
+        ErfordertAktion aktionen = ch.urinet.archiv.dokument.adapter.in.rest.DokumentResource.class
+                .getMethod("bestaetigen", java.util.UUID.class, String.class,
+                        ch.urinet.archiv.dokument.adapter.in.rest.DokumentResource.BestaetigungDto.class)
+                .getAnnotation(ErfordertAktion.class);
+
+        assertThat(aktionen.value()).isEqualTo(Aktion.A8);
+        assertThat(aktionen.zusaetzlich()).containsExactly(Aktion.A7);
+    }
+
+    @Test
     void openApiOperationenSindDurchDieRechtematrixAbgedeckt() throws IOException {
         ObjectMapper json = new ObjectMapper();
         JsonNode openApi = json.readTree(OPENAPI.toFile());
@@ -666,7 +677,8 @@ public class EndpunktWaechterTest {
             case A2, A3, A4 -> !mitId ? null
                     : HERUNTERLADEN.matcher(pfad).matches() ? ProtokollAktion.HERUNTERLADEN
                     : ProtokollAktion.ANZEIGEN;
-            case A6, A8 -> !mitId && lesend ? null : ProtokollAktion.AENDERN;
+            case A6, A8 -> normalisiert(pfad).endsWith("/bestaetigen") ? ProtokollAktion.BESTAETIGEN
+                    : !mitId && lesend ? null : ProtokollAktion.AENDERN;
             case A7 -> ProtokollAktion.BESTAETIGEN;
             case A9 -> ProtokollAktion.VERWERFEN;
             case A10 -> ProtokollAktion.WIEDERHOLEN;

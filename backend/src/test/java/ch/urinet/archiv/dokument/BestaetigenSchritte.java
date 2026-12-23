@@ -624,6 +624,15 @@ public class BestaetigenSchritte {
                 Testanmeldung.sub(benutzer)).get("anzahl")).intValue()).isEqualTo(anzahl);
     }
 
+    @Dann("steht im Zugriffsprotokoll für «{word}» 1 Mal «VERWEIGERT» mit Grund «{word}» von «{word}»")
+    public void verweigerungMitGrund(String name, String grund, String benutzer) throws SQLException {
+        Ort ort = ort(name);
+        assertThat(((Number) zeile("select count(*) as anzahl from " + schema(ort.mandant())
+                + ".zugriff_protokoll where dokument_id = ? and aktion = 'VERWEIGERT' and benutzer = ? "
+                + "and details ->> 'grund' = ? and details ->> 'fehlercode' = 'NICHT_ERLAUBT'",
+                ort.id(), Testanmeldung.sub(benutzer), grund).get("anzahl")).intValue()).isEqualTo(1);
+    }
+
     /** Letzter Eintrag des Änderungs-Feeds (Spec 04, 11.9); «-» steht für keine Stufe (NULL). */
     @Dann("steht im Änderungs-Feed für «{word}» zuletzt die Stufe vorher «{word}» und nachher «{word}»")
     public void feedStufen(String name, String vorher, String nachher) throws SQLException {
