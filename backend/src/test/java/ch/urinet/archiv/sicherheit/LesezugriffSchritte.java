@@ -98,6 +98,10 @@ public class LesezugriffSchritte {
     private int erfolgreich;
     private ApiTokenPruefGrenzen.Einstellung pruefGrenzenVorher;
     private final List<Response> abgelehnt = new ArrayList<>();
+    private final List<Response> versuche = new ArrayList<>();
+    private final List<String> gesendet = new ArrayList<>();
+    private Object[] vorher;
+    private ch.urinet.archiv.gemeinsam.LogMitschnitt mitschnitt;
 
     private final String lauf = "lese" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
@@ -553,6 +557,182 @@ public class LesezugriffSchritte {
             Response r = mitToken(token).redirects().follow(false).when().get(pfad);
             assertThat(ProblemDetails.pruefen(r, 403)).as(pfad).isEqualTo("NICHT_ERLAUBT");
         }
+    }
+
+    // --- Aufgabe 51.3: Angriffs-Tests (design.md «Prüfbereich B16») ---
+
+    /**
+     * Pfade gehen roh über den Socket ({@link RohClient}), damit kein Client Punktsegmente, Kodierung oder
+     * Schreibweise vorher normalisiert. {@code 200} verlangt genau diesen Status; {@code abgewiesen} einen Status ab 400
+     * ohne Inhalt eines Dokuments. Keine Antwort nennt das verworfene Dokument oder liefert eine Arbeitsfassung.
+     */
+    @Dann("antwortet das Archiv dem Lese-Token «{word}» auf diese rohen Pfade, mit «{word}» als id und «{word}» als verworfen:")
+    public void rohePfade(String token, String sichtbar, String verworfen, DataTable tabelle) throws IOException {
+        String sichtbarId = id(sichtbar).toString();
+        String verworfenId = id(verworfen).toString();
+        List<String> falsch = new ArrayList<>();
+        for (Map<String, String> z : tabelle.asMaps()) {
+            String pfad = z.get("pfad").replace("{ID}", sichtbarId.toUpperCase(java.util.Locale.ROOT))
+                    .replace("{VERWORFEN}", verworfenId.toUpperCase(java.util.Locale.ROOT))
+                    .replace("{id}", sichtbarId).replace("{verworfen}", verworfenId);
+            try (RohClient client = RohClient.get("localhost", RestAssured.port, pfad,
+                    "Authorization: Bearer " + tokens.wert(token), "X-Archiv-Zugangsweg: tailnet")) {
+                RohClient.Kopf kopf = client.kopf();
+                String koerper = new String(client.koerper().readNBytes(1 << 20), StandardCharsets.UTF_8);
+                boolean ok = !koerper.contains(verworfenId) && !koerper.toLowerCase(java.util.Locale.ROOT)
+                        .contains(verworfenId) && !koerper.contains(verworfen) && !koerper.contains("Arbeitsfassung")
+                        && !kopf.header().containsKey("location");
+                if ("200".equals(z.get("erwartet"))) {
+                    ok &= kopf.status() == 200;
+                } else {
+                    ok &= kopf.status() >= 400 && !koerper.contains("Probebeleg") && !koerper.contains("PDF/A ")
+                            && !koerper.contains("Original ");
+                }
+                if (!ok) {
+                    falsch.add(z.get("pfad") + " → " + kopf.status());
+                }
+            }
+        }
+        assertThat(falsch).as("rohe Pfadschreibweisen").isEmpty();
+    }
+
+    /**
+     * B16 «auch über HEAD oder OPTIONS»: jeder GET-Endpunkt des Inventars ausser den Lese-Endpunkten weist {@code HEAD}
+     * mit 403 ab; {@code OPTIONS} beantwortet das Framework an jedem Endpunkt ohne Daten und gleich wie für den Inhaber.
+     */
+    @Dann("erreicht das Lese-Token «{word}» auch mit HEAD und OPTIONS keinen anderen Endpunkt, mit Dokument «{word}»")
+    public void headUndOptions(String token, String name) {
+        String inhaber = Testanmeldung.token("inhaber-" + tokens.mandant(token));
+        List<String> falsch = new ArrayList<>();
+        int head = 0;
+        int options = 0;
+        for (EndpunktWaechterTest.InventarEndpunkt endpunkt : EndpunktWaechterTest.inventarEndpunkte()) {
+            if (endpunkt.rechte().contains("@Oeffentlich") || endpunkt.rechte().contains("Lese-Token")) {
+                continue;
+            }
+            String pfad = pfad(endpunkt.pfad(), id(name));
+            if ("GET".equals(endpunkt.methode())) {
+                Response r = mitToken(token).redirects().follow(false).when().head(pfad);
+                head++;
+                if (r.statusCode() != 403 || !r.asString().isEmpty()) {
+                    falsch.add("HEAD " + pfad + " → " + r.statusCode());
+                }
+            }
+            Response mit = mitToken(token).redirects().follow(false).when().options(pfad);
+            Response benutzer = given().auth().oauth2(inhaber).redirects().follow(false).when().options(pfad);
+            options++;
+            if (mit.statusCode() != benutzer.statusCode() || !mit.asString().isEmpty()
+                    || !java.util.Objects.equals(mit.header("Allow"), benutzer.header("Allow"))) {
+                falsch.add("OPTIONS " + pfad + " → " + mit.statusCode() + " (Inhaber " + benutzer.statusCode() + ")");
+            }
+        }
+        assertThat(head).isGreaterThan(30);
+        assertThat(options).isGreaterThan(100);
+        assertThat(falsch).as("HEAD und OPTIONS ausserhalb der Lese-Endpunkte").isEmpty();
+    }
+
+    @Wenn("das Lese-Token «{word}» versucht, sich selbst zu verlängern, das Token «{word}» zu widerrufen und ein neues Token auszustellen")
+    public void inhaberRechteVersuchen(String token, String anderes) {
+        vorher = new Object[] {tokens.client(token).gueltigBis(), tokens.client(anderes).aktiv(),
+                tokens.anzahl(tokens.mandant(token))};
+        String eigen = "/api/v1/api-tokens/" + tokens.id(token);
+        versuche.clear();
+        versuche.add(mitToken(token).contentType(ContentType.JSON)
+                .body(Map.of("gueltigBis", OffsetDateTime.now().plusMonths(11).toLocalDate().toString()))
+                .when().put(eigen + "/gueltig-bis"));
+        versuche.add(mitToken(token).when().delete(eigen + "/gueltig-bis"));
+        versuche.add(mitToken(token).when().delete("/api/v1/api-tokens/" + tokens.id(anderes)));
+        versuche.add(mitToken(token).contentType(ContentType.JSON).body(Map.of("name", "Probe neu", "scope", "lesen",
+                        "umfangBestaetigt", true,
+                        "gueltigBis", OffsetDateTime.now().plusDays(2).toLocalDate().toString()))
+                .when().post("/api/v1/api-tokens"));
+    }
+
+    @Dann("weist das Archiv jeden Versuch mit 403 ab, und die Tokens von «{word}» und «{word}» bleiben unverändert")
+    public void inhaberRechteAbgewiesen(String token, String anderes) {
+        assertThat(versuche).hasSize(4).allSatisfy(r -> {
+            assertThat(ProblemDetails.pruefen(r, 403)).isEqualTo("NICHT_ERLAUBT");
+            for (String wert : tokens.werte()) {
+                assertThat(r.asString()).doesNotContain(wert);
+            }
+        });
+        assertThat(tokens.client(token).gueltigBis()).isEqualTo(vorher[0]);
+        assertThat(tokens.client(anderes).aktiv()).isEqualTo(vorher[1]).isEqualTo(true);
+        assertThat(tokens.anzahl(tokens.mandant(token))).isEqualTo(vorher[2]);
+    }
+
+    @Dann("lehnt der Stream des Lese-Tokens mit 401 «NICHT_ANGEMELDET» ab")
+    public void streamNichtAngemeldet() {
+        assertThat(streamKopf.status()).isEqualTo(401);
+        assertThat(streamText).contains("\"fehlercode\":\"NICHT_ANGEMELDET\"");
+        for (String wert : tokens.werte()) {
+            assertThat(streamText).doesNotContain(wert);
+        }
+    }
+
+    /** Req 8.1: ohne Merkmal erhält das Token an keinem Lese-Endpunkt Daten, nur 401 ohne Hinweis auf den Grund. */
+    @Dann("erhält das Lese-Token «{word}» ohne gültigen Zugangsweg an keinem Lese-Endpunkt Daten, mit Dokument «{word}»")
+    public void ohneZugangswegKeineDaten(String token, String name) {
+        List<String> falsch = new ArrayList<>();
+        for (String pfad : List.of(DOKUMENTE, DOKUMENTE + "/" + id(name), DOKUMENTE + "/" + id(name) + "/datei",
+                DOKUMENTARTEN)) {
+            for (String wert : new String[] {null, "", "Tailnet", "tailnet,tailnet", "tailnet;x", "oeffentlich"}) {
+                RequestSpecification spez = tokenAnfrage(token).redirects().follow(false);
+                if (wert != null) {
+                    spez.header("X-Archiv-Zugangsweg", wert);
+                }
+                Response r = spez.when().get(pfad);
+                if (r.statusCode() != 401 || !"NICHT_ANGEMELDET".equals(r.jsonPath().getString("fehlercode"))
+                        || r.asString().contains("Probebeleg") || r.asString().contains(id(name).toString())) {
+                    falsch.add(pfad + " mit " + wert + " → " + r.statusCode());
+                }
+            }
+        }
+        assertThat(falsch).as("Lese-Endpunkte ohne gültigen Zugangsweg").isEmpty();
+    }
+
+    @Angenommen("die Logausgabe der Lese-Tokens wird mitgeschnitten")
+    public void logMitschneiden() {
+        mitschnitt = ch.urinet.archiv.gemeinsam.LogMitschnitt.starten();
+    }
+
+    @Wenn("das Lese-Token «{word}» mit falschem Geheimnis die Dokumente sucht")
+    public void falschesGeheimnis(String token) {
+        String falsch = "ua_" + tokens.id(token) + "_" + ApiToken.neu(new SecureRandom()).geheimnis();
+        gesendet.add(falsch);
+        antwort = given().header("Authorization", "Bearer " + falsch).header("X-Archiv-Zugangsweg", "tailnet")
+                .when().get(DOKUMENTE);
+    }
+
+    /**
+     * B16 «Taucht das Token in Logs, Fehlermeldungen, Metriken auf?»: Die Fehlerantworten prüft schon jeder Schritt
+     * «antwortet das Archiv dem Lese-Token mit Status … und Fehlercode …»; hier Log und Kennzahlen.
+     */
+    @Dann("enthalten weder Log noch Kennzahlen einen Lese-Token-Wert, ein Geheimnis oder eine Token-ID")
+    public void logUndKennzahlenOhneToken() {
+        List<String> werte = new ArrayList<>(gesendet);
+        tokens.werte().forEach(werte::add);
+        assertThat(werte).hasSizeGreaterThan(1);
+        String log = mitschnitt.volltext();
+        StringBuilder kennzahlen = new StringBuilder();
+        registry.getMeters().forEach(m -> kennzahlen.append(m.getId().getName()).append(m.getId().getTags())
+                .append('\n'));
+        for (String wert : werte) {
+            ApiToken t = ApiToken.lesen(wert).orElseThrow();
+            assertThat(log).as("Log").doesNotContain(wert).doesNotContain(t.geheimnis());
+            assertThat(kennzahlen).as("Kennzahlen").doesNotContain(wert).doesNotContain(t.geheimnis())
+                    .doesNotContain(t.id());
+        }
+        assertThat(log).as("Log").doesNotContain("Bearer ua_");
+    }
+
+    @After(order = 6000)
+    public void mitschnittBeenden() {
+        if (mitschnitt != null) {
+            mitschnitt.close();
+            mitschnitt = null;
+        }
+        gesendet.clear();
     }
 
     // --- Aufgabe 50.4: Protokoll ---
