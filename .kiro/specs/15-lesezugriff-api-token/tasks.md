@@ -114,6 +114,8 @@ Server, Secrets oder VPS.
   - Missbrauchsfälle nach design.md «Prüfbereich B16»: andere Methoden und Pfade, fremde Mandanten,
     weitere Inhaber-Rechte über die Inhaber-Sicht, Ablauf und Widerruf während eines Streams,
     Ausstellung in der Verwaltung ohne Bestätigung, Grenzen und hybride Suche, Token in Logs.
+  - Stand 23.12.2026: `tools/lese_token_probe.py` und lokale Tests für ausgewählte Abnahme-Proben
+    vorbereitet; Ausführung und übrige Nachweise bleiben offen.
   - _Anforderungen: 1.2–1.5, 2.3, 2.4, 2.7, 4.1–4.4, 7.1–7.4_
   - _Abhängig von: 50.1–50.5, 51.1_
 
