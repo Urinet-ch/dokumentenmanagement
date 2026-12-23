@@ -123,11 +123,9 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
       | heif   | image/heif     | application/octet-stream |
       | heif   | image/heif     | */*                      |
       | heic   | image/heif     | */*                      |
-      | eml    | message/rfc822 | application/octet-stream |
-      | eml    | message/rfc822 | */*                      |
 
   @req-3.3 @req-3.5
-  Szenariogrundriss: Ein Original ohne gespeicherten Typ nutzt den bisherigen Rückfall
+  Szenariogrundriss: Ein Original ohne gespeicherten Typ wird als allgemeine Datei ausgeliefert
     Angenommen «L_NORMAL» hat ein synthetisches Original Nr. 2 mit Endung «<endung>» und Typ «»
     Wenn das Lese-Token «mac» mit Accept «*/*» die Datei von «L_NORMAL» mit «variante=original&nr=2» holt
     Dann erhält das Lese-Token den Datei-Stream «Weiteres Original L_NORMAL» ohne Object-Storage-Adresse
@@ -136,7 +134,21 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
     Beispiele:
       | endung | typ                      |
       | heic   | application/octet-stream |
-      | pdf    | application/pdf          |
+      | pdf    | application/octet-stream |
+
+  @req-3.3 @req-3.5
+  Szenariogrundriss: Ein gespeicherter Typ ausserhalb der Upload-Liste wird als allgemeine Datei ausgeliefert
+    Angenommen «L_NORMAL» hat ein synthetisches Original Nr. 2 mit Endung «<endung>» und Typ «<typ>»
+    Wenn das Lese-Token «mac» mit Accept «<accept>» die Datei von «L_NORMAL» mit «variante=original&nr=2» holt
+    Dann erhält das Lese-Token den Datei-Stream «Weiteres Original L_NORMAL» ohne Object-Storage-Adresse
+    Und hat die Datei-Antwort den Typ «application/octet-stream»
+
+    Beispiele:
+      | endung | typ                            | accept                   |
+      | eml    | message/rfc822                 | application/octet-stream |
+      | eml    | message/rfc822                 | */*                      |
+      | pdf    | text/html                      | */*                      |
+      | pdf    | application/pdf; charset=UTF-8 | */*                      |
 
   @req-3.5
   Szenario: Ein angemeldeter Benutzer erhält mit JSON weiterhin die Download-Adresse

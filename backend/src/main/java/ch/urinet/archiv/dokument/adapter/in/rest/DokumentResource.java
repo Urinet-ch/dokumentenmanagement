@@ -15,6 +15,7 @@ import ch.urinet.archiv.dokument.application.DokumentVerwerfen;
 import ch.urinet.archiv.dokument.application.DokumentWiederholen;
 import ch.urinet.archiv.dokument.application.Fassung;
 import ch.urinet.archiv.dokument.application.Warnung;
+import ch.urinet.archiv.dokument.domain.Dateityp;
 import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.dokument.domain.DokumentFinanz;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
@@ -694,9 +695,7 @@ public class DokumentResource {
                 transaktionen.registerInterposedSynchronization(LeseTokenGrenzen.freigabeOhneCommit(stream.lauf()));
             }
             StreamingOutput ausgabe = stream.lauf()::senden;
-            String mime = stream.geoeffnet().mime();
-            String typ = mime == null ? Ansicht.anzeigbarerTyp(stream.geoeffnet().schluessel())
-                    .orElse(MediaType.APPLICATION_OCTET_STREAM) : mime;
+            String typ = Dateityp.fuerAuslieferung(stream.geoeffnet().mime());
             return Response.ok(ausgabe, typ)
                     .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
                     .header(HttpHeaders.CONTENT_LENGTH, stream.lauf().laenge())

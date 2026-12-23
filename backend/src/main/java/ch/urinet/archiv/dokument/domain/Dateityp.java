@@ -40,4 +40,13 @@ public enum Dateityp {
         String basis = (ende < 0 ? erkannt : erkannt.substring(0, ende)).trim();
         return Arrays.stream(values()).filter(t -> t.mime.equalsIgnoreCase(basis)).findFirst();
     }
+
+    /** Nur ein vollständiger Medientyp aus der Upload-Liste wird für die Auslieferung übernommen. */
+    public static String fuerAuslieferung(String gespeichert) {
+        if (gespeichert == null || !gespeichert.chars().allMatch(c -> c < 128)) {
+            return "application/octet-stream";
+        }
+        return Arrays.stream(values()).filter(t -> t.mime.equalsIgnoreCase(gespeichert))
+                .map(Dateityp::mime).findFirst().orElse("application/octet-stream");
+    }
 }
