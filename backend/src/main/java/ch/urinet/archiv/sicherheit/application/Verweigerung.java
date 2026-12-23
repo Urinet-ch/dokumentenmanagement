@@ -12,7 +12,12 @@ public class Verweigerung extends FachFehler {
         /** HTTP 403: Recht der Aktion fehlt oder keine Archiv-Rolle (Req 2.2, 2.6) */
         NICHT_ERLAUBT(Fehlercode.NICHT_ERLAUBT),
         ZWEITER_FAKTOR_NOETIG(Fehlercode.ZWEITER_FAKTOR_NOETIG),
-        ZUGANGSWEG(Fehlercode.NICHT_ANGEMELDET),
+        ZUGANGSWEG(Fehlercode.NICHT_ANGEMELDET) {
+            @Override
+            public String protokollCode() {
+                return name();
+            }
+        },
         ESKALATION_VERBOTEN(Fehlercode.ESKALATION_VERBOTEN),
         /** HTTP 403: kein gültiger, aktiver Mandant (Req 1.3); ohne Mandanten-Schema nicht protokolliert */
         MANDANT_FEHLT(Fehlercode.MANDANT_FEHLT);
@@ -25,6 +30,10 @@ public class Verweigerung extends FachFehler {
 
         public Fehlercode fehlercode() {
             return fehlercode;
+        }
+
+        public String protokollCode() {
+            return fehlercode.name();
         }
     }
 
