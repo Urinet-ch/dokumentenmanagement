@@ -85,16 +85,27 @@ async function testbenutzer(welt) {
   await pruefeAntwort(abfrage, 200, 'Testbenutzer suchen');
   const benutzer = await abfrage.json();
   assert.equal(benutzer.length, 1);
-  welt.passkey = { realm, adminUrl, name, id: benutzer[0].id, letzterOtpSchritt: -1 };
+  welt.passkey = {
+    realm,
+    adminUrl,
+    name,
+    id: benutzer[0].id,
+    letzterOtpSchritt: -1,
+    callbackCode: null,
+    callbackFehler: null,
+  };
   welt.passkey.callback = new URL('/anmeldung', basisUrl).toString();
   welt.passkey.callbackRoute = (adresse) =>
     adresse.origin === new URL(welt.passkey.callback).origin && adresse.pathname === '/anmeldung';
-  await welt.seite.route(welt.passkey.callbackRoute, (route) =>
-    route.fulfill({
+  await welt.seite.route(welt.passkey.callbackRoute, async (route) => {
+    const rueckruf = new URL(route.request().url());
+    welt.passkey.callbackCode = rueckruf.searchParams.get('code');
+    welt.passkey.callbackFehler = rueckruf.searchParams.get('error');
+    await route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: '<!doctype html><title>Callback</title>',
-    }),
-  );
+    });
+  });
   const cdp = await welt.kontext.newCDPSession(welt.seite);
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -111,6 +122,8 @@ async function testbenutzer(welt) {
 
 function anmeldeUrl(passkey, optionen = {}) {
   const verifier = randomBytes(32).toString('base64url');
+  passkey.callbackCode = null;
+  passkey.callbackFehler = null;
   const parameter = new URLSearchParams({
     client_id: 'archiv-pwa',
     response_type: 'code',
@@ -186,11 +199,10 @@ async function einrichten(welt) {
 }
 
 async function accessToken(welt) {
-  const callback = new URL(welt.seite.url());
-  const code = callback.searchParams.get('code');
+  const code = welt.passkey.callbackCode;
   assert.ok(
     code,
-    `Keycloak lieferte keinen Autorisierungscode (OIDC-Fehler: ${callback.searchParams.get('error') ?? 'keiner'})`,
+    `Keycloak lieferte keinen Autorisierungscode (OIDC-Fehler: ${welt.passkey.callbackFehler ?? 'keiner'})`,
   );
   const antwort = await fetch(`${welt.passkey.realm}/protocol/openid-connect/token`, {
     method: 'POST',
