@@ -103,9 +103,14 @@ async function testbenutzer(welt) {
     const abfrage = rueckruf.searchParams;
     const fragment = new URLSearchParams(rueckruf.hash.slice(1));
     const formular = new URLSearchParams(route.request().postData() ?? '');
-    welt.passkey.callbackCode = abfrage.get('code') ?? fragment.get('code') ?? formular.get('code');
-    welt.passkey.callbackFehler = abfrage.get('error') ?? fragment.get('error') ?? formular.get('error');
-    welt.passkey.callbackFelder = [...new Set([...abfrage.keys(), ...fragment.keys(), ...formular.keys()])];
+    const code = abfrage.get('code') ?? fragment.get('code') ?? formular.get('code');
+    const fehler = abfrage.get('error') ?? fragment.get('error') ?? formular.get('error');
+    if (code || fehler) {
+      welt.passkey.callbackCode = code;
+      welt.passkey.callbackFehler = fehler;
+      welt.passkey.callbackFelder = [...new Set([...abfrage.keys(), ...fragment.keys(), ...formular.keys()])];
+      welt.passkey.callbackAufloesen();
+    }
     await route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: '<!doctype html><title>Callback</title>',
@@ -130,6 +135,9 @@ function anmeldeUrl(passkey, optionen = {}) {
   passkey.callbackCode = null;
   passkey.callbackFehler = null;
   passkey.callbackFelder = [];
+  passkey.callbackAntwort = new Promise((aufloesen) => {
+    passkey.callbackAufloesen = aufloesen;
+  });
   const parameter = new URLSearchParams({
     client_id: 'archiv-pwa',
     response_type: 'code',
@@ -147,6 +155,13 @@ function anmeldeUrl(passkey, optionen = {}) {
 const amCallback = (passkey) => (url) =>
   url.origin === new URL(passkey.callback).origin && url.pathname === '/anmeldung';
 
+async function callbackWarten(welt) {
+  await Promise.all([
+    welt.passkey.callbackAntwort,
+    welt.seite.waitForURL(amCallback(welt.passkey)),
+  ]);
+}
+
 async function otpEingeben(welt, seite, callback = true) {
   let schritt = Math.floor(Date.now() / 30_000);
   if (schritt <= welt.passkey.letzterOtpSchritt) {
@@ -158,7 +173,7 @@ async function otpEingeben(welt, seite, callback = true) {
   await seite.locator('#otp').fill(totp(schritt));
   welt.passkey.letzterOtpSchritt = schritt;
   await seite.locator('#kc-login').click();
-  if (callback) await seite.waitForURL(amCallback(welt.passkey));
+  if (callback) await callbackWarten(welt);
 }
 
 async function passwortAnmelden(welt, seite, negativprobe = false) {
@@ -237,7 +252,7 @@ async function accessToken(welt) {
 async function passkeyAnmelden(welt) {
   await welt.kontext.clearCookies();
   await welt.seite.goto(anmeldeUrl(welt.passkey));
-  await welt.seite.waitForURL(amCallback(welt.passkey));
+  await callbackWarten(welt);
   welt.passkey.claims = await accessToken(welt);
 }
 
@@ -313,7 +328,7 @@ When(
     await new Promise((weiter) => setTimeout(weiter, 2100));
     await this.seite.goto(anmeldeUrl(this.passkey, { prompt: 'login', max_age: '0' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
-    await this.seite.waitForURL(amCallback(this.passkey));
+    await callbackWarten(this);
     this.passkey.claims = await accessToken(this);
   },
 );
@@ -326,7 +341,7 @@ When(
     await new Promise((weiter) => setTimeout(weiter, 1100));
     await this.seite.goto(anmeldeUrl(this.passkey, { acr_values: '2' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
-    await this.seite.waitForURL(amCallback(this.passkey));
+    await callbackWarten(this);
     this.passkey.claims = await accessToken(this);
   },
 );
@@ -357,7 +372,7 @@ Then('meldet das Access-Token der gewöhnlichen Anmeldung nicht die Passkey-Stuf
   assert.equal(claims.acr, '1');
   // Bestehende Sitzung ohne angeforderte Stufe: Anmeldung ohne Formular wie bisher.
   await this.seite.goto(anmeldeUrl(this.passkey));
-  await this.seite.waitForURL(amCallback(this.passkey));
+  await callbackWarten(this);
   assert.notEqual((await accessToken(this)).acr, '2');
 });
 
