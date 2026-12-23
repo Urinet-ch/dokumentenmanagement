@@ -17,7 +17,7 @@ class DateitypAuslieferungTest {
     @Test
     void andereOderUngueltigeTypenWerdenAlsAllgemeineDateiAusgegeben() {
         for (String typ : new String[] {null, "", "text/html", "message/rfc822", "application/pdf; charset=UTF-8",
-                "application/pdf\r\n", " application/pdf", "application", "image/ıpeg"}) {
+                "application/pdf\r\n", " application/pdf", "application", "ımage/jpeg"}) {
             assertThat(Dateityp.fuerAuslieferung(typ)).as("Typ: %s", typ).isEqualTo("application/octet-stream");
         }
     }
