@@ -63,6 +63,37 @@ class TraefikRauchtestTest(unittest.TestCase):
         )
         self.assertEqual(unveraendert, compose)
 
+    def test_router_ohne_oeffentlichen_entrypoint_wird_uebergangen(self):
+        compose = compose_vorlage()
+        labels = compose["services"]["api"]["labels"]
+        labels["traefik.http.routers.archiv-api.entrypoints"] = "websecure"
+        labels["traefik.http.routers.archiv-api-tailnet.rule"] = "PathPrefix(`/api/`)"
+        labels["traefik.http.routers.archiv-api-tailnet.entrypoints"] = "tailnet"
+        labels["traefik.http.routers.archiv-api-tailnet.service"] = "archiv"
+        labels["traefik.http.routers.archiv-api-tailnet.middlewares"] = "archiv-api-tailnet-quelle"
+        config = rauchtest.derive_file_configuration(
+            compose, {"archiv": "http://rauchtest-api:8080"}
+        )
+
+        self.assertEqual(["archiv-api"], list(config["http"]["routers"]))
+        self.assertNotIn("archiv-api-tailnet-quelle", config["http"]["middlewares"])
+
+    def test_leitet_eigene_request_header_ab(self):
+        compose = compose_vorlage()
+        labels = compose["services"]["api"]["labels"]
+        labels["traefik.http.routers.archiv-api.middlewares"] = "archiv-sts,archiv-api-oeffentlich"
+        labels[
+            "traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.X-Archiv-Zugangsweg"
+        ] = ""
+        config = rauchtest.derive_file_configuration(
+            compose, {"archiv": "http://rauchtest-api:8080"}
+        )
+
+        self.assertEqual(
+            {"customRequestHeaders": {"X-Archiv-Zugangsweg": ""}},
+            config["http"]["middlewares"]["archiv-api-oeffentlich"]["headers"],
+        )
+
     def test_ableitung_kommt_ohne_docker_aus(self):
         config = rauchtest.derive_file_configuration(
             compose_vorlage(), {"archiv": "http://rauchtest-api:8080"}

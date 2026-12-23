@@ -66,6 +66,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ZugangFilter {
 
     static final String DOKUMENT_ID = "id";
+    private static final String ZUGANGSWEG_HEADER = "X-Archiv-Zugangsweg";
 
     private final SecurityIdentity identitaet;
     private final MandantAufloesung aufloesung;
@@ -198,6 +199,9 @@ public class ZugangFilter {
      */
     private void lesenPruefen(Method methode, ContainerRequestContext anfrage, Optional<String> benutzerId,
                               Optional<Aktion> aktion) {
+        if (!"tailnet".equals(anfrage.getHeaderString(ZUGANGSWEG_HEADER))) {
+            berechtigung.leseTokenZugangswegVerweigert(benutzerId, aktion);
+        }
         if (benutzerId.isEmpty() || !methode.isAnnotationPresent(ErlaubtLesen.class)
                 || methode.isAnnotationPresent(ErlaubtScope.class) || !HttpMethod.GET.equals(anfrage.getMethod())) {
             berechtigung.ohneZugang(benutzerId, Optional.empty(), aktion);

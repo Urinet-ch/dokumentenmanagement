@@ -350,7 +350,7 @@ class DeployHaertungTest {
                 .containsEntry("traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.ipstrategy.depth",
                         "0")
                 .containsEntry("traefik.http.routers.archiv-api.middlewares",
-                        "archiv-sts,archiv-drossel,archiv-api-gleichzeitig")
+                        "archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig")
                 .doesNotContainKeys(
                         "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requestheadername",
                         "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requesthost");
@@ -621,7 +621,7 @@ class DeployHaertungTest {
     private static Map<String, List<String>> pfadregeln(Map<String, Map<String, String>> dienste) {
         Map<String, List<String>> ergebnis = new TreeMap<>();
         dienste.forEach((dienst, labels) -> labels.forEach((key, regel) -> {
-            if (ROUTER_REGEL.matcher(key).matches()) {
+            if (ROUTER_REGEL.matcher(key).matches() && oeffentlich(labels, key)) {
                 Matcher host = ROUTEN_HOST.matcher(regel);
                 assertThat(host.find()).as("%s: unterstützte Routenregel", dienst).isTrue();
                 String pfad = regel.substring(host.end()).replaceAll("\\s+", "");
@@ -755,11 +755,19 @@ class DeployHaertungTest {
                 .toList();
     }
 
+    /** Router auf dem EntryPoint tailnet (nur hinter tailscale serve, Spec 15 Aufgabe 51.1, ZugangswegComposeTest)
+     *  zählen nicht zu den öffentlichen Routen: Er hat keine Host-Regel und ist von aussen nicht erreichbar. */
+    private static boolean oeffentlich(Map<String, String> labels, String regelSchluessel) {
+        String entrypoints = labels.get(regelSchluessel.substring(0, regelSchluessel.length() - ".rule".length())
+                + ".entrypoints");
+        return !"tailnet".equals(entrypoints);
+    }
+
     private static Map<String, String> routerRegeln() throws IOException {
         Map<String, String> regeln = new TreeMap<>();
         labels().values().forEach(l -> l.forEach((k, v) -> {
             Matcher router = ROUTER_REGEL.matcher(k);
-            if (router.matches()) {
+            if (router.matches() && oeffentlich(l, k)) {
                 regeln.put(router.group(1), VARIABLE.matcher(v).replaceAll(m -> Matcher.quoteReplacement(m.group(1))));
             }
         }));

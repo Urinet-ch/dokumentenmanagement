@@ -3,6 +3,8 @@ package ch.urinet.archiv.sicherheit.application;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Ergebnis;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -123,6 +125,13 @@ public class Berechtigung {
      */
     public void ohneZugang(Optional<String> benutzerId, Optional<Rolle> rolle, Optional<Aktion> aktion) {
         verweigern(benutzerId, rolle, aktion, Optional.empty(), Verweigerung.Grund.NICHT_ERLAUBT);
+    }
+
+    /** Lese-Token ausserhalb des vorgesehenen Zugangswegs: protokolliert als VERWEIGERT, Antwort bleibt allgemein 401. */
+    public void leseTokenZugangswegVerweigert(Optional<String> tokenPrincipal, Optional<Aktion> aktion) {
+        melder.verweigert(tokenPrincipal, Optional.empty(), aktion, Optional.empty(),
+                Verweigerung.Grund.NICHT_ERLAUBT);
+        throw new FachFehler(Fehlercode.NICHT_ANGEMELDET);
     }
 
     /** Das Protokoll hält den fachlichen Grund fest; die Antwort verwendet den einheitlichen Fehlercode für ID-Abfragen. */
