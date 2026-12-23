@@ -1,6 +1,7 @@
 package ch.urinet.archiv.importe.adapter.in.rest;
 
 import ch.urinet.archiv.importe.application.quelle.QuellenVerwaltung;
+import ch.urinet.archiv.protokoll.application.PruefsummenProtokoll;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
@@ -37,10 +38,13 @@ public class PruefsummenResource {
 
     private final QuellenVerwaltung verwaltung;
     private final SecurityIdentity identitaet;
+    private final PruefsummenProtokoll protokoll;
 
-    public PruefsummenResource(QuellenVerwaltung verwaltung, SecurityIdentity identitaet) {
+    public PruefsummenResource(QuellenVerwaltung verwaltung, SecurityIdentity identitaet,
+                               PruefsummenProtokoll protokoll) {
         this.verwaltung = verwaltung;
         this.identitaet = identitaet;
+        this.protokoll = protokoll;
     }
 
     @Schema(name = "PruefsummenAnfrage")
@@ -64,8 +68,12 @@ public class PruefsummenResource {
             schema = @Schema(implementation = AntwortDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: mehr als 1'000 oder keine gültige SHA-256")
     public AntwortDto abfragen(AnfrageDto anfrage) {
-        return new AntwortDto(verwaltung.pruefsummen(anfrage == null ? null : anfrage.sha256(), benutzer()).stream()
-                .sorted().toList());
+        List<String> vorhanden = verwaltung.pruefsummen(anfrage == null ? null : anfrage.sha256(), benutzer()).stream()
+                .sorted().toList();
+        if (identitaet.getAttribute(TokenIdentitaet.SCOPE) == ApiTokenScope.IMPORT) {
+            protokoll.schreiben(identitaet.getPrincipal().getName(), anfrage.sha256().size(), vorhanden.size());
+        }
+        return new AntwortDto(vorhanden);
     }
 
     private Optional<Benutzer> benutzer() {
