@@ -405,9 +405,11 @@ class RealmExportKeycloakTest {
         assertThat(realm.get("actionTokenGeneratedByAdminLifespan")).isEqualTo(86400);
         assertThat(realm.get("passwordPolicy")).isEqualTo("length(12) and notUsername and notEmail");
         assertThat((List<String>) realm.get("enabledEventTypes"))
-                .contains("LOGIN_ERROR", "IDENTITY_PROVIDER_LOGIN", "IDENTITY_PROVIDER_LOGIN_ERROR",
+                .contains("LOGIN", "LOGIN_ERROR", "LOGOUT", "CODE_TO_TOKEN", "REFRESH_TOKEN_ERROR",
+                        "IDENTITY_PROVIDER_LOGIN", "IDENTITY_PROVIDER_LOGIN_ERROR",
                         "IDENTITY_PROVIDER_FIRST_LOGIN_ERROR", "FEDERATED_IDENTITY_LINK",
-                        "REMOVE_FEDERATED_IDENTITY");
+                        "REMOVE_FEDERATED_IDENTITY", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL",
+                        "UPDATE_TOTP", "REMOVE_TOTP");
     }
 
     @Test

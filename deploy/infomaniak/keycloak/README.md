@@ -371,6 +371,33 @@ Summe REMOVE_CREDENTIAL: 1
 ```
 Die Zeilen sind sinngemäss wiedergegeben (Zeit, Typ, Benutzerkennung, Client); das genaue Format gibt das Skript vor.
 
+## SR-B2-06: Realm-Ereignisse nachrüsten
+
+Der Realm-Export aktiviert `LOGIN`, `LOGIN_ERROR`, `LOGOUT`, `CODE_TO_TOKEN`, `REFRESH_TOKEN_ERROR`,
+`UPDATE_CREDENTIAL`, `REMOVE_CREDENTIAL`, `UPDATE_TOTP` und `REMOVE_TOTP`; bestehende IdP-Ereignistypen bleiben
+erhalten. Benutzer- und Admin-Ereignisse werden gemäss Spec 06 Req 9 400 Tage aufbewahrt;
+eine längere bestehende Aufbewahrung der Benutzerereignisse bleibt erhalten. Die Repräsentation der Admin-Ereignisse ist ausgeschaltet.
+Zusätzliche Ereignis-Listener werden nicht aktiviert.
+
+Der Import wirkt nur bei einer neuen Realm-Anlage. Für einen bestehenden Realm gleicht
+[`sr-b2-06-ereignisse-vorlage.sh`](./sr-b2-06-ereignisse-vorlage.sh) nur die Ereigniseinstellungen aus. Die Vorlage
+ergänzt die erforderlichen Typen, behält vorhandene Typen bei und ist wiederholbar:
+
+```text
+sr-b2-06-ereignisse-vorlage.sh [--pruefen]
+  --pruefen: Exit 0 = aktuell, Exit 10 = Anpassungen nötig, Exit 1 = Fehler
+```
+
+Aufruf mit einem bereits für den Realm angemeldeten `kcadm.sh` und `jq`:
+
+```sh
+bash sr-b2-06-ereignisse-vorlage.sh --pruefen
+bash sr-b2-06-ereignisse-vorlage.sh
+```
+
+Der lokale Stub-Test verwendet synthetische Einstellungen und benötigt keinen Keycloak:
+`bash deploy/infomaniak/keycloak/test/sr-b2-06-ereignisse-vorlage-test.sh`.
+
 ## SR-B2-01: Realm auf Stufe A nachrüsten
 
 Der Realm-Import wirkt nur bei der Erstanlage. Auf einer bestehenden Stufe A die folgenden Einstellungen anhand von
