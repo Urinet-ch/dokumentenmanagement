@@ -8,27 +8,42 @@ Fehlt das Merkmal oder weicht der Wert ab, antwortet sie allgemein mit HTTP 401
 nicht betroffen.
 
 Alle öffentlichen Router zur App (API, Web-App, `/public/`, Health) verwenden die Middleware `archiv-api-oeffentlich`, die das Merkmal
-entfernt. Die Middleware `archiv-api-tailnet` setzt den erforderlichen Wert und ist für die spätere
-Router-Konfiguration vorbereitet. Dieses Repository legt keinen Tailnet-Router an.
+entfernt. Die Middleware `archiv-api-tailnet` setzt den erforderlichen Wert.
 
-## Server-Einrichtung [Infra] – offen
+## Tailnet-Router (Aufgabe 51.1)
 
-Für den betrieblichen Einsatz ist ausserhalb dieses Repositories ein separater Router einzurichten,
-der ausschliesslich über den Tailnet-Zugangsweg erreichbar ist und denselben API-Service verwendet.
-Dem Router ist die Middleware `archiv-api-tailnet` zuzuordnen. Der öffentliche API-Router bleibt
-unverändert und verwendet `archiv-api-oeffentlich`.
+`deploy/infomaniak/compose.yml` definiert genau einen Router mit dem Merkmal, `archiv-api-tailnet`:
 
-Die Einrichtung und Prüfung erfolgen in der Server-Konfiguration. Bis sie abgeschlossen ist,
-bleibt der Zugriff mit Lese-Token fail-closed. Die Abnahme prüft den API-Zugriff über beide
-Zugangswege mit synthetischen Testdaten.
+- EntryPoint `tailnet`, Regel nur `` PathPrefix(`/api/`) ``, Service `archiv`, kein TLS und kein
+  `certresolver`. Den EntryPoint veröffentlicht Traefik auf der VPS nur lokal; `tailscale serve`
+  terminiert TLS mit dem Tailnet-Zertifikat und reicht per HTTP weiter. Eine Host-Regel braucht
+  es nicht, weil kein anderer Router auf diesem EntryPoint liegt; der Tailnet-Name der VPS steht
+  darum in keinem Repository.
+- Middlewares `archiv-sts`, `archiv-api-tailnet-quelle`, `archiv-api-tailnet`, `archiv-drossel`,
+  `archiv-api-gleichzeitig`. `archiv-api-tailnet-quelle` ist eine ipAllowList auf die
+  Gateway-Adresse von `web-archiv`, mit der Docker die lokale Weiterleitung zustellt. Container,
+  die Traefik direkt ansprechen, erhalten 403. Alle Tailnet-Clients teilen sich Drossel und
+  Gleichzeitigkeit; `archiv-sts` wirkt hier nicht (Traefik sieht HTTP).
+- Die Compose-Policy der VPS lässt den EntryPoint nur für diesen Router in genau dieser Form zu
+  und verbietet das Merkmal auf allen anderen Routern. `ZugangswegComposeTest` prüft dasselbe
+  im Repository.
+
+## Server-Einrichtung [Infra]
+
+EntryPoint, `tailscale serve` und Policy liegen im Infra-Repository (README «Tailnet-Zugang zur
+Archiv-API»). Reihenfolge: Infra-Stand mergen und einrichten, erst danach diesen App-Stand
+deployen. Die bisherige Policy lehnt den Router ab; ein früherer Deploy bricht ohne Änderung ab.
+Bis die Einrichtung abgeschlossen ist, bleibt der Zugriff mit Lese-Token fail-closed. Die Abnahme
+prüft den API-Zugriff über beide Zugangswege mit synthetischen Testdaten.
 
 ### Anforderungen an den Tailnet-Router
 - Eigener Entrypoint, der ausschliesslich an die Tailnet-Schnittstelle gebunden ist. Eine reine
-  Host-Regel auf dem öffentlichen Entrypoint genügt nicht.
+  Host-Regel auf dem öffentlichen Entrypoint genügt nicht. Umgesetzt als EntryPoint, der nur auf
+  127.0.0.1 veröffentlicht ist und den nur `tailscale serve` ins Tailnet reicht.
 - Nur dieser Router verwendet `archiv-api-tailnet`; alle übrigen Router behalten
   `archiv-api-oeffentlich`.
 - Abnahme zusätzlich mit Negativprobe: Anfrage über den öffentlichen Zugangsweg mit dem Host des
-  Tailnet-Routers ergibt für ein Lese-Token 401.
+  Tailnet-Routers erreicht die API nicht (kein Router, 404). Anfrage über den öffentlichen
+  API-Host mit Lese-Token, auch mit selbst gesetztem Merkmal, ergibt 401.
 - Vertrauensgrenze: Das Merkmal schützt den Weg über Traefik. Dienste in den internen Netzen
   erreichen die API direkt; für sie gilt weiterhin, dass ein gültiges Lese-Token nötig ist.
-

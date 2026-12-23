@@ -255,6 +255,20 @@ services:
       traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig
       traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.X-Archiv-Zugangsweg: ""
       traefik.http.middlewares.archiv-api-tailnet.headers.customrequestheaders.X-Archiv-Zugangsweg: tailnet
+      # API für Lese-Tokens nur über das Tailnet (Spec 15, Aufgabe 51.1, docs/betrieb/zugangsweg-tailnet.md): Den
+      # EntryPoint «tailnet» veröffentlicht Traefik nur auf 127.0.0.1; tailscale serve auf der VPS terminiert TLS mit
+      # dem Tailnet-Zertifikat und reicht per HTTP weiter. Darum kein tls/certresolver und keine Host-Regel (nur dieser
+      # Router liegt auf dem EntryPoint; der Tailnet-Name steht in keinem Repo). Die Quellsperre lässt nur die
+      # Gateway-Adresse von web-archiv zu, mit der Docker die lokale Weiterleitung zustellt; Container an web oder
+      # web-archiv, die Traefik direkt ansprechen, kommen mit eigener Adresse und erhalten 403. archiv-sts steht der
+      # Einheit wegen vorn und wirkt nicht (Traefik sieht HTTP). Alle Tailnet-Clients teilen sich Drossel und
+      # Gleichzeitigkeit (gleiche Quelladresse). Die Compose-Policy der VPS erlaubt den EntryPoint nur für genau
+      # diesen Router mit dieser Regel, Quellsperre und Merkmal.
+      traefik.http.middlewares.archiv-api-tailnet-quelle.ipallowlist.sourcerange: 172.31.254.1/32
+      traefik.http.routers.archiv-api-tailnet.rule: PathPrefix(`/api/`)
+      traefik.http.routers.archiv-api-tailnet.entrypoints: tailnet
+      traefik.http.routers.archiv-api-tailnet.service: archiv
+      traefik.http.routers.archiv-api-tailnet.middlewares: archiv-sts,archiv-api-tailnet-quelle,archiv-api-tailnet,archiv-drossel,archiv-api-gleichzeitig
       # PWA: alles ausser /api/, /q/ und /public/ (Readiness und Kennzahlen bleiben intern, Req 16.4)
       traefik.http.routers.archiv.rule: Host(`archiv.apps.urinet.ch`) && !PathPrefix(`/api/`) && !PathPrefix(`/q/`) && !PathPrefix(`/public/`)
       traefik.http.routers.archiv.entrypoints: websecure

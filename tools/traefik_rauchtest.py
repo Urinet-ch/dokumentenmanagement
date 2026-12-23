@@ -179,6 +179,10 @@ def derive_file_configuration(compose, stub_urls):
     referenced_middlewares = set()
 
     for name, labels in sorted(router_labels.items()):
+        entrypoints = {e.strip() for e in labels.get("entrypoints", "").split(",") if e.strip()}
+        if entrypoints and not entrypoints & {"web", "websecure"}:
+            # Nicht öffentlich (z. B. EntryPoint tailnet hinter tailscale serve): nicht Teil des Rauchtests.
+            continue
         rule = labels.get("rule")
         service = labels.get("service")
         if not rule or not service:
