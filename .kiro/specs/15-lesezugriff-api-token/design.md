@@ -181,9 +181,15 @@ und gleichzeitige Streams begrenzen (Requirement 7.2, ADR-010).
 ### Erreichbarkeit (OD-1)
 Lese-Tokens werden nur über einen Zugangsweg angenommen, der ausschliesslich im Tailnet erreichbar
 ist. Der öffentliche Zugangsweg lehnt ein Lese-Token mit 401 ab. Umsetzung als Merkmal des
-Zugangswegs, das der Reverse-Proxy setzt und die API prüft (ein von aussen mitgesendetes Merkmal
-überschreibt der Proxy), nicht als Liste von Adressen in der App. Die konkrete Einrichtung gehört in
+Zugangswegs, das der Reverse-Proxy setzt und die API prüft, nicht als Liste von Adressen in der App.
+Die konkrete Einrichtung gehört in
 die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen und Adressen stehen nicht im Repository.
+Das Merkmal ist `X-Archiv-Zugangsweg: tailnet`. Fehlt es oder hat es einen anderen Wert, antwortet der
+`ZugangFilter` bei Scope `lesen` mit `NICHT_ANGEMELDET` und protokolliert `VERWEIGERT`; Benutzer und
+andere Token-Scopes bleiben unverändert. Ohne Merkmal ist der Zugangsweg nicht Tailnet. Der öffentliche
+API-Router entfernt den Header über `archiv-api-oeffentlich`; `archiv-api-tailnet` ist für die spätere
+Einrichtung des Tailnet-Routers vorbereitet, der hier nicht angelegt wird. Die Betriebsanleitung steht
+unter [Zugangsweg für Lese-Token](../../../docs/betrieb/zugangsweg-tailnet.md).
 
 ### Ablage auf dem Mac
 - Standard: macOS-Schlüsselbund, Eintrag vom Typ «generisches Passwort» mit festem Dienstnamen und

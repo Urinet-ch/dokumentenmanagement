@@ -188,6 +188,37 @@ class ZugangFilterScopeTest {
     }
 
     @Test
+    void leseTokenOhneZugangswegErhaelt401UndWirdVerweigertProtokolliert() {
+        ZugangFilter lesen = leseFilter(ApiTokenScope.LESEN);
+
+        assertThatThrownBy(() -> lesen.pruefen(leseRessource("artenLesen"),
+                anfrageOhneZugangsweg("GET", null)))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ANGEMELDET));
+        assertThat(meldungen).containsExactly(new Meldung(Optional.of("api-token:abcdefghijkl"), Optional.empty(),
+                Optional.empty(), Optional.empty(), Verweigerung.Grund.NICHT_ERLAUBT));
+    }
+
+    @Test
+    void leseTokenMitAnderemZugangswegErhaelt401() {
+        ZugangFilter lesen = leseFilter(ApiTokenScope.LESEN);
+
+        assertThatThrownBy(() -> lesen.pruefen(leseRessource("artenLesen"),
+                anfrage("GET", null, "anderer-weg")))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ANGEMELDET));
+    }
+
+    @Test
+    void benutzerUndAndereTokenScopesBrauchenDenLeseZugangswegNicht() {
+        filter.pruefen(ressource("generator"), anfrage());
+        filter.pruefen(ressource("generator"), anfrage("GET", null));
+        benutzerFilter().pruefen(leseRessource("artenLesen"), anfrageOhneZugangsweg("GET", null));
+
+        assertThat(verweigert).isEmpty();
+    }
+
+    @Test
     void andererScopeNutztDieLeseFreischaltungNicht() {
         for (ApiTokenScope scope : List.of(ApiTokenScope.GENERATOR, ApiTokenScope.IMPORT,
                 ApiTokenScope.WEBSEITE_LESEN, ApiTokenScope.WEBSEITE_ERFASSUNG)) {
@@ -254,6 +285,14 @@ class ZugangFilterScopeTest {
     }
 
     private static ContainerRequestContext anfrage(String verb, Object dokumentId) {
+        return anfrage(verb, dokumentId, "tailnet");
+    }
+
+    private static ContainerRequestContext anfrageOhneZugangsweg(String verb, Object dokumentId) {
+        return anfrage(verb, dokumentId, null);
+    }
+
+    private static ContainerRequestContext anfrage(String verb, Object dokumentId, String zugangsweg) {
         MultivaluedHashMap<String, String> parameter = new MultivaluedHashMap<>();
         if (dokumentId != null) {
             parameter.add("id", dokumentId.toString());
@@ -262,6 +301,7 @@ class ZugangFilterScopeTest {
             case "getUriInfo" -> proxy(UriInfo.class, (uriMethode, uriArgs) -> uriMethode.equals("getPathParameters")
                     ? parameter : null);
             case "getMethod" -> verb;
+            case "getHeaderString" -> "X-Archiv-Zugangsweg".equals(args[0]) ? zugangsweg : null;
             default -> null;
         });
     }
@@ -563,6 +603,14 @@ class ZugangFilterScopeTest {
             case "getRoles" -> java.util.Set.of("inhaber");
             default -> null;
         });
+    }
+
+    private ZugangFilter benutzerFilter() {
+        return new ZugangFilter(benutzerIdentitaet(), new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
+                new Berechtigung((benutzer, id) -> true,
+                        (benutzerId, rolle, aktion, dokumentId, grund) -> verweigert.add(aktion)),
+                keinWiderruf(), ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> false);
     }
 
     interface Antwort {

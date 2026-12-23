@@ -279,6 +279,13 @@ public class LesezugriffSchritte {
         }
     }
 
+    @Dann("enthält die Antwort keine Angaben zum Zugangsweg")
+    public void antwortOhneZugangswegDetails() {
+        assertThat(antwort.jsonPath().getMap("")).containsOnlyKeys(
+                "type", "title", "status", "detail", "instance", "fehlercode");
+        assertThat(antwort.jsonPath().getString("detail")).doesNotContain("tailnet", "Zugangsweg");
+    }
+
     @Wenn("das Lese-Token «{word}» widerrufen wird")
     public void widerrufen(String token) {
         tokens.widerrufen(token);
@@ -308,11 +315,37 @@ public class LesezugriffSchritte {
         antwort = mitToken(token).when().get(DOKUMENTARTEN);
     }
 
+    @Wenn("das Lese-Token «{word}» die Dokumentarten ohne Zugangsweg liest")
+    public void dokumentartenOhneZugangsweg(String token) {
+        antwort = tokenAnfrage(token).when().get(DOKUMENTARTEN);
+    }
+
+    @Wenn("das Lese-Token «{word}» die Dokumentarten mit Zugangsweg «{word}» liest")
+    public void dokumentartenMitZugangsweg(String token, String zugangsweg) {
+        antwort = tokenAnfrage(token).header("X-Archiv-Zugangsweg", zugangsweg).when().get(DOKUMENTARTEN);
+    }
+
+    @Wenn("der Benutzer «{word}» die Dokumentarten ohne Zugangsweg liest")
+    public void benutzerDokumentartenOhneZugangsweg(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get(DOKUMENTARTEN);
+    }
+
     @Dann("sind die Dokumentarten für das Lese-Token gleich wie für «{word}»")
     public void gleicheArten(String benutzer) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         Response vergleich = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get(DOKUMENTARTEN);
         assertThat(antwort.jsonPath().getList("")).isNotEmpty().isEqualTo(vergleich.jsonPath().getList(""));
+    }
+
+    @Dann("wird die Dokumentarten-Anfrage des Benutzers erfolgreich beantwortet")
+    public void dokumentartenBenutzerErfolgreich() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+    }
+
+    @Dann("wird die Zugangsweg-Ablehnung des Lese-Tokens «{word}» als VERWEIGERT protokolliert")
+    public void zugangswegVerweigertProtokolliert(String token) throws SQLException {
+        assertThat(protokollZaehlen(tokens.mandant(token), "benutzer = ? and aktion = 'VERWEIGERT'",
+                tokens.principal(token))).isEqualTo(1);
     }
 
     /**
@@ -381,6 +414,7 @@ public class LesezugriffSchritte {
         for (Map<String, String> z : tabelle.asMaps()) {
             String pfad = z.get("pfad").replace("{id}", id(name).toString());
             Response r = given().urlEncodingEnabled(false).header("Authorization", "Bearer " + tokens.wert(token))
+                    .header("X-Archiv-Zugangsweg", "tailnet")
                     .redirects().follow(false).contentType(ContentType.JSON).body("{}")
                     .when().request(z.get("methode"), pfad);
             if (r.statusCode() < 400) {
@@ -402,6 +436,7 @@ public class LesezugriffSchritte {
             String pfad = z.get("pfad").replace("{id}", id(sichtbar).toString())
                     .replace("{verworfen}", id(verworfen).toString());
             Response r = given().urlEncodingEnabled(false).header("Authorization", "Bearer " + tokens.wert(token))
+                    .header("X-Archiv-Zugangsweg", "tailnet")
                     .redirects().follow(false).when().get(pfad);
             int erwartet = Integer.parseInt(z.get("status"));
             boolean ok = r.statusCode() == erwartet && !r.asString().contains(id(verworfen).toString())
@@ -639,7 +674,8 @@ public class LesezugriffSchritte {
     @Wenn("das Lese-Token «{word}» einen Stream für «{word}» öffnet und nur den Anfang liest")
     public void streamOeffnen(String token, String name) throws IOException {
         RohClient client = RohClient.get("localhost", RestAssured.port, DOKUMENTE + "/" + id(name) + "/datei",
-                "Authorization: Bearer " + tokens.wert(token), "X-Real-Ip: 192.0.2.77");
+                "Authorization: Bearer " + tokens.wert(token), "X-Archiv-Zugangsweg: tailnet",
+                "X-Real-Ip: 192.0.2.77");
         offeneStreams.add(client);
         streamKopf = client.kopf();
         if (streamKopf.status() == 200) {
@@ -750,6 +786,10 @@ public class LesezugriffSchritte {
     }
 
     private RequestSpecification mitToken(String token) {
+        return tokenAnfrage(token).header("X-Archiv-Zugangsweg", "tailnet");
+    }
+
+    private RequestSpecification tokenAnfrage(String token) {
         return given().header("Authorization", "Bearer " + tokens.wert(token));
     }
 

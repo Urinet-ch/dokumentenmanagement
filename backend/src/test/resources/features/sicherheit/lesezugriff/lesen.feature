@@ -110,6 +110,17 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
     Wenn das Lese-Token «mac» die Dokumentarten liest
     Dann sind die Dokumentarten für das Lese-Token gleich wie für «inhaber-urinet»
 
+  @req-8.1
+  Szenario: Dokumentarten stehen dem Lese-Token nur mit dem Tailnet-Zugangsweg offen
+    Wenn das Lese-Token «mac» die Dokumentarten ohne Zugangsweg liest
+    Dann antwortet das Archiv dem Lese-Token mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
+    Und enthält die Antwort keine Angaben zum Zugangsweg
+    Und wird die Zugangsweg-Ablehnung des Lese-Tokens «mac» als VERWEIGERT protokolliert
+    Wenn das Lese-Token «mac» die Dokumentarten mit Zugangsweg «tailnet» liest
+    Dann sind die Dokumentarten für das Lese-Token gleich wie für «inhaber-urinet»
+    Wenn der Benutzer «inhaber-urinet» die Dokumentarten ohne Zugangsweg liest
+    Dann wird die Dokumentarten-Anfrage des Benutzers erfolgreich beantwortet
+
   @req-1.2 @req-1.4 @req-5.1 @req-10.1 @req-10.2
   Szenario: Ausser den Lese-Endpunkten erreicht das Lese-Token keinen Endpunkt
     Dann erreicht das Lese-Token «mac» ausser den Lese-Endpunkten keinen Endpunkt, mit Dokument «L_NORMAL»
