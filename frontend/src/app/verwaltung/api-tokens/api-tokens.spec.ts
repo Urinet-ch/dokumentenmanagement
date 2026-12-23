@@ -320,6 +320,15 @@ describe('API-Token-Übersicht', () => {
     expect(service.apiV1ApiTokensTokenIdGueltigBisPut).not.toHaveBeenCalled();
   });
 
+  it('meldet eine Ablauf-Fortsetzung für ein widerrufenes Token als nicht mehr bearbeitbar', async () => {
+    await starten([{ ...TOKEN, aktiv: false }], of([{ ...TOKEN, aktiv: false }]), JSON.stringify({
+      typ: 'api-token-ablauf', id: TOKEN.id, datum: '2027-03-04', benutzer: 'probe', mandant: 'probe',
+    }));
+    expect(element.textContent).toContain(TEXTE.apiTokens.nichtMehrBearbeitbar);
+    expect(element.textContent).not.toContain(TEXTE.apiTokens.nichtMehrVorhanden);
+    expect(service.apiV1ApiTokensTokenIdGueltigBisPut).not.toHaveBeenCalled();
+  });
+
   it('meldet eine Ablauf-Fortsetzung für ein nicht mehr vorhandenes Token', async () => {
     await starten([], of([]), JSON.stringify({
       typ: 'api-token-ablauf', id: 'weg', datum: null, benutzer: 'probe', mandant: 'probe',

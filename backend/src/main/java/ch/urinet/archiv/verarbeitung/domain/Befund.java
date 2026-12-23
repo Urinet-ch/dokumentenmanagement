@@ -18,6 +18,11 @@ public record Befund(Quelle quelle, String gegenstand, String status, Instant er
     public static final String STAPEL_ENTSCHEID_UNGUELTIG = "STAPEL_ENTSCHEID_UNGUELTIG";
     /** Ein Benutzer hat einen neuen Passkey eingerichtet (Entscheid Fabian 23.12.2026); je Passkey eine Mail. */
     public static final String PASSKEY_EINGERICHTET = "PASSKEY_EINGERICHTET";
+    /**
+     * Gegenstand der Dienstkonto-Alarme (Quelle {@code VERWALTUNGSALARM}): stabil statt je Ablehnung neu, damit
+     * wiederholte Ablehnungen bis zur Erledigung nur eine Mail auslösen.
+     */
+    public static final String DIENSTKONTO = "dienstkonto";
 
     private static final Pattern GEGENSTAND = Pattern.compile("[A-Za-z0-9-]{1,64}");
     private static final Pattern STATUS = Pattern.compile("[A-Z_]{1,40}");

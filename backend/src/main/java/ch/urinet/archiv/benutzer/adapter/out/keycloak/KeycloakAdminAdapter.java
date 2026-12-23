@@ -91,6 +91,9 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     private final Clock clock;
     private final DienstkontoAlarm dienstkontoAlarm;
     private final Object tokenSperre = new Object();
+    /** Ein Dienstkonto-Alarm könnte offen sein (auch nach einem Neustart); die nächste erfolgreiche Anfrage erledigt ihn. */
+    private final java.util.concurrent.atomic.AtomicBoolean dienstkontoAlarmOffen =
+            new java.util.concurrent.atomic.AtomicBoolean(true);
     private final Object schutzschalterSperre = new Object();
     private volatile Token token;
     private Instant fehlerfensterBeginn;
@@ -119,10 +122,26 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     }
 
     private void dienstkontoAlarmVormerken(int status) {
+        dienstkontoAlarmOffen.set(true);
         try {
             dienstkontoAlarm.vormerken(status);
         } catch (RuntimeException e) {
             LOG.errorf("Dienstkonto-Alarm nicht vorgemerkt: Fehler-ID %s, Ursache %s.",
+                    UUID.randomUUID(), Ursachen.kette(e));
+        }
+    }
+
+    private void dienstkontoAlarmErledigen() {
+        if (!dienstkontoAlarmOffen.compareAndSet(true, false)) {
+            return;
+        }
+        try {
+            if (dienstkontoAlarm.erledigen()) {
+                dienstkontoAlarmOffen.set(true); // ein Alarm wartet noch auf den Versand
+            }
+        } catch (RuntimeException e) {
+            dienstkontoAlarmOffen.set(true);
+            LOG.errorf("Dienstkonto-Alarm nicht erledigt: Fehler-ID %s, Ursache %s.",
                     UUID.randomUUID(), Ursachen.kette(e));
         }
     }
@@ -878,6 +897,9 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                 int status = response.statusCode();
                 if (status >= 200 && status < 300 || weitereErfolge.contains(status)) {
                     erfolg();
+                    if (mitToken) {
+                        dienstkontoAlarmErledigen();
+                    }
                     return new Antwort(status, response.body(), response.headers().firstValue("Location").orElse(null));
                 }
                 if (status >= 500) {

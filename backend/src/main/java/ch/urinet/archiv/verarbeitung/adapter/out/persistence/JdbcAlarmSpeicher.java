@@ -84,7 +84,9 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
                         + ".alarm set gemeldet = clock_timestamp(), anspruch_bis = null, "
                         + "erledigt = case when ? then clock_timestamp() else erledigt end "
                         + "where schluessel = ? and anspruch_bis = ? and gemeldet is null")) {
+            // Dienstkonto-Alarme bleiben nach dem Versand offen, bis das Dienstkonto wieder arbeitet (Entprellung)
             aendern.setBoolean(1, befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
+                    && !Befund.DIENSTKONTO.equals(befund.gegenstand())
                     || befund.quelle() == Befund.Quelle.SCAN);
             aendern.setString(2, befund.schluessel());
             aendern.setObject(3, anspruch.atOffset(ZoneOffset.UTC));

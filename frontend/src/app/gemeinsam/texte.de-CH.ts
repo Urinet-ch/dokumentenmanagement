@@ -2200,6 +2200,7 @@ export const TEXTE = {
     abbrechen: 'Abbrechen',
     widerrufErfolgreich: 'Das API-Token wurde widerrufen.',
     nichtMehrVorhanden: 'Das API-Token ist nicht mehr vorhanden. Die Liste wurde neu geladen.',
+    nichtMehrBearbeitbar: 'Das Ablaufdatum dieses API-Tokens lässt sich nicht mehr ändern, weil es abgelaufen oder widerrufen ist.',
     fehlerRecht: 'Für diese Aktion fehlt Ihnen das Recht.',
     fehlerLaden:
       'Die API-Tokens konnten nicht geladen werden. Bitte prüfen Sie die Verbindung und laden Sie neu.',

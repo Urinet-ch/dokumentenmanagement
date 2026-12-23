@@ -90,7 +90,7 @@ export class ApiTokens implements OnInit {
           }
           this.ablaufAnzeigen(token);
         } else if (ausstehend) {
-          this.meldung.set(this.texte.nichtMehrVorhanden);
+          this.meldung.set(token ? this.texte.nichtMehrBearbeitbar : this.texte.nichtMehrVorhanden);
         }
       },
       error: (fehler: unknown) => this.fehler.set(this.ladeFehlermeldung(fehler)),
