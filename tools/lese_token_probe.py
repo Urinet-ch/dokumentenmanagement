@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import http.client
+import secrets
+import string
 import sys
 import urllib.error
 import urllib.parse
@@ -70,6 +72,14 @@ def _spitze(wert: str) -> int:
     return zahl
 
 
+def _ungueltiges_token(token):
+    while True:
+        kennung = "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(12))
+        wert = f"ua_{kennung}_{secrets.token_urlsafe(32)}"
+        if wert != token.wert():
+            return archiv_lesen._Geheimnis(wert)
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Vorbereitete Lese-Token-Probe mit synthetischen Daten.")
     p.add_argument("--konfiguration", type=Path, default=archiv_lesen.STANDARD_KONFIGURATION,
@@ -78,6 +88,8 @@ def parser() -> argparse.ArgumentParser:
                    help="Konfiguration für den öffentlichen Weg")
     p.add_argument("--dokument-id", required=True, help="UUID eines vorhandenen synthetischen Dokuments")
     p.add_argument("--spitze", type=_spitze, help="Anfragespitze; aktiviert die begrenzte 429-Probe")
+    p.add_argument("--oeffentlich-mit-echtem-token", action="store_true",
+                   help="Echtes Token für die öffentliche Probe mit Merkmal verwenden")
     return p
 
 
@@ -101,22 +113,27 @@ def main(argv: list[str] | None = None) -> int:
         print("FEHLER: Konfiguration, Dokument-ID oder Token prüfen.", file=sys.stderr)
         return 1
 
+    ungueltig = _ungueltiges_token(token)
+    if args.oeffentlich_mit_echtem_token:
+        print("WARNUNG: Die öffentliche Probe mit Merkmal verwendet das echte Token.")
+    oeffentliches_token = token if args.oeffentlich_mit_echtem_token else ungueltig
     proben = (
-        ("Dokumentarten", tailnet, "/api/v1/dokumentarten", "GET", False, (200,)),
-        ("Suche", tailnet, "/api/v1/dokumente", "GET", False, (200,)),
-        ("Metadaten", tailnet, f"/api/v1/dokumente/{dokument_id}", "GET", False, (200,)),
-        ("Öffentlicher Weg", oeffentlich, "/api/v1/dokumentarten", "GET", True, (401,)),
-        ("Chat", tailnet, "/api/v1/chat/gespraeche", "GET", False, (403,)),
-        ("Wissen", tailnet, "/api/v1/wissensseiten", "GET", False, (403,)),
-        ("POST", tailnet, "/api/v1/dokumentarten", "POST", False, (403, 405)),
-        ("PUT", tailnet, "/api/v1/dokumentarten", "PUT", False, (403, 405)),
-        ("DELETE", tailnet, "/api/v1/dokumentarten", "DELETE", False, (403, 405)),
-        ("Pfad ausserhalb der API", tailnet, "/lese-token-probe", "GET", False, (404,)),
+        ("Dokumentarten", tailnet, "/api/v1/dokumentarten", token, "GET", False, (200,)),
+        ("Suche", tailnet, "/api/v1/dokumente", token, "GET", False, (200,)),
+        ("Metadaten", tailnet, f"/api/v1/dokumente/{dokument_id}", token, "GET", False, (200,)),
+        ("Öffentlicher Weg", oeffentlich, "/api/v1/dokumentarten", oeffentliches_token, "GET", True, (401,)),
+        ("Öffentlicher Weg ohne Merkmal", oeffentlich, "/api/v1/dokumentarten", ungueltig, "GET", False, (401,)),
+        ("Chat", tailnet, "/api/v1/chat/gespraeche", token, "GET", False, (403,)),
+        ("Wissen", tailnet, "/api/v1/wissensseiten", token, "GET", False, (403,)),
+        ("POST", tailnet, "/api/v1/dokumentarten", token, "POST", False, (403, 405)),
+        ("PUT", tailnet, "/api/v1/dokumentarten", token, "PUT", False, (403, 405)),
+        ("DELETE", tailnet, "/api/v1/dokumentarten", token, "DELETE", False, (403, 405)),
+        ("Pfad ausserhalb der API", tailnet, "/lese-token-probe", token, "GET", False, (404,)),
     )
     ergebnisse = []
     try:
-        for name, adresse, pfad, methode, merkmal, erwartet in proben:
-            ergebnisse.append(_melden(name, _status(adresse, pfad, token, methode, merkmal), erwartet))
+        for name, adresse, pfad, probe_token, methode, merkmal, erwartet in proben:
+            ergebnisse.append(_melden(name, _status(adresse, pfad, probe_token, methode, merkmal), erwartet))
         if args.spitze is not None:
             if not all(ergebnisse):
                 print("FEHLER: Grenzprobe wegen vorheriger Fehler nicht ausgeführt.")

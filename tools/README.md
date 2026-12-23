@@ -261,7 +261,12 @@ python3 tools/lese_token_probe.py --konfiguration <tailnet-konfiguration.json> \
 ```
 
 Die Probe meldet je Fall `OK` oder `FEHLER` und endet bei einem Fehler mit Code 1. Sie liest keine
-Antwortinhalte aus und folgt keinen Weiterleitungen. Die Methoden POST, PUT und DELETE werden ohne Inhalt nur
+Antwortinhalte aus und folgt keinen Weiterleitungen. Für die öffentlichen Proben mit und ohne Merkmal erzeugt sie
+standardmässig ein zufälliges ungültiges Token im Format eines API-Tokens und erwartet jeweils HTTP 401.
+Diese Proben allein belegen nicht das Verhalten bei einem gültigen Token. Mit
+`--oeffentlich-mit-echtem-token` verwendet die Probe mit Merkmal ausdrücklich das echte Token und gibt vorab eine
+Warnung aus; die Probe ohne Merkmal verwendet weiterhin das ungültige Token.
+Die Methoden POST, PUT und DELETE werden ohne Inhalt nur
 auf dem lesenden Dokumentarten-Endpunkt geprüft. Die optionale Anfragegrenze ist standardmässig ausgeschaltet;
 `--spitze <zahl>` aktiviert sie mit der konfigurierten Anfragespitze (1 bis 1000), höchstens drei zusätzlichen
 Anfragen und höchstens acht gleichzeitigen Anfragen. Sie läuft nur, wenn die anderen Proben erfolgreich sind.
