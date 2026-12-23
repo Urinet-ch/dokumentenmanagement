@@ -14,7 +14,8 @@ mvn -B -ntp -f tools/drive_import/pom.xml verify
 
 ## Token
 
-Der `inhaber` stellt ein API-Token mit Scope `import` aus (`POST /api/v1/api-tokens`). Sowohl der echte Import als
+Der `inhaber` stellt ein API-Token mit Scope `import` aus (`POST /api/v1/api-tokens`); dafür ist eine frische
+Passkey-Anmeldung erforderlich. Alternativ stellt das Betreiber-Kommando das Token ohne Step-up aus. Sowohl der echte Import als
 auch der Trockenlauf brauchen das Token: Der Trockenlauf fragt den Archivbestand nach Prüfsummen ab und meldet den
 Quelllauf samt Zählern zurück. Das Werkzeug liest das Token nur aus einer Datei, nie aus einer Umgebungsvariable,
 und schreibt es nie in die Ausgabe.

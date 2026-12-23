@@ -214,6 +214,14 @@ public class ApiTokenSchritte {
         tokenPerRest(benutzer, name, scope, "ohne", "true");
     }
 
+    @Wenn("«{word}» ohne Passkey-Stufe ein Token «{word}» mit Scope «{word}» anlegt")
+    public void ohnePasskeyAnlegen(String benutzer, String name, String scope) {
+        antwort = given().auth().oauth2(Testanmeldung.token("archiv-test-einfach", benutzer))
+                .contentType(ContentType.JSON)
+                .body(Map.of("name", "Probe " + name, "scope", scope, "umfangBestaetigt", true))
+                .when().post(VERWALTUNG);
+    }
+
     @Wenn("«{word}» ein Token «{word}» mit Scope «{word}» und Ablaufdatum «{word}» anlegt")
     public void perRestAnlegenMitAblauf(String benutzer, String name, String scope, String ablauf) {
         tokenPerRest(benutzer, name, scope, ablauf, "true");
@@ -236,7 +244,7 @@ public class ApiTokenSchritte {
         if (!ablauf.equals("ohne")) {
             daten.put("gueltigBis", datum(ablauf).toString());
         }
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
+        antwort = given().auth().oauth2(Testanmeldung.passkeyToken(benutzer)).contentType(ContentType.JSON)
                 .body(daten).when().post(VERWALTUNG);
         if (antwort.statusCode() == 201) {
             merken(name, antwort.path("token"));
@@ -248,6 +256,14 @@ public class ApiTokenSchritte {
     public void tokenNichtAngelegt(String mandant, String name) throws SQLException {
         assertThat(abfragen("select id from public.api_client where mandant = ? and name = ?",
                 mandant, "Probe " + name)).isEmpty();
+    }
+
+    @Dann("das Zugriffsprotokoll von «{word}» enthält seit dem gemerkten Stand die Passkey-Verweigerung")
+    public void passkeyVerweigerung(String mandant) throws SQLException {
+        assertThat(abfragen("select aktion, details from " + schema(mandant)
+                + ".zugriff_protokoll where id > " + stand.get(mandant)
+                + " and aktion = 'VERWEIGERT' and details ->> 'fehlercode' = 'ZWEITER_FAKTOR_NOETIG'"))
+                .hasSize(1);
     }
 
     @Dann("in «{word}» ist kein Lese-Token «{word}» angelegt")

@@ -1,5 +1,10 @@
 Unter «API-Tokens» stehen die Zugänge, mit denen Programme ohne Anmeldung das Archiv nutzen. Die Seite zeigt je Token Name, Scope, Halter, Erstellung, letzte Nutzung, Ablaufdatum und Status «Aktiv», «Abgelaufen» oder «Widerrufen».
 
+Für die Ausstellung ist eine frische Anmeldung mit Passkey erforderlich. Falls noch kein Passkey
+eingerichtet ist, führt der Link im Ausstellen-Dialog zur Kontoverwaltung. Nach der Anmeldung öffnet
+sich der Dialog erneut; die Ausstellung muss dort nochmals gewählt werden. Anzeigen, Verlängern und
+Widerrufen benötigen keine zusätzliche Passkey-Anmeldung.
+
 ## Lese-Token ausstellen
 1. «API-Token ausstellen» wählen, unter «Art des Tokens» «Lese-Token» lassen und einen Namen eingeben.
 2. Ein Ablaufdatum von heute bis höchstens ein Jahr in der Zukunft wählen. Der gewählte Tag gilt einschliesslich.

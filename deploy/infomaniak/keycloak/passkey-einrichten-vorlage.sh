@@ -231,7 +231,18 @@ schritt_flow() {
     abbruch "Der Realm verwendet browserFlow nicht als $flow_oben; dieser Flow wird nicht verändert, manuell prüfen."
   ausfuehrungen "$flow_oben" "$oben" || abbruch "Der Flow $flow_oben ist nicht lesbar."
   jq -e --arg f "$flow_formulare" \
-    'any(.[]; .level == 0 and .displayName == $f and .authenticationFlow == true and .requirement == "ALTERNATIVE")' \
+    'any(.[]; .level == 0 and .displayName == $f and .authenticationFlow == true and .requirement == "ALTERNATIVE")
+     or (
+       length == 12 and .[0].level == 0 and .[0].providerId == "auth-cookie" and .[0].requirement == "ALTERNATIVE"
+       and
+       .[1].level == 0 and .[1].displayName == "browser-passkey-step-up" and .[1].requirement == "ALTERNATIVE"
+       and .[2].level == 1 and .[2].displayName == "browser-passkey-stufe-1" and .[2].requirement == "CONDITIONAL"
+       and .[3].level == 2 and .[3].providerId == "conditional-level-of-authentication" and .[3].requirement == "REQUIRED"
+       and .[4].level == 2 and .[4].displayName == $f and .[4].authenticationFlow == true and .[4].requirement == "REQUIRED"
+       and .[9].level == 1 and .[9].displayName == "browser-passkey-stufe-2" and .[9].requirement == "CONDITIONAL"
+       and .[10].level == 2 and .[10].providerId == "conditional-level-of-authentication" and .[10].requirement == "REQUIRED"
+       and .[11].level == 2 and .[11].providerId == "webauthn-authenticator-passwordless" and .[11].requirement == "REQUIRED"
+     )' \
     "$oben" >/dev/null ||
     abbruch "Der Flow $flow_oben enthält $flow_formulare nicht als Alternative; manuell prüfen."
   ausfuehrungen "$flow_formulare" "$form" || abbruch "Der Flow $flow_formulare ist nicht lesbar."
@@ -280,7 +291,7 @@ schritt_flow() {
   oben_id=$(jq -r --arg a "$flow_oben" '[.[] | select(.alias == $a) | .id][0] // ""' "$arbeit/flows.json")
   ausfuehrungen "$flow_oben" "$oben"
   ausfuehrungen "$flow_formulare" "$form"
-  form_id=$(jq -r --arg f "$flow_formulare" '.[] | select(.level == 0 and .displayName == $f) | .flowId' "$oben")
+  form_id=$(jq -r --arg f "$flow_formulare" '.[] | select(.displayName == $f) | .flowId' "$oben")
   passkey_id=$(jq -r --arg f "$flow_passkey" '.[] | select(.level == 0 and .displayName == $f) | .flowId // ""' "$form")
   [[ -n $oben_id && -n $form_id && -n $passkey_id ]] || return 0
   if ! jq -e --arg t "$beschreibung_formulare" --arg f "$flow_formulare" 'any(.[]; .displayName == $f and .description == $t)' "$oben" >/dev/null; then

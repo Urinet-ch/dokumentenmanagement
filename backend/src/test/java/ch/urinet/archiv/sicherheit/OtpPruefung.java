@@ -44,6 +44,29 @@ final class OtpPruefung {
                 && bedingung.equals(Map.of("credentials", "webauthn-passwordless", "included", "false"));
     }
 
+    static boolean passkeyStepUp(List<Map<String, Object>> s, Map<String, String> otp,
+                                 Map<String, String> stufe1, Map<String, String> stufe2) {
+        return s.size() == 12
+                && schritt(s.get(0), 0, "auth-cookie", "ALTERNATIVE", false)
+                && schritt(s.get(1), 0, null, "ALTERNATIVE", true)
+                && schritt(s.get(2), 1, null, "CONDITIONAL", true)
+                && schritt(s.get(3), 2, "conditional-level-of-authentication", "REQUIRED", false)
+                && s.get(3).get("authenticationConfig") instanceof String
+                && schritt(s.get(4), 2, null, "REQUIRED", true)
+                && schritt(s.get(5), 3, "auth-username-password-form", "REQUIRED", false)
+                && schritt(s.get(6), 3, null, "CONDITIONAL", true)
+                && schritt(s.get(7), 4, "conditional-credential", "REQUIRED", false)
+                && s.get(7).get("authenticationConfig") instanceof String
+                && schritt(s.get(8), 4, "auth-otp-form", "REQUIRED", false)
+                && schritt(s.get(9), 1, null, "CONDITIONAL", true)
+                && schritt(s.get(10), 2, "conditional-level-of-authentication", "REQUIRED", false)
+                && s.get(10).get("authenticationConfig") instanceof String
+                && schritt(s.get(11), 2, "webauthn-authenticator-passwordless", "REQUIRED", false)
+                && otp.equals(Map.of("credentials", "webauthn-passwordless", "included", "false"))
+                && stufe1.equals(Map.of("loa-condition-level", "1", "loa-max-age", "300"))
+                && stufe2.equals(Map.of("loa-condition-level", "2", "loa-max-age", "0"));
+    }
+
     private static boolean schritt(Map<String, Object> schritt, int ebene, String provider, String anforderung,
                                    boolean ablauf) {
         return schritt.get("level") instanceof Number level && level.intValue() == ebene

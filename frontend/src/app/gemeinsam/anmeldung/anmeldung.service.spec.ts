@@ -102,6 +102,14 @@ describe('AnmeldungService (Req 2.1)', () => {
     expect(adresse.searchParams.get('prompt')).toBe('login');
   });
 
+  it('fordert für Passkey-Step-up die vereinbarte Authentisierungsstufe an', async () => {
+    await dienst.anmelden('/verwaltung/api-tokens', true, 'probe', '2');
+    const adresse = new URL(weiterleitung.mock.lastCall![0]);
+    expect(adresse.searchParams.get('acr_values')).toBe('2');
+    expect(adresse.searchParams.get('prompt')).toBe('login');
+    expect(adresse.searchParams.get('max_age')).toBe('0');
+  });
+
   function idToken(adresse: URL, abweichend: Record<string, unknown> = {}): string {
     return jwt({ iss: AUSSTELLER, aud: 'archiv-pwa', nonce: adresse.searchParams.get('nonce'), ...abweichend });
   }

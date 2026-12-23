@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, after
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { ApiToken, APITokensService } from '../../gemeinsam/api';
+import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
+import { kontoverwaltungEinstiege } from '../../gemeinsam/anmeldung/kontoverwaltung';
 import { zeitpunkt } from '../../gemeinsam/format';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import {
@@ -27,10 +29,12 @@ import {
 })
 export class ApiTokens implements OnInit {
   private readonly apiTokens = inject(APITokensService);
+  private readonly anmeldung = inject(AnmeldungService);
   private readonly injector = inject(Injector);
   private readonly ablaufdatum = viewChild<ElementRef<HTMLInputElement>>('ablaufdatum');
 
   protected readonly texte = TEXTE.apiTokens;
+  protected readonly passkeysUrl = kontoverwaltungEinstiege()?.passkeys ?? null;
   protected readonly gruppe = TEXTE.menueGruppen.verwaltung;
   protected readonly neuLaden = TEXTE.eingangskorb.neuLaden;
   protected readonly zeitpunkt = zeitpunkt;
@@ -61,6 +65,8 @@ export class ApiTokens implements OnInit {
 
   ngOnInit(): void {
     this.laden();
+    const fortsetzung = this.anmeldung.fortsetzungEntnehmen();
+    if (fortsetzung) this.ausstellungFortsetzen(fortsetzung);
   }
 
   protected laden(): void {
@@ -219,11 +225,46 @@ export class ApiTokens implements OnInit {
         this.geheimnis.set(erstellt.token);
         this.laden();
       },
-      error: () => {
+      error: (fehler: unknown) => {
         this.ausstellungLaeuft.set(false);
-        this.fehler.set(this.texte.fehlerAusstellung);
+        if (fehler instanceof HttpErrorResponse && fehler.status === 403
+            && this.problemcode(fehler) === 'ZWEITER_FAKTOR_NOETIG') {
+          const benutzer = this.anmeldung.benutzer();
+          if (!benutzer?.id || !benutzer.mandant) {
+            this.fehler.set(this.texte.fehlerAusstellung);
+            return;
+          }
+          const fortsetzung = JSON.stringify({
+            typ: 'api-token', benutzer: benutzer.id, mandant: benutzer.mandant,
+            name, datum, scope, bestaetigt: this.umfangBestaetigt(),
+          });
+          void this.anmeldung.anmelden('/verwaltung/api-tokens', true, fortsetzung, '2')
+            .catch(() => this.fehler.set(this.texte.fehlerPasskey));
+        } else {
+          this.fehler.set(this.texte.fehlerAusstellung);
+        }
       },
     });
+  }
+
+  private ausstellungFortsetzen(fortsetzung: string): void {
+    try {
+      const daten: unknown = JSON.parse(fortsetzung);
+      if (typeof daten !== 'object' || daten === null) throw new Error('Fortsetzung ungültig');
+      const wert = daten as Record<string, unknown>;
+      const benutzer = this.anmeldung.benutzer();
+      if (wert['typ'] !== 'api-token' || wert['benutzer'] !== benutzer?.id
+          || wert['mandant'] !== benutzer?.mandant || typeof wert['name'] !== 'string'
+          || typeof wert['datum'] !== 'string' || (wert['scope'] !== 'lesen' && wert['scope'] !== 'generator')
+          || typeof wert['bestaetigt'] !== 'boolean') throw new Error('Fortsetzung ungültig');
+      this.neuerName.set(wert['name']);
+      this.neuerAblauf.set(wert['datum']);
+      this.neuerScope.set(wert['scope']);
+      this.umfangBestaetigt.set(wert['bestaetigt']);
+      this.ausstellungOffen.set(true);
+    } catch {
+      this.fehler.set(this.texte.fehlerPasskey);
+    }
   }
 
   protected eingabe(ereignis: Event): string {

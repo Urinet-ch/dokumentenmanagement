@@ -94,6 +94,10 @@ können, damit ein verlorenes Gerät nicht dauerhaft Zugriff behält.
    der Verwaltung, im Zugriffsprotokoll mit Benutzer, Token-ID, Halter und Ablauf festhalten, nie mit
    dem Geheimnis. Nachweis: Cucumber (`@req-2.8`).
 
+**Entscheid Fabian 22.12.2026:** Die Ausstellung eines Lese-Tokens in der Verwaltung oder über die
+API verlangt zusätzlich eine frische Passkey-Anmeldung nach Spec 01, 2.5. Das Betreiber-Kommando
+bleibt davon ausgenommen; Anzeigen, Verlängern und Widerrufen benötigen keinen Step-up.
+
 ### Requirement 3: Lesende Endpunkte
 **User Story:** Als Fabian möchte ich vom Mac aus suchen, Metadaten lesen und Dateien abrufen,
 damit ich Belege ohne Browser finde und weiterverarbeiten kann.

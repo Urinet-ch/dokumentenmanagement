@@ -21,6 +21,8 @@ public enum Fehlercode {
             "Ihre Anmeldung gehört zu keinem gültigen, aktiven Mandanten. Bitte wenden Sie sich an die zuständige Person."),
     NICHT_ERLAUBT(403, "Nicht erlaubt",
             "Ihre Rolle erlaubt diese Aktion nicht. Bitte wenden Sie sich an die zuständige Person, falls Sie diese Aktion benötigen."),
+    ZWEITER_FAKTOR_NOETIG(403, "Passkey-Anmeldung nötig",
+            "Für die Ausstellung ist eine frische Passkey-Anmeldung nötig. Bitte melden Sie sich mit einem Passkey an."),
     WISSEN_NICHT_FREIGESCHALTET(403, "Nicht verfügbar",
             "Diese Funktion steht für Ihren Mandanten nicht zur Verfügung."),
     ESKALATION_VERBOTEN(403, "Eskalation verhindert",

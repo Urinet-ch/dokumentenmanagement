@@ -51,13 +51,15 @@ public class ApiTokenResource {
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
     private final BenutzerVerzeichnisPflege benutzerVerzeichnis;
+    private final ApiTokenPasskeyPruefung passkey;
 
     public ApiTokenResource(ApiTokenVerwaltung verwaltung, MandantAufloesung aufloesung, SecurityIdentity identitaet,
-                            BenutzerVerzeichnisPflege benutzerVerzeichnis) {
+                            BenutzerVerzeichnisPflege benutzerVerzeichnis, ApiTokenPasskeyPruefung passkey) {
         this.verwaltung = verwaltung;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
         this.benutzerVerzeichnis = benutzerVerzeichnis;
+        this.passkey = passkey;
     }
 
     @Schema(name = "ApiTokenNeu")
@@ -123,6 +125,7 @@ public class ApiTokenResource {
                     schema = @Schema(implementation = ApiTokenErstelltDto.class)))
     public Response erstellen(ApiTokenNeuDto neu) {
         MandantCode mandant = mandant();
+        passkey.pruefen();
         Optional<ApiTokenScope> scope = Optional.ofNullable(neu).map(ApiTokenNeuDto::scope)
                 .flatMap(ApiTokenScope::ausCode);
         boolean lesen = scope.filter(ApiTokenScope.LESEN::equals).isPresent();

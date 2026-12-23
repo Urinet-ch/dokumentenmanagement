@@ -156,7 +156,7 @@ export class AnmeldungService {
     if (this.angemeldet()) await this.erneuern();
   }
 
-  async anmelden(ziel = '/', neuAuthentifizieren = false, fortsetzung?: string): Promise<void> {
+  async anmelden(ziel = '/', neuAuthentifizieren = false, fortsetzung?: string, acr?: string): Promise<void> {
     const vorgang: Vorgang = { state: zufall(), nonce: zufall(), verifier: zufall(48), ziel: sicheresZiel(ziel),
       fortsetzung: neuAuthentifizieren ? fortsetzung : undefined };
     this.abgeschlosseneFortsetzung = null;
@@ -174,6 +174,7 @@ export class AnmeldungService {
     if (neuAuthentifizieren) {
       parameter.set('max_age', '0');
       parameter.set('prompt', 'login');
+      if (acr) parameter.set('acr_values', acr);
     }
     this.fenster.location.assign(`${this.endpunkt('auth')}?${parameter}`);
   }

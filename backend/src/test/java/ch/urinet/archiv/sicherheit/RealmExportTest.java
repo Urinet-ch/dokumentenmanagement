@@ -42,6 +42,47 @@ class RealmExportTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
+    void passkeyStepUpIstAufWebauthnUndStufeZweiBegrenzt() throws IOException {
+        JsonNode export = JSON.readTree(KEYCLOAK.resolve("realm-export.json").toFile());
+        JsonNode mapping = JSON.readTree(client(export, "archiv-pwa").path("attributes").path("acr.loa.map").asText());
+        assertThat(mapping.path("2").asInt()).isEqualTo(2);
+        for (JsonNode client : export.path("clients")) {
+            for (JsonNode mapper : client.path("protocolMappers")) {
+                assertThat(mapper.path("protocolMapper").asText().equals("oidc-hardcoded-claim-mapper")
+                        && mapper.path("config").path("claim.name").asText().equals("acr")).isFalse();
+            }
+        }
+        JsonNode flows = export.path("authenticationFlows");
+        JsonNode stufe = null;
+        JsonNode anmeldung = null;
+        for (JsonNode flow : flows) {
+            if ("browser-passkey-stufe-2".equals(flow.path("alias").asText())) stufe = flow;
+            if ("browser-passkey-step-up".equals(flow.path("alias").asText())) anmeldung = flow;
+        }
+        assertThat(stufe).isNotNull();
+        assertThat(anmeldung).isNotNull();
+        assertThat(anmeldung.path("authenticationExecutions")).hasSize(2);
+        assertThat(anmeldung.path("authenticationExecutions").get(1).path("flowAlias").asText())
+                .isEqualTo("browser-passkey-stufe-2");
+        assertThat(anmeldung.path("authenticationExecutions").get(1).path("requirement").asText())
+                .isEqualTo("CONDITIONAL");
+        JsonNode schritte = stufe.path("authenticationExecutions");
+        assertThat(schritte).hasSize(2);
+        assertThat(schritte.get(0).path("authenticator").asText()).isEqualTo("conditional-level-of-authentication");
+        assertThat(schritte.get(0).path("authenticatorConfig").asText()).isEqualTo("api-token-loa-2");
+        assertThat(schritte.get(0).path("requirement").asText()).isEqualTo("REQUIRED");
+        assertThat(schritte.get(1).path("authenticator").asText()).isEqualTo("webauthn-authenticator-passwordless");
+        assertThat(schritte.get(1).path("requirement").asText()).isEqualTo("REQUIRED");
+        JsonNode konfig = null;
+        for (JsonNode eintrag : export.path("authenticatorConfig")) {
+            if ("api-token-loa-2".equals(eintrag.path("alias").asText())) konfig = eintrag.path("config");
+        }
+        assertThat(konfig).isNotNull();
+        assertThat(konfig.path("loa-condition-level").asText()).isEqualTo("2");
+        assertThat(konfig.path("loa-max-age").asText()).isEqualTo("0");
+    }
+
+    @Test
     @Tag("spec-01")
     @Tag("teilnachweis-2.1")
     void realmKonfiguriertBegrenzteAnmeldeversuche() throws IOException {

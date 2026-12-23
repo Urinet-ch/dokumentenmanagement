@@ -43,7 +43,13 @@ case "$2" in
   authentication/flows)
     printf '[{"alias":"browser-totp-pflicht","id":"oben-id","description":"Anmeldung im Browser: Cookie, Passkey oder Passwort und TOTP (Req 2.1, Spec 06 Req 10)"}]\n' ;;
   authentication/flows/browser-totp-pflicht/executions)
-    printf '[{"id":"c","level":0,"providerId":"auth-cookie","requirement":"ALTERNATIVE","displayName":"Cookie"},{"id":"f","level":0,"authenticationFlow":true,"flowId":"formulare-id","requirement":"ALTERNATIVE","displayName":"browser-totp-pflicht-formulare","description":"Passkey oder Passwort mit TOTP"}]\n' ;;
+    if [[ $z == stepup || $z == stepupfalsch ]]; then
+      webauthn=webauthn-authenticator-passwordless
+      [[ $z == stepupfalsch ]] && webauthn=auth-otp-form
+      printf '[{"level":0,"providerId":"auth-cookie","requirement":"ALTERNATIVE"},{"level":0,"displayName":"browser-passkey-step-up","requirement":"ALTERNATIVE"},{"level":1,"displayName":"browser-passkey-stufe-1","requirement":"CONDITIONAL"},{"level":2,"providerId":"conditional-level-of-authentication","requirement":"REQUIRED"},{"level":2,"displayName":"browser-totp-pflicht-formulare","authenticationFlow":true,"flowId":"formulare-id","description":"Passkey oder Passwort mit TOTP","requirement":"REQUIRED"},{"level":3},{"level":3},{"level":4},{"level":4},{"level":1,"displayName":"browser-passkey-stufe-2","requirement":"CONDITIONAL"},{"level":2,"providerId":"conditional-level-of-authentication","requirement":"REQUIRED"},{"level":2,"providerId":"%s","requirement":"REQUIRED"}]\n' "$webauthn"
+    else
+      printf '[{"id":"c","level":0,"providerId":"auth-cookie","requirement":"ALTERNATIVE","displayName":"Cookie"},{"id":"f","level":0,"authenticationFlow":true,"flowId":"formulare-id","requirement":"ALTERNATIVE","displayName":"browser-totp-pflicht-formulare","description":"Passkey oder Passwort mit TOTP"}]\n'
+    fi ;;
   authentication/flows/browser-totp-pflicht-formulare/executions)
     case $z in
       alt | altleer) printf '[%s,%s]\n' "$passwort" "$otp" ;;
@@ -92,6 +98,11 @@ lauf neu
 erwarte 0 "aktueller Stand anwenden"
 [[ -z $(aenderungen) ]] || { aenderungen >&2; echo "Wiederholung hat verändert." >&2; exit 1; }
 ! grep -q 'UPDATE_CREDENTIAL' "$temp/aufrufe"
+
+lauf stepup --pruefen
+erwarte 0 "Step-up-Flow prüfen"
+lauf stepupfalsch --pruefen
+erwarte 1 "Step-up ohne WebAuthn"
 
 # Ereignisse nur mit ausdrücklicher Option; die bestehenden Typen bleiben erhalten
 lauf neu --pruefen --ereignisse

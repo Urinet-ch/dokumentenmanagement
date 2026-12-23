@@ -353,7 +353,7 @@ public class WissenImportSchritte {
                     .then().statusCode(403);
         }
         for (String scope : List.of("generator", "import")) {
-            var erstellt = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+            var erstellt = given().auth().oauth2(Testanmeldung.passkeyToken("inhaber-urinet"))
                     .contentType("application/json").body(Map.of("name", "Import-Probe", "scope", scope, "umfangBestaetigt", true))
                     .post("/api/v1/api-tokens").then().statusCode(201).extract().jsonPath();
             tokenIds.add(erstellt.getString("id"));

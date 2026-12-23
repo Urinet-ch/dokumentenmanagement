@@ -260,7 +260,7 @@ public class WebseitenSchritte {
 
     @Wenn("«inhaber-urinet» über die API einen Webseiten-Schlüssel anlegen will")
     public void webseitenSchluesselApiAnlegen() {
-        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+        antwort = given().auth().oauth2(Testanmeldung.passkeyToken("inhaber-urinet"))
                 .contentType("application/json")
                 .body(Map.of("name", "Probe", "scope", "webseite-lesen"))
                 .when().post("/api/v1/api-tokens");

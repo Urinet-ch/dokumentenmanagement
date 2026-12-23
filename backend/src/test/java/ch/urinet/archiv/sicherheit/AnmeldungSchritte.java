@@ -95,7 +95,17 @@ public class AnmeldungSchritte {
         JsonNode realm = export();
         assertThat(realm.path("browserFlow").asText()).isEqualTo("browser-totp-pflicht");
         JsonNode browser = flow(realm, "browser-totp-pflicht").path("authenticationExecutions");
-        assertThat(browser.path(1).path("flowAlias").asText()).isEqualTo("browser-totp-pflicht-formulare");
+        assertThat(browser.path(1).path("flowAlias").asText()).isEqualTo("browser-passkey-step-up");
+        assertThat(browser.path(1).path("requirement").asText()).isEqualTo("ALTERNATIVE");
+        JsonNode stepUp = flow(realm, "browser-passkey-step-up").path("authenticationExecutions");
+        assertThat(stepUp.path(0).path("flowAlias").asText()).isEqualTo("browser-passkey-stufe-1");
+        assertThat(stepUp.path(0).path("requirement").asText()).isEqualTo("CONDITIONAL");
+        JsonNode stufe = flow(realm, "browser-passkey-stufe-1").path("authenticationExecutions");
+        assertThat(stufe.path(0).path("authenticator").asText()).isEqualTo("conditional-level-of-authentication");
+        assertThat(stufe.path(0).path("authenticatorConfig").asText()).isEqualTo("api-token-loa-1");
+        assertThat(stufe.path(0).path("requirement").asText()).isEqualTo("REQUIRED");
+        assertThat(stufe.path(1).path("flowAlias").asText()).isEqualTo("browser-totp-pflicht-formulare");
+        assertThat(stufe.path(1).path("requirement").asText()).isEqualTo("REQUIRED");
         JsonNode formular = flow(realm, "browser-totp-pflicht-formulare").path("authenticationExecutions");
         assertThat(formular.path(0).path("authenticator").asText()).isEqualTo("auth-username-password-form");
         assertThat(formular.path(0).path("requirement").asText()).isEqualTo("REQUIRED");

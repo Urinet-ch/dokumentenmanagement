@@ -294,11 +294,17 @@ class RealmExportKeycloakTest {
     void jedeFlowBindungVerlangtTotpOderPasskey() {
         Map<String, Object> realm = adminGet(REALM).as(Map.class);
         List<Map<String, Object>> browser = schritte((String) realm.get("browserFlow"));
-        assertThat(browser).hasSize(6);
-        assertThat(browser.get(4).get("authenticationConfig")).isInstanceOf(String.class);
-        String configId = (String) browser.get(4).get("authenticationConfig");
-        Map<String, String> bedingung = adminGet(REALM + "/authentication/config/{id}", configId).path("config");
-        assertThat(OtpPruefung.passkeyOderOtp(browser, bedingung)).isTrue();
+        assertThat(browser).hasSize(12);
+        for (int position : List.of(3, 7, 10)) {
+            assertThat(browser.get(position).get("authenticationConfig")).isInstanceOf(String.class);
+        }
+        Map<String, String> stufe1 = adminGet(REALM + "/authentication/config/{id}",
+                browser.get(3).get("authenticationConfig")).path("config");
+        Map<String, String> bedingung = adminGet(REALM + "/authentication/config/{id}",
+                browser.get(7).get("authenticationConfig")).path("config");
+        Map<String, String> stufe2 = adminGet(REALM + "/authentication/config/{id}",
+                browser.get(10).get("authenticationConfig")).path("config");
+        assertThat(OtpPruefung.passkeyStepUp(browser, bedingung, stufe1, stufe2)).isTrue();
         for (String bindung : List.of("directGrantFlow", "resetCredentialsFlow")) {
             String alias = (String) realm.get(bindung);
             assertThat(OtpPruefung.otpOhneBedingung(schritte(alias))).as(bindung + " = " + alias).isTrue();

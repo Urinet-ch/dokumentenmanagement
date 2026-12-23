@@ -144,6 +144,11 @@ Die Endpunkte gehören zur App-API, nicht zu einem versionierten Vertrag. Änder
 Abfrage-Skript brechen; die Cucumber-Szenarien von Spec 15 sichern das Verhalten.
 
 ### Ausstellung in der Verwaltung (OD-11)
+- Entscheid Fabian 22.12.2026: Die Ausstellung über die Verwaltung und die API verlangt eine frische
+  Passkey-Anmeldung; das Backend prüft Authentisierungsstufe und Anmeldezeit im Access-Token. Ohne
+  gültigen Nachweis antwortet es mit HTTP 403 `ZWEITER_FAKTOR_NOETIG`, legt nichts an und
+  protokolliert `VERWEIGERT`. Dies gilt ebenso für die Scopes `generator` und `import`. Das
+  Betreiber-Kommando sowie Anzeigen, Verlängern und Widerrufen benötigen keinen Step-up.
 - A14 bleibt der Rolle `inhaber` vorbehalten. Beim Scope `lesen` verlangt die App eine
   ausdrückliche Bestätigung, die den Umfang nennt: alle Dokumente des Mandanten wie der Inhaber,
   auch `PERSONAL` und Eingangskorb, Ablaufdatum, nur im Tailnet nutzbar.

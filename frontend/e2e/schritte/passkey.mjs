@@ -125,7 +125,7 @@ function anmeldeUrl(passkey, optionen = {}) {
 const amCallback = (passkey) => (url) =>
   url.origin === new URL(passkey.callback).origin && url.pathname === '/passkey-test-callback';
 
-async function otpEingeben(welt, seite) {
+async function otpEingeben(welt, seite, callback = true) {
   let schritt = Math.floor(Date.now() / 30_000);
   if (schritt <= welt.passkey.letzterOtpSchritt) {
     await new Promise((weiter) =>
@@ -136,7 +136,7 @@ async function otpEingeben(welt, seite) {
   await seite.locator('#otp').fill(totp(schritt));
   welt.passkey.letzterOtpSchritt = schritt;
   await seite.locator('#kc-login').click();
-  await seite.waitForURL(amCallback(welt.passkey));
+  if (callback) await seite.waitForURL(amCallback(welt.passkey));
 }
 
 async function passwortAnmelden(welt, seite, negativprobe = false) {
@@ -162,13 +162,20 @@ async function einrichten(welt) {
   await welt.seite.goto(`${realm}/account/account-security/signing-in`);
   welt.passkey.label = `Virtueller Passkey ${randomBytes(8).toString('hex')}`;
   await welt.seite.getByTestId('webauthn-passwordless/create').click();
+  await welt.seite.locator('#password:visible, #registerWebAuthn:visible').first().waitFor();
+  if (await welt.seite.locator('#password').isVisible()) {
+    if (await welt.seite.locator('#username').isVisible()) {
+      await welt.seite.locator('#username').fill(welt.passkey.name);
+    }
+    await welt.seite.locator('#password').fill(PASSWORT);
+    await welt.seite.locator('#kc-login').click();
+    await welt.seite.locator('#otp').waitFor();
+    await otpEingeben(welt, welt.seite, false);
+  }
   const dialogBehandlung = welt.seite
     .waitForEvent('dialog')
     .then((dialog) => dialog.accept(welt.passkey.label));
-  await Promise.all([
-    welt.seite.locator('#registerWebAuthn').click(),
-    dialogBehandlung,
-  ]);
+  await Promise.all([welt.seite.locator('#registerWebAuthn').click(), dialogBehandlung]);
   await welt.seite.getByText(welt.passkey.label, { exact: true }).waitFor({ timeout: 60_000 });
   const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
   assert.equal(credentials.length, 1);
@@ -207,7 +214,11 @@ async function entfernen(welt) {
     .filter({ hasText: welt.passkey.label })
     .locator('[data-testrole=remove]')
     .click();
-  await welt.seite.getByRole('button', { name: 'Löschung bestätigen' }).click();
+  const passkey = welt.seite.locator('#authenticateWebAuthnButton:visible');
+  const bestaetigen = welt.seite.getByRole('button', { name: 'Löschung bestätigen' });
+  await passkey.or(bestaetigen).first().waitFor();
+  if (await passkey.isVisible()) await passkey.click();
+  await bestaetigen.click();
   await welt.seite.getByText(welt.passkey.label, { exact: true }).waitFor({ state: 'hidden' });
 }
 
@@ -272,6 +283,48 @@ When(
     this.passkey.claims = await accessToken(this);
   },
 );
+
+When(
+  'er die Passkey-Stufe für die Token-Ausstellung anfordert',
+  { timeout: 90_000 },
+  async function () {
+    await this.kontext.clearCookies();
+    await this.seite.goto(
+      anmeldeUrl(this.passkey, { prompt: 'login', max_age: '0', acr_values: '2' }),
+    );
+    await this.seite.locator('#authenticateWebAuthnButton').click();
+    await this.seite.waitForURL(amCallback(this.passkey));
+    this.passkey.claims = await accessToken(this);
+  },
+);
+
+When(
+  'er die Passkey-Stufe mit Passwort und TOTP anfordert',
+  { timeout: 90_000 },
+  async function () {
+    await this.seite.goto(
+      anmeldeUrl(this.passkey, { prompt: 'login', max_age: '0', acr_values: '2' }),
+    );
+    await this.seite.locator('#username').fill(this.passkey.name);
+    await this.seite.locator('#password').fill(PASSWORT);
+    await this.seite.locator('#kc-login').click();
+    await this.seite.locator('#otp').waitFor();
+    await otpEingeben(this, this.seite, false);
+  },
+);
+
+Then('ist die Passkey-Anmeldung noch nicht abgeschlossen', { timeout: 90_000 }, async function () {
+  await this.seite
+    .getByText('Anmeldung nicht möglich, Einrichtung der Zugangsdaten erforderlich.')
+    .waitFor();
+  assert.equal(amCallback(this.passkey)(new URL(this.seite.url())), false);
+});
+
+Then('enthält das Access-Token die Passkey-Stufe und eine frische Anmeldezeit', function () {
+  assert.equal(this.passkey.claims.acr, '2');
+  assert.ok(Number.isInteger(this.passkey.claims.auth_time));
+  assert.ok(Math.abs(Date.now() / 1000 - this.passkey.claims.auth_time) < 30);
+});
 
 Then('erhält er ein Access-Token mit auth_time', function () {
   assert.equal(typeof this.passkey.claims.auth_time, 'number');
