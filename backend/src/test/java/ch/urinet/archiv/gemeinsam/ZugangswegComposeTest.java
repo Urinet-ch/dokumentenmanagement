@@ -34,6 +34,21 @@ class ZugangswegComposeTest {
                 && String.valueOf(key).contains("tailnet"));
     }
 
+    @Test
+    void jederOeffentlicheRouterZurAppEntferntDenZugangsweg() throws IOException {
+        Map<?, ?> labels = apiLabels();
+        var router = labels.keySet().stream().map(String::valueOf)
+                .filter(k -> k.startsWith("traefik.http.routers.") && k.endsWith(".service"))
+                .filter(k -> "archiv".equals(String.valueOf(labels.get(k))))
+                .map(k -> k.substring(0, k.length() - ".service".length()))
+                .toList();
+        assertThat(router).hasSizeGreaterThanOrEqualTo(4);
+        for (String r : router) {
+            assertThat(String.valueOf(labels.get(r + ".middlewares")).split(","))
+                    .as(r).contains("archiv-api-oeffentlich").doesNotContain("archiv-api-tailnet");
+        }
+    }
+
     private static Map<?, ?> apiLabels() throws IOException {
         Path compose = GemeinsamSchritte.REPO.resolve("deploy/infomaniak/compose.yml");
         Map<?, ?> root = map(new Yaml(new SafeConstructor(new LoaderOptions()))

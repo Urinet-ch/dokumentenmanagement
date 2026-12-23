@@ -7,7 +7,7 @@ Fehlt das Merkmal oder weicht der Wert ab, antwortet sie allgemein mit HTTP 401
 `NICHT_ANGEMELDET` und protokolliert `VERWEIGERT`. Benutzer und andere Token-Scopes sind davon
 nicht betroffen.
 
-Der öffentliche API-Router verwendet die Middleware `archiv-api-oeffentlich`, die das Merkmal
+Alle öffentlichen Router zur App (API, Web-App, `/public/`, Health) verwenden die Middleware `archiv-api-oeffentlich`, die das Merkmal
 entfernt. Die Middleware `archiv-api-tailnet` setzt den erforderlichen Wert und ist für die spätere
 Router-Konfiguration vorbereitet. Dieses Repository legt keinen Tailnet-Router an.
 
