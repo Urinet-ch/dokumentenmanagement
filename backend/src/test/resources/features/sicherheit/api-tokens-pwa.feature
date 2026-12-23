@@ -10,6 +10,11 @@ Funktionalität: API-Tokens in der PWA
     Dann enthält das Access-Token die Passkey-Stufe und eine frische Anmeldezeit
 
   @req-2.5 @passkey @infra-passkey-testaufraeumen
+  Szenario: Die gewöhnliche Anmeldung bleibt ohne Passkey-Stufe
+    Angenommen ein Testbenutzer ist mit Passwort und TOTP angemeldet
+    Dann meldet das Access-Token der gewöhnlichen Anmeldung nicht die Passkey-Stufe
+
+  @req-2.5 @passkey @infra-passkey-testaufraeumen
   Szenario: Passwort und TOTP allein erreichen die Passkey-Stufe nicht
     Angenommen ein Testbenutzer ohne Passkey existiert
     Wenn er die Passkey-Stufe mit Passwort und TOTP anfordert

@@ -96,7 +96,7 @@ class OtpPruefungTest {
                 bedingung, schritt(4, "auth-otp-form", "REQUIRED"), ablauf(1, "CONDITIONAL"),
                 loa, schritt(2, "webauthn-authenticator-passwordless", "REQUIRED")));
         Map<String, String> otp = Map.of("credentials", "webauthn-passwordless", "included", "false");
-        Map<String, String> eins = Map.of("loa-condition-level", "1", "loa-max-age", "300");
+        Map<String, String> eins = Map.of("loa-condition-level", "1", "loa-max-age", "36000");
         Map<String, String> zwei = Map.of("loa-condition-level", "2", "loa-max-age", "0");
         assertThat(OtpPruefung.passkeyStepUp(browser, otp, eins, zwei)).isTrue();
         assertThat(OtpPruefung.passkeyStepUp(browser, otp, eins, eins)).isFalse();

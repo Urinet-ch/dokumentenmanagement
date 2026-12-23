@@ -288,10 +288,9 @@ When(
   'er die Passkey-Stufe für die Token-Ausstellung anfordert',
   { timeout: 90_000 },
   async function () {
-    await this.kontext.clearCookies();
-    await this.seite.goto(
-      anmeldeUrl(this.passkey, { prompt: 'login', max_age: '0', acr_values: '2' }),
-    );
+    // Wie die PWA: bestehende Sitzung (Passwort und TOTP), nur acr_values; Keycloak verlangt allein den Passkey.
+    await new Promise((weiter) => setTimeout(weiter, 1100));
+    await this.seite.goto(anmeldeUrl(this.passkey, { acr_values: '2' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
     await this.seite.waitForURL(amCallback(this.passkey));
     this.passkey.claims = await accessToken(this);
@@ -302,9 +301,8 @@ When(
   'er die Passkey-Stufe mit Passwort und TOTP anfordert',
   { timeout: 90_000 },
   async function () {
-    await this.seite.goto(
-      anmeldeUrl(this.passkey, { prompt: 'login', max_age: '0', acr_values: '2' }),
-    );
+    await this.kontext.clearCookies();
+    await this.seite.goto(anmeldeUrl(this.passkey, { acr_values: '2' }));
     await this.seite.locator('#username').fill(this.passkey.name);
     await this.seite.locator('#password').fill(PASSWORT);
     await this.seite.locator('#kc-login').click();
@@ -318,6 +316,15 @@ Then('ist die Passkey-Anmeldung noch nicht abgeschlossen', { timeout: 90_000 }, 
     .getByText('Anmeldung nicht möglich, Einrichtung der Zugangsdaten erforderlich.')
     .waitFor();
   assert.equal(amCallback(this.passkey)(new URL(this.seite.url())), false);
+});
+
+Then('meldet das Access-Token der gewöhnlichen Anmeldung nicht die Passkey-Stufe', async function () {
+  const claims = await accessToken(this);
+  assert.equal(claims.acr, '1');
+  // Bestehende Sitzung ohne angeforderte Stufe: Anmeldung ohne Formular wie bisher.
+  await this.seite.goto(anmeldeUrl(this.passkey));
+  await this.seite.waitForURL(amCallback(this.passkey));
+  assert.notEqual((await accessToken(this)).acr, '2');
 });
 
 Then('enthält das Access-Token die Passkey-Stufe und eine frische Anmeldezeit', function () {

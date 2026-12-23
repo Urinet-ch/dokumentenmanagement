@@ -171,10 +171,12 @@ export class AnmeldungService {
       code_challenge: await codeChallengeS256(vorgang.verifier),
       code_challenge_method: 'S256',
     });
-    if (neuAuthentifizieren) {
+    if (neuAuthentifizieren && acr) {
+      // Stufe mit eigener Höchstdauer 0 im Realm: Keycloak verlangt nur diese Stufe neu (z. B. den Passkey).
+      parameter.set('acr_values', acr);
+    } else if (neuAuthentifizieren) {
       parameter.set('max_age', '0');
       parameter.set('prompt', 'login');
-      if (acr) parameter.set('acr_values', acr);
     }
     this.fenster.location.assign(`${this.endpunkt('auth')}?${parameter}`);
   }

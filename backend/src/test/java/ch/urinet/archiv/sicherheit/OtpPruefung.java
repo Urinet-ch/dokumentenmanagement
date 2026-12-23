@@ -63,7 +63,7 @@ final class OtpPruefung {
                 && s.get(10).get("authenticationConfig") instanceof String
                 && schritt(s.get(11), 2, "webauthn-authenticator-passwordless", "REQUIRED", false)
                 && otp.equals(Map.of("credentials", "webauthn-passwordless", "included", "false"))
-                && stufe1.equals(Map.of("loa-condition-level", "1", "loa-max-age", "300"))
+                && stufe1.equals(Map.of("loa-condition-level", "1", "loa-max-age", "36000"))
                 && stufe2.equals(Map.of("loa-condition-level", "2", "loa-max-age", "0"));
     }
 
