@@ -565,6 +565,17 @@ public class ApiTokenSchritte {
         });
     }
 
+    /** Spec 15, Aufgabe 51.3: auch die Protokolleinsicht (Spec 01, 10.5) zeigt das Geheimnis nie. */
+    @Dann("die Protokolleinsicht von «{word}» nennt das Lese-Token «{word}» ohne Geheimnis")
+    public void protokollEinsichtOhneGeheimnis(String benutzer, String name) {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        Response seite = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("groesse", 100)
+                .when().get("/api/v1/protokoll");
+        assertThat(seite.statusCode()).as(seite.asString()).isEqualTo(200);
+        assertThat(seite.header("Cache-Control")).contains("no-store");
+        assertThat(seite.asString()).contains(token.id()).doesNotContain(token.text(), token.geheimnis());
+    }
+
     @Dann("kein Logeintrag enthält das Geheimnis eines Tokens")
     public void logOhneGeheimnis() {
         assertThat(tokens).isNotEmpty();

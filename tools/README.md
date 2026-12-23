@@ -273,3 +273,4 @@ Anfragen und höchstens acht gleichzeitigen Anfragen. Sie läuft nur, wenn die a
 Eine 429-Antwort zeigt eine Begrenzung an; die Probe unterscheidet deren Herkunft nicht. Andere laufende Zugriffe
 und die Wiederauffüllung können das Ergebnis beeinflussen. Die Probe ersetzt weder die weiteren Nachweise zu 51.3
 noch die Abnahme durch Fabian.
+Ablauf der Live-Probe mit dem echten Lese-Token und Erwartungen: [docs/betrieb/lese-token-probe.md](../docs/betrieb/lese-token-probe.md).

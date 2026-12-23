@@ -97,6 +97,11 @@ public class HybridSchritte {
     private boolean aktiv;
     private Response antwort;
     private long dauerMs;
+    /** Name → Dateiname und Text (Aufgabe 51.3: dürfen in keiner Antwort an das Lese-Token stehen). */
+    private final Map<String, List<String>> merkmale = new HashMap<>();
+    private Response ablehnung;
+    private int ablehnungNr;
+    private int angenommen;
 
     @After
     public void aufraeumen() {
@@ -111,7 +116,7 @@ public class HybridSchritte {
                 () -> reranker.setzen(null),
                 () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
                         Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
-                () -> { dokumente.clear(); namen.clear(); },
+                () -> { dokumente.clear(); namen.clear(); merkmale.clear(); },
                 KiWireMock::zuruecksetzen);
     }
 
@@ -199,6 +204,94 @@ public class HybridSchritte {
     public void leseTokenSucht(String token, DataTable tabelle) {
         hybridSuchen(given().header("Authorization", "Bearer " + leseTokens.wert(token))
                 .header("X-Archiv-Zugangsweg", "tailnet"), tabelle);
+    }
+
+    /** Spec 15, Aufgabe 51.3: Volltext ({@code modus} leer) oder hybrid mit dem Lese-Token, ohne zusätzliches Modell-Journal. */
+    @Wenn("das Lese-Token «{word}» im Modus {string} sucht mit:")
+    public void leseTokenImModus(String token, String modus, DataTable tabelle) {
+        List<String[]> parameter = new ArrayList<>();
+        if (!modus.isEmpty()) {
+            parameter.add(new String[] {"modus", modus});
+        }
+        tabelle.asLists().forEach(z -> parameter.add(new String[] {z.get(0), z.get(1)}));
+        antwort = suchen(leseToken(token), parameter);
+    }
+
+    /** Weder ID noch Titel, Dateiname oder Text der genannten Dokumente stehen irgendwo in der Antwort. */
+    @Dann("enthält die Suchantwort nichts von «{}»")
+    public void nichtsVon(String namenListe) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        String text = antwort.asString();
+        for (String name : liste(namenListe)) {
+            assertThat(text).as(name).doesNotContain(ort(name).id().toString()).doesNotContain(name);
+            for (String merkmal : merkmale.getOrDefault(name, List.of())) {
+                assertThat(text).as(name).doesNotContain(merkmal);
+            }
+        }
+    }
+
+    @Wenn("das Lese-Token «{word}» hybrid sucht, bis eine Anfrage abgelehnt wird")
+    public void leseTokenBisAbgelehnt(String token) {
+        ablehnung = null;
+        angenommen = 0;
+        for (int i = 1; i <= 40; i++) {
+            Response r = suchen(leseToken(token), List.<String[]>of(new String[] {"modus", "hybrid"},
+                    new String[] {"q", "Unfallversicherung"}));
+            if (r.statusCode() == 429) {
+                ablehnung = r;
+                ablehnungNr = i;
+                return;
+            }
+            assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+            assertThat(r.jsonPath().getBoolean("degradiert")).isFalse();
+            angenommen++;
+        }
+    }
+
+    @Dann("wurde die hybride Suche des Lese-Tokens zwischen der {int}. und der {int}. mit 429 und dem Grund «SUCHE» abgelehnt")
+    public void hybridAbgelehnt(int von, int bis) {
+        assertThat(ablehnung).as("keine Ablehnung").isNotNull();
+        assertThat(ablehnungNr).isBetween(von, bis);
+        assertThat(ProblemDetails.pruefen(ablehnung, 429, "grund")).isEqualTo("ZU_VIELE_ANFRAGEN");
+        assertThat(ablehnung.jsonPath().getString("grund")).isEqualTo("SUCHE");
+        assertThat(Integer.parseInt(ablehnung.header("Retry-After"))).isPositive();
+    }
+
+    /** OD-4, OD-12: die Kosten wachsen nur mit den angenommenen Suchen; die abgelehnte ruft kein Modell auf. */
+    @Dann("hält «ki_verbrauch» im Mandanten «{word}» je angenommene hybride Suche eine Zeile für das Embedding-Modell und eine für den Reranker fest")
+    public void verbrauchJeSuche(String mandant) throws SQLException {
+        List<List<Object>> zeilen = verbrauch(mandant);
+        assertThat(zeilen).hasSize(2 * angenommen).allSatisfy(z -> assertThat(z.getFirst()).isEqualTo("SUCHE"));
+        assertThat(zeilen.stream().filter(z -> EMBEDDING_MODELL.equals(z.get(1))).count()).isEqualTo(angenommen);
+    }
+
+    /** OD-12: der Abzug ist im Protokoll erkennbar, ein Eintrag SUCHEN mit Modus hybrid und Trefferzahl je Suche. */
+    @Dann("steht für jede angenommene hybride Suche des Lese-Tokens «{word}» ein Eintrag «SUCHEN» mit Modus «hybrid» und Trefferzahl im Zugriffsprotokoll von «{word}»")
+    public void suchenJeHybrideSuche(String token, String mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage = verbindung
+                .prepareStatement("select count(*) filter (where details->>'modus' = 'hybrid' "
+                        + "and (details->>'treffer')::int > 0), count(*) from " + new MandantCode(mandant).schema()
+                        + ".zugriff_protokoll where aktion = 'SUCHEN' and benutzer = ?")) {
+            abfrage.setString(1, leseTokens.principal(token));
+            try (ResultSet z = abfrage.executeQuery()) {
+                z.next();
+                assertThat(z.getLong(1)).isEqualTo(angenommen);
+                assertThat(z.getLong(2)).isEqualTo(angenommen);
+            }
+        }
+    }
+
+    @Dann("antwortet die Hybridsuche dem Lese-Token mit Status {int} und Fehlercode «{word}», ohne Treffer")
+    public void leseTokenFehler(int status, String code) {
+        assertThat(ProblemDetails.pruefen(antwort, status)).isEqualTo(code);
+        assertThat(antwort.asString()).doesNotContain("treffer");
+        dokumente.forEach((name, ort) -> assertThat(antwort.asString()).doesNotContain(name)
+                .doesNotContain(ort.id().toString()));
+    }
+
+    private RequestSpecification leseToken(String token) {
+        return given().header("Authorization", "Bearer " + leseTokens.wert(token))
+                .header("X-Archiv-Zugangsweg", "tailnet");
     }
 
     private void hybridSuchen(RequestSpecification anmeldung, DataTable tabelle) {
@@ -514,6 +607,8 @@ public class HybridSchritte {
         }
         dokumente.put(z.get("name"), new Ort(mandant, id));
         namen.put(id, z.get("name"));
+        merkmale.put(z.get("name"), java.util.stream.Stream.of(z.get("dateiname"), z.get("text"))
+                .filter(java.util.Objects::nonNull).toList());
         return id;
     }
 

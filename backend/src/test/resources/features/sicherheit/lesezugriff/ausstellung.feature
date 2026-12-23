@@ -14,6 +14,7 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
     Und das Lese-Token «lesen» ist dem Inhaber «inhaber-urinet» zugeordnet und nur als Prüfwert gespeichert
     Wenn «inhaber-urinet» die Tokens auflistet
     Dann die Lese-Token-Liste enthält «lesen» mit Halter «inhaber-urinet» und ohne Geheimnis
+    Und die Protokolleinsicht von «inhaber-urinet» nennt das Lese-Token «lesen» ohne Geheimnis
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 
   @req-2.2 @req-2.7

@@ -37,12 +37,19 @@ public final class RohClient implements Closeable {
 
     /** Schickt die Anfrage und liest den Kopf der Antwort; {@code kopfzeilen} sind {@code Name: Wert}. */
     public static RohClient get(String host, int port, String pfad, String... kopfzeilen) throws IOException {
+        return anfrage("GET", host, port, pfad, kopfzeilen);
+    }
+
+    /** Wie {@link #get}, mit beliebiger Methode; der Pfad geht Byte für Byte so, wie er steht, ohne Normalisierung. */
+    public static RohClient anfrage(String methode, String host, int port, String pfad, String... kopfzeilen)
+            throws IOException {
         Socket socket = new Socket();
         socket.setReceiveBufferSize(4096);
         socket.setSoTimeout(60_000);
         socket.connect(new InetSocketAddress(host, port));
         RohClient client = new RohClient(socket);
-        StringBuilder anfrage = new StringBuilder("GET ").append(pfad).append(" HTTP/1.1\r\nHost: ").append(host)
+        StringBuilder anfrage = new StringBuilder(methode).append(' ').append(pfad)
+                .append(" HTTP/1.1\r\nHost: ").append(host)
                 .append("\r\nConnection: close\r\n");
         for (String zeile : kopfzeilen) {
             anfrage.append(zeile).append("\r\n");

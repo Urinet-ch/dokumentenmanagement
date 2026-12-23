@@ -116,6 +116,13 @@ Server, Secrets oder VPS.
     Ausstellung in der Verwaltung ohne Bestätigung, Grenzen und hybride Suche, Token in Logs.
   - Stand 23.12.2026: `tools/lese_token_probe.py` und lokale Tests für ausgewählte Abnahme-Proben
     vorbereitet; Ausführung und übrige Nachweise bleiben offen.
+  - Stand 23.12.2026 (später): automatisierte Nachweise je Leitfrage von B16 erledigt: neue Szenarien in
+    `features/sicherheit/lesezugriff/angriffe.feature` (rohe Pfadschreibweisen, HEAD und OPTIONS an allen übrigen
+    Endpunkten, Inhaber-Rechte mit Zustandsprüfung, Widerruf und Ablauf neben offenem Stream, Zugangsweg an allen
+    Lese-Endpunkten, Log und Kennzahlen ohne Token), in `hybrid.feature` (verborgene Dokumente in Treffern,
+    Facetten, Auszügen und beim Reranker; Suchgrenze, Kosten und Protokoll der hybriden Suche; Protokollausfall) und
+    in `ausstellung.feature` (Protokolleinsicht ohne Geheimnis); übrige Leitfragen über die bestehenden Szenarien.
+    Offen: Live-Probe [Fabian] nach `docs/betrieb/lese-token-probe.md`. Aufgabe bleibt nicht abgehakt.
   - _Anforderungen: 1.2–1.5, 2.3, 2.4, 2.7, 4.1–4.4, 7.1–7.4_
   - _Abhängig von: 50.1–50.5, 51.1_
 
@@ -128,5 +135,8 @@ Server, Secrets oder VPS.
   - B16 ohne offenen Befund `hoch` oder `kritisch` abnehmen.
   - Token per Kommando oder in der Verwaltung ausstellen, direkt im Schlüsselbund ablegen (nie in Chat, Repository oder
     Logs), Abfrage-Skript ausprobieren, Protokolleinträge im Zugriffsprotokoll prüfen.
+  - Stand 23.12.2026: Ausstellung in der Verwaltung mit Passkey, Ablage im Schlüsselbund, suchen/zeigen/holen über
+    Tailnet, Gegenprobe ohne Tailnet, Protokolleinträge SUCHEN und HERUNTERLADEN durch Fabian bestätigt; offen:
+    B16-Abnahme nach 51.4.
   - _Anforderungen: 8.1, 9.3, 11.2_
   - _Abhängig von: 51.2, 51.4_

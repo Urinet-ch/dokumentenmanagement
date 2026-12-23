@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherheit;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
+import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import io.agroal.api.AgroalDataSource;
@@ -83,6 +84,18 @@ public class LeseTokenTestbestand {
 
     public void widerrufen(String name) {
         verwaltung.widerrufen(new MandantCode(mandant(name)), id(name), Optional.empty());
+    }
+
+    /** Stand des Tokens in der Verwaltung (Aufgabe 51.3: unverändert nach abgewiesenen Versuchen). */
+    public ApiClient client(String name) {
+        String id = id(name);
+        return verwaltung.liste(new MandantCode(mandant(name))).stream().filter(c -> c.id().equals(id)).findFirst()
+                .orElseThrow();
+    }
+
+    /** Anzahl Tokens des Mandanten in der Verwaltung, aktive und widerrufene. */
+    public int anzahl(String mandant) {
+        return verwaltung.liste(new MandantCode(mandant)).size();
     }
 
     public Iterable<String> werte() {
