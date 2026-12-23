@@ -49,8 +49,6 @@ class Handler(BaseHTTPRequestHandler):
                         status = 200
                     else:
                         status = 429
-            elif server.grenze and nummer > server.grenze:
-                status = 429
             else:
                 status = 200
         self.send_response(status)
@@ -91,7 +89,6 @@ class LeseTokenProbeTest(unittest.TestCase):
         for server in self.server:
             server.anfragen = []
             server.routen = {}
-            server.grenze = None
             server.bucket = None
         self.intern = self.pfad / "intern.json"
         self.extern = self.pfad / "extern.json"
