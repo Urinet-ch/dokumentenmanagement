@@ -102,9 +102,10 @@ async function testbenutzer(welt) {
     const rueckruf = new URL(route.request().url());
     const abfrage = rueckruf.searchParams;
     const fragment = new URLSearchParams(rueckruf.hash.slice(1));
-    welt.passkey.callbackCode = abfrage.get('code') ?? fragment.get('code');
-    welt.passkey.callbackFehler = abfrage.get('error') ?? fragment.get('error');
-    welt.passkey.callbackFelder = [...new Set([...abfrage.keys(), ...fragment.keys()])];
+    const formular = new URLSearchParams(route.request().postData() ?? '');
+    welt.passkey.callbackCode = abfrage.get('code') ?? fragment.get('code') ?? formular.get('code');
+    welt.passkey.callbackFehler = abfrage.get('error') ?? fragment.get('error') ?? formular.get('error');
+    welt.passkey.callbackFelder = [...new Set([...abfrage.keys(), ...fragment.keys(), ...formular.keys()])];
     await route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: '<!doctype html><title>Callback</title>',
