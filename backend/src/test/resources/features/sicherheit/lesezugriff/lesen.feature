@@ -83,6 +83,30 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
     Und hat das Zugriffsprotokoll von «urinet» für das Lese-Token «mac» 4 Eintrag/Einträge «HERUNTERLADEN» für «L_NORMAL»
     Und hat das Zugriffsprotokoll von «urinet» für das Lese-Token «mac» 1 Eintrag/Einträge «HERUNTERLADEN» für «L_EINGANG»
 
+  @req-3.3 @req-3.5
+  Szenariogrundriss: Die Datei kommt mit jedem Accept des Werkzeugs als Stream mit dem Typ der Datei
+    Das Werkzeug tools/archiv_lesen.py holt Dateien mit «Accept: application/octet-stream»; die Klasse liefert sonst
+    nur JSON, und die Inhaltsaushandlung wies diese Anfrage früher mit 406 ab.
+    Wenn das Lese-Token «mac» mit Accept «<accept>» die Datei von «L_NORMAL» mit «variante=pdfa&ansicht=download» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A L_NORMAL» ohne Object-Storage-Adresse
+    Und hat die Datei-Antwort den Typ «application/pdf»
+    Wenn das Lese-Token «mac» mit Accept «<accept>» die Datei von «L_NORMAL» mit «variante=arbeitsfassung» holt
+    Dann antwortet das Archiv dem Lese-Token mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Wenn das Lese-Token «mac» mit Accept «<accept>» die Datei von «L_VERWORFEN» mit «» holt
+    Dann antwortet das Archiv dem Lese-Token mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+
+    Beispiele:
+      | accept                   |
+      | application/octet-stream |
+      | */*                      |
+      | application/pdf          |
+
+  @req-3.5 @req-9.3
+  Szenario: Das Werkzeug archiv_lesen.py erhält die Datei mit genau seiner Anfrage
+    Wenn das Lese-Token «mac» die Datei von «L_NORMAL» wie das Werkzeug archiv_lesen.py holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A L_NORMAL» ohne Object-Storage-Adresse
+    Und hat die Datei-Antwort den Typ «application/pdf»
+
   @req-3.3
   Szenario: Arbeitsfassung und Vorschau sind für das Lese-Token ausgeschlossen
     Wenn das Lese-Token «mac» die Datei von «L_NORMAL» mit «variante=arbeitsfassung» holt
