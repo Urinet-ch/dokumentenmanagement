@@ -10,7 +10,7 @@ import java.util.Optional;
  */
 public record ApiClient(String id, String mandant, String name, ApiTokenScope scope, boolean aktiv, Instant erstellt,
                         Optional<Instant> zuletzt, Optional<String> webseite, Optional<String> hoechsteStufe,
-                        Optional<Instant> gueltigBis, boolean absenderPruefen) {
+                        Optional<Instant> gueltigBis, boolean absenderPruefen, Optional<String> halter) {
 
     public ApiClient {
         Objects.requireNonNull(id, "id");
@@ -22,6 +22,12 @@ public record ApiClient(String id, String mandant, String name, ApiTokenScope sc
         Objects.requireNonNull(webseite, "webseite");
         Objects.requireNonNull(hoechsteStufe, "hoechsteStufe");
         Objects.requireNonNull(gueltigBis, "gueltigBis");
+        Objects.requireNonNull(halter, "halter");
+        if (scope == ApiTokenScope.LESEN
+                ? gueltigBis.isEmpty() || halter.isEmpty() || halter.orElseThrow().isBlank()
+                : halter.isPresent()) {
+            throw new IllegalArgumentException("Halter oder Ablauf passen nicht zum Token-Scope");
+        }
         if (scope.webseitenSchluessel() != webseite.isPresent()
                 || scope.webseitenSchluessel() != hoechsteStufe.isPresent()
                 || !scope.webseitenSchluessel() && absenderPruefen
@@ -31,6 +37,13 @@ public record ApiClient(String id, String mandant, String name, ApiTokenScope sc
                 || scope.istErfassung() && !hoechsteStufe.orElseThrow().equals("vorstand")) {
             throw new IllegalArgumentException("Webseiten-Angaben passen nicht zum Token-Scope");
         }
+    }
+
+    public ApiClient(String id, String mandant, String name, ApiTokenScope scope, boolean aktiv, Instant erstellt,
+                     Optional<Instant> zuletzt, Optional<String> webseite, Optional<String> hoechsteStufe,
+                     Optional<Instant> gueltigBis, boolean absenderPruefen) {
+        this(id, mandant, name, scope, aktiv, erstellt, zuletzt, webseite, hoechsteStufe, gueltigBis,
+                absenderPruefen, Optional.empty());
     }
 
     public ApiClient(String id, String mandant, String name, ApiTokenScope scope, boolean aktiv, Instant erstellt,

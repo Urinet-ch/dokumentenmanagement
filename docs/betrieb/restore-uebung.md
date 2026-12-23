@@ -183,7 +183,7 @@ Prüfsummen entsprechen der Restore-Compose-Datei:
 
 ```sh
 docker pull pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
-docker pull cgr.dev/chainguard/minio:latest@sha256:e4d7e793dd1057d6b5c1157100022f00b3f78ca562aded06e88a6c32f75cb9a6
+docker pull cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
 bash tools/restore_uebung_images.sh laden '<Image-Ordner>'
 ```
 

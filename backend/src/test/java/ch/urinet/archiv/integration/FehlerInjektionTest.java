@@ -889,7 +889,7 @@ class FehlerInjektionTest {
     void apiTokenVerwaltungBeiAusfallOhneInhaltUndStacktrace(Ausfall ausfall) throws Exception {
         record Probe(String anmeldung, String id, String token) { }
         List<Probe> proben = new ArrayList<>();
-        String body = "{\"name\":\"" + MARKER + "\",\"scope\":\"generator\"}";
+        String body = "{\"name\":\"" + MARKER + "\",\"scope\":\"generator\",\"umfangBestaetigt\":true}";
         String ablauf = "{\"gueltigBis\":\"" + LocalDate.now(ZoneId.of("Europe/Zurich")).plusDays(1) + "\"}";
         try {
             for (String mandant : List.of("urinet", "vhf-gsk")) {
@@ -925,6 +925,13 @@ class FehlerInjektionTest {
                 @Override
                 public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
                                           Optional<String> erfasstVon) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
+                public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
+                                          Optional<String> erfasstVon, Optional<String> halter) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }

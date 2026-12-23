@@ -10,6 +10,8 @@ import java.util.Optional;
  */
 public record Benutzerangaben(String benutzer, Optional<String> name, Optional<String> rolle, boolean verweigert) {
 
+    public static final String SYSTEM_KOMMANDO = "system:kommando";
+
     public Benutzerangaben {
         Objects.requireNonNull(benutzer, "benutzer");
         Objects.requireNonNull(name, "name");

@@ -38,4 +38,11 @@ class ApiTokenTest {
 
         assertThat(token.toString()).doesNotContain(token.geheimnis()).contains(token.id());
     }
+
+    @Test
+    void leseScopeHatEigeneRolle() {
+        assertThat(ApiTokenScope.ausCode("lesen")).contains(ApiTokenScope.LESEN);
+        assertThat(ApiTokenScope.LESEN.rolle()).isEqualTo(ApiTokenScope.ROLLE_LESEN);
+        assertThat(ApiTokenScope.LESEN.webseitenSchluessel()).isFalse();
+    }
 }

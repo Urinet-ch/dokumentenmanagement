@@ -81,6 +81,65 @@ Mac (Abfrage-Skript) ── HTTPS, Authorization: Bearer <Lese-Token> ──▶ 
 | `GET /api/v1/dokumentarten` | ja | keine |
 | alle übrigen, auch `/public/`, Eingangskorb-Liste, Chat, Wissen, Export, Steuer | nein | 403 `VERWEIGERT` |
 
+Fehlercodes für ein Lese-Token (keine neuen Codes): 400 `ANFRAGE_UNGUELTIG` für `variante=arbeitsfassung`,
+`ansicht=vorschau` und ungültige Parameter; 401 `NICHT_ANGEMELDET` nach Ablauf oder Widerruf; 403
+`NICHT_ERLAUBT` an jedem anderen Endpunkt und mit jeder anderen Methode als `GET` (auch `HEAD`); 404
+`NICHT_GEFUNDEN` für fremde, unbekannte, ungültige und verworfene IDs, ununterscheidbar; 429
+`ZU_VIELE_ANFRAGEN` mit `Retry-After` und `grund` `ANFRAGEN`, `SUCHE` oder `LAEUFT` (Grenzen je Token,
+seit 50.5) bzw. `SCHLUESSELPRUEFUNG` (Fehlversuche je Quelle); 500 `INTERNER_FEHLER`, wenn der
+Protokolleintrag nicht geschrieben werden kann. Ein Suchfilter `status=VERWORFEN` ergibt für das Token
+ein leeres Ergebnis ohne Aufruf der Modelle. Matrix-Parameter (`;x=y`) und ein Schrägstrich am Ende
+erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szenario in `lesen.feature`).
+
+### Umsetzung 50.1–50.3
+- Freischaltung mit eigener Erklärung `@ErlaubtLesen` (ohne Scope; seit 50.5 nur `suche` für die Suchgrenze)
+  statt `@ErlaubtScope` mit mehreren Scopes. Gründe: Die Lese-Freischaltung folgt anderen Regeln als die
+  schreibenden Scopes (`GET` statt `POST`, A2 bzw. `@AlleArchivRollen` statt A1, Inhaber-Sicht und Prüfung der Dokument-ID im Filter);
+  `@ErlaubtScope` bleibt einwertig, damit eine Methode nie zugleich für `lesen` und einen schreibenden Scope
+  offen ist. Der `ZugangFilter` lässt `lesen` nie über `@ErlaubtScope` zu, und `EndpunktWaechterTest` führt
+  die vollständige Liste der vier Lese-Endpunkte, verlangt dort `api-token:lesen` in `@RolesAllowed` und
+  verbietet es überall sonst.
+- Sichtbarkeit: Die Ressourcen bilden das Token mit `LeseToken.benutzer` auf die Sichtregel der Rolle
+  `inhaber` ab; Listen, Treffer, Zähler, Facetten, Auszüge und Dateinamen laufen damit durch dieselben
+  Abfragen wie für Benutzer. Bei `{id}` prüft der Filter vor dem Laden den Port `LeseTokenSicht`
+  (Inhaber-Sicht im Schema des Token-Mandanten, nicht verworfen); `VERWEIGERT` steht ohne Rolle im Protokoll.
+  Verweise auf Wissensseiten bleiben in den Metadaten für das Token leer (OD-10).
+- Datei: Für das Token immer der geschützte Stream (wie beim Treuhänder im Privatmandanten), auch bei
+  `Accept: application/json`; `Cache-Control: private, no-store`, Übertragung in Blöcken. Token, Ablauf und
+  Widerruf prüft die Anmeldung bei jeder Anfrage ohne Prüf-Cache, also vor jedem Stream. `ANZEIGEN` und
+  `HERUNTERLADEN` schreibt der bestehende `ZugriffProtokollInterceptor` synchron mit `token:<id>` (Req 6.1).
+- Eintrag `SUCHEN`, Filter nach Token und Grenzen je Token einschliesslich der Streams kamen mit 50.4 und 50.5
+  (unten).
+
+### Umsetzung 50.4 und 50.5
+- Protokoll: `SucheResource` schreibt für ein Lese-Token nach der Suche und vor der Antwort einen Eintrag
+  `SUCHEN` (`SuchProtokoll`, eigene Transaktion): Benutzer `token:<id>`, ohne Rolle und Dokument, IP aus
+  `X-Real-Ip` wie der `ZugriffProtokollInterceptor`, Details nur `modus` (`volltext` oder `hybrid`), `seite`
+  (ab 0; hybrid immer 0) und `treffer` (gelieferte Treffer). `ProtokollDetails.Suche` hat für Suchbegriff und
+  Filterwerte kein Feld. Scheitert Eintrag oder Commit, antwortet die Suche mit 500 ohne Treffer. Abgelehnte
+  Suchen (400, 429) schreiben keinen Eintrag; Suchen von Benutzern bleiben ohne Eintrag. Die Aktion steht im
+  Check `zugriff_protokoll_aktion_ck` (Changeset `mandant/243`). Filter nach Token: der bestehende Parameter
+  `benutzer=token:<id>` von `GET /protokoll` (Spec 01, 10.5), kombinierbar mit `aktion=SUCHEN`.
+- Grenzen: Der `LeseTokenGrenzenFilter` (nach dem `ZugangFilter`, vor der Resource) nimmt je Aufruf eines
+  `@ErlaubtLesen`-Endpunkts eine Marke aus dem Bucket «Anfragen» des Tokens, die Suche
+  (`@ErlaubtLesen(suche = true)`, Volltext und hybrid) zusätzlich aus dem strengeren Bucket «Suche»; er
+  verwendet dieselbe Klasse wie die Webseiten (`WebseitenGrenzen`, `TokenBucket`) in einer eigenen Instanz
+  mit eigenen Zählern. Einen eigenen Bucket nur für hybrid gibt es nicht: Die Webseiten-Suche, deren Werte
+  übernommen sind, ist selbst hybrid, und die Suchgrenze gilt für beide Modi.
+- Streams: `LeseTokenGrenzen` reserviert vor dem Öffnen der Datei einen Platz (je Token und für alle
+  Lese-Tokens), sonst 429 `grund=LAEUFT` mit `Retry-After: 5`; der zuvor geschriebene Eintrag
+  `HERUNTERLADEN` wird mit der Transaktion zurückgerollt. Gesendet wird mit dem `StreamLauf` der
+  Webseiten-Schnittstelle in Blöcken von 64 KiB; Platz und Speicherverbindung werden nach dem Senden, beim
+  Abbruch des Clients, nach Leerlauf oder Zeitlimit und bei gescheitertem Commit frei.
+- Konfiguration (Startwerte = Webseiten-Lese-Schlüssel, Spec 03 design.md «Grenzen» und «Dateiauslieferung
+  und Stream»): `archiv.api-token.lesen.anfragen-je-sekunde` 20, `…anfragen-spitze` 100,
+  `…suche-je-sekunde` 2, `…suche-spitze` 10, `…max-tokens` 1000, `…streams-je-token` 8, `…streams-gesamt`
+  8, `…stream-leerlauf` PT30S, `…stream-zeitlimit` PT15M. Kennzahlen `archiv_lese_token_grenze_abgelehnt_total`
+  (Tag `grund`: `ANFRAGEN`, `SUCHE`, `LAEUFT`) und `archiv_lese_token_grenze_ausgefallen_total`; nie Token-ID
+  oder Halter als Tag. Zähler im Speicher der Instanz.
+- Fehlversuche je Quelle (Req 7.4): die bestehende Prüfgrenze aller API-Tokens (`archiv.api-token.grenzen.*`,
+  429 `grund=SCHLUESSELPRUEFUNG`), ohne eigene Werte.
+
 Die Endpunkte gehören zur App-API, nicht zu einem versionierten Vertrag. Änderungen dort können das
 Abfrage-Skript brechen; die Cucumber-Szenarien von Spec 15 sichern das Verhalten.
 
@@ -134,8 +193,10 @@ die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen und Adressen stehen 
 - Das Abfrage-Skript (`tools/archiv_lesen.py`, nur Standardbibliothek) liest den Wert mit
   `security find-generic-password -s <dienst> -a <mandant> -w` als Unterprozess, hält ihn nur im
   Speicher und gibt ihn nie aus. Rückfall: Datei mit Rechten 600 nach `tech.md`, Regel 7.
-- Befehle: `suchen <begriff> [--hybrid] [filter]`, `zeigen <id>`, `holen <id> [--original]
-  [--ziel <ordner>]`.
+- Befehle: `suchen <begriff> [--hybrid] [filter]`, `zeigen <id>`, `holen <id> [--variante pdfa|original]
+  --ziel <datei oder ordner> [--ueberschreiben]`. Dienstname im Schlüsselbund `urinet-archiv-lesen` (anpassbar),
+  Konto = Mandant; Adresse aus `--url` oder `~/.config/urinet-archiv/lesen.json`. Anleitung: `tools/README.md`,
+  «Lesezugriff vom Mac» (Umsetzung 51.2).
 - Kein Token als Befehlsargument oder Umgebungsvariable, nur `https://` (ausser localhost), keine
   Weiterleitungen, Dateien mit sicherem Namen und ohne Überschreiben.
 

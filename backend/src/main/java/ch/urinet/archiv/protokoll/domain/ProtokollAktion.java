@@ -38,5 +38,11 @@ public enum ProtokollAktion {
     SCHLUESSEL_ANLEGEN, SCHLUESSEL_AENDERN, SCHLUESSEL_WIDERRUF, SCHLUESSEL_ROTATION,
     SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN,
     /** Explizite Übernahme verifizierter Manifeste nach einer Wiederherstellung der Datenbank. */
-    WIEDERHERSTELLUNG
+    WIEDERHERSTELLUNG,
+    /**
+     * Suche über ein Lese-Token (Spec 15, Req 6.2, OD-7): ohne Dokument, ohne Suchbegriff und ohne Filterwerte, nur mit
+     * Modus, Seite und Zahl der gelieferten Treffer ({@link ProtokollDetails.Suche}); Suchen von Benutzern stehen nicht
+     * im Protokoll.
+     */
+    SUCHEN
 }

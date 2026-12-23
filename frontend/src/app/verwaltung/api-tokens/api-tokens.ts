@@ -6,7 +6,9 @@ import { ApiToken, APITokensService } from '../../gemeinsam/api';
 import { zeitpunkt } from '../../gemeinsam/format';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import {
+  AusstellbarerScope,
   ablaufdatumGueltig,
+  ausstellungMoeglich,
   ablaufdatumText as zeigeAblaufdatum,
   heuteInZurich,
   langeUngenutzt,
@@ -39,6 +41,8 @@ export class ApiTokens implements OnInit {
   protected readonly langeUngenutzt = langeUngenutzt;
   protected readonly heute = heuteInZurich();
   protected readonly spaetestesAblaufdatum = spaetestesAblaufdatum(this.heute);
+  protected readonly spaetesterLeseAblauf = spaetestesAblaufdatum(this.heute, 1);
+  protected readonly ausstellungMoeglich = ausstellungMoeglich;
   protected readonly tokens = signal<readonly ApiToken[] | null>(null);
   protected readonly fehler = signal<string | null>(null);
   protected readonly meldung = signal<string | null>(null);
@@ -47,6 +51,13 @@ export class ApiTokens implements OnInit {
   protected readonly ablaufLaeuft = signal<string | null>(null);
   protected readonly ablaufWerte = signal<Record<string, string>>({});
   protected readonly ablaufOffen = signal<string | null>(null);
+  protected readonly ausstellungOffen = signal(false);
+  protected readonly ausstellungLaeuft = signal(false);
+  protected readonly neuerName = signal('');
+  protected readonly neuerAblauf = signal('');
+  protected readonly neuerScope = signal<AusstellbarerScope>('lesen');
+  protected readonly umfangBestaetigt = signal(false);
+  protected readonly geheimnis = signal<string | null>(null);
 
   ngOnInit(): void {
     this.laden();
@@ -136,7 +147,7 @@ export class ApiTokens implements OnInit {
       token.aktiv === true &&
       tokenStatus(token) !== 'abgelaufen' &&
       !!token.id &&
-      (token.scope === 'generator' || token.scope === 'import')
+      (token.scope === 'generator' || token.scope === 'import' || token.scope === 'lesen')
     );
   }
 
@@ -159,17 +170,64 @@ export class ApiTokens implements OnInit {
 
   protected ablaufSpeichern(token: ApiToken): void {
     const datum = this.ablaufWert(token);
-    if (!this.ablaufBearbeitbar(token) || !ablaufdatumGueltig(datum, this.heute)) {
-      this.fehler.set(this.texte.ablaufdatumUngueltig);
+    if (!this.ablaufBearbeitbar(token) || !ablaufdatumGueltig(datum, this.heute, token.scope === 'lesen' ? 1 : 5)) {
+      this.fehler.set(token.scope === 'lesen' ? this.texte.leseAblaufUngueltig : this.texte.ablaufdatumUngueltig);
       return;
     }
     this.ablaufAendern(token, datum);
   }
 
   protected ablaufEntfernen(token: ApiToken): void {
-    if (this.ablaufBearbeitbar(token)) {
+    if (this.ablaufBearbeitbar(token) && token.scope !== 'lesen') {
       this.ablaufAendern(token, null);
     }
+  }
+
+  protected scopeWaehlen(scope: AusstellbarerScope): void {
+    this.neuerScope.set(scope);
+    this.neuerAblauf.set('');
+    this.umfangBestaetigt.set(false);
+  }
+
+  protected ausstellungSchliessen(): void {
+    this.ausstellungOffen.set(false);
+    this.neuerScope.set('lesen');
+    this.neuerName.set('');
+    this.neuerAblauf.set('');
+    this.umfangBestaetigt.set(false);
+  }
+
+  protected ausstellen(): void {
+    const name = this.neuerName().trim();
+    const datum = this.neuerAblauf();
+    const scope = this.neuerScope();
+    if (this.ausstellungLaeuft() || !ausstellungMoeglich(scope, name, datum, this.umfangBestaetigt(), this.heute)) {
+      return;
+    }
+    this.ausstellungLaeuft.set(true);
+    this.fehler.set(null);
+    this.apiTokens.apiV1ApiTokensPost({
+      name, scope, gueltigBis: datum || null, umfangBestaetigt: true,
+    }).subscribe({
+      next: (erstellt) => {
+        this.ausstellungLaeuft.set(false);
+        this.ausstellungSchliessen();
+        if (!erstellt.token) {
+          this.fehler.set(this.texte.fehlerAusstellung);
+          return;
+        }
+        this.geheimnis.set(erstellt.token);
+        this.laden();
+      },
+      error: () => {
+        this.ausstellungLaeuft.set(false);
+        this.fehler.set(this.texte.fehlerAusstellung);
+      },
+    });
+  }
+
+  protected eingabe(ereignis: Event): string {
+    return (ereignis.target as HTMLInputElement).value;
   }
 
   private ablaufAendern(token: ApiToken, datum: string | null): void {
@@ -206,7 +264,7 @@ export class ApiTokens implements OnInit {
           fehler.status === 400 &&
           this.problemcode(fehler) === 'ANFRAGE_UNGUELTIG'
         ) {
-          this.fehler.set(this.texte.ablaufdatumUngueltig);
+          this.fehler.set(token.scope === 'lesen' ? this.texte.leseAblaufUngueltig : this.texte.ablaufdatumUngueltig);
         } else if (
           fehler instanceof HttpErrorResponse &&
           fehler.status === 409 &&

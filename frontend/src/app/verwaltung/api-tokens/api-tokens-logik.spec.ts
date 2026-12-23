@@ -2,6 +2,7 @@ import { ApiToken } from '../../gemeinsam/api';
 import {
   ablaufdatumGueltig,
   ablaufdatumText,
+  ausstellungMoeglich,
   heuteInZurich,
   langeUngenutzt,
   scopeText,
@@ -83,6 +84,12 @@ describe('API-Token-Logik', () => {
     expect(spaetestesAblaufdatum('2024-02-29')).toBe('2029-02-28');
   });
 
+  it('begrenzt Lese-Tokens auf ein Kalenderjahr und zeigt den letzten gültigen Tag', () => {
+    expect(ablaufdatumGueltig('2029-02-28', '2028-02-29', 1)).toBe(true);
+    expect(ablaufdatumGueltig('2029-03-01', '2028-02-29', 1)).toBe(false);
+    expect(ablaufdatumText({ scope: 'lesen', gueltigBis: '2026-03-01T23:00:00Z' })).toBe('2026-03-01');
+  });
+
   it('warnt nur bei aktiven, unbefristeten Tokens mit mindestens einem Jahr ohne Nutzung', () => {
     const jetzt = Date.parse('2026-01-01T00:00:00Z');
     expect(langeUngenutzt({ aktiv: true, erstellt: '2024-12-31T23:59:59Z' }, jetzt)).toBe(true);
@@ -90,5 +97,17 @@ describe('API-Token-Logik', () => {
     expect(langeUngenutzt({ aktiv: true, erstellt: '2024-01-01T00:00:00Z', gueltigBis: '2027-01-01' }, jetzt))
       .toBe(false);
     expect(heuteInZurich()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('verlangt für die Ausstellung Name und Bestätigung, beim Lese-Token zusätzlich ein Datum', () => {
+    const heute = '2026-12-22';
+    expect(ausstellungMoeglich('generator', 'Probe', '', true, heute)).toBe(true);
+    expect(ausstellungMoeglich('generator', 'Probe', '2031-12-22', true, heute)).toBe(true);
+    expect(ausstellungMoeglich('generator', 'Probe', '2031-12-23', true, heute)).toBe(false);
+    expect(ausstellungMoeglich('generator', 'Probe', '', false, heute)).toBe(false);
+    expect(ausstellungMoeglich('generator', ' ', '', true, heute)).toBe(false);
+    expect(ausstellungMoeglich('lesen', 'Probe', '', true, heute)).toBe(false);
+    expect(ausstellungMoeglich('lesen', 'Probe', '2027-12-22', true, heute)).toBe(true);
+    expect(ausstellungMoeglich('lesen', 'Probe', '2027-12-23', true, heute)).toBe(false);
   });
 });

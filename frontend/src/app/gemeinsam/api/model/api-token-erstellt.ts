@@ -24,6 +24,7 @@ export namespace ApiTokenErstellt {
     export const ScopeEnum = {
         Generator: 'generator',
         Import: 'import',
+        Lesen: 'lesen',
     } as const;
     export type ScopeEnum = typeof ScopeEnum[keyof typeof ScopeEnum];
 }

@@ -17,7 +17,7 @@
         <!-- dieselben Versionen wie backend/pom.xml -->
         <quarkus.platform.version>3.40.2</quarkus.platform.version>
         <assertj.version>3.27.7</assertj.version>
-        <wiremock.version>3.13.2</wiremock.version>
+        <wiremock.version>3.13.3</wiremock.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.7.0</surefire-plugin.version>
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>

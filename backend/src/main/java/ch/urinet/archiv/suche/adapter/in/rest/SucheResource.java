@@ -4,10 +4,16 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.protokoll.application.SuchProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
+import ch.urinet.archiv.sicherheit.application.LeseToken;
+import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
-import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.suche.application.DokumentSuche;
 import ch.urinet.archiv.suche.application.HybridSuche;
 import ch.urinet.archiv.suche.application.Suchfacetten;
@@ -25,6 +31,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
@@ -58,6 +65,13 @@ import java.util.function.Function;
  * {@code groesse}, höchstens {@value HybridSuche#PWA} Treffer ohne Blättern; {@code gesamt} ist dann die Zahl der
  * gelieferten Treffer. Klassifikationsfilter und Facetten gelten in beiden Modi; nur {@code fundstelle}, {@code modus}
  * und {@code degradiert} sind im Modus {@code volltext} nicht gesetzt.
+ * <p>
+ * Lese-Token (Spec 15, Req 3.1, 4.2, 4.3): dieselbe Suche in beiden Modi mit der Sicht der Rolle {@code inhaber}; ein
+ * Filter auf {@code status=VERWORFEN} ergibt ein leeres Ergebnis, weil verworfene Dokumente für das Token nicht
+ * vorhanden sind (ohne Aufruf der Modelle und ohne Facetten). Anders als die Suche eines Benutzers steht jede Suche
+ * eines Lese-Tokens im Zugriffsprotokoll ({@code SUCHEN}, Req 6.2, OD-7: nur Modus, Seite und Trefferzahl, nie
+ * Suchbegriff oder Filterwerte), synchron vor der Antwort; ohne Eintrag keine Treffer ({@link SuchProtokoll}). Die
+ * Grenzen je Lese-Token (Req 7.1) prüft der {@code LeseTokenGrenzenFilter} vor dieser Methode.
  */
 @Path("/dokumente")
 @Tag(name = "Dokumente")
@@ -68,20 +82,24 @@ public class SucheResource {
 
     static final String VOLLTEXT = "volltext";
     static final String HYBRID = "hybrid";
+    /** IP für das Protokoll wie im {@code ZugriffProtokollInterceptor} (Traefik setzt sie). */
+    static final String REAL_IP = "X-Real-Ip";
 
     private final DokumentSuche suche;
     private final HybridSuche hybrid;
     private final Suchfacetten facetten;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
+    private final SuchProtokoll suchProtokoll;
 
     public SucheResource(DokumentSuche suche, HybridSuche hybrid, Suchfacetten facetten,
-                         MandantAufloesung aufloesung, SecurityIdentity identitaet) {
+                         MandantAufloesung aufloesung, SecurityIdentity identitaet, SuchProtokoll suchProtokoll) {
         this.suche = suche;
         this.hybrid = hybrid;
         this.facetten = facetten;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
+        this.suchProtokoll = suchProtokoll;
     }
 
     @Schema(name = "Fundstelle", description = "Bester Abschnitt des Dokuments aus dem Vektor-Teil der Hybridsuche "
@@ -157,7 +175,8 @@ public class SucheResource {
 
     @GET
     @ErfordertAktion(Aktion.A2)
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @ErlaubtLesen(suche = true)
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
     @Operation(summary = "Dokumente suchen",
             description = "Volltext (deutsche Stammformen; Titel, Partner, Tags, OCR-Text) mit Filtern; alle Filter "
                     + "mit «und», mehrere tag müssen alle stehen. Eine exakte Belegnummer als q steht zuerst. Nur "
@@ -166,7 +185,8 @@ public class SucheResource {
                     + "ohne sortierung=DATUM, seite und groesse; höchstens 30 Treffer ohne Blättern, degradiert bei "
                     + "Rückfall auf den Volltext. Klassifikationsfilter als wiederholbare Parameter "
                     + "klassifikation.<code>=<wert>; Antwort enthält sichtbarkeitsgeprüfte Facetten. "
-                    + "Ungültige Parameter → 400 ANFRAGE_UNGUELTIG.")
+                    + "Ungültige Parameter → 400 ANFRAGE_UNGUELTIG. Ein Lese-Token (Spec 15) sucht mit der Sicht der "
+                    + "Rolle inhaber; status=VERWORFEN ergibt für das Token keine Treffer.")
     public SuchergebnisDto suchen(
             @QueryParam("q") @Parameter(description = "Suchbegriff (Websuche-Syntax: \"Wortfolge\", -ohne, or), "
                     + "höchstens 200 Zeichen") String q,
@@ -200,7 +220,21 @@ public class SucheResource {
             @QueryParam("modus") @Parameter(description = "Standard volltext; hybrid nur mit q, ohne sortierung=DATUM, "
                     + "seite und groesse (Spec 02, Req 2.7)", schema = @Schema(type = SchemaType.STRING,
                     enumeration = {VOLLTEXT, HYBRID})) String modus,
+            @HeaderParam(REAL_IP) @Parameter(hidden = true) String ip,
             @Context UriInfo uriInfo) {
+        SuchergebnisDto ergebnis = ausfuehren(q, art, partner, datumVon, datumBis, betragVon, betragBis, richtung, tag,
+                status, geschaeftsjahr, belegnummer, sortierung, seite, groesse, modus, uriInfo);
+        if (leseToken()) {
+            suchProtokoll.suchen(identitaet.getPrincipal().getName(), IpAdresse.aus(ip), new ProtokollDetails.Suche(
+                    ergebnis.modus() == null ? VOLLTEXT : HYBRID, ergebnis.seite(), ergebnis.treffer().size()));
+        }
+        return ergebnis;
+    }
+
+    private SuchergebnisDto ausfuehren(String q, String art, String partner, String datumVon, String datumBis,
+                                       String betragVon, String betragBis, String richtung, List<String> tag,
+                                       String status, String geschaeftsjahr, String belegnummer, String sortierung,
+                                       String seite, String groesse, String modus, UriInfo uriInfo) {
         aufloesung.pruefen();
         if (status != null && !STATUS.contains(status)) {
             throw ungueltig();
@@ -220,14 +254,22 @@ public class SucheResource {
                 zahl(seite, 0), zahl(groesse, Suchanfrage.GROESSE_STANDARD), null, null,
                 klassifikationen(uriInfo));
         facetten.pruefen(anfrage);
+        boolean verworfenFuerToken = leseToken()
+                && DokumentStatus.VERWORFEN.name().equals(anfrage.status());
         if (mitHybrid) {
             if (anfrage.begriff() == null || anfrage.sortierung() == Sortierung.DATUM) {
                 throw ungueltig();
+            }
+            if (verworfenFuerToken) {
+                return new SuchergebnisDto(List.of(), List.of(), 0, 0, HybridSuche.PWA, HYBRID, false);
             }
             Hybridergebnis ergebnis = hybrid.suchen(benutzer(), anfrage);
             List<SuchtrefferDto> treffer = ergebnis.treffer().stream().map(SucheResource::dto).toList();
             return new SuchergebnisDto(treffer, facettenDto(facetten.suchen(benutzer(), anfrage, ergebnis)),
                     treffer.size(), 0, HybridSuche.PWA, HYBRID, ergebnis.degradiert());
+        }
+        if (verworfenFuerToken) {
+            return new SuchergebnisDto(List.of(), List.of(), 0, anfrage.seite(), anfrage.groesse(), null, null);
         }
         Suchergebnis ergebnis = suche.suchen(benutzer(), anfrage);
         return new SuchergebnisDto(ergebnis.treffer().stream().map(t -> dto(t, null)).toList(),
@@ -251,10 +293,14 @@ public class SucheResource {
         return werte;
     }
 
-    /** Der ZugangFilter hat Rolle und Benutzer-ID schon geprüft (sonst 403). */
+    private boolean leseToken() {
+        return LeseToken.ist(identitaet.getAttribute(TokenIdentitaet.SCOPE));
+    }
+
+    /** Der ZugangFilter hat Rolle bzw. Lese-Token und Benutzer-ID schon geprüft (sonst 403). */
     private Benutzer benutzer() {
-        return new Benutzer(identitaet.getPrincipal().getName(),
-                Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow());
+        return LeseToken.benutzer(identitaet.getPrincipal().getName(),
+                identitaet.getAttribute(TokenIdentitaet.SCOPE), identitaet.getRoles());
     }
 
     private static SuchtrefferDto dto(Hybridtreffer h) {

@@ -248,6 +248,9 @@ Auf der VPS (das Token entsteht dort in `token.neu` und geht danach wie unten be
 - Das Token steht nur auf stdout; die Zeile mit ID, Mandant und Scope und das Log gehen auf stderr. Exit-Codes wie bei
   `mandant anlegen` (0 angelegt, 1 fachlicher Fehler, 2 falscher Aufruf, 3 technischer Fehler); nach einem Fehler
   `token.neu` löschen.
+- Für Scope `lesen` sind `--gueltig-bis JJJJ-MM-TT` und `--halter BENUTZERKENNUNG` Pflicht. Die Benutzerkennung ist
+  die interne Kennung (`sub`) des Halters im Benutzerverzeichnis des Mandanten, nicht dessen Anzeigename. Das Kommando
+  prüft nicht, ob die Kennung im Verzeichnis vorhanden ist; ohne Anzeigenamen wird die Kennung angezeigt.
 - Entsteht das Token nicht auf dem Client-Rechner (Kommando auf dem Server, Anzeige in der Verwaltung), kommt es nur
   über einen sicheren Kanal dorthin (z. B. Passwort-Manager oder `scp`), nie per E-Mail, Chat oder Ticket; auf dem
   Client wie oben mit `umask 077` in `token.neu` schreiben und verschieben; `token.neu` auf dem Server danach löschen.

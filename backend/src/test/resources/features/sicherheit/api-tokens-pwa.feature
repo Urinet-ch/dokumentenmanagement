@@ -17,6 +17,17 @@ Funktionalität: API-Tokens in der PWA
     Dann das API-Token ist widerrufen und erhält bei Verwendung HTTP 401
 
   @req-2.5
+  Szenario: Inhaber stellt nach Bestätigung des Umfangs ein Generator-Token aus
+    Angenommen die PWA spricht mit dem Archiv im Testmodus
+    Und ein Bildschirm mit 375 Pixel Breite
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und ich im Menü «API-Tokens» wähle
+    Wenn ich ein Generator-Token zur Ausstellung vorbereite
+    Dann ist die Generator-Ausstellung bis zur ausdrücklichen Bestätigung gesperrt
+    Wenn ich den Umfang des Generator-Tokens bestätige und es ohne Ablaufdatum ausstelle
+    Dann wird das Generator-Token nur einmal angezeigt und anschliessend widerrufen
+
+  @req-2.5
   Szenario: Ablaufdatum eines API-Tokens mit beschriftetem Datumsfeld setzen
     Angenommen die PWA spricht mit dem Archiv im Testmodus
     Und ein Bildschirm mit 375 Pixel Breite

@@ -141,11 +141,14 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_schluessel_pruefung_unbekannt_total` | Zähler | – | Anzahl | Abgelehnte Prüfungen mit nicht zuordenbarer Schlüssel-ID; ohne Kennungs-Tag, beim Start mit 0 angelegt |
 | `archiv_verweigerung_nicht_protokolliert_total` | Zähler | – | Anzahl | Verweigerungen, deren Protokolleintrag nicht gespeichert werden konnte; beim Start mit 0 angelegt |
 | `archiv_webseite_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Webseiten-Schlüssel ist fehlgeschlagen; die Anfrage wurde wie vorgesehen durchgelassen |
+| `archiv_lese_token_grenze_abgelehnt_total` | Zähler | `grund` (`ANFRAGEN`, `SUCHE`, `LAEUFT`) | Anzahl | Wegen einer Grenze je Lese-Token (Spec 15, Req 7.1, 7.2) abgelehnte Anfragen und Streams; je Grund von Beginn an mit 0 angelegt, nie mit Token-ID oder Halter |
+| `archiv_lese_token_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Lese-Token ist fehlgeschlagen; die Anfrage wurde wie bei den Webseiten-Grenzen durchgelassen |
 | `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben; beim Start mit 0 angelegt |
 
 `UEBERLASTET` umfasst die Auslastung der Schlüsselprüfung und die Auslastung der Keycloak-Verwaltung.
 Ablehnungen je Webseiten-Schlüssel stehen sowohl in `archiv_webseite_grenze_abgelehnt_total` als auch in
-`archiv_anfragelimit_abgelehnt_total`; die beiden Zähler dürfen dafür nicht addiert werden.
+`archiv_anfragelimit_abgelehnt_total`; die beiden Zähler dürfen dafür nicht addiert werden. Dasselbe gilt für
+Ablehnungen je Lese-Token in `archiv_lese_token_grenze_abgelehnt_total`.
 
 Die Kennzahlen des Speichers sind je JVM (API und Worker getrennt), die Zähler der KI-Felder gehören dem Prozess, der
 den Vorschlag bestätigt.

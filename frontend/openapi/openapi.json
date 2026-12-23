@@ -275,7 +275,7 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import", "webseite-lesen", "webseite-erfassung" ]
+            "enum" : [ "generator", "import", "webseite-lesen", "webseite-erfassung", "lesen" ]
           },
           "aktiv" : {
             "type" : "boolean"
@@ -307,6 +307,9 @@
           },
           "absenderPruefen" : {
             "type" : "boolean"
+          },
+          "halter" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -332,7 +335,7 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import" ]
+            "enum" : [ "generator", "import", "lesen" ]
           },
           "erstellt" : {
             "$ref" : "#/components/schemas/Instant"
@@ -362,16 +365,20 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import" ]
+            "enum" : [ "generator", "import", "lesen" ]
           },
           "gueltigBis" : {
-            "description" : "Gültig bis einschliesslich dieses Tages",
+            "description" : "Gültig bis einschliesslich dieses Tages; `lesen` Pflicht und höchstens ein Jahr, `generator` optional und höchstens fünf Jahre voraus",
             "type" : [ "string", "null" ],
             "anyOf" : [ {
               "$ref" : "#/components/schemas/LocalDate"
             }, {
               "type" : "null"
             } ]
+          },
+          "umfangBestaetigt" : {
+            "type" : "boolean",
+            "description" : "Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen` und `generator`"
           }
         }
       },
@@ -3832,7 +3839,7 @@
       },
       "ProtokollAktion" : {
         "type" : "string",
-        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "BENUTZER_VORGANG_GEKLAERT", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN", "SCHLUESSEL_ANLEGEN", "SCHLUESSEL_AENDERN", "SCHLUESSEL_WIDERRUF", "SCHLUESSEL_ROTATION", "SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN", "WIEDERHERSTELLUNG" ]
+        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "BENUTZER_VORGANG_GEKLAERT", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN", "SCHLUESSEL_ANLEGEN", "SCHLUESSEL_AENDERN", "SCHLUESSEL_WIDERRUF", "SCHLUESSEL_ROTATION", "SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN", "WIEDERHERSTELLUNG", "SUCHEN" ]
       },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
@@ -5976,7 +5983,7 @@
       },
       "post" : {
         "summary" : "API-Token anlegen",
-        "description" : "Das Token steht nur in dieser Antwort.",
+        "description" : "Das Token steht nur in dieser Antwort. Scopes `lesen` und `generator` verlangen `umfangBestaetigt`.",
         "tags" : [ "API-Tokens" ],
         "requestBody" : {
           "content" : {
@@ -7509,6 +7516,7 @@
     "/api/v1/dokumentarten" : {
       "get" : {
         "summary" : "Dokumentarten des Mandanten auflisten (aktive und inaktive)",
+        "description" : "Auch für ein Lese-Token des Mandanten (Spec 15, Req 3.4).",
         "tags" : [ "Dokumentarten" ],
         "responses" : {
           "200" : {
@@ -7537,7 +7545,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "api-token:lesen" ]
         } ]
       },
       "post" : {
@@ -8022,7 +8030,7 @@
       },
       "get" : {
         "summary" : "Dokumente suchen",
-        "description" : "Volltext (deutsche Stammformen; Titel, Partner, Tags, OCR-Text) mit Filtern; alle Filter mit «und», mehrere tag müssen alle stehen. Eine exakte Belegnummer als q steht zuerst. Nur sichtbare Dokumente, auch in gesamt (Req 2.3). Ohne status keine verworfenen Dokumente. Mit modus=hybrid Volltext und semantische Suche mit Reranker (Spec 02, Req 2.2, 2.7): q Pflicht, ohne sortierung=DATUM, seite und groesse; höchstens 30 Treffer ohne Blättern, degradiert bei Rückfall auf den Volltext. Klassifikationsfilter als wiederholbare Parameter klassifikation.<code>=<wert>; Antwort enthält sichtbarkeitsgeprüfte Facetten. Ungültige Parameter → 400 ANFRAGE_UNGUELTIG.",
+        "description" : "Volltext (deutsche Stammformen; Titel, Partner, Tags, OCR-Text) mit Filtern; alle Filter mit «und», mehrere tag müssen alle stehen. Eine exakte Belegnummer als q steht zuerst. Nur sichtbare Dokumente, auch in gesamt (Req 2.3). Ohne status keine verworfenen Dokumente. Mit modus=hybrid Volltext und semantische Suche mit Reranker (Spec 02, Req 2.2, 2.7): q Pflicht, ohne sortierung=DATUM, seite und groesse; höchstens 30 Treffer ohne Blättern, degradiert bei Rückfall auf den Volltext. Klassifikationsfilter als wiederholbare Parameter klassifikation.<code>=<wert>; Antwort enthält sichtbarkeitsgeprüfte Facetten. Ungültige Parameter → 400 ANFRAGE_UNGUELTIG. Ein Lese-Token (Spec 15) sucht mit der Sicht der Rolle inhaber; status=VERWORFEN ergibt für das Token keine Treffer.",
         "tags" : [ "Dokumente" ],
         "parameters" : [ {
           "description" : "Code der Dokumentart",
@@ -8168,7 +8176,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "api-token:lesen" ]
         } ]
       }
     },
@@ -8413,7 +8421,7 @@
     "/api/v1/dokumente/{id}" : {
       "get" : {
         "summary" : "Metadaten eines Dokuments lesen",
-        "description" : "Unsichtbare und fremde Dokumente → 404 NICHT_GEFUNDEN (Req 1.4, 2.3).",
+        "description" : "Unsichtbare und fremde Dokumente → 404 NICHT_GEFUNDEN (Req 1.4, 2.3). Ein Lese-Token (Spec 15) liest mit der Sicht der Rolle inhaber; verworfene Dokumente → 404, ohne Verweise auf Wissensseiten (Wissensbasis ausgeschlossen).",
         "tags" : [ "Dokumente" ],
         "parameters" : [ {
           "name" : "id",
@@ -8447,7 +8455,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "api-token:lesen" ]
         } ]
       },
       "patch" : {
@@ -8589,7 +8597,7 @@
     "/api/v1/dokumente/{id}/datei" : {
       "get" : {
         "summary" : "Datei eines Dokuments herunterladen",
-        "description" : "Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.",
+        "description" : "Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec 15) erhält immer den geschützten Stream, nie eine vorsignierte Adresse, und nur variante pdfa oder original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG.",
         "tags" : [ "Dokumente" ],
         "parameters" : [ {
           "name" : "id",
@@ -8653,7 +8661,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "api-token:lesen" ]
         } ]
       }
     },

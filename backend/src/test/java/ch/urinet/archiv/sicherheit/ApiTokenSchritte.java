@@ -11,6 +11,7 @@ import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.application.ApiTokenPruefGrenzenTeststeuerung;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
@@ -207,26 +208,120 @@ public class ApiTokenSchritte {
         antwort = posten(gesendet(wert), pfad);
     }
 
+    /** Wie die Verwaltungsseite: mit ausdrücklicher Bestätigung des Umfangs (Pflicht für lesen und generator). */
     @Wenn("«{word}» ein Token «{word}» mit Scope «{word}» anlegt")
     public void perRestAnlegen(String benutzer, String name, String scope) {
+        tokenPerRest(benutzer, name, scope, "ohne", "true");
+    }
+
+    @Wenn("«{word}» ein Token «{word}» mit Scope «{word}» und Ablaufdatum «{word}» anlegt")
+    public void perRestAnlegenMitAblauf(String benutzer, String name, String scope, String ablauf) {
+        tokenPerRest(benutzer, name, scope, ablauf, "true");
+    }
+
+    @Wenn("«{word}» das Lese-Token «{word}» mit Ablauf «{word}» und Bestätigung {word} anlegt")
+    public void leseTokenPerRest(String benutzer, String name, String ablauf, String bestaetigt) {
+        tokenPerRest(benutzer, name, "lesen", ablauf, bestaetigt);
+    }
+
+    /** {@code bestaetigt}: {@code true}, {@code false} oder {@code fehlt}; {@code ablauf}: Stichwort oder {@code ohne}. */
+    @Wenn("«{word}» das Token «{word}» mit Scope «{word}», Ablauf «{word}» und Bestätigung {word} anlegt")
+    public void tokenPerRest(String benutzer, String name, String scope, String ablauf, String bestaetigt) {
+        Map<String, Object> daten = new HashMap<>();
+        daten.put("name", "Probe " + name);
+        daten.put("scope", scope);
+        if (!bestaetigt.equals("fehlt")) {
+            daten.put("umfangBestaetigt", Boolean.parseBoolean(bestaetigt));
+        }
+        if (!ablauf.equals("ohne")) {
+            daten.put("gueltigBis", datum(ablauf).toString());
+        }
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
-                .body(Map.of("name", "Probe " + name, "scope", scope)).when().post(VERWALTUNG);
+                .body(daten).when().post(VERWALTUNG);
         if (antwort.statusCode() == 201) {
             merken(name, antwort.path("token"));
             tokenMandant.put(name, benutzer.substring(benutzer.indexOf('-') + 1));
         }
     }
 
-    @Wenn("«{word}» ein Token «{word}» mit Scope «{word}» und Ablaufdatum «{word}» anlegt")
-    public void perRestAnlegenMitAblauf(String benutzer, String name, String scope, String ablauf) {
-        LocalDate datum = datum(ablauf);
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
-                .body(Map.of("name", "Probe " + name, "scope", scope, "gueltigBis", datum.toString()))
-                .when().post(VERWALTUNG);
-        if (antwort.statusCode() == 201) {
-            merken(name, antwort.path("token"));
-            tokenMandant.put(name, benutzer.substring(benutzer.indexOf('-') + 1));
+    @Dann("in «{word}» ist kein Token «{word}» angelegt")
+    public void tokenNichtAngelegt(String mandant, String name) throws SQLException {
+        assertThat(abfragen("select id from public.api_client where mandant = ? and name = ?",
+                mandant, "Probe " + name)).isEmpty();
+    }
+
+    @Dann("in «{word}» ist kein Lese-Token «{word}» angelegt")
+    public void leseTokenNichtAngelegt(String mandant, String name) throws SQLException {
+        assertThat(abfragen("select id from public.api_client where mandant = ? and name = ? and scope = 'lesen'",
+                mandant, "Probe " + name)).isEmpty();
+    }
+
+    @Wenn("das Lese-Kommando für «{word}» das Token «{word}» mit Ablauf «{word}» ausstellt")
+    public void leseTokenPerKommando(String mandant, String name, String ablauf) {
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        List<String> argumente = new ArrayList<>(List.of("erstellen", mandant, "Probe " + name, "lesen",
+                "--halter", "person-synthetisch"));
+        if (!ablauf.equals("ohne")) {
+            argumente.addAll(List.of("--gueltig-bis", datum(ablauf).toString()));
         }
+        exitCode = kommando.ausfuehren(argumente,
+                new PrintStream(aus, true, StandardCharsets.UTF_8), new PrintStream(fehler, true, StandardCharsets.UTF_8));
+        kommandoFehler = fehler.toString(StandardCharsets.UTF_8);
+        if (exitCode == 0) {
+            String token = aus.toString(StandardCharsets.UTF_8).strip();
+            merken(name, token);
+            tokenMandant.put(name, mandant);
+            assertThat(kommandoFehler).doesNotContain(ApiToken.lesen(token).orElseThrow().geheimnis());
+        } else {
+            assertThat(aus.toString(StandardCharsets.UTF_8)).isEmpty();
+        }
+    }
+
+    @Dann("das Lese-Kommando endet mit Exit {int}")
+    public void leseKommandoEndet(int erwartet) {
+        assertThat(exitCode).as(kommandoFehler).isEqualTo(erwartet);
+    }
+
+    @Dann("das Lese-Token «{word}» ist dem Inhaber «{word}» zugeordnet und nur als Prüfwert gespeichert")
+    public void leseTokenGespeichert(String name, String inhaber) throws SQLException {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        String halter = Testanmeldung.sub(inhaber);
+        List<Map<String, String>> zeilen = abfragen("select mandant, scope, halter, geheimnis_hash from "
+                + "public.api_client where id = ?", token.id());
+        assertThat(zeilen).singleElement().satisfies(z -> {
+            assertThat(z.get("mandant")).isEqualTo(tokenMandant.get(name));
+            assertThat(z.get("scope")).isEqualTo("lesen");
+            assertThat(z.get("halter")).isEqualTo(halter);
+            assertThat(z.get("geheimnis_hash")).doesNotContain(token.geheimnis(), token.text());
+        });
+        assertThat(abfragen("select name from " + schema(tokenMandant.get(name))
+                + ".benutzer_verzeichnis where benutzer = ? order by id desc limit 1", ApiToken.principal(token.id())))
+                .singleElement().satisfies(z -> assertThat(z.get("name")).isEqualTo(inhaber));
+    }
+
+    @Dann("die Lese-Token-Liste enthält «{word}» mit Halter «{word}» und ohne Geheimnis")
+    public void leseTokenInListe(String name, String inhaber) {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        List<Map<String, Object>> liste = antwort.jsonPath().getList("");
+        assertThat(liste).filteredOn(e -> token.id().equals(e.get("id"))).singleElement()
+                .satisfies(e -> {
+                    assertThat(e).containsEntry("halter", inhaber).containsEntry("scope", "lesen");
+                    assertThat(e.get("gueltigBis")).isNotNull();
+                });
+        assertThat(antwort.asString()).doesNotContain(token.text(), token.geheimnis());
+    }
+
+    @Dann("das Lese-Token «{word}» hat im Protokoll von «{word}» die Aktion «{word}» mit Halter und Ablauf")
+    public void leseEreignis(String name, String mandant, String aktion) throws SQLException {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        assertThat(abfragen("select benutzer, details from " + schema(mandant)
+                + ".zugriff_protokoll where aktion = ? and details ->> 'tokenId' = ?", aktion, token.id()))
+                .singleElement().satisfies(e -> {
+                    assertThat(e.get("benutzer")).isNotBlank();
+                    assertThat(e.get("details")).contains("halter", "gueltigBis", token.id())
+                            .doesNotContain(token.text(), token.geheimnis());
+                });
     }
 
     @Wenn("«{word}» den Ablauf des Tokens «{word}» auf «{word}» setzt")
@@ -355,7 +450,7 @@ public class ApiTokenSchritte {
         List<Map<String, Object>> liste = antwort.jsonPath().getList("");
         Map<String, Object> eintrag = liste.stream().filter(e -> id.equals(e.get("id"))).findFirst().orElseThrow();
         assertThat(eintrag).containsOnlyKeys("id", "name", "scope", "aktiv", "erstellt", "zuletzt", "webseite",
-                "hoechsteStufe", "gueltigBis", "absenderPruefen").containsEntry("name", "Probe " + name)
+                "hoechsteStufe", "gueltigBis", "absenderPruefen", "halter").containsEntry("name", "Probe " + name)
                 .containsEntry("aktiv", Boolean.parseBoolean(aktiv)).containsEntry("webseite", null)
                 .containsEntry("hoechsteStufe", null).containsEntry("gueltigBis", null)
                 .containsEntry("absenderPruefen", false);
@@ -467,8 +562,10 @@ public class ApiTokenSchritte {
                             () -> TestAblage.loeschen(eintrag.getKey(), "eingang/",
                                     s -> ordner.stream().anyMatch(s::contains)));
                 })),
-                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () ->
-                        ausfuehren("delete from public.api_client where id = ?", id))),
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () -> {
+                    lesenTokenWiderrufen(id);
+                    ausfuehren("delete from public.api_client where id = ?", id);
+                })),
                 () -> assertAll("Testmandanten entfernen", mandanten.stream().<Executable>map(code -> () ->
                         assertAll("Mandant entfernen",
                                 () -> ausfuehren("delete from public.api_client where mandant = ?", code),
@@ -478,6 +575,22 @@ public class ApiTokenSchritte {
     private void merken(String name, String token) {
         tokens.put(name, token);
         tokenIds.add(ApiToken.lesen(token).orElseThrow().id());
+    }
+
+    private void lesenTokenWiderrufen(String id) {
+        String name = tokens.entrySet().stream()
+                .filter(e -> ApiToken.lesen(e.getValue()).map(t -> t.id().equals(id)).orElse(false))
+                .map(Map.Entry::getKey).findFirst().orElseThrow();
+        String mandant = tokenMandant.get(name);
+        if (mandant == null) {
+            throw new IllegalStateException("Mandant des Test-Tokens fehlt");
+        }
+        MandantCode code = new MandantCode(mandant);
+        verwaltung.liste(code).stream()
+                .filter(client -> client.id().equals(id))
+                .filter(client -> client.scope() == ApiTokenScope.LESEN && client.aktiv())
+                .findFirst()
+                .ifPresent(client -> verwaltung.widerrufen(code, id, Optional.empty()));
     }
 
     private void geheimnisseFehlenIn(String text) {
@@ -495,6 +608,10 @@ public class ApiTokenSchritte {
         return switch (ablauf) {
             case "gestern" -> heute.minusDays(1);
             case "morgen" -> heute.plusDays(1);
+            case "in-einem-jahr" -> heute.plusYears(1);
+            case "zu-spaet" -> heute.plusYears(1).plusDays(1);
+            case "in-fuenf-jahren" -> heute.plusYears(5);
+            case "fuenf-jahre-und-ein-tag" -> heute.plusYears(5).plusDays(1);
             case "in-sechs-jahren" -> heute.plusYears(6);
             default -> throw new IllegalArgumentException("Unbekanntes Ablaufdatum im Testszenario");
         };

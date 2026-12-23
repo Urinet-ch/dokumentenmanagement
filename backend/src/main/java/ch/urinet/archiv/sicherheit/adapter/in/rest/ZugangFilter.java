@@ -7,7 +7,10 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
+import ch.urinet.archiv.sicherheit.application.LeseToken;
+import ch.urinet.archiv.sicherheit.application.LeseTokenSicht;
 import ch.urinet.archiv.sicherheit.application.NichtDokumentbezogen;
 import ch.urinet.archiv.sicherheit.application.Oeffentlich;
 import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
@@ -15,12 +18,14 @@ import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.application.WebseitenErfassungAktion;
 import ch.urinet.archiv.sicherheit.application.WebseitenZugang;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.wissen.application.Wissenspfade;
 import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ResourceInfo;
@@ -48,6 +53,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * zählt nur, ob die Methode mit {@link ErlaubtScope} genau seinen Scope erlaubt; Webseiten-Schlüssel verwenden
  * {@link WebseitenZugang}; sonst 403 {@code NICHT_ERLAUBT}.
  * <p>
+ * Lese-Token (Scope {@code lesen}, Spec 15, Req 1.2–1.5, 4.1–4.4): nur an Methoden mit {@link ErlaubtLesen} und nur mit
+ * {@code GET} (auch {@code HEAD} → 403); {@link ErlaubtScope} gilt für diesen Scope nie. Bei einer dokumentbezogenen
+ * Aktion mit Pfad-Parameter {@code id} prüft der Filter vor dem Laden die Inhaber-Sicht im Mandanten des Tokens
+ * ({@link LeseTokenSicht}); fremde, unbekannte, unsichtbare und verworfene Dokumente ergeben gleich 404.
+ * <p>
  * Wissensbasis (Spec 04, Req 22.6): Gehört die Pfadvorlage zur Wissensbasis ({@link Wissenspfade}) und ist Wissen für
  * den Mandanten nicht freigeschaltet ({@link Wissensfreischaltung}), antwortet der Filter nach der Anmeldung (401, auch
  * widerrufene Sitzung) und vor Rechtematrix, Dokumentprüfung (404) und Laden von Daten mit 403
@@ -62,15 +72,17 @@ public class ZugangFilter {
     private final Berechtigung berechtigung;
     private final TokenWiderruf tokenWiderruf;
     private final Wissensfreischaltung wissen;
+    private final LeseTokenSicht leseSicht;
     private static final Map<Method, Boolean> WISSENSPFAD = new ConcurrentHashMap<>();
 
     public ZugangFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung, Berechtigung berechtigung,
-                        TokenWiderruf tokenWiderruf, Wissensfreischaltung wissen) {
+                        TokenWiderruf tokenWiderruf, Wissensfreischaltung wissen, LeseTokenSicht leseSicht) {
         this.identitaet = identitaet;
         this.aufloesung = aufloesung;
         this.berechtigung = berechtigung;
         this.tokenWiderruf = tokenWiderruf;
         this.wissen = wissen;
+        this.leseSicht = leseSicht;
     }
 
     @ServerRequestFilter
@@ -113,6 +125,10 @@ public class ZugangFilter {
         if (scope != null) {
             if (benutzerId.isPresent()) {
                 wissenPruefen(ressource, mandant);
+            }
+            if (LeseToken.ist(scope)) {
+                lesenPruefen(methode, anfrage, benutzerId, aktion);
+                return;
             }
             scopePruefen(methode, scope, benutzerId, aktion);
             return;
@@ -176,10 +192,45 @@ public class ZugangFilter {
                 : scope == ch.urinet.archiv.sicherheit.domain.ApiTokenScope.WEBSEITE_ERFASSUNG;
     }
 
-    /** API-Token (Req 2.5): nur der Endpunkt, der seinen Scope erlaubt; keine Archiv-Rolle, keine Rechtematrix. */
+    /**
+     * Lese-Token (Spec 15): nur {@link ErlaubtLesen} mit {@code GET}; dokumentbezogen zuerst die Inhaber-Sicht ohne
+     * verworfene Dokumente (404), danach liest die Methode mit {@link LeseToken#sicht}.
+     */
+    private void lesenPruefen(Method methode, ContainerRequestContext anfrage, Optional<String> benutzerId,
+                              Optional<Aktion> aktion) {
+        if (benutzerId.isEmpty() || !methode.isAnnotationPresent(ErlaubtLesen.class)
+                || methode.isAnnotationPresent(ErlaubtScope.class) || !HttpMethod.GET.equals(anfrage.getMethod())) {
+            berechtigung.ohneZugang(benutzerId, Optional.empty(), aktion);
+            return;
+        }
+        if (aktion.isEmpty() || !aktion.get().dokumentbezogen()
+                || methode.isAnnotationPresent(NichtDokumentbezogen.class)) {
+            return;
+        }
+        String dokumentId = anfrage.getUriInfo().getPathParameters().getFirst(DOKUMENT_ID);
+        if (dokumentId == null) {
+            return;
+        }
+        UUID id;
+        try {
+            id = UUID.fromString(dokumentId);
+        } catch (IllegalArgumentException e) {
+            berechtigung.leseTokenNichtGefunden(benutzerId.get(), aktion.get(), Optional.empty());
+            return;
+        }
+        if (!leseSicht.sichtbar(LeseToken.sicht(benutzerId.get()), id)) {
+            berechtigung.leseTokenNichtGefunden(benutzerId.get(), aktion.get(), Optional.of(id));
+        }
+    }
+
+    /**
+     * API-Token (Req 2.5): nur der Endpunkt, der seinen Scope erlaubt; keine Archiv-Rolle, keine Rechtematrix. Der Scope
+     * {@code lesen} gilt hier nie (nur {@link ErlaubtLesen}).
+     */
     private void scopePruefen(Method methode, Object scope, Optional<String> benutzerId, Optional<Aktion> aktion) {
         ErlaubtScope erlaubt = methode.getAnnotation(ErlaubtScope.class);
-        if (benutzerId.isEmpty() || erlaubt == null || erlaubt.value() != scope) {
+        if (benutzerId.isEmpty() || erlaubt == null || erlaubt.value() != scope
+                || erlaubt.value() == ApiTokenScope.LESEN) {
             berechtigung.ohneZugang(benutzerId, Optional.empty(), aktion);
         }
     }

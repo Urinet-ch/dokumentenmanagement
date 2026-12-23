@@ -19,6 +19,7 @@ describe('API-Token-Übersicht', () => {
   let element: HTMLElement;
   const service = {
     apiV1ApiTokensGet: vi.fn(),
+    apiV1ApiTokensPost: vi.fn(),
     apiV1ApiTokensTokenIdDelete: vi.fn(),
     apiV1ApiTokensTokenIdGueltigBisPut: vi.fn(),
     apiV1ApiTokensTokenIdGueltigBisDelete: vi.fn(),
@@ -29,6 +30,7 @@ describe('API-Token-Übersicht', () => {
     antwort: Observable<ApiToken[]> = of(tokens),
   ) {
     service.apiV1ApiTokensGet.mockReset().mockReturnValue(antwort);
+    service.apiV1ApiTokensPost.mockReset().mockReturnValue(of({ token: 'synthetisches-geheimnis' }));
     service.apiV1ApiTokensTokenIdDelete.mockReset().mockReturnValue(of(undefined));
     service.apiV1ApiTokensTokenIdGueltigBisPut.mockReset().mockReturnValue(of(undefined));
     service.apiV1ApiTokensTokenIdGueltigBisDelete.mockReset().mockReturnValue(of(undefined));
@@ -79,6 +81,91 @@ describe('API-Token-Übersicht', () => {
     await starten([]);
     expect(element.textContent).toContain(TEXTE.apiTokens.keine);
     expect(element.querySelector('[data-test=token]')).toBeNull();
+  });
+
+  it('stellt erst mit bestätigtem Umfang ein Token aus und zeigt das Geheimnis einmal', async () => {
+    await starten([]);
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    const datum = element.querySelector<HTMLInputElement>('#neuer-ablauf')!;
+    name.value = 'Synthetisch';
+    name.dispatchEvent(new Event('input'));
+    datum.value = datum.min;
+    datum.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const ausstellen = knopf(element, TEXTE.apiTokens.leseTokenAusstellen);
+    expect(ausstellen.disabled).toBe(true);
+    const bestaetigung = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    bestaetigung.click();
+    fixture.detectChanges();
+    ausstellen.click();
+    fixture.detectChanges();
+    expect(service.apiV1ApiTokensPost).toHaveBeenCalledExactlyOnceWith({
+      name: 'Synthetisch', scope: 'lesen', gueltigBis: datum.min, umfangBestaetigt: true,
+    });
+    expect(element.querySelector('[data-test=geheimnis]')?.textContent).toContain('synthetisches-geheimnis');
+    knopf(element, TEXTE.apiTokens.geheimnisSchliessen).click();
+    fixture.detectChanges();
+    expect(element.textContent).not.toContain('synthetisches-geheimnis');
+  });
+
+  it('stellt ein Generator-Token nach Bestätigung des Umfangs ohne Ablaufdatum aus', async () => {
+    await starten([]);
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    const generator = element.querySelector<HTMLInputElement>('input[type=radio][value=generator]')!;
+    generator.click();
+    fixture.detectChanges();
+    expect(element.querySelector('[data-test=umfang]')?.textContent).toContain('Dokumente einliefern');
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    name.value = 'Rechnungen';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const ausstellen = knopf(element, TEXTE.apiTokens.generatorTokenAusstellen);
+    expect(ausstellen.disabled).toBe(true);
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    expect(ausstellen.disabled).toBe(false);
+    ausstellen.click();
+    fixture.detectChanges();
+    expect(service.apiV1ApiTokensPost).toHaveBeenCalledExactlyOnceWith({
+      name: 'Rechnungen', scope: 'generator', gueltigBis: null, umfangBestaetigt: true,
+    });
+    expect(element.querySelector('[data-test=geheimnis]')?.textContent).toContain('synthetisches-geheimnis');
+  });
+
+  it('erlaubt beim Generator-Token höchstens fünf Jahre und setzt beim Wechsel die Bestätigung zurück', async () => {
+    await starten([]);
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    element.querySelector<HTMLInputElement>('input[type=radio][value=generator]')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
+    const datum = element.querySelector<HTMLInputElement>('#neuer-ablauf')!;
+    expect(datum.max > datum.min).toBe(true);
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    name.value = 'Rechnungen';
+    name.dispatchEvent(new Event('input'));
+    datum.value = `${Number(datum.max.slice(0, 4)) + 1}${datum.max.slice(4)}`;
+    datum.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    expect(knopf(element, TEXTE.apiTokens.generatorTokenAusstellen).disabled).toBe(true);
+    datum.value = datum.max;
+    datum.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(knopf(element, TEXTE.apiTokens.generatorTokenAusstellen).disabled).toBe(false);
+  });
+
+  it('zeigt Halter und bietet für Lese-Tokens kein Entfernen des Ablaufs an', async () => {
+    await starten([{ ...TOKEN, scope: 'lesen', halter: 'kennung-synthetisch',
+      gueltigBis: new Date(Date.now() + 86400000).toISOString() }]);
+    expect(zeile().textContent).toContain('kennung-synthetisch');
+    await aktion(TEXTE.apiTokens.ablaufAendern);
+    expect(zeile().textContent).not.toContain(TEXTE.apiTokens.ablaufEntfernen);
   });
 
   it('markiert abgelaufene Tokens', async () => {

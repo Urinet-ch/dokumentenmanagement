@@ -9,11 +9,12 @@ import java.util.Optional;
  * ({@link #rolle()}), damit {@code @RolesAllowed} den Scope-Endpunkt zulässt. Den Scope prüft der Filter zusätzlich.
  */
 public enum ApiTokenScope {
-    GENERATOR, IMPORT, WEBSEITE_LESEN, WEBSEITE_ERFASSUNG;
+    GENERATOR, IMPORT, LESEN, WEBSEITE_LESEN, WEBSEITE_ERFASSUNG;
 
     /** Rolle der Token-Identität für {@code @RolesAllowed}; keine Realm-Rolle in Keycloak. */
     public static final String ROLLE_GENERATOR = "api-token:generator";
     public static final String ROLLE_IMPORT = "api-token:import";
+    public static final String ROLLE_LESEN = "api-token:lesen";
     public static final String ROLLE_WEBSEITE_LESEN = "api-token:webseite-lesen";
     public static final String ROLLE_WEBSEITE_ERFASSUNG = "api-token:webseite-erfassung";
 
@@ -22,6 +23,7 @@ public enum ApiTokenScope {
         return switch (this) {
             case GENERATOR -> "generator";
             case IMPORT -> "import";
+            case LESEN -> "lesen";
             case WEBSEITE_LESEN -> "webseite-lesen";
             case WEBSEITE_ERFASSUNG -> "webseite-erfassung";
         };

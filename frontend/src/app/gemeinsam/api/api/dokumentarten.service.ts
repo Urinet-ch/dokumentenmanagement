@@ -186,6 +186,7 @@ export class DokumentartenService extends BaseService {
 
     /**
      * Dokumentarten des Mandanten auflisten (aktive und inaktive)
+     * Auch für ein Lese-Token des Mandanten (Spec 15, Req 3.4).
      * @endpoint get /api/v1/dokumentarten
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.

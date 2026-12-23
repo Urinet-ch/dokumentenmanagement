@@ -27,7 +27,7 @@ import java.util.Optional;
 public class JdbcApiClientRegister implements ApiClientRegister {
 
     private static final String SPALTEN = "id, mandant, name, scope, aktiv, erstellt, zuletzt, webseite, "
-            + "hoechste_stufe, gueltig_bis, absender_pruefen";
+            + "hoechste_stufe, gueltig_bis, absender_pruefen, halter";
 
     // lazy: ohne Datasource (z. B. Bereitschaftsprüfung) ist die Bean inaktiv
     private final Instance<AgroalDataSource> datenquelle;
@@ -54,8 +54,8 @@ public class JdbcApiClientRegister implements ApiClientRegister {
     public void anlegen(ApiClient client, String hash) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement einfuegen =
                 verbindung.prepareStatement("insert into public.api_client (id, mandant, name, scope, geheimnis_hash, "
-                        + "aktiv, erstellt, webseite, hoechste_stufe, gueltig_bis, absender_pruefen) "
-                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                        + "aktiv, erstellt, webseite, hoechste_stufe, gueltig_bis, absender_pruefen, halter) "
+                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
             einfuegen.setString(1, client.id());
             einfuegen.setString(2, client.mandant());
             einfuegen.setString(3, client.name());
@@ -67,6 +67,7 @@ public class JdbcApiClientRegister implements ApiClientRegister {
             einfuegen.setString(9, client.hoechsteStufe().orElse(null));
             einfuegen.setObject(10, client.gueltigBis().map(JdbcApiClientRegister::utc).orElse(null));
             einfuegen.setBoolean(11, client.absenderPruefen());
+            einfuegen.setString(12, client.halter().orElse(null));
             einfuegen.executeUpdate();
         } catch (SQLException e) {
             // ohne Ursache: die Meldung von PostgreSQL kann die ganze Zeile samt Hash enthalten
@@ -136,12 +137,14 @@ public class JdbcApiClientRegister implements ApiClientRegister {
     public boolean apiTokenGueltigkeitSetzen(String mandant, String id, Optional<Instant> zeit, Instant jetzt) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement aendern =
                 verbindung.prepareStatement("update public.api_client set gueltig_bis = ? "
-                        + "where id = ? and mandant = ? and scope in ('generator', 'import') and aktiv "
+                        + "where id = ? and mandant = ? and scope in ('generator', 'import', 'lesen') and aktiv "
+                        + "and (scope <> 'lesen' or cast(? as timestamptz) is not null) "
                         + "and (gueltig_bis is null or gueltig_bis > ?)")) {
             aendern.setObject(1, zeit.map(JdbcApiClientRegister::utc).orElse(null));
             aendern.setString(2, id);
             aendern.setString(3, mandant);
-            aendern.setObject(4, utc(jetzt));
+            aendern.setObject(4, zeit.map(JdbcApiClientRegister::utc).orElse(null));
+            aendern.setObject(5, utc(jetzt));
             return aendern.executeUpdate() == 1;
         } catch (SQLException e) {
             throw new IllegalStateException("Ablauf des API-Tokens nicht nachgeführt", e);
@@ -152,7 +155,7 @@ public class JdbcApiClientRegister implements ApiClientRegister {
     public boolean apiTokenAbgelaufen(String mandant, String id, Instant jetzt) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("select exists (select 1 from public.api_client "
-                        + "where id = ? and mandant = ? and scope in ('generator', 'import') and aktiv "
+                        + "where id = ? and mandant = ? and scope in ('generator', 'import', 'lesen') and aktiv "
                         + "and gueltig_bis <= ?)")) {
             abfrage.setString(1, id);
             abfrage.setString(2, mandant);
@@ -187,7 +190,7 @@ public class JdbcApiClientRegister implements ApiClientRegister {
                 Optional.ofNullable(zuletzt).map(OffsetDateTime::toInstant),
                 Optional.ofNullable(zeile.getString("webseite")), Optional.ofNullable(zeile.getString("hoechste_stufe")),
                 Optional.ofNullable(gueltigBis).map(OffsetDateTime::toInstant),
-                zeile.getBoolean("absender_pruefen"));
+                zeile.getBoolean("absender_pruefen"), Optional.ofNullable(zeile.getString("halter")));
     }
 
     private static OffsetDateTime utc(Instant zeit) {

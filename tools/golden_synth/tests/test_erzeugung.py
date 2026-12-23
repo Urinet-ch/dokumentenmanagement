@@ -18,8 +18,8 @@ SEED = generator.STANDARD_SEED
 SCHEMA = json.loads((Path(__file__).parents[1] / "erwartet.schema.json").read_text(encoding="utf-8"))
 FREMD = "01_fremd_von_hand.pdf"
 STANDARD_FINGERPRINTEN = {
-    ("Darwin", "arm64"): "932beca33ae6e039617c80ed36e0d0d7d6cfcc5067884f47cb0c1e71d6d0bb95",
-    ("Linux", "x86_64"): "a9560ae02dcddf30f7a21fc6849fc7de4175488099ed3c96b92dec574be74aa1",
+    ("Darwin", "arm64"): "4f46d4c2db7f7d84aebfed9fe96ee0d2466834689bb1bd899f44c40d5fa6205a",
+    ("Linux", "x86_64"): "33533129f5fbf413689e2900e35e6c3ee1c797299c0f0853d39b0c8abda14645",
 }
 
 

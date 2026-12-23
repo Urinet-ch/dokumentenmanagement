@@ -20,6 +20,7 @@ export interface ApiToken {
     hoechsteStufe?: string | null;
     gueltigBis?: string | null;
     absenderPruefen?: boolean;
+    halter?: string | null;
 }
 export namespace ApiToken {
     export const ScopeEnum = {
@@ -27,6 +28,7 @@ export namespace ApiToken {
         Import: 'import',
         WebseiteLesen: 'webseite-lesen',
         WebseiteErfassung: 'webseite-erfassung',
+        Lesen: 'lesen',
     } as const;
     export type ScopeEnum = typeof ScopeEnum[keyof typeof ScopeEnum];
 }
