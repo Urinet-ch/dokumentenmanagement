@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Vorbereitete Lese-Token-Probe für Spec 15, Aufgabe 51.3."""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import http.client
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+
+if __package__:
+    from . import archiv_lesen
+else:
+    import archiv_lesen
+
+MAX_SPITZE = 1000
+UEBER_SPITZE = 3
+
+
+def _basisadresse(konfiguration: dict) -> str:
+    adresse = archiv_lesen.adresse_pruefen(konfiguration.get("url"))
+    if urllib.parse.urlsplit(adresse).path:
+        raise archiv_lesen.LeseFehler("Die Basisadresse darf keinen Pfad enthalten.")
+    return adresse
+
+
+def _ursprung(adresse: str) -> tuple[str, str, int]:
+    teile = urllib.parse.urlsplit(adresse)
+    return teile.scheme, teile.hostname, teile.port or (443 if teile.scheme == "https" else 80)
+
+
+def _status(adresse: str, pfad: str, token, methode: str = "GET", merkmal: bool = False) -> int | None:
+    kopf = {"Authorization": "Bearer " + token.wert(), "Accept": "application/json",
+            "User-Agent": "lese-token-probe/1"}
+    if merkmal:
+        kopf["X-Archiv-Zugangsweg"] = "tailnet"
+    anfrage = urllib.request.Request(adresse + pfad, method=methode, headers=kopf)
+    try:
+        with archiv_lesen._oeffner().open(anfrage, timeout=archiv_lesen.ZEITLIMIT) as antwort:
+            return antwort.status
+    except urllib.error.HTTPError as fehler:
+        try:
+            return fehler.code
+        finally:
+            fehler.close()
+    except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError):
+        return None
+
+
+def _melden(name: str, status: int | None, erwartet: tuple[int, ...]) -> bool:
+    ok = status in erwartet
+    ist = f"HTTP {status}" if status is not None else "nicht erreichbar"
+    soll = " oder ".join(str(wert) for wert in erwartet)
+    print(f"{'OK' if ok else 'FEHLER'}: {name} ({ist}; erwartet {soll})")
+    return ok
+
+
+def _spitze(wert: str) -> int:
+    try:
+        zahl = int(wert)
+    except ValueError:
+        raise argparse.ArgumentTypeError("Die Spitze muss eine ganze Zahl sein.") from None
+    if not 1 <= zahl <= MAX_SPITZE:
+        raise argparse.ArgumentTypeError(f"Die Spitze muss zwischen 1 und {MAX_SPITZE} liegen.")
+    return zahl
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Vorbereitete Lese-Token-Probe mit synthetischen Daten.")
+    p.add_argument("--konfiguration", type=Path, default=archiv_lesen.STANDARD_KONFIGURATION,
+                   help="Konfiguration für den Tailnet-Weg")
+    p.add_argument("--oeffentlich-konfiguration", type=Path, required=True,
+                   help="Konfiguration für den öffentlichen Weg")
+    p.add_argument("--dokument-id", required=True, help="UUID eines vorhandenen synthetischen Dokuments")
+    p.add_argument("--spitze", type=_spitze, help="Anfragespitze; aktiviert die begrenzte 429-Probe")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    try:
+        try:
+            dokument_id = str(uuid.UUID(args.dokument_id))
+        except ValueError:
+            raise archiv_lesen.LeseFehler("Die Dokument-ID muss eine UUID sein.") from None
+        intern = archiv_lesen.konfiguration_lesen(args.konfiguration)
+        extern = archiv_lesen.konfiguration_lesen(args.oeffentlich_konfiguration)
+        tailnet = _basisadresse(intern)
+        oeffentlich = _basisadresse(extern)
+        if _ursprung(tailnet) == _ursprung(oeffentlich):
+            raise archiv_lesen.LeseFehler("Die Zugangswege müssen unterschiedliche Ursprünge verwenden.")
+        token_datei = Path(intern["token_datei"]).expanduser() if intern.get("token_datei") else None
+        token = archiv_lesen.token_lesen(intern.get("dienst") or archiv_lesen.STANDARD_DIENST,
+                                        intern.get("konto"), token_datei)
+    except archiv_lesen.LeseFehler:
+        print("FEHLER: Konfiguration, Dokument-ID oder Token prüfen.", file=sys.stderr)
+        return 1
+
+    proben = (
+        ("Dokumentarten", tailnet, "/api/v1/dokumentarten", "GET", False, (200,)),
+        ("Suche", tailnet, "/api/v1/dokumente", "GET", False, (200,)),
+        ("Metadaten", tailnet, f"/api/v1/dokumente/{dokument_id}", "GET", False, (200,)),
+        ("Öffentlicher Weg", oeffentlich, "/api/v1/dokumentarten", "GET", True, (401,)),
+        ("Chat", tailnet, "/api/v1/chat/gespraeche", "GET", False, (403,)),
+        ("Wissen", tailnet, "/api/v1/wissensseiten", "GET", False, (403,)),
+        ("POST", tailnet, "/api/v1/dokumentarten", "POST", False, (403, 405)),
+        ("PUT", tailnet, "/api/v1/dokumentarten", "PUT", False, (403, 405)),
+        ("DELETE", tailnet, "/api/v1/dokumentarten", "DELETE", False, (403, 405)),
+        ("Pfad ausserhalb der API", tailnet, "/lese-token-probe", "GET", False, (404,)),
+    )
+    ergebnisse = []
+    try:
+        for name, adresse, pfad, methode, merkmal, erwartet in proben:
+            ergebnisse.append(_melden(name, _status(adresse, pfad, token, methode, merkmal), erwartet))
+        if args.spitze is not None:
+            if not all(ergebnisse):
+                print("FEHLER: Grenzprobe wegen vorheriger Fehler nicht ausgeführt.")
+                ergebnisse.append(False)
+            else:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+                    status = list(pool.map(
+                        lambda _: _status(tailnet, "/api/v1/dokumentarten", token),
+                        range(args.spitze + UEBER_SPITZE)))
+                unerwartet = any(s not in (200, 429) for s in status)
+                ok = 429 in status and not unerwartet
+                hinweis = ("unerwartete Antwort" if unerwartet else
+                           "HTTP 429 erhalten" if 429 in status else "kein HTTP 429")
+                print(f"{'OK' if ok else 'FEHLER'}: Anfragegrenze "
+                      f"({hinweis})")
+                ergebnisse.append(ok)
+        else:
+            print("NICHT AUSGEFÜHRT: Anfragegrenze (optional).")
+    except KeyboardInterrupt:
+        print("FEHLER: Probe abgebrochen.", file=sys.stderr)
+        return 130
+    return 0 if all(ergebnisse) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

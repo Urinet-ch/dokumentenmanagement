@@ -6,6 +6,8 @@
 | `test_archiv_client.py` | Tests zum Client: `python3 -m unittest tools/test_archiv_client.py` |
 | `archiv_lesen.py` | Abfrage-Skript für den Lesezugriff per Lese-Token vom Mac: suchen, zeigen, holen (Spec 15, Req 9); Anleitung unten, «Lesezugriff vom Mac» |
 | `tests/test_archiv_lesen.py` | Tests zum Abfrage-Skript mit lokalem Testserver und Schlüsselbund-Attrappe: `python3 -m unittest tools/tests/test_archiv_lesen.py` |
+| `lese_token_probe.py` | Vorbereitete Lese-Token-Probe für Spec 15, Aufgabe 51.3; Anleitung unten |
+| `tests/test_lese_token_probe.py` | Tests der Probe mit lokalen HTTP-Attrappen: `python3 -m unittest tools/tests/test_lese_token_probe.py` |
 | `test_pruefe_speicherbudget.py` | Tests für das Deploy-Speicherbudget: `python3 -m unittest tools/test_pruefe_speicherbudget.py` |
 | `wechsel/vorflug.sh` | Vorflug-Prüfung vor dem Deploy: Secrets/Variablen des Deploy-Workflows vorhanden und gültig, lesend, ohne Werte ([Anleitung](../docs/betrieb/vorflug.md)); Tests: `tools/tests/vorflug-test.sh` |
 | `restore-alarm-test/` | Isolierter Test der Monitoring-Regel für den 35-Tage-Alarm mit synthetischen Zeitreihen |
@@ -242,3 +244,25 @@ python3 tools/archiv_lesen.py holen <id> --variante original --ziel ~/Downloads/
 `suchen` kennzeichnet Dokumente im Eingangskorb mit `[ungeprüft]` (KI-Vorschläge noch nicht bestätigt). `holen`
 schreibt die Datei als Stream in eine Datei oder einen Ordner ausserhalb des Repositorys und überschreibt nur mit
 `--ueberschreiben`. Bei HTTP 429 meldet das Skript die Wartezeit aus `Retry-After` und endet mit Code 75.
+
+## Vorbereitete Lese-Token-Probe
+
+`lese_token_probe.py` verwendet dieselben Konfigurationsschlüssel, URL-Regeln und dieselbe Token-Ablage wie
+`archiv_lesen.py`. Die erste Konfigurationsdatei enthält den Tailnet-Weg und das Konto, die zweite den
+öffentlichen Weg unter `url`. Beide Dateien liegen ausserhalb des Repositorys; das Token gehört in keine davon.
+Die Basisadressen dürfen keinen Pfad enthalten und müssen verschiedene Ursprünge bezeichnen.
+Die Dokument-ID bezeichnet ein vorhandenes synthetisches Dokument.
+
+```sh
+python3 tools/lese_token_probe.py --konfiguration <tailnet-konfiguration.json> \
+  --oeffentlich-konfiguration <oeffentlich-konfiguration.json> --dokument-id <synthetische-uuid>
+```
+
+Die Probe meldet je Fall `OK` oder `FEHLER` und endet bei einem Fehler mit Code 1. Sie liest keine
+Antwortinhalte aus und folgt keinen Weiterleitungen. Die Methoden POST, PUT und DELETE werden ohne Inhalt nur
+auf dem lesenden Dokumentarten-Endpunkt geprüft. Die optionale Anfragegrenze ist standardmässig ausgeschaltet;
+`--spitze <zahl>` aktiviert sie mit der konfigurierten Anfragespitze (1 bis 1000), höchstens drei zusätzlichen
+Anfragen und höchstens acht gleichzeitigen Anfragen. Sie läuft nur, wenn die anderen Proben erfolgreich sind.
+Eine 429-Antwort zeigt eine Begrenzung an; die Probe unterscheidet deren Herkunft nicht. Andere laufende Zugriffe
+und die Wiederauffüllung können das Ergebnis beeinflussen. Die Probe ersetzt weder die weiteren Nachweise zu 51.3
+noch die Abnahme durch Fabian.
