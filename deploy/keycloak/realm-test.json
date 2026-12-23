@@ -22,7 +22,7 @@
     "starttls": "false"
   },
   "eventsEnabled": true,
-  "eventsExpiration": 7776000,
+  "eventsExpiration": 34560000,
   "attributes": {
     "adminEventsExpiration": "34560000"
   },

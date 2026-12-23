@@ -394,7 +394,7 @@ class RealmExportKeycloakTest {
         assertThat(realm.get("eventsEnabled")).isEqualTo(true);
         assertThat(realm.get("adminEventsEnabled")).isEqualTo(true);
         assertThat(realm.get("adminEventsDetailsEnabled")).isEqualTo(false);
-        assertThat(realm.get("eventsExpiration")).isEqualTo(7776000);
+        assertThat(realm.get("eventsExpiration")).isEqualTo(34560000);
         assertThat(((Map<String, Object>) realm.get("attributes")).get("adminEventsExpiration")).isEqualTo("34560000");
         assertThat(realm.get("accessTokenLifespan")).isEqualTo(300);
         assertThat(realm.get("revokeRefreshToken")).isEqualTo(true);

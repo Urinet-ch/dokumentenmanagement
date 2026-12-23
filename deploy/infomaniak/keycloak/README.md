@@ -375,8 +375,8 @@ Die Zeilen sind sinngemäss wiedergegeben (Zeit, Typ, Benutzerkennung, Client); 
 
 Der Realm-Export aktiviert `LOGIN`, `LOGIN_ERROR`, `LOGOUT`, `CODE_TO_TOKEN`, `REFRESH_TOKEN_ERROR`,
 `UPDATE_CREDENTIAL`, `REMOVE_CREDENTIAL`, `UPDATE_TOTP` und `REMOVE_TOTP`; bestehende IdP-Ereignistypen bleiben
-erhalten. Benutzerereignisse werden 90 Tage aufbewahrt: Das deckt einen quartalsweisen Prüfzyklus ab und begrenzt
-zugleich die Aufbewahrung von Ereignisdaten. Admin-Ereignisse sind aktiviert, ihre Repräsentation ist ausgeschaltet.
+erhalten. Benutzer- und Admin-Ereignisse werden gemäss Spec 06 Req 9 400 Tage aufbewahrt;
+eine längere bestehende Aufbewahrung der Benutzerereignisse bleibt erhalten. Die Repräsentation der Admin-Ereignisse ist ausgeschaltet.
 Zusätzliche Ereignis-Listener werden nicht aktiviert.
 
 Der Import wirkt nur bei einer neuen Realm-Anlage. Für einen bestehenden Realm gleicht

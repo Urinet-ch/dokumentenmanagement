@@ -25,11 +25,14 @@ case "$1/$2" in
       fi
       shift
     done
-    jq -e '
+    erwartete_aufbewahrung=$(jq '
+      (.eventsExpiration // 0) | if . == 0 or . >= 34560000 then . else 34560000 end
+    ' "$KC_REALM_DATEI")
+    jq -e --argjson aufbewahrung "$erwartete_aufbewahrung" '
       (keys | sort) == ["adminEventsDetailsEnabled", "adminEventsEnabled", "enabledEventTypes",
                         "eventsEnabled", "eventsExpiration"]
       and .eventsEnabled == true
-      and .eventsExpiration == 7776000
+      and .eventsExpiration == $aufbewahrung
       and .adminEventsEnabled == true
       and .adminEventsDetailsEnabled == false
     ' "$payload" >/dev/null
@@ -54,14 +57,19 @@ realm_vorbereiten() {
     {
       realm: "urinet-archiv",
       eventsEnabled: ($zustand != "aus"),
-      eventsExpiration: (if $zustand == "aktuell" then 7776000 else 34560000 end),
+      eventsExpiration: (if $zustand == "kurz" or $zustand == "aktuell-kurz" then 7776000
+                         elif $zustand == "lang" or $zustand == "aktuell-lang" then 40000000
+                         elif $zustand == "unbegrenzt" or $zustand == "fehlt"
+                              or $zustand == "aktuell-unbegrenzt" or $zustand == "aktuell-fehlt" then 0
+                         elif $zustand == "ungueltig" then false
+                         else 34560000 end),
       enabledEventTypes: (if $zustand == "leer" then []
-                          elif $zustand == "aktuell" then $typen
+                          elif ($zustand | startswith("aktuell")) then $typen
                           else ["LOGIN_ERROR", "CUSTOM_EVENT", "LOGIN_ERROR"] end),
       adminEventsEnabled: true,
       adminEventsDetailsEnabled: ($zustand == "details"),
       eventsListeners: ["synthetischer-listener"]
-    }
+    } | if $zustand == "fehlt" or $zustand == "aktuell-fehlt" then del(.eventsExpiration) else . end
   ' > "$temp/realm.json"
   : > "$temp/aufrufe.log"
 }
@@ -84,9 +92,16 @@ erwarte() {
   }
 }
 
+keine_aufrufe() {
+  if grep -q "^$1 " "$temp/aufrufe.log"; then
+    echo "Unerwarteter $1-Aufruf." >&2
+    exit 1
+  fi
+}
+
 lauf abweichend --pruefen
 erwarte 10
-! grep -q '^update ' "$temp/aufrufe.log"
+keine_aufrufe update
 grep -q 'Abweichung:' "$temp/ausgabe"
 
 lauf abweichend
@@ -96,7 +111,7 @@ jq -e --argjson typen "$erforderliche_typen" '
   . as $ist
   | $ist.realm == "urinet-archiv"
     and $ist.eventsEnabled == true
-    and $ist.eventsExpiration == 7776000
+    and $ist.eventsExpiration == 34560000
     and $ist.adminEventsEnabled == true
     and $ist.adminEventsDetailsEnabled == false
     and $ist.eventsListeners == ["synthetischer-listener"]
@@ -108,19 +123,57 @@ jq -e --argjson typen "$erforderliche_typen" '
 
 lauf aktuell --pruefen
 erwarte 0
-! grep -q '^update ' "$temp/aufrufe.log"
+keine_aufrufe update
 
 lauf aktuell
 erwarte 0
-! grep -q '^update ' "$temp/aufrufe.log"
+keine_aufrufe update
+
+lauf aktuell-kurz --pruefen
+erwarte 10
+keine_aufrufe update
+
+lauf aktuell-kurz
+erwarte 0
+jq -e '.eventsExpiration == 34560000' "$temp/realm.json" >/dev/null
+[[ $(grep -c '^update ' "$temp/aufrufe.log") == 1 ]]
+
+for zustand in aktuell-lang aktuell-unbegrenzt aktuell-fehlt; do
+  lauf "$zustand" --pruefen
+  erwarte 0
+  keine_aufrufe update
+  lauf "$zustand"
+  erwarte 0
+  keine_aufrufe update
+done
+
+lauf lang
+erwarte 0
+jq -e '.eventsExpiration == 40000000' "$temp/realm.json" >/dev/null
+[[ $(grep -c '^update ' "$temp/aufrufe.log") == 1 ]]
+
+lauf unbegrenzt
+erwarte 0
+jq -e '.eventsExpiration == 0' "$temp/realm.json" >/dev/null
+[[ $(grep -c '^update ' "$temp/aufrufe.log") == 1 ]]
+
+lauf fehlt
+erwarte 0
+jq -e '.eventsExpiration == 0' "$temp/realm.json" >/dev/null
+[[ $(grep -c '^update ' "$temp/aufrufe.log") == 1 ]]
+
+lauf ungueltig
+erwarte 1
+grep -q '^Abbruch: Keycloak liefert keine gültige Aufbewahrungsdauer' "$temp/ausgabe"
+keine_aufrufe update
 
 lauf details --pruefen
 erwarte 10
-! grep -q '^update ' "$temp/aufrufe.log"
+keine_aufrufe update
 
 lauf aus --pruefen
 erwarte 10
-! grep -q '^update ' "$temp/aufrufe.log"
+keine_aufrufe update
 
 lauf aus
 erwarte 0
@@ -130,11 +183,11 @@ jq -e '.eventsEnabled == true and .adminEventsDetailsEnabled == false' "$temp/re
 lauf leer
 erwarte 1
 grep -q '^Abbruch: Die Liste enabledEventTypes ist leer' "$temp/ausgabe"
-! grep -q '^update ' "$temp/aufrufe.log"
+keine_aufrufe update
 
 lauf aktuell --unbekannt
 erwarte 2
-! grep -q '^get ' "$temp/aufrufe.log"
+keine_aufrufe get
 
 KC_REALM='../master' KC_KCADM_AUFRUFPROTOKOLL="$temp/aufrufe.log" \
 KC_REALM_DATEI="$temp/realm.json" KCADM="$temp/bin/kcadm-stub" \

@@ -52,7 +52,7 @@ erforderliche_typen='[
   "UPDATE_TOTP",
   "REMOVE_TOTP"
 ]'
-aufbewahrung=7776000
+aufbewahrung=34560000
 
 realm_lesen() {
   kc get "realms/$realm" \
@@ -65,13 +65,18 @@ soll_erzeugen() {
     abbruch "Keycloak liefert keine gültige Liste enabledEventTypes."
   jq -e '.enabledEventTypes | length > 0' "$arbeit/realm.json" >/dev/null ||
     abbruch "Die Liste enabledEventTypes ist leer; Bedeutung manuell prüfen, bevor sie geändert wird."
+  jq -e '(if .eventsExpiration == null then 0 else .eventsExpiration end)
+         | type == "number" and . >= 0 and . == floor' "$arbeit/realm.json" >/dev/null ||
+    abbruch "Keycloak liefert keine gültige Aufbewahrungsdauer."
 
   jq -n --slurpfile realm "$arbeit/realm.json" --argjson typen "$erforderliche_typen" \
     --argjson expiration "$aufbewahrung" '
       ($realm[0].enabledEventTypes // []) as $vorhanden
+      # Keycloak behandelt 0 und ein fehlendes Feld als unbegrenzte Aufbewahrung.
+      | ($realm[0].eventsExpiration // 0) as $ist
       | {
           eventsEnabled: true,
-          eventsExpiration: $expiration,
+          eventsExpiration: (if $ist == 0 or $ist >= $expiration then $ist else $expiration end),
           enabledEventTypes: (
             reduce ($vorhanden + $typen)[] as $typ
               ([]; if index($typ) == null then . + [$typ] else . end)
@@ -87,7 +92,8 @@ stimmt() {
     . as $ist
     | ["eventsEnabled", "eventsExpiration", "enabledEventTypes",
        "adminEventsEnabled", "adminEventsDetailsEnabled"]
-    | all(.[]; . as $feld | $ist[$feld] == $soll[0][$feld])
+    | all(.[]; . as $feld
+        | (if $feld == "eventsExpiration" then ($ist[$feld] // 0) else $ist[$feld] end) == $soll[0][$feld])
   ' "$arbeit/realm.json" >/dev/null
 }
 
