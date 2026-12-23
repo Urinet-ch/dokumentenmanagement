@@ -336,6 +336,7 @@ public class LesezugriffSchritte {
         assertThat(antwort.header("Location")).isNull();
         assertThat(antwort.header("Cache-Control")).contains("private", "no-store");
         assertThat(antwort.header("Content-Disposition")).startsWith("attachment");
+        assertThat(antwort.header("X-Content-Type-Options")).isEqualTo("nosniff");
         assertThat(antwort.contentType()).doesNotStartWith("application/json");
         assertThat(antwort.asString()).isEqualTo(inhalt).doesNotContain("X-Amz-");
     }

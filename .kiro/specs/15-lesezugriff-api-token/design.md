@@ -108,8 +108,8 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
   `Accept: application/json`; `Cache-Control: private, no-store`, Übertragung in Blöcken. Token, Ablauf und
   Widerruf prüft die Anmeldung bei jeder Anfrage ohne Prüf-Cache, also vor jedem Stream. `ANZEIGEN` und
   `HERUNTERLADEN` schreibt der bestehende `ZugriffProtokollInterceptor` synchron mit `token:<id>` (Req 6.1).
-  Der Stream trägt den gespeicherten Medientyp des Originals; fehlt dieser, gilt der anzeigbare Typ aus der
-  Endung oder `application/octet-stream`. PDF/A trägt `application/pdf`.
+  Der Stream trägt den gespeicherten Medientyp, sofern er genau einem Typ der Upload-Liste entspricht;
+  sonst gilt `application/octet-stream`. PDF/A trägt `application/pdf`.
 - Eintrag `SUCHEN`, Filter nach Token und Grenzen je Token einschliesslich der Streams kamen mit 50.4 und 50.5
   (unten).
 
