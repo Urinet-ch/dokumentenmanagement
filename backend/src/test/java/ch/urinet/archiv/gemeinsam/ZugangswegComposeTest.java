@@ -12,8 +12,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,6 +29,7 @@ class ZugangswegComposeTest {
     private static final String HEADER = "traefik.http.middlewares.archiv-api-";
     private static final String ZUGANGSWEG = "headers.customrequestheaders.X-Archiv-Zugangsweg";
     private static final String TAILNET_ROUTER = "traefik.http.routers.archiv-api-tailnet";
+    private static final Pattern ROUTER = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\..+");
 
     @Test
     void oeffentlicherApiRouterEntferntDenZugangswegUndTailnetMiddlewareSetztIhn() throws IOException {
@@ -64,22 +70,45 @@ class ZugangswegComposeTest {
         assertThat(mitTailnet).containsExactly(TAILNET_ROUTER);
     }
 
+    /** Jeder Router zum Dienst api, auch ohne explizites {@code service} (Traefik nimmt dann den einzigen Service des
+     *  Containers), und jeder Router mit {@code service: archiv} in einem anderen Dienst entfernt das Merkmal. */
     @Test
     void jederOeffentlicheRouterZurAppEntferntDenZugangsweg() throws IOException {
-        Map<?, ?> labels = apiLabels();
-        var router = labels.keySet().stream().map(String::valueOf)
-                .filter(k -> k.startsWith("traefik.http.routers.") && k.endsWith(".service"))
-                .filter(k -> "archiv".equals(String.valueOf(labels.get(k))))
-                .map(k -> k.substring(0, k.length() - ".service".length()))
-                .filter(r -> !r.equals(TAILNET_ROUTER))
-                .toList();
+        Set<String> router = new TreeSet<>();
+        Map<?, ?> api = apiLabels();
+        api.keySet().stream().map(String::valueOf).map(ROUTER::matcher).filter(Matcher::matches)
+                .forEach(m -> router.add(m.group(1)));
+        alleLabels().forEach((k, v) -> {
+            Matcher m = ROUTER.matcher(k);
+            if (m.matches() && k.endsWith(".service") && "archiv".equals(v)) {
+                router.add(m.group(1));
+            }
+        });
+        router.remove("archiv-api-tailnet");
         assertThat(router).hasSizeGreaterThanOrEqualTo(4);
+        Map<String, String> alle = alleLabels();
         for (String r : router) {
-            assertThat(labels.get(r + ".entrypoints")).as(r).isEqualTo("websecure");
-            assertThat(String.valueOf(labels.get(r + ".middlewares")).split(","))
+            String praefix = "traefik.http.routers." + r;
+            assertThat(alle.get(praefix + ".entrypoints")).as(r).isEqualTo("websecure");
+            assertThat(String.valueOf(alle.get(praefix + ".middlewares")).replace(" ", "").split(","))
                     .as(r).contains("archiv-api-oeffentlich")
                     .doesNotContain("archiv-api-tailnet", "archiv-api-tailnet-quelle");
         }
+    }
+
+    /** Nur archiv-api-tailnet setzt das Merkmal; jede andere Middleware (Schreibweise egal) darf es nur leeren. */
+    @Test
+    void merkmalWirdAusserhalbDerTailnetMiddlewareNurGeleert() throws IOException {
+        Map<String, String> setzen = new TreeMap<>();
+        alleLabels().forEach((k, v) -> {
+            String klein = k.toLowerCase(Locale.ROOT);
+            if (klein.endsWith(".customrequestheaders.x-archiv-zugangsweg")) {
+                setzen.put(klein, v);
+            }
+        });
+        assertThat(setzen).containsEntry(HEADER + "tailnet." + ZUGANGSWEG.toLowerCase(Locale.ROOT), "tailnet");
+        setzen.remove(HEADER + "tailnet." + ZUGANGSWEG.toLowerCase(Locale.ROOT));
+        assertThat(setzen).isNotEmpty().allSatisfy((k, v) -> assertThat(v).as(k).isEmpty());
     }
 
     private static Map<String, String> alleLabels() throws IOException {

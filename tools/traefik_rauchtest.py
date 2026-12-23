@@ -222,12 +222,16 @@ def derive_file_configuration(compose, stub_urls):
             if len(teile) != 2:
                 raise RauchtestFehler(f"Ungültige Middleware-Option: {path}.")
             middleware_type, option = teile
+            if middleware_type == "headers" and option.lower().startswith("customrequestheaders."):
+                header = option.split(".", 1)[1]
+                config.setdefault("headers", {}).setdefault("customRequestHeaders", {})[header] = value
+                continue
             section, key = _option_name(middleware_type, option)
             wert = _typed_value(middleware_type, option, value)
             if middleware_type == "inflightreq" and option == "sourcecriterion.ipstrategy.depth":
                 wert = {"ipStrategy": {"depth": wert}}
             config.setdefault(section, {})[key] = wert
-        if "headers" in config:
+        if "stsSeconds" in config.get("headers", {}):
             # HTTP-only smoke test: production enables HSTS on HTTPS routers.
             config["headers"]["forceSTSHeader"] = True
         if "rateLimit" in config:

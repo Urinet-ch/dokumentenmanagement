@@ -40,8 +40,10 @@ prüft den API-Zugriff über beide Zugangswege mit synthetischen Testdaten.
 - Eigener Entrypoint, der ausschliesslich an die Tailnet-Schnittstelle gebunden ist. Eine reine
   Host-Regel auf dem öffentlichen Entrypoint genügt nicht. Umgesetzt als EntryPoint, der nur auf
   127.0.0.1 veröffentlicht ist und den nur `tailscale serve` ins Tailnet reicht.
-- Nur dieser Router verwendet `archiv-api-tailnet`; alle übrigen Router behalten
-  `archiv-api-oeffentlich`.
+- Nur dieser Router verwendet `archiv-api-tailnet`. Alle übrigen Router zum Dienst `api`, auch
+  solche ohne explizites `service`, und jeder Router mit `service: archiv` behalten
+  `archiv-api-oeffentlich`. Jede andere Middleware darf `X-Archiv-Zugangsweg` (Schreibweise egal)
+  nur leeren (`""`), nie setzen; `ZugangswegComposeTest` und die Compose-Policy der VPS prüfen das.
 - Abnahme zusätzlich mit Negativprobe: Anfrage über den öffentlichen Zugangsweg mit dem Host des
   Tailnet-Routers erreicht die API nicht (kein Router, 404). Anfrage über den öffentlichen
   API-Host mit Lese-Token, auch mit selbst gesetztem Merkmal, ergibt 401.
