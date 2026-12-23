@@ -101,7 +101,11 @@ public interface IdentitaetsDienst {
         }
     }
 
-    /** Alle eingerichteten Passkeys der Benutzer des Mandanten; ohne angebundenen Identitätsdienst leer. */
+    /**
+     * Alle eingerichteten Passkeys der Benutzer des Mandanten; ohne angebundenen Identitätsdienst leer. Ein vorhandener
+     * Wert enthält nur einen vollständig gelesenen Stand; bei einer unvollständigen Abfrage wird eine Ausnahme
+     * ausgelöst.
+     */
     default java.util.Optional<List<PasskeyKennung>> passkeyKennungen(String mandant) {
         return java.util.Optional.empty();
     }
