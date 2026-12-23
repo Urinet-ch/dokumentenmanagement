@@ -60,6 +60,12 @@ public class SchluesselEreignisProtokoll {
                     Optional.empty(), Optional.empty(), ProtokollDetails.token(client.id(),
                     halter, client.gueltigBis().orElseThrow()));
             protokoll.schreiben(mandant, eintrag);
+        } else if (client.scope().webseitenSchluessel()) {
+            String grund = "webseite.scope=" + client.scope().code()
+                    + ";webseite.stufe=" + client.hoechsteStufe().orElseThrow()
+                    + ";webseite.absenderPruefen=" + client.absenderPruefen()
+                    + ";webseite.gueltigBis=" + client.gueltigBis().map(Instant::toString).orElse("unbegrenzt");
+            schreiben(new MandantCode(client.mandant()), client.id(), aktion, benutzer, grund);
         } else {
             erfassen(new MandantCode(client.mandant()), client.id(), aktion, benutzer);
         }

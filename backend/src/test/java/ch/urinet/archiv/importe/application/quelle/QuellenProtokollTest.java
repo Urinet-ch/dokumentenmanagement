@@ -1,6 +1,7 @@
 package ch.urinet.archiv.importe.application.quelle;
 
 import ch.urinet.archiv.importe.domain.quelle.Quelle;
+import ch.urinet.archiv.importe.adapter.out.protokoll.ZugriffQuellenAenderungsProtokoll;
 import ch.urinet.archiv.importe.domain.quelle.QuellenStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
@@ -25,6 +26,19 @@ class QuellenProtokollTest {
     private Quelle stand = new Quelle(id, "probe", "Probe", QuellenTyp.ORDNER, "{}", QuellenStatus.OFFEN,
             Optional.empty(), false, Optional.empty(), 1, Optional.empty());
     private final List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+    @Test
+    void quelleMitVersionNullWirdProtokolliert() {
+        stand = null;
+        Quelle angelegt = verwaltung(new InMemoryZugriffProtokoll(eintraege::add))
+                .anlegen("probe", "Probe", "ORDNER", "{}", null);
+        assertThat(angelegt.version()).isZero();
+        assertThat(eintraege).singleElement().satisfies(e -> {
+            assertThat(e.details().konfiguration().version()).isZero();
+            assertThat(e.details().konfiguration().aenderungen()).anySatisfy(a ->
+                    assertThat(a.pfad()).isEqualTo("quellen." + angelegt.id() + ".typ"));
+        });
+    }
 
     @Test
     void aenderungUndGeheimnisWerdenOhneInhalteProtokolliert() {
@@ -78,7 +92,13 @@ class QuellenProtokollTest {
     private QuellenVerwaltung verwaltung(InMemoryZugriffProtokoll protokoll) {
         QuellenRegister register = (QuellenRegister) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{QuellenRegister.class}, (proxy, methode, args) -> switch (methode.getName()) {
-                    case "finde" -> Optional.of(stand);
+                    case "finde" -> Optional.ofNullable(stand);
+                    case "anlegen" -> {
+                        stand = new Quelle((UUID) args[0], (String) args[1], (String) args[2], (QuellenTyp) args[3],
+                                (String) args[4], QuellenStatus.OFFEN, Optional.empty(), false, Optional.empty(),
+                                0, Optional.empty());
+                        yield true;
+                    }
                     case "aendern" -> aendern((int) args[1], (QuellenStatus) args[2], (String) args[3],
                             (String) args[4]);
                     case "geheimnisSetzen" -> {
@@ -98,7 +118,8 @@ class QuellenProtokollTest {
             @Override
             public String schema() { return "m_probe"; }
         };
-        return new QuellenVerwaltung(register, verschluesselung, aufloesung, null, null, protokoll, identitaet);
+        return new QuellenVerwaltung(register, verschluesselung, aufloesung, null, null,
+                new ZugriffQuellenAenderungsProtokoll(protokoll, identitaet));
     }
 
     private Optional<Quelle> aendern(int version, QuellenStatus status, String bemerkung, String konfiguration) {

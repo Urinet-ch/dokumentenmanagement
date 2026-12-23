@@ -96,6 +96,11 @@ class WebseitenSchluesselVerwaltungTest {
             assertThat(e.benutzer()).contains(Benutzerangaben.SYSTEM_KOMMANDO);
             assertThat(e.rolle()).isEmpty();
         });
+        assertThat(protokolliert.getFirst().details().grund())
+                .contains("webseite.scope=webseite-lesen", "webseite.stufe=oeffentlich",
+                        "webseite.absenderPruefen=true", "webseite.gueltigBis=unbegrenzt");
+        assertThat(protokolliert.getLast().details().grund())
+                .contains("webseite.gueltigBis=" + abgelaufen.gueltigBis().orElseThrow());
         assertThat(protokolliert.toString()).doesNotContain(alt.token().geheimnis(), neu.token().geheimnis());
     }
 

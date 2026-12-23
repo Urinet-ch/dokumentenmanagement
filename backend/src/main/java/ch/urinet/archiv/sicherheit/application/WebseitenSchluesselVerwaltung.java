@@ -98,7 +98,8 @@ public class WebseitenSchluesselVerwaltung {
         Erstellt erstellt = anlegen(alt.mandant(), alt.webseite().orElseThrow(), alt.scope(),
                 alt.hoechsteStufe().orElseThrow(), alt.absenderPruefen());
         ApiClient neu = erstellt.client();
-        ereignisse.erfassen(alt, ProtokollAktion.SCHLUESSEL_ROTATION, AKTEUR);
+        ApiClient rotiert = register.finden(alt.id()).orElseThrow().client();
+        ereignisse.erfassen(rotiert, ProtokollAktion.SCHLUESSEL_ROTATION, AKTEUR);
         LOG.infof("Webseiten-Schlüssel rotiert: id=%s mandant=%s webseite=%s scope=%s", neu.id(), neu.mandant(),
                 neu.webseite().orElseThrow(), neu.scope().code());
         return erstellt;

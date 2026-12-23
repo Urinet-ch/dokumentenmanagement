@@ -84,6 +84,15 @@ class ProtokollDetailsTest {
     }
 
     @Test
+    void quellenregisterHatEineNullbasierteVersion() {
+        assertThat(new ProtokollDetails.Konfiguration(0, "QUELLENREGISTER").version()).isZero();
+        assertThatThrownBy(() -> new ProtokollDetails.Konfiguration(-1, "QUELLENREGISTER"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ProtokollDetails.Konfiguration(0, "APP"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void passkeyZahlGiltNurBeimZuruecksetzenDesZugangsUndIstBegrenzt() {
         var id = java.util.UUID.randomUUID();
         var ziel = java.util.UUID.randomUUID();

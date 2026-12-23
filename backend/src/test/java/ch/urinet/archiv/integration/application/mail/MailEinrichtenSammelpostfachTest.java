@@ -38,7 +38,7 @@ class MailEinrichtenSammelpostfachTest {
                 Integer.toString(Postfach.STANDARD_PORT), "archiv@example.invalid"));
         argumente.addAll(adressen);
         try (var ausgabe = new java.io.PrintStream(new java.io.ByteArrayOutputStream())) {
-            assertThat(new MailKommando(new MailKommandoTransaktion(einrichten, null, null, null, null, null))
+            assertThat(new MailKommando(new MailKommandoTransaktion(einrichten, null, null, null))
                     .ausfuehren(argumente, () -> "test".toCharArray(), ausgabe))
                     .isEqualTo(1);
         }

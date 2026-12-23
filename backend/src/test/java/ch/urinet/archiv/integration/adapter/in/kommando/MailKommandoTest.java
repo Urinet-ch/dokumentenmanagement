@@ -173,7 +173,7 @@ class MailKommandoTest {
     }
 
     private static MailKommando kommando(MailEinrichten einrichten) {
-        return new MailKommando(new MailKommandoTransaktion(einrichten, null, null, null, null,
+        return new MailKommando(new MailKommandoTransaktion(einrichten, null, null,
                 new InMemoryZugriffProtokoll(eintrag -> { })));
     }
 }

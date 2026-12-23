@@ -1,9 +1,7 @@
 package ch.urinet.archiv.integration.adapter.in.kommando;
 
 import ch.urinet.archiv.integration.application.mail.MailEinrichten;
-import ch.urinet.archiv.integration.application.mail.MailKonfigurationPort;
 import ch.urinet.archiv.integration.application.mail.SammelpostfachEinrichten;
-import ch.urinet.archiv.integration.application.mail.SammelpostfachRegister;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
@@ -21,18 +19,13 @@ import java.util.Optional;
 public class MailKommandoTransaktion {
     private final MailEinrichten einrichten;
     private final SammelpostfachEinrichten sammelpostfach;
-    private final MailKonfigurationPort konfiguration;
-    private final SammelpostfachRegister sammelregister;
     private final MandantRegister mandanten;
     private final ZugriffProtokoll protokoll;
 
     public MailKommandoTransaktion(MailEinrichten einrichten, SammelpostfachEinrichten sammelpostfach,
-                                   MailKonfigurationPort konfiguration, SammelpostfachRegister sammelregister,
                                    MandantRegister mandanten, ZugriffProtokoll protokoll) {
         this.einrichten = einrichten;
         this.sammelpostfach = sammelpostfach;
-        this.konfiguration = konfiguration;
-        this.sammelregister = sammelregister;
         this.mandanten = mandanten;
         this.protokoll = protokoll;
     }
@@ -47,10 +40,9 @@ public class MailKommandoTransaktion {
     @Transactional
     public boolean abschalten(String code) {
         MandantCode mandant = new MandantCode(code);
-        boolean vorher = konfiguration.laden(mandant).map(MailKonfigurationPort.Einstellung::aktiv).orElse(false);
         boolean vorhanden = einrichten.abschalten(code);
-        if (vorher && vorhanden) {
-            schreiben(mandant, "mail.aktiv: true -> false");
+        if (vorhanden) {
+            schreiben(mandant, "mail.aktiv: false");
         }
         return vorhanden;
     }
@@ -63,10 +55,9 @@ public class MailKommandoTransaktion {
 
     @Transactional
     public boolean sammelpostfachAbschalten() {
-        boolean vorher = sammelregister.laden().map(SammelpostfachRegister.Einstellung::aktiv).orElse(false);
         boolean vorhanden = sammelpostfach.abschalten();
-        if (vorher && vorhanden) {
-            globalSchreiben("sammelpostfach.aktiv: true -> false");
+        if (vorhanden) {
+            globalSchreiben("sammelpostfach.aktiv: false");
         }
         return vorhanden;
     }

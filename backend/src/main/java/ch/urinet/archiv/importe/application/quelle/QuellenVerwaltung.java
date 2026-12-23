@@ -15,17 +15,13 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschri
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
-import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
-import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
-import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
-import io.quarkus.security.identity.SecurityIdentity;
 import org.jboss.logging.Logger;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -67,20 +63,17 @@ public class QuellenVerwaltung {
     private final MandantAufloesung aufloesung;
     private final GmailLabelKonfigurationLeser gmailKonfigurationLeser;
     private final KonfigurationLesen konfiguration;
-    private final ZugriffProtokoll protokoll;
-    private final SecurityIdentity identitaet;
+    private final QuellenAenderungsProtokoll protokoll;
 
     public QuellenVerwaltung(QuellenRegister register, Verschluesselung verschluesselung,
                              MandantAufloesung aufloesung, GmailLabelKonfigurationLeser gmailKonfigurationLeser,
-                             KonfigurationLesen konfiguration, ZugriffProtokoll protokoll,
-                             SecurityIdentity identitaet) {
+                             KonfigurationLesen konfiguration, QuellenAenderungsProtokoll protokoll) {
         this.register = register;
         this.verschluesselung = verschluesselung;
         this.aufloesung = aufloesung;
         this.gmailKonfigurationLeser = gmailKonfigurationLeser;
         this.konfiguration = konfiguration;
         this.protokoll = protokoll;
-        this.identitaet = identitaet;
     }
 
     @Transactional
@@ -110,9 +103,10 @@ public class QuellenVerwaltung {
         }
         Quelle angelegt = quelle(code);
         String pfad = "quellen." + angelegt.id() + ".";
-        protokollieren(angelegt, List.of(
+        protokoll.schreiben(angelegt, List.of(
                 new ProtokollDetails.Aenderung(pfad + "typ", null, angelegt.typ().name()),
                 new ProtokollDetails.Aenderung(pfad + "status", null, angelegt.status().name()),
+                new ProtokollDetails.Aenderung(pfad + "name", null, null, true),
                 new ProtokollDetails.Aenderung(pfad + "konfiguration", null, null, true)));
         return angelegt;
     }
@@ -126,13 +120,17 @@ public class QuellenVerwaltung {
         Quelle bestehend = register.finde(code, true).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         boolean fortschrittZuruecksetzen = false;
         boolean geheimnisZuruecksetzen = false;
+        GmailLabelKonfiguration gmailVorher = null;
+        GmailLabelKonfiguration gmailNachher = null;
         if (konfiguration != null && bestehend.typ() == QuellenTyp.GMAIL_LABEL) {
             GmailLabelKonfiguration nachher = gmailKonfigurationPruefen(konfiguration);
+            gmailNachher = nachher;
             if (register.laufenderLauf(bestehend.id()).isPresent()) {
                 throw new FachFehler(Fehlercode.QUELLE_LAEUFT);
             }
             try {
                 GmailLabelKonfiguration vorher = gmailKonfigurationLeser.lesen(bestehend.konfiguration());
+                gmailVorher = vorher;
                 geheimnisZuruecksetzen = !nachher.postfach().equals(vorher.postfach());
                 if (register.gmailFortschritt(code).isPresent()) {
                     fortschrittZuruecksetzen = nachher.seit().isBefore(vorher.seit())
@@ -159,6 +157,14 @@ public class QuellenVerwaltung {
         if (!Objects.equals(bestehend.konfiguration(), aktualisiert.konfiguration())) {
             aenderungen.add(new ProtokollDetails.Aenderung(pfad + "konfiguration", null, null, true));
         }
+        if (gmailVorher != null && gmailNachher != null) {
+            wert(aenderungen, pfad + "konfiguration.seit", gmailVorher.seit(), gmailNachher.seit());
+            wert(aenderungen, pfad + "konfiguration.ohneAnhang", gmailVorher.ohneAnhang(),
+                    gmailNachher.ohneAnhang());
+            wert(aenderungen, pfad + "konfiguration.maxJeLauf", gmailVorher.maxJeLauf(), gmailNachher.maxJeLauf());
+            ohneWerte(aenderungen, pfad + "konfiguration.postfach", gmailVorher.postfach(), gmailNachher.postfach());
+            ohneWerte(aenderungen, pfad + "konfiguration.label", gmailVorher.label(), gmailNachher.label());
+        }
         if (!bestehend.bemerkung().equals(aktualisiert.bemerkung())) {
             aenderungen.add(new ProtokollDetails.Aenderung(pfad + "bemerkung", null, null, true));
         }
@@ -166,7 +172,7 @@ public class QuellenVerwaltung {
             aenderungen.add(new ProtokollDetails.Aenderung(pfad + "geheimnis", null, null, true));
         }
         if (!aenderungen.isEmpty()) {
-            protokollieren(aktualisiert, aenderungen);
+            protokoll.schreiben(aktualisiert, aenderungen);
         }
         return aktualisiert;
     }
@@ -192,18 +198,20 @@ public class QuellenVerwaltung {
         register.geheimnisSetzen(code, verschluesselung.verschluesseln(geheimnis.getBytes(StandardCharsets.UTF_8),
                 bezug));
         Quelle aktualisiert = quelle(code);
-        protokollieren(aktualisiert, List.of(new ProtokollDetails.Aenderung(
+        protokoll.schreiben(aktualisiert, List.of(new ProtokollDetails.Aenderung(
                 "quellen." + quelle.id() + ".geheimnis", null, null, true)));
     }
 
-    private void protokollieren(Quelle quelle, List<ProtokollDetails.Aenderung> aenderungen) {
-        var details = ProtokollDetails.konfiguration(null,
-                new ProtokollDetails.Konfiguration(quelle.version(), "QUELLENREGISTER", aenderungen));
-        Optional<String> benutzer = identitaet.isAnonymous() ? Optional.empty()
-                : Optional.ofNullable(identitaet.getPrincipal().getName());
-        Optional<String> rolle = Rolle.ausRealmRollen(identitaet.getRoles()).map(Rolle::name);
-        protokoll.schreiben(new ZugriffEintrag(benutzer, rolle, ProtokollAktion.KONFIGURATION_AENDERN,
-                Optional.empty(), Optional.empty(), details));
+    private static void wert(List<ProtokollDetails.Aenderung> aenderungen, String pfad, Object alt, Object neu) {
+        if (!Objects.equals(alt, neu)) {
+            aenderungen.add(new ProtokollDetails.Aenderung(pfad, Objects.toString(alt), Objects.toString(neu)));
+        }
+    }
+
+    private static void ohneWerte(List<ProtokollDetails.Aenderung> aenderungen, String pfad, Object alt, Object neu) {
+        if (!Objects.equals(alt, neu)) {
+            aenderungen.add(new ProtokollDetails.Aenderung(pfad, null, null, true));
+        }
     }
 
     /**

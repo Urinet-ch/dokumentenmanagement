@@ -397,7 +397,8 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
     /** Version, Quelle und geänderte Elemente der Fachkonfiguration mit alten und neuen Werten (Spec 05, Req 1.3). */
     public record Konfiguration(int version, String quelle, List<Aenderung> aenderungen) {
         public Konfiguration {
-            if (version < 1 || quelle == null || !CODE.matcher(quelle).matches()) {
+            if (quelle == null || !CODE.matcher(quelle).matches()
+                    || version < ("QUELLENREGISTER".equals(quelle) ? 0 : 1)) {
                 throw new IllegalArgumentException("Konfigurationsversion oder Quelle ungültig");
             }
             aenderungen = aenderungen == null ? List.of() : List.copyOf(aenderungen);
