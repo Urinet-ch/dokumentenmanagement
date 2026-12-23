@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -161,6 +162,47 @@ class UeberwachungTest {
     }
 
     @Test
+    void unvollstaendigePasskeyAbfrageErledigtKeinenAlarmUndSendetBeimNaechstenTaktKeineZweiteMail() {
+        var passkey = new Befund(Befund.Quelle.PASSKEY, UUID.randomUUID() + "-0123456789ab",
+                Befund.PASSKEY_EINGERICHTET, Instant.parse("2026-12-23T08:00:00Z"));
+        AtomicInteger takt = new AtomicInteger();
+        PasskeyUeberwachung quelle = mandant -> switch (takt.incrementAndGet()) {
+            case 1, 3 -> Optional.of(List.of(passkey));
+            default -> throw new IllegalStateException("Passkey-Seite unvollständig");
+        };
+        Ueberwachung ueberwachung = ueberwachungMitPasskeys(quelle);
+        String schluessel = URINET.wert() + "/" + passkey.schluessel();
+
+        ueberwachung.pruefen();
+        assertThat(post.versuche).filteredOn(passkey::equals).containsExactly(passkey);
+        ueberwachung.pruefen();
+        assertThat(speicher.offen).contains(schluessel);
+        assertThat(speicher.gemeldet).containsKey(schluessel);
+        ueberwachung.pruefen();
+
+        assertThat(post.versuche).filteredOn(passkey::equals).containsExactly(passkey);
+        assertThat(speicher.gemeldet).containsKey(schluessel);
+    }
+
+    @Test
+    void vollstaendigerStandErledigtEntferntenPasskeyOhneMail() {
+        var passkey = new Befund(Befund.Quelle.PASSKEY, UUID.randomUUID() + "-0123456789ab",
+                Befund.PASSKEY_EINGERICHTET, Instant.parse("2026-12-23T08:00:00Z"));
+        AtomicInteger takt = new AtomicInteger();
+        PasskeyUeberwachung quelle = mandant -> takt.incrementAndGet() == 1
+                ? Optional.of(List.of(passkey)) : Optional.of(List.of());
+        Ueberwachung ueberwachung = ueberwachungMitPasskeys(quelle);
+        String schluessel = URINET.wert() + "/" + passkey.schluessel();
+
+        ueberwachung.pruefen();
+        ueberwachung.pruefen();
+
+        assertThat(post.versuche).filteredOn(passkey::equals).containsExactly(passkey);
+        assertThat(speicher.offen).doesNotContain(schluessel);
+        assertThat(speicher.gemeldet).doesNotContainKey(schluessel);
+    }
+
+    @Test
     void einFehlerBeiEinemMandantenHaeltDieAnderenNichtAuf() {
         Ueberwachung ueberwachung = new Ueberwachung(register(List.of(VHF, URINET)), new DokumentUeberwachung() {
             @Override
@@ -234,6 +276,22 @@ class UeberwachungTest {
                 Duration.ofHours(1), "urinet");
     }
 
+    private Ueberwachung ueberwachungMitPasskeys(PasskeyUeberwachung quelle) {
+        DokumentUeberwachung keine = new DokumentUeberwachung() {
+            @Override
+            public List<Befund> laengerAls(MandantCode mandant, Duration grenze) {
+                return List.of();
+            }
+
+            @Override
+            public Map<String, Long> anzahlJeStatus(MandantCode mandant) {
+                return Map.of();
+            }
+        };
+        return new Ueberwachung(register(List.of(URINET)), keine, m -> Optional.empty(), Optional::empty,
+                m -> List.of(), m -> List.of(), quelle, speicher, post, Duration.ofHours(1), "urinet");
+    }
+
     private static MandantRegister register(List<MandantCode> mandanten) {
         return new MandantRegister() {
             @Override
@@ -271,6 +329,15 @@ class UeberwachungTest {
         @Override
         public void abgleichen(MandantCode mandant, Befund.Quelle quelle, Collection<Befund> befunde) {
             abgeglichen.add(quelle);
+            if (quelle == Befund.Quelle.PASSKEY) {
+                String prefix = mandant.wert() + "/" + quelle.praefix();
+                Set<String> aktuelle = befunde.stream().map(b -> mandant.wert() + "/" + b.schluessel())
+                        .collect(java.util.stream.Collectors.toSet());
+                offen.stream().filter(s -> s.startsWith(prefix) && !aktuelle.contains(s)).toList().forEach(s -> {
+                    offen.remove(s);
+                    gemeldet.remove(s);
+                });
+            }
             befunde.forEach(b -> offen.add(mandant.wert() + "/" + b.schluessel()));
         }
 

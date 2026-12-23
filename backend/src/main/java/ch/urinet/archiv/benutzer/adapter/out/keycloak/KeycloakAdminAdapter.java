@@ -212,11 +212,13 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     public Optional<List<PasskeyKennung>> passkeyKennungen(String mandant) {
         Objects.requireNonNull(mandant);
         List<PasskeyKennung> ergebnis = new ArrayList<>();
+        long benutzeranzahl = passkeyBenutzerAnzahl(mandant);
         long offset = 0;
-        while (true) {
+        while (offset < benutzeranzahl) {
             String query = "q=" + query("mandant:" + mandant) + "&max=" + MAX_SEITENGROESSE + "&first=" + offset;
             JsonNode treffer = json(request("GET", admin("/users"), query, null, true, Set.of()));
-            if (!treffer.isArray() || treffer.size() > MAX_SEITENGROESSE) {
+            int erwarteteSeitengroesse = (int) Math.min(MAX_SEITENGROESSE, benutzeranzahl - offset);
+            if (!treffer.isArray() || treffer.size() != erwarteteSeitengroesse) {
                 throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
             }
             for (JsonNode eintrag : treffer) {
@@ -241,11 +243,27 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                     ergebnis.add(new PasskeyKennung(id, passkeyKennung(credentialId), eingerichtet));
                 }
             }
-            if (treffer.size() < MAX_SEITENGROESSE) {
-                return Optional.of(List.copyOf(ergebnis));
+            if (passkeyBenutzerAnzahl(mandant) != benutzeranzahl) {
+                throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
             }
             offset += treffer.size();
+            if (offset > Integer.MAX_VALUE) {
+                throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+            }
         }
+        if (benutzeranzahl == 0 && passkeyBenutzerAnzahl(mandant) != 0) {
+            throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+        }
+        return Optional.of(List.copyOf(ergebnis));
+    }
+
+    private long passkeyBenutzerAnzahl(String mandant) {
+        JsonNode anzahl = json(request("GET", admin("/users/count"), "q=" + query("mandant:" + mandant),
+                null, true, Set.of()));
+        if (anzahl == null || !anzahl.isIntegralNumber() || !anzahl.canConvertToLong() || anzahl.longValue() < 0) {
+            throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+        }
+        return anzahl.longValue();
     }
 
     /** Nicht umkehrbare, stabile Kennung eines Credentials: die ersten 12 Hex-Zeichen von SHA-256 der ID. */
@@ -1171,6 +1189,7 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
         String benutzer = usersMuster + "/" + id;
         if (path.equals(tokenPath()) && method.equals("POST")) return "/protocol/openid-connect/token";
         if (path.equals(rootPath) && method.equals("GET")) return "/realm";
+        if (path.equals(users + "/count") && method.equals("GET")) return "/users/count";
         if (path.equals(users) && Set.of("GET", "POST").contains(method)) return "/users";
         if (path.matches(benutzer) && Set.of("GET", "PUT", "DELETE").contains(method)) return "/users/{id}";
         if (path.matches(benutzer + "/role-mappings/realm")

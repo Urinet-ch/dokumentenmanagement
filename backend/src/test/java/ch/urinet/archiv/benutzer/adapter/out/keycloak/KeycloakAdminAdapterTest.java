@@ -270,6 +270,8 @@ class KeycloakAdminAdapterTest {
         String eigener = "9a735b70-5648-42db-8391-1abe070391cb";
         String fremder = "0b735b70-5648-42db-8391-1abe070391cc";
         tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(USERS + "/count")).withQueryParam("q", equalTo("mandant:urinet"))
+                .willReturn(okJson("2")));
         server.stubFor(get(urlPathEqualTo(USERS)).withQueryParam("first", equalTo("0"))
                 .withQueryParam("max", equalTo("50"))
                 .willReturn(okJson("""
@@ -290,6 +292,35 @@ class KeycloakAdminAdapterTest {
         assertThat(kennungen.getFirst().kennung()).hasSize(12).doesNotContain("pk-1");
         assertThat(kennungen.toString()).doesNotContain("Geraet");
         server.verify(0, getRequestedFor(urlPathEqualTo(USERS + "/" + fremder + "/credentials")));
+    }
+
+    @Test
+    void passkeyKennungenBrechenBeiGeaenderterBenutzerzahlAb() {
+        tokenAntwort();
+        var ersteSeite = new ObjectMapper().createArrayNode();
+        for (int i = 0; i < 50; i++) {
+            ersteSeite.addObject().put("id", "benutzer-" + i).putObject("attributes").putArray("mandant")
+                    .add("urinet");
+        }
+        server.stubFor(get(urlPathEqualTo(USERS + "/count")).withQueryParam("q", equalTo("mandant:urinet"))
+                .inScenario("Benutzerzahl")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(okJson("51"))
+                .willSetStateTo("Nach erster Seite"));
+        server.stubFor(get(urlPathEqualTo(USERS + "/count")).withQueryParam("q", equalTo("mandant:urinet"))
+                .inScenario("Benutzerzahl")
+                .whenScenarioStateIs("Nach erster Seite")
+                .willReturn(okJson("50")));
+        server.stubFor(get(urlPathEqualTo(USERS)).withQueryParam("q", equalTo("mandant:urinet"))
+                .withQueryParam("first", equalTo("0")).withQueryParam("max", equalTo("50"))
+                .willReturn(okJson(ersteSeite.toString())));
+        server.stubFor(get(urlPathMatching(USERS + "/benutzer-[0-9]+/credentials")).willReturn(okJson("[]")));
+        var adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+
+        assertThatThrownBy(() -> adapter.passkeyKennungen("urinet"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER));
+        server.verify(0, getRequestedFor(urlPathEqualTo(USERS)).withQueryParam("first", equalTo("50")));
     }
 
     @Test
