@@ -15,7 +15,8 @@ import java.util.UUID;
  * Problem Details nach RFC 9457 (design.md «Error Handling»): {@code type}, {@code title}, {@code status},
  * {@code detail}, {@code instance} und {@code fehlercode}. Titel und Detail sind die festen Texte des
  * {@link Fehlercode}s; Eingabewerte, Inhalte und Stacktraces gelangen weder in die Antwort noch ins Log, Klassennamen
- * nicht in die Antwort (Req 16.7). {@code instance} trägt eine Kennung; im Log steht eine neue Fehler-ID; mit einer Ursache
+ * nicht in die Antwort (Req 16.7). {@code instance} trägt eine Kennung, die auch im Log steht; Anmeldefehler haben
+ * zusätzlich eine eigene Ereignis-ID. Mit einer Ursache
  * dazu nur die Klassennamen der Ursachen-Kette und bei einer {@link SQLException} der SQLState, nie Meldungen (die
  * Werte wie «Key (code)=(…)» oder Token enthalten). Log-Stufe: 5xx {@code ERROR}, abgelehnte Anmeldung mit Ursache {@code INFO} (z. B. Keycloak
  * nicht erreichbar), Statuskonflikt mit Ursache {@code INFO} (Verklemmung oder abgelaufene Sperrzeit, damit Häufungen
@@ -55,22 +56,24 @@ public record ProblemAntwort(String fehlerId, int status, Fehlercode code, Strin
     private static ProblemAntwort fuer(Fehlercode code, int status, Throwable ursache,
                                        Map<String, Object> erweiterungen) {
         String fehlerId = UUID.randomUUID().toString();
+        String antwortId = code == Fehlercode.NICHT_ANGEMELDET ? ANMELDUNG_INSTANZ : fehlerId;
         Map<String, Object> inhalt = new LinkedHashMap<>();
         inhalt.put("type", TYP_PRAEFIX + code.name());
         inhalt.put("title", code.titel());
         inhalt.put("status", status);
         inhalt.put("detail", code.detail());
-        inhalt.put("instance", "urn:uuid:" + (code == Fehlercode.NICHT_ANGEMELDET ? ANMELDUNG_INSTANZ : fehlerId));
+        inhalt.put("instance", "urn:uuid:" + antwortId);
         inhalt.put("fehlercode", code.name());
         inhalt.putAll(erweiterungen);
-        String zusatz = ursache == null ? "" : " ursache=" + ursachen(ursache);
+        String zusatz = (code == Fehlercode.NICHT_ANGEMELDET ? " ereignis=" + fehlerId : "")
+                + (ursache == null ? "" : " ursache=" + ursachen(ursache));
         if (status >= 500) {
-            LOG.errorf("Fehler %s: status=%d fehlercode=%s%s", fehlerId, status, code.name(), zusatz);
+            LOG.errorf("Fehler %s: status=%d fehlercode=%s%s", antwortId, status, code.name(), zusatz);
         } else if (ursache != null
                 && (code == Fehlercode.NICHT_ANGEMELDET || code == Fehlercode.STATUS_KONFLIKT)) {
-            LOG.infof("Fehler %s: status=%d fehlercode=%s%s", fehlerId, status, code.name(), zusatz);
+            LOG.infof("Fehler %s: status=%d fehlercode=%s%s", antwortId, status, code.name(), zusatz);
         } else {
-            LOG.debugf("Fehler %s: status=%d fehlercode=%s%s", fehlerId, status, code.name(), zusatz);
+            LOG.debugf("Fehler %s: status=%d fehlercode=%s%s", antwortId, status, code.name(), zusatz);
         }
         try {
             return new ProblemAntwort(fehlerId, status, code, JSON.writeValueAsString(inhalt));
