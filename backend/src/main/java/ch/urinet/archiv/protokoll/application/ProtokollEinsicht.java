@@ -2,9 +2,13 @@ package ch.urinet.archiv.protokoll.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollFilter;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ProtokollZeile;
 import ch.urinet.archiv.protokoll.domain.VerzeichnisEintrag;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -20,18 +24,32 @@ public class ProtokollEinsicht {
 
     private final ProtokollAbfrage abfrage;
     private final BenutzerVerzeichnis verzeichnis;
+    private final ZugriffProtokoll protokoll;
 
-    public ProtokollEinsicht(ProtokollAbfrage abfrage, BenutzerVerzeichnis verzeichnis) {
+    public ProtokollEinsicht(ProtokollAbfrage abfrage, BenutzerVerzeichnis verzeichnis, ZugriffProtokoll protokoll) {
         this.abfrage = abfrage;
         this.verzeichnis = verzeichnis;
+        this.protokoll = protokoll;
     }
 
-    public ProtokollZeile.Seite suchen(ProtokollFilter filter) {
-        return abfrage.suchen(filter);
+    @Transactional
+    public ProtokollZeile.Seite suchen(ProtokollFilter filter, String benutzer, Optional<String> rolle,
+                                       Optional<IpAdresse> ip) {
+        ProtokollZeile.Seite seite = abfrage.suchen(filter);
+        var details = new ProtokollDetails.ProtokollEinsicht(filter.von().isPresent(), filter.bis().isPresent(),
+                filter.benutzer().isPresent(), filter.dokumentId().isPresent(), filter.aktion().isPresent(),
+                filter.seite(), seite.gesamt());
+        protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), rolle, ProtokollAktion.PROTOKOLL_EINSICHT,
+                Optional.empty(), ip, ProtokollDetails.protokollEinsicht(details)));
+        return seite;
     }
 
-    public List<VerzeichnisEintrag> verzeichnis() {
-        return verzeichnis.liste();
+    @Transactional
+    public List<VerzeichnisEintrag> verzeichnis(String benutzer, Optional<String> rolle, Optional<IpAdresse> ip) {
+        List<VerzeichnisEintrag> zeilen = verzeichnis.liste();
+        protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), rolle, ProtokollAktion.PROTOKOLL_EINSICHT,
+                Optional.empty(), ip, ProtokollDetails.KEINE));
+        return zeilen;
     }
 
     /**

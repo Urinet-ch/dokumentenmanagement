@@ -58,6 +58,7 @@ export const ProtokollAktion = {
     SchluesselPruefungFehlgeschlagen: 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN',
     Wiederherstellung: 'WIEDERHERSTELLUNG',
     Suchen: 'SUCHEN',
+    ProtokollEinsicht: 'PROTOKOLL_EINSICHT',
     PruefsummenAbfragen: 'PRUEFSUMMEN_ABFRAGEN',
 } as const;
 export type ProtokollAktion = typeof ProtokollAktion[keyof typeof ProtokollAktion];

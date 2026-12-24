@@ -31,7 +31,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.13 | Bericht B14 | SR-B14-02 (`tief`): Protokoll fehlgeschlagener Schlüsselprüfungen. | Nachgeprüft, bestanden. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-03 (`tief`): Protokoll der Anfragegrenzen. | Teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164). |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-04 (`tief`): Protokoll bei Schreibfehler der Verweigerung. | Teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165). |
-| Spec 13, 43.13 | Bericht B14 | SR-B14-05 (`Hinweis`, ASVS V16): Protokollierung der Protokolleinsicht. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-05 (`Hinweis`, ASVS V16): Protokollierung der Protokolleinsicht. | Umgesetzt, Nachprüfung offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-06 (`Hinweis`, ASVS V14): Löschweg und Auskunft für Personendaten im Protokoll. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-07 (`Hinweis`, ASVS V16): Aufbewahrung der Container-Logs. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Umgesetzt, Nachprüfung offen. |

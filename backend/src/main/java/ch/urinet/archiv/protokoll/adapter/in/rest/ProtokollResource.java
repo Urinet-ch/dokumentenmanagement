@@ -4,14 +4,18 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.application.ProtokollEinsicht;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollFilter;
 import ch.urinet.archiv.protokoll.domain.ProtokollZeile;
 import ch.urinet.archiv.protokoll.domain.VerzeichnisEintrag;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -34,8 +38,7 @@ import java.util.function.Function;
 
 /**
  * Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis des eigenen Mandanten (A13, nur Inhaber; Req 2.19, 10.5,
- * 10.10). Andere Rollen erhalten 403 und einen Eintrag {@code VERWEIGERT} (Req 10.7). Die Einsicht selbst ist eine Liste
- * ohne Dokumentbezug und wird nicht protokolliert (design.md «Protokoll und Manifest»). Parameter kommen als Text,
+ * 10.10). Andere Rollen erhalten 403 und einen Eintrag {@code VERWEIGERT} (Req 10.7). Parameter kommen als Text,
  * damit jede ungültige Angabe 400 {@code ANFRAGE_UNGUELTIG} ergibt. Die Aktionen nennt OpenAPI nur über
  * {@link ProtokollAktion}, damit Filter, Antwort und Enum nicht auseinanderlaufen.
  */
@@ -44,14 +47,19 @@ import java.util.function.Function;
 @Produces(MediaType.APPLICATION_JSON)
 public class ProtokollResource {
 
+    private static final String REAL_IP = "X-Real-Ip";
+
     private final ProtokollEinsicht einsicht;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
+    private final Instance<HttpServerRequest> anfrage;
 
-    public ProtokollResource(ProtokollEinsicht einsicht, MandantAufloesung aufloesung, SecurityIdentity identitaet) {
+    public ProtokollResource(ProtokollEinsicht einsicht, MandantAufloesung aufloesung, SecurityIdentity identitaet,
+                             Instance<HttpServerRequest> anfrage) {
         this.einsicht = einsicht;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
+        this.anfrage = anfrage;
     }
 
     @Schema(name = "ProtokollEintrag", description = "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem "
@@ -120,7 +128,7 @@ public class ProtokollResource {
         } catch (IllegalArgumentException e) {
             throw ungueltig();
         }
-        ProtokollZeile.Seite treffer = einsicht.suchen(filter);
+        ProtokollZeile.Seite treffer = einsicht.suchen(filter, identitaet.getPrincipal().getName(), rolle(), ip());
         return new ProtokollSeiteDto(treffer.eintraege().stream().map(ProtokollResource::dto).toList(),
                 treffer.gesamt(), filter.seite(), filter.groesse());
     }
@@ -133,7 +141,8 @@ public class ProtokollResource {
             description = "Alle Zeilen, nach Kennung und Reihenfolge des Eintrags; nur Einfügen, nie geändert.")
     public List<VerzeichnisEintragDto> verzeichnis() {
         aufloesung.pruefen();
-        return einsicht.verzeichnis().stream().map(ProtokollResource::dto).toList();
+        return einsicht.verzeichnis(identitaet.getPrincipal().getName(), rolle(), ip()).stream()
+                .map(ProtokollResource::dto).toList();
     }
 
     @POST
@@ -178,5 +187,20 @@ public class ProtokollResource {
 
     private static FachFehler ungueltig() {
         return new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+    }
+
+    private Optional<String> rolle() {
+        return Rolle.ausRealmRollen(identitaet.getRoles()).map(Rolle::name);
+    }
+
+    private Optional<IpAdresse> ip() {
+        if (!anfrage.isResolvable()) {
+            return Optional.empty();
+        }
+        try {
+            return IpAdresse.aus(anfrage.get().getHeader(REAL_IP));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
     }
 }

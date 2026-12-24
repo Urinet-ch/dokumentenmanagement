@@ -45,7 +45,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 403
 
   @req-2.19 @req-10.5
-  Szenario: Der Inhaber sieht die Einträge seines Mandanten, neueste zuerst, und die Einsicht selbst erzeugt keinen Eintrag
+  Szenario: Der Inhaber sieht die Einträge seines Mandanten, neueste zuerst, und die Einsicht wird festgehalten
     Angenommen «treuhaender-urinet» das Probe-Dokument «NORMAL» über die IP «203.0.113.7» liest
     Und «mitarbeiter-urinet» das Probe-Dokument «NORMAL» liest
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand abfragt
@@ -53,6 +53,38 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
       | benutzer           | name               | rolle       | aktion   | dokument | ip          |
       | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | ANZEIGEN | NORMAL   | 127.0.0.1 |
       | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 203.0.113.7 |
+    Und das Protokoll von «urinet» enthält 1 Einsicht mit 2 Treffern und Filter «von»
+
+  @req-10.5
+  Szenario: Die Einsicht ins Benutzerverzeichnis wird mit Identitätsrolle und IP protokolliert
+    Wenn «inhaber-urinet» das Benutzerverzeichnis mit IP «192.0.2.1» abfragt
+    Dann antwortet das Archiv auf die Einsicht mit Status 200
+    Und das Protokoll von «urinet» enthält genau 1 Protokolleinsichten mit Rolle «INHABER» und IP «192.0.2.1»
+    Wenn «inhaber-urinet» das Zugriffsprotokoll mit IP «192.0.2.1» abfragt
+    Dann antwortet das Archiv auf die Einsicht mit Status 200
+    Und das Protokoll von «urinet» enthält genau 2 Protokolleinsichten mit Rolle «INHABER» und IP «192.0.2.1»
+
+  @req-10.5
+  Szenario: Eine gefilterte Einsicht hält keine Filterwerte fest und erzeugt nur einen Eintrag je Anfrage
+    Angenommen «treuhaender-urinet» das Probe-Dokument «NORMAL» liest
+    Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand für «treuhaender-urinet» und das Probe-Dokument «NORMAL» abfragt
+    Dann enthält die Einsicht genau diese Einträge:
+      | benutzer           | name               | rolle       | aktion   | dokument | ip |
+      | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
+    Und das Protokoll von «urinet» enthält 1 Einsicht mit 1 Treffern und Filter «von,benutzer,dokument»
+    Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand abfragt
+    Dann enthält die Einsicht genau diese Einträge:
+      | benutzer           | name               | rolle       | aktion   | dokument | ip |
+      | inhaber-urinet     | inhaber-urinet     | INHABER     | PROTOKOLL_EINSICHT |          | 127.0.0.1 |
+      | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
+    Und das Protokoll von «urinet» enthält 2 Einsicht mit 2 Treffern und Filter «von»
+
+  @req-10.8
+  Szenario: Eine Einsicht wird bei fehlgeschlagenem Protokolleintrag nicht ausgeliefert
+    Angenommen im Schema von «urinet» scheitert jeder neue Eintrag ins Zugriffsprotokoll beim Festschreiben
+    Wenn «inhaber-urinet» das Zugriffsprotokoll abfragt
+    Dann antwortet das Archiv auf die Einsicht mit Status 500
+    Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag für die Aktion «PROTOKOLL_EINSICHT»
 
   @req-10.5
   Szenario: Der Inhaber filtert nach Benutzer und Dokument
@@ -93,8 +125,9 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
       | benutzer           | name               | rolle       | aktion   | dokument | ip |
       | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand auf Seite 3 mit Grösse 1 abfragt
-    Dann enthält die Einsicht auf Seite 3 mit Grösse 1 von 3 Treffern genau diese Einträge:
-      | benutzer | name | rolle | aktion | dokument | ip |
+    Dann enthält die Einsicht auf Seite 3 mit Grösse 1 von 4 Treffern genau diese Einträge:
+      | benutzer           | name               | rolle       | aktion   | dokument | ip |
+      | mitarbeiter-urinet | mitarbeiter-urinet | MITARBEITER | ANZEIGEN | NORMAL   | 127.0.0.1 |
 
   @req-10.5
   Szenario: Der Inhaber eines anderen Mandanten sieht die Einträge von «urinet» nicht
@@ -102,6 +135,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «inhaber-vhf-gsk» das Zugriffsprotokoll seit dem gemerkten Stand für «mitarbeiter-urinet» abfragt
     Dann enthält die Einsicht genau diese Einträge:
       | benutzer | name | rolle | aktion | dokument | ip |
+    Und das Protokoll von «vhf-gsk» enthält 1 Einsicht mit 0 Treffern und Filter «von,benutzer»
 
   @req-10.5
   Szenariogrundriss: Ungültige Filter ergeben 400

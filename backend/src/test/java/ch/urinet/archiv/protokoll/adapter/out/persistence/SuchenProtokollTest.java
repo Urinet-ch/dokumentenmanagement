@@ -43,6 +43,41 @@ class SuchenProtokollTest {
     }
 
     @Test
+    void protokolleinsichtEnthaeltNurFilterartenUndTrefferzahl() throws Exception {
+        var einsicht = new ProtokollDetails.ProtokollEinsicht(true, false, true, true, false, 2, 17);
+        var details = ProtokollDetails.protokollEinsicht(einsicht);
+        var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(details));
+        assertThat(json.size()).isEqualTo(1);
+        var filter = json.path("protokollEinsicht");
+        assertThat(filter.size()).isEqualTo(7);
+        assertThat(filter.path("von").asBoolean()).isTrue();
+        assertThat(filter.path("bis").asBoolean()).isFalse();
+        assertThat(filter.path("benutzer").asBoolean()).isTrue();
+        assertThat(filter.path("dokument").asBoolean()).isTrue();
+        assertThat(filter.path("aktion").asBoolean()).isFalse();
+        assertThat(filter.path("seite").asInt()).isEqualTo(2);
+        assertThat(filter.path("treffer").asLong()).isEqualTo(17);
+        assertThat(details.mitKanal(ProtokollDetails.KANAL_CHAT).protokollEinsicht()).isEqualTo(einsicht);
+        assertThatThrownBy(() -> new ProtokollDetails.ProtokollEinsicht(false, false, false, false, false, -1, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ProtokollDetails.ProtokollEinsicht(false, false, false, false, false, 0, -1))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void serialisiertProtokolleinsichtUndPruefsummenabfrageGemeinsam() throws Exception {
+        var details = new ProtokollDetails(null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, new ProtokollDetails.ProtokollEinsicht(true, false, false, false, false, 0, 1),
+                new ProtokollDetails.PruefsummenAbfrage(2, 1));
+
+        var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(details));
+
+        assertThat(json.path("protokollEinsicht").path("treffer").asInt()).isEqualTo(1);
+        assertThat(json.path("angefragt").asInt()).isEqualTo(2);
+        assertThat(json.path("treffer").asInt()).isEqualTo(1);
+    }
+
+    @Test
     void tailnetLoginWirdZusammenMitSuchdetailsSerialisiert() throws Exception {
         var details = ProtokollDetails.suche(new ProtokollDetails.Suche("volltext", 0, 1))
                 .mitTailnetLogin("probe@example.invalid");
@@ -60,5 +95,16 @@ class SuchenProtokollTest {
         assertThat(json.path("tailnetLogin").asText()).isEqualTo("probe@example.invalid");
         assertThat(json.path("angefragt").asInt()).isEqualTo(2);
         assertThat(json.path("treffer").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void tailnetLoginErhaeltProtokolleinsicht() throws Exception {
+        var einsicht = new ProtokollDetails.ProtokollEinsicht(true, false, false, false, false, 0, 1);
+        var details = ProtokollDetails.protokollEinsicht(einsicht).mitTailnetLogin("probe@example.invalid")
+                .mitKanal(ProtokollDetails.KANAL_CHAT);
+        var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(details));
+        assertThat(details.protokollEinsicht()).isEqualTo(einsicht);
+        assertThat(json.path("protokollEinsicht").path("treffer").asInt()).isEqualTo(1);
+        assertThat(json.path("tailnetLogin").asText()).isEqualTo("probe@example.invalid");
     }
 }

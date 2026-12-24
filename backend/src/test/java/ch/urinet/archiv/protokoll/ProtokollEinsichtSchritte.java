@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.de.Angenommen;
@@ -153,6 +154,16 @@ public class ProtokollEinsichtSchritte {
         antwort = als(benutzer).when().get(PFAD + "/benutzer");
     }
 
+    @Wenn("«{word}» das Benutzerverzeichnis mit IP «{word}» abfragt")
+    public void verzeichnisMitIp(String benutzer, String ip) {
+        antwort = als(benutzer).header("X-Real-Ip", ip).when().get(PFAD + "/benutzer");
+    }
+
+    @Wenn("«{word}» das Zugriffsprotokoll mit IP «{word}» abfragt")
+    public void protokollMitIp(String benutzer, String ip) {
+        antwort = als(benutzer).header("X-Real-Ip", ip).when().get(PFAD);
+    }
+
     @Wenn("«{word}» den Austritt von «{word}» erfasst")
     public void austritt(String benutzer, String person) {
         austrittKennung(benutzer, Testanmeldung.sub(person));
@@ -173,6 +184,64 @@ public class ProtokollEinsichtSchritte {
     @Dann("antwortet das Archiv auf die Einsicht mit Status {int}")
     public void status(int status) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
+    }
+
+    @Dann("das Protokoll von «{word}» enthält {int} Einsicht mit {int} Treffern und Filter «{}»")
+    public void einsichtProtokolliert(String mandant, int anzahl, int treffer, String filter) throws Exception {
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select benutzer, rolle, dokument_id, details::text, zeit, aktion from "
+                        + schema(mandant) + ".zugriff_protokoll where zeit >= ? "
+                        + "and jsonb_exists(details, 'protokollEinsicht') order by id")) {
+            abfrage.setObject(1, start.atOffset(java.time.ZoneOffset.UTC));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                int gelesen = 0;
+                var aktiviert = List.of(filter.split(","));
+                while (zeile.next()) {
+                    gelesen++;
+                    assertThat(zeile.getString(1)).isEqualTo(Testanmeldung.sub("inhaber-" + mandant));
+                    assertThat(zeile.getString(2)).isEqualTo("INHABER");
+                    assertThat(zeile.getObject(3)).isNull();
+                    assertThat(zeile.getObject(5, OffsetDateTime.class).toInstant()).isAfterOrEqualTo(start);
+                    assertThat(zeile.getString(6)).isEqualTo("PROTOKOLL_EINSICHT");
+                    var details = new ObjectMapper().readTree(zeile.getString(4));
+                    assertThat(details.size()).isEqualTo(1);
+                    var einsicht = details.path("protokollEinsicht");
+                    assertThat(einsicht.size()).isEqualTo(7);
+                    if (gelesen == anzahl) {
+                        assertThat(einsicht.path("treffer").asLong()).isEqualTo(treffer);
+                        assertThat(einsicht.path("seite").asInt()).isZero();
+                        for (String feld : List.of("von", "bis", "benutzer", "dokument", "aktion")) {
+                            assertThat(einsicht.path(feld).isBoolean()).isTrue();
+                            assertThat(einsicht.path(feld).asBoolean()).isEqualTo(aktiviert.contains(feld));
+                        }
+                    }
+                }
+                assertThat(gelesen).isEqualTo(anzahl);
+            }
+        }
+    }
+
+    @Dann("das Protokoll von «{word}» enthält genau {int} Protokolleinsichten mit Rolle «{word}» und IP «{word}»")
+    public void protokolleinsichtMitRolleUndIp(String mandant, int anzahl, String rolle, String ip)
+            throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select benutzer, rolle, aktion, dokument_id, host(ip) from "
+                        + schema(mandant) + ".zugriff_protokoll where zeit >= ? "
+                        + "and aktion = 'PROTOKOLL_EINSICHT' order by id")) {
+            abfrage.setObject(1, start.atOffset(java.time.ZoneOffset.UTC));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                int gelesen = 0;
+                while (zeile.next()) {
+                    gelesen++;
+                    assertThat(zeile.getString(1)).isEqualTo(Testanmeldung.sub("inhaber-" + mandant));
+                    assertThat(zeile.getString(2)).isEqualTo(rolle);
+                    assertThat(zeile.getString(3)).isEqualTo("PROTOKOLL_EINSICHT");
+                    assertThat(zeile.getObject(4)).isNull();
+                    assertThat(zeile.getString(5)).isEqualTo(ip);
+                }
+                assertThat(gelesen).isEqualTo(anzahl);
+            }
+        }
     }
 
     @Dann("antwortet das Archiv auf die Einsicht mit Status {int} und Fehlercode «{word}»")
