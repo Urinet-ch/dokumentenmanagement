@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.lang.reflect.AnnotatedElement;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,6 +42,26 @@ class RealmExportTest {
             "saml.signing.private.key", "saml.encryption.private.key");
     private static final String LOKAL = "http://localhost:8080";
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Test
+    void passwortlisteIstImImageUndEnthaeltHaeufigeEintraege() throws IOException {
+        Path liste = Path.of("../deploy/infomaniak/keycloak/haeufige-passwoerter.txt");
+        List<String> eintraege = Files.readAllLines(liste);
+        assertThat(eintraege).hasSize(10_000).doesNotHaveDuplicates().contains("123456789012");
+        assertThat(eintraege).allMatch(eintrag -> eintrag.matches("[a-z0-9]{12,40}"));
+        assertThat(Files.readString(Path.of("../deploy/infomaniak/keycloak/Dockerfile")))
+                .contains("infomaniak/keycloak/haeufige-passwoerter.txt /opt/keycloak/data/password-blacklists/haeufige-passwoerter.txt",
+                        "infomaniak/keycloak/passwortliste-lizenz.txt /opt/keycloak/data/archiv-lizenzen/passwortliste-lizenz.txt");
+    }
+
+    @Test
+    void passwortlistenVorlageBewahrtBestehendeRegeln() throws IOException, InterruptedException {
+        Process lauf = new ProcessBuilder("bash",
+                "../deploy/infomaniak/keycloak/test/sr-b2-05-passwortliste-vorlage-test.sh")
+                .redirectErrorStream(true).start();
+        String ausgabe = new String(lauf.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(lauf.waitFor()).as(ausgabe).isZero();
+    }
 
     /** Mapper, die den Claim {@code acr} selbst setzen (jeder Typ, an Clients und Client-Scopes); nur Keycloak setzt ihn. */
     static List<String> acrMapper(JsonNode realm) {
@@ -188,10 +210,13 @@ class RealmExportTest {
         assertThat(export.path("offlineSessionIdleTimeout").asInt()).isEqualTo(1800);
         assertThat(export.path("offlineSessionMaxLifespanEnabled").asBoolean()).isTrue();
         assertThat(export.path("offlineSessionMaxLifespan").asInt()).isEqualTo(2592000);
-        assertThat(pwa.path("redirectUris")).extracting(JsonNode::asText).containsExactly("${ARCHIV_BASIS_URL}/*");
+        assertThat(pwa.path("redirectUris")).extracting(JsonNode::asText)
+                .containsExactly("${ARCHIV_BASIS_URL}/anmeldung")
+                .allSatisfy(uri -> assertThat(uri).doesNotContain("*"));
         assertThat(pwa.path("webOrigins")).extracting(JsonNode::asText).containsExactly("${ARCHIV_BASIS_URL}");
         assertThat(pwa.path("attributes").path("post.logout.redirect.uris").asText())
-                .isEqualTo("${ARCHIV_BASIS_URL}/*");
+                .isEqualTo("${ARCHIV_BASIS_URL}/")
+                .doesNotContain("*");
         assertThat(verwaltung.has("secret")).isFalse();
         assertThat(verwaltung.path("publicClient").asBoolean(true)).isFalse();
         assertThat(verwaltung.path("bearerOnly").asBoolean(true)).isFalse();
@@ -233,7 +258,8 @@ class RealmExportTest {
         assertThat(export.path("attributes").path("adminEventsExpiration").asText()).isEqualTo("34560000");
         assertThat(export.path("accessTokenLifespan").asInt()).isEqualTo(300);
         assertThat(export.path("actionTokenGeneratedByAdminLifespan").asInt()).isEqualTo(86400);
-        assertThat(export.path("passwordPolicy").asText()).isEqualTo("length(12) and notUsername and notEmail");
+        assertThat(export.path("passwordPolicy").asText()).isEqualTo(
+                "length(12) and notUsername and notEmail and passwordBlacklist(haeufige-passwoerter.txt)");
         List<JsonNode> mapper = new ArrayList<>();
         client(export, "archiv-pwa").path("protocolMappers").forEach(k -> {
             if ("auth_time".equals(k.path("name").asText())) {
@@ -351,6 +377,9 @@ class RealmExportTest {
         ObjectNode verwaltung = (ObjectNode) client(test, "archiv-verwaltung");
         assertThat(verwaltung.path("secret").asText()).isEqualTo(ExportKeycloak.VERWALTUNG_TESTWERT);
         verwaltung.remove("secret");
+        JsonNode testPwa = client(test, "archiv-pwa");
+        assertThat(testPwa.path("redirectUris").toString()).doesNotContain("*");
+        assertThat(testPwa.path("attributes").path("post.logout.redirect.uris").asText()).doesNotContain("*");
         ArrayNode benutzer = (ArrayNode) test.path("users");
         for (int i = benutzer.size() - 1; i >= 0; i--) {
             if (!"archiv-verwaltung".equals(benutzer.get(i).path("serviceAccountClientId").asText())) {
@@ -366,15 +395,16 @@ class RealmExportTest {
                 ohneLokal((ArrayNode) client.path("redirectUris"));
                 ohneLokal((ArrayNode) client.path("webOrigins"));
                 assertThat(client.path("redirectUris")).extracting(JsonNode::asText)
-                        .containsExactly(ExportKeycloak.PWA_TEST_URL + "/*");
+                        .containsExactly(ExportKeycloak.PWA_TEST_URL + "/anmeldung");
                 assertThat(client.path("webOrigins")).extracting(JsonNode::asText)
                         .containsExactly(ExportKeycloak.PWA_TEST_URL);
-                ((ArrayNode) client.path("redirectUris")).set(0, JSON.getNodeFactory().textNode("${ARCHIV_BASIS_URL}/*"));
+                ((ArrayNode) client.path("redirectUris")).set(0,
+                        JSON.getNodeFactory().textNode("${ARCHIV_BASIS_URL}/anmeldung"));
                 ((ArrayNode) client.path("webOrigins")).set(0, JSON.getNodeFactory().textNode("${ARCHIV_BASIS_URL}"));
                 ObjectNode attribute = (ObjectNode) client.path("attributes");
                 assertThat(attribute.path("post.logout.redirect.uris").asText())
-                        .isEqualTo(ExportKeycloak.PWA_TEST_URL + "/*##" + LOKAL + "/*");
-                attribute.put("post.logout.redirect.uris", "${ARCHIV_BASIS_URL}/*");
+                        .isEqualTo(ExportKeycloak.PWA_TEST_URL + "/##" + LOKAL + "/");
+                attribute.put("post.logout.redirect.uris", "${ARCHIV_BASIS_URL}/");
             }
         }
         ArrayNode identityProviders = (ArrayNode) test.path("identityProviders");

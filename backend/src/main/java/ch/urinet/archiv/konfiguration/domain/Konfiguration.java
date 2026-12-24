@@ -20,8 +20,22 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
 
     /** Schema einer Art ohne Zusatzfelder. */
     public static final String OHNE_ZUSATZ = "{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}";
+    private static final Set<String> EINSTELLUNGEN_MIT_WERTEN = Set.of(
+            "geschaeftsjahrEnde", "branding.primaerfarbe", "chat.aufbewahrungMonate",
+            "webseitenChat.aufbewahrungTage", "wissen.budgetTokens", "wissen.lintBudgetTokens",
+            "wissen.monatsbudgetTokens", "wissen.lintZeitplan.wochentag", "wissen.lintZeitplan.stunde",
+            "stapel.leerSchwelleProzent");
+    private static final Set<String> AENDERUNGEN_MIT_WERTEN = java.util.stream.Stream.concat(
+            Einstellungskatalog.alle().stream()
+                    .map(Einstellungskatalog.Einstellung::schluessel)
+                    .filter(EINSTELLUNGEN_MIT_WERTEN::contains)
+                    .map(schluessel -> "einstellungen." + schluessel),
+            Set.of("arten.*.name", "arten.*.beschreibung", "arten.*.aufbewahrung.jahre",
+                    "arten.*.gesetzlichePflicht", "klassifikationen.*.name", "klassifikationen.*.beschreibung")
+                    .stream()).collect(java.util.stream.Collectors.toUnmodifiableSet());
     private static final long PROMPT_ZEICHEN_MAX = 24_000;
     private static final Pattern GESCHAEFTSJAHR_ENDE = Pattern.compile("^\\d{2}-\\d{2}$");
+    private static final Pattern ARTCODE = Pattern.compile("^[A-Z][A-Z0-9_]{1,39}$");
     private static final Pattern KLASSIFIKATIONSCODE = Pattern.compile("^[a-z][a-z0-9_]{0,39}$");
     private static final Set<String> RESERVIERTE_PUBLIC_PARAMETER = Set.of("q", "reihe", "jahr", "ausgabe", "seite",
             "pro_seite", "dateiname", "id", "sortierung", "gespraech_id", "zugriff", "veroeffentlicht", "seit", "max",
@@ -785,6 +799,20 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
         }
     }
 
+    private static String pfadVorlage(String pfad) {
+        if (pfad == null) {
+            return null;
+        }
+        String[] teile = pfad.split("\\.", -1);
+        boolean art = teile.length > 2 && "arten".equals(teile[0]) && ARTCODE.matcher(teile[1]).matches();
+        boolean klassifikation = teile.length > 2 && "klassifikationen".equals(teile[0])
+                && KLASSIFIKATIONSCODE.matcher(teile[1]).matches();
+        if (art || klassifikation) {
+            teile[1] = "*";
+        }
+        return String.join(".", teile);
+    }
+
     /** {@code MM-dd} mit einem Tag, den der Monat hat (29.02. zählt, wie in der Datenbankprüfung). */
     private static boolean geschaeftsjahrEndeGueltig(String wert) {
         if (wert == null || !GESCHAEFTSJAHR_ENDE.matcher(wert).matches()) {
@@ -993,15 +1021,10 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
         }
     }
 
-    /**
-     * Ein geändertes Element: Pfad, alter und neuer Wert als Text ({@code null} = nicht vorhanden). Bei Kennungen
-     * ({@link #ohneWerte()}) halten Protokoll und {@code toString()} nur den Pfad fest (Spec 05, Req 1.3).
-     */
+    /** Ein geändertes Element: Pfad, alter und neuer Wert als Text ({@code null} = nicht vorhanden). */
     public record Aenderung(String pfad, String alt, String neu) {
-        private static final String KENNUNGEN = "einstellungen.kennungen.";
-
         public boolean ohneWerte() {
-            return pfad != null && pfad.startsWith(KENNUNGEN);
+            return pfad == null || !AENDERUNGEN_MIT_WERTEN.contains(pfadVorlage(pfad));
         }
 
         @Override

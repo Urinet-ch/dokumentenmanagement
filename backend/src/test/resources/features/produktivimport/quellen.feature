@@ -120,11 +120,15 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
     Wenn das Werkzeug die Prüfsummen der Dateien «E, F» abfragt
     Dann antwortet die Prüfsummen-Abfrage mit Status 200
     Und meldet die Prüfsummen-Abfrage nur die Datei «E» als vorhanden, ohne IDs
+    Und steht für das Import-Token in «urinet» eine Prüfsummen-Abfrage mit 2 Anfragen und 1 Treffern
+    Und hat das Import-Token in «vhf-gsk» 0 Prüfsummen-Abfragen im Protokoll
     Angenommen ein Werkzeug von «vhf-gsk» hat ein Token vom Scope «import»
     Wenn das Werkzeug die Prüfsummen der Dateien «E» abfragt
     Dann meldet die Prüfsummen-Abfrage keine Datei als vorhanden
+    Und steht für das Import-Token in «vhf-gsk» eine Prüfsummen-Abfrage mit 1 Anfragen und 0 Treffern
     Wenn das Werkzeug 1001 Prüfsummen abfragt
     Dann antwortet die Prüfsummen-Abfrage mit Status 400
+    Und hat das Import-Token in «vhf-gsk» 1 Prüfsummen-Abfragen im Protokoll
 
   @req-10.6
   Szenario: Die Prüfsummen-Abfrage verrät Benutzern keine Dokumente, die sie nicht sehen

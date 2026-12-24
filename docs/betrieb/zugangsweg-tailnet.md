@@ -1,5 +1,15 @@
 # Zugangsweg für Lese-Token
 
+## SR-B16-04: Zuordnung von Tailnet-Abrufen
+
+Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen. Die VPS-Policy prüft die
+Tailscale-Kopfzeilen derzeit noch nicht; die entsprechende Policy-Prüfung bleibt ein offener
+Infra-Punkt. Die bestehende Drossel bleibt unverändert.
+
+Das Protokoll übernimmt das Login, sofern vorhanden. Tailscale dokumentiert, dass bei Geräten mit
+Tags kein Identitäts-Header gesetzt wird; ein Gerätekennzeichen wird nicht geliefert.
+Quelle: [Tailscale Serve, Identity headers](https://tailscale.com/docs/features/tailscale-serve#identity-headers).
+
 ## Repo-Stand
 
 Die API akzeptiert Scope `lesen` nur mit dem Merkmal `X-Archiv-Zugangsweg: tailnet`.

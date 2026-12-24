@@ -76,6 +76,59 @@ class JdbcQuellenRegisterTest {
     @Inject Verschluesselung verschluesselung;
 
     @Test
+    void quellenAenderungIstMandantengetrenntUndMitProtokollAtomar() throws Exception {
+        for (String mandant : List.of("urinet", "vhf-gsk")) {
+            if (!imRegister(mandant)) {
+                provisionierung.anlegen(mandant, null, null);
+            }
+        }
+        String code = "probe-" + UUID.randomUUID().toString().substring(0, 8);
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            try {
+                for (String mandant : List.of("urinet", "vhf-gsk")) {
+                    in(thread, mandant, () -> verwaltung.anlegen(code, "Probe", "ORDNER", "{}", null));
+                }
+                Quelle quelle = in(thread, "urinet", () -> register.finde(code, false)).orElseThrow();
+                in(thread, "urinet", () -> verwaltung.aendern(code, quelle.version(), "LAUFEND", null,
+                        "{\"notiz\":\"synthetischer Inhalt\"}"));
+                assertThat(in(thread, "vhf-gsk", () -> register.finde(code, false))
+                        .orElseThrow().status().name()).isEqualTo("OFFEN");
+                try (Connection c = datenbank.getConnection();
+                     PreparedStatement abfrage = c.prepareStatement(
+                             "select details::text from m_urinet.zugriff_protokoll "
+                                     + "where aktion = 'KONFIGURATION_AENDERN' and details::text like ? "
+                                     + "order by id desc limit 1")) {
+                    abfrage.setString(1, "%" + quelle.id() + "%");
+                    try (ResultSet zeile = abfrage.executeQuery()) {
+                        assertThat(zeile.next()).isTrue();
+                        assertThat(zeile.getString(1)).contains("status", "OFFEN", "LAUFEND", "konfiguration")
+                                .doesNotContain("synthetischer Inhalt");
+                    }
+                }
+                Quelle aktuell = in(thread, "urinet", () -> register.finde(code, false)).orElseThrow();
+                QuellenVerwaltung ausfall = new QuellenVerwaltung(register, null, null, null, null, (q, a) -> {
+                    throw new IllegalStateException("Protokoll nicht verfügbar");
+                });
+                assertThatThrownBy(() -> in(thread, "urinet",
+                        () -> ausfall.aendern(code, aktuell.version(), "ABGESCHLOSSEN", null, null)))
+                        .hasRootCauseInstanceOf(IllegalStateException.class);
+                assertThat(in(thread, "urinet", () -> register.finde(code, false)).orElseThrow().status().name())
+                        .isEqualTo("LAUFEND");
+            } finally {
+                try (Connection c = datenbank.getConnection()) {
+                    for (String schema : List.of("m_urinet", "m_vhf_gsk")) {
+                        try (PreparedStatement loeschen = c.prepareStatement(
+                                "delete from " + schema + ".quelle where code = ?")) {
+                            loeschen.setString(1, code);
+                            loeschen.executeUpdate();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void gmailGeheimnisIstAnServerangabenGebundenUndAenderungenVerwerfenEs() throws Exception {
         if (!imRegister("urinet")) {
             provisionierung.anlegen("urinet", null, null);

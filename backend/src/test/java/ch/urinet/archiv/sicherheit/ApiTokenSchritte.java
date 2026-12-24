@@ -12,6 +12,7 @@ import ch.urinet.archiv.sicherheit.application.ApiTokenPruefGrenzenTeststeuerung
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
+import ch.urinet.archiv.verarbeitung.application.Ueberwachung;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
@@ -23,6 +24,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayOutputStream;
@@ -72,6 +74,9 @@ public class ApiTokenSchritte {
     ApiTokenVerwaltung verwaltung;
 
     @Inject
+    Ueberwachung ueberwachung;
+
+    @Inject
     Clock uhr;
 
     @Inject
@@ -85,6 +90,9 @@ public class ApiTokenSchritte {
 
     @Inject
     ApiTokenPruefGrenzenTeststeuerung pruefGrenzen;
+
+    @ConfigProperty(name = "archiv.entwicklung.mailpit-port")
+    Optional<Integer> mailpitPort;
 
     /** Name im Szenario → Token-Text. */
     private final Map<String, String> tokens = new LinkedHashMap<>();
@@ -299,6 +307,49 @@ public class ApiTokenSchritte {
         assertThat(exitCode).as(kommandoFehler).isEqualTo(erwartet);
     }
 
+    @Dann("der Alarm für Token «{word}» ist für den Überwachungstakt vorgemerkt")
+    public void alarmVorgemerkt(String name) throws SQLException {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        String schema = schema(tokenMandant.get(name));
+        assertThat(abfragen("select a.gemeldet from " + schema + ".alarm a join " + schema
+                        + ".api_token_alarm t on t.schluessel = a.schluessel where t.token_id = ?", token.id()))
+                .singleElement().satisfies(a -> assertThat(a.get("gemeldet")).isNull());
+    }
+
+    @Dann("für das Token «{word}» wurde {int} Alarm an «{word}» zugestellt")
+    @Dann("für das Token «{word}» wurden {int} Alarme an «{word}» zugestellt")
+    public void tokenAlarme(String name, int anzahl, String benutzer) throws SQLException {
+        ueberwachung.pruefen();
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        String mandant = tokenMandant.get(name);
+        String benutzerId = benutzer.equals("system-kommando") ? "system:kommando" : Testanmeldung.sub(benutzer);
+        List<Map<String, String>> alarme = abfragen("select t.scope, t.benutzer, t.ablauf, a.erstmals, a.gemeldet "
+                + "from " + schema(mandant) + ".api_token_alarm t join " + schema(mandant)
+                + ".alarm a on t.schluessel = a.schluessel where t.token_id = ? order by a.erstmals", token.id());
+        assertThat(alarme).hasSize(anzahl).allSatisfy(a -> {
+            assertThat(a.get("scope")).isEqualTo("lesen");
+            assertThat(a.get("benutzer")).isEqualTo(benutzerId);
+            assertThat(a.get("ablauf")).isNotNull();
+            assertThat(a.get("erstmals")).isNotNull();
+            assertThat(a.get("gemeldet")).isNotNull();
+        });
+        String mailpit = "http://localhost:" + mailpitPort.orElseThrow();
+        Response suche = given().baseUri(mailpit).queryParam("query", token.id()).get("/api/v1/search");
+        assertThat(suche.statusCode()).isEqualTo(200);
+        List<Map<String, Object>> nachrichten = suche.jsonPath().getList("messages");
+        assertThat(nachrichten).hasSize(anzahl);
+        for (Map<String, Object> nachricht : nachrichten) {
+            Response mail = given().baseUri(mailpit).get("/api/v1/message/" + nachricht.get("ID"));
+            assertThat(mail.jsonPath().<String>getString("Subject"))
+                    .isEqualTo("UriNet Archiv: API-Token ausgestellt/geändert");
+            assertThat(mail.jsonPath().<String>getList("To.Address")).containsExactly("inhaber@example.invalid");
+            String text = mail.jsonPath().getString("Text");
+            assertThat(text).contains("Mandant: " + mandant, "Token-ID: " + token.id(), "Scope: lesen",
+                    "Ablauf: ", "Zeitpunkt: ", "Ausstellende Benutzer-ID: " + benutzerId)
+                    .doesNotContain(token.geheimnis());
+        }
+    }
+
     @Dann("das Lese-Token «{word}» ist dem Inhaber «{word}» zugeordnet und nur als Prüfwert gespeichert")
     public void leseTokenGespeichert(String name, String inhaber) throws SQLException {
         ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
@@ -338,6 +389,16 @@ public class ApiTokenSchritte {
                     assertThat(e.get("details")).contains("halter", "gueltigBis", token.id())
                             .doesNotContain(token.text(), token.geheimnis());
                 });
+    }
+
+    @Dann("Alarm und Protokoll «{word}» von Token «{word}» enthalten dieselbe Quelladresse")
+    public void alarmUndProtokollHabenQuelladresse(String aktion, String name) throws SQLException {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        String schema = schema(tokenMandant.get(name));
+        assertThat(abfragen("select p.ip from " + schema + ".zugriff_protokoll p join " + schema
+                        + ".api_token_alarm t on t.token_id = p.details ->> 'tokenId' "
+                        + "and p.ip = t.ip::inet where p.aktion = ? and t.token_id = ?",
+                aktion, token.id())).isNotEmpty();
     }
 
     @Wenn("«{word}» den Ablauf des Tokens «{word}» auf «{word}» setzt")
@@ -606,6 +667,12 @@ public class ApiTokenSchritte {
                 })),
                 () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () -> {
                     lesenTokenWiderrufen(id);
+                    String name = tokens.entrySet().stream()
+                            .filter(e -> ApiToken.lesen(e.getValue()).orElseThrow().id().equals(id))
+                            .map(Map.Entry::getKey).findFirst().orElseThrow();
+                    ausfuehren("delete from " + schema(tokenMandant.get(name))
+                            + ".alarm where schluessel in (select schluessel from "
+                            + schema(tokenMandant.get(name)) + ".api_token_alarm where token_id = ?)", id);
                     ausfuehren("delete from public.api_client where id = ?", id);
                 })),
                 () -> assertAll("Testmandanten entfernen", mandanten.stream().<Executable>map(code -> () ->

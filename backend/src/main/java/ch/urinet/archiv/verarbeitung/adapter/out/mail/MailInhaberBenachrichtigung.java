@@ -287,6 +287,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case VERWALTUNGSALARM -> "UriNet Archiv: Alarm der Benutzerverwaltung";
             case SCAN -> "UriNet Archiv: Scan-Eingang " + befund.gegenstand() + " fehlgeschlagen";
             case PASSKEY -> "UriNet Archiv: Neuer Passkey eingerichtet";
+            case APITOKEN -> "UriNet Archiv: API-Token ausgestellt/geändert";
         };
     }
 
@@ -345,14 +346,26 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + "\n\nEin Benutzer dieses Mandanten hat einen neuen Passkey eingerichtet. Ist das nicht "
                     + "erwartet, in der Verwaltung beim Benutzer die Passkeys entfernen oder den Zugang zurücksetzen "
                     + "und den Betreiber benachrichtigen.";
+            case APITOKEN -> "Token-ID: " + befund.token().id()
+                    + "\nScope: " + befund.token().scope()
+                    + "\nAblauf: " + befund.token().ablauf().map(MailInhaberBenachrichtigung::zuercherZeit).orElse("ohne")
+                    + "\nZeitpunkt: " + zuercherZeit(java.util.Objects.requireNonNull(befund.erstmals()))
+                    + "\nAusstellende Benutzer-ID: " + befund.token().benutzer()
+                    + "\n\nFalls du dies nicht veranlasst hast, widerrufe das Token in der Verwaltung "
+                    + "und benachrichtige den Betreiber.";
             case SCAN -> "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
                     + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
         };
         return "Mandant: " + mandant.wert() + "\n" + was
                 + (Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
                 || Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
-                || befund.quelle() == Befund.Quelle.PASSKEY ? "\n"
+                || befund.quelle() == Befund.Quelle.PASSKEY || befund.quelle() == Befund.Quelle.APITOKEN ? "\n"
                 : "\n\nZu diesem Befund kommt keine weitere Mail, bis er behoben ist.\n");
+    }
+
+    private static String zuercherZeit(java.time.Instant zeit) {
+        return java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss z", java.util.Locale.GERMAN)
+                .withZone(java.time.ZoneId.of("Europe/Zurich")).format(zeit);
     }
 
     /** Benutzer-ID aus dem Gegenstand «<benutzer-id>-<kennung>» eines Passkey-Befunds. */

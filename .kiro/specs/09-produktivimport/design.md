@@ -547,6 +547,10 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   unbestätigte nach Spec 01, 2.21), und nur von Stapeln, die er mit A25 sehen darf. Sonst verriete die Antwort einem
   `mitarbeiter`, dass ein vertrauliches Dokument oder Stapel-Original existiert. Das Import-Token fragt ohne
   Sichtfilter; es sieht alle Stapel-Originale.
+- SR-B4-06: Erfolgreiche Abfragen mit Scope `import` erzeugen vor der Antwort einen Eintrag
+  `PRUEFSUMMEN_ABFRAGEN` mit Token-ID, Anzahl angefragter Listeneinträge und Anzahl unterschiedlicher Treffer.
+  Prüfsummenwerte und Dokument- oder Stapel-IDs stehen nicht im Eintrag. Ein Fehler beim Protokollieren verhindert
+  die Antwort; Benutzerabfragen bleiben unverändert.
 - Nebenläufigkeit: Der Upload sperrt den Lauf (`for update`) bis zu seinem Commit; der Abschluss wartet darauf und
   zählt den Upload mit, ein späterer Upload erhält 409 `STATUS_KONFLIKT`. `verbuchen` zählt zudem nur, solange der
   Lauf `LAEUFT` (Nachtrag aus dem Review, Test `QuellLaufWettlaufTest`).
@@ -557,6 +561,7 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   eigene Aktionen `QUELLE_*` bräuchten eine Änderung von `zugriff_protokoll_aktion_ck`, die parallel auch andere
   Aufgaben ändern, und folgen bei Bedarf. Neue Fehlercodes `QUELLE_LAEUFT` und `QUELLE_EXISTIERT` (409); keine neuen
   Konfigurationsschlüssel. Die Lauf-Art `GMAIL_LABEL` startet noch keinen Worker (Aufgabe 29.4, Gmail-Import).
+  HTTP-Anfragen übernehmen die Quelladresse wie der bestehende Interceptor.
 
 #### Umsetzung (Aufgabe 29.1, 28.11.2026)
 - Drive-Import startet vor dem Import einen Quelllauf und übergibt dessen ID mit jedem Upload. Der Trockenlauf

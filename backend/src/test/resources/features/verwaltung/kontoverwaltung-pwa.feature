@@ -34,3 +34,9 @@ Funktionalität: Grenzen der Kontoverwaltung
     Wenn er ein Token der Kontoverwaltung erhält
     Und er seinen Einmalcode in der Kontoverwaltung entfernt
     Dann verlangt die nächste Anmeldung mit Passwort die Einrichtung des Einmalcodes
+
+  @teilnachweis-7.4 @passwortlisten-pruefung
+  Szenario: Ein häufiges Passwort wird bei der Passwortänderung abgewiesen
+    Angenommen ein Testbenutzer ist mit Passwort und TOTP angemeldet
+    Wenn er ein Passwort aus der Passwortliste zur Änderung eingibt
+    Dann weist Keycloak das Passwort ab und nimmt ein anderes Passwort an
