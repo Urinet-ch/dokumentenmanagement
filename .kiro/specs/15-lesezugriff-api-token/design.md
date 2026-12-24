@@ -227,6 +227,8 @@ die Client-Antwort bleibt unverändert. Ohne Merkmal ist der Zugangsweg nicht Ta
 API-Router entfernt den Header über `archiv-api-oeffentlich`; `archiv-api-tailnet` ist für die spätere
 Einrichtung des Tailnet-Routers vorbereitet, der hier nicht angelegt wird. Die Betriebsanleitung steht
 unter [Zugangsweg für Lese-Token](../../../docs/betrieb/zugangsweg-tailnet.md).
+Spec 16 stellt klar, dass dieser Tailnet-Zugangsweg auch bei aktiver Länder-Sperre und im Modus
+«nur Tailnet» gilt; die Regelung gilt für den Zugang per Lese-Token ebenso wie für den Browser.
 
 ### Ablage auf dem Mac
 - Standard: macOS-Schlüsselbund, Eintrag vom Typ «generisches Passwort» mit festem Dienstnamen und

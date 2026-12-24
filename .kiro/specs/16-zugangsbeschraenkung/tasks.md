@@ -22,16 +22,16 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     nachgeführt (noch nicht umgesetzt): Kriterien 1.1, 1.6, 2.5, 2.6, 3.3, 4.5, 5.2, 6.1, 6.4, 7.1,
     8.1, 11.1, 11.2.
 
-- [ ] 52.2 Folgeänderungen an bestehenden Dokumenten [Backend]
+- [x] 52.2 Folgeänderungen an bestehenden Dokumenten [Backend]
   - Gemäss design.md «Folgeänderungen»: Spec 01, Spec 06 (6.7), Spec 13 (Prüfbereich B17 in
     Requirement 3 und design.md), Spec 15, Betriebs- und Notfalldokumente.
+  - Dokumentarisch erledigt; B17 bleibt bis zur dokumentierten Abnahme offen.
   - _Anforderungen: 6.7, 10.4, 12.1_
   - _Abhängig von: 52.1_
 
-- [ ] 52.3 Feste Adresse von Traefik als Vertrauensanker [Backend] [Infra]
-  - SR-B16-03 (PR #1713) mergen und ausrollen: `X-Real-Ip` nur vom Peer mit fester Traefik-Adresse;
-    feste Adressen für alle Dienste im gemeinsamen Netz (Entscheid Fabian), Deploy-Variable und
-    Workflow-Anpassung durch Fabian.
+- [x] 52.3 Feste Adresse von Traefik als Vertrauensanker [Backend] [Infra]
+  - SR-B16-03 mit #1713 und Infra #69 am 24.12.2026 gemergt und ausgerollt.
+  - Offen bei Fabian: Deploy-Variable und Workflow-Anpassung.
   - _Anforderungen: 4.3_
   - _Abhängig von: –_
 
