@@ -7,6 +7,7 @@ import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
+import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
@@ -62,11 +63,20 @@ public class ZugriffProtokollInterceptor {
         }
         ZugriffEintrag eintrag = new ZugriffEintrag(benutzer(), rolle(), erklaerung.aktion(),
                 id(aufruf, erklaerung),
-                ip(), tokenDetails(), bearbeiter());
+                ip(), details(), bearbeiter());
         return QuarkusTransaction.joiningExisting().call(() -> {
             protokoll.schreiben(eintrag);
             return aufruf.proceed();
         });
+    }
+
+    private ProtokollDetails details() {
+        ProtokollDetails details = tokenDetails();
+        if (!anfrage.isResolvable()) {
+            return details;
+        }
+        return TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
+                .map(details::mitTailnetLogin).orElse(details);
     }
 
     private Optional<String> benutzer() {

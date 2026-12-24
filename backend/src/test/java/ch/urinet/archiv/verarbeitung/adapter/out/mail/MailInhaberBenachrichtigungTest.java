@@ -44,6 +44,35 @@ class MailInhaberBenachrichtigungTest {
     private final List<Mail> gesendet = new ArrayList<>();
 
     @Test
+    void apiTokenAlarmNenntNurDieVorgesehenenAngaben() {
+        var details = new Befund.TokenDetails("abc123", "lesen",
+                Optional.of(Instant.parse("2026-12-31T23:00:00Z")), "benutzer-synthetisch");
+        var befund = new Befund(Befund.Quelle.APITOKEN, "ereignis-1", "TOKEN_AUSGESTELLT_GEAENDERT",
+                Instant.parse("2026-12-24T08:00:00Z"), details);
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund))
+                .isEqualTo("UriNet Archiv: API-Token ausgestellt/geändert");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund)).isEqualTo("""
+                Mandant: urinet
+                Token-ID: abc123
+                Scope: lesen
+                Ablauf: 01.01.2027 00:00:00 MEZ
+                Zeitpunkt: 24.12.2026 09:00:00 MEZ
+                Ausstellende Benutzer-ID: benutzer-synthetisch
+
+                Falls du dies nicht veranlasst hast, widerrufe das Token in der Verwaltung und benachrichtige den Betreiber.
+                """);
+    }
+
+    @Test
+    void apiTokenAlarmZeigtSommerzeitUndFehlendenAblauf() {
+        var details = new Befund.TokenDetails("abc123", "import", Optional.empty(), "benutzer-synthetisch");
+        var befund = new Befund(Befund.Quelle.APITOKEN, "ereignis-2", "TOKEN_AUSGESTELLT_GEAENDERT",
+                Instant.parse("2026-07-24T08:00:00Z"), details);
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
+                .contains("Ablauf: ohne", "Zeitpunkt: 24.07.2026 10:00:00 MESZ", "widerrufe das Token");
+    }
+
+    @Test
     void abbruchNenntNurIdsZaehlerUndAbweichungen() {
         assertThat(MailInhaberBenachrichtigung.abbruchBetreff(LAUF, BISHER))
                 .isEqualTo("UriNet Archiv: Prüflauf " + LAUF + " abgebrochen, 2 Abweichungen bis dahin");

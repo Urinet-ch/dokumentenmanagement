@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.domain;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -10,7 +11,21 @@ import java.util.regex.Pattern;
  * Status. Der Schlüssel besteht nur aus diesen drei Teilen und enthält damit nur IDs und Status (Req 16.7); je Schlüssel
  * geht genau eine Mail. Wechselt ein Dokument den Status und steht wieder zu lange, ist das ein neuer Befund.
  */
-public record Befund(Quelle quelle, String gegenstand, String status, Instant erstmals) {
+public record Befund(Quelle quelle, String gegenstand, String status, Instant erstmals, TokenDetails token) {
+
+    public record TokenDetails(String id, String scope, Optional<Instant> ablauf, String benutzer, Optional<String> ip) {
+        public TokenDetails {
+            Objects.requireNonNull(id);
+            Objects.requireNonNull(scope);
+            Objects.requireNonNull(ablauf);
+            Objects.requireNonNull(benutzer);
+            Objects.requireNonNull(ip);
+        }
+
+        public TokenDetails(String id, String scope, Optional<Instant> ablauf, String benutzer) {
+            this(id, scope, ablauf, benutzer, Optional.empty());
+        }
+    }
 
     public static final String DUBLETTENPRUEFUNG_FEHLER = "DUBLETTENPRUEFUNG_FEHLER";
     /** Stapel in {@code GETRENNT}, alle Dokumente entschieden, Abschluss länger als die Grenze offen (Spec 09, 28.9). */
@@ -28,7 +43,7 @@ public record Befund(Quelle quelle, String gegenstand, String status, Instant er
     private static final Pattern STATUS = Pattern.compile("[A-Z_]{1,40}");
 
     public enum Quelle {
-        DOKUMENT, MANIFEST, SICHERUNG, VERWALTUNG, ABGLEICH, VERWALTUNGSALARM, SCAN, PASSKEY;
+        DOKUMENT, MANIFEST, SICHERUNG, VERWALTUNG, ABGLEICH, VERWALTUNGSALARM, SCAN, PASSKEY, APITOKEN;
 
         /** Präfix der Schlüssel dieser Quelle in der Tabelle {@code alarm}. */
         public String praefix() {
@@ -44,6 +59,13 @@ public record Befund(Quelle quelle, String gegenstand, String status, Instant er
         if (status == null || !STATUS.matcher(status).matches()) {
             throw new IllegalArgumentException("Status eines Befunds nur aus Grossbuchstaben und «_»");
         }
+        if ((quelle == Quelle.APITOKEN) != (token != null)) {
+            throw new IllegalArgumentException("Tokenangaben passen nicht zur Alarmquelle");
+        }
+    }
+
+    public Befund(Quelle quelle, String gegenstand, String status, Instant erstmals) {
+        this(quelle, gegenstand, status, erstmals, null);
     }
 
     public Befund(Quelle quelle, String gegenstand, String status) {

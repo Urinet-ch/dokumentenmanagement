@@ -7,6 +7,7 @@ import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -32,21 +33,28 @@ public class SchluesselEreignisProtokoll {
     private final ZugriffProtokoll protokoll;
     private final SchluesselEreignisSchreiber schreiber;
     private final BenutzerVerzeichnisPflege benutzerVerzeichnis;
+    private final TokenQuellIp quellIp;
     private final Clock uhr;
     private final Map<Schluesselgrund, Instant> zuletztGemeldet = new ConcurrentHashMap<>();
 
     @Inject
     public SchluesselEreignisProtokoll(ZugriffProtokoll protokoll, SchluesselEreignisSchreiber schreiber,
-                                       BenutzerVerzeichnisPflege benutzerVerzeichnis) {
-        this(protokoll, schreiber, benutzerVerzeichnis, Clock.systemUTC());
+                                       BenutzerVerzeichnisPflege benutzerVerzeichnis, TokenQuellIp quellIp) {
+        this(protokoll, schreiber, benutzerVerzeichnis, Clock.systemUTC(), quellIp);
     }
 
     SchluesselEreignisProtokoll(ZugriffProtokoll protokoll, SchluesselEreignisSchreiber schreiber,
                                 BenutzerVerzeichnisPflege benutzerVerzeichnis, Clock uhr) {
+        this(protokoll, schreiber, benutzerVerzeichnis, uhr, Optional::empty);
+    }
+
+    SchluesselEreignisProtokoll(ZugriffProtokoll protokoll, SchluesselEreignisSchreiber schreiber,
+                                BenutzerVerzeichnisPflege benutzerVerzeichnis, Clock uhr, TokenQuellIp quellIp) {
         this.protokoll = protokoll;
         this.schreiber = schreiber;
         this.benutzerVerzeichnis = benutzerVerzeichnis;
         this.uhr = uhr;
+        this.quellIp = quellIp;
     }
 
     @Transactional
@@ -57,9 +65,15 @@ public class SchluesselEreignisProtokoll {
                     .orElse(client.halter().orElseThrow());
             ZugriffEintrag eintrag = new ZugriffEintrag(benutzer,
                     benutzer.filter(b -> !b.equals(Benutzerangaben.SYSTEM_KOMMANDO)).map(ignored -> "INHABER"), aktion,
-                    Optional.empty(), Optional.empty(), ProtokollDetails.token(client.id(),
+                    Optional.empty(), ip(aktion), ProtokollDetails.token(client.id(),
                     halter, client.gueltigBis().orElseThrow()));
             protokoll.schreiben(mandant, eintrag);
+        } else if (client.scope().webseitenSchluessel()) {
+            String grund = "webseite.scope=" + client.scope().code()
+                    + ";webseite.stufe=" + client.hoechsteStufe().orElseThrow()
+                    + ";webseite.absenderPruefen=" + client.absenderPruefen()
+                    + ";webseite.gueltigBis=" + client.gueltigBis().map(Instant::toString).orElse("unbegrenzt");
+            schreiben(new MandantCode(client.mandant()), client.id(), aktion, benutzer, grund);
         } else {
             erfassen(new MandantCode(client.mandant()), client.id(), aktion, benutzer);
         }
@@ -105,10 +119,16 @@ public class SchluesselEreignisProtokoll {
 
     private void schreiben(MandantCode mandant, String schluesselId, ProtokollAktion aktion,
                            Optional<String> benutzer, String grund) {
-        ZugriffEintrag eintrag = new ZugriffEintrag(benutzer, benutzer.map(ignored -> "INHABER"), aktion,
-                Optional.empty(), Optional.empty(), grund == null
+        ZugriffEintrag eintrag = new ZugriffEintrag(benutzer,
+                benutzer.filter(b -> !b.equals(Benutzerangaben.SYSTEM_KOMMANDO)).map(ignored -> "INHABER"), aktion,
+                Optional.empty(), ip(aktion), grund == null
                 ? ProtokollDetails.token(schluesselId) : ProtokollDetails.token(schluesselId, grund));
         protokoll.schreiben(mandant, eintrag);
+    }
+
+    private Optional<IpAdresse> ip(ProtokollAktion aktion) {
+        return aktion == ProtokollAktion.SCHLUESSEL_ANLEGEN || aktion == ProtokollAktion.SCHLUESSEL_AENDERN
+                ? quellIp.aktuelleAdresse().flatMap(IpAdresse::aus) : Optional.empty();
     }
 
     public enum Pruefgrund {

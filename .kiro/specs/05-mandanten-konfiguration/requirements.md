@@ -71,10 +71,20 @@ damit ein Verband andere Kategorien, Fristen und Regeln erhält als eine Firma, 
    Konfigurationsdatei), DANN SOLL das Archiv in derselben Transaktion eine neue Konfigurationsversion mit dem
    vollständigen Abbild, SHA-256, Zeit, Benutzer bzw. Betreiber und Quelle (`APP`, `DATEI`, `SEED`, `KOMMANDO`,
    `MIGRATION`) anlegen und
-   die Änderung mit Version, alten und neuen Werten der geänderten Elemente im Zugriffsprotokoll festhalten (ausser bei Kennungen
-   `uid` und `ibans`: dort nur Feldname und «geändert», keine Werte; geändert 18.11.2026, bisher alte und neue Werte
-   auch der Kennungen, Grund Datensparsamkeit; vorgeschlagen 18.11.2026 in PR #290, entschieden mit dem Merge von
-   PR #290);
+   die Änderung mit Version und alten und neuen Werten nur für ausdrücklich zugelassene Pfade im Zugriffsprotokoll
+   festhalten: Einstellungen `einstellungen.geschaeftsjahrEnde`, `einstellungen.branding.primaerfarbe`,
+   `einstellungen.chat.aufbewahrungMonate`, `einstellungen.webseitenChat.aufbewahrungTage`,
+   `einstellungen.wissen.budgetTokens`, `einstellungen.wissen.lintBudgetTokens`,
+   `einstellungen.wissen.monatsbudgetTokens`, `einstellungen.wissen.lintZeitplan.wochentag`,
+   `einstellungen.wissen.lintZeitplan.stunde` und `einstellungen.stapel.leerSchwelleProzent`; Name und Beschreibung
+   einer Art (`arten.<Code>.name`, `arten.<Code>.beschreibung`), ihre Aufbewahrungsjahre
+   (`arten.<Code>.aufbewahrung.jahre`) und ihre gesetzliche Pflicht
+   (`arten.<Code>.gesetzlichePflicht`); sowie Name und Beschreibung einer Klassifikation
+   (`klassifikationen.<Code>.name`, `klassifikationen.<Code>.beschreibung`). Die Codes stammen aus der jeweiligen
+   Konfiguration; alle anderen Pfade werden nur mit Feldname und «geändert» protokolliert. Das gilt insbesondere für
+   UID und IBANs, `einstellungen.branding.name`, KI-Texte und Klassifikationswerte. Geändert 24.12.2026 nach Entscheid
+   Fabian, Grund SR-B14-09; ersetzt die Regel vom 18.11.2026, nach der ausser `uid` und `ibans` alle Werte
+   protokolliert wurden (vorgeschlagen in PR #290, entschieden mit dessen Merge);
    scheitert einer der Schritte, SOLL keine Änderung wirksam sein (wie Spec 01, 10.8). Eine Änderung ohne
    Unterschied zum aktuellen Stand SOLL keine Version erzeugen.
 4. WENN ein Dokument bestätigt, über einen Generator archiviert oder in seinen Metadaten geändert wird, DANN SOLL

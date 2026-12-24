@@ -254,6 +254,10 @@ services:
       traefik.http.routers.archiv-api.service: archiv
       traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig
       traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.X-Archiv-Zugangsweg: ""
+      traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.Tailscale-User-Login: ""
+      traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.Tailscale-User-Name: ""
+      traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.Tailscale-User-Profile-Pic: ""
+      traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.Tailscale-App-Capabilities: ""
       traefik.http.middlewares.archiv-api-tailnet.headers.customrequestheaders.X-Archiv-Zugangsweg: tailnet
       # API für Lese-Tokens nur über das Tailnet (Spec 15, Aufgabe 51.1, docs/betrieb/zugangsweg-tailnet.md): Den
       # EntryPoint «tailnet» veröffentlicht Traefik nur auf 127.0.0.1; tailscale serve auf der VPS terminiert TLS mit

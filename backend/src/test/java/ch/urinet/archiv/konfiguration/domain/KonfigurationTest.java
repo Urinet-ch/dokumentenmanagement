@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -73,20 +74,98 @@ class KonfigurationTest {
     }
 
     @Test
-    void kiTexteStehenMitWertenImProtokoll() {
-        assertThat(new Konfiguration.Aenderung("kiTexte.rolle", "alt", "neu").ohneWerte()).isFalse();
+    void nurAusdruecklichZugelasseneEinstellungenWerdenMitWertenProtokolliert() {
+        Set<String> pfade = Einstellungskatalog.alle().stream()
+                .map(einstellung -> "einstellungen." + einstellung.schluessel())
+                .collect(java.util.stream.Collectors.toSet());
+        assertThat(pfade).containsExactlyInAnyOrder(
+                "einstellungen.geschaeftsjahrEnde", "einstellungen.kennungen.uid", "einstellungen.kennungen.ibans",
+                "einstellungen.branding.name", "einstellungen.branding.primaerfarbe",
+                "einstellungen.chat.aufbewahrungMonate", "einstellungen.webseitenChat.aufbewahrungTage",
+                "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
+                "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
+                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent");
+
+        assertThat(pfade.stream().filter(pfad -> !new Konfiguration.Aenderung(pfad, "alt", "neu").ohneWerte())
+                .toList()).containsExactlyInAnyOrder(
+                "einstellungen.geschaeftsjahrEnde", "einstellungen.branding.primaerfarbe",
+                "einstellungen.chat.aufbewahrungMonate", "einstellungen.webseitenChat.aufbewahrungTage",
+                "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
+                "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
+                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent");
+        assertThat(pfade.stream().filter(pfad -> new Konfiguration.Aenderung(pfad, "alt", "neu").ohneWerte())
+                .toList()).containsExactlyInAnyOrder(
+                "einstellungen.kennungen.uid", "einstellungen.kennungen.ibans", "einstellungen.branding.name");
+        assertThat(new Konfiguration.Aenderung("kiTexte.rolle", "alt", "neu").ohneWerte()).isTrue();
+        assertThat(new Konfiguration.Aenderung("neuer.unbekannter.pfad", "alt", "neu").ohneWerte()).isTrue();
+        assertThat(new Konfiguration.Aenderung(null, "alt", "neu").ohneWerte()).isTrue();
+    }
+
+    @Test
+    void alleAenderungspfadeDerKonfigurationSindKlassifiziert() {
+        Set<String> erwartetePfade = Set.of(
+                "einstellungen.geschaeftsjahrEnde", "einstellungen.kennungen.uid", "einstellungen.kennungen.ibans",
+                "einstellungen.branding.name", "einstellungen.branding.primaerfarbe",
+                "einstellungen.chat.aufbewahrungMonate", "einstellungen.webseitenChat.aufbewahrungTage",
+                "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
+                "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
+                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent",
+                "kiTexte.rolle", "kiTexte.feldregeln", "kiTexte.kiFreigegeben", "dateinamenRegeln",
+                "steuer.mandantenart", "steuer.funktionAktiv", "steuer.kategorien",
+                "arten.*", "arten.*.name", "arten.*.beschreibung", "arten.*.gruppen", "arten.*.pflichtfelder",
+                "arten.*.zusatzSchema", "arten.*.vertraulichkeit", "arten.*.aufbewahrung.jahre",
+                "arten.*.aufbewahrung.ab", "arten.*.aufbewahrung.feld", "arten.*.gesetzlichePflicht",
+                "arten.*.aktiv", "arten.*.selbstAusgestellt", "arten.*.belegnummerMuster",
+                "arten.*.qrReferenzMuster", "arten.*.fremdbelegArt", "arten.*.ohneZahlungsdatenArt",
+                "arten.*.kiVorschlag", "arten.*.kiFelder", "arten.*.kiHinweise", "arten.*.reihenfolge",
+                "arten.*.klassifikationen.*", "arten.*.klassifikationen.*.pflicht",
+                "arten.*.klassifikationen.*.standardWert", "klassifikationen.*", "klassifikationen.*.name",
+                "klassifikationen.*.beschreibung", "klassifikationen.*.mehrfach",
+                "klassifikationen.*.kiVorschlag", "klassifikationen.*.suchfilter",
+                "klassifikationen.*.oeffentlichFilter", "klassifikationen.*.aktiv",
+                "klassifikationen.*.werte.*", "klassifikationen.*.werte.*.name",
+                "klassifikationen.*.werte.*.beschreibung", "klassifikationen.*.werte.*.reihenfolge",
+                "klassifikationen.*.werte.*.aktiv", "regeln.*", "regeln.*.art", "regeln.*.typ",
+                "regeln.*.parameter", "regeln.*.schwere", "regeln.*.meldung", "regeln.*.aktiv");
+        Set<String> freigegebeneWerte = Set.of(
+                "einstellungen.geschaeftsjahrEnde", "einstellungen.branding.primaerfarbe",
+                "einstellungen.chat.aufbewahrungMonate", "einstellungen.webseitenChat.aufbewahrungTage",
+                "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
+                "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
+                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent",
+                "arten.*.name", "arten.*.beschreibung", "arten.*.aufbewahrung.jahre",
+                "arten.*.gesetzlichePflicht", "klassifikationen.*.name", "klassifikationen.*.beschreibung");
+
+        Set<String> gefundenePfade = vollstaendigeAenderung(false).aenderungen(vollstaendigeAenderung(true)).stream()
+                .map(Konfiguration.Aenderung::pfad)
+                .map(KonfigurationTest::normalisierterPfad)
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertThat(gefundenePfade).containsExactlyInAnyOrderElementsOf(erwartetePfade);
+        assertThat(freigegebeneWerte).isSubsetOf(erwartetePfade);
+        assertThat(gefundenePfade.stream().filter(pfad -> !new Konfiguration.Aenderung(pfad, null, null).ohneWerte())
+                .collect(java.util.stream.Collectors.toSet())).containsExactlyInAnyOrderElementsOf(freigegebeneWerte);
     }
 
     @Test
     void aenderungToStringGibtKennungenNichtAus() {
         var kennung = new Konfiguration.Aenderung("einstellungen.kennungen.uid", "PROBE-ALT", "PROBE-NEU");
+        var vertraulicherText = new Konfiguration.Aenderung("einstellungen.branding.name", "PROBE-ALT", "PROBE-NEU");
         var andere = new Konfiguration.Aenderung("einstellungen.geschaeftsjahrEnde", "06-30", "12-31");
+        var klassifikationswert = new Konfiguration.Aenderung(
+                "klassifikationen.fachgebiet.werte.bau.name", "PROBE-ALT", "PROBE-NEU");
+        var nichtFreigegeben = new Konfiguration.Aenderung("arten.PROBE_DA.kiHinweise", "PROBE-ALT", "PROBE-NEU");
+        var ungueltigerCode = new Konfiguration.Aenderung("arten..name", "PROBE-ALT", "PROBE-NEU");
 
         assertThat(kennung.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
+        assertThat(vertraulicherText.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
+        assertThat(klassifikationswert.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
+        assertThat(nichtFreigegeben.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
+        assertThat(ungueltigerCode.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
         assertThat(andere.toString()).contains("06-30").contains("12-31");
     }
 
-    /** Die Pfade, die {@link Konfiguration#aenderungen} für Kennungen liefert, gelten als ohne Werte (Req 1.3). */
+    /** Kennungen und Anzeigenamen bleiben auch in Änderungen ohne Werte (Req 1.3). */
     @Test
     void geaenderteKennungenSindGenauDieAenderungenOhneWerte() {
         var vorher = new Konfiguration(1, new Konfiguration.Einstellungen("12-31",
@@ -352,6 +431,71 @@ class KonfigurationTest {
         return new Konfiguration.Art(code, code, null, List.of("frei"), List.of("titel"), "{\"type\":\"object\"}",
                 vertraulichkeit, new Konfiguration.Aufbewahrung(null, null), false, aktiv, selbstAusgestellt,
                 List.of(), null, null, true, List.of(), null, 0);
+    }
+
+    private static Konfiguration vollstaendigeAenderung(boolean neu) {
+        String suffix = neu ? "neu" : "alt";
+        var einstellungen = new Konfiguration.Einstellungen(neu ? "06-30" : "12-31",
+                new Konfiguration.Kennungen(suffix, List.of(suffix)),
+                new Konfiguration.EinstellungenBranding(suffix, neu ? "#eeeeee" : "#aaaaaa"),
+                new Konfiguration.ChatEinstellungen(neu ? 6 : 12),
+                new Konfiguration.WebseitenChatEinstellungen(neu ? 30 : 60),
+                new Konfiguration.WissenEinstellungen(neu ? 20_000 : 10_000, neu ? 20_000 : 10_000,
+                        neu ? 200_000 : 100_000,
+                        new Konfiguration.LintZeitplan(neu ? java.time.DayOfWeek.MONDAY : java.time.DayOfWeek.SUNDAY,
+                                neu ? 6 : 5)),
+                new Konfiguration.StapelEinstellungen(new BigDecimal(neu ? "1.0" : "0.5")));
+        var art = new Konfiguration.Art("RECHNUNG", suffix, suffix, List.of(suffix), List.of(suffix), suffix,
+                neu ? "PERSONAL" : "NORMAL", new Konfiguration.Aufbewahrung(neu ? 11 : 10, suffix, suffix),
+                neu, !neu, neu, List.of(suffix), suffix, suffix, neu, List.of(suffix), suffix, neu ? 2 : 1,
+                List.of(new ArtKlassifikation("fach", neu, suffix),
+                        new ArtKlassifikation(neu ? "neu" : "alt", true, null)), Map.of(), suffix);
+        var klas = new Klassifikation("fach", suffix, suffix,
+                List.of(new KlassifikationWert("wert", suffix, suffix, neu ? 2 : 1, neu),
+                        new KlassifikationWert(neu ? "neu" : "alt", suffix, suffix, neu ? 2 : 1, neu)),
+                neu, neu, !neu, neu, !neu);
+        var regel = new Regel("pflicht", neu ? "NEU" : "ALT", neu ? "FOLGE" : "EINDEUTIG",
+                Map.of("probe", suffix), neu ? "FEHLER" : "WARNUNG", suffix, neu);
+        var dateinamenRegel = new Konfiguration.DateinamenRegel(1, suffix, "RECHNUNG", Map.of("person", suffix));
+        var steuer = new SteuerKonfiguration(neu ? SteuerMandantenart.PRIVAT : SteuerMandantenart.FIRMA, neu,
+                List.of(new SteuerkategorieEinstellung("KAT", suffix, suffix, SteuerAnwendungsbereich.FIRMA,
+                        neu ? SteuerKategorieStatus.INAKTIV : SteuerKategorieStatus.AKTIV,
+                        SteuerVertraulichkeit.NORMAL, neu, neu ? 2 : 1, List.of("RECHNUNG"))));
+        List<Konfiguration.Art> arten = neu
+                ? List.of(art, art("NEU", "NORMAL", true, false))
+                : List.of(art, art("ALT", "NORMAL", true, false));
+        List<Klassifikation> klassifikationen = neu
+                ? List.of(klas, klassifikationMitCode("neu"))
+                : List.of(klas, klassifikationMitCode("alt"));
+        List<Regel> regeln = neu
+                ? List.of(regel, regelMitCode("neu"))
+                : List.of(regel, regelMitCode("alt"));
+        return new Konfiguration(neu ? 2 : 1, einstellungen, arten, klassifikationen, regeln,
+                new Konfiguration.KiTexte(suffix, suffix, neu), List.of(dateinamenRegel), steuer);
+    }
+
+    private static Klassifikation klassifikationMitCode(String code) {
+        return new Klassifikation(code, code, null, List.of(), false, false, false, false, true);
+    }
+
+    private static Regel regelMitCode(String code) {
+        return new Regel(code, null, "EINDEUTIG", Map.of("felder", List.of("titel")), "WARNUNG", "Meldung", true);
+    }
+
+    private static String normalisierterPfad(String pfad) {
+        String[] teile = pfad.split("\\.");
+        if (teile[0].equals("arten") || teile[0].equals("regeln")) {
+            teile[1] = "*";
+            if (teile[0].equals("arten") && teile.length > 3 && teile[2].equals("klassifikationen")) {
+                teile[3] = "*";
+            }
+        } else if (teile[0].equals("klassifikationen")) {
+            teile[1] = "*";
+            if (teile.length > 3 && teile[2].equals("werte")) {
+                teile[3] = "*";
+            }
+        }
+        return String.join(".", teile);
     }
 
     private static Konfiguration.Art artMitKlassifikationen(String code, List<ArtKlassifikation> zuordnungen) {

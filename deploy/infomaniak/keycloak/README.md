@@ -20,7 +20,8 @@ für die noch ausstehende Anbindung:
 
 Der bestehende Realm wird nicht erneut importiert. Die Vorlage
 [`verwaltung-einrichten-vorlage.sh`](./verwaltung-einrichten-vorlage.sh) richtet den Verwaltungsclient und seine drei
-Rollen, den Scope `kc-admin-api`, SMTP und die Passwort-Richtlinie ein. Sie läuft in einem Wegwerf-Container mit
+Rollen, den Scope `kc-admin-api` und SMTP ein. Eine vorhandene Passwort-Richtlinie bleibt erhalten; wenn keine
+gesetzt ist, richtet die Vorlage die bisherige Grundrichtlinie ein. Sie läuft in einem Wegwerf-Container mit
 `jq` und bereits für den Realm authentifiziertem `kcadm.sh` (vollständiger Aufruf für die VPS im Abschnitt
 «Passkey-Realm nachrüsten», dort auch zu `jq`). Die Secret-Dateien
 `/run/secrets/keycloak_verwaltung_secret` und `/run/secrets/keycloak_smtp_passwort` werden dort eingehängt; die
@@ -371,6 +372,28 @@ Summe REMOVE_CREDENTIAL: 1
 ```
 Die Zeilen sind sinngemäss wiedergegeben (Zeit, Typ, Benutzerkennung, Client); das genaue Format gibt das Skript vor.
 
+## SR-B2-05: Passwortliste
+
+Der Realm-Export ergänzt die bestehende Richtlinie um `passwordBlacklist(haeufige-passwoerter.txt)`.
+Das Keycloak-Image enthält die Liste im Datenverzeichnis. Auch die Dev Services verwenden dieselbe Datei.
+Die Prüfung gilt bei Passwortvergabe und Passwortänderung; bestehende Passwörter werden nicht nachträglich geprüft.
+Die Liste enthält 10'000 unterschiedliche Einträge mit mindestens zwölf Zeichen aus Kleinbuchstaben und Ziffern;
+sie ist keine vollständige Liste aller häufigen Passwörter. Herkunft, Auswahl und MIT-Lizenz stehen in
+[`passwortliste-lizenz.txt`](./passwortliste-lizenz.txt).
+
+Ein bestehender Realm wird nicht erneut importiert. Die Liste muss zuerst im laufenden Keycloak-Image verfügbar
+sein. Danach ergänzt [`sr-b2-05-passwortliste-vorlage.sh`](./sr-b2-05-passwortliste-vorlage.sh) die Richtlinie,
+ohne andere Regeln zu ersetzen. Eine andere oder mehrdeutige Passwortliste führt zum Abbruch und muss vor einer
+Änderung manuell geprüft werden. Der Aufruf erfolgt über `vorlage-ausfuehren.sh` wie bei den übrigen Vorlagen:
+
+```text
+sr-b2-05-passwortliste-vorlage.sh [--pruefen]
+  --pruefen: Exit 0 = aktuell, Exit 10 = Anpassungen nötig, Exit 1 = Fehler
+```
+
+Nach dem Anwenden erneut mit `--pruefen` kontrollieren; Wiederholungen ändern nichts. Lokal prüft
+`bash deploy/infomaniak/keycloak/test/sr-b2-05-passwortliste-vorlage-test.sh` die Vorlage mit synthetischen Daten.
+
 ## SR-B2-06: Realm-Ereignisse nachrüsten
 
 Der Realm-Export aktiviert `LOGIN`, `LOGIN_ERROR`, `LOGOUT`, `CODE_TO_TOKEN`, `REFRESH_TOKEN_ERROR`,
@@ -425,6 +448,26 @@ Stufe A wurde am 08.12.2026 nachgerüstet. Der lokale Nachweis:
 `bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-keycloak-test.sh` (Wegwerf-Keycloak, nicht in der CI).
 Fehler bei Abfragen prüft `bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-vorlage-test.sh`
 (kcadm-Attrappe, kein Docker).
+
+## SR-B2-03: PWA-Rücksprungadressen
+
+Der Client `archiv-pwa` verwendet für Anmeldung und Step-up den Rückruf `/anmeldung`, für die Abmeldung die
+App-Wurzel `/`. Die Basisadresse stammt aus `ARCHIV_BASIS_URL`.
+
+Die Vorlage [`sr-b2-03-redirect-uris-vorlage.sh`](./sr-b2-03-redirect-uris-vorlage.sh) gleicht bei einem bestehenden
+Realm nur `redirectUris` und `attributes.post.logout.redirect.uris` dieses Clients ab. `--pruefen` liest nur
+(Exit 0: aktuell; Exit 10: Anpassung nötig; Exit 1: Fehler). Ohne Option passt die Vorlage die Werte an und prüft
+anschliessend nach. Sie ist wiederholbar; andere Client-Einstellungen bleiben unverändert.
+
+Mit bereits angemeldetem `kcadm.sh`, `jq` und der bestehenden Konfiguration:
+
+```sh
+bash sr-b2-03-redirect-uris-vorlage.sh --pruefen
+bash sr-b2-03-redirect-uris-vorlage.sh
+```
+
+Der lokale Stub-Test arbeitet mit synthetischen Client-Daten und benötigt keinen Keycloak:
+`bash deploy/infomaniak/keycloak/test/sr-b2-03-redirect-uris-vorlage-test.sh`.
 
 ## Anmeldeschutz im Verwaltungs-Realm (P-B11-06)
 

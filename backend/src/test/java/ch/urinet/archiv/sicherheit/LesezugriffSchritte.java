@@ -220,6 +220,65 @@ public class LesezugriffSchritte {
         antwort = suchen(mitToken(token), anfrage);
     }
 
+    @Wenn("das Lese-Token «{word}» mit Tailnet-Login «{}» «{word}» abruft")
+    public void tailnetAbrufeMitLogin(String token, String login, String name) {
+        tailnetAbrufe(token, name, List.of(login));
+    }
+
+    @Wenn("das Lese-Token «{word}» ohne Tailnet-Login «{word}» abruft")
+    public void tailnetAbrufeOhneLogin(String token, String name) {
+        tailnetAbrufe(token, name, List.of());
+    }
+
+    @Wenn("das Lese-Token «{word}» mit mehrdeutigem Tailnet-Login «{word}» abruft")
+    public void tailnetAbrufeMitMehrdeutigemLogin(String token, String name) {
+        tailnetAbrufe(token, name, List.of("eins", "zwei"));
+    }
+
+    @Wenn("das Lese-Token «{word}» mit Login ohne Zugangsweg die Dokumentarten liest")
+    public void tailnetLoginOhneWeg(String token) {
+        antwort = tokenAnfrage(token).header("Tailscale-User-Login", "probe@example.invalid").get(DOKUMENTARTEN);
+        assertThat(antwort.statusCode()).isEqualTo(401);
+    }
+
+    @Dann("steht die Ablehnung des Lese-Tokens «{word}» in «{word}» ohne Tailnet-Login im Protokoll")
+    public void ablehnungOhneTailnetLogin(String token, String mandant) throws SQLException {
+        assertThat(protokollZaehlen(mandant, "benutzer = ? and aktion = 'VERWEIGERT' "
+                + "and details ->> 'fehlercode' = 'ZUGANGSWEG' and details ->> 'tailnetLogin' is null",
+                tokens.principal(token))).isEqualTo(1);
+    }
+
+    private void tailnetAbrufe(String token, String name, List<String> logins) {
+        RequestSpecification suche = mitToken(token);
+        RequestSpecification metadaten = mitToken(token);
+        RequestSpecification datei = mitToken(token);
+        for (String login : logins) {
+            suche.header("Tailscale-User-Login", login);
+            metadaten.header("Tailscale-User-Login", login);
+            datei.header("Tailscale-User-Login", login);
+        }
+        assertThat(suchen(suche, "").statusCode()).isEqualTo(200);
+        assertThat(metadaten.get(DOKUMENTE + "/" + dokumente.get(name).id()).statusCode()).isEqualTo(200);
+        assertThat(datei.get(DOKUMENTE + "/" + dokumente.get(name).id() + "/datei?variante=pdfa&ansicht=download")
+                .statusCode()).isEqualTo(200);
+    }
+
+    @Dann("stehen die Tailnet-Abrufe des Lese-Tokens «{word}» in «{word}» mit Login «{}» im Protokoll")
+    public void tailnetProtokollMitLogin(String token, String mandant, String login) throws SQLException {
+        for (String aktion : List.of("SUCHEN", "ANZEIGEN", "HERUNTERLADEN")) {
+            assertThat(protokollZaehlen(mandant, "benutzer = ? and aktion = ? and details ->> 'tailnetLogin' = ?",
+                    tokens.principal(token), aktion, login)).isEqualTo(1);
+        }
+    }
+
+    @Dann("stehen die Tailnet-Abrufe des Lese-Tokens «{word}» in «{word}» auch ohne Login im Protokoll")
+    public void tailnetProtokollOhneLogin(String token, String mandant) throws SQLException {
+        for (String aktion : List.of("SUCHEN", "ANZEIGEN", "HERUNTERLADEN")) {
+            assertThat(protokollZaehlen(mandant, "benutzer = ? and aktion = ? and details ->> 'tailnetLogin' is null",
+                    tokens.principal(token), aktion)).isEqualTo(1);
+        }
+    }
+
     @Wenn("das Lese-Token «{word}» die Dokumente sucht, mit Mandant «{word}» in Kopfzeile und Parameter")
     public void tokenSuchtMitFremdemMandant(String token, String mandant) {
         letzteAnfrage = "";
