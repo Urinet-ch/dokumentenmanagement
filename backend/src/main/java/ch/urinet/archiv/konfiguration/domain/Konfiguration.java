@@ -20,6 +20,17 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
 
     /** Schema einer Art ohne Zusatzfelder. */
     public static final String OHNE_ZUSATZ = "{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}";
+    private static final Set<String> AENDERUNGEN_MIT_WERTEN = Set.of(
+            "einstellungen.geschaeftsjahrEnde",
+            "einstellungen.branding.primaerfarbe",
+            "einstellungen.chat.aufbewahrungMonate",
+            "einstellungen.webseitenChat.aufbewahrungTage",
+            "einstellungen.wissen.budgetTokens",
+            "einstellungen.wissen.lintBudgetTokens",
+            "einstellungen.wissen.monatsbudgetTokens",
+            "einstellungen.wissen.lintZeitplan.wochentag",
+            "einstellungen.wissen.lintZeitplan.stunde",
+            "einstellungen.stapel.leerSchwelleProzent");
     private static final long PROMPT_ZEICHEN_MAX = 24_000;
     private static final Pattern GESCHAEFTSJAHR_ENDE = Pattern.compile("^\\d{2}-\\d{2}$");
     private static final Pattern KLASSIFIKATIONSCODE = Pattern.compile("^[a-z][a-z0-9_]{0,39}$");
@@ -993,15 +1004,10 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
         }
     }
 
-    /**
-     * Ein geändertes Element: Pfad, alter und neuer Wert als Text ({@code null} = nicht vorhanden). Bei Kennungen
-     * ({@link #ohneWerte()}) halten Protokoll und {@code toString()} nur den Pfad fest (Spec 05, Req 1.3).
-     */
+    /** Ein geändertes Element: Pfad, alter und neuer Wert als Text ({@code null} = nicht vorhanden). */
     public record Aenderung(String pfad, String alt, String neu) {
-        private static final String KENNUNGEN = "einstellungen.kennungen.";
-
         public boolean ohneWerte() {
-            return pfad != null && pfad.startsWith(KENNUNGEN);
+            return pfad == null || !AENDERUNGEN_MIT_WERTEN.contains(pfad);
         }
 
         @Override

@@ -5,11 +5,17 @@ import ch.urinet.archiv.integration.application.mail.MailAbsenderVerwaltung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
+import ch.urinet.archiv.protokoll.application.Protokolliert;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
+import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.inject.Instance;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,6 +40,7 @@ class MailAbsenderProtokollTest {
         assertThat(eintraege).hasSize(2).allSatisfy(e -> {
             assertThat(e.benutzer()).contains("test-akteur");
             assertThat(e.aktion()).isEqualTo(ProtokollAktion.KONFIGURATION_AENDERN);
+            assertThat(e.ip()).contains(IpAdresse.aus(loopback()).orElseThrow());
             assertThat(e.details().toString()).doesNotContain(adresse.adresse());
         });
         assertThat(eintraege).extracting(e -> e.details().grund())
@@ -49,6 +56,14 @@ class MailAbsenderProtokollTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void annotationNenntDieselbeAktionWieDerProtokolleintrag() throws Exception {
+        assertThat(MailAbsenderResource.class.getMethod("hinzufuegen", MailAbsenderResource.Adresse.class)
+                .getAnnotation(Protokolliert.class).aktion()).isEqualTo(ProtokollAktion.KONFIGURATION_AENDERN);
+        assertThat(MailAbsenderResource.class.getMethod("entfernen", MailAbsenderResource.Adresse.class)
+                .getAnnotation(Protokolliert.class).aktion()).isEqualTo(ProtokollAktion.KONFIGURATION_AENDERN);
+    }
+
     private MailAbsenderResource resource(InMemoryZugriffProtokoll protokoll) {
         var aufloesung = new MandantAufloesung(null, null, null) {
             @Override
@@ -57,7 +72,29 @@ class MailAbsenderProtokollTest {
         var identitaet = QuarkusSecurityIdentity.builder().setPrincipal(() -> "test-akteur")
                 .addRole("inhaber").build();
         return new MailAbsenderResource(new MailAbsenderVerwaltung(register, null), aufloesung,
-                protokoll, identitaet);
+                protokoll, identitaet, anfrage());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Instance<HttpServerRequest> anfrage() {
+        String ip = loopback();
+        HttpServerRequest request = (HttpServerRequest) Proxy.newProxyInstance(
+                HttpServerRequest.class.getClassLoader(), new Class<?>[]{HttpServerRequest.class},
+                (proxy, methode, args) -> methode.getName().equals("getHeader") ? ip : null);
+        return (Instance<HttpServerRequest>) Proxy.newProxyInstance(Instance.class.getClassLoader(),
+                new Class<?>[]{Instance.class}, (proxy, methode, args) -> switch (methode.getName()) {
+                    case "isResolvable" -> true;
+                    case "get" -> request;
+                    default -> throw new UnsupportedOperationException(methode.getName());
+                });
+    }
+
+    private static String loopback() {
+        try {
+            return InetAddress.getLoopbackAddress().getHostAddress();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Loopback-Adresse nicht verfügbar", e);
+        }
     }
 
     private static class Register implements MailAbsenderRegister {

@@ -66,7 +66,7 @@ class PruefsummenResourceTest {
                     }
                     throw new UnsupportedOperationException(methode.getName());
                 });
-        return new PruefsummenResource(new QuellenVerwaltung(register, null, null, null, null), identitaet.build(),
+        return new PruefsummenResource(new QuellenVerwaltung(register, null, null, null, null, null), identitaet.build(),
                 new PruefsummenProtokoll(protokoll));
     }
 

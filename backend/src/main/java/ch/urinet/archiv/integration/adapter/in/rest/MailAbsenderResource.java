@@ -4,6 +4,7 @@ import ch.urinet.archiv.integration.application.mail.MailAbsenderVerwaltung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
@@ -11,7 +12,9 @@ import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.inject.Instance;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -36,17 +39,22 @@ import java.util.Optional;
 @Consumes(MediaType.APPLICATION_JSON)
 @Tag(name = "Einstellungen")
 public class MailAbsenderResource {
+    private static final String REAL_IP = "X-Real-Ip";
+
     private final MailAbsenderVerwaltung verwaltung;
     private final MandantAufloesung mandant;
     private final ZugriffProtokoll protokoll;
     private final SecurityIdentity identitaet;
+    private final Instance<HttpServerRequest> anfrage;
 
     public MailAbsenderResource(MailAbsenderVerwaltung verwaltung, MandantAufloesung mandant,
-                               ZugriffProtokoll protokoll, SecurityIdentity identitaet) {
+                               ZugriffProtokoll protokoll, SecurityIdentity identitaet,
+                               Instance<HttpServerRequest> anfrage) {
         this.verwaltung = verwaltung;
         this.mandant = mandant;
         this.protokoll = protokoll;
         this.identitaet = identitaet;
+        this.anfrage = anfrage;
     }
 
     @Schema(name = "MailAbsenderEingabe")
@@ -70,7 +78,7 @@ public class MailAbsenderResource {
     @RolesAllowed("inhaber")
     @ErfordertAktion(Aktion.A20)
     @Transactional
-    @Protokolliert(aktion = ProtokollAktion.AENDERN, manuell = true)
+    @Protokolliert(aktion = ProtokollAktion.KONFIGURATION_AENDERN, manuell = true)
     @Operation(summary = "Absender zulassen")
     @RequestBody(description = "Vollständige Absenderadresse", required = true,
             content = @Content(schema = @Schema(implementation = Adresse.class)))
@@ -85,7 +93,7 @@ public class MailAbsenderResource {
     @RolesAllowed("inhaber")
     @ErfordertAktion(Aktion.A20)
     @Transactional
-    @Protokolliert(aktion = ProtokollAktion.AENDERN, manuell = true)
+    @Protokolliert(aktion = ProtokollAktion.KONFIGURATION_AENDERN, manuell = true)
     @Operation(summary = "Absender entfernen")
     @RequestBody(description = "Vollständige Absenderadresse", required = true,
             content = @Content(schema = @Schema(implementation = Adresse.class)))
@@ -104,6 +112,17 @@ public class MailAbsenderResource {
                 + " -> " + aenderung.nachher(), null, null);
         protokoll.schreiben(new ZugriffEintrag(Optional.of(identitaet.getPrincipal().getName()),
                 Rolle.ausRealmRollen(identitaet.getRoles()).map(Rolle::name),
-                ProtokollAktion.KONFIGURATION_AENDERN, Optional.empty(), Optional.empty(), details));
+                ProtokollAktion.KONFIGURATION_AENDERN, Optional.empty(), ip(), details));
+    }
+
+    private Optional<IpAdresse> ip() {
+        if (!anfrage.isResolvable()) {
+            return Optional.empty();
+        }
+        try {
+            return IpAdresse.aus(anfrage.get().getHeader(REAL_IP));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
     }
 }

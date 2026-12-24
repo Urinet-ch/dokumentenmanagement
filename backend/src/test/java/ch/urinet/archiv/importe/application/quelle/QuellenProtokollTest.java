@@ -6,13 +6,17 @@ import ch.urinet.archiv.importe.domain.quelle.QuellenStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
+import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.inject.Instance;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +54,7 @@ class QuellenProtokollTest {
         assertThat(eintraege).hasSize(2).allSatisfy(e -> {
             assertThat(e.benutzer()).contains("test-akteur");
             assertThat(e.aktion()).isEqualTo(ProtokollAktion.KONFIGURATION_AENDERN);
+            assertThat(e.ip()).contains(IpAdresse.aus(loopback()).orElseThrow());
             assertThat(e.details().toString()).doesNotContain("synthetischer");
         });
         var aenderungen = eintraege.getFirst().details().konfiguration().aenderungen();
@@ -119,7 +124,29 @@ class QuellenProtokollTest {
             public String schema() { return "m_probe"; }
         };
         return new QuellenVerwaltung(register, verschluesselung, aufloesung, null, null,
-                new ZugriffQuellenAenderungsProtokoll(protokoll, identitaet));
+                new ZugriffQuellenAenderungsProtokoll(protokoll, identitaet, anfrage()));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Instance<HttpServerRequest> anfrage() {
+        String ip = loopback();
+        HttpServerRequest request = (HttpServerRequest) Proxy.newProxyInstance(
+                HttpServerRequest.class.getClassLoader(), new Class<?>[]{HttpServerRequest.class},
+                (proxy, methode, args) -> methode.getName().equals("getHeader") ? ip : null);
+        return (Instance<HttpServerRequest>) Proxy.newProxyInstance(Instance.class.getClassLoader(),
+                new Class<?>[]{Instance.class}, (proxy, methode, args) -> switch (methode.getName()) {
+                    case "isResolvable" -> true;
+                    case "get" -> request;
+                    default -> throw new UnsupportedOperationException(methode.getName());
+                });
+    }
+
+    private static String loopback() {
+        try {
+            return InetAddress.getLoopbackAddress().getHostAddress();
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Loopback-Adresse nicht verfügbar", e);
+        }
     }
 
     private Optional<Quelle> aendern(int version, QuellenStatus status, String bemerkung, String konfiguration) {
