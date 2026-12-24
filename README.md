@@ -178,7 +178,7 @@ Prüfung erneut abwarten.
 Für Kommandos ohne Eigentümerzugriff im Dienst `api` muss kurzzeitig Platz für einen zweiten API-Container vorhanden
 sein:
 ```bash
-sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false api \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
 ```
@@ -187,7 +187,7 @@ Für Mandantenanlage und Mandantenabbau die beiden bestehenden Secret-Dateien au
 Secret-Verzeichnis nur für diesen Aufruf lesend einhängen. Das Kommando benötigt keinen API-Token-Pepper.
 Die Platzhalter vor dem Aufruf ersetzen:
 ```bash
-sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false \
   -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
   -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \
@@ -240,7 +240,7 @@ mkdir -p ~/.config/urinet-archiv
 ```
 Auf der VPS (das Token entsteht dort in `token.neu` und geht danach wie unten beschrieben an den Client):
 ```bash
-(umask 077; sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+(umask 077; sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false api \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar token erstellen <mandant> <name> <generator|import>' \
   > token.neu)
@@ -276,7 +276,7 @@ im Log.
    ```bash
    IFS= read -rs MAILPASSWORT
    printf '%s\n' "$MAILPASSWORT" | sudo docker compose --project-directory /srv/apps/archiv \
-     -f /srv/apps/archiv/compose.yml run --rm --no-deps -T -l traefik.enable=false api \
+     -f /srv/apps/archiv/compose.yml -f /srv/etc/archiv-compose-run.yml run --rm --no-deps -T -l traefik.enable=false api \
      sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar mail einrichten <mandant> <imap-host> 993 <benutzer> <absender> [<absender> …]'
    echo "exit=$?"
    unset MAILPASSWORT

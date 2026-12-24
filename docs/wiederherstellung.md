@@ -250,7 +250,7 @@ improvisieren und nicht freigeben.
    Schlüsseln aus dem privaten Formular ([Admin-Kommandos](../README.md#admin-kommandos-auf-der-vps)):
 
    ```sh
-   sudo docker compose --project-directory <compose-verzeichnis> -f <bereitgestellte-compose-datei> run --rm --no-deps -T \
+   sudo docker compose --project-directory <compose-verzeichnis> -f <bereitgestellte-compose-datei> -f /srv/etc/archiv-compose-run.yml run --rm --no-deps -T \
      -l traefik.enable=false api sh -c \
      'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"' \
      archiv manifest pruefen <datum-JJJJ-MM-TT> --mandant <code> --ohne-datenbank

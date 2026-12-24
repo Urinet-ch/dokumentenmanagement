@@ -15,6 +15,7 @@ from tools.pruefe_betriebsverweise import (
     main,
     pruefe_restore_rollen,
     pruefe_verweise,
+    pruefe_wegwerf_container,
 )
 
 
@@ -189,6 +190,25 @@ class BetriebsverweiseTest(unittest.TestCase):
         init = (self.root / dateien[2]).read_text(encoding="utf-8")
         self.schreiben(dateien[2], init.replace("create role archiv_owner", "create role andere_rolle"))
         self.assertTrue(pruefe_restore_rollen(self.root))
+
+    def test_wegwerf_container_brauchen_die_ergaenzung_ohne_feste_adresse(self):
+        mit = ("sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml "
+               "-f /srv/etc/archiv-compose-run.yml \\\n  run --rm --no-deps -T api \\\n  hilfe\n")
+        ohne = ("sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \\\n"
+                "  run --rm --no-deps -T -l traefik.enable=false kc \\\n  bash\n")
+        migration = ("sudo docker compose -f /srv/apps/archiv/compose.yml \\\n"
+                     "  run --rm --no-deps -T migration\n")
+        lokal = "docker compose run --rm restore\n"
+        self.schreiben("docs/betrieb/a.md", "```sh\n" + mit + ohne + migration + lokal + "```\n")
+        self.schreiben("deploy/backup/taeglich.sh",
+                       'compose --file "$ohne_feste_adresse" run --rm api\ncompose run --no-deps -T kc \\\n  -c x\n')
+        self.assertEqual(
+            [("docs/betrieb/a.md", 5, "compose run", "Ohne -f /srv/etc/archiv-compose-run.yml (feste Adresse, SR-B16-03)."),
+             ("deploy/backup/taeglich.sh", 2, "compose run", 'Ohne --file "$ohne_feste_adresse" (SR-B16-03).')],
+            pruefe_wegwerf_container(self.root))
+
+    def test_repository_hat_keine_wegwerf_container_ohne_ergaenzung(self):
+        self.assertEqual([], pruefe_wegwerf_container())
 
     def test_cli_meldet_befunde_und_lesefehler(self):
         ausgabe = StringIO()

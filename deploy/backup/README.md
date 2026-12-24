@@ -109,6 +109,9 @@ Bis zum ersten neuen Lauf bleibt die Probe alter Sicherungen rot; das verhindert
 Die Quarkus-Adminbefehle (`inventar`, `zuwachs`, `festhalten`) laufen wie in der README des Repositories unter
 «Admin-Kommandos auf der VPS» in einem Wegwerf-Container (`docker compose run --rm --no-deps -T -l
 traefik.enable=false api …`), nie per `exec` im laufenden API-Container: Eine zweite JVM sprengt dessen `mem_limit`.
+Jeder `compose run` trägt eine Ergänzung ohne feste Adresse in `web-archiv` (`compose-run.yml` im Arbeitsverzeichnis,
+`ipv4_address: !reset null` für `api` und `kc`, SR-B16-03): Die feste Adresse hält der laufende Dienst, sonst scheiterte
+der Wegwerf-Container mit «Address already in use».
 Auf der VPS muss dafür kurz Platz für einen zweiten API-Container sein. Der Manifest-Schlüssel wird mit `compose cp`
 als Datei aus dem laufenden Container kopiert; dabei startet keine JVM. Für den konsistenten Realm-Export wird
 Keycloak kurz angehalten und ein Wegwerf-Container verwendet. Der Export schreibt in ein eigenes, zugriffsbeschränktes

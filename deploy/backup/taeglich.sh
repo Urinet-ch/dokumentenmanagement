@@ -135,7 +135,7 @@ api_kommando() {
   # zweite JVM sprengt dessen mem_limit (design.md, Aufgabe 1.3). Ohne Traefik-Anmeldung. -T reicht stdin weiter:
   # Aufrufer ohne gewollte Eingabe leiten stdin von /dev/null um, sonst verbraucht der Container ihren stdin.
   # shellcheck disable=SC2016 # JAVA_OPTS_APPEND und "$@" werden im Container-Shellprozess ausgewertet.
-  compose run --rm --no-deps -T -l traefik.enable=false "$ARCHIV_API_SERVICE" sh -c \
+  compose --file "$ohne_feste_adresse" run --rm --no-deps -T -l traefik.enable=false "$ARCHIV_API_SERVICE" sh -c \
     'exec java ${JAVA_OPTS_APPEND:-} -jar /deployments/quarkus-run.jar "$@"' archiv "$@"
 }
 
@@ -302,6 +302,13 @@ verschluesselt="$arbeitsverzeichnis/verschluesselt"
 neuer_zustand="$arbeitsverzeichnis/zustand"
 registrierungen="$arbeitsverzeichnis/registrierungen.tsv"
 mkdir -p -- "$plain/realm" "$verschluesselt" "$neuer_zustand"
+# Wegwerf-Container (compose run) ohne feste Adresse in web-archiv (SR-B16-03): Der laufende Dienst hält sie, sonst
+# scheitert der Start mit «Address already in use»; Docker vergibt dann eine aus dem dynamischen Bereich des Netzes.
+ohne_feste_adresse="$arbeitsverzeichnis/compose-run.yml"
+printf '%s\n' 'services:' \
+  "  $ARCHIV_API_SERVICE:" '    networks:' '      web-archiv:' '        ipv4_address: !reset null' \
+  "  $ARCHIV_KEYCLOAK_SERVICE:" '    networks:' '      web-archiv:' '        ipv4_address: !reset null' \
+  > "$ohne_feste_adresse" || fehler 3 "Compose-Ergänzung für Wegwerf-Container konnte nicht geschrieben werden."
 : > "$registrierungen"
 : > "$verschluesselt/SHA256SUMS"
 
@@ -460,7 +467,7 @@ fi
 realm_export_volume_angelegt=1
 realm_container_angelegt=1
 realm_export_befehl='set -euo pipefail; umask 077; unset KC_BOOTSTRAP_ADMIN_USERNAME; mkdir -p /opt/keycloak/data/archiv-export; export KC_DB_PASSWORD="$(< /run/secrets/keycloak_db)"; exec /opt/keycloak/bin/kc.sh export --optimized --dir /opt/keycloak/data/archiv-export --realm urinet-archiv --users same_file'
-compose run --no-deps -T --name "$realm_container" --volume "$realm_export_volume:$realm_export_pfad" \
+compose --file "$ohne_feste_adresse" run --no-deps -T --name "$realm_container" --volume "$realm_export_volume:$realm_export_pfad" \
   --entrypoint /bin/bash \
   "$ARCHIV_KEYCLOAK_SERVICE" -c "$realm_export_befehl" \
   || fehler 3 "Keycloak-Realm konnte nicht exportiert werden."

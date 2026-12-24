@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantFehler;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.sicherheit.LeseTokenTestbestand;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -10,6 +11,7 @@ import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -35,7 +37,8 @@ class QuellAdresseHttpTest {
     public static class NichtVertrauenswuerdigesProxyNetz implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.api-token.vertrauenswuerdige-proxies", "192.0.2.0/24");
+            return Map.of("archiv.api-token.vertrauenswuerdige-proxies", "192.0.2.0/24",
+                    "archiv.lese-token.vertrauenswuerdige-proxies", "192.0.2.1/32");
         }
     }
 
@@ -48,6 +51,9 @@ class QuellAdresseHttpTest {
     @Inject
     MandantProvisionierung provisionierung;
 
+    @Inject
+    LeseTokenTestbestand tokens;
+
     private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     @BeforeEach
@@ -57,6 +63,29 @@ class QuellAdresseHttpTest {
         } catch (MandantFehler e) {
             assertThat(e.grund()).isEqualTo(MandantFehler.Grund.MANDANT_EXISTIERT);
         }
+    }
+
+    @AfterEach
+    void tokensEntfernen() {
+        tokens.aufraeumen();
+    }
+
+    @Test
+    @Tag("spec-15")
+    @Tag("req-8.1")
+    void leseTokenMitNichtVertrauenswuerdigemPeerWirdAbgewiesen() throws Exception {
+        tokens.leseTokenAnlegen("urinet", "herkunft");
+        URI endpoint = URI.create("http://127.0.0.1:" + basis.getPort() + "/api/v1/dokumentarten");
+        HttpRequest anfrage = HttpRequest.newBuilder(endpoint)
+                .header("Authorization", "Bearer " + tokens.wert("herkunft"))
+                .header("X-Archiv-Zugangsweg", "tailnet")
+                .header("X-Forwarded-For", "192.0.2.1")
+                .header("X-Real-Ip", "192.0.2.1")
+                .GET().build();
+
+        HttpResponse<String> antwort = client.send(anfrage, HttpResponse.BodyHandlers.ofString());
+        assertThat(antwort.statusCode()).isEqualTo(401);
+        assertThat(antwort.body()).contains("NICHT_ANGEMELDET");
     }
 
     @Test

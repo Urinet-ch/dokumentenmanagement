@@ -22,7 +22,7 @@ API-/Worker-Dienst wieder laufen.
 Für die Abbau-Aufrufe die Platzhalter ersetzen und diesen einmaligen Aufruf verwenden:
 
 ```sh
-sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false \
   -v "<secret-verzeichnis>/s3_app_zugang_id:/run/secrets/s3_app_zugang_id:ro" \
   -v "<secret-verzeichnis>/s3_app_zugang_geheimnis:/run/secrets/s3_app_zugang_geheimnis:ro" migration \

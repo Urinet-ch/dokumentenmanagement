@@ -30,6 +30,10 @@ EIGENE_IMAGES = {
 }
 WERKZEUGE_IMAGE_REFERENZ = "${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}"
 PROXY_NETZ_REFERENZ = "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
+# SR-B16-03, Stand Infra-Policy 24.12.2026 (Urinet-ch/infomaniak-vps, ARCHIV_TRAEFIK_IP/ARCHIV_ADRESSEN):
+# Traefik hat in web-archiv fest .2, die Dienste des Archivs die folgenden Adressen.
+TRAEFIK_ARCHIV_IP = "172.31.254.2"
+WEB_ARCHIV_ADRESSEN = {"api": "172.31.254.11", "kc": "172.31.254.12", "sftp": "172.31.254.13"}
 PROBE_BUDGET_MIB = 2048
 PROBE_BUDGET_CPUS = Decimal("0.6")
 # Stand Infra-Policy, 13.12.2026: Urinet-ch/infomaniak-vps, bin/compose-policy.py (SERVICE_KEYS).
@@ -285,7 +289,20 @@ def pruefe_compose(compose):
         if name == "api" and proxy_netze != PROXY_NETZ_REFERENZ and not proxy_netze_begrenzt(proxy_netze):
             melde("PROXY_NETZ", f"{ort}.environment.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE",
                   "Vertrauensnetz fehlt oder ist zu weit gefasst.")
+        if (name == "api"
+                and umgebung.get("ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES") != f"{TRAEFIK_ARCHIV_IP}/32"):
+            melde("ZUGANGSWEG_PROXY", f"{ort}.environment.ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES",
+                  f"Merkmal nur von Traefik ({TRAEFIK_ARCHIV_IP}/32) annehmen.")
+        if name in WEB_ARCHIV_ADRESSEN:
+            web_archiv = (dienst.get("networks") or {}).get("web-archiv") if isinstance(
+                dienst.get("networks"), dict) else None
+            if (web_archiv or {}).get("ipv4_address") != WEB_ARCHIV_ADRESSEN[name]:
+                melde("WEB_ARCHIV_ADRESSE", f"{ort}.networks.web-archiv",
+                      f"Feste Adresse {WEB_ARCHIV_ADRESSEN[name]} fehlt oder weicht ab.")
         for schluessel, wert in umgebung.items():
+            # Adresse, kein Geheimnis; der Wert ist oben (ZUGANGSWEG_PROXY) genau festgelegt.
+            if schluessel == "ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES" and wert == f"{TRAEFIK_ARCHIV_IP}/32":
+                continue
             if GEHEIMNIS.search(schluessel) and not wert_ist_referenz(wert):
                 melde("KLARTEXT", f"{ort}.environment.{schluessel}", "Möglicher Klartextwert.")
 
