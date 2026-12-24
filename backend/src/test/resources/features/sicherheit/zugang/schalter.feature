@@ -1,5 +1,5 @@
 # language: de
-@spec-16
+@spec-16 @infra-zugang-testdaten
 Funktionalität: Zugangseinstellung «nur Tailnet»
   Die globale Zugangseinstellung gilt für alle Mandanten und wird über die Verwaltung gesteuert.
 

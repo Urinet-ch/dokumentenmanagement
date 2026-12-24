@@ -1,5 +1,5 @@
 # language: de
-@spec-16
+@spec-16 @infra-zugang-testdaten
 Funktionalität: Geschützter Dateistream im Modus «nur Tailnet»
   Die Web-App liefert Dokumentdateien im Modus «nur Tailnet» über die geschützte API statt über vorsignierte Adressen.
 

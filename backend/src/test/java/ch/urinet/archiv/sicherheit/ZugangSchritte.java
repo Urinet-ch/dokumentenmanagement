@@ -41,7 +41,7 @@ public class ZugangSchritte {
 
     private Response antwort;
 
-    @Before("@spec-16")
+    @Before("@infra-zugang-testdaten")
     public void vorbereiten() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement aktivieren = verbindung.prepareStatement(
@@ -58,7 +58,7 @@ public class ZugangSchritte {
         ruecksetzen();
     }
 
-    @After("@spec-16")
+    @After("@infra-zugang-testdaten")
     public void aufraeumen() throws SQLException {
         ruecksetzen();
     }
