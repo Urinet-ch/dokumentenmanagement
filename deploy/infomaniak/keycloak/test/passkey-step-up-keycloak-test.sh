@@ -35,6 +35,15 @@ mkdir -p "$temp/import" "$temp/arbeit"
 git -C "$root" show "$vor_step_up:deploy/keycloak/realm-export.json" > "$temp/import/realm-export.json"
 jq -e 'all(.authenticationFlows[]; .alias != "browser-passkey-step-up")' "$temp/import/realm-export.json" >/dev/null ||
   { echo "Der Stand vor dem Step-up enthält ihn schon." >&2; exit 1; }
+# Der historische Stand erhält die aktuellen PWA-Adressen; dieser Test prüft den Step-up-Änderungssatz.
+jq --slurpfile aktuell "$root/deploy/keycloak/realm-export.json" '
+  ($aktuell[0].clients[] | select(.clientId == "archiv-pwa")) as $pwa
+  | .clients |= map(if .clientId == "archiv-pwa" then
+      .redirectUris = $pwa.redirectUris
+      | .attributes["post.logout.redirect.uris"] = $pwa.attributes["post.logout.redirect.uris"]
+    else . end)
+' "$temp/import/realm-export.json" > "$temp/import/realm-export-synchronisiert.json"
+mv "$temp/import/realm-export-synchronisiert.json" "$temp/import/realm-export.json"
 # Soll: aktueller Export als zweiter Realm «soll» mit synthetischen Platzhalterwerten; verglichen werden Flows und archiv-pwa.
 sed -e 's|${ARCHIV_BASIS_URL}|https://localhost|g' -e 's|${ARCHIV_PASSKEY_RP_ID}|localhost|g' \
   -e 's|${GOOGLE_CLIENT_ID}||g' -e 's|${GOOGLE_CLIENT_SECRET}||g' "$root/deploy/keycloak/realm-export.json" |
