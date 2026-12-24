@@ -252,9 +252,54 @@ def pruefe_restore_rollen(root=REPO):
     return befunde
 
 
+# SR-B16-03: api und kc haben in web-archiv eine feste Adresse, die der laufende Dienst hält. Ein Wegwerf-Container
+# (compose run) gegen die produktive Compose-Datei braucht darum die Ergänzung ohne feste Adresse, sonst scheitert er
+# mit «Address already in use». Gilt für dokumentierte Befehle und die tägliche Sicherung.
+RUN_ERGAENZUNG = "/srv/etc/archiv-compose-run.yml"
+PRODUKTIV_COMPOSE = re.compile(
+    r"/srv/apps/archiv/compose\.yml|<compose-datei>|<bereitgestellte-compose-datei>|\$\{?COMPOSE_FILE\b"
+)
+COMPOSE_RUN = re.compile(r"\bcompose\b.*\srun\s")
+OHNE_ERGAENZUNG_ERLAUBT = re.compile(r"\srun\s.*\bmigration\b")   # migration hängt nicht an web-archiv
+TAEGLICH = "deploy/backup/taeglich.sh"
+
+
+def _befehle(text):
+    zeilen = text.splitlines()
+    nummer = 0
+    while nummer < len(zeilen):
+        start, befehl = nummer + 1, zeilen[nummer]
+        while befehl.rstrip().endswith("\\") and nummer + 1 < len(zeilen):
+            befehl = befehl.rstrip()[:-1] + " " + zeilen[nummer + 1].strip()
+            nummer += 1
+        nummer += 1
+        yield start, befehl
+
+
+def pruefe_wegwerf_container(root=REPO):
+    root = Path(root)
+    dateien = sorted(
+        pfad for pfad in [root / "README.md", *(root / "docs").rglob("*.md"), *(root / "deploy").rglob("*.md")]
+        if pfad.is_file()
+    )
+    befunde = []
+    for pfad in dateien:
+        quelle = pfad.relative_to(root).as_posix()
+        for nummer, befehl in _befehle(pfad.read_text(encoding="utf-8")):
+            if (COMPOSE_RUN.search(befehl) and PRODUKTIV_COMPOSE.search(befehl)
+                    and RUN_ERGAENZUNG not in befehl and not OHNE_ERGAENZUNG_ERLAUBT.search(befehl)):
+                befunde.append((quelle, nummer, "compose run", f"Ohne -f {RUN_ERGAENZUNG} (feste Adresse, SR-B16-03)."))
+    taeglich = root / TAEGLICH
+    if taeglich.is_file():
+        for nummer, befehl in _befehle(taeglich.read_text(encoding="utf-8")):
+            if re.match(r"\s*compose\s.*\brun\s", befehl) and '--file "$ohne_feste_adresse" run ' not in befehl:
+                befunde.append((TAEGLICH, nummer, "compose run", "Ohne --file \"$ohne_feste_adresse\" (SR-B16-03)."))
+    return befunde
+
+
 def main():
     try:
-        befunde = pruefe_verweise()
+        befunde = pruefe_verweise() + pruefe_wegwerf_container()
         rollen_befunde = pruefe_restore_rollen()
     except (OSError, UnicodeError) as fehler:
         print(f"Betriebsverweise konnten nicht geprüft werden: {fehler}", file=sys.stderr)

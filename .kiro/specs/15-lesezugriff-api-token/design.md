@@ -197,8 +197,10 @@ Zugangswegs, das der Reverse-Proxy setzt und die API mit Herkunftsprüfung prüf
 TCP-Gegenstelle in `archiv.lese-token.vertrauenswuerdige-proxies` liegt; sonst entfernt
 `ZugangswegRoute` es vor allen Lesern. Produktiv ist das genau die feste Adresse von Traefik im
 Docker-Netz `web-archiv`. **Infra-Abhängigkeit:** Dafür braucht Traefik dort eine Adresse, die nur
-ihm gehört; die Infra vergibt allen Mitgliedern des Netzes feste Adressen und lässt per
-Compose-Policy keine andere zu (Infra-Repo, README «Feste Adressen in web-archiv»). Leere Liste:
+ihm gehört. Die Dienste des Archivs haben dort feste Adressen (Compose-Policy der VPS lässt nur
+diese zu), dynamische Adressen vergibt Docker nur aus einem Bereich ohne die Traefik-Adresse, auch an
+Wegwerf-Container (`compose run` mit einer Ergänzung ohne feste Adresse; Infra-Repo, README «Feste
+Adressen in web-archiv»). Leere Liste:
 nie übernommen (fail-closed), der Start warnt.
 Die konkrete Einrichtung gehört in
 die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen stehen nicht im Repository.

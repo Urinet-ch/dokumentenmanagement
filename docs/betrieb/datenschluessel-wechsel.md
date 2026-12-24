@@ -42,7 +42,7 @@ fehlend; ein nicht leerer, nur aus Leerraum bestehender Deploy-Wert wird hingege
    Die Platzhalter entsprechen dem [Admin-Aufruf in der README](../../README.md#admin-kommandos-auf-der-vps):
 
    ```bash
-   sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+   sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> -f /srv/etc/archiv-compose-run.yml \
      run --rm --no-deps -T -l traefik.enable=false api \
      sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar datenschluessel neu-verschluesseln'
    ```
