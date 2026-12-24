@@ -216,7 +216,7 @@ Im freigegebenen Wegwerf-Container des Dienstes `api` wie bei
 Speicher für den zweiten API-Container sicherstellen:
 
 ```sh
-sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false api \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar alarm testen <mandant-code>'
 ```

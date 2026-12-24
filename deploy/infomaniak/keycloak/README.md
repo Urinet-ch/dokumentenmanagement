@@ -178,7 +178,7 @@ nicht durchsuchbar. Die Befehle stehen bewusst ohne Shell-Variable für den Pfad
 **Passkey-Vorlage, zuerst nur prüfen** (Exit 10 heisst: Änderungen nötig; `echo $?` zeigt den Exit-Code):
 
 ```sh
-sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false \
   -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -Xss512k" \
   -v "/opt/archiv-werkzeuge/jq:/usr/local/bin/jq:ro" -v "/opt/archiv-werkzeuge/keycloak:/arbeit:ro" \
@@ -210,7 +210,7 @@ ein, `keycloak_verwaltung_secret` kommt aus der Secret-Datei des Projektverzeich
 auf) und muss für den Benutzer 1000 lesbar sein:
 
 ```sh
-sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false \
   -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -Xss512k" \
   -e SMTP_HOST=<smtp-host> -e SMTP_PORT=<587> -e SMTP_BENUTZER=<smtp-benutzer> -e SMTP_ABSENDER=<absender-adresse> \
@@ -288,7 +288,7 @@ Admin-Kommando bleibt ohne Step-up). Die Vorlage wie die anderen per `scp` nach 
 dann noch einmal `--pruefen` (erwartet Exit 0):
 
 ```sh
-sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false \
   -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -Xss512k" \
   -v "/opt/archiv-werkzeuge/jq:/usr/local/bin/jq:ro" -v "/opt/archiv-werkzeuge/keycloak:/arbeit:ro" \
@@ -346,7 +346,7 @@ chmod -R a+rX /opt/archiv-werkzeuge
 **Aufruf** (nach der Passkey-Einrichtung beziehungsweise -Entfernung in der Kontoverwaltung; `echo "Exit: $?"` zeigt 0, 3 oder 1):
 
 ```sh
-docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false \
   -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -Xss512k" \
   -v /opt/archiv-werkzeuge/jq:/usr/local/bin/jq:ro -v /opt/archiv-werkzeuge/keycloak:/arbeit:ro \
@@ -501,7 +501,7 @@ Ablegen und Aufruf wie bei den anderen Vorlagen (Prüfsumme aus dem PR-Text, `ch
 `--pruefen`, dann ohne:
 
 ```sh
-docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false \
   -e KC_OPTS="-Duser.home=/tmp -XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -Xss512k" \
   -v /opt/archiv-werkzeuge/jq:/usr/local/bin/jq:ro -v /opt/archiv-werkzeuge/keycloak:/arbeit:ro \

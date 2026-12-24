@@ -48,13 +48,17 @@ public class QuellAdresse {
         return netze.isEmpty();
     }
 
+    public boolean vertrauenswuerdig(String peer) {
+        return adresse(peer).map(ip -> netze.stream().anyMatch(netz -> netz.enthaelt(ip))).orElse(false);
+    }
+
     /** Quelladresse als Text; leer ohne Verbindungsadresse. */
     public Optional<String> aufloesen(String peer, String realIpHeader) {
         Optional<InetAddress> verbindung = adresse(peer);
         if (verbindung.isEmpty()) {
             return Optional.empty();
         }
-        if (realIpHeader != null && netze.stream().anyMatch(netz -> netz.enthaelt(verbindung.get()))) {
+        if (realIpHeader != null && vertrauenswuerdig(peer)) {
             Optional<InetAddress> weitergegeben = adresse(realIpHeader.strip());
             if (weitergegeben.isPresent()) {
                 return weitergegeben.map(InetAddress::getHostAddress);
