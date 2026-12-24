@@ -94,6 +94,20 @@ class SchluesselEreignisProtokollTest {
         });
     }
 
+    @Test
+    void anlegenUndAendernErfassenDieQuelladresse() {
+        InMemoryZugriffProtokoll adapter = new InMemoryZugriffProtokoll(eintrag -> { });
+        SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(
+                adapter, new SchluesselEreignisSchreiber(adapter),
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), new StellbareUhr(),
+                () -> Optional.of("192.0.2.1"));
+        protokoll.erfassen(CLIENT, ProtokollAktion.SCHLUESSEL_ANLEGEN, Optional.of("benutzer-synthetisch"));
+        protokoll.erfassen(new MandantCode("urinet"), CLIENT.id(), ProtokollAktion.SCHLUESSEL_AENDERN,
+                Optional.of("benutzer-synthetisch"));
+        assertThat(adapter.eintraege()).hasSize(2).allSatisfy(e ->
+                assertThat(e.eintrag().ip()).get().extracting("text").isEqualTo("192.0.2.1"));
+    }
+
     private static final class StellbareUhr extends Clock {
         private Instant jetzt = Instant.parse("2026-12-09T12:00:00Z");
 

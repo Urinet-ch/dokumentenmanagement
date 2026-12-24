@@ -163,6 +163,12 @@ Abfrage-Skript brechen; die Cucumber-Szenarien von Spec 15 sichern das Verhalten
   direkt in den Schlüsselbund zu übernehmen; danach zeigen Liste und Detail es nie wieder.
 - Ausstellen, Verlängern und Widerrufen stehen im Zugriffsprotokoll (Benutzer, Token-ID, Halter,
   Ablauf; nie das Geheimnis). Dasselbe gilt für das Betreiber-Kommando.
+- Die Alarmvormerkung für Ausstellung und Ablaufänderung wird mit der Änderung gespeichert; der bestehende
+  Überwachungstakt versendet sie nach dem Commit und wiederholt fehlgeschlagene Zustellungen. Der Takt läuft
+  standardmässig alle 15 Minuten. Die geprüfte Quelladresse steht im Protokoll und in der Alarmvormerkung;
+  beim Kommando bleibt sie leer.
+- Der globale Timeout des blockierenden Mailers beträgt 10 Sekunden und gilt auch für die übrigen Mails.
+  Diese enthalten keine Anhänge; bei einem Timeout greifen die bestehenden Fehler- bzw. Wiederholungswege.
 
 ### Datei-Auslieferung
 Immer als Stream in Blöcken über die API, wie beim Treuhänder im Privatmandanten. Gründe: Eine
