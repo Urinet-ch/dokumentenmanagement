@@ -13,10 +13,10 @@ dieselbe Einschränkung auch für weitere Apps auf der VPS vorgesehen ist (Auftr
 Diese Spec beschreibt die Anforderungen des Archivs an den Baustein, seine Nutzung durch das Archiv
 und den app-seitigen Schalter «nur Tailnet». Bau und Pflege des Bausteins gehören ins Infra-Repository.
 
-**Status:** Entwurf vom 24.12.2026. E1 bis E3 sind entschieden (unten). Die offenen Entscheide OD-1
-bis OD-10 stehen in `design.md` «Offene Entscheide» mit Empfehlung; die Kriterien unten nennen die
-Empfehlung und werden nach dem Entscheid (Aufgabe 52.1) nachgeführt. Die technische Umsetzung folgt
-in den Aufgaben.
+**Status:** Entwurf vom 24.12.2026. E1 bis E3 sind entschieden (unten). Die Entscheide OD-1 bis
+OD-10 hat Fabian am 24.12.2026 wie empfohlen getroffen (Aufgabe 52.1, `design.md` «Entscheide
+OD-1 bis OD-10»); die Kriterien unten sind danach nachgeführt. Die technische Umsetzung folgt in den
+Aufgaben.
 
 **Entscheide Fabian 24.12.2026:**
 - **E1 Umfang:** Die Schweiz-Sperre gilt für alles Archiv-HTTP: Web-App, Anmeldung (Anmelde-Host),
@@ -66,7 +66,8 @@ Testdaten und Testadressen sind synthetisch (Dokumentationsnetze nach RFC 5737 u
 automatisierte Angriffe aus dem Ausland gar nicht erst bis zur Anmeldung oder API gelangen.
 
 #### Acceptance Criteria
-1. Jeder öffentliche Router des Archivs SOLL die Middleware `geo-ch@file` als erste Middleware führen;
+1. Jeder öffentliche Router des Archivs ausser dem Liveness-Router nach 1.6 SOLL die Middleware
+   `geo-ch@file` als erste Middleware führen;
    eine Anfrage, deren Quelladresse weder in der Länderliste noch in einem Tailnet-Bereich noch in den
    Zusatzbereichen liegt, SOLL mit HTTP 403 enden, bevor sie einen Dienst erreicht (E1). Nachweis:
    `ZugangComposeTest` und Infra-Test (simulierte Quellen).
@@ -80,7 +81,7 @@ automatisierte Angriffe aus dem Ausland gar nicht erst bis zur Anmeldung oder AP
    (design.md «Let's Encrypt») und Infra-Test.
 5. Die Länder-Sperre SOLL den Deploy per SSH und Nachbar-Apps, die `geo-ch@file` nicht nutzen, nicht
    betreffen. Nachweis: Infra-Test (Compose-Policy).
-6. WENN der Liveness-Router nach OD-4 ausgenommen ist, DANN SOLL er ausschliesslich `/q/health/live`
+6. Der nach OD-4 (entschieden 24.12.2026) ausgenommene Liveness-Router SOLL ausschliesslich `/q/health/live`
    beantworten und keine weitere Angabe liefern. Nachweis: `ZugangComposeTest` und Infra-Test.
 
 ### Requirement 2: Anforderungen an den Infra-Baustein
@@ -102,10 +103,12 @@ damit alle Apps der VPS dieselbe Sperre ohne Laufzeit-Download nutzen.
    zulassen, keine app-eigenen Länderlisten in Labels und keine anderen `@file`-Verweise. Nachweis:
    Infra-Test und `ZugangComposeTest` (Spiegel im Archiv-Repository).
 5. Die Lizenz der Länderliste SOLL festgehalten und eingehalten werden; bei DB-IP Lite (CC BY 4.0) SOLL
-   die Namensnennung mit Verweis auf den Lieferanten im Archiv an der Stelle nach OD-9 stehen.
+   die Namensnennung mit Verweis auf den Lieferanten im Archiv in Hilfe und Impressum der
+   Web-App stehen (OD-9, entschieden 24.12.2026).
    Nachweis: Dokument und Browser-Szenario.
 6. Jede neue Liste SOLL als nachvollziehbare Änderung (Netze und Adressen dazu und weg) im
-   Infra-Repository landen, nie unbemerkt (OD-10). Nachweis: Dokument.
+   Infra-Repository landen, nie unbemerkt; ein Agent merged sie nach grüner Plausibilisierung (OD-10,
+   entschieden 24.12.2026). Nachweis: Dokument.
 
 ### Requirement 3: Veraltete, fehlende oder ungültige Liste
 **User Story:** Als Inhaber möchte ich, dass eine kaputte Liste nie das Archiv öffnet und eine alte
@@ -118,7 +121,7 @@ Liste mich nicht ohne Vorwarnung aussperrt.
 2. WENN eine neue Liste die Plausibilisierung nicht besteht, DANN SOLL die letzte gute Liste aktiv
    bleiben. Nachweis: Infra-Test.
 3. WENN die aktive Liste älter als die Warnfrist ist, DANN SOLL sie weiter gelten und der Baustein eine
-   Warnung melden (OD-2, Empfehlung). Nachweis: Infra-Test und Dokument (`docs/alarme.md`).
+   Warnung melden (OD-2, entschieden 24.12.2026). Nachweis: Infra-Test und Dokument (`docs/alarme.md`).
 
 ### Requirement 4: Quelladresse und Vertrauensgrenze
 **User Story:** Als Inhaber möchte ich, dass die Sperre auf der echten Quelladresse beruht und sich
@@ -138,7 +141,7 @@ nicht durch selbst gesetzte Header umgehen lässt.
    Verbindungsadresse ersetzt sein, bevor die Anfrage das Backend erreicht. Nachweis: Infra-Test.
 5. Solange die Archiv-Hosts keine IPv6-Adresse veröffentlichen, genügt eine IPv4-Liste; eine
    IPv6-Veröffentlichung SOLL erst mit IPv6-Liste und bestandenem Nachweis nach 4.2 erfolgen (OD-8,
-   Empfehlung). Nachweis: Dokument.
+   entschieden 24.12.2026). Nachweis: Dokument.
 6. Solange `geo-ch@file` nur IPv4-Bereiche enthält, SOLL die Middleware nur an Routern von Hosts ohne
    AAAA-Eintrag hängen; ein Prüfschritt im Infra-Anteil SOLL warnen, sobald ein Host mit
    `geo-ch@file` einen AAAA-Eintrag hat. Vor jedem neuen AAAA-Eintrag eines solchen Hosts SOLL die
@@ -153,7 +156,7 @@ Web-App, Anmeldung und API.
    noch dem Modus «nur Tailnet» unterliegen (E1); eine Standortprüfung der Geräte (Tailscale-Posture)
    SOLL nicht verwendet werden. Nachweis: Infra-Test, Cucumber (`@req-5.1`) und Dokument.
 2. Der Browser-Zugang über das Tailnet SOLL dieselben Hostnamen wie der öffentliche Zugang verwenden,
-   damit Passkeys, Anmelde-Rücksprünge und Zertifikate unverändert gelten (OD-6, Empfehlung).
+   damit Passkeys, Anmelde-Rücksprünge und Zertifikate unverändert gelten (OD-6, entschieden 24.12.2026).
    Nachweis: manuell [Fabian].
 3. Das Archiv SOLL den Tailnet-Weg nur aus einem Merkmal ableiten, das Traefik setzt, oder aus der
    Verbindungsadresse, die Traefik weitergibt, nie aus einem Header des Clients; der Lese-Token-Weg nach
@@ -167,7 +170,7 @@ Deploy, damit ich bei einem Verdacht schnell reagieren kann.
 
 #### Acceptance Criteria
 1. Das Archiv SOLL einen globalen Schalter «nur Tailnet» führen, den nur der Inhaber des
-   Betreiber-Mandanten (OD-7, Empfehlung) in der Verwaltung ändern darf; jeder andere Aufruf SOLL mit
+   Betreiber-Mandanten (OD-7, entschieden 24.12.2026) in der Verwaltung ändern darf; jeder andere Aufruf SOLL mit
    HTTP 403 enden und `VERWEIGERT` protokollieren. Nachweis: Cucumber (`@req-6.1`).
 2. Jede Änderung des Schalters SOLL eine frische Passkey-Anmeldung verlangen wie die Ausstellung eines
    Lese-Tokens (Spec 15, Requirement 2, Entscheid 22.12.2026); ohne Nachweis SOLL das Archiv mit HTTP 403
@@ -177,7 +180,7 @@ Deploy, damit ich bei einem Verdacht schnell reagieren kann.
    Wirkfrist aus design.md und ohne Deploy oder Neustart (E3). Nachweis: Cucumber (`@req-6.3`).
 4. Die Webseiten-Schnittstelle `/public/` SOLL im Modus «nur Tailnet» erreichbar bleiben, solange die
    Ausnahme gesetzt ist; die Ausnahme ist Teil des Schalters und standardmässig gesetzt (OD-1,
-   Empfehlung). Nachweis: Cucumber (`@req-6.4`, beide Zustände).
+   entschieden 24.12.2026). Nachweis: Cucumber (`@req-6.4`, beide Zustände).
 5. WENN die Anfrage zum Einschalten selbst nicht über den Tailnet-Weg kommt, DANN SOLL das Archiv mit
    HTTP 409 `ZUGANG_NICHT_TAILNET` antworten und nichts ändern, damit sich der Inhaber nicht selbst
    aussperrt. Nachweis: Cucumber (`@req-6.5`).
@@ -197,7 +200,7 @@ Deploy, damit ich bei einem Verdacht schnell reagieren kann.
 #### Acceptance Criteria
 1. Im Modus «nur Tailnet» SOLL der Anmelde-Host der Länder-Sperre unterliegen, aber nicht dem Schalter;
    eine erfolgreiche Anmeldung ausserhalb des Tailnets SOLL keinen Zugriff auf Web-App oder API geben
-   (OD-5, Empfehlung). Nachweis: Cucumber (`@req-7.1`) und Dokument.
+   (OD-5, entschieden 24.12.2026). Nachweis: Cucumber (`@req-7.1`) und Dokument.
 2. Das Archiv SOLL über eine Deploy-Variable auch den Anmelde-Host fest auf den Tailnet-Weg beschränken
    können; das Backend SOLL dafür die Schlüssel des Anmeldedienstes nicht über den öffentlichen
    Anmelde-Host beziehen müssen. Nachweis: Infra-Test und Dokument.
@@ -208,7 +211,7 @@ oder den Modus erfährt.
 
 #### Acceptance Criteria
 1. Gesperrte Anfragen SOLLEN HTTP 403 mit einem neutralen Text ohne Hinweis auf Land, Tailnet, Modus,
-   Produkt oder Version erhalten (OD-3, Empfehlung). Nachweis: Infra-Test und Cucumber (`@req-8.1`).
+   Produkt oder Version erhalten (OD-3, entschieden 24.12.2026). Nachweis: Infra-Test und Cucumber (`@req-8.1`).
 2. Die Antwort der Länder-Sperre und die Antwort des Schalters SOLLEN für den Client nicht
    unterscheidbar sein (Status, Medientyp, Text). Nachweis: Infra-Test und Cucumber (`@req-8.2`).
 3. Die Antworten des Schalters SOLLEN keine Cookies setzen und `Cache-Control: no-store` tragen.
@@ -249,10 +252,10 @@ funktionieren.
 
 #### Acceptance Criteria
 1. Die Prüfungen des Deploys SOLLEN mit der Sperre funktionieren, ohne dass ein Runner im Ausland
-   Zugriff auf Web-App, API oder Anmeldung erhält (OD-4, Empfehlung). Nachweis: Dokument und
+   Zugriff auf Web-App, API oder Anmeldung erhält (OD-4, entschieden 24.12.2026). Nachweis: Dokument und
    erfolgreicher Deploy [Fabian].
-2. Die externe Erreichbarkeitsprüfung SOLL weiter einen Ausfall des Anwendungs-Hosts erkennen (OD-4).
-   Nachweis: manuell [Fabian].
+2. Die externe Erreichbarkeitsprüfung SOLL weiter einen Ausfall des Anwendungs-Hosts erkennen (OD-4,
+   entschieden 24.12.2026). Nachweis: manuell [Fabian].
 3. Zusatzbereiche SOLLEN nur über eine Deploy-Variable gesetzt, im Deploy-Log ohne Werte gezählt und
    nur als öffentliche Unicast-Bereiche begrenzter Grösse zugelassen werden. Nachweis: Infra-Test.
 4. Mail-Eingang und SFTP gehören nicht zum Umfang; ihre bestehenden Grenzen bleiben unverändert.

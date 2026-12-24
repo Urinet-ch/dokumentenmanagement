@@ -2,7 +2,7 @@
 ## Status und Umfang
 Entwurf vom 24.12.2026 auf Auftrag von Fabian. Dieser PR ändert ausschliesslich Dokumentation; er
 führt weder Tabellen, API, Oberfläche noch Infrastruktur ein. E1 bis E3 sind entschieden; OD-1 bis
-OD-10 unten sind offen und tragen je eine Empfehlung (Aufgabe 52.1).
+OD-10 hat Fabian am 24.12.2026 wie empfohlen entschieden (Aufgabe 52.1). Keine offenen Punkte.
 
 Ziel: Das Archiv antwortet über HTTP nur Quellen aus der Schweiz und Geräten im Tailnet. Ein
 Schalter in der Verwaltung beschränkt es zusätzlich sofort auf das Tailnet. Die Länder-Sperre ist ein
@@ -61,7 +61,7 @@ GitHub Actions (Infra-Repo, monatlich) ─▶ Länderliste beziehen, plausibilis
 | E: Paketfilter auf der VPS (Adressmengen für Port 443) | Sehr früh. | Trifft alle Apps auf 443 gleich, keine Unterscheidung nach Host; ausserhalb von Compose und Policy. |
 | F: Traefik-Plugin für Geo-IP | Fertig. | Lädt Code und Daten aus dem Internet; Lieferkette; Policy verbietet `plugin`. |
 
-**Empfehlung C.** Die Länder-Sperre sitzt in Traefik als gemeinsamer Baustein, der Schalter im
+**Empfehlung C** (bestätigt mit den Entscheiden vom 24.12.2026). Die Länder-Sperre sitzt in Traefik als gemeinsamer Baustein, der Schalter im
 Backend. Ein Schalter über dynamische Traefik-Konfiguration (die App schreibt Dateien für Traefik)
 scheidet aus, weil die App dann Schreibrechte in die Konfiguration des gemeinsamen Proxys bräuchte.
 Das Backend prüft die Länderliste nicht ein zweites Mal: Es kennt sie nicht (der Baustein liegt im
@@ -151,7 +151,7 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   Tailnet-Schnittstelle kommen. Nachweis im Infra-Test.
 
 ### Tailnet-Weg für den Browser (OD-6)
-- Empfehlung: gleiche Hostnamen. Geräte im Tailnet lösen die Archiv-Hosts auf die Tailnet-Adresse der
+- Entschieden 24.12.2026 (Fabian, OD-6): gleiche Hostnamen. Geräte im Tailnet lösen die Archiv-Hosts auf die Tailnet-Adresse der
   VPS auf (Split-DNS im Tailnet mit eigenem Resolver, Hosts-Eintrag nur als Rückfall auf dem Mac).
   Die Anfrage trifft auf `websecure` mit Tailnet-Quelle; `geo-ch` lässt sie zu, `X-Real-Ip` trägt die
   Tailnet-Adresse. Passkeys (RP-ID), Anmelde-Rücksprünge und Zertifikate bleiben gleich.
@@ -191,7 +191,7 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   Spec 06, 6.7.
 
 ### Anmelde-Host (OD-5)
-- Empfehlung: Der Anmelde-Host trägt `geo-ch@file`, aber nicht den Schalter. Eine Anmeldung von
+- Entschieden 24.12.2026 (Fabian, OD-5): Der Anmelde-Host trägt `geo-ch@file`, aber nicht den Schalter. Eine Anmeldung von
   ausserhalb des Tailnets (aus der Schweiz) bleibt möglich, bringt aber keinen Zugriff, weil Web-App
   und API sperren. Begrenzt durch Drossel, Schutz gegen Durchprobieren, Passkey und TOTP im Realm.
 - Harte Variante: Deploy-Variable `ARCHIV_ANMELDUNG_NUR_TAILNET` ersetzt am Router `archiv-auth`
@@ -211,10 +211,10 @@ bisher.
 ### Vorsignierte Adressen (OD-8)
 Downloads der Web-App laufen über vorsignierte Adressen direkt beim Object Storage, an Traefik vorbei.
 Eine solche Adresse entsteht nur nach angemeldeter, zugelassener Anfrage, gilt höchstens 5 Minuten
-und wäre in dieser Zeit auch aus dem Ausland nutzbar. Empfehlung: Restrisiko annehmen und im Modus
+und wäre in dieser Zeit auch aus dem Ausland nutzbar. Entschieden 24.12.2026 (Fabian, OD-8): Restrisiko annehmen und im Modus
 «nur Tailnet» die Ausgabe auf den geschützten Stream umstellen (wie Lese-Token), damit der Modus auch
-die Dateien umfasst. Ob der Object Storage Bedingungen auf Quelladressen kennt, ist offen und nicht
-Teil dieser Spec.
+die Dateien umfasst. Ob der Object Storage Bedingungen auf Quelladressen kennt, ist nicht Teil dieser
+Spec.
 
 ### Antwort an gesperrte Clients (OD-3)
 Traefik antwortet bei `ipAllowList` mit 403 und dem Text `Forbidden` (Klartext). Eine eigene Seite
@@ -231,7 +231,7 @@ Modus nicht unterscheidbar sind. Kein Problem-Details-Code, kein Hinweis auf Sch
   festhalten (B14).
 
 ### Überwachung und Deploy-Prüfungen (OD-4)
-- Empfehlung: Der Liveness-Router `archiv-health` bleibt ohne `geo-ch@file`; er beantwortet nur
+- Entschieden 24.12.2026 (Fabian, OD-4): Der Liveness-Router `archiv-health` bleibt ohne `geo-ch@file`; er beantwortet nur
   `/q/health/live` gedrosselt und verrät nichts. Externe Überwachung und die Liveness-Prüfung des
   Runners funktionieren dann unverändert.
 - Die übrigen Prüfungen des Runners (OIDC-Discovery, 401/404-Erwartungen) erreichen das Archiv aus
@@ -270,19 +270,21 @@ ab und nimmt keine HTTP-Anfragen von aussen an.
 - Die Notfallvariablen öffnen das Archiv wieder breit; sie sind nur über GitHub mit Fabians Konto
   setzbar und lösen Alarm aus.
 
-## Offene Entscheide
-| OD | Frage | Optionen | Empfehlung |
+## Entscheide OD-1 bis OD-10
+Alle entschieden 24.12.2026 (Fabian) wie empfohlen.
+
+| OD | Frage | Optionen | Entscheid |
 | --- | --- | --- | --- |
-| OD-1 | Webseiten-Schnittstelle im Modus «nur Tailnet» | A: Ausnahme standardmässig gesetzt; B: standardmässig mitgesperrt | A, sonst fallen die Mandanten-Websites beim Einschalten aus |
-| OD-2 | Veraltete Liste | A: letzte gute Liste weiter, Warnung ab 45 Tagen; B: nach 90 Tagen fail-closed | A; eine alte Liste ist fast gleich gut, ein Aussperren aller wäre schlimmer |
-| OD-3 | Antwort an Gesperrte | A: neutral 403 `Forbidden` wie Traefik; B: Hinweis «nur aus der Schweiz bzw. über das Tailnet» | A |
-| OD-4 | Überwachung und Deploy-Prüfung | A: Liveness-Router ausnehmen, übrige Prüfungen auf die VPS; B: Überwachung nur aus der Schweiz, Liveness gesperrt | A |
-| OD-5 | Anmelde-Host im Modus «nur Tailnet» | A: nur Länder-Sperre, harte Variante per Deploy-Variable; B: `forwardAuth` zum Backend (Policy-Ausnahme) | A |
-| OD-6 | Browser-Zugang über das Tailnet | A: gleiche Hostnamen über Split-DNS; B: eigener Tailnet-Name; C: nur Exit-Node in der Schweiz | A |
-| OD-7 | Wer schaltet «nur Tailnet» | A: nur Inhaber des Betreiber-Mandanten (`urinet`); B: jeder Inhaber | A, weil der Schalter alle Mandanten trifft |
-| OD-8 | IPv6 und vorsignierte Adressen | A: vorerst nur IPv4; im Modus «nur Tailnet» Stream statt vorsignierter Adresse; B: Restrisiko ohne Stream | A |
-| OD-9 | Namensnennung DB-IP | A: in Hilfe und Impressum der Web-App plus Infra-README; B: zusätzlich auf der 403-Antwort | A; B widerspräche OD-3 |
-| OD-10 | Merge der monatlichen Liste | A: Agent merged nach grüner Plausibilisierung, Fabian sieht die Zusammenfassung; B: Fabian merged jede Liste | A |
+| OD-1 | Webseiten-Schnittstelle im Modus «nur Tailnet» | A: Ausnahme standardmässig gesetzt; B: standardmässig mitgesperrt | entschieden 24.12.2026 (Fabian): A, sonst fallen die Mandanten-Websites beim Einschalten aus |
+| OD-2 | Veraltete Liste | A: letzte gute Liste weiter, Warnung ab 45 Tagen; B: nach 90 Tagen fail-closed | entschieden 24.12.2026 (Fabian): A; eine alte Liste ist fast gleich gut, ein Aussperren aller wäre schlimmer |
+| OD-3 | Antwort an Gesperrte | A: neutral 403 `Forbidden` wie Traefik; B: Hinweis «nur aus der Schweiz bzw. über das Tailnet» | entschieden 24.12.2026 (Fabian): A |
+| OD-4 | Überwachung und Deploy-Prüfung | A: Liveness-Router ausnehmen, übrige Prüfungen auf die VPS; B: Überwachung nur aus der Schweiz, Liveness gesperrt | entschieden 24.12.2026 (Fabian): A |
+| OD-5 | Anmelde-Host im Modus «nur Tailnet» | A: nur Länder-Sperre, harte Variante per Deploy-Variable; B: `forwardAuth` zum Backend (Policy-Ausnahme) | entschieden 24.12.2026 (Fabian): A |
+| OD-6 | Browser-Zugang über das Tailnet | A: gleiche Hostnamen über Split-DNS; B: eigener Tailnet-Name; C: nur Exit-Node in der Schweiz | entschieden 24.12.2026 (Fabian): A |
+| OD-7 | Wer schaltet «nur Tailnet» | A: nur Inhaber des Betreiber-Mandanten (`urinet`); B: jeder Inhaber | entschieden 24.12.2026 (Fabian): A, weil der Schalter alle Mandanten trifft |
+| OD-8 | IPv6 und vorsignierte Adressen | A: vorerst nur IPv4; im Modus «nur Tailnet» Stream statt vorsignierter Adresse; B: Restrisiko ohne Stream | entschieden 24.12.2026 (Fabian): A |
+| OD-9 | Namensnennung DB-IP | A: in Hilfe und Impressum der Web-App plus Infra-README; B: zusätzlich auf der 403-Antwort | entschieden 24.12.2026 (Fabian): A; B widerspräche OD-3 |
+| OD-10 | Merge der monatlichen Liste | A: Agent merged nach grüner Plausibilisierung, Fabian sieht die Zusammenfassung; B: Fabian merged jede Liste | entschieden 24.12.2026 (Fabian): A |
 
 ## Folgeänderungen an bestehenden Dokumenten (Aufgabe 52.2)
 | Dokument | Änderung |

@@ -1,7 +1,7 @@
 # Implementation Plan — 16 Zugangsbeschränkung: nur Schweiz, optional nur Tailnet
 ## Status und Arbeitsweise
-Aufgaben vom 24.12.2026, Entwurf. E1 bis E3 sind entschieden; OD-1 bis OD-10 entscheidet Fabian in
-52.1. Die Umsetzung beginnt nach dem Merge dieser Spec. Der Start einer Aufgabe richtet sich nach
+Aufgaben vom 24.12.2026, Entwurf. E1 bis E3 sowie OD-1 bis OD-10 sind am 24.12.2026 entschieden
+(Aufgabe 52.1). Die Umsetzung beginnt nach dem Merge dieser Spec. Der Start einer Aufgabe richtet sich nach
 ihren «Abhängig von»-Angaben, nicht nach der Wellengrenze.
 
 Pro Aufgabe ein eigener Branch `feature/16-<aufgabe>-<stichwort>` und PR nach `CLAUDE.md`. Jede
@@ -16,9 +16,10 @@ keinen Agentenzugriff auf Server, Secrets oder VPS. Der gemeinsame Baustein `geo
 der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur in Absprache.
 
 ## Welle 52 — Entscheide und Grundlagen
-- [ ] 52.1 Entscheide OD-1 bis OD-10 festhalten [Fabian]
-  - Fragen, Optionen und Empfehlungen in design.md «Offene Entscheide»; danach Kriterien und Design
-    nachführen.
+- [x] 52.1 Entscheide OD-1 bis OD-10 festhalten [Fabian]
+  - Entschieden von Fabian am 24.12.2026, alle wie empfohlen; Fragen, Optionen und Entscheide in
+    design.md «Entscheide OD-1 bis OD-10». Kriterien und Design im Spec-Entwurf vor dem Merge
+    nachgeführt.
   - _Anforderungen: 1.6, 2.5, 2.6, 3.3, 4.5, 5.2, 6.1, 6.4, 7.1, 8.1, 11.1_
 
 - [ ] 52.2 Folgeänderungen an bestehenden Dokumenten [Backend]
