@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit;
 
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ApiTokenAlarm;
 import ch.urinet.archiv.sicherheit.application.ApiClientRegister;
@@ -43,6 +44,7 @@ class ApiTokenAlarmTest {
 
     @Inject MandantProvisionierung provisionierung;
     @Inject MandantDatenbank mandantDatenbank;
+    @Inject MandantKontext kontext;
     @Inject ApiTokenAlarm alarm;
     @Inject ApiTokenVerwaltung verwaltung;
     @Inject ApiClientRegister register;
@@ -117,12 +119,14 @@ class ApiTokenAlarmTest {
         try (var pool = Executors.newFixedThreadPool(2)) {
             var erste = pool.submit(() -> {
                 start.await();
-                verwaltung.gueltigBisSetzen(URINET, id, ablauf, Optional.of("benutzer-synthetisch"));
+                kontext.mit(URINET, () ->
+                        verwaltung.gueltigBisSetzen(URINET, id, ablauf, Optional.of("benutzer-synthetisch")));
                 return null;
             });
             var zweite = pool.submit(() -> {
                 start.await();
-                verwaltung.gueltigBisSetzen(URINET, id, ablauf, Optional.of("benutzer-synthetisch"));
+                kontext.mit(URINET, () ->
+                        verwaltung.gueltigBisSetzen(URINET, id, ablauf, Optional.of("benutzer-synthetisch")));
                 return null;
             });
             start.countDown();
