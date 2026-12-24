@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="248-zugang-einstellung" author="copilot">
+        <sql>
+            create table public.zugang_einstellung (
+                id smallint primary key check (id = 1),
+                nur_tailnet boolean not null,
+                ausnahme_webseiten boolean not null,
+                version integer not null check (version &gt;= 0),
+                geaendert_von text,
+                geaendert_am timestamptz not null
+            );
+
+            create table public.zugang_einstellung_verlauf (
+                version integer primary key check (version &gt; 0),
+                nur_tailnet_vorher boolean not null,
+                ausnahme_webseiten_vorher boolean not null,
+                nur_tailnet_nachher boolean not null,
+                ausnahme_webseiten_nachher boolean not null,
+                geaendert_von text not null,
+                geaendert_am timestamptz not null
+            );
+
+            insert into public.zugang_einstellung
+                (id, nur_tailnet, ausnahme_webseiten, version, geaendert_am)
+            values (1, false, true, 0, clock_timestamp());
+
+            revoke all on public.zugang_einstellung from public;
+            revoke all on public.zugang_einstellung_verlauf from public;
+        </sql>
+        <sql splitStatements="false">
+            do $$
+            begin
+                if exists (select 1 from pg_roles where rolname = 'archiv_app') then
+                    execute 'grant select, update on public.zugang_einstellung to archiv_app';
+                    execute 'grant select, insert on public.zugang_einstellung_verlauf to archiv_app';
+                end if;
+            end
+            $$;
+        </sql>
+        <rollback/>
+    </changeSet>
+</databaseChangeLog>

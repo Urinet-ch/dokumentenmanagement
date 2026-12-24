@@ -2056,6 +2056,7 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 403 | `WISSEN_NICHT_FREIGESCHALTET` | Wissen für den Mandanten nicht freigeschaltet; nach 401, vor Rechtematrix und 404, auf allen internen Wissenspfaden (Spec 04, Req 22.6) |
 | 404 | `NICHT_GEFUNDEN` | fremder Mandant oder unsichtbar, vor 403 (Req 1.4, 2.3) |
 | 409 | `API_TOKEN_ABGELAUFEN` | Ablauf eines abgelaufenen API-Tokens setzen oder entfernen; ein neues Token muss ausgestellt werden (Req 2.5, Review PR #248) |
+| 409 | `ZUGANG_NICHT_TAILNET` | Einschalten des Modus «nur Tailnet» ausserhalb des bestätigten Zugangswegs (Spec 16, Req 6.5) |
 | 409 | `STATUS_KONFLIKT` | Aktion im falschen Status (Req 6.7, 6.13, 8.8) |
 | 409 | `STAPEL_STATUS` | Stapelaktion ausserhalb des Status `ANGEHALTEN` oder wenn für den Stapel bereits ein Auftrag läuft (Spec 09, Req 3.9) |
 | 409 | `LETZTER_INHABER` | Vorgang liesse den Mandanten ohne aktiven Inhaber (Spec 06, Req 4.7) |

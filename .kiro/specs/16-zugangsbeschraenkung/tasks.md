@@ -102,7 +102,7 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Abhängig von: 53.2, 53.3_
 
 ## Welle 54 — Schalter «nur Tailnet», Prüfung und Abnahme
-- [ ] 54.1 Schalter: Datenmodell, API und Filter [Backend]
+- [x] 54.1 Schalter: Datenmodell, API und Filter [Backend]
   - Changeset `public.zugang_einstellung` und Verlauf; `GET`/`PUT /api/v1/verwaltung/zugang` mit
     Recht nach OD-7, Step-up, Bestätigung, `If-Match`, 409 `ZUGANG_NICHT_TAILNET`.
   - `ZugangRouteFilter` (Vert.x) vor JAX-RS und statischen Dateien; Tailnet-Erkennung nur vom Peer mit
