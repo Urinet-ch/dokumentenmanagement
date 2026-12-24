@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="245-api-token-alarm" author="copilot">
+        <sql>
+            create table api_token_alarm (
+                schluessel text primary key references alarm(schluessel) on delete cascade,
+                token_id text not null,
+                scope text not null,
+                ablauf timestamptz,
+                benutzer text not null
+            );
+        </sql>
+        <rollback><sql>drop table api_token_alarm;</sql></rollback>
+    </changeSet>
+</databaseChangeLog>

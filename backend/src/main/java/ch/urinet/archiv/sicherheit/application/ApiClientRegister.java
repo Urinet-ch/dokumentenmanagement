@@ -12,6 +12,9 @@ public interface ApiClientRegister {
     /** Eintrag samt Hash, auch wenn widerrufen; leer, wenn es die ID nicht gibt. */
     Optional<Zugang> finden(String id);
 
+    /** Sperrt den Eintrag für eine Änderung bis zum Ende der Transaktion. */
+    Optional<Zugang> fuerAenderung(String id);
+
     void anlegen(ApiClient client, String hash);
 
     /** Ersetzt den Hash nur, wenn er noch dem erfolgreich geprüften Altwert entspricht. */

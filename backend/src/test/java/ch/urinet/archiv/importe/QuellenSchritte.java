@@ -86,6 +86,7 @@ public class QuellenSchritte {
     private final Map<String, Long> stand = new HashMap<>();
     private Response antwort;
     private String token;
+    private String tokenId;
     private String tokenMandant;
     private UUID lauf;
     private TestPostfach gmailPostfach;
@@ -346,7 +347,9 @@ public class QuellenSchritte {
 
     @Angenommen("ein Werkzeug von «{word}» hat ein Token vom Scope «import»")
     public void tokenAnlegen(String mandant) {
-        token = tokens.erstellen(mandant, "Probe Quellen", "import").token().text();
+        var erstellt = tokens.erstellen(mandant, "Probe Quellen", "import");
+        token = erstellt.token().text();
+        tokenId = erstellt.client().id();
         tokenMandant = mandant;
     }
 
@@ -527,6 +530,21 @@ public class QuellenSchritte {
     public void keineVorhanden() {
         status(200);
         assertThat(antwort.jsonPath().getList("vorhanden")).isEmpty();
+    }
+
+    @Dann("steht für das Import-Token in «{word}» eine Prüfsummen-Abfrage mit {int} Anfragen und {int} Treffern")
+    public void pruefsummenProtokoll(String mandant, int angefragt, int treffer) throws SQLException {
+        assertThat(zahl("select count(*) from " + schema(mandant) + ".zugriff_protokoll "
+                        + "where aktion = 'PRUEFSUMMEN_ABFRAGEN' and benutzer = ? and dokument_id is null "
+                        + "and details = jsonb_build_object('angefragt', ?::int, 'treffer', ?::int)",
+                "token:" + tokenId, angefragt, treffer)).isEqualTo(1);
+    }
+
+    @Dann("hat das Import-Token in «{word}» {int} Prüfsummen-Abfragen im Protokoll")
+    public void pruefsummenProtokollAnzahl(String mandant, int anzahl) throws SQLException {
+        assertThat(zahl("select count(*) from " + schema(mandant) + ".zugriff_protokoll "
+                        + "where aktion = 'PRUEFSUMMEN_ABFRAGEN' and benutzer = ?", "token:" + tokenId))
+                .isEqualTo(anzahl);
     }
 
     /**

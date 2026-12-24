@@ -141,7 +141,8 @@ public class AnmeldungSchritte {
 
     @Dann("verlangt der Realm-Export Passwörter mit mindestens 12 Zeichen ohne Benutzername oder E-Mail")
     public void passwortRichtlinie() throws IOException {
-        assertThat(export().path("passwordPolicy").asText()).isEqualTo("length(12) and notUsername and notEmail");
+        assertThat(export().path("passwordPolicy").asText()).isEqualTo(
+                "length(12) and notUsername and notEmail and passwordBlacklist(haeufige-passwoerter.txt)");
     }
 
     @Und("sendet Keycloak eine Einladung ohne Passwort und mit TOTP-Einrichtung an Mailpit")
