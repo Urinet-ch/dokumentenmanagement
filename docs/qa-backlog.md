@@ -15,6 +15,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 15, 51.4 | Bericht B16 | SR-B16-09 (`Hinweis`): Ablage des Tokens auf dem Mac. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-10 (`Hinweis`): Vollständigkeit der Proxy-Policy. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-06 (`tief`): Benachrichtigung bei Ausstellung eines Lese-Tokens. | Umgesetzt; Nachprüfung offen. |
+| Spec 15, 51.4 | Bericht B16 | SR-B16-04 (`tief`): Zuordnung von Tailnet-Abrufen. | Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |

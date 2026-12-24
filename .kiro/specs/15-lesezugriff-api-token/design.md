@@ -116,8 +116,9 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
 ### Umsetzung 50.4 und 50.5
 - Protokoll: `SucheResource` schreibt für ein Lese-Token nach der Suche und vor der Antwort einen Eintrag
   `SUCHEN` (`SuchProtokoll`, eigene Transaktion): Benutzer `token:<id>`, ohne Rolle und Dokument, IP aus
-  `X-Real-Ip` wie der `ZugriffProtokollInterceptor`, Details nur `modus` (`volltext` oder `hybrid`), `seite`
-  (ab 0; hybrid immer 0) und `treffer` (gelieferte Treffer). `ProtokollDetails.Suche` hat für Suchbegriff und
+  `X-Real-Ip` wie der `ZugriffProtokollInterceptor`, Details `modus` (`volltext` oder `hybrid`), `seite`
+  (ab 0; hybrid immer 0), `treffer` (gelieferte Treffer) und gegebenenfalls `tailnetLogin` (SR-B16-04).
+  `ProtokollDetails.Suche` hat für Suchbegriff und
   Filterwerte kein Feld. Scheitert Eintrag oder Commit, antwortet die Suche mit 500 ohne Treffer. Abgelehnte
   Suchen (400, 429) schreiben keinen Eintrag; Suchen von Benutzern bleiben ohne Eintrag. Die Aktion steht im
   Check `zugriff_protokoll_aktion_ck` (Changeset `mandant/243`). Filter nach Token: der bestehende Parameter
@@ -172,7 +173,7 @@ und gleichzeitige Streams begrenzen (Requirement 7.2, ADR-010).
 ### Protokoll
 - `ANZEIGEN` und `HERUNTERLADEN` unverändert, Benutzer `token:<id>`.
 - Neu `SUCHEN` (nur für Tokens): ohne Dokument-ID, ohne Suchbegriff und ohne Filterwerte, mit Modus
-  (Volltext oder hybrid), Seite und Zahl der gelieferten Treffer.
+  (Volltext oder hybrid), Seite und Zahl der gelieferten Treffer; gegebenenfalls mit Tailnet-Login (SR-B16-04).
 - `VERWEIGERT` für jeden 403/404 nach Spec 01, 10.7.
 - Ausstellen, Verlängern, Widerrufen eines Lese-Tokens (oben).
 - Aufbewahrung nach Spec 01, 10.9 (b).
