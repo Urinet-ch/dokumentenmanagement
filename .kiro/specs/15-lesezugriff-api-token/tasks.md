@@ -128,6 +128,7 @@ Server, Secrets oder VPS.
 
 - [ ] 51.4 Security Review B16 [Review]
   - Prüfbereich B16 nach Spec 13 mit Bericht und Befunden; B4 und B15 auf Rückwirkungen prüfen.
+  - Stand 24.12.2026: erste Lesung erledigt, kein Befund hoch/kritisch; Behebung SR-B16-01/02/03/04/06 beauftragt.
   - _Anforderungen: 11.1_
   - _Abhängig von: 49.2, 51.1–51.3_
 
