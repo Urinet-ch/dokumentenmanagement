@@ -35,3 +35,11 @@ wurde nicht gewählt.
 Die Erreichbarkeitsprüfung soll nur die vorgesehenen öffentlichen Antworten
 prüfen. Kennzahlen und Detail-Health bleiben intern. Diese Dokumentation enthält
 keine Betriebsadressen, Werkzeugnamen oder Alarmwege.
+
+## Zugangsbeschränkung (Spec 16)
+
+Der Liveness-Router bleibt von der Länder-Sperre ausgenommen und dient weiterhin
+der externen Erreichbarkeitsprüfung. Andere öffentliche Prüfungen werden gemäss
+Spec 16, Requirement 11.1, über den Deploy-Ablauf ausgeführt; die Anpassung des
+Deploy-Workflows bleibt bei Fabian. Diese Änderung ist geplant und hier kein
+Nachweis einer bereits erfolgten Umsetzung.

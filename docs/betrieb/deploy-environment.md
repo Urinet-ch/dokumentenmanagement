@@ -27,6 +27,24 @@ der Deploy vom 20.12. lief damit. MF-38: nachgeprüft, bestanden.
    Freigabe eines Deploy-Laufs prüfen, dass das Environment und die Schutzregeln im
    Lauf angezeigt werden und alle benötigten Secrets vorhanden sind.
 
+## Zugangsbeschränkung (Spec 16; Umsetzung offen)
+
+Diese Tabelle dokumentiert die vorgesehenen Schalter, nicht ihre Aktivierung. Werte gehören
+ausschliesslich in die dafür vorgesehene Deploy-Konfiguration; keine Werte oder Adressbereiche
+in dieses Repository übernehmen.
+
+| Einstellung | Zweck |
+| --- | --- |
+| `ARCHIV_LANDSPERRE` | Notfallübersteuerung der Länder-Sperre für einen freigegebenen Deploy. |
+| `ARCHIV_ANMELDUNG_NUR_TAILNET` | Option, den Anmeldezugang auf das Tailnet zu beschränken. |
+| `ARCHIV_NUR_TAILNET_NOTAUS` | Notfallübersteuerung des App-Schalters beim Start. |
+| Zusatzbereiche | Werden ausschliesslich über den vorgesehenen Infra-Deploy verwaltet; Namen und Werte hier nicht festhalten. |
+
+Der gemeinsame Middleware-Verweis lautet ausschliesslich `geo-ch@file`. Zusätzliche Bereiche
+werden dort geprüft und im Deploy-Protokoll nur gezählt. Deploy-Variablen und die dazugehörige
+Workflow-Anpassung aus Aufgabe 52.3 bleiben bei Fabian; bis dahin sind die Schalter nicht als
+aktiviert vorauszusetzen.
+
 ## Rückweg
 
 Falls die Umstellung zurückgenommen werden muss, zuerst die Versorgung aller betroffenen
