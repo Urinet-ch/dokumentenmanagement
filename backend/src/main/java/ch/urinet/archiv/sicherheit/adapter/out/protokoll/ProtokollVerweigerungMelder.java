@@ -8,6 +8,7 @@ import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.Verweigerung;
 import ch.urinet.archiv.sicherheit.application.VerweigerungMelder;
+import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -52,8 +53,13 @@ public class ProtokollVerweigerungMelder implements VerweigerungMelder {
                     benutzerId.orElse("-"));
             return;
         }
+        ProtokollDetails details = new ProtokollDetails(aktion.map(Aktion::name).orElse(null), null, fehlercode);
+        if (anfrage.isResolvable()) {
+            details = TailnetIdentitaet.login(anfrage.get().headers()::getAll)
+                    .map(details::mitTailnetLogin).orElse(details);
+        }
         ZugriffEintrag eintrag = new ZugriffEintrag(benutzerId, rolle.map(Rolle::name), ProtokollAktion.VERWEIGERT,
-                dokumentId, ip(), new ProtokollDetails(aktion.map(Aktion::name).orElse(null), null, fehlercode));
+                dokumentId, ip(), details);
         UUID fehlerId = UUID.randomUUID();
         try {
             QuarkusTransaction.requiringNew().run(() -> protokoll.schreiben(eintrag));

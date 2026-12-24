@@ -1,5 +1,16 @@
 # Zugangsweg für Lese-Token
 
+## SR-B16-04: Zuordnung von Tailnet-Abrufen
+
+Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen. Die Compose-Policy erlaubt die vier
+Kopfzeilen `Tailscale-User-Login`, `Tailscale-User-Name`, `Tailscale-User-Profile-Pic` und
+`Tailscale-App-Capabilities` als leere Werte in `archiv-api-oeffentlich`; der Tailnet-Router
+übernimmt sie unverändert. Die bestehende Drossel bleibt unverändert.
+
+Das Protokoll übernimmt das Login, sofern vorhanden. Tailscale dokumentiert, dass bei Geräten mit
+Tags kein Identitäts-Header gesetzt wird; ein Gerätekennzeichen wird nicht geliefert.
+Quelle: [Tailscale Serve, Identity headers](https://tailscale.com/docs/features/tailscale-serve#identity-headers).
+
 ## Repo-Stand
 
 Die API akzeptiert Scope `lesen` nur mit dem Merkmal `X-Archiv-Zugangsweg: tailnet`.
