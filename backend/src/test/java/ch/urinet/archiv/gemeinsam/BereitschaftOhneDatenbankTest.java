@@ -1,6 +1,5 @@
 package ch.urinet.archiv.gemeinsam;
 
-import ch.urinet.archiv.sicherheit.ProblemDetails;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -52,8 +51,9 @@ class BereitschaftOhneDatenbankTest {
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             var antwort = given().auth().oauth2(token).queryParam("q", marker)
                     .when().get("/api/v1/dokumente");
-            assertThat(ProblemDetails.pruefen(antwort, 500)).isEqualTo("INTERNER_FEHLER");
+            assertThat(antwort.statusCode()).isEqualTo(403);
             String text = antwort.asString();
+            assertThat(text).isEqualTo("Forbidden");
             assertThat(text.contains(marker) || text.contains(token)).as("Antwort enthält Eingabe oder Token").isFalse();
             assertThat(text).doesNotContain("Exception", "\tat ", "Caused by:");
             String protokoll = log.volltext();

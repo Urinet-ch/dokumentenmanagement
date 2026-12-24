@@ -62,6 +62,11 @@ class ZugangRouteFilterTest {
 
         assertThat(abrufen(port, "/public/v1/chat", List.of(), null).statusCode()).isEqualTo(200);
         assertThat(abrufen(port, "/q/health/live", List.of(), null).statusCode()).isEqualTo(200);
+        assertThat(abrufen(port, "/q/health/ready", List.of(), null).statusCode()).isEqualTo(200);
+        assertThat(abrufen(port, "/q/metrics", List.of(), null).statusCode()).isEqualTo(200);
+        assertThat(abrufen(port, "/q/openapi", List.of(), null).statusCode()).isEqualTo(200);
+        assertThat(abrufen(port, "/q/swagger-ui/", List.of(), null).statusCode()).isEqualTo(200);
+        assertThat(abrufen(port, "/q/health/startup", List.of(), null).statusCode()).isEqualTo(403);
 
         int ohneAusnahme = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
         assertThat(abrufen(ohneAusnahme, "/public/v1/chat", List.of(), null).statusCode()).isEqualTo(403);

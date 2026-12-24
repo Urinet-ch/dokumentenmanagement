@@ -18,6 +18,10 @@ public class ZugangRouteFilter {
     private static final String CONTENT_TYPE = "text/plain";
     private static final String ANTWORT = "Forbidden";
     private static final String LIVE = "/q/health/live";
+    private static final String READY = "/q/health/ready";
+    private static final String METRICS = "/q/metrics";
+    private static final String OPENAPI = "/q/openapi";
+    private static final String SWAGGER_UI = "/q/swagger-ui";
     private static final String VERWALTUNG = "/api/v1/verwaltung/zugang";
 
     private final ZugangZustandCache zustand;
@@ -41,7 +45,7 @@ public class ZugangRouteFilter {
                 anfrage.response().headers().remove("Set-Cookie");
             });
         }
-        if (LIVE.equals(pfad) || !tailnetWeg.istVertrauenswuerdig(peer(anfrage))) {
+        if (istBetriebspfad(pfad) || !tailnetWeg.istVertrauenswuerdig(peer(anfrage))) {
             kontext.next();
             return;
         }
@@ -64,6 +68,11 @@ public class ZugangRouteFilter {
 
     private static boolean istZugangspfad(String pfad) {
         return pfad.equals(VERWALTUNG) || pfad.equals(VERWALTUNG + "/");
+    }
+
+    private static boolean istBetriebspfad(String pfad) {
+        return LIVE.equals(pfad) || READY.equals(pfad) || METRICS.equals(pfad) || OPENAPI.equals(pfad)
+                || pfad.equals(SWAGGER_UI) || pfad.startsWith(SWAGGER_UI + "/");
     }
 
     private static boolean istWebseitenpfad(String pfad) {
