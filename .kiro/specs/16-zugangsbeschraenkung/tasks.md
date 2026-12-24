@@ -19,8 +19,8 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
 - [x] 52.1 Entscheide OD-1 bis OD-10 festhalten [Fabian]
   - Entschieden von Fabian am 24.12.2026, alle wie empfohlen; Fragen, Optionen und Entscheide in
     design.md «Entscheide OD-1 bis OD-10». Kriterien und Design im Spec-Entwurf vor dem Merge
-    nachgeführt.
-  - _Anforderungen: 1.6, 2.5, 2.6, 3.3, 4.5, 5.2, 6.1, 6.4, 7.1, 8.1, 11.1_
+    nachgeführt (noch nicht umgesetzt): Kriterien 1.1, 1.6, 2.5, 2.6, 3.3, 4.5, 5.2, 6.1, 6.4, 7.1,
+    8.1, 11.1, 11.2.
 
 - [ ] 52.2 Folgeänderungen an bestehenden Dokumenten [Backend]
   - Gemäss design.md «Folgeänderungen»: Spec 01, Spec 06 (6.7), Spec 13 (Prüfbereich B17 in
