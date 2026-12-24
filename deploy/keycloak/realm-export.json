@@ -11,7 +11,7 @@
   "offlineSessionIdleTimeout": 1800,
   "offlineSessionMaxLifespanEnabled": true,
   "offlineSessionMaxLifespan": 2592000,
-  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "passwordPolicy": "length(12) and notUsername and notEmail and passwordBlacklist(haeufige-passwoerter.txt)",
   "eventsEnabled": true,
   "eventsExpiration": 34560000,
   "attributes": {
