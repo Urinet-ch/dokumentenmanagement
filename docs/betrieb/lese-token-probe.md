@@ -34,9 +34,12 @@ Erwartet ist für jede Zeile `OK` und Exit-Code 0:
 Optional, einzeln nacheinander:
 - `--oeffentlich-mit-echtem-token`: die öffentliche Probe mit Merkmal nimmt das echte Token (Warnung vorab).
   Erwartet 401; damit ist belegt, dass ein gültiges Token von aussen auch mit gefälschtem Merkmal nichts erhält.
-- `--spitze 100` (Anfragespitze der Lese-Tokens): erwartet `OK: Anfragegrenze (HTTP 429 erhalten)`. Die Probe
-  unterscheidet nicht, ob die App oder die Drossel des Reverse-Proxys begrenzt hat. Danach einige Sekunden warten,
-  bis sich die Grenze wieder füllt.
+- `--spitze 100` (konfigurierte Anfragespitze der Lese-Tokens, Standard 100): erwartet `OK: Anfragegrenze` mit
+  HTTP 429, der Zahl der bis dahin angenommenen Anfragen und `Retry-After`. Die Probe sendet bis zur ersten 429
+  höchstens das Fünffache der Spitze und höchstens acht Anfragen gleichzeitig; bereits laufende Anfragen werden
+  abgewartet. Ohne 429 oder bei einer anderen Antwort als 200 oder 429 meldet sie einen Fehler. Sie unterscheidet
+  nicht, ob die App oder die Drossel des Reverse-Proxys begrenzt hat. Danach einige Sekunden warten, bis sich die
+  Grenze wieder füllt.
 
 ## Nachkontrolle in der App
 Im Zugriffsprotokoll des Mandanten, gefiltert nach `token:<id>`:
