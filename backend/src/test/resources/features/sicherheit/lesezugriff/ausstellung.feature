@@ -12,6 +12,7 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
     Angenommen im Benutzerverzeichnis von «urinet» steht «inhaber-urinet» zuletzt als «inhaber-urinet» mit Rolle «INHABER»
     Wenn «inhaber-urinet» das Lese-Token «lesen» mit Ablauf «morgen» und Bestätigung true anlegt
     Dann enthält die Antwort das Token «lesen» genau dieses eine Mal, nicht zwischenspeicherbar
+    Und für das Token «lesen» wurde 1 Alarm an «inhaber-urinet» zugestellt
     Und das Lese-Token «lesen» ist dem Inhaber «inhaber-urinet» zugeordnet und nur als Prüfwert gespeichert
     Wenn «inhaber-urinet» die Tokens auflistet
     Dann die Lese-Token-Liste enthält «lesen» mit Halter «inhaber-urinet» und ohne Geheimnis
@@ -45,6 +46,7 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
     Wenn «inhaber-urinet» den Ablauf des Tokens «verwaltung» auf «in-einem-jahr» setzt
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
     Und das Lese-Token «verwaltung» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_AENDERN» mit Halter und Ablauf
+    Und für das Token «verwaltung» wurden 2 Alarme an «inhaber-urinet» zugestellt
     Wenn «inhaber-urinet» das Token «verwaltung» widerruft
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
     Und das Lese-Token «verwaltung» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_WIDERRUF» mit Halter und Ablauf
@@ -63,6 +65,7 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
   Szenario: Ein Lese-Token entsteht auch per Kommando
     Wenn das Lese-Kommando für «urinet» das Token «kommando» mit Ablauf «morgen» ausstellt
     Dann das Lese-Kommando endet mit Exit 0
+    Und für das Token «kommando» wurde 1 Alarm an «system-kommando» zugestellt
     Und das Lese-Token «kommando» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_ANLEGEN» mit Halter und Ablauf
     Und kein Logeintrag enthält das Geheimnis eines Tokens
 

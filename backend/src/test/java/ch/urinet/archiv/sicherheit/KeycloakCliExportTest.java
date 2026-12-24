@@ -58,6 +58,7 @@ class KeycloakCliExportTest {
                 .withEnv("ARCHIV_PASSKEY_RP_ID", "localhost")
                 .withCopyFileToContainer(MountableFile.forHostPath(importDatei.toAbsolutePath()),
                         "/opt/keycloak/data/import/realm-export.json")
+                .withCopyFileToContainer(ExportKeycloak.passwortliste(), ExportKeycloak.PASSWORTLISTE_ZIEL)
                 .withExposedPorts(8080)
                 .waitingFor(Wait.forHttp("/realms/" + REALM + "/.well-known/openid-configuration")
                         .forPort(8080).forStatusCode(200).withStartupTimeout(Duration.ofMinutes(3)))) {

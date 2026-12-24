@@ -20,7 +20,8 @@ für die noch ausstehende Anbindung:
 
 Der bestehende Realm wird nicht erneut importiert. Die Vorlage
 [`verwaltung-einrichten-vorlage.sh`](./verwaltung-einrichten-vorlage.sh) richtet den Verwaltungsclient und seine drei
-Rollen, den Scope `kc-admin-api`, SMTP und die Passwort-Richtlinie ein. Sie läuft in einem Wegwerf-Container mit
+Rollen, den Scope `kc-admin-api` und SMTP ein. Eine vorhandene Passwort-Richtlinie bleibt erhalten; wenn keine
+gesetzt ist, richtet die Vorlage die bisherige Grundrichtlinie ein. Sie läuft in einem Wegwerf-Container mit
 `jq` und bereits für den Realm authentifiziertem `kcadm.sh` (vollständiger Aufruf für die VPS im Abschnitt
 «Passkey-Realm nachrüsten», dort auch zu `jq`). Die Secret-Dateien
 `/run/secrets/keycloak_verwaltung_secret` und `/run/secrets/keycloak_smtp_passwort` werden dort eingehängt; die
@@ -370,6 +371,28 @@ Summe UPDATE_CREDENTIAL: 3
 Summe REMOVE_CREDENTIAL: 1
 ```
 Die Zeilen sind sinngemäss wiedergegeben (Zeit, Typ, Benutzerkennung, Client); das genaue Format gibt das Skript vor.
+
+## SR-B2-05: Passwortliste
+
+Der Realm-Export ergänzt die bestehende Richtlinie um `passwordBlacklist(haeufige-passwoerter.txt)`.
+Das Keycloak-Image enthält die Liste im Datenverzeichnis. Auch die Dev Services verwenden dieselbe Datei.
+Die Prüfung gilt bei Passwortvergabe und Passwortänderung; bestehende Passwörter werden nicht nachträglich geprüft.
+Die Liste enthält 10'000 unterschiedliche Einträge mit mindestens zwölf Zeichen aus Kleinbuchstaben und Ziffern;
+sie ist keine vollständige Liste aller häufigen Passwörter. Herkunft, Auswahl und MIT-Lizenz stehen in
+[`passwortliste-lizenz.txt`](./passwortliste-lizenz.txt).
+
+Ein bestehender Realm wird nicht erneut importiert. Die Liste muss zuerst im laufenden Keycloak-Image verfügbar
+sein. Danach ergänzt [`sr-b2-05-passwortliste-vorlage.sh`](./sr-b2-05-passwortliste-vorlage.sh) die Richtlinie,
+ohne andere Regeln zu ersetzen. Eine andere oder mehrdeutige Passwortliste führt zum Abbruch und muss vor einer
+Änderung manuell geprüft werden. Der Aufruf erfolgt über `vorlage-ausfuehren.sh` wie bei den übrigen Vorlagen:
+
+```text
+sr-b2-05-passwortliste-vorlage.sh [--pruefen]
+  --pruefen: Exit 0 = aktuell, Exit 10 = Anpassungen nötig, Exit 1 = Fehler
+```
+
+Nach dem Anwenden erneut mit `--pruefen` kontrollieren; Wiederholungen ändern nichts. Lokal prüft
+`bash deploy/infomaniak/keycloak/test/sr-b2-05-passwortliste-vorlage-test.sh` die Vorlage mit synthetischen Daten.
 
 ## SR-B2-06: Realm-Ereignisse nachrüsten
 
