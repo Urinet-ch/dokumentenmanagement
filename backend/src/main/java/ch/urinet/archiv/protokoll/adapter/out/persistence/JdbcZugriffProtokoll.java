@@ -188,6 +188,10 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         if (details.tailnetLogin() != null) {
             knoten.put("tailnetLogin", details.tailnetLogin());
         }
+        if (details.pruefsummenAbfrage() != null) {
+            knoten.put("angefragt", details.pruefsummenAbfrage().angefragt());
+            knoten.put("treffer", details.pruefsummenAbfrage().treffer());
+        }
         if (details.steuerMarkierungId() != null) {
             knoten.put("steuerMarkierungId", details.steuerMarkierungId().toString());
         }

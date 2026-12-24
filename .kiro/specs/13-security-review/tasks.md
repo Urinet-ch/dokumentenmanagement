@@ -562,3 +562,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Nachprüfung 20.12.2026 (Claude): teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen.
   - _Anforderungen: 7.4_
   - _Abhängig von: 43.13_
+
+- [x] 46.166 SR-B2-03 PWA-Client: Rücksprungadressen (`tief`)
+  - Status: umgesetzt; Nachprüfung offen.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.2_

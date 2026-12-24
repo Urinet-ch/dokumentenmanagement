@@ -9,6 +9,7 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
 
   @req-1.1 @req-2.1 @req-2.4 @req-2.7 @req-6.3
   Szenario: Inhaber stellt nach Bestätigung ein Lese-Token aus
+    Angenommen im Benutzerverzeichnis von «urinet» steht «inhaber-urinet» zuletzt als «inhaber-urinet» mit Rolle «INHABER»
     Wenn «inhaber-urinet» das Lese-Token «lesen» mit Ablauf «morgen» und Bestätigung true anlegt
     Dann enthält die Antwort das Token «lesen» genau dieses eine Mal, nicht zwischenspeicherbar
     Und das Lese-Token «lesen» ist dem Inhaber «inhaber-urinet» zugeordnet und nur als Prüfwert gespeichert

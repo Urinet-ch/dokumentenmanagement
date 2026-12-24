@@ -51,4 +51,14 @@ class SuchenProtokollTest {
         assertThat(json.path("treffer").asInt()).isEqualTo(1);
         assertThat(details.mitKanal(ProtokollDetails.KANAL_CHAT).tailnetLogin()).isEqualTo("probe@example.invalid");
     }
+
+    @Test
+    void tailnetLoginErhaeltPruefsummenangaben() throws Exception {
+        var details = ProtokollDetails.pruefsummenAbfrage(2, 1).mitTailnetLogin("probe@example.invalid")
+                .mitKanal(ProtokollDetails.KANAL_CHAT);
+        var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(details));
+        assertThat(json.path("tailnetLogin").asText()).isEqualTo("probe@example.invalid");
+        assertThat(json.path("angefragt").asInt()).isEqualTo(2);
+        assertThat(json.path("treffer").asInt()).isEqualTo(1);
+    }
 }
