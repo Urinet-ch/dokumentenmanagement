@@ -68,7 +68,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-06 (`tief`, B3, ASVS V8): Einheitliche Antworten bei ID-Abfragen. | Nachgeprüft am 19.12.2026 (Claude), bestanden; Aufgabe 46.124. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-07 (`tief`, B3, ASVS V16): Betroffene IDs im Protokoll des Steuer-Tabellenexports. | Angenommen von Fabian am 11.12.2026. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-08 (`tief`): Zuordnung der Laufzeittests. | Nicht bestanden; weitere Nachweise bis 31.03.2027 offen (Fabian, 20.12.2026; 46.161). |
-| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-09 (`Hinweis`, B3, ASVS V8): A8-Prüfung beim Bestätigen. | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-09 (`Hinweis`, B3, ASVS V8): A8-Prüfung beim Bestätigen. | Umgesetzt; Nachprüfung offen. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-10 (`Hinweis`, B3, ASVS V8): Eigene Prüfung der Aktion A36 (Steuerkategorien). | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-Z2 (`tief`): Rechteprüfung von Importentwürfen. | Nachgeprüft, bestanden. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z3 (`tief`): Ressourcen bei Uploads. | Teilweise nachgeprüft, bestanden mit Rest. |
