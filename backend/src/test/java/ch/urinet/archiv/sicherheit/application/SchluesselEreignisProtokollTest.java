@@ -95,7 +95,7 @@ class SchluesselEreignisProtokollTest {
     }
 
     @Test
-    void anlegenUndAendernErfassenDieQuelladresse() {
+    void anlegenAendernUndWiderrufErfassenDieQuelladresse() {
         InMemoryZugriffProtokoll adapter = new InMemoryZugriffProtokoll(eintrag -> { });
         SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(
                 adapter, new SchluesselEreignisSchreiber(adapter),
@@ -104,7 +104,9 @@ class SchluesselEreignisProtokollTest {
         protokoll.erfassen(CLIENT, ProtokollAktion.SCHLUESSEL_ANLEGEN, Optional.of("benutzer-synthetisch"));
         protokoll.erfassen(new MandantCode("urinet"), CLIENT.id(), ProtokollAktion.SCHLUESSEL_AENDERN,
                 Optional.of("benutzer-synthetisch"));
-        assertThat(adapter.eintraege()).hasSize(2).allSatisfy(e ->
+        protokoll.erfassen(new MandantCode("urinet"), CLIENT.id(), ProtokollAktion.SCHLUESSEL_WIDERRUF,
+                Optional.of("benutzer-synthetisch"));
+        assertThat(adapter.eintraege()).hasSize(3).allSatisfy(e ->
                 assertThat(e.eintrag().ip()).get().extracting("text").isEqualTo("192.0.2.1"));
     }
 

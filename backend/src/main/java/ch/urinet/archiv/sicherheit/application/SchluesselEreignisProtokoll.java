@@ -128,6 +128,7 @@ public class SchluesselEreignisProtokoll {
 
     private Optional<IpAdresse> ip(ProtokollAktion aktion) {
         return aktion == ProtokollAktion.SCHLUESSEL_ANLEGEN || aktion == ProtokollAktion.SCHLUESSEL_AENDERN
+                || aktion == ProtokollAktion.SCHLUESSEL_WIDERRUF
                 ? quellIp.aktuelleAdresse().flatMap(IpAdresse::aus) : Optional.empty();
     }
 

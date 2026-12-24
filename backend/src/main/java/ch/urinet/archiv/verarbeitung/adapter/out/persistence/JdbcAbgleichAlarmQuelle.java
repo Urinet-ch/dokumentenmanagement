@@ -29,7 +29,8 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
     @Override
     public List<Befund> offene(MandantCode mandant) {
         String sql = "select split_part(a.schluessel, ':', 1), split_part(a.schluessel, ':', 2), "
-                + "split_part(a.schluessel, ':', 3), a.erstmals, t.token_id, t.scope, t.ablauf, t.benutzer, t.ip "
+                + "split_part(a.schluessel, ':', 3), a.erstmals, t.token_id, t.scope, t.ablauf, t.benutzer, t.ip, "
+                + "a.schluessel "
                 + "from " + mandant.schema() + ".alarm a left join " + mandant.schema()
                 + ".api_token_alarm t on t.schluessel = a.schluessel "
                 + "where (starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?) "
@@ -37,8 +38,13 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
                 + "and a.erledigt is null and a.gemeldet is null "
                 + "order by (starts_with(a.schluessel, 'apitoken:') and t.schluessel is null), "
                 + "a.erstmals, a.schluessel limit 200";
+        String erledigenSql = "update " + mandant.schema() + ".alarm a set erledigt = clock_timestamp() "
+                + "where a.schluessel = ? and a.erledigt is null and a.gemeldet is null "
+                + "and not exists (select 1 from " + mandant.schema()
+                + ".api_token_alarm t where t.schluessel = a.schluessel)";
         try (Connection verbindung = datenquelle.get().getConnection();
-             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+             PreparedStatement abfrage = verbindung.prepareStatement(sql);
+             PreparedStatement erledigen = verbindung.prepareStatement(erledigenSql)) {
             abfrage.setString(1, Befund.Quelle.ABGLEICH.praefix());
             abfrage.setString(2, Befund.Quelle.VERWALTUNGSALARM.praefix());
             abfrage.setString(3, Befund.Quelle.SCAN.praefix());
@@ -54,8 +60,11 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
                         default -> throw new IllegalStateException("Unbekannte Quelle des Verwaltungsalarms");
                     };
                     if (quelle == Befund.Quelle.APITOKEN && zeilen.getString(5) == null) {
-                        LOG.warnf("API-Token-Alarm ohne Detailzeile: mandant=%s id=%s",
-                                mandant.wert(), zeilen.getString(2));
+                        erledigen.setString(1, zeilen.getString(10));
+                        if (erledigen.executeUpdate() == 1) {
+                            LOG.warnf("API-Token-Alarm ohne Detailzeile: mandant=%s id=%s",
+                                    mandant.wert(), zeilen.getString(2));
+                        }
                         continue;
                     }
                     Befund.TokenDetails token = quelle == Befund.Quelle.APITOKEN
