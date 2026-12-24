@@ -19,6 +19,14 @@ class ProblemAntwortTest {
     }
 
     @Test
+    void anmeldungHatEineEinheitlicheAntwortUndIndividuelleLogkennung() {
+        var erste = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
+        var zweite = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET, new IllegalStateException());
+        assertThat(erste.json()).isEqualTo(zweite.json());
+        assertThat(erste.fehlerId()).isNotEqualTo(zweite.fehlerId());
+    }
+
+    @Test
     void unterdrueckteUrsachenErscheinenNichtInDerUrsachenkette() {
         var fehler = new IllegalStateException("probe-inhalt");
         fehler.addSuppressed(new IllegalArgumentException("probe-zusatz"));

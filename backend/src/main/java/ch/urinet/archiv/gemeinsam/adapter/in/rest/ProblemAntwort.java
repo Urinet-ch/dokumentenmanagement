@@ -15,7 +15,7 @@ import java.util.UUID;
  * Problem Details nach RFC 9457 (design.md «Error Handling»): {@code type}, {@code title}, {@code status},
  * {@code detail}, {@code instance} und {@code fehlercode}. Titel und Detail sind die festen Texte des
  * {@link Fehlercode}s; Eingabewerte, Inhalte und Stacktraces gelangen weder in die Antwort noch ins Log, Klassennamen
- * nicht in die Antwort (Req 16.7). {@code instance} ist eine neue Fehler-ID, die auch im Log steht; mit einer Ursache
+ * nicht in die Antwort (Req 16.7). {@code instance} trägt eine Kennung; im Log steht eine neue Fehler-ID; mit einer Ursache
  * dazu nur die Klassennamen der Ursachen-Kette und bei einer {@link SQLException} der SQLState, nie Meldungen (die
  * Werte wie «Key (code)=(…)» oder Token enthalten). Log-Stufe: 5xx {@code ERROR}, abgelehnte Anmeldung mit Ursache {@code INFO} (z. B. Keycloak
  * nicht erreichbar), Statuskonflikt mit Ursache {@code INFO} (Verklemmung oder abgelaufene Sperrzeit, damit Häufungen
@@ -28,6 +28,7 @@ public record ProblemAntwort(String fehlerId, int status, Fehlercode code, Strin
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Logger LOG = Logger.getLogger(ProblemAntwort.class);
+    private static final String ANMELDUNG_INSTANZ = "00000000-0000-0000-0000-000000000000";
 
     public static ProblemAntwort fuer(Fehlercode code) {
         return fuer(code, code.status(), null);
@@ -59,7 +60,7 @@ public record ProblemAntwort(String fehlerId, int status, Fehlercode code, Strin
         inhalt.put("title", code.titel());
         inhalt.put("status", status);
         inhalt.put("detail", code.detail());
-        inhalt.put("instance", "urn:uuid:" + fehlerId);
+        inhalt.put("instance", "urn:uuid:" + (code == Fehlercode.NICHT_ANGEMELDET ? ANMELDUNG_INSTANZ : fehlerId));
         inhalt.put("fehlercode", code.name());
         inhalt.putAll(erweiterungen);
         String zusatz = ursache == null ? "" : " ursache=" + ursachen(ursache);

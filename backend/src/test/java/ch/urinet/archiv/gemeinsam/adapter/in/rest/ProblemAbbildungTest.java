@@ -2,6 +2,7 @@ package ch.urinet.archiv.gemeinsam.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.BestaetigungNoetig;
 import ch.urinet.archiv.gemeinsam.domain.EntwurfBefunde;
 import ch.urinet.archiv.gemeinsam.domain.RegelVerletzt;
@@ -27,6 +28,17 @@ class ProblemAbbildungTest {
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final ProblemAbbildung abbildung =
             new ProblemAbbildung(new AnfragelimitEreignisMelder(registry));
+
+    @Test
+    void anmeldungHatEinheitlicheAntwort() {
+        try (Response fachfehler = abbildung.fachFehler(new FachFehler(Fehlercode.NICHT_ANGEMELDET));
+             Response anmeldung = abbildung.nichtAngemeldet(new io.quarkus.security.AuthenticationFailedException())) {
+            assertThat(fachfehler.getStatus()).isEqualTo(401).isEqualTo(anmeldung.getStatus());
+            assertThat(fachfehler.getHeaders()).isEqualTo(anmeldung.getHeaders());
+            assertThat(fachfehler.getHeaderString("WWW-Authenticate")).isEqualTo("Bearer");
+            assertThat(fachfehler.getEntity()).isEqualTo(anmeldung.getEntity());
+        }
+    }
 
     @Test
     void deadlockIstEinStatuskonflikt() {
