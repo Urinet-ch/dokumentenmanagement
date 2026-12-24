@@ -22,16 +22,22 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     nachgeführt (noch nicht umgesetzt): Kriterien 1.1, 1.6, 2.5, 2.6, 3.3, 4.5, 5.2, 6.1, 6.4, 7.1,
     8.1, 11.1, 11.2.
 
-- [ ] 52.2 Folgeänderungen an bestehenden Dokumenten [Backend]
+- [x] 52.2 Folgeänderungen an bestehenden Dokumenten [Backend]
   - Gemäss design.md «Folgeänderungen»: Spec 01, Spec 06 (6.7), Spec 13 (Prüfbereich B17 in
     Requirement 3 und design.md), Spec 15, Betriebs- und Notfalldokumente.
+  - Dokumentarisch erledigt; B17 bleibt bis zur dokumentierten Abnahme offen.
+  - Nachweis: Spec 01, Requirement 16; Spec 06, Requirement 6.7; Spec 13, Requirement 3 und design.md;
+    Spec 15, design.md; `docs/alarme.md`, `docs/betrieb/deploy-environment.md`,
+    `docs/betrieb/ueberwachung-erreichbarkeit.md`, `docs/betrieb/zugangsweg-tailnet.md`,
+    `docs/notfall/notfallunterlagen.md` und `docs/umsetzungsplan.md`.
   - _Anforderungen: 6.7, 10.4, 12.1_
   - _Abhängig von: 52.1_
 
-- [ ] 52.3 Feste Adresse von Traefik als Vertrauensanker [Backend] [Infra]
-  - SR-B16-03 (PR #1713) mergen und ausrollen: `X-Real-Ip` nur vom Peer mit fester Traefik-Adresse;
-    feste Adressen für alle Dienste im gemeinsamen Netz (Entscheid Fabian), Deploy-Variable und
-    Workflow-Anpassung durch Fabian.
+- [x] 52.3 Feste Adresse von Traefik als Vertrauensanker [Backend] [Infra]
+  - SR-B16-03 mit #1713 und Infra #69 am 24.12.2026 gemergt und ausgerollt.
+  - Offen bei Fabian: Deploy-Variable und Workflow-Anpassung.
+  - Nachweis: PR #1713, Urinet-ch/infomaniak-vps#69 und Tailnet-Prüfung
+    `tools/lese_token_probe.py`.
   - _Anforderungen: 4.3_
   - _Abhängig von: –_
 
@@ -70,6 +76,9 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     Prüfungen von der VPS selbst sieht.
   - _Anforderungen: 4.2, 5.1, 5.2, 5.4, 7.2_
   - _Abhängig von: 52.1 (OD-6, OD-8), 52.3_
+  - Entscheid Fabian 24.12.2026: Variante 1; Browserzugang direkt über Traefik, Lese-Token-Serve
+    auf separatem konfiguriertem HTTPS-Port. Die lokale `url`-Angabe für beide Lese-Token-Werkzeuge
+    muss diesen Port enthalten; Laufzeitwerte bleiben ausserhalb des Repositories.
 
 - [ ] 53.5 Archiv-Labels mit `geo-ch@file` [Backend]
   - `deploy/infomaniak/compose.yml`: alle öffentlichen Router (Web-App, API, `/public/`,

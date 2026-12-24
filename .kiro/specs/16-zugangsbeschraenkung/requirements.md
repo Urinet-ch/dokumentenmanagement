@@ -137,6 +137,8 @@ nicht durch selbst gesetzte Header umgehen lässt.
 3. Das Backend SOLL `X-Real-Ip` nur auswerten, wenn der unmittelbare Peer die feste Adresse von Traefik
    ist (SR-B16-03, PR #1713); sonst gilt die Anfrage für den Schalter nach Requirement 6 als nicht aus
    dem Tailnet. Nachweis: Cucumber (`@req-4.3`) und JUnit (`QuellAdresseHttpTest`).
+   Nachweis: Dokument (Folgeänderung 52.3: PR #1713, Urinet-ch/infomaniak-vps#69 und
+   `tools/lese_token_probe.py`); Cucumber und JUnit bleiben für die Funktionsumsetzung erforderlich.
 4. Ein vom Client gesendetes `X-Real-Ip` SOLL auf allen öffentlichen Routern durch die
    Verbindungsadresse ersetzt sein, bevor die Anfrage das Backend erreicht. Nachweis: Infra-Test.
 5. Solange die Archiv-Hosts keine IPv6-Adresse veröffentlichen, genügt eine IPv4-Liste; eine
@@ -191,6 +193,9 @@ Deploy, damit ich bei einem Verdacht schnell reagieren kann.
 7. Das Archiv SOLL jedes Umschalten mit Benutzer, Zeitpunkt, altem und neuem Zustand und Ausnahme im
    Zugriffsprotokoll festhalten und eine Alarm-Mail nach Spec 06, 6.7 auslösen (E3). Nachweis: Cucumber
    (`@req-6.7`).
+   Nachweis: Dokument (Folgeänderung 52.2: Spec 06, Requirement 6.7, Spec 13, Requirement 3 und
+   design.md, Spec 15, design.md sowie die Betriebs- und Notfalldokumente); Cucumber bleibt für die
+   Funktionsumsetzung erforderlich.
 8. Die Liveness `/q/health/live` und interne Betriebspfade SOLLEN vom Schalter nicht betroffen sein.
    Nachweis: Cucumber (`@req-6.8`).
 

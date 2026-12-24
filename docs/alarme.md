@@ -73,6 +73,12 @@ lesende Vorprüfungen; auch sie ist kein Betriebsnachweis.
   eigene Log-Zeile (es bleibt die WARN-Zeile «Speicher … knapp»), und der Versuch wiederholt sich im Takt der
   Speicherprüfung (Standard 5 Minuten).
 
+## Vorgesehene Zugangsalarm-Auslöser (Spec 16)
+
+`ZUGANG_GEAENDERT` und `ZUGANG_NOTFALL` sind als Alarm-Auslöser vorgesehen (Spec 06, Requirement 6.7).
+Die Umsetzung ist in Spec 16, Aufgabe 54.2, geplant; bis dahin sind diese Alarme nicht als aktiv
+nachgewiesen.
+
 ## Alarm-Mails
 
 | Alarm (Betreff beginnt mit «UriNet Archiv: …») | Auslöser | Schwelle und Einstellung | Mail-Inhalt | Was prüfen |

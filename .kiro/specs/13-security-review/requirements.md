@@ -8,7 +8,7 @@ ist für Agenten-Sitzungen nicht zuverlässig erreichbar; massgeblich ist diese 
 
 Bisher ist nur die Webseiten-Schnittstelle systematisch geprüft (`docs/abnahme/owasp-api-top10.md`, Stand 17.11.2026).
 Für die interne API, die Datei-Verarbeitung, die KI-Funktionen, die Plattform und die Lieferkette fehlt eine
-Gesamtprüfung. Diese Spec beschreibt ein Review des ganzen Archivs in 15 Prüfbereichen, die Behandlung der Befunde und
+Gesamtprüfung. Diese Spec beschreibt ein Review des ganzen Archivs in 17 Prüfbereichen, die Behandlung der Befunde und
 die Abnahme. Bestandsaufnahme mit Fundstellen in `design.md`.
 
 Leitgedanken (Begründung in `design.md`):
@@ -40,7 +40,7 @@ Befund verletzt, und tragen deren `@spec-NN` und `@req-<x.y>` (Requirement 7.3).
 ## Glossar
 - **Review** – die Prüfung nach dieser Spec: Bedrohungsmodell, automatische Analyse, manueller Code-Review, dynamische
   Prüfung, Prüfung im Betrieb, Bericht.
-- **Prüfbereich** – einer der 16 Bereiche B1 bis B16 aus Requirement 3 mit seinen Leitfragen (`design.md`,
+- **Prüfbereich** – einer der 17 Bereiche B1 bis B17 aus Requirement 3 mit seinem Prüfumfang (`design.md`,
   «Prüfbereiche»).
 - **Priorität** – 1: vor dem ersten echten Beleg geprüft; 2: vor dem Gate Phase 3 (VHF/GSK-Archiv online); 3: danach.
 - **Befund** – eine bestätigte oder vermutete Schwachstelle mit Kennung `SR-<Bereich>-<Nr.>`, Stufe und Status
@@ -172,6 +172,9 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
     Sichtbarkeit, Ausstellung in der Verwaltung, Protokoll, Grenzen und Kosten, Erreichbarkeit und Ablage auf dem Mac;
     Rückwirkungen auf B4 und B15. B16 ist ohne offenen Befund der Stufe `hoch` oder `kritisch` abzunehmen
     (Spec 15, Requirements 11.1 und 11.2; entschieden von Fabian am 22.12.2026). Nachweis: Dokument (Bericht B16).
+19. Das Review SOLL B17 «Zugangsbeschränkung» gemäss Spec 16 prüfen und die Rückwirkungen auf B4, B11 und B16
+    berücksichtigen. B17 ist ohne offenen Befund der Stufe `hoch` oder `kritisch` abzunehmen, bevor der Modus
+    «nur Tailnet» als Schutzmassnahme gilt (Spec 16, Requirement 12.2). Nachweis: Dokument (Bericht B17).
 
 ### Requirement 4: Automatische Analyse
 **User Story:** Als Fabian möchte ich bekannte Schwachstellen in Code, Abhängigkeiten und Images automatisch und
@@ -323,7 +326,7 @@ Code prüfen, den sie selbst geschrieben haben.
 | --- | --- |
 | Ziel, Umfang, Abgrenzung; Bedrohungsmodell | 1 |
 | Inventar «Endpunkt × Recht × Vertraulichkeit × Test» | 2 |
-| 15 Prüfbereiche mit Priorität, Abdeckungsnotiz, Zweitlesung | 3 |
+| 17 Prüfbereiche mit Priorität, Abdeckungsnotiz, Zweitlesung | 3 |
 | Methoden: statische Analyse, Abhängigkeiten, Images, SBOM (E4) | 4 |
 | Dynamische Prüfung lokal und gegen Staging (E5) | 5 |
 | Prüfung von VPS und Infra-Repo per Prüfliste (E6) | 6 |

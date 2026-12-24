@@ -115,6 +115,7 @@ Abdeckungsnotiz.
 | B14 | Protokollierung, Fehler, Datenschutz | 1 | Keine Inhalte, Beträge oder Personendaten in Logs und CI-Ausgaben; Problem Details ohne interne Angaben; Alarme für sicherheitsrelevante Ereignisse. | `gemeinsam/` (Fehler), Log-Aufrufe im Backend, `docs/alarme.md` |
 | B15 | Lokale Werkzeuge | 3 | Token-Datei, TLS-Prüfung, Pfade, Ausgabe nur ausserhalb des Repos. | `tools/` |
 | B16 | Lesezugriff per API-Token | vor Ausstellung | Scope und Methoden, Inhaber-Sicht und Mandantentrennung, Dokumentstatus, Ablauf und Widerruf auch bei Streams; Ausstellung und Bestätigung, einmalige Anzeige, Protokollierung und Verhalten bei Protokollausfall; Grenzen, Last und Kosten einschliesslich hybrider Suche; Tailnet-Zugangsweg; Token-Ablage und Ausgaben auf dem Mac. Siehe Leitfragen unten. | Spec 15, Requirements und Design; `sicherheit/`, `suche/`, `dokument/`, `protokoll/`, Verwaltung und Abfrage-Skript |
+| B17 | Zugangsbeschränkung | vor der Anerkennung als Schutzmassnahme | Umsetzung und Betrieb gemäss Spec 16 sowie Rückwirkungen auf B4, B11 und B16. Status: offen bis zur dokumentierten Abnahme. | Spec 16, Requirements und Design; Betriebsdokumentation |
 
 Für B4 und B15 sind die Rückwirkungen von B16 zu prüfen.
 
@@ -132,6 +133,10 @@ Für B4 und B15 sind die Rückwirkungen von B16 zu prüfen.
 - Werden Abrufe protokolliert und bleibt die Antwort bei Ausfall des Protokolls aus?
 - Wird der Tailnet-Zugangsweg anhand des vorgesehenen, vom Zugangsweg gesetzten Merkmals durchgesetzt?
 - Bleibt das Token aus Logs, Fehlermeldungen, Metriken, Shell-Historie und Skriptausgaben fern?
+
+### B17: Zugangsbeschränkung (Spec 16)
+Prüfumfang und Abnahme richten sich nach Spec 16, Requirement 12. Das Ergebnis wird im Bericht mit Kennung,
+Prüfbereich, Stufe und Status dokumentiert.
 
 ## Methoden und Werkzeuge
 | Methode | Inhalt | Bereiche |

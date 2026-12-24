@@ -425,6 +425,8 @@ auffälliger Häufung gewarnt werden, damit ein Missbrauch auffällt.
    Einrichtung, ohne Bezeichnung oder Gerätedaten). Die Überwachung liest die Passkeys je Takt über das Dienstkonto; ein
    entfernter Passkey erledigt seinen Alarm ohne Mail. Nachweis: JUnit (`UeberwachungTest`, `KeycloakAdminAdapterTest`,
    `MailInhaberBenachrichtigungTest`).
+   **Spec 16:** Änderungen der Zugangseinstellung SOLLEN den Auslöser `ZUGANG_GEAENDERT` und die Verwendung eines
+   Notfallschalters SOLL den Auslöser `ZUGANG_NOTFALL` auslösen. Nachweis: Spec 16, Requirements 6.7 und 10.3.
 8. Das Archiv SOLL die Protokolleinträge der Verwaltung wie alle anderen anfügend und ohne Änderungs- und Löschpfad
    führen (Spec 01, 10.3, 10.9); der Inhaber SOLL sie unter `/verwaltung/protokoll` nach Aktion, Zeitraum und Benutzer
    filtern können (A13). Nachweis: JUnit (`KeinLoeschpfadTest`, Rechte der DB-Rolle unverändert).
