@@ -177,6 +177,10 @@ public class Ueberwachung {
         return gemeldet;
     }
 
+    public void sofortMelden(MandantCode mandant, Befund befund) {
+        melden(mandant, List.of(befund));
+    }
+
     private void offeneFreigabenNachholen() {
         List.copyOf(offeneFreigaben).forEach(f -> {
             offeneFreigaben.remove(f);

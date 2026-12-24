@@ -41,19 +41,20 @@ public class ApiTokenVerwaltung {
     private final HashSperre sperre;
     private final BenutzerVerzeichnisPflege benutzerVerzeichnis;
     private final SchluesselEreignisProtokoll ereignisse;
+    private final ApiTokenAlarm alarm;
     private final Clock uhr;
     private final SecureRandom zufall = new SecureRandom();
 
     @Inject
     public ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
                               HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis,
-                              SchluesselEreignisProtokoll ereignisse) {
-        this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, Clock.systemUTC(), ereignisse);
+                              SchluesselEreignisProtokoll ereignisse, ApiTokenAlarm alarm) {
+        this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, Clock.systemUTC(), ereignisse, alarm);
     }
 
     ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
                        HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis, Clock uhr,
-                       SchluesselEreignisProtokoll ereignisse) {
+                       SchluesselEreignisProtokoll ereignisse, ApiTokenAlarm alarm) {
         this.register = register;
         this.hasher = hasher;
         this.verzeichnis = verzeichnis;
@@ -61,6 +62,7 @@ public class ApiTokenVerwaltung {
         this.benutzerVerzeichnis = benutzerVerzeichnis;
         this.uhr = uhr;
         this.ereignisse = ereignisse;
+        this.alarm = alarm;
     }
 
     /** Das neue Token mit seinem Eintrag; {@code token} ist die einzige Stelle, an der das Geheimnis vorkommt. */
@@ -122,6 +124,7 @@ public class ApiTokenVerwaltung {
         client.halter().ifPresent(h -> benutzerVerzeichnis.tokenAnlegen(code, ApiToken.principal(client.id()), h,
                 client.erstellt(), erfasstVon));
         ereignisse.erfassen(client, ProtokollAktion.SCHLUESSEL_ANLEGEN, erfasstVon);
+        alarm.vormerken(client, erfasstVon, client.erstellt());
         LOG.infof("API-Token angelegt: id=%s mandant=%s scope=%s gueltigBis=%s", client.id(), client.mandant(),
                 gueltig.code(), ablauf.map(Instant::toString).orElse("ohne"));
         return new Erstellt(client, token);
@@ -168,6 +171,10 @@ public class ApiTokenVerwaltung {
         } else {
             ereignisse.erfassen(mandant, id, ProtokollAktion.SCHLUESSEL_AENDERN, erfasstVon);
         }
+        ApiClient neu = aktualisiert.orElseThrow(() -> new IllegalStateException("API-Token nach Änderung nicht lesbar"));
+        if (client.filter(c -> c.gueltigBis().equals(neu.gueltigBis())).isEmpty()) {
+            alarm.vormerken(neu, erfasstVon, uhr.instant());
+        }
         LOG.infof("Ablauf des API-Tokens geändert: id=%s mandant=%s gueltigBis=%s", id, mandant.wert(),
                 ablauf.toString());
     }
@@ -179,11 +186,17 @@ public class ApiTokenVerwaltung {
 
     @Transactional
     public void gueltigBisEntfernen(MandantCode mandant, String id, Optional<String> erfasstVon) {
-        if (clientImMandanten(mandant, id).filter(c -> c.scope() == ApiTokenScope.LESEN).isPresent()) {
+        Optional<ApiClient> client = clientImMandanten(mandant, id);
+        if (client.filter(c -> c.scope() == ApiTokenScope.LESEN).isPresent()) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         gueltigkeitAendern(mandant, id, Optional.empty());
         ereignisse.erfassen(mandant, id, ProtokollAktion.SCHLUESSEL_AENDERN, erfasstVon);
+        ApiClient neu = clientImMandanten(mandant, id)
+                .orElseThrow(() -> new IllegalStateException("API-Token nach Änderung nicht lesbar"));
+        if (client.filter(c -> c.gueltigBis().equals(neu.gueltigBis())).isEmpty()) {
+            alarm.vormerken(neu, erfasstVon, uhr.instant());
+        }
         LOG.infof("Ablauf des API-Tokens entfernt: id=%s mandant=%s", id, mandant.wert());
     }
 
@@ -199,7 +212,7 @@ public class ApiTokenVerwaltung {
     }
 
     private Optional<ApiClient> clientImMandanten(MandantCode mandant, String id) {
-        return ApiToken.gueltigeId(id) ? register.finden(id).map(ApiClientRegister.Zugang::client)
+        return ApiToken.gueltigeId(id) ? register.fuerAenderung(id).map(ApiClientRegister.Zugang::client)
                 .filter(c -> c.mandant().equals(mandant.wert())) : Optional.empty();
     }
 

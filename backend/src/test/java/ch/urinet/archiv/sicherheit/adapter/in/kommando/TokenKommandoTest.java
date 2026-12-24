@@ -39,7 +39,8 @@ class TokenKommandoTest {
     private final TokenKommando kommando = new TokenKommando(new ApiTokenVerwaltung(new Register(), new Hasher(),
             code -> List.of("urinet", "privat").contains(code.wert()) ? Optional.of(code.schema()) : Optional.empty(),
             new HashSperre(1, Duration.ZERO), new BenutzerVerzeichnisPflege(new Verzeichnis()),
-            SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { }))));
+            SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })),
+            (client, benutzer, zeit) -> { }));
 
     @Test
     void erstelltUndGibtDasTokenNurAufStdoutAus() {
@@ -117,6 +118,11 @@ class TokenKommandoTest {
         @Override
         public Optional<Zugang> finden(String id) {
             return Optional.empty();
+        }
+
+        @Override
+        public Optional<Zugang> fuerAenderung(String id) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

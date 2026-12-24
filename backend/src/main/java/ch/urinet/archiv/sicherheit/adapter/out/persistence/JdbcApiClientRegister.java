@@ -38,8 +38,18 @@ public class JdbcApiClientRegister implements ApiClientRegister {
 
     @Override
     public Optional<Zugang> finden(String id) {
+        return finden(id, false);
+    }
+
+    @Override
+    public Optional<Zugang> fuerAenderung(String id) {
+        return finden(id, true);
+    }
+
+    private Optional<Zugang> finden(String id, boolean sperren) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement abfrage =
-                verbindung.prepareStatement("select " + SPALTEN + ", geheimnis_hash from public.api_client where id = ?")) {
+                verbindung.prepareStatement("select " + SPALTEN + ", geheimnis_hash from public.api_client where id = ?"
+                        + (sperren ? " for update" : ""))) {
             abfrage.setString(1, id);
             try (ResultSet zeile = abfrage.executeQuery()) {
                 return zeile.next() ? Optional.of(new Zugang(client(zeile), zeile.getString("geheimnis_hash")))
