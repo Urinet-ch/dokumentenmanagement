@@ -16,7 +16,7 @@ public final class SchluesselEreignisProtokollTesthelfer {
 
     public static SchluesselEreignisProtokoll mitProtokoll(ZugriffProtokoll protokoll) {
         return new SchluesselEreignisProtokoll(protokoll, new SchluesselEreignisSchreiber(protokoll),
-                benutzerVerzeichnis(null, null));
+                benutzerVerzeichnis(null, null), Optional::empty);
     }
 
     public static BenutzerVerzeichnisPflege benutzerVerzeichnis(String kennung, String name) {

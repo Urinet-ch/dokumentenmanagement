@@ -348,9 +348,11 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + "und den Betreiber benachrichtigen.";
             case APITOKEN -> "Token-ID: " + befund.token().id()
                     + "\nScope: " + befund.token().scope()
-                    + "\nAblauf: " + befund.token().ablauf().map(Object::toString).orElse("ohne")
-                    + "\nZeitpunkt: " + befund.erstmals()
-                    + "\nAusstellende Benutzer-ID: " + befund.token().benutzer();
+                    + "\nAblauf: " + befund.token().ablauf().map(MailInhaberBenachrichtigung::zuercherZeit).orElse("ohne")
+                    + "\nZeitpunkt: " + zuercherZeit(java.util.Objects.requireNonNull(befund.erstmals()))
+                    + "\nAusstellende Benutzer-ID: " + befund.token().benutzer()
+                    + "\n\nFalls du dies nicht veranlasst hast, widerrufe das Token in der Verwaltung "
+                    + "und benachrichtige den Betreiber.";
             case SCAN -> "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
                     + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
         };
@@ -359,6 +361,11 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                 || Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
                 || befund.quelle() == Befund.Quelle.PASSKEY || befund.quelle() == Befund.Quelle.APITOKEN ? "\n"
                 : "\n\nZu diesem Befund kommt keine weitere Mail, bis er behoben ist.\n");
+    }
+
+    private static String zuercherZeit(java.time.Instant zeit) {
+        return java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss z", java.util.Locale.GERMAN)
+                .withZone(java.time.ZoneId.of("Europe/Zurich")).format(zeit);
     }
 
     /** Benutzer-ID aus dem Gegenstand «<benutzer-id>-<kennung>» eines Passkey-Befunds. */

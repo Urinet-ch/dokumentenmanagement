@@ -126,4 +126,5 @@
     <include file="changesets/243-protokoll-suchen.xml" relativeToChangelogFile="true"/>
     <include file="changesets/244-protokoll-pruefsummen.xml" relativeToChangelogFile="true"/>
     <include file="changesets/245-api-token-alarm.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/246-api-token-alarm-ip.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

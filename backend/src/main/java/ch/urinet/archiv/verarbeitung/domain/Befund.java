@@ -13,12 +13,17 @@ import java.util.regex.Pattern;
  */
 public record Befund(Quelle quelle, String gegenstand, String status, Instant erstmals, TokenDetails token) {
 
-    public record TokenDetails(String id, String scope, Optional<Instant> ablauf, String benutzer) {
+    public record TokenDetails(String id, String scope, Optional<Instant> ablauf, String benutzer, Optional<String> ip) {
         public TokenDetails {
             Objects.requireNonNull(id);
             Objects.requireNonNull(scope);
             Objects.requireNonNull(ablauf);
             Objects.requireNonNull(benutzer);
+            Objects.requireNonNull(ip);
+        }
+
+        public TokenDetails(String id, String scope, Optional<Instant> ablauf, String benutzer) {
+            this(id, scope, ablauf, benutzer, Optional.empty());
         }
     }
 
