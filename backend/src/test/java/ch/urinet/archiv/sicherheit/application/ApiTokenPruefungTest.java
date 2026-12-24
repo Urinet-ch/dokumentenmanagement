@@ -171,7 +171,7 @@ class ApiTokenPruefungTest {
                 unbekannteIdMeldung);
         ApiTokenVerwaltung verwaltung = new ApiTokenVerwaltung(register, hasher,
                 code -> Optional.of("m_" + code.wert()), sperre, new BenutzerVerzeichnisPflege(null), Clock.systemUTC(),
-                keineEreignisse());
+                keineEreignisse(), (client, benutzer, zeit) -> { });
         ApiToken bekannt = register.anlegen(ApiToken.neu(zufall), true);
         CompletableFuture<Optional<ApiClient>> erste = CompletableFuture.supplyAsync(() -> eng.pruefen(bekannt));
         assertThat(drin.await(5, TimeUnit.SECONDS)).isTrue();
@@ -688,6 +688,11 @@ class ApiTokenPruefungTest {
         @Override
         public Optional<Zugang> finden(String id) {
             return Optional.ofNullable(eintraege.get(id));
+        }
+
+        @Override
+        public Optional<Zugang> fuerAenderung(String id) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

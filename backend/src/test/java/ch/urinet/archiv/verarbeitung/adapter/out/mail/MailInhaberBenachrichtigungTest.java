@@ -44,6 +44,24 @@ class MailInhaberBenachrichtigungTest {
     private final List<Mail> gesendet = new ArrayList<>();
 
     @Test
+    void apiTokenAlarmNenntNurDieVorgesehenenAngaben() {
+        var details = new Befund.TokenDetails("abc123", "lesen",
+                Optional.of(Instant.parse("2026-12-31T23:00:00Z")), "benutzer-synthetisch");
+        var befund = new Befund(Befund.Quelle.APITOKEN, "ereignis-1", "TOKEN_AUSGESTELLT_GEAENDERT",
+                Instant.parse("2026-12-24T08:00:00Z"), details);
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund))
+                .isEqualTo("UriNet Archiv: API-Token ausgestellt/geändert");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund)).isEqualTo("""
+                Mandant: urinet
+                Token-ID: abc123
+                Scope: lesen
+                Ablauf: 2026-12-31T23:00:00Z
+                Zeitpunkt: 2026-12-24T08:00:00Z
+                Ausstellende Benutzer-ID: benutzer-synthetisch
+                """);
+    }
+
+    @Test
     void abbruchNenntNurIdsZaehlerUndAbweichungen() {
         assertThat(MailInhaberBenachrichtigung.abbruchBetreff(LAUF, BISHER))
                 .isEqualTo("UriNet Archiv: Prüflauf " + LAUF + " abgebrochen, 2 Abweichungen bis dahin");
