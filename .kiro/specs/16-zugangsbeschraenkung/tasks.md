@@ -91,6 +91,15 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Anforderungen: 11.1, 11.2_
   - _Abhängig von: 53.5_
 
+- [ ] 53.8 Prüfschritt AAAA für Hosts mit `geo-ch@file` [Infra]
+  - Prüfschritt (bestehendes Prüfskript des Tailnet-Zugangs, eigenes geo-Prüfskript oder
+    Compose-Policy) liest die Hosts aller Router mit `geo-ch@file` aus den Labels und warnt bei einem
+    AAAA-Eintrag, solange die aktive Liste keine IPv6-Bereiche enthält; Test mit synthetischen
+    DNS-Antworten. README: vor jedem AAAA-Eintrag IPv6-Liste mitliefern und 53.4 für IPv6 nachweisen.
+  - Keine Adressen oder Hostnamen im Repository.
+  - _Anforderungen: 4.5, 4.6_
+  - _Abhängig von: 53.2, 53.3_
+
 ## Welle 54 — Schalter «nur Tailnet», Prüfung und Abnahme
 - [ ] 54.1 Schalter: Datenmodell, API und Filter [Backend]
   - Changeset `public.zugang_einstellung` und Verlauf; `GET`/`PUT /api/v1/verwaltung/zugang` mit
@@ -132,7 +141,7 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
 - [ ] 54.6 Security Review B17 [Review]
   - Prüfbereich B17 nach Spec 13 mit Bericht und Befunden; B4, B11 und B16 auf Rückwirkungen prüfen.
   - _Anforderungen: 12.1_
-  - _Abhängig von: 52.2, 53.4, 54.5_
+  - _Abhängig von: 52.2, 53.4, 53.8, 54.5_
 
 - [ ] 54.7 Abnahme [Fabian]
   - Probe von aussen (Ausland ohne Tailnet gesperrt, Schweiz offen, Ausland mit Tailnet offen),

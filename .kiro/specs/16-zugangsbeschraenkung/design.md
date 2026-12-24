@@ -128,6 +128,18 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   mit Docker-NAT ist das der Fall; für IPv6 ohne IPv6 in Docker würde der Userland-Proxy die Adresse
   durch ein Gateway ersetzen. Weil das Gateway in keiner Liste steht, wäre das fail-closed; die Policy
   verbietet darum private Bereiche in Zusatzbereichen ausdrücklich. Nachweis als Probe von aussen.
+- Bedingung IPv4-only (OD-8): Solange `geo-ch` nur IPv4 enthält, darf die Middleware nur an Routern
+  von Hosts ohne AAAA-Eintrag hängen. Heute haben die beiden Archiv-Hosts keinen AAAA-Eintrag, die
+  übergeordnete Domain hat einen; ein AAAA-Eintrag für einen Archiv-Host kann also leicht nachträglich
+  entstehen. Mit AAAA, aber ohne IPv6-Liste würden Clients über IPv6 entweder fail-closed gesperrt
+  (Gateway-Adresse) oder bei IPv6 in Docker ohne Länderprüfung zugelassen, wenn die Liste keinen
+  IPv6-Bereich kennt und ein Fehler in der Liste ihn öffnet. Darum ein Prüfschritt im Infra-Anteil
+  (im bestehenden Prüfskript des Tailnet-Zugangs, in einem eigenen geo-Prüfskript oder in der
+  Compose-Policy; Wahl in 53.8): Er liest die Host-Regeln aller Router mit `geo-ch@file`, fragt deren
+  AAAA-Einträge ab und warnt, wenn einer besteht, solange die aktive Liste keine IPv6-Bereiche
+  enthält. Regel im Infra-README: vor jedem AAAA-Eintrag eines solchen Hosts die IPv6-Liste
+  mitliefern und 4.2 nachweisen. Keine Adressen und Hostnamen im Repository; der Prüfschritt liest
+  die Hosts aus den Labels zur Laufzeit.
 - `X-Real-Ip`: Traefik setzt den Header aus der Verbindungsadresse. Ob es einen vom Client gesendeten
   Wert immer ersetzt, ist mit der eingesetzten Version im Infra-Test zu belegen (Anfrage mit
   gefälschtem Header, Ausgabe im Testdienst), nicht anzunehmen.

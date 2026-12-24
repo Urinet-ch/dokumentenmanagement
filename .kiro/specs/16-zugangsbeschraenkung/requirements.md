@@ -139,6 +139,10 @@ nicht durch selbst gesetzte Header umgehen lässt.
 5. Solange die Archiv-Hosts keine IPv6-Adresse veröffentlichen, genügt eine IPv4-Liste; eine
    IPv6-Veröffentlichung SOLL erst mit IPv6-Liste und bestandenem Nachweis nach 4.2 erfolgen (OD-8,
    Empfehlung). Nachweis: Dokument.
+6. Solange `geo-ch@file` nur IPv4-Bereiche enthält, SOLL die Middleware nur an Routern von Hosts ohne
+   AAAA-Eintrag hängen; ein Prüfschritt im Infra-Anteil SOLL warnen, sobald ein Host mit
+   `geo-ch@file` einen AAAA-Eintrag hat. Vor jedem neuen AAAA-Eintrag eines solchen Hosts SOLL die
+   IPv6-Liste mitgeliefert sein. Nachweis: Infra-Test und Dokument (Infra-README).
 
 ### Requirement 5: Tailnet-Weg
 **User Story:** Als Fabian möchte ich auch aus dem Ausland über das Tailnet arbeiten können, mit
