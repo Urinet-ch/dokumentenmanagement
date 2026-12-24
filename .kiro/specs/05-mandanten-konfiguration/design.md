@@ -557,10 +557,11 @@ Umsetzung 17.5 (Review PR #289): `klassifikationenUngueltig` bedeutet in Eingang
 Klassifikationen, an denen die nächste Speicherung nach der gültigen Version scheitern würde (Req 1.7). Unbestätigt
 gilt die Prüfung der Bestätigung (inaktive, gelöschte, der Art nicht zugeordnete Werte, mehrere Werte bei einer
 einfachen Klassifikation); fehlende Pflicht-Werte zählen nicht, sie kommen mit der Bestätigung. Bestätigt gilt die
-Prüfung der Änderung (behaltene inaktive Werte erlaubt, fehlende Pflicht-Werte zählen). Das Protokoll nennt bei Name,
-Beschreibung und Standardwert von Klassifikationen alten und neuen Wert im Klartext wie bei Arten (Req 1.3); Werte
-an Dokumenten stehen nie darin. Eine Zuordnung zu einer unbekannten Art ergibt 404 `NICHT_GEFUNDEN`. Namen von
-Klassifikationen und Werten enthalten keine Steuerzeichen, Beschreibungen nur Zeilenumbruch und Tabulator.
+Prüfung der Änderung (behaltene inaktive Werte erlaubt, fehlende Pflicht-Werte zählen). Das Protokoll nennt Name und
+Beschreibung einer Klassifikation mit altem und neuem Wert im Klartext; Zuordnungs-Standardwerte und Klassifikationswerte
+bleiben wertefrei (Req 1.3). Werte an Dokumenten stehen nie darin. Eine Zuordnung zu einer unbekannten Art ergibt 404
+`NICHT_GEFUNDEN`. Namen von Klassifikationen und Werten enthalten keine Steuerzeichen, Beschreibungen nur
+Zeilenumbruch und Tabulator.
 
 Protokoll: `KONFIGURATION_AENDERN` mit `{version, aenderungen: [{pfad, alt, neu}]}` für jede wirksame
 Konfigurationsänderung, **zusätzlich** zu `REGEL_AENDERN`: Ändern sich Jahre, «ab» oder `gesetzliche_pflicht` einer Art,
@@ -570,12 +571,16 @@ Alte und neue Werte erscheinen nur für ausdrücklich freigegebene, nicht vertra
 `einstellungen.chat.aufbewahrungMonate`, `einstellungen.webseitenChat.aufbewahrungTage`,
 `einstellungen.wissen.budgetTokens`, `einstellungen.wissen.lintBudgetTokens`,
 `einstellungen.wissen.monatsbudgetTokens`, `einstellungen.wissen.lintZeitplan.wochentag`,
-`einstellungen.wissen.lintZeitplan.stunde` und `einstellungen.stapel.leerSchwelleProzent`.
-Jeder andere Pfad wird nur als `{pfad, aenderung: "geändert"}` protokolliert. Dazu gehören insbesondere UID, IBANs,
-Anzeigename, KI-Texte sowie Werte und Beschreibungen in Arten, Klassifikationen, Regeln und Steuerkategorien. Die
-Positivliste liegt in `Konfiguration.Aenderung.ohneWerte()`; `ZugriffKonfigurationAenderungsProtokoll` übergibt das
+`einstellungen.wissen.lintZeitplan.stunde`, `einstellungen.stapel.leerSchwelleProzent`,
+`arten.<Code>.name`, `arten.<Code>.beschreibung`, `arten.<Code>.aufbewahrung.jahre`,
+`arten.<Code>.gesetzlichePflicht`, `klassifikationen.<Code>.name` und `klassifikationen.<Code>.beschreibung`.
+Die Codes werden aus den geänderten Konfigurationsobjekten abgeleitet; Einstellungsnamen stammen aus dem
+`Einstellungskatalog`. Jeder andere Pfad wird nur als `{pfad, aenderung: "geändert"}` protokolliert. Dazu gehören
+insbesondere UID, IBANs, `einstellungen.branding.name`, KI-Texte, Klassifikationswerte, Regeln und Steuerkategorien.
+Die Positivliste liegt in `Konfiguration.Aenderung.ohneWerte()`; `ZugriffKonfigurationAenderungsProtokoll` übergibt das
 Merkmal an `ProtokollDetails.Aenderung`, die alte und neue Werte vor jeder Serialisierung entfernt. Unbekannte Pfade
-bleiben damit ebenfalls wertefrei. `toString()` gibt Werte für nicht freigegebene Pfade nicht aus.
+bleiben damit ebenfalls wertefrei. `toString()` gibt Werte für nicht freigegebene Pfade nicht aus. (Entscheid Fabian
+24.12.2026, Grund SR-B14-09.)
 
 Ein Einspielen ohne fachliche Änderung erzeugt bewusst weder eine neue Version noch einen
 `KONFIGURATION_AENDERN`-Eintrag; es ist keine wirksame Änderung (Req 1.3, 6.5). Eine Änderung der zugelassenen

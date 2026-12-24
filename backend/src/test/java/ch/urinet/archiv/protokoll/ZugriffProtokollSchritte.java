@@ -135,6 +135,7 @@ public class ZugriffProtokollSchritte {
         assertThat(details.path("version").asInt()).isPositive();
         assertThat(details.path("quelle").asText()).isEqualTo("APP");
         JsonNode jahre = null;
+        JsonNode gesetzlichePflicht = null;
         for (JsonNode aenderung : details.path("aenderungen")) {
             String pfad = aenderung.path("pfad").asText();
             if (new Konfiguration.Aenderung(pfad, null, null).ohneWerte()) {
@@ -146,10 +147,18 @@ public class ZugriffProtokollSchritte {
             if ("arten.PROBE_DA_REGEL.aufbewahrung.jahre".equals(pfad)) {
                 jahre = aenderung;
             }
+            if ("arten.PROBE_DA_REGEL.gesetzlichePflicht".equals(pfad)) {
+                gesetzlichePflicht = aenderung;
+            }
         }
         assertThat(jahre).as("geänderte Aufbewahrungsjahre im Protokoll").isNotNull();
-        assertThat(feldnamen(jahre)).containsExactlyInAnyOrder("pfad", "aenderung");
-        assertThat(jahre.path("aenderung").asText()).isEqualTo("geändert");
+        assertThat(feldnamen(jahre)).containsExactlyInAnyOrder("pfad", "alt", "neu");
+        assertThat(jahre.path("alt").asText()).isEqualTo("10");
+        assertThat(jahre.path("neu").asText()).isEqualTo("6");
+        assertThat(gesetzlichePflicht).as("geänderte gesetzliche Pflicht im Protokoll").isNotNull();
+        assertThat(feldnamen(gesetzlichePflicht)).containsExactlyInAnyOrder("pfad", "alt", "neu");
+        assertThat(gesetzlichePflicht.path("alt").asText()).isEqualTo("true");
+        assertThat(gesetzlichePflicht.path("neu").asText()).isEqualTo("false");
     }
 
     @Wenn("eine synthetische UID- und IBAN-Änderung für «{word}» protokolliert wird")

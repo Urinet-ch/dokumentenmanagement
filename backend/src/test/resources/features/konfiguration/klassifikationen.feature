@@ -246,10 +246,11 @@ Funktionalität: Klassifikationen je Mandant
     Dann antwortet die Klassifikationsverwaltung mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
 
   @req-1.3
-  Szenario: Änderungen an Klassifikationen stehen ohne Werte im Zugriffsprotokoll
+  Szenario: Nur freigegebene Klassifikationsangaben stehen mit Werten im Zugriffsprotokoll
     Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:
       """
-      {"code":"fachgebiet","name":"Fachgebiet","werte":[{"code":"bau","name":"Bau"},{"code":"elektro","name":"Elektro"}],
+      {"code":"fachgebiet","name":"Fachgebiet","beschreibung":"FachgebietAlt",
+       "werte":[{"code":"bau","name":"Bau"},{"code":"elektro","name":"Elektro"}],
        "mehrfach":false,"kiVorschlag":false,"suchfilter":true,"oeffentlichFilter":false}
       """
     Dann antwortet die Klassifikationsverwaltung mit Status 201
@@ -257,7 +258,10 @@ Funktionalität: Klassifikationen je Mandant
     Dann antwortet die Klassifikationsverwaltung mit Status 201
     Wenn «inhaber-urinet» benennt die Klassifikation «fachgebiet» in «Themengebiet» um
     Dann antwortet die Klassifikationsverwaltung mit Status 200
-    Und steht im letzten Konfigurationseintrag von «urinet» die Änderung «klassifikationen.fachgebiet.name» als «geändert» ohne Werte
+    Und enthält der letzte Eintrag «KONFIGURATION_AENDERN» im Protokoll von «urinet» die Änderung «klassifikationen.fachgebiet.name» mit alt «Fachgebiet» und neu «Themengebiet»
+    Wenn «inhaber-urinet» ändert die Beschreibung der Klassifikation «fachgebiet» in «FachgebietNeu»
+    Dann antwortet die Klassifikationsverwaltung mit Status 200
+    Und enthält der letzte Eintrag «KONFIGURATION_AENDERN» im Protokoll von «urinet» die Änderung «klassifikationen.fachgebiet.beschreibung» mit alt «FachgebietAlt» und neu «FachgebietNeu»
     Wenn «inhaber-urinet» benennt den Wert «bau» der Klassifikation «fachgebiet» in «Hochbau» um
     Dann antwortet die Klassifikationsverwaltung mit Status 200
     Und steht im letzten Konfigurationseintrag von «urinet» die Änderung «klassifikationen.fachgebiet.werte.bau.name» als «geändert» ohne Werte

@@ -132,7 +132,9 @@ class KonfigurationTest {
                 "einstellungen.chat.aufbewahrungMonate", "einstellungen.webseitenChat.aufbewahrungTage",
                 "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
                 "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
-                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent");
+                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent",
+                "arten.*.name", "arten.*.beschreibung", "arten.*.aufbewahrung.jahre",
+                "arten.*.gesetzlichePflicht", "klassifikationen.*.name", "klassifikationen.*.beschreibung");
 
         Set<String> gefundenePfade = vollstaendigeAenderung(false).aenderungen(vollstaendigeAenderung(true)).stream()
                 .map(Konfiguration.Aenderung::pfad)
@@ -150,9 +152,16 @@ class KonfigurationTest {
         var kennung = new Konfiguration.Aenderung("einstellungen.kennungen.uid", "PROBE-ALT", "PROBE-NEU");
         var vertraulicherText = new Konfiguration.Aenderung("einstellungen.branding.name", "PROBE-ALT", "PROBE-NEU");
         var andere = new Konfiguration.Aenderung("einstellungen.geschaeftsjahrEnde", "06-30", "12-31");
+        var klassifikationswert = new Konfiguration.Aenderung(
+                "klassifikationen.fachgebiet.werte.bau.name", "PROBE-ALT", "PROBE-NEU");
+        var nichtFreigegeben = new Konfiguration.Aenderung("arten.PROBE_DA.kiHinweise", "PROBE-ALT", "PROBE-NEU");
+        var ungueltigerCode = new Konfiguration.Aenderung("arten..name", "PROBE-ALT", "PROBE-NEU");
 
         assertThat(kennung.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
         assertThat(vertraulicherText.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
+        assertThat(klassifikationswert.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
+        assertThat(nichtFreigegeben.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
+        assertThat(ungueltigerCode.toString()).doesNotContain("PROBE-ALT").doesNotContain("PROBE-NEU");
         assertThat(andere.toString()).contains("06-30").contains("12-31");
     }
 

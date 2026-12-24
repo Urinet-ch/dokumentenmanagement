@@ -87,6 +87,12 @@ public class KlassifikationenSchritte {
                 .when().patch("/api/v1/klassifikationen/" + code);
     }
 
+    @Wenn("«{word}» ändert die Beschreibung der Klassifikation «{word}» in «{word}»")
+    public void klassifikationBeschreibungAendern(String benutzer, String code, String beschreibung) {
+        antwort = mitVersion(benutzer).contentType(ContentType.JSON).body(Map.of("beschreibung", beschreibung))
+                .when().patch("/api/v1/klassifikationen/" + code);
+    }
+
     @Wenn("«{word}» benennt den Wert «{word}» der Klassifikation «{word}» in «{word}» um")
     public void wertUmbenennen(String benutzer, String wert, String code, String name) {
         antwort = mitVersion(benutzer).contentType(ContentType.JSON).body(Map.of("name", name))
