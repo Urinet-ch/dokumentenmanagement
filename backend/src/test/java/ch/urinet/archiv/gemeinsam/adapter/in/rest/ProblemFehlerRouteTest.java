@@ -6,12 +6,15 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.security.AuthenticationCompletionException;
+import io.quarkus.security.AuthenticationFailedException;
 import io.vertx.core.http.HttpServerResponse;
 import io.vertx.ext.web.RoutingContext;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -26,6 +29,45 @@ class ProblemFehlerRouteTest {
 
     private final ProblemFehlerRoute route = new ProblemFehlerRoute(Optional.of(MemorySize.of(500 * MB)),
             MemorySize.of(10 * MB), new AnfragelimitEreignisMelder(new SimpleMeterRegistry()));
+
+    @Test
+    void anmeldungWirdWieFachfehlerAbgebildet() {
+        AtomicInteger status = new AtomicInteger();
+        AtomicReference<String> body = new AtomicReference<>();
+        Map<String, String> headers = new LinkedHashMap<>();
+        HttpServerResponse[] antwort = new HttpServerResponse[1];
+        antwort[0] = proxy(HttpServerResponse.class, (methode, argumente) -> switch (methode) {
+            case "putHeader" -> {
+                headers.put(argumente[0].toString(), argumente[1].toString());
+                yield antwort[0];
+            }
+            case "setStatusCode" -> {
+                status.set((Integer) argumente[0]);
+                yield antwort[0];
+            }
+            case "end" -> {
+                body.set(argumente[0].toString());
+                yield null;
+            }
+            case "headWritten" -> false;
+            default -> null;
+        });
+        RoutingContext kontext = proxy(RoutingContext.class, (methode, argumente) -> switch (methode) {
+            case "failure" -> new AuthenticationFailedException();
+            case "response" -> antwort[0];
+            default -> null;
+        });
+        route.behandeln(kontext);
+        try (var vergleich = new ProblemAbbildung(new AnfragelimitEreignisMelder(new SimpleMeterRegistry()))
+                .fachFehler(new FachFehler(Fehlercode.NICHT_ANGEMELDET))) {
+            assertThat(status).hasValue(vergleich.getStatus());
+            assertThat(body.get()).isEqualTo(vergleich.getEntity());
+            assertThat(headers).containsExactly(
+                    Map.entry("content-length", Integer.toString(body.get().getBytes(StandardCharsets.UTF_8).length)),
+                    Map.entry("Content-Type", vergleich.getHeaderString("Content-Type")),
+                    Map.entry("WWW-Authenticate", vergleich.getHeaderString("WWW-Authenticate")));
+        }
+    }
 
     @Test
     void uploadPfadeGeltenBisZurGesamtgrenze() {

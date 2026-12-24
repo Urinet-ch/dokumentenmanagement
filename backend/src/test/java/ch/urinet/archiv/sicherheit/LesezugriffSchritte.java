@@ -458,7 +458,7 @@ public class LesezugriffSchritte {
                 Response andere = given().header("Authorization", "Bearer " + wert).when().get(pfad);
                 assertThat(andere.statusCode()).isEqualTo(vergleich.statusCode());
                 assertThat(andere.headers().asList().stream().map(h -> h.getName() + ": " + h.getValue()).toList())
-                        .containsExactlyInAnyOrderElementsOf(vergleich.headers().asList().stream()
+                        .containsExactlyElementsOf(vergleich.headers().asList().stream()
                                 .map(h -> h.getName() + ": " + h.getValue()).toList());
                 assertThat(andere.asByteArray()).isEqualTo(vergleich.asByteArray());
             }
