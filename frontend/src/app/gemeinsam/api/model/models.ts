@@ -230,3 +230,5 @@ export * from './wissensseiten-webseitenfreigabe-aenderung';
 export * from './wissensversion';
 export * from './wissensversionen';
 export * from './zeile-dto';
+export * from './zugang-aenderung';
+export * from './zugang-einstellung';

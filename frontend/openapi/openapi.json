@@ -13397,7 +13397,9 @@
             "description" : "Aktuelle Einstellung",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ZugangEinstellung"
+                }
               }
             },
             "headers" : {
@@ -13446,7 +13448,9 @@
             "description" : "Einstellung gespeichert",
             "content" : {
               "application/json" : {
-                "schema" : { }
+                "schema" : {
+                  "$ref" : "#/components/schemas/ZugangEinstellung"
+                }
               }
             }
           },

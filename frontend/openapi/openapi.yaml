@@ -10873,7 +10873,8 @@ paths:
           description: Aktuelle Einstellung
           content:
             application/json:
-              schema: {}
+              schema:
+                $ref: "#/components/schemas/ZugangEinstellung"
           headers:
             ETag:
               description: Starke Versionskennung der Einstellung
@@ -10907,7 +10908,8 @@ paths:
           description: Einstellung gespeichert
           content:
             application/json:
-              schema: {}
+              schema:
+                $ref: "#/components/schemas/ZugangEinstellung"
         "400":
           description: ANFRAGE_UNGUELTIG
         "403":

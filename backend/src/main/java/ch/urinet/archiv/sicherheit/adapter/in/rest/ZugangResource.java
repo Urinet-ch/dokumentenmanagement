@@ -29,6 +29,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -81,6 +82,8 @@ public class ZugangResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "Globale Zugangseinstellung lesen")
     @APIResponse(responseCode = "200", description = "Aktuelle Einstellung",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = ZugangDto.class)),
             headers = @Header(name = "ETag", description = "Starke Versionskennung der Einstellung"))
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT")
     @APIResponse(responseCode = "503", description = "SPEICHER_NICHT_ERREICHBAR")
@@ -97,7 +100,9 @@ public class ZugangResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "Globale Zugangseinstellung ändern",
             description = "Änderungen verlangen eine frische Passkey-Anmeldung und If-Match.")
-    @APIResponse(responseCode = "200", description = "Einstellung gespeichert")
+    @APIResponse(responseCode = "200", description = "Einstellung gespeichert",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = ZugangDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT oder ZWEITER_FAKTOR_NOETIG")
     @APIResponse(responseCode = "409", description = "ZUGANG_NICHT_TAILNET")
