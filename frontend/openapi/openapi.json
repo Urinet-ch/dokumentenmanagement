@@ -13395,16 +13395,16 @@
         "responses" : {
           "200" : {
             "description" : "Aktuelle Einstellung",
+            "headers" : {
+              "ETag" : {
+                "description" : "Starke Versionskennung der Einstellung"
+              }
+            },
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ZugangEinstellung"
                 }
-              }
-            },
-            "headers" : {
-              "ETag" : {
-                "description" : "Starke Versionskennung der Einstellung"
               }
             }
           },
