@@ -73,6 +73,22 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void abrufhinweisEnthaeltNurTokenkennungUndZeitpunkt() {
+        var details = new Befund.TokenDetails("abc123", "lesen", Optional.empty(), "benutzer-synthetisch");
+        var befund = new Befund(Befund.Quelle.APITOKEN, "abc123-20261224",
+                Befund.LESEABRUF_SCHWELLE_ERREICHT, Instant.parse("2026-12-24T08:00:00Z"), details);
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund))
+                .isEqualTo("UriNet Archiv: Lesezugriff prüfen");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund)).isEqualTo("""
+                Mandant: urinet
+                Token-ID: abc123
+                Zeitpunkt: 24.12.2026 09:00:00 MEZ
+
+                Für ein Lese-Token wurde ein hoher Umfang an Abrufen festgestellt. Prüfen Sie die Einträge im Zugriffsprotokoll. Falls der Vorgang nicht erwartet war, widerrufen Sie das Token.
+                """);
+    }
+
+    @Test
     void abbruchNenntNurIdsZaehlerUndAbweichungen() {
         assertThat(MailInhaberBenachrichtigung.abbruchBetreff(LAUF, BISHER))
                 .isEqualTo("UriNet Archiv: Prüflauf " + LAUF + " abgebrochen, 2 Abweichungen bis dahin");
