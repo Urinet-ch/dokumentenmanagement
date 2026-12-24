@@ -105,7 +105,8 @@ public class SchluesselEreignisProtokoll {
 
     private void schreiben(MandantCode mandant, String schluesselId, ProtokollAktion aktion,
                            Optional<String> benutzer, String grund) {
-        ZugriffEintrag eintrag = new ZugriffEintrag(benutzer, benutzer.map(ignored -> "INHABER"), aktion,
+        ZugriffEintrag eintrag = new ZugriffEintrag(benutzer,
+                benutzer.filter(b -> !b.equals(Benutzerangaben.SYSTEM_KOMMANDO)).map(ignored -> "INHABER"), aktion,
                 Optional.empty(), Optional.empty(), grund == null
                 ? ProtokollDetails.token(schluesselId) : ProtokollDetails.token(schluesselId, grund));
         protokoll.schreiben(mandant, eintrag);

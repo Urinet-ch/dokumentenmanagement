@@ -128,6 +128,7 @@ Server, Secrets oder VPS.
 
 - [ ] 51.4 Security Review B16 [Review]
   - Prüfbereich B16 nach Spec 13 mit Bericht und Befunden; B4 und B15 auf Rückwirkungen prüfen.
+  - SR-B16-06, Benachrichtigung bei Ausstellung eines Lese-Tokens, Stufe `tief`: umgesetzt; Nachprüfung offen.
   - _Anforderungen: 11.1_
   - _Abhängig von: 49.2, 51.1–51.3_
 

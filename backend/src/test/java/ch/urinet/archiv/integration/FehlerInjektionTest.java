@@ -909,7 +909,7 @@ class FehlerInjektionTest {
             AtomicInteger getroffen = new AtomicInteger();
             QuarkusMock.installMockForType(new ApiTokenVerwaltung(null, null, null, null, null,
                     SchluesselEreignisProtokollTesthelfer.mitProtokoll(
-                            new InMemoryZugriffProtokoll(eintrag -> { }))) {
+                            new InMemoryZugriffProtokoll(eintrag -> { })), (client, benutzer, zeit) -> { }) {
                 @Override
                 public List<ApiClient> liste(MandantCode mandant) {
                     getroffen.incrementAndGet();

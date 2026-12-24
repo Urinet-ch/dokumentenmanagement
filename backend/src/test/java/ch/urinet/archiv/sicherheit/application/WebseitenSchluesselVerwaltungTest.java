@@ -40,7 +40,8 @@ class WebseitenSchluesselVerwaltungTest {
                     new InMemoryZugriffProtokoll(protokolliert::add));
     private final WebseitenSchluesselVerwaltung verwaltung = new WebseitenSchluesselVerwaltung(register,
             new ApiTokenVerwaltung(register, new Hasher(), code -> Optional.of("m_" + code.wert()), sperre,
-                    new BenutzerVerzeichnisPflege(new LeeresVerzeichnis()), Clock.systemUTC(), ereignisProtokoll),
+                    new BenutzerVerzeichnisPflege(new LeeresVerzeichnis()), Clock.systemUTC(), ereignisProtokoll,
+                    (client, benutzer, zeit) -> { }),
             new Hasher(), code -> Optional.of("m_" + code.wert()), sperre, ereignisProtokoll);
 
     @Test
@@ -196,6 +197,11 @@ class WebseitenSchluesselVerwaltungTest {
         @Override
         public Optional<Zugang> finden(String id) {
             return Optional.ofNullable(eintraege.get(id));
+        }
+
+        @Override
+        public Optional<Zugang> fuerAenderung(String id) {
+            throw new UnsupportedOperationException();
         }
 
         @Override
