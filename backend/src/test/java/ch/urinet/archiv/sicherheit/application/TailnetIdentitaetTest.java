@@ -1,5 +1,7 @@
 package ch.urinet.archiv.sicherheit.application;
 
+import jakarta.enterprise.context.ContextNotActiveException;
+import jakarta.enterprise.inject.IllegalProductException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +29,16 @@ class TailnetIdentitaetTest {
         assertThat(login(List.of("tailnet"), List.of("a\nb"))).isEmpty();
         assertThat(login(List.of("tailnet"), List.of(" "))).isEmpty();
         assertThat(login(List.of("tailnet"), List.of("a".repeat(255)))).isEmpty();
+    }
+
+    @Test
+    void ohneHttpAnfrageGibtEsKeineZuordnung() {
+        assertThat(TailnetIdentitaet.loginAusAnfrage(() -> {
+            throw new ContextNotActiveException();
+        })).isEmpty();
+        assertThat(TailnetIdentitaet.loginAusAnfrage(() -> {
+            throw new IllegalProductException();
+        })).isEmpty();
     }
 
     private static java.util.Optional<String> login(List<String> weg, List<String> login) {

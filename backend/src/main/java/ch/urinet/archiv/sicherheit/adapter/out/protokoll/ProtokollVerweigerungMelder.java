@@ -55,7 +55,7 @@ public class ProtokollVerweigerungMelder implements VerweigerungMelder {
         }
         ProtokollDetails details = new ProtokollDetails(aktion.map(Aktion::name).orElse(null), null, fehlercode);
         if (anfrage.isResolvable()) {
-            details = TailnetIdentitaet.login(anfrage.get().headers()::getAll)
+            details = TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
                     .map(details::mitTailnetLogin).orElse(details);
         }
         ZugriffEintrag eintrag = new ZugriffEintrag(benutzerId, rolle.map(Rolle::name), ProtokollAktion.VERWEIGERT,

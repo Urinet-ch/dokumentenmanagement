@@ -75,7 +75,7 @@ public class ZugriffProtokollInterceptor {
         if (!anfrage.isResolvable()) {
             return details;
         }
-        return TailnetIdentitaet.login(anfrage.get().headers()::getAll)
+        return TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
                 .map(details::mitTailnetLogin).orElse(details);
     }
 

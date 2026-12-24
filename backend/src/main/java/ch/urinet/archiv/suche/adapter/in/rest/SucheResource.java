@@ -233,7 +233,7 @@ public class SucheResource {
         if (leseToken()) {
             suchProtokoll.suchen(identitaet.getPrincipal().getName(), IpAdresse.aus(ip), new ProtokollDetails.Suche(
                     ergebnis.modus() == null ? VOLLTEXT : HYBRID, ergebnis.seite(), ergebnis.treffer().size()),
-                    anfrage.isResolvable() ? TailnetIdentitaet.login(anfrage.get().headers()::getAll)
+                    anfrage.isResolvable() ? TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
                             : java.util.Optional.empty());
         }
         return ergebnis;

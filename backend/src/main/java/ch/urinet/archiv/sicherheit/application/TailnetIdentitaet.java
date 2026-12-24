@@ -1,8 +1,12 @@
 package ch.urinet.archiv.sicherheit.application;
 
+import jakarta.enterprise.context.ContextNotActiveException;
+import jakarta.enterprise.inject.IllegalProductException;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class TailnetIdentitaet {
 
@@ -10,6 +14,14 @@ public final class TailnetIdentitaet {
     public static final String LOGIN = "Tailscale-User-Login";
 
     private TailnetIdentitaet() {
+    }
+
+    public static Optional<String> loginAusAnfrage(Supplier<Function<String, List<String>>> headers) {
+        try {
+            return login(headers.get());
+        } catch (ContextNotActiveException | IllegalProductException e) {
+            return Optional.empty();
+        }
     }
 
     public static Optional<String> login(Function<String, List<String>> headers) {
