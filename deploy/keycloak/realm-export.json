@@ -796,7 +796,7 @@
       "optionalClientScopes": [],
       "frontchannelLogout": true,
       "redirectUris": [
-        "${ARCHIV_BASIS_URL}/*"
+        "${ARCHIV_BASIS_URL}/anmeldung"
       ],
       "webOrigins": [
         "${ARCHIV_BASIS_URL}"
@@ -804,7 +804,7 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "acr.loa.map": "{\"2\":2}",
-        "post.logout.redirect.uris": "${ARCHIV_BASIS_URL}/*"
+        "post.logout.redirect.uris": "${ARCHIV_BASIS_URL}/"
       },
       "protocolMappers": [
         {

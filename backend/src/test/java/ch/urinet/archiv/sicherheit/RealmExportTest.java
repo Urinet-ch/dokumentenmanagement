@@ -210,10 +210,13 @@ class RealmExportTest {
         assertThat(export.path("offlineSessionIdleTimeout").asInt()).isEqualTo(1800);
         assertThat(export.path("offlineSessionMaxLifespanEnabled").asBoolean()).isTrue();
         assertThat(export.path("offlineSessionMaxLifespan").asInt()).isEqualTo(2592000);
-        assertThat(pwa.path("redirectUris")).extracting(JsonNode::asText).containsExactly("${ARCHIV_BASIS_URL}/*");
+        assertThat(pwa.path("redirectUris")).extracting(JsonNode::asText)
+                .containsExactly("${ARCHIV_BASIS_URL}/anmeldung")
+                .allSatisfy(uri -> assertThat(uri).doesNotContain("*"));
         assertThat(pwa.path("webOrigins")).extracting(JsonNode::asText).containsExactly("${ARCHIV_BASIS_URL}");
         assertThat(pwa.path("attributes").path("post.logout.redirect.uris").asText())
-                .isEqualTo("${ARCHIV_BASIS_URL}/*");
+                .isEqualTo("${ARCHIV_BASIS_URL}/")
+                .doesNotContain("*");
         assertThat(verwaltung.has("secret")).isFalse();
         assertThat(verwaltung.path("publicClient").asBoolean(true)).isFalse();
         assertThat(verwaltung.path("bearerOnly").asBoolean(true)).isFalse();
@@ -374,6 +377,9 @@ class RealmExportTest {
         ObjectNode verwaltung = (ObjectNode) client(test, "archiv-verwaltung");
         assertThat(verwaltung.path("secret").asText()).isEqualTo(ExportKeycloak.VERWALTUNG_TESTWERT);
         verwaltung.remove("secret");
+        JsonNode testPwa = client(test, "archiv-pwa");
+        assertThat(testPwa.path("redirectUris").toString()).doesNotContain("*");
+        assertThat(testPwa.path("attributes").path("post.logout.redirect.uris").asText()).doesNotContain("*");
         ArrayNode benutzer = (ArrayNode) test.path("users");
         for (int i = benutzer.size() - 1; i >= 0; i--) {
             if (!"archiv-verwaltung".equals(benutzer.get(i).path("serviceAccountClientId").asText())) {
@@ -389,15 +395,16 @@ class RealmExportTest {
                 ohneLokal((ArrayNode) client.path("redirectUris"));
                 ohneLokal((ArrayNode) client.path("webOrigins"));
                 assertThat(client.path("redirectUris")).extracting(JsonNode::asText)
-                        .containsExactly(ExportKeycloak.PWA_TEST_URL + "/*");
+                        .containsExactly(ExportKeycloak.PWA_TEST_URL + "/anmeldung");
                 assertThat(client.path("webOrigins")).extracting(JsonNode::asText)
                         .containsExactly(ExportKeycloak.PWA_TEST_URL);
-                ((ArrayNode) client.path("redirectUris")).set(0, JSON.getNodeFactory().textNode("${ARCHIV_BASIS_URL}/*"));
+                ((ArrayNode) client.path("redirectUris")).set(0,
+                        JSON.getNodeFactory().textNode("${ARCHIV_BASIS_URL}/anmeldung"));
                 ((ArrayNode) client.path("webOrigins")).set(0, JSON.getNodeFactory().textNode("${ARCHIV_BASIS_URL}"));
                 ObjectNode attribute = (ObjectNode) client.path("attributes");
                 assertThat(attribute.path("post.logout.redirect.uris").asText())
-                        .isEqualTo(ExportKeycloak.PWA_TEST_URL + "/*##" + LOKAL + "/*");
-                attribute.put("post.logout.redirect.uris", "${ARCHIV_BASIS_URL}/*");
+                        .isEqualTo(ExportKeycloak.PWA_TEST_URL + "/##" + LOKAL + "/");
+                attribute.put("post.logout.redirect.uris", "${ARCHIV_BASIS_URL}/");
             }
         }
         ArrayNode identityProviders = (ArrayNode) test.path("identityProviders");

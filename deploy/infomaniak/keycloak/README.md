@@ -448,6 +448,26 @@ Stufe A wurde am 08.12.2026 nachgerüstet. Der lokale Nachweis:
 Fehler bei Abfragen prüft `bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-vorlage-test.sh`
 (kcadm-Attrappe, kein Docker).
 
+## SR-B2-03: PWA-Rücksprungadressen
+
+Der Client `archiv-pwa` verwendet für Anmeldung und Step-up den Rückruf `/anmeldung`, für die Abmeldung die
+App-Wurzel `/`. Die Basisadresse stammt aus `ARCHIV_BASIS_URL`.
+
+Die Vorlage [`sr-b2-03-redirect-uris-vorlage.sh`](./sr-b2-03-redirect-uris-vorlage.sh) gleicht bei einem bestehenden
+Realm nur `redirectUris` und `attributes.post.logout.redirect.uris` dieses Clients ab. `--pruefen` liest nur
+(Exit 0: aktuell; Exit 10: Anpassung nötig; Exit 1: Fehler). Ohne Option passt die Vorlage die Werte an und prüft
+anschliessend nach. Sie ist wiederholbar; andere Client-Einstellungen bleiben unverändert.
+
+Mit bereits angemeldetem `kcadm.sh`, `jq` und der bestehenden Konfiguration:
+
+```sh
+bash sr-b2-03-redirect-uris-vorlage.sh --pruefen
+bash sr-b2-03-redirect-uris-vorlage.sh
+```
+
+Der lokale Stub-Test arbeitet mit synthetischen Client-Daten und benötigt keinen Keycloak:
+`bash deploy/infomaniak/keycloak/test/sr-b2-03-redirect-uris-vorlage-test.sh`.
+
 ## Anmeldeschutz im Verwaltungs-Realm (P-B11-06)
 
 [`verwaltung-anmeldeschutz-vorlage.sh`](./verwaltung-anmeldeschutz-vorlage.sh) gleicht im Realm `master` fünf

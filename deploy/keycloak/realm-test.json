@@ -827,9 +827,8 @@
       "optionalClientScopes": [],
       "frontchannelLogout": true,
       "redirectUris": [
-        "https://pwa.example.invalid/*",
-        "http://localhost:8080/*",
-        "http://127.0.0.1/passkey-test-callback"
+        "https://pwa.example.invalid/anmeldung",
+        "http://localhost:8080/anmeldung"
       ],
       "webOrigins": [
         "https://pwa.example.invalid",
@@ -838,7 +837,7 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "acr.loa.map": "{\"2\":2}",
-        "post.logout.redirect.uris": "https://pwa.example.invalid/*##http://localhost:8080/*"
+        "post.logout.redirect.uris": "https://pwa.example.invalid/##http://localhost:8080/"
       },
       "protocolMappers": [
         {
