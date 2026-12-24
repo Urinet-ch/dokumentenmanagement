@@ -45,6 +45,10 @@ werden dort geprüft und im Deploy-Protokoll nur gezählt. Deploy-Variablen und 
 Workflow-Anpassung aus Aufgabe 52.3 bleiben bei Fabian; bis dahin sind die Schalter nicht als
 aktiviert vorauszusetzen.
 
+Für den Deploy mit den Archiv-Routern aus Aufgabe 53.5 gilt: nicht vor
+Urinet-ch/infomaniak-vps#73 und #77 + einrichten.sh deployen. Erst danach ist `geo-ch@file` auf der VPS
+verfügbar.
+
 ## Rückweg
 
 Falls die Umstellung zurückgenommen werden muss, zuerst die Versorgung aller betroffenen

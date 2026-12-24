@@ -70,6 +70,9 @@ QUELLZEILEN = re.compile(r":\d+(?:[-\u2013]\d+)?(?:,\d+(?:[-\u2013]\d+)?)*$")
 EXTERNE_SKRIPTE = {
     "/usr/local/sbin/probe-secrets": "Infra-Werkzeug auf dem Zielsystem",
 }
+GEO_CH_DEPLOY_VORBEDINGUNG = (
+    "nicht vor Urinet-ch/infomaniak-vps#73 und #77 + einrichten.sh deployen"
+)
 
 
 def _platzhalter(pfad):
@@ -297,9 +300,19 @@ def pruefe_wegwerf_container(root=REPO):
     return befunde
 
 
+def pruefe_geo_ch_deploy_voraussetzung(root=REPO):
+    root = Path(root)
+    datei = root / "docs/betrieb/deploy-environment.md"
+    text = re.sub(r"\s+", " ", datei.read_text(encoding="utf-8")).casefold()
+    if GEO_CH_DEPLOY_VORBEDINGUNG.casefold() in text:
+        return []
+    return [("docs/betrieb/deploy-environment.md", 1, "geo-ch deploy",
+             "Die Voraussetzung aus Urinet-ch/infomaniak-vps#73 und #77 sowie einrichten.sh fehlt.")]
+
+
 def main():
     try:
-        befunde = pruefe_verweise() + pruefe_wegwerf_container()
+        befunde = pruefe_verweise() + pruefe_wegwerf_container() + pruefe_geo_ch_deploy_voraussetzung()
         rollen_befunde = pruefe_restore_rollen()
     except (OSError, UnicodeError) as fehler:
         print(f"Betriebsverweise konnten nicht geprüft werden: {fehler}", file=sys.stderr)

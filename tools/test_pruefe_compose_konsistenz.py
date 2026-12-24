@@ -14,10 +14,31 @@ from tools import pruefe_compose_konsistenz as pruefung
 
 def modell():
     labels = {
+        "traefik.http.routers.archiv.rule": "Host(`example.invalid`) && PathPrefix(`/`)",
+        "traefik.http.routers.archiv.entrypoints": "websecure",
+        "traefik.http.routers.archiv.middlewares": "geo-ch@file,archiv-public-drossel",
+        "traefik.http.routers.archiv-api.rule": "Host(`example.invalid`) && PathPrefix(`/api/`)",
+        "traefik.http.routers.archiv-api.entrypoints": "websecure",
+        "traefik.http.routers.archiv-api.middlewares": "geo-ch@file,archiv-public-drossel",
         "traefik.http.routers.archiv-public.rule": "PathPrefix(`/public/`)",
-        "traefik.http.routers.archiv-public.middlewares": "archiv-public-drossel",
+        "traefik.http.routers.archiv-public.entrypoints": "websecure",
+        "traefik.http.routers.archiv-public.middlewares": "geo-ch@file,archiv-public-drossel",
         "traefik.http.routers.archiv-public-suche.rule": "Path(`/public/v1/suche`) || Path(`/public/v1/suche/`)",
-        "traefik.http.routers.archiv-public-suche.middlewares": "archiv-public-drossel,archiv-public-suche-drossel",
+        "traefik.http.routers.archiv-public-suche.entrypoints": "websecure",
+        "traefik.http.routers.archiv-public-suche.middlewares":
+            "geo-ch@file,archiv-public-drossel,archiv-public-suche-drossel",
+        "traefik.http.routers.archiv-health.rule":
+            "Host(`example.invalid`) && Path(`/q/health/live`)",
+        "traefik.http.routers.archiv-health.entrypoints": "websecure",
+        "traefik.http.routers.archiv-health.middlewares": "archiv-public-drossel",
+        "traefik.http.routers.archiv-api-tailnet.rule": "PathPrefix(`/api/`)",
+        "traefik.http.routers.archiv-api-tailnet.entrypoints": "tailnet",
+        "traefik.http.routers.archiv-api-tailnet.middlewares":
+            "archiv-api-tailnet-quelle,archiv-api-tailnet",
+        "traefik.http.middlewares.archiv-api-tailnet-quelle.ipallowlist.sourcerange":
+            "198.51.100.0/32",
+        "traefik.http.middlewares.archiv-api-tailnet.headers.customrequestheaders.X-Archiv-Zugangsweg":
+            "tailnet",
     }
     for name in ("archiv-public-drossel", "archiv-public-suche-drossel"):
         for feld in ("average", "burst"):
@@ -62,6 +83,13 @@ def modell():
         {"source": "archiv_sftp_schluessel"},
     ]
     api["labels"].update(labels)
+    kc["labels"].update({
+        "traefik.http.routers.archiv-auth.rule":
+            "Host(`example.invalid`) && PathPrefix(`/realms/`)",
+        "traefik.http.routers.archiv-auth.entrypoints": "websecure",
+        "traefik.http.routers.archiv-auth.middlewares": "geo-ch@file,archiv-auth-sts",
+        "traefik.http.middlewares.archiv-auth-sts.headers.stsseconds": "86400",
+    })
     return {
         "services": {"api": api, "db": db, "kc": kc, "sftp": sftp, "werkzeuge": werkzeuge},
         "networks": {
@@ -208,8 +236,8 @@ class ComposePruefungTest(unittest.TestCase):
             "traefik.http.routers.archiv-auth.middlewares=archiv-sts",
         ]
         befunde = pruefung.pruefe_compose(daten)
-        self.assertEqual(
-            [("MIDDLEWARE_FREMDER_DIENST", "services.kc.routers.archiv-auth")],
+        self.assertIn(
+            ("MIDDLEWARE_FREMDER_DIENST", "services.kc.routers.archiv-auth"),
             [(b["code"], b["ort"]) for b in befunde],
         )
 
@@ -217,12 +245,40 @@ class ComposePruefungTest(unittest.TestCase):
         daten = modell()
         daten["services"]["kc"]["labels"] = [
             "traefik.docker.network=web-archiv",
-            "traefik.http.routers.archiv-auth.middlewares= archiv-auth-sts@docker ",
+            "traefik.http.routers.archiv-auth.rule=Host(`example.invalid`) && PathPrefix(`/realms/`)",
+            "traefik.http.routers.archiv-auth.entrypoints=websecure",
+            "traefik.http.routers.archiv-auth.middlewares= geo-ch@file,archiv-auth-sts@docker ",
             "traefik.http.middlewares.archiv-auth-sts.headers.stsseconds=86400",
         ]
         self.assertEqual([], pruefung.pruefe_compose(daten))
-        daten["services"]["kc"]["labels"][1] = "traefik.http.routers.archiv-auth.middlewares=archiv-auth-sts@file"
+        daten["services"]["kc"]["labels"][3] = (
+            "traefik.http.routers.archiv-auth.middlewares=geo-ch@file,archiv-auth-sts@file"
+        )
         self.assertIn("MIDDLEWARE_FREMDER_DIENST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_geo_ch_steht_an_erster_stelle_und_tailnet_bleibt_ausgenommen(self):
+        daten = modell()
+        self.assertNotIn("GEO_CH_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+        daten["services"]["api"]["labels"]["traefik.http.routers.archiv.middlewares"] = (
+            "archiv-public-drossel,geo-ch@file"
+        )
+        self.assertIn("GEO_CH_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+        daten = modell()
+        daten["services"]["api"]["labels"]["traefik.http.routers.archiv-api-tailnet.middlewares"] += (
+            ",geo-ch@file"
+        )
+        self.assertIn("GEO_CH_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_liveness_router_bleibt_auf_live_pfad_begrenzt_und_ohne_geo_ch(self):
+        daten = modell()
+        self.assertNotIn("GEO_CH_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+        daten["services"]["api"]["labels"]["traefik.http.routers.archiv-health.rule"] = (
+            "Host(`example.invalid`) && PathPrefix(`/q/`)"
+        )
+        self.assertIn("GEO_CH_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_jede_kategorie_meldet_regression(self):
         aenderungen = (

@@ -203,7 +203,8 @@ def pruefe_laufzeitgrenzen(compose):
 
 def pruefe_compose(compose):
     befunde = (pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
-               + pruefe_policy_schluessel(compose) + pruefe_laufzeitgrenzen(compose))
+               + pruefe_policy_schluessel(compose) + pruefe_laufzeitgrenzen(compose)
+               + pruefe_geo_ch_router(compose))
 
     def melde(code, ort, meldung):
         befunde.append({"code": code, "ort": ort, "meldung": meldung})
@@ -327,7 +328,9 @@ def pruefe_compose(compose):
                 if not mittel:
                     continue
                 teile = mittel.split("@")
-                if len(teile) > 2 or (len(teile) == 2 and teile[1] != "docker") or teile[0] not in definiert:
+                if (mittel != "geo-ch@file"
+                        and (len(teile) > 2 or (len(teile) == 2 and teile[1] != "docker")
+                             or teile[0] not in definiert)):
                     melde("MIDDLEWARE_FREMDER_DIENST", f"{ort}.routers.{router.group(1)}",
                           f"Middleware {mittel} ist nicht am Dienst des Routers definiert.")
 
@@ -399,7 +402,7 @@ def pruefe_compose(compose):
         regel = re.sub(r"\s+", "", str(labels.get(f"{prefix}routers.{router}.rule", "")))
         mittel = set(str(labels.get(f"{prefix}routers.{router}.middlewares", "")).replace(" ", "").split(","))
         if (any(pfad not in regel or "!" + pfad in regel for pfad in pfade)
-                or not ({"archiv-public-drossel"} | extra) <= mittel):
+                or not ({"geo-ch@file", "archiv-public-drossel"} | extra) <= mittel):
             melde("PUBLIC_ROUTER", router, "Pfadregel oder erforderliche Drosselung fehlt.")
     for mittel in ("archiv-public-drossel", "archiv-public-suche-drossel"):
         for feld in ("average", "burst"):
@@ -407,6 +410,63 @@ def pruefe_compose(compose):
                 melde("RATELIMIT", mittel, f"Positiver Wert für {feld} fehlt.")
         if not dauer(labels.get(f"{prefix}middlewares.{mittel}.ratelimit.period")):
             melde("RATELIMIT", mittel, "Positive Dauer für period fehlt.")
+    return befunde
+
+
+def pruefe_geo_ch_router(compose):
+    befunde = []
+    erwartete_router = {"archiv", "archiv-api", "archiv-public", "archiv-public-suche",
+                        "archiv-health", "archiv-auth", "archiv-api-tailnet"}
+    router = {}
+    for dienst_name, dienst in (compose.get("services") or {}).items():
+        labels = dienst.get("labels") or {}
+        if isinstance(labels, list):
+            labels = dict(e.split("=", 1) if "=" in e else (e, "") for e in labels)
+        for label, wert in labels.items():
+            treffer = re.fullmatch(r"traefik\.http\.routers\.([^.]+)\.(entrypoints|middlewares|rule)", label)
+            if treffer:
+                router.setdefault(treffer.group(1), {}).update(
+                    service=dienst_name, **{treffer.group(2): str(wert or "")}
+                )
+
+    websecure = {name for name, labels in router.items() if labels.get("entrypoints") == "websecure"}
+    if websecure != erwartete_router - {"archiv-api-tailnet"} or set(router) != erwartete_router:
+        befunde.append({
+            "code": "GEO_CH_ROUTER",
+            "ort": "services",
+            "meldung": "Die Archiv-Router entsprechen nicht der freigegebenen Routerliste.",
+        })
+
+    for name in sorted(erwartete_router & router.keys()):
+        labels = router[name]
+        mittel = [element.strip() for element in labels.get("middlewares", "").split(",") if element.strip()]
+        ort = f"services.{labels['service']}.routers.{name}.middlewares"
+        if name == "archiv-api-tailnet":
+            if labels.get("entrypoints") != "tailnet" or "geo-ch@file" in mittel:
+                befunde.append({
+                    "code": "GEO_CH_ROUTER",
+                    "ort": ort,
+                    "meldung": "Der Tailnet-Router darf keine Länder-Sperre führen.",
+                })
+        elif name == "archiv-health":
+            regel = re.sub(r"\s+", "", labels.get("rule", ""))
+            pfade = re.findall(r"(?:Path|PathPrefix)\(`[^`]*`\)", regel)
+            if (labels.get("entrypoints") != "websecure" or "geo-ch@file" in mittel
+                    or not re.search(r"Path\(`/q/health/live`\)", regel)
+                    or "PathPrefix(" in regel or len(pfade) != 1):
+                befunde.append({
+                    "code": "GEO_CH_ROUTER",
+                    "ort": ort,
+                    "meldung": "Der Liveness-Router muss auf den Live-Pfad begrenzt und von geo-ch@file ausgenommen sein.",
+                })
+        elif (labels.get("entrypoints") != "websecure" or not mittel
+              or mittel[0] != "geo-ch@file" or mittel.count("geo-ch@file") != 1):
+            befunde.append({
+                "code": "GEO_CH_ROUTER",
+                "ort": ort,
+                "meldung": "Jeder öffentliche Archiv-Router muss geo-ch@file genau einmal zuerst führen.",
+            })
+
     return befunde
 
 
