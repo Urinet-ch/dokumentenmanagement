@@ -98,11 +98,21 @@ class ApiTokenAlarmTest {
             QuarkusTransaction.requiringNew().run(() -> alarm.vormerken(client(URINET, id),
                     Optional.of("benutzer-synthetisch"), ZEIT));
             try (LogMitschnitt log = LogMitschnitt.starten()) {
-                assertThat(quelle.offene(URINET)).anySatisfy(b -> {
+                var ersteAbfrage = quelle.offene(URINET);
+                assertThat(ersteAbfrage).anySatisfy(b -> {
                     assertThat(b.quelle()).isEqualTo(Befund.Quelle.APITOKEN);
                     assertThat(b.token().id()).isEqualTo(id);
                 }).noneMatch(b -> b.schluessel().equals(fehlerhaft));
+                assertThat(erledigt(URINET, fehlerhaft)).isPresent();
                 assertThat(log.volltext()).contains("API-Token-Alarm ohne Detailzeile");
+
+                var zweiteAbfrage = quelle.offene(URINET);
+                assertThat(zweiteAbfrage).anySatisfy(b -> {
+                    assertThat(b.quelle()).isEqualTo(Befund.Quelle.APITOKEN);
+                    assertThat(b.token().id()).isEqualTo(id);
+                }).noneMatch(b -> b.schluessel().equals(fehlerhaft));
+                assertThat(log.volltext().indexOf("API-Token-Alarm ohne Detailzeile"))
+                        .isEqualTo(log.volltext().lastIndexOf("API-Token-Alarm ohne Detailzeile"));
             }
         } finally {
             entfernen(URINET, id);
@@ -234,6 +244,18 @@ class ApiTokenAlarmTest {
                      + ".alarm a join " + mandant.schema()
                      + ".api_token_alarm t on t.schluessel = a.schluessel where t.token_id = ?")) {
             p.setString(1, id);
+            try (ResultSet r = p.executeQuery()) {
+                return r.next() ? Optional.ofNullable(r.getObject(1, java.time.OffsetDateTime.class))
+                        .map(java.time.OffsetDateTime::toInstant) : Optional.empty();
+            }
+        }
+    }
+
+    private Optional<Instant> erledigt(MandantCode mandant, String schluessel) throws Exception {
+        try (Connection c = datenquelle.getConnection();
+             PreparedStatement p = c.prepareStatement("select erledigt from " + mandant.schema()
+                     + ".alarm where schluessel = ?")) {
+            p.setString(1, schluessel);
             try (ResultSet r = p.executeQuery()) {
                 return r.next() ? Optional.ofNullable(r.getObject(1, java.time.OffsetDateTime.class))
                         .map(java.time.OffsetDateTime::toInstant) : Optional.empty();

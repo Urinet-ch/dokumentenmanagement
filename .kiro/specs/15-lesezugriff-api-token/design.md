@@ -165,8 +165,11 @@ Abfrage-Skript brechen; die Cucumber-Szenarien von Spec 15 sichern das Verhalten
   Ablauf; nie das Geheimnis). Dasselbe gilt für das Betreiber-Kommando.
 - Die Alarmvormerkung für Ausstellung und Ablaufänderung wird mit der Änderung gespeichert; der bestehende
   Überwachungstakt versendet sie nach dem Commit und wiederholt fehlgeschlagene Zustellungen. Der Takt läuft
-  standardmässig alle 15 Minuten. Die geprüfte Quelladresse steht im Protokoll und in der Alarmvormerkung;
-  beim Kommando bleibt sie leer.
+  standardmässig alle 15 Minuten. Die geprüfte Quelladresse der Ausstellung und Ablaufänderung steht im Protokoll und
+  in der Alarmvormerkung; beim Betreiber-Kommando bleibt sie leer. Das Zugriffsprotokoll speichert die geprüfte
+  Quelladresse ebenfalls beim Anlegen, Ändern und Widerruf eines Schlüssels.
+- Ein API-Token-Alarm ohne Detailzeile wird nach einer einmaligen Warnung erledigt; Alarme mit Detailzeile bleiben
+  zustellbar.
 - Der globale Timeout des blockierenden Mailers beträgt 10 Sekunden und gilt auch für die übrigen Mails.
   Diese enthalten keine Anhänge; bei einem Timeout greifen die bestehenden Fehler- bzw. Wiederholungswege.
 
