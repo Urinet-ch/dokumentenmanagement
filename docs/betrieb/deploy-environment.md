@@ -33,10 +33,19 @@ Diese Tabelle dokumentiert die vorgesehenen Schalter, nicht ihre Aktivierung. We
 ausschliesslich in die dafür vorgesehene Deploy-Konfiguration; keine Werte oder Adressbereiche
 in dieses Repository übernehmen.
 
+Die Standard-Compose-Datei behält die Länder-Sperre bei. `ARCHIV_LANDSPERRE=aus` wählt die
+separate Notfall-Variante ohne Länder-Sperre; ein solcher Deploy muss sichtbar gewarnt und als
+Notfall gemeldet werden. `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` wählt die separate Variante, welche
+den Anmeldezugang auf die in der Deploy-Konfiguration freigegebenen Tailnet-Bereiche begrenzt.
+Beide Varianten werden erst mit der vorgesehenen Workflow-Anpassung wirksam; deren Änderungsvorschlag
+steht im PR-Text. Die Anmeldevariante setzt zusätzlich voraus, dass der interne Bezug der
+Anmeldedienst-Metadaten nach Aufgabe 53.4 bestätigt ist.
+
 | Einstellung | Zweck |
 | --- | --- |
 | `ARCHIV_LANDSPERRE` | Notfallübersteuerung der Länder-Sperre für einen freigegebenen Deploy. |
 | `ARCHIV_ANMELDUNG_NUR_TAILNET` | Option, den Anmeldezugang auf das Tailnet zu beschränken. |
+| `ARCHIV_TAILNET_BEREICHE` | Deploy-Konfiguration für die Quellbereiche der Anmeldevariante. |
 | `ARCHIV_NUR_TAILNET_NOTAUS` | Notfallübersteuerung des App-Schalters beim Start. |
 | Zusatzbereiche | Werden ausschliesslich über den vorgesehenen Infra-Deploy verwaltet; Namen und Werte hier nicht festhalten. |
 

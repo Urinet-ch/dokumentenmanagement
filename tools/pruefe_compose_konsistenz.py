@@ -413,7 +413,7 @@ def pruefe_compose(compose):
     return befunde
 
 
-def pruefe_geo_ch_router(compose):
+def pruefe_geo_ch_router(compose, land_sperre_aus=False, anmeldung_nur_tailnet=False):
     befunde = []
     erwartete_router = {"archiv", "archiv-api", "archiv-public", "archiv-public-suche",
                         "archiv-health", "archiv-auth", "archiv-api-tailnet"}
@@ -459,12 +459,56 @@ def pruefe_geo_ch_router(compose):
                     "ort": ort,
                     "meldung": "Der Liveness-Router muss auf den Live-Pfad begrenzt und von geo-ch@file ausgenommen sein.",
                 })
+        elif name == "archiv-auth" and anmeldung_nur_tailnet:
+            if (labels.get("entrypoints") != "websecure" or not mittel
+                    or mittel[0] != "archiv-auth-tailnet-quelle"
+                    or "geo-ch@file" in mittel or mittel.count("archiv-auth-tailnet-quelle") != 1):
+                befunde.append({
+                    "code": "GEO_CH_ROUTER",
+                    "ort": ort,
+                    "meldung": "Die Anmeldevariante muss mit der Tailnet-Quellsperre beginnen.",
+                })
+        elif land_sperre_aus:
+            erwartete_mittel = {
+                "archiv": ["archiv-sts", "archiv-api-oeffentlich", "archiv-drossel"],
+                "archiv-api": [
+                    "archiv-sts", "archiv-api-oeffentlich", "archiv-drossel", "archiv-api-gleichzeitig",
+                ],
+                "archiv-public": [
+                    "archiv-sts", "archiv-api-oeffentlich", "archiv-public-drossel",
+                    "archiv-public-gleichzeitig",
+                ],
+                "archiv-public-suche": [
+                    "archiv-sts", "archiv-api-oeffentlich", "archiv-public-suche-drossel",
+                    "archiv-public-drossel", "archiv-public-gleichzeitig",
+                ],
+                "archiv-auth": ["archiv-auth-sts", "archiv-auth-drossel"],
+            }
+            if (labels.get("entrypoints") != "websecure" or not mittel
+                    or mittel != erwartete_mittel.get(name)):
+                befunde.append({
+                    "code": "GEO_CH_ROUTER",
+                    "ort": ort,
+                    "meldung": "Die Notfallvariante muss alle Länder-Sperren der öffentlichen Router auslassen.",
+                })
         elif (labels.get("entrypoints") != "websecure" or not mittel
               or mittel[0] != "geo-ch@file" or mittel.count("geo-ch@file") != 1):
             befunde.append({
                 "code": "GEO_CH_ROUTER",
                 "ort": ort,
                 "meldung": "Jeder öffentliche Archiv-Router muss geo-ch@file genau einmal zuerst führen.",
+            })
+
+    if anmeldung_nur_tailnet:
+        kc_labels = (compose.get("services", {}).get("kc", {}).get("labels") or {})
+        if isinstance(kc_labels, list):
+            kc_labels = dict(e.split("=", 1) if "=" in e else (e, "") for e in kc_labels)
+        if kc_labels.get("traefik.http.middlewares.archiv-auth-tailnet-quelle.ipallowlist.sourcerange") != (
+                "${ARCHIV_TAILNET_BEREICHE:?ARCHIV_TAILNET_BEREICHE fehlt}"):
+            befunde.append({
+                "code": "GEO_CH_ROUTER",
+                "ort": "services.kc.middlewares.archiv-auth-tailnet-quelle",
+                "meldung": "Die Anmeldevariante muss die freigegebene Deploy-Konfiguration verwenden.",
             })
 
     return befunde
@@ -634,6 +678,27 @@ def main():
         compose = json.loads(result.stdout)
         befunde = pruefe_probe(compose) if args.probe else pruefe_compose(compose)
         if not args.probe:
+            for override, optionen in (
+                ("compose.land-sperre-aus.yml", {"land_sperre_aus": True}),
+                ("compose.anmeldung-nur-tailnet.yml", {"anmeldung_nur_tailnet": True}),
+            ):
+                variante = subprocess.run(
+                    ["docker", "compose", "-f", str(datei), "-f", str(datei.parent / override),
+                     "config", "--no-interpolate", "--no-env-resolution", "--no-path-resolution",
+                     "--format", "json"],
+                    check=True, capture_output=True, text=True,
+                )
+                befunde.extend(pruefe_geo_ch_router(json.loads(variante.stdout), **optionen))
+            variante = subprocess.run(
+                ["docker", "compose", "-f", str(datei),
+                 "-f", str(datei.parent / "compose.land-sperre-aus.yml"),
+                 "-f", str(datei.parent / "compose.anmeldung-nur-tailnet.yml"),
+                 "config", "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
+                check=True, capture_output=True, text=True,
+            )
+            befunde.extend(pruefe_geo_ch_router(
+                json.loads(variante.stdout), land_sperre_aus=True, anmeldung_nur_tailnet=True,
+            ))
             for dateiname in DOCKERFILES:
                 befunde.extend(pruefe_dockerfile((REPO / dateiname).read_text(encoding="utf-8"), dateiname))
             vorlagen = sorted((REPO / "deploy/infomaniak/keycloak").glob("*.sh"))

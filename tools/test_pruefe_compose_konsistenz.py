@@ -265,6 +265,58 @@ class ComposePruefungTest(unittest.TestCase):
         )
         self.assertIn("GEO_CH_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
+    def test_notfallvariante_und_anmeldevariante_sind_begrenzt(self):
+        daten = modell()
+        notfall_mittel = {
+            "archiv": "archiv-sts,archiv-api-oeffentlich,archiv-drossel",
+            "archiv-api": "archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig",
+            "archiv-public": "archiv-sts,archiv-api-oeffentlich,archiv-public-drossel,archiv-public-gleichzeitig",
+            "archiv-public-suche": (
+                "archiv-sts,archiv-api-oeffentlich,archiv-public-suche-drossel,archiv-public-drossel,"
+                "archiv-public-gleichzeitig"
+            ),
+            "archiv-auth": "archiv-auth-sts,archiv-auth-drossel",
+        }
+        for name, middlewares in notfall_mittel.items():
+            dienst = "kc" if name == "archiv-auth" else "api"
+            schluessel = f"traefik.http.routers.{name}.middlewares"
+            daten["services"][dienst]["labels"][schluessel] = middlewares
+        self.assertEqual([], pruefung.pruefe_geo_ch_router(daten, land_sperre_aus=True))
+
+        daten["services"]["api"]["labels"]["traefik.http.routers.archiv-api.middlewares"] = (
+            "geo-ch@file,archiv-sts"
+        )
+        self.assertIn(
+            "GEO_CH_ROUTER",
+            {befund["code"] for befund in pruefung.pruefe_geo_ch_router(daten, land_sperre_aus=True)},
+        )
+
+        daten = modell()
+        daten["services"]["kc"]["labels"]["traefik.http.routers.archiv-auth.middlewares"] = (
+            "archiv-auth-tailnet-quelle,archiv-auth-sts"
+        )
+        daten["services"]["kc"]["labels"][
+            "traefik.http.middlewares.archiv-auth-tailnet-quelle.ipallowlist.sourcerange"
+        ] = "${ARCHIV_TAILNET_BEREICHE:?ARCHIV_TAILNET_BEREICHE fehlt}"
+        self.assertEqual([], pruefung.pruefe_geo_ch_router(daten, anmeldung_nur_tailnet=True))
+        notfall = copy.deepcopy(daten)
+        for name in ("archiv", "archiv-api", "archiv-public", "archiv-public-suche"):
+            schluessel = f"traefik.http.routers.{name}.middlewares"
+            notfall["services"]["api"]["labels"][schluessel] = notfall_mittel[name]
+        self.assertEqual(
+            [],
+            pruefung.pruefe_geo_ch_router(
+                notfall, land_sperre_aus=True, anmeldung_nur_tailnet=True,
+            ),
+        )
+        daten["services"]["api"]["labels"]["traefik.http.routers.archiv.middlewares"] = (
+            "archiv-sts,archiv-drossel"
+        )
+        self.assertIn(
+            "GEO_CH_ROUTER",
+            {befund["code"] for befund in pruefung.pruefe_geo_ch_router(daten, anmeldung_nur_tailnet=True)},
+        )
+
         daten = modell()
         daten["services"]["api"]["labels"]["traefik.http.routers.archiv-api-tailnet.middlewares"] += (
             ",geo-ch@file"

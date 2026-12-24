@@ -1,8 +1,9 @@
 # Design Document — 16 Zugangsbeschränkung: nur Schweiz, optional nur Tailnet
 ## Status und Umfang
-Entwurf vom 24.12.2026 auf Auftrag von Fabian. Dieser PR ändert ausschliesslich Dokumentation; er
-führt weder Tabellen, API, Oberfläche noch Infrastruktur ein. E1 bis E3 sind entschieden; OD-1 bis
-OD-10 hat Fabian am 24.12.2026 wie empfohlen entschieden (Aufgabe 52.1). Keine offenen Punkte.
+Entwurf vom 24.12.2026 auf Auftrag von Fabian. Aufgabe 53.5 ergänzt die Geo-Middleware-Labels und
+geprüfte Compose-Varianten für den Notfallzugang und die Tailnet-Beschränkung des Anmeldezugangs.
+Die Variablenauswahl, Deploy-Warnung und Alarmierung bleiben als Workflow-Arbeit in 53.7 offen; die
+Workflow-Dateien sind in dieser Änderung unverändert. E1 bis E3 sowie OD-1 bis OD-10 sind entschieden.
 
 Ziel: Das Archiv antwortet über HTTP nur Quellen aus der Schweiz und Geräten im Tailnet. Ein
 Schalter in der Verwaltung beschränkt es zusätzlich sofort auf das Tailnet. Die Länder-Sperre ist ein
@@ -253,6 +254,11 @@ ab und nimmt keine HTTP-Anfragen von aussen an.
   und Deploy per `workflow_dispatch` vom Telefon; die Router des Archivs laufen dann ohne
   `geo-ch@file`. Die Policy lässt das nur mit dieser Variable zu; Deploy-Warnung und Alarm-Mail
   `ZUGANG_NOTFALL`. Rückstellen mit dem nächsten Deploy ohne Variable.
+- Umsetzung 53.5: Die Standarddatei behält die Länder-Sperre. `compose.land-sperre-aus.yml` ist
+  der dafür vorgesehene Override. `compose.anmeldung-nur-tailnet.yml` ersetzt beim Anmelde-Router
+  die Länder-Sperre durch die freigegebene Tailnet-Quellbereichsliste. Die Auswahl der Overrides,
+  Warnung und Alarmierung sind Teil der noch offenen Aufgabe 53.7; Quellbereiche bleiben ausserhalb
+  des Repositorys.
 - Modus «nur Tailnet» ohne Tailnet: `ARCHIV_NUR_TAILNET_NOTAUS=ein` übersteuert den Schalter beim
   Start; Protokolleintrag und Alarm bei jedem Start, solange gesetzt.
 - Beide in `docs/notfall/notfallunterlagen.md` und `docs/betrieb/deploy-environment.md`.

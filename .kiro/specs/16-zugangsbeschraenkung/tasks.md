@@ -97,8 +97,8 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
 
 - [ ] 53.7 Deploy-Prüfungen und Überwachung [Infra] [Fabian]
   - Prüfungen des Runners nach OD-4 anpassen (Liveness bleibt, übrige Prüfungen über das
-    Deploy-Kommando auf der VPS, 403 nur als Hinweis); externe Überwachung prüfen. Workflow-Änderung
-    mergt Fabian.
+    Deploy-Kommando auf der VPS); externe Überwachung prüfen. Workflow-Änderung, Variablenübergabe,
+    Warnung und Alarm bleiben bei Fabian; der konkrete Änderungsvorschlag steht im PR-Text.
   - _Anforderungen: 11.1, 11.2_
   - _Abhängig von: 53.5_
 
