@@ -287,7 +287,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case VERWALTUNGSALARM -> "UriNet Archiv: Alarm der Benutzerverwaltung";
             case SCAN -> "UriNet Archiv: Scan-Eingang " + befund.gegenstand() + " fehlgeschlagen";
             case PASSKEY -> "UriNet Archiv: Neuer Passkey eingerichtet";
-            case APITOKEN -> "UriNet Archiv: API-Token ausgestellt/geändert";
+            case APITOKEN -> Befund.LESEABRUF_SCHWELLE_ERREICHT.equals(befund.status())
+                    ? "UriNet Archiv: Lesezugriff prüfen"
+                    : "UriNet Archiv: API-Token ausgestellt/geändert";
         };
     }
 
@@ -346,7 +348,12 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + "\n\nEin Benutzer dieses Mandanten hat einen neuen Passkey eingerichtet. Ist das nicht "
                     + "erwartet, in der Verwaltung beim Benutzer die Passkeys entfernen oder den Zugang zurücksetzen "
                     + "und den Betreiber benachrichtigen.";
-            case APITOKEN -> "Token-ID: " + befund.token().id()
+            case APITOKEN -> Befund.LESEABRUF_SCHWELLE_ERREICHT.equals(befund.status())
+                    ? "Token-ID: " + befund.token().id()
+                    + "\nZeitpunkt: " + zuercherZeit(java.util.Objects.requireNonNull(befund.erstmals()))
+                    + "\n\nFür ein Lese-Token wurde ein hoher Umfang an Abrufen festgestellt. Prüfen Sie die "
+                    + "Einträge im Zugriffsprotokoll. Falls der Vorgang nicht erwartet war, widerrufen Sie das Token."
+                    : "Token-ID: " + befund.token().id()
                     + "\nScope: " + befund.token().scope()
                     + "\nAblauf: " + befund.token().ablauf().map(MailInhaberBenachrichtigung::zuercherZeit).orElse("ohne")
                     + "\nZeitpunkt: " + zuercherZeit(java.util.Objects.requireNonNull(befund.erstmals()))

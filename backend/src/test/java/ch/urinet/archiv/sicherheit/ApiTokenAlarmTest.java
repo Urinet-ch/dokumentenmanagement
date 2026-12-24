@@ -5,6 +5,10 @@ import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import ch.urinet.archiv.protokoll.adapter.out.persistence.JdbcZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.ApiTokenAlarm;
 import ch.urinet.archiv.sicherheit.application.ApiClientRegister;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
@@ -30,6 +34,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -51,6 +56,7 @@ class ApiTokenAlarmTest {
     @Inject ApiTokenAlarm alarm;
     @Inject ApiTokenVerwaltung verwaltung;
     @Inject ApiClientRegister register;
+    @Inject JdbcZugriffProtokoll protokoll;
     @Inject AbgleichAlarmQuelle quelle;
     @Inject AlarmSpeicher speicher;
     @Inject Ueberwachung ueberwachung;
@@ -120,6 +126,48 @@ class ApiTokenAlarmTest {
                  PreparedStatement p = c.prepareStatement("delete from " + URINET.schema()
                          + ".alarm where schluessel = ?")) {
                 p.setString(1, fehlerhaft);
+                p.executeUpdate();
+            }
+        }
+    }
+
+    @Test
+    void leseabrufSchwelleFunktioniertAuchOhneBisherigeAlarmzeile() throws Exception {
+        vorbereiten(URINET);
+        ApiTokenVerwaltung.Erstellt erstellt = verwaltung.erstellen(URINET.wert(), "Probe", "lesen",
+                Optional.of(LocalDate.now(ZoneId.of("Europe/Zurich")).plusDays(1)), Optional.empty(),
+                Optional.of("benutzer-synthetisch"));
+        String id = erstellt.client().id();
+        try {
+            entfernen(URINET, id);
+            assertThat(anzahl(URINET, id)).isZero();
+            assertThat(apiClientAlarmDetails(id)).isZero();
+
+            CompletableFuture.runAsync(() -> kontext.mit(URINET, () -> {
+                for (int i = 0; i < 5; i++) {
+                    ZugriffEintrag eintrag = new ZugriffEintrag(Optional.of("token:" + id), Optional.empty(),
+                            ProtokollAktion.HERUNTERLADEN, Optional.of(UUID.randomUUID()), Optional.empty(),
+                            ProtokollDetails.KEINE);
+                    QuarkusTransaction.requiringNew().run(() -> protokoll.schreiben(URINET, eintrag));
+                }
+            })).join();
+
+            assertThat(apiClientAlarmDetails(id)).isEqualTo(1);
+            assertThat(quelle.offene(URINET)).anySatisfy(befund -> {
+                assertThat(befund.quelle()).isEqualTo(Befund.Quelle.APITOKEN);
+                assertThat(befund.status()).isEqualTo(Befund.LESEABRUF_SCHWELLE_ERREICHT);
+                assertThat(befund.token().id()).isEqualTo(id);
+                assertThat(befund.token().benutzer()).isEmpty();
+                assertThat(befund.token().ip()).isEmpty();
+            });
+
+            assertThat(ueberwachung.pruefen()).isPositive();
+            assertThat(abrufhinweisGemeldet(URINET, id)).isTrue();
+        } finally {
+            entfernen(URINET, id);
+            try (Connection c = datenquelle.getConnection();
+                 PreparedStatement p = c.prepareStatement("delete from public.api_client where id = ?")) {
+                p.setString(1, id);
                 p.executeUpdate();
             }
         }
@@ -234,6 +282,33 @@ class ApiTokenAlarmTest {
             try (ResultSet r = p.executeQuery()) {
                 r.next();
                 return r.getInt(1);
+            }
+        }
+    }
+
+    private int apiClientAlarmDetails(String id) throws Exception {
+        try (Connection c = datenquelle.getConnection();
+             PreparedStatement p = c.prepareStatement("select count(*) from " + URINET.schema()
+                     + ".api_token_alarm where token_id = ?")) {
+            p.setString(1, id);
+            try (ResultSet r = p.executeQuery()) {
+                r.next();
+                return r.getInt(1);
+            }
+        }
+    }
+
+    private boolean abrufhinweisGemeldet(MandantCode mandant, String id) throws Exception {
+        try (Connection c = datenquelle.getConnection();
+             PreparedStatement p = c.prepareStatement("select exists (select 1 from " + mandant.schema()
+                     + ".alarm a join " + mandant.schema()
+                     + ".api_token_alarm t on t.schluessel = a.schluessel "
+                     + "where t.token_id = ? and a.schluessel like 'apitoken:%:LESEABRUF_SCHWELLE_ERREICHT' "
+                     + "and a.gemeldet is not null)")) {
+            p.setString(1, id);
+            try (ResultSet r = p.executeQuery()) {
+                r.next();
+                return r.getBoolean(1);
             }
         }
     }

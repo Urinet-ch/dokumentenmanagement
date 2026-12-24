@@ -17,14 +17,20 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -43,7 +49,9 @@ import java.util.regex.Pattern;
 public class JdbcZugriffProtokoll implements ZugriffProtokoll {
 
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
+    private static final Pattern LESE_TOKEN_ID = Pattern.compile("[a-z0-9]{12}");
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String LESEABRUF_SCHWELLE_ERREICHT = "LESEABRUF_SCHWELLE_ERREICHT";
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -51,6 +59,9 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
     private final BenutzerVerzeichnisPflege verzeichnis;
     private final NameAusAnmeldung namen;
     private final ProtokollFehlerMelder fehlerMelder;
+
+    @ConfigProperty(name = "archiv.api-token.lesen.abrufe-warnung-schwelle", defaultValue = "100")
+    int abrufeWarnungSchwelle = 100;
 
     @Inject
     public JdbcZugriffProtokoll(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung,
@@ -62,6 +73,13 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         this.verzeichnis = verzeichnis;
         this.namen = namen;
         this.fehlerMelder = fehlerMelder;
+    }
+
+    @PostConstruct
+    void schwellePruefen() {
+        if (abrufeWarnungSchwelle < 1) {
+            throw new IllegalStateException("archiv.api-token.lesen.abrufe-warnung-schwelle muss mindestens 1 sein");
+        }
     }
 
     @Override
@@ -125,9 +143,82 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
             }
             einfuegen.executeBatch();
             VerwaltungsHaeufungen.nachEintrag(verbindung, schema, vorher);
+            leseAbrufeErkennen(verbindung, schema, eintraege);
             inhabervergaben(verbindung, schema, eintraege);
         } catch (SQLException e) {
             throw new IllegalStateException("Zugriffsprotokoll nicht geschrieben", e);
+        }
+    }
+
+    private void leseAbrufeErkennen(Connection verbindung, String schema, List<ZugriffEintrag> eintraege)
+            throws SQLException {
+        Set<String> tokenIds = new HashSet<>();
+        for (ZugriffEintrag eintrag : eintraege) {
+            if (eintrag.aktion() != ProtokollAktion.HERUNTERLADEN) {
+                continue;
+            }
+            eintrag.benutzer().filter(benutzer -> benutzer.startsWith("token:"))
+                    .map(benutzer -> benutzer.substring("token:".length()))
+                    .filter(LESE_TOKEN_ID.asMatchPredicate()).ifPresent(tokenIds::add);
+        }
+        for (String tokenId : tokenIds) {
+            alarmBeiSchwelle(verbindung, schema, tokenId);
+        }
+    }
+
+    private void alarmBeiSchwelle(Connection verbindung, String schema, String tokenId) throws SQLException {
+        LocalDate tag = LocalDate.now(ZoneOffset.UTC);
+        String ereignis = "apitoken:" + tokenId + "-" + tag.format(DateTimeFormatter.BASIC_ISO_DATE)
+                + ":" + LESEABRUF_SCHWELLE_ERREICHT;
+        try (PreparedStatement vorhanden = verbindung.prepareStatement(
+                "select exists (select 1 from " + schema + ".alarm where schluessel = ?)")) {
+            vorhanden.setString(1, ereignis);
+            try (ResultSet zeile = vorhanden.executeQuery()) {
+                zeile.next();
+                if (zeile.getBoolean(1)) {
+                    return;
+                }
+            }
+        }
+
+        String zaehlen = "select count(distinct dokument_id) from " + schema + ".zugriff_protokoll "
+                + "where benutzer = ? and aktion = 'HERUNTERLADEN' and dokument_id is not null and zeit >= ? "
+                + "and exists (select 1 from public.api_client c join public.mandant m on m.code = c.mandant "
+                + "where c.id = ? and c.scope = 'lesen' and m.schema_name = ?)";
+        long anzahl;
+        try (PreparedStatement abfrage = verbindung.prepareStatement(zaehlen)) {
+            abfrage.setString(1, "token:" + tokenId);
+            abfrage.setObject(2, tag.atStartOfDay(ZoneOffset.UTC).toInstant().atOffset(ZoneOffset.UTC));
+            abfrage.setString(3, tokenId);
+            abfrage.setString(4, schema);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                zeile.next();
+                anzahl = zeile.getLong(1);
+            }
+        }
+        if (anzahl < abrufeWarnungSchwelle) {
+            return;
+        }
+
+        try (PreparedStatement vormerken = verbindung.prepareStatement(
+                "insert into " + schema + ".alarm (schluessel) values (?) on conflict (schluessel) do nothing")) {
+            vormerken.setString(1, ereignis);
+            if (vormerken.executeUpdate() == 0) {
+                return;
+            }
+        }
+        String details = "insert into " + schema
+                + ".api_token_alarm (schluessel, token_id, scope, ablauf, benutzer, ip) "
+                + "select ?, c.id, c.scope, c.gueltig_bis, '', null from public.api_client c "
+                + "join public.mandant m on m.code = c.mandant "
+                + "where c.id = ? and c.scope = 'lesen' and m.schema_name = ?";
+        try (PreparedStatement einfuegen = verbindung.prepareStatement(details)) {
+            einfuegen.setString(1, ereignis);
+            einfuegen.setString(2, tokenId);
+            einfuegen.setString(3, schema);
+            if (einfuegen.executeUpdate() != 1) {
+                throw new IllegalStateException("Abrufhinweis ohne Lese-Token-Details");
+            }
         }
     }
 

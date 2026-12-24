@@ -30,6 +30,7 @@ public record Befund(Quelle quelle, String gegenstand, String status, Instant er
     public static final String DUBLETTENPRUEFUNG_FEHLER = "DUBLETTENPRUEFUNG_FEHLER";
     /** Stapel in {@code GETRENNT}, alle Dokumente entschieden, Abschluss länger als die Grenze offen (Spec 09, 28.9). */
     public static final String STAPEL_ABSCHLUSS_OFFEN = "STAPEL_ABSCHLUSS_OFFEN";
+    public static final String LESEABRUF_SCHWELLE_ERREICHT = "LESEABRUF_SCHWELLE_ERREICHT";
     public static final String STAPEL_ENTSCHEID_UNGUELTIG = "STAPEL_ENTSCHEID_UNGUELTIG";
     /** Ein Benutzer hat einen neuen Passkey eingerichtet (Entscheid Fabian 23.12.2026); je Passkey eine Mail. */
     public static final String PASSKEY_EINGERICHTET = "PASSKEY_EINGERICHTET";

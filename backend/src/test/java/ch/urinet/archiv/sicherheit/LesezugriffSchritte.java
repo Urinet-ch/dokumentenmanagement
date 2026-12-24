@@ -840,6 +840,30 @@ public class LesezugriffSchritte {
                 tokens.principal(token))).isZero();
     }
 
+    @Dann("ist für das Lese-Token «{word}» kein Abrufhinweis vorgemerkt")
+    public void keinAbrufhinweis(String token) throws SQLException {
+        assertThat(abrufhinweise(token)).isZero();
+    }
+
+    @Dann("ist für das Lese-Token «{word}» ein Abrufhinweis vorgemerkt")
+    public void abrufhinweis(String token) throws SQLException {
+        assertThat(abrufhinweise(token)).isEqualTo(1);
+    }
+
+    private int abrufhinweise(String token) throws SQLException {
+        String schema = new MandantCode(tokens.mandant(token)).schema();
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select count(*) from " + schema
+                        + ".api_token_alarm t join " + schema + ".alarm a on a.schluessel = t.schluessel "
+                        + "where t.token_id = ? and a.schluessel like 'apitoken:%:LESEABRUF_SCHWELLE_ERREICHT'")) {
+            abfrage.setString(1, tokens.id(token));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                zeile.next();
+                return zeile.getInt(1);
+            }
+        }
+    }
+
     /**
      * Req 6.2, OD-7: der jüngste Eintrag {@code SUCHEN} des Tokens hat genau die Details Modus, Seite und Trefferzahl,
      * keine Rolle, kein Dokument, die IP der Anfrage, und in keiner Spalte den Suchbegriff oder einen Filterwert.
