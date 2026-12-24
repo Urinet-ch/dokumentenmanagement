@@ -3452,6 +3452,7 @@ components:
       - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
       - WIEDERHERSTELLUNG
       - SUCHEN
+      - PROTOKOLL_EINSICHT
       - PRUEFSUMMEN_ABFRAGEN
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis

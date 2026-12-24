@@ -1,6 +1,7 @@
 package ch.urinet.archiv.protokoll;
 
 import ch.urinet.archiv.protokoll.application.ProtokollEinsicht;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollFilter;
 import ch.urinet.archiv.protokoll.domain.ProtokollZeile;
@@ -24,10 +25,14 @@ class ProtokollEinsichtTest {
                 Optional.of("synthetische-kennung"), Optional.of(UUID.randomUUID()),
                 Optional.of(ProtokollAktion.VERWEIGERT), 4, 10);
 
-        assertThat(service.suchen(filter, "synthetischer-akteur").gesamt()).isZero();
+        var ip = IpAdresse.aus("192.0.2.1");
+        assertThat(service.suchen(filter, "synthetischer-akteur", Optional.of("TREUHAENDER"), ip).gesamt()).isZero();
         assertThat(protokoll.eintraege()).singleElement().satisfies(e -> {
             assertThat(e.eintrag().benutzer()).contains("synthetischer-akteur");
+            assertThat(e.eintrag().rolle()).contains("TREUHAENDER");
+            assertThat(e.eintrag().aktion()).isEqualTo(ProtokollAktion.PROTOKOLL_EINSICHT);
             assertThat(e.eintrag().dokumentId()).isEmpty();
+            assertThat(e.eintrag().ip()).isEqualTo(ip);
             var details = e.eintrag().details().protokollEinsicht();
             assertThat(details.von()).isTrue();
             assertThat(details.bis()).isFalse();
@@ -46,7 +51,7 @@ class ProtokollEinsichtTest {
         var filter = new ProtokollFilter(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), 0, 10);
 
-        assertThatThrownBy(() -> service.suchen(filter, "synthetischer-akteur"))
+        assertThatThrownBy(() -> service.suchen(filter, "synthetischer-akteur", Optional.empty(), Optional.empty()))
                 .isInstanceOf(IllegalStateException.class).hasMessage("Protokollfehler");
     }
 }

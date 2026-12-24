@@ -2695,6 +2695,7 @@ export const TEXTE = {
       SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
       WIEDERHERSTELLUNG: 'Manifest-Wiederherstellung protokolliert',
       SUCHEN: 'Gesucht (Lese-Token)',
+      PROTOKOLL_EINSICHT: 'Protokolleinsicht',
       PRUEFSUMMEN_ABFRAGEN: 'Prüfsummen abgefragt (Import-Token)',
     } as Record<string, string>,
     rollen: {

@@ -44,6 +44,6 @@ public enum ProtokollAktion {
      * Modus, Seite und Zahl der gelieferten Treffer ({@link ProtokollDetails.Suche}); Suchen von Benutzern stehen nicht
      * im Protokoll.
      */
-    SUCHEN,
+    SUCHEN, PROTOKOLL_EINSICHT,
     PRUEFSUMMEN_ABFRAGEN
 }

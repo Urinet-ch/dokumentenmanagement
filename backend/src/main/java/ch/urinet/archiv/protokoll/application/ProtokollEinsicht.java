@@ -2,6 +2,7 @@ package ch.urinet.archiv.protokoll.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollFilter;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
@@ -32,18 +33,23 @@ public class ProtokollEinsicht {
     }
 
     @Transactional
-    public ProtokollZeile.Seite suchen(ProtokollFilter filter, String benutzer) {
+    public ProtokollZeile.Seite suchen(ProtokollFilter filter, String benutzer, Optional<String> rolle,
+                                       Optional<IpAdresse> ip) {
         ProtokollZeile.Seite seite = abfrage.suchen(filter);
         var details = new ProtokollDetails.ProtokollEinsicht(filter.von().isPresent(), filter.bis().isPresent(),
                 filter.benutzer().isPresent(), filter.dokumentId().isPresent(), filter.aktion().isPresent(),
                 filter.seite(), seite.gesamt());
-        protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), Optional.of("INHABER"), ProtokollAktion.ANZEIGEN,
-                Optional.empty(), Optional.empty(), ProtokollDetails.protokollEinsicht(details)));
+        protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), rolle, ProtokollAktion.PROTOKOLL_EINSICHT,
+                Optional.empty(), ip, ProtokollDetails.protokollEinsicht(details)));
         return seite;
     }
 
-    public List<VerzeichnisEintrag> verzeichnis() {
-        return verzeichnis.liste();
+    @Transactional
+    public List<VerzeichnisEintrag> verzeichnis(String benutzer, Optional<String> rolle, Optional<IpAdresse> ip) {
+        List<VerzeichnisEintrag> zeilen = verzeichnis.liste();
+        protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), rolle, ProtokollAktion.PROTOKOLL_EINSICHT,
+                Optional.empty(), ip, ProtokollDetails.KEINE));
+        return zeilen;
     }
 
     /**

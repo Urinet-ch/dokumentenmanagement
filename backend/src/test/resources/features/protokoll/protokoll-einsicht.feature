@@ -56,6 +56,15 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Und das Protokoll von «urinet» enthält 1 Einsicht mit 2 Treffern und Filter «von»
 
   @req-10.5
+  Szenario: Die Einsicht ins Benutzerverzeichnis wird mit Identitätsrolle und IP protokolliert
+    Wenn «inhaber-urinet» das Benutzerverzeichnis mit IP «192.0.2.1» abfragt
+    Dann antwortet das Archiv auf die Einsicht mit Status 200
+    Und das Protokoll von «urinet» enthält genau 1 Protokolleinsichten mit Rolle «INHABER» und IP «192.0.2.1»
+    Wenn «inhaber-urinet» das Zugriffsprotokoll mit IP «192.0.2.1» abfragt
+    Dann antwortet das Archiv auf die Einsicht mit Status 200
+    Und das Protokoll von «urinet» enthält genau 2 Protokolleinsichten mit Rolle «INHABER» und IP «192.0.2.1»
+
+  @req-10.5
   Szenario: Eine gefilterte Einsicht hält keine Filterwerte fest und erzeugt nur einen Eintrag je Anfrage
     Angenommen «treuhaender-urinet» das Probe-Dokument «NORMAL» liest
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand für «treuhaender-urinet» und das Probe-Dokument «NORMAL» abfragt
@@ -66,7 +75,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «inhaber-urinet» das Zugriffsprotokoll seit dem gemerkten Stand abfragt
     Dann enthält die Einsicht genau diese Einträge:
       | benutzer           | name               | rolle       | aktion   | dokument | ip |
-      | inhaber-urinet     | inhaber-urinet     | INHABER     | ANZEIGEN |          | - |
+      | inhaber-urinet     | inhaber-urinet     | INHABER     | PROTOKOLL_EINSICHT |          | 127.0.0.1 |
       | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
     Und das Protokoll von «urinet» enthält 2 Einsicht mit 2 Treffern und Filter «von»
 
@@ -75,7 +84,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Angenommen im Schema von «urinet» scheitert jeder neue Eintrag ins Zugriffsprotokoll beim Festschreiben
     Wenn «inhaber-urinet» das Zugriffsprotokoll abfragt
     Dann antwortet das Archiv auf die Einsicht mit Status 500
-    Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag für die Aktion «ANZEIGEN»
+    Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag für die Aktion «PROTOKOLL_EINSICHT»
 
   @req-10.5
   Szenario: Der Inhaber filtert nach Benutzer und Dokument
