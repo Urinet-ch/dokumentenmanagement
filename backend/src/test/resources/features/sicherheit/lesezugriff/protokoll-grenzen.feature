@@ -1,6 +1,6 @@
 # language: de
 @spec-15
-Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4 und 50.5)
+Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4, 50.5 und 51.4)
   Jedes Anzeigen und Herunterladen über ein Lese-Token steht wie bei Benutzern im Zugriffsprotokoll, jede Suche als
   «SUCHEN» nur mit Modus, Seite und Trefferzahl (OD-7). Ohne Protokolleintrag gibt es keine Antwort. Anfragen, Suchen
   und gleichzeitige Streams sind je Token begrenzt wie bei den Lese-Schlüsseln der Webseiten-Schnittstelle (OD-12); die
@@ -133,6 +133,32 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4 und 50.5)
     Dann antwortet das Archiv dem Lese-Token mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
     Wenn das Lese-Token «mac» die Dokumente sucht mit «modus=hybrid&q=Probebeleg&groesse=50»
     Dann antwortet das Archiv dem Lese-Token mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+
+  @req-7.5
+  Szenario: Ein Abrufhinweis wird ab fünf verschiedenen Dokumenten einmal vorgemerkt
+    Angenommen im Mandanten «urinet» liegen für das Lese-Token diese Dokumente:
+      | name     | vertraulichkeit | bestaetigt | erfasser       | person | status     | dateien |
+      | LEE_1    | NORMAL          | ja         | inhaber-urinet |        | ARCHIVIERT | pdfa    |
+      | LEE_2    | NORMAL          | ja         | inhaber-urinet |        | ARCHIVIERT | pdfa    |
+      | LEE_3    | NORMAL          | ja         | inhaber-urinet |        | ARCHIVIERT | pdfa    |
+      | LEE_4    | NORMAL          | ja         | inhaber-urinet |        | ARCHIVIERT | pdfa    |
+      | LEE_5    | NORMAL          | ja         | inhaber-urinet |        | ARCHIVIERT | pdfa    |
+      | LEE_6    | NORMAL          | ja         | inhaber-urinet |        | ARCHIVIERT | pdfa    |
+    Wenn das Lese-Token «mac» die Datei von «LEE_1» mit «» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_1» ohne Object-Storage-Adresse
+    Wenn das Lese-Token «mac» die Datei von «LEE_2» mit «» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_2» ohne Object-Storage-Adresse
+    Wenn das Lese-Token «mac» die Datei von «LEE_3» mit «» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_3» ohne Object-Storage-Adresse
+    Wenn das Lese-Token «mac» die Datei von «LEE_4» mit «» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_4» ohne Object-Storage-Adresse
+    Und ist für das Lese-Token «mac» kein Abrufhinweis vorgemerkt
+    Wenn das Lese-Token «mac» die Datei von «LEE_5» mit «» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_5» ohne Object-Storage-Adresse
+    Und ist für das Lese-Token «mac» ein Abrufhinweis vorgemerkt
+    Wenn das Lese-Token «mac» die Datei von «LEE_6» mit «» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_6» ohne Object-Storage-Adresse
+    Und ist für das Lese-Token «mac» ein Abrufhinweis vorgemerkt
 
   @req-7.4 @infra-lese-token-pruefgrenze-testaufraeumen
   Szenario: Fehlgeschlagene Prüfungen von Lese-Tokens werden je Quelle gedrosselt

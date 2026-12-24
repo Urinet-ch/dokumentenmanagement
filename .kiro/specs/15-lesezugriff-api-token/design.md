@@ -194,6 +194,10 @@ und gleichzeitige Streams begrenzen (Requirement 7.2, ADR-010).
 - Die hybride Suche verbucht Embedding und Reranker mit Zweck `SUCHE` in `ki_verbrauch` wie bei
   Benutzern; die Kosten sind damit in der bestehenden Auswertung sichtbar. Ein eigenes Budget je
   Token gibt es nicht.
+- Die Anzahl verschiedener Dokumente mit protokolliertem `HERUNTERLADEN` wird je Lese-Token und
+  UTC-Kalendertag gezählt. Ab `archiv.api-token.lesen.abrufe-warnung-schwelle` wird einmal pro Token
+  und Tag ein Alarm in die bestehende Inhaber-Benachrichtigung eingereiht. Der Alarm enthält nur
+  Token-Kennung und Zeitpunkt.
 
 ### Erreichbarkeit (OD-1)
 Lese-Tokens werden nur über einen Zugangsweg angenommen, der ausschliesslich im Tailnet erreichbar

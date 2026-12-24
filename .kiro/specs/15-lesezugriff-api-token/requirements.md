@@ -191,6 +191,9 @@ unbegrenzten Kosten erzeugt.
    je Seite, hybrid 30 Treffer ohne Blättern). Nachweis: Cucumber (`@req-7.3`).
 4. Fehlgeschlagene Token-Prüfungen SOLLEN je Quelle gezählt und gedrosselt werden wie bei den
    Webseiten-Schlüsseln (ADR-014, Folgen). Nachweis: Cucumber (`@req-7.4`).
+5. Das Archiv SOLL die Zahl verschiedener Dokumente, die ein Lese-Token pro UTC-Kalendertag
+   herunterlädt, überwachen und ab der konfigurierten Schwelle einmal täglich eine
+   Inhaber-Benachrichtigung vormerken. Nachweis: Cucumber (`@req-7.5`).
 
 ### Requirement 8: Erreichbarkeit
 **User Story:** Als Inhaber möchte ich, dass ein Lese-Token nur aus meinem Tailnet wirkt, damit ein

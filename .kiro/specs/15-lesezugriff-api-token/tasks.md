@@ -131,6 +131,7 @@ Server, Secrets oder VPS.
   - Stand 24.12.2026: erste Lesung erledigt, kein Befund hoch/kritisch; Behebung SR-B16-01/02/03/04/06 beauftragt.
   - SR-B16-06, Benachrichtigung bei Ausstellung eines Lese-Tokens, Stufe `tief`: umgesetzt; Nachprüfung offen.
   - SR-B16-04 (`tief`), Zuordnung von Tailnet-Abrufen: Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen.
+  - SR-B16-02, Erkennung umfangreicher Abrufe über Lese-Tokens, Stufe `mittel`: umgesetzt; Nachprüfung offen.
   - _Anforderungen: 11.1_
   - _Abhängig von: 49.2, 51.1–51.3_
 
