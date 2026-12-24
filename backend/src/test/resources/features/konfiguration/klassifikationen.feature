@@ -246,7 +246,7 @@ Funktionalität: Klassifikationen je Mandant
     Dann antwortet die Klassifikationsverwaltung mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
 
   @req-1.3
-  Szenario: Umbenennungen und ein neuer Standardwert stehen mit altem und neuem Wert im Zugriffsprotokoll
+  Szenario: Änderungen an Klassifikationen stehen ohne Werte im Zugriffsprotokoll
     Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:
       """
       {"code":"fachgebiet","name":"Fachgebiet","werte":[{"code":"bau","name":"Bau"},{"code":"elektro","name":"Elektro"}],
@@ -257,13 +257,13 @@ Funktionalität: Klassifikationen je Mandant
     Dann antwortet die Klassifikationsverwaltung mit Status 201
     Wenn «inhaber-urinet» benennt die Klassifikation «fachgebiet» in «Themengebiet» um
     Dann antwortet die Klassifikationsverwaltung mit Status 200
-    Und steht im letzten Konfigurationseintrag von «urinet» die Änderung «klassifikationen.fachgebiet.name» von «Fachgebiet» auf «Themengebiet»
+    Und steht im letzten Konfigurationseintrag von «urinet» die Änderung «klassifikationen.fachgebiet.name» als «geändert» ohne Werte
     Wenn «inhaber-urinet» benennt den Wert «bau» der Klassifikation «fachgebiet» in «Hochbau» um
     Dann antwortet die Klassifikationsverwaltung mit Status 200
-    Und steht im letzten Konfigurationseintrag von «urinet» die Änderung «klassifikationen.fachgebiet.werte.bau.name» von «Bau» auf «Hochbau»
+    Und steht im letzten Konfigurationseintrag von «urinet» die Änderung «klassifikationen.fachgebiet.werte.bau.name» als «geändert» ohne Werte
     Wenn «inhaber-urinet» setzt den Standardwert der Klassifikation «fachgebiet» der Dokumentart «PROJEKTDOKUMENT» auf «elektro»
     Dann antwortet die Klassifikationsverwaltung mit Status 200
-    Und steht im letzten Konfigurationseintrag von «urinet» die Änderung «arten.PROJEKTDOKUMENT.klassifikationen.fachgebiet.standardWert» von «bau» auf «elektro»
+    Und steht im letzten Konfigurationseintrag von «urinet» die Änderung «arten.PROJEKTDOKUMENT.klassifikationen.fachgebiet.standardWert» als «geändert» ohne Werte
 
   @req-1.2 @req-9.3
   Szenario: Klassifikationen, Zuordnungen und Dokumentwerte bleiben im eigenen Mandanten

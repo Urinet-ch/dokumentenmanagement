@@ -136,19 +136,20 @@ public class ZugriffProtokollSchritte {
         assertThat(details.path("quelle").asText()).isEqualTo("APP");
         JsonNode jahre = null;
         for (JsonNode aenderung : details.path("aenderungen")) {
-            if (aenderung.path("pfad").asText().startsWith(KENNUNGEN)) {
-                // Kennungen eines früheren Szenarios (Req 1.3): nur Pfad und «geändert»
+            String pfad = aenderung.path("pfad").asText();
+            if (new Konfiguration.Aenderung(pfad, null, null).ohneWerte()) {
                 assertThat(feldnamen(aenderung)).containsExactlyInAnyOrder("pfad", "aenderung");
-                continue;
+                assertThat(aenderung.path("aenderung").asText()).isEqualTo("geändert");
+            } else {
+                assertThat(feldnamen(aenderung)).containsExactlyInAnyOrder("pfad", "alt", "neu");
             }
-            assertThat(feldnamen(aenderung)).containsExactlyInAnyOrder("pfad", "alt", "neu");
-            if ("arten.PROBE_DA_REGEL.aufbewahrung.jahre".equals(aenderung.path("pfad").asText())) {
+            if ("arten.PROBE_DA_REGEL.aufbewahrung.jahre".equals(pfad)) {
                 jahre = aenderung;
             }
         }
         assertThat(jahre).as("geänderte Aufbewahrungsjahre im Protokoll").isNotNull();
-        assertThat(jahre.path("alt").asText()).isEqualTo("10");
-        assertThat(jahre.path("neu").asText()).isEqualTo("6");
+        assertThat(feldnamen(jahre)).containsExactlyInAnyOrder("pfad", "aenderung");
+        assertThat(jahre.path("aenderung").asText()).isEqualTo("geändert");
     }
 
     @Wenn("eine synthetische UID- und IBAN-Änderung für «{word}» protokolliert wird")
@@ -227,11 +228,12 @@ public class ZugriffProtokollSchritte {
                 assertThat(aenderung.path("aenderung").asText()).isEqualTo("geändert");
             } else {
                 art |= pfad.startsWith("arten.PROBE_DA_KENNUNG");
-                assertThat(feldnamen(aenderung)).as(pfad).containsExactlyInAnyOrder("pfad", "alt", "neu");
+                assertThat(feldnamen(aenderung)).as(pfad).containsExactlyInAnyOrder("pfad", "aenderung");
+                assertThat(aenderung.path("aenderung").asText()).isEqualTo("geändert");
             }
         }
         assertThat(kennungen).containsExactlyInAnyOrder(KENNUNGEN + "uid", KENNUNGEN + "ibans");
-        assertThat(art).as("Änderung der Art mit alt und neu").isTrue();
+        assertThat(art).as("Änderung der Art ohne Werte").isTrue();
     }
 
     private void kennungenSetzen(String mandant, String json) throws SQLException {
