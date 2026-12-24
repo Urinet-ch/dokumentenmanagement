@@ -2,12 +2,9 @@
 
 ## SR-B16-04: Zuordnung von Tailnet-Abrufen
 
-Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen. Die Compose-Policy erlaubt die vier
-Kopfzeilen `Tailscale-User-Login`, `Tailscale-User-Name`, `Tailscale-User-Profile-Pic` und
-`Tailscale-App-Capabilities` als leere Werte in `archiv-api-oeffentlich`; der Tailnet-Router
-übernimmt sie unverändert. Die Policy verlangt die Middleware auf allen öffentlichen App-Routern
-und lässt für diese Kopfzeilen in keiner Middleware einen nichtleeren Wert zu. Die bestehende
-Drossel bleibt unverändert.
+Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen. Die VPS-Policy prüft die
+Tailscale-Kopfzeilen derzeit noch nicht; die entsprechende Policy-Prüfung bleibt ein offener
+Infra-Punkt. Die bestehende Drossel bleibt unverändert.
 
 Das Protokoll übernimmt das Login, sofern vorhanden. Tailscale dokumentiert, dass bei Geräten mit
 Tags kein Identitäts-Header gesetzt wird; ein Gerätekennzeichen wird nicht geliefert.
