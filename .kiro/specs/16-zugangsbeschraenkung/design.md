@@ -131,9 +131,9 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
 - Bedingung IPv4-only (OD-8): Solange `geo-ch` nur IPv4 enthält, darf die Middleware nur an Routern
   von Hosts ohne AAAA-Eintrag hängen. Heute haben die beiden Archiv-Hosts keinen AAAA-Eintrag, die
   übergeordnete Domain hat einen; ein AAAA-Eintrag für einen Archiv-Host kann also leicht nachträglich
-  entstehen. Mit AAAA, aber ohne IPv6-Liste würden Clients über IPv6 entweder fail-closed gesperrt
-  (Gateway-Adresse) oder bei IPv6 in Docker ohne Länderprüfung zugelassen, wenn die Liste keinen
-  IPv6-Bereich kennt und ein Fehler in der Liste ihn öffnet. Darum ein Prüfschritt im Infra-Anteil
+  entstehen. Mit AAAA, aber ohne IPv6-Liste würden alle Clients mit IPv6 gesperrt (keine IPv6-Bereiche
+  in der Liste, bzw. Gateway-Adresse statt Quelle): zwar fail-closed, aber ein Ausfall für Nutzer in
+  der Schweiz, und der Nachweis nach 4.2 fehlte. Darum ein Prüfschritt im Infra-Anteil
   (im bestehenden Prüfskript des Tailnet-Zugangs, in einem eigenen geo-Prüfskript oder in der
   Compose-Policy; Wahl in 53.8): Er liest die Host-Regeln aller Router mit `geo-ch@file`, fragt deren
   AAAA-Einträge ab und warnt, wenn einer besteht, solange die aktive Liste keine IPv6-Bereiche
