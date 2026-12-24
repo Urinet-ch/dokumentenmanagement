@@ -7,9 +7,12 @@ import ch.urinet.archiv.sicherheit.application.Verweigerung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.inject.Instance;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,7 +30,15 @@ class ProtokollVerweigerungMelderTest {
         var protokoll = new InMemoryZugriffProtokoll(eintrag -> {
             throw new IllegalStateException("synthetic failure");
         });
-        var melder = new ProtokollVerweigerungMelder(protokoll, null, fehlerMelder);
+        @SuppressWarnings("unchecked")
+        Instance<HttpServerRequest> anfrage = (Instance<HttpServerRequest>) Proxy.newProxyInstance(
+                Instance.class.getClassLoader(), new Class<?>[]{Instance.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("isResolvable")) {
+                        return false;
+                    }
+                    throw new UnsupportedOperationException(methode.getName());
+                });
+        var melder = new ProtokollVerweigerungMelder(protokoll, anfrage, fehlerMelder);
         UUID dokumentId = UUID.randomUUID();
 
         try (LogMitschnitt log = LogMitschnitt.starten()) {

@@ -403,7 +403,8 @@ class RealmExportKeycloakTest {
         assertThat(realm.get("offlineSessionMaxLifespanEnabled")).isEqualTo(true);
         assertThat(realm.get("offlineSessionMaxLifespan")).isEqualTo(2592000);
         assertThat(realm.get("actionTokenGeneratedByAdminLifespan")).isEqualTo(86400);
-        assertThat(realm.get("passwordPolicy")).isEqualTo("length(12) and notUsername and notEmail");
+        assertThat(realm.get("passwordPolicy")).isEqualTo(
+                "length(12) and notUsername and notEmail and passwordBlacklist(haeufige-passwoerter.txt)");
         assertThat((List<String>) realm.get("enabledEventTypes"))
                 .contains("LOGIN", "LOGIN_ERROR", "LOGOUT", "CODE_TO_TOKEN", "REFRESH_TOKEN_ERROR",
                         "IDENTITY_PROVIDER_LOGIN", "IDENTITY_PROVIDER_LOGIN_ERROR",

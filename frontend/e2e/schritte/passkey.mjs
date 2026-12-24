@@ -118,6 +118,7 @@ function anmeldeUrl(welt, seite, optionen = {}) {
   const verifier = randomBytes(32).toString('base64url');
   passkey.callbackCode = null;
   passkey.callbackFehler = null;
+  passkey.callbackAktionStatus = null;
   passkey.callbackFelder = [];
   passkey.callbackAntwort = new Promise((aufloesen) => {
     passkey.callbackAufloesen = aufloesen;
@@ -129,9 +130,11 @@ function anmeldeUrl(welt, seite, optionen = {}) {
     const formular = new URLSearchParams(anfrage.postData() ?? '');
     const code = abfrage.get('code') ?? formular.get('code');
     const fehler = abfrage.get('error') ?? formular.get('error');
-    if (code || fehler) {
+    const aktionStatus = abfrage.get('kc_action_status') ?? formular.get('kc_action_status');
+    if (code || fehler || aktionStatus) {
       passkey.callbackCode = code;
       passkey.callbackFehler = fehler;
+      passkey.callbackAktionStatus = aktionStatus;
       passkey.callbackFelder = [...new Set([...abfrage.keys(), ...formular.keys()])];
       passkey.callbackAufloesen();
     }
@@ -303,6 +306,23 @@ Given(
     await passwortAnmelden(this, this.seite);
   },
 );
+
+When('er ein Passwort aus der Passwortliste zur Änderung eingibt', { timeout: 90_000 }, async function () {
+  await this.seite.goto(anmeldeUrl(this, this.seite, { kc_action: 'UPDATE_PASSWORD' }));
+  await this.seite.locator('#password-new').fill('123456789012');
+  await this.seite.locator('#password-confirm').fill('123456789012');
+  await this.seite.locator('#kc-submit').click();
+});
+
+Then('weist Keycloak das Passwort ab und nimmt ein anderes Passwort an', { timeout: 90_000 }, async function () {
+  const meldung = (await this.seite.locator('body').innerText()).replace(/\s+/g, ' ');
+  assert.match(meldung, /nicht erlaubt|blacklisted/i);
+  await this.seite.locator('#password-new').fill('Synthetisch-Neu-2847!');
+  await this.seite.locator('#password-confirm').fill('Synthetisch-Neu-2847!');
+  await this.seite.locator('#kc-submit').click();
+  await callbackWarten(this);
+  assert.equal(this.passkey.callbackAktionStatus, 'success');
+});
 
 Given('ein Testbenutzer hat einen Passkey eingerichtet', { timeout: 90_000 }, async function () {
   await testbenutzer(this);

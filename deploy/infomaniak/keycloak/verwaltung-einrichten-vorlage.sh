@@ -112,9 +112,13 @@ jq -n --rawfile geheimnis "$verwaltung_datei" \
   '{secret: ($geheimnis | rtrimstr("\n"))}' > "$arbeitsverzeichnis/client-secret.json"
 kc update "clients/$client_id" -r "$realm" -f "$arbeitsverzeichnis/client-secret.json" >/dev/null
 
+kc get "realms/$realm" --fields passwordPolicy > "$arbeitsverzeichnis/richtlinie.json"
+jq -e '(.passwordPolicy == null) or (.passwordPolicy | type == "string")' "$arbeitsverzeichnis/richtlinie.json" >/dev/null ||
+  { echo "Ungültige Passwort-Richtlinie." >&2; exit 1; }
 jq -n --arg host "$SMTP_HOST" --arg port "$SMTP_PORT" --arg benutzer "$SMTP_BENUTZER" \
-  --arg absender "$SMTP_ABSENDER" --rawfile passwort "$smtp_datei" '{
-  passwordPolicy: "length(12) and notUsername and notEmail",
+  --arg absender "$SMTP_ABSENDER" --rawfile passwort "$smtp_datei" --slurpfile realm "$arbeitsverzeichnis/richtlinie.json" '{
+  passwordPolicy: (if ($realm[0].passwordPolicy // "") == "" then "length(12) and notUsername and notEmail"
+                   else $realm[0].passwordPolicy end),
   smtpServer: {
     host: $host, port: $port, user: $benutzer, from: $absender,
     fromDisplayName: "UriNet Archiv", auth: "true", starttls: "true", ssl: "false",
