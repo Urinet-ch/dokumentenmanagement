@@ -268,8 +268,13 @@ Diese Proben allein belegen nicht das Verhalten bei einem gültigen Token. Mit
 Warnung aus; die Probe ohne Merkmal verwendet weiterhin das ungültige Token.
 Die Methoden POST, PUT und DELETE werden ohne Inhalt nur
 auf dem lesenden Dokumentarten-Endpunkt geprüft. Die optionale Anfragegrenze ist standardmässig ausgeschaltet;
-`--spitze <zahl>` aktiviert sie mit der konfigurierten Anfragespitze (1 bis 1000), höchstens drei zusätzlichen
-Anfragen und höchstens acht gleichzeitigen Anfragen. Sie läuft nur, wenn die anderen Proben erfolgreich sind.
+`--spitze <zahl>` aktiviert sie mit der konfigurierten Anfragespitze (Standardwert der Konfiguration 100;
+zulässig 1 bis 1000). Sie sendet höchstens das Fünffache der Spitze mit höchstens acht gleichzeitigen Anfragen
+und startet nach der ersten HTTP-429-Antwort keine weiteren. Bereits laufende Anfragen werden abgewartet und
+auf unerwartete Antworten geprüft. Die Ausgabe nennt die Zahl der vor der ersten 429-Antwort abgeschlossenen
+Anfragen mit HTTP 200 und den `Retry-After`-Wert, sofern vorhanden. Als Wert werden Sekunden oder ein HTTP-Datum
+angezeigt; andere Werte sind als ungültig gekennzeichnet. Die Probe ist nur erfolgreich, wenn eine Antwort 429
+und alle Antworten 200 oder 429 sind. Sie läuft nur, wenn die anderen Proben erfolgreich sind.
 Eine 429-Antwort zeigt eine Begrenzung an; die Probe unterscheidet deren Herkunft nicht. Andere laufende Zugriffe
 und die Wiederauffüllung können das Ergebnis beeinflussen. Die Probe ersetzt weder die weiteren Nachweise zu 51.3
 noch die Abnahme durch Fabian.

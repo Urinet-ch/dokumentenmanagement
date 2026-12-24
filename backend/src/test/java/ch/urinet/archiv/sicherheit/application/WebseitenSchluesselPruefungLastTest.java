@@ -129,6 +129,11 @@ class WebseitenSchluesselPruefungLastTest {
         }
 
         @Override
+        public Optional<Zugang> fuerAenderung(String id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void anlegen(ApiClient client, String hash) {
             throw new UnsupportedOperationException();
         }

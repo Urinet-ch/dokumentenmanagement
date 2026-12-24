@@ -85,7 +85,8 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
                         + "erledigt = case when ? then clock_timestamp() else erledigt end "
                         + "where schluessel = ? and anspruch_bis = ? and gemeldet is null")) {
             // Dienstkonto-Alarme bleiben nach dem Versand offen, bis das Dienstkonto wieder arbeitet (Entprellung)
-            aendern.setBoolean(1, befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
+            aendern.setBoolean(1, befund.quelle() == Befund.Quelle.APITOKEN
+                    || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
                     && !Befund.DIENSTKONTO.equals(befund.gegenstand())
                     || befund.quelle() == Befund.Quelle.SCAN);
             aendern.setString(2, befund.schluessel());
@@ -114,6 +115,6 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
 
     private static boolean verwaltungsalarm(Befund befund) {
         return befund.quelle() == Befund.Quelle.ABGLEICH || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
-                || befund.quelle() == Befund.Quelle.SCAN;
+                || befund.quelle() == Befund.Quelle.SCAN || befund.quelle() == Befund.Quelle.APITOKEN;
     }
 }
