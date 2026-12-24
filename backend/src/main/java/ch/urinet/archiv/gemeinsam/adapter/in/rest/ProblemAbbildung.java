@@ -89,6 +89,9 @@ public class ProblemAbbildung {
             return builder(ProblemAntwort.mitErweiterung(fehler.code(), "grund", zuViele.grund().name()))
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(zuViele.wartezeitSekunden())).build();
         }
+        if (fehler.code() == Fehlercode.NICHT_ANGEMELDET) {
+            return nichtAngemeldet();
+        }
         if (fehler.code() == Fehlercode.UEBERLASTET) {
             anfragelimit.ueberlastet(kontext);
         } else if (fehler.code() == Fehlercode.BUDGET) {

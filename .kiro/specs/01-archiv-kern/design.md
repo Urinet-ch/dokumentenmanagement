@@ -2030,8 +2030,10 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 ## Error Handling
 - Alle Fehler als Problem Details (`type`, `title` deutsch, `status`, `detail`, `instance`, `fehlercode`).
   Umsetzung (Aufgabe 1.6): `Content-Type: application/problem+json`; `type` ist `urn:urinet:archiv:fehler:<FEHLERCODE>`,
-  `instance` die Fehler-ID `urn:uuid:<uuid>`, die auch im Log steht; `title` und `detail` sind feste deutsche Texte je
-  Fehlercode (`gemeinsam.domain.Fehlercode`) ohne Eingabewerte, Inhalte oder Klassennamen. Fachfehler werfen
+  `instance` enthält grundsätzlich die Fehler-ID `urn:uuid:<uuid>`. Bei `NICHT_ANGEMELDET` ist `instance` zur
+  Wahrung der Antwortgleichheit nach SR-B16-01 fest (`urn:uuid:00000000-0000-0000-0000-000000000000`); die einzelne
+  Fehler-ID steht nur im Log als `ereignis=<uuid>`. `title` und `detail` sind feste deutsche Texte je Fehlercode
+  (`gemeinsam.domain.Fehlercode`) ohne Eingabewerte, Inhalte oder Klassennamen. Fachfehler werfen
   `FachFehler` mit Fehlercode; die Abbildung liegt in `gemeinsam.adapter.in.rest` (`ProblemAbbildung`, für Fehler vor
   der Resource ein Failure-Handler am Router). Die Antwort 401 ohne Token entsteht nicht als Fehler, sondern als
   Challenge; unter `/api/` schreibt sie `ProblemAnmeldung` als Problem Details. Spec 03 ergänzt (Spec 03, Req 15.2,

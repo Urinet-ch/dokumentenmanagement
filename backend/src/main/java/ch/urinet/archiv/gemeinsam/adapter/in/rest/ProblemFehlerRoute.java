@@ -366,7 +366,8 @@ public class ProblemFehlerRoute {
 
     private static void senden(RoutingContext kontext, ProblemAntwort problem, boolean anmelden) {
         if (anmelden) {
-            kontext.response().putHeader("WWW-Authenticate", ProblemAbbildung.BEARER);
+            ProblemAnmeldung.senden(kontext, problem);
+            return;
         }
         kontext.response().setStatusCode(problem.status())
                 .putHeader(HttpHeaders.CONTENT_TYPE, ProblemAntwort.MEDIENTYP)

@@ -10,6 +10,8 @@ import io.smallrye.mutiny.Uni;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
+
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 /**
@@ -44,11 +46,17 @@ public class ProblemAnmeldung implements HttpAuthenticationMechanism {
             return Uni.createFrom().item(false);
         }
         ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
-        kontext.response().setStatusCode(problem.status())
-                .putHeader("WWW-Authenticate", ProblemAbbildung.BEARER)
-                .putHeader(HttpHeaders.CONTENT_TYPE, ProblemAntwort.MEDIENTYP)
-                .end(problem.json());
+        senden(kontext, problem);
         return Uni.createFrom().item(true);
+    }
+
+    static void senden(RoutingContext kontext, ProblemAntwort problem) {
+        kontext.response().setStatusCode(problem.status())
+                .putHeader(HttpHeaders.CONTENT_LENGTH,
+                        Integer.toString(problem.json().getBytes(StandardCharsets.UTF_8).length))
+                .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
+                .putHeader("WWW-Authenticate", ProblemAbbildung.BEARER)
+                .end(problem.json());
     }
 
     @Override

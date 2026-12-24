@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +17,18 @@ class ProblemAntwortTest {
         var antwort = ProblemAntwort.fuer(Fehlercode.INTERNER_FEHLER, fehler);
         assertThat(antwort.json()).doesNotContain("probe-inhalt", "probe-betrag", "SQLException", "23505");
         assertThat(antwort.json()).contains(antwort.fehlerId(), Fehlercode.INTERNER_FEHLER.name());
+    }
+
+    @Test
+    void anmeldungHatEineEinheitlicheAntwortUndIndividuelleLogkennung() {
+        try (var log = LogMitschnitt.starten()) {
+            var erste = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
+            var zweite = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET, new IllegalStateException());
+            assertThat(erste.json()).isEqualTo(zweite.json());
+            assertThat(erste.fehlerId()).isNotEqualTo(zweite.fehlerId());
+            assertThat(log.volltext()).contains("Fehler 00000000-0000-0000-0000-000000000000:",
+                    "ereignis=" + zweite.fehlerId(), "ursache=java.lang.IllegalStateException");
+        }
     }
 
     @Test
