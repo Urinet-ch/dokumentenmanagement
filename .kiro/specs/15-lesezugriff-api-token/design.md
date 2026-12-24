@@ -192,9 +192,15 @@ und gleichzeitige Streams begrenzen (Requirement 7.2, ADR-010).
 Lese-Tokens werden nur über einen Zugangsweg angenommen, der ausschliesslich im Tailnet erreichbar
 ist. Der öffentliche Zugangsweg lehnt ein Lese-Token mit 401 ab. Umsetzung als Merkmal des
 Zugangswegs, das der Reverse-Proxy setzt und die API mit Herkunftsprüfung prüft
-(SR-B16-03; Entscheid Fabian 24.12.2026).
+(SR-B16-03; Entscheid Fabian 24.12.2026): Die API übernimmt das Merkmal nur, wenn die
+TCP-Gegenstelle in `archiv.lese-token.vertrauenswuerdige-proxies` liegt; sonst entfernt
+`ZugangswegRoute` es vor allen Lesern. Produktiv ist das genau die feste Adresse von Traefik im
+Docker-Netz `web-archiv`. **Infra-Abhängigkeit:** Dafür braucht Traefik dort eine Adresse, die nur
+ihm gehört; die Infra vergibt allen Mitgliedern des Netzes feste Adressen und lässt per
+Compose-Policy keine andere zu (Infra-Repo, README «Feste Adressen in web-archiv»). Leere Liste:
+nie übernommen (fail-closed), der Start warnt.
 Die konkrete Einrichtung gehört in
-die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen und Adressen stehen nicht im Repository.
+die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen stehen nicht im Repository.
 Das Merkmal ist `X-Archiv-Zugangsweg: tailnet`. Fehlt es oder hat es einen anderen Wert, antwortet der
 `ZugangFilter` bei Scope `lesen` mit `NICHT_ANGEMELDET` und protokolliert `VERWEIGERT`; Benutzer und
 andere Token-Scopes bleiben unverändert. Der Protokollcode für diese Verweigerung lautet `ZUGANGSWEG`;

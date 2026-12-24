@@ -55,6 +55,13 @@ class ZugangswegRouteTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void leereListeSperrtImmerUndWirdBeimStartGemeldet() {
+        assertThat(new ZugangswegRoute(Optional.empty()).sperrtImmer()).isTrue();
+        assertThat(new ZugangswegRoute(Optional.of("")).sperrtImmer()).isTrue();
+        assertThat(new ZugangswegRoute(Optional.of("172.31.254.2/32")).sperrtImmer()).isFalse();
+    }
+
     private int starten(Optional<String> netze) throws Exception {
         vertx = Vertx.vertx();
         Router router = Router.router(vertx);
