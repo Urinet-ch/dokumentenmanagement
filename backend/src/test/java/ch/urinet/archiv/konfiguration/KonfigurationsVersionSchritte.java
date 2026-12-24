@@ -642,6 +642,25 @@ public class KonfigurationsVersionSchritte {
         }
     }
 
+    @Dann("enthält der letzte Eintrag «{word}» im Protokoll von «{word}» die Änderung «{word}» mit alt «{word}» und neu «{word}»")
+    public void protokollAenderung(String aktion, String mandant, String pfad, String alt, String neu)
+            throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select details::text from "
+                     + new MandantCode(mandant).schema() + ".zugriff_protokoll where aktion = ? "
+                     + "order by id desc limit 1")) {
+            abfrage.setString(1, aktion);
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).as("Protokolleintrag " + aktion).isTrue();
+                List<Map<String, Object>> aenderungen =
+                        io.restassured.path.json.JsonPath.from(ergebnis.getString(1)).getList("aenderungen");
+                assertThat(aenderungen).filteredOn(aenderung -> pfad.equals(aenderung.get("pfad")))
+                        .singleElement().satisfies(aenderung -> assertThat(aenderung)
+                                .containsEntry("alt", alt).containsEntry("neu", neu));
+            }
+        }
+    }
+
     @Dann("nennt der letzte Eintrag «{word}» im Protokoll von «{word}» den Text «{word}» nicht")
     public void protokolleintragOhne(String aktion, String mandant, String text) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();

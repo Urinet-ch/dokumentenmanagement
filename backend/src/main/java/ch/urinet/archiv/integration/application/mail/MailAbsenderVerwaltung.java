@@ -23,6 +23,9 @@ public class MailAbsenderVerwaltung {
     public record Stand(String mandant, String sammeladresse, List<String> adressen) {
     }
 
+    public record Aenderung(int vorher, int nachher) {
+    }
+
     public Stand lesen(MandantCode mandant) {
         Optional<SammelpostfachRegister.Einstellung> postfach = sammelpostfach.laden();
         String adresse = postfach.filter(SammelpostfachRegister.Einstellung::aktiv)
@@ -31,12 +34,12 @@ public class MailAbsenderVerwaltung {
     }
 
     @Transactional
-    public void hinzufuegen(MandantCode mandant, String adresse) {
+    public Aenderung hinzufuegen(MandantCode mandant, String adresse) {
         String sauber = pruefen(adresse);
         register.sperren(mandant);
         List<String> bisher = register.lesen(mandant);
         if (bisher.contains(sauber)) {
-            return;
+            return new Aenderung(bisher.size(), bisher.size());
         }
         if (bisher.size() >= 20) {
             throw fehler("GRENZE", "Höchstens 20 Absenderadressen sind erlaubt.");
@@ -44,13 +47,16 @@ public class MailAbsenderVerwaltung {
         if (!register.hinzufuegen(mandant, sauber)) {
             throw fehler("BELEGT", "Adresse kann nicht zugelassen werden.");
         }
+        return new Aenderung(bisher.size(), bisher.size() + 1);
     }
 
     @Transactional
-    public void entfernen(MandantCode mandant, String adresse) {
+    public Aenderung entfernen(MandantCode mandant, String adresse) {
         String sauber = pruefen(adresse);
         register.sperren(mandant);
+        List<String> bisher = register.lesen(mandant);
         register.entfernen(mandant, sauber);
+        return new Aenderung(bisher.size(), bisher.size() - (bisher.contains(sauber) ? 1 : 0));
     }
 
     private static String pruefen(String adresse) {

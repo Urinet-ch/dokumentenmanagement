@@ -557,29 +557,39 @@ Umsetzung 17.5 (Review PR #289): `klassifikationenUngueltig` bedeutet in Eingang
 Klassifikationen, an denen die nächste Speicherung nach der gültigen Version scheitern würde (Req 1.7). Unbestätigt
 gilt die Prüfung der Bestätigung (inaktive, gelöschte, der Art nicht zugeordnete Werte, mehrere Werte bei einer
 einfachen Klassifikation); fehlende Pflicht-Werte zählen nicht, sie kommen mit der Bestätigung. Bestätigt gilt die
-Prüfung der Änderung (behaltene inaktive Werte erlaubt, fehlende Pflicht-Werte zählen). Das Protokoll nennt bei Name,
-Beschreibung und Standardwert von Klassifikationen alten und neuen Wert im Klartext wie bei Arten (Req 1.3); Werte
-an Dokumenten stehen nie darin. Eine Zuordnung zu einer unbekannten Art ergibt 404 `NICHT_GEFUNDEN`. Namen von
-Klassifikationen und Werten enthalten keine Steuerzeichen, Beschreibungen nur Zeilenumbruch und Tabulator.
+Prüfung der Änderung (behaltene inaktive Werte erlaubt, fehlende Pflicht-Werte zählen). Das Protokoll nennt Name und
+Beschreibung einer Klassifikation mit altem und neuem Wert im Klartext; Zuordnungs-Standardwerte und Klassifikationswerte
+bleiben wertefrei (Req 1.3). Werte an Dokumenten stehen nie darin. Eine Zuordnung zu einer unbekannten Art ergibt 404
+`NICHT_GEFUNDEN`. Namen von Klassifikationen und Werten enthalten keine Steuerzeichen, Beschreibungen nur
+Zeilenumbruch und Tabulator.
 
-Protokoll: `KONFIGURATION_AENDERN` mit `{version, aenderungen: [{pfad, alt, neu}]}` für jede Konfigurationsänderung,
-**zusätzlich** zu `REGEL_AENDERN`: Ändern sich Jahre, «ab» oder `gesetzliche_pflicht` einer Art, schreibt das Archiv
-weiter `REGEL_AENDERN` nach Spec 01, 9.10 (Entscheid 10.11.2026), mit Verweis auf die Version.
-Datensparsame Ausnahme bei `einstellungen.kennungen.uid` und `.ibans` (Req 1.3, geändert 18.11.2026, vorgeschlagen
-in PR #290, entschieden mit dessen Merge): Diese Änderungen enthalten nur `{pfad, aenderung: "geändert"}`, keine alten
-oder neuen Werte. Grund ist die Datensparsamkeit: Die Kennungen stehen vollständig im unveränderlichen
-Konfigurationsabbild und müssen im Zugriffsprotokoll nicht vervielfältigt werden (Spec 01, 16.7 regelt Datenstandort
-und CI-Logs, nicht dieses Protokoll, und trägt die Ausnahme nicht). Die Regel steht an einer Stelle:
-`Konfiguration.Aenderung.ohneWerte()` (alle Pfade unter `einstellungen.kennungen.`), der Adapter
-`ZugriffKonfigurationAenderungsProtokoll` gibt das Merkmal an `ProtokollDetails.Aenderung` weiter, das die Werte vor
-jeder Serialisierung entfernt; die Protokoll-Domain kennt keine Konfigurationspfade. `toString()` von
-`Konfiguration.Aenderung` und `Konfiguration.Kennungen` gibt UID und IBANs nicht aus. Andere Elemente behalten die
-bisherige Form mit `alt` und `neu`.
-Altzeilen: Protokollzeilen `KONFIGURATION_AENDERN` aus der Zeit vor PR #290 können UID und IBAN im Klartext als
-`alt`/`neu` enthalten (bisher nur Stufe A mit Testdaten). Das Zugriffsprotokoll ist nur anfügend (Append-only,
-Aufbewahrung nach Spec 01, 10.9), darum bleiben sie unverändert (kein UPDATE). Ob sie bereinigt werden, ist offen
-für Fabian (PR #290). Das unveränderliche Konfigurationsabbild enthält die vollständigen Einstellungen weiterhin; dort
-lässt sich die Änderung mit der protokollierten Version nachvollziehen.
+Protokoll: `KONFIGURATION_AENDERN` mit `{version, aenderungen: [{pfad, alt, neu}]}` für jede wirksame
+Konfigurationsänderung, **zusätzlich** zu `REGEL_AENDERN`: Ändern sich Jahre, «ab» oder `gesetzliche_pflicht` einer Art,
+schreibt das Archiv weiter `REGEL_AENDERN` nach Spec 01, 9.10 (Entscheid 10.11.2026), mit Verweis auf die Version.
+Alte und neue Werte erscheinen nur für ausdrücklich freigegebene, nicht vertrauliche Pfade:
+`einstellungen.geschaeftsjahrEnde`, `einstellungen.branding.primaerfarbe`,
+`einstellungen.chat.aufbewahrungMonate`, `einstellungen.webseitenChat.aufbewahrungTage`,
+`einstellungen.wissen.budgetTokens`, `einstellungen.wissen.lintBudgetTokens`,
+`einstellungen.wissen.monatsbudgetTokens`, `einstellungen.wissen.lintZeitplan.wochentag`,
+`einstellungen.wissen.lintZeitplan.stunde`, `einstellungen.stapel.leerSchwelleProzent`,
+`arten.<Code>.name`, `arten.<Code>.beschreibung`, `arten.<Code>.aufbewahrung.jahre`,
+`arten.<Code>.gesetzlichePflicht`, `klassifikationen.<Code>.name` und `klassifikationen.<Code>.beschreibung`.
+Die Codes werden aus den geänderten Konfigurationsobjekten abgeleitet; Einstellungsnamen stammen aus dem
+`Einstellungskatalog`. Jeder andere Pfad wird nur als `{pfad, aenderung: "geändert"}` protokolliert. Dazu gehören
+insbesondere UID, IBANs, `einstellungen.branding.name`, KI-Texte, Klassifikationswerte, Regeln und Steuerkategorien.
+Die Positivliste liegt in `Konfiguration.Aenderung.ohneWerte()`; `ZugriffKonfigurationAenderungsProtokoll` übergibt das
+Merkmal an `ProtokollDetails.Aenderung`, die alte und neue Werte vor jeder Serialisierung entfernt. Unbekannte Pfade
+bleiben damit ebenfalls wertefrei. `toString()` gibt Werte für nicht freigegebene Pfade nicht aus. (Entscheid Fabian
+24.12.2026, Grund SR-B14-09.)
+
+Ein Einspielen ohne fachliche Änderung erzeugt bewusst weder eine neue Version noch einen
+`KONFIGURATION_AENDERN`-Eintrag; es ist keine wirksame Änderung (Req 1.3, 6.5). Eine Änderung der zugelassenen
+Mail-Absender wird als `KONFIGURATION_AENDERN` protokolliert; die Aktionsangabe der Annotation und der Eintrag stimmen
+überein. Protokolleinträge aus HTTP-Anfragen übernehmen die Quelladresse wie der bestehende Interceptor.
+
+Altzeilen aus früheren Releases bleiben unverändert, weil das Zugriffsprotokoll nur anfügend ist (Aufbewahrung nach
+Spec 01, 10.9). Das unveränderliche Konfigurationsabbild enthält die vollständigen Einstellungen weiterhin; dort lässt
+sich die Änderung mit der protokollierten Version nachvollziehen.
 
 Nachweise der Nachverfolgung: `KonfigurationMigrationTest` migriert zwei getrennte synthetische Mandantenschemas
 mit allen echten Changesets bis 036, legt Bestand an und führt erst dann 037 aus. Dokumente, Fassungen und

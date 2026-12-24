@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantVerzeichnis;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
@@ -26,6 +27,7 @@ public class WebseitenSchluesselVerwaltung {
     public static final Duration MAX_UEBERLAPPUNG = Duration.ofDays(30);
     public static final Duration STANDARD_UEBERLAPPUNG = Duration.ofDays(7);
     private static final Logger LOG = Logger.getLogger(WebseitenSchluesselVerwaltung.class);
+    private static final Optional<String> AKTEUR = Optional.of(Benutzerangaben.SYSTEM_KOMMANDO);
 
     private final ApiClientRegister register;
     private final ApiTokenVerwaltung tokenVerwaltung;
@@ -96,7 +98,8 @@ public class WebseitenSchluesselVerwaltung {
         Erstellt erstellt = anlegen(alt.mandant(), alt.webseite().orElseThrow(), alt.scope(),
                 alt.hoechsteStufe().orElseThrow(), alt.absenderPruefen());
         ApiClient neu = erstellt.client();
-        ereignisse.erfassen(alt, ProtokollAktion.SCHLUESSEL_ROTATION, Optional.empty());
+        ApiClient rotiert = register.finden(alt.id()).orElseThrow().client();
+        ereignisse.erfassen(rotiert, ProtokollAktion.SCHLUESSEL_ROTATION, AKTEUR);
         LOG.infof("Webseiten-Schlüssel rotiert: id=%s mandant=%s webseite=%s scope=%s", neu.id(), neu.mandant(),
                 neu.webseite().orElseThrow(), neu.scope().code());
         return erstellt;
@@ -109,7 +112,7 @@ public class WebseitenSchluesselVerwaltung {
             // idempotent: Das Ziel (Schlüssel unwirksam) ist erreicht, ein Wiederholen im Betriebsskript scheitert nicht
             return client;
         }
-        tokenVerwaltung.widerrufen(new MandantCode(client.mandant()), id, Optional.empty());
+        tokenVerwaltung.widerrufen(new MandantCode(client.mandant()), id, AKTEUR);
         LOG.infof("Webseiten-Schlüssel widerrufen: id=%s mandant=%s webseite=%s scope=%s", client.id(),
                 client.mandant(), client.webseite().orElseThrow(), client.scope().code());
         return client;
@@ -122,7 +125,7 @@ public class WebseitenSchluesselVerwaltung {
                 Optional.empty(), Optional.of(webseite), Optional.of(stufe), Optional.empty(), absenderPruefen);
         String hash = sperre.ausfuehren(() -> hasher.hashen(token.geheimnis()));
         register.anlegen(client, hash);
-        ereignisse.erfassen(client, ProtokollAktion.SCHLUESSEL_ANLEGEN, Optional.empty());
+        ereignisse.erfassen(client, ProtokollAktion.SCHLUESSEL_ANLEGEN, AKTEUR);
         return new Erstellt(client, token);
     }
 

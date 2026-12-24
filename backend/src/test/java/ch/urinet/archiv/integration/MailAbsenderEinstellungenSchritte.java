@@ -40,6 +40,7 @@ public class MailAbsenderEinstellungenSchritte {
         long vorher = protokollAnzahl();
         assertThat(aendern("inhaber-urinet", "POST", adresse(0)).statusCode()).isEqualTo(204);
         assertThat(protokollAnzahl()).isGreaterThan(vorher);
+        protokollDetailsPruefen();
     }
 
     @Wenn("der zweite Mandant dieselbe Absenderadresse zulassen will")
@@ -66,6 +67,7 @@ public class MailAbsenderEinstellungenSchritte {
         assertThat(aendern("inhaber-urinet", "DELETE", adresse(0)).statusCode()).isEqualTo(204);
         assertThat(lesen("inhaber-urinet").jsonPath().<String>getList("adressen")).doesNotContain(adresse(0));
         assertThat(protokollAnzahl()).isGreaterThan(vorher);
+        protokollDetailsPruefen();
     }
 
     @Wenn("andere Rollen und Schlüssel die Absenderliste lesen oder ändern wollen")
@@ -145,10 +147,24 @@ public class MailAbsenderEinstellungenSchritte {
     private long protokollAnzahl() throws SQLException {
         try (Connection c = datenbank.get().getConnection();
              PreparedStatement abfrage = c.prepareStatement(
-                     "select count(*) from m_urinet.zugriff_protokoll where aktion = 'AENDERN'");
+                     "select count(*) from m_urinet.zugriff_protokoll where aktion = 'KONFIGURATION_AENDERN' "
+                             + "and details->>'grund' like 'mail.absender.anzahl:%'");
              var zeile = abfrage.executeQuery()) {
             zeile.next();
             return zeile.getLong(1);
+        }
+    }
+
+    private void protokollDetailsPruefen() throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement abfrage = c.prepareStatement(
+                     "select benutzer, details::text from m_urinet.zugriff_protokoll "
+                             + "where aktion = 'KONFIGURATION_AENDERN' "
+                             + "and details->>'grund' like 'mail.absender.anzahl:%' order by id desc limit 1");
+             var zeile = abfrage.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            assertThat(zeile.getString(1)).isNotBlank();
+            assertThat(zeile.getString(2)).contains("mail.absender.anzahl").doesNotContain(adresse(0));
         }
     }
 }

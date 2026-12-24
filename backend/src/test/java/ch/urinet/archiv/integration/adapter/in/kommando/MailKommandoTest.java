@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +53,7 @@ class MailKommandoTest {
     @Test
     void dasPasswortKommtAusDerErstenZeileDerStandardeingabeUndErscheintNie() {
         List<String> passwoerter = new ArrayList<>();
-        MailKommando kommando = new MailKommando(new MailEinrichten(null, null, null) {
+        MailKommando kommando = kommando(new MailEinrichten(null, null, null) {
             @Override
             public void einrichten(String code, String host, int port, String benutzer, String passwort,
                                    List<String> absender) {
@@ -141,7 +142,7 @@ class MailKommandoTest {
             }
         };
         // Konfiguration null: ohne Passwort darf nichts gespeichert werden
-        MailKommando kommando = new MailKommando(new MailEinrichten(register, null, schluessel));
+        MailKommando kommando = kommando(new MailEinrichten(register, null, schluessel));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
         assertThat(kommando.ausfuehren(List.of("einrichten", "urinet", "imap.example.invalid", "993",
@@ -156,7 +157,7 @@ class MailKommandoTest {
 
     @Test
     void fachlicherFehlerEndetMitExitCode1() {
-        MailKommando kommando = new MailKommando(new MailEinrichten(null, null, null) {
+        MailKommando kommando = kommando(new MailEinrichten(null, null, null) {
             @Override
             public void einrichten(String code, String host, int port, String benutzer, String passwort,
                                    List<String> absender) {
@@ -169,5 +170,10 @@ class MailKommandoTest {
                 new PrintStream(fehler, true, StandardCharsets.UTF_8))).isEqualTo(1);
         assertThat(kommando.ausfuehren(List.of("einrichten"), () -> new char[0],
                 new PrintStream(fehler, true, StandardCharsets.UTF_8))).isEqualTo(2);
+    }
+
+    private static MailKommando kommando(MailEinrichten einrichten) {
+        return new MailKommando(new MailKommandoTransaktion(einrichten, null, null,
+                new InMemoryZugriffProtokoll(eintrag -> { })));
     }
 }
