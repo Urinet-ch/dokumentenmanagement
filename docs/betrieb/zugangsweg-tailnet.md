@@ -101,3 +101,11 @@ Für die Länder-Sperre verwenden die öffentlichen Archiv-Router ausschliesslic
 Baustein `geo-ch@file`; der Tailnet-Zugangsweg erhält keine abweichende Middleware. Der
 Browserzugang über das Tailnet folgt derselben Regel wie der API-Zugang mit Lese-Token. Die
 Umsetzung und Abnahme sind in Spec 16, Requirements 1 und 5, beschrieben.
+
+### Entscheid Fabian 24.12.2026: Variante 1
+
+Der Browserzugang über Split-DNS trifft direkt auf Traefik. Die Tailscale-Serve-Route für
+Lese-Token wechselt auf den separat konfigurierten HTTPS-Port. Nach dem Cutover muss Fabian in
+der lokalen Konfiguration im Feld `url` für `tools/archiv_lesen.py` und
+`tools/lese_token_probe.py` den konfigurierten Port ergänzen. Beide Werkzeuge übernehmen den
+expliziten Port aus der URL; die Laufzeitadresse bleibt ausserhalb des Repositories.

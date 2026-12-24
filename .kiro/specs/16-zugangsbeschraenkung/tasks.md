@@ -76,6 +76,9 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     Prüfungen von der VPS selbst sieht.
   - _Anforderungen: 4.2, 5.1, 5.2, 5.4, 7.2_
   - _Abhängig von: 52.1 (OD-6, OD-8), 52.3_
+  - Entscheid Fabian 24.12.2026: Variante 1; Browserzugang direkt über Traefik, Lese-Token-Serve
+    auf separatem konfiguriertem HTTPS-Port. Die lokale `url`-Angabe für beide Lese-Token-Werkzeuge
+    muss diesen Port enthalten; Laufzeitwerte bleiben ausserhalb des Repositories.
 
 - [ ] 53.5 Archiv-Labels mit `geo-ch@file` [Backend]
   - `deploy/infomaniak/compose.yml`: alle öffentlichen Router (Web-App, API, `/public/`,
