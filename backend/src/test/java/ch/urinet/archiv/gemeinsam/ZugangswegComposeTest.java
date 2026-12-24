@@ -32,6 +32,15 @@ class ZugangswegComposeTest {
     private static final Pattern ROUTER = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\..+");
 
     @Test
+    void vertrauenslisteIstGesondertUndOhneStandardwertKonfigurierbar() throws IOException {
+        Map<?, ?> services = map(compose().get("services"));
+        Map<?, ?> api = map(services.get("api"));
+        Map<?, ?> umgebung = map(api.get("environment"));
+        assertThat(umgebung.get("ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES"))
+                .isEqualTo("${ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES:-}");
+    }
+
+    @Test
     void oeffentlicherApiRouterEntferntDenZugangswegUndTailnetMiddlewareSetztIhn() throws IOException {
         Map<?, ?> labels = apiLabels();
         String mittlere = String.valueOf(labels.get("traefik.http.routers.archiv-api.middlewares"));

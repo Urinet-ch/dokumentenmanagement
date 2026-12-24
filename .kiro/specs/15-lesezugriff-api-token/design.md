@@ -191,7 +191,8 @@ und gleichzeitige Streams begrenzen (Requirement 7.2, ADR-010).
 ### Erreichbarkeit (OD-1)
 Lese-Tokens werden nur über einen Zugangsweg angenommen, der ausschliesslich im Tailnet erreichbar
 ist. Der öffentliche Zugangsweg lehnt ein Lese-Token mit 401 ab. Umsetzung als Merkmal des
-Zugangswegs, das der Reverse-Proxy setzt und die API prüft, nicht als Liste von Adressen in der App.
+Zugangswegs, das der Reverse-Proxy setzt und die API mit Herkunftsprüfung prüft
+(SR-B16-03; Entscheid Fabian 24.12.2026).
 Die konkrete Einrichtung gehört in
 die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen und Adressen stehen nicht im Repository.
 Das Merkmal ist `X-Archiv-Zugangsweg: tailnet`. Fehlt es oder hat es einen anderen Wert, antwortet der

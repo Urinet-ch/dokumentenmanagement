@@ -1,0 +1,36 @@
+package ch.urinet.archiv.sicherheit.adapter.in.rest;
+
+import ch.urinet.archiv.sicherheit.application.QuellAdresse;
+import io.vertx.core.net.SocketAddress;
+import io.vertx.ext.web.Router;
+import io.vertx.ext.web.RoutingContext;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import java.util.Optional;
+
+@ApplicationScoped
+public class ZugangswegRoute {
+
+    private final QuellAdresse proxies;
+
+    @Inject
+    public ZugangswegRoute(
+            @ConfigProperty(name = "archiv.lese-token.vertrauenswuerdige-proxies") Optional<String> netze) {
+        this.proxies = new QuellAdresse(netze);
+    }
+
+    void einrichten(@Observes Router router) {
+        router.route().order(-390).handler(this::behandeln);
+    }
+
+    void behandeln(RoutingContext kontext) {
+        SocketAddress peer = kontext.request().connection().remoteAddress();
+        if (!proxies.vertrauenswuerdig(peer == null ? null : peer.hostAddress())) {
+            kontext.request().headers().remove(ZugangFilter.ZUGANGSWEG_HEADER);
+        }
+        kontext.next();
+    }
+}
