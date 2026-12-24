@@ -505,15 +505,15 @@ public class LesezugriffSchritte {
                 tokens.principal(token))).isEqualTo(1);
     }
 
-    @Dann("sind die Antworten für SR-B16-01 mit «{word}» und «{word}» gleich, mit Dokument «{word}»")
-    public void einheitlicheAntwort(String token, String widerrufen, String dokument) {
+    @Dann("sind die Antworten für SR-B16-01 mit «{word}», «{word}» und «{word}» gleich, mit Dokument «{word}»")
+    public void einheitlicheAntwort(String token, String widerrufen, String abgelaufen, String dokument) {
         String falsch = "ua_" + tokens.id(token) + "_" + ApiToken.neu(new SecureRandom()).geheimnis();
         for (String pfad : List.of(DOKUMENTE, DOKUMENTARTEN, DOKUMENTE + "/" + id(dokument),
                 DOKUMENTE + "/" + id(dokument) + "/datei")) {
             Response vergleich = tokenAnfrage(token).when().get(pfad);
             assertThat(vergleich.statusCode()).isEqualTo(401);
             assertThat(vergleich.header("WWW-Authenticate")).isEqualTo("Bearer");
-            for (String wert : List.of(falsch, tokens.wert(widerrufen))) {
+            for (String wert : List.of(falsch, tokens.wert(widerrufen), tokens.wert(abgelaufen))) {
                 Response andere = given().header("Authorization", "Bearer " + wert).when().get(pfad);
                 assertThat(andere.statusCode()).isEqualTo(vergleich.statusCode());
                 assertThat(andere.headers().asList().stream().map(h -> h.getName() + ": " + h.getValue()).toList())

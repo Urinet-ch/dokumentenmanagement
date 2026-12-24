@@ -9,7 +9,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
-| Spec 15, 51.4 | Bericht B16 | SR-B16-01 (`tief`): Einheitliche Antwort des öffentlichen Zugangswegs. | Umgesetzt, Nachprüfung offen. |
+| Spec 15, 51.4 | Bericht B16 | SR-B16-01 (`tief`): Einheitliche Antwort des öffentlichen Zugangswegs. | Antwortgleichheit umgesetzt; Restpunkt der Empfehlung offen für Entscheid. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-05 (`Hinweis`): Nachweis Zugangsweg im Betrieb. | Offen (51.5). |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-07 (`Hinweis`): Laufende Übertragung nach Widerruf. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-08 (`Hinweis`): Begrenzung abgewiesener Anfragen. | Offen. |

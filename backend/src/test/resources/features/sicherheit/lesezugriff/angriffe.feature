@@ -98,8 +98,10 @@ Funktionalität: Missbrauchsfälle für Lese-Tokens (Aufgabe 51.3, design.md «P
   @req-8.1 @req-2.3
   Szenario: SR-B16-01 Einheitliche Antwort des öffentlichen Zugangswegs
     Angenommen für «urinet» gibt es das Lese-Token «widerrufen»
+    Und für «urinet» gibt es das Lese-Token «abgelaufen»
     Wenn das Lese-Token «widerrufen» widerrufen wird
-    Dann sind die Antworten für SR-B16-01 mit «mac» und «widerrufen» gleich, mit Dokument «L_NORMAL»
+    Und das Ablaufdatum des Lese-Tokens «abgelaufen» vorbei ist
+    Dann sind die Antworten für SR-B16-01 mit «mac», «widerrufen» und «abgelaufen» gleich, mit Dokument «L_NORMAL»
 
   @req-2.4 @req-6.1
   Szenario: Weder Log noch Kennzahlen noch Fehlerantworten enthalten das Token
