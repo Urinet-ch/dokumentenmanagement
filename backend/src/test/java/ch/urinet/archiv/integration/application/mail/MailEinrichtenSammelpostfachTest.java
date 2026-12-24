@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration.application.mail;
 
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailKommando;
+import ch.urinet.archiv.integration.adapter.in.kommando.MailKommandoTransaktion;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.application.MandantRegister;
@@ -37,7 +38,8 @@ class MailEinrichtenSammelpostfachTest {
                 Integer.toString(Postfach.STANDARD_PORT), "archiv@example.invalid"));
         argumente.addAll(adressen);
         try (var ausgabe = new java.io.PrintStream(new java.io.ByteArrayOutputStream())) {
-            assertThat(new MailKommando(einrichten).ausfuehren(argumente, () -> "test".toCharArray(), ausgabe))
+            assertThat(new MailKommando(new MailKommandoTransaktion(einrichten, null, null, null))
+                    .ausfuehren(argumente, () -> "test".toCharArray(), ausgabe))
                     .isEqualTo(1);
         }
     }

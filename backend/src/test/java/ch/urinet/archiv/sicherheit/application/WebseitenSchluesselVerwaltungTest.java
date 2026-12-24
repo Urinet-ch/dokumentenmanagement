@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnis;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.protokoll.domain.VerzeichnisEintrag;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
@@ -92,6 +93,15 @@ class WebseitenSchluesselVerwaltungTest {
                         ProtokollAktion.SCHLUESSEL_ROTATION);
         assertThat(protokolliert).extracting(e -> e.details().tokenId())
                 .containsExactly(alt.client().id(), neu.client().id(), alt.client().id());
+        assertThat(protokolliert).allSatisfy(e -> {
+            assertThat(e.benutzer()).contains(Benutzerangaben.SYSTEM_KOMMANDO);
+            assertThat(e.rolle()).isEmpty();
+        });
+        assertThat(protokolliert.getFirst().details().grund())
+                .contains("webseite.scope=webseite-lesen", "webseite.stufe=oeffentlich",
+                        "webseite.absenderPruefen=true", "webseite.gueltigBis=unbegrenzt");
+        assertThat(protokolliert.getLast().details().grund())
+                .contains("webseite.gueltigBis=" + abgelaufen.gueltigBis().orElseThrow());
         assertThat(protokolliert.toString()).doesNotContain(alt.token().geheimnis(), neu.token().geheimnis());
     }
 
@@ -131,6 +141,10 @@ class WebseitenSchluesselVerwaltungTest {
         assertThat(register.eintraege.get(id).client().aktiv()).isFalse();
         assertThat(protokolliert).extracting(e -> e.aktion())
                 .containsExactly(ProtokollAktion.SCHLUESSEL_ANLEGEN, ProtokollAktion.SCHLUESSEL_WIDERRUF);
+        assertThat(protokolliert).allSatisfy(e -> {
+            assertThat(e.benutzer()).contains(Benutzerangaben.SYSTEM_KOMMANDO);
+            assertThat(e.rolle()).isEmpty();
+        });
     }
 
     @Test

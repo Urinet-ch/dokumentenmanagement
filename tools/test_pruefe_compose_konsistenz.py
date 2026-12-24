@@ -39,8 +39,11 @@ def modell():
     werkzeuge["image"] = "archiv:werkzeuge-current"
     werkzeuge["networks"] = {"werkzeuge": {}}
     api["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "198.51.100.0/28"
+    api["environment"]["ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES"] = "172.31.254.2/32"
+    api["networks"]["web-archiv"] = {"ipv4_address": "172.31.254.11"}
+    kc["networks"]["web-archiv"] = {"ipv4_address": "172.31.254.12"}
     sftp["image"] = "archiv:sftp-current"
-    sftp["networks"] = {"web-archiv": {}}
+    sftp["networks"] = {"web-archiv": {"ipv4_address": "172.31.254.13"}}
     sftp["labels"] = {
         "traefik.enable": "true",
         "traefik.docker.network": "web-archiv",
@@ -229,6 +232,15 @@ class ComposePruefungTest(unittest.TestCase):
             ("DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
             ("DIENST_NETZ", lambda d: d["services"]["werkzeuge"].update(networks={"intern": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update({"web-archiv": {}})),
+            ("WEB_ARCHIV_ADRESSE", lambda d: d["services"]["kc"]["networks"].update({"web-archiv": {}})),
+            ("WEB_ARCHIV_ADRESSE", lambda d: d["services"]["api"]["networks"]["web-archiv"].update(
+                ipv4_address="172.31.254.2")),
+            ("WEB_ARCHIV_ADRESSE", lambda d: d["services"]["sftp"]["networks"]["web-archiv"].update(
+                ipv4_address="172.31.254.11")),
+            ("ZUGANGSWEG_PROXY", lambda d: d["services"]["api"]["environment"].update(
+                ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES="172.31.254.0/28")),
+            ("ZUGANGSWEG_PROXY", lambda d: d["services"]["api"]["environment"].pop(
+                "ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES")),
             ("NETZ_WEB", lambda d: d["networks"].update(web={"external": True, "name": "web"})),
             ("NETZ_TRAEFIK", lambda d: d["services"]["kc"]["labels"].update(
                 {"traefik.docker.network": "web"})),

@@ -4,9 +4,11 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.sicherheit.application.ApiTokenAlarm;
 import ch.urinet.archiv.sicherheit.application.ApiClientRegister;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
+import ch.urinet.archiv.sicherheit.adapter.out.persistence.JdbcApiTokenAlarm;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.verarbeitung.application.AbgleichAlarmQuelle;
@@ -17,6 +19,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import jakarta.enterprise.inject.Instance;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
@@ -52,23 +55,77 @@ class ApiTokenAlarmTest {
     @Inject AlarmSpeicher speicher;
     @Inject Ueberwachung ueberwachung;
     @Inject AgroalDataSource datenquelle;
+    @Inject Instance<AgroalDataSource> datenquellen;
 
     @Test
-    void nachCommitSofortZustellenUndWiederholungenEntprellen() throws Exception {
+    void nachCommitImTaktZustellenUndWiederholungenEntprellen() throws Exception {
         vorbereiten(URINET);
         vorbereiten(VHF);
         String id = UUID.randomUUID().toString();
         try {
             QuarkusTransaction.requiringNew().run(() -> alarm.vormerken(client(URINET, id),
                     Optional.of("benutzer-synthetisch"), ZEIT));
-            assertThat(gemeldet(URINET, id)).isPresent();
+            assertThat(gemeldet(URINET, id)).isEmpty();
             assertThat(anzahl(VHF, id)).isZero();
-            Befund befund = befund(URINET, id);
+            Befund befund = quelle.offene(URINET).stream()
+                    .filter(b -> b.quelle() == Befund.Quelle.APITOKEN && b.token().id().equals(id))
+                    .findFirst().orElseThrow();
             assertThat(befund.token().benutzer()).isEqualTo("benutzer-synthetisch");
+            ueberwachung.pruefen();
             Instant gemeldet = gemeldet(URINET, id).orElseThrow();
-            ueberwachung.sofortMelden(URINET, befund);
+            ueberwachung.pruefen();
             assertThat(gemeldet(URINET, id)).contains(gemeldet);
             assertThat(speicher.beanspruchen(URINET, befund)).isEmpty();
+        } finally {
+            entfernen(URINET, id);
+        }
+    }
+
+    @Test
+    void fehlendeTokenDetailsBlockierenWeitereAlarmeNicht() throws Exception {
+        vorbereiten(URINET);
+        String id = UUID.randomUUID().toString();
+        String fehlerhaft = "apitoken:" + UUID.randomUUID() + ":TOKEN_AUSGESTELLT_GEAENDERT";
+        try {
+            try (Connection c = datenquelle.getConnection();
+                 PreparedStatement p = c.prepareStatement("insert into " + URINET.schema()
+                         + ".alarm (schluessel, erstmals) values (?, ?)")) {
+                p.setString(1, fehlerhaft);
+                p.setObject(2, ZEIT.atOffset(java.time.ZoneOffset.UTC));
+                p.executeUpdate();
+            }
+
+            QuarkusTransaction.requiringNew().run(() -> alarm.vormerken(client(URINET, id),
+                    Optional.of("benutzer-synthetisch"), ZEIT));
+            try (LogMitschnitt log = LogMitschnitt.starten()) {
+                assertThat(quelle.offene(URINET)).anySatisfy(b -> {
+                    assertThat(b.quelle()).isEqualTo(Befund.Quelle.APITOKEN);
+                    assertThat(b.token().id()).isEqualTo(id);
+                }).noneMatch(b -> b.schluessel().equals(fehlerhaft));
+                assertThat(log.volltext()).contains("API-Token-Alarm ohne Detailzeile");
+            }
+        } finally {
+            entfernen(URINET, id);
+            try (Connection c = datenquelle.getConnection();
+                 PreparedStatement p = c.prepareStatement("delete from " + URINET.schema()
+                         + ".alarm where schluessel = ?")) {
+                p.setString(1, fehlerhaft);
+                p.executeUpdate();
+            }
+        }
+    }
+
+    @Test
+    void quelladresseBleibtFuerDieSpaetereZustellungErhalten() throws Exception {
+        vorbereiten(URINET);
+        String id = UUID.randomUUID().toString();
+        try {
+            ApiTokenAlarm vormerkung = new JdbcApiTokenAlarm(datenquellen, () -> Optional.of("192.0.2.1"));
+            QuarkusTransaction.requiringNew().run(() -> vormerkung.vormerken(client(URINET, id),
+                    Optional.of("benutzer-synthetisch"), ZEIT));
+            assertThat(quelle.offene(URINET)).filteredOn(b ->
+                    b.quelle() == Befund.Quelle.APITOKEN && b.token().id().equals(id))
+                    .singleElement().satisfies(b -> assertThat(b.token().ip()).contains("192.0.2.1"));
         } finally {
             entfernen(URINET, id);
         }
@@ -180,20 +237,6 @@ class ApiTokenAlarmTest {
             try (ResultSet r = p.executeQuery()) {
                 return r.next() ? Optional.ofNullable(r.getObject(1, java.time.OffsetDateTime.class))
                         .map(java.time.OffsetDateTime::toInstant) : Optional.empty();
-            }
-        }
-    }
-
-    private Befund befund(MandantCode mandant, String id) throws Exception {
-        try (Connection c = datenquelle.getConnection();
-             PreparedStatement p = c.prepareStatement("select split_part(a.schluessel, ':', 2), t.scope, "
-                     + "t.benutzer from " + mandant.schema() + ".alarm a join " + mandant.schema()
-                     + ".api_token_alarm t on t.schluessel = a.schluessel where t.token_id = ?")) {
-            p.setString(1, id);
-            try (ResultSet r = p.executeQuery()) {
-                assertThat(r.next()).isTrue();
-                return new Befund(Befund.Quelle.APITOKEN, r.getString(1), "TOKEN_AUSGESTELLT_GEAENDERT",
-                        ZEIT, new Befund.TokenDetails(id, r.getString(2), Optional.empty(), r.getString(3)));
             }
         }
     }

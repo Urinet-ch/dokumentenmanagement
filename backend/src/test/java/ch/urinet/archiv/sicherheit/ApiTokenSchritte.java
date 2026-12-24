@@ -12,6 +12,7 @@ import ch.urinet.archiv.sicherheit.application.ApiTokenPruefGrenzenTeststeuerung
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
+import ch.urinet.archiv.verarbeitung.application.Ueberwachung;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
@@ -71,6 +72,9 @@ public class ApiTokenSchritte {
 
     @Inject
     ApiTokenVerwaltung verwaltung;
+
+    @Inject
+    Ueberwachung ueberwachung;
 
     @Inject
     Clock uhr;
@@ -303,9 +307,19 @@ public class ApiTokenSchritte {
         assertThat(exitCode).as(kommandoFehler).isEqualTo(erwartet);
     }
 
+    @Dann("der Alarm für Token «{word}» ist für den Überwachungstakt vorgemerkt")
+    public void alarmVorgemerkt(String name) throws SQLException {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        String schema = schema(tokenMandant.get(name));
+        assertThat(abfragen("select a.gemeldet from " + schema + ".alarm a join " + schema
+                        + ".api_token_alarm t on t.schluessel = a.schluessel where t.token_id = ?", token.id()))
+                .singleElement().satisfies(a -> assertThat(a.get("gemeldet")).isNull());
+    }
+
     @Dann("für das Token «{word}» wurde {int} Alarm an «{word}» zugestellt")
     @Dann("für das Token «{word}» wurden {int} Alarme an «{word}» zugestellt")
     public void tokenAlarme(String name, int anzahl, String benutzer) throws SQLException {
+        ueberwachung.pruefen();
         ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
         String mandant = tokenMandant.get(name);
         String benutzerId = benutzer.equals("system-kommando") ? "system:kommando" : Testanmeldung.sub(benutzer);
@@ -375,6 +389,16 @@ public class ApiTokenSchritte {
                     assertThat(e.get("details")).contains("halter", "gueltigBis", token.id())
                             .doesNotContain(token.text(), token.geheimnis());
                 });
+    }
+
+    @Dann("Alarm und Protokoll «{word}» von Token «{word}» enthalten dieselbe Quelladresse")
+    public void alarmUndProtokollHabenQuelladresse(String aktion, String name) throws SQLException {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        String schema = schema(tokenMandant.get(name));
+        assertThat(abfragen("select p.ip from " + schema + ".zugriff_protokoll p join " + schema
+                        + ".api_token_alarm t on t.token_id = p.details ->> 'tokenId' "
+                        + "and p.ip = t.ip::inet where p.aktion = ? and t.token_id = ?",
+                aktion, token.id())).isNotEmpty();
     }
 
     @Wenn("«{word}» den Ablauf des Tokens «{word}» auf «{word}» setzt")

@@ -561,6 +561,7 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   eigene Aktionen `QUELLE_*` bräuchten eine Änderung von `zugriff_protokoll_aktion_ck`, die parallel auch andere
   Aufgaben ändern, und folgen bei Bedarf. Neue Fehlercodes `QUELLE_LAEUFT` und `QUELLE_EXISTIERT` (409); keine neuen
   Konfigurationsschlüssel. Die Lauf-Art `GMAIL_LABEL` startet noch keinen Worker (Aufgabe 29.4, Gmail-Import).
+  HTTP-Anfragen übernehmen die Quelladresse wie der bestehende Interceptor.
 
 #### Umsetzung (Aufgabe 29.1, 28.11.2026)
 - Drive-Import startet vor dem Import einen Quelllauf und übergibt dessen ID mit jedem Upload. Der Trockenlauf

@@ -166,7 +166,7 @@ public class QuellenResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @ErfordertAktion(Aktion.A28)
     @RolesAllowed("inhaber")
-    @Protokolliert(aktion = ProtokollAktion.KONFIGURATION_AENDERN)
+    @Protokolliert(aktion = ProtokollAktion.KONFIGURATION_AENDERN, manuell = true)
     @Operation(summary = "Quelle anlegen", description = "Neue Quelle im Register, Status OFFEN (A28)")
     @APIResponse(responseCode = "201", description = "Angelegt",
             headers = @Header(name = "ETag", description = "Version für If-Match"),
@@ -189,7 +189,7 @@ public class QuellenResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @ErfordertAktion(Aktion.A28)
     @RolesAllowed("inhaber")
-    @Protokolliert(aktion = ProtokollAktion.KONFIGURATION_AENDERN)
+    @Protokolliert(aktion = ProtokollAktion.KONFIGURATION_AENDERN, manuell = true)
     @Operation(summary = "Quelle ändern", description = "Status, Bemerkung, Konfiguration; optimistisches Locking "
             + "über If-Match (A28)")
     @APIResponse(responseCode = "200", headers = @Header(name = "ETag", description = "Neue Version"),
@@ -217,7 +217,7 @@ public class QuellenResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @ErfordertAktion(Aktion.A28)
     @RolesAllowed("inhaber")
-    @Protokolliert(aktion = ProtokollAktion.KONFIGURATION_AENDERN)
+    @Protokolliert(aktion = ProtokollAktion.KONFIGURATION_AENDERN, manuell = true)
     @Operation(summary = "Geheimnis einer Quelle setzen", description = "Nur verschlüsselt gespeichert, nie "
             + "zurückgegeben (A28)")
     @APIResponse(responseCode = "204", description = "Gesetzt")

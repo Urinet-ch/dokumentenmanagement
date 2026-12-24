@@ -87,6 +87,12 @@ public class KlassifikationenSchritte {
                 .when().patch("/api/v1/klassifikationen/" + code);
     }
 
+    @Wenn("«{word}» ändert die Beschreibung der Klassifikation «{word}» in «{word}»")
+    public void klassifikationBeschreibungAendern(String benutzer, String code, String beschreibung) {
+        antwort = mitVersion(benutzer).contentType(ContentType.JSON).body(Map.of("beschreibung", beschreibung))
+                .when().patch("/api/v1/klassifikationen/" + code);
+    }
+
     @Wenn("«{word}» benennt den Wert «{word}» der Klassifikation «{word}» in «{word}» um")
     public void wertUmbenennen(String benutzer, String wert, String code, String name) {
         antwort = mitVersion(benutzer).contentType(ContentType.JSON).body(Map.of("name", name))
@@ -342,17 +348,21 @@ public class KlassifikationenSchritte {
         assertThat(antwort.jsonPath().<String>getList("code")).doesNotContain(code);
     }
 
-    @Dann("steht im letzten Konfigurationseintrag von «{word}» die Änderung «{word}» von «{word}» auf «{word}»")
-    public void konfigurationseintrag(String mandant, String pfad, String alt, String neu) throws SQLException {
+    @Dann("steht im letzten Konfigurationseintrag von «{word}» die Änderung «{word}» als «geändert» ohne Werte")
+    public void konfigurationseintragWertefrei(String mandant, String pfad) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement("select details::text from "
                      + new MandantCode(mandant).schema() + ".zugriff_protokoll "
                      + "where aktion = 'KONFIGURATION_AENDERN' order by id desc limit 1")) {
             try (var ergebnis = abfrage.executeQuery()) {
                 assertThat(ergebnis.next()).as("Konfigurationseintrag").isTrue();
-                var aenderungen = io.restassured.path.json.JsonPath.from(ergebnis.getString(1))
-                        .<Map<String, String>>getList("aenderungen");
-                assertThat(aenderungen).contains(Map.of("pfad", pfad, "alt", alt, "neu", neu));
+                List<Map<String, Object>> aenderungen = io.restassured.path.json.JsonPath.from(ergebnis.getString(1))
+                        .<Map<String, Object>>getList("aenderungen");
+                assertThat(aenderungen).filteredOn(aenderung -> pfad.equals(aenderung.get("pfad")))
+                        .singleElement().satisfies(aenderung -> {
+                            assertThat(aenderung).containsOnlyKeys("pfad", "aenderung");
+                            assertThat(aenderung).containsEntry("aenderung", "geändert");
+                        });
             }
         }
     }

@@ -41,7 +41,7 @@ Die benötigte `sudo`-Berechtigung muss vorher bestehen; `-n` bricht sonst ab, s
 
 ```sh
 #!/bin/sh
-exec sudo -n docker compose --project-directory "$COMPOSE_DIR" -f "$COMPOSE_FILE" \
+exec sudo -n docker compose --project-directory "$COMPOSE_DIR" -f "$COMPOSE_FILE" -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false api \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar "$@"' sh "$@"
 ```

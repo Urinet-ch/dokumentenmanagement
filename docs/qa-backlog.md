@@ -15,6 +15,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 15, 51.4 | Bericht B16 | SR-B16-09 (`Hinweis`): Ablage des Tokens auf dem Mac. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-10 (`Hinweis`): Vollständigkeit der Proxy-Policy. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-06 (`tief`): Benachrichtigung bei Ausstellung eines Lese-Tokens. | Umgesetzt; Nachprüfung offen. |
+| Spec 15, 51.4 | Bericht B16 | SR-B16-04 (`tief`): Zuordnung von Tailnet-Abrufen. | Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
@@ -34,7 +35,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.13 | Bericht B14 | SR-B14-06 (`Hinweis`, ASVS V14): Löschweg und Auskunft für Personendaten im Protokoll. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-07 (`Hinweis`, ASVS V16): Aufbewahrung der Container-Logs. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Umgesetzt, Nachprüfung offen. |
-| Spec 13, 43.13 | Bericht B14 | SR-B14-09 (`Hinweis`, ASVS V16): Konfigurationsänderungen im Protokoll. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-09 (`Hinweis`, ASVS V16): Konfigurationsänderungen im Protokoll. | Umgesetzt, Nachprüfung offen (PR #1703). |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-03 (`tief`): Erfassung: Ausgabegrenzen. | Teilweise nachgeprüft, bestanden mit Rest; nach dem Start, kein Gate für das Go. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z1 (`Hinweis`, ASVS V8): Chat-Kontext. | Nachgeprüft: #1243. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z2 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
@@ -103,6 +104,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-05 (`Hinweis`, B9, ASVS V3): Ausnahme der Skript-Richtlinie nur für den Scanner-Worker. | Angenommen: Fabian, 08.12.2026; nötig für die Bilderkennung im Browser, Bedingung: bleibt auf den Worker beschränkt; Prüftermin 08.12.2027. |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-06 (`Hinweis`, B9, ASVS V3): Richtlinie für eingebettete Inhalte weiter als nötig. | Offen (Security Review 2026-12). |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-07 (`Hinweis`, B9, ASVS V14): Vorgehen bei verlorenem Gerät ohne Angaben zu Daten auf dem Gerät. | Offen (Security Review 2026-12). |
+| Spec 15, 51.4 | B16 | SR-B16-03 (`tief`): Herkunftsprüfung des Zugangsweg-Merkmals. | Repo-Teil umgesetzt; Infrastruktur und Nachprüfung offen. |
 | CI-Lauf 47779298586 | `backend/src/test/java/ch/urinet/archiv/suche/SucheLeistungTest.java` | Drei p95-Messungen lagen im ersten Versuch knapp über 1'000 ms (1'045–1'074 ms); der zweite Versuch desselben Heads war grün. | Erledigt: Zeitmessung beginnt im Worker direkt vor dem Anwendungsfall statt vor Übergabe und Scheduling; Grenzwert und Messumfang unverändert. 20 lokale Läufe grün. |
 | CI-Läufe 47711199138, 47675875962 (2) | `backend/src/test/java/ch/urinet/archiv/gemeinsam/adapter/in/kennzahlen/LastHistogrammeHttpTest.java` | Im Job Backend-Gruppe (gruppe-2) fehlte das erwartete `http_server_requests_seconds_bucket`-Histogramm nach fünf Sekunden Polling; beide zweiten Versuche desselben Heads waren grün. | Erledigt: Test in Gruppe 3 ausserhalb des vorangehenden Cucumber-Laufs isoliert; eine Suchanfrage und ein Scrape, ohne Polling oder Wiederholungen. 20 lokale Läufe grün. |
 | CI-Lauf 47664191167 | `features/chat/chat-auswertung.feature`, Szenario «Export mit genau 5000 Bewertungen bleibt innerhalb der Grenze» | Im Job Backend-Gruppe (gruppe-1) lief der Export-Aufruf im ersten Versuch in einen `Read timed out`; der zweite Versuch desselben Heads war grün. | Erledigt 08.12.2026: Das 5'000er-Fixture enthielt keine Benutzerfrage. Die korrelierte Exportabfrage suchte deshalb für jede Antwort rückwärts durch die vorherigen Nachrichten derselben Unterhaltung. Eine synthetische Frage vor den Antworten erhält die 5'000 Bewertungen und bildet den realen Datenfluss ab, ohne einen künstlichen quadratischen Suchpfad. |

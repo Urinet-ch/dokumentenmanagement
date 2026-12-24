@@ -18,6 +18,21 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4 und 50.5)
       | P_EINGANG | PERSONAL        | nein       | inhaber-urinet |        | EINGANGSKORB | original    |
 
   @req-6.1
+  @req-6.2
+  Szenario: Tailnet-Login bei Abrufen zuordnen
+    Wenn das Lese-Token «mac» mit Tailnet-Login «probe@example.invalid» «P_NORMAL» abruft
+    Dann stehen die Tailnet-Abrufe des Lese-Tokens «mac» in «urinet» mit Login «probe@example.invalid» im Protokoll
+    Wenn das Lese-Token «mac» ohne Tailnet-Login «P_NORMAL» abruft
+    Dann stehen die Tailnet-Abrufe des Lese-Tokens «mac» in «urinet» auch ohne Login im Protokoll
+
+  @req-8.1 @req-6.1
+  Szenario: Zuordnung nur mit eindeutigem Zugangsweg und Login
+    Wenn das Lese-Token «mac» mit mehrdeutigem Tailnet-Login «P_NORMAL» abruft
+    Dann stehen die Tailnet-Abrufe des Lese-Tokens «mac» in «urinet» auch ohne Login im Protokoll
+    Wenn das Lese-Token «mac» mit Login ohne Zugangsweg die Dokumentarten liest
+    Dann steht die Ablehnung des Lese-Tokens «mac» in «urinet» ohne Tailnet-Login im Protokoll
+
+  @req-6.1
   Szenario: Anzeigen und Herunterladen stehen mit Token-Kennung, Dokument und IP im Protokoll
     Wenn das Lese-Token «mac» die Metadaten von «P_INTERN» von der Adresse «192.0.2.41» liest
     Dann antwortet das Archiv dem Lese-Token mit Status 200

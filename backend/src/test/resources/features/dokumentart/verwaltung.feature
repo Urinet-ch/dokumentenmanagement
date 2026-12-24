@@ -86,31 +86,38 @@ Funktionalität: Dokumentarten verwalten
       | name               | Ausgangsrechnung |
       | gesetzlichePflicht | true             |
 
-  @req-9.1
+  @req-9.1 @req-1.3
   Szenario: Der Inhaber ändert, deaktiviert und löscht eine Art
     Angenommen «inhaber-urinet» eine Dokumentart anlegt:
       """
-      {"code": "PROBE_DA_PLAN", "name": "Plan", "vertraulichkeit": "NORMAL", "aufbewahrungJahre": 10,
+      {"code": "PROBE_DA_PLAN", "name": "PlanAlt", "beschreibung": "PlanbeschreibungAlt",
+       "vertraulichkeit": "NORMAL", "aufbewahrungJahre": 10,
        "aufbewahrungAb": "GESCHAEFTSJAHR", "gesetzlichePflicht": false}
       """
     Wenn «inhaber-urinet» die Dokumentart «PROBE_DA_PLAN» ändert:
       """
-      {"name": "Bauplan", "gruppen": ["frei"], "pflichtfelder": ["projekt", "zusatz.massstab"],
+      {"name": "PlanNeu", "beschreibung": "PlanbeschreibungNeu", "aufbewahrungJahre": 11,
+       "gesetzlichePflicht": true, "gruppen": ["frei"], "pflichtfelder": ["projekt", "zusatz.massstab"],
        "zusatzSchema": {"type": "object", "properties": {"massstab": {"type": "string", "pattern": "^1:[0-9]+$"}}},
        "vertraulichkeit": "INTERN", "aktiv": false}
       """
     Dann antwortet die Dokumentart-Verwaltung mit Status 200
+    Und enthält der letzte Eintrag «KONFIGURATION_AENDERN» im Protokoll von «urinet» die Änderung «arten.PROBE_DA_PLAN.name» mit alt «PlanAlt» und neu «PlanNeu»
+    Und enthält der letzte Eintrag «KONFIGURATION_AENDERN» im Protokoll von «urinet» die Änderung «arten.PROBE_DA_PLAN.beschreibung» mit alt «PlanbeschreibungAlt» und neu «PlanbeschreibungNeu»
+    Und enthält der letzte Eintrag «KONFIGURATION_AENDERN» im Protokoll von «urinet» die Änderung «arten.PROBE_DA_PLAN.aufbewahrung.jahre» mit alt «10» und neu «11»
+    Und enthält der letzte Eintrag «KONFIGURATION_AENDERN» im Protokoll von «urinet» die Änderung «arten.PROBE_DA_PLAN.gesetzlichePflicht» mit alt «false» und neu «true»
     Und hat die Dokumentart in der Antwort diese Werte:
       | code              | PROBE_DA_PLAN             |
-      | name              | Bauplan                   |
+      | name              | PlanNeu                   |
       | pflichtfelder     | [projekt, zusatz.massstab] |
       | vertraulichkeit   | INTERN                    |
-      | aufbewahrungJahre | 10                        |
+      | aufbewahrungJahre | 11                        |
+      | gesetzlichePflicht | true                      |
       | aufbewahrungAb    | GESCHAEFTSJAHR            |
       | aktiv             | false                     |
     Wenn «treuhaender-urinet» die Dokumentarten auflistet
     Dann enthält die Liste der Dokumentarten «PROBE_DA_PLAN» mit diesen Werten:
-      | name  | Bauplan |
+      | name  | PlanNeu |
       | aktiv | false   |
     Wenn «inhaber-urinet» die Dokumentart «PROBE_DA_PLAN» löscht
     Dann antwortet die Dokumentart-Verwaltung mit Status 204

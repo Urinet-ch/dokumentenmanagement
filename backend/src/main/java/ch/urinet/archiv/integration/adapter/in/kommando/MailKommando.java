@@ -1,7 +1,6 @@
 package ch.urinet.archiv.integration.adapter.in.kommando;
 
 import ch.urinet.archiv.integration.application.mail.MailEinrichten;
-import ch.urinet.archiv.integration.application.mail.SammelpostfachEinrichten;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -23,17 +22,11 @@ public class MailKommando {
             + "<mandant> | archiv mail sammelpostfach einrichten <host> <port> <benutzer> (Passwort als erste Zeile "
             + "der Standardeingabe) | archiv mail sammelpostfach abschalten";
 
-    private final MailEinrichten einrichten;
-    private final SammelpostfachEinrichten sammelpostfach;
+    private final MailKommandoTransaktion transaktion;
 
     @Inject
-    public MailKommando(MailEinrichten einrichten, SammelpostfachEinrichten sammelpostfach) {
-        this.einrichten = einrichten;
-        this.sammelpostfach = sammelpostfach;
-    }
-
-    public MailKommando(MailEinrichten einrichten) {
-        this(einrichten, null);
+    public MailKommando(MailKommandoTransaktion transaktion) {
+        this.transaktion = transaktion;
     }
 
     public record Aufruf(String aktion, String mandant, String host, int port, String benutzer,
@@ -87,14 +80,14 @@ public class MailKommando {
         try {
             if (a.sammelpostfach()) {
                 if (a.aktion().equals("abschalten")) {
-                    boolean gab = sammelpostfach.abschalten();
+                    boolean gab = transaktion.sammelpostfachAbschalten();
                     fehler.println(gab ? "Sammelpostfach abgeschaltet."
                             : "Es ist kein Sammelpostfach eingerichtet.");
                     return 0;
                 }
                 char[] zeichen = passwort.get();
                 try {
-                    sammelpostfach.einrichten(a.host(), a.port(), a.benutzer(), new String(zeichen));
+                    transaktion.sammelpostfachEinrichten(a.host(), a.port(), a.benutzer(), new String(zeichen));
                 } finally {
                     Arrays.fill(zeichen, '\0');
                 }
@@ -102,14 +95,14 @@ public class MailKommando {
                 return 0;
             }
             if (a.aktion().equals("abschalten")) {
-                boolean gab = einrichten.abschalten(a.mandant());
+                boolean gab = transaktion.abschalten(a.mandant());
                 fehler.println(gab ? "Mail-Eingang für Mandant " + a.mandant() + " abgeschaltet."
                         : "Für Mandant " + a.mandant() + " ist kein Postfach eingerichtet.");
                 return 0;
             }
             char[] zeichen = passwort.get();
             try {
-                einrichten.einrichten(a.mandant(), a.host(), a.port(), a.benutzer(), new String(zeichen),
+                transaktion.einrichten(a.mandant(), a.host(), a.port(), a.benutzer(), new String(zeichen),
                         a.absender());
             } finally {
                 Arrays.fill(zeichen, '\0');
