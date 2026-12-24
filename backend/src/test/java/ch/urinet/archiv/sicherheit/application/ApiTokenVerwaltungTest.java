@@ -10,6 +10,7 @@ import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -34,7 +35,10 @@ class ApiTokenVerwaltungTest {
 
     private final List<Optional<Instant>> gesetzt = new ArrayList<>();
     private boolean abgelaufen;
-    private ApiClient leseClient;
+    private record Alarm(ApiClient client, Optional<String> benutzer, Instant zeit) { }
+    private final List<Alarm> alarme = new ArrayList<>();
+    private ApiClient leseClient = new ApiClient(ID, MANDANT.wert(), "Probe", ApiTokenScope.GENERATOR, true,
+            Instant.parse("2026-01-01T00:00:00Z"), Optional.empty());
 
     private ApiTokenVerwaltung verwaltung(String jetzt) {
         return new ApiTokenVerwaltung(new Register(), new GeheimnisHasher() {
@@ -50,7 +54,35 @@ class ApiTokenVerwaltungTest {
         }, code -> Optional.of("m_" + code.wert()), new HashSperre(1, Duration.ZERO),
                 SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null),
                 Clock.fixed(Instant.parse(jetzt), ZoneOffset.UTC),
-                SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })));
+                SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })),
+                (client, benutzer, zeit) -> alarme.add(new Alarm(client, benutzer, zeit)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"lesen", "generator", "import"})
+    void ausstellungUndAblaufaenderungMeldenJedenScopeOhneGeheimnis(String scope) {
+        ApiTokenVerwaltung verwaltung = verwaltung("2026-06-10T12:00:00Z");
+        var erstellt = verwaltung.erstellen("urinet", "Probe", scope, Optional.of(LocalDate.parse("2026-06-11")),
+                Optional.of("benutzer-synthetisch"), scope.equals("lesen") ? Optional.of("halter-synthetisch")
+                        : Optional.empty());
+        assertThat(alarme).singleElement().satisfies(a -> {
+            assertThat(a.client()).isEqualTo(erstellt.client());
+            assertThat(a.benutzer()).contains("benutzer-synthetisch");
+            assertThat(a.zeit()).isEqualTo(Instant.parse("2026-06-10T12:00:00Z"));
+            assertThat(a.toString()).doesNotContain(erstellt.token().geheimnis());
+        });
+        verwaltung.gueltigBisSetzen(MANDANT, erstellt.client().id(), LocalDate.parse("2026-06-12"),
+                Optional.of("benutzer-synthetisch"));
+        assertThat(alarme).hasSize(2);
+        assertThat(alarme.getLast().client().gueltigBis()).contains(Instant.parse("2026-06-12T22:00:00Z"));
+        verwaltung.gueltigBisSetzen(MANDANT, erstellt.client().id(), LocalDate.parse("2026-06-12"),
+                Optional.of("benutzer-synthetisch"));
+        assertThat(alarme).hasSize(2);
+        if (!scope.equals("lesen")) {
+            verwaltung.gueltigBisEntfernen(MANDANT, erstellt.client().id(), Optional.of("benutzer-synthetisch"));
+            assertThat(alarme).hasSize(3);
+            assertThat(alarme.getLast().client().gueltigBis()).isEmpty();
+        }
     }
 
     private Instant ablaufFuer(String jetzt, String tag) {
@@ -164,7 +196,13 @@ class ApiTokenVerwaltungTest {
         }
 
         @Override
+        public Optional<Zugang> fuerAenderung(String id) {
+            return finden(id);
+        }
+
+        @Override
         public void anlegen(ApiClient client, String hash) {
+            leseClient = client;
         }
 
         @Override

@@ -547,6 +547,10 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   unbestätigte nach Spec 01, 2.21), und nur von Stapeln, die er mit A25 sehen darf. Sonst verriete die Antwort einem
   `mitarbeiter`, dass ein vertrauliches Dokument oder Stapel-Original existiert. Das Import-Token fragt ohne
   Sichtfilter; es sieht alle Stapel-Originale.
+- SR-B4-06: Erfolgreiche Abfragen mit Scope `import` erzeugen vor der Antwort einen Eintrag
+  `PRUEFSUMMEN_ABFRAGEN` mit Token-ID, Anzahl angefragter Listeneinträge und Anzahl unterschiedlicher Treffer.
+  Prüfsummenwerte und Dokument- oder Stapel-IDs stehen nicht im Eintrag. Ein Fehler beim Protokollieren verhindert
+  die Antwort; Benutzerabfragen bleiben unverändert.
 - Nebenläufigkeit: Der Upload sperrt den Lauf (`for update`) bis zu seinem Commit; der Abschluss wartet darauf und
   zählt den Upload mit, ein späterer Upload erhält 409 `STATUS_KONFLIKT`. `verbuchen` zählt zudem nur, solange der
   Lauf `LAEUFT` (Nachtrag aus dem Review, Test `QuellLaufWettlaufTest`).

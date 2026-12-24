@@ -97,7 +97,8 @@ class ApiTokenResourceTest {
         List<String> geaendert = new java.util.ArrayList<>();
         ApiTokenVerwaltung verwaltung = new ApiTokenVerwaltung(null, null, null, null, null,
                 SchluesselEreignisProtokollTesthelfer.mitProtokoll(
-                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { }))) {
+                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { })),
+                (alarmClient, benutzer, zeit) -> { }) {
             @Override
             public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum, Optional<String> von) {
                 geaendert.add("setzen");
@@ -141,7 +142,8 @@ class ApiTokenResourceTest {
         List<String> ausgestellt = new java.util.ArrayList<>();
         ApiTokenVerwaltung verwaltung = new ApiTokenVerwaltung(null, null, null, null, null,
                 SchluesselEreignisProtokollTesthelfer.mitProtokoll(
-                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { }))) {
+                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { })),
+                (alarmClient, benutzer, zeit) -> { }) {
             @Override
             public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
                                       Optional<String> erfasstVon, Optional<String> halter) {
@@ -207,7 +209,8 @@ class ApiTokenResourceTest {
                 Optional.empty(), false, Optional.empty());
         ApiTokenVerwaltung verwaltung = new ApiTokenVerwaltung(null, null, null, null, null,
                 SchluesselEreignisProtokollTesthelfer.mitProtokoll(
-                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { }))) {
+                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { })),
+                (alarmClient, benutzer, zeit) -> { }) {
             @Override
             public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
                                       Optional<String> erfasstVon, Optional<String> halter) {
@@ -249,7 +252,8 @@ class ApiTokenResourceTest {
                 false, Optional.of(halterId));
         ApiTokenVerwaltung verwaltung = new ApiTokenVerwaltung(null, null, null, null, null,
                 SchluesselEreignisProtokollTesthelfer.mitProtokoll(
-                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { }))) {
+                        new ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll(eintrag -> { })),
+                (alarmClient, benutzer, zeit) -> { }) {
             @Override
             public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
                                       Optional<String> erfasstVon, Optional<String> halter) {

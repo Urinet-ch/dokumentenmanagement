@@ -26,7 +26,8 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
                                FristKonflikt fristKonflikt, Kontakte kontakte, Konfiguration konfiguration,
                                String kanal, String tokenId, WissensEntscheid wissensEntscheid,
                                Integer wissensImportSeiten, Verwaltung verwaltung, UUID steuerMarkierungId,
-                               UUID stapelId, TokenAusstellung tokenAusstellung, Suche suche) {
+                               UUID stapelId, TokenAusstellung tokenAusstellung, Suche suche,
+                               PruefsummenAbfrage pruefsummenAbfrage) {
 
     public static final ProtokollDetails KEINE = new ProtokollDetails(null, null, null);
     private static final Pattern TOKEN_ID = Pattern.compile("^[a-z0-9]{12}$");
@@ -41,7 +42,7 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         if (verwaltung != null && (grund != null || sha256 != null || fehlercode != null || regelAenderung != null
                 || fristKonflikt != null || kontakte != null || konfiguration != null || tokenId != null
                 || wissensEntscheid != null || wissensImportSeiten != null || steuerMarkierungId != null
-                || stapelId != null || tokenAusstellung != null || suche != null)) {
+                || stapelId != null || tokenAusstellung != null || suche != null || pruefsummenAbfrage != null)) {
             throw new IllegalArgumentException("Verwaltungsdetails dürfen nicht mit anderen Details vermischt werden");
         }
         if (wissensImportSeiten != null && (wissensImportSeiten < 0 || wissensImportSeiten > 200)) {
@@ -73,7 +74,8 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
                             Integer wissensImportSeiten, Verwaltung verwaltung, UUID steuerMarkierungId, UUID stapelId,
                             TokenAusstellung tokenAusstellung) {
         this(grund, sha256, fehlercode, regelAenderung, fristKonflikt, kontakte, konfiguration, kanal, tokenId,
-                wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId, stapelId, tokenAusstellung, null);
+                wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId, stapelId, tokenAusstellung, null,
+                null);
     }
 
     public ProtokollDetails(String grund, String sha256, String fehlercode, RegelAenderung regelAenderung,
@@ -195,20 +197,34 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         return grund == null && sha256 == null && fehlercode == null && regelAenderung == null
                 && fristKonflikt == null && kontakte == null && konfiguration == null && kanal == null
                 && tokenId == null && wissensEntscheid == null && wissensImportSeiten == null && verwaltung == null
-                && steuerMarkierungId == null && stapelId == null && tokenAusstellung == null && suche == null;
+                && steuerMarkierungId == null && stapelId == null && tokenAusstellung == null && suche == null
+                && pruefsummenAbfrage == null;
     }
 
     /** Dieselben Details mit dem Kanal {@code kanal}. */
     public ProtokollDetails mitKanal(String kanal) {
         return new ProtokollDetails(grund, sha256, fehlercode, regelAenderung, fristKonflikt, kontakte, konfiguration,
                 kanal, tokenId, wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId, stapelId,
-                tokenAusstellung, suche);
+                tokenAusstellung, suche, pruefsummenAbfrage);
     }
 
     /** Details eines Eintrags {@code SUCHEN} (Spec 15, Req 6.2): nur Modus, Seite und Trefferzahl. */
     public static ProtokollDetails suche(Suche suche) {
         return new ProtokollDetails(null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, Objects.requireNonNull(suche));
+                null, null, Objects.requireNonNull(suche), null);
+    }
+
+    public static ProtokollDetails pruefsummenAbfrage(int angefragt, int treffer) {
+        return new ProtokollDetails(null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, new PruefsummenAbfrage(angefragt, treffer));
+    }
+
+    public record PruefsummenAbfrage(int angefragt, int treffer) {
+        public PruefsummenAbfrage {
+            if (angefragt < 0 || treffer < 0 || treffer > angefragt) {
+                throw new IllegalArgumentException("Ungültige Anzahl der Prüfsummen-Abfrage");
+            }
+        }
     }
 
     /**

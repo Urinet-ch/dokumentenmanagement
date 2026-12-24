@@ -242,7 +242,7 @@ Funktionalität: Dokument bestätigen und archivieren
     Und liegen die Dateien von «K» unter archiv/ ohne Sperre
     Und ist der Eingang von «K» leer
 
-  @req-2.13
+  @req-2.6 @req-2.13
   Szenario: mitarbeiter und treuhaender dürfen nicht bestätigen
     Angenommen im Mandanten «urinet» liegt das Dokument «Q» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
     Und das Dokument «Q» ist für alle Rollen sichtbar
@@ -254,6 +254,7 @@ Funktionalität: Dokument bestätigen und archivieren
       | betrag   | 12.00      |
       | waehrung | CHF        |
     Dann meldet das Archiv Status 403 mit Fehlercode «NICHT_ERLAUBT»
+    Und steht im Zugriffsprotokoll für «Q» 1 Mal «VERWEIGERT» mit Grund «A8» von «mitarbeiter-urinet»
     Wenn «treuhaender-urinet» das Dokument «Q» so bestätigt:
       | art      | QUITTUNG   |
       | titel    | Quittung   |
@@ -262,6 +263,7 @@ Funktionalität: Dokument bestätigen und archivieren
       | betrag   | 12.00      |
       | waehrung | CHF        |
     Dann meldet das Archiv Status 403 mit Fehlercode «NICHT_ERLAUBT»
+    Und steht im Zugriffsprotokoll für «Q» 1 Mal «VERWEIGERT» mit Grund «A8» von «treuhaender-urinet»
     Und ist das Dokument «Q» im Status «EINGANGSKORB»
     Und ist für das Dokument «Q» kein Auftrag «ARCHIVIEREN» eingereiht
 

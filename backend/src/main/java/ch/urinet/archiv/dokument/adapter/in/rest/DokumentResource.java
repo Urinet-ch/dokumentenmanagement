@@ -485,7 +485,7 @@ public class DokumentResource {
     @POST
     @Path("/{id}/bestaetigen")
     @Consumes(MediaType.APPLICATION_JSON)
-    @ErfordertAktion(Aktion.A7)
+    @ErfordertAktion(value = Aktion.A8, zusaetzlich = Aktion.A7)
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Protokolliert(aktion = ProtokollAktion.BESTAETIGEN)
     @Transactional

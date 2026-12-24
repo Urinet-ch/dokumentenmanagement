@@ -13,6 +13,8 @@ import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokollTesthe
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -32,6 +34,7 @@ class TokenKommandoTest {
 
     private final List<ApiClient> angelegt = new ArrayList<>();
     private final List<BenutzerVerzeichnis.Neu> verzeichnis = new ArrayList<>();
+    private final List<Optional<String>> alarmBenutzer = new ArrayList<>();
     private boolean speicherFehler;
     private final ByteArrayOutputStream aus = new ByteArrayOutputStream();
     private final ByteArrayOutputStream fehler = new ByteArrayOutputStream();
@@ -39,7 +42,19 @@ class TokenKommandoTest {
     private final TokenKommando kommando = new TokenKommando(new ApiTokenVerwaltung(new Register(), new Hasher(),
             code -> List.of("urinet", "privat").contains(code.wert()) ? Optional.of(code.schema()) : Optional.empty(),
             new HashSperre(1, Duration.ZERO), new BenutzerVerzeichnisPflege(new Verzeichnis()),
-            SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { }))));
+            SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })),
+            (client, benutzer, zeit) -> alarmBenutzer.add(benutzer)));
+
+    @ParameterizedTest
+    @ValueSource(strings = {"lesen", "generator", "import"})
+    void kommandoNenntBeiJedemScopeDenAusstellerImAlarm(String scope) {
+        int code = scope.equals("lesen")
+                ? ausfuehren("erstellen", "urinet", "Probe", scope, "--gueltig-bis",
+                LocalDate.now(ZoneId.of("Europe/Zurich")).plusDays(1).toString(), "--halter", "person-synthetisch")
+                : ausfuehren("erstellen", "urinet", "Probe", scope);
+        assertThat(code).isZero();
+        assertThat(alarmBenutzer).containsExactly(Optional.of("system:kommando"));
+    }
 
     @Test
     void erstelltUndGibtDasTokenNurAufStdoutAus() {
@@ -117,6 +132,11 @@ class TokenKommandoTest {
         @Override
         public Optional<Zugang> finden(String id) {
             return Optional.empty();
+        }
+
+        @Override
+        public Optional<Zugang> fuerAenderung(String id) {
+            throw new UnsupportedOperationException();
         }
 
         @Override
