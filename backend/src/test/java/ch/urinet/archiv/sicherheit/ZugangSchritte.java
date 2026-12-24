@@ -7,6 +7,7 @@ import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.arc.InjectableInstance;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
 import io.cucumber.java.de.Dann;
@@ -27,7 +28,7 @@ public class ZugangSchritte {
     private static final String ZUGANG = "/api/v1/verwaltung/zugang";
 
     @Inject
-    AgroalDataSource datenbank;
+    InjectableInstance<AgroalDataSource> datenbank;
 
     @Inject
     ZugangZustandCache zustand;
@@ -42,7 +43,7 @@ public class ZugangSchritte {
 
     @Before("@spec-16")
     public void vorbereiten() throws SQLException {
-        try (Connection verbindung = datenbank.getConnection();
+        try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement aktivieren = verbindung.prepareStatement(
                      "insert into public.mandant (code, name, schema_name, bucket, aktiv) "
                              + "values (?, ?, ?, ?, true) on conflict (code) do update set aktiv = true")) {
@@ -195,7 +196,7 @@ public class ZugangSchritte {
     }
 
     private void ruecksetzen() throws SQLException {
-        try (Connection verbindung = datenbank.getConnection();
+        try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement aendern = verbindung.prepareStatement(
                      "update public.zugang_einstellung set nur_tailnet = false, ausnahme_webseiten = true, "
                              + "version = version + 1, geaendert_von = null where id = 1")) {

@@ -5,6 +5,7 @@ import ch.urinet.archiv.sicherheit.application.ZugangSpeicherfehler;
 import ch.urinet.archiv.sicherheit.application.ZugangVersionKonflikt;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.arc.InjectableInstance;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -20,16 +21,16 @@ import java.util.Optional;
 @ApplicationScoped
 public class JdbcZugangEinstellung implements ZugangEinstellungPort {
 
-    private final AgroalDataSource datenbank;
+    private final InjectableInstance<AgroalDataSource> datenbank;
 
     @Inject
-    public JdbcZugangEinstellung(AgroalDataSource datenbank) {
+    public JdbcZugangEinstellung(InjectableInstance<AgroalDataSource> datenbank) {
         this.datenbank = datenbank;
     }
 
     @Override
     public ZugangEinstellung lesen() {
-        try (Connection verbindung = datenbank.getConnection();
+        try (Connection verbindung = aktiveDatenbank().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
                      "select version, nur_tailnet, ausnahme_webseiten, geaendert_von, geaendert_am "
                              + "from public.zugang_einstellung where id = 1");
@@ -47,7 +48,7 @@ public class JdbcZugangEinstellung implements ZugangEinstellungPort {
     @Transactional
     public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
                                      String benutzer) {
-        try (Connection verbindung = datenbank.getConnection();
+        try (Connection verbindung = aktiveDatenbank().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
                      "select version, nur_tailnet, ausnahme_webseiten, geaendert_von, geaendert_am "
                              + "from public.zugang_einstellung where id = 1 for update");
@@ -95,6 +96,13 @@ public class JdbcZugangEinstellung implements ZugangEinstellungPort {
         } catch (SQLException e) {
             throw new ZugangSpeicherfehler("Zugangseinstellung konnte nicht gespeichert werden", e);
         }
+    }
+
+    private AgroalDataSource aktiveDatenbank() {
+        if (datenbank.listActive().isEmpty()) {
+            throw new ZugangSpeicherfehler("Zugangseinstellung ist nicht verfügbar", null);
+        }
+        return datenbank.get();
     }
 
     private static ZugangEinstellung einstellung(ResultSet zeile) throws SQLException {
