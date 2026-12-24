@@ -61,6 +61,21 @@ class ZugangswegComposeTest {
         assertThat(mittlere).doesNotContain("archiv-api-tailnet");
     }
 
+    @Test
+    void oeffentlicheRouterEntfernenTailscaleKopfzeilen() throws IOException {
+        Map<?, ?> labels = apiLabels();
+        for (String header : List.of("Tailscale-User-Login", "Tailscale-User-Name",
+                "Tailscale-User-Profile-Pic", "Tailscale-App-Capabilities")) {
+            assertThat(labels.get(HEADER + "oeffentlich.headers.customrequestheaders." + header)).isEqualTo("");
+            assertThat(labels.containsKey(HEADER + "tailnet.headers.customrequestheaders." + header)).isFalse();
+            alleLabels().forEach((key, value) -> {
+                if (key.toLowerCase(Locale.ROOT).endsWith(".customrequestheaders." + header.toLowerCase(Locale.ROOT))) {
+                    assertThat(value).as(key).isEmpty();
+                }
+            });
+        }
+    }
+
     /** Genau ein Router setzt das Merkmal (Aufgabe 51.1): nur über den EntryPoint tailnet hinter tailscale serve,
      *  nur /api/, mit Quellsperre auf das Gateway von web-archiv; ohne TLS, weil tailscale serve TLS terminiert.
      *  Die Compose-Policy der VPS verlangt dieselbe Form. */

@@ -11,6 +11,7 @@ import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.LeseToken;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
+import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -29,7 +30,9 @@ import ch.urinet.archiv.suche.domain.Suchergebnis;
 import ch.urinet.archiv.suche.domain.Suchtreffer;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
@@ -69,8 +72,8 @@ import java.util.function.Function;
  * Lese-Token (Spec 15, Req 3.1, 4.2, 4.3): dieselbe Suche in beiden Modi mit der Sicht der Rolle {@code inhaber}; ein
  * Filter auf {@code status=VERWORFEN} ergibt ein leeres Ergebnis, weil verworfene Dokumente für das Token nicht
  * vorhanden sind (ohne Aufruf der Modelle und ohne Facetten). Anders als die Suche eines Benutzers steht jede Suche
- * eines Lese-Tokens im Zugriffsprotokoll ({@code SUCHEN}, Req 6.2, OD-7: nur Modus, Seite und Trefferzahl, nie
- * Suchbegriff oder Filterwerte), synchron vor der Antwort; ohne Eintrag keine Treffer ({@link SuchProtokoll}). Die
+ * eines Lese-Tokens im Zugriffsprotokoll ({@code SUCHEN}, Req 6.2, OD-7: Modus, Seite, Trefferzahl und optional
+ * Tailnet-Login, nie Suchbegriff oder Filterwerte), synchron vor der Antwort; ohne Eintrag keine Treffer ({@link SuchProtokoll}). Die
  * Grenzen je Lese-Token (Req 7.1) prüft der {@code LeseTokenGrenzenFilter} vor dieser Methode.
  */
 @Path("/dokumente")
@@ -91,15 +94,18 @@ public class SucheResource {
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
     private final SuchProtokoll suchProtokoll;
+    private final Instance<HttpServerRequest> anfrage;
 
     public SucheResource(DokumentSuche suche, HybridSuche hybrid, Suchfacetten facetten,
-                         MandantAufloesung aufloesung, SecurityIdentity identitaet, SuchProtokoll suchProtokoll) {
+                         MandantAufloesung aufloesung, SecurityIdentity identitaet, SuchProtokoll suchProtokoll,
+                         Instance<HttpServerRequest> anfrage) {
         this.suche = suche;
         this.hybrid = hybrid;
         this.facetten = facetten;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
         this.suchProtokoll = suchProtokoll;
+        this.anfrage = anfrage;
     }
 
     @Schema(name = "Fundstelle", description = "Bester Abschnitt des Dokuments aus dem Vektor-Teil der Hybridsuche "
@@ -226,7 +232,9 @@ public class SucheResource {
                 status, geschaeftsjahr, belegnummer, sortierung, seite, groesse, modus, uriInfo);
         if (leseToken()) {
             suchProtokoll.suchen(identitaet.getPrincipal().getName(), IpAdresse.aus(ip), new ProtokollDetails.Suche(
-                    ergebnis.modus() == null ? VOLLTEXT : HYBRID, ergebnis.seite(), ergebnis.treffer().size()));
+                    ergebnis.modus() == null ? VOLLTEXT : HYBRID, ergebnis.seite(), ergebnis.treffer().size()),
+                    anfrage.isResolvable() ? TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
+                            : java.util.Optional.empty());
         }
         return ergebnis;
     }

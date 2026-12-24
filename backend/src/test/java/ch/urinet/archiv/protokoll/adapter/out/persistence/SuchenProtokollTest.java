@@ -41,4 +41,24 @@ class SuchenProtokollTest {
         var suche = new ProtokollDetails.Suche("hybrid", 0, 3);
         assertThat(ProtokollDetails.suche(suche).mitKanal(ProtokollDetails.KANAL_CHAT).suche()).isEqualTo(suche);
     }
+
+    @Test
+    void tailnetLoginWirdZusammenMitSuchdetailsSerialisiert() throws Exception {
+        var details = ProtokollDetails.suche(new ProtokollDetails.Suche("volltext", 0, 1))
+                .mitTailnetLogin("probe@example.invalid");
+        var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(details));
+        assertThat(json.path("tailnetLogin").asText()).isEqualTo("probe@example.invalid");
+        assertThat(json.path("treffer").asInt()).isEqualTo(1);
+        assertThat(details.mitKanal(ProtokollDetails.KANAL_CHAT).tailnetLogin()).isEqualTo("probe@example.invalid");
+    }
+
+    @Test
+    void tailnetLoginErhaeltPruefsummenangaben() throws Exception {
+        var details = ProtokollDetails.pruefsummenAbfrage(2, 1).mitTailnetLogin("probe@example.invalid")
+                .mitKanal(ProtokollDetails.KANAL_CHAT);
+        var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(details));
+        assertThat(json.path("tailnetLogin").asText()).isEqualTo("probe@example.invalid");
+        assertThat(json.path("angefragt").asInt()).isEqualTo(2);
+        assertThat(json.path("treffer").asInt()).isEqualTo(1);
+    }
 }
