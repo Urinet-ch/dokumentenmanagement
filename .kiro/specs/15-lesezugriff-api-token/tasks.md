@@ -133,7 +133,7 @@ Server, Secrets oder VPS.
   - SR-B16-06, Benachrichtigung bei Ausstellung eines Lese-Tokens, Stufe `tief`: umgesetzt; Nachprüfung offen.
   - SR-B16-04 (`tief`), Zuordnung von Tailnet-Abrufen: Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen.
   - SR-B16-03 (`tief`): Repo-Teil umgesetzt; Infrastruktur und Nachprüfung offen.
-  - SR-B16-02 (`mittel`): teilweise umgesetzt (Downloads); Umfang Suche/Anzeigen offen für Entscheid.
+  - SR-B16-02 (`mittel`): umgesetzt (Downloads, Schwelle 100 verschiedene Dokumente je UTC-Tag; Suche/Anzeigen nicht gezählt, Entscheid Fabian 24.12.2026).
   - _Anforderungen: 11.1_
   - _Abhängig von: 49.2, 51.1–51.3_
 
