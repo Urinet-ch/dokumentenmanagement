@@ -125,6 +125,6 @@
     <include file="changesets/242-manifest-wiederherstellung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/243-protokoll-suchen.xml" relativeToChangelogFile="true"/>
     <include file="changesets/244-protokoll-pruefsummen.xml" relativeToChangelogFile="true"/>
-    <include file="changesets/245-protokoll-einsicht.xml" relativeToChangelogFile="true"/>
     <include file="changesets/245-api-token-alarm.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/246-protokoll-einsicht.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
