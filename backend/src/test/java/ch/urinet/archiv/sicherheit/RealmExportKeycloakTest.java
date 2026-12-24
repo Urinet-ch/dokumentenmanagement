@@ -219,11 +219,11 @@ class RealmExportKeycloakTest {
     @Tag("spec-01")
     @Tag("req-2.1")
     void pwaAnmeldungPrueftDieRuecksprungadresse() throws Exception {
-        URI erlaubt = URI.create(ExportKeycloak.PWA_TEST_URL);
+        URI erlaubt = URI.create(pwaRueckruf());
         URI andere = new URI(erlaubt.getScheme(), null, erlaubt.getHost() + ".invalid",
-                erlaubt.getPort(), "/rueckruf", null, null);
+                erlaubt.getPort(), erlaubt.getPath(), null, null);
 
-        assertThat(new PwaBrowser(erlaubt + "/rueckruf").scopeAnfordern("openid").statusCode()).isEqualTo(200);
+        assertThat(new PwaBrowser(erlaubt.toString()).scopeAnfordern("openid").statusCode()).isEqualTo(200);
         HttpResponse<String> antwort = new PwaBrowser(andere.toString()).scopeAnfordern("openid");
         assertThat(antwort.statusCode()).isEqualTo(400);
         // Fehlerseite statt Anmeldeformular; der Parametername ist unabhängig von der Sprache der Seite
@@ -235,13 +235,13 @@ class RealmExportKeycloakTest {
     @Tag("spec-01")
     @Tag("teilnachweis-2.1")
     void pwaAnmeldungPrueftUrsprungUndSchema() throws Exception {
-        URI erlaubt = URI.create(ExportKeycloak.PWA_TEST_URL);
+        URI erlaubt = URI.create(pwaRueckruf());
         URI andererUrsprung = new URI(erlaubt.getScheme(), null, erlaubt.getHost(),
-                erlaubt.getPort() + 1, "/rueckruf", null, null);
+                erlaubt.getPort() + 1, erlaubt.getPath(), null, null);
         String anderesSchema = erlaubt.getScheme().equals("http") ? "https" : "http";
         URI anderesProtokoll = new URI(anderesSchema, null, erlaubt.getHost(),
-                erlaubt.getPort(), "/rueckruf", null, null);
-        assertThat(new PwaBrowser(erlaubt + "/rueckruf").scopeAnfordern("openid").statusCode()).isEqualTo(200);
+                erlaubt.getPort(), erlaubt.getPath(), null, null);
+        assertThat(new PwaBrowser(erlaubt.toString()).scopeAnfordern("openid").statusCode()).isEqualTo(200);
         for (URI adresse : List.of(andererUrsprung, anderesProtokoll)) {
             HttpResponse<String> antwort = new PwaBrowser(adresse.toString()).scopeAnfordern("openid");
             assertThat(antwort.statusCode()).isEqualTo(400);
@@ -364,11 +364,11 @@ class RealmExportKeycloakTest {
     void pwaAdressenWerdenAusDerKonfigurationImportiert() {
         Response pwa = adminGet(REALM + "/clients/{id}", clientId("archiv-pwa"));
         assertThat(pwa.jsonPath().<String>getList("redirectUris"))
-                .containsExactly(ExportKeycloak.PWA_TEST_URL + "/*");
+                .containsExactly(ExportKeycloak.PWA_TEST_URL + "/anmeldung");
         assertThat(pwa.jsonPath().<String>getList("webOrigins"))
                 .containsExactly(ExportKeycloak.PWA_TEST_URL);
         assertThat(pwa.jsonPath().getString("attributes.'post.logout.redirect.uris'"))
-                .isEqualTo(ExportKeycloak.PWA_TEST_URL + "/*");
+                .isEqualTo(ExportKeycloak.PWA_TEST_URL + "/");
     }
 
     @Test
@@ -693,9 +693,7 @@ class RealmExportKeycloakTest {
 
     private void prueftFrischeAuthentifizierung() throws Exception {
         String client = clientId("archiv-pwa");
-        String erlaubteUmleitung = adminGet(REALM + "/clients/{id}", client)
-                .jsonPath().<String>getList("redirectUris").getFirst();
-        String rueckruf = erlaubteUmleitung.replace("*", "test-callback");
+        String rueckruf = pwaRueckruf();
         var browser = new PwaBrowser(rueckruf);
 
         PwaBrowser.Anmeldung zuerst = browser.anmelden(false, true);
@@ -866,7 +864,7 @@ class RealmExportKeycloakTest {
 
         private HttpResponse<String> abmelden(String idToken) throws Exception {
             String url = realmUrl() + "/protocol/openid-connect/logout?client_id=archiv-pwa&id_token_hint="
-                    + enc(idToken) + "&post_logout_redirect_uri=" + enc(rueckruf);
+                    + enc(idToken) + "&post_logout_redirect_uri=" + enc(ExportKeycloak.PWA_TEST_URL + "/");
             return senden(HttpRequest.newBuilder(URI.create(url)).GET());
         }
 
@@ -1027,8 +1025,7 @@ class RealmExportKeycloakTest {
             Response ohneCode = Testanmeldung.anmelden(realmUrl(), "probe-kontoverwaltung", benutzer, PASSWORT, null);
             assertThat(ohneCode.statusCode()).isNotEqualTo(200);
             assertThat(ohneCode.asString()).doesNotContain("access_token");
-            String rueckruf = adminGet(REALM + "/clients/{id}", clientId("archiv-pwa"))
-                    .jsonPath().<String>getList("redirectUris").getFirst().replace("*", "test-callback");
+            String rueckruf = pwaRueckruf();
             HttpResponse<String> nachPasswort = new PwaBrowser(rueckruf).nurPasswort(benutzer);
             assertThat(nachPasswort.statusCode()).isBetween(300, 399);
             assertThat(nachPasswort.headers().firstValue("location").orElseThrow())
@@ -1266,6 +1263,8 @@ class RealmExportKeycloakTest {
 
         HttpResponse<String> abmeldung = browser.abmelden(anmeldung.idToken());
         assertThat(abmeldung.statusCode()).isBetween(300, 399);
+        assertThat(abmeldung.headers().firstValue("location"))
+                .hasValue(ExportKeycloak.PWA_TEST_URL + "/");
         assertThat(given().formParam("grant_type", "refresh_token").formParam("client_id", "archiv-pwa")
                 .formParam("refresh_token", refreshToken)
                 .post(realmUrl() + "/protocol/openid-connect/token").statusCode()).isNotEqualTo(200);
@@ -1305,9 +1304,8 @@ class RealmExportKeycloakTest {
 
     private String pwaRueckruf() {
         adminTokenErneuern();
-        String uri = adminGet(REALM + "/clients/{id}", clientId("archiv-pwa"))
+        return adminGet(REALM + "/clients/{id}", clientId("archiv-pwa"))
                 .jsonPath().<String>getList("redirectUris").getFirst();
-        return uri.replace("*", "test-callback");
     }
 
     private static JsonNode jwtClaims(String token) throws Exception {
