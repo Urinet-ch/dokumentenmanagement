@@ -567,3 +567,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Status: umgesetzt; Nachprüfung offen.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.2_
+
+- [x] 46.167 SR-B2-05 Passwort-Richtlinie ohne Liste häufiger Passwörter (`tief`) [Infra] [Frontend]
+  - Nachgeprüft am 24.12.2026; bestanden.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.2_

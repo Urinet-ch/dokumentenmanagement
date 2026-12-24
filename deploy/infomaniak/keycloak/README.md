@@ -376,6 +376,7 @@ Die Zeilen sind sinngemäss wiedergegeben (Zeit, Typ, Benutzerkennung, Client); 
 
 Der Realm-Export ergänzt die bestehende Richtlinie um `passwordBlacklist(haeufige-passwoerter.txt)`.
 Das Keycloak-Image enthält die Liste im Datenverzeichnis. Auch die Dev Services verwenden dieselbe Datei.
+Die Prüfung gilt bei Passwortvergabe und Passwortänderung; bestehende Passwörter werden nicht nachträglich geprüft.
 Die Liste enthält 10'000 unterschiedliche Einträge mit mindestens zwölf Zeichen aus Kleinbuchstaben und Ziffern;
 sie ist keine vollständige Liste aller häufigen Passwörter. Herkunft, Auswahl und MIT-Lizenz stehen in
 [`passwortliste-lizenz.txt`](./passwortliste-lizenz.txt).
