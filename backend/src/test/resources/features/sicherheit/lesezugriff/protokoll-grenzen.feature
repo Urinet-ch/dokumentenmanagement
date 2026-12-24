@@ -152,6 +152,8 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4, 50.5 und
     Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_3» ohne Object-Storage-Adresse
     Wenn das Lese-Token «mac» die Datei von «LEE_4» mit «» holt
     Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_4» ohne Object-Storage-Adresse
+    Wenn das Lese-Token «mac» die Datei von «LEE_1» mit «» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_1» ohne Object-Storage-Adresse
     Und ist für das Lese-Token «mac» kein Abrufhinweis vorgemerkt
     Wenn das Lese-Token «mac» die Datei von «LEE_5» mit «» holt
     Dann erhält das Lese-Token den Datei-Stream «PDF/A LEE_5» ohne Object-Storage-Adresse
