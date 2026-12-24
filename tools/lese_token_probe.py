@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import email.utils
 import http.client
 import secrets
 import string
 import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -21,7 +23,7 @@ else:
     import archiv_lesen
 
 MAX_SPITZE = 1000
-UEBER_SPITZE = 3
+MAX_PARALLEL = 8
 
 
 def _basisadresse(konfiguration: dict) -> str:
@@ -36,7 +38,8 @@ def _ursprung(adresse: str) -> tuple[str, str, int]:
     return teile.scheme, teile.hostname, teile.port or (443 if teile.scheme == "https" else 80)
 
 
-def _status(adresse: str, pfad: str, token, methode: str = "GET", merkmal: bool = False) -> int | None:
+def _antwort(adresse: str, pfad: str, token, methode: str = "GET",
+             merkmal: bool = False) -> tuple[int | None, str | None]:
     kopf = {"Authorization": "Bearer " + token.wert(), "Accept": "application/json",
             "User-Agent": "lese-token-probe/1"}
     if merkmal:
@@ -44,14 +47,74 @@ def _status(adresse: str, pfad: str, token, methode: str = "GET", merkmal: bool 
     anfrage = urllib.request.Request(adresse + pfad, method=methode, headers=kopf)
     try:
         with archiv_lesen._oeffner().open(anfrage, timeout=archiv_lesen.ZEITLIMIT) as antwort:
-            return antwort.status
+            return antwort.status, None
     except urllib.error.HTTPError as fehler:
         try:
-            return fehler.code
+            return fehler.code, fehler.headers.get("Retry-After") if fehler.code == 429 else None
         finally:
             fehler.close()
     except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError):
-        return None
+        return None, None
+
+
+def _status(adresse: str, pfad: str, token, methode: str = "GET", merkmal: bool = False) -> int | None:
+    return _antwort(adresse, pfad, token, methode, merkmal)[0]
+
+
+def _retry_after(wert: str | None) -> str:
+    if wert is None:
+        return "nicht vorhanden"
+    wert = wert.strip()
+    if wert.isascii() and wert.isdecimal() and len(wert) <= 10:
+        return wert
+    try:
+        datum = email.utils.parsedate_to_datetime(wert)
+        if datum is not None and datum.utcoffset() is not None:
+            return email.utils.format_datetime(datum)
+    except (ValueError, TypeError, OverflowError):
+        pass
+    return "ungültig"
+
+
+def _grenzprobe(adresse: str, token, spitze: int) -> bool:
+    sperre = threading.Lock()
+    angenommen = 0
+    gefunden = False
+    retry_after = None
+    unerwartet = False
+
+    def anfrage():
+        nonlocal angenommen, gefunden, retry_after, unerwartet
+        status, retry = _antwort(adresse, "/api/v1/dokumentarten", token)
+        with sperre:
+            if status == 200 and not gefunden:
+                angenommen += 1
+            elif status == 429 and not gefunden:
+                gefunden = True
+                retry_after = retry
+            elif status not in (200, 429):
+                unerwartet = True
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_PARALLEL) as pool:
+        laufend = set()
+        gesendet = 0
+        while True:
+            with sperre:
+                while not gefunden and len(laufend) < MAX_PARALLEL and gesendet < 5 * spitze:
+                    laufend.add(pool.submit(anfrage))
+                    gesendet += 1
+            if not laufend:
+                break
+            fertig, laufend = concurrent.futures.wait(laufend, return_when=concurrent.futures.FIRST_COMPLETED)
+            for auftrag in fertig:
+                auftrag.result()
+
+    hinweis = ("unerwartete Antwort" if unerwartet else
+               "HTTP 429 erhalten" if gefunden else "kein HTTP 429")
+    details = f"; angenommen bis HTTP 429: {angenommen}; Retry-After: {_retry_after(retry_after)}" if gefunden else ""
+    ok = gefunden and not unerwartet
+    print(f"{'OK' if ok else 'FEHLER'}: Anfragegrenze ({hinweis}{details})")
+    return ok
 
 
 def _melden(name: str, status: int | None, erwartet: tuple[int, ...]) -> bool:
@@ -139,17 +202,7 @@ def main(argv: list[str] | None = None) -> int:
                 print("FEHLER: Grenzprobe wegen vorheriger Fehler nicht ausgeführt.")
                 ergebnisse.append(False)
             else:
-                with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-                    status = list(pool.map(
-                        lambda _: _status(tailnet, "/api/v1/dokumentarten", token),
-                        range(args.spitze + UEBER_SPITZE)))
-                unerwartet = any(s not in (200, 429) for s in status)
-                ok = 429 in status and not unerwartet
-                hinweis = ("unerwartete Antwort" if unerwartet else
-                           "HTTP 429 erhalten" if 429 in status else "kein HTTP 429")
-                print(f"{'OK' if ok else 'FEHLER'}: Anfragegrenze "
-                      f"({hinweis})")
-                ergebnisse.append(ok)
+                ergebnisse.append(_grenzprobe(tailnet, token, args.spitze))
         else:
             print("NICHT AUSGEFÜHRT: Anfragegrenze (optional).")
     except KeyboardInterrupt:

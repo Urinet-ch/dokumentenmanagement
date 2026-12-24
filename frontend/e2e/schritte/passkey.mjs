@@ -1,11 +1,11 @@
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { createServer } from 'node:http';
 import { backend } from '../hilfen/echtes-backend.mjs';
 
 const PASSWORT = 'Test-Passwort-1';
 const OTP_SECRET = 'urinet-archiv-test-otp-nur-lokal';
+const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 
 function totp(schritt) {
   const zaehler = Buffer.alloc(8);
@@ -85,13 +85,17 @@ async function testbenutzer(welt) {
   await pruefeAntwort(abfrage, 200, 'Testbenutzer suchen');
   const benutzer = await abfrage.json();
   assert.equal(benutzer.length, 1);
-  welt.passkey = { realm, adminUrl, name, id: benutzer[0].id, letzterOtpSchritt: -1 };
-  const callbackServer = createServer((anfrage, antwort) => antwort.end('OK'));
-  welt.passkey.callbackServer = callbackServer;
-  await new Promise((weiter, fehler) =>
-    callbackServer.once('error', fehler).listen(0, '127.0.0.1', weiter),
-  );
-  welt.passkey.callback = `http://127.0.0.1:${callbackServer.address().port}/passkey-test-callback`;
+  welt.passkey = {
+    realm,
+    adminUrl,
+    name,
+    id: benutzer[0].id,
+    letzterOtpSchritt: -1,
+    callbackCode: null,
+    callbackFehler: null,
+    callbackFelder: [],
+  };
+  welt.passkey.callback = new URL('/anmeldung', basisUrl).toString();
   const cdp = await welt.kontext.newCDPSession(welt.seite);
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -106,8 +110,34 @@ async function testbenutzer(welt) {
   Object.assign(welt.passkey, { cdp, authenticatorId });
 }
 
-function anmeldeUrl(passkey, optionen = {}) {
+function anmeldeUrl(welt, seite, optionen = {}) {
+  const passkey = welt.passkey;
+  if (passkey.callbackListenerPage) {
+    passkey.callbackListenerPage.off('request', passkey.callbackListener);
+  }
   const verifier = randomBytes(32).toString('base64url');
+  passkey.callbackCode = null;
+  passkey.callbackFehler = null;
+  passkey.callbackFelder = [];
+  passkey.callbackAntwort = new Promise((aufloesen) => {
+    passkey.callbackAufloesen = aufloesen;
+  });
+  passkey.callbackListener = (anfrage) => {
+    const rueckruf = new URL(anfrage.url());
+    if (rueckruf.origin !== new URL(passkey.callback).origin || rueckruf.pathname !== '/anmeldung') return;
+    const abfrage = rueckruf.searchParams;
+    const formular = new URLSearchParams(anfrage.postData() ?? '');
+    const code = abfrage.get('code') ?? formular.get('code');
+    const fehler = abfrage.get('error') ?? formular.get('error');
+    if (code || fehler) {
+      passkey.callbackCode = code;
+      passkey.callbackFehler = fehler;
+      passkey.callbackFelder = [...new Set([...abfrage.keys(), ...formular.keys()])];
+      passkey.callbackAufloesen();
+    }
+  };
+  passkey.callbackListenerPage = seite;
+  seite.on('request', passkey.callbackListener);
   const parameter = new URLSearchParams({
     client_id: 'archiv-pwa',
     response_type: 'code',
@@ -123,7 +153,14 @@ function anmeldeUrl(passkey, optionen = {}) {
 }
 
 const amCallback = (passkey) => (url) =>
-  url.origin === new URL(passkey.callback).origin && url.pathname === '/passkey-test-callback';
+  url.origin === new URL(passkey.callback).origin && url.pathname === '/anmeldung';
+
+async function callbackWarten(welt, seite = welt.seite) {
+  await Promise.all([
+    welt.passkey.callbackAntwort,
+    seite.waitForURL(amCallback(welt.passkey), { waitUntil: 'commit' }),
+  ]);
+}
 
 async function otpEingeben(welt, seite, callback = true) {
   let schritt = Math.floor(Date.now() / 30_000);
@@ -136,11 +173,11 @@ async function otpEingeben(welt, seite, callback = true) {
   await seite.locator('#otp').fill(totp(schritt));
   welt.passkey.letzterOtpSchritt = schritt;
   await seite.locator('#kc-login').click();
-  if (callback) await seite.waitForURL(amCallback(welt.passkey));
+  if (callback) await callbackWarten(welt, seite);
 }
 
 async function passwortAnmelden(welt, seite, negativprobe = false) {
-  await seite.goto(anmeldeUrl(welt.passkey));
+  await seite.goto(anmeldeUrl(welt, seite));
   await seite.locator('#username').fill(welt.passkey.name);
   await seite.locator('#password').fill(PASSWORT);
   await seite.locator('#kc-login').click();
@@ -183,8 +220,20 @@ async function einrichten(welt) {
 }
 
 async function accessToken(welt) {
-  const code = new URL(welt.seite.url()).searchParams.get('code');
-  assert.ok(code, 'Keycloak lieferte keinen Autorisierungscode');
+  const callback = new URL(welt.seite.url());
+  const parameter = new URLSearchParams(callback.hash.slice(1));
+  const code = welt.passkey.callbackCode ?? callback.searchParams.get('code') ?? parameter.get('code');
+  const callbackFelder = [
+    ...new Set([
+      ...welt.passkey.callbackFelder,
+      ...callback.searchParams.keys(),
+      ...parameter.keys(),
+    ]),
+  ].join(', ') || 'keine';
+  assert.ok(
+    code,
+    `Keycloak lieferte keinen Autorisierungscode (OIDC-Fehler: ${welt.passkey.callbackFehler ?? 'keiner'}; Callback-Felder: ${callbackFelder})`,
+  );
   const antwort = await fetch(`${welt.passkey.realm}/protocol/openid-connect/token`, {
     method: 'POST',
     body: new URLSearchParams({
@@ -202,8 +251,8 @@ async function accessToken(welt) {
 
 async function passkeyAnmelden(welt) {
   await welt.kontext.clearCookies();
-  await welt.seite.goto(anmeldeUrl(welt.passkey));
-  await welt.seite.waitForURL(amCallback(welt.passkey));
+  await welt.seite.goto(anmeldeUrl(welt, welt.seite));
+  await callbackWarten(welt);
   welt.passkey.claims = await accessToken(welt);
 }
 
@@ -236,7 +285,9 @@ After({ tags: '@infra-passkey-testaufraeumen' }, async function () {
       await pruefeAntwort(antwort, 204, 'Testbenutzer entfernen');
     }
   } finally {
-    this.passkey?.callbackServer?.close();
+    if (this.passkey?.callbackListenerPage) {
+      this.passkey.callbackListenerPage.off('request', this.passkey.callbackListener);
+    }
   }
 });
 
@@ -277,9 +328,9 @@ When(
   async function () {
     this.passkey.vorher = this.passkey.claims.auth_time;
     await new Promise((weiter) => setTimeout(weiter, 2100));
-    await this.seite.goto(anmeldeUrl(this.passkey, { prompt: 'login', max_age: '0' }));
+    await this.seite.goto(anmeldeUrl(this, this.seite, { prompt: 'login', max_age: '0' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
-    await this.seite.waitForURL(amCallback(this.passkey));
+    await callbackWarten(this);
     this.passkey.claims = await accessToken(this);
   },
 );
@@ -290,9 +341,9 @@ When(
   async function () {
     // Wie die PWA: bestehende Sitzung (Passwort und TOTP), nur acr_values; Keycloak verlangt allein den Passkey.
     await new Promise((weiter) => setTimeout(weiter, 1100));
-    await this.seite.goto(anmeldeUrl(this.passkey, { acr_values: '2' }));
+    await this.seite.goto(anmeldeUrl(this, this.seite, { acr_values: '2' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
-    await this.seite.waitForURL(amCallback(this.passkey));
+    await callbackWarten(this);
     this.passkey.claims = await accessToken(this);
   },
 );
@@ -302,7 +353,7 @@ When(
   { timeout: 90_000 },
   async function () {
     await this.kontext.clearCookies();
-    await this.seite.goto(anmeldeUrl(this.passkey, { acr_values: '2' }));
+    await this.seite.goto(anmeldeUrl(this, this.seite, { acr_values: '2' }));
     await this.seite.locator('#username').fill(this.passkey.name);
     await this.seite.locator('#password').fill(PASSWORT);
     await this.seite.locator('#kc-login').click();
@@ -322,8 +373,8 @@ Then('meldet das Access-Token der gewöhnlichen Anmeldung nicht die Passkey-Stuf
   const claims = await accessToken(this);
   assert.equal(claims.acr, '1');
   // Bestehende Sitzung ohne angeforderte Stufe: Anmeldung ohne Formular wie bisher.
-  await this.seite.goto(anmeldeUrl(this.passkey));
-  await this.seite.waitForURL(amCallback(this.passkey));
+  await this.seite.goto(anmeldeUrl(this, this.seite));
+  await callbackWarten(this);
   assert.notEqual((await accessToken(this)).acr, '2');
 });
 
@@ -560,7 +611,7 @@ Then(
     const kontext = await this.browser.newContext({ locale: 'de-CH' });
     try {
       const seite = await kontext.newPage();
-      await seite.goto(anmeldeUrl(this.passkey));
+      await seite.goto(anmeldeUrl(this, seite));
       await seite.locator('#username').fill(this.passkey.name);
       await seite.locator('#password').fill(PASSWORT);
       await seite.locator('#kc-login').click();
