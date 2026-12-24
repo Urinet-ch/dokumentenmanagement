@@ -18,7 +18,7 @@ zum geplanten Startzeitpunkt, versucht der Zeitplan den Start am nächsten Tag e
 am letzten Tag des Monats kann der Monatslauf dadurch ausfallen.
 
 ```sh
-docker compose --project-directory <compose-verzeichnis> -f <compose-datei> \
+docker compose --project-directory <compose-verzeichnis> -f <compose-datei> -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false api \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar sicherung prueflauf --mandant <mandant-code>'
 ```

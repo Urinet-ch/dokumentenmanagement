@@ -183,13 +183,14 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
 
         String zaehlen = "select count(distinct dokument_id) from " + schema + ".zugriff_protokoll "
                 + "where benutzer = ? and aktion = 'HERUNTERLADEN' and dokument_id is not null and zeit >= ? "
-                + "and exists (select 1 from " + schema
-                + ".api_token_alarm where token_id = ? and scope = 'lesen')";
+                + "and exists (select 1 from public.api_client c join public.mandant m on m.code = c.mandant "
+                + "where c.id = ? and c.scope = 'lesen' and m.schema_name = ?)";
         long anzahl;
         try (PreparedStatement abfrage = verbindung.prepareStatement(zaehlen)) {
             abfrage.setString(1, "token:" + tokenId);
             abfrage.setObject(2, tag.atStartOfDay(ZoneOffset.UTC).toInstant().atOffset(ZoneOffset.UTC));
             abfrage.setString(3, tokenId);
+            abfrage.setString(4, schema);
             try (ResultSet zeile = abfrage.executeQuery()) {
                 zeile.next();
                 anzahl = zeile.getLong(1);
@@ -208,12 +209,13 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         }
         String details = "insert into " + schema
                 + ".api_token_alarm (schluessel, token_id, scope, ablauf, benutzer, ip) "
-                + "select ?, t.token_id, t.scope, t.ablauf, t.benutzer, t.ip from " + schema
-                + ".api_token_alarm t join " + schema + ".alarm a on a.schluessel = t.schluessel "
-                + "where t.token_id = ? and t.scope = 'lesen' order by a.erstmals desc limit 1";
+                + "select ?, c.id, c.scope, c.gueltig_bis, '', null from public.api_client c "
+                + "join public.mandant m on m.code = c.mandant "
+                + "where c.id = ? and c.scope = 'lesen' and m.schema_name = ?";
         try (PreparedStatement einfuegen = verbindung.prepareStatement(details)) {
             einfuegen.setString(1, ereignis);
             einfuegen.setString(2, tokenId);
+            einfuegen.setString(3, schema);
             if (einfuegen.executeUpdate() != 1) {
                 throw new IllegalStateException("Abrufhinweis ohne Lese-Token-Details");
             }

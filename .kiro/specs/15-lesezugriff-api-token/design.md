@@ -197,14 +197,26 @@ und gleichzeitige Streams begrenzen (Requirement 7.2, ADR-010).
 - Die Anzahl verschiedener Dokumente mit protokolliertem `HERUNTERLADEN` wird je Lese-Token und
   UTC-Kalendertag gezählt. Ab `archiv.api-token.lesen.abrufe-warnung-schwelle` wird einmal pro Token
   und Tag ein Alarm in die bestehende Inhaber-Benachrichtigung eingereiht. Der Alarm enthält nur
-  Token-Kennung und Zeitpunkt.
+  Token-Kennung und Zeitpunkt. Der Scope wird aus `public.api_client` anhand Token-ID und Mandant
+  abgeleitet, nicht aus früheren Alarmdetails. Fehlt ein passender Registereintrag oder stimmt der
+  Scope nicht, wird kein Abrufhinweis erzeugt (fail-closed). Für die Detailzeile des Abrufhinweises
+  bleiben Benutzerkennung und IP leer.
 
 ### Erreichbarkeit (OD-1)
 Lese-Tokens werden nur über einen Zugangsweg angenommen, der ausschliesslich im Tailnet erreichbar
 ist. Der öffentliche Zugangsweg lehnt ein Lese-Token mit 401 ab. Umsetzung als Merkmal des
-Zugangswegs, das der Reverse-Proxy setzt und die API prüft, nicht als Liste von Adressen in der App.
+Zugangswegs, das der Reverse-Proxy setzt und die API mit Herkunftsprüfung prüft
+(SR-B16-03; Entscheid Fabian 24.12.2026): Die API übernimmt das Merkmal nur, wenn die
+TCP-Gegenstelle in `archiv.lese-token.vertrauenswuerdige-proxies` liegt; sonst entfernt
+`ZugangswegRoute` es vor allen Lesern. Produktiv ist das genau die feste Adresse von Traefik im
+Docker-Netz `web-archiv`. **Infra-Abhängigkeit:** Dafür braucht Traefik dort eine Adresse, die nur
+ihm gehört. Die Dienste des Archivs haben dort feste Adressen (Compose-Policy der VPS lässt nur
+diese zu), dynamische Adressen vergibt Docker nur aus einem Bereich ohne die Traefik-Adresse, auch an
+Wegwerf-Container (`compose run` mit einer Ergänzung ohne feste Adresse; Infra-Repo, README «Feste
+Adressen in web-archiv»). Leere Liste:
+nie übernommen (fail-closed), der Start warnt.
 Die konkrete Einrichtung gehört in
-die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen und Adressen stehen nicht im Repository.
+die Betriebsdokumentation ausserhalb dieser Spec; Hostnamen stehen nicht im Repository.
 Das Merkmal ist `X-Archiv-Zugangsweg: tailnet`. Fehlt es oder hat es einen anderen Wert, antwortet der
 `ZugangFilter` bei Scope `lesen` mit `NICHT_ANGEMELDET` und protokolliert `VERWEIGERT`; Benutzer und
 andere Token-Scopes bleiben unverändert. Der Protokollcode für diese Verweigerung lautet `ZUGANGSWEG`;

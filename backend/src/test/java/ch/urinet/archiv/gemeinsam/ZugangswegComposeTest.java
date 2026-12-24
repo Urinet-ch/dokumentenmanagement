@@ -26,10 +26,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("req-8.1")
 class ZugangswegComposeTest {
 
+    private static final String TRAEFIK = "172.31.254.2";
     private static final String HEADER = "traefik.http.middlewares.archiv-api-";
     private static final String ZUGANGSWEG = "headers.customrequestheaders.X-Archiv-Zugangsweg";
     private static final String TAILNET_ROUTER = "traefik.http.routers.archiv-api-tailnet";
     private static final Pattern ROUTER = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\..+");
+
+    /** SR-B16-03: Das Merkmal gilt nur von der festen Traefik-Adresse in web-archiv (Infra-Repo traefik/compose.yml);
+     *  die übrigen Mitglieder des Netzes sind fest anders adressiert, keines davon ist vertrauenswürdig. */
+    @Test
+    void merkmalNurVonDerFestenTraefikAdresse() throws IOException {
+        Map<?, ?> services = map(compose().get("services"));
+        Map<?, ?> umgebung = map(map(services.get("api")).get("environment"));
+        assertThat(umgebung.get("ARCHIV_LESE_TOKEN_VERTRAUENSWUERDIGE_PROXIES")).isEqualTo(TRAEFIK + "/32");
+
+        Map<String, String> adressen = new TreeMap<>();
+        for (String dienst : List.of("api", "kc", "sftp")) {
+            Map<?, ?> netz = map(map(map(services.get(dienst)).get("networks")).get("web-archiv"));
+            adressen.put(dienst, String.valueOf(netz.get("ipv4_address")));
+        }
+        assertThat(adressen).isEqualTo(Map.of(
+                "api", "172.31.254.11", "kc", "172.31.254.12", "sftp", "172.31.254.13"));
+        assertThat(adressen.values()).doesNotContain(TRAEFIK, "172.31.254.1");
+    }
 
     @Test
     void oeffentlicherApiRouterEntferntDenZugangswegUndTailnetMiddlewareSetztIhn() throws IOException {

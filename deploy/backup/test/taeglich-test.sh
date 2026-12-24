@@ -162,7 +162,11 @@ if [[ $1 != compose ]]; then
   exit 1
 fi
 shift
-while [[ ${1:-} == --file ]]; do shift 2; done
+while [[ ${1:-} == --file ]]; do
+  # Compose-Ergänzung der Wegwerf-Container (SR-B16-03) für die Prüfung festhalten; sie liegt im Arbeitsverzeichnis.
+  if [[ $2 == */compose-run.yml && -f $2 ]]; then cp -- "$2" "$MOCK_LOG.compose-run.yml"; fi
+  shift 2
+done
 subcommand=$1
 shift
 
@@ -431,6 +435,16 @@ assert test "$(dateirechte "$run_dir/archiv.dump.age")" = 600
 
 # Backend-Kommandos laufen im Wegwerf-Container, nie per exec im laufenden API-Container.
 assert grep -q 'docker compose --file .* run --rm --no-deps -T -l traefik.enable=false api sh -c' "$MOCK_LOG"
+# Ohne feste Adresse in web-archiv (SR-B16-03): Der laufende Dienst hält sie, ein Wegwerf-Container mit derselben
+# Adresse scheiterte mit «Address already in use». Jeder compose run trägt die Ergänzung.
+assert grep -q 'docker compose --file [^ ]* --file [^ ]*/compose-run.yml run --rm --no-deps -T -l traefik.enable=false api sh -c' "$MOCK_LOG"
+if grep -E 'docker compose( --file [^ ]*)* run ' "$MOCK_LOG" | grep -vq -- '/compose-run.yml run '; then
+  printf 'compose run ohne Compose-Ergänzung für Wegwerf-Container.\n' >&2
+  exit 1
+fi
+assert test "$(cat "$MOCK_LOG.compose-run.yml")" = "$(printf '%s\n' 'services:' \
+  '  api:' '    networks:' '      web-archiv:' '        ipv4_address: !reset null' \
+  '  kc:' '    networks:' '      web-archiv:' '        ipv4_address: !reset null')"
 if grep -q ' exec -T api' "$MOCK_LOG"; then
   printf 'Backend-Kommando lief per exec im laufenden API-Container.\n' >&2
   exit 1
