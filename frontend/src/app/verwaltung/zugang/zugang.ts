@@ -15,7 +15,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { VerwaltungService, ZugangEinstellung } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
-import { BETREIBER_MANDANT } from '../../gemeinsam/mandant';
+import { MandantFunktionen } from '../../gemeinsam/mandant-funktionen';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { ZugangBestaetigung, ZugangBestaetigungDaten } from './zugang-bestaetigung';
 
@@ -63,6 +63,7 @@ function zugangEinstellung(wert: unknown): wert is ZugangEinstellung {
 export class Zugang implements OnInit {
   private readonly api = inject(VerwaltungService);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly funktionen = inject(MandantFunktionen);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly zerstoert = inject(DestroyRef);
@@ -240,7 +241,7 @@ export class Zugang implements OnInit {
 
   private passkeyAnfordern(etag: string): void {
     const benutzer = this.anmeldung.benutzer();
-    if (!benutzer?.id || benutzer.mandant !== BETREIBER_MANDANT) {
+    if (!benutzer?.id || !benutzer.mandant || !this.funktionen.darfZugang(benutzer)) {
       this.fehler.set(this.texte.erneuteAnmeldungFehler);
       return;
     }
@@ -286,8 +287,9 @@ export class Zugang implements OnInit {
       typ !== 'zugang' ||
       typeof id !== 'string' ||
       id !== benutzer?.id ||
-      mandant !== BETREIBER_MANDANT ||
-      benutzer?.mandant !== BETREIBER_MANDANT ||
+      typeof mandant !== 'string' ||
+      mandant !== benutzer?.mandant ||
+      !this.funktionen.darfZugang(benutzer) ||
       typeof etag !== 'string' ||
       !etag ||
       typeof nurTailnet !== 'boolean' ||

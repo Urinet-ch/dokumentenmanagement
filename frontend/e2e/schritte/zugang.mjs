@@ -114,7 +114,9 @@ Then('nennt Impressum und Hilfe DB-IP und CC BY 4.0', async function () {
     .getByRole('dialog', { name: 'Hilfe' })
     .getByRole('link', { name: 'Ganze Anleitung öffnen' })
     .click();
-  await this.seite
-    .getByText('Die Länderliste basiert auf «IP to Country Lite» von DB-IP.', { exact: false })
-    .waitFor();
+  const namennung = this.seite
+    .getByText('Die Länderliste basiert auf «IP to Country Lite» von DB-IP und steht unter CC BY 4.0.', { exact: false });
+  await namennung.waitFor();
+  await namennung.getByRole('link', { name: 'Impressum' }).waitFor();
+  assert.equal(await namennung.locator('a[href^="http"]').count(), 0);
 });

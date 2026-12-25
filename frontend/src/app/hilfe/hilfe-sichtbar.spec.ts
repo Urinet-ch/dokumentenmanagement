@@ -231,6 +231,16 @@ describe('Sichtbare Abschnitte der Anleitung (Spec 07, Req 6.2, 6.3)', () => {
     expect(anker.has('erste-schritte') && anker.has('probleme')).toBe(true);
   });
 
+  it('zeigt Zugang nur berechtigten Betreibern und den allgemeinen Abschnitt allen Rollen', () => {
+    for (const rolle of ['inhaber', 'geschaeftsstelle', 'mitarbeiter', 'treuhaender'] as Rolle[]) {
+      for (const zugang of [false, true]) {
+        const anker = sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, rolle, true, zugang));
+        expect(anker.has('erste-schritte')).toBe(true);
+        expect(anker.has('verwaltung-zugang')).toBe(rolle === 'inhaber' && zugang);
+      }
+    }
+  });
+
   it.each([
     [
       'inhaber',

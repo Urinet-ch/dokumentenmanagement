@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { VerwaltungService, ZugangEinstellung } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
+import { MandantFunktionen } from '../../gemeinsam/mandant-funktionen';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { Zugang } from './zugang';
 
@@ -41,6 +42,7 @@ describe('Zugang', () => {
         provideRouter([]),
         { provide: VerwaltungService, useValue: api },
         { provide: AnmeldungService, useValue: anmeldung },
+        { provide: MandantFunktionen, useValue: { darfZugang: () => true } },
         { provide: MatDialog, useValue: dialog },
       ],
     });

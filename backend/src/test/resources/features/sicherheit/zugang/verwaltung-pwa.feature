@@ -21,6 +21,19 @@ Funktionalität: Zugangseinstellung in der Verwaltung
       | 1280   | hell   |
       | 1280   | dunkel |
 
+  @req-2.5
+  Szenariogrundriss: Die Namensnennung ist für alle Rollen sichtbar
+    Angenommen Keycloak kennt mich als «<rolle>» im Mandanten «urinet»
+    Wenn ich die Seite «/» öffne
+    Und ich mich anmelde
+    Dann nennt Impressum und Hilfe DB-IP und CC BY 4.0
+
+    Beispiele:
+      | rolle            |
+      | mitarbeiter      |
+      | treuhaender      |
+      | geschaeftsstelle |
+
   @req-6.6
   Szenario: Vor dem Einschalten werden Folgen und Webseiten-Ausnahme bestätigt
     Angenommen die Zugangseinstellung liefert synthetische Daten

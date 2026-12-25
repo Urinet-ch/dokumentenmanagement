@@ -11,6 +11,3 @@ die Änderung auszuführen. Ohne Passkey-Anmeldung wird nichts geändert.
 
 Zum Ausschalten bestätigen Sie ebenfalls die Änderung und melden sich gegebenenfalls erneut mit Passkey an.
 Der Zugang ausserhalb des Tailnets wird wieder freigegeben, soweit die übrigen Zugangsbeschränkungen ihn zulassen.
-
-Die Länderliste basiert auf «IP to Country Lite» von DB-IP und steht unter «CC BY 4.0». Die Namensnennung finden
-Sie auch im [Impressum](/impressum).

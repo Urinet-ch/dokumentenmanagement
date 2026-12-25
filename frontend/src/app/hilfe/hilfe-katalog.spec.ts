@@ -169,7 +169,7 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
         pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'],
       },
       'verwaltung-zugang': {
-        eine: ['A20'],
+        eine: ['A14'],
         eltern: 'verwaltung',
         pfade: ['/verwaltung/einstellungen/zugang'],
       },

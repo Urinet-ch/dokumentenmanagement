@@ -171,7 +171,7 @@ const SOLL: readonly Soll[] = [
     anker: 'verwaltung-zugang',
     titel: 'Zugang',
     eltern: 'verwaltung',
-    eine: ['A20'],
+    eine: ['A14'],
     pfade: ['/verwaltung/einstellungen/zugang'],
   },
   {
