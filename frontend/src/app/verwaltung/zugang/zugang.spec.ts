@@ -10,7 +10,7 @@ import { Zugang } from './zugang';
 
 describe('Zugang', () => {
   const stand: ZugangEinstellung = { nurTailnet: false, ausnahmeWebseiten: true };
-  const etag = '"zugang-1"';
+  const etag = '"1"';
   const api = {
     apiV1VerwaltungZugangGet: vi.fn(),
     apiV1VerwaltungZugangPut: vi.fn(),
@@ -137,7 +137,7 @@ describe('Zugang', () => {
       ausnahmeWebseiten: true,
     });
     api.apiV1VerwaltungZugangPut.mockReturnValueOnce(
-      of(antwort({ nurTailnet: true, ausnahmeWebseiten: true }, '"zugang-2"')),
+      of(antwort({ nurTailnet: true, ausnahmeWebseiten: true }, '"2"')),
     );
     dialogs[1].next(true);
     zweite.detectChanges();
@@ -155,7 +155,7 @@ describe('Zugang', () => {
       ausnahmeWebseiten: true,
       erstellt: Date.now(),
     });
-    api.apiV1VerwaltungZugangGet.mockReturnValue(of(antwort(stand, '"zugang-2"')));
+    api.apiV1VerwaltungZugangGet.mockReturnValue(of(antwort(stand, '"2"')));
     const fixture = starten(fortsetzung);
     fixture.detectChanges();
 

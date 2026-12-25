@@ -8,7 +8,7 @@ const PFAD = '/api/v1/verwaltung/zugang';
 Given('die Zugangseinstellung liefert synthetische Daten', async function () {
   this.zugang = {
     stand: { nurTailnet: false, ausnahmeWebseiten: true },
-    etag: '"browser-zugang-1"',
+    etag: '"1"',
     aenderungen: [],
   };
   await this.seite.route(
@@ -24,9 +24,20 @@ Given('die Zugangseinstellung liefert synthetische Daten', async function () {
         });
       }
       if (anfrage.method() === 'PUT') {
-        this.zugang.aenderungen.push(anfrage.postDataJSON());
-        this.zugang.stand = anfrage.postDataJSON();
-        this.zugang.etag = '"browser-zugang-2"';
+        if (anfrage.headers()['if-match'] !== this.zugang.etag) {
+          return route.fulfill({
+            status: 412,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({ fehlercode: 'VERSION_KONFLIKT' }),
+          });
+        }
+        const aenderung = anfrage.postDataJSON();
+        this.zugang.aenderungen.push(aenderung);
+        this.zugang.stand = {
+          nurTailnet: aenderung.nurTailnet,
+          ausnahmeWebseiten: aenderung.ausnahmeWebseiten,
+        };
+        this.zugang.etag = '"2"';
         return route.fulfill({
           status: 200,
           headers: { ETag: this.zugang.etag },
