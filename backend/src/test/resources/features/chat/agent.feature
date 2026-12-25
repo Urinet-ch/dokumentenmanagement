@@ -286,3 +286,16 @@ Funktionalität: Chat-Agent und Systemprompt (Aufgabe 7.2)
     | mitarbeiter-urinet | Beratung Gondelrevision     | Beratung Gondelrevision       | Beratung zum Jahresabschluss    |
     | mitarbeiter-urinet | Arztrechnung Gondelrevision | Arztrechnung Gondelrevision   | Kontrolle nach Gondelrevision   |
     | inhaber-vhf-gsk    | Revision Gondel Nord        | Revision Gondel Nord           | Gondelrevision der Nordbahn     |
+
+  @req-5.2 @mf-02 @mf-08 @mf-26 @mf-32
+  Szenario: Der Agent liefert einen sichtbaren Beleg mit Quelle und protokollierter Anzeige
+    Angenommen der Stand von Dokumenten und Protokoll in «urinet» ist gemerkt
+    Und das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art      | inhalt         | argumente                    | tokens |
+      | 1       | werkzeug | dokument_zeigen | {"id":"{id:Revision Gondel Nord}"} | 10/1 |
+      | 2       | text     | Die Revision der Nordbahn ist dokumentiert. |                        | 20/2 |
+    Wenn «inhaber-urinet» dem Agenten die Frage «Zeige den Beleg zur Gondelrevision.» stellt
+    Dann enthält ein Werkzeugergebnis der Anfrage 2 «Revision Gondel Nord | Gondelrevision der Nordbahn»
+    Und lautet der gestreamte Text «Die Revision der Nordbahn ist dokumentiert.»
+    Und nennen die Quellen im Stream genau die Dokumente «Revision Gondel Nord»
+    Und ist die Anzeige von «Revision Gondel Nord» durch «inhaber-urinet» in «urinet» protokolliert

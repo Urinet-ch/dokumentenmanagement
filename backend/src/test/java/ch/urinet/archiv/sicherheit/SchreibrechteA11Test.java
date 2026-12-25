@@ -167,6 +167,8 @@ class SchreibrechteA11Test {
     }
 
     @Test
+    @Tag("req-5.2")
+    @Tag("mf-09")
     void schreiboperationenVerweigernNichtBerechtigtenRollen() {
         for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet", "geschaeftsstelle-vhf-gsk")) {
             String token = Testanmeldung.token(benutzer);
