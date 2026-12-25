@@ -70,11 +70,11 @@ class ZugangRouteFilterTest {
     void zugangPrueftDenUnmittelbarenPeer() throws Exception {
         int port = starten(List.of("192.0.2.1/32"), Optional.of(einstellung(true, false)));
 
+        assertNeutral(abrufen(port, "/api/v1/dokumentarten", List.of(), null));
         HttpResponse<String> antwort = abrufen(port, "/api/v1/dokumentarten", List.of("tailnet"),
                 "198.51.100.17", "203.0.113.19");
 
-        assertThat(antwort.statusCode()).isEqualTo(403);
-        assertThat(antwort.body()).isEqualTo("Forbidden");
+        assertNeutral(antwort);
     }
 
     @Test
@@ -140,15 +140,6 @@ class ZugangRouteFilterTest {
         assertThat(abrufen(ohneAusnahme, "/public/v1/chat", List.of(), null).statusCode()).isEqualTo(403);
         assertThat(abrufen(ohneAusnahme, "/", List.of(), null).statusCode()).isEqualTo(403);
         assertThat(abrufen(ohneAusnahme, "/index.html", List.of(), null).statusCode()).isEqualTo(403);
-    }
-
-    @Test
-    @Tag("req-4.3")
-    @Tag("req-6.3")
-    void nichtVertrauenswuerdigerPeerErhaeltKeinenAppZugang() throws Exception {
-        int port = starten(List.of("192.0.2.1/32"), Optional.of(einstellung(true, false)));
-
-        assertNeutral(abrufen(port, "/api/v1/dokumentarten", List.of(), null));
     }
 
     @Test
