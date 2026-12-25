@@ -232,7 +232,7 @@ public class LesezugriffSchritte {
         antwort = mitToken(token).when().get(KONTAKTE);
     }
 
-    @Wenn("das Lese-Token «{word}» die Kontakte mit Suche «{}» und Zusatzparameter q «{}» sucht")
+    @Wenn("das Lese-Token «{word}» mit Suche «{}» und q-Parameter «{}» die Kontakte abfragt")
     public void tokenKontakteMitUnerlaubtemParameter(String token, String text, String q) {
         antwort = mitToken(token).queryParam("suche", text).queryParam("q", q).when().get(KONTAKTE);
     }

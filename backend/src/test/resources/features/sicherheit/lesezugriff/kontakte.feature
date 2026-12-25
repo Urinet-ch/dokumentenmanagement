@@ -29,7 +29,7 @@ Funktionalität: Feldbeschränkte Kontaktabfrage mit Lese-Token
   Szenario: Die Kontaktabfrage verlangt genau einen gültigen Suchtext
     Wenn das Lese-Token «mac» die Kontakte ohne Suchtext liest
     Dann antwortet die Kontaktabfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
-    Wenn das Lese-Token «mac» die Kontakte mit Suche «Partner» und Zusatzparameter q «Partner» sucht
+    Wenn das Lese-Token «mac» mit Suche «Partner» und q-Parameter «Partner» die Kontakte abfragt
     Dann antwortet die Kontaktabfrage mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
 
   @req-12.1
