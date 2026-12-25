@@ -5,9 +5,11 @@ import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantBucket;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.InjectableInstance;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
 import io.cucumber.java.de.Dann;
@@ -39,7 +41,13 @@ public class ZugangSchritte {
     @Inject
     MandantBucket mandantBucket;
 
+    @Inject
+    MeterRegistry kennzahlen;
+
     private Response antwort;
+    private long zugangAenderungenVorher;
+    private long verweigerungenVorher;
+    private double sperrzaehlerVorher;
 
     @Before("@infra-zugang-testdaten")
     public void vorbereiten() throws SQLException {
@@ -56,6 +64,10 @@ public class ZugangSchritte {
         mandantBucket.einrichten(TestAblage.bucket("urinet"));
         mandantDatenbank.schemaAnlegen(new MandantCode("urinet").schema());
         ruecksetzen();
+        zugangAenderungenVorher = protokollAnzahl(ProtokollAktion.ZUGANG_GEAENDERT);
+        verweigerungenVorher = protokollAnzahl(ProtokollAktion.VERWEIGERT);
+        sperrzaehlerVorher = kennzahlen.find("archiv.zugang.verweigert").tag("grund", "NUR_TAILNET")
+                .counter().count();
     }
 
     @After("@infra-zugang-testdaten")
@@ -165,6 +177,33 @@ public class ZugangSchritte {
         assertThat(antwort.statusCode()).isEqualTo(status);
     }
 
+    @Dann("ist die Zugangseinstellung mit altem und neuem Zustand protokolliert")
+    public void zugangsaenderungProtokolliert() throws SQLException {
+        assertThat(protokollAnzahl(ProtokollAktion.ZUGANG_GEAENDERT)).isEqualTo(zugangAenderungenVorher + 1);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select benutzer, rolle, ip::text, details::text from " + new MandantCode("urinet").schema()
+                             + ".zugriff_protokoll where aktion = ? order by zeit desc limit 1")) {
+            abfrage.setString(1, ProtokollAktion.ZUGANG_GEAENDERT.name());
+            try (var zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString("benutzer")).isNotBlank();
+                assertThat(zeile.getString("rolle")).isEqualTo("INHABER");
+                assertThat(zeile.getString("ip")).isNull();
+                assertThat(zeile.getString("details"))
+                        .contains("NUR_TAILNET=false->true", "AUSNAHME_WEBSEITEN=true->true");
+            }
+        }
+    }
+
+    @Dann("ist die gesperrte Anfrage gezählt, aber nicht protokolliert")
+    public void sperreNurAlsKennzahlErfasst() throws SQLException {
+        double zaehler = kennzahlen.find("archiv.zugang.verweigert").tag("grund", "NUR_TAILNET")
+                .counter().count();
+        assertThat(zaehler).isEqualTo(sperrzaehlerVorher + 1);
+        assertThat(protokollAnzahl(ProtokollAktion.VERWEIGERT)).isEqualTo(verweigerungenVorher);
+    }
+
     private void aendern(String benutzer, boolean passkey, boolean tailnet, boolean nurTailnet,
                          boolean ausnahmeWebseiten) {
         Response stand = anfrage(benutzer, tailnet).get(ZUGANG);
@@ -204,5 +243,18 @@ public class ZugangSchritte {
         }
         zustand.abgleichen();
         assertThat(zustand.stand()).isPresent();
+    }
+
+    private long protokollAnzahl(ProtokollAktion aktion) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + new MandantCode("urinet").schema()
+                             + ".zugriff_protokoll where aktion = ?")) {
+            abfrage.setString(1, aktion.name());
+            try (var zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getLong(1);
+            }
+        }
     }
 }

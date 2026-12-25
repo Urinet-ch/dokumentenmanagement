@@ -323,6 +323,37 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    @Tag("req-6.7")
+    void zugangsaenderungLoestAlarmMitEreignisUndZeitpunktAus() {
+        Befund befund = new Befund(Befund.Quelle.ZUGANG, "global", Befund.ZUGANG_GEAENDERT,
+                Instant.parse("2026-12-24T08:00:00Z"));
+        var benachrichtigung = benachrichtigung("inhaber@example.ch", mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.alarm(MANDANT, befund)).isTrue();
+
+        assertThat(gesendet).singleElement().satisfies(mail -> {
+            assertThat(mail.getSubject()).isEqualTo("UriNet Archiv: Zugangseinstellung geändert");
+            assertThat(mail.getText()).contains("Aktion: ZUGANG_GEAENDERT", "Zeitpunkt: 2026-12-24T08:00:00Z")
+                    .doesNotContain("@", "://");
+        });
+    }
+
+    @Test
+    @Tag("req-10.3")
+    void notausLoestAlarmMitEreignisUndZeitpunktAus() {
+        Befund befund = new Befund(Befund.Quelle.ZUGANG, "global", Befund.ZUGANG_NOTFALL,
+                Instant.parse("2026-12-24T08:00:00Z"));
+        var benachrichtigung = benachrichtigung("inhaber@example.ch", mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.alarm(MANDANT, befund)).isTrue();
+
+        assertThat(gesendet).singleElement().satisfies(mail -> {
+            assertThat(mail.getSubject()).isEqualTo("UriNet Archiv: Notfallzugang gesetzt");
+            assertThat(mail.getText()).contains("Aktion: ZUGANG_NOTFALL", "Zeitpunkt: 2026-12-24T08:00:00Z");
+        });
+    }
+
+    @Test
     void sicherungsalarmGehtAnDenEmpfaengerDesJeweiligenMandanten() {
         MandantCode privat = new MandantCode("fabian-aschwanden");
         SmallRyeConfigBuilder config = new SmallRyeConfigBuilder()

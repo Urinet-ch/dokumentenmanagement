@@ -282,6 +282,17 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
                 null, null, null, null, new PruefsummenAbfrage(angefragt, treffer));
     }
 
+    public static ProtokollDetails zugangAenderung(boolean nurTailnetAlt, boolean ausnahmeWebseitenAlt,
+                                                    boolean nurTailnetNeu, boolean ausnahmeWebseitenNeu) {
+        String grund = "NUR_TAILNET=" + nurTailnetAlt + "->" + nurTailnetNeu
+                + ";AUSNAHME_WEBSEITEN=" + ausnahmeWebseitenAlt + "->" + ausnahmeWebseitenNeu;
+        return new ProtokollDetails(grund, null, null);
+    }
+
+    public static ProtokollDetails zugangNotfall() {
+        return new ProtokollDetails("ARCHIV_NUR_TAILNET_NOTAUS", null, null);
+    }
+
     public record PruefsummenAbfrage(int angefragt, int treffer) {
         public PruefsummenAbfrage {
             if (angefragt < 0 || treffer < 0 || treffer > angefragt) {

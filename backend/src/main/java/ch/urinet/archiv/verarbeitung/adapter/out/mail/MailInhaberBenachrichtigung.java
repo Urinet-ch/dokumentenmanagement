@@ -290,6 +290,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case APITOKEN -> Befund.LESEABRUF_SCHWELLE_ERREICHT.equals(befund.status())
                     ? "UriNet Archiv: Lesezugriff prüfen"
                     : "UriNet Archiv: API-Token ausgestellt/geändert";
+            case ZUGANG -> "UriNet Archiv: " + (Befund.ZUGANG_NOTFALL.equals(befund.status())
+                    ? "Notfallzugang gesetzt" : "Zugangseinstellung geändert");
         };
     }
 
@@ -362,11 +364,19 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + "und benachrichtige den Betreiber.";
             case SCAN -> "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
                     + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
+            case ZUGANG -> "Aktion: " + befund.status() + "\nZeitpunkt: "
+                    + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Zugangalarms fehlt")
+                    + "\n\n" + (Befund.ZUGANG_NOTFALL.equals(befund.status())
+                    ? "Der Notfallschalter ist beim Start aktiv; der Zugangsschalter ist übersteuert. "
+                        + "Falls dies nicht erwartet war, die Deploy-Konfiguration prüfen."
+                    : "Die Zugangseinstellung wurde geändert. Falls dies nicht erwartet war, "
+                        + "Zugangseinstellung und Zugriffsprotokoll prüfen.");
         };
         return "Mandant: " + mandant.wert() + "\n" + was
                 + (Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
                 || Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
-                || befund.quelle() == Befund.Quelle.PASSKEY || befund.quelle() == Befund.Quelle.APITOKEN ? "\n"
+                || befund.quelle() == Befund.Quelle.PASSKEY || befund.quelle() == Befund.Quelle.APITOKEN
+                || befund.quelle() == Befund.Quelle.ZUGANG ? "\n"
                 : "\n\nZu diesem Befund kommt keine weitere Mail, bis er behoben ist.\n");
     }
 

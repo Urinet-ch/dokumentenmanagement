@@ -2,6 +2,8 @@ package ch.urinet.archiv.sicherheit.application;
 
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.util.Optional;
@@ -12,10 +14,23 @@ public class ZugangZustandCache {
     private static final Logger LOG = Logger.getLogger(ZugangZustandCache.class);
 
     private final ZugangEinstellungPort einstellungen;
+    private final boolean notaus;
     private volatile ZugangEinstellung stand;
 
+    @Inject
+    public ZugangZustandCache(ZugangEinstellungPort einstellungen,
+                              @ConfigProperty(name = "archiv.zugang.nur-tailnet-notaus", defaultValue = "aus")
+                              String notaus) {
+        this(einstellungen, notausAktiv(notaus));
+    }
+
     public ZugangZustandCache(ZugangEinstellungPort einstellungen) {
+        this(einstellungen, false);
+    }
+
+    public ZugangZustandCache(ZugangEinstellungPort einstellungen, boolean notaus) {
         this.einstellungen = einstellungen;
+        this.notaus = notaus;
     }
 
     public Optional<ZugangEinstellung> stand() {
@@ -23,8 +38,15 @@ public class ZugangZustandCache {
     }
 
     public boolean nurTailnet() {
+        if (notaus) {
+            return false;
+        }
         ZugangEinstellung aktuell = stand;
         return aktuell == null || aktuell.nurTailnet();
+    }
+
+    public boolean notausAktiv() {
+        return notaus;
     }
 
     public void veroeffentlichen(ZugangEinstellung einstellung) {
@@ -38,5 +60,13 @@ public class ZugangZustandCache {
             stand = null;
             LOG.error("Zugangseinstellung ist nicht verfügbar; die Filterprüfung bleibt geschlossen.");
         }
+    }
+
+    static boolean notausAktiv(String wert) {
+        return switch (wert) {
+            case "ein" -> true;
+            case "aus" -> false;
+            default -> throw new IllegalStateException("archiv.zugang.nur-tailnet-notaus muss «ein» oder «aus» sein");
+        };
     }
 }

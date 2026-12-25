@@ -121,7 +121,7 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Anforderungen: 4.3, 5.1, 5.3, 6.1–6.5, 6.8, 7.1, 8.1–8.3_
   - _Abhängig von: 52.1, 52.3_
 
-- [ ] 54.2 Protokoll, Alarm, Kennzahlen und Notaus [Backend]
+- [x] 54.2 Protokoll, Alarm, Kennzahlen und Notaus [Backend]
   - Aktion `ZUGANG_GEAENDERT`, Alarm-Mails `ZUGANG_GEAENDERT` und `ZUGANG_NOTFALL` (Spec 06, 6.7);
     `archiv_zugang_verweigert_total`, `archiv_zugang_zustand`; Deploy-Variable
     `ARCHIV_NUR_TAILNET_NOTAUS` mit Protokoll und Alarm bei jedem Start.
