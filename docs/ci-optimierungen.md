@@ -181,7 +181,7 @@ Gruppen-Starts sind `@QuarkusMainTest`-Klassen, davon 13 Startfehler-Proben mit 
 - `SicherheitsHeaderTest` `start-5` → `start-4`: verwendet schon `VerwaltungCacheHttpTest.Isoliert` und teilt den Start
   wieder mit `VerwaltungCacheHttpTest` (vor der Umverteilung in Abschnitt C lief das so). Ersparnis rund 30 s.
 - `MigrationBeimStartTest` `start-2` → `start-4` und auf `MandantEigentuemerTest.ProdRollen`: Die beiden Profile waren
-  gleich bis auf `archiv.test.start-mandant`. `ProdRollen` setzt den Wert jetzt mit; `MandantEigentuemerTest` arbeitet
+  gleich bis auf den Start-Mandanten der Testkonfiguration. `ProdRollen` setzt den Wert jetzt mit; `MandantEigentuemerTest` arbeitet
   nur mit eigenen Mandanten-Codes und Schemas (`probe-*`, `m_probe_*` ausser `m_probe_start`). Ersparnis rund 30 s.
 - `AuftragSchemaNachFehlerTest` erhält die Testressource `WerkzeugImageTestRessource` (`MATCHING_RESOURCES`) wie
   `DateiMandantenwechselTest` mit demselben Profil; beide teilen den Start. Die Tests der Klasse verwenden den
