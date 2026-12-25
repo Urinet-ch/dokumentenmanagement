@@ -170,12 +170,13 @@ jobs:
           mvn -B -ntp -f backend/pom.xml test -Dtest="$SPEC_TESTS" -Dsurefire.failIfNoSpecifiedTests=false \
             -Dquarkus.quinoa=false
 
-  # Die Backend-Tests laufen in sechs parallelen Jobs (Entscheid Fabian 13.11.2026: drei Jobs statt einem mit 22 min;
-  # Aufteilung nach gemessener Laufzeit seit 18.11.2026, Lauf 44252904177: längster Job 14 min): «backend» (alles ohne
-  # Gruppe, dazu ArchUnit, Abdeckung @req, SpotBugs) und vier Gruppen. Klassen mit eigenem Quarkus-Start (Profil,
-  # Main-Test) tragen genau eine Startgruppe @Tag("start-1") bis @Tag("start-4"), alle anderen keine (StartGruppenTest);
-  # die Cucumber-Szenarien teilen sich zwei Runner (SzenarienTest, SzenarienRestTest, Tags szenarien-1/-2; Aufteilung der
-  # Szenarien über Tags in SzenarienShards), die je einer Gruppe zugeordnet sind. «testzahl» prüft, dass jede Testklasse in
+  # Die Backend-Tests laufen in sieben parallelen Jobs (Entscheid Fabian 13.11.2026: drei Jobs statt einem mit 22 min;
+  # Aufteilung nach gemessener Laufzeit seit 18.11.2026, Lauf 44252904177: längster Job 14 min; fünfte Gruppe seit
+  # 25.12.2026, Lauf 51818013014: längster Job 18 min): «backend» (zwei Shards, alles ohne Gruppe, dazu ArchUnit,
+  # Abdeckung @req, SpotBugs) und fünf Gruppen. Klassen mit eigenem Quarkus-Start (Profil, Main-Test) tragen genau eine
+  # Startgruppe @Tag("start-1") bis @Tag("start-5"), alle anderen keine (StartGruppenTest); die Cucumber-Szenarien
+  # teilen sich drei Runner (SzenarienTest, SzenarienRestTest, SzenarienRest2Test, Tags szenarien-1/-2/-3; Aufteilung
+  # der Szenarien über Tags in SzenarienShards), die je einer Gruppe zugeordnet sind. «testzahl» prüft, dass jede Testklasse in
   # genau einem Job lief; SzenarienShardTest, dass jedes Szenario in genau einem Szenario-Runner läuft. Das Artefakt für
   # Browser-Szenarien und Docker baut «build» ohne Tests; lokal deckt «mvn verify» weiterhin alles in einem Lauf ab.
   build:
@@ -358,7 +359,7 @@ jobs:
           PY
           .github/scripts/testklassen-der-gruppe.sh --alle > "$RUNNER_TEMP/gruppenklassen.txt"
           mvn -B -ntp -f backend/pom.xml verify -Dquarkus.quinoa=false \
-            -DexcludedGroups=szenarien-1,szenarien-2,start-1,start-2,start-3,start-4 \
+            -DexcludedGroups=szenarien-1,szenarien-2,szenarien-3,start-1,start-2,start-3,start-4,start-5 \
             -Dsurefire.includesFile="$RUNNER_TEMP/shard.txt" \
             -Dsurefire.excludesFile="$RUNNER_TEMP/gruppenklassen.txt" \
             -Dspotbugs.skip=${{ matrix.shard == 2 }} \
@@ -382,12 +383,14 @@ jobs:
       matrix:
         # Tags synchron halten mit -DexcludedGroups (Job backend), GRUPPEN in StartGruppenTest und den @Tag der
         # Szenario-Runner; jedes Tag in genau einer Gruppe (prüft «testzahl»). Start-Gruppen nach gemessener Laufzeit
-        # gefüllt; Szenario-Runner nach den gemessenen langsamen Features ausgeglichen
+        # gefüllt (Messwerte: docs/ci-optimierungen.md, Abschnitt C); Szenario-Runner nach den gemessenen langsamen
+        # Features ausgeglichen
         include:
           - {name: gruppe-1, tags: 'start-1,szenarien-1'}
           - {name: gruppe-2, tags: 'start-2,szenarien-2'}
           - {name: gruppe-3, tags: 'start-3'}
           - {name: gruppe-4, tags: 'start-4'}
+          - {name: gruppe-5, tags: 'start-5,szenarien-3'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -459,7 +462,8 @@ jobs:
           python3 .github/scripts/pruefe-testaufteilung.py backend/src/test/java \
             backend-1=berichte/surefire-backend-1 backend-2=berichte/surefire-backend-2 \
             gruppe-1=berichte/surefire-gruppe-1 gruppe-2=berichte/surefire-gruppe-2 \
-            gruppe-3=berichte/surefire-gruppe-3 gruppe-4=berichte/surefire-gruppe-4
+            gruppe-3=berichte/surefire-gruppe-3 gruppe-4=berichte/surefire-gruppe-4 \
+            gruppe-5=berichte/surefire-gruppe-5
 
   pruefwerkzeuge:
     name: Betriebsverweise und Regressionstest-Zuordnung

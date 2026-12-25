@@ -993,7 +993,7 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
   A27 zur Gruppe «lesen», A26 zu «erfassen», A28 und A29 zu «verwalten». Endpunkte mit diesen Rechten kommen mit
   27.6 (A27, A28) und Welle 28 und 29 (A25, A26, A29).
 - Den Ordner `features/produktivimport/` mit der ersten Feature-Datei `@spec-09` legt Aufgabe 27.3 an
-  (`scan-eingang.feature`); `SzenarienRestTest` erfasst ihn (Shard 2, alle Tags ausser `@spec-01`).
+  (`scan-eingang.feature`); `SzenarienRest2Test` erfasst ihn (Shard 4, `@spec-09`; seit 25.12.2026, vorher `SzenarienRestTest`).
 
 ## Abgelehnte Optionen
 - **OpenSSH mit `ChrootDirectory`:** braucht Root und Capabilities, verletzt die Härtung und die Compose-Policy (siehe Abschnitt 1).
