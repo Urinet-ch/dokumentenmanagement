@@ -23,12 +23,12 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Objects;
-import java.util.UUID;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -94,6 +94,7 @@ public class StapelEmpfang {
     public void annehmen(MandantCode mandant, ScanProfil profil, Path datei, BasicFileAttributes beobachtet)
             throws IOException {
         boolean wiederaufnahme = beansprucht(datei, mandant, profil);
+        String dateiname = dateiname(datei);
         if (!unveraendert(datei, beobachtet)) {
             return;
         }
@@ -130,10 +131,12 @@ public class StapelEmpfang {
                 if (speichern.vorhanden(geprueft.sha256())) {
                     speichern.dublette(id, geprueft.sha256());
                     Files.delete(uebernahme);
+                    beanspruchungsverzeichnisEntfernen(uebernahme);
                     return;
                 }
                 if (geprueft.groesse() > maxGroesse || geprueft.groesse() == 0) {
                     fehler(uebernahme, fehlerOrdner(datei, mandant, profil), id, "GROESSE");
+                    beanspruchungsverzeichnisEntfernen(uebernahme);
                     return;
                 }
                 Files.createDirectories(arbeit);
@@ -150,6 +153,7 @@ public class StapelEmpfang {
                         seiten = pruefung.seiten(kopie, geprueft.groesse(), maxGroesse, arbeit);
                     } catch (ScanPdfPort.UngueltigesPdf e) {
                         fehler(uebernahme, fehlerOrdner(datei, mandant, profil), id, e.grund());
+                        beanspruchungsverzeichnisEntfernen(uebernahme);
                         return;
                     }
                     AbgelegteDatei abgelegt = ablage.ablegenStapelEingang(mandant, id, kopie);
@@ -158,8 +162,9 @@ public class StapelEmpfang {
                             || abgelegt.versionId() == null || abgelegt.versionId().isBlank()) {
                         throw new IllegalStateException("Stapel-Ablage stimmt nicht mit dem Eingang überein");
                     }
-                    speichern.anlegen(mandant, id, profil, geprueft.sha256(), seiten, abgelegt);
+                    speichern.anlegen(mandant, id, profil, geprueft.sha256(), seiten, dateiname, abgelegt);
                     Files.delete(uebernahme);
+                    beanspruchungsverzeichnisEntfernen(uebernahme);
                 } finally {
                     Files.deleteIfExists(kopie);
                 }
@@ -277,14 +282,24 @@ public class StapelEmpfang {
 
     private Path beanspruchen(Path datei, MandantCode mandant, ScanProfil profil,
                               BasicFileAttributes beobachtet, ScanPdfPort.Pruefsumme erwartet) throws IOException {
-        Path privat = datei.getParent().getParent().getParent().resolve(".worker")
+        Path profilOrdner = datei.getParent().getParent().getParent().resolve(".worker")
                 .resolve(mandant.wert()).resolve(profil.name().toLowerCase(Locale.ROOT));
-        Files.createDirectories(privat);
-        Path beansprucht = privat.resolve(UUID.randomUUID() + ".pdf");
+        Files.createDirectories(profilOrdner);
+        Path beanspruchungsverzeichnis = profilOrdner.resolve(UUID.randomUUID().toString());
+        Files.createDirectory(beanspruchungsverzeichnis);
+        Path beansprucht = beanspruchungsverzeichnis.resolve(datei.getFileName());
         try {
             Files.move(datei, beansprucht);
-        } catch (java.nio.file.NoSuchFileException e) {
-            return null;
+        } catch (IOException e) {
+            try {
+                Files.deleteIfExists(beanspruchungsverzeichnis);
+            } catch (IOException aufraeumFehler) {
+                e.addSuppressed(aufraeumFehler);
+            }
+            if (e instanceof java.nio.file.NoSuchFileException) {
+                return null;
+            }
+            throw e;
         }
         try {
             BasicFileAttributes nachVerschieben = Files.readAttributes(beansprucht, BasicFileAttributes.class,
@@ -347,10 +362,12 @@ public class StapelEmpfang {
             throws IOException {
         try {
             Files.move(uebernahme, ursprung);
+            beanspruchungsverzeichnisEntfernen(uebernahme);
         } catch (java.nio.file.FileAlreadyExistsException e) {
             Path wiederhergestellt = ursprung.resolveSibling(id + "-wiederhergestellt-" + UUID.randomUUID() + ".pdf");
             try {
                 Files.move(uebernahme, wiederhergestellt);
+                beanspruchungsverzeichnisEntfernen(uebernahme);
                 speichern.fehler(id, "SCAN");
             } catch (IOException ruecklageFehler) {
                 speichern.fehler(id, "SCAN");
@@ -361,10 +378,54 @@ public class StapelEmpfang {
 
     private boolean beansprucht(Path datei, MandantCode mandant, ScanProfil profil) {
         Path parent = datei.toAbsolutePath().normalize().getParent();
-        return parent != null && parent.getFileName().toString().equals(profil.name().toLowerCase(Locale.ROOT))
-                && parent.getParent() != null && parent.getParent().getFileName().toString().equals(mandant.wert())
-                && parent.getParent().getParent() != null
-                && parent.getParent().getParent().getFileName().toString().equals(".worker");
+        if (parent == null) {
+            return false;
+        }
+        String profilName = profil.name().toLowerCase(Locale.ROOT);
+        Path profilOrdner;
+        if (parent.getFileName().toString().equals(profilName)) {
+            profilOrdner = parent;
+        } else {
+            profilOrdner = parent.getParent();
+            if (profilOrdner == null || !profilOrdner.getFileName().toString().equals(profilName)
+                    || !uuidVerzeichnis(parent)) {
+                return false;
+            }
+        }
+        Path mandantenOrdner = profilOrdner == null ? null : profilOrdner.getParent();
+        Path workerOrdner = mandantenOrdner == null ? null : mandantenOrdner.getParent();
+        boolean mandantPasst = mandantenOrdner != null
+                && mandantenOrdner.getFileName().toString().equals(mandant.wert());
+        return mandantPasst && workerOrdner != null && workerOrdner.getFileName().toString().equals(".worker");
+    }
+
+    static String dateiname(Path datei) {
+        Path name = Objects.requireNonNull(datei).getFileName();
+        if (name == null) {
+            throw new IllegalArgumentException("Scan-Dateiname fehlt");
+        }
+        String wert = name.toString();
+        int codePoints = wert.codePointCount(0, wert.length());
+        return codePoints <= 255 ? wert : wert.substring(0, wert.offsetByCodePoints(0, 255));
+    }
+
+    private static void beanspruchungsverzeichnisEntfernen(Path datei) throws IOException {
+        Path verzeichnis = datei.getParent();
+        if (verzeichnis != null && uuidVerzeichnis(verzeichnis)) {
+            Files.delete(verzeichnis);
+        }
+    }
+
+    private static boolean uuidVerzeichnis(Path verzeichnis) {
+        if (verzeichnis.getFileName() == null) {
+            return false;
+        }
+        try {
+            UUID.fromString(verzeichnis.getFileName().toString());
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private static boolean unveraendert(Path datei, BasicFileAttributes erwartet) throws IOException {

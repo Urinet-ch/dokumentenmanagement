@@ -44,6 +44,15 @@ final class TestEingang implements AutoCloseable {
                 KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false);
     }
 
+    TestEingang(Path verzeichnis, List<String> aeltereVerfahren,
+            SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung)
+            throws IOException, GeneralSecurityException {
+        this(verzeichnis, new Konfiguration(2222, verzeichnis.resolve("eingang"), verzeichnis.resolve("hostkey"),
+                verzeichnis.resolve("schluessel"), aeltereVerfahren),
+                KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false,
+                SftpDateisystemAccessor.KanalOeffner.dateisystem(), nachVeroeffentlichung);
+    }
+
     TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
             boolean nurSshRsa) throws IOException, GeneralSecurityException {
         this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa,

@@ -2,6 +2,7 @@ package ch.urinet.archiv.stapel.application;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -11,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -111,6 +113,9 @@ class ScanDateienTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
     void nimmtNachAbbruchBeanspruchteDateiBeimNaechstenTaktWiederAuf() throws Exception {
         for (String profil : List.of("stapel", "einzeln", "glas")) {
             Files.createDirectories(wurzel.resolve("scan-urinet").resolve(profil));
@@ -129,8 +134,30 @@ class ScanDateienTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
+    void nimmtVerschachtelteClaimsMitUrsprungsnamenBeimNaechstenTaktWiederAuf() throws Exception {
+        for (String profil : List.of("stapel", "einzeln", "glas")) {
+            Files.createDirectories(wurzel.resolve("scan-urinet").resolve(profil));
+        }
+        Path beansprucht = Files.createDirectories(wurzel.resolve(".worker/urinet/stapel")
+                .resolve(UUID.randomUUID().toString())).resolve("ursprung.pdf");
+        Files.writeString(beansprucht, "synthetischer Scan");
+        var scanner = new ScanDateien(wurzel, ScanVerzeichnisse.lesen("scan-urinet=urinet"),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));
+        List<String> aufnahmen = new ArrayList<>();
+
+        scanner.abrufen(Instant.now(), (mandant, profil, datei, attribute) ->
+                aufnahmen.add(mandant.wert() + ":" + profil + ":" + datei.getFileName()));
+
+        assertThat(aufnahmen).containsExactly("urinet:STAPEL:ursprung.pdf");
+    }
+
+    @Test
     void meldetNichtZugeordneteClaimsOhneDateiOderMandantennamen() throws Exception {
-        Path claim = Files.createDirectories(wurzel.resolve(".worker/fremd/stapel")).resolve("geheim.pdf");
+        Path claim = Files.createDirectories(wurzel.resolve(".worker/fremd/stapel")
+                .resolve(UUID.randomUUID().toString())).resolve("geheim.pdf");
         Files.writeString(claim, "synthetisch");
         var scanner = new ScanDateien(wurzel, java.util.Map.of(),
                 new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));

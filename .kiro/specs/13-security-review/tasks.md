@@ -317,6 +317,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     sichtbare Dokumente. Die Aufgabe bleibt offen.
   - Teilstand 25.12.2026 (Teil 3): zusätzliche automatisierte Nachweise für MF-11, MF-12, MF-18 und MF-19 sind im
     Review-Bericht markiert. Die Aufgabe bleibt offen.
+  - Teilstand 25.12.2026 (SR-B6-05): weitere automatisierte Teilnachweise für MF-24 sind im Review-Bericht markiert;
+    der QA-Backlog nennt den aktuellen Status. Die Aufgabe bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 

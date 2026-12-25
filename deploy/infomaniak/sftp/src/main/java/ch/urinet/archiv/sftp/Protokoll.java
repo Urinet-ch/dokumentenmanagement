@@ -28,6 +28,8 @@ import java.util.Map;
 final class Protokoll implements SessionListener, SftpEventListener {
 
     static final AttributeRepository.AttributeKey<String> SCHLUESSELTYP = new AttributeRepository.AttributeKey<>();
+    static final AttributeRepository.AttributeKey<String> SCHLUESSEL_FINGERABDRUCK =
+            new AttributeRepository.AttributeKey<>();
     /** Benutzername eines Schlüssel-Versuchs; MINA setzt {@code getUsername()} erst nach erfolgreicher Anmeldung. */
     static final AttributeRepository.AttributeKey<String> BENUTZER = new AttributeRepository.AttributeKey<>();
     static final AttributeRepository.AttributeKey<Boolean> ANMELDE_GESPERRT =

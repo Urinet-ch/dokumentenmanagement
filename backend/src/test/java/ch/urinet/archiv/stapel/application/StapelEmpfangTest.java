@@ -12,6 +12,7 @@ import ch.urinet.archiv.verarbeitung.application.SpeicherUeberwachung.Stufe;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -44,13 +45,30 @@ class StapelEmpfangTest {
     private Runnable beimSperren;
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
     void protokolliertVorAblageUndLoeschtErstNachFesthalten() throws Exception {
         Path datei = pdf();
-        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.GLAS, datei, attribute(datei));
+        BasicFileAttributes beobachtet = attribute(datei);
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.GLAS, datei, beobachtet);
         assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage", "anlegen");
         assertThat(Files.exists(datei)).isFalse();
         assertThat(speichern.profil).isEqualTo(ScanProfil.GLAS);
         assertThat(speichern.seiten).isEqualTo(1);
+        assertThat(speichern.dateiname).isEqualTo("synthetisch.pdf");
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
+    void dateinameWirdOhnePfadteileAuf255CodepointsBegrenzt() {
+        String dateiname = "a".repeat(300) + ".pdf";
+
+        assertThat(StapelEmpfang.dateiname(Path.of("privat", dateiname)))
+                .isEqualTo(dateiname.substring(0, 255))
+                .hasSize(255);
     }
 
     @Test
@@ -80,10 +98,14 @@ class StapelEmpfangTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
     void nachAblagefehlerWirdBeanspruchteDateiWiederAufgenommen() throws Exception {
         Path datei = pdf();
         ablageFehler = true;
-        assertThatThrownBy(() -> empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
+        BasicFileAttributes beobachtet = attribute(datei);
+        assertThatThrownBy(() -> empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, beobachtet))
                 .isInstanceOf(IllegalStateException.class);
         Path beansprucht = beanspruchteDatei();
         assertThat(Files.exists(datei)).isFalse();
@@ -94,6 +116,7 @@ class StapelEmpfangTest {
                 "ablage", "anlegen");
         assertThat(Files.exists(beansprucht)).isFalse();
         assertThat(speichern.seiten).isEqualTo(1);
+        assertThat(speichern.dateiname).isEqualTo("synthetisch.pdf");
     }
 
     @Test
@@ -313,7 +336,8 @@ class StapelEmpfangTest {
 
     private Path privateDatei() throws Exception {
         Path datei = pdf();
-        Path privat = Files.createDirectories(wurzel.resolve(".worker/urinet/stapel")).resolve("claim.pdf");
+        Path privat = Files.createDirectories(wurzel.resolve(".worker/urinet/stapel")
+                .resolve(UUID.randomUUID().toString())).resolve(datei.getFileName());
         return Files.move(datei, privat);
     }
 
@@ -385,10 +409,8 @@ class StapelEmpfangTest {
     }
 
     private Path beanspruchteDatei() throws Exception {
-        try (var mandanten = Files.list(wurzel.resolve(".worker"));
-             var profile = Files.list(mandanten.findFirst().orElseThrow());
-             var dateien = Files.list(profile.findFirst().orElseThrow())) {
-            return dateien.findFirst().orElseThrow();
+        try (var dateien = Files.walk(wurzel.resolve(".worker"))) {
+            return dateien.filter(Files::isRegularFile).findFirst().orElseThrow();
         }
     }
 
@@ -401,6 +423,7 @@ class StapelEmpfangTest {
         String grund;
         ScanProfil profil;
         int seiten;
+        String dateiname;
         Runnable beimEmpfang;
         Runnable beimAblage;
 
@@ -425,10 +448,11 @@ class StapelEmpfangTest {
 
         @Override
         public void anlegen(MandantCode mandant, UUID id, ScanProfil profil, String sha256, int seiten,
-                            AbgelegteDatei datei) {
+                            String dateiname, AbgelegteDatei datei) {
             schritte.add("anlegen");
             this.profil = profil;
             this.seiten = seiten;
+            this.dateiname = dateiname;
         }
 
         @Override

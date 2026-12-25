@@ -105,6 +105,7 @@ public final class ScanServer {
             boolean bekannt = erlaubt != null && erlaubt.stream().anyMatch(k -> KeyUtils.compareKeys(k, key));
             if (bekannt) {
                 session.setAttribute(Protokoll.SCHLUESSELTYP, KeyUtils.getKeyType(key));
+                session.setAttribute(Protokoll.SCHLUESSEL_FINGERABDRUCK, KeyUtils.getFingerPrint(key));
             }
             return bekannt;
         });

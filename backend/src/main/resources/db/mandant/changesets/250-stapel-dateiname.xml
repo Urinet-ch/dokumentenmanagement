@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="250-stapel-dateiname" author="copilot">
+        <sql>
+            alter table stapel add column dateiname text
+                constraint stapel_dateiname_ck check (dateiname is null or char_length(dateiname) between 1 and 255);
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from stapel where dateiname is not null) then
+                        raise exception 'Rollback 250-stapel-dateiname nur vor dem Speichern von Dateinamen';
+                    end if;
+                end;
+                $$
+            ]]></sql>
+            <sql>
+                alter table stapel drop constraint stapel_dateiname_ck;
+                alter table stapel drop column dateiname;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

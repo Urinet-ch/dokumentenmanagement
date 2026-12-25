@@ -31,6 +31,7 @@ import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyPairResourceW
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.sftp.client.SftpClientFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -62,6 +63,9 @@ class ScanEmpfangIntegrationTest {
     @TempDir Path temp;
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
     void identischeScansBleibenAufIhreMandantenBeschraenkt() throws Exception {
         auftraege.vorbereiten();
         MandantCode a = new MandantCode("urinet");
@@ -101,6 +105,9 @@ class ScanEmpfangIntegrationTest {
             assertThat(Files.exists(erstes)).isFalse();
             assertThat(Files.exists(zweites)).isFalse();
             assertThat(wert("select count(*) from " + a.schema() + ".stapel where id = ? and sha256 = ?", idA, sha))
+                    .isEqualTo(1);
+            assertThat(wert("select count(*) from " + a.schema()
+                    + ".stapel where id = ? and dateiname = ? and empfangen is not null", idA, "scan.pdf"))
                     .isEqualTo(1);
             assertThat(wert("select count(*) from " + b.schema() + ".stapel where id = ? and sha256 = ?", idB, sha))
                     .isEqualTo(1);
