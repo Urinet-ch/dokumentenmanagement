@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import ch.urinet.archiv.sicherheit.ProblemDetails;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -49,11 +50,11 @@ class BereitschaftOhneDatenbankTest {
         String token = Testanmeldung.token("inhaber-urinet");
         String marker = "SYNTHETISCHER_INHALT_7F42";
         try (LogMitschnitt log = LogMitschnitt.starten()) {
-            var antwort = given().auth().oauth2(token).queryParam("q", marker)
+            var antwort = given().auth().oauth2(token).header("X-Archiv-Zugangsweg", "tailnet")
+                    .queryParam("q", marker)
                     .when().get("/api/v1/dokumente");
-            assertThat(antwort.statusCode()).isEqualTo(403);
+            assertThat(ProblemDetails.pruefen(antwort, 500)).isEqualTo("INTERNER_FEHLER");
             String text = antwort.asString();
-            assertThat(text).isEqualTo("Forbidden");
             assertThat(text.contains(marker) || text.contains(token)).as("Antwort enthält Eingabe oder Token").isFalse();
             assertThat(text).doesNotContain("Exception", "\tat ", "Caused by:");
             String protokoll = log.volltext();
@@ -62,5 +63,14 @@ class BereitschaftOhneDatenbankTest {
             assertThat(protokoll.contains("\tat ") || protokoll.contains("Caused by:"))
                     .as("Log enthält einen Stacktrace").isFalse();
         }
+    }
+
+    @Test
+    void authentisierteSucheOhneTailnetMerkmalWirdGesperrt() {
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/dokumente");
+
+        assertThat(antwort.statusCode()).isEqualTo(403);
+        assertThat(antwort.asString()).isEqualTo("Forbidden");
     }
 }

@@ -40,6 +40,9 @@
             end
             $$;
         </sql>
-        <rollback/>
+        <rollback>
+            <dropTable tableName="zugang_einstellung_verlauf" schemaName="public"/>
+            <dropTable tableName="zugang_einstellung" schemaName="public"/>
+        </rollback>
     </changeSet>
 </databaseChangeLog>
