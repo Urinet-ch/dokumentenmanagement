@@ -144,3 +144,75 @@ Befund:
   Quarkus-Starts. Ein stabiler Maven-Cache würde die 429-Ausfälle vermeiden.
 
 Offene Vorschläge stehen im [Workflow-Patchinventar](betrieb/workflow-patches.md).
+
+## D. Weniger eigene Quarkus-Starts
+- **Stand:** Auftrag Fabian 25.12.2026, Branch `claude/ci-testprofile`. Keine Prüfung entfällt, kein Test wird
+  deaktiviert; jede Klasse läuft weiter genau einmal (`StartGruppenTest`, Job «Backend-Tests vollständig»).
+- **Messbasis:** erfolgreicher `main`-Lauf
+  [51843374228](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51843374228), Artefakte
+  `surefire-gruppe-N-1`. Gruppen-Jobs 767 s bis 861 s (`gruppe-3` am längsten), Testzeit je Gruppe
+  `gruppe-1` 616 s, `gruppe-2` 598 s, `gruppe-3` 704 s, `gruppe-4` 591 s, `gruppe-5` 719 s.
+- **Was ein Start kostet:** Klassenzeit minus Summe der Testfallzeiten. Bei 41 Klassen startete Quarkus dabei neue
+  Postgres- und Keycloak-Container (Dev Services), Median 29,7 s. Ohne neue Container (gleiches Profil, nur die
+  Testressource wechselt) waren es 3,6 s bis 4,7 s. Teuer ist also nicht der Quarkus-Start (`started in` meist 3 bis
+  4 s), sondern der Neustart der Dev-Services-Container bei jedem Profilwechsel. Zusammen gut 1250 s der rund 3230 s
+  Testzeit aller fünf Gruppen sind solcher Start-Aufwand.
+
+**Inventar** (eigener Start nach der Definition von `StartGruppenTest`; ein Start = eigene Kombination aus Profil und
+nicht globalen Testressourcen je Job, jede `@QuarkusMainTest`-Klasse zählt einzeln):
+
+| Job | Klassen vorher | Starts vorher | Klassen nachher | Starts nachher |
+| --- | ---: | ---: | ---: | ---: |
+| `start-1` | 12 | 11 | 12 | 11 |
+| `start-2` | 11 | 11 | 11 | 11 |
+| `start-3` | 25 | 23 | 24 | 22 |
+| `start-4` | 18 | 18 | 20 | 17 |
+| `start-5` | 5 | 5 | 4 | 4 |
+| `szenarien-1` bis `-3` | 3 | 3 | 3 | 3 |
+| Summe Gruppen | 74 | 71 | 74 | 68 |
+
+Dazu kommen in den Shards «Backend-Tests» der Standardstart je Shard und vier Klassen mit
+`@QuarkusTestResource(restrictToAnnotatedClass = true)` ohne Profil (`VerarbeitenHandlerTest`,
+`VerarbeitungResilienzTest`, `SteuerMarkierungenSzenarienTest`, `LokaleSzenarienIT`), je ein eigener Start. 25 der 71
+Gruppen-Starts sind `@QuarkusMainTest`-Klassen, davon 13 Startfehler-Proben mit je eigenem Profil (ein falscher Wert,
+`exitCode = 3`).
+
+**Umgesetzt** (−3 Starts):
+- `SicherheitsHeaderTest` `start-5` → `start-4`: verwendet schon `VerwaltungCacheHttpTest.Isoliert` und teilt den Start
+  wieder mit `VerwaltungCacheHttpTest` (vor der Umverteilung in Abschnitt C lief das so). Ersparnis rund 30 s.
+- `MigrationBeimStartTest` `start-2` → `start-4` und auf `MandantEigentuemerTest.ProdRollen`: Die beiden Profile waren
+  gleich bis auf `archiv.test.start-mandant`. `ProdRollen` setzt den Wert jetzt mit; `MandantEigentuemerTest` arbeitet
+  nur mit eigenen Mandanten-Codes und Schemas (`probe-*`, `m_probe_*` ausser `m_probe_start`). Ersparnis rund 30 s.
+- `AuftragSchemaNachFehlerTest` erhält die Testressource `WerkzeugImageTestRessource` (`MATCHING_RESOURCES`) wie
+  `DateiMandantenwechselTest` mit demselben Profil; beide teilen den Start. Die Tests der Klasse verwenden den
+  Werkzeug-Dienst nicht (`TestHandler`, Embedding-Aufträge); `archiv.worker.parallel=1` setzen Profil und Ressource
+  gleich. Ersparnis rund 5 s (der Neustart dort war schon ohne neue Container).
+- Ausgleich: `GeschaeftsjahrStartfehlerTest` (37 s) `start-3` → `start-2`.
+
+Rechnerische Testzeit nachher (Lauf 51843374228 auf die neue Zuordnung umgelegt, ohne Streuung): `gruppe-1` 616 s,
+`gruppe-2` rund 601 s, `gruppe-3` rund 667 s, `gruppe-4` rund 589 s, `gruppe-5` rund 686 s. Die längste Gruppe sinkt
+damit um rund 35 s; die Streuung zwischen Läufen (20 bis 40 %, Abschnitt C) ist grösser als dieser Effekt.
+
+**Offen, nicht umgesetzt** (jeweils mit Grund):
+1. **Dev-Services-Container über Profilwechsel behalten.** Grösster Hebel (rund 30 s × gut 40 Starts in den Gruppen).
+   Zu prüfen: ob Quarkus 3.40 die Container bei Profilwechsel weiterverwenden kann, wenn sich die Dev-Services-
+   Konfiguration nicht ändert, oder Testcontainers-Wiederverwendung im Runner. Das berührt Workflow oder globale
+   Testkonfiguration und braucht eigene CI-Messläufe; lokal ohne Docker nicht prüfbar.
+2. **Startfehler-Proben ohne Dev Services.** 9 der 13 Startfehler-Proben starten Postgres und Keycloak, obwohl der
+   Start an einem Konfigurationswert abbricht: je 33 s bis 39 s für einen Launch (z. B. `WartezeitNegativStartTest`
+   36,8 s). Die 4 Proben ohne Container (Prod-Profil, z. B. `SecretDateiFehltTest`) brauchen 10 s bis 12 s. Dev Services
+   in diesen Profilen abschalten könnte zusammen rund 3 bis 4 min sparen, die meisten in `gruppe-3`. Risiko: Der Start
+   bricht dann eventuell an fehlender Datenbank- oder OIDC-Konfiguration statt am geprüften Wert ab; die Prüfungen auf
+   die Fehlermeldung würden das rot melden, die Änderung braucht aber CI-Läufe zum Nachweis.
+3. **`KeycloakVerwaltungSpikeTest.DevService` ist ein leeres Profil.** Es erzwingt nur einen eigenen Start (mit
+   frischem Keycloak). Ohne Profil liefe die Klasse im Standardstart der Shards; ob sie dort mit dem geteilten Keycloak
+   anderer Tests stabil bleibt, ist nicht geprüft.
+4. **`@QuarkusTestResource(restrictToAnnotatedClass = true)`** erzwingt je Klasse einen Neustart, auch bei gleichen
+   Ressourcen. `VerarbeitenHandlerTest`, `VerarbeitungResilienzTest` und `LokaleSzenarienIT` haben dieselbe Ressource;
+   mit `@WithTestResource(scope = MATCHING_RESOURCES)` teilten sie einen Start. `StartGruppenTest` erkennt die alte
+   Annotation nicht als eigenen Start; nach der Umstellung bräuchten die Klassen eine Startgruppe, was die Aufteilung
+   zwischen Shards und Gruppen verschiebt.
+5. **Weitere Profile vereinen** nur nach Lesen beider Tests: `LangChain4jKiAdapterAusgabegrenzeTest` und
+   `LangChain4jKiAdapterWissenTimeoutTest` (beide `start-4`; die Zeitgrenze `PT1S` gälte dann auch für die
+   Ausgabegrenze, Flake-Risiko), sowie die Profile mit nur einem zufälligen Datenbanknamen (`OkfExportDatenTest`,
+   `MandantBerichtSzenarienTest`, `VerwaltungCacheHttpTest.Isoliert`), die dann eine Datenbank teilten.

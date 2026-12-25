@@ -61,6 +61,9 @@ class MandantEigentuemerTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of(
+                    // für MigrationBeimStartTest (gleiches Profil, ein Quarkus-Start): Mandant mit leerem Schema vor
+                    // dem Migrationslauf beim Start; die Tests hier verwenden eigene Mandanten-Codes
+                    "archiv.test.start-mandant", "probe-start",
                     "quarkus.datasource.devservices.init-script-path", "db-test/rollen.sql",
                     "archiv.rolle", "migration",
                     "quarkus.datasource.devservices.username", "quarkus",

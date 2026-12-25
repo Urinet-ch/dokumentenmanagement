@@ -14,7 +14,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Tag("start-3")
+@Tag("start-2")
 @QuarkusMainTest
 @TestProfile(GeschaeftsjahrStartfehlerTest.UngueltigerCode.class)
 class GeschaeftsjahrStartfehlerTest {
