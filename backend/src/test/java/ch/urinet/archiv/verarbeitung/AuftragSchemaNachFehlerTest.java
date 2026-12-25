@@ -2,9 +2,12 @@ package ch.urinet.archiv.verarbeitung;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.ki.TestEmbeddingPort;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugImageTestRessource;
 import ch.urinet.archiv.verarbeitung.application.EmbeddingSpeichern;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.test.common.TestResourceScope;
+import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -33,6 +36,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("start-4")
 @QuarkusTest
 @TestProfile(AuftragSchemaNachFehlerTest.EineVerbindung.class)
+// gleiche Testressource wie DateiMandantenwechselTest (gleiches Profil): ein Quarkus-Start für beide Klassen.
+// Die Tests hier brauchen den Werkzeug-Dienst nicht.
+@WithTestResource(value = WerkzeugImageTestRessource.class, scope = TestResourceScope.MATCHING_RESOURCES)
 class AuftragSchemaNachFehlerTest {
 
     public static class EineVerbindung implements QuarkusTestProfile {

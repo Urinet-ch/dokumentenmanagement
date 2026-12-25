@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 
 @QuarkusTest
-@Tag("start-5")
+@Tag("start-4")
 @TestProfile(VerwaltungCacheHttpTest.Isoliert.class)
 class SicherheitsHeaderTest {
 
