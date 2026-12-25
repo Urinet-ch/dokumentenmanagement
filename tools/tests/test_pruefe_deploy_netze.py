@@ -41,12 +41,13 @@ class DeployNetzeTest(unittest.TestCase):
         self.assertEqual(result.stderr, "")
 
 
-    def test_tailnet_bereiche_nur_nicht_global(self):
-        for wert in ("100.64.0.0/10", "fd00::/48", "100.64.0.0/10,fd00::/48", "10.0.0.0/8"):
+    def test_tailnet_bereiche_nur_ipv4_tailnet(self):
+        for wert in ("100.64.0.0/10", "100.100.0.0/16", "100.64.0.0/10,100.101.2.0/24"):
             with self.subTest(wert=wert):
                 self.assertTrue(gueltige_tailnet_bereiche(wert))
         for wert in ("", "198.18.0.0/7", "8.8.8.0/24", "100.64.0.0/10,2a00::/32", "100.64.0.1/10",
-                     "100.64.0.0/10\nX=1", "${FREMD}", " 100.64.0.0/10", "0.0.0.0/0"):
+                     "100.64.0.0/10\nX=1", "${FREMD}", " 100.64.0.0/10", "0.0.0.0/0", "fd00::/48",
+                     "100.64.0.0/10,fd00::/48", "10.0.0.0/8", "172.16.0.0/12", "127.0.0.0/8", "100.0.0.0/8"):
             with self.subTest(wert=wert):
                 self.assertFalse(gueltige_tailnet_bereiche(wert))
 

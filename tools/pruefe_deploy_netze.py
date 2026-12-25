@@ -27,12 +27,16 @@ def gueltige_netzliste(wert: str) -> bool:
     return True
 
 
+TAILNET_NETZ = ipaddress.ip_network("100.64.0.0/10")
+
+
 def gueltige_tailnet_bereiche(wert: str) -> bool:
-    """Wie gueltige_netzliste, zusätzlich keine global gerouteten Bereiche: Der Tailnet-Weg nutzt nur private
-    beziehungsweise geteilte Adressräume, ein öffentlicher Bereich würde den Anmelde-Host am Tailnet vorbei öffnen."""
+    """Wie gueltige_netzliste, zusätzlich nur Teilnetze des IPv4-Tailnet-Bereichs (gleiche Regel wie die
+    Compose-Policy der VPS): Jeder andere Bereich würde den Anmelde-Host am Tailnet vorbei öffnen."""
     if not gueltige_netzliste(wert):
         return False
-    return not any(ipaddress.ip_network(teil, strict=True).is_global for teil in wert.split(","))
+    netze = [ipaddress.ip_network(teil, strict=True) for teil in wert.split(",")]
+    return all(netz.version == 4 and netz.subnet_of(TAILNET_NETZ) for netz in netze)
 
 
 def main(argv: list[str]) -> int:
