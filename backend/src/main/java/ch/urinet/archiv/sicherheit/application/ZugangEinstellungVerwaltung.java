@@ -9,13 +9,12 @@ import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
-import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
+import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import java.time.Instant;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -24,17 +23,17 @@ public class ZugangEinstellungVerwaltung {
     private final ZugangEinstellungPort einstellungen;
     private final ZugangZustandCache zustand;
     private final ZugriffProtokoll protokoll;
-    private final InhaberBenachrichtigung benachrichtigung;
+    private final AlarmSpeicher alarme;
     private final MandantCode betreiberMandant;
 
     public ZugangEinstellungVerwaltung(ZugangEinstellungPort einstellungen, ZugangZustandCache zustand,
-                                       ZugriffProtokoll protokoll, InhaberBenachrichtigung benachrichtigung,
+                                       ZugriffProtokoll protokoll, AlarmSpeicher alarme,
                                        @ConfigProperty(name = "archiv.zugang.betreiber-mandant", defaultValue = "urinet")
                                        String betreiberMandant) {
         this.einstellungen = einstellungen;
         this.zustand = zustand;
         this.protokoll = protokoll;
-        this.benachrichtigung = benachrichtigung;
+        this.alarme = alarme;
         this.betreiberMandant = new MandantCode(betreiberMandant);
     }
 
@@ -64,8 +63,8 @@ public class ZugangEinstellungVerwaltung {
                         ProtokollAktion.ZUGANG_GEAENDERT, Optional.empty(), Optional.empty(),
                         ProtokollDetails.zugangAenderung(vorher.nurTailnet(), vorher.ausnahmeWebseiten(),
                                 aktualisiert.nurTailnet(), aktualisiert.ausnahmeWebseiten())));
-                benachrichtigung.alarm(betreiberMandant, new Befund(Befund.Quelle.ZUGANG, "global",
-                        Befund.ZUGANG_GEAENDERT, Instant.now()));
+                alarme.vormerken(betreiberMandant, new Befund(Befund.Quelle.ZUGANG,
+                        "version-" + aktualisiert.version(), Befund.ZUGANG_GEAENDERT));
             }
             zustand.veroeffentlichen(aktualisiert);
             return aktualisiert;

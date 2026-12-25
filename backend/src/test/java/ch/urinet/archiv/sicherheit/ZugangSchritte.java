@@ -222,6 +222,22 @@ public class ZugangSchritte {
                         .contains("NUR_TAILNET=false->true", "AUSNAHME_WEBSEITEN=true->true");
             }
         }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement version = verbindung.prepareStatement(
+                     "select version from public.zugang_einstellung where id = 1");
+             var zeile = version.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            String schluessel = "zugang:version-" + zeile.getInt(1) + ":ZUGANG_GEAENDERT";
+            try (PreparedStatement alarm = verbindung.prepareStatement(
+                    "select count(*) from " + new MandantCode("urinet").schema()
+                            + ".alarm where schluessel = ? and erledigt is null")) {
+                alarm.setString(1, schluessel);
+                try (var alarmZeile = alarm.executeQuery()) {
+                    assertThat(alarmZeile.next()).isTrue();
+                    assertThat(alarmZeile.getLong(1)).isEqualTo(1);
+                }
+            }
+        }
     }
 
     @Dann("ist die gesperrte Anfrage gezählt, aber nicht protokolliert")

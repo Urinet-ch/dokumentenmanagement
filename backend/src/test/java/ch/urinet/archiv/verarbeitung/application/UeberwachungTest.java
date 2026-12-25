@@ -134,6 +134,24 @@ class UeberwachungTest {
     }
 
     @Test
+    void zugangsaenderungWirdNachVersandfehlerErneutGemeldet() {
+        var befund = new Befund(Befund.Quelle.ZUGANG, "version-17", Befund.ZUGANG_GEAENDERT,
+                Instant.parse("2026-12-25T18:00:00Z"));
+        speicher.vormerken(URINET, befund);
+        Ueberwachung ueberwachung = ueberwachung(List.of(URINET), Optional.empty(), m -> List.of(),
+                m -> List.of(befund));
+
+        post.zustellen = false;
+        assertThat(ueberwachung.pruefen()).isZero();
+        post.zustellen = true;
+        assertThat(ueberwachung.pruefen()).isEqualTo(2);
+        assertThat(ueberwachung.pruefen()).isZero();
+
+        assertThat(post.versuche).filteredOn(befund::equals).containsExactly(befund, befund);
+        assertThat(post.zugestellt).containsEntry(befund, URINET);
+    }
+
+    @Test
     void neuerPasskeyWirdGenauEinmalGemeldetUndOhneAnbindungNichtAbgeglichen() {
         var passkey = new Befund(Befund.Quelle.PASSKEY, UUID.randomUUID() + "-0123456789ab",
                 Befund.PASSKEY_EINGERICHTET, Instant.parse("2026-12-23T08:00:00Z"));
@@ -339,6 +357,11 @@ class UeberwachungTest {
                 });
             }
             befunde.forEach(b -> offen.add(mandant.wert() + "/" + b.schluessel()));
+        }
+
+        @Override
+        public void vormerken(MandantCode mandant, Befund befund) {
+            offen.add(mandant.wert() + "/" + befund.schluessel());
         }
 
         @Override

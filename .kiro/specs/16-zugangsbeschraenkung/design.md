@@ -194,7 +194,8 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   bezieht das Proxy-Netz verpflichtend aus seiner Deploy-Konfiguration.
 - Protokoll: neue Aktion `ZUGANG_GEAENDERT` im Zugriffsprotokoll des Betreiber-Mandanten mit
   Benutzer, altem und neuem Zustand, Ausnahme; nie Adressen. Alarm-Mail `ZUGANG_GEAENDERT` nach
-  Spec 06, 6.7.
+  Spec 06, 6.7. Der Alarm wird mit der Einstellungsversion im selben Commit vorgemerkt und nach
+  dessen Abschluss durch die Überwachung zugestellt; fehlgeschlagene Zustellungen werden wiederholt.
 
 ### Anmelde-Host (OD-5)
 - Entschieden 24.12.2026 (Fabian, OD-5): Der Anmelde-Host trägt `geo-ch@file`, aber nicht den Schalter. Eine Anmeldung von
@@ -258,12 +259,13 @@ ab und nimmt keine HTTP-Anfragen von aussen an.
 - Tailnet fällt aus, Fabian im Ausland: Deploy-Variable `ARCHIV_LANDSPERRE=aus` (GitHub Environment)
   und Deploy per `workflow_dispatch` vom Telefon; die Router des Archivs laufen dann ohne
   `geo-ch@file`. Die Policy lässt das nur mit dieser Variable zu; Deploy-Warnung und Alarm-Mail
-  `ZUGANG_NOTFALL`. Entscheid Fabian 25.12.2026: Die API erhält den Wert über Compose und löst den
-  Alarm beim Start aus; ungültige Werte verhindern den Start. Jeder Start wird protokolliert.
-  Der bestehende Alarmspeicher drosselt Wiederholungen und die Überwachung wiederholt fehlgeschlagene
-  Zustellungen. Rückstellen mit dem nächsten Deploy ohne Variable.
+  `ZUGANG_NOTFALL`. Entscheid Fabian 25.12.2026: Nur die API verarbeitet den Wert beim Start;
+  ungültige Werte verhindern den Start. Jeder API-Start wird protokolliert, je gesetztem Schalter wird
+  bis zur Rückstellung höchstens eine Mail zugestellt. Der bestehende Alarmspeicher hält fehlgeschlagene
+  Zustellungen offen, damit die Überwachung sie wiederholen kann. Rückstellen mit dem nächsten Deploy
+  ohne Variable.
 - Modus «nur Tailnet» ohne Tailnet: `ARCHIV_NUR_TAILNET_NOTAUS=ein` übersteuert den Schalter beim
-  Start; Protokolleintrag und Alarm bei jedem Start, solange gesetzt.
+  Start; Protokolleintrag bei jedem API-Start und höchstens eine Mail bis zur Rückstellung.
 - Beide in `docs/notfall/notfallunterlagen.md` und `docs/betrieb/deploy-environment.md`.
 
 ## Sicherheitsfolgen

@@ -53,7 +53,7 @@ public final class ZugangStartTesthilfe {
         InMemoryZugriffProtokoll protokoll = new InMemoryZugriffProtokoll(eintrag -> { });
         List<Befund> alarme = new ArrayList<>();
         ZugangZustandStart start = new ZugangZustandStart(cache, protokoll, benachrichtigung(alarme),
-                new TestAlarmSpeicher(), register(), "urinet", landsperre);
+                new TestAlarmSpeicher(), register(), "urinet", landsperre, "api");
 
         for (int i = 0; i < anzahl; i++) {
             start.beimStart(null);
@@ -78,6 +78,11 @@ public final class ZugangStartTesthilfe {
             Set<String> aktuell = new HashSet<>();
             befunde.forEach(b -> aktuell.add(b.schluessel()));
             gemeldet.retainAll(aktuell);
+        }
+
+        @Override
+        public void vormerken(MandantCode mandant, Befund befund) {
+            gemeldet.add(befund.schluessel());
         }
 
         public Optional<Instant> beanspruchen(MandantCode mandant, Befund befund) {

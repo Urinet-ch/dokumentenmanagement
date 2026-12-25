@@ -127,7 +127,8 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
 - [x] 54.2 Protokoll, Alarm, Kennzahlen und Notaus [Backend]
   - Aktion `ZUGANG_GEAENDERT`, Alarm-Mails `ZUGANG_GEAENDERT` und `ZUGANG_NOTFALL` (Spec 06, 6.7);
     `archiv_zugang_verweigert_total`, `archiv_zugang_zustand`; Deploy-Variable
-    `ARCHIV_NUR_TAILNET_NOTAUS` mit Protokoll und Alarm bei jedem Start.
+    `ARCHIV_NUR_TAILNET_NOTAUS` mit Protokoll bei jedem API-Start und einer Alarm-Mail je Notfallschalter bis zur
+    Rückstellung.
   - Entscheid Fabian 25.12.2026: `ARCHIV_LANDSPERRE` an die API weitergeben und beim Start
     protokollieren und alarmieren, wenn die Länder-Sperre ausgeschaltet ist; ungültige Werte ablehnen.
     Wiederholungen werden über den bestehenden Alarmweg gedrosselt.

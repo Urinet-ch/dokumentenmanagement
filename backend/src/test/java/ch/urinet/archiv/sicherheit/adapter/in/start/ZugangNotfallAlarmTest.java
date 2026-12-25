@@ -4,6 +4,7 @@ import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.verarbeitung.application.AbgleichAlarmQuelle;
 import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
@@ -56,7 +57,7 @@ class ZugangNotfallAlarmTest {
         var protokoll = new InMemoryZugriffProtokoll(e -> { });
         var fehler = new ZugangZustandStart(zustand, protokoll,
                 ZugangStartTesthilfe.benachrichtigung(new ArrayList<>(), false),
-                speicher, register, erster.wert(), "aus");
+                speicher, register, erster.wert(), "aus", "api");
         var aus = start(erster, "aus", mails, protokoll);
         var ausZweiter = start(zweiter, "aus", mails, protokoll);
         var ein = start(erster, "ein", mails, protokoll);
@@ -84,10 +85,29 @@ class ZugangNotfallAlarmTest {
         assertThat(mails).hasSize(3);
     }
 
+    @Test
+    void migrationsstartLaesstOffenenZugangsalarmUndProtokollUnberuehrt() {
+        Befund offen = new Befund(Befund.Quelle.ZUGANG, "version-" + UUID.randomUUID().toString().replace("-", ""),
+                Befund.ZUGANG_GEAENDERT);
+        speicher.vormerken(new MandantCode("urinet"), offen);
+        var protokoll = new InMemoryZugriffProtokoll(e -> { });
+        var start = new ZugangZustandStart(zustand, protokoll,
+                ZugangStartTesthilfe.benachrichtigung(new ArrayList<>()), speicher, register,
+                "urinet", "aus", "migration");
+
+        start.beimStart(null);
+
+        assertThat(offeneAlarme.offene(new MandantCode("urinet"))).extracting(Befund::schluessel)
+                .contains(offen.schluessel());
+        var anspruch = speicher.beanspruchen(new MandantCode("urinet"), offen).orElseThrow();
+        speicher.bestaetigen(new MandantCode("urinet"), offen, anspruch);
+        assertThat(protokoll.eintraege()).noneMatch(e -> e.eintrag().aktion() == ProtokollAktion.ZUGANG_NOTFALL);
+    }
+
     private ZugangZustandStart start(MandantCode code, String landsperre, List<Befund> mails,
                                      InMemoryZugriffProtokoll protokoll) {
         return new ZugangZustandStart(zustand, protokoll, ZugangStartTesthilfe.benachrichtigung(mails),
-                speicher, register, code.wert(), landsperre);
+                speicher, register, code.wert(), landsperre, "api");
     }
 
     private MandantCode mandant() throws Exception {

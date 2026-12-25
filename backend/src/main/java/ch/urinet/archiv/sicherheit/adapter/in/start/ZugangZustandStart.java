@@ -19,13 +19,17 @@ import jakarta.enterprise.event.Observes;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Optional;
 
 @ApplicationScoped
 public class ZugangZustandStart {
+
+    private static final Logger LOG = Logger.getLogger(ZugangZustandStart.class);
 
     private final ZugangZustandCache zustand;
     private final ZugriffProtokoll protokoll;
@@ -33,6 +37,7 @@ public class ZugangZustandStart {
     private final AlarmSpeicher alarme;
     private final MandantRegister register;
     private final MandantCode betreiberMandant;
+    private final boolean api;
     private final boolean landsperreAus;
 
     public ZugangZustandStart(ZugangZustandCache zustand, ZugriffProtokoll protokoll,
@@ -41,13 +46,15 @@ public class ZugangZustandStart {
                               @ConfigProperty(name = "archiv.zugang.betreiber-mandant", defaultValue = "urinet")
                               String betreiberMandant,
                               @ConfigProperty(name = "archiv.zugang.landsperre", defaultValue = "ein")
-                              String landsperre) {
+                              String landsperre,
+                              @ConfigProperty(name = "archiv.rolle") String rollen) {
         this.zustand = zustand;
         this.protokoll = protokoll;
         this.benachrichtigung = benachrichtigung;
         this.alarme = alarme;
         this.register = register;
         this.betreiberMandant = new MandantCode(betreiberMandant);
+        this.api = Arrays.stream(rollen.split(",")).map(String::trim).anyMatch("api"::equals);
         var roh = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class).getConfigValue("ARCHIV_LANDSPERRE");
         this.landsperreAus = landsperreAus(landsperre, roh);
     }
@@ -66,7 +73,15 @@ public class ZugangZustandStart {
 
     @Transactional
     void beimStart(@Observes StartupEvent ignoriert) {
+        if (!api) {
+            return;
+        }
         zustand.abgleichen();
+        boolean betreiberAktiv = register.aktive().stream().anyMatch(m -> m.code().equals(betreiberMandant));
+        if (!betreiberAktiv) {
+            LOG.warnf("Betreiber-Mandant %s ist nicht aktiv; Zugangsalarm-Abgleich ist nicht verfügbar",
+                    betreiberMandant.wert());
+        }
         var befunde = new ArrayList<Befund>();
         if (zustand.notausAktiv()) {
             befunde.add(notfall(ProtokollDetails.zugangNotfall(), "tailnet"));
@@ -74,8 +89,7 @@ public class ZugangZustandStart {
         if (landsperreAus) {
             befunde.add(notfall(ProtokollDetails.landsperreNotfall(), "landsperre"));
         }
-        if (!befunde.isEmpty() || zustand.stand().isPresent()
-                && register.aktive().stream().anyMatch(m -> m.code().equals(betreiberMandant))) {
+        if (!befunde.isEmpty() || zustand.stand().isPresent() && betreiberAktiv) {
             alarme.abgleichen(betreiberMandant, Befund.Quelle.ZUGANG, befunde);
             for (Befund befund : befunde) {
                 alarme.beanspruchen(betreiberMandant, befund).ifPresent(anspruch -> {
