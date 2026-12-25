@@ -78,7 +78,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    networks: [intern]
+    networks: [intern, web-archiv]
 
   api:
     image: archiv:restore-roundtrip-${COMPOSE_PROJECT_NAME:?}
@@ -120,7 +120,7 @@ services:
         condition: service_started
       kc:
         condition: service_started
-    networks: [intern]
+    networks: [intern, web-archiv]
 
   kc_restore:
     image: archiv:restore-roundtrip-kc-${COMPOSE_PROJECT_NAME:?}
@@ -547,6 +547,10 @@ secrets:
 # allein im internen Netz; ihre HTTP-Prüfungen laufen aus Containern des Stacks.
 networks:
   intern:
+    internal: true
+  # Wie in Produktion hängen api und kc an web-archiv; taeglich.sh setzt für Wegwerf-Container dort die feste
+  # Adresse zurück (SR-B16-03) und braucht dafür das Netz. Intern, ohne feste Adressen.
+  web-archiv:
     internal: true
   hostzugang: {}
 
