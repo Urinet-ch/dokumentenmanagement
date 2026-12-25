@@ -756,6 +756,16 @@ public class AgentSchritte {
                 + "and aktion <> 'ANZEIGEN'", zaehler.get("protokoll " + mandant))).isEmpty();
     }
 
+    @Dann("ist die Anzeige von «{}» durch «{word}» in «{word}» protokolliert")
+    public void anzeigeProtokolliert(String titel, String benutzer, String mandant) throws SQLException {
+        String s = schema(mandant);
+        List<String> ids = texte("select id::text from " + s + ".dokument where titel = ?", titel);
+        assertThat(ids).as("Dokument " + titel).hasSize(1);
+        assertThat(zahl("select count(*) from " + s + ".zugriff_protokoll where id > ? and aktion = 'ANZEIGEN' "
+                        + "and dokument_id = ?::uuid and benutzer = ?", zaehler.get("protokoll " + mandant),
+                ids.getFirst(), Testanmeldung.sub(benutzer))).isPositive();
+    }
+
     @Dann("sind in «{word}» {int} Einträge mit dem Zweck «CHAT» in ki_verbrauch, in «{word}» keiner")
     public void verbrauchZeilen(String mandant, int anzahl, String anderer) throws SQLException {
         assertThat(zahl("select count(*) from " + schema(mandant) + ".ki_verbrauch where zweck = 'CHAT'"))
