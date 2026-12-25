@@ -233,6 +233,16 @@ class StartseiteResourceTest {
     }
 
     @Test
+    void betreiberMerkmalGiltNurFuerDenKonfiguriertenMandanten() {
+        Response eigener = given().auth().oauth2(Testanmeldung.token(INHABER)).get("/api/v1/mandant/funktionen");
+        Response anderer = given().auth().oauth2(Testanmeldung.token(INHABER_VHF)).get("/api/v1/mandant/funktionen");
+        assertThat(eigener.statusCode()).isEqualTo(200);
+        assertThat(anderer.statusCode()).isEqualTo(200);
+        assertThat(eigener.<Boolean>path("betreiberMandant")).isTrue();
+        assertThat(anderer.<Boolean>path("betreiberMandant")).isFalse();
+    }
+
+    @Test
     void nichtFreigeschaltetesWissenUndAbgeschalteteSteuerSindNichtSichtbar() {
         MandantCode mandant = new MandantCode("vhf-gsk");
         boolean vorher = wissenPort.lesen(mandant).orElseThrow();

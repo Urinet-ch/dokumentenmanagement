@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { afterNextRender, inject, Injectable, Injector, computed, signal } from '@angular/core';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Rolle } from '../gemeinsam/anmeldung/rechte';
+import { MandantFunktionen } from '../gemeinsam/mandant-funktionen';
 
 /** Zustand der Hilfe-Leiste im App-Rahmen; die geöffnete Seite bleibt dabei unverändert. */
 @Injectable({ providedIn: 'root' })
@@ -13,6 +14,8 @@ export class HilfeLeiste {
   private readonly dokument = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly funktionen = inject(MandantFunktionen);
+  readonly darfZugang = computed(() => this.anmeldung.angemeldet() && this.funktionen.darfZugang(this.anmeldung.benutzer()));
 
   /** Rolle für Kontext und Inhaltsverzeichnis (Req 4.3, 6.2): nur mit Anmeldung, Mandant und Rolle, sonst `null`. */
   readonly rolle = computed<Rolle | null>(() => {

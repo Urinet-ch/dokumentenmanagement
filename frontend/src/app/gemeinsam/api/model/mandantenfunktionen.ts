@@ -26,5 +26,9 @@ export interface Mandantenfunktionen {
      * Der Treuhänder-Jahresexport im Privatmandanten verwendet das Kalenderjahr (OD-13)
      */
     steuerjahrExportVerfuegbar: boolean;
+    /**
+     * Der aktuelle Mandant ist der Betreiber-Mandant
+     */
+    betreiberMandant: boolean;
 }
 

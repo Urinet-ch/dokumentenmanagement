@@ -13,6 +13,7 @@ Funktionalität: Abschnitte der Anleitung zu Importe, Jahresexport, Verwaltung u
       | importe                  |
       | jahresexport             |
       | verwaltung               |
+      | verwaltung-zugang        |
       | verwaltung-dokumentarten |
       | verwaltung-protokoll     |
       | verwaltung-api-tokens    |

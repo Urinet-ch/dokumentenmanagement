@@ -37,6 +37,7 @@ export interface HilfeEintrag {
   readonly pfade?: readonly string[];
   /** Auch ohne Anmeldung oder ohne Rolle sichtbar (Spec 07, Req 6.3). */
   readonly abgemeldet?: boolean;
+  readonly zugang?: boolean;
 }
 
 /**
@@ -342,6 +343,16 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     gruppe: 'verwaltung',
     bedingung: { eine: ['A11', 'A13', 'A14'] },
     pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'],
+  },
+  {
+    anker: 'verwaltung-zugang',
+    titel: TEXTE.hilfe.abschnitte['verwaltung-zugang'],
+    datei: '/anleitung/verwaltung-zugang.md',
+    gruppe: 'verwaltung',
+    eltern: 'verwaltung',
+    bedingung: { eine: ['A14'] },
+    zugang: true,
+    pfade: ['/verwaltung/einstellungen/zugang'],
   },
   {
     anker: 'verwaltung-dokumentarten',

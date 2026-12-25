@@ -39,6 +39,22 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
 
   afterEach(() => http.verify());
 
+  it('bindet Zugang an das Servermerkmal, den Benutzer und dessen Mandanten', () => {
+    const inhaber = { id: 'u1', mandant: 'anderer', rolle: 'inhaber' as const };
+    funktionen.fuer('anderer|u1');
+    expect(funktionen.darfZugang(inhaber)).toBe(false);
+    http.expectOne('/api/v1/mandant/funktionen').flush({ betreiberMandant: true });
+    expect(funktionen.darfZugang(inhaber)).toBe(true);
+    expect(funktionen.darfZugang({ ...inhaber, id: 'u2' })).toBe(false);
+    expect(funktionen.darfZugang({ ...inhaber, mandant: 'urinet' })).toBe(false);
+    expect(funktionen.darfZugang({ ...inhaber, rolle: 'mitarbeiter' })).toBe(false);
+    funktionen.zuruecksetzen();
+    expect(funktionen.darfZugang(inhaber)).toBe(false);
+    funktionen.fuer('anderer|u1');
+    http.expectOne('/api/v1/mandant/funktionen').flush({ betreiberMandant: false });
+    expect(funktionen.darfZugang(inhaber)).toBe(false);
+  });
+
   it('gilt bis zum Laden als nicht verfügbar und übernimmt dann wissenVerfuegbar', async () => {
     expect(funktionen.wissenVerfuegbar()).toBe(false);
     expect(funktionen.steuerVerfuegbar()).toBe(false);

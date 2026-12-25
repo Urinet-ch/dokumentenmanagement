@@ -102,7 +102,7 @@ export class App {
   protected readonly darfSuchen = computed(() => this.menue().length > 0 && this.anmeldung.darf('A2'));
   private readonly hilfeAnker = computed(() =>
     hilfeKontext(this.url(), this.hilfe.rolle(), this.hilfeKatalog, !this.anmeldung.angemeldet() && !this.online(),
-      this.funktionen.wissenVerfuegbar()),
+      this.funktionen.wissenVerfuegbar(), this.hilfe.darfZugang()),
   );
   protected readonly farbschema = inject(FarbschemaService);
   /** Das Benutzerelement führt zu «Mein Konto» und ist dort die aktuelle Seite (Spec 06, Req 11.1). */
