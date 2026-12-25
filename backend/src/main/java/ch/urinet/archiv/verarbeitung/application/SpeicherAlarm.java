@@ -8,4 +8,9 @@ public interface SpeicherAlarm {
 
     /** {@code true} nur, wenn die Mail zugestellt wurde; ohne Empfänger {@code false}. */
     boolean speicherKnapp(SpeicherUeberwachung.Stufe stufe, SpeicherMessung messung);
+
+    /** Warnung zum freien Platz im Scan-Eingang; {@code true} nur, wenn die Mail zugestellt wurde. */
+    default boolean scanEingangPlatzKnapp(SpeicherUeberwachung.Stufe stufe, long freieBytes) {
+        return false;
+    }
 }

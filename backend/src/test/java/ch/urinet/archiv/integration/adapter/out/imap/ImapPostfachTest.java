@@ -8,6 +8,7 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschri
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import jakarta.mail.FolderClosedException;
 import jakarta.mail.Session;
@@ -75,7 +76,7 @@ class ImapPostfachTest {
             }
         };
         assertThat(postfachMitGrenze("mail-auth").abrufen(zugang, test.passwort(), 10, verarbeiter))
-                .isEqualTo(new Abruf(2, 0));
+                .isEqualTo(new Abruf(2, 0, 0, 0, 1));
         assertThat(test.ordner("Quarantaene")).containsExactly(erste);
         assertThat(test.ordner("Archiviert")).containsExactly(zweite);
         assertThat(gelesen).containsExactly(zweite);
@@ -768,10 +769,45 @@ class ImapPostfachTest {
             ImapPostfach postfach = postfachMitGrenze("mail-auth");
             assertThat(postfach.abrufen(new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login()),
                     test.passwort(), 10, n -> n.absenderpruefung().grund() == Absenderpruefung.Grund.ERGEBNIS_UNGUELTIG
-                            ? Ziel.QUARANTAENE : Ziel.ARCHIVIERT)).isEqualTo(new Abruf(2, 0));
+                            ? Ziel.QUARANTAENE : Ziel.ARCHIVIERT)).isEqualTo(new Abruf(2, 0, 0, 0, 1));
             assertThat(test.ordner("Quarantaene")).containsExactly(id);
             assertThat(test.ordner("Archiviert")).containsExactly(normal);
         }
+    }
+
+    @Test
+    void zugelasseneNachrichtenHabenVorrangUndEineEigeneQuarantaenegrenze() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        List<String> quarantaneIds = new ArrayList<>();
+        List<String> zugelasseneIds = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            quarantaneIds.add(zustellenMitAbsender(test, "fremd@example.invalid"));
+        }
+        for (int i = 0; i < 4; i++) {
+            zugelasseneIds.add(zustellenMitAbsender(test, "inhaber@example.invalid"));
+        }
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        Zulassungsliste zulassung = Zulassungsliste.aus(List.of("inhaber@example.invalid"));
+        List<String> gelesen = new ArrayList<>();
+        PostfachPort.Verarbeiter verarbeiter = nachricht -> {
+            gelesen.add(nachricht.messageId());
+            return zulassung.zugelassen(nachricht.absender()) ? Ziel.ARCHIVIERT : Ziel.QUARANTAENE;
+        };
+        ImapPostfach postfach = postfachMitGrenze("mail-auth");
+
+        assertThat(postfach.abrufen(zugang, test.passwort(), 2, 3, zulassung, verarbeiter))
+                .isEqualTo(new Abruf(5, 0, 0, 0, 3));
+        assertThat(gelesen).containsExactly(zugelasseneIds.get(0), zugelasseneIds.get(1),
+                quarantaneIds.get(0), quarantaneIds.get(1), quarantaneIds.get(2));
+        assertThat(test.ordner("Quarantaene")).containsExactlyElementsOf(quarantaneIds.subList(0, 3));
+        assertThat(test.ordner("Archiviert")).containsExactlyElementsOf(zugelasseneIds.subList(0, 2));
+
+        gelesen.clear();
+        assertThat(postfach.abrufen(zugang, test.passwort(), 2, 3, zulassung, verarbeiter))
+                .isEqualTo(new Abruf(5, 0, 0, 0, 3));
+        assertThat(gelesen).containsExactly(zugelasseneIds.get(2), zugelasseneIds.get(3),
+                quarantaneIds.get(3), quarantaneIds.get(4), quarantaneIds.get(5));
+        assertThat(test.ordner("INBOX")).containsExactly(quarantaneIds.getLast());
     }
 
     @Test
@@ -816,6 +852,18 @@ class ImapPostfachTest {
             test.zustellen(nachricht);
             test.kopieren("INBOX", ordner, id);
         }
+        return id;
+    }
+
+    private static String zustellenMitAbsender(TestPostfach test, String absender) throws Exception {
+        MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()));
+        nachricht.setFrom(absender);
+        nachricht.setText("Synthetischer Text");
+        nachricht.saveChanges();
+        String id = "<" + UUID.randomUUID() + "@test.example.invalid>";
+        nachricht.setHeader("Message-ID", id);
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
+        test.zustellen(nachricht);
         return id;
     }
 

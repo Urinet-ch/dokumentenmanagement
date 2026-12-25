@@ -157,6 +157,27 @@ class MailEingangTest {
         assertThat(eingang.abrufen(URINET)).contains(new PostfachPort.Abruf(0, 0));
         assertThat(postfach.passwort).isEqualTo("geheim");
         assertThat(postfach.max).isEqualTo(50);
+        assertThat(postfach.maxQuarantaene).isEqualTo(10);
+        assertThat(postfach.zulassung).isEqualTo(konfiguration.einstellung.orElseThrow().zulassung());
+    }
+
+    @Test
+    void quarantaneAlarmWirdJePhaseEinmalGemeldetUndNachRueckgangErneutAktiv() {
+        einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
+                List.of("inhaber@example.invalid"));
+        MailEingang mitAlarm = new MailEingang(new Register(), null, konfiguration, schluessel, postfach, null, null,
+                null, post, 50, 10, 50);
+        postfach.abruf = new PostfachPort.Abruf(2, 0, 0, 0, 2);
+
+        mitAlarm.abrufen(URINET);
+        mitAlarm.abrufen(URINET);
+
+        postfach.abruf = new PostfachPort.Abruf(10, 0);
+        mitAlarm.abrufen(URINET);
+        postfach.abruf = new PostfachPort.Abruf(2, 0, 0, 0, 1);
+        mitAlarm.abrufen(URINET);
+
+        assertThat(post.quarantaeneMeldungen).containsExactly("urinet:2/2:50", "urinet:1/2:50");
     }
 
     @Test
@@ -341,6 +362,8 @@ class MailEingangTest {
         boolean scheitern;
         String passwort;
         int max;
+        int maxQuarantaene;
+        Zulassungsliste zulassung;
         Abruf abruf = new Abruf(0, 0);
 
         @Override
@@ -353,12 +376,27 @@ class MailEingangTest {
             }
             return abruf;
         }
+
+        @Override
+        public Abruf abrufen(Postfach postfach, String passwort, int maxZugelassen, int maxQuarantaene,
+                             Zulassungsliste zulassung, Verarbeiter verarbeiter) {
+            aufrufe++;
+            this.passwort = passwort;
+            this.max = maxZugelassen;
+            this.maxQuarantaene = maxQuarantaene;
+            this.zulassung = zulassung;
+            if (scheitern) {
+                throw new PostfachNichtErreichbar("Anmeldung", new IllegalStateException());
+            }
+            return abruf;
+        }
     }
 
     private static final class Post implements InhaberBenachrichtigung {
         final List<String> meldungen = new ArrayList<>();
         final List<String> nachrichtenMeldungen = new ArrayList<>();
         final List<Integer> sammelNachrichtenMeldungen = new ArrayList<>();
+        final List<String> quarantaeneMeldungen = new ArrayList<>();
 
         @Override
         public void archivierungGescheitert(MandantCode mandant, UUID dokumentId, UUID fehlerId) {
@@ -392,6 +430,12 @@ class MailEingangTest {
         @Override
         public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
             nachrichtenMeldungen.add(mandant.wert() + ":" + fehlschlaege);
+            return true;
+        }
+
+        @Override
+        public boolean mailQuarantaeneRate(MandantCode mandant, int quarantane, int verarbeitet, int schwelleProzent) {
+            quarantaeneMeldungen.add(mandant.wert() + ":" + quarantane + "/" + verarbeitet + ":" + schwelleProzent);
             return true;
         }
 

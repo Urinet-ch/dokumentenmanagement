@@ -46,19 +46,33 @@ public class MailEingang {
     private final SammelpostfachAbruf sammelpostfach;
     private final InhaberBenachrichtigung benachrichtigung;
     private final int maxJeAbruf;
+    private final int maxQuarantaeneJeAbruf;
+    private final int quarantaeneAlarmSchwelleProzent;
     /** Je Mandant der zuletzt gemeldete Grund, warum nichts abgerufen wird. */
     private final Map<MandantCode, String> gemeldet = new ConcurrentHashMap<>();
     private final Set<MandantCode> nachrichtenGestoert = ConcurrentHashMap.newKeySet();
+    private final Set<MandantCode> quarantaeneAlarmAktiv = ConcurrentHashMap.newKeySet();
 
     @Inject
     public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
                        Verschluesselung verschluesselung, PostfachPort postfach, MailErfassen erfassen,
                        SammelpostfachNachricht gemeinsameNachricht, SammelpostfachAbruf sammelpostfach,
                        InhaberBenachrichtigung benachrichtigung,
-                       @ConfigProperty(name = "archiv.mail.max-je-abruf") int maxJeAbruf) {
+                       @ConfigProperty(name = "archiv.mail.max-je-abruf") int maxJeAbruf,
+                       @ConfigProperty(name = "archiv.mail.quarantaene.max-je-abruf") int maxQuarantaeneJeAbruf,
+                       @ConfigProperty(name = "archiv.mail.quarantaene.alarm-schwelle-prozent")
+                       int quarantaeneAlarmSchwelleProzent) {
         if (maxJeAbruf < 1 || maxJeAbruf > MAX_NACHRICHTEN_PRO_ABRUF) {
             throw new IllegalArgumentException("archiv.mail.max-je-abruf muss zwischen 1 und "
                     + MAX_NACHRICHTEN_PRO_ABRUF + " liegen");
+        }
+        if (maxQuarantaeneJeAbruf < 1 || maxQuarantaeneJeAbruf > MAX_NACHRICHTEN_PRO_ABRUF) {
+            throw new IllegalArgumentException("archiv.mail.quarantaene.max-je-abruf muss zwischen 1 und "
+                    + MAX_NACHRICHTEN_PRO_ABRUF + " liegen");
+        }
+        if (quarantaeneAlarmSchwelleProzent < 1 || quarantaeneAlarmSchwelleProzent > 100) {
+            throw new IllegalArgumentException("archiv.mail.quarantaene.alarm-schwelle-prozent muss zwischen 1 und "
+                    + "100 liegen");
         }
         this.register = register;
         this.kontext = kontext;
@@ -70,6 +84,16 @@ public class MailEingang {
         this.sammelpostfach = sammelpostfach;
         this.benachrichtigung = benachrichtigung;
         this.maxJeAbruf = maxJeAbruf;
+        this.maxQuarantaeneJeAbruf = maxQuarantaeneJeAbruf;
+        this.quarantaeneAlarmSchwelleProzent = quarantaeneAlarmSchwelleProzent;
+    }
+
+    public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
+                       Verschluesselung verschluesselung, PostfachPort postfach, MailErfassen erfassen,
+                       SammelpostfachNachricht gemeinsameNachricht, SammelpostfachAbruf sammelpostfach,
+                       InhaberBenachrichtigung benachrichtigung, int maxJeAbruf) {
+        this(register, kontext, konfiguration, verschluesselung, postfach, erfassen, gemeinsameNachricht,
+                sammelpostfach, benachrichtigung, maxJeAbruf, 10, 50);
     }
 
     public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
@@ -105,6 +129,7 @@ public class MailEingang {
         if (einstellung.isEmpty()) {
             nachrichtenGestoert.remove(mandant);
             einmalMelden(mandant, "kein aktives Postfach eingerichtet");
+            quarantaeneAlarmAktiv.remove(mandant);
             return Optional.empty();
         }
         if (!verschluesselung.verfuegbar()) {
@@ -123,6 +148,7 @@ public class MailEingang {
         gemeldet.remove(mandant);
         try {
             PostfachPort.Abruf abruf = postfach.abrufen(einstellung.get().postfach(), passwort, maxJeAbruf,
+                    maxQuarantaeneJeAbruf, einstellung.get().zulassung(),
                     new PostfachPort.Verarbeiter() {
                         @Override
                         public PostfachPort.Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
@@ -140,14 +166,32 @@ public class MailEingang {
                     });
             konfiguration.erfolgreich(mandant);
             nachrichtenFehler(mandant, abruf);
+            quarantaeneAlarmPruefen(mandant, abruf);
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
-                LOG.infof("Mail-Eingang: mandant=%s verarbeitet=%d gescheitert=%d", mandant.wert(),
-                        abruf.verarbeitet(), abruf.gescheitert());
+                LOG.infof("Mail-Eingang: mandant=%s verarbeitet=%d gescheitert=%d quarantäne=%d",
+                        mandant.wert(), abruf.verarbeitet(), abruf.gescheitert(), abruf.quarantaene());
             }
             return Optional.of(abruf);
         } catch (PostfachNichtErreichbar e) {
             fehlschlag(mandant, e.getMessage(), e.getCause());
             return Optional.empty();
+        }
+    }
+
+    private void quarantaeneAlarmPruefen(MandantCode mandant, PostfachPort.Abruf abruf) {
+        if (abruf.verarbeitet() == 0) {
+            return;
+        }
+        boolean schwelleErreicht = (long) abruf.quarantaene() * 100
+                >= (long) quarantaeneAlarmSchwelleProzent * abruf.verarbeitet();
+        if (schwelleErreicht) {
+            if (!quarantaeneAlarmAktiv.contains(mandant)
+                    && benachrichtigung.mailQuarantaeneRate(mandant, abruf.quarantaene(), abruf.verarbeitet(),
+                    quarantaeneAlarmSchwelleProzent)) {
+                quarantaeneAlarmAktiv.add(mandant);
+            }
+        } else {
+            quarantaeneAlarmAktiv.remove(mandant);
         }
     }
 

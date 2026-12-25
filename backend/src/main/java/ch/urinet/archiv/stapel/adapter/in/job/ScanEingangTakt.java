@@ -80,6 +80,8 @@ public class ScanEingangTakt {
 
     void einmal() {
         try {
+            empfang.fehlerAufraeumen();
+            empfang.platzPruefen();
             dateien.abrufen(Instant.now(), (mandant, profil, datei, beobachtet) -> {
                 Instant jetzt = Instant.now();
                 if (!wiederholungen.bereit(datei, beobachtet.size(), beobachtet.lastModifiedTime(),

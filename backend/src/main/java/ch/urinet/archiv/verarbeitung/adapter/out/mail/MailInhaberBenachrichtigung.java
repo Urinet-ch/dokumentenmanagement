@@ -229,6 +229,16 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     }
 
     @Override
+    public boolean mailQuarantaeneRate(MandantCode mandant, int quarantaene, int verarbeitet, int schwelleProzent) {
+        return mailStoerung(mandant, "Quarantäne-Rate erreicht",
+                "Mandant: " + mandant.wert() + "\n"
+                        + "Im letzten Mail-Abruf wurden " + quarantaene + " von " + verarbeitet
+                        + " Nachrichten in die Quarantäne gestellt.\n"
+                        + "Schwelle: " + schwelleProzent + " %.\n",
+                mandant.wert());
+    }
+
+    @Override
     public boolean sammelpostfachGestoert(int fehlschlaege) {
         return mailStoerung(betrieb, "Sammelpostfach gestört",
                 "Das Sammelpostfach konnte wiederholt nicht abgerufen werden. Der Abruf wird fortgesetzt.\n",

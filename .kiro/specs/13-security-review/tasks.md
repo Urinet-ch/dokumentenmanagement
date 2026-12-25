@@ -244,7 +244,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
     | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
     | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
-    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nicht bestanden; Restrisiko angenommen bis zur Umsetzung nach dem Start, Aufgabe 46.163 |
+    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | umgesetzt; Nachprüfung offen |
     | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
     | SR-B8-Z5 | Tabellenregeln und Tests | tief | bestanden |
     | SR-B9-03 | Zuordnung von Aufnahmen | tief | bestanden |
@@ -551,8 +551,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.4, 7.6_
   - _Abhängig von: 43.4_
 
-- [ ] 46.163 SR-B6-04 Mengen und Vorrang der Eingangskanäle (`tief`) [Backend]
-  - Entscheid Fabian 20.12.2026: Umsetzung nach dem Start; Restrisiko bis dahin angenommen.
+- [x] 46.163 SR-B6-04 Mengen und Vorrang der Eingangskanäle (`tief`) [Backend]
+  - Umgesetzt; Nachprüfung offen.
   - _Anforderungen: 7.4, 7.6_
   - _Abhängig von: 43.6_
 

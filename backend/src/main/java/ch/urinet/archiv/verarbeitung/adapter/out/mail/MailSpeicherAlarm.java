@@ -60,6 +60,29 @@ public class MailSpeicherAlarm implements SpeicherAlarm {
         }
     }
 
+    @Override
+    public boolean scanEingangPlatzKnapp(Stufe stufe, long freieBytes) {
+        Optional<String> empfaenger = config
+                .getOptionalValue(MailInhaberBenachrichtigung.EMPFAENGER + betrieb.wert(), String.class)
+                .map(String::strip).filter(s -> !s.isEmpty());
+        if (empfaenger.isEmpty()) {
+            return false;
+        }
+        String stufeText = stufe == Stufe.KRITISCH ? "kritisch" : "knapp";
+        String betreff = "UriNet Archiv: Scan-Eingang Speicher " + stufeText;
+        String text = "Der freie Platz des Scan-Eingangs ist " + stufeText + " ("
+                + Math.round(freieBytes / MIB) + " MiB frei).\n";
+        try {
+            mailer.send(Mail.withText(empfaenger.get(), betreff, text));
+            LOG.infof("Betrieb über knappen Scan-Eingang-Speicher (%s) benachrichtigt", stufe);
+            return true;
+        } catch (RuntimeException e) {
+            LOG.warnf("Benachrichtigung zu knappem Scan-Eingang-Speicher nicht versandt (%s)",
+                    e.getClass().getName());
+            return false;
+        }
+    }
+
     static String bezeichnung(String rolle) {
         boolean api = rolle != null && Arrays.stream(rolle.split(",")).map(String::trim).anyMatch("api"::equals);
         boolean worker = rolle != null && Arrays.stream(rolle.split(",")).map(String::trim).anyMatch("worker"::equals);
