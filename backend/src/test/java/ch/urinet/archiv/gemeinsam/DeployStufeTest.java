@@ -52,7 +52,7 @@ class DeployStufeTest {
             GemeinsamSchritte.REPO.resolve("deploy/backup/test/restore-compose.yml"), List.of("api", "api_restore"),
             PROBE, List.of("api"),
             LAST, List.of("migration"));
-    private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::([-?])(.*?))?}");
+    private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?])(.*?))?}");
 
     @TempDir
     Path temporaer;
@@ -84,6 +84,19 @@ class DeployStufeTest {
                         .doesNotThrowAnyException();
             }
         }
+    }
+
+    @Test
+    void composeInterpolationUnterscheidetFehlendeUndLeereWerte() {
+        assertThat(composeWert("${SCHALTER-ein}", Map.of())).isEqualTo("ein");
+        assertThat(composeWert("${SCHALTER-ein}", Map.of("SCHALTER", ""))).isEmpty();
+        assertThat(composeWert("${SCHALTER:-ein}", Map.of("SCHALTER", ""))).isEqualTo("ein");
+        assertThat(composeWert("${SCHALTER-ein}", Map.of("SCHALTER", "aus"))).isEqualTo("aus");
+        assertThat(composeWert("${SCHALTER?pflicht}", Map.of("SCHALTER", ""))).isEmpty();
+        assertThatThrownBy(() -> composeWert("${SCHALTER:?pflicht}", Map.of("SCHALTER", "")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> composeWert("${SCHALTER?pflicht}", Map.of()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -382,7 +395,7 @@ class DeployStufeTest {
             Matcher treffer = INTERPOLATION.matcher(wert);
             while (treffer.find()) {
                 variablen.add(treffer.group(1));
-                if ("?".equals(treffer.group(2))) {
+                if ("?".equals(treffer.group(2)) || ":?".equals(treffer.group(2))) {
                     pflichtvariablen.add(treffer.group(1));
                 }
             }
@@ -412,11 +425,13 @@ class DeployStufeTest {
         while (treffer.find()) {
             String variable = treffer.group(1);
             String operator = treffer.group(2);
-            String standard = "-".equals(operator) ? treffer.group(3) : "";
-            if ("?".equals(operator) && !eingabe.containsKey(variable)) {
+            boolean gesetzt = eingabe.containsKey(variable);
+            boolean leer = gesetzt && eingabe.get(variable).isEmpty();
+            if (("?".equals(operator) && !gesetzt) || (":?".equals(operator) && (!gesetzt || leer))) {
                 throw new IllegalArgumentException("Pflichtvariable fehlt: " + variable);
             }
-            String ersatz = eingabe.getOrDefault(variable, standard);
+            String standard = "-".equals(operator) || ":-".equals(operator) ? treffer.group(3) : "";
+            String ersatz = ":-".equals(operator) && leer ? standard : eingabe.getOrDefault(variable, standard);
             treffer.appendReplacement(ergebnis, Matcher.quoteReplacement(ersatz));
         }
         treffer.appendTail(ergebnis);
