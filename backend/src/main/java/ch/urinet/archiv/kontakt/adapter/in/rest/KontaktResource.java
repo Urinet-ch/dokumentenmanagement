@@ -271,6 +271,9 @@ public class KontaktResource {
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: suche fehlt, ist ungültig oder wird mit "
             + "weiteren Parametern kombiniert")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: ohne Recht A6 oder gültigen Lese-Token")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Suchgrenze des Lese-Tokens überschritten",
+            content = @Content(mediaType = "application/problem+json"),
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response suchen(
             @QueryParam("q") @Parameter(description = "Ähnlicher oder enthaltener Suchtext für die Partnerauswahl")
             String q,

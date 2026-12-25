@@ -9146,6 +9146,13 @@ paths:
             \ weiteren Parametern kombiniert"
         "403":
           description: "NICHT_ERLAUBT: ohne Recht A6 oder gültigen Lese-Token"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Suchgrenze des Lese-Tokens überschritten"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
+          content:
+            application/problem+json: {}
         "401":
           description: Not Authorized
       security:
