@@ -344,6 +344,15 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'],
   },
   {
+    anker: 'verwaltung-zugang',
+    titel: TEXTE.hilfe.abschnitte['verwaltung-zugang'],
+    datei: '/anleitung/verwaltung-zugang.md',
+    gruppe: 'verwaltung',
+    eltern: 'verwaltung',
+    bedingung: { eine: ['A20'] },
+    pfade: ['/verwaltung/einstellungen/zugang'],
+  },
+  {
     anker: 'verwaltung-dokumentarten',
     titel: TEXTE.hilfe.abschnitte['verwaltung-dokumentarten'],
     datei: '/anleitung/verwaltung-dokumentarten.md',

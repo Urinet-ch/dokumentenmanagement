@@ -128,7 +128,7 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Anforderungen: 6.7, 9.1, 9.2, 10.2, 10.3_
   - _Abhängig von: 54.1_
 
-- [ ] 54.3 Verwaltung «Zugang» und Namensnennung [Frontend]
+- [x] 54.3 Verwaltung «Zugang» und Namensnennung [Frontend]
   - Bereich «Zugang» mit Zustand, Schalter, Ausnahme Webseiten, Bestätigungsdialog mit Folgen,
     Step-up und Wiederöffnen nach der Anmeldung; Namensnennung der Länderliste nach OD-9.
   - Browser-Szenario.

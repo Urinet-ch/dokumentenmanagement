@@ -1,4 +1,4 @@
-In der Gruppe «Verwaltung» der Seitenleiste richten Sie das Archiv für Ihren Mandanten ein und behalten den Überblick, wer was im Archiv getan hat. Alle Änderungen gelten nur für Ihren Mandanten.
+In der Gruppe «Verwaltung» der Seitenleiste richten Sie das Archiv für Ihren Mandanten ein und behalten den Überblick, wer was im Archiv getan hat. Die meisten Änderungen gelten nur für Ihren Mandanten. «Zugang» ist eine Ausnahme: Diese Einstellung wirkt auf alle Mandanten und ist dem Inhaber des Betreiber-Mandanten vorbehalten.
 
 Die folgenden Teile beschreiben die Seiten der Verwaltung, die Ihre Rolle nutzen darf.
 
@@ -10,6 +10,9 @@ speichern Sie die Änderungen; bei Rücksetzungen und folgenreichen Änderungen 
 und gegebenenfalls eine erneute Anmeldung. Wechseln Sie zu «Verlauf der Einstellungen», um zwei Versionen zu vergleichen;
 Kennungen werden dabei ohne Werte angezeigt. Mit «Frühere Version vormerken» übernehmen Sie deren Einstellungen
 als Entwurf. Prüfen und bestätigen Sie die Auswirkungen, bevor Sie sie speichern.
+
+Der Bereich «Zugang» steht dem Inhaber des Betreiber-Mandanten zur Verfügung. Dort sehen Sie den globalen Zustand
+«Nur über das Tailnet erreichbar» und können ihn sowie die Ausnahme für die Webseiten-Schnittstelle ändern.
 
 Im Bereich «E-Mail-Eingang» pflegen Inhaberinnen und Inhaber die zugelassenen Absender für das Sammelpostfach.
 

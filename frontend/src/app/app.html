@@ -253,6 +253,7 @@
       <router-outlet />
     </main>
     <footer class="stand" [attr.aria-label]="texte.stand.beschriftung" data-test="stand">
+      <a routerLink="/impressum" data-test="impressum-link">{{ texte.impressum.titel }}</a>
       <span data-test="stand-version">{{ texte.stand.version(stand.version) }}</span>
       <span aria-hidden="true">·</span>
       <span data-test="stand-build" [attr.title]="stand.gebaut ? texte.stand.gebaut(stand.gebaut) : null">{{ texte.stand.build(stand.build) }}</span>
