@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -104,6 +105,19 @@ class ZugangComposeTest {
         Map<String, String> labels = dienstLabels("compose.anmeldung-nur-tailnet.yml", "kc");
         assertThat(labels.get("traefik.http.middlewares.archiv-auth-tailnet-quelle.ipallowlist.sourcerange"))
                 .isEqualTo("${ARCHIV_TAILNET_BEREICHE:?ARCHIV_TAILNET_BEREICHE fehlt}");
+    }
+
+    @Test
+    @Tag("req-7.2")
+    void apiUndKeycloakTeilenDasInterneNetz() throws IOException {
+        Map<?, ?> services = map(compose("compose.yml").get("services"));
+        Map<?, ?> api = map(services.get("api"));
+        Map<?, ?> keycloak = map(services.get("kc"));
+        Map<?, ?> apiNetze = map(api.get("networks"));
+        Map<?, ?> keycloakNetze = map(keycloak.get("networks"));
+
+        assertThat(apiNetze.containsKey("intern")).isTrue();
+        assertThat(map(keycloakNetze.get("intern")).get("aliases")).isEqualTo(List.of("kc-intern"));
     }
 
     @Test

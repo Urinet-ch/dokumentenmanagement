@@ -80,7 +80,7 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     auf separatem konfiguriertem HTTPS-Port. Die lokale `url`-Angabe für beide Lese-Token-Werkzeuge
     muss diesen Port enthalten; Laufzeitwerte bleiben ausserhalb des Repositories.
 
-- [x] 53.5 Archiv-Labels mit `geo-ch@file` [Backend]
+- [x] 53.5 Archiv-Labels mit `geo-ch@file` [Backend] — Router fertig, Notfall-Meldung offen (53.7/54.2)
   - `deploy/infomaniak/compose.yml`: alle öffentlichen Router (Web-App, API, `/public/`,
     Anmelde-Host) mit `geo-ch@file` an erster Stelle; Liveness nach OD-4; Notfallvariable
     `ARCHIV_LANDSPERRE`; harte Variante `ARCHIV_ANMELDUNG_NUR_TAILNET` (OD-5).

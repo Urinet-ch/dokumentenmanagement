@@ -31,7 +31,8 @@ public class SicherheitsHeaderRoute {
      * ab; eine stillschweigend engere oder weitere CSP würde die Anmeldung verdeckt brechen.
      */
     public SicherheitsHeaderRoute(Config config) {
-        Optional<String> oidcUrl = config.getOptionalValue("quarkus.oidc.auth-server-url", String.class);
+        Optional<String> oidcUrl = config.getOptionalValue("archiv.oidc.public-issuer", String.class)
+                .or(() -> config.getOptionalValue("quarkus.oidc.auth-server-url", String.class));
         this.contentSecurityPolicy = contentSecurityPolicy(oidcUrl);
         this.workerContentSecurityPolicy = workerContentSecurityPolicy(oidcUrl);
     }
@@ -65,12 +66,12 @@ public class SicherheitsHeaderRoute {
         try {
             uri = URI.create(oidcUrl);
         } catch (IllegalArgumentException e) {
-            throw new IllegalStateException("quarkus.oidc.auth-server-url muss eine gültige HTTP(S)-Adresse sein.", e);
+            throw new IllegalStateException("Die OIDC-Adresse muss eine gültige HTTP(S)-Adresse sein.", e);
         }
         String scheme = uri.getScheme();
         if (scheme == null || !Set.of("http", "https").contains(scheme.toLowerCase(Locale.ROOT))
                 || uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawAuthority() == null) {
-            throw new IllegalStateException("quarkus.oidc.auth-server-url muss eine gültige HTTP(S)-Adresse sein.");
+            throw new IllegalStateException("Die OIDC-Adresse muss eine gültige HTTP(S)-Adresse sein.");
         }
         return scheme.toLowerCase(Locale.ROOT) + "://" + uri.getRawAuthority();
     }
