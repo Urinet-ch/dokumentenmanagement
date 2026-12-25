@@ -38,6 +38,7 @@ public class ZugangZustandStart {
     private final MandantRegister register;
     private final MandantCode betreiberMandant;
     private final boolean api;
+    private final boolean hibernateOrmAktiv;
     private final boolean landsperreAus;
 
     public ZugangZustandStart(ZugangZustandCache zustand, ZugriffProtokoll protokoll,
@@ -47,7 +48,9 @@ public class ZugangZustandStart {
                               String betreiberMandant,
                               @ConfigProperty(name = "archiv.zugang.landsperre", defaultValue = "ein")
                               String landsperre,
-                              @ConfigProperty(name = "archiv.rolle") String rollen) {
+                              @ConfigProperty(name = "archiv.rolle") String rollen,
+                              @ConfigProperty(name = "quarkus.hibernate-orm.active", defaultValue = "true")
+                              boolean hibernateOrmAktiv) {
         this.zustand = zustand;
         this.protokoll = protokoll;
         this.benachrichtigung = benachrichtigung;
@@ -55,6 +58,7 @@ public class ZugangZustandStart {
         this.register = register;
         this.betreiberMandant = new MandantCode(betreiberMandant);
         this.api = Arrays.stream(rollen.split(",")).map(String::trim).anyMatch("api"::equals);
+        this.hibernateOrmAktiv = hibernateOrmAktiv;
         var roh = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class).getConfigValue("ARCHIV_LANDSPERRE");
         this.landsperreAus = landsperreAus(landsperre, roh);
     }
@@ -73,7 +77,7 @@ public class ZugangZustandStart {
 
     @Transactional
     void beimStart(@Observes StartupEvent ignoriert) {
-        if (!api) {
+        if (!api || !hibernateOrmAktiv) {
             return;
         }
         zustand.abgleichen();
