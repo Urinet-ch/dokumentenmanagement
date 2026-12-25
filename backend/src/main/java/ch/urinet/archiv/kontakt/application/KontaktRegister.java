@@ -56,6 +56,9 @@ public interface KontaktRegister {
     /** Aktive Kontakte mit exakt gleichem Namen nach Gross-/Kleinschreibung und Leerraum normalisiert. */
     List<Kontakt> mitExaktemNamen(String nameNormalisiert);
 
+    /** Sperrt den normalisierten Namen bis zum Ende der Transaktion, bevor ein Generator-Kontakt angelegt wird. */
+    void sperrenGeneratorName(String nameNormalisiert);
+
     /** Die höchstens {@code anzahl} Kontakte, die in {@code ziel} zusammengeführt wurden, die neuesten zuerst. */
     List<Kontakt> zusammengefuehrtAus(UUID ziel, int anzahl);
 

@@ -291,7 +291,7 @@ def zeigen(adresse: str, token: _Geheimnis, dokument_id: str) -> dict:
 
 def partner(adresse: str, token: _Geheimnis, begriff: str) -> list[dict]:
     """Liest nur die feldbeschränkte Kontaktantwort des Lese-Endpunkts."""
-    ergebnis = _json_lesen(_anfrage(adresse, "/api/v1/kontakte", token, [("suche", begriff)]), token)
+    ergebnis = _json_lesen(_anfrage(adresse, "/api/v1/kontakte/treffer", token, [("suche", begriff)]), token)
     if not isinstance(ergebnis, list) or any(not isinstance(treffer, dict) for treffer in ergebnis):
         raise LeseFehler("Das Archiv hat eine unerwartete Antwort für die Partnersuche geliefert.")
     return ergebnis

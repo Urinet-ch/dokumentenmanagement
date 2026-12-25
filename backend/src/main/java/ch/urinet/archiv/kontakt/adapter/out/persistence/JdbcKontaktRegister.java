@@ -396,6 +396,33 @@ public class JdbcKontaktRegister implements KontaktRegister {
     }
 
     @Override
+    public void sperrenGeneratorName(String nameNormalisiert) {
+        transaktionPruefen();
+        try (Connection verbindung = datenquelle.get().getConnection()) {
+            String vorher;
+            try (PreparedStatement abfrage = verbindung.prepareStatement("select current_setting('lock_timeout')");
+                 ResultSet ergebnis = abfrage.executeQuery()) {
+                ergebnis.next();
+                vorher = ergebnis.getString(1);
+            }
+            einstellen(verbindung, "lock_timeout", sperreWartezeit);
+            try (PreparedStatement sperren =
+                         verbindung.prepareStatement("select pg_advisory_xact_lock(1906, hashtext(?))")) {
+                sperren.setString(1, nameNormalisiert);
+                sperren.execute();
+            } catch (SQLException e) {
+                if (SPERRE_BELEGT.equals(e.getSQLState()) || VERKLEMMT.equals(e.getSQLState())) {
+                    throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+                }
+                throw e;
+            }
+            einstellen(verbindung, "lock_timeout", vorher);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Generator-Partner nicht gesperrt", e);
+        }
+    }
+
+    @Override
     public List<Kontakt> finden(Collection<UUID> ids) {
         if (ids.isEmpty()) {
             return List.of();

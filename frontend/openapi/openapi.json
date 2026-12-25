@@ -2561,7 +2561,8 @@
           },
           "email" : {
             "type" : "string",
-            "maxLength" : 200
+            "maxLength" : 200,
+            "format" : "email"
           }
         }
       },
@@ -3539,7 +3540,7 @@
         }
       },
       "KontaktLeseTreffer" : {
-        "description" : "Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 12)",
+        "description" : "Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 3.7)",
         "type" : "object",
         "properties" : {
           "id" : {
@@ -8427,7 +8428,7 @@
             }
           },
           "400" : {
-            "description" : "Metadaten kein gültiges JSON, unbekanntes Feld, unbekannte Art oder ungültiger Wert einschliesslich zu langer Partnerangaben oder ungültiger UID/IBAN (Req 11.13); ungültige Quelllauf-ID oder ein Quelllauf, der nicht zur Quelle «generatoren» gehört"
+            "description" : "Metadaten kein gültiges JSON, unbekanntes Feld, unbekannte Art oder ungültiger Wert einschliesslich zu langer Partnerangaben oder ungültiger UID/IBAN (Req 11.13) und ungültiger E-Mail (Req 11.14); ungültige Quelllauf-ID oder ein Quelllauf, der nicht zur Quelle «generatoren» gehört"
           },
           "403" : {
             "description" : "Kein API-Token vom Scope generator"
@@ -11012,7 +11013,7 @@
     "/api/v1/kontakte" : {
       "get" : {
         "summary" : "Kontakte suchen (Partnerauswahl)",
-        "description" : "Mit q: ähnliche oder enthaltene Namen für die Partnerauswahl. Mit suche: höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie (Spec 15, Req 12). Der Lese-Token muss ausschliesslich suche angeben; protokolliert wird nur die Trefferzahl und optional der Tailnet-Login. Recht A6 (inhaber, geschaeftsstelle); sonst 403 NICHT_ERLAUBT.",
+        "description" : "Ähnliche oder enthaltene Namen. Recht A6 (inhaber, geschaeftsstelle); sonst 403 NICHT_ERLAUBT.",
         "tags" : [ "Kontakte" ],
         "parameters" : [ {
           "description" : "Ähnlicher oder enthaltener Suchtext für die Partnerauswahl",
@@ -11021,51 +11022,30 @@
           "schema" : {
             "type" : "string"
           }
-        }, {
-          "description" : "1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer",
-          "name" : "suche",
-          "in" : "query",
-          "schema" : {
-            "type" : "string"
-          }
         } ],
         "responses" : {
           "200" : {
-            "description" : "Treffer; mit suche ausschliesslich feldbeschränkte Kontakte",
+            "description" : "Treffer",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/KontaktLeseTreffer"
+                    "$ref" : "#/components/schemas/Kontakt"
                   }
                 }
               }
             }
           },
-          "400" : {
-            "description" : "ANFRAGE_UNGUELTIG: suche fehlt, ist ungültig oder wird mit weiteren Parametern kombiniert"
-          },
           "403" : {
-            "description" : "NICHT_ERLAUBT: ohne Recht A6 oder gültigen Lese-Token"
-          },
-          "429" : {
-            "description" : "ZU_VIELE_ANFRAGEN: Suchgrenze des Lese-Tokens überschritten",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Sekunden bis zum nächsten Versuch"
-              }
-            },
-            "content" : {
-              "application/problem+json" : { }
-            }
+            "description" : "NICHT_ERLAUBT: ohne Recht A6"
           },
           "401" : {
             "description" : "Not Authorized"
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "geschaeftsstelle", "api-token:lesen" ]
+          "SecurityScheme" : [ "inhaber", "geschaeftsstelle" ]
         } ]
       },
       "post" : {
@@ -11190,6 +11170,59 @@
         },
         "security" : [ {
           "SecurityScheme" : [ "inhaber", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/kontakte/treffer" : {
+      "get" : {
+        "summary" : "Feldbeschränkte Kontaktsuche (Spec 15, Req 3.7)",
+        "description" : "Höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie. Protokolliert wird für Lese-Tokens nur die Trefferzahl und optional der Tailnet-Login.",
+        "tags" : [ "Kontakte" ],
+        "parameters" : [ {
+          "description" : "1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer",
+          "name" : "suche",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Feldbeschränkte Treffer",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/KontaktLeseTreffer"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: suche fehlt, ist ungültig oder wird mit weiteren Parametern kombiniert"
+          },
+          "403" : {
+            "description" : "NICHT_ERLAUBT: ohne Recht A6 oder gültigen Lese-Token"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Suchgrenze des Lese-Tokens überschritten",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            },
+            "content" : {
+              "application/problem+json" : { }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "geschaeftsstelle", "api-token:lesen" ]
         } ]
       }
     },

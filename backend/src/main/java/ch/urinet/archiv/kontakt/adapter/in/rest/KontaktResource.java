@@ -68,7 +68,7 @@ import java.util.regex.Pattern;
  * Kontakte des eigenen Mandanten (design.md «Kontakt und Importe», «Kontakte ansehen und pflegen»): suchen für die
  * Partnerauswahl, auflisten und ansehen (A6, Req 17.1–17.3) und von Hand pflegen, zusammenführen, als inaktiv markieren
  * und wieder aktivieren (A12, nur {@code inhaber}; Req 2.18, 17.6–17.16). Lese-Tokens erhalten nur die feldbeschränkte
- * Suche mit {@code ?suche=} (Spec 15, Req 12). Kein {@code DELETE}: Kontakte werden nie gelöscht (Req 17.11).
+ * Suche unter {@code /treffer?suche=} (Spec 15, Req 3.7). Kein {@code DELETE}: Kontakte werden nie gelöscht (Req 17.11).
  * Fehler nennen nie Werte.
  */
 @Path("/kontakte")
@@ -169,7 +169,7 @@ public class KontaktResource {
         }
     }
 
-    @Schema(name = "KontaktLeseTreffer", description = "Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 12)")
+    @Schema(name = "KontaktLeseTreffer", description = "Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 3.7)")
     public record KontaktLeseDto(String id, String name, @Schema(nullable = true) String vorname,
                                  @Schema(nullable = true) String uid, @Schema(nullable = true) String ort,
                                  @Schema(nullable = true) String kategorie) {
@@ -257,15 +257,31 @@ public class KontaktResource {
 
     @GET
     @ErfordertAktion(Aktion.A6)
+    @NichtDokumentbezogen
+    @RolesAllowed({"inhaber", "geschaeftsstelle"})
+    @Operation(summary = "Kontakte suchen (Partnerauswahl)",
+            description = "Ähnliche oder enthaltene Namen. " + ALLE_ROLLEN_A6 + ".")
+    @APIResponse(responseCode = "200", description = "Treffer",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(type = SchemaType.ARRAY, implementation = KontaktDto.class)))
+    @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: ohne Recht A6")
+    public Response suchen(
+            @QueryParam("q") @Parameter(description = "Ähnlicher oder enthaltener Suchtext für die Partnerauswahl")
+            String q) {
+        aufloesung.pruefen();
+        return Response.ok(verwaltung.suchen(q).stream().map(KontaktDto::aus).toList()).build();
+    }
+
+    @GET
+    @Path("/treffer")
+    @ErfordertAktion(Aktion.A6)
     @ErlaubtLesen(suche = true)
     @NichtDokumentbezogen
     @RolesAllowed({"inhaber", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
-    @Operation(summary = "Kontakte suchen (Partnerauswahl)",
-            description = "Mit q: ähnliche oder enthaltene Namen für die Partnerauswahl. Mit suche: höchstens 25 "
-                    + "aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie (Spec 15, Req 12). "
-                    + "Der Lese-Token muss ausschliesslich suche angeben; protokolliert wird nur die Trefferzahl "
-                    + "und optional der Tailnet-Login. " + ALLE_ROLLEN_A6 + ".")
-    @APIResponse(responseCode = "200", description = "Treffer; mit suche ausschliesslich feldbeschränkte Kontakte",
+    @Operation(summary = "Feldbeschränkte Kontaktsuche (Spec 15, Req 3.7)",
+            description = "Höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie. "
+                    + "Protokolliert wird für Lese-Tokens nur die Trefferzahl und optional der Tailnet-Login.")
+    @APIResponse(responseCode = "200", description = "Feldbeschränkte Treffer",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(type = SchemaType.ARRAY, implementation = KontaktLeseDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: suche fehlt, ist ungültig oder wird mit "
@@ -274,32 +290,27 @@ public class KontaktResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Suchgrenze des Lese-Tokens überschritten",
             content = @Content(mediaType = "application/problem+json"),
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
-    public Response suchen(
-            @QueryParam("q") @Parameter(description = "Ähnlicher oder enthaltener Suchtext für die Partnerauswahl")
-            String q,
+    public Response treffer(
             @QueryParam("suche") @Parameter(description = "1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer")
             String suche,
             @HeaderParam(REAL_IP) @Parameter(hidden = true) String ip,
             @jakarta.ws.rs.core.Context UriInfo uriInfo) {
         aufloesung.pruefen();
-        if (leseToken() || suche != null) {
-            parameterFuerFeldbeschraenkteSuchePruefen(uriInfo);
-            String text = suchbegriff(suche);
-            if (text == null) {
-                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-            }
-            List<KontaktLeseDto> treffer = verwaltung.suchen(text, KontaktVerwaltung.LESE_SUCHE_ANZAHL).stream()
-                    .map(KontaktLeseDto::aus).toList();
-            if (leseToken()) {
-                suchProtokoll.suchen(identitaet.getPrincipal().getName(), IpAdresse.aus(ip),
-                        new ProtokollDetails.Suche(ProtokollDetails.Suche.KONTAKTE, 0, treffer.size()),
-                        anfrage.isResolvable()
-                                ? TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
-                                : java.util.Optional.empty());
-            }
-            return Response.ok(treffer).build();
+        parameterFuerFeldbeschraenkteSuchePruefen(uriInfo);
+        String text = suchbegriff(suche);
+        if (text == null) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        return Response.ok(verwaltung.suchen(q).stream().map(KontaktDto::aus).toList()).build();
+        List<KontaktLeseDto> treffer = verwaltung.suchen(text, KontaktVerwaltung.LESE_SUCHE_ANZAHL).stream()
+                .map(KontaktLeseDto::aus).toList();
+        if (leseToken()) {
+            suchProtokoll.suchen(identitaet.getPrincipal().getName(), IpAdresse.aus(ip),
+                    new ProtokollDetails.Suche(ProtokollDetails.Suche.KONTAKTE, 0, treffer.size()),
+                    anfrage.isResolvable()
+                            ? TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
+                            : java.util.Optional.empty());
+        }
+        return Response.ok(treffer).build();
     }
 
     @GET

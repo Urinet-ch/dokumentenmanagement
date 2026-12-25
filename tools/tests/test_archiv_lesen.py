@@ -237,7 +237,7 @@ class ArchivLesenTest(unittest.TestCase):
             "ort": "Seedorf",
             "kategorie": "Kunde",
         }
-        _Handler.routen["/api/v1/kontakte"] = _json([kontakt])
+        _Handler.routen["/api/v1/kontakte/treffer"] = _json([kontakt])
         code, aus, _ = self.lauf("partner", "Probe AG", "--json")
         self.assertEqual(0, code)
         self.assertEqual([kontakt], json.loads(aus))

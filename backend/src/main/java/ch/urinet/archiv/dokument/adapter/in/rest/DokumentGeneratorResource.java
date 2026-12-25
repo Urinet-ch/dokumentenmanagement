@@ -25,6 +25,8 @@ import com.fasterxml.jackson.databind.ObjectReader;
 import io.quarkus.narayana.jta.runtime.TransactionConfiguration;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -94,7 +96,7 @@ public class DokumentGeneratorResource {
                              @Schema(maxLength = 200) String strasse,
                              @Schema(maxLength = 20) String plz,
                              @Schema(maxLength = 200) String ort,
-                             @Schema(maxLength = 200) String email) {
+                             @Schema(format = "email", maxLength = 200) String email) {
 
         KontaktAngaben angaben() {
             hoechstens(name, 200);
@@ -104,6 +106,9 @@ public class DokumentGeneratorResource {
             hoechstens(plz, 20);
             hoechstens(ort, 200);
             hoechstens(email, 200);
+            if (email != null && !email.isBlank() && !gueltigeEmail(email.strip())) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
             if (uid != null && !uid.isBlank() && !Normalisierer.uid(uid).matches("CHE\\d{9}")) {
                 throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
             }
@@ -117,6 +122,16 @@ public class DokumentGeneratorResource {
         private static void hoechstens(String wert, int max) {
             if (wert != null && wert.strip().codePointCount(0, wert.strip().length()) > max) {
                 throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+        }
+
+        private static boolean gueltigeEmail(String wert) {
+            try {
+                InternetAddress adresse = new InternetAddress(wert, true);
+                adresse.validate();
+                return !adresse.isGroup() && adresse.getPersonal() == null && wert.equals(adresse.getAddress());
+            } catch (AddressException e) {
+                return false;
             }
         }
 
@@ -200,7 +215,8 @@ public class DokumentGeneratorResource {
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = GeneratorAntwortDto.class)))
     @APIResponse(responseCode = "400", description = "Metadaten kein gültiges JSON, unbekanntes Feld, unbekannte "
-            + "Art oder ungültiger Wert einschliesslich zu langer Partnerangaben oder ungültiger UID/IBAN (Req 11.13); "
+            + "Art oder ungültiger Wert einschliesslich zu langer Partnerangaben oder ungültiger UID/IBAN (Req 11.13) "
+            + "und ungültiger E-Mail (Req 11.14); "
             + "ungültige Quelllauf-ID oder ein Quelllauf, der nicht zur Quelle «generatoren» gehört")
     @APIResponse(responseCode = "403", description = "Kein API-Token vom Scope generator")
     @APIResponse(responseCode = "409", description = "BELEGNUMMER_VERGEBEN (Req 11.3) oder FRIST_ABGELAUFEN "

@@ -10,7 +10,7 @@
 
 
 /**
- * Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 12)
+ * Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 3.7)
  */
 export interface KontaktLeseTreffer { 
     id?: string;

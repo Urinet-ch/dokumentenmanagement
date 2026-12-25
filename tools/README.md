@@ -267,7 +267,7 @@ python3 tools/archiv_lesen.py holen <id> --variante original --ziel ~/Downloads/
 `suchen` kennzeichnet Dokumente im Eingangskorb mit `[ungeprüft]` (KI-Vorschläge noch nicht bestätigt). `holen`
 schreibt die Datei als Stream in eine Datei oder einen Ordner ausserhalb des Repositorys und überschreibt nur mit
 `--ueberschreiben`. Bei HTTP 429 meldet das Skript die Wartezeit aus `Retry-After` und endet mit Code 75.
-`partner` verwendet `GET /api/v1/kontakte?suche=…` und zeigt nur die Felder der feldbeschränkten Antwort: ID, Name,
+`partner` verwendet `GET /api/v1/kontakte/treffer?suche=…` und zeigt nur die Felder der feldbeschränkten Antwort: ID, Name,
 Vorname, UID, Ort und Kategorie; `--json` gibt diese Antwort maschinenlesbar aus.
 
 ## Vorbereitete Lese-Token-Probe

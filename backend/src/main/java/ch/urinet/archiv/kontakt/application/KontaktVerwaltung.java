@@ -140,8 +140,23 @@ public class KontaktVerwaltung {
 
     @Transactional
     public Kontakt anlegenAusGenerator(KontaktAngaben angaben) {
-        Kontakt kontakt = anlegen(angaben, Kontakt.QUELLE_GENERATOR);
+        KontaktAngaben bereinigt = angaben.bereinigt();
+        String nameExakt = Normalisierer.exakterName(bereinigt.name());
+        register.sperrenGeneratorName(nameExakt);
+        List<Kontakt> vorhandene = register.mitExaktemNamen(nameExakt);
+        if (vorhandene.size() > 1) {
+            throw new FachFehler(Fehlercode.PARTNER_MEHRDEUTIG);
+        }
+        if (!vorhandene.isEmpty()) {
+            Optional<Kontakt> bestehend = register.fuerZuordnung(vorhandene.getFirst().id())
+                    .filter(Kontakt::aktiv);
+            if (bestehend.isPresent()) {
+                return bestehend.get();
+            }
+        }
+        Kontakt kontakt = register.anlegen(bereinigt, bereinigt.nameNormalisiert(), Kontakt.QUELLE_GENERATOR);
         protokoll.generatorKontakt(kontakt.id());
+        LOG.infof("Kontakt %s angelegt", kontakt.id());
         return kontakt;
     }
 

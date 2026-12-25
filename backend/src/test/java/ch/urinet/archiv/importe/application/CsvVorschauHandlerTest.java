@@ -305,6 +305,11 @@ class CsvVorschauHandlerTest {
         }
 
         @Override
+        public void sperrenGeneratorName(String nameNormalisiert) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public List<Kontakt> finden(java.util.Collection<UUID> ids) {
             throw new UnsupportedOperationException();
         }

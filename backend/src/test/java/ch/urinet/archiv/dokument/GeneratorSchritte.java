@@ -50,6 +50,10 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -98,6 +102,7 @@ public class GeneratorSchritte {
     private final Set<String> clientPdfs = new LinkedHashSet<>();
     private String mandant;
     private Response antwort;
+    private List<Response> paralleleAntworten = List.of();
     private Path skript;
     private String clientZustand;
     private String clientId;
@@ -488,6 +493,15 @@ public class GeneratorSchritte {
                 """.formatted(belegnummer);
     }
 
+    private static String paralleleMetadaten(String partnerName, String belegnummer) throws IOException {
+        String jsonName = new ObjectMapper().writeValueAsString(partnerName);
+        return """
+                {"art":"AUSGANGSRECHNUNG","titel":"Synthetische Generatorrechnung",
+                 "partner":{"name":%s},"datum":"2026-03-10",
+                 "finanz":{"belegnummer":"%s","richtung":"EINNAHME","betrag":"50.00","waehrung":"CHF"}}
+                """.formatted(jsonName, belegnummer);
+    }
+
     @Angenommen("im Mandanten «{word}» gibt es den CRM-Kontakt «{}» mit der crmId «{word}»")
     public void kontakt(String code, String name, String crmId) throws SQLException {
         UUID id = UUID.randomUUID();
@@ -532,6 +546,13 @@ public class GeneratorSchritte {
     @Dann("ist die Zahl der Kontakte in «{word}» genau {int}")
     public void kontaktAnzahlUnveraendert(String code, int erwartet) throws SQLException {
         kontaktAnzahl(code, erwartet);
+    }
+
+    @Dann("gibt es im Mandanten «{word}» keine Kontaktprotokolle zur Generator-Anlage")
+    public void keineKontaktProtokolle(String code) throws SQLException {
+        assertThat(abfragen("select count(*) from " + schema(code)
+                + ".zugriff_protokoll where aktion = 'ERFASSEN' and details ->> 'kontakt' is not null"))
+                .containsExactly("0");
     }
 
     @Angenommen("es gibt einen offenen Generator-Quelllauf")
@@ -615,6 +636,53 @@ public class GeneratorSchritte {
     @Wenn("der Generator die PDF «{word}» mit diesen Metadaten sendet:")
     public void senden(String pdf, String metadaten) {
         antwort = senden(given().header("Authorization", "Bearer " + tokenJeMandant.get(mandant)), pdf, metadaten);
+    }
+
+    @Wenn("der Generator die PDFs «{word}» und «{word}» gleichzeitig mit dem neuen Partner «{}» sendet")
+    public void gleichzeitigSenden(String pdfA, String pdfB, String partnerName) throws Exception {
+        String token = tokenJeMandant.get(mandant);
+        String metadatenA = paralleleMetadaten(partnerName, "2026-936");
+        String metadatenB = paralleleMetadaten(partnerName, "2026-937");
+        pdf(pdfA);
+        pdf(pdfB);
+        clientPdfs.add(pdfA);
+        clientPdfs.add(pdfB);
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<Response> aufrufA = pool.submit(() -> {
+                start.await(30, TimeUnit.SECONDS);
+                return senden(given().header("Authorization", "Bearer " + token), pdfA, metadatenA);
+            });
+            Future<Response> aufrufB = pool.submit(() -> {
+                start.await(30, TimeUnit.SECONDS);
+                return senden(given().header("Authorization", "Bearer " + token), pdfB, metadatenB);
+            });
+            paralleleAntworten = List.of(aufrufA.get(60, TimeUnit.SECONDS), aufrufB.get(60, TimeUnit.SECONDS));
+        }
+    }
+
+    @Dann("antworten beide Generator-Aufrufe mit 202 und verknüpfen denselben Kontakt für die PDFs «{word}» und «{word}»")
+    public void paralleleAntwortenPruefen(String pdfA, String pdfB) throws SQLException {
+        assertThat(paralleleAntworten).hasSize(2);
+        UUID gemeinsamerKontakt = null;
+        List<String> namen = List.of(pdfA, pdfB);
+        for (int i = 0; i < paralleleAntworten.size(); i++) {
+            Response ergebnis = paralleleAntworten.get(i);
+            assertThat(ergebnis.statusCode()).as(ergebnis.asString()).isEqualTo(202);
+            UUID dokumentId = UUID.fromString(ergebnis.jsonPath().getString("id"));
+            Ort dokument = new Ort(mandant, dokumentId);
+            dokumente.put(namen.get(i), dokument);
+            Object wert = zeile(dokument, "partner_id").get("partner_id");
+            UUID kontaktId = wert instanceof UUID id ? id : null;
+            assertThat(kontaktId).isNotNull();
+            if (gemeinsamerKontakt == null) {
+                gemeinsamerKontakt = kontaktId;
+            } else {
+                assertThat(kontaktId).isEqualTo(gemeinsamerKontakt);
+            }
+        }
+        assertThat(gemeinsamerKontakt).isNotNull();
+        kontakte.add(new Ort(mandant, gemeinsamerKontakt));
     }
 
     @Wenn("der Generator sendet Partnerangaben mit Feld «{word}» und {int} Zeichen für PDF «{word}»")

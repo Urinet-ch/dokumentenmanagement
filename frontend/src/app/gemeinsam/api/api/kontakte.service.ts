@@ -53,18 +53,17 @@ export class KontakteService extends BaseService {
 
     /**
      * Kontakte suchen (Partnerauswahl)
-     * Mit q: ähnliche oder enthaltene Namen für die Partnerauswahl. Mit suche: höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie (Spec 15, Req 12). Der Lese-Token muss ausschliesslich suche angeben; protokolliert wird nur die Trefferzahl und optional der Tailnet-Login. Recht A6 (inhaber, geschaeftsstelle); sonst 403 NICHT_ERLAUBT.
+     * Ähnliche oder enthaltene Namen. Recht A6 (inhaber, geschaeftsstelle); sonst 403 NICHT_ERLAUBT.
      * @endpoint get /api/v1/kontakte
      * @param q Ähnlicher oder enthaltener Suchtext für die Partnerauswahl
-     * @param suche 1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1KontakteGet(q?: string, suche?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<Array<KontaktLeseTreffer>>;
-    public apiV1KontakteGet(q?: string, suche?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<KontaktLeseTreffer>>>;
-    public apiV1KontakteGet(q?: string, suche?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<KontaktLeseTreffer>>>;
-    public apiV1KontakteGet(q?: string, suche?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1KontakteGet(q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<Kontakt>>;
+    public apiV1KontakteGet(q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<Kontakt>>>;
+    public apiV1KontakteGet(q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<Kontakt>>>;
+    public apiV1KontakteGet(q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -77,23 +76,13 @@ export class KontakteService extends BaseService {
         );
 
 
-        localVarQueryParameters = this.addToHttpParams(
-            localVarQueryParameters,
-            'suche',
-            <any>suche,
-            QueryParamStyle.Form,
-            true,
-        );
-
-
         let localVarHeaders = this.defaultHeaders;
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json',
-            'application/problem+json'
+            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -117,7 +106,7 @@ export class KontakteService extends BaseService {
 
         let localVarPath = `/api/v1/kontakte`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Array<KontaktLeseTreffer>>('get', `${basePath}${localVarPath}`,
+        return this.httpClient.request<Array<Kontakt>>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),
@@ -739,6 +728,76 @@ export class KontakteService extends BaseService {
             {
                 context: localVarHttpContext,
                 body: kontaktAngaben,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Feldbeschränkte Kontaktsuche (Spec 15, Req 3.7)
+     * Höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie. Protokolliert wird für Lese-Tokens nur die Trefferzahl und optional der Tailnet-Login.
+     * @endpoint get /api/v1/kontakte/treffer
+     * @param suche 1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1KontakteTrefferGet(suche?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<Array<KontaktLeseTreffer>>;
+    public apiV1KontakteTrefferGet(suche?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<KontaktLeseTreffer>>>;
+    public apiV1KontakteTrefferGet(suche?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<KontaktLeseTreffer>>>;
+    public apiV1KontakteTrefferGet(suche?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'suche',
+            <any>suche,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json',
+            'application/problem+json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/kontakte/treffer`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<KontaktLeseTreffer>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

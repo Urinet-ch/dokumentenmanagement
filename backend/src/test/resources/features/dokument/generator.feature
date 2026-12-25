@@ -112,6 +112,18 @@ Funktionalität: Generator-Schnittstelle für Skripte
     Dann antwortet der Generator mit Status 422 und Fehlercode «PARTNER_UNBEKANNT»
     Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P1»
 
+  @req-11.7 @req-11.13
+  Szenario: Eine unbekannte crmId bleibt trotz Name und UID unbekannt
+    Wenn der Generator die PDF «P21» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"crmId": "K-UNBEKANNT-0001", "name": "Nicht anlegen AG", "uid": "CHE-111.222.333"},
+        "finanz": {"belegnummer": "2026-931", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 422 und Fehlercode «PARTNER_UNBEKANNT»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P21»
+    Und gibt es im Mandanten «urinet» genau 1 Kontakte
+
   @req-11.7 @req-17.12
   Szenario: Die crmId eines inaktiven Kontakts gilt als unbekannt, nichts wird angelegt
     Angenommen im Mandanten «urinet» gibt es den CRM-Kontakt «Ruhende Probe AG» mit der crmId «K-INAKTIV-4713»
@@ -427,7 +439,7 @@ Funktionalität: Generator-Schnittstelle für Skripte
     Und hat das Generator-Dokument «P14» diese Werte:
       | partner_name | Probe AG |
 
-  @req-11.13 @req-10.2
+  @req-11.13 @req-11.14
   Szenario: Ein unbekannter Partner ohne CRM-ID wird zusammen mit Quelle und Protokoll angelegt
     Wenn der Generator die PDF «P15» mit diesen Metadaten sendet:
       """
@@ -494,3 +506,71 @@ Funktionalität: Generator-Schnittstelle für Skripte
     Dann antwortet der Generator mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
     Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P19»
     Und ist die Zahl der Kontakte in «urinet» genau 1
+
+  @req-11.14
+  Szenario: Eine ungültige E-Mail des neuen Partners ergibt 400
+    Wenn der Generator die PDF «P22» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Ungültige E-Mail AG", "email": "kein-email-format"},
+        "finanz": {"belegnummer": "2026-932", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P22»
+    Und gibt es im Mandanten «urinet» genau 1 Kontakte
+
+  @req-11.13
+  Szenario: Mehrere Treffer auf der IBAN-Stufe werden abgelehnt
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «IBAN Mehrdeutig A AG» mit UID «» und IBAN «CH93 0076 2011 6238 5295 7»
+    Und im Mandanten «urinet» gibt es den Kontakt «IBAN Mehrdeutig B AG» mit UID «» und IBAN «CH93 0076 2011 6238 5295 7»
+    Wenn der Generator die PDF «P23» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Wird nicht angelegt AG", "iban": "CH93 0076 2011 6238 5295 7"},
+        "finanz": {"belegnummer": "2026-933", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 422 und Fehlercode «PARTNER_MEHRDEUTIG»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P23»
+    Und gibt es im Mandanten «urinet» genau 3 Kontakte
+
+  @req-11.13
+  Szenario: Mehrere Treffer auf der Namensstufe werden abgelehnt
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «Namensgleich Probe AG» mit UID «» und IBAN «»
+    Und im Mandanten «urinet» gibt es den Kontakt «Namensgleich Probe AG» mit UID «» und IBAN «»
+    Wenn der Generator die PDF «P24» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Namensgleich Probe AG"},
+        "finanz": {"belegnummer": "2026-934", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 422 und Fehlercode «PARTNER_MEHRDEUTIG»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P24»
+    Und gibt es im Mandanten «urinet» genau 3 Kontakte
+
+  @req-11.13 @req-11.14
+  Szenario: Ein späterer Konflikt rollt die neue Partneranlage und ihr Protokoll zurück
+    Wenn der Generator die PDF «P25» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"crmId": "K-PROBE-4711"},
+        "finanz": {"belegnummer": "2026-935", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «P25»
+    Wenn der Generator die PDF «P26» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Rollback Generator Partner AG"},
+        "finanz": {"belegnummer": "2026-935", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 409 und Fehlercode «BELEGNUMMER_VERGEBEN»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P26»
+    Und gibt es im Mandanten «urinet» genau 1 Kontakte
+    Und gibt es im Mandanten «urinet» keine Kontaktprotokolle zur Generator-Anlage
+
+  @req-11.13 @req-11.14
+  Szenario: Gleichzeitige Generator-Aufrufe legen nur einen Kontakt mit gleichem Namen an
+    Wenn der Generator die PDFs «P27» und «P28» gleichzeitig mit dem neuen Partner «Gleichzeitig Probe AG» sendet
+    Dann antworten beide Generator-Aufrufe mit 202 und verknüpfen denselben Kontakt für die PDFs «P27» und «P28»
+    Und hat das Generator-Dokument «P27» einen Kontakt aus Quelle «GENERATOR»
+    Und hat das Generator-Dokument «P28» einen Kontakt aus Quelle «GENERATOR»
+    Und gibt es im Mandanten «urinet» genau 2 Kontakte

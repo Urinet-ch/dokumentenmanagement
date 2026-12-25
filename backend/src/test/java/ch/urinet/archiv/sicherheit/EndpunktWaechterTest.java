@@ -71,7 +71,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Req 10.2: Jede Methode, deren Aktion in der Tabelle «Protokoll und Manifest» (design.md) steht, trägt
  * {@link Protokolliert} mit der passenden Protokoll-Aktion ({@link #erwartetesProtokoll}); ausgenommen sind Listen und
  * Suchen ohne {@code {id}} (A2–A4; bei A6 und A8 nur lesend per {@code GET}, z. B. die Partnerauswahl
- * {@code GET /kontakte}), der Eingangskorb (A5), A11–A14 (dort protokolliert nur {@code VERWEIGERT}) und
+ * {@code GET /kontakte/treffer}), der Eingangskorb (A5), A11–A14 (dort protokolliert nur {@code VERWEIGERT}) und
  * {@code POST /trennblaetter} (A1 ohne Dokument, Spec 09, Req 6.1).
  * <p>
  * Req 2.5: {@link ErlaubtScope} steht nur an {@code POST /dokumente} ({@code import}) und
@@ -125,7 +125,7 @@ public class EndpunktWaechterTest {
             "/dokumente/{id}", Optional.of(Aktion.A2),
             "/dokumente/{id}/datei", Optional.of(Aktion.A2),
             "/dokumentarten", Optional.empty(),
-            "/kontakte", Optional.of(Aktion.A6));
+            "/kontakte/treffer", Optional.of(Aktion.A6));
 
     static final Map<String, Aktion> IMPORT_AUSNAHMEN = Map.of(
             "/dokumente/pruefsummen", Aktion.A1,
@@ -134,6 +134,18 @@ public class EndpunktWaechterTest {
 
     public record InventarEndpunkt(String methode, String pfad, String ressource, String rechte,
             String mandantenbezug) {
+    }
+
+    @IfBuildProperty(name = ATTRAPPE, stringValue = "an")
+    @Path("/kontakte/treffer")
+    static class KorrektKontaktTreffer {
+        @GET
+        @ErfordertAktion(Aktion.A6)
+        @ErlaubtLesen(suche = true)
+        @NichtDokumentbezogen
+        @RolesAllowed({"inhaber", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
+        public void treffer() {
+        }
     }
 
     /**
@@ -445,6 +457,7 @@ public class EndpunktWaechterTest {
         assertThat(verstoesse(LesenOhneRolle.class)).singleElement().asString().contains("@RolesAllowed");
         assertThat(verstoesse(LeseRolleOhneErklaerung.class)).singleElement().asString().contains("@RolesAllowed");
         assertThat(verstoesse(KorrektMitLesen.class)).isEmpty();
+        assertThat(verstoesse(KorrektKontaktTreffer.class)).isEmpty();
         assertThat(verstoesse(ScopeOhneRolle.class)).singleElement().asString().contains("@RolesAllowed");
         assertThat(verstoesse(ScopeRolleOhneErklaerung.class)).singleElement().asString().contains("@RolesAllowed");
         assertThat(verstoesse(IdMitRegex.class)).singleElement().asString()
@@ -612,9 +625,9 @@ public class EndpunktWaechterTest {
                         || !erwarteteAktion.equals(Optional.ofNullable(aktion).map(ErfordertAktion::value))
                         || aktion != null && aktion.zusaetzlich().length > 0
                         || (methode.isAnnotationPresent(NichtDokumentbezogen.class)
-                        && !normalisierterPfad.equals("/kontakte"))) {
+                        && !normalisierterPfad.equals("/kontakte/treffer"))) {
                     verstoesse.add(name + ": @ErlaubtLesen nur mit GET an den Lese-Endpunkten aus Spec 15; "
-                            + "@NichtDokumentbezogen nur auf /kontakte; nie mit @ErlaubtScope (" + pfad + ")");
+                            + "@NichtDokumentbezogen nur auf /kontakte/treffer; nie mit @ErlaubtScope (" + pfad + ")");
                     continue;
                 }
                 erwartet.add(ApiTokenScope.ROLLE_LESEN);

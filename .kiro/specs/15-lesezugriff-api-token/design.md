@@ -26,7 +26,7 @@ der Inhaber. Kein eigener Lesepfad, kein eigener Datenzugriff; KI nur in der hyb
 | OD-12 Grenzen | wie die Lese-Schlüssel der Webseiten-Schnittstelle (Startwerte übernehmen) | abweichend |
 
 **Entscheid Fabian 25.12.2026:** Der Scope `lesen` erhält zusätzlich den feldbeschränkten Endpunkt
-`GET /api/v1/kontakte?suche=<text>`. Er liefert ausschliesslich die Trefferfelder aus Requirement 12,
+`GET /api/v1/kontakte/treffer?suche=<text>`. Er liefert ausschliesslich die Trefferfelder aus Requirement 3.7,
 unter denselben Mandanten-, Tailnet-, Suchgrenzen- und Protokollregeln wie die übrigen Lese-Endpunkte.
 Diese enge Freigabe ändert nicht den Ausschluss von Kontaktänderungen und sonstigen Kontakte-Endpunkten.
 
@@ -83,7 +83,7 @@ Mac (Abfrage-Skript) ── HTTPS, Authorization: Bearer <Lese-Token> ──▶ 
 | `GET /api/v1/dokumente/{id}` | ja | keine |
 | `GET /api/v1/dokumente/{id}/datei` | ja | nur `pdfa` und `original`, nur `ansicht=download`, immer Stream |
 | `GET /api/v1/dokumentarten` | ja | keine |
-| `GET /api/v1/kontakte?suche=<text>` | ja | nur `id`, `name`, `vorname`, `uid`, `ort`, `kategorie`; aktive Kontakte, höchstens 25 |
+| `GET /api/v1/kontakte/treffer?suche=<text>` | ja | nur `id`, `name`, `vorname`, `uid`, `ort`, `kategorie`; aktive Kontakte, höchstens 25 |
 | alle übrigen, auch `/public/`, Eingangskorb-Liste, Chat, Wissen, Export, Steuer | nein | 403 `VERWEIGERT` |
 
 Die Kontaktabfrage verwendet die bestehende Kontakt-Suche im Mandantenschema und A6 für angemeldete Benutzer.

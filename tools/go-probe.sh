@@ -167,7 +167,7 @@ json_pruefen 'OIDC-Discovery-Inhalt' "$auth/realms/urinet-archiv/.well-known/ope
   ".issuer == \$erwartet" "$auth/realms/urinet-archiv"
 status_pruefen 'Metriken nicht öffentlich' "$basis/q/metrics" 403,404
 status_pruefen 'Readiness nicht öffentlich' "$basis/q/health/ready" 403,404
-for pfad in /api/v1/dokumente /api/v1/dokumentarten /api/v1/kontakte; do
+for pfad in /api/v1/dokumente /api/v1/dokumentarten /api/v1/kontakte '/api/v1/kontakte/treffer?suche=probe'; do
   status_pruefen "API $pfad ohne Anmeldung" "$basis$pfad" 401
 done
 if "$server_version"; then
