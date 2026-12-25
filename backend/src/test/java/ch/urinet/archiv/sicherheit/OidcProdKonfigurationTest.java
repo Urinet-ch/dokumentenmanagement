@@ -27,5 +27,9 @@ class OidcProdKonfigurationTest {
         assertThat(config.getValue("quarkus.oidc.token.issuer", String.class))
                 .isEqualTo(config.getValue("archiv.oidc.public-issuer", String.class))
                 .endsWith("/realms/urinet-archiv");
+        assertThat(config.getValue("quarkus.smallrye-openapi.security-scheme", String.class)).isEqualTo("oidc");
+        assertThat(config.getValue("quarkus.smallrye-openapi.oidc-open-id-connect-url", String.class))
+                .isEqualTo(config.getValue("archiv.oidc.public-issuer", String.class)
+                        + "/.well-known/openid-configuration");
     }
 }
