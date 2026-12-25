@@ -31,6 +31,8 @@ public enum Fehlercode {
             "Den Eintrag gibt es nicht, oder er ist für Sie nicht sichtbar. Bitte prüfen Sie den Link."),
     API_TOKEN_ABGELAUFEN(409, "API-Token abgelaufen",
             "Ein abgelaufenes API-Token kann nicht reaktiviert werden. Bitte stellen Sie ein neues API-Token aus."),
+    ZUGANG_NICHT_TAILNET(409, "Zugangsweg nicht verfügbar",
+            "Schalten Sie den Modus über den vorgesehenen Zugangsweg ein und versuchen Sie es erneut."),
     STATUS_KONFLIKT(409, "Aktion im aktuellen Status nicht möglich",
             "Das Dokument steht in einem Status, in dem diese Aktion nicht möglich ist. Bitte laden Sie es neu."),
     STAPEL_STATUS(409, "Stapelaktion nicht möglich",

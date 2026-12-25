@@ -25,6 +25,7 @@ services:
       # Laut design.md kein S3-Zugriff; die API hängt nur am internen Netz.
       QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous
       ARCHIV_ROLLE: api
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       # Isolierte Restore-Probe: die API darf ein älteres wiederhergestelltes Schema aktualisieren.
       ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_SECRETS_PFLICHT_MIGRATION: archiv_db_owner
@@ -103,6 +104,7 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       QUARKUS_PROFILE: prod
       QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       QUARKUS_S3_ENDPOINT_OVERRIDE: ${ARCHIV_PROBE_S3_ENDPOINT:-}
       QUARKUS_S3_AWS_REGION: ${ARCHIV_PROBE_S3_REGION:-}
       ARCHIV_ROLLE: kommando
@@ -179,6 +181,7 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       QUARKUS_PROFILE: prod
       QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous
       ARCHIV_ROLLE: kommando
       ARCHIV_KOMMANDO_API_TOKEN_AKTIV: "false"
@@ -486,6 +489,7 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
       QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       ARCHIV_ROLLE: kommando
       ARCHIV_STUFE: P
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-

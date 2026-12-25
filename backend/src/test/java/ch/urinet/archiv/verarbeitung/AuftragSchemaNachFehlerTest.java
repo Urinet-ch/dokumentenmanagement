@@ -75,6 +75,8 @@ class AuftragSchemaNachFehlerTest {
 
     @Test
     @Tag("spec-01")
+    @Tag("req-5.2")
+    @Tag("mf-03")
     @Tag("teilnachweis-1.6")
     void nieImSchemaVonANachSqlFehlerUndRollback() throws Exception {
         long a = hilfe.einreihen("urinet", TestHandler.SQL_FEHLER);
