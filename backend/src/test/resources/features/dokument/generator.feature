@@ -556,6 +556,7 @@ Funktionalität: Generator-Schnittstelle für Skripte
         "finanz": {"belegnummer": "2026-935", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
       """
     Dann antwortet der Generator mit 202 und dem neuen Dokument «P25»
+    Und die Zahl der Kontaktprotokolle zur Generator-Anlage in «urinet» wird gespeichert
     Wenn der Generator die PDF «P26» mit diesen Metadaten sendet:
       """
       { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
@@ -565,7 +566,7 @@ Funktionalität: Generator-Schnittstelle für Skripte
     Dann antwortet der Generator mit Status 409 und Fehlercode «BELEGNUMMER_VERGEBEN»
     Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P26»
     Und gibt es im Mandanten «urinet» genau 1 Kontakte
-    Und gibt es im Mandanten «urinet» keine Kontaktprotokolle zur Generator-Anlage
+    Und ist die Zahl der Kontaktprotokolle zur Generator-Anlage in «urinet» unverändert
 
   @req-11.13 @req-11.14
   Szenario: Gleichzeitige Generator-Aufrufe legen nur einen Kontakt mit gleichem Namen an

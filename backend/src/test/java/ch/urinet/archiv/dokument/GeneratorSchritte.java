@@ -117,6 +117,7 @@ public class GeneratorSchritte {
     private UUID bestaetigungsDokument;
     private String bestaetigungsStatus;
     private Map<String, Integer> dublettenVersionen;
+    private String generatorKontaktProtokolleVorher;
 
     @After
     public void aufraeumen() {
@@ -533,7 +534,8 @@ public class GeneratorSchritte {
         assertThat(abfragen("select quelle from " + schema(ort.mandant()) + ".kontakt where id = ?", partner))
                 .containsExactly(quelle);
         assertThat(abfragen("select count(*) from " + schema(ort.mandant())
-                + ".zugriff_protokoll where aktion = 'ERFASSEN' and details ->> 'kontakt' = ?", partner.toString()))
+                + ".zugriff_protokoll where aktion = 'ERFASSEN' and dokument_id is null "
+                + "and details ->> 'kontakt' = ?", partner.toString()))
                 .containsExactly("1");
     }
 
@@ -548,11 +550,19 @@ public class GeneratorSchritte {
         kontaktAnzahl(code, erwartet);
     }
 
-    @Dann("gibt es im Mandanten «{word}» keine Kontaktprotokolle zur Generator-Anlage")
-    public void keineKontaktProtokolle(String code) throws SQLException {
+    @Angenommen("die Zahl der Kontaktprotokolle zur Generator-Anlage in «{word}» wird gespeichert")
+    public void generatorKontaktProtokolleSpeichern(String code) throws SQLException {
+        generatorKontaktProtokolleVorher = abfragen("select count(*) from " + schema(code)
+                + ".zugriff_protokoll where aktion = 'ERFASSEN' and dokument_id is null "
+                + "and details ->> 'kontakt' is not null").getFirst();
+    }
+
+    @Dann("ist die Zahl der Kontaktprotokolle zur Generator-Anlage in «{word}» unverändert")
+    public void generatorKontaktProtokolleUnveraendert(String code) throws SQLException {
+        assertThat(generatorKontaktProtokolleVorher).isNotNull();
         assertThat(abfragen("select count(*) from " + schema(code)
-                + ".zugriff_protokoll where aktion = 'ERFASSEN' and details ->> 'kontakt' is not null"))
-                .containsExactly("0");
+                + ".zugriff_protokoll where aktion = 'ERFASSEN' and dokument_id is null "
+                + "and details ->> 'kontakt' is not null")).containsExactly(generatorKontaktProtokolleVorher);
     }
 
     @Angenommen("es gibt einen offenen Generator-Quelllauf")
