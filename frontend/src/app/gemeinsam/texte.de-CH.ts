@@ -2693,6 +2693,8 @@ export const TEXTE = {
       SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
       SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
       SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
+      ZUGANG_GEAENDERT: 'Zugang geändert',
+      ZUGANG_NOTFALL: 'Zugangsnotfall',
       WIEDERHERSTELLUNG: 'Manifest-Wiederherstellung protokolliert',
       SUCHEN: 'Gesucht (Lese-Token)',
       PROTOKOLL_EINSICHT: 'Protokolleinsicht',
