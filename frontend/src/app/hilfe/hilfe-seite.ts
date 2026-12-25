@@ -59,8 +59,12 @@ export class HilfeSeite {
       : null;
   });
   protected readonly abschnitte = computed(() =>
-    sichtbareAbschnitte(this.katalog, this.rolle(), this.funktionen.wissenVerfuegbar(),
-      this.anmeldung.angemeldet() && this.funktionen.darfZugang(this.anmeldung.benutzer())),
+    sichtbareAbschnitte(
+      this.katalog,
+      this.rolle(),
+      this.funktionen.wissenVerfuegbar(),
+      this.anmeldung.angemeldet() && this.funktionen.darfZugang(this.anmeldung.benutzer()),
+    ),
   );
   protected readonly navigationsgruppen = computed(() =>
     gruppierteHilfeEintraege(

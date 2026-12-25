@@ -14,7 +14,9 @@ export const zugangGuard: CanActivateFn = async (_route, zustand) => {
   if (schluessel) funktionen.fuer(schluessel);
   await funktionen.bereit();
   const benutzer = anmeldung.benutzer();
-  return !!schluessel && schluessel === funktionenSchluessel(benutzer) && funktionen.darfZugang(benutzer)
+  return !!schluessel &&
+    schluessel === funktionenSchluessel(benutzer) &&
+    funktionen.darfZugang(benutzer)
     ? true
     : router.createUrlTree(['/nicht-gefunden']);
 };

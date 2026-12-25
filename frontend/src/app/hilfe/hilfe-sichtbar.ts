@@ -44,7 +44,9 @@ export function sichtbareAbschnitte(
   zugang = false,
 ): HilfeAbschnitt[] {
   const sichtbar = katalog.filter((eintrag) =>
-    rolle ? (!eintrag.zugang || zugang) && bedingungErfuellt(eintrag.bedingung, rolle, wissen) : !!eintrag.abgemeldet,
+    rolle
+      ? (!eintrag.zugang || zugang) && bedingungErfuellt(eintrag.bedingung, rolle, wissen)
+      : !!eintrag.abgemeldet,
   );
   const anker = new Set(sichtbar.map((eintrag) => eintrag.anker));
   const abschnitte: { eintrag: HilfeEintrag; unter: HilfeEintrag[] }[] = [];

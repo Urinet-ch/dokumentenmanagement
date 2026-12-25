@@ -3,8 +3,9 @@ package ch.urinet.archiv.konfiguration.adapter.in.rest;
 import ch.urinet.archiv.konfiguration.application.Funktionen;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
+import ch.urinet.archiv.sicherheit.application.BetreiberMandant;
+import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -14,7 +15,6 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @Path("/mandant/funktionen")
 @Tag(name = "Konfiguration")
@@ -24,11 +24,10 @@ public class FunktionenResource {
     private final Funktionen funktionen;
     private final MandantAufloesung aufloesung;
     private final Wissensfreischaltung freischaltung;
-    private final String betreiberMandant;
+    private final BetreiberMandant betreiberMandant;
 
     public FunktionenResource(Funktionen funktionen, MandantAufloesung aufloesung, Wissensfreischaltung freischaltung,
-                             @ConfigProperty(name = "archiv.zugang.betreiber-mandant", defaultValue = "urinet")
-                             String betreiberMandant) {
+                             BetreiberMandant betreiberMandant) {
         this.funktionen = funktionen;
         this.aufloesung = aufloesung;
         this.freischaltung = freischaltung;
@@ -61,6 +60,6 @@ public class FunktionenResource {
         MandantCode mandant = aufloesung.pruefen();
         return new FunktionenDto(funktionen.finanzVerfuegbar(), freischaltung.freigeschaltet(mandant),
                 funktionen.steuerVerfuegbar(), funktionen.steuerjahrExportVerfuegbar(),
-                mandant.wert().equals(betreiberMandant));
+                betreiberMandant.istBetreiber(mandant));
     }
 }

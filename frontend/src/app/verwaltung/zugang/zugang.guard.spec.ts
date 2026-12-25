@@ -23,15 +23,18 @@ describe('zugangGuard', () => {
 
   async function pruefen(): Promise<boolean | UrlTree> {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AnmeldungService, useValue: anmeldung },
-        { provide: MandantFunktionen, useValue: funktionen }],
+      providers: [
+        provideRouter([]),
+        { provide: AnmeldungService, useValue: anmeldung },
+        { provide: MandantFunktionen, useValue: funktionen },
+      ],
     });
-    return await TestBed.runInInjectionContext(() =>
+    return (await TestBed.runInInjectionContext(() =>
       zugangGuard(
         {} as ActivatedRouteSnapshot,
         { url: '/verwaltung/einstellungen/zugang' } as RouterStateSnapshot,
       ),
-    ) as boolean | UrlTree;
+    )) as boolean | UrlTree;
   }
 
   beforeEach(() => {

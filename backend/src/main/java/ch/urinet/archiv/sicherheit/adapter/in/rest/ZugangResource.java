@@ -6,6 +6,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
+import ch.urinet.archiv.sicherheit.application.BetreiberMandant;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
@@ -26,7 +27,6 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -61,13 +61,12 @@ public class ZugangResource {
     private final Berechtigung berechtigung;
     private final ApiTokenPasskeyPruefung passkey;
     private final TailnetWeg tailnetWeg;
-    private final String betreiberMandant;
+    private final BetreiberMandant betreiberMandant;
 
     public ZugangResource(ZugangEinstellungVerwaltung verwaltung, MandantAufloesung mandant,
                           SecurityIdentity identitaet, Berechtigung berechtigung,
                           ApiTokenPasskeyPruefung passkey, TailnetWeg tailnetWeg,
-                          @ConfigProperty(name = "archiv.zugang.betreiber-mandant", defaultValue = "urinet")
-                          String betreiberMandant) {
+                          BetreiberMandant betreiberMandant) {
         this.verwaltung = verwaltung;
         this.mandant = mandant;
         this.identitaet = identitaet;
@@ -128,7 +127,7 @@ public class ZugangResource {
 
     private void betreiberPruefen() {
         MandantCode code = mandant.pruefen();
-        if (!code.wert().equals(betreiberMandant)) {
+        if (!betreiberMandant.istBetreiber(code)) {
             Optional<String> benutzer = Optional.ofNullable(identitaet.getPrincipal())
                     .map(java.security.Principal::getName);
             berechtigung.ohneZugang(benutzer, Optional.of(Rolle.INHABER), Optional.of(Aktion.A14));
