@@ -114,23 +114,33 @@ entfernt; der aktuelle Patchbestand steht im [Workflow-Patchinventar](betrieb/wo
   `SzenarienRestTest`, je Feature-Datei zusammengezählt. Jobzeiten messen `startedAt` bis `completedAt`; sie
   enthalten zusätzlich rund 2,3 bis 3,2 min für Einrichtung, Werkzeug-Image und Kompilieren.
 
-Testzeit = Summe der Klassenzeiten; «Mittel» = Mittel beider Läufe je Klasse, auf die endgültige Zuordnung gerechnet.
+Testzeit = Summe der Klassenzeiten; «berechnet» = Mittel der Läufe vorher und PR-Lauf 1 je Klasse, auf die
+endgültige Zuordnung gerechnet. PR-Lauf 1 ist
+[51829948294](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51829948294) (erste Runde der
+Zuordnung), PR-Lauf 2 ist [51834532422](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51834532422)
+(endgültige Zuordnung); beide vollständig grün.
 
-| Gruppe | Testzeit vorher | Job vorher | Testzeit PR-Lauf 1 | Job PR-Lauf 1 | Testzeit Mittel, endgültig |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| gruppe-1 | 814 s | 16 min 27 s | 570 s | 12 min 01 s | 650 s |
-| gruppe-2 | 915 s | 18 min 12 s | 694 s | 14 min 51 s | 664 s |
-| gruppe-3 | 606 s | 12 min 24 s | 800 s | 15 min 57 s | 649 s |
-| gruppe-4 | 837 s | 17 min 15 s | 697 s | 15 min 13 s | 659 s |
-| gruppe-5 | – | – | 552 s | 11 min 02 s | 656 s |
+| Gruppe | Test vorher | Job vorher | Test PR-Lauf 1 | Job PR-Lauf 1 | Test berechnet | Test PR-Lauf 2 | Job PR-Lauf 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| gruppe-1 | 814 s | 16 min 27 s | 570 s | 12 min 01 s | 650 s | 788 s | 16 min 28 s |
+| gruppe-2 | 915 s | 18 min 12 s | 694 s | 14 min 51 s | 664 s | 670 s | 14 min 31 s |
+| gruppe-3 | 606 s | 12 min 24 s | 800 s | 15 min 57 s | 649 s | 723 s | 14 min 36 s |
+| gruppe-4 | 837 s | 17 min 15 s | 697 s | 15 min 13 s | 659 s | 566 s | 18 min 54 s |
+| gruppe-5 | – | – | 552 s | 11 min 02 s | 656 s | 830 s | 15 min 56 s |
 
-PR-Lauf 1 ist [51829948294](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51829948294) (erste
-Runde der Zuordnung, alle Jobs grün). Die Klassen liefen dort im Mittel langsamer als im Lauf vorher (auch
-«Backend-Tests», Shard 2: 15 min 27 s statt 11 min 46 s), und einige Jobs warteten bis 15 min auf einen freien Runner;
-der Gesamtlauf von 33 min 50 s misst darum vor allem Wartezeit. Längster Gruppen-Job: 15 min 57 s statt 18 min 12 s.
-
-Erwartet: jeder Gruppen-Job rund 13 bis 14 min statt bis 18 min; die Backend-Shards (10 bis 12 min) und die
-Browser-Szenarien (rund 11 min) liegen darunter. Mit fünf Gruppen ist das die Grenze: Die Testzeit aller Gruppen
-zusammen beträgt rund 53 min; kürzer ginge es nur mit weiteren Gruppen oder schnelleren Klassen.
+Befund:
+- Die grösste Testzeit einer Gruppe sank von 915 s auf 800 s bzw. 830 s, der längste Gruppen-Job von 18 min 12 s
+  auf 15 min 57 s (PR-Lauf 1) bzw. 16 min 28 s (PR-Lauf 2 ohne `gruppe-4`).
+- `gruppe-4` verlor in PR-Lauf 2 rund 8 min, weil Maven Central mit HTTP 429 antwortete (`prefixes.txt`, Wiederholung
+  im Minutentakt); die Tests selbst brauchten nur 566 s. Gesamtlauf darum 19 min 20 s (vorher 18 min 59 s).
+- In PR-Lauf 1 warteten mehrere Jobs bis 15 min auf freie Runner; der Gesamtlauf von 33 min 50 s misst vor allem diese
+  Wartezeit.
+- Die Klassenzeiten streuen zwischen den Läufen um 20 bis 40 % (`SzenarienRest2Test` 277 s und 384 s,
+  `IntegrationKommandoStartTest` 101 s und 148 s). Eine feste Zuordnung gleicht den Mittelwert aus, nicht die Streuung
+  eines einzelnen Laufs.
+- Das Ziel von 12 bis 13 min Gesamtlauf ist damit nicht erreicht. Bei rund 53 bis 60 min Testzeit für alle Gruppen
+  bleibt jede der fünf Gruppen bei 11 bis 14 min Testzeit plus 2 bis 3 min Einrichtung. Kürzer ginge es nur mit weiteren
+  Gruppen (mehr gleichzeitige Runner, mehr Wartezeit) oder mit schnelleren Klassen, etwa weniger eigenen
+  Quarkus-Starts. Ein stabiler Maven-Cache würde die 429-Ausfälle vermeiden.
 
 Offene Vorschläge stehen im [Workflow-Patchinventar](betrieb/workflow-patches.md).
