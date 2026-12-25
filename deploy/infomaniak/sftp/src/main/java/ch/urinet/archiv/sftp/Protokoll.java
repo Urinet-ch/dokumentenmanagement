@@ -57,7 +57,7 @@ final class Protokoll implements SessionListener, SftpEventListener {
 
     @Override
     public void sessionEvent(Session session, Event event) {
-        if (event == Event.Authenticated
+        if (event == Event.Authenticated && session.isOpen()
                 && !Boolean.TRUE.equals(session.getAttribute(SITZUNGS_KONTINGENT))) {
             log.ereignis("anmeldung", "benutzer", kuerzen(session.getUsername()), "adresse", adresse(session),
                     "ergebnis", "angenommen", "schluesseltyp", session.getAttribute(SCHLUESSELTYP));

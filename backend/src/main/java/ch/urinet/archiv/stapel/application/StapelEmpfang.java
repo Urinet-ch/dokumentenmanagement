@@ -249,18 +249,22 @@ public class StapelEmpfang {
                             || !abgelegtAm.isBefore(vor)) {
                         continue;
                     }
-                    for (Path datei : new Path[]{pdf, grund}) {
-                        try {
-                            if (Files.deleteIfExists(datei)) {
-                                geloescht++;
-                                LOG.infof("Scan-Fehlerdatei entfernt: kennung=%s stapel=%s",
-                                        datei.getFileName(), stapelId);
-                            }
-                        } catch (IOException e) {
-                            fehler++;
-                            LOG.warnf("Stapel-Fehlerablage konnte nicht bereinigt werden: kennung=%s stapel=%s ursache=%s",
-                                    datei.getFileName(), stapelId, e.getClass().getName());
+                    try {
+                        if (Files.deleteIfExists(pdf)) {
+                            geloescht++;
+                            LOG.infof("Scan-Fehlerdatei entfernt: kennung=%s stapel=%s",
+                                    pdf.getFileName(), stapelId);
                         }
+                        if (!Files.exists(pdf, LinkOption.NOFOLLOW_LINKS) && Files.deleteIfExists(grund)) {
+                            geloescht++;
+                            LOG.infof("Scan-Fehlerdatei entfernt: kennung=%s stapel=%s",
+                                    grund.getFileName(), stapelId);
+                        }
+                    } catch (IOException e) {
+                        fehler++;
+                        Path datei = Files.exists(pdf, LinkOption.NOFOLLOW_LINKS) ? pdf : grund;
+                        LOG.warnf("Stapel-Fehlerablage konnte nicht bereinigt werden: kennung=%s stapel=%s ursache=%s",
+                                datei.getFileName(), stapelId, e.getClass().getName());
                     }
                 }
             }

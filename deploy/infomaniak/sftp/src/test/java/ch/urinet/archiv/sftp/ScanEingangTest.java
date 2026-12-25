@@ -207,6 +207,8 @@ class ScanEingangTest {
         try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
             assertThat(session.isAuthenticated()).isTrue();
         }
+        long erfolgreicheAnmeldungen = e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ergebnis\":\"angenommen\"")).count();
         try (ClientSession abgelehnt = e.verbinden("scan-urinet")) {
             abgelehnt.addPublicKeyIdentity(e.scanner);
             try {
@@ -215,17 +217,67 @@ class ScanEingangTest {
                 // Die Gegenseite protokolliert die Ablehnung nach dem erfolgreichen Schlüsselnachweis.
             }
             warteBis(() -> !abgelehnt.isOpen());
+            assertThatThrownBy(() -> SftpClientFactory.instance().createSftpClient(abgelehnt))
+                    .isInstanceOfAny(IOException.class, IllegalStateException.class);
         }
         assertThat(e.logZeile("\"grund\":\"sitzungskontingent\"")).contains("\"benutzer\":\"scan-urinet\"",
                 "\"ergebnis\":\"abgelehnt\"");
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ergebnis\":\"angenommen\"")).count())
+                .isEqualTo(erfolgreicheAnmeldungen);
+        assertThat(e.logZeile("\"ereignis\":\"sitzungskontingent_alarm\""))
+                .contains("\"benutzer\":\"scan-urinet\"", "\"maxJeStunde\":1")
+                .doesNotContain("\"adresse\"", "\"pfad\"");
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
+                .isEqualTo(1);
+        assertThat(e.wurzel.resolve("scan-urinet/stapel")).isEmptyDirectory();
+        assertThat(e.wurzel.resolve("scan-urinet/.sftp-staging")).isEmptyDirectory();
+
+        try (ClientSession erneutAbgelehnt = e.verbinden("scan-urinet")) {
+            erneutAbgelehnt.addPublicKeyIdentity(e.scanner);
+            try {
+                erneutAbgelehnt.auth().verify(TestEingang.WARTEN);
+            } catch (IOException erwartet) {
+                // Die Gegenseite protokolliert die Ablehnung nach dem erfolgreichen Schlüsselnachweis.
+            }
+            warteBis(() -> !erneutAbgelehnt.isOpen());
+        }
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
+                .isEqualTo(1);
 
         try (ClientSession andererBenutzer = e.anmelden("scan-test", e.scanner)) {
             assertThat(andererBenutzer.isAuthenticated()).isTrue();
         }
+        try (ClientSession andererBenutzerAbgelehnt = e.verbinden("scan-test")) {
+            andererBenutzerAbgelehnt.addPublicKeyIdentity(e.scanner);
+            try {
+                andererBenutzerAbgelehnt.auth().verify(TestEingang.WARTEN);
+            } catch (IOException erwartet) {
+                // Die Gegenseite protokolliert die Ablehnung nach dem erfolgreichen Schlüsselnachweis.
+            }
+            warteBis(() -> !andererBenutzerAbgelehnt.isOpen());
+        }
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
+                .isEqualTo(2);
         uhr.vorruecken(Duration.ofHours(1));
         try (ClientSession abgelaufen = e.anmelden("scan-urinet", e.scanner)) {
             assertThat(abgelaufen.isAuthenticated()).isTrue();
         }
+        try (ClientSession nachAblaufAbgelehnt = e.verbinden("scan-urinet")) {
+            nachAblaufAbgelehnt.addPublicKeyIdentity(e.scanner);
+            try {
+                nachAblaufAbgelehnt.auth().verify(TestEingang.WARTEN);
+            } catch (IOException erwartet) {
+                // Die Gegenseite protokolliert die Ablehnung nach dem erfolgreichen Schlüsselnachweis.
+            }
+            warteBis(() -> !nachAblaufAbgelehnt.isOpen());
+        }
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
+                .isEqualTo(3);
     }
 
     @Test

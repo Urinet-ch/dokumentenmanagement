@@ -11,9 +11,20 @@ import java.util.concurrent.ConcurrentMap;
 final class SitzungsZeitkontingent {
     private static final Duration FENSTER = Duration.ofHours(1);
 
+    enum Ergebnis {
+        RESERVIERT,
+        ABGELEHNT,
+        ABGELEHNT_ALARM
+    }
+
+    private static final class Verlauf {
+        private final ArrayDeque<Instant> angenommen = new ArrayDeque<>();
+        private Instant letzterAlarm;
+    }
+
     private final int maximum;
     private final Clock uhr;
-    private final ConcurrentMap<String, ArrayDeque<Instant>> jeBenutzer = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, Verlauf> jeBenutzer = new ConcurrentHashMap<>();
 
     SitzungsZeitkontingent(int maximum, Clock uhr) {
         if (maximum < 1) {
@@ -23,19 +34,23 @@ final class SitzungsZeitkontingent {
         this.uhr = uhr;
     }
 
-    boolean reservieren(String benutzer) {
-        ArrayDeque<Instant> zeiten = jeBenutzer.computeIfAbsent(benutzer, ignored -> new ArrayDeque<>());
-        synchronized (zeiten) {
+    Ergebnis reservieren(String benutzer) {
+        Verlauf verlauf = jeBenutzer.computeIfAbsent(benutzer, ignored -> new Verlauf());
+        synchronized (verlauf) {
             Instant jetzt = uhr.instant();
             Instant frueheste = jetzt.minus(FENSTER);
-            while (!zeiten.isEmpty() && !zeiten.peekFirst().isAfter(frueheste)) {
-                zeiten.removeFirst();
+            while (!verlauf.angenommen.isEmpty() && !verlauf.angenommen.peekFirst().isAfter(frueheste)) {
+                verlauf.angenommen.removeFirst();
             }
-            if (zeiten.size() >= maximum) {
-                return false;
+            if (verlauf.angenommen.size() >= maximum) {
+                if (verlauf.letzterAlarm == null || !jetzt.isBefore(verlauf.letzterAlarm.plus(FENSTER))) {
+                    verlauf.letzterAlarm = jetzt;
+                    return Ergebnis.ABGELEHNT_ALARM;
+                }
+                return Ergebnis.ABGELEHNT;
             }
-            zeiten.addLast(jetzt);
-            return true;
+            verlauf.angenommen.addLast(jetzt);
+            return Ergebnis.RESERVIERT;
         }
     }
 }

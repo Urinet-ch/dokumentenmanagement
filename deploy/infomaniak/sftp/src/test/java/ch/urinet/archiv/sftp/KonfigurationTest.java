@@ -43,7 +43,7 @@ class KonfigurationTest {
         assertThat(k.maxDateigroesseBytes()).isEqualTo(200L * 1024 * 1024);
         assertThat(k.maxDateienProSitzung()).isEqualTo(1);
         assertThat(k.maxGesamtgroesseProSitzungBytes()).isEqualTo(200L * 1024 * 1024);
-        assertThat(k.maxSitzungenProStunde()).isEqualTo(12);
+        assertThat(k.maxSitzungenProStunde()).isEqualTo(60);
     }
 
     @Test

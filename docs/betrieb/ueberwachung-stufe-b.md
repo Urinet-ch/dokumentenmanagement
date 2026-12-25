@@ -50,7 +50,7 @@ Fehlschlag oder Überschneidung mit `api` alarmieren. Das Monitoring muss auch s
 | `api` | 1024 MiB | 0.2 | Container-Health, interne Readiness und Liveness; Ausfall, fehlende Messung, OOM, Neustart und Limitabweichung melden. Aufträge und JVM zusätzlich unten. |
 | `db` | 256 MiB | 0.3 | Container-Health (`pg_isready`), Ausfall, OOM, Neustart und Limitabweichung melden. |
 | `kc` | 640 MiB | 0.6 | Container-Health (interne Readiness), Ausfall, OOM, Neustart und Limitabweichung melden. |
-| `sftp` | 96 MiB | 0.1 | Container-Health (lokaler TCP-Eingang), Ausfall, OOM, Neustart und Limitabweichung melden; dies beweist keinen erfolgreichen SFTP-Login. |
+| `sftp` | 96 MiB | 0.1 | Container-Health (lokaler TCP-Eingang), Ausfall, OOM, Neustart und Limitabweichung melden; zusätzlich `sitzungskontingent_alarm` aus dem JSON-Protokoll als Alarm übernehmen (höchstens einmal je Benutzer und Stunde). Health beweist keinen erfolgreichen SFTP-Login. |
 | `werkzeuge` | 1024 MiB | 0.5 | Container-Health (`/health`), Ausfall, OOM, Neustart und Limitabweichung melden. |
 
 Zusammen **3040 MiB / 1.7 CPU** (Entscheid Fabian 12.12.2026). `migration` hat 1024 MiB / 0.2 CPU statt `api`, nicht zusätzlich; das Budget

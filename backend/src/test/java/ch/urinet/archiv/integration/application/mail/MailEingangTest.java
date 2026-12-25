@@ -45,6 +45,12 @@ class MailEingangTest {
         assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
                 null, null, null, post, 50, 51, 50, 5)).hasMessageContaining("quarantaene.max-je-abruf");
         assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, null, post, 50, 0, 50, 5)).hasMessageContaining("quarantaene.max-je-abruf");
+        assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, null, post, 50, 10, 0, 5)).hasMessageContaining("alarm-schwelle-prozent");
+        assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, null, post, 50, 10, 101, 5)).hasMessageContaining("alarm-schwelle-prozent");
+        assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
                 null, null, null, post, 50, 10, 50, 0)).hasMessageContaining("alarm-mindestmenge");
         assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
                 null, null, null, post, 50, 10, 50, 101)).hasMessageContaining("alarm-mindestmenge");

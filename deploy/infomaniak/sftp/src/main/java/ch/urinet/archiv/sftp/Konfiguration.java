@@ -47,7 +47,7 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
     private static final long STANDARD_MAX_DATEIGROESSE = MAX_EINGANGSGROESSE;
     private static final int STANDARD_MAX_DATEIEN_PRO_SITZUNG = 1;
     private static final long STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG = MAX_EINGANGSGROESSE;
-    private static final int STANDARD_MAX_SITZUNGEN_PRO_STUNDE = 12;
+    private static final int STANDARD_MAX_SITZUNGEN_PRO_STUNDE = 60;
 
     public Konfiguration {
         if (port <= 1024 || port > 65535) {

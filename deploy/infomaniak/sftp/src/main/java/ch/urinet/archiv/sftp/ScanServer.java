@@ -125,8 +125,15 @@ public final class ScanServer {
                     anmeldeSperre.erfolgreich(session.getIoSession().getRemoteAddress(), session.getUsername());
                     if (!Boolean.TRUE.equals(session.getAttribute(SITZUNG_KONTINGENT_GEPRUEFT))) {
                         session.setAttribute(SITZUNG_KONTINGENT_GEPRUEFT, true);
-                        if (!zeitkontingent.reservieren(session.getUsername())) {
+                        SitzungsZeitkontingent.Ergebnis ergebnis =
+                                zeitkontingent.reservieren(session.getUsername());
+                        if (ergebnis != SitzungsZeitkontingent.Ergebnis.RESERVIERT) {
                             session.setAttribute(Protokoll.SITZUNGS_KONTINGENT, true);
+                            if (ergebnis == SitzungsZeitkontingent.Ergebnis.ABGELEHNT_ALARM) {
+                                log.ereignis("sitzungskontingent_alarm",
+                                        "benutzer", Protokoll.kuerzen(session.getUsername()),
+                                        "maxJeStunde", konfiguration.maxSitzungenProStunde());
+                            }
                             session.close(true);
                         }
                     }

@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermission;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -230,6 +231,31 @@ class StapelEmpfangTest {
                     assertThat(log.nachricht(eintrag)).contains(kennung + ".grund.txt", stapelId.toString()));
             assertThat(log.eintraege()).allSatisfy(eintrag ->
                     assertThat(log.nachricht(eintrag)).doesNotContain("synthetischer Grund", "synthetisch"));
+        }
+    }
+
+    @Test
+    void pdfUndGrundBleibenGemeinsamWennPdfNichtEntferntWerdenKann() throws Exception {
+        Path fehler = Files.createDirectories(wurzel.resolve("scan-urinet/fehler"));
+        UUID stapelId = UUID.randomUUID();
+        String kennung = stapelId + "-" + UUID.randomUUID();
+        Path pdf = Files.writeString(fehler.resolve(kennung + ".pdf"), "synthetisch");
+        Path grund = Files.writeString(fehler.resolve(kennung + ".grund.txt"), "synthetischer Grund");
+        FileTime alt = FileTime.from(Instant.now().minus(Duration.ofDays(31)));
+        Files.setLastModifiedTime(pdf, alt);
+        Files.setLastModifiedTime(grund, alt);
+
+        try {
+            Files.setPosixFilePermissions(fehler, Set.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_EXECUTE));
+
+            assertThat(StapelEmpfang.fehlerAufraeumen(wurzel, Set.of("scan-urinet"), Duration.ofDays(30),
+                    Instant.now())).isZero();
+            assertThat(pdf).exists();
+            assertThat(grund).exists();
+        } finally {
+            Files.setPosixFilePermissions(fehler, Set.of(PosixFilePermission.OWNER_READ,
+                    PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
         }
     }
 

@@ -27,7 +27,9 @@ Fabian richtet Netz, EntryPoint und Firewall ein und übernimmt den Workflow-Pat
 - Fehlgeschlagene Schlüsselanmeldungen werden je Quelladresse und Benutzer begrenzt; höchstens vier SSH-Sitzungen
   sind gleichzeitig offen, auch vor der Anmeldung und global über alle Benutzer. Sitzungen haben zudem Leerlauf- und
   Gesamtdauergrenzen. Erfolgreiche Sitzungen je Benutzer sind zusätzlich je gleitender Stunde begrenzt; abgelehnte
-  Anmeldungen werden mit dem neutralen Grund `sitzungskontingent` protokolliert. Neue Dateien sind auf 200 MiB
+  Anmeldungen werden mit dem neutralen Grund `sitzungskontingent` protokolliert. Die erste Ablehnung je Benutzer und
+  Stunde erzeugt zusätzlich das JSON-Ereignis `sitzungskontingent_alarm` auf stdout für die Betriebsüberwachung;
+  wiederholte Ablehnungen lösen innerhalb der Stunde kein weiteres Ereignis aus. Neue Dateien sind auf 200 MiB
   beschränkt.
 - Eine erfolglose Sitzung mit Schlüsselversuch zählt einmal, unabhängig von der Anzahl angebotener Schlüssel.
   Eine erfolgreiche Anmeldung setzt die Fehlversuche des betroffenen Paars zurück. Ungültige und nicht konfigurierte
@@ -79,9 +81,10 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_MAX_DATEIGROESSE_BYTES` | `209715200` | maximale Grösse einer Datei (200 MiB) |
 | `ARCHIV_SFTP_MAX_DATEIEN_PRO_SITZUNG` | `1` | maximale Anzahl Uploads je Sitzung |
 | `ARCHIV_SFTP_MAX_GESAMTGROESSE_PRO_SITZUNG_BYTES` | `209715200` | maximale übertragene Datenmenge je Sitzung (200 MiB) |
-| `ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE` | `12` | maximale Zahl erfolgreicher Sitzungen je Benutzer im gleitenden Stundenfenster |
+| `ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE` | `60` | maximale Zahl erfolgreicher Sitzungen je Benutzer im gleitenden Stundenfenster |
 
 Datei- und Sitzungsgrenze dürfen je höchstens 200 MiB betragen; grössere konfigurierte Werte verhindern den Start.
+Der Zähler des Sitzungs-Zeitkontingents liegt im Arbeitsspeicher und beginnt nach einem Neustart neu.
 Die Schlüsseldateien werden ausschliesslich als schreibgeschützte Datei-Mounts unter `/run/secrets/` bereitgestellt.
 Umgebungsvariablen enthalten nur Dateipfade und Konfigurationswerte, nie Schlüssel oder deren Inhalte; Schlüssel
 liegen weder im Image noch im Repository. Die absolute Sitzungsdauer ist in design.md nicht festgelegt; 30 Minuten
