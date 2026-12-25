@@ -55,14 +55,15 @@ public class EingangsmengenSchritte {
         imapPostfach.abrufen(zugang, testPostfach.passwort(), 50, 10, zulassung, verarbeiter);
     }
 
-    @Dann("wird die zugelassene Nachricht zuerst und höchstens die Quarantänegrenze verarbeitet")
+    @Dann("wird die zugelassene Nachricht zuerst verarbeitet und freie Zugelassenen-Plätze werden der Quarantäne zugerechnet")
     public void vorrangUndBegrenzungPruefen() throws Exception {
-        assertThat(gelesen).containsExactly(zugelasseneId, quarantaneIds.get(0), quarantaneIds.get(1),
-                quarantaneIds.get(2), quarantaneIds.get(3), quarantaneIds.get(4), quarantaneIds.get(5),
-                quarantaneIds.get(6), quarantaneIds.get(7), quarantaneIds.get(8), quarantaneIds.get(9));
-        assertThat(testPostfach.ordner("INBOX")).containsExactly(quarantaneIds.get(10));
+        List<String> erwartet = new ArrayList<>();
+        erwartet.add(zugelasseneId);
+        erwartet.addAll(quarantaneIds);
+        assertThat(gelesen).containsExactlyElementsOf(erwartet);
+        assertThat(testPostfach.ordner("INBOX")).isEmpty();
         assertThat(testPostfach.ordner("Archiviert")).containsExactly(zugelasseneId);
-        assertThat(testPostfach.ordner("Quarantaene")).containsExactlyElementsOf(quarantaneIds.subList(0, 10));
+        assertThat(testPostfach.ordner("Quarantaene")).containsExactlyElementsOf(quarantaneIds);
     }
 
     private String zustellen(String absender) throws Exception {
