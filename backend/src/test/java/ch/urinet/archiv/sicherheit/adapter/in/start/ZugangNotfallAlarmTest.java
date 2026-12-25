@@ -86,21 +86,22 @@ class ZugangNotfallAlarmTest {
     }
 
     @Test
-    void migrationsstartLaesstOffenenZugangsalarmUndProtokollUnberuehrt() {
+    void migrationsstartLaesstOffenenZugangsalarmUndProtokollUnberuehrt() throws Exception {
+        MandantCode betreiber = mandant();
         Befund offen = new Befund(Befund.Quelle.ZUGANG, "version-" + UUID.randomUUID().toString().replace("-", ""),
                 Befund.ZUGANG_GEAENDERT);
-        speicher.vormerken(new MandantCode("urinet"), offen);
+        speicher.vormerken(betreiber, offen);
         var protokoll = new InMemoryZugriffProtokoll(e -> { });
         var start = new ZugangZustandStart(zustand, protokoll,
                 ZugangStartTesthilfe.benachrichtigung(new ArrayList<>()), speicher, register,
-                "urinet", "aus", "migration", true);
+                betreiber.wert(), "aus", "migration", true);
 
         start.beimStart(null);
 
-        assertThat(offeneAlarme.offene(new MandantCode("urinet"))).extracting(Befund::schluessel)
+        assertThat(offeneAlarme.offene(betreiber)).extracting(Befund::schluessel)
                 .contains(offen.schluessel());
-        var anspruch = speicher.beanspruchen(new MandantCode("urinet"), offen).orElseThrow();
-        speicher.bestaetigen(new MandantCode("urinet"), offen, anspruch);
+        var anspruch = speicher.beanspruchen(betreiber, offen).orElseThrow();
+        speicher.bestaetigen(betreiber, offen, anspruch);
         assertThat(protokoll.eintraege()).noneMatch(e -> e.eintrag().aktion() == ProtokollAktion.ZUGANG_NOTFALL);
     }
 

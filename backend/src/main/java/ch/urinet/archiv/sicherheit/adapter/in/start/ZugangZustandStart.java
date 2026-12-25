@@ -19,6 +19,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.hibernate.exception.JDBCConnectionException;
 import org.jboss.logging.Logger;
 
 import java.time.Instant;
@@ -59,8 +60,10 @@ public class ZugangZustandStart {
         this.betreiberMandant = new MandantCode(betreiberMandant);
         this.api = Arrays.stream(rollen.split(",")).map(String::trim).anyMatch("api"::equals);
         this.hibernateOrmAktiv = hibernateOrmAktiv;
-        var roh = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class).getConfigValue("ARCHIV_LANDSPERRE");
-        this.landsperreAus = landsperreAus(landsperre, roh);
+        var config = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class);
+        this.landsperreAus = landsperreAus(landsperre, config.getConfigValue("ARCHIV_LANDSPERRE"));
+        notausAktiv(config.getValue("archiv.zugang.nur-tailnet-notaus", String.class),
+                config.getConfigValue("ARCHIV_NUR_TAILNET_NOTAUS"));
     }
 
     static boolean landsperreAus(String landsperre, ConfigValue roh) {
@@ -75,13 +78,27 @@ public class ZugangZustandStart {
         };
     }
 
+    static boolean notausAktiv(String notaus, ConfigValue roh) {
+        if (roh != null && roh.getSourceName() != null
+                && (roh.getRawValue() == null || roh.getRawValue().isBlank())) {
+            throw new IllegalStateException("ARCHIV_NUR_TAILNET_NOTAUS muss «ein» oder «aus» sein");
+        }
+        return ZugangZustandCache.notausAktiv(notaus);
+    }
+
     @Transactional
     void beimStart(@Observes StartupEvent ignoriert) {
         if (!api || !hibernateOrmAktiv) {
             return;
         }
         zustand.abgleichen();
-        boolean betreiberAktiv = register.aktive().stream().anyMatch(m -> m.code().equals(betreiberMandant));
+        boolean betreiberAktiv;
+        try {
+            betreiberAktiv = register.aktive().stream().anyMatch(m -> m.code().equals(betreiberMandant));
+        } catch (JDBCConnectionException e) {
+            LOG.warn("Zugangsalarm-Abgleich ist wegen fehlender Datenbankverbindung nicht verfügbar.");
+            return;
+        }
         if (!betreiberAktiv) {
             LOG.warnf("Betreiber-Mandant %s ist nicht aktiv; Zugangsalarm-Abgleich ist nicht verfügbar",
                     betreiberMandant.wert());

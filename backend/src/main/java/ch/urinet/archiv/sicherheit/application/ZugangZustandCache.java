@@ -3,9 +3,6 @@ package ch.urinet.archiv.sicherheit.application;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import io.smallrye.config.ConfigValue;
-import io.smallrye.config.SmallRyeConfig;
-import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -24,8 +21,7 @@ public class ZugangZustandCache {
     public ZugangZustandCache(ZugangEinstellungPort einstellungen,
                               @ConfigProperty(name = "archiv.zugang.nur-tailnet-notaus", defaultValue = "aus")
                               String notaus) {
-        this(einstellungen, notausAktiv(notaus, ConfigProvider.getConfig().unwrap(SmallRyeConfig.class)
-                .getConfigValue("ARCHIV_NUR_TAILNET_NOTAUS")));
+        this(einstellungen, notausAktiv(notaus));
     }
 
     public ZugangZustandCache(ZugangEinstellungPort einstellungen) {
@@ -65,19 +61,11 @@ public class ZugangZustandCache {
         }
     }
 
-    static boolean notausAktiv(String wert) {
+    public static boolean notausAktiv(String wert) {
         return switch (wert) {
             case "ein" -> true;
             case "aus" -> false;
             default -> throw new IllegalStateException("archiv.zugang.nur-tailnet-notaus muss «ein» oder «aus» sein");
         };
-    }
-
-    static boolean notausAktiv(String wert, ConfigValue roh) {
-        if (roh != null && roh.getSourceName() != null
-                && (roh.getRawValue() == null || roh.getRawValue().isBlank())) {
-            throw new IllegalStateException("ARCHIV_NUR_TAILNET_NOTAUS muss «ein» oder «aus» sein");
-        }
-        return notausAktiv(wert);
     }
 }
