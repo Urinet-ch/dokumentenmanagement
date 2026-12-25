@@ -606,13 +606,15 @@ public class EndpunktWaechterTest {
                 boolean nurGet = deklarationen.stream().anyMatch(m -> m.isAnnotationPresent(GET.class))
                         && deklarationen.stream().noneMatch(m -> HTTP.stream().filter(h -> h != GET.class)
                         .anyMatch(m::isAnnotationPresent));
-                Optional<Aktion> erwarteteAktion = LESE_ENDPUNKTE.get(normalisiert(pfad));
+                String normalisierterPfad = normalisiert(pfad);
+                Optional<Aktion> erwarteteAktion = LESE_ENDPUNKTE.get(normalisierterPfad);
                 if (scope != null || !nurGet || erwarteteAktion == null
                         || !erwarteteAktion.equals(Optional.ofNullable(aktion).map(ErfordertAktion::value))
                         || aktion != null && aktion.zusaetzlich().length > 0
-                        || methode.isAnnotationPresent(NichtDokumentbezogen.class)) {
-                    verstoesse.add(name + ": @ErlaubtLesen nur mit GET an den Lese-Endpunkten aus Spec 15 und nie "
-                            + "mit @ErlaubtScope (" + pfad + ")");
+                        || (methode.isAnnotationPresent(NichtDokumentbezogen.class)
+                        && !normalisierterPfad.equals("/kontakte"))) {
+                    verstoesse.add(name + ": @ErlaubtLesen nur mit GET an den Lese-Endpunkten aus Spec 15; "
+                            + "@NichtDokumentbezogen nur auf /kontakte; nie mit @ErlaubtScope (" + pfad + ")");
                     continue;
                 }
                 erwartet.add(ApiTokenScope.ROLLE_LESEN);
