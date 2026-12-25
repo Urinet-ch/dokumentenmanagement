@@ -53,7 +53,7 @@ public final class ZugangStartTesthilfe {
         InMemoryZugriffProtokoll protokoll = new InMemoryZugriffProtokoll(eintrag -> { });
         List<Befund> alarme = new ArrayList<>();
         ZugangZustandStart start = new ZugangZustandStart(cache, protokoll, benachrichtigung(alarme),
-                new TestAlarmSpeicher(), register(), "urinet", landsperre, "api");
+                new TestAlarmSpeicher(), register(), "urinet", landsperre, "api", true);
 
         for (int i = 0; i < anzahl; i++) {
             start.beimStart(null);

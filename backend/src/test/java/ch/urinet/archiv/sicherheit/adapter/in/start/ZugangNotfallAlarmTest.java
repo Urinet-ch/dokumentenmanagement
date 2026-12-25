@@ -57,7 +57,7 @@ class ZugangNotfallAlarmTest {
         var protokoll = new InMemoryZugriffProtokoll(e -> { });
         var fehler = new ZugangZustandStart(zustand, protokoll,
                 ZugangStartTesthilfe.benachrichtigung(new ArrayList<>(), false),
-                speicher, register, erster.wert(), "aus", "api");
+                speicher, register, erster.wert(), "aus", "api", true);
         var aus = start(erster, "aus", mails, protokoll);
         var ausZweiter = start(zweiter, "aus", mails, protokoll);
         var ein = start(erster, "ein", mails, protokoll);
@@ -93,7 +93,7 @@ class ZugangNotfallAlarmTest {
         var protokoll = new InMemoryZugriffProtokoll(e -> { });
         var start = new ZugangZustandStart(zustand, protokoll,
                 ZugangStartTesthilfe.benachrichtigung(new ArrayList<>()), speicher, register,
-                "urinet", "aus", "migration");
+                "urinet", "aus", "migration", true);
 
         start.beimStart(null);
 
@@ -107,7 +107,7 @@ class ZugangNotfallAlarmTest {
     private ZugangZustandStart start(MandantCode code, String landsperre, List<Befund> mails,
                                      InMemoryZugriffProtokoll protokoll) {
         return new ZugangZustandStart(zustand, protokoll, ZugangStartTesthilfe.benachrichtigung(mails),
-                speicher, register, code.wert(), landsperre, "api");
+                speicher, register, code.wert(), landsperre, "api", true);
     }
 
     private MandantCode mandant() throws Exception {
