@@ -442,3 +442,19 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
   - Ergebnis in `docs/abnahme/09-abschluss.md`. **Gate Abschluss:** 16.6 erfüllt; danach Entscheid E5 (Papier).
   - _Anforderungen: 12.3, 16.6, 16.7_
   - _Abhängig von: 30.4_
+
+## Ergänzung nach Entscheid Fabian vom 25.12.2026
+
+- [ ] 55.4 SFTP-Sitzungskontingent per App-Mail alarmieren [Backend]
+  - Der SFTP-Dienst schreibt beim gedrosselten Alarm zusätzlich zum JSON-Ereignis atomar eine Markierung je Benutzer
+    und Alarmfenster auf das gemeinsame Eingangs-Volume; sie überschreibt keine bestehende Markierung und ihr Inhalt
+    umfasst nur Benutzerkennung, Zeitpunkt und Kontingent.
+  - Das Backend übernimmt die Markierung im bestehenden App-Alarmweg idempotent, versendet nach Commit an den
+    konfigurierten Empfänger bestehender App-Alarme und entfernt sie nach dem dauerhaften Vormerken.
+    Fehlgeschlagene Mailzustellungen bleiben über den bestehenden Wiederholungsweg offen; der Alarmtyp
+    `SFTP-Sitzungskontingent erreicht` und Mailtext sind neutral.
+  - Tests: Markierung entsteht und wird durch die SFTP-Drosselung begrenzt; Backend erzeugt genau einen Alarm,
+    wiederholt nach Versandfehler und entfernt die Markierung.
+  - `docs/alarme.md:92` und `docs/betrieb/ueberwachung-stufe-b.md` (Gegenüberstellung und Zustellweg) nachführen.
+  - Falls ein Liquibase-Changeset nötig ist, höchste Nummer auf `main` prüfen; Nummer 250 ist für SR-B6-05 reserviert.
+  - _Anforderungen: 1.11_
