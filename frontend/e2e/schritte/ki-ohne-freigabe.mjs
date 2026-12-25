@@ -52,7 +52,7 @@ When(
 );
 
 Then(
-  /^zeigt der private Eingangskorb für «([^»]+)» weder KI-Fehler noch Vorschlagsaktion$/,
+  /^zeigt der private Eingangskorb für «([^»]+)» keine KI-Fehler und weist eine KI-Neuanforderung ohne Freigabe ab$/,
   async function (dateiname) {
     const eintrag = karte(this, dateiname);
     await eintrag.waitFor({ state: 'visible' });
@@ -62,10 +62,20 @@ Then(
     assert.equal(await eintrag.getByRole('progressbar').count(), 0);
     assert.equal(await eintrag.locator('[aria-busy="true"]').count(), 0);
     const text = await eintrag.innerText();
-    assert.doesNotMatch(text, /KI|Vorschlag|Ausfall|Fehler/i);
+    assert.doesNotMatch(text, /KI-Vorschlag unvollständig|Ausfall|Fehler/i);
     const knoepfe = await eintrag.getByRole('button').allInnerTexts();
     assert.ok(knoepfe.includes('Angaben ändern'), JSON.stringify(knoepfe));
-    assert.ok(knoepfe.every((name) => !/KI|Vorschlag/i.test(name)), JSON.stringify(knoepfe));
+    assert.ok(knoepfe.includes('KI-Vorschlag neu anfordern'), JSON.stringify(knoepfe));
+    const id = dokumentId(this, dateiname);
+    const antwortAbwarten = this.seite.waitForResponse(
+      (antwort) =>
+        antwort.url().endsWith(`/api/v1/dokumente/${id}/ki-vorschlag`) &&
+        antwort.request().method() === 'POST',
+    );
+    await eintrag.getByRole('button', { name: 'KI-Vorschlag neu anfordern', exact: true }).click();
+    const antwort = await antwortAbwarten;
+    assert.equal(antwort.status(), 409);
+    assert.equal((await antwort.json()).fehlercode, 'KI_NICHT_FREIGEGEBEN');
     const formular = eintrag.getByRole('button', { name: 'Angaben ändern', exact: true });
     await formular.click();
     assert.equal(await eintrag.getByLabel(/^Art/).inputValue(), '');

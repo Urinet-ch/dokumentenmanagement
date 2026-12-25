@@ -14,7 +14,7 @@ Funktionalität: Verarbeitung oder Archivierung wiederholen
     Wenn «inhaber-urinet» für das Dokument «W» «wiederholen» wählt
     Dann meldet das Archiv Status 202
     Und steht im Zugriffsprotokoll für «W» 1 Mal «WIEDERHOLEN» von «inhaber-urinet»
-    Und trägt die Antwort das ETag der aktuellen Version von «W»
+    Und trägt die Antwort das ETag der neuen Version von «W»
     Und ist das Dokument «W» im Status «NEU»
     Und ist für das Dokument «W» ein Auftrag «VERARBEITEN» eingereiht
     Und hat das Dokument «W» diese Werte:

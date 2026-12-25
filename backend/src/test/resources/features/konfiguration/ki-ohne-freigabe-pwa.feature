@@ -14,7 +14,7 @@ Funktionalität: Eingangskorb im privaten Mandanten ohne KI-Freigabe
     Und hat das Archiv daraus je Datei ein Dokument angelegt
     Wenn das Archiv die hochgeladene Datei «synthetischer-lohnausweis.pdf» im privaten Eingangskorb bereitstellt
     Und ich als «inhaber» im Mandanten «fabian-aschwanden» den Eingangskorb auf dem Handy öffne
-    Dann zeigt der private Eingangskorb für «synthetischer-lohnausweis.pdf» weder KI-Fehler noch Vorschlagsaktion
+    Dann zeigt der private Eingangskorb für «synthetischer-lohnausweis.pdf» keine KI-Fehler und weist eine KI-Neuanforderung ohne Freigabe ab
     Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
     Wenn ich den privaten Beleg «synthetischer-lohnausweis.pdf» als Lohnausweis manuell erfasse
     Und ich die synthetische Archivierung von «synthetischer-lohnausweis.pdf» abschliesse
