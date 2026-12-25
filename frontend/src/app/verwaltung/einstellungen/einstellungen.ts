@@ -20,6 +20,7 @@ import {
   EinstellungenVorschau,
 } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
+import { BETREIBER_MANDANT } from '../../gemeinsam/mandant';
 import { zufall } from '../../gemeinsam/anmeldung/pkce';
 import { httpFehlerMeldung } from '../../gemeinsam/http-fehler';
 import { Info } from '../../gemeinsam/info';
@@ -131,7 +132,7 @@ export class EinstellungenSeite implements OnInit {
   );
   protected readonly darfZugang = computed(() => {
     const benutzer = this.anmeldung.benutzer();
-    return benutzer?.rolle === 'inhaber' && benutzer.mandant === 'urinet';
+    return benutzer?.rolle === 'inhaber' && benutzer.mandant === BETREIBER_MANDANT;
   });
   protected readonly ansicht = signal<'einstellungen' | 'verlauf' | 'steuerkategorien' | 'mail'>(
     'einstellungen',

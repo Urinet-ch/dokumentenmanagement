@@ -395,6 +395,10 @@ export const TEXTE = {
       'Zum Einschalten muss die Anfrage über das Tailnet erfolgen. Verbinden Sie sich damit und versuchen Sie es erneut.',
     fehlerVersion:
       'Die Zugangseinstellung wurde inzwischen geändert. Laden Sie den aktuellen Stand und prüfen Sie Ihre Auswahl erneut.',
+    fehlerVersionFehlt:
+      'Die Version der Zugangseinstellung fehlt. Laden Sie den aktuellen Stand und versuchen Sie es erneut.',
+    ausnahmeGeaendertFolgen:
+      'Sie ändern nur, ob die Webseiten-Schnittstelle ausserhalb des Tailnets erreichbar bleibt. Der Zugang zur Web-App und API bleibt unverändert.',
     fehlerPasskey:
       'Die Passkey-Anmeldung konnte nicht abgeschlossen werden. Bitte laden Sie den aktuellen Stand und versuchen Sie es erneut.',
     fehlerFortsetzung:

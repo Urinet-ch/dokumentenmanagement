@@ -64,7 +64,7 @@ describe('Zugang', () => {
     dialogs.length = 0;
   });
 
-  it('zeigt den Zustand und lässt eine Änderung ohne Bestätigung unverändert', () => {
+  it('zeigt die Einschaltfolgen und lässt eine Änderung ohne Bestätigung unverändert', () => {
     const fixture = starten();
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -76,12 +76,95 @@ describe('Zugang', () => {
     fixture.detectChanges();
     expect(dialog.open).toHaveBeenCalledOnce();
     expect(dialog.open.mock.calls[0][1]?.data).toEqual({
-      einschalten: true,
+      aenderung: 'einschalten',
       ausnahmeWebseiten: true,
+      ausnahmeGeaendert: false,
     });
 
     dialogs[0].next(false);
     expect(api.apiV1VerwaltungZugangPut).not.toHaveBeenCalled();
+  });
+
+  it('zeigt beim Ausschalten einen eigenen Bestätigungstext', () => {
+    api.apiV1VerwaltungZugangGet.mockReturnValueOnce(
+      of(antwort({ nurTailnet: true, ausnahmeWebseiten: true })),
+    );
+    const fixture = starten();
+    fixture.detectChanges();
+    schalterKlicken(fixture);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[mat-flat-button]')!
+      .click();
+    fixture.detectChanges();
+
+    expect(dialog.open.mock.calls[0][1]?.data).toEqual({
+      aenderung: 'ausschalten',
+      ausnahmeWebseiten: true,
+      ausnahmeGeaendert: false,
+    });
+  });
+
+  it('zeigt bei alleiniger Änderung der Webseiten-Ausnahme deren Folgen', () => {
+    const fixture = starten();
+    fixture.detectChanges();
+    schalterKlicken(fixture, 1);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[mat-flat-button]')!
+      .click();
+    fixture.detectChanges();
+
+    expect(dialog.open.mock.calls[0][1]?.data).toEqual({
+      aenderung: 'ausnahme',
+      ausnahmeWebseiten: false,
+      ausnahmeGeaendert: true,
+    });
+  });
+
+  it('behält nach HTTP 412 die Versionsmeldung nach dem Neuladen bei', () => {
+    api.apiV1VerwaltungZugangGet
+      .mockReturnValueOnce(of(antwort()))
+      .mockReturnValueOnce(of(antwort(stand, '"2"')));
+    const fixture = starten();
+    fixture.detectChanges();
+    schalterKlicken(fixture);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[mat-flat-button]')!
+      .click();
+    fixture.detectChanges();
+    api.apiV1VerwaltungZugangPut.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 412 })),
+    );
+
+    dialogs[0].next(true);
+    fixture.detectChanges();
+
+    expect(api.apiV1VerwaltungZugangGet).toHaveBeenCalledTimes(2);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      TEXTE.zugang.fehlerVersion,
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      TEXTE.zugang.ausgeschaltet,
+    );
+  });
+
+  it('zeigt für HTTP 428 die fehlende Versionsangabe', () => {
+    const fixture = starten();
+    fixture.detectChanges();
+    schalterKlicken(fixture);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[mat-flat-button]')!
+      .click();
+    fixture.detectChanges();
+    api.apiV1VerwaltungZugangPut.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 428 })),
+    );
+
+    dialogs[0].next(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      TEXTE.zugang.fehlerVersionFehlt,
+    );
   });
 
   it('verlangt Step-up und öffnet die Bestätigung nach der Rückkehr mit unveränderter Auswahl erneut', () => {
@@ -133,8 +216,9 @@ describe('Zugang', () => {
     zweite.detectChanges();
     expect(dialogs).toHaveLength(2);
     expect(dialog.open.mock.calls[1][1]?.data).toEqual({
-      einschalten: true,
+      aenderung: 'einschalten',
       ausnahmeWebseiten: true,
+      ausnahmeGeaendert: false,
     });
     api.apiV1VerwaltungZugangPut.mockReturnValueOnce(
       of(antwort({ nurTailnet: true, ausnahmeWebseiten: true }, '"2"')),

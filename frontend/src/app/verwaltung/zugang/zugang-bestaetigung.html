@@ -1,10 +1,16 @@
 <h2 mat-dialog-title>{{ texte.bestaetigungTitel }}</h2>
 <mat-dialog-content>
-  @if (daten.einschalten) {
+  @if (daten.aenderung === 'einschalten') {
     <p>{{ texte.einschaltenFolgen }}</p>
     <p>{{ daten.ausnahmeWebseiten ? texte.ausnahmeJa : texte.ausnahmeNein }}</p>
-  } @else {
+  } @else if (daten.aenderung === 'ausschalten') {
     <p>{{ texte.ausschaltenFolgen }}</p>
+    @if (daten.ausnahmeGeaendert) {
+      <p>{{ daten.ausnahmeWebseiten ? texte.ausnahmeJa : texte.ausnahmeNein }}</p>
+    }
+  } @else {
+    <p>{{ texte.ausnahmeGeaendertFolgen }}</p>
+    <p>{{ daten.ausnahmeWebseiten ? texte.ausnahmeJa : texte.ausnahmeNein }}</p>
   }
 </mat-dialog-content>
 <mat-dialog-actions align="end">

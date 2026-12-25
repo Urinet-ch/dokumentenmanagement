@@ -15,6 +15,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { VerwaltungService, ZugangEinstellung } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
+import { BETREIBER_MANDANT } from '../../gemeinsam/mandant';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { ZugangBestaetigung, ZugangBestaetigungDaten } from './zugang-bestaetigung';
 
@@ -29,6 +30,17 @@ interface ZugangFortsetzung {
 }
 
 const FORTSETZUNG_MAX_ALTER_MS = 10 * 60 * 1000;
+
+function bestaetigungsDaten(
+  stand: ZugangEinstellung,
+  nurTailnet: boolean,
+  ausnahmeWebseiten: boolean,
+): ZugangBestaetigungDaten {
+  const ausnahmeGeaendert = stand.ausnahmeWebseiten !== ausnahmeWebseiten;
+  const aenderung =
+    stand.nurTailnet !== nurTailnet ? (nurTailnet ? 'einschalten' : 'ausschalten') : 'ausnahme';
+  return { aenderung, ausnahmeWebseiten, ausnahmeGeaendert };
+}
 
 function zugangEinstellung(wert: unknown): wert is ZugangEinstellung {
   return (
@@ -85,7 +97,11 @@ export class Zugang implements OnInit {
   }
 
   protected laden(): void {
-    this.fehler.set(null);
+    this.ladenMitFehler(null);
+  }
+
+  private ladenMitFehler(fehlerNachLaden: string | null): void {
+    this.fehler.set(fehlerNachLaden);
     this.laedt.set(true);
     this.zustand.set(null);
     this.etag = null;
@@ -110,10 +126,7 @@ export class Zugang implements OnInit {
     if (!zustand || !this.etag || !this.geaendert() || this.speichert()) {
       return;
     }
-    const daten: ZugangBestaetigungDaten = {
-      einschalten: this.nurTailnet(),
-      ausnahmeWebseiten: this.ausnahmeWebseiten(),
-    };
+    const daten = bestaetigungsDaten(zustand, this.nurTailnet(), this.ausnahmeWebseiten());
     this.dialog
       .open(ZugangBestaetigung, { data: daten })
       .afterClosed()
@@ -149,10 +162,11 @@ export class Zugang implements OnInit {
       }
       this.nurTailnet.set(fortsetzung.nurTailnet);
       this.ausnahmeWebseiten.set(fortsetzung.ausnahmeWebseiten);
-      const daten: ZugangBestaetigungDaten = {
-        einschalten: fortsetzung.nurTailnet,
-        ausnahmeWebseiten: fortsetzung.ausnahmeWebseiten,
-      };
+      const daten = bestaetigungsDaten(
+        stand,
+        fortsetzung.nurTailnet,
+        fortsetzung.ausnahmeWebseiten,
+      );
       this.dialog
         .open(ZugangBestaetigung, { data: daten })
         .afterClosed()
@@ -216,8 +230,9 @@ export class Zugang implements OnInit {
     ) {
       this.fehler.set(this.texte.fehlerTailnet);
     } else if (fehler instanceof HttpErrorResponse && fehler.status === 412) {
-      this.fehler.set(this.texte.fehlerVersion);
-      this.laden();
+      this.ladenMitFehler(this.texte.fehlerVersion);
+    } else if (fehler instanceof HttpErrorResponse && fehler.status === 428) {
+      this.fehler.set(this.texte.fehlerVersionFehlt);
     } else {
       this.fehler.set(this.texte.fehlerSpeichern);
     }
@@ -225,7 +240,7 @@ export class Zugang implements OnInit {
 
   private passkeyAnfordern(etag: string): void {
     const benutzer = this.anmeldung.benutzer();
-    if (!benutzer?.id || benutzer.mandant !== 'urinet') {
+    if (!benutzer?.id || benutzer.mandant !== BETREIBER_MANDANT) {
       this.fehler.set(this.texte.erneuteAnmeldungFehler);
       return;
     }
@@ -271,8 +286,8 @@ export class Zugang implements OnInit {
       typ !== 'zugang' ||
       typeof id !== 'string' ||
       id !== benutzer?.id ||
-      mandant !== 'urinet' ||
-      benutzer?.mandant !== 'urinet' ||
+      mandant !== BETREIBER_MANDANT ||
+      benutzer?.mandant !== BETREIBER_MANDANT ||
       typeof etag !== 'string' ||
       !etag ||
       typeof nurTailnet !== 'boolean' ||

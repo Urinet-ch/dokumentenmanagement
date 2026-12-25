@@ -4,8 +4,9 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 
 export interface ZugangBestaetigungDaten {
-  readonly einschalten: boolean;
+  readonly aenderung: 'einschalten' | 'ausschalten' | 'ausnahme';
   readonly ausnahmeWebseiten: boolean;
+  readonly ausnahmeGeaendert: boolean;
 }
 
 @Component({
