@@ -23,9 +23,10 @@ public class PasskeyOriginsRoute {
     private final ProblemAbbildung problemAbbildung;
 
     @Inject
-    public PasskeyOriginsRoute(@ConfigProperty(name = "quarkus.oidc.auth-server-url") Optional<String> keycloakUrl,
+    public PasskeyOriginsRoute(@ConfigProperty(name = "archiv.oidc.public-issuer") Optional<String> publicIssuer,
+                               @ConfigProperty(name = "quarkus.oidc.auth-server-url") Optional<String> keycloakUrl,
                                ProblemAbbildung problemAbbildung) {
-        this.keycloakUrl = keycloakUrl;
+        this.keycloakUrl = publicIssuer.or(() -> keycloakUrl);
         this.problemAbbildung = problemAbbildung;
     }
 

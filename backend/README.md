@@ -23,7 +23,7 @@ mvn -ntp -f backend/pom.xml test -Dtest=LokaleSzenarienIT -Dquarkus.http.test-po
   '-Dcucumber.filter.tags=@spec-11 and not @browser'
 ```
 
-Mehrere Feature-Pfade werden durch Kommas getrennt. Bei `SzenarienTest` und `SzenarienRestTest` überschreiben die
+Mehrere Feature-Pfade werden durch Kommas getrennt. Bei `SzenarienTest`, `SzenarienRestTest` und `SzenarienRest2Test` überschreiben die
 festen Runner-Optionen diese Filter; für einen vollständigen Shard dort den jeweiligen Runner ohne Filter starten.
 
 ## Lokales Modell (LM Studio)

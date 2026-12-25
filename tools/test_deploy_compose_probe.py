@@ -236,6 +236,21 @@ class DeployComposeProbeTest(unittest.TestCase):
                 override.read_text(encoding="utf-8"),
             )
 
+    def test_yaml_override_deaktiviert_oidc_jwks_bereitschaft_ohne_tenant(self):
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            override = probe.yaml_override(
+                Path(verzeichnis), "kbdep-test", "db", "migration", "api"
+            )
+
+            self.assertIn(
+                '      QUARKUS_OIDC_TENANT_ENABLED: "false"',
+                override.read_text(encoding="utf-8"),
+            )
+            self.assertIn(
+                '      ARCHIV_OIDC_JWKS_BEREITSCHAFT_ENABLED: "false"',
+                override.read_text(encoding="utf-8"),
+            )
+
     def test_migration_misst_laufzeit(self):
         with tempfile.TemporaryDirectory() as verzeichnis, \
              patch.object(

@@ -42,7 +42,8 @@ final class WorkflowSecrets {
             "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
             // Spec 13, 42.6 (W1): Betriebswerte der VPS, nur als Secrets der Umgebung «produktion»
             "INFOMANIAK_HOST", "INFOMANIAK_KNOWN_HOSTS", "INFOMANIAK_ANDERE_APPS_HEALTH",
-            "ARCHIV_ALARM_EMPFAENGER_URINET", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "ARCHIV_SFTP_ALLOWED_CIDRS"));
+            "ARCHIV_ALARM_EMPFAENGER_URINET", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "ARCHIV_SFTP_ALLOWED_CIDRS",
+            "ARCHIV_TAILNET_BEREICHE"));
 
     private static final Pattern WORT = Pattern.compile("(?i)\\bsecrets\\b");
     private static final Pattern NAME = Pattern.compile("\\G\\s*\\.\\s*([A-Za-z0-9_-]+)\\b(?!\\s*[.\\[(])");

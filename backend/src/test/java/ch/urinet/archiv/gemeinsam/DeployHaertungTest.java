@@ -350,7 +350,7 @@ class DeployHaertungTest {
                 .containsEntry("traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.ipstrategy.depth",
                         "0")
                 .containsEntry("traefik.http.routers.archiv-api.middlewares",
-                        "archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig")
+                        "geo-ch@file,archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig")
                 .doesNotContainKeys(
                         "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requestheadername",
                         "traefik.http.middlewares.archiv-api-gleichzeitig.inflightreq.sourcecriterion.requesthost");
@@ -568,11 +568,16 @@ class DeployHaertungTest {
                 return;
             }
             List<String> mittel = List.of(wert.replace(" ", "").split(","));
-            // HSTS zuerst: eine Antwort der Drosselung (429) liefe sonst an der Header-Middleware vorbei (ZAP 27.11.2026)
-            if (!mittel.get(0).endsWith("-sts")) {
-                befunde.add(dienst + ": " + router.group(1) + " ohne HSTS an erster Stelle");
+            int sts = mittel.indexOf(dienst.equals("kc") ? "archiv-auth-sts" : "archiv-sts");
+            int erwartet = mittel.getFirst().equals("geo-ch@file") ? 1 : 0;
+            // geo-ch ist die äussere Sperre; HSTS muss danach vor der Drosselung laufen.
+            if (sts != erwartet) {
+                befunde.add(dienst + ": " + router.group(1) + " hat die Middleware-Reihenfolge geändert");
             }
             for (String m : mittel) {
+                if (m.equals("geo-ch@file")) {
+                    continue;
+                }
                 String praefix = "traefik.http.middlewares." + m + ".";
                 if (labels.keySet().stream().noneMatch(k -> k.startsWith(praefix))) {
                     befunde.add(dienst + ": " + router.group(1) + " nutzt " + m + " ohne Definition am eigenen Dienst");

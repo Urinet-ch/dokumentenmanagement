@@ -101,11 +101,14 @@ class EinstellungsInventarTest {
         }
 
         assertThat(EinstellungsInventar.klasseImInventar("archiv.scan.max-groesse")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.scan.platz.hartschwelle")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.stapel.seitenanalyse.max-seiten")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.stapel.seitenanalyse.seitenzeitgrenze")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.stapel.seitenanalyse.gesamtzeitgrenze"))
                 .isEqualTo('b');
         assertThat(properties.getProperty("archiv.scan.max-groesse")).isEqualTo("209715200");
+        assertThat(properties.getProperty("archiv.scan.platz.hartschwelle")).isEqualTo("3221225472");
+        assertThat(properties.getProperty("archiv.scan.platz.warnschwelle")).isEqualTo("4294967296");
         assertThat(properties.getProperty("archiv.stapel.seitenanalyse.max-seiten")).isEqualTo("300");
         assertThat(properties.getProperty("archiv.stapel.seitenanalyse.seitenzeitgrenze")).isEqualTo("30s");
         assertThat(properties.getProperty("archiv.stapel.seitenanalyse.gesamtzeitgrenze")).isEqualTo("10m");
@@ -131,9 +134,11 @@ class EinstellungsInventarTest {
         assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.mime-max-tiefe")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.zerlegung-zeitgrenze")).isEqualTo('b');
         assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.html-zeitgrenze")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.quarantaene.alarm-mindestmenge")).isEqualTo('b');
         assertThat(properties.getProperty("archiv.mail.mime-max-tiefe")).isEqualTo("32");
         assertThat(properties.getProperty("archiv.mail.zerlegung-zeitgrenze")).isEqualTo("5s");
         assertThat(properties.getProperty("archiv.mail.html-zeitgrenze")).isEqualTo("500ms");
+        assertThat(properties.getProperty("archiv.mail.quarantaene.alarm-mindestmenge")).isEqualTo("5");
     }
 
     @Test

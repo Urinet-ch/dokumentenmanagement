@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Tag;
  * Java-Runner für die Backend-Szenarien unter {@code features/<fachbereich>/} (tech.md, Tests und Qualität).
  * Die Zeitstempeldienste ({@link TsaTestRessource}) gelten global für alle Quarkus-Tests im Profil {@code test}.
  * Szenarien mit {@code @browser} laufen mit Cucumber.js + Playwright gegen den Prod-Build (frontend/cucumber.mjs).
- * Shard 1 von 2 ({@link SzenarienShards}): die Szenarien mit {@code @spec-01}; den Rest läuft {@link SzenarienRestTest}.
+ * Shard 1 ({@link SzenarienShards#SHARD_1}): die Szenarien mit {@link SzenarienShards#ABGRENZUNG}; den Rest laufen
+ * {@link SzenarienRestTest} und {@link SzenarienRest2Test}.
  */
 @QuarkusTest
 @Tag("szenarien-1")

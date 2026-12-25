@@ -205,6 +205,19 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void quarantaneAlarmNenntNurMandantMengeUndSchwelle() {
+        var benachrichtigung = benachrichtigung("inhaber@example.invalid", mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.mailQuarantaeneRate(MANDANT, 5, 8, 50)).isTrue();
+
+        assertThat(gesendet).singleElement().satisfies(mail -> {
+            assertThat(mail.getSubject()).isEqualTo("UriNet Archiv: Quarantäne-Rate erreicht");
+            assertThat(mail.getText()).contains("Mandant: urinet", "5 von 8", "Schwelle: 50 %")
+                    .doesNotContain("@", "://");
+        });
+    }
+
+    @Test
     void sammelpostfachOhneEmpfaengerWirdNurProtokolliert() {
         MailInhaberBenachrichtigung benachrichtigung =
                 benachrichtigung(null, mails -> gesendet.addAll(List.of(mails)));

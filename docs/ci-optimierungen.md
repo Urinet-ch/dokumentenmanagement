@@ -1,6 +1,6 @@
 # Offene CI-Optimierungen
 
-Stand 14.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
+Stand 25.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
 Messbasis: Die Backend-Tests laufen in zwei Shards; Messwerte vom 14.12.2026 stehen unter Abschnitt B.
 
 ## A. `RealmExportKeycloakTest` beschleunigen
@@ -88,5 +88,59 @@ entfernt; der aktuelle Patchbestand steht im [Workflow-Patchinventar](betrieb/wo
   ausgeführt. SpotBugs, Speichertests, ArchUnit und die Prüfung «Backend-Tests vollständig»
   bleiben unverändert; die `@req`-Abdeckung ändert sich nicht.
 - **Status:** Die Aufteilung wurde mit #1393 in die CI übernommen.
+
+## C. Backend-Gruppen ausgleichen, Szenarien-Rest teilen
+- **Stand:** Auftrag Fabian 25.12.2026, Branch `ci/backend-gruppen-ausgleich`. Keine Prüfung entfällt, keine
+  Zeitgrenze ändert sich; jede Testklasse und jedes Szenario läuft weiter genau einmal (`StartGruppenTest`,
+  `SzenarienShardTest`, Job «Backend-Tests vollständig»).
+- **Ausgangslage:** Im erfolgreichen `main`-Lauf
+  [51818013014](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51818013014) bestimmten die Jobs
+  «Backend-Gruppe» die Laufzeit. `SzenarienRestTest` lief allein 605 s (1557 Testfälle in einem Runner), `start-4`
+  hatte 22 Klassen mit zusammen 837 s. Gesamtlauf 18 min 59 s.
+- **Änderung:**
+  - Die Szenarien von `SzenarienRestTest` teilen sich zwei Runner: `SzenarienRest2Test` (Tag `szenarien-3`,
+    `SzenarienShards.SHARD_4`) läuft `@spec-03`, `@spec-09` und `@spec-14`, `SzenarienRestTest` den Rest, auch neue
+    Spec-Tags und Szenarien ohne Spec-Tag. Gemessen je rund 282 s Szenariozeit plus rund 41 s Quarkus-Start.
+  - Neue fünfte Gruppe `gruppe-5` mit `start-5,szenarien-3`.
+  - Startklassen fest neu zugeordnet (Weg a, nachvollziehbar statt automatisch), erste Runde nach Lauf 51818013014:
+    `RealmExportKeycloakTest` (166 s) `start-1` → `start-5`, `IntegrationKommandoStartTest` (116 s) und
+    `SicherheitsHeaderTest` (39 s) `start-4` → `start-5`, `UeberwachungGrenzeStartTest` (38 s) `start-4` → `start-3`.
+    Zweite Runde nach dem Mittel aus diesem und dem PR-Lauf 51829948294, weil `gruppe-3` mit 27 Klassen dort am
+    stärksten unter langsameren Quarkus-Starts litt: `TokenKommandoStartTest` (47 s) `start-3` → `start-5`,
+    `GoogleAnmeldungSzenarienTest` (41 s) `start-3` → `start-1`, `AblageStufeWorkerStartTest` (11 s)
+    `start-4` → `start-5`.
+- **Messmethode:** Summe der `time`-Attribute der `TEST-*.xml` aus den Artefakten `surefire-gruppe-N-1`
+  (Klassenzeiten inklusive Quarkus-Start). Die Szenariozeit je Spec-Tag stammt aus den Testfällen von
+  `SzenarienRestTest`, je Feature-Datei zusammengezählt. Jobzeiten messen `startedAt` bis `completedAt`; sie
+  enthalten zusätzlich rund 2,3 bis 3,2 min für Einrichtung, Werkzeug-Image und Kompilieren.
+
+Testzeit = Summe der Klassenzeiten; «berechnet» = Mittel der Läufe vorher und PR-Lauf 1 je Klasse, auf die
+endgültige Zuordnung gerechnet. PR-Lauf 1 ist
+[51829948294](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51829948294) (erste Runde der
+Zuordnung), PR-Lauf 2 ist [51834532422](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51834532422)
+(endgültige Zuordnung); beide vollständig grün.
+
+| Gruppe | Test vorher | Job vorher | Test PR-Lauf 1 | Job PR-Lauf 1 | Test berechnet | Test PR-Lauf 2 | Job PR-Lauf 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| gruppe-1 | 814 s | 16 min 27 s | 570 s | 12 min 01 s | 650 s | 788 s | 16 min 28 s |
+| gruppe-2 | 915 s | 18 min 12 s | 694 s | 14 min 51 s | 664 s | 670 s | 14 min 31 s |
+| gruppe-3 | 606 s | 12 min 24 s | 800 s | 15 min 57 s | 649 s | 723 s | 14 min 36 s |
+| gruppe-4 | 837 s | 17 min 15 s | 697 s | 15 min 13 s | 659 s | 566 s | 18 min 54 s |
+| gruppe-5 | – | – | 552 s | 11 min 02 s | 656 s | 830 s | 15 min 56 s |
+
+Befund:
+- Die grösste Testzeit einer Gruppe sank von 915 s auf 800 s bzw. 830 s, der längste Gruppen-Job von 18 min 12 s
+  auf 15 min 57 s (PR-Lauf 1) bzw. 16 min 28 s (PR-Lauf 2 ohne `gruppe-4`).
+- `gruppe-4` verlor in PR-Lauf 2 rund 8 min, weil Maven Central mit HTTP 429 antwortete (`prefixes.txt`, Wiederholung
+  im Minutentakt); die Tests selbst brauchten nur 566 s. Gesamtlauf darum 19 min 20 s (vorher 18 min 59 s).
+- In PR-Lauf 1 warteten mehrere Jobs bis 15 min auf freie Runner; der Gesamtlauf von 33 min 50 s misst vor allem diese
+  Wartezeit.
+- Die Klassenzeiten streuen zwischen den Läufen um 20 bis 40 % (`SzenarienRest2Test` 277 s und 384 s,
+  `IntegrationKommandoStartTest` 101 s und 148 s). Eine feste Zuordnung gleicht den Mittelwert aus, nicht die Streuung
+  eines einzelnen Laufs.
+- Das Ziel von 12 bis 13 min Gesamtlauf ist damit nicht erreicht. Bei rund 53 bis 60 min Testzeit für alle Gruppen
+  bleibt jede der fünf Gruppen bei 11 bis 14 min Testzeit plus 2 bis 3 min Einrichtung. Kürzer ginge es nur mit weiteren
+  Gruppen (mehr gleichzeitige Runner, mehr Wartezeit) oder mit schnelleren Klassen, etwa weniger eigenen
+  Quarkus-Starts. Ein stabiler Maven-Cache würde die 429-Ausfälle vermeiden.
 
 Offene Vorschläge stehen im [Workflow-Patchinventar](betrieb/workflow-patches.md).

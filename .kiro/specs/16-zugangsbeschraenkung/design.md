@@ -1,9 +1,10 @@
 # Design Document — 16 Zugangsbeschränkung: nur Schweiz, optional nur Tailnet
 ## Status und Umfang
-Entwurf vom 24.12.2026 auf Auftrag von Fabian. Aufgaben 54.1 und 54.2 umfassen Datenmodell,
-Verwaltungs-API, Filter, Protokoll und Alarm. Oberfläche (54.3) und Infrastruktur bleiben
-ausserhalb. E1 bis E3 sind entschieden; OD-1 bis OD-10 hat Fabian am 24.12.2026 wie empfohlen
-entschieden (Aufgabe 52.1). Keine offenen Punkte.
+Entwurf vom 24.12.2026 auf Auftrag von Fabian. Umgesetzt sind 54.1 (Datenmodell, Verwaltungs-API und
+Filter), 54.2 (Protokoll und Alarm), 54.3 (Oberfläche) und 53.5 (Geo-Middleware-Labels und geprüfte
+Compose-Varianten für den Notfallzugang und die Tailnet-Beschränkung des Anmeldezugangs). Die
+Workflow-Arbeit 53.7 (Variablenauswahl und Deploy-Warnung) ist offen. E1 bis E3 sowie OD-1 bis OD-10
+hat Fabian am 24.12.2026 entschieden (Aufgabe 52.1).
 
 Ziel: Das Archiv antwortet über HTTP nur Quellen aus der Schweiz und Geräten im Tailnet. Ein
 Schalter in der Verwaltung beschränkt es zusätzlich sofort auf das Tailnet. Die Länder-Sperre ist ein
@@ -260,12 +261,18 @@ ab und nimmt keine HTTP-Anfragen von aussen an.
   und Deploy per `workflow_dispatch` vom Telefon; die Router des Archivs laufen dann ohne
   `geo-ch@file`. Die Policy lässt das nur mit dieser Variable zu; Deploy-Warnung und Alarm-Mail
   `ZUGANG_NOTFALL`. Entscheid Fabian 25.12.2026: Nur die API verarbeitet den Wert beim Start;
-  ungültige Werte verhindern den Start. Jeder API-Start wird protokolliert, je gesetztem Schalter wird
-  bis zur Rückstellung höchstens eine Mail zugestellt. Der bestehende Alarmspeicher hält fehlgeschlagene
-  Zustellungen offen, damit die Überwachung sie wiederholen kann. Rückstellen mit dem nächsten Deploy
-  ohne Variable.
+  ungültige Werte verhindern den Start. Jeder API-Start wird protokolliert; je gesetztem Schalter wird
+  bis zur Rückstellung höchstens eine Mail ausgelöst. Ein weiterer Deploy mit unverändert gesetztem
+  Schalter löst keine neue Mail aus. Der bestehende Alarmspeicher hält fehlgeschlagene Zustellungen
+  offen, damit die Überwachung sie wiederholen kann. Rückstellen mit dem nächsten Deploy ohne Variable.
+- Umsetzung 53.5: Die Standarddatei behält die Länder-Sperre. `compose.land-sperre-aus.yml` ist
+  der dafür vorgesehene Override. `compose.anmeldung-nur-tailnet.yml` ersetzt beim Anmelde-Router
+  die Länder-Sperre durch die freigegebene Tailnet-Quellbereichsliste. Die Auswahl der Overrides
+  und die Deploy-Warnung sind Teil der noch offenen Aufgabe 53.7; Quellbereiche bleiben ausserhalb
+  des Repositorys.
 - Modus «nur Tailnet» ohne Tailnet: `ARCHIV_NUR_TAILNET_NOTAUS=ein` übersteuert den Schalter beim
-  Start; Protokolleintrag bei jedem API-Start und höchstens eine Mail bis zur Rückstellung.
+  Start; jeder API-Start mit aktivem Schalter wird protokolliert. Je Schalter wird bis zur
+  Rückstellung höchstens eine Mail ausgelöst; ein weiterer Deploy löst keine neue Mail aus.
 - Beide in `docs/notfall/notfallunterlagen.md` und `docs/betrieb/deploy-environment.md`.
 
 ## Sicherheitsfolgen

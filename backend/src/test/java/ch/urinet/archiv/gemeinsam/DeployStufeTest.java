@@ -723,7 +723,11 @@ class DeployStufeTest {
 
     private static Map<String, Map<String, String>> archivDienste(Path datei) throws IOException {
         var dienste = composeDienste(compose(datei));
-        Object image = dienste.get("api").get("image");
+        Map<String, Object> api = dienste.get("api");
+        Object image = api == null ? null : api.get("image");
+        if (image == null) {
+            return Map.of();
+        }
         Map<String, Map<String, String>> ergebnis = new TreeMap<>();
         dienste.forEach((name, dienst) -> {
             Object environment = dienst.get("environment");

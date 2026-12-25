@@ -2,6 +2,7 @@ package ch.urinet.archiv.gemeinsam;
 
 import ch.urinet.archiv.GoogleAnmeldungSzenarienTest;
 import ch.urinet.archiv.MandantenIsolationSammelpostfachTest;
+import ch.urinet.archiv.SzenarienRest2Test;
 import ch.urinet.archiv.SzenarienRestTest;
 import ch.urinet.archiv.SzenarienShards;
 import ch.urinet.archiv.SzenarienTest;
@@ -28,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Vollständigkeit der Szenario-Aufteilung ({@link SzenarienShards}): Jedes Backend-Szenario (bei Szenariogrundrissen
- * jede Beispielzeile, wie Cucumber sie zählt) läuft in genau einem der drei Runner, auch ohne Spec-Tag. Ohne
+ * jede Beispielzeile, wie Cucumber sie zählt) läuft in genau einem der vier Runner, auch ohne Spec-Tag. Ohne
  * Quarkus-Start, damit der Beweis auch im Job «Backend-Tests» ohne die Runner selbst steht.
  */
 class SzenarienShardTest {
@@ -44,20 +45,23 @@ class SzenarienShardTest {
         long shard1 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_1)::evaluate).count();
         long shard2 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate).count();
         long shard3 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate).count();
+        long shard4 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_4)::evaluate).count();
         Expression mandantenIsolation = TagExpressionParser.parse("@MandantenIsolationIT");
         long isolationTests = szenarien.stream().filter(mandantenIsolation::evaluate).count();
 
         assertThat(shard1).as("Szenarien in Shard 1 (SzenarienTest)").isPositive();
         assertThat(shard2).as("Szenarien in Shard 2 (SzenarienRestTest)").isPositive();
         assertThat(shard3).as("Szenarien im isolierten Messfall-Runner").isEqualTo(1);
-        assertThat(shard1 + shard2 + shard3)
+        assertThat(shard4).as("Szenarien in Shard 4 (SzenarienRest2Test)").isPositive();
+        assertThat(shard1 + shard2 + shard3 + shard4)
                 .as("Summe der Shards = Gesamtzahl der Backend-Szenarien (%s)", gesamt)
                 .isEqualTo(gesamt);
         assertThat(isolationTests).as("Szenarien im Tag-Verbund MandantenIsolationIT").isEqualTo(3);
         assertThat(szenarien.stream().filter(mandantenIsolation::evaluate)
                 .filter(tags -> TagExpressionParser.parse(SzenarienShards.SHARD_1).evaluate(tags)
                         || TagExpressionParser.parse(SzenarienShards.SHARD_2).evaluate(tags)
-                        || TagExpressionParser.parse(SzenarienShards.SHARD_3).evaluate(tags)))
+                        || TagExpressionParser.parse(SzenarienShards.SHARD_3).evaluate(tags)
+                        || TagExpressionParser.parse(SzenarienShards.SHARD_4).evaluate(tags)))
                 .isEmpty();
         assertThat(szenarien.stream().filter(mandantenIsolation::evaluate)
                 .filter(TagExpressionParser.parse(
@@ -89,6 +93,8 @@ class SzenarienShardTest {
         assertThat(SzenarienTest.class.getAnnotation(CucumberOptions.class).tags()).isEqualTo(SzenarienShards.SHARD_1);
         assertThat(SzenarienRestTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo(SzenarienShards.SHARD_2);
+        assertThat(SzenarienRest2Test.class.getAnnotation(CucumberOptions.class).tags())
+                .isEqualTo(SzenarienShards.SHARD_4);
         assertThat(GoogleAnmeldungSzenarienTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo("@google-oidc");
         assertThat(WebseitenDateiMessfallTest.class.getAnnotation(CucumberOptions.class).tags())
@@ -136,19 +142,25 @@ class SzenarienShardTest {
                 List.of("@spec-03", "@wordpress"),           // eigener Runner
                 List.of("@spec-03", "@webseiten-datei-messfall"), // eigener Runner
                 List.of("@spec-01", "@google-oidc"),          // eigener Runner
-                List.of("@spec-11", "@req-8.3"));            // Jahresfreigabe in Shard 2
+                List.of("@spec-11", "@req-8.3"),             // Jahresfreigabe in Shard 2
+                List.of("@spec-09", "@req-1.1"),             // Shard 4
+                List.of("@spec-02", "@spec-14"));            // ein Tag der Rest-Abgrenzung genügt: Shard 4
 
         assertThat(fehler(szenarien)).isEmpty();
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(4);
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate)).hasSize(1);
+        assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_4)::evaluate)).hasSize(2);
         // ein Szenario in beiden oder keinem Shard wird gemeldet: Ausdruck von Shard 1 ohne Komplement
         assertThat(fehler(szenarien, SzenarienShards.AUSGENOMMEN, SzenarienShards.SHARD_1,
-                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3)).hasSize(4);
+                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3)).hasSize(5);
+        // ohne den vierten Runner fehlen dessen Szenarien
+        assertThat(fehler(szenarien, SzenarienShards.AUSGENOMMEN, SzenarienShards.SHARD_1, SzenarienShards.SHARD_2,
+                SzenarienShards.SHARD_3)).hasSize(2);
     }
 
     static List<String> fehler(List<List<String>> szenarien) {
         return fehler(szenarien, SzenarienShards.AUSGENOMMEN,
-                SzenarienShards.SHARD_1, SzenarienShards.SHARD_2, SzenarienShards.SHARD_3);
+                SzenarienShards.SHARD_1, SzenarienShards.SHARD_2, SzenarienShards.SHARD_3, SzenarienShards.SHARD_4);
     }
 
     private static List<String> fehler(List<List<String>> szenarien, String basisAusdruck, String... ausdruecke) {

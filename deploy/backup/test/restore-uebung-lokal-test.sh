@@ -161,7 +161,7 @@ netzpruefung=$(awk '
   bereich == "services:" && dienst != "" && /^    networks: \[/ {
     liste = $0; sub(/^.*\[/, "", liste); sub(/\].*$/, "", liste); gsub(/ /, "", liste); netze[dienst] = liste
   }
-  bereich == "networks:" && /^  [a-z_]+:/ { netz = $1; sub(/:.*$/, "", netz); bekannt[netz] = 1 }
+  bereich == "networks:" && /^  [a-z_-]+:/ { netz = $1; sub(/:.*$/, "", netz); bekannt[netz] = 1 }
   bereich == "networks:" && netz != "" && /^    internal: true$/ { intern[netz] = 1 }
   END {
     for (d in dienste) {

@@ -52,6 +52,11 @@ public interface InhaberBenachrichtigung {
     /** Nachrichten im Mail-Eingang konnten wiederholt nicht verarbeitet werden. */
     boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege);
 
+    /** Der Anteil der Quarantäne-Nachrichten hat die eingestellte Schwelle erreicht. */
+    default boolean mailQuarantaeneRate(MandantCode mandant, int quarantaene, int verarbeitet, int schwelleProzent) {
+        return false;
+    }
+
     /** Ausfall des globalen Sammelpostfachs; verwendet dessen bestehende Alarmroute. */
     boolean sammelpostfachGestoert(int fehlschlaege);
 

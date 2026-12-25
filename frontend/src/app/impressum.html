@@ -1,0 +1,18 @@
+<div class="seitenkopf">
+  <p class="vorzeile">{{ texte.vorzeile }}</p>
+  <h1>{{ texte.titel }}</h1>
+  <p>{{ texte.einleitung }}</p>
+</div>
+<section class="karte" aria-labelledby="impressum-datenquellen">
+  <h2 id="impressum-datenquellen">{{ texte.datenquellen }}</h2>
+  <p>
+    {{ texte.datenquelle }}
+    <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">{{ texte.lieferant }}</a>
+    <a
+      href="https://creativecommons.org/licenses/by/4.0/"
+      target="_blank"
+      rel="noopener noreferrer"
+      >{{ texte.lizenz }}</a
+    >
+  </p>
+</section>

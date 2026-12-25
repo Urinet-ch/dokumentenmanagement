@@ -3337,6 +3337,7 @@ components:
       - wissenVerfuegbar
       - steuerVerfuegbar
       - steuerjahrExportVerfuegbar
+      - betreiberMandant
       properties:
         finanzVerfuegbar:
           type: boolean
@@ -3354,6 +3355,9 @@ components:
           type: boolean
           description: Der Treuhänder-Jahresexport im Privatmandanten verwendet das
             Kalenderjahr (OD-13)
+        betreiberMandant:
+          type: boolean
+          description: Der aktuelle Mandant ist der Betreiber-Mandant
     MehrfachDto:
       type: object
       properties:
@@ -5228,9 +5232,9 @@ components:
           type: boolean
   securitySchemes:
     SecurityScheme:
+      description: Authentication
       type: openIdConnect
       openIdConnectUrl: https://archiv-auth.apps.urinet.ch/realms/urinet-archiv/.well-known/openid-configuration
-      description: Authentication
 openapi: 3.1.0
 tags:
 - name: API-Tokens

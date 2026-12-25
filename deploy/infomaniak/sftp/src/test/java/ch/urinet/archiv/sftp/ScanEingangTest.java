@@ -196,6 +196,91 @@ class ScanEingangTest {
     }
 
     @Test
+    void erfolgreicheSitzungenJeBenutzerWerdenJeStundeBegrenztUndAblehnungProtokolliert() throws Exception {
+        TestUhr uhr = new TestUhr(Instant.parse("2026-12-04T07:00:00Z"));
+        Konfiguration k = konfiguration(List.of(), 5, Duration.ofMinutes(10), Duration.ofHours(1),
+                Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024, 1, 1024, 1);
+        TestEingang e = new TestEingang(tmp, k, KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256),
+                false, false, uhr);
+        eingang = e;
+
+        try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
+            assertThat(session.isAuthenticated()).isTrue();
+        }
+        long erfolgreicheAnmeldungen = e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ergebnis\":\"angenommen\"")).count();
+        try (ClientSession abgelehnt = e.verbinden("scan-urinet")) {
+            abgelehnt.addPublicKeyIdentity(e.scanner);
+            try {
+                abgelehnt.auth().verify(TestEingang.WARTEN);
+            } catch (IOException erwartet) {
+                // Die Gegenseite protokolliert die Ablehnung nach dem erfolgreichen Schlüsselnachweis.
+            }
+            warteBis(() -> !abgelehnt.isOpen());
+            assertThatThrownBy(() -> SftpClientFactory.instance().createSftpClient(abgelehnt))
+                    .isInstanceOfAny(IOException.class, IllegalStateException.class);
+        }
+        assertThat(e.logZeile("\"grund\":\"sitzungskontingent\"")).contains("\"benutzer\":\"scan-urinet\"",
+                "\"ergebnis\":\"abgelehnt\"");
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ergebnis\":\"angenommen\"")).count())
+                .isEqualTo(erfolgreicheAnmeldungen);
+        assertThat(e.logZeile("\"ereignis\":\"sitzungskontingent_alarm\""))
+                .contains("\"benutzer\":\"scan-urinet\"", "\"maxJeStunde\":1")
+                .doesNotContain("\"adresse\"", "\"pfad\"");
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
+                .isEqualTo(1);
+        assertThat(e.wurzel.resolve("scan-urinet/stapel")).isEmptyDirectory();
+        assertThat(e.wurzel.resolve("scan-urinet/.sftp-staging")).isEmptyDirectory();
+
+        try (ClientSession erneutAbgelehnt = e.verbinden("scan-urinet")) {
+            erneutAbgelehnt.addPublicKeyIdentity(e.scanner);
+            try {
+                erneutAbgelehnt.auth().verify(TestEingang.WARTEN);
+            } catch (IOException erwartet) {
+                // Die Gegenseite protokolliert die Ablehnung nach dem erfolgreichen Schlüsselnachweis.
+            }
+            warteBis(() -> !erneutAbgelehnt.isOpen());
+        }
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
+                .isEqualTo(1);
+
+        try (ClientSession andererBenutzer = e.anmelden("scan-test", e.scanner)) {
+            assertThat(andererBenutzer.isAuthenticated()).isTrue();
+        }
+        try (ClientSession andererBenutzerAbgelehnt = e.verbinden("scan-test")) {
+            andererBenutzerAbgelehnt.addPublicKeyIdentity(e.scanner);
+            try {
+                andererBenutzerAbgelehnt.auth().verify(TestEingang.WARTEN);
+            } catch (IOException erwartet) {
+                // Die Gegenseite protokolliert die Ablehnung nach dem erfolgreichen Schlüsselnachweis.
+            }
+            warteBis(() -> !andererBenutzerAbgelehnt.isOpen());
+        }
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
+                .isEqualTo(2);
+        uhr.vorruecken(Duration.ofHours(1));
+        try (ClientSession abgelaufen = e.anmelden("scan-urinet", e.scanner)) {
+            assertThat(abgelaufen.isAuthenticated()).isTrue();
+        }
+        try (ClientSession nachAblaufAbgelehnt = e.verbinden("scan-urinet")) {
+            nachAblaufAbgelehnt.addPublicKeyIdentity(e.scanner);
+            try {
+                nachAblaufAbgelehnt.auth().verify(TestEingang.WARTEN);
+            } catch (IOException erwartet) {
+                // Die Gegenseite protokolliert die Ablehnung nach dem erfolgreichen Schlüsselnachweis.
+            }
+            warteBis(() -> !nachAblaufAbgelehnt.isOpen());
+        }
+        assertThat(e.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
+                .isEqualTo(3);
+    }
+
+    @Test
     void mehrereFalscheSchluesselUndDannDerRichtigeSperrenNicht() throws Exception {
         TestEingang e = starten(List.of());
         for (int i = 1; i <= 4; i++) {
@@ -821,6 +906,16 @@ class ScanEingangTest {
         return new Konfiguration(2222, tmp.resolve("eingang"), tmp.resolve("hostkey"), tmp.resolve("schluessel"),
                 aeltere, maxFehlanmeldungen, fehlanmeldeFenster, fehlanmeldeSperre, leerlauf, maxDauer,
                 maxSitzungen, maxDateigroesse, maxDateienProSitzung, maxGesamtgroesseProSitzung);
+    }
+
+    private Konfiguration konfiguration(List<String> aeltere, int maxFehlanmeldungen, Duration fehlanmeldeFenster,
+            Duration fehlanmeldeSperre, Duration leerlauf, Duration maxDauer, int maxSitzungen,
+            long maxDateigroesse, int maxDateienProSitzung, long maxGesamtgroesseProSitzung,
+            int maxSitzungenProStunde) {
+        return new Konfiguration(2222, tmp.resolve("eingang"), tmp.resolve("hostkey"), tmp.resolve("schluessel"),
+                aeltere, maxFehlanmeldungen, fehlanmeldeFenster, fehlanmeldeSperre, leerlauf, maxDauer,
+                maxSitzungen, maxDateigroesse, maxDateienProSitzung, maxGesamtgroesseProSitzung,
+                maxSitzungenProStunde);
     }
 
     private static void lese(SftpClient sftp, String pfad) throws IOException {

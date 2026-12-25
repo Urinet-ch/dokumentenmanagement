@@ -163,7 +163,19 @@ class SicherheitsHeaderRouteTest {
 
         assertThatThrownBy(() -> new SicherheitsHeaderRoute(config))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("quarkus.oidc.auth-server-url");
+                .hasMessageContaining("OIDC-Adresse");
+    }
+
+    @Test
+    void cspVerwendetDieOeffentlicheIssuerOrigin() {
+        var route = new SicherheitsHeaderRoute(new SmallRyeConfigBuilder()
+                .withDefaultValue("archiv.oidc.public-issuer", "https://auth.example.invalid/realms/archiv")
+                .withDefaultValue("quarkus.oidc.auth-server-url", "http://kc-intern:8080/realms/archiv")
+                .build());
+
+        assertThat(route.contentSecurityPolicy("/"))
+                .contains("connect-src 'self' https://auth.example.invalid")
+                .doesNotContain("kc-intern");
     }
 
     @Test

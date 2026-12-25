@@ -2,8 +2,13 @@ package ch.urinet.archiv.verarbeitung.adapter.out.mail;
 
 import ch.urinet.archiv.verarbeitung.application.SpeicherMessung;
 import ch.urinet.archiv.verarbeitung.application.SpeicherUeberwachung.Stufe;
+import io.quarkus.mailer.Mail;
+import io.smallrye.config.SmallRyeConfigBuilder;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,5 +34,24 @@ class MailSpeicherAlarmTest {
         assertThat(MailSpeicherAlarm.bezeichnung("api")).isEqualTo("API");
         assertThat(MailSpeicherAlarm.bezeichnung("worker")).isEqualTo("Worker");
         assertThat(MailSpeicherAlarm.bezeichnung("api, worker")).isEqualTo("API und Worker");
+    }
+
+    @Test
+    @Tag("req-16.5")
+    void scanEingangAlarmNenntNurStufeUndFreienPlatz() {
+        List<Mail> gesendet = new ArrayList<>();
+        var config = new SmallRyeConfigBuilder()
+                .withDefaultValue(MailInhaberBenachrichtigung.EMPFAENGER + "urinet", "betrieb@example.invalid")
+                .build();
+        MailSpeicherAlarm alarm = new MailSpeicherAlarm(mails -> gesendet.addAll(List.of(mails)), config,
+                "urinet", "worker");
+
+        assertThat(alarm.scanEingangPlatzKnapp(Stufe.KRITISCH, 32L * MIB)).isTrue();
+
+        assertThat(gesendet).singleElement().satisfies(mail -> {
+            assertThat(mail.getSubject()).isEqualTo("UriNet Archiv: Scan-Eingang Speicher kritisch");
+            assertThat(mail.getText()).contains("kritisch (32 MiB frei)")
+                    .doesNotContain("@", "://", "Host", "Pfad");
+        });
     }
 }

@@ -14,6 +14,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @Path("/mandant/funktionen")
 @Tag(name = "Konfiguration")
@@ -23,11 +24,15 @@ public class FunktionenResource {
     private final Funktionen funktionen;
     private final MandantAufloesung aufloesung;
     private final Wissensfreischaltung freischaltung;
+    private final String betreiberMandant;
 
-    public FunktionenResource(Funktionen funktionen, MandantAufloesung aufloesung, Wissensfreischaltung freischaltung) {
+    public FunktionenResource(Funktionen funktionen, MandantAufloesung aufloesung, Wissensfreischaltung freischaltung,
+                             @ConfigProperty(name = "archiv.zugang.betreiber-mandant", defaultValue = "urinet")
+                             String betreiberMandant) {
         this.funktionen = funktionen;
         this.aufloesung = aufloesung;
         this.freischaltung = freischaltung;
+        this.betreiberMandant = betreiberMandant;
     }
 
     @Schema(name = "Mandantenfunktionen")
@@ -42,7 +47,9 @@ public class FunktionenResource {
                                   boolean steuerVerfuegbar,
                                   @Schema(required = true,
             description = "Der Treuhänder-Jahresexport im Privatmandanten verwendet das Kalenderjahr (OD-13)")
-                                  boolean steuerjahrExportVerfuegbar) {
+                                  boolean steuerjahrExportVerfuegbar,
+                                  @Schema(required = true, description = "Der aktuelle Mandant ist der Betreiber-Mandant")
+                                  boolean betreiberMandant) {
     }
 
     @GET
@@ -53,6 +60,7 @@ public class FunktionenResource {
     public FunktionenDto lesen() {
         MandantCode mandant = aufloesung.pruefen();
         return new FunktionenDto(funktionen.finanzVerfuegbar(), freischaltung.freigeschaltet(mandant),
-                funktionen.steuerVerfuegbar(), funktionen.steuerjahrExportVerfuegbar());
+                funktionen.steuerVerfuegbar(), funktionen.steuerjahrExportVerfuegbar(),
+                mandant.wert().equals(betreiberMandant));
     }
 }

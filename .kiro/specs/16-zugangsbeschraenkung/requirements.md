@@ -69,20 +69,20 @@ automatisierte Angriffe aus dem Ausland gar nicht erst bis zur Anmeldung oder AP
 1. Jeder öffentliche Router des Archivs ausser dem Liveness-Router nach 1.6 SOLL die Middleware
    `geo-ch@file` als erste Middleware führen;
    eine Anfrage, deren Quelladresse weder in der Länderliste noch in einem Tailnet-Bereich noch in den
-   Zusatzbereichen liegt, SOLL mit HTTP 403 enden, bevor sie einen Dienst erreicht (E1). Nachweis:
-   `ZugangComposeTest` und Infra-Test (simulierte Quellen).
-2. Die Länder-Sperre SOLL den Anmelde-Host einschliessen (E1). Nachweis: `ZugangComposeTest` und
-   Infra-Test.
+   Zusatzbereichen liegt, SOLL mit HTTP 403 enden, bevor sie einen Dienst erreicht (E1). Nachweis: JUnit
+   (`ZugangComposeTest`) und Infra-Test (simulierte Quellen).
+2. Die Länder-Sperre SOLL den Anmelde-Host einschliessen (E1). Nachweis: JUnit
+   (Anmelde-Host-Router in `ZugangComposeTest`) und Infra-Test.
 3. Die Länder-Sperre SOLL die Webseiten-Schnittstelle `/public/` einschliessen; die Mandanten-Websites
    SOLLEN weiter funktionieren, solange sie serverseitig aus der Schweiz aufrufen (design.md
-   «Webseiten-Schnittstelle»). Nachweis: Infra-Test und manuell [Fabian] (Website-Probe nach Deploy).
+   «Webseiten-Schnittstelle»). Nachweis: manuell [Fabian] (Website-Probe nach Deploy) und Infra-Test.
 4. Die Länder-Sperre SOLL die Validierung von Let's Encrypt nicht behindern; Ausstellung und
    Erneuerung der Zertifikate SOLLEN ohne Ausnahme in der Länderliste gelingen (E1). Nachweis: Dokument
    (design.md «Let's Encrypt») und Infra-Test.
 5. Die Länder-Sperre SOLL den Deploy per SSH und Nachbar-Apps, die `geo-ch@file` nicht nutzen, nicht
    betreffen. Nachweis: Infra-Test (Compose-Policy).
 6. Der nach OD-4 (entschieden 24.12.2026) ausgenommene Liveness-Router SOLL ausschliesslich `/q/health/live`
-   beantworten und keine weitere Angabe liefern. Nachweis: `ZugangComposeTest` und Infra-Test.
+   beantworten und keine weitere Angabe liefern. Nachweis: JUnit (`ZugangComposeTest`) und Infra-Test.
 
 ### Requirement 2: Anforderungen an den Infra-Baustein
 **User Story:** Als Betreiber möchte ich eine gemeinsame, nachvollziehbare und freie Länderliste,
@@ -208,7 +208,7 @@ Deploy, damit ich bei einem Verdacht schnell reagieren kann.
    (OD-5, entschieden 24.12.2026). Nachweis: Cucumber (`@req-7.1`) und Dokument.
 2. Das Archiv SOLL über eine Deploy-Variable auch den Anmelde-Host fest auf den Tailnet-Weg beschränken
    können; das Backend SOLL dafür die Schlüssel des Anmeldedienstes nicht über den öffentlichen
-   Anmelde-Host beziehen müssen. Nachweis: Infra-Test und Dokument.
+   Anmelde-Host beziehen müssen. Nachweis: Dokument (`docs/betrieb/deploy-environment.md`) und Infra-Test.
 
 ### Requirement 8: Antwort an gesperrte Clients
 **User Story:** Als Inhaber möchte ich, dass ein gesperrter Client nichts über das Archiv, die Sperre
@@ -242,7 +242,8 @@ Ausland bin.
 #### Acceptance Criteria
 1. Das Archiv SOLL die Länder-Sperre für seine Router über eine Deploy-Variable abschalten können; die
    Compose-Policy SOLL das Weglassen von `geo-ch@file` nur mit dieser Variable zulassen, und der Deploy
-   SOLL es als Warnung ausgeben und eine Alarm-Mail auslösen. Nachweis: Infra-Test und Dokument.
+   SOLL es als Warnung ausgeben und eine Alarm-Mail auslösen. Nachweis: Dokument
+   (`docs/betrieb/deploy-environment.md`) und Infra-Test.
 2. Das Archiv SOLL den Modus «nur Tailnet» über eine Deploy-Variable übersteuern können (Notaus), ohne
    Zugriff auf die Verwaltung. Nachweis: Cucumber (`@req-10.2`) und Dokument.
 3. Jeder gesetzte Notfallschalter SOLL beim Start im Zugriffsprotokoll und als Alarm stehen. Nachweis:

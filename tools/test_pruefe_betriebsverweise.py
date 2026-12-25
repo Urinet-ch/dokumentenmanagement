@@ -16,6 +16,7 @@ from tools.pruefe_betriebsverweise import (
     pruefe_restore_rollen,
     pruefe_verweise,
     pruefe_wegwerf_container,
+    pruefe_geo_ch_deploy_voraussetzung,
 )
 
 
@@ -209,6 +210,23 @@ class BetriebsverweiseTest(unittest.TestCase):
 
     def test_repository_hat_keine_wegwerf_container_ohne_ergaenzung(self):
         self.assertEqual([], pruefe_wegwerf_container())
+
+    def test_geo_ch_deploy_voraussetzung_ist_dokumentiert(self):
+        self.schreiben(
+            "docs/betrieb/deploy-environment.md",
+            "nicht vor Urinet-ch/infomaniak-vps#73 und #77 + einrichten.sh deployen.\n",
+        )
+        self.assertEqual([], pruefe_geo_ch_deploy_voraussetzung(self.root))
+
+        self.schreiben(
+            "docs/betrieb/deploy-environment.md",
+            "nicht vor Urinet-ch/infomaniak-vps#73 und #76 + einrichten.sh deployen.\n",
+        )
+        self.assertEqual(
+            [("docs/betrieb/deploy-environment.md", 1, "geo-ch deploy",
+              "Die Voraussetzung aus Urinet-ch/infomaniak-vps#73 und #77 sowie einrichten.sh fehlt.")],
+            pruefe_geo_ch_deploy_voraussetzung(self.root),
+        )
 
     def test_cli_meldet_befunde_und_lesefehler(self):
         ausgabe = StringIO()

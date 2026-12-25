@@ -1,0 +1,5 @@
+services:
+  kc:
+    labels:
+      traefik.http.routers.archiv-auth.middlewares: archiv-auth-tailnet-quelle,archiv-auth-sts,archiv-auth-drossel
+      traefik.http.middlewares.archiv-auth-tailnet-quelle.ipallowlist.sourcerange: "${ARCHIV_TAILNET_BEREICHE:?ARCHIV_TAILNET_BEREICHE fehlt}"

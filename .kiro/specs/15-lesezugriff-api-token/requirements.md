@@ -120,6 +120,7 @@ damit ich Belege ohne Browser finde und weiterverarbeiten kann.
    jedem Stream durchführen (OD-5). Nachweis: Cucumber (`@req-3.5`, kein `Location`-Header).
 6. Antworten an ein Lese-Token SOLLEN dieselben Felder liefern wie an einen Benutzer mit Rolle
    `inhaber`. Nachweis: Cucumber (`@req-3.6`).
+7. Das Archiv SOLL einem Lese-Token `GET /api/v1/kontakte?suche=<text>` öffnen, das aktive Kontakte des Mandanten mit höchstens 25 Treffern und nur den Feldern `id`, `name`, `vorname`, `uid`, `ort` und `kategorie` liefert (keine E-Mail, Telefon, IBAN oder Adresse), mit denselben Grenzen, demselben Zugangsweg und demselben Protokoll wie die Suche (3.1). Zweck: Partner für Generator-Aufrufe finden (Spec 01, 11.13). Nachweis: Cucumber (`@req-3.7`, Mandantentrennung mit Gegenprobe). (Entscheid Fabian 25.12.2026.)
 
 ### Requirement 4: Sichtbarkeit und Mandantentrennung
 **User Story:** Als Inhaber möchte ich, dass ein Lese-Token genau die Sicht des Inhabers im eigenen

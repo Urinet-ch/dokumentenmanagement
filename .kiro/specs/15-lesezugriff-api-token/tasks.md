@@ -146,3 +146,9 @@ Server, Secrets oder VPS.
     B16-Abnahme nach 51.4.
   - _Anforderungen: 8.1, 9.3, 11.2_
   - _Abhängig von: 51.2, 51.4_
+
+- [ ] 55.3 Lese-Endpunkt Kontakte [Backend]
+  - Herkunft: Entscheid Fabian 25.12.2026 (Partnersuche für Generator-Aufrufe aus der Claude-App)
+  - `GET /api/v1/kontakte?suche=` für Scope `lesen` mit reduzierten Feldern, Grenzen, Protokoll, Tailnet-Zugangsweg; `tools/archiv_lesen.py partner`
+  - _Anforderungen: 3.7_
+
