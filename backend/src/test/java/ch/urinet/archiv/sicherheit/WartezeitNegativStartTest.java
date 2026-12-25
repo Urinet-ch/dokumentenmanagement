@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit;
 
 import ch.urinet.archiv.ArchivMain;
+import ch.urinet.archiv.gemeinsam.StartfehlerProfil;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.junit.main.Launch;
@@ -28,7 +29,7 @@ class WartezeitNegativStartTest {
     public static class Einstellung implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.api-token.wartezeit", "-1s");
+            return StartfehlerProfil.ohneDatenbankUndOidc("archiv.api-token.wartezeit", "-1s");
         }
     }
 
@@ -40,7 +41,8 @@ class WartezeitNegativStartTest {
     @Test
     @Launch(value = {"token", "erstellen", "probe-gibts-nicht", "Probe", "import"}, exitCode = 3)
     void startBrichtAb(LaunchResult ergebnis) {
-        assertThat(ergebnis.getErrorOutput()).contains("Start fehlgeschlagen", "archiv.api-token.wartezeit");
+        assertThat(ergebnis.getErrorOutput()).contains("Start fehlgeschlagen",
+                "archiv.api-token.wartezeit darf nicht negativ sein");
         assertThat(ergebnis.getOutput()).as("kein Token ausgegeben").doesNotContain("ua_");
     }
 }
