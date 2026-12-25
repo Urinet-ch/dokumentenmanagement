@@ -36,7 +36,11 @@ import { HilfeLeiste } from './hilfe/hilfe-leiste.service';
 import { Abmeldung } from './konto/abmeldung';
 import { hilfeKontext } from './hilfe/hilfe-kontext';
 import { SteuerFunktion } from './steuer/steuer-funktion';
-import { UploadFortschritt, UploadFortschrittEintrag, uploadInhaber } from './erfassen/upload-fortschritt';
+import {
+  UploadFortschritt,
+  UploadFortschrittEintrag,
+  uploadInhaber,
+} from './erfassen/upload-fortschritt';
 import { UnzugeordnetFrage } from './erfassen/handy/unzugeordnet-frage';
 
 export const SEITE_NEU_LADEN = new InjectionToken<() => void>('SEITE_NEU_LADEN', {
@@ -53,7 +57,16 @@ export const SEITE_NEU_LADEN = new InjectionToken<() => void>('SEITE_NEU_LADEN',
 });
 
 @Component({
-  imports: [HilfeLeisteAnsicht, MatButtonModule, MatSidenavModule, RouterLink, RouterLinkActive, RouterOutlet, Symbol, UnzugeordnetFrage],
+  imports: [
+    HilfeLeisteAnsicht,
+    MatButtonModule,
+    MatSidenavModule,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    Symbol,
+    UnzugeordnetFrage,
+  ],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
@@ -86,8 +99,12 @@ export class App {
       .pipe(map((zustand) => zustand.matches)),
     { initialValue: true },
   );
-  protected readonly menue = computed(() => MENUE.filter((punkt) =>
-    this.anmeldung.darf(punkt.aktion) && (punkt.pfad !== '/steuer' || this.steuer.verfuegbar())));
+  protected readonly menue = computed(() =>
+    MENUE.filter(
+      (punkt) =>
+        this.anmeldung.darf(punkt.aktion) && (punkt.pfad !== '/steuer' || this.steuer.verfuegbar()),
+    ),
+  );
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((ereignis) => ereignis instanceof NavigationEnd),
@@ -96,13 +113,26 @@ export class App {
     { initialValue: this.router.url },
   );
   /** Nur der genaueste Menüpunkt ist aktiv: auf /wissen/entwuerfe «Wissensentwürfe», nicht zusätzlich «Wissen». */
-  protected readonly aktiverPfad = computed(() => aktiverPfad(this.url(), this.menue().map((punkt) => punkt.pfad)));
+  protected readonly aktiverPfad = computed(() =>
+    aktiverPfad(
+      this.url(),
+      this.menue().map((punkt) => punkt.pfad),
+    ),
+  );
   protected readonly aufErfassen = computed(() => this.url().split('?')[0] === '/erfassen');
   protected readonly abschnitte = computed(() => abschnitte(this.menue()));
-  protected readonly darfSuchen = computed(() => this.menue().length > 0 && this.anmeldung.darf('A2'));
+  protected readonly darfSuchen = computed(
+    () => this.menue().length > 0 && this.anmeldung.darf('A2'),
+  );
   private readonly hilfeAnker = computed(() =>
-    hilfeKontext(this.url(), this.hilfe.rolle(), this.hilfeKatalog, !this.anmeldung.angemeldet() && !this.online(),
-      this.funktionen.wissenVerfuegbar(), this.hilfe.darfZugang()),
+    hilfeKontext(
+      this.url(),
+      this.hilfe.rolle(),
+      this.hilfeKatalog,
+      !this.anmeldung.angemeldet() && !this.online(),
+      this.funktionen.wissenVerfuegbar(),
+      this.hilfe.darfZugang(),
+    ),
   );
   protected readonly farbschema = inject(FarbschemaService);
   /** Das Benutzerelement führt zu «Mein Konto» und ist dort die aktuelle Seite (Spec 06, Req 11.1). */
@@ -145,8 +175,11 @@ export class App {
 
     // Die Warteschlange der Handy-Erfassung lädt ab dem Start der App hoch, nicht erst auf «Erfassen» (Req 4.5);
     // nachgeladen, damit IndexedDB und Upload nicht im ersten Bundle liegen
-    afterNextRender(() =>
-      void import('./erfassen/handy/warteschlange/warteschlange.service').then((m) => this.injector.get(m.WarteschlangeService)),
+    afterNextRender(
+      () =>
+        void import('./erfassen/handy/warteschlange/warteschlange.service').then((m) =>
+          this.injector.get(m.WarteschlangeService),
+        ),
     );
     // Abgelaufene Sitzung: zurück zur Startseite, dort stehen der Hinweis und «Anmelden»; die Seite bleibt als Ziel.
     // «Erfassen» zeigt beides selbst und sichert vor der Anmeldung die aufgenommenen Seiten (Req 4.4).
@@ -177,7 +210,9 @@ export class App {
 
   protected initialen(name: string): string {
     const teile = name.trim().split(/\s+/).filter(Boolean);
-    return (teile.length > 1 ? teile[0][0] + teile[teile.length - 1][0] : (teile[0] ?? '?').slice(0, 2)).toUpperCase();
+    return (
+      teile.length > 1 ? teile[0][0] + teile[teile.length - 1][0] : (teile[0] ?? '?').slice(0, 2)
+    ).toUpperCase();
   }
 
   protected uploadStatus(eintrag: UploadFortschrittEintrag): string {
