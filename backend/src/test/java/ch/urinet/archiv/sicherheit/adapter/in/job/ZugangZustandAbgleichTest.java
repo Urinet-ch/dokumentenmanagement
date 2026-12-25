@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.job;
 
 import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort;
+import ch.urinet.archiv.sicherheit.application.ZugangSpeicherfehler;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.quarkus.scheduler.Scheduled;
@@ -9,9 +10,11 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Method;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 class ZugangZustandAbgleichTest {
 
@@ -40,6 +43,69 @@ class ZugangZustandAbgleichTest {
         assertThat(cache.stand()).contains(datenbankStand.get());
         Method takt = ZugangZustandAbgleich.class.getDeclaredMethod("takt");
         assertThat(takt.getAnnotation(Scheduled.class).every()).isEqualTo("5s");
+    }
+
+    @Test
+    void ersterLesefehlerLaesstZustandBisZumErstenErfolgFailClosed() {
+        AtomicBoolean lesefehler = new AtomicBoolean(true);
+        ZugangEinstellung gelesen = einstellung(1, false);
+        ZugangEinstellungPort speicher = new ZugangEinstellungPort() {
+            @Override
+            public ZugangEinstellung lesen() {
+                if (lesefehler.get()) {
+                    throw new ZugangSpeicherfehler("Lesefehler", new IllegalStateException());
+                }
+                return gelesen;
+            }
+
+            @Override
+            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
+                                              String benutzer) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        ZugangZustandCache cache = new ZugangZustandCache(speicher);
+        ZugangZustandAbgleich abgleich = new ZugangZustandAbgleich(cache);
+
+        assertThatCode(abgleich::takt).doesNotThrowAnyException();
+
+        assertThat(cache.stand()).isEmpty();
+        assertThat(cache.nurTailnet()).isTrue();
+        lesefehler.set(false);
+        abgleich.takt();
+
+        assertThat(cache.stand()).contains(gelesen);
+        assertThat(cache.nurTailnet()).isFalse();
+    }
+
+    @Test
+    void voruebergehenderLesefehlerBehaeltDenLetztenGueltigenZustand() {
+        AtomicBoolean lesefehler = new AtomicBoolean(false);
+        ZugangEinstellung gelesen = einstellung(1, false);
+        ZugangEinstellungPort speicher = new ZugangEinstellungPort() {
+            @Override
+            public ZugangEinstellung lesen() {
+                if (lesefehler.get()) {
+                    throw new ZugangSpeicherfehler("Lesefehler", new IllegalStateException());
+                }
+                return gelesen;
+            }
+
+            @Override
+            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
+                                              String benutzer) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        ZugangZustandCache cache = new ZugangZustandCache(speicher);
+        ZugangZustandAbgleich abgleich = new ZugangZustandAbgleich(cache);
+        abgleich.takt();
+        lesefehler.set(true);
+
+        assertThatCode(abgleich::takt).doesNotThrowAnyException();
+
+        assertThat(cache.stand()).contains(gelesen);
+        assertThat(cache.nurTailnet()).isFalse();
     }
 
     private static ZugangEinstellung einstellung(int version, boolean nurTailnet) {

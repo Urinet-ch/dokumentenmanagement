@@ -177,8 +177,9 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
 - Wirkung: `ZugangRouteFilter` als Vert.x-Routenfilter vor JAX-RS und vor den statischen Dateien der
   PWA, damit auch die Web-App-Hülle gesperrt ist. Er liest den Zustand aus einem Speicherwert, den
   eine Änderung sofort setzt und ein Abgleich mit der Datenbank alle 5 Sekunden nachführt (Wirkfrist
-  höchstens 5 Sekunden, auch bei einer zweiten Instanz). Kann der Zustand nach dem Start nie gelesen
-  werden, gilt «nur Tailnet» als eingeschaltet (fail-closed), mit Alarm.
+  höchstens 5 Sekunden, auch bei einer zweiten Instanz). Bis zum ersten erfolgreichen Lesen gilt
+  «nur Tailnet» als eingeschaltet (fail-closed); bei einem späteren vorübergehenden Lesefehler bleibt
+  der letzte gültige Zustand aktiv und eine Warnung wird protokolliert.
 - Tailnet-Weg im Filter: genau ein `X-Archiv-Zugangsweg: tailnet`-Merkmal, nur vom Peer mit der festen
   Traefik-Adresse. Der Schalter leitet den Tailnet-Weg nicht aus `X-Real-Ip` ab.
 - Ausnahmen: `/q/health/live`; interne Pfade, die nicht über Traefik laufen (Verbindung nicht von der
@@ -187,6 +188,10 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
 - Oberfläche: Bereich «Zugang» in der Verwaltung, nur für Berechtigte sichtbar; Bestätigungsdialog
   mit den Folgen (alle Benutzer aller Mandanten ausserhalb des Tailnets ausgesperrt; Ausnahme
   Webseiten). Nach dem Step-up öffnet die PWA den Dialog wieder (Muster Spec 15).
+- Produktionskonfiguration: `archiv.api-token.vertrauenswuerdige-proxies` muss im Profil `prod`
+  nicht leer sein. Fehlt `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE`, bricht die Startprüfung mit einer
+  klaren Meldung ab. Isolierte Stacks ohne Proxy konfigurieren Loopback-Netze; der Produktions-Stack
+  bezieht das Proxy-Netz verpflichtend aus seiner Deploy-Konfiguration.
 - Protokoll: neue Aktion `ZUGANG_GEAENDERT` im Zugriffsprotokoll des Betreiber-Mandanten mit
   Benutzer, altem und neuem Zustand, Ausnahme; nie Adressen. Alarm-Mail `ZUGANG_GEAENDERT` nach
   Spec 06, 6.7.
@@ -298,6 +303,12 @@ Alle entschieden 24.12.2026 (Fabian) wie empfohlen.
 | `docs/betrieb/deploy-environment.md`, `docs/notfall/notfallunterlagen.md` | Notfallvariablen, Zusatzbereiche. |
 | `docs/betrieb/ueberwachung-erreichbarkeit.md`, `docs/alarme.md` | Liveness-Ausnahme, Alarme. |
 | `docs/umsetzungsplan.md` | Zeile für Spec 16 (mit diesem PR). |
+
+## Entscheid Fabian 25.12.2026
+**K1721C – Proxy- und Zustandskonfiguration; Stufe: technische Korrektur; Status: umgesetzt.**
+Der Produktionsstart verlangt eine nicht leere Proxy-Netz-Konfiguration. Der Abgleich des Schalters
+behält nach einem erfolgreichen Lesen bei vorübergehenden Lesefehlern den zuletzt gültigen Wert; bis
+zum ersten erfolgreichen Lesen bleibt der Zustand fail-closed.
 
 ## Prüfbereich B17 für Spec 13 (Leitfragen)
 - Trägt jeder öffentliche Router des Archivs `geo-ch@file` an erster Stelle, auch der Anmelde-Host?
