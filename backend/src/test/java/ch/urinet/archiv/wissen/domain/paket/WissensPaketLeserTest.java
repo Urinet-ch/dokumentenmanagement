@@ -3,6 +3,7 @@ package ch.urinet.archiv.wissen.domain.paket;
 import ch.urinet.archiv.wissen.domain.Seitentyp;
 import ch.urinet.archiv.wissen.domain.WissensPruefung;
 import ch.urinet.archiv.wissen.domain.Wissensseite;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -108,6 +109,9 @@ class WissensPaketLeserTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"index.md", "konzepte/test.md"})
+    @Tag("spec-04")
+    @Tag("req-5.2")
+    @Tag("mf-19")
     void symbolischeEintraegeImSonstGueltigenPaketWerdenAbgelehnt(String pfad) {
         Map<String, String> dateien = Map.of("paket.yaml", KOPF, pfad, SEITE);
         assertThat(leser.lesen(zip(dateien)).kopf()).isNotNull();

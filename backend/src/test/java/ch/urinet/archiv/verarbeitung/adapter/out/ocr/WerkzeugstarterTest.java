@@ -95,6 +95,8 @@ class WerkzeugstarterTest {
 
     /** Was in einer Shell Befehle auslösen würde, kommt als ein einziges, unverändertes Argument an. */
     @Test
+    @Tag("req-5.2")
+    @Tag("mf-18")
     void argumenteGehenUnveraendertOhneShellAnDasProgramm() throws Exception {
         String boese = "x; touch injiziert $(touch injiziert2) `touch injiziert3` | touch injiziert4 && touch '\"";
 

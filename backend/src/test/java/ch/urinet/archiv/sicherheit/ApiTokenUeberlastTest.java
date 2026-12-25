@@ -120,6 +120,8 @@ class ApiTokenUeberlastTest {
     }
 
     @Test
+    @Tag("req-5.2")
+    @Tag("mf-12")
     void ohneFreienPlatzSofort503MitRetryAfterUndOhnePruefwert() throws Exception {
         String oidc = Testanmeldung.token("inhaber-urinet");
         ZaehlenderHasher.anhalten(PARALLELE_PRUEFUNGEN);
