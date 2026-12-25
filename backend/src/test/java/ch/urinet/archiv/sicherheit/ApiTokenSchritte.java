@@ -373,7 +373,8 @@ public class ApiTokenSchritte {
         List<Map<String, Object>> liste = antwort.jsonPath().getList("");
         assertThat(liste).filteredOn(e -> token.id().equals(e.get("id"))).singleElement()
                 .satisfies(e -> {
-                    assertThat(e).containsEntry("halter", inhaber).containsEntry("scope", "lesen");
+                    assertThat(e).containsEntry("halter", inhaber).containsEntry("scope", "lesen")
+                            .containsEntry("aktiv", true);
                     assertThat(e.get("gueltigBis")).isNotNull();
                 });
         assertThat(antwort.asString()).doesNotContain(token.text(), token.geheimnis());
