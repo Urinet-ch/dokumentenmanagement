@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.application.MandantBucket;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.sicherheit.adapter.in.start.ZugangStartTesthilfe;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.InjectableInstance;
@@ -48,6 +49,7 @@ public class ZugangSchritte {
     private long zugangAenderungenVorher;
     private long verweigerungenVorher;
     private double sperrzaehlerVorher;
+    private ZugangStartTesthilfe.Ergebnis notausErgebnis;
 
     @Before("@infra-zugang-testdaten")
     public void vorbereiten() throws SQLException {
@@ -142,6 +144,11 @@ public class ZugangSchritte {
         antwort = given().get("/q/health/live");
     }
 
+    @Wenn("der Deploy-Notaus beim Start eingeschaltet ist")
+    public void deployNotausStart() {
+        notausErgebnis = ZugangStartTesthilfe.notausStarten(2);
+    }
+
     @Dann("ist die Zugangsantwort HTTP {int} mit Fehlercode «{word}»")
     public void zugangFehler(int status, String code) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
@@ -207,6 +214,17 @@ public class ZugangSchritte {
                 .counter().count();
         assertThat(zaehler).isEqualTo(sperrzaehlerVorher + 1);
         assertThat(protokollAnzahl(ProtokollAktion.VERWEIGERT)).isEqualTo(verweigerungenVorher);
+    }
+
+    @Dann("ist der Zugang geöffnet, jeder Start protokolliert und alarmiert")
+    public void notausStartProtokolliertUndAlarmiert() {
+        assertThat(notausErgebnis.cache().notausAktiv()).isTrue();
+        assertThat(notausErgebnis.cache().nurTailnet()).isFalse();
+        assertThat(notausErgebnis.protokoll().eintraege()).hasSize(2)
+                .allSatisfy(eintrag -> assertThat(eintrag.eintrag().aktion())
+                        .isEqualTo(ProtokollAktion.ZUGANG_NOTFALL));
+        assertThat(notausErgebnis.alarme()).extracting(alarm -> alarm.status())
+                .containsExactly("ZUGANG_NOTFALL", "ZUGANG_NOTFALL");
     }
 
     private void aendern(String benutzer, boolean passkey, boolean tailnet, boolean nurTailnet,
