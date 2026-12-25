@@ -43,6 +43,7 @@ class KonfigurationTest {
         assertThat(k.maxDateigroesseBytes()).isEqualTo(200L * 1024 * 1024);
         assertThat(k.maxDateienProSitzung()).isEqualTo(1);
         assertThat(k.maxGesamtgroesseProSitzungBytes()).isEqualTo(200L * 1024 * 1024);
+        assertThat(k.maxSitzungenProStunde()).isEqualTo(60);
     }
 
     @Test
@@ -54,6 +55,7 @@ class KonfigurationTest {
                 Konfiguration.SITZUNGS_LEERLAUF, "PT1M",
                 Konfiguration.SITZUNGS_MAX_DAUER, "PT20M",
                 Konfiguration.MAX_SITZUNGEN, "2",
+                Konfiguration.MAX_SITZUNGEN_PRO_STUNDE, "3",
                 Konfiguration.MAX_DATEIGROESSE, "1024",
                 Konfiguration.MAX_DATEIEN_PRO_SITZUNG, "2",
                 Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG, "2048"));
@@ -63,12 +65,15 @@ class KonfigurationTest {
         assertThat(k.sitzungsLeerlauf()).isEqualTo(Duration.ofMinutes(1));
         assertThat(k.sitzungsMaxDauer()).isEqualTo(Duration.ofMinutes(20));
         assertThat(k.maxSitzungen()).isEqualTo(2);
+        assertThat(k.maxSitzungenProStunde()).isEqualTo(3);
         assertThat(k.maxDateigroesseBytes()).isEqualTo(1024);
         assertThat(k.maxDateienProSitzung()).isEqualTo(2);
         assertThat(k.maxGesamtgroesseProSitzungBytes()).isEqualTo(2048);
 
         assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_SITZUNGEN, "0")))
                 .hasMessageContaining(Konfiguration.MAX_SITZUNGEN);
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_SITZUNGEN_PRO_STUNDE, "0")))
+                .hasMessageContaining(Konfiguration.MAX_SITZUNGEN_PRO_STUNDE);
         assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_DATEIEN_PRO_SITZUNG, "0")))
                 .hasMessageContaining(Konfiguration.MAX_DATEIEN_PRO_SITZUNG);
         assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG, "0")))

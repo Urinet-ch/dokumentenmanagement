@@ -5,6 +5,7 @@ import ch.urinet.archiv.integration.application.mail.PostfachNichtErreichbar;
 import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.domain.mail.MailKopf;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import io.quarkus.runtime.configuration.MemorySize;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
@@ -166,6 +167,20 @@ public class ImapPostfach implements PostfachPort {
 
     @Override
     public Abruf abrufen(Postfach postfach, String passwort, int max, Verarbeiter verarbeiter) {
+        return abrufenIntern(postfach, passwort, max, 0, null, verarbeiter);
+    }
+
+    @Override
+    public Abruf abrufen(Postfach postfach, String passwort, int maxZugelassen, int maxQuarantaene,
+                          Zulassungsliste zulassung, Verarbeiter verarbeiter) {
+        if (maxZugelassen < 1 || maxQuarantaene < 0 || zulassung == null) {
+            throw new IllegalArgumentException("Ungültige Mail-Abrufgrenzen");
+        }
+        return abrufenIntern(postfach, passwort, maxZugelassen, maxQuarantaene, zulassung, verarbeiter);
+    }
+
+    private Abruf abrufenIntern(Postfach postfach, String passwort, int maxZugelassen, int maxQuarantaene,
+                                Zulassungsliste zulassung, Verarbeiter verarbeiter) {
         Session session;
         try {
             session = Session.getInstance(eigenschaften());
@@ -190,15 +205,13 @@ public class ImapPostfach implements PostfachPort {
                 eingang.close(false);
                 return new Abruf(0, 0);
             }
-            FetchProfile profil = new FetchProfile();
-            profil.add(FetchProfile.Item.SIZE);
-            profil.add(UIDFolder.FetchProfileItem.UID);
-            eingang.fetch(nachrichten, profil);
+            kopfzeilenLaden(eingang, nachrichten);
             String ort = postfach.host() + "|" + postfach.port() + "|" + postfach.benutzer() + "|"
                     + ((UIDFolder) eingang).getUIDValidity() + "|";
             Instant jetzt = uhr.instant();
             int verarbeitet = 0;
             int gescheitert = 0;
+            int quarantaene = 0;
             Set<String> vorhanden = new HashSet<>();
             for (Message nachricht : nachrichten) {
                 vorhanden.add(ort + ((UIDFolder) eingang).getUID(nachricht));
@@ -209,59 +222,113 @@ public class ImapPostfach implements PostfachPort {
             int wartend = (int) vorhanden.stream().map(zurueckgestellt::get)
                     .filter(naechster -> naechster != null && jetzt.isBefore(naechster)).count();
             int wiederholtGescheitert = 0;
+            List<Message> bevorzugt = new ArrayList<>(Math.min(maxZugelassen, nachrichten.length));
+            List<Message> quaranteneNachrichten = new ArrayList<>(Math.min(maxQuarantaene, nachrichten.length));
             for (Message nachricht : nachrichten) {
-                if (verarbeitet + gescheitert >= max) {
+                if (bevorzugt.size() >= maxZugelassen && quaranteneNachrichten.size() >= maxQuarantaene) {
                     break;
                 }
+                boolean zugelassen = zulassung == null || absenderZugelassen(nachricht, zulassung);
                 String schluessel = ort + ((UIDFolder) eingang).getUID(nachricht);
                 Instant naechster = zurueckgestellt.get(schluessel);
                 if (naechster != null && jetzt.isBefore(naechster)) {
-                    // eine Nachricht, die zuletzt scheiterte, belegt das Fenster nicht; nach der Wartezeit wieder
                     continue;
                 }
-                Ziel ziel;
-                try {
-                    ziel = verarbeiten(session, nachricht, verarbeiter, false);
-                    zurueckgestellt.remove(schluessel);
-                } catch (FolderClosedException | StoreClosedException e) {
-                    throw new PostfachNichtErreichbar("Verbindung", e);
-                } catch (Exception | StackOverflowError e) {
-                    // bleibt im Posteingang; der nächste Versuch nach archiv.mail.zurueckstellen
-                    if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) >= 2) {
-                        wiederholtGescheitert++;
+                if (zugelassen) {
+                    if (bevorzugt.size() < maxZugelassen) {
+                        bevorzugt.add(nachricht);
+                        int quarantaeneKontingent = maxQuarantaene + maxZugelassen - bevorzugt.size();
+                        while (quaranteneNachrichten.size() > quarantaeneKontingent) {
+                            quaranteneNachrichten.removeLast();
+                        }
                     }
-                    gescheitert++;
-                    zurueckgestellt.put(schluessel, jetzt.plus(zurueckstellen));
-                    LOG.warnf("Mail-Eingang: Nachricht nicht verarbeitet, bleibt im Posteingang und wird zurückgestellt, "
-                            + "ursache=%s", Ursachen.ketteMitMeldung(e));
-                    continue;
+                } else {
+                    int quarantaeneKontingent = maxQuarantaene + maxZugelassen - bevorzugt.size();
+                    if (quaranteneNachrichten.size() < quarantaeneKontingent) {
+                        quaranteneNachrichten.add(nachricht);
+                    }
                 }
-                try {
-                    // erfasst und festgehalten; scheitert nur das Verschieben, holt es der nächste Takt nach, ohne
-                    // erneut zu erfassen (mail_eingang, Req 1.5)
-                    verschieben(store, eingang, nachricht, ziel == Ziel.QUARANTAENE ? zielQuarantaene : zielArchiviert);
-                    nachrichtenFehler.remove(schluessel);
-                    verarbeitet++;
-                } catch (FolderClosedException | StoreClosedException e) {
-                    throw new PostfachNichtErreichbar("Verbindung", e);
-                } catch (MessagingException | RuntimeException | StackOverflowError e) {
-                    if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) >= 2) {
-                        wiederholtGescheitert++;
+            }
+            List<List<Message>> gruppen = List.of(bevorzugt, quaranteneNachrichten);
+            int[] grenzen = {maxZugelassen, maxQuarantaene + maxZugelassen - bevorzugt.size()};
+            for (int gruppe = 0; gruppe < gruppen.size(); gruppe++) {
+                int versucht = 0;
+                for (Message nachricht : gruppen.get(gruppe)) {
+                    if (versucht >= grenzen[gruppe]) {
+                        break;
                     }
-                    gescheitert++;
-                    LOG.warnf("Mail-Eingang: Nachricht erfasst, aber nicht verschoben, der nächste Takt holt es nach, "
-                            + "ursache=%s", Ursachen.ketteMitMeldung(e));
+                    String schluessel = ort + ((UIDFolder) eingang).getUID(nachricht);
+                    Instant naechster = zurueckgestellt.get(schluessel);
+                    if (naechster != null && jetzt.isBefore(naechster)) {
+                        continue;
+                    }
+                    versucht++;
+                    Ziel ziel;
+                    try {
+                        ziel = verarbeiten(session, nachricht, verarbeiter, false);
+                        zurueckgestellt.remove(schluessel);
+                    } catch (FolderClosedException | StoreClosedException e) {
+                        throw new PostfachNichtErreichbar("Verbindung", e);
+                    } catch (Exception | StackOverflowError e) {
+                        if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) >= 2) {
+                            wiederholtGescheitert++;
+                        }
+                        gescheitert++;
+                        zurueckgestellt.put(schluessel, jetzt.plus(zurueckstellen));
+                        LOG.warnf("Mail-Eingang: Nachricht nicht verarbeitet, bleibt im Posteingang und wird "
+                                + "zurückgestellt, ursache=%s", Ursachen.ketteMitMeldung(e));
+                        continue;
+                    }
+                    try {
+                        verschieben(store, eingang, nachricht,
+                                ziel == Ziel.QUARANTAENE ? zielQuarantaene : zielArchiviert);
+                        nachrichtenFehler.remove(schluessel);
+                        verarbeitet++;
+                        if (ziel == Ziel.QUARANTAENE) {
+                            quarantaene++;
+                        }
+                    } catch (FolderClosedException | StoreClosedException e) {
+                        throw new PostfachNichtErreichbar("Verbindung", e);
+                    } catch (MessagingException | RuntimeException | StackOverflowError e) {
+                        if (nachrichtenFehler.merge(schluessel, 1, Integer::sum) >= 2) {
+                            wiederholtGescheitert++;
+                        }
+                        gescheitert++;
+                        LOG.warnf("Mail-Eingang: Nachricht erfasst, aber nicht verschoben, der nächste Takt holt es "
+                                + "nach, ursache=%s", Ursachen.ketteMitMeldung(e));
+                    }
                 }
             }
             if (wartend > 0) {
                 LOG.infof("Mail-Eingang: %d zurückgestellte Nachricht(en) im Posteingang", wartend);
             }
             eingang.close(true);
-            return new Abruf(verarbeitet, gescheitert, wartend, wiederholtGescheitert);
+            return new Abruf(verarbeitet, gescheitert, wartend, wiederholtGescheitert, quarantaene);
         } catch (MessagingException e) {
             throw new PostfachNichtErreichbar("Ordner", e);
         } finally {
             schliessen(store);
+        }
+    }
+
+    void kopfzeilenLaden(Folder eingang, Message[] nachrichten) throws MessagingException {
+        FetchProfile profil = new FetchProfile();
+        profil.add(FetchProfile.Item.SIZE);
+        profil.add(UIDFolder.FetchProfileItem.UID);
+        profil.add("From");
+        profil.add("Authentication-Results");
+        eingang.fetch(nachrichten, profil);
+    }
+
+    boolean absenderZugelassen(Message nachricht, Zulassungsliste zulassung) {
+        if (zulassung == null || !(nachricht instanceof MimeMessage mime)) {
+            return false;
+        }
+        try {
+            return MailTeile.absenderBestaetigt(mime, authservId) && zulassung.zugelassen(MailTeile.absender(mime));
+        } catch (RuntimeException e) {
+            LOG.warnf("Mail-Eingang: Absender konnte nicht vorab eingestuft werden (%s)", e.getClass().getName());
+            return false;
         }
     }
 

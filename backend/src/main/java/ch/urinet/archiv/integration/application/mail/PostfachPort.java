@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration.application.mail;
 
 import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 
 import java.nio.file.Path;
 import java.time.Instant;
@@ -21,6 +22,15 @@ public interface PostfachPort {
 
     /** @throws PostfachNichtErreichbar wenn Verbindung, Anmeldung oder Ordner scheitern */
     Abruf abrufen(Postfach postfach, String passwort, int max, Verarbeiter verarbeiter);
+
+    /**
+     * Ruft zugelassene Absender vor Nachrichten für die Quarantäne ab. Adapter ohne getrennte Mengenbegrenzung
+     * behalten den bisherigen Abrufweg bei.
+     */
+    default Abruf abrufen(Postfach postfach, String passwort, int maxZugelassen, int maxQuarantaene,
+                          Zulassungsliste zulassung, Verarbeiter verarbeiter) {
+        return abrufen(postfach, passwort, Math.addExact(maxZugelassen, maxQuarantaene), verarbeiter);
+    }
 
     /**
      * Liest ein Label ab einem Datum, ohne Ordner- oder Nachrichtenstatus zu verändern (Spec 09, Req 7.2).
@@ -116,13 +126,25 @@ public interface PostfachPort {
     }
 
     /** Anzahl verarbeiteter und gescheiterter Nachrichten eines Abrufs. */
-    record Abruf(int verarbeitet, int gescheitert, int zurueckgestellt, int wiederholtGescheitert) {
+    record Abruf(int verarbeitet, int gescheitert, int zurueckgestellt, int wiederholtGescheitert,
+                 int quarantaene) {
         public Abruf(int verarbeitet, int gescheitert) {
-            this(verarbeitet, gescheitert, 0, 0);
+            this(verarbeitet, gescheitert, 0, 0, 0);
         }
 
         public Abruf(int verarbeitet, int gescheitert, int zurueckgestellt) {
-            this(verarbeitet, gescheitert, zurueckgestellt, 0);
+            this(verarbeitet, gescheitert, zurueckgestellt, 0, 0);
+        }
+
+        public Abruf(int verarbeitet, int gescheitert, int zurueckgestellt, int wiederholtGescheitert) {
+            this(verarbeitet, gescheitert, zurueckgestellt, wiederholtGescheitert, 0);
+        }
+
+        public Abruf {
+            if (verarbeitet < 0 || gescheitert < 0 || zurueckgestellt < 0 || wiederholtGescheitert < 0
+                    || quarantaene < 0 || quarantaene > verarbeitet) {
+                throw new IllegalArgumentException("Ungültige Mail-Abrufzahlen");
+            }
         }
     }
 

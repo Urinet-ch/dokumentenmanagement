@@ -314,6 +314,7 @@ services:
     init: true
     environment:
       ARCHIV_SFTP_AELTERE_VERFAHREN: ssh-rsa
+      ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE: ${ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE:-60}
     secrets:
       - archiv_sftp_hostkey
       - archiv_sftp_schluessel
