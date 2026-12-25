@@ -153,7 +153,13 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       const mandant = mandantAusToken(await anfrage.headerValue('authorization'));
       const alleEintraege = archiv.eintraegeJeMandant?.get(mandant) ?? archiv.eintraege;
       const eintraege = alleEintraege.slice(seite * groesse, (seite + 1) * groesse);
-      return json(route, 200, { eintraege, gesamt: alleEintraege.length, seite, groesse });
+      return json(route, 200, {
+        eintraege,
+        gesamt: alleEintraege.length,
+        seite,
+        groesse,
+        kiFreigegeben: true,
+      });
     }
     if (url.pathname === '/api/v1/stapel') {
       return json(route, 200, []);

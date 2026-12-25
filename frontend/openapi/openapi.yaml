@@ -1880,6 +1880,7 @@ components:
       - gesamt
       - seite
       - groesse
+      - kiFreigegeben
       properties:
         eintraege:
           type: array
@@ -1895,6 +1896,9 @@ components:
         groesse:
           type: integer
           format: int32
+        kiFreigegeben:
+          type: boolean
+          description: KI-Texte des Mandanten sind freigegeben
     Einstellungen:
       type: object
       properties:

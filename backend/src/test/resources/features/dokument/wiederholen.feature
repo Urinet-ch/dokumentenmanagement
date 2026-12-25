@@ -62,6 +62,12 @@ Funktionalität: Verarbeitung oder Archivierung wiederholen
     Und ist für das Dokument «W» ein Auftrag «KI_VORSCHLAG» eingereiht
 
   @req-8.15
+  Szenario: Eingangskorb meldet die KI-Freigabe des Mandanten
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Wenn «inhaber-urinet» den Eingangskorb abruft
+    Dann meldet der Eingangskorb keine KI-Freigabe
+
+  @req-8.15
   Szenario: Ohne KI-Freigabe und ohne If-Match wird kein Vorschlagauftrag eingereiht
     Angenommen im Mandanten «urinet» liegt das Dokument «W» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
     Und die KI-Freigabe des Mandanten ist ausgeschaltet

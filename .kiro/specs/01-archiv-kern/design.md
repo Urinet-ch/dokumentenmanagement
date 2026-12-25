@@ -352,7 +352,7 @@ Rollen nach Rechtematrix (Req 2.6); `inhaber` und `geschaeftsstelle` haben A1–
 | POST | `/dokumente/{id}/verwerfen` | `{grund}` → 204; 409 bei `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `ARCHIVIERT`; 412, 428 | A9 |
 | POST | `/dokumente/{id}/wiederholen` | `FEHLER` → `NEU`, `ARCHIVIERUNG_FEHLER` → `ARCHIVIERUNG` → 202; sonst 409; 412, 428 | A10 |
 | POST | `/dokumente/{id}/ki-vorschlag` | `EINGANGSKORB` ohne Vorschlag → `KI_VORSCHLAG` → 202; nur bei freigegebener KI, keine bestätigten oder vorhandenen Vorschläge; Drossel gegen offene Aufträge; sonst 409; 412, 428 | A10 (Req 8.15) |
-| GET | `/eingangskorb` | Status `EINGANGSKORB`, `FEHLER`, `ARCHIVIERUNG_FEHLER`, neueste zuerst | A5 |
+| GET | `/eingangskorb` | Status `EINGANGSKORB`, `FEHLER`, `ARCHIVIERUNG_FEHLER`, neueste zuerst; `kiFreigegeben` steuert die Anzeige von «KI-Vorschlag neu anfordern» | A5 |
 | GET | `/dokumentarten` | aktive und inaktive Arten (Auswahllisten) | alle Rollen |
 | POST, PATCH | `/dokumentarten`, `/dokumentarten/{code}` | anlegen, ändern, `aktiv=false`; `If-Match` der Konfigurationsversion erforderlich (428 `VERSION_FEHLT`, 412 `VERSION_KONFLIKT`); 422 `ZUSATZ_UNGUELTIG` bei ungültigem Schema | A11 |
 | GET | `/konfiguration/versionen`, `/konfiguration/versionen/{n}` | Konfigurationsversionen lesen (Spec 05, Req 7.1, 7.2); `ETag` der aktuellen Version | A11 |

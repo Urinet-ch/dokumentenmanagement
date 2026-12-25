@@ -2045,7 +2045,7 @@
       },
       "EingangskorbSeite" : {
         "type" : "object",
-        "required" : [ "eintraege", "gesamt", "seite", "groesse" ],
+        "required" : [ "eintraege", "gesamt", "seite", "groesse", "kiFreigegeben" ],
         "properties" : {
           "eintraege" : {
             "type" : "array",
@@ -2065,6 +2065,10 @@
           "groesse" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "kiFreigegeben" : {
+            "type" : "boolean",
+            "description" : "KI-Texte des Mandanten sind freigegeben"
           }
         }
       },

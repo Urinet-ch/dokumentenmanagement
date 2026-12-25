@@ -188,6 +188,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     rolle: Rolle = 'inhaber',
     arten: Dokumentart[] = ARTEN,
     klassifikationen: Record<string, DokumentKlassifikationen | null> = {},
+    kiFreigegeben = true,
   ) {
     benutzer = signal<Benutzer | null>({ id: 'u-1', name: 'Test', mandant: 'urinet', rolle });
     zustand = signal<Sitzungszustand>('angemeldet');
@@ -226,13 +227,14 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    await montieren(d, arten);
+    await montieren(d, arten, kiFreigegeben);
   }
 
-  async function montieren(d: Dokument, arten: Dokumentart[] = ARTEN) {
+  async function montieren(d: Dokument, arten: Dokumentart[] = ARTEN, kiFreigegeben = true) {
     fixture = TestBed.createComponent(EingangskorbKarte);
     fixture.componentRef.setInput('dokument', d);
     fixture.componentRef.setInput('arten', new Map(arten.map((a) => [a.code, a])));
+    fixture.componentRef.setInput('kiFreigegeben', kiFreigegeben);
     erledigt = [];
     veraltet = [];
     fixture.componentInstance.erledigt.subscribe((m) => erledigt.push(m));
@@ -1351,6 +1353,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await fixture.whenStable();
 
     expect(erledigt).toEqual([T.erfolgKiVorschlagNeuAnfordern(T.ohneTitel)]);
+  });
+
+  it('zeigt die Neuanforderung nicht, wenn die KI des Mandanten nicht freigegeben ist', async () => {
+    await zeigen(dokument({ fehler: 'KI_VORSCHLAG_UNVOLLSTAENDIG' }), 'inhaber', ARTEN, {}, false);
+
+    expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
   });
 
   it('fragt bei fehlender PDF/A-Fassung nach und sendet dann ohnePdfa (Req 5.9)', async () => {

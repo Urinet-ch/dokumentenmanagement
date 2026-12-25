@@ -197,6 +197,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   readonly dokument = input.required<Dokument>();
   readonly arten = input<ReadonlyMap<string, Dokumentart>>(new Map());
+  readonly kiFreigegeben = input(false);
   /** Aktion gelungen; die Seite zeigt die Meldung und lädt neu. */
   readonly erledigt = output<string>();
   readonly dublettenEntschieden = output<string>();
@@ -440,7 +441,11 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       this.anmeldung.darf('A10'),
   );
   protected readonly darfKiVorschlagNeuAnfordern = computed(
-    () => this.imKorb() && !this.hatVorschlag() && this.anmeldung.darf('A10'),
+    () =>
+      this.imKorb() &&
+      !this.hatVorschlag() &&
+      this.kiFreigegeben() &&
+      this.anmeldung.darf('A10'),
   );
   protected readonly ohneAktion = computed(
     () =>
