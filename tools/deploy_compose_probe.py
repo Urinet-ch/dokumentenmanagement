@@ -170,6 +170,7 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
         '      ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: "urinet,fabian-aschwanden"',
         '      ARCHIV_KEYCLOAK_ADMIN_URL: ""',
         '      QUARKUS_OIDC_TENANT_ENABLED: "false"',
+        '      ARCHIV_OIDC_JWKS_BEREITSCHAFT_ENABLED: "false"',
         "    depends_on: !reset []",
         "    labels: !reset {}",
         "    networks: !override [intern]",
