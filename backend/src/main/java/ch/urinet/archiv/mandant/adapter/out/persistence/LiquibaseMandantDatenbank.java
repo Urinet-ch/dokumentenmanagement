@@ -51,7 +51,8 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
     /** Steuer-Tabellen mit Sperren behalten UPDATE, erlauben der App-Rolle aber weder DELETE noch TRUNCATE. */
     static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
             "steuer_markierung_version");
-    static final List<String> NUR_EINFUEGEN_PUBLIC = List.of("benutzername_sperre", "sicherung_export");
+    static final List<String> NUR_EINFUEGEN_PUBLIC = List.of("benutzername_sperre", "sicherung_export",
+            "zugang_einstellung_verlauf");
     /** Spalten von {@code public.mandant}, die die App-Rolle ändern darf (Changeset 047): nur Einstellungen. */
     static final List<String> REGISTER_SPALTEN_APP = List.of("geschaeftsjahr_ende", "kennungen", "wissen_freigeschaltet");
 

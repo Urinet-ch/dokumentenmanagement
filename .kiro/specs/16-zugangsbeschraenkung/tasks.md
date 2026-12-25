@@ -111,15 +111,18 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Abhängig von: 53.2, 53.3_
 
 ## Welle 54 — Schalter «nur Tailnet», Prüfung und Abnahme
-- [ ] 54.1 Schalter: Datenmodell, API und Filter [Backend]
+- [x] 54.1 Schalter: Datenmodell, API und Filter [Backend]
   - Changeset `public.zugang_einstellung` und Verlauf; `GET`/`PUT /api/v1/verwaltung/zugang` mit
     Recht nach OD-7, Step-up, Bestätigung, `If-Match`, 409 `ZUGANG_NICHT_TAILNET`.
   - `ZugangRouteFilter` (Vert.x) vor JAX-RS und statischen Dateien; Tailnet-Erkennung nur vom Peer mit
     fester Traefik-Adresse; Ausnahmen Liveness, interne Pfade, `/public/` nach OD-1; Wirkfrist
-    5 Sekunden; fail-closed bei unlesbarem Zustand; neutrale Antwort wie Traefik.
+    5 Sekunden; bis zum ersten erfolgreichen Lesen fail-closed, danach letzten gültigen Zustand bei
+    vorübergehendem Lesefehler behalten; neutrale Antwort wie Traefik.
   - Im Modus «nur Tailnet» Dateien als Stream statt vorsignierter Adresse (OD-8).
   - _Anforderungen: 4.3, 5.1, 5.3, 6.1–6.5, 6.8, 7.1, 8.1–8.3_
   - _Abhängig von: 52.1, 52.3_
+  - Entscheid Fabian 25.12.2026 (K1721C): Proxy-Netze sind im Profil `prod` Pflicht; die isolierten
+    Compose-Stacks setzen Loopback-Netze explizit.
 
 - [ ] 54.2 Protokoll, Alarm, Kennzahlen und Notaus [Backend]
   - Aktion `ZUGANG_GEAENDERT`, Alarm-Mails `ZUGANG_GEAENDERT` und `ZUGANG_NOTFALL` (Spec 06, 6.7);

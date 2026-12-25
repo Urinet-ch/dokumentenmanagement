@@ -95,6 +95,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `archiv.rolle`, `archiv.stufe`, `archiv.db.*`, `archiv.secrets.*`, `quarkus.*` | `application.properties`, Compose | bestimmen die Laufart und den Start; ein Fehler legt die Instanz still |
 | JVM-Optionen, `mem_limit`, `cpus`, Traefik-Labels und Raten je Quelladresse, Netze | Compose, Infra-Repo | Speicherbudget der Stufen A und B; gilt für alle Mandanten gemeinsam |
 | `archiv.ablage.*` (Bucket-Präfix, Sperrmodus, URL-Gültigkeit, Stub) | Konfiguration | Unveränderbarkeit nach GeBüV (ADR-007); darf kein Mandant lockern |
+| `archiv.zugang.*` | `application.properties` | Betreiberzuordnung der globalen Zugangseinstellung; instanzweite Konfiguration |
 | `archiv.ki.*` (Basis-URL, Produkt-ID, Modelle, Reranker, Chat-Runden, Temperatur, Zeitgrenzen, Stubs) | Konfiguration | Datenstandort (Regel 6), Gate 0 und Golden-Lauf (Modellwechsel braucht neuen Lauf), Kosten |
 | `archiv.steuer.nachlauf.monatsbudget-tokens` | Konfiguration | Instanzweite Budgetgrenze für den KI-Nachlauf je Mandant; Standard 0 sperrt den Nachlauf |
 | `archiv.steuer.mappe.*` | Konfiguration | Instanzweite Dokument-, Seiten- und Grössengrenzen der asynchronen Steuer-PDF-Mappe |

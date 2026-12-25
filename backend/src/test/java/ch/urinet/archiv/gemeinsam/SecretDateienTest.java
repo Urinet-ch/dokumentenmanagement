@@ -52,6 +52,7 @@ public class SecretDateienTest {
                 Map.entry("quarkus.quinoa", "false"),
                 Map.entry("quarkus.compose.devservices.enabled", "false"),
                 Map.entry("archiv.rolle", "api"),
+                Map.entry("archiv.api-token.vertrauenswuerdige-proxies", "127.0.0.1/32"),
                 // /var/lib/archiv/arbeit gibt es nur im Image
                 Map.entry("archiv.arbeit.verzeichnis", Path.of("target", "arbeit-prod").toAbsolutePath().toString()),
                 // wie compose.yml; ohne Dienst bricht TsaStartpruefung den Start ab

@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
  * {@code X-Real-Ip} (Traefik) zählt nur, wenn der unmittelbare Peer in einem konfigurierten Netz liegt
  * ({@code archiv.api-token.vertrauenswuerdige-proxies}, CIDR-Liste) und der Wert genau eine IPv4- oder IPv6-Adresse ist.
  * Sonst gilt die Verbindungsadresse; ein Client kann die Quelle so nie selbst setzen. Ohne Netze (leere Liste) wird der
- * Header nie ausgewertet; produktiv warnt der Start davor ({@code QuellAdresseWarnungBeimStart}). Quarkus' eigene Proxy-Weiterleitung kennt {@code X-Real-Ip} nicht und ist deshalb nicht im Spiel.
+ * Header nie ausgewertet; ein Produktionsstart ohne Netze wird durch {@code QuellAdresseStartpruefung} abgelehnt.
+ * Quarkus' eigene Proxy-Weiterleitung kennt {@code X-Real-Ip} nicht und ist deshalb nicht im Spiel.
  */
 @ApplicationScoped
 public class QuellAdresse {

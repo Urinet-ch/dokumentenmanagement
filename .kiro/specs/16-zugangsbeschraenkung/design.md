@@ -1,8 +1,9 @@
 # Design Document — 16 Zugangsbeschränkung: nur Schweiz, optional nur Tailnet
 ## Status und Umfang
-Entwurf vom 24.12.2026 auf Auftrag von Fabian. Dieser PR ändert ausschliesslich Dokumentation; er
-führt weder Tabellen, API, Oberfläche noch Infrastruktur ein. E1 bis E3 sind entschieden; OD-1 bis
-OD-10 hat Fabian am 24.12.2026 wie empfohlen entschieden (Aufgabe 52.1). Keine offenen Punkte.
+Entwurf vom 24.12.2026 auf Auftrag von Fabian. Dieser PR setzt Aufgabe 54.1 um: Datenmodell,
+Verwaltungs-API und Filter. Oberfläche (54.3), Protokoll und Alarm (54.2) sowie Infrastruktur bleiben
+ausserhalb. E1 bis E3 sind entschieden; OD-1 bis OD-10 hat Fabian am 24.12.2026 wie empfohlen
+entschieden (Aufgabe 52.1). Keine offenen Punkte.
 
 Ziel: Das Archiv antwortet über HTTP nur Quellen aus der Schweiz und Geräten im Tailnet. Ein
 Schalter in der Verwaltung beschränkt es zusätzlich sofort auf das Tailnet. Die Länder-Sperre ist ein
@@ -163,9 +164,10 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
 - Tailscale-ACL begrenzt, welche Geräte die VPS auf 443 erreichen (Infra-Anteil).
 
 ### Schalter «nur Tailnet»
-- Datenmodell: `public.zugang_einstellung` (eine Zeile: `nur_tailnet`, `ausnahme_webseiten`,
-  `geaendert_von`, `geaendert_am`) und `public.zugang_einstellung_verlauf` (nur Anhängen). Changeset im
-  öffentlichen Schema, weil der Schalter mandantenübergreifend wirkt.
+- Datenmodell: `public.zugang_einstellung` (eine Zeile: `nur_tailnet`, `ausnahme_webseiten`, `version`,
+  `geaendert_von`, `geaendert_am`) und `public.zugang_einstellung_verlauf` (nur Anhängen). Die Version
+  wird als starkes ETag verwendet. Changeset im öffentlichen Schema, weil der Schalter
+  mandantenübergreifend wirkt.
 - API: `GET /api/v1/verwaltung/zugang` (Stand), `PUT /api/v1/verwaltung/zugang` mit `nurTailnet`,
   `ausnahmeWebseiten`, `bestaetigt: true` und `If-Match`. Recht: Inhaber des Betreiber-Mandanten
   (Konfiguration `archiv.zugang.betreiber-mandant`, OD-7). Step-up wie Spec 15 (403
@@ -175,17 +177,21 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
 - Wirkung: `ZugangRouteFilter` als Vert.x-Routenfilter vor JAX-RS und vor den statischen Dateien der
   PWA, damit auch die Web-App-Hülle gesperrt ist. Er liest den Zustand aus einem Speicherwert, den
   eine Änderung sofort setzt und ein Abgleich mit der Datenbank alle 5 Sekunden nachführt (Wirkfrist
-  höchstens 5 Sekunden, auch bei einer zweiten Instanz). Kann der Zustand nach dem Start nie gelesen
-  werden, gilt «nur Tailnet» als eingeschaltet (fail-closed), mit Alarm.
-- Tailnet-Weg im Filter: `X-Archiv-Zugangsweg: tailnet` (Lese-Token-Weg, Spec 15) oder `X-Real-Ip` aus
-  einem Tailnet-Bereich (`archiv.zugang.tailnet-bereiche`), beides nur vom Peer mit der festen
-  Traefik-Adresse. Die Tailnet-Bereiche sind feste Werte von Tailscale, keine Liste einzelner Geräte.
+  höchstens 5 Sekunden, auch bei einer zweiten Instanz). Bis zum ersten erfolgreichen Lesen gilt
+  «nur Tailnet» als eingeschaltet (fail-closed); bei einem späteren vorübergehenden Lesefehler bleibt
+  der letzte gültige Zustand aktiv und eine Warnung wird protokolliert.
+- Tailnet-Weg im Filter: genau ein `X-Archiv-Zugangsweg: tailnet`-Merkmal, nur vom Peer mit der festen
+  Traefik-Adresse. Der Schalter leitet den Tailnet-Weg nicht aus `X-Real-Ip` ab.
 - Ausnahmen: `/q/health/live`; interne Pfade, die nicht über Traefik laufen (Verbindung nicht von der
   Traefik-Adresse, z.B. Worker, Probe); `/public/`, solange `ausnahme_webseiten` gesetzt ist. Die
   Anmeldung und Rechte laufen nach dem Filter unverändert.
 - Oberfläche: Bereich «Zugang» in der Verwaltung, nur für Berechtigte sichtbar; Bestätigungsdialog
   mit den Folgen (alle Benutzer aller Mandanten ausserhalb des Tailnets ausgesperrt; Ausnahme
   Webseiten). Nach dem Step-up öffnet die PWA den Dialog wieder (Muster Spec 15).
+- Produktionskonfiguration: `archiv.api-token.vertrauenswuerdige-proxies` muss im Profil `prod`
+  nicht leer sein. Fehlt `ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE`, bricht die Startprüfung mit einer
+  klaren Meldung ab. Isolierte Stacks ohne Proxy konfigurieren Loopback-Netze; der Produktions-Stack
+  bezieht das Proxy-Netz verpflichtend aus seiner Deploy-Konfiguration.
 - Protokoll: neue Aktion `ZUGANG_GEAENDERT` im Zugriffsprotokoll des Betreiber-Mandanten mit
   Benutzer, altem und neuem Zustand, Ausnahme; nie Adressen. Alarm-Mail `ZUGANG_GEAENDERT` nach
   Spec 06, 6.7.
@@ -297,6 +303,12 @@ Alle entschieden 24.12.2026 (Fabian) wie empfohlen.
 | `docs/betrieb/deploy-environment.md`, `docs/notfall/notfallunterlagen.md` | Notfallvariablen, Zusatzbereiche. |
 | `docs/betrieb/ueberwachung-erreichbarkeit.md`, `docs/alarme.md` | Liveness-Ausnahme, Alarme. |
 | `docs/umsetzungsplan.md` | Zeile für Spec 16 (mit diesem PR). |
+
+## Entscheid Fabian 25.12.2026
+**K1721C – Proxy- und Zustandskonfiguration; Stufe: technische Korrektur; Status: umgesetzt.**
+Der Produktionsstart verlangt eine nicht leere Proxy-Netz-Konfiguration. Der Abgleich des Schalters
+behält nach einem erfolgreichen Lesen bei vorübergehenden Lesefehlern den zuletzt gültigen Wert; bis
+zum ersten erfolgreichen Lesen bleibt der Zustand fail-closed.
 
 ## Prüfbereich B17 für Spec 13 (Leitfragen)
 - Trägt jeder öffentliche Router des Archivs `geo-ch@file` an erster Stelle, auch der Anmelde-Host?

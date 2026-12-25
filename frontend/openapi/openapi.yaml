@@ -5201,6 +5201,29 @@ components:
           type: string
         jahresSumme:
           type: string
+    ZugangAenderung:
+      type: object
+      required:
+      - nurTailnet
+      - ausnahmeWebseiten
+      - bestaetigt
+      properties:
+        nurTailnet:
+          type: boolean
+        ausnahmeWebseiten:
+          type: boolean
+        bestaetigt:
+          type: boolean
+    ZugangEinstellung:
+      type: object
+      required:
+      - nurTailnet
+      - ausnahmeWebseiten
+      properties:
+        nurTailnet:
+          type: boolean
+        ausnahmeWebseiten:
+          type: boolean
   securitySchemes:
     SecurityScheme:
       type: openIdConnect
@@ -5226,6 +5249,7 @@ tags:
 - name: Stapel
 - name: Steuerunterlagen
 - name: Trennblaetter
+- name: Verwaltung
 - name: Vollständigkeit
 - name: Wissensbasis
 paths:
@@ -7253,22 +7277,22 @@ paths:
   /api/v1/dokumente/{id}/datei:
     get:
       summary: Datei eines Dokuments herunterladen
-      description: "Treuhänder im Privatmandanten erhalten die gespeicherte Version\
-        \ nach Sichtprüfung als geschützten API-Stream. Im Firmenmandanten und fü\
-        r andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten\
-        \ (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json»\
-        \ (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne\
-        \ nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download\
-        \ (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder\
-        \ vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur\
-        \ für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende\
-        \ Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec 15) erhält immer den\
-        \ geschützten Stream, nie eine vorsignierte Adresse, und nur variante pdfa\
-        \ oder original mit ansicht download; arbeitsfassung und vorschau → 400 ANFRAGE_UNGUELTIG.\
-        \ Der Stream für ein Lese-Token trägt den gespeicherten Typ der Datei; fehlt\
-        \ dieser, gilt der anzeigbare Typ der Endung oder application/octet-stream.\
-        \ «Accept: application/octet-stream», der Typ der Datei oder */* sind dafü\
-        r gleichwertig."
+      description: "Im Modus «nur Tailnet» erhalten Benutzer die gespeicherte Version\
+        \ nach Sichtprüfung als geschützten API-Stream. Bei deaktiviertem Modus erhalten\
+        \ Treuhänder im Privatmandanten den Stream; für andere Rollen gilt unverä\
+        ndert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die\
+        \ Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse\
+        \ als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung\
+        \ (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment\
+        \ mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, fü\
+        r die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare,\
+        \ verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN. Ein Lese-Token (Spec\
+        \ 15) erhält immer den geschützten Stream, nie eine vorsignierte Adresse,\
+        \ und nur variante pdfa oder original mit ansicht download; arbeitsfassung\
+        \ und vorschau → 400 ANFRAGE_UNGUELTIG. Der Stream für ein Lese-Token trä\
+        gt den gespeicherten Typ der Datei; fehlt dieser, gilt der anzeigbare Typ\
+        \ der Endung oder application/octet-stream. «Accept: application/octet-stream»\
+        , der Typ der Datei oder */* sind dafür gleichwertig."
       tags:
       - Dokumente
       parameters:
@@ -10839,6 +10863,70 @@ paths:
         - inhaber
         - mitarbeiter
         - geschaeftsstelle
+  /api/v1/verwaltung/zugang:
+    get:
+      summary: Globale Zugangseinstellung lesen
+      tags:
+      - Verwaltung
+      responses:
+        "200":
+          description: Aktuelle Einstellung
+          headers:
+            ETag:
+              description: Starke Versionskennung der Einstellung
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZugangEinstellung"
+        "403":
+          description: NICHT_ERLAUBT
+        "503":
+          description: SPEICHER_NICHT_ERREICHBAR
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+    put:
+      summary: Globale Zugangseinstellung ändern
+      description: Änderungen verlangen eine frische Passkey-Anmeldung und If-Match.
+      tags:
+      - Verwaltung
+      parameters:
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZugangAenderung"
+        required: true
+      responses:
+        "200":
+          description: Einstellung gespeichert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZugangEinstellung"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "403":
+          description: NICHT_ERLAUBT oder ZWEITER_FAKTOR_NOETIG
+        "409":
+          description: ZUGANG_NICHT_TAILNET
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+        "503":
+          description: SPEICHER_NICHT_ERREICHBAR
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/vollstaendigkeit:
     get:
       summary: Vollständigkeitsbericht für ein Geschäftsjahr
