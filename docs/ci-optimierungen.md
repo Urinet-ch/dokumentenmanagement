@@ -193,26 +193,33 @@ Rechnerische Testzeit nachher (Lauf 51843374228 auf die neue Zuordnung umgelegt,
 `gruppe-2` rund 601 s, `gruppe-3` rund 667 s, `gruppe-4` rund 589 s, `gruppe-5` rund 686 s. Die längste Gruppe sinkt
 damit um rund 35 s; die Streuung zwischen Läufen (20 bis 40 %, Abschnitt C) ist grösser als dieser Effekt.
 
+**Startfehler-Proben ohne Dev Services (PR #1745):** Acht Profile prüfen ungültige Konfiguration und schalten dafür
+Datenbank-, Keycloak- und Compose-Dev-Services ab. ORM und Liquibase bleiben aus; eine nicht erreichbare Platzhalter-URL
+verhindert versehentliche Datenbankverbindungen. Die Assertions prüfen die konkrete Ursache des Startfehlers, nicht nur
+Exit-Code 3. `MandantKommandoStartfehlerTest` behält PostgreSQL, weil der falsche Eigentümer-Zugang die
+Datenbankauthentisierung prüft; Keycloak und Compose sind dort abgeschaltet, die Prüfung des Authentisierungsfehlers
+bleibt grün. `SecretEigentuemerFehltTest` behält PostgreSQL, weil es nachweist, dass Liquibase vor der Prüfung keine
+Tabellen angelegt hat. Drei weitere Proben verwenden bereits `prod` ohne Dev Services. Die Startgruppen-Tags bleiben
+unverändert; `StartGruppenTest` ist grün.
+
+Im erfolgreichen `main`-Lauf
+[51843374228](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51843374228) brauchten die acht
+geänderten Klassen zusammen 294,42 s CI-Testzeit (33,41 bis 38,64 s je Klasse). Die Nachher-Zeiten folgen nach Abschluss des CI-Laufs von PR #1745.
+
 **Offen, nicht umgesetzt** (jeweils mit Grund):
 1. **Dev-Services-Container über Profilwechsel behalten.** Grösster Hebel (rund 30 s × gut 40 Starts in den Gruppen).
    Zu prüfen: ob Quarkus 3.40 die Container bei Profilwechsel weiterverwenden kann, wenn sich die Dev-Services-
    Konfiguration nicht ändert, oder Testcontainers-Wiederverwendung im Runner. Das berührt Workflow oder globale
    Testkonfiguration und braucht eigene CI-Messläufe; lokal ohne Docker nicht prüfbar.
-2. **Startfehler-Proben ohne Dev Services.** 9 der 13 Startfehler-Proben starten Postgres und Keycloak, obwohl der
-   Start an einem Konfigurationswert abbricht: je 33 s bis 39 s für einen Launch (z. B. `WartezeitNegativStartTest`
-   36,8 s). Die 4 Proben ohne Container (Prod-Profil, z. B. `SecretDateiFehltTest`) brauchen 10 s bis 12 s. Dev Services
-   in diesen Profilen abschalten könnte zusammen rund 3 bis 4 min sparen, die meisten in `gruppe-3`. Risiko: Der Start
-   bricht dann eventuell an fehlender Datenbank- oder OIDC-Konfiguration statt am geprüften Wert ab; die Prüfungen auf
-   die Fehlermeldung würden das rot melden, die Änderung braucht aber CI-Läufe zum Nachweis.
-3. **`KeycloakVerwaltungSpikeTest.DevService` ist ein leeres Profil.** Es erzwingt nur einen eigenen Start (mit
+2. **`KeycloakVerwaltungSpikeTest.DevService` ist ein leeres Profil.** Es erzwingt nur einen eigenen Start (mit
    frischem Keycloak). Ohne Profil liefe die Klasse im Standardstart der Shards; ob sie dort mit dem geteilten Keycloak
    anderer Tests stabil bleibt, ist nicht geprüft.
-4. **`@QuarkusTestResource(restrictToAnnotatedClass = true)`** erzwingt je Klasse einen Neustart, auch bei gleichen
+3. **`@QuarkusTestResource(restrictToAnnotatedClass = true)`** erzwingt je Klasse einen Neustart, auch bei gleichen
    Ressourcen. `VerarbeitenHandlerTest`, `VerarbeitungResilienzTest` und `LokaleSzenarienIT` haben dieselbe Ressource;
    mit `@WithTestResource(scope = MATCHING_RESOURCES)` teilten sie einen Start. `StartGruppenTest` erkennt die alte
    Annotation nicht als eigenen Start; nach der Umstellung bräuchten die Klassen eine Startgruppe, was die Aufteilung
    zwischen Shards und Gruppen verschiebt.
-5. **Weitere Profile vereinen** nur nach Lesen beider Tests: `LangChain4jKiAdapterAusgabegrenzeTest` und
+4. **Weitere Profile vereinen** nur nach Lesen beider Tests: `LangChain4jKiAdapterAusgabegrenzeTest` und
    `LangChain4jKiAdapterWissenTimeoutTest` (beide `start-4`; die Zeitgrenze `PT1S` gälte dann auch für die
    Ausgabegrenze, Flake-Risiko), sowie die Profile mit nur einem zufälligen Datenbanknamen (`OkfExportDatenTest`,
    `MandantBerichtSzenarienTest`, `VerwaltungCacheHttpTest.Isoliert`), die dann eine Datenbank teilten.
