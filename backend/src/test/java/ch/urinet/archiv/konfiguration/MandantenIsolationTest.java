@@ -342,6 +342,7 @@ abstract class MandantenIsolationIT {
                 dokumentIsolationPruefen(token, fall.fremdeId(), "/verwerfen", "POST",
                         "{\"grund\":\"Isolationsprobe\"}", fremdeEtag);
                 dokumentIsolationPruefen(token, fall.fremdeId(), "/wiederholen", "POST", null, fremdeEtag);
+                dokumentIsolationPruefen(token, fall.fremdeId(), "/ki-vorschlag", "POST", null, fremdeEtag);
                 dokumentIsolationPruefen(token, fall.fremdeId(), "/wissensquelle", "POST", null, null);
                 dokumentIsolationPruefen(token, fall.fremdeId(), "/wissensquelle", "DELETE", null, null);
                 dokumentIsolationPruefen(token, fall.fremdeId(), "/wissen-ingest", "POST", "{}", null);

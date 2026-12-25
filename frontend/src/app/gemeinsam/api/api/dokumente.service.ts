@@ -570,8 +570,8 @@ export class DokumenteService extends BaseService {
      * Dokument bestätigen und archivieren
      * Nur aus EINGANGSKORB (sonst 409 STATUS_KONFLIKT). Pflichtfelder der Art fehlen → 422 PFLICHTFELD_FEHLT mit felder; Partner unbekannt → 422 PARTNER_UNBEKANNT; Belegnummer einer eigenen Art schon vergeben → 409 BELEGNUMMER_VERGEBEN; Aufbewahrungsfrist abgelaufen ohne fristAbgelaufenAkzeptiert → 409 FRIST_ABGELAUFEN. Ein Feld dateiname → 400 ANFRAGE_UNGUELTIG (Req 3.14). Danach ARCHIVIERUNG und Auftrag ARCHIVIEREN.
      * @endpoint post /api/v1/dokumente/{id}/bestaetigen
-     * @param id
-     * @param ifMatch
+     * @param id 
+     * @param ifMatch 
      * @param bestaetigung 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
@@ -806,8 +806,8 @@ export class DokumenteService extends BaseService {
      * KI-Vorschlag neu anfordern
      * Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI (sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.
      * @endpoint post /api/v1/dokumente/{id}/ki-vorschlag
-     * @param id
-     * @param ifMatch
+     * @param id 
+     * @param ifMatch 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

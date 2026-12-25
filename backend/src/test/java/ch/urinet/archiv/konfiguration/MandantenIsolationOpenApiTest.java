@@ -128,6 +128,7 @@ class MandantenIsolationOpenApiTest {
                 "POST /api/v1/dokumente/{id}/verwerfen",
                 "GET /api/v1/dokumente/{id}/vorschau",
                 "POST /api/v1/dokumente/{id}/wiederholen",
+                "POST /api/v1/dokumente/{id}/ki-vorschlag",
                 "POST /api/v1/dokumente/{id}/wissen-ingest",
                 "POST /api/v1/dokumente/{id}/wissensquelle",
                 "DELETE /api/v1/dokumente/{id}/wissensquelle");

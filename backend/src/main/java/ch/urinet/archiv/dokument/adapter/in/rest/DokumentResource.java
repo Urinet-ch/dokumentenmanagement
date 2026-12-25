@@ -596,6 +596,7 @@ public class DokumentResource {
     @Path("/{id}/ki-vorschlag")
     @ErfordertAktion(Aktion.A10)
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Protokolliert(aktion = ProtokollAktion.WIEDERHOLEN)
     @Operation(summary = "KI-Vorschlag neu anfordern",
             description = "Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI "
                     + "(sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.")

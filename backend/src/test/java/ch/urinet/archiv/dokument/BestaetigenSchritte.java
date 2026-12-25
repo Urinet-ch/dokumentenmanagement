@@ -759,7 +759,7 @@ public class BestaetigenSchritte {
                 .containsExactlyInAnyOrderElementsOf(Arrays.asList(felder.split(",\\s*")));
     }
 
-    @Dann("trägt die Antwort das ETag der neuen Version von «{word}»")
+    @Dann("trägt die Antwort das ETag der aktuellen Version von «{word}»")
     public void etag(String name) throws SQLException {
         assertThat(antwort.header("ETag")).isEqualTo("\"" + spalte(ort(name), "version") + "\"");
     }
