@@ -315,6 +315,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 25.12.2026 (weitere Nachweise): Die Übersicht im Review-Bericht führt alle 46 Fälle; zusätzliche
     automatisierte Nachweise sind für MF-03, MF-09 und MF-17 markiert. Der Chat-Agent hat zudem einen Positivfall für
     sichtbare Dokumente. Die Aufgabe bleibt offen.
+  - Teilstand 25.12.2026 (Teil 3): zusätzliche automatisierte Nachweise für MF-11, MF-12, MF-18 und MF-19 sind im
+    Review-Bericht markiert. Die Aufgabe bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
