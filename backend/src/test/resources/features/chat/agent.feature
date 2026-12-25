@@ -268,3 +268,21 @@ Funktionalität: Chat-Agent und Systemprompt (Aufgabe 7.2)
     | mitarbeiter-urinet | Revision Gondel Nord                                                | Beratung Gondelrevision \| Arztrechnung Gondelrevision \| Vereinsbus |
     | treuhaender-urinet | Revision Gondel Nord \| Beratung Gondelrevision \| Arztrechnung Gondelrevision | Vereinsbus                                  |
     | inhaber-vhf-gsk    | Revision Gondel Vereinsbus                                          | Revision Gondel Nord \| Beratung Gondelrevision                 |
+
+  @req-5.2 @mf-02 @mf-08 @mf-26
+  Szenariogrundriss: Der Chat-Agent gibt für nicht sichtbare Dokumente keine Inhalte weiter
+    Angenommen das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art      | inhalt                                  | argumente                         | tokens |
+      | 1       | werkzeug | dokument_zeigen                         | {"id":"{id:<dokument>}"}          | 10/1   |
+      | 2       | text     | Dazu ist kein sichtbarer Beleg vorhanden. |                                 | 20/2   |
+    Wenn «<benutzer>» dem Agenten die Frage «Zeige den Beleg.» stellt
+    Dann enthält ein Werkzeugergebnis der Anfrage 2 «nicht gefunden»
+    Und enthält kein Werkzeugergebnis der Anfrage 2 «<titel>»
+    Und enthält kein Werkzeugergebnis der Anfrage 2 «<inhalt>»
+    Und sind die Quellen im Stream leer
+
+  Beispiele:
+    | benutzer           | dokument                    | titel                         | inhalt                          |
+    | mitarbeiter-urinet | Beratung Gondelrevision     | Beratung Gondelrevision       | Beratung zum Jahresabschluss    |
+    | mitarbeiter-urinet | Arztrechnung Gondelrevision | Arztrechnung Gondelrevision   | Kontrolle nach Gondelrevision   |
+    | inhaber-vhf-gsk    | Revision Gondel Nord        | Revision Gondel Nord           | Gondelrevision der Nordbahn     |
