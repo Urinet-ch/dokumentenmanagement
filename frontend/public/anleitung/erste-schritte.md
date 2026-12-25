@@ -37,6 +37,9 @@ Die App folgt dem hellen oder dunklen Farbschema Ihres Geräts. Angemeldet wähl
 
 ## Hilfe
 
+Die Länderliste basiert auf «IP to Country Lite» von DB-IP und steht unter CC BY 4.0.
+Verweise auf den Datenlieferanten und die Lizenz stehen im [Impressum](/impressum).
+
 Wählen Sie oben rechts «Hilfe» (angemeldet neben Ihrem Namen, sonst neben dem Farbschema). Die Hilfe-Leiste zeigt den Abschnitt zur aktuellen Seite, ohne sie zu verlassen. Über «Ganze Anleitung öffnen» lesen Sie alle für Ihre Rolle sichtbaren Bereiche; dort können Sie auch einen Abschnitt direkt öffnen.
 
 In der ganzen Anleitung sind die Abschnitte nach Themen gruppiert. Wählen Sie unter der passenden Zwischenüberschrift den gewünschten Abschnitt.

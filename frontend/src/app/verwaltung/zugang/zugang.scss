@@ -1,0 +1,26 @@
+:host {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 72rem;
+  min-width: 0;
+}
+
+.zugang {
+  display: grid;
+  gap: 1rem;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+dt {
+  color: var(--text-gedaempft);
+}
+
+dd {
+  margin: 0;
+}

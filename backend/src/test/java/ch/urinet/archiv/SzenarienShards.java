@@ -1,8 +1,10 @@
 package ch.urinet.archiv;
 
 /**
- * Aufteilung der Backend-Szenarien: {@link SzenarienTest} läuft die Szenarien mit {@link #ABGRENZUNG},
- * {@link SzenarienRestTest} alle übrigen ausser dem isolierten Webseiten-Messfall. {@link #SHARD_3} läuft in
+ * Aufteilung der Backend-Szenarien: {@link SzenarienTest} läuft die Szenarien mit {@link #ABGRENZUNG}; die übrigen
+ * ausser dem isolierten Webseiten-Messfall teilen sich {@link SzenarienRest2Test} (mit {@link #ABGRENZUNG_REST},
+ * {@link #SHARD_4}) und {@link SzenarienRestTest} (alles andere, auch neue Spec-Tags und Szenarien ohne Spec-Tag,
+ * {@link #SHARD_2}). {@link #SHARD_3} läuft in
  * {@link ch.urinet.archiv.integration.WebseitenDateiMessfallTest}, damit dessen verlängertes Leerlauflimit die übrigen
  * Webseiten-Szenarien nicht beeinflusst. Die Browser-Szenarien sind für zwei isolierte CI-Jobs aufgeteilt;
  * {@code SzenarienShardTest} beweist für beide Aufteilungen, dass jedes Szenario genau einmal läuft.
@@ -21,12 +23,21 @@ public final class SzenarienShards {
     /** Tag-Ausdruck, der Shard 1 von Shard 2 trennt. */
     public static final String ABGRENZUNG = "@spec-01 or @chat-auswertung";
 
+    /**
+     * Tag-Ausdruck, der die übrigen Szenarien auf zwei Runner teilt (ergänzt 25.12.2026, Auftrag Fabian): Spec 03, 09
+     * und 14 liefen in Lauf 51818013014 zusammen rund 282 s, der Rest von {@link SzenarienRestTest} ebenfalls rund 282 s.
+     */
+    public static final String ABGRENZUNG_REST = "@spec-03 or @spec-09 or @spec-14";
+
     private static final String STANDARD = AUSGENOMMEN + " and not @webseiten-datei-messfall";
 
     public static final String SHARD_1 = STANDARD + " and (" + ABGRENZUNG + ")";
-    public static final String SHARD_2 = STANDARD + " and not (" + ABGRENZUNG + ")";
+    public static final String SHARD_2 = STANDARD + " and not (" + ABGRENZUNG + ") and not (" + ABGRENZUNG_REST + ")";
 
     public static final String SHARD_3 = "@webseiten-datei-messfall";
+
+    /** Zweite Hälfte der übrigen Szenarien ({@link SzenarienRest2Test}); Nummer 4, weil 3 der Messfall ist. */
+    public static final String SHARD_4 = STANDARD + " and not (" + ABGRENZUNG + ") and (" + ABGRENZUNG_REST + ")";
 
     /** Synchron mit der Browser-Matrix im CI-Workflow. */
     public static final String BROWSER_BASIS = "@browser and not @flaky";

@@ -10,6 +10,7 @@ import org.apache.sshd.sftp.server.SftpFileSystemAccessor;
 import org.apache.sshd.sftp.server.SftpSubsystemProxy;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channel;
 import java.nio.file.OpenOption;
@@ -25,7 +26,10 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.UserPrincipal;
 import java.nio.file.DirectoryStream;
 import java.nio.file.InvalidPathException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -182,6 +186,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
             long groesse = Files.size(upload.staging);
             upload.groesse = groesse;
             upload.groesseVorerfasst = true;
+            upload.sha256 = sha256(upload.staging);
             Files.createLink(upload.ziel, upload.staging);
             nachVeroeffentlichung.ausfuehren(upload.ziel);
             try {
@@ -196,7 +201,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
             }
             log.ereignis("datei", "benutzer", upload.benutzer, "unterordner",
                     upload.ziel.getParent().getFileName().toString(), "dateiname", upload.ziel.getFileName().toString(),
-                    "groesse", groesse, "ergebnis", "ok");
+                    "groesse", groesse, "sha256", upload.sha256, "ergebnis", "ok");
         } catch (IOException e) {
             upload.verwerfen("schreibfehler");
             protokolliereAbbruch(upload, upload.abbruchGrund);
@@ -340,7 +345,24 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
     private void protokolliereAbbruch(Upload upload, String grund) {
         log.ereignis("datei", "benutzer", upload.benutzer, "unterordner",
                 upload.ziel.getParent().getFileName().toString(), "dateiname", upload.ziel.getFileName().toString(),
-                "groesse", upload.groesse, "ergebnis", "unvollstaendig", "grund", grund);
+                "groesse", upload.groesse, "sha256", upload.sha256, "ergebnis", "unvollstaendig", "grund", grund);
+    }
+
+    private static String sha256(Path datei) throws IOException {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 ist nicht verfügbar", e);
+        }
+        try (InputStream eingabe = Files.newInputStream(datei)) {
+            byte[] puffer = new byte[8192];
+            int gelesen;
+            while ((gelesen = eingabe.read(puffer)) != -1) {
+                digest.update(puffer, 0, gelesen);
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     private static boolean gueltigerDateiname(String name) {
@@ -403,6 +425,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
         private final AtomicBoolean abgebrochen = new AtomicBoolean();
         private volatile long groesse;
         private volatile boolean groesseVorerfasst;
+        private volatile String sha256;
         private volatile String abbruchGrund;
 
         private Upload(Session sitzung, Sitzungskontingent kontingent, Path ziel, Path staging,

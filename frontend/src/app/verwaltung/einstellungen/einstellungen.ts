@@ -1,11 +1,26 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { Router } from '@angular/router';
-import { Auswirkung, EinstellungskatalogEintrag, EinstellungenErgebnis, EinstellungenService, EinstellungenVorschau } from '../../gemeinsam/api';
+import { Router, RouterLink } from '@angular/router';
+import {
+  Auswirkung,
+  EinstellungskatalogEintrag,
+  EinstellungenErgebnis,
+  EinstellungenService,
+  EinstellungenVorschau,
+} from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
+import { MandantFunktionen } from '../../gemeinsam/mandant-funktionen';
 import { zufall } from '../../gemeinsam/anmeldung/pkce';
 import { httpFehlerMeldung } from '../../gemeinsam/http-fehler';
 import { Info } from '../../gemeinsam/info';
@@ -13,7 +28,10 @@ import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { EinstellungenVerlauf } from './einstellungen-verlauf';
 import { EinstellungenEingabeFehler, einstellungenPatch } from './einstellungen-patch';
 import { EinstellungenBestaetigung } from './einstellungen-bestaetigung';
-import { EinstellungenFortsetzen, EinstellungsFortsetzungFehler } from './einstellungen-fortsetzung';
+import {
+  EinstellungenFortsetzen,
+  EinstellungsFortsetzungFehler,
+} from './einstellungen-fortsetzung';
 import { SteuerkategorienEditor } from './steuerkategorien-editor';
 import { MailAbsender } from './mail-absender';
 
@@ -22,14 +40,26 @@ interface Einstellungsgruppe {
   eintraege: EinstellungskatalogEintrag[];
 }
 
-function eingabenAusVersion(antwort: unknown, katalog: readonly EinstellungskatalogEintrag[]): Record<string, string | null> {
-  if (!antwort || typeof antwort !== 'object' || !('inhalt' in antwort)
-      || !antwort.inhalt || typeof antwort.inhalt !== 'object' || Array.isArray(antwort.inhalt)
-      || katalog.length === 0) {
+function eingabenAusVersion(
+  antwort: unknown,
+  katalog: readonly EinstellungskatalogEintrag[],
+): Record<string, string | null> {
+  if (
+    !antwort ||
+    typeof antwort !== 'object' ||
+    !('inhalt' in antwort) ||
+    !antwort.inhalt ||
+    typeof antwort.inhalt !== 'object' ||
+    Array.isArray(antwort.inhalt) ||
+    katalog.length === 0
+  ) {
     throw new EinstellungenEingabeFehler('');
   }
   const einstellungen = 'einstellungen' in antwort.inhalt ? antwort.inhalt.einstellungen : null;
-  if (einstellungen != null && (typeof einstellungen !== 'object' || Array.isArray(einstellungen))) {
+  if (
+    einstellungen != null &&
+    (typeof einstellungen !== 'object' || Array.isArray(einstellungen))
+  ) {
     throw new EinstellungenEingabeFehler('');
   }
   const eingaben: Record<string, string | null> = {};
@@ -49,8 +79,11 @@ function eingabenAusVersion(antwort: unknown, katalog: readonly Einstellungskata
     }
     if (wert == null) {
       eingaben[eintrag.schluessel] = null;
-    } else if (typeof wert === 'string' || (typeof wert === 'number'
-        && (eintrag.typ === 'DEZIMALZAHL' ? Number.isFinite(wert) : Number.isSafeInteger(wert)))) {
+    } else if (
+      typeof wert === 'string' ||
+      (typeof wert === 'number' &&
+        (eintrag.typ === 'DEZIMALZAHL' ? Number.isFinite(wert) : Number.isSafeInteger(wert)))
+    ) {
       eingaben[eintrag.schluessel] = String(wert);
     } else if (Array.isArray(wert) && wert.every((element) => typeof element === 'string')) {
       eingaben[eintrag.schluessel] = wert.join('\n');
@@ -63,7 +96,15 @@ function eingabenAusVersion(antwort: unknown, katalog: readonly Einstellungskata
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [MatButtonModule, MatDialogModule, EinstellungenVerlauf, Info, SteuerkategorienEditor, MailAbsender],
+  imports: [
+    MatButtonModule,
+    MatDialogModule,
+    RouterLink,
+    EinstellungenVerlauf,
+    Info,
+    SteuerkategorienEditor,
+    MailAbsender,
+  ],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,6 +115,7 @@ export class EinstellungenSeite implements OnInit {
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly funktionen = inject(MandantFunktionen);
   private readonly fortsetzung = inject(EinstellungenFortsetzen);
   private readonly zerstoert = inject(DestroyRef);
   private etag: string | null = null;
@@ -81,17 +123,28 @@ export class EinstellungenSeite implements OnInit {
   private fortsetzungGeprueft = false;
 
   protected readonly texte = TEXTE.einstellungen;
+  protected readonly texteZugang = TEXTE.zugang;
   protected readonly mailTexte = TEXTE.mailAbsender;
   protected readonly steuerTexte = TEXTE.steuerkategorien;
   protected readonly bereich = TEXTE.menueGruppen.verwaltung;
   protected readonly darfSteuerkonfiguration = computed(() => this.anmeldung.darf('A11'));
-  protected readonly darfMailAbsender = computed(() => this.anmeldung.benutzer()?.rolle === 'inhaber');
-  protected readonly ansicht = signal<'einstellungen' | 'verlauf' | 'steuerkategorien' | 'mail'>('einstellungen');
+  protected readonly darfMailAbsender = computed(
+    () => this.anmeldung.benutzer()?.rolle === 'inhaber',
+  );
+  protected readonly darfZugang = computed(() => {
+    const benutzer = this.anmeldung.benutzer();
+    return this.funktionen.darfZugang(benutzer);
+  });
+  protected readonly ansicht = signal<'einstellungen' | 'verlauf' | 'steuerkategorien' | 'mail'>(
+    'einstellungen',
+  );
   protected readonly gruppen = signal<Einstellungsgruppe[] | null>(null);
   /** Die Gruppe der Wissensbasis nur bei freigeschaltetem Wissen (Spec 04, Req 22.5; Spec 06); bis geladen verborgen. */
   protected readonly sichtbareGruppen = computed(() => {
     const gruppen = this.gruppen();
-    return gruppen === null || this.anmeldung.darf('A19') ? gruppen : gruppen.filter((gruppe) => gruppe.code !== 'WISSEN');
+    return gruppen === null || this.anmeldung.darf('A19')
+      ? gruppen
+      : gruppen.filter((gruppe) => gruppe.code !== 'WISSEN');
   });
   protected readonly fehler = signal<string | null>(null);
   protected readonly eingaben = signal<Readonly<Record<string, string | null>>>({});
@@ -114,36 +167,39 @@ export class EinstellungenSeite implements OnInit {
     this.gruppen.set(null);
     this.vorschau.set(null);
     this.etag = null;
-    this.api.apiV1MandantEinstellungenGet('response').pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
-      next: (antwort) => {
-        const katalog = antwort.body?.katalog;
-        const etag = antwort.headers.get('ETag');
-        if (!Array.isArray(katalog) || !etag) {
-          this.fehler.set(this.texte.ungueltig);
-          return;
-        }
-        const gruppen = new Map<string, EinstellungskatalogEintrag[]>();
-        for (const eintrag of katalog) {
-          if (!eintrag.gruppe || !eintrag.schluessel || !eintrag.typ) {
+    this.api
+      .apiV1MandantEinstellungenGet('response')
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe({
+        next: (antwort) => {
+          const katalog = antwort.body?.katalog;
+          const etag = antwort.headers.get('ETag');
+          if (!Array.isArray(katalog) || !etag) {
             this.fehler.set(this.texte.ungueltig);
             return;
           }
-          const eintraege = gruppen.get(eintrag.gruppe) ?? [];
-          eintraege.push(eintrag);
-          gruppen.set(eintrag.gruppe, eintraege);
-        }
-        this.etag = etag;
-        this.gruppen.set([...gruppen].map(([code, eintraege]) => ({ code, eintraege })));
-        this.fortsetzen();
-      },
-      error: (fehler: unknown) => {
-        if (fehler instanceof HttpErrorResponse && fehler.status === 403) {
-          void this.router.navigateByUrl('/nicht-gefunden');
-        } else {
-          this.fehler.set(httpFehlerMeldung(fehler));
-        }
-      },
-    });
+          const gruppen = new Map<string, EinstellungskatalogEintrag[]>();
+          for (const eintrag of katalog) {
+            if (!eintrag.gruppe || !eintrag.schluessel || !eintrag.typ) {
+              this.fehler.set(this.texte.ungueltig);
+              return;
+            }
+            const eintraege = gruppen.get(eintrag.gruppe) ?? [];
+            eintraege.push(eintrag);
+            gruppen.set(eintrag.gruppe, eintraege);
+          }
+          this.etag = etag;
+          this.gruppen.set([...gruppen].map(([code, eintraege]) => ({ code, eintraege })));
+          this.fortsetzen();
+        },
+        error: (fehler: unknown) => {
+          if (fehler instanceof HttpErrorResponse && fehler.status === 403) {
+            void this.router.navigateByUrl('/nicht-gefunden');
+          } else {
+            this.fehler.set(httpFehlerMeldung(fehler));
+          }
+        },
+      });
   }
 
   protected eingabe(eintrag: EinstellungskatalogEintrag): string {
@@ -158,7 +214,9 @@ export class EinstellungenSeite implements OnInit {
     if (typeof wert === 'string' || typeof wert === 'number') {
       return String(wert);
     }
-    return Array.isArray(wert) && wert.every((element) => typeof element === 'string') ? wert.join('\n') : '';
+    return Array.isArray(wert) && wert.every((element) => typeof element === 'string')
+      ? wert.join('\n')
+      : '';
   }
 
   protected setzen(eintrag: EinstellungskatalogEintrag, wert: string | null): void {
@@ -187,14 +245,19 @@ export class EinstellungenSeite implements OnInit {
 
   protected versionVormerken(version: number): void {
     const nummer = ++this.aenderungsnummer;
-    this.http.get<unknown>(`/api/v1/konfiguration/versionen/${version}`)
-      .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+    this.http
+      .get<unknown>(`/api/v1/konfiguration/versionen/${version}`)
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe({
         next: (antwort) => {
           if (nummer !== this.aenderungsnummer) {
             return;
           }
           try {
-            const eingaben = eingabenAusVersion(antwort, this.gruppen()?.flatMap((gruppe) => gruppe.eintraege) ?? []);
+            const eingaben = eingabenAusVersion(
+              antwort,
+              this.gruppen()?.flatMap((gruppe) => gruppe.eintraege) ?? [],
+            );
             this.aenderungsnummer++;
             this.eingaben.set(eingaben);
             this.vorschau.set(null);
@@ -231,18 +294,30 @@ export class EinstellungenSeite implements OnInit {
       this.fehler.set(this.texte.ungueltig);
       return;
     }
-    if (this.versionVorgemerkt() || auswirkungen.length > 0 || Object.values(eingaben).some((wert) => wert === null)) {
+    if (
+      this.versionVorgemerkt() ||
+      auswirkungen.length > 0 ||
+      Object.values(eingaben).some((wert) => wert === null)
+    ) {
       this.bestaetigen(etag, eingaben, schluessel, auswirkungen, false);
     } else {
       this.schreiben(etag, eingaben, schluessel, false);
     }
   }
 
-  private bestaetigen(etag: string, eingaben: Record<string, string | null>, schluessel: string[],
-                      auswirkungen: readonly Auswirkung[], wiederholt: boolean): void {
+  private bestaetigen(
+    etag: string,
+    eingaben: Record<string, string | null>,
+    schluessel: string[],
+    auswirkungen: readonly Auswirkung[],
+    wiederholt: boolean,
+  ): void {
     this.speichert.set(true);
-    this.dialog.open(EinstellungenBestaetigung, { data: auswirkungen })
-      .afterClosed().pipe(takeUntilDestroyed(this.zerstoert)).subscribe((bestaetigt: boolean | undefined) => {
+    this.dialog
+      .open(EinstellungenBestaetigung, { data: auswirkungen })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe((bestaetigt: boolean | undefined) => {
         this.speichert.set(false);
         if (bestaetigt) {
           this.schreiben(etag, eingaben, schluessel, wiederholt);
@@ -250,8 +325,12 @@ export class EinstellungenSeite implements OnInit {
       });
   }
 
-  private schreiben(etag: string, eingaben: Record<string, string | null>, bestaetigt: string[],
-                    wiederholt: boolean): void {
+  private schreiben(
+    etag: string,
+    eingaben: Record<string, string | null>,
+    bestaetigt: string[],
+    wiederholt: boolean,
+  ): void {
     const gruppen = this.gruppen();
     if (!gruppen) {
       this.fehler.set(this.texte.ungueltig);
@@ -259,7 +338,10 @@ export class EinstellungenSeite implements OnInit {
     }
     let patch: ReturnType<typeof einstellungenPatch>;
     try {
-      patch = einstellungenPatch(gruppen.flatMap((gruppe) => gruppe.eintraege), eingaben);
+      patch = einstellungenPatch(
+        gruppen.flatMap((gruppe) => gruppe.eintraege),
+        eingaben,
+      );
     } catch (fehler: unknown) {
       if (!(fehler instanceof EinstellungenEingabeFehler)) {
         throw fehler;
@@ -268,58 +350,91 @@ export class EinstellungenSeite implements OnInit {
       return;
     }
     this.speichert.set(true);
-    const params = bestaetigt.length > 0 ? new HttpParams().set('bestaetigt', bestaetigt.join(',')) : new HttpParams();
-    this.http.patch<EinstellungenErgebnis>('/api/v1/mandant/einstellungen', patch, {
-      headers: new HttpHeaders({ 'If-Match': etag, 'Content-Type': 'application/merge-patch+json' }), params,
-    }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
-      next: (antwort) => {
-        this.speichert.set(false);
-        if (!Number.isInteger(antwort.version) || typeof antwort.geaendert !== 'boolean') {
-          this.fehler.set(this.texte.ungueltig);
-          return;
-        }
-        this.eingaben.set({});
-        this.feldfehler.set({});
-        this.versionVorgemerkt.set(false);
-        this.gespeichert.set(true);
-        this.laden();
-      },
-      error: (fehler: unknown) => {
-        this.speichert.set(false);
-        if (fehler instanceof HttpErrorResponse && fehler.status === 401
-            && fehler.error?.fehlercode === 'STEP_UP_NOETIG') {
-          if (wiederholt) {
-            this.fehler.set(this.texte.erneuteAnmeldungFehler);
-          } else {
-            this.erneutAnmelden(etag, eingaben, bestaetigt);
-          }
-        } else if (fehler instanceof HttpErrorResponse && fehler.status === 409
-            && fehler.error?.fehlercode === 'BESTAETIGUNG_NOETIG' && Array.isArray(fehler.error.auswirkung)) {
-          const auswirkungen: Auswirkung[] = fehler.error.auswirkung;
-          const schluessel = this.auswirkungsSchluessel(auswirkungen, eingaben);
-          if (schluessel === null) {
+    const params =
+      bestaetigt.length > 0
+        ? new HttpParams().set('bestaetigt', bestaetigt.join(','))
+        : new HttpParams();
+    this.http
+      .patch<EinstellungenErgebnis>('/api/v1/mandant/einstellungen', patch, {
+        headers: new HttpHeaders({
+          'If-Match': etag,
+          'Content-Type': 'application/merge-patch+json',
+        }),
+        params,
+      })
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe({
+        next: (antwort) => {
+          this.speichert.set(false);
+          if (!Number.isInteger(antwort.version) || typeof antwort.geaendert !== 'boolean') {
             this.fehler.set(this.texte.ungueltig);
-          } else {
-            this.bestaetigen(etag, eingaben, [...new Set([...bestaetigt, ...schluessel])], auswirkungen, wiederholt);
+            return;
           }
-        } else if (fehler instanceof HttpErrorResponse && fehler.status === 412) {
-          this.fehler.set(this.texte.versionGeaendert);
-        } else if (fehler instanceof HttpErrorResponse && fehler.status === 422
-            && this.befundeAnzeigen(fehler.error)) {
-          return;
-        } else {
-          this.fehler.set(httpFehlerMeldung(fehler));
-        }
-      },
-    });
+          this.eingaben.set({});
+          this.feldfehler.set({});
+          this.versionVorgemerkt.set(false);
+          this.gespeichert.set(true);
+          this.laden();
+        },
+        error: (fehler: unknown) => {
+          this.speichert.set(false);
+          if (
+            fehler instanceof HttpErrorResponse &&
+            fehler.status === 401 &&
+            fehler.error?.fehlercode === 'STEP_UP_NOETIG'
+          ) {
+            if (wiederholt) {
+              this.fehler.set(this.texte.erneuteAnmeldungFehler);
+            } else {
+              this.erneutAnmelden(etag, eingaben, bestaetigt);
+            }
+          } else if (
+            fehler instanceof HttpErrorResponse &&
+            fehler.status === 409 &&
+            fehler.error?.fehlercode === 'BESTAETIGUNG_NOETIG' &&
+            Array.isArray(fehler.error.auswirkung)
+          ) {
+            const auswirkungen: Auswirkung[] = fehler.error.auswirkung;
+            const schluessel = this.auswirkungsSchluessel(auswirkungen, eingaben);
+            if (schluessel === null) {
+              this.fehler.set(this.texte.ungueltig);
+            } else {
+              this.bestaetigen(
+                etag,
+                eingaben,
+                [...new Set([...bestaetigt, ...schluessel])],
+                auswirkungen,
+                wiederholt,
+              );
+            }
+          } else if (fehler instanceof HttpErrorResponse && fehler.status === 412) {
+            this.fehler.set(this.texte.versionGeaendert);
+          } else if (
+            fehler instanceof HttpErrorResponse &&
+            fehler.status === 422 &&
+            this.befundeAnzeigen(fehler.error)
+          ) {
+            return;
+          } else {
+            this.fehler.set(httpFehlerMeldung(fehler));
+          }
+        },
+      });
   }
 
-  private auswirkungsSchluessel(auswirkungen: readonly Auswirkung[],
-                               eingaben: Readonly<Record<string, string | null>>): string[] | null {
+  private auswirkungsSchluessel(
+    auswirkungen: readonly Auswirkung[],
+    eingaben: Readonly<Record<string, string | null>>,
+  ): string[] | null {
     const schluessel: string[] = [];
     for (const auswirkung of auswirkungen) {
-      if (!auswirkung || typeof auswirkung.schluessel !== 'string' || typeof auswirkung.text !== 'string'
-          || !auswirkung.text || !Object.hasOwn(eingaben, auswirkung.schluessel)) {
+      if (
+        !auswirkung ||
+        typeof auswirkung.schluessel !== 'string' ||
+        typeof auswirkung.text !== 'string' ||
+        !auswirkung.text ||
+        !Object.hasOwn(eingaben, auswirkung.schluessel)
+      ) {
         return null;
       }
       schluessel.push(auswirkung.schluessel);
@@ -327,7 +442,11 @@ export class EinstellungenSeite implements OnInit {
     return [...new Set(schluessel)];
   }
 
-  private erneutAnmelden(etag: string, eingaben: Record<string, string | null>, bestaetigt: string[]): void {
+  private erneutAnmelden(
+    etag: string,
+    eingaben: Record<string, string | null>,
+    bestaetigt: string[],
+  ): void {
     const benutzer = this.anmeldung.benutzer();
     if (!benutzer?.id || !benutzer.mandant) {
       this.fehler.set(this.texte.erneuteAnmeldungFehler);
@@ -335,8 +454,15 @@ export class EinstellungenSeite implements OnInit {
     }
     const id = zufall();
     try {
-      this.fortsetzung.merken({ id, benutzer: benutzer.id, mandant: benutzer.mandant, etag, eingaben,
-        bestaetigt, erstellt: Date.now() });
+      this.fortsetzung.merken({
+        id,
+        benutzer: benutzer.id,
+        mandant: benutzer.mandant,
+        etag,
+        eingaben,
+        bestaetigt,
+        erstellt: Date.now(),
+      });
     } catch (fehler: unknown) {
       if (!(fehler instanceof Error)) {
         throw fehler;
@@ -393,7 +519,10 @@ export class EinstellungenSeite implements OnInit {
     }
     let patch: ReturnType<typeof einstellungenPatch>;
     try {
-      patch = einstellungenPatch(gruppen.flatMap((gruppe) => gruppe.eintraege), this.eingaben());
+      patch = einstellungenPatch(
+        gruppen.flatMap((gruppe) => gruppe.eintraege),
+        this.eingaben(),
+      );
     } catch (fehler: unknown) {
       if (!(fehler instanceof EinstellungenEingabeFehler)) {
         throw fehler;
@@ -404,51 +533,72 @@ export class EinstellungenSeite implements OnInit {
     const nummer = this.aenderungsnummer;
     this.vorschauLaeuft.set(true);
     this.vorschau.set(null);
-    this.http.post<EinstellungenVorschau>('/api/v1/mandant/einstellungen/vorschau', patch, {
-      headers: new HttpHeaders({ 'If-Match': etag, 'Content-Type': 'application/merge-patch+json' }),
-    }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
-      next: (antwort) => {
-        this.vorschauLaeuft.set(false);
-        if (nummer !== this.aenderungsnummer) {
-          return;
-        }
-        if (!Array.isArray(antwort.auswirkungen)) {
-          this.fehler.set(this.texte.ungueltig);
-          return;
-        }
-        this.feldfehler.set({});
-        this.vorschau.set(antwort.auswirkungen);
-      },
-      error: (fehler: unknown) => {
-        this.vorschauLaeuft.set(false);
-        if (nummer !== this.aenderungsnummer) {
-          return;
-        }
-        if (fehler instanceof HttpErrorResponse && fehler.status === 412) {
-          this.fehler.set(this.texte.versionGeaendert);
-        } else if (fehler instanceof HttpErrorResponse && fehler.status === 422
-            && this.befundeAnzeigen(fehler.error)) {
-          return;
-        } else {
-          this.fehler.set(httpFehlerMeldung(fehler));
-        }
-      },
-    });
+    this.http
+      .post<EinstellungenVorschau>('/api/v1/mandant/einstellungen/vorschau', patch, {
+        headers: new HttpHeaders({
+          'If-Match': etag,
+          'Content-Type': 'application/merge-patch+json',
+        }),
+      })
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe({
+        next: (antwort) => {
+          this.vorschauLaeuft.set(false);
+          if (nummer !== this.aenderungsnummer) {
+            return;
+          }
+          if (!Array.isArray(antwort.auswirkungen)) {
+            this.fehler.set(this.texte.ungueltig);
+            return;
+          }
+          this.feldfehler.set({});
+          this.vorschau.set(antwort.auswirkungen);
+        },
+        error: (fehler: unknown) => {
+          this.vorschauLaeuft.set(false);
+          if (nummer !== this.aenderungsnummer) {
+            return;
+          }
+          if (fehler instanceof HttpErrorResponse && fehler.status === 412) {
+            this.fehler.set(this.texte.versionGeaendert);
+          } else if (
+            fehler instanceof HttpErrorResponse &&
+            fehler.status === 422 &&
+            this.befundeAnzeigen(fehler.error)
+          ) {
+            return;
+          } else {
+            this.fehler.set(httpFehlerMeldung(fehler));
+          }
+        },
+      });
   }
 
   private befundeAnzeigen(antwort: unknown): boolean {
-    if (antwort === null || typeof antwort !== 'object' || !('befunde' in antwort)
-        || !Array.isArray(antwort.befunde)) {
+    if (
+      antwort === null ||
+      typeof antwort !== 'object' ||
+      !('befunde' in antwort) ||
+      !Array.isArray(antwort.befunde)
+    ) {
       return false;
     }
-    const bekannteSchluessel = new Set(this.gruppen()?.flatMap((gruppe) =>
-      gruppe.eintraege.map((eintrag) => eintrag.schluessel)) ?? []);
+    const bekannteSchluessel = new Set(
+      this.gruppen()?.flatMap((gruppe) => gruppe.eintraege.map((eintrag) => eintrag.schluessel)) ??
+        [],
+    );
     const meldungen: Record<string, string> = {};
     const befunde: unknown[] = antwort.befunde;
     for (const befund of befunde) {
-      if (befund === null || typeof befund !== 'object' || !('pfad' in befund) || !('meldung' in befund)
-          || typeof befund.pfad !== 'string'
-          || typeof befund.meldung !== 'string' || !befund.pfad.startsWith('einstellungen.')) {
+      if (
+        befund === null ||
+        typeof befund !== 'object' ||
+        !('pfad' in befund) ||
+        !('meldung' in befund) ||
+        typeof befund.pfad !== 'string' ||
+        typeof befund.meldung !== 'string' ||
+        !befund.pfad.startsWith('einstellungen.')
+      ) {
         return false;
       }
       const schluessel: string = befund.pfad.slice('einstellungen.'.length);

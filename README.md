@@ -62,10 +62,10 @@ Golden-Lauf. Bei Draft-PRs überspringt die Workflow-Bedingung die Änderungsart
 «Betriebsverweise und Regressionstest-Zuordnung» hat keine Draft-Bedingung und kann trotzdem laufen. Reine
 Spec-Anpassungen überspringen die Build-, Backend-, Frontend-, Browser- und Docker-Jobs (siehe unten).
 Die Backend-Tests laufen in sechs parallelen Testjobs: zwei «Backend-Tests»-Shards (alles ohne Gruppe, ohne eigenen
-Quarkus-Start) und vier «Backend-Gruppe»-Jobs (`gruppe-1` bis `gruppe-4`). Klassen mit `@TestProfile`,
+Quarkus-Start) und fünf «Backend-Gruppe»-Jobs (`gruppe-1` bis `gruppe-5`). Klassen mit `@TestProfile`,
 `@QuarkusMainTest`, `@QuarkusIntegrationTest` oder `@QuarkusMainIntegrationTest` tragen je genau ein Tag
-`@Tag("start-1")` bis `@Tag("start-4")` (erzwungen durch `StartGruppenTest`); dazu teilen zwei Runner
-(`SzenarienTest` und `SzenarienRestTest`) die Cucumber-Szenarien über Tags (siehe `SzenarienShards`,
+`@Tag("start-1")` bis `@Tag("start-5")` (erzwungen durch `StartGruppenTest`); dazu teilen drei Runner
+(`SzenarienTest`, `SzenarienRestTest` und `SzenarienRest2Test`) die Cucumber-Szenarien über Tags (siehe `SzenarienShards`,
 bewiesen durch `SzenarienShardTest`; Zuordnung der Gruppen in der Matrix von `ci.yml`). Der separate Job
 «Backend-Tests vollständig» prüft aus den Surefire-Berichten, dass jede Testklasse in genau einem Job lief
 (`.github/scripts/pruefe-testaufteilung.py`). Das Artefakt für Browser-Szenarien und Docker-Image baut der Job «Build»

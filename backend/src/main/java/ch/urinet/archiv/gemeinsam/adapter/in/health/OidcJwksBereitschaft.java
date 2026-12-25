@@ -34,9 +34,10 @@ public class OidcJwksBereitschaft implements HealthCheck {
 
     public OidcJwksBereitschaft(
             @ConfigProperty(name = "archiv.oidc.jwks-bereitschaft.enabled", defaultValue = "false") boolean aktiv,
+            @ConfigProperty(name = "quarkus.oidc.tenant-enabled", defaultValue = "true") boolean tenantEnabled,
             @ConfigProperty(name = "quarkus.oidc.auth-server-url") Optional<String> authServerUrl,
             @ConfigProperty(name = "quarkus.oidc.jwks-path") Optional<String> jwksPath) {
-        this.aktiv = aktiv;
+        this.aktiv = aktiv && tenantEnabled;
         this.authServerUrl = authServerUrl.orElse("");
         this.jwksPath = jwksPath.orElse("");
     }
@@ -62,7 +63,10 @@ public class OidcJwksBereitschaft implements HealthCheck {
                 }
                 JsonArray keys = new JsonObject(new String(daten, StandardCharsets.UTF_8)).getValue("keys")
                         instanceof JsonArray array ? array : null;
-                return HealthCheckResponse.named(NAME).status(keys != null && !keys.isEmpty()).build();
+                if (keys == null || keys.isEmpty()) {
+                    return nichtBereit();
+                }
+                return HealthCheckResponse.named(NAME).up().build();
             }
         } catch (IOException | IllegalArgumentException | DecodeException e) {
             return nichtBereit();

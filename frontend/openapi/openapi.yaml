@@ -3387,6 +3387,7 @@ components:
       - wissenVerfuegbar
       - steuerVerfuegbar
       - steuerjahrExportVerfuegbar
+      - betreiberMandant
       properties:
         finanzVerfuegbar:
           type: boolean
@@ -3404,6 +3405,9 @@ components:
           type: boolean
           description: Der Treuhänder-Jahresexport im Privatmandanten verwendet das
             Kalenderjahr (OD-13)
+        betreiberMandant:
+          type: boolean
+          description: Der aktuelle Mandant ist der Betreiber-Mandant
     MehrfachDto:
       type: object
       properties:

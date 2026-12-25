@@ -483,12 +483,6 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Browser-Szenarien, gezielte Tests und Anleitung nachgeführt.
   - _Anforderungen: 8.13_
 
-- [x] 4.14 Generator-Partner ohne CRM-ID [Backend] [Frontend]
-  - Kontakt stufenweise über UID, IBAN und exakten Namen auflösen; mehrdeutige Treffer mit `PARTNER_MEHRDEUTIG` ablehnen
-  - unbekannte Partner ohne CRM-ID mit `quelle = GENERATOR` in derselben Transaktion wie das Dokument anlegen; unbekannte gesetzte `crmId` weiterhin ablehnen
-  - Protokoll, Kontaktliste/Detail-Kennzeichnung, Eingabevalidierung, OpenAPI und Client-Tests ergänzen
-  - _Anforderungen: 11.13_
-
 ## Welle 5 — GeBüV, Betrieb, Abnahme Phase 1 (Voraussetzung: Entscheide aus 4.9)
 
 - [x] 5.1 Zugriffsprotokoll vollständig [Backend] [Frontend]
@@ -870,3 +864,13 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Szenarien für alle Rollen, zwei Mandanten, Listen/Suche/Zähler/Quellen/Direktzugriff, Freigabe und Widerruf
   - _Anforderungen: 2.2, 2.3, 2.6, 2.30–2.32_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
+
+- [ ] 55.1 KI-Vorschlag: abgeschnittene Antwort erkennen, neu anfordern [Backend] [Frontend]
+  - Herkunft: Befund im Betrieb 25.12.2026 (Antwort zweimal an `archiv.ki.erfassung.max-tokens=1024` abgeschnitten, Dokument ohne Vorschlag und ohne Hinweis), Entscheid Fabian 25.12.2026
+  - Grenze 2048, Wiederholung mit doppelter Grenze, Hinweis «KI-Vorschlag unvollständig», Protokoll, Kennzahl; Aktion «KI-Vorschlag neu anfordern» im Eingangskorb (A10, If-Match, Drossel, KI-Freigabe); Prompt v8 unverändert
+  - _Anforderungen: 7.13, 8.15_
+
+- [x] 55.2 Generator: Partner ohne CRM-ID [Backend]
+  - Herkunft: Befund 25.12.2026 (Generator-Upload braucht `crmId`, ausserhalb des Archivs oft nicht vorhanden), Entscheid Fabian 25.12.2026
+  - Suchkette uid → iban → Name, `PARTNER_MEHRDEUTIG`, Kontakt mit `quelle = GENERATOR` anlegen; `tools/archiv_client.py` und `tools/README.md` nachführen
+  - _Anforderungen: 11.13, 11.14_
