@@ -633,6 +633,10 @@ jobs:
           # prod startet ohne Zeitstempeldienst nicht (Req 15.3, Aufgabe 5.2); dieselben Dienste wie in compose.yml.
           # Ohne Datenbank plant der Worker keine Manifeste, es geht also keine Anfrage an die Dienste
           ARCHIV_TSA_DIENSTE: sgpki,freetsa
+          # Spec 16 (54.1): prod verlangt die vertrauenswürdigen Proxy-Netze (Entscheid Fabian 25.12.2026, fail-closed
+          # ohne Wert). Hier liefert das Archiv nur die PWA an den lokalen Browser aus; ein nie benutztes Netz aus dem
+          # Dokumentationsbereich (RFC 5737) lässt 127.0.0.1 als interne Gegenstelle gelten, so greift der Filter nicht
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 192.0.2.1/32
         # Secret-Dateien wie in prod, nur mit Platzhaltern, keine echten Zugangsdaten: ohne eine der Dateien
         # bricht der Start ab (design.md, Abschnitt zu Konfiguration und Geheimnissen). Dieses Archiv liefert nur die
         # PWA aus; Anfragen an /api/v1 leiten die Szenarien an das echte Archiv im Testmodus weiter (frontend/e2e/hilfen/echtes-backend.mjs)

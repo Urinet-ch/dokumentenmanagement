@@ -57,8 +57,7 @@ public class ZugangZustandCache {
         try {
             stand = einstellungen.lesen();
         } catch (ZugangSpeicherfehler e) {
-            stand = null;
-            LOG.error("Zugangseinstellung ist nicht verfügbar; die Filterprüfung bleibt geschlossen.");
+            LOG.warn("Zugangseinstellung ist vorübergehend nicht verfügbar; der letzte gültige Zustand bleibt aktiv.");
         }
     }
 
