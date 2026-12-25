@@ -102,21 +102,32 @@ entfernt; der aktuelle Patchbestand steht im [Workflow-Patchinventar](betrieb/wo
     `SzenarienShards.SHARD_4`) läuft `@spec-03`, `@spec-09` und `@spec-14`, `SzenarienRestTest` den Rest, auch neue
     Spec-Tags und Szenarien ohne Spec-Tag. Gemessen je rund 282 s Szenariozeit plus rund 41 s Quarkus-Start.
   - Neue fünfte Gruppe `gruppe-5` mit `start-5,szenarien-3`.
-  - Vier Startklassen fest neu zugeordnet (Weg a, nachvollziehbar statt automatisch):
+  - Startklassen fest neu zugeordnet (Weg a, nachvollziehbar statt automatisch), erste Runde nach Lauf 51818013014:
     `RealmExportKeycloakTest` (166 s) `start-1` → `start-5`, `IntegrationKommandoStartTest` (116 s) und
     `SicherheitsHeaderTest` (39 s) `start-4` → `start-5`, `UeberwachungGrenzeStartTest` (38 s) `start-4` → `start-3`.
+    Zweite Runde nach dem Mittel aus diesem und dem PR-Lauf 51829948294, weil `gruppe-3` mit 27 Klassen dort am
+    stärksten unter langsameren Quarkus-Starts litt: `TokenKommandoStartTest` (47 s) `start-3` → `start-5`,
+    `GoogleAnmeldungSzenarienTest` (41 s) `start-3` → `start-1`, `AblageStufeWorkerStartTest` (11 s)
+    `start-4` → `start-5`.
 - **Messmethode:** Summe der `time`-Attribute der `TEST-*.xml` aus den Artefakten `surefire-gruppe-N-1`
   (Klassenzeiten inklusive Quarkus-Start). Die Szenariozeit je Spec-Tag stammt aus den Testfällen von
   `SzenarienRestTest`, je Feature-Datei zusammengezählt. Jobzeiten messen `startedAt` bis `completedAt`; sie
   enthalten zusätzlich rund 2,3 bis 3,2 min für Einrichtung, Werkzeug-Image und Kompilieren.
 
-| Gruppe | Testzeit vorher | Job vorher | Testzeit nachher (berechnet) | Job nachher |
-| --- | ---: | ---: | ---: | ---: |
-| gruppe-1 | 814 s | 16 min 27 s | 648 s | offen |
-| gruppe-2 | 915 s | 18 min 12 s | 633 s | offen |
-| gruppe-3 | 606 s | 12 min 24 s | 644 s | offen |
-| gruppe-4 | 837 s | 17 min 15 s | 643 s | offen |
-| gruppe-5 | – | – | 645 s | offen |
+Testzeit = Summe der Klassenzeiten; «Mittel» = Mittel beider Läufe je Klasse, auf die endgültige Zuordnung gerechnet.
+
+| Gruppe | Testzeit vorher | Job vorher | Testzeit PR-Lauf 1 | Job PR-Lauf 1 | Testzeit Mittel, endgültig |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| gruppe-1 | 814 s | 16 min 27 s | 570 s | 12 min 01 s | 650 s |
+| gruppe-2 | 915 s | 18 min 12 s | 694 s | 14 min 51 s | 664 s |
+| gruppe-3 | 606 s | 12 min 24 s | 800 s | 15 min 57 s | 649 s |
+| gruppe-4 | 837 s | 17 min 15 s | 697 s | 15 min 13 s | 659 s |
+| gruppe-5 | – | – | 552 s | 11 min 02 s | 656 s |
+
+PR-Lauf 1 ist [51829948294](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51829948294) (erste
+Runde der Zuordnung, alle Jobs grün). Die Klassen liefen dort im Mittel langsamer als im Lauf vorher (auch
+«Backend-Tests», Shard 2: 15 min 27 s statt 11 min 46 s), und einige Jobs warteten bis 15 min auf einen freien Runner;
+der Gesamtlauf von 33 min 50 s misst darum vor allem Wartezeit. Längster Gruppen-Job: 15 min 57 s statt 18 min 12 s.
 
 Erwartet: jeder Gruppen-Job rund 13 bis 14 min statt bis 18 min; die Backend-Shards (10 bis 12 min) und die
 Browser-Szenarien (rund 11 min) liegen darunter. Mit fünf Gruppen ist das die Grenze: Die Testzeit aller Gruppen
