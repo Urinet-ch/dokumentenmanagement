@@ -2,7 +2,6 @@ package ch.urinet.archiv.stapel.application;
 
 import ch.urinet.archiv.verarbeitung.application.SpeicherAlarm;
 import ch.urinet.archiv.verarbeitung.application.SpeicherUeberwachung.Stufe;
-import io.quarkus.runtime.configuration.MemorySize;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -33,10 +32,10 @@ public class ScanPlatzWaechter {
 
     @Inject
     public ScanPlatzWaechter(
-            @ConfigProperty(name = "archiv.scan.platz.warnschwelle") MemorySize warnschwelle,
-            @ConfigProperty(name = "archiv.scan.platz.hartschwelle") MemorySize hartschwelle,
+            @ConfigProperty(name = "archiv.scan.platz.warnschwelle") long warnschwelle,
+            @ConfigProperty(name = "archiv.scan.platz.hartschwelle") long hartschwelle,
             SpeicherAlarm alarm) {
-        this(warnschwelle.asLongValue(), hartschwelle.asLongValue(), alarm, verzeichnis -> {
+        this(warnschwelle, hartschwelle, alarm, verzeichnis -> {
             if (!Files.exists(verzeichnis, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(verzeichnis)) {
                 throw new IOException("Scan-Eingang ist nicht verfügbar");
             }
