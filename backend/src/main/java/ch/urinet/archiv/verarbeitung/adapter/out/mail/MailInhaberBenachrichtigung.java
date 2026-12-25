@@ -367,7 +367,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case ZUGANG -> "Aktion: " + befund.status() + "\nZeitpunkt: "
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Zugangalarms fehlt")
                     + "\n\n" + (Befund.ZUGANG_NOTFALL.equals(befund.status())
-                    ? "Der Notfallschalter ist beim Start aktiv; der Zugangsschalter ist übersteuert. "
+                    ? ("landsperre".equals(befund.gegenstand())
+                        ? "Die Länder-Sperre ist beim Start ausgeschaltet. "
+                        : "Der Notfallschalter ist beim Start aktiv; der Zugangsschalter ist übersteuert. ")
                         + "Falls dies nicht erwartet war, die Deploy-Konfiguration prüfen."
                     : "Die Zugangseinstellung wurde geändert. Falls dies nicht erwartet war, "
                         + "Zugangseinstellung und Zugriffsprotokoll prüfen.");

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.start;
 
+import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.Benutzerangaben;
@@ -7,15 +8,20 @@ import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
+import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.quarkus.runtime.StartupEvent;
+import io.smallrye.config.ConfigValue;
+import io.smallrye.config.SmallRyeConfig;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.transaction.Transactional;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -24,28 +30,69 @@ public class ZugangZustandStart {
     private final ZugangZustandCache zustand;
     private final ZugriffProtokoll protokoll;
     private final InhaberBenachrichtigung benachrichtigung;
+    private final AlarmSpeicher alarme;
+    private final MandantRegister register;
     private final MandantCode betreiberMandant;
+    private final boolean landsperreAus;
 
     public ZugangZustandStart(ZugangZustandCache zustand, ZugriffProtokoll protokoll,
-                              InhaberBenachrichtigung benachrichtigung,
+                              InhaberBenachrichtigung benachrichtigung, AlarmSpeicher alarme,
+                              MandantRegister register,
                               @ConfigProperty(name = "archiv.zugang.betreiber-mandant", defaultValue = "urinet")
-                              String betreiberMandant) {
+                              String betreiberMandant,
+                              @ConfigProperty(name = "archiv.zugang.landsperre", defaultValue = "ein")
+                              String landsperre) {
         this.zustand = zustand;
         this.protokoll = protokoll;
         this.benachrichtigung = benachrichtigung;
+        this.alarme = alarme;
+        this.register = register;
         this.betreiberMandant = new MandantCode(betreiberMandant);
+        var roh = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class).getConfigValue("ARCHIV_LANDSPERRE");
+        this.landsperreAus = landsperreAus(landsperre, roh);
+    }
+
+    static boolean landsperreAus(String landsperre, ConfigValue roh) {
+        if (roh != null && roh.getSourceName() != null
+                && (roh.getRawValue() == null || roh.getRawValue().isBlank())) {
+            throw new IllegalStateException("ARCHIV_LANDSPERRE muss «ein» oder «aus» sein");
+        }
+        return switch (landsperre) {
+            case "ein" -> false;
+            case "aus" -> true;
+            default -> throw new IllegalStateException("ARCHIV_LANDSPERRE muss «ein» oder «aus» sein");
+        };
     }
 
     @Transactional
     void beimStart(@Observes StartupEvent ignoriert) {
         zustand.abgleichen();
+        var befunde = new ArrayList<Befund>();
         if (zustand.notausAktiv()) {
-            Instant zeitpunkt = Instant.now();
-            protokoll.schreiben(betreiberMandant, new ZugriffEintrag(
-                    Optional.of(Benutzerangaben.SYSTEM_KOMMANDO), Optional.empty(), ProtokollAktion.ZUGANG_NOTFALL,
-                    Optional.empty(), Optional.empty(), ProtokollDetails.zugangNotfall()));
-            benachrichtigung.alarm(betreiberMandant, new Befund(Befund.Quelle.ZUGANG, "global",
-                    Befund.ZUGANG_NOTFALL, zeitpunkt));
+            befunde.add(notfall(ProtokollDetails.zugangNotfall(), "tailnet"));
         }
+        if (landsperreAus) {
+            befunde.add(notfall(ProtokollDetails.landsperreNotfall(), "landsperre"));
+        }
+        if (!befunde.isEmpty() || zustand.stand().isPresent()
+                && register.aktive().stream().anyMatch(m -> m.code().equals(betreiberMandant))) {
+            alarme.abgleichen(betreiberMandant, Befund.Quelle.ZUGANG, befunde);
+            for (Befund befund : befunde) {
+                alarme.beanspruchen(betreiberMandant, befund).ifPresent(anspruch -> {
+                    if (benachrichtigung.alarm(betreiberMandant, befund)) {
+                        alarme.bestaetigen(betreiberMandant, befund, anspruch);
+                    } else {
+                        alarme.freigeben(betreiberMandant, befund, anspruch);
+                    }
+                });
+            }
+        }
+    }
+
+    private Befund notfall(ProtokollDetails details, String gegenstand) {
+        protokoll.schreiben(betreiberMandant, new ZugriffEintrag(
+                Optional.of(Benutzerangaben.SYSTEM_KOMMANDO), Optional.empty(), ProtokollAktion.ZUGANG_NOTFALL,
+                Optional.empty(), Optional.empty(), details));
+        return new Befund(Befund.Quelle.ZUGANG, gegenstand, Befund.ZUGANG_NOTFALL, Instant.now());
     }
 }

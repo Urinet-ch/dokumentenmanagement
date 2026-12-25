@@ -56,9 +56,12 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
 
     @Override
     public Optional<Instant> beanspruchen(MandantCode mandant, Befund befund) {
+        // Ein rückgestellter Zugangsnotfall bleibt bis zur erfolgreichen Zustellung meldbar.
         String sql = verwaltungsalarm(befund)
                 ? "update " + mandant.schema() + ".alarm set anspruch_bis = clock_timestamp() + interval '10 minutes' "
-                    + "where schluessel = ? and gemeldet is null and erledigt is null "
+                    + "where schluessel = ? and gemeldet is null and (erledigt is null"
+                    + (befund.quelle() == Befund.Quelle.ZUGANG ? " or starts_with(schluessel, 'zugang:')" : "")
+                    + ") "
                     + "and (anspruch_bis is null or anspruch_bis < clock_timestamp()) returning anspruch_bis"
                 : "update " + mandant.schema() + ".alarm set gemeldet = clock_timestamp() "
                     + "where schluessel = ? and gemeldet is null and erledigt is null returning gemeldet";
@@ -115,6 +118,7 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
 
     private static boolean verwaltungsalarm(Befund befund) {
         return befund.quelle() == Befund.Quelle.ABGLEICH || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
-                || befund.quelle() == Befund.Quelle.SCAN || befund.quelle() == Befund.Quelle.APITOKEN;
+                || befund.quelle() == Befund.Quelle.SCAN || befund.quelle() == Befund.Quelle.APITOKEN
+                || befund.quelle() == Befund.Quelle.ZUGANG;
     }
 }

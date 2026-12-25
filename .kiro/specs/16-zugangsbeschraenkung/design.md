@@ -1,7 +1,7 @@
 # Design Document — 16 Zugangsbeschränkung: nur Schweiz, optional nur Tailnet
 ## Status und Umfang
-Entwurf vom 24.12.2026 auf Auftrag von Fabian. Dieser PR setzt Aufgabe 54.1 um: Datenmodell,
-Verwaltungs-API und Filter. Oberfläche (54.3), Protokoll und Alarm (54.2) sowie Infrastruktur bleiben
+Entwurf vom 24.12.2026 auf Auftrag von Fabian. Aufgaben 54.1 und 54.2 umfassen Datenmodell,
+Verwaltungs-API, Filter, Protokoll und Alarm. Oberfläche (54.3) und Infrastruktur bleiben
 ausserhalb. E1 bis E3 sind entschieden; OD-1 bis OD-10 hat Fabian am 24.12.2026 wie empfohlen
 entschieden (Aufgabe 52.1). Keine offenen Punkte.
 
@@ -258,7 +258,10 @@ ab und nimmt keine HTTP-Anfragen von aussen an.
 - Tailnet fällt aus, Fabian im Ausland: Deploy-Variable `ARCHIV_LANDSPERRE=aus` (GitHub Environment)
   und Deploy per `workflow_dispatch` vom Telefon; die Router des Archivs laufen dann ohne
   `geo-ch@file`. Die Policy lässt das nur mit dieser Variable zu; Deploy-Warnung und Alarm-Mail
-  `ZUGANG_NOTFALL`. Rückstellen mit dem nächsten Deploy ohne Variable.
+  `ZUGANG_NOTFALL`. Entscheid Fabian 25.12.2026: Die API erhält den Wert über Compose und löst den
+  Alarm beim Start aus; ungültige Werte verhindern den Start. Jeder Start wird protokolliert.
+  Der bestehende Alarmspeicher drosselt Wiederholungen und die Überwachung wiederholt fehlgeschlagene
+  Zustellungen. Rückstellen mit dem nächsten Deploy ohne Variable.
 - Modus «nur Tailnet» ohne Tailnet: `ARCHIV_NUR_TAILNET_NOTAUS=ein` übersteuert den Schalter beim
   Start; Protokolleintrag und Alarm bei jedem Start, solange gesetzt.
 - Beide in `docs/notfall/notfallunterlagen.md` und `docs/betrieb/deploy-environment.md`.

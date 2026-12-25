@@ -293,6 +293,10 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         return new ProtokollDetails("ARCHIV_NUR_TAILNET_NOTAUS", null, null);
     }
 
+    public static ProtokollDetails landsperreNotfall() {
+        return new ProtokollDetails("ARCHIV_LANDSPERRE", null, null);
+    }
+
     public record PruefsummenAbfrage(int angefragt, int treffer) {
         public PruefsummenAbfrage {
             if (angefragt < 0 || treffer < 0 || treffer > angefragt) {

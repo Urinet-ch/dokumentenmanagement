@@ -19,3 +19,8 @@ Funktionalität: Zugang protokollieren und Verweigerungen zählen
   Szenario: Der Notaus öffnet den Zugang und protokolliert jeden Start
     Wenn der Deploy-Notaus beim Start eingeschaltet ist
     Dann ist der Zugang geöffnet, jeder Start protokolliert und alarmiert
+
+  @req-10.1
+  Szenario: Ausgeschaltete Länder-Sperre wird beim Start gemeldet
+    Wenn die Länder-Sperre beim Start ausgeschaltet ist
+    Dann ist jeder Start zur Länder-Sperre protokolliert und der Alarm gedrosselt

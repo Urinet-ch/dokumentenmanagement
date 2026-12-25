@@ -34,8 +34,9 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
                 + "from " + mandant.schema() + ".alarm a left join " + mandant.schema()
                 + ".api_token_alarm t on t.schluessel = a.schluessel "
                 + "where (starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?) "
-                + "or starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?)) "
-                + "and a.erledigt is null and a.gemeldet is null "
+                + "or starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?) "
+                + "or starts_with(a.schluessel, ?)) "
+                + "and (a.erledigt is null or starts_with(a.schluessel, 'zugang:')) and a.gemeldet is null "
                 + "order by (starts_with(a.schluessel, 'apitoken:') and t.schluessel is null), "
                 + "a.erstmals, a.schluessel limit 200";
         String erledigenSql = "update " + mandant.schema() + ".alarm a set erledigt = clock_timestamp() "
@@ -49,6 +50,7 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
             abfrage.setString(2, Befund.Quelle.VERWALTUNGSALARM.praefix());
             abfrage.setString(3, Befund.Quelle.SCAN.praefix());
             abfrage.setString(4, Befund.Quelle.APITOKEN.praefix());
+            abfrage.setString(5, Befund.Quelle.ZUGANG.praefix());
             try (ResultSet zeilen = abfrage.executeQuery()) {
                 List<Befund> befunde = new ArrayList<>();
                 while (zeilen.next()) {
@@ -57,6 +59,7 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
                         case "verwaltungsalarm" -> Befund.Quelle.VERWALTUNGSALARM;
                         case "scan" -> Befund.Quelle.SCAN;
                         case "apitoken" -> Befund.Quelle.APITOKEN;
+                        case "zugang" -> Befund.Quelle.ZUGANG;
                         default -> throw new IllegalStateException("Unbekannte Quelle des Verwaltungsalarms");
                     };
                     if (quelle == Befund.Quelle.APITOKEN && zeilen.getString(5) == null) {

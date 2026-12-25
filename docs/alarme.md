@@ -76,8 +76,9 @@ lesende Vorprüfungen; auch sie ist kein Betriebsnachweis.
 
 ## Zugangsalarm-Auslöser (Spec 16)
 
-`ZUGANG_GEAENDERT` wird bei jeder wirksamen Änderung der Zugangseinstellung und `ZUGANG_NOTFALL` bei jedem
-Start mit aktivem Notaus versandt (Spec 06, Requirement 6.7; Spec 16, Aufgabe 54.2).
+`ZUGANG_GEAENDERT` wird bei jeder wirksamen Änderung der Zugangseinstellung ausgelöst.
+`ZUGANG_NOTFALL` wird bei jedem Start mit aktivem Notaus oder ausgeschalteter Länder-Sperre protokolliert.
+Je gesetztem Notfallschalter wird eine Mail versandt; fehlgeschlagene Zustellungen wiederholt die Überwachung.
 
 ## Alarm-Mails
 
@@ -93,7 +94,7 @@ Start mit aktivem Notaus versandt (Spec 06, Requirement 6.7; Spec 16, Aufgabe 54
 | `Lesezugriff prüfen` | Die Zahl verschiedener Dokumente mit protokolliertem `HERUNTERLADEN` für ein Lese-Token erreicht am UTC-Kalendertag die Schwelle | `archiv.api-token.lesen.abrufe-warnung-schwelle` (Standard `100`, mindestens `1`); je Token und UTC-Tag höchstens ein Alarm | Token-Kennung und Zeitpunkt; keine Benutzerkennung oder IP | Zugriffsprotokoll des Tokens prüfen; bei unerwarteten Abrufen das Token widerrufen |
 | `Abweichung in der Benutzerverwaltung` | Der Abgleich findet einen offenen Vorgang oder eine Abweichung zwischen Keycloak und Verwaltungsstand | Beim Worker-Start und täglich um 01:20 Uhr Europe/Zurich; Meldung im nächsten Überwachungstakt | `BENUTZER_ABWEICHUNG`, Anzahl, Zeit, Kennung und Abweichungscode | Verwaltungsprotokoll und Keycloak prüfen; für `VORGANG_OFFEN` `archiv verwaltung vorgang pruefen --mandant <code>` und danach bei Bedarf `archiv verwaltung vorgang klaeren --mandant <code> --vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie>` verwenden. Der Abgleich selbst ändert nichts ([Anleitung](anleitung-verwaltung.md#unklaren-verwaltungsvorgang-prüfen-und-klären)); andere Abweichungen mit `archiv benutzer abgleichen <code> --pruefen` untersuchen ([Anleitung](anleitung-verwaltung.md#normaler-weg-admin-kommando)) |
 | `Zugangseinstellung geändert` | Jede wirksame Änderung des Zugangsschalters | Bei jeder Änderung | `ZUGANG_GEAENDERT` und Zeitpunkt; keine Adresse | Zugangseinstellung und Zugriffsprotokoll prüfen |
-| `Notfallzugang gesetzt` | Jeder Start mit aktiviertem Deploy-Notaus | Bei jedem Start | `ZUGANG_NOTFALL` und Zeitpunkt; keine Adresse | Zugangszustand und Deploy-Konfiguration prüfen |
+| `Notfallzugang gesetzt` | Start mit aktiviertem Deploy-Notaus oder ausgeschalteter Länder-Sperre | Eine Mail je gesetztem Notfallschalter bis zur Rückstellung; jeder Start wird protokolliert | `ZUGANG_NOTFALL` und Zeitpunkt; keine Adresse | Zugangszustand und Deploy-Konfiguration prüfen |
 | Jahresexport mit Status `FEHLER` | Der Auftrag `EXPORT_JAHR` ist nach dem letzten Fehlversuch gescheitert | Zeitgrenze `archiv.auftrag.zeitgrenze.EXPORT_JAHR` | Auftragsalarm mit Mandant, Gesamtzahl offener Ereignisse, Auftrags-ID, Typ, Zeitpunkt und Fehler-ID (Entscheid Fabian, 16.12.2026); der Export zeigt Status `FEHLER`, die Fehlerart und die Fehler-ID | Fehlerart lesen: `VERWAIST` (Worker hat sich nicht mehr gemeldet, z. B. JVM beendet), `ZEITGRENZE` (Lauf zu lang), `FEHLGESCHLAGEN` (anderer Fehler, im Log nach der Fehler-ID suchen); danach den Export neu anfordern |
 
 Zur Stufe des Speicher-Alarms: Pro Bereich geht je eine Mail für `warn` und für `kritisch`. Erneut meldet das Archiv
