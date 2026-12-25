@@ -10,6 +10,16 @@ Funktionalität: Zugangseinstellung «nur Tailnet»
     Wenn «inhaber-urinet» die Zugangseinstellung abfragt
     Dann ist der Zugangszustand «nurTailnet» «false» und «ausnahmeWebseiten» «true»
 
+  @req-6.1
+  Szenario: Ein Inhaber eines anderen Mandanten ändert die Einstellung nicht
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und der Stand des Zugriffsprotokolls von «vhf-gsk» ist gemerkt
+    Wenn «inhaber-vhf-gsk» die Zugangseinstellung ändert
+    Dann ist die Zugangsantwort HTTP 403 mit Fehlercode «NICHT_ERLAUBT»
+    Und das Zugriffsprotokoll von «vhf-gsk» hat genau einen neuen Eintrag:
+      | benutzer        | rolle   | aktion     | dokument | ip        | grund | fehlercode   |
+      | inhaber-vhf-gsk | INHABER | VERWEIGERT |          | 127.0.0.1 | A14   | NICHT_ERLAUBT |
+
   @req-6.2
   Szenario: Eine Änderung ohne frische Passkey-Anmeldung bleibt aus
     Wenn «inhaber-urinet» den Zugang ohne Passkey einschaltet
@@ -46,7 +56,9 @@ Funktionalität: Zugangseinstellung «nur Tailnet»
     Dann ist die Liveness-Antwort HTTP 200
 
   @req-7.1
-  Szenario: Eine erfolgreiche Anmeldung ausserhalb des Tailnets gewährt keinen API-Zugang
+  Szenario: Eine erfolgreiche Anmeldung ausserhalb des Tailnets gewährt keinen App- oder API-Zugang
     Wenn «inhaber-urinet» den Zugang mit Passkey über Tailnet einschaltet
+    Wenn «inhaber-urinet» die Web-App-Hülle ohne Tailnet-Merkmal aufruft
+    Dann ist die neutrale Sperrantwort HTTP 403
     Wenn «inhaber-urinet» die API ohne Tailnet-Merkmal und mit Quelladressenkopf aufruft
     Dann ist die neutrale Sperrantwort HTTP 403

@@ -70,6 +70,8 @@ class ZugangRouteFilterTest {
 
         int ohneAusnahme = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
         assertThat(abrufen(ohneAusnahme, "/public/v1/chat", List.of(), null).statusCode()).isEqualTo(403);
+        assertThat(abrufen(ohneAusnahme, "/", List.of(), null).statusCode()).isEqualTo(403);
+        assertThat(abrufen(ohneAusnahme, "/index.html", List.of(), null).statusCode()).isEqualTo(403);
     }
 
     @Test
