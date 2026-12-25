@@ -23,6 +23,7 @@ services:
       QUARKUS_DATASOURCE_JDBC_URL: &datenbank_url jdbc:postgresql://db:5432/archiv
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "8"
       QUARKUS_OIDC_AUTH_SERVER_URL: http://last-kc:8080/realms/urinet-archiv
+      ARCHIV_OIDC_PUBLIC_ISSUER: http://last-kc:8080/realms/urinet-archiv
       ARCHIV_KEYCLOAK_ADMIN_URL: http://last-kc:8080
       ARCHIV_ROLLE: api,worker
       ARCHIV_DB_MIGRATION_SEPARAT: "true"

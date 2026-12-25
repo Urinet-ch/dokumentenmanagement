@@ -39,6 +39,7 @@ services:
       ARCHIV_MANIFEST_ZEITPLAN: "off"
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
       QUARKUS_OIDC_AUTH_SERVER_URL: http://kc:8080/realms/urinet-archiv
+      ARCHIV_OIDC_PUBLIC_ISSUER: http://kc:8080/realms/urinet-archiv
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "4"
       MALLOC_ARENA_MAX: "2"
       JAVA_OPTS_APPEND: >-

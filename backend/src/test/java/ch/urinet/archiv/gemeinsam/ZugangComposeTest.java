@@ -121,6 +121,54 @@ class ZugangComposeTest {
     }
 
     @Test
+    void composeOverridesLegenAuchDenIssuerFest() throws IOException {
+        Path deploy = GemeinsamSchritte.REPO.resolve("deploy");
+        List<Path> dateien;
+        try (var pfade = Files.walk(deploy)) {
+            dateien = new java.util.ArrayList<>(pfade.filter(Files::isRegularFile)
+                    .filter(pfad -> pfad.getFileName().toString().matches(".*compose.*\\.ya?ml"))
+                    .toList());
+        }
+        dateien.add(GemeinsamSchritte.REPO.resolve("backend/compose-devservices.yml"));
+        int overrides = 0;
+        for (Path datei : dateien) {
+            Map<?, ?> services = map(map(new Yaml(new SafeConstructor(new LoaderOptions()))
+                    .load(Files.readString(datei, StandardCharsets.UTF_8))).get("services"));
+            for (var dienst : services.entrySet()) {
+                Object umgebung = map(dienst.getValue()).get("environment");
+                if (umgebung == null) {
+                    continue;
+                }
+                Map<String, String> variablen = umgebungsvariablen(umgebung);
+                if (variablen.containsKey("QUARKUS_OIDC_AUTH_SERVER_URL")) {
+                    overrides++;
+                    assertThat(variablen.get("ARCHIV_OIDC_PUBLIC_ISSUER"))
+                            .as("%s: %s", datei, dienst.getKey()).isNotBlank();
+                }
+            }
+        }
+        assertThat(overrides).isGreaterThanOrEqualTo(4);
+    }
+
+    @Test
+    void nebenstacksVerwendenDenIssuerIhresKeycloak() throws IOException {
+        Map<String, List<String>> stacks = Map.of(
+                "deploy/backup/test/restore-compose.yml", List.of("api", "api_restore"),
+                "deploy/last/compose.yml", List.of("api"),
+                "deploy/probe/compose.yml", List.of("api"));
+        for (var stack : stacks.entrySet()) {
+            Path datei = GemeinsamSchritte.REPO.resolve(stack.getKey());
+            Map<?, ?> services = map(map(new Yaml(new SafeConstructor(new LoaderOptions()))
+                    .load(Files.readString(datei, StandardCharsets.UTF_8))).get("services"));
+            for (String dienst : stack.getValue()) {
+                Map<String, String> variablen = umgebungsvariablen(map(services.get(dienst)).get("environment"));
+                assertThat(variablen.get("ARCHIV_OIDC_PUBLIC_ISSUER")).as("%s: %s", datei, dienst)
+                        .isEqualTo(variablen.get("QUARKUS_OIDC_AUTH_SERVER_URL")).isNotBlank();
+            }
+        }
+    }
+
+    @Test
     @Tag("req-1.6")
     void livenessRouterBeantwortetNurDenLivePfadOhneGeoCh() throws IOException {
         Map<String, String> health = routerLabels("compose.yml").get("archiv-health");
@@ -175,5 +223,19 @@ class ZugangComposeTest {
     private static Map<?, ?> map(Object value) {
         assertThat(value).isInstanceOf(Map.class);
         return (Map<?, ?>) value;
+    }
+
+    private static Map<String, String> umgebungsvariablen(Object value) {
+        Map<String, String> variablen = new TreeMap<>();
+        if (value instanceof List<?> liste) {
+            for (Object eintrag : liste) {
+                String[] teile = String.valueOf(eintrag).split("=", 2);
+                variablen.put(teile[0], teile.length == 2 ? teile[1] : "");
+            }
+        } else {
+            map(value).forEach((key, eintrag) -> variablen.put(String.valueOf(key),
+                    eintrag == null ? "" : String.valueOf(eintrag)));
+        }
+        return variablen;
     }
 }
