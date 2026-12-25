@@ -822,6 +822,30 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertNotIn("archiv_db_owner", api_secrets)
         self.assertTrue({"archiv_db_app", "archiv_db_owner", "namenssperre_salz"} <= migration_secrets)
 
+    def test_jeder_archiv_prozess_hat_proxy_netze_konfiguriert(self):
+        erwartete_dienste = {
+            "deploy/infomaniak/compose.yml": ("migration", "api"),
+            "deploy/last/compose.yml": ("migration", "api"),
+            "deploy/probe/compose.yml": ("api", "restore", "restore-vorbereitung", "restore-auth"),
+            "deploy/backup/test/restore-compose.yml": (
+                "api", "api_restore", "restore_auth", "restore_vorbereitung", "restore",
+            ),
+        }
+        for datei, namen in erwartete_dienste.items():
+            with self.subTest(datei=datei):
+                antwort = subprocess.run(
+                    ["docker", "compose", "-f", str(pruefung.REPO / datei), "config",
+                     "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
+                    check=True, capture_output=True, text=True,
+                )
+                dienste = json.loads(antwort.stdout)["services"]
+                for name in namen:
+                    with self.subTest(dienst=name):
+                        netze = dienste[name].get("environment", {}).get(
+                            "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"
+                        )
+                        self.assertTrue(netze, name)
+
     def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
         antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))
         with patch.object(pruefung.subprocess, "run", return_value=antwort) as aufruf, \

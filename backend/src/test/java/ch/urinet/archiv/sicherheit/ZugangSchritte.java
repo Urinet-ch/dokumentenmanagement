@@ -96,6 +96,11 @@ public class ZugangSchritte {
         antwort = anfrage(benutzer, false).header("X-Real-Ip", "test-address").get("/api/v1/dokumentarten");
     }
 
+    @Wenn("«{word}» die Web-App-Hülle ohne Tailnet-Merkmal aufruft")
+    public void webAppOhneTailnet(String benutzer) {
+        antwort = anfrage(benutzer, false).get("/");
+    }
+
     @Wenn("«{word}» die API über das Tailnet-Merkmal aufruft")
     public void apiMitTailnet(String benutzer) {
         antwort = anfrage(benutzer, true).get("/api/v1/dokumentarten");

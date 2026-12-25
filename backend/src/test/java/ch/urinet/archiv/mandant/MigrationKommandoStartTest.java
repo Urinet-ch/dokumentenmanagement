@@ -52,6 +52,7 @@ class MigrationKommandoStartTest {
             werte.put("quarkus.datasource.devservices.password", "dev-nur-test");
             werte.put("quarkus.datasource.devservices.db-name", "quarkus");
             werte.put("quarkus.datasource.devservices.port", port());
+            werte.put("archiv.api-token.vertrauenswuerdige-proxies", "127.0.0.1/32");
             werte.put("quarkus.datasource.devservices.init-script-path", "db-test/rollen-aus-secrets.sql");
             werte.put("quarkus.oidc.tenant-enabled", "false");
             werte.put("quarkus.quinoa", "false");
