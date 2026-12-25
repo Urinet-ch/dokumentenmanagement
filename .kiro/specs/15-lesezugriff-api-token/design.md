@@ -1,7 +1,6 @@
 # Design Document — 15 Lesezugriff per API-Token
 ## Status und Umfang
-Entwurf vom 22.12.2026 auf Auftrag von Fabian. Dieser PR ändert ausschliesslich Dokumentation; er
-führt weder Tabellen, API, Oberfläche noch Infrastruktur ein. Die Entscheide OD-1 bis OD-12 sind von
+Entwurf vom 22.12.2026 auf Auftrag von Fabian. Die Entscheide OD-1 bis OD-12 sind von
 Fabian am 22.12.2026 getroffen ([Entscheidvorlage](entscheidvorlage.md), Aufgabe 49.1); dieses
 Design ist danach nachgeführt. Die Folgen der Entscheide, die von der Empfehlung abweichen, stehen
 im Abschnitt «Sicherheitsfolgen der Entscheide».
@@ -25,6 +24,11 @@ der Inhaber. Kein eigener Lesepfad, kein eigener Datenzugriff; KI nur in der hyb
 | OD-10 Chat und Wissensbasis | ausgeschlossen | wie empfohlen |
 | OD-11 Ausstellung | Betreiber-Kommando und zusätzlich Verwaltung durch den Inhaber | abweichend |
 | OD-12 Grenzen | wie die Lese-Schlüssel der Webseiten-Schnittstelle (Startwerte übernehmen) | abweichend |
+
+**Entscheid Fabian 25.12.2026:** Der Scope `lesen` erhält zusätzlich den feldbeschränkten Endpunkt
+`GET /api/v1/kontakte?suche=<text>`. Er liefert ausschliesslich die Trefferfelder aus Requirement 12,
+unter denselben Mandanten-, Tailnet-, Suchgrenzen- und Protokollregeln wie die übrigen Lese-Endpunkte.
+Diese enge Freigabe ändert nicht den Ausschluss von Kontaktänderungen und sonstigen Kontakte-Endpunkten.
 
 ## Bestandsaufnahme
 | Baustein | Bestand und Fundstelle | Folge für Spec 15 |
@@ -52,7 +56,7 @@ Mac (Abfrage-Skript) ── HTTPS, Authorization: Bearer <Lese-Token> ──▶ 
                      ZugangFilter: Token prüfen (HMAC, Ablauf, Widerruf, Zugangsweg)
                                     │  Identität: Rolle api-token:lesen, Mandant, Halter
                                     ▼
-          Lese-Endpunkte der App (Suche, Metadaten, Datei, Dokumentarten) — dieselben Services
+          Lese-Endpunkte der App (Dokumente, Dokumentarten, feldbeschränkte Kontakte) — dieselben Services
                                     │
               Sichtbarkeit wie inhaber (A2–A4, Eingangskorb sichtbar, verworfen unsichtbar)
                                     │
@@ -79,7 +83,14 @@ Mac (Abfrage-Skript) ── HTTPS, Authorization: Bearer <Lese-Token> ──▶ 
 | `GET /api/v1/dokumente/{id}` | ja | keine |
 | `GET /api/v1/dokumente/{id}/datei` | ja | nur `pdfa` und `original`, nur `ansicht=download`, immer Stream |
 | `GET /api/v1/dokumentarten` | ja | keine |
+| `GET /api/v1/kontakte?suche=<text>` | ja | nur `id`, `name`, `vorname`, `uid`, `ort`, `kategorie`; aktive Kontakte, höchstens 25 |
 | alle übrigen, auch `/public/`, Eingangskorb-Liste, Chat, Wissen, Export, Steuer | nein | 403 `VERWEIGERT` |
+
+Die Kontaktabfrage verwendet die bestehende Kontakt-Suche im Mandantenschema und A6 für angemeldete Benutzer.
+Antwortfelder werden über einen eigenen DTO begrenzt; sie enthalten weder E-Mail, Telefon, IBAN noch Adresse.
+Das Zugriffsprotokoll erhält synchron `SUCHEN`, ohne Suchtext oder Filter, mit der gelieferten Trefferzahl.
+`@ErlaubtLesen(suche = true)` bindet den Endpunkt an dieselben Token-Suchgrenzen; `EndpunktWaechterTest` führt ihn
+als zusätzliche, einzige Freigabe für Kontakte auf.
 
 Fehlercodes für ein Lese-Token (keine neuen Codes): 400 `ANFRAGE_UNGUELTIG` für `variante=arbeitsfassung`,
 `ansicht=vorschau` und ungültige Parameter; 401 `NICHT_ANGEMELDET` nach Ablauf oder Widerruf; 403

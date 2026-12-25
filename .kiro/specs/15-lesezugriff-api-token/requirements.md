@@ -234,7 +234,8 @@ bietet.
    Embedding und Reranker der hybriden Suche nach 3.1 sind die einzige Ausnahme (OD-4, OD-10).
    Nachweis: `EndpunktWaechterTest` und Cucumber (`@req-10.1`).
 2. Ein Lese-Token SOLL weder Kontakte ändern noch Konfiguration, Benutzer, Protokoll, Stapel,
-   Quellenregister oder Verwaltung lesen. Nachweis: `EndpunktWaechterTest`.
+   Quellenregister oder Verwaltung lesen; die ausschliesslich lesende, feldbeschränkte Kontaktabfrage
+   nach Requirement 12 ist ausgenommen. Nachweis: `EndpunktWaechterTest`.
 
 ### Requirement 11: Security Review
 **User Story:** Als Fabian möchte ich den neuen Zugang geprüft haben, bevor ich ein Token ausstelle.
@@ -245,3 +246,26 @@ bietet.
    Ablage auf dem Mac prüft. Nachweis: Dokument (Nachtrag Spec 13, Requirement 3).
 2. Ein Lese-Token SOLL erst ausgestellt werden, wenn B16 ohne offenen Befund der Stufe `hoch` oder
    `kritisch` abgenommen ist. Nachweis: manuell [Fabian].
+
+### Requirement 12: Kontaktabfrage
+**User Story:** Als Inhaber möchte ich Kontakte über das Lese-Token finden, damit der Generator einen bestehenden
+Partner auch ohne CRM-ID zuordnen kann, ohne vertrauliche Kontaktangaben offenzulegen.
+
+#### Acceptance Criteria
+1. **Entscheid Fabian 25.12.2026:** Das Archiv SOLL `GET /api/v1/kontakte?suche=<text>` für ein Token mit Scope
+   `lesen` und für angemeldete Benutzer mit dem bestehenden Recht A6 anbieten. Die Antwort enthält je Kontakt nur
+   `id`, `name`, `vorname`, `uid`, `ort` und `kategorie`; sie enthält keine E-Mail, Telefonnummer, IBAN oder Adresse.
+   Nur aktive, nicht zusammengeführte Kontakte des Mandanten werden zurückgegeben, höchstens 25 Treffer.
+   Nachweis: Cucumber (`@req-12.1`).
+2. Die Kontaktabfrage SOLL die Such- und Anfragengrenzen sowie den ausschliesslich im Tailnet verfügbaren
+   Zugangsweg wie die übrigen Lese-Endpunkte aus Requirement 7 und 8 einhalten. Nachweis: Cucumber (`@req-12.2`).
+3. Jede Abfrage SOLL synchron als `SUCHEN` ohne Suchbegriff und ohne Filterwerte, mit der Zahl der gelieferten
+   Kontakte, protokolliert werden. Kann der Protokolleintrag nicht geschrieben werden, SOLL die Antwort unterbleiben.
+   Nachweis: Cucumber (`@req-12.3`).
+4. Die Mandantentrennung SOLL auch für die Kontaktabfrage gelten: Kontakte eines anderen Mandanten werden weder
+   zurückgegeben noch in Trefferzahlen oder Protokolldetails offengelegt. Nachweis: Cucumber (`@req-12.4`, mit
+   Gegenprobe über zwei Mandanten).
+
+**Entscheid Fabian 25.12.2026:** Die bisherige Ausschlussregel in Requirement 10.2 wird für diesen einen
+feldbeschränkten Lese-Endpunkt aufgehoben. Kontaktänderungen und alle übrigen Verwaltungs- und Kontakte-Endpunkte
+bleiben für Lese-Tokens gesperrt.

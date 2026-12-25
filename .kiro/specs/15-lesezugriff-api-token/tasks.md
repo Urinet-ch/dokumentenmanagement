@@ -146,3 +146,11 @@ Server, Secrets oder VPS.
     B16-Abnahme nach 51.4.
   - _Anforderungen: 8.1, 9.3, 11.2_
   - _Abhängig von: 51.2, 51.4_
+
+## Welle 52 — Kontaktabfrage
+- [ ] 52.1 Feldbeschränkter Lese-Endpunkt für Kontakte [Backend]
+  - `GET /api/v1/kontakte?suche=<text>` für Scope `lesen` und angemeldete Benutzer mit A6; nur aktive Kontakte und höchstens 25 Treffer
+  - Eigener Antworttyp mit ausschliesslich `id`, `name`, `vorname`, `uid`, `ort`, `kategorie`; keine Kontaktänderungen oder andere Kontakte-Endpunkte für Lese-Tokens freischalten
+  - Grenzen, Tailnet-Zugangsweg, synchrones `SUCHEN`-Protokoll und Mandantentrennung mit Gegenprobe nachweisen; Endpunktwächter, OpenAPI und Client `partner --json` ergänzen
+  - _Anforderungen: 10.2, 12.1–12.4_
+  - _Abhängig von: 50.1, 50.4, 50.5, 51.1_
