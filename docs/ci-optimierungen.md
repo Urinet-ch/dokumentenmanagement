@@ -1,6 +1,6 @@
 # Offene CI-Optimierungen
 
-Stand 14.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
+Stand 25.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
 Messbasis: Die Backend-Tests laufen in zwei Shards; Messwerte vom 14.12.2026 stehen unter Abschnitt B.
 
 ## A. `RealmExportKeycloakTest` beschleunigen
@@ -88,5 +88,38 @@ entfernt; der aktuelle Patchbestand steht im [Workflow-Patchinventar](betrieb/wo
   ausgeführt. SpotBugs, Speichertests, ArchUnit und die Prüfung «Backend-Tests vollständig»
   bleiben unverändert; die `@req`-Abdeckung ändert sich nicht.
 - **Status:** Die Aufteilung wurde mit #1393 in die CI übernommen.
+
+## C. Backend-Gruppen ausgleichen, Szenarien-Rest teilen
+- **Stand:** Auftrag Fabian 25.12.2026, Branch `ci/backend-gruppen-ausgleich`. Keine Prüfung entfällt, keine
+  Zeitgrenze ändert sich; jede Testklasse und jedes Szenario läuft weiter genau einmal (`StartGruppenTest`,
+  `SzenarienShardTest`, Job «Backend-Tests vollständig»).
+- **Ausgangslage:** Im erfolgreichen `main`-Lauf
+  [51818013014](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51818013014) bestimmten die Jobs
+  «Backend-Gruppe» die Laufzeit. `SzenarienRestTest` lief allein 605 s (1557 Testfälle in einem Runner), `start-4`
+  hatte 22 Klassen mit zusammen 837 s. Gesamtlauf 18 min 59 s.
+- **Änderung:**
+  - Die Szenarien von `SzenarienRestTest` teilen sich zwei Runner: `SzenarienRest2Test` (Tag `szenarien-3`,
+    `SzenarienShards.SHARD_4`) läuft `@spec-03`, `@spec-09` und `@spec-14`, `SzenarienRestTest` den Rest, auch neue
+    Spec-Tags und Szenarien ohne Spec-Tag. Gemessen je rund 282 s Szenariozeit plus rund 41 s Quarkus-Start.
+  - Neue fünfte Gruppe `gruppe-5` mit `start-5,szenarien-3`.
+  - Vier Startklassen fest neu zugeordnet (Weg a, nachvollziehbar statt automatisch):
+    `RealmExportKeycloakTest` (166 s) `start-1` → `start-5`, `IntegrationKommandoStartTest` (116 s) und
+    `SicherheitsHeaderTest` (39 s) `start-4` → `start-5`, `UeberwachungGrenzeStartTest` (38 s) `start-4` → `start-3`.
+- **Messmethode:** Summe der `time`-Attribute der `TEST-*.xml` aus den Artefakten `surefire-gruppe-N-1`
+  (Klassenzeiten inklusive Quarkus-Start). Die Szenariozeit je Spec-Tag stammt aus den Testfällen von
+  `SzenarienRestTest`, je Feature-Datei zusammengezählt. Jobzeiten messen `startedAt` bis `completedAt`; sie
+  enthalten zusätzlich rund 2,3 bis 3,2 min für Einrichtung, Werkzeug-Image und Kompilieren.
+
+| Gruppe | Testzeit vorher | Job vorher | Testzeit nachher (berechnet) | Job nachher |
+| --- | ---: | ---: | ---: | ---: |
+| gruppe-1 | 814 s | 16 min 27 s | 648 s | offen |
+| gruppe-2 | 915 s | 18 min 12 s | 633 s | offen |
+| gruppe-3 | 606 s | 12 min 24 s | 644 s | offen |
+| gruppe-4 | 837 s | 17 min 15 s | 643 s | offen |
+| gruppe-5 | – | – | 645 s | offen |
+
+Erwartet: jeder Gruppen-Job rund 13 bis 14 min statt bis 18 min; die Backend-Shards (10 bis 12 min) und die
+Browser-Szenarien (rund 11 min) liegen darunter. Mit fünf Gruppen ist das die Grenze: Die Testzeit aller Gruppen
+zusammen beträgt rund 53 min; kürzer ginge es nur mit weiteren Gruppen oder schnelleren Klassen.
 
 Offene Vorschläge stehen im [Workflow-Patchinventar](betrieb/workflow-patches.md).

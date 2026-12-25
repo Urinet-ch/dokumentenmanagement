@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Backend-Tests über die CI-Jobs vollständig (ci.yml, Job «testzahl»; Entscheid Fabian 13.11.2026).
 
-Die Backend-Tests laufen in fünf Jobs: ohne Gruppe (Job «backend») und vier Gruppen aus Startgruppen start-1 bis start-4
-(StartGruppenTest) und den zwei Szenario-Runnern SzenarienTest und SzenarienRestTest (teilen die Cucumber-Szenarien
+Die Backend-Tests laufen in sieben Jobs: ohne Gruppe (Job «backend», zwei Shards) und fünf Gruppen aus Startgruppen
+start-1 bis start-5 (StartGruppenTest) und den drei Szenario-Runnern SzenarienTest, SzenarienRestTest und
+SzenarienRest2Test (teilen die Cucumber-Szenarien
 über Tags; jedes Szenario genau einmal beweist SzenarienShardTest, hier gilt weiter: jede Klasse in genau einem Job). Aus den Surefire-Berichten (TEST-*.xml) der Jobs wird geprüft: Jede Testklasse des Moduls lief in
 genau einem Job, kein Job ist leer, kein Test ist fehlgeschlagen. Testklasse heisst: Datei unter <testquellen> nach den
 Mustern von Surefire (Test*, *Test, *Tests, *TestCase), nicht abstrakt, mit mindestens einem Test (JUnit, ArchUnit oder
