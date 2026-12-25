@@ -431,6 +431,11 @@ class CsvImportSpeicherTest {
         }
 
         @Override
+        public List<Kontakt> mitExaktemNamen(String nameNormalisiert) {
+            return List.of();
+        }
+
+        @Override
         public List<Kontakt> finden(java.util.Collection<UUID> ids) {
             throw new UnsupportedOperationException();
         }

@@ -139,6 +139,20 @@ class JdbcKontaktRegisterTest {
         assertThat(im(URINET, () -> register.finden(ruhend))).isPresent();
     }
 
+    @Test
+    void exakterNameFindetNurAktiveKontakteImEigenenMandanten() throws SQLException {
+        mandantenAnlegen();
+        String name = "Exakter Partner " + UUID.randomUUID().toString().substring(0, 8);
+        UUID eigener = anlegen(URINET, name);
+        UUID ruhend = anlegen(URINET, name);
+        anlegen(ZWEITER, name);
+        im(URINET, () -> register.statusSetzen(ruhend, false, null));
+
+        assertThat(im(URINET, () -> register.mitExaktemNamen(name.toLowerCase())))
+                .extracting(Kontakt::id).containsExactly(eigener);
+        assertThat(im(ZWEITER, () -> register.mitExaktemNamen(name.toLowerCase()))).hasSize(1);
+    }
+
     /** Wortanfänge: Mitte ja/nein, Mehrwort, inaktiv, Wildcards als Literal, exakter Name zuerst, Limit, Mandantengrenze. */
     @Test
     void mitWortanfaengenFindetNurAktiveWortanfaengeImEigenenMandanten() throws SQLException {

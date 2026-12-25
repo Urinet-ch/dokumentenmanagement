@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Abfrage-Skript für den Lesezugriff per API-Token (Spec 15, Requirement 9, Aufgabe 51.2).
+"""Abfrage-Skript für den Lesezugriff per API-Token (Spec 15, Requirements 9 und 12).
 
 Befehle:
     python3 tools/archiv_lesen.py suchen "<begriff>" [--hybrid] [--seite N ab 1] [--groesse N] [Filter] [--json]
+    python3 tools/archiv_lesen.py partner "<begriff>" [--json]
     python3 tools/archiv_lesen.py zeigen <id>
     python3 tools/archiv_lesen.py holen <id> [--variante pdfa|original] --ziel <datei oder ordner> [--ueberschreiben]
 
@@ -288,6 +289,23 @@ def zeigen(adresse: str, token: _Geheimnis, dokument_id: str) -> dict:
     return _json_lesen(_anfrage(adresse, f"/api/v1/dokumente/{_uuid(dokument_id)}", token), token)
 
 
+def partner(adresse: str, token: _Geheimnis, begriff: str) -> list[dict]:
+    """Liest nur die feldbeschränkte Kontaktantwort des Lese-Endpunkts."""
+    ergebnis = _json_lesen(_anfrage(adresse, "/api/v1/kontakte", token, [("suche", begriff)]), token)
+    if not isinstance(ergebnis, list) or any(not isinstance(treffer, dict) for treffer in ergebnis):
+        raise LeseFehler("Das Archiv hat eine unerwartete Antwort für die Partnersuche geliefert.")
+    return ergebnis
+
+
+def partner_text(treffer: list[dict]) -> str:
+    zeilen = [f"{len(treffer)} Partner"]
+    for kontakt in treffer:
+        felder = (kontakt.get("id") or "", kontakt.get("name") or "", kontakt.get("vorname") or "",
+                  kontakt.get("uid") or "", kontakt.get("ort") or "", kontakt.get("kategorie") or "")
+        zeilen.append("  ".join(FELDZEICHEN.sub(" ", STEUERZEICHEN.sub("", str(feld))) for feld in felder))
+    return "\n".join(zeilen)
+
+
 def _dateiname(kopf: str | None, ersatz: str) -> str:
     name = ""
     if kopf:
@@ -404,6 +422,9 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--bis", help="Belegdatum bis (JJJJ-MM-TT)")
     s.add_argument("--geschaeftsjahr", type=int)
     s.add_argument("--json", action="store_true", help="Antwort als JSON ausgeben")
+    partner_parser = befehle.add_parser("partner", help="Kontakte mit feldbeschränkter Leseantwort suchen")
+    partner_parser.add_argument("begriff", help="Suchbegriff, 1–200 Zeichen")
+    partner_parser.add_argument("--json", action="store_true", help="Antwort als JSON ausgeben")
     z = befehle.add_parser("zeigen", help="Metadaten eines Dokuments")
     z.add_argument("id")
     h = befehle.add_parser("holen", help="Datei eines Dokuments herunterladen")
@@ -427,6 +448,9 @@ def main(argv: list[str] | None = None) -> int:
         if argumente.befehl == "suchen":
             ergebnis = suchen(adresse, token, argumente)
             text = json.dumps(ergebnis, ensure_ascii=False, indent=2) if argumente.json else treffer_text(ergebnis)
+        elif argumente.befehl == "partner":
+            treffer = partner(adresse, token, argumente.begriff)
+            text = json.dumps(treffer, ensure_ascii=False, indent=2) if argumente.json else partner_text(treffer)
         elif argumente.befehl == "zeigen":
             text = json.dumps(zeigen(adresse, token, argumente.id), ensure_ascii=False, indent=2)
         else:

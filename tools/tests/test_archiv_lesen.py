@@ -228,6 +228,22 @@ class ArchivLesenTest(unittest.TestCase):
         self.assertIn("art=EINGANGSRECHNUNG", pfad)
         self.assertNotIn("modus", pfad)
 
+    def test_partner_verwendet_feldbeschraenkten_endpunkt_und_json(self):
+        kontakt = {
+            "id": ID,
+            "name": "Probe AG",
+            "vorname": None,
+            "uid": "CHE123456789",
+            "ort": "Seedorf",
+            "kategorie": "Kunde",
+        }
+        _Handler.routen["/api/v1/kontakte"] = _json([kontakt])
+        code, aus, _ = self.lauf("partner", "Probe AG", "--json")
+        self.assertEqual(0, code)
+        self.assertEqual([kontakt], json.loads(aus))
+        self.assertIn("suche=Probe+AG", _Handler.anfragen[0]["pfad"])
+        self.assertNotIn("q=", _Handler.anfragen[0]["pfad"])
+
     def test_suchen_seite_eins_ist_die_erste_seite(self):
         # Befund: «--seite 1» ging als seite=1 (zweite Seite der API) und zeigte «1 Treffer, Seite 1» ohne Zeile.
         _Handler.routen["/api/v1/dokumente"] = _json({"treffer": [{"id": ID, "titel": "Rechnung"}], "gesamt": 1,

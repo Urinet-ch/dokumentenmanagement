@@ -376,6 +376,26 @@ public class JdbcKontaktRegister implements KontaktRegister {
     }
 
     @Override
+    public List<Kontakt> mitExaktemNamen(String nameNormalisiert) {
+        String sql = "select " + SPALTEN + " from " + tabelle()
+                + " where aktiv and lower(regexp_replace(name, '[[:space:]]+', ' ', 'g')) = ? "
+                + "order by id";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, nameNormalisiert);
+            List<Kontakt> treffer = new ArrayList<>();
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                while (zeile.next()) {
+                    treffer.add(kontakt(zeile));
+                }
+            }
+            return treffer;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Kontakte nicht lesbar", e);
+        }
+    }
+
+    @Override
     public List<Kontakt> finden(Collection<UUID> ids) {
         if (ids.isEmpty()) {
             return List.of();

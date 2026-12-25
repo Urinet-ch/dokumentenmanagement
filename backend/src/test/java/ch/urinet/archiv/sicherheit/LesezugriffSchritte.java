@@ -67,6 +67,7 @@ public class LesezugriffSchritte {
     private static final int JAHR = 2026;
     private static final String DOKUMENTE = "/api/v1/dokumente";
     private static final String DOKUMENTARTEN = "/api/v1/dokumentarten";
+    private static final String KONTAKTE = "/api/v1/kontakte";
     private static final Pattern PLATZHALTER = Pattern.compile("\\{\\s*([A-Za-z]+)\\s*(:([^{}]|\\{[^{}]*})*)?}");
 
     private record Ort(String mandant, UUID id) {
@@ -218,6 +219,87 @@ public class LesezugriffSchritte {
     public void tokenSucht(String token, String anfrage) {
         letzteAnfrage = anfrage;
         antwort = suchen(mitToken(token), anfrage);
+    }
+
+    @Wenn("das Lese-Token «{word}» die Kontakte mit Suche «{}» sucht")
+    public void tokenKontakteSucht(String token, String text) {
+        letzteAnfrage = "suche=" + text;
+        antwort = mitToken(token).queryParam("suche", text).when().get(KONTAKTE);
+    }
+
+    @Wenn("das Lese-Token «{word}» die Kontakte ohne Suchtext liest")
+    public void tokenKontakteOhneSuchtext(String token) {
+        antwort = mitToken(token).when().get(KONTAKTE);
+    }
+
+    @Wenn("das Lese-Token «{word}» die Kontakte mit Suche «{}» und Zusatzparameter q «{}» sucht")
+    public void tokenKontakteMitUnerlaubtemParameter(String token, String text, String q) {
+        antwort = mitToken(token).queryParam("suche", text).queryParam("q", q).when().get(KONTAKTE);
+    }
+
+    @Wenn("das Lese-Token «{word}» die Kontakte sucht, bis eine Anfrage abgelehnt wird")
+    public void tokenKontakteBisAbgelehnt(String token) {
+        bisAbgelehnt(() -> mitToken(token).queryParam("suche", "Lese-Partner").when().get(KONTAKTE));
+    }
+
+    @Wenn("«{word}» die Kontakte mit Suche «{}» sucht")
+    public void benutzerKontakteSucht(String benutzer, String text) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("suche", text)
+                .when().get(KONTAKTE);
+    }
+
+    @Dann("findet die Kontaktabfrage genau «{}»")
+    public void kontaktTreffer(String namen) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        List<String> erwartet = namen.isBlank() ? List.of() : List.of(namen.split(",\\s*"));
+        assertThat(antwort.jsonPath().<String>getList("name")).containsExactlyInAnyOrderElementsOf(erwartet);
+    }
+
+    @Dann("enthält jeder Kontakt nur die freigegebenen Felder")
+    public void kontaktFeldbeschraenkung() {
+        List<Map<String, Object>> treffer = antwort.jsonPath().getList("");
+        assertThat(treffer).isNotEmpty();
+        treffer.forEach(kontakt -> assertThat(kontakt).containsOnlyKeys(
+                "id", "name", "vorname", "uid", "ort", "kategorie"));
+    }
+
+    @Dann("enthält die Kontaktantwort weder E-Mail noch IBAN noch Adresse")
+    public void kontaktAntwortOhnePrivateAngaben() {
+        assertThat(antwort.asString()).doesNotContain(
+                "kontakt-lese-private@example.invalid", "CH930076201162852957", "Synthetische Privatstrasse 1");
+    }
+
+    @Dann("antwortet die Kontaktabfrage mit Status {int} und Fehlercode «{word}»")
+    public void kontaktFehler(int status, String fehlercode) {
+        assertThat(ProblemDetails.pruefen(antwort, status)).isEqualTo(fehlercode);
+    }
+
+    @Dann("ist die Kontaktabfrage auf höchstens 25 Treffer begrenzt")
+    public void kontaktTrefferBegrenzt() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().<List<String>>getList("name")).hasSize(25);
+    }
+
+    @Dann("steht für das Lese-Token «{word}» in «{word}» genau eine Kontaktsuche im Protokoll")
+    public void kontaktSuchprotokoll(String token, String mandant) throws SQLException {
+        assertThat(protokollZaehlen(mandant, "aktion = 'SUCHEN' and benutzer = ? "
+                + "and details ->> 'modus' = 'kontakte'", tokens.principal(token))).isEqualTo(1);
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select rolle, dokument_id, details::text from "
+                        + new MandantCode(mandant).schema() + ".zugriff_protokoll where aktion = 'SUCHEN' "
+                        + "and benutzer = ? order by id desc limit 1")) {
+            abfrage.setString(1, tokens.principal(token));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString(1)).isNull();
+                assertThat(zeile.getObject(2)).isNull();
+                Map<String, Object> details = io.restassured.path.json.JsonPath.from(zeile.getString(3)).getMap("");
+                assertThat(details).containsOnlyKeys("modus", "seite", "treffer")
+                        .containsEntry("modus", "kontakte").containsEntry("seite", 0)
+                        .containsEntry("treffer", 1);
+                assertThat(zeile.getString(3)).doesNotContain("Lese-Partner", "kontakt-lese-private");
+            }
+        }
     }
 
     @Wenn("das Lese-Token «{word}» mit Tailnet-Login «{}» «{word}» abruft")

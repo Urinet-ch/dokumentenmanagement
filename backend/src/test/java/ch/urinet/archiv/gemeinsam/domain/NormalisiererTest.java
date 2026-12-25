@@ -56,6 +56,21 @@ class NormalisiererTest {
         assertThat(Normalisierer.name(null)).isEmpty();
     }
 
+    @ParameterizedTest(name = "exakt «{0}» → «{1}»")
+    @CsvSource(delimiter = '|', value = {
+            "'  Muster   Holz  ' | muster holz",
+            "MUSTER AG            | muster ag",
+            "Muster & Co.          | muster & co.",
+            "MüLLer               | müller"})
+    void exakterNameNormalisiertNurGrossschreibungUndLeerraum(String eingabe, String erwartet) {
+        assertThat(Normalisierer.exakterName(eingabe)).isEqualTo(erwartet);
+    }
+
+    @Test
+    void exakterNameOhneWertIstLeer() {
+        assertThat(Normalisierer.exakterName(null)).isEmpty();
+    }
+
     @ParameterizedTest(name = "«{0}» «{1}» → «{2}»")
     @CsvSource(delimiter = '|', nullValues = "NULL", value = {
             "Jörg    | Muster   | joerg muster",

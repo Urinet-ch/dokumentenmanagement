@@ -497,6 +497,43 @@ public class GeneratorSchritte {
         kontakte.add(new Ort(code, id));
     }
 
+    @Angenommen("im Mandanten «{word}» gibt es den Kontakt «{}» mit UID «{}» und IBAN «{}»")
+    public void partnerAnlegen(String code, String name, String uid, String iban) {
+        Map<String, String> angaben = new LinkedHashMap<>();
+        angaben.put("typ", "ORGANISATION");
+        angaben.put("name", name);
+        angaben.put("uid", uid);
+        angaben.put("iban", iban);
+        Response erstellt = given().auth().oauth2(Testanmeldung.token("inhaber-" + code))
+                .contentType(ContentType.JSON).body(angaben).when().post("/api/v1/kontakte");
+        assertThat(erstellt.statusCode()).as(erstellt.asString()).isEqualTo(201);
+        kontakte.add(new Ort(code, UUID.fromString(erstellt.jsonPath().getString("id"))));
+    }
+
+    @Dann("hat das Generator-Dokument «{word}» einen Kontakt aus Quelle «{word}»")
+    public void kontaktQuelle(String dokument, String quelle) throws SQLException {
+        Ort ort = ort(dokument);
+        UUID partner = (UUID) zeile(ort, "partner_id").get("partner_id");
+        assertThat(partner).isNotNull();
+        kontakte.add(new Ort(ort.mandant(), partner));
+        assertThat(abfragen("select quelle from " + schema(ort.mandant()) + ".kontakt where id = ?", partner))
+                .containsExactly(quelle);
+        assertThat(abfragen("select count(*) from " + schema(ort.mandant())
+                + ".zugriff_protokoll where aktion = 'ERFASSEN' and details ->> 'kontakt' = ?", partner.toString()))
+                .containsExactly("1");
+    }
+
+    @Dann("gibt es im Mandanten «{word}» genau {int} Kontakte")
+    public void kontaktAnzahl(String code, int erwartet) throws SQLException {
+        assertThat(abfragen("select count(*) from " + schema(code) + ".kontakt")).containsExactly(
+                Integer.toString(erwartet));
+    }
+
+    @Dann("ist die Zahl der Kontakte in «{word}» genau {int}")
+    public void kontaktAnzahlUnveraendert(String code, int erwartet) throws SQLException {
+        kontaktAnzahl(code, erwartet);
+    }
+
     @Angenommen("es gibt einen offenen Generator-Quelllauf")
     public void generatorQuelllauf() {
         ApiTokenVerwaltung.Erstellt erstellt = tokens.erstellen(mandant, "Probe Generator Quelllauf", "import");
@@ -578,6 +615,17 @@ public class GeneratorSchritte {
     @Wenn("der Generator die PDF «{word}» mit diesen Metadaten sendet:")
     public void senden(String pdf, String metadaten) {
         antwort = senden(given().header("Authorization", "Bearer " + tokenJeMandant.get(mandant)), pdf, metadaten);
+    }
+
+    @Wenn("der Generator sendet Partnerangaben mit Feld «{word}» und {int} Zeichen für PDF «{word}»")
+    public void partnerLaenge(String feld, int laenge, String pdf) {
+        assertThat(Set.of("name", "uid", "iban", "strasse", "plz", "ort", "email")).contains(feld);
+        String metadaten = """
+                {"art":"AUSGANGSRECHNUNG","titel":"Probe-Partnerlaenge","datum":"2026-03-10",
+                 "partner":{"%s":"%s"},
+                 "finanz":{"belegnummer":"2026-918","richtung":"EINNAHME","betrag":"50.00","waehrung":"CHF"}}
+                """.formatted(feld, "x".repeat(laenge));
+        senden(pdf, metadaten);
     }
 
     /**

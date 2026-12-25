@@ -4,7 +4,10 @@ import ch.urinet.archiv.dokument.application.Bestaetigung;
 import ch.urinet.archiv.dokument.application.DokumentGenerator;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
 import ch.urinet.archiv.importe.application.quelle.QuellLaufZuordnung;
+import ch.urinet.archiv.kontakt.domain.KontaktAngaben;
+import ch.urinet.archiv.kontakt.domain.KontaktTyp;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
@@ -80,10 +83,61 @@ public class DokumentGeneratorResource {
                 .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
     }
 
-    @Schema(name = "GeneratorPartner", description = "Partner aus 21.CRM; massgeblich ist nur crmId (Req 11.7)")
+    @Schema(name = "GeneratorPartner", description = "crmId hat Vorrang. Ohne crmId wird nach UID, IBAN und exakt "
+            + "normalisiertem Namen gesucht; unbekannte Partner werden bei gesetztem name neu angelegt (Req 11.13).")
     public record PartnerDto(@Schema(description = "ID des Kontakts aus 21.CRM") String crmId,
-                             @Schema(description = "Nur zur Lesbarkeit; das Archiv übernimmt den Namen des Kontakts")
-                             String name) {
+                             @Schema(maxLength = 200, description = "Pflicht beim Anlegen eines neuen Kontakts")
+                             String name,
+                             @Schema(maxLength = 30, description = "Schweizer UID, optional mit Punkten/Bindestrichen")
+                             String uid,
+                             @Schema(maxLength = 40, description = "IBAN; Leerraum wird normalisiert") String iban,
+                             @Schema(maxLength = 200) String strasse,
+                             @Schema(maxLength = 20) String plz,
+                             @Schema(maxLength = 200) String ort,
+                             @Schema(maxLength = 200) String email) {
+
+        KontaktAngaben angaben() {
+            hoechstens(name, 200);
+            hoechstens(uid, 30);
+            hoechstens(iban, 40);
+            hoechstens(strasse, 200);
+            hoechstens(plz, 20);
+            hoechstens(ort, 200);
+            hoechstens(email, 200);
+            if (uid != null && !uid.isBlank() && !Normalisierer.uid(uid).matches("CHE\\d{9}")) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            if (iban != null && !iban.isBlank() && !gueltigeIban(iban)) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            return new KontaktAngaben(KontaktTyp.ORGANISATION, name, null, strasse, plz, ort, email, null, uid, iban,
+                    null);
+        }
+
+        private static void hoechstens(String wert, int max) {
+            if (wert != null && wert.strip().codePointCount(0, wert.strip().length()) > max) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+        }
+
+        private static boolean gueltigeIban(String iban) {
+            String wert = Normalisierer.iban(iban);
+            if (!wert.matches("[A-Z]{2}\\d{2}[A-Z0-9]{11,30}")) {
+                return false;
+            }
+            String umgestellt = wert.substring(4) + wert.substring(0, 4);
+            int rest = 0;
+            for (char zeichen : umgestellt.toCharArray()) {
+                if (zeichen >= '0' && zeichen <= '9') {
+                    rest = (rest * 10 + zeichen - '0') % 97;
+                } else if (zeichen >= 'A' && zeichen <= 'Z') {
+                    rest = (rest * 100 + zeichen - 'A' + 10) % 97;
+                } else {
+                    return false;
+                }
+            }
+            return rest == 1;
+        }
     }
 
     @Schema(name = "GeneratorFinanz", description = "Nur bei Arten mit der Gruppe finanz; sonst ignoriert")
@@ -146,15 +200,16 @@ public class DokumentGeneratorResource {
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = GeneratorAntwortDto.class)))
     @APIResponse(responseCode = "400", description = "Metadaten kein gültiges JSON, unbekanntes Feld, unbekannte "
-            + "Art oder ungültiger Wert (Richtung, Währung, Betrag, Vertraulichkeit); ungültige Quelllauf-ID oder ein "
-            + "Quelllauf, der nicht zur Quelle «generatoren» gehört")
+            + "Art oder ungültiger Wert einschliesslich zu langer Partnerangaben oder ungültiger UID/IBAN (Req 11.13); "
+            + "ungültige Quelllauf-ID oder ein Quelllauf, der nicht zur Quelle «generatoren» gehört")
     @APIResponse(responseCode = "403", description = "Kein API-Token vom Scope generator")
     @APIResponse(responseCode = "409", description = "BELEGNUMMER_VERGEBEN (Req 11.3) oder FRIST_ABGELAUFEN "
             + "(Req 9.8); nichts angelegt, nicht erneut senden (Req 11.9)")
     @APIResponse(responseCode = "413", description = "Datei über 50 MB oder Metadaten über 4 KB")
     @APIResponse(responseCode = "415", description = "Keine PDF")
     @APIResponse(responseCode = "422", description = "PFLICHTFELD_FEHLT mit Liste (Req 11.6, 11.10), "
-            + "PARTNER_UNBEKANNT (Req 11.7), ZUSATZ_UNGUELTIG oder Datei leer bzw. beschädigt")
+            + "PARTNER_UNBEKANNT (Req 11.7), PARTNER_MEHRDEUTIG (Req 11.13), ZUSATZ_UNGUELTIG oder Datei leer "
+            + "bzw. beschädigt")
     @APIResponse(responseCode = "503", description = "Speicher nicht erreichbar; nichts wurde angelegt",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response ablegen(@RestForm("datei") @Schema(description = "PDF bis 50 MB") FileUpload datei,
@@ -209,8 +264,14 @@ public class DokumentGeneratorResource {
                 v.kuendigungsfrist(), v.naechsteFrist(), false, false,
                 DokumentResource.klassifikationen(m.klassifikationen()));
         JsonNode zusatz = m.zusatz() == null || m.zusatz().isNull() ? null : m.zusatz();
-        return new DokumentGenerator.Anfrage(angaben, m.partner() == null ? null : m.partner().crmId(),
-                ZusatzJson.text(zusatz), zusatzFelder(zusatz));
+        String crmId = m.partner() == null ? null : m.partner().crmId();
+        if (crmId != null && crmId.isBlank()) {
+            crmId = null;
+        }
+        KontaktAngaben partner = m.partner() == null || crmId != null && !crmId.isBlank()
+                ? null : m.partner().angaben();
+        return new DokumentGenerator.Anfrage(angaben, crmId, partner, ZusatzJson.text(zusatz),
+                zusatzFelder(zusatz));
     }
 
     /** Schlüssel mit Wert, wie {@code DokumentStatusPort.Stand#zusatzFelder}: ohne null, "", [] und {}. */

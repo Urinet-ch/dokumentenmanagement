@@ -1,4 +1,4 @@
-Unter «Kontakte» sehen Sie die Partner, denen Dokumente im Archiv zugeordnet sind: Kontakte aus dem Import aus 21.CRM und von Hand erfasste. Zu jedem Kontakt finden Sie die Stammdaten und seine Dokumente. Gelöscht wird ein Kontakt nie; falsche oder doppelte Kontakte werden zusammengeführt oder als inaktiv markiert.
+Unter «Kontakte» sehen Sie die Partner, denen Dokumente im Archiv zugeordnet sind: Kontakte aus dem Import aus 21.CRM, vom Generator neu angelegte und von Hand erfasste. Zu jedem Kontakt finden Sie die Stammdaten und seine Dokumente. Gelöscht wird ein Kontakt nie; falsche oder doppelte Kontakte werden zusammengeführt oder als inaktiv markiert.
 
 ## Einen Kontakt finden
 1. Wählen Sie in der Seitenleiste «Kontakte».
@@ -9,13 +9,13 @@ Die Liste zeigt die Gesamtzahl und blättert mit «Vorherige» und «Nächste».
 
 ## Die Liste eingrenzen
 - Mit den Knöpfen «Aktiv», «Inaktiv» und «Alle» wählen Sie, welche Kontakte erscheinen. Ohne Wahl zeigt die Liste nur aktive Kontakte.
-- Unter «Filter» grenzen Sie nach «Herkunft» ein: «Import» oder «manuell».
+- Unter «Filter» grenzen Sie nach «Herkunft» ein: «Import», «neu durch Generator» oder «manuell».
 - Mit dem Häkchen für «nicht mehr im CRM-Export» sehen Sie nur Kontakte, die im letzten vollständigen Export aus 21.CRM fehlten.
 - «Filter zurücksetzen» hebt die Filter auf.
 
 ## Was ein Kontakt zeigt
 - **Stammdaten:** Name, Vorname, Typ (Person oder Organisation), Adresse, E-Mail, Telefon, UID, IBAN, Kategorie, Kontakt-ID aus 21.CRM und Herkunft.
-- **Kennzeichen:** «inaktiv», «nicht mehr im CRM-Export» und, falls zusammengeführt, in welchen Kontakt oder aus welchen Kontakten. Ein Link führt zum anderen Kontakt.
+- **Kennzeichen:** «inaktiv», «neu durch Generator», «nicht mehr im CRM-Export» und, falls zusammengeführt, in welchen Kontakt oder aus welchen Kontakten. Ein Link führt zum anderen Kontakt.
 - **Dokumente:** die Dokumente mit diesem Kontakt als Partner, die Sie sehen dürfen, neueste zuerst. Mit einem Tipp öffnen Sie ein Dokument.
 
 Mit «Zurück» kehren Sie zur Liste zurück.

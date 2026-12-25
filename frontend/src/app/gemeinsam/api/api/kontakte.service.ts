@@ -51,17 +51,18 @@ export class KontakteService extends BaseService {
 
     /**
      * Kontakte suchen (Partnerauswahl)
-     * Ähnliche oder enthaltene Namen, die besten zuerst; höchstens 20 Treffer; nur aktive Kontakte (Req 17.12).
+     * Mit q: ähnliche oder enthaltene Namen für die Partnerauswahl. Mit suche: höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie (Spec 15, Req 12). Der Lese-Token muss ausschliesslich suche angeben; protokolliert wird nur die Trefferzahl und optional der Tailnet-Login. Recht A6 (inhaber, geschaeftsstelle); sonst 403 NICHT_ERLAUBT.
      * @endpoint get /api/v1/kontakte
-     * @param q Suchtext (Name)
+     * @param q Ähnlicher oder enthaltener Suchtext für die Partnerauswahl
+     * @param suche 1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1KontakteGet(q?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<Kontakt>>;
-    public apiV1KontakteGet(q?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<Kontakt>>>;
-    public apiV1KontakteGet(q?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<Kontakt>>>;
-    public apiV1KontakteGet(q?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1KontakteGet(q?: string, suche?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1KontakteGet(q?: string, suche?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1KontakteGet(q?: string, suche?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1KontakteGet(q?: string, suche?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -69,6 +70,15 @@ export class KontakteService extends BaseService {
             localVarQueryParameters,
             'q',
             <any>q,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'suche',
+            <any>suche,
             QueryParamStyle.Form,
             true,
         );
@@ -104,7 +114,7 @@ export class KontakteService extends BaseService {
 
         let localVarPath = `/api/v1/kontakte`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Array<Kontakt>>('get', `${basePath}${localVarPath}`,
+        return this.httpClient.request<any>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),
@@ -562,10 +572,10 @@ export class KontakteService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1KontakteListeGet(groesse?: number, nichtImExport?: boolean, q?: string, quelle?: 'CSV_IMPORT' | 'MANUELL', seite?: number, status?: 'AKTIV' | 'INAKTIV' | 'ALLE', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<KontaktListe>;
-    public apiV1KontakteListeGet(groesse?: number, nichtImExport?: boolean, q?: string, quelle?: 'CSV_IMPORT' | 'MANUELL', seite?: number, status?: 'AKTIV' | 'INAKTIV' | 'ALLE', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<KontaktListe>>;
-    public apiV1KontakteListeGet(groesse?: number, nichtImExport?: boolean, q?: string, quelle?: 'CSV_IMPORT' | 'MANUELL', seite?: number, status?: 'AKTIV' | 'INAKTIV' | 'ALLE', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<KontaktListe>>;
-    public apiV1KontakteListeGet(groesse?: number, nichtImExport?: boolean, q?: string, quelle?: 'CSV_IMPORT' | 'MANUELL', seite?: number, status?: 'AKTIV' | 'INAKTIV' | 'ALLE', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1KontakteListeGet(groesse?: number, nichtImExport?: boolean, q?: string, quelle?: 'CSV_IMPORT' | 'GENERATOR' | 'MANUELL', seite?: number, status?: 'AKTIV' | 'INAKTIV' | 'ALLE', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<KontaktListe>;
+    public apiV1KontakteListeGet(groesse?: number, nichtImExport?: boolean, q?: string, quelle?: 'CSV_IMPORT' | 'GENERATOR' | 'MANUELL', seite?: number, status?: 'AKTIV' | 'INAKTIV' | 'ALLE', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<KontaktListe>>;
+    public apiV1KontakteListeGet(groesse?: number, nichtImExport?: boolean, q?: string, quelle?: 'CSV_IMPORT' | 'GENERATOR' | 'MANUELL', seite?: number, status?: 'AKTIV' | 'INAKTIV' | 'ALLE', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<KontaktListe>>;
+    public apiV1KontakteListeGet(groesse?: number, nichtImExport?: boolean, q?: string, quelle?: 'CSV_IMPORT' | 'GENERATOR' | 'MANUELL', seite?: number, status?: 'AKTIV' | 'INAKTIV' | 'ALLE', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 

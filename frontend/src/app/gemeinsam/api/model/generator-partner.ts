@@ -10,7 +10,7 @@
 
 
 /**
- * Partner aus 21.CRM; massgeblich ist nur crmId (Req 11.7)
+ * crmId hat Vorrang. Ohne crmId wird nach UID, IBAN und exakt normalisiertem Namen gesucht; unbekannte Partner werden bei gesetztem name neu angelegt (Req 11.13).
  */
 export interface GeneratorPartner { 
     /**
@@ -18,8 +18,20 @@ export interface GeneratorPartner {
      */
     crmId?: string;
     /**
-     * Nur zur Lesbarkeit; das Archiv übernimmt den Namen des Kontakts
+     * Pflicht beim Anlegen eines neuen Kontakts
      */
     name?: string;
+    /**
+     * Schweizer UID, optional mit Punkten/Bindestrichen
+     */
+    uid?: string;
+    /**
+     * IBAN; Leerraum wird normalisiert
+     */
+    iban?: string;
+    strasse?: string;
+    plz?: string;
+    ort?: string;
+    email?: string;
 }
 

@@ -121,6 +121,7 @@ export * from './kontakt-angaben';
 export * from './kontakt-detail';
 export * from './kontakt-eintrag';
 export * from './kontakt-inaktiv';
+export * from './kontakt-lese-treffer';
 export * from './kontakt-liste';
 export * from './kontakt-verweis';
 export * from './kontakt-verweise';

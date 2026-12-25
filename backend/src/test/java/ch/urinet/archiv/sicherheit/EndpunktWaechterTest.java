@@ -118,13 +118,14 @@ public class EndpunktWaechterTest {
      */
     /**
      * Vollständige Liste der Lese-Endpunkte für den Scope {@code lesen} (Spec 15, Requirement 3) mit ihrer Erklärung:
-     * Aktion A2 oder {@code null} für {@link AlleArchivRollen}. Jede weitere Freischaltung verlangt einen Eintrag hier.
+     * Aktion A2, A6 oder {@code null} für {@link AlleArchivRollen}. Jede weitere Freischaltung verlangt einen Eintrag hier.
      */
     static final Map<String, Optional<Aktion>> LESE_ENDPUNKTE = Map.of(
             "/dokumente", Optional.of(Aktion.A2),
             "/dokumente/{id}", Optional.of(Aktion.A2),
             "/dokumente/{id}/datei", Optional.of(Aktion.A2),
-            "/dokumentarten", Optional.empty());
+            "/dokumentarten", Optional.empty(),
+            "/kontakte", Optional.of(Aktion.A6));
 
     static final Map<String, Aktion> IMPORT_AUSNAHMEN = Map.of(
             "/dokumente/pruefsummen", Aktion.A1,

@@ -373,3 +373,124 @@ Funktionalität: Generator-Schnittstelle für Skripte
       """
     Dann antwortet der Generator mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
     Und gibt es im Mandanten «urinet» kein Dokument zur PDF «N3»
+
+  @req-11.13
+  Szenario: CRM-ID hat Vorrang vor UID, IBAN und Name
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «UID Vorrang AG» mit UID «CHE-111.222.333 MWST» und IBAN «»
+    Wenn der Generator die PDF «P11» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"crmId": "K-PROBE-4711", "name": "UID Vorrang AG", "uid": "CHE-111.222.333 MWST"},
+        "finanz": {"belegnummer": "2026-919", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «P11»
+    Und hat das Generator-Dokument «P11» diese Werte:
+      | partner_name | Probe AG |
+
+  @req-11.13
+  Szenario: UID hat Vorrang vor IBAN und exaktem Namen
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «UID Vorrang AG» mit UID «CHE-111.222.333 MWST» und IBAN «»
+    Und im Mandanten «urinet» gibt es den Kontakt «IBAN Treffer AG» mit UID «» und IBAN «CH93 0076 2011 6238 5295 7»
+    Wenn der Generator die PDF «P12» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"crmId": "  ", "name": "IBAN Treffer AG", "uid": "che 111.222.333 mwst",
+          "iban": "CH93 0076 2011 6238 5295 7"},
+        "finanz": {"belegnummer": "2026-920", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «P12»
+    Und hat das Generator-Dokument «P12» diese Werte:
+      | partner_name | UID Vorrang AG |
+
+  @req-11.13
+  Szenario: IBAN hat Vorrang vor dem exakten Namen
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «IBAN Treffer AG» mit UID «» und IBAN «CH93 0076 2011 6238 5295 7»
+    Wenn der Generator die PDF «P13» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Probe AG", "iban": "CH93 0076 2011 6238 5295 7"},
+        "finanz": {"belegnummer": "2026-921", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «P13»
+    Und hat das Generator-Dokument «P13» diese Werte:
+      | partner_name | IBAN Treffer AG |
+
+  @req-11.13
+  Szenario: Exakter Name gleicht Grossschreibung und Leerraum ab
+    Wenn der Generator die PDF «P14» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "  pRoBe   AG  "},
+        "finanz": {"belegnummer": "2026-922", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «P14»
+    Und hat das Generator-Dokument «P14» diese Werte:
+      | partner_name | Probe AG |
+
+  @req-11.13 @req-10.2
+  Szenario: Ein unbekannter Partner ohne CRM-ID wird zusammen mit Quelle und Protokoll angelegt
+    Wenn der Generator die PDF «P15» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Neuer Generator Kontakt AG", "uid": "CHE-333.444.555 MWST",
+          "iban": "CH93 0076 2011 6238 5295 7", "strasse": "Synthetische Privatstrasse 1",
+          "plz": "6460", "ort": "Altdorf", "email": "generator-kontakt@example.invalid"},
+        "finanz": {"belegnummer": "2026-923", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «P15»
+    Und hat das Generator-Dokument «P15» diese Werte:
+      | partner_name | Neuer Generator Kontakt AG |
+    Und hat das Generator-Dokument «P15» einen Kontakt aus Quelle «GENERATOR»
+    Und gibt es im Mandanten «urinet» genau 2 Kontakte
+
+  @req-11.8 @req-11.13
+  Szenario: Eine Dublette legt keinen neuen Partner an
+    Wenn der Generator die PDF «P20» mit diesen Metadaten sendet:
+      """
+      { "art": "PROJEKTDOKUMENT", "titel": "Probe ohne Partner", "projekt": "Probe" }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «P20»
+    Wenn der Generator die PDF «P20» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Nicht anlegen bei Dublette AG", "uid": "CHE-777.888.999 MWST"},
+        "finanz": {"belegnummer": "2026-927", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 200 und dem vorhandenen Dokument «P20» im Status «NEU»
+    Und ist die Zahl der Kontakte in «urinet» genau 1
+
+  @req-11.13
+  Szenario: Mehrere Treffer auf der UID-Stufe werden abgelehnt und es wird kein Kontakt angelegt
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «UID Mehrdeutig A AG» mit UID «CHE-444.555.666 MWST» und IBAN «»
+    Und im Mandanten «urinet» gibt es den Kontakt «UID Mehrdeutig B AG» mit UID «CHE-444.555.666 MWST» und IBAN «»
+    Wenn der Generator die PDF «P16» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Wird nicht angelegt AG", "uid": "CHE-444.555.666 MWST"},
+        "finanz": {"belegnummer": "2026-924", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 422 und Fehlercode «PARTNER_MEHRDEUTIG»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P16»
+    Und gibt es im Mandanten «urinet» genau 3 Kontakte
+
+  @req-11.13
+  Szenario: Ungültige UID und IBAN oder zu lange Partnerangaben ergeben 400
+    Wenn der Generator die PDF «P17» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Ungültige UID AG", "uid": "CHE-12"},
+        "finanz": {"belegnummer": "2026-925", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P17»
+    Wenn der Generator die PDF «P18» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Ungültige IBAN AG", "iban": "CH0000000000000000000"},
+        "finanz": {"belegnummer": "2026-926", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Wenn der Generator sendet Partnerangaben mit Feld «name» und 201 Zeichen für PDF «P19»
+    Dann antwortet der Generator mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P19»
+    Und ist die Zahl der Kontakte in «urinet» genau 1

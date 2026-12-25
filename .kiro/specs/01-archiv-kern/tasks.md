@@ -483,7 +483,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Browser-Szenarien, gezielte Tests und Anleitung nachgeführt.
   - _Anforderungen: 8.13_
 
-- [ ] 4.14 Generator-Partner ohne CRM-ID [Backend] [Frontend]
+- [x] 4.14 Generator-Partner ohne CRM-ID [Backend] [Frontend]
   - Kontakt stufenweise über UID, IBAN und exakten Namen auflösen; mehrdeutige Treffer mit `PARTNER_MEHRDEUTIG` ablehnen
   - unbekannte Partner ohne CRM-ID mit `quelle = GENERATOR` in derselben Transaktion wie das Dokument anlegen; unbekannte gesetzte `crmId` weiterhin ablehnen
   - Protokoll, Kontaktliste/Detail-Kennzeichnung, Eingabevalidierung, OpenAPI und Client-Tests ergänzen

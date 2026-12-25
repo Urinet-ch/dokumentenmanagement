@@ -45,7 +45,7 @@ export function filterAusParametern(p: ParamMap): ListenFilter {
   return {
     q: p.get('q') ?? '',
     status: status === 'INAKTIV' || status === 'ALLE' ? status : 'AKTIV',
-    quelle: quelle === 'CSV_IMPORT' || quelle === 'MANUELL' ? quelle : '',
+    quelle: quelle === 'CSV_IMPORT' || quelle === 'GENERATOR' || quelle === 'MANUELL' ? quelle : '',
     nichtImExport: p.get('nichtImExport') === 'true',
     seite: Number.isInteger(seite) && seite >= 0 && seite <= SEITE_MAX ? seite : 0,
   };

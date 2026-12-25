@@ -43,7 +43,7 @@ describe('Kontakte: Logik (Req 17.2, 17.6)', () => {
       const filter = {
         q: 'garage',
         status: 'ALLE',
-        quelle: 'CSV_IMPORT',
+        quelle: 'GENERATOR',
         nichtImExport: true,
         seite: 2,
       } as const;
@@ -51,7 +51,7 @@ describe('Kontakte: Logik (Req 17.2, 17.6)', () => {
       expect(parameter).toEqual({
         q: 'garage',
         status: 'ALLE',
-        quelle: 'CSV_IMPORT',
+        quelle: 'GENERATOR',
         nichtImExport: 'true',
         seite: 2,
       });

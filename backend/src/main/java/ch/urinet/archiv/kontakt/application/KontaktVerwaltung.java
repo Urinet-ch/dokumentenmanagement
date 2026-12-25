@@ -26,6 +26,8 @@ public class KontaktVerwaltung {
 
     /** Höchstzahl Treffer der Suche für die Partnerauswahl. */
     public static final int SUCHE_ANZAHL = 20;
+    /** Höchstzahl Treffer der feldbeschränkten Kontaktabfrage für Lese-Tokens. */
+    public static final int LESE_SUCHE_ANZAHL = 25;
     /** Höchstzahl der Kontakte «zusammengeführt aus» im Detail (design.md). */
     public static final int ZUSAMMENGEFUEHRT_AUS_ANZAHL = 50;
 
@@ -124,10 +126,28 @@ public class KontaktVerwaltung {
         return register.suchen(Normalisierer.name(text), SUCHE_ANZAHL);
     }
 
+    public List<Kontakt> suchen(String text, int anzahl) {
+        if (anzahl < 1 || anzahl > LESE_SUCHE_ANZAHL) {
+            throw new IllegalArgumentException("Ungültige Trefferzahl für die Kontaktsuche");
+        }
+        return register.suchen(Normalisierer.name(text), anzahl);
+    }
+
     @Transactional
     public Kontakt anlegen(KontaktAngaben angaben) {
+        return anlegen(angaben, Kontakt.QUELLE_MANUELL);
+    }
+
+    @Transactional
+    public Kontakt anlegenAusGenerator(KontaktAngaben angaben) {
+        Kontakt kontakt = anlegen(angaben, Kontakt.QUELLE_GENERATOR);
+        protokoll.generatorKontakt(kontakt.id());
+        return kontakt;
+    }
+
+    private Kontakt anlegen(KontaktAngaben angaben, String quelle) {
         KontaktAngaben bereinigt = angaben.bereinigt();
-        Kontakt kontakt = register.anlegen(bereinigt, bereinigt.nameNormalisiert(), Kontakt.QUELLE_MANUELL);
+        Kontakt kontakt = register.anlegen(bereinigt, bereinigt.nameNormalisiert(), quelle);
         LOG.infof("Kontakt %s angelegt", kontakt.id());
         return kontakt;
     }

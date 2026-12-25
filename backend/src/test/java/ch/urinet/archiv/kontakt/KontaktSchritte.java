@@ -104,10 +104,23 @@ public class KontaktSchritte {
     @Angenommen("im Mandanten «{word}» gibt es die Kontakte:")
     public void kontakteAnlegen(String mandant, DataTable tabelle) throws Exception {
         for (Map<String, String> zeile : tabelle.asMaps()) {
-            KontaktAngaben angaben = new KontaktAngaben(KontaktTyp.valueOf(zeile.get("typ")), zeile.get("name"), null,
-                    null, null, null, zeile.get("email"), null, zeile.get("uid"), zeile.get("iban"), null);
+            KontaktAngaben angaben = new KontaktAngaben(KontaktTyp.valueOf(zeile.get("typ")), zeile.get("name"),
+                    zeile.get("vorname"), zeile.get("strasse"), zeile.get("plz"), zeile.get("ort"), zeile.get("email"),
+                    zeile.get("telefon"), zeile.get("uid"), zeile.get("iban"), zeile.get("kategorie"));
             Kontakt kontakt = imWorker(mandant, () -> verwaltung.anlegen(angaben));
             ids.put(zeile.get("name"), kontakt.id());
+        }
+    }
+
+    @Angenommen("im Mandanten «{word}» gibt es 30 aktive Kontakte mit «{}»")
+    public void dreissigKontakte(String mandant, String praefix) throws Exception {
+        aktiv = true;
+        for (int i = 1; i <= 30; i++) {
+            String name = "%s %02d".formatted(praefix, i);
+            KontaktAngaben angaben = new KontaktAngaben(KontaktTyp.ORGANISATION, name, null, null, null, null, null,
+                    null, null, null, null);
+            Kontakt kontakt = imWorker(mandant, () -> verwaltung.anlegen(angaben));
+            ids.put(name, kontakt.id());
         }
     }
 

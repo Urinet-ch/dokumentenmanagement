@@ -96,6 +96,13 @@ describe('Kontakte: Detail (Req 17.3, 17.4, 17.6)', () => {
     expect(text('wert-herkunft')).toBe(T.herkunftManuell);
   });
 
+  it('kennzeichnet einen vom Generator angelegten Kontakt', async () => {
+    await oeffnen();
+    await laden({ ...DETAIL, quelle: 'GENERATOR' });
+    expect(text('wert-herkunft')).toBe(T.herkunftGenerator);
+    expect(text('kennzeichen')).toContain(T.herkunftGenerator);
+  });
+
   it('zeigt bei einem inaktiven, zusammengeführten Kontakt das Ziel und die Quellen als Links', async () => {
     await oeffnen();
     await laden({

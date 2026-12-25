@@ -53,6 +53,9 @@ public interface KontaktRegister {
      */
     Optional<Kontakt> mitCrmId(String crmId);
 
+    /** Aktive Kontakte mit exakt gleichem Namen nach Gross-/Kleinschreibung und Leerraum normalisiert. */
+    List<Kontakt> mitExaktemNamen(String nameNormalisiert);
+
     /** Die höchstens {@code anzahl} Kontakte, die in {@code ziel} zusammengeführt wurden, die neuesten zuerst. */
     List<Kontakt> zusammengefuehrtAus(UUID ziel, int anzahl);
 
