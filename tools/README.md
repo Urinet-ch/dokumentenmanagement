@@ -2,7 +2,7 @@
 
 | Pfad | Zweck |
 | --- | --- |
-| `archiv_client.py` | Client für Generator-Uploads und Quellimporte (Spec 01, Req 11.4, 11.5, 11.9; Spec 09, Req 10.7) |
+| `archiv_client.py` | Client für Generator-Uploads und Quellimporte (Spec 01, Req 11.4, 11.5, 11.9, 11.13; Spec 09, Req 10.7) |
 | `test_archiv_client.py` | Tests zum Client: `python3 -m unittest tools/test_archiv_client.py` |
 | `archiv_lesen.py` | Abfrage-Skript für den Lesezugriff per Lese-Token vom Mac: suchen, zeigen, holen (Spec 15, Req 9); Anleitung unten, «Lesezugriff vom Mac» |
 | `tests/test_archiv_lesen.py` | Tests zum Abfrage-Skript mit lokalem Testserver und Schlüsselbund-Attrappe: `python3 -m unittest tools/tests/test_archiv_lesen.py` |
@@ -131,6 +131,25 @@ archivieren(pdf_pfad, {
 })
 ```
 
+Wenn keine CRM-ID verfügbar ist, kann der Generator beispielsweise diese Partnerangaben übergeben:
+
+```python
+"partner": {
+    "name": kunde.name,
+    "uid": kunde.uid,
+    "iban": kunde.iban,
+    "strasse": kunde.strasse,
+    "plz": kunde.plz,
+    "ort": kunde.ort,
+    "email": kunde.email,
+}
+```
+
+Das Archiv sucht in dieser Reihenfolge nach CRM-ID, Schweizer UID, IBAN und exakt normalisiertem Namen. Wird kein
+Kontakt gefunden, legt es bei vorhandenem Namen einen Kontakt an; mehrere Treffer auf einer Stufe werden abgelehnt.
+Die Angaben werden vom Client unverändert im Metadaten-JSON übertragen. Eine unbekannte, mitgesendete CRM-ID bleibt
+ein Fehler und legt keinen Kontakt an.
+
 ### Einbau in `urinet_pdf.py`
 
 ```python
@@ -238,6 +257,8 @@ womöglich das Token eines anderen Mandanten; das Skript meldet den verwendeten 
 python3 tools/archiv_lesen.py suchen "Stromrechnung" --seite 1
 python3 tools/archiv_lesen.py suchen "Versicherung Auto" --hybrid
 python3 tools/archiv_lesen.py suchen --art EINGANGSRECHNUNG --von 2026-01-01 --json
+python3 tools/archiv_lesen.py partner "Probe AG"
+python3 tools/archiv_lesen.py partner "Probe AG" --json
 python3 tools/archiv_lesen.py zeigen <id>
 python3 tools/archiv_lesen.py holen <id> --variante original --ziel ~/Downloads/
 ```
@@ -246,6 +267,8 @@ python3 tools/archiv_lesen.py holen <id> --variante original --ziel ~/Downloads/
 `suchen` kennzeichnet Dokumente im Eingangskorb mit `[ungeprüft]` (KI-Vorschläge noch nicht bestätigt). `holen`
 schreibt die Datei als Stream in eine Datei oder einen Ordner ausserhalb des Repositorys und überschreibt nur mit
 `--ueberschreiben`. Bei HTTP 429 meldet das Skript die Wartezeit aus `Retry-After` und endet mit Code 75.
+`partner` verwendet `GET /api/v1/kontakte/treffer?suche=…` und zeigt nur die Felder der feldbeschränkten Antwort: ID, Name,
+Vorname, UID, Ort und Kategorie; `--json` gibt diese Antwort maschinenlesbar aus.
 
 ## Vorbereitete Lese-Token-Probe
 

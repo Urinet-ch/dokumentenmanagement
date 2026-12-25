@@ -870,8 +870,7 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Grenze 2048, Wiederholung mit doppelter Grenze, Hinweis «KI-Vorschlag unvollständig», Protokoll, Kennzahl; Aktion «KI-Vorschlag neu anfordern» im Eingangskorb (A10, If-Match, Drossel, KI-Freigabe); Prompt v8 unverändert
   - _Anforderungen: 7.13, 8.15_
 
-- [ ] 55.2 Generator: Partner ohne CRM-ID [Backend]
+- [x] 55.2 Generator: Partner ohne CRM-ID [Backend]
   - Herkunft: Befund 25.12.2026 (Generator-Upload braucht `crmId`, ausserhalb des Archivs oft nicht vorhanden), Entscheid Fabian 25.12.2026
   - Suchkette uid → iban → Name, `PARTNER_MEHRDEUTIG`, Kontakt mit `quelle = GENERATOR` anlegen; `tools/archiv_client.py` und `tools/README.md` nachführen
   - _Anforderungen: 11.13, 11.14_
-

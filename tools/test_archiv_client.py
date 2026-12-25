@@ -226,6 +226,23 @@ class ArchivClientTest(unittest.TestCase):
         self.assertEqual(self.metadaten("2026-901"), anfrage["metadaten"])
         self.assertTrue(pdf.is_file())
 
+    def test_generator_partnerangaben_ohne_crm_id_werden_unveraendert_uebertragen(self):
+        pdf = self.pdf("partner.pdf")
+        metadaten = self.metadaten("2026-904")
+        metadaten["partner"] = {
+            "name": "Probe Partner AG",
+            "uid": "CHE123456789",
+            "iban": "CH9300762011623852957",
+            "strasse": "Testweg 1",
+            "plz": "6462",
+            "ort": "Seedorf",
+            "email": "probe@example.invalid",
+        }
+
+        archiv_client.archivieren(pdf, metadaten, url=self.url)
+
+        self.assertEqual(metadaten, _Archiv.empfangen[-1]["metadaten"])
+
     def test_req_11_8_vorhandenes_dokument_gilt_als_erfolg(self):
         _Archiv.antworten = [(200, {"id": "d-1", "status": "ARCHIVIERT"})]
 

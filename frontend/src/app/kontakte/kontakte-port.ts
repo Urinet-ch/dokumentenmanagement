@@ -11,7 +11,7 @@ import {
 } from '../gemeinsam/api';
 
 export type KontaktStatus = 'AKTIV' | 'INAKTIV' | 'ALLE';
-export type KontaktQuelle = 'CSV_IMPORT' | 'MANUELL';
+export type KontaktQuelle = 'CSV_IMPORT' | 'GENERATOR' | 'MANUELL';
 
 /** Parameter von `GET /kontakte/liste` (Req 17.1, 17.2); `q` nur gesetzt, wenn gültig. */
 export interface ListenAnfrage {

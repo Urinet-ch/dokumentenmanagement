@@ -2276,14 +2276,38 @@ components:
           $ref: "#/components/schemas/JsonObjekt"
     GeneratorPartner:
       type: object
-      description: Partner aus 21.CRM; massgeblich ist nur crmId (Req 11.7)
+      description: "crmId hat Vorrang. Ohne crmId wird nach UID, IBAN und exakt normalisiertem\
+        \ Namen gesucht; unbekannte Partner werden bei gesetztem name neu angelegt\
+        \ (Req 11.13)."
       properties:
         crmId:
           type: string
           description: ID des Kontakts aus 21.CRM
         name:
           type: string
-          description: Nur zur Lesbarkeit; das Archiv übernimmt den Namen des Kontakts
+          maxLength: 200
+          description: Pflicht beim Anlegen eines neuen Kontakts
+        uid:
+          type: string
+          maxLength: 30
+          description: "Schweizer UID, optional mit Punkten/Bindestrichen"
+        iban:
+          type: string
+          maxLength: 40
+          description: IBAN; Leerraum wird normalisiert
+        strasse:
+          type: string
+          maxLength: 200
+        plz:
+          type: string
+          maxLength: 20
+        ort:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          maxLength: 200
+          format: email
     GeneratorVertrag:
       type: object
       description: Nur bei Arten mit der Gruppe vertrag; sonst ignoriert
@@ -2952,6 +2976,7 @@ components:
           enum:
           - MANUELL
           - CSV_IMPORT
+          - GENERATOR
         nichtImExport:
           type: boolean
         erstellt:
@@ -3081,6 +3106,7 @@ components:
           enum:
           - MANUELL
           - CSV_IMPORT
+          - GENERATOR
         nichtImExport:
           type: boolean
           description: «nicht mehr im CRM-Export» (Req 13.7)
@@ -3150,6 +3176,7 @@ components:
           enum:
           - MANUELL
           - CSV_IMPORT
+          - GENERATOR
         aktiv:
           type: boolean
         nichtImExport:
@@ -3163,6 +3190,30 @@ components:
           - string
           - "null"
           maxLength: 1000
+    KontaktLeseTreffer:
+      description: "Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 3.7)"
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        vorname:
+          type:
+          - string
+          - "null"
+        uid:
+          type:
+          - string
+          - "null"
+        ort:
+          type:
+          - string
+          - "null"
+        kategorie:
+          type:
+          - string
+          - "null"
     KontaktListe:
       description: Eine Seite der Kontaktliste mit der Gesamtzahl der Treffer
       type: object
@@ -7069,8 +7120,9 @@ paths:
                 $ref: "#/components/schemas/GeneratorAntwort"
         "400":
           description: "Metadaten kein gültiges JSON, unbekanntes Feld, unbekannte\
-            \ Art oder ungültiger Wert (Richtung, Währung, Betrag, Vertraulichkeit);\
-            \ ungültige Quelllauf-ID oder ein Quelllauf, der nicht zur Quelle «generatoren»\
+            \ Art oder ungültiger Wert einschliesslich zu langer Partnerangaben oder\
+            \ ungültiger UID/IBAN (Req 11.13) und ungültiger E-Mail (Req 11.14); ungü\
+            ltige Quelllauf-ID oder ein Quelllauf, der nicht zur Quelle «generatoren»\
             \ gehört"
         "403":
           description: Kein API-Token vom Scope generator
@@ -7083,7 +7135,8 @@ paths:
           description: Keine PDF
         "422":
           description: "PFLICHTFELD_FEHLT mit Liste (Req 11.6, 11.10), PARTNER_UNBEKANNT\
-            \ (Req 11.7), ZUSATZ_UNGUELTIG oder Datei leer bzw. beschädigt"
+            \ (Req 11.7), PARTNER_MEHRDEUTIG (Req 11.13), ZUSATZ_UNGUELTIG oder Datei\
+            \ leer bzw. beschädigt"
         "503":
           description: Speicher nicht erreichbar; nichts wurde angelegt
           headers:
@@ -9067,29 +9120,29 @@ paths:
   /api/v1/kontakte:
     get:
       summary: Kontakte suchen (Partnerauswahl)
-      description: "Ähnliche oder enthaltene Namen, die besten zuerst; höchstens 20\
-        \ Treffer; nur aktive Kontakte (Req 17.12)."
+      description: "Ähnliche oder enthaltene Namen. Recht A6 (inhaber, geschaeftsstelle);\
+        \ sonst 403 NICHT_ERLAUBT."
       tags:
       - Kontakte
       parameters:
-      - description: Suchtext (Name)
+      - description: Ähnlicher oder enthaltener Suchtext für die Partnerauswahl
         name: q
         in: query
         schema:
           type: string
       responses:
         "200":
-          description: OK
+          description: Treffer
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/Kontakt"
+        "403":
+          description: "NICHT_ERLAUBT: ohne Recht A6"
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -9156,6 +9209,7 @@ paths:
           type: string
           enum:
           - CSV_IMPORT
+          - GENERATOR
           - MANUELL
         name: quelle
         in: query
@@ -9194,6 +9248,48 @@ paths:
       - SecurityScheme:
         - inhaber
         - geschaeftsstelle
+  /api/v1/kontakte/treffer:
+    get:
+      summary: "Feldbeschränkte Kontaktsuche (Spec 15, Req 3.7)"
+      description: "Höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort\
+        \ und kategorie. Protokolliert wird für Lese-Tokens nur die Trefferzahl und\
+        \ optional der Tailnet-Login."
+      tags:
+      - Kontakte
+      parameters:
+      - description: "1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer"
+        name: suche
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Feldbeschränkte Treffer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KontaktLeseTreffer"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: suche fehlt, ist ungültig oder wird mit\
+            \ weiteren Parametern kombiniert"
+        "403":
+          description: "NICHT_ERLAUBT: ohne Recht A6 oder gültigen Lese-Token"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Suchgrenze des Lese-Tokens überschritten"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
+          content:
+            application/problem+json: {}
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - geschaeftsstelle
+        - api-token:lesen
   /api/v1/kontakte/{kontaktId}:
     get:
       summary: Kontakt ansehen (Req 17.3)

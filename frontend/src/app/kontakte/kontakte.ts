@@ -48,7 +48,7 @@ import {
 import { KontaktePort, ListenAnfrage } from './kontakte-port';
 
 const STATI = ['AKTIV', 'INAKTIV', 'ALLE'] as const;
-const HERKUENFTE = ['', 'CSV_IMPORT', 'MANUELL'] as const;
+const HERKUENFTE = ['', 'CSV_IMPORT', 'GENERATOR', 'MANUELL'] as const;
 const VERZOEGERUNG_MS = 300;
 
 /**
@@ -220,7 +220,12 @@ export class Kontakte {
     return [
       ...(k.aktiv === false ? [{ text: t.kennzeichenInaktiv, art: 'inaktiv' as const }] : []),
       {
-        text: k.quelle === 'CSV_IMPORT' ? t.kennzeichenImport : t.kennzeichenManuell,
+        text:
+          k.quelle === 'CSV_IMPORT'
+            ? t.kennzeichenImport
+            : k.quelle === 'GENERATOR'
+              ? t.kennzeichenGenerator
+              : t.kennzeichenManuell,
         art: 'herkunft' as const,
       },
       ...(k.nichtImExport ? [{ text: t.kennzeichenNichtImExport, art: 'export' as const }] : []),

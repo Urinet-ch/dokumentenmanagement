@@ -64,6 +64,12 @@ public class ZugriffKontaktProtokoll implements KontaktProtokoll {
                 ProtokollDetails.kontakte(grund, ProtokollDetails.Kontakte.markieren(kontakt))));
     }
 
+    @Override
+    public void generatorKontakt(UUID kontakt) {
+        protokoll.schreiben(new ZugriffEintrag(benutzer(), rolle(), ProtokollAktion.ERFASSEN, Optional.empty(), ip(),
+                ProtokollDetails.kontakte(null, ProtokollDetails.Kontakte.angelegt(kontakt))));
+    }
+
     private Optional<String> benutzer() {
         return identitaet.isAnonymous() ? Optional.empty() : Optional.ofNullable(identitaet.getPrincipal().getName());
     }

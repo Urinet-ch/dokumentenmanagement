@@ -12,15 +12,25 @@ import ch.urinet.archiv.kontakt.domain.Kontakt;
 import ch.urinet.archiv.kontakt.domain.KontaktAngaben;
 import ch.urinet.archiv.kontakt.domain.KontaktTyp;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.protokoll.application.SuchProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.application.LeseToken;
 import ch.urinet.archiv.sicherheit.application.NichtDokumentbezogen;
+import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
+import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import com.fasterxml.jackson.core.JacksonException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
@@ -34,6 +44,8 @@ import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.UriInfo;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
@@ -55,9 +67,9 @@ import java.util.regex.Pattern;
 /**
  * Kontakte des eigenen Mandanten (design.md «Kontakt und Importe», «Kontakte ansehen und pflegen»): suchen für die
  * Partnerauswahl, auflisten und ansehen (A6, Req 17.1–17.3) und von Hand pflegen, zusammenführen, als inaktiv markieren
- * und wieder aktivieren (A12, nur {@code inhaber}; Req 2.18, 17.6–17.16). API-Tokens haben keinen Zugriff (kein
- * {@code @ErlaubtScope}). Suche, Liste und Detail protokollieren nicht einzeln (ohne Dokumentbezug, design.md
- * «Protokoll und Manifest»). Kein {@code DELETE}: Kontakte werden nie gelöscht (Req 17.11). Fehler nennen nie Werte.
+ * und wieder aktivieren (A12, nur {@code inhaber}; Req 2.18, 17.6–17.16). Lese-Tokens erhalten nur die feldbeschränkte
+ * Suche unter {@code /treffer?suche=} (Spec 15, Req 3.7). Kein {@code DELETE}: Kontakte werden nie gelöscht (Req 17.11).
+ * Fehler nennen nie Werte.
  */
 @Path("/kontakte")
 @Tag(name = "Kontakte")
@@ -77,21 +89,28 @@ public class KontaktResource {
     private static final int GRUND_MAX = 1000;
     private static final int GROESSE_MAX = 100;
     private static final int GROESSE_STANDARD = 50;
-    private static final Set<String> QUELLEN = Set.of(KontaktUebernahme.QUELLE_CSV_IMPORT, Kontakt.QUELLE_MANUELL);
+    private static final Set<String> QUELLEN = Set.of(KontaktUebernahme.QUELLE_CSV_IMPORT, Kontakt.QUELLE_MANUELL,
+            Kontakt.QUELLE_GENERATOR);
     private static final String ALLE_ROLLEN_A6 = "Recht A6 (inhaber, geschaeftsstelle); sonst 403 NICHT_ERLAUBT";
+    private static final String REAL_IP = "X-Real-Ip";
 
     private final KontaktVerwaltung verwaltung;
     private final KontaktZusammenfuehren zusammenfuehren;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
+    private final SuchProtokoll suchProtokoll;
+    private final Instance<HttpServerRequest> anfrage;
     private final ObjectReader leser;
 
     public KontaktResource(KontaktVerwaltung verwaltung, KontaktZusammenfuehren zusammenfuehren,
-                           MandantAufloesung aufloesung, SecurityIdentity identitaet, ObjectMapper mapper) {
+                           MandantAufloesung aufloesung, SecurityIdentity identitaet, SuchProtokoll suchProtokoll,
+                           Instance<HttpServerRequest> anfrage, ObjectMapper mapper) {
         this.verwaltung = verwaltung;
         this.zusammenfuehren = zusammenfuehren;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
+        this.suchProtokoll = suchProtokoll;
+        this.anfrage = anfrage;
         // unbekannte Felder, Zeichen nach dem JSON-Wert und null für Zahlen lehnt die Resource ab (400)
         this.leser = mapper.reader().with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -134,7 +153,7 @@ public class KontaktResource {
             @Schema(nullable = true) String email, @Schema(nullable = true) String telefon,
             @Schema(nullable = true) String uid, @Schema(nullable = true) String iban,
             @Schema(nullable = true) String kategorie,
-            @Schema(enumeration = {"MANUELL", "CSV_IMPORT"}) String quelle,
+            @Schema(enumeration = {"MANUELL", "CSV_IMPORT", "GENERATOR"}) String quelle,
             boolean nichtImExport, Instant erstellt, Instant geaendert,
             @Schema(description = "Version für If-Match (auch als ETag)") int version,
             @Schema(description = "false: inaktiv markiert oder zusammengeführt (Req 17.11)") boolean aktiv,
@@ -150,6 +169,17 @@ public class KontaktResource {
         }
     }
 
+    @Schema(name = "KontaktLeseTreffer", description = "Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 3.7)")
+    public record KontaktLeseDto(String id, String name, @Schema(nullable = true) String vorname,
+                                 @Schema(nullable = true) String uid, @Schema(nullable = true) String ort,
+                                 @Schema(nullable = true) String kategorie) {
+
+        static KontaktLeseDto aus(Kontakt kontakt) {
+            return new KontaktLeseDto(kontakt.id().toString(), kontakt.name(), kontakt.vorname(), kontakt.uid(),
+                    kontakt.ort(), kontakt.kategorie());
+        }
+    }
+
     @Schema(name = "KontaktListe", description = "Eine Seite der Kontaktliste mit der Gesamtzahl der Treffer")
     public record KontaktListeDto(long gesamt, int seite, int groesse, List<KontaktEintragDto> eintraege) {
     }
@@ -158,7 +188,8 @@ public class KontaktResource {
     public record KontaktEintragDto(String id, @Schema(enumeration = {"ORGANISATION", "PERSON"}) String typ,
             String name, @Schema(nullable = true) String vorname, @Schema(nullable = true) String plz,
             @Schema(nullable = true) String ort, @Schema(nullable = true) String email,
-            @Schema(enumeration = {"MANUELL", "CSV_IMPORT"}) String quelle, boolean aktiv, boolean nichtImExport) {
+            @Schema(enumeration = {"MANUELL", "CSV_IMPORT", "GENERATOR"}) String quelle, boolean aktiv,
+            boolean nichtImExport) {
 
         static KontaktEintragDto aus(Kontakt k) {
             return new KontaktEintragDto(k.id().toString(), k.typ().name(), k.name(), k.vorname(), k.plz(), k.ort(),
@@ -183,7 +214,7 @@ public class KontaktResource {
             @Schema(nullable = true) String email, @Schema(nullable = true) String telefon,
             @Schema(nullable = true) String uid, @Schema(nullable = true) String iban,
             @Schema(nullable = true) String kategorie,
-            @Schema(enumeration = {"MANUELL", "CSV_IMPORT"}) String quelle,
+            @Schema(enumeration = {"MANUELL", "CSV_IMPORT", "GENERATOR"}) String quelle,
             @Schema(description = "«nicht mehr im CRM-Export» (Req 13.7)") boolean nichtImExport, boolean aktiv,
             @Schema(nullable = true, description = "seit wann inaktiv (UTC)") Instant inaktivSeit,
             @Schema(nullable = true, description = "Ziel, falls dieser Kontakt zusammengeführt wurde")
@@ -229,11 +260,57 @@ public class KontaktResource {
     @NichtDokumentbezogen
     @RolesAllowed({"inhaber", "geschaeftsstelle"})
     @Operation(summary = "Kontakte suchen (Partnerauswahl)",
-            description = "Ähnliche oder enthaltene Namen, die besten zuerst; höchstens 20 Treffer; nur aktive "
-                    + "Kontakte (Req 17.12).")
-    public List<KontaktDto> suchen(@QueryParam("q") @Parameter(description = "Suchtext (Name)") String q) {
+            description = "Ähnliche oder enthaltene Namen. " + ALLE_ROLLEN_A6 + ".")
+    @APIResponse(responseCode = "200", description = "Treffer",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(type = SchemaType.ARRAY, implementation = KontaktDto.class)))
+    @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: ohne Recht A6")
+    public Response suchen(
+            @QueryParam("q") @Parameter(description = "Ähnlicher oder enthaltener Suchtext für die Partnerauswahl")
+            String q) {
         aufloesung.pruefen();
-        return verwaltung.suchen(q).stream().map(KontaktDto::aus).toList();
+        return Response.ok(verwaltung.suchen(q).stream().map(KontaktDto::aus).toList()).build();
+    }
+
+    @GET
+    @Path("/treffer")
+    @ErfordertAktion(Aktion.A6)
+    @ErlaubtLesen(suche = true)
+    @NichtDokumentbezogen
+    @RolesAllowed({"inhaber", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
+    @Operation(summary = "Feldbeschränkte Kontaktsuche (Spec 15, Req 3.7)",
+            description = "Höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie. "
+                    + "Protokolliert wird für Lese-Tokens nur die Trefferzahl und optional der Tailnet-Login.")
+    @APIResponse(responseCode = "200", description = "Feldbeschränkte Treffer",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(type = SchemaType.ARRAY, implementation = KontaktLeseDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: suche fehlt, ist ungültig oder wird mit "
+            + "weiteren Parametern kombiniert")
+    @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: ohne Recht A6 oder gültigen Lese-Token")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Suchgrenze des Lese-Tokens überschritten",
+            content = @Content(mediaType = "application/problem+json"),
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
+    public Response treffer(
+            @QueryParam("suche") @Parameter(description = "1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer")
+            String suche,
+            @HeaderParam(REAL_IP) @Parameter(hidden = true) String ip,
+            @jakarta.ws.rs.core.Context UriInfo uriInfo) {
+        aufloesung.pruefen();
+        parameterFuerFeldbeschraenkteSuchePruefen(uriInfo);
+        String text = suchbegriff(suche);
+        if (text == null) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        List<KontaktLeseDto> treffer = verwaltung.suchen(text, KontaktVerwaltung.LESE_SUCHE_ANZAHL).stream()
+                .map(KontaktLeseDto::aus).toList();
+        if (leseToken()) {
+            suchProtokoll.suchen(identitaet.getPrincipal().getName(), IpAdresse.aus(ip),
+                    new ProtokollDetails.Suche(ProtokollDetails.Suche.KONTAKTE, 0, treffer.size()),
+                    anfrage.isResolvable()
+                            ? TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
+                            : java.util.Optional.empty());
+        }
+        return Response.ok(treffer).build();
     }
 
     @GET
@@ -256,7 +333,7 @@ public class KontaktResource {
             @QueryParam("status") @Parameter(description = "Standard AKTIV", schema = @Schema(
                     type = SchemaType.STRING, enumeration = {"AKTIV", "INAKTIV", "ALLE"})) String status,
             @QueryParam("quelle") @Parameter(schema = @Schema(type = SchemaType.STRING,
-                    enumeration = {"CSV_IMPORT", "MANUELL"})) String quelle,
+                    enumeration = {"CSV_IMPORT", "GENERATOR", "MANUELL"})) String quelle,
             @QueryParam("nichtImExport") @Parameter(schema = @Schema(type = SchemaType.BOOLEAN)) String nichtImExport,
             @QueryParam("seite") @Parameter(description = "ab 0", schema = @Schema(type = SchemaType.INTEGER,
                     format = "int32", minimum = "0", defaultValue = "0")) String seite,
@@ -482,6 +559,20 @@ public class KontaktResource {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         return q;
+    }
+
+    private boolean leseToken() {
+        return LeseToken.ist(identitaet.getAttribute(TokenIdentitaet.SCOPE));
+    }
+
+    private static void parameterFuerFeldbeschraenkteSuchePruefen(UriInfo uriInfo) {
+        if (uriInfo == null) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        var parameter = uriInfo.getQueryParameters();
+        if (parameter.size() != 1 || !parameter.containsKey("suche") || parameter.get("suche").size() != 1) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 
     static int zahl(String text, int standard, int min, int max) {

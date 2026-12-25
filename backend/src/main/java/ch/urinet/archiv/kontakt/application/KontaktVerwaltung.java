@@ -26,6 +26,8 @@ public class KontaktVerwaltung {
 
     /** Höchstzahl Treffer der Suche für die Partnerauswahl. */
     public static final int SUCHE_ANZAHL = 20;
+    /** Höchstzahl Treffer der feldbeschränkten Kontaktabfrage für Lese-Tokens. */
+    public static final int LESE_SUCHE_ANZAHL = 25;
     /** Höchstzahl der Kontakte «zusammengeführt aus» im Detail (design.md). */
     public static final int ZUSAMMENGEFUEHRT_AUS_ANZAHL = 50;
 
@@ -124,10 +126,43 @@ public class KontaktVerwaltung {
         return register.suchen(Normalisierer.name(text), SUCHE_ANZAHL);
     }
 
+    public List<Kontakt> suchen(String text, int anzahl) {
+        if (anzahl < 1 || anzahl > LESE_SUCHE_ANZAHL) {
+            throw new IllegalArgumentException("Ungültige Trefferzahl für die Kontaktsuche");
+        }
+        return register.suchen(Normalisierer.name(text), anzahl);
+    }
+
     @Transactional
     public Kontakt anlegen(KontaktAngaben angaben) {
+        return anlegen(angaben, Kontakt.QUELLE_MANUELL);
+    }
+
+    @Transactional
+    public Kontakt anlegenAusGenerator(KontaktAngaben angaben) {
         KontaktAngaben bereinigt = angaben.bereinigt();
-        Kontakt kontakt = register.anlegen(bereinigt, bereinigt.nameNormalisiert(), Kontakt.QUELLE_MANUELL);
+        String nameExakt = Normalisierer.exakterName(bereinigt.name());
+        register.sperrenGeneratorName(nameExakt);
+        List<Kontakt> vorhandene = register.mitExaktemNamen(nameExakt);
+        if (vorhandene.size() > 1) {
+            throw new FachFehler(Fehlercode.PARTNER_MEHRDEUTIG);
+        }
+        if (!vorhandene.isEmpty()) {
+            Optional<Kontakt> bestehend = register.fuerZuordnung(vorhandene.getFirst().id())
+                    .filter(Kontakt::aktiv);
+            if (bestehend.isPresent()) {
+                return bestehend.get();
+            }
+        }
+        Kontakt kontakt = register.anlegen(bereinigt, bereinigt.nameNormalisiert(), Kontakt.QUELLE_GENERATOR);
+        protokoll.generatorKontakt(kontakt.id());
+        LOG.infof("Kontakt %s angelegt", kontakt.id());
+        return kontakt;
+    }
+
+    private Kontakt anlegen(KontaktAngaben angaben, String quelle) {
+        KontaktAngaben bereinigt = angaben.bereinigt();
+        Kontakt kontakt = register.anlegen(bereinigt, bereinigt.nameNormalisiert(), quelle);
         LOG.infof("Kontakt %s angelegt", kontakt.id());
         return kontakt;
     }

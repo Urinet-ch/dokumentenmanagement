@@ -53,6 +53,7 @@ export namespace Kontakt {
     export const QuelleEnum = {
         Manuell: 'MANUELL',
         CsvImport: 'CSV_IMPORT',
+        Generator: 'GENERATOR',
     } as const;
     export type QuelleEnum = typeof QuelleEnum[keyof typeof QuelleEnum];
 }

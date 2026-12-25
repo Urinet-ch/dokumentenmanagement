@@ -24,6 +24,8 @@ Adresse des Archivs: Parameter `url`, sonst ARCHIV_URL, sonst https://archiv.app
 nur für localhost, 127.0.0.1 und ::1 (Tests), damit das Token nicht im Klartext übers Netz geht.
 
 Nur Python-Standardbibliothek, damit der Client ohne Installation in jedes Generator-Skript passt.
+Partnerangaben in den Metadaten werden unverändert übertragen; neben `crmId` können UID, IBAN und Kontaktangaben
+mitgegeben werden, damit das Archiv den aktiven Kontakt findet oder bei fehlender CRM-ID einen Kontakt anlegt.
 
 Aufruf von der Kommandozeile:
     python3 tools/archiv_client.py ausgabe/rechnung-2026-003.pdf metadaten.json
