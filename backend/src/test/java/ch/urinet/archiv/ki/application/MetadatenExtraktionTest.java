@@ -390,6 +390,39 @@ class MetadatenExtraktionTest {
     }
 
     @Test
+    void abgeschnitteneAntwortWirdEinmalWiederholtUndBeideVerbraeucheWerdenErfasst() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        List<String> zwecke = new java.util.ArrayList<>();
+        List<KiPort.Antwort> antworten = new java.util.ArrayList<>(List.of(
+                new KiPort.AusgabeAbgeschnitten(new KiPort.Verbrauch("test", 10, 20)),
+                new KiPort.Gueltig(vorschlag("PROTOKOLL", Map.of(), Map.of()),
+                        new KiPort.Verbrauch("test", 10, 30))));
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), List.of(), zwecke,
+                new AtomicBoolean(true), false, "", antworten);
+
+        assertThat(extraktion.vorschlagen(eingabe())).isPresent();
+
+        assertThat(gesendet).hasSize(2);
+        assertThat(zwecke).containsExactly(KiVerbrauchPort.ERFASSUNG, KiVerbrauchPort.ERFASSUNG);
+    }
+
+    @Test
+    void zweimalAbgeschnitteneAntwortErgibtUnvollstaendigenVorschlag() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        List<KiPort.Antwort> antworten = new java.util.ArrayList<>(List.of(
+                new KiPort.AusgabeAbgeschnitten(new KiPort.Verbrauch("test", 10, 20)),
+                new KiPort.AusgabeAbgeschnitten(new KiPort.Verbrauch("test", 10, 20))));
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), List.of(), new java.util.ArrayList<>(),
+                new AtomicBoolean(true), false, "", antworten);
+
+        assertThatThrownBy(() -> extraktion.vorschlagen(eingabe()))
+                .isInstanceOf(KiAusgabeUnvollstaendig.class);
+        assertThat(gesendet).hasSize(2);
+    }
+
+    @Test
     void vertrauenshinweisWirdMitEingesetztenBeispielenErgaenzt() {
         List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
         MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
@@ -627,10 +660,21 @@ class MetadatenExtraktionTest {
                                                   Rohvorschlag roh, List<SteuerKategorie> kategorien,
                                                   List<String> zwecke, AtomicBoolean aktiv, boolean schemafehler,
                                                   String promptBeispiele) {
+        return extraktion(konfiguration, gesendet, roh, kategorien, zwecke, aktiv, schemafehler, promptBeispiele,
+                new java.util.ArrayList<>());
+    }
+
+    private static MetadatenExtraktion extraktion(Konfiguration konfiguration, List<KiPort.Anfrage> gesendet,
+                                                  Rohvorschlag roh, List<SteuerKategorie> kategorien,
+                                                  List<String> zwecke, AtomicBoolean aktiv, boolean schemafehler,
+                                                  String promptBeispiele, List<KiPort.Antwort> antworten) {
         KiPort ki = new KiPort() {
             @Override
             public Antwort metadaten(Anfrage anfrage) {
                 gesendet.add(anfrage);
+                if (!antworten.isEmpty()) {
+                    return antworten.remove(0);
+                }
                 if (schemafehler) {
                     aktiv.set(false);
                     return new Schemafehler("synthetisch", new Verbrauch("test", 1, 1));

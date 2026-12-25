@@ -217,6 +217,11 @@
         <app-symbol name="warnung" /><span>{{ d.fehler }}</span>
       </p>
     }
+    @if (d.fehler === 'KI_VORSCHLAG_UNVOLLSTAENDIG') {
+      <p class="hinweis warnung" role="status" data-test="ki-vorschlag-unvollstaendig">
+        <app-symbol name="warnung" /><span>{{ texte.kiVorschlagUnvollstaendig }}</span>
+      </p>
+    }
     @if (entwurfWiederhergestellt()) {
       <div class="hinweis info" role="status" data-test="entwurf-wiederhergestellt">
         <span>{{ texte.entwurfWiederhergestellt }}</span>
@@ -902,6 +907,20 @@
                 d.status === 'ARCHIVIERUNG_FEHLER'
                   ? texte.archivierungWiederholen
                   : texte.erneutVerarbeiten
+              }}
+            </button>
+          }
+          @if (darfKiVorschlagNeuAnfordern()) {
+            <button
+              mat-flat-button
+              type="button"
+              data-test="ki-vorschlag-neu-anfordern"
+              [disabled]="laeuft()"
+              (click)="kiVorschlagNeuAnfordern()"
+              [attr.aria-describedby]="'titel-' + d.id"
+            >
+              <app-symbol name="wiederholen" />{{
+                laeuft() ? texte.kiVorschlagNeuAnfordernLaeuft : texte.kiVorschlagNeuAnfordern
               }}
             </button>
           }

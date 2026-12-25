@@ -46,8 +46,9 @@ import java.util.stream.Collectors;
 /**
  * Metadaten-Extraktor der Erfassung (Aufgabe 3.2; Req 7.1–7.3, 7.5, 7.6, 7.11, 7.12; design.md «KI»), Ablauf wie im
  * Golden-Lauf: Swiss QR Code vor dem KI-Aufruf lesen, Prompt v6 bauen (mit Korrekturbeispielen aus
- * {@link BeispielAuswahl}, Aufgabe 3.3, Req 7.9), genau ein Aufruf über {@link KiPort}, bei einer
- * Antwort ausserhalb des Schemas genau eine Nachfrage, danach {@link VorschlagNachbearbeitung}. Jeder Aufruf landet in
+ * {@link BeispielAuswahl}, Aufgabe 3.3, Req 7.9), grundsätzlich ein Aufruf über {@link KiPort}, bei einer
+ * Antwort ausserhalb des Schemas genau eine Nachfrage und bei {@link KiPort.AusgabeAbgeschnitten} genau eine
+ * Wiederholung mit doppelter Ausgabegrenze, danach {@link VorschlagNachbearbeitung}. Jeder Aufruf landet in
  * {@code ki_verbrauch}. Antwortet das Modell zweimal ungültig oder fehlt das Token, gibt es keinen Vorschlag (Req 7.3);
  * antwortet es nicht, wirft sie {@link KiAusfall} (Fehlversuch des Auftrags, Req 5.4). Das Log nennt nur die
  * Dokument-ID, die Kennung des Prompts und Klassennamen, nie Inhalte (Req 16.7).
@@ -264,6 +265,13 @@ public class MetadatenExtraktion {
             }
             antwort = aufrufen(anfrage.nachfrage(NACHFRAGE_GRUND), verbrauchszweck, eingabe.steuerNachlauf());
         }
+        boolean ausgabeWiederholt = antwort instanceof KiPort.AusgabeAbgeschnitten;
+        if (ausgabeWiederholt) {
+            if (!darfAufrufen(eingabe)) {
+                return rueckfall;
+            }
+            antwort = aufrufen(anfrage, verbrauchszweck, eingabe.steuerNachlauf(), true);
+        }
         return switch (antwort) {
             case KiPort.Gueltig g -> {
                 VorschlagNachbearbeitung.Ergebnis bearbeitung = VorschlagNachbearbeitung.bearbeiteMitProtokoll(
@@ -284,10 +292,11 @@ public class MetadatenExtraktion {
                         .map(v -> steuerVorschlaege(v, g.vorschlag().steuerVorschlaege(), steuerKategorien));
             }
             case KiPort.Schemafehler s -> {
-                LOG.warnf("KI-Vorschlag für Dokument %s ohne Ergebnis: auch die Nachfrage ausserhalb des Schemas (%s)",
-                        eingabe.dokumentId(), s.grund());
+                LOG.warnf("KI-Vorschlag für Dokument %s ohne Ergebnis: %s ausserhalb des Schemas (%s)",
+                        eingabe.dokumentId(), ausgabeWiederholt ? "Wiederholung" : "Nachfrage", s.grund());
                 yield rueckfall;
             }
+            case KiPort.AusgabeAbgeschnitten a -> throw new KiAusgabeUnvollstaendig();
             case KiPort.Ausfall a -> throw new KiAusfall(eingabe.dokumentId(), a.grund());
             case KiPort.OhneZugang o -> {
                 LOG.warnf("KI-Vorschlag für Dokument %s ohne Ergebnis: kein Token für das Sprachmodell",
@@ -424,10 +433,14 @@ public class MetadatenExtraktion {
         if (antwort instanceof KiPort.Schemafehler) {
             antwort = ki.metadaten(anfrage.nachfrage(NACHFRAGE_GRUND));
         }
+        if (antwort instanceof KiPort.AusgabeAbgeschnitten) {
+            antwort = ki.metadatenWiederholen(anfrage);
+        }
         return switch (antwort) {
             case KiPort.Gueltig g -> new LokaleAntwort(LokaleAntwort.Status.GUELTIG, g.vorschlag(),
                     g.verbrauch().modell());
             case KiPort.Schemafehler s -> new LokaleAntwort(LokaleAntwort.Status.OHNE_ERGEBNIS, null, null);
+            case KiPort.AusgabeAbgeschnitten a -> new LokaleAntwort(LokaleAntwort.Status.OHNE_ERGEBNIS, null, null);
             case KiPort.Ausfall a -> throw new KiAusfall(eingabe.dokumentId(), a.grund());
             case KiPort.OhneZugang o -> new LokaleAntwort(LokaleAntwort.Status.KEIN_ZUGANG, null, null);
         };
@@ -508,13 +521,18 @@ public class MetadatenExtraktion {
     }
 
     private KiPort.Antwort aufrufen(KiPort.Anfrage anfrage, String zweck, boolean steuerNachlauf) {
+        return aufrufen(anfrage, zweck, steuerNachlauf, false);
+    }
+
+    private KiPort.Antwort aufrufen(KiPort.Anfrage anfrage, String zweck, boolean steuerNachlauf,
+                                    boolean ausgabeWiederholen) {
         if (steuerNachlauf && (steuerVorschlagAblage == null || !steuerVorschlagAblage.steuerfunktionAktiv())) {
             throw new SteuerNachlaufDeaktiviert();
         }
         if (steuerNachlauf && (steuerNachlaufBudget == null || !steuerNachlaufBudget.darfFortsetzen())) {
             throw new SteuerNachlaufBudgetErschoepft();
         }
-        KiPort.Antwort antwort = ki.metadaten(anfrage);
+        KiPort.Antwort antwort = ausgabeWiederholen ? ki.metadatenWiederholen(anfrage) : ki.metadaten(anfrage);
         if (antwort instanceof KiPort.OhneZugang) {
             return antwort;
         }

@@ -103,7 +103,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       url.pathname === '/api/v1/kontakte' ||
       /^\/api\/v1\/dokumente\/[^/]+\/steuer-markierungen$/.test(url.pathname) ||
       /^\/api\/v1\/dokumentarten\/[^/]+\/klassifikationen$/.test(url.pathname) ||
-      /^\/api\/v1\/dokumente\/[^/]+\/(vorschau|datei|bestaetigen|verwerfen|wiederholen)$/.test(
+      /^\/api\/v1\/dokumente\/[^/]+\/(vorschau|datei|bestaetigen|verwerfen|wiederholen|ki-vorschlag)$/.test(
         url.pathname,
       ) ||
       // Zusatzangaben ändern (PATCH) vor dem Bestätigen, wenn die Art Zusatzfelder hat

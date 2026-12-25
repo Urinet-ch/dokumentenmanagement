@@ -251,6 +251,20 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
     }
 
     @Override
+    public boolean kiVorschlagUnvollstaendig(UUID id, int erwarteteVersion) {
+        zeitgrenze();
+        return em().createNativeQuery("""
+                        update dokument set fehler = 'KI_VORSCHLAG_UNVOLLSTAENDIG',
+                            status = 'EINGANGSKORB', version = version + 1, geaendert = clock_timestamp()
+                        where id = :id and status in ('VERARBEITUNG', 'EINGANGSKORB')
+                            and bestaetigt is null and ki_vorschlag is null and version = :erwartet
+                        """)
+                .setParameter("id", id)
+                .setParameter("erwartet", erwarteteVersion)
+                .executeUpdate() == 1;
+    }
+
+    @Override
     public boolean ohneVorschlagWeiter(UUID id) {
         zeitgrenze();
         return em().createNativeQuery("update dokument set status = 'EINGANGSKORB', version = version + 1, "

@@ -13,6 +13,7 @@ import ch.urinet.archiv.dokument.application.DokumentKlassifikationenPort;
 import ch.urinet.archiv.dokument.application.DokumentLesen;
 import ch.urinet.archiv.dokument.application.DokumentVerwerfen;
 import ch.urinet.archiv.dokument.application.DokumentWiederholen;
+import ch.urinet.archiv.dokument.application.KiVorschlagNeuAnfordern;
 import ch.urinet.archiv.dokument.application.Fassung;
 import ch.urinet.archiv.dokument.application.Warnung;
 import ch.urinet.archiv.dokument.domain.Dateityp;
@@ -122,6 +123,7 @@ public class DokumentResource {
     private final DokumentBestaetigen bestaetigen;
     private final DokumentVerwerfen verwerfen;
     private final DokumentWiederholen wiederholen;
+    private final KiVorschlagNeuAnfordern kiVorschlagNeuAnfordern;
     private final MandantAufloesung aufloesung;
     private final Berechtigung berechtigung;
     private final SecurityIdentity identitaet;
@@ -139,7 +141,8 @@ public class DokumentResource {
 
     public DokumentResource(DokumentLesen lesen, DokumentDatei datei, DokumentAendern aendern,
                             DokumentBestaetigen bestaetigen, DokumentVerwerfen verwerfen,
-                            DokumentWiederholen wiederholen, MandantAufloesung aufloesung,
+                            DokumentWiederholen wiederholen, KiVorschlagNeuAnfordern kiVorschlagNeuAnfordern,
+                            MandantAufloesung aufloesung,
                             Berechtigung berechtigung, SecurityIdentity identitaet, ObjectMapper json,
                             DokumentKlassifikationenPort klassifikationen,
                             KlassifikationVerwaltung klassifikationVerwaltung, WissenLesen wissenLesen,
@@ -153,6 +156,7 @@ public class DokumentResource {
         this.bestaetigen = bestaetigen;
         this.verwerfen = verwerfen;
         this.wiederholen = wiederholen;
+        this.kiVorschlagNeuAnfordern = kiVorschlagNeuAnfordern;
         this.aufloesung = aufloesung;
         this.berechtigung = berechtigung;
         this.identitaet = identitaet;
@@ -345,7 +349,8 @@ public class DokumentResource {
             @Schema(required = true, description = "Belegnummer-Warnungen im Eingangskorb; fehlender Fristbezug "
                     + "auch nach Bestätigung oder Artwechsel (Spec 05, Req 4.4)")
             List<WarnungDto> warnungen,
-            @Schema(nullable = true, description = "Grund des Fehlers bei FEHLER oder ARCHIVIERUNG_FEHLER (Req 8.7)")
+            @Schema(nullable = true, description = "Grund des Fehlers bei FEHLER oder ARCHIVIERUNG_FEHLER (Req 8.7), "
+                    + "oder KI_VORSCHLAG_UNVOLLSTAENDIG bei EINGANGSKORB (Req 7.13)")
             String fehler,
             @Schema(required = true, description = "PDF/A-Fassung fehlt (Req 5.9)") boolean pdfaFehlt,
             @Schema(nullable = true, description = "Seitenzahl; Vorschau je Seite unter /vorschau") Integer seiten,
@@ -585,6 +590,27 @@ public class DokumentResource {
         aufloesung.pruefen();
         int neu = wiederholen.wiederholen(benutzer(identitaet), id, version(ifMatch));
         return Response.accepted().tag(new EntityTag(Integer.toString(neu))).build();
+    }
+
+    @POST
+    @Path("/{id}/ki-vorschlag")
+    @ErfordertAktion(Aktion.A10)
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Operation(summary = "KI-Vorschlag neu anfordern",
+            description = "Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI "
+                    + "(sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.")
+    @APIResponse(responseCode = "202", description = "KI-Vorschlag eingereiht",
+            headers = @Header(name = "ETag", description = "Unveränderte Version des Dokuments"))
+    @APIResponse(responseCode = "409", description = "Statuskonflikt oder KI nicht freigegeben")
+    @APIResponse(responseCode = "412", description = "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)")
+    @APIResponse(responseCode = "428", description = "If-Match fehlt (VERSION_FEHLT)")
+    public Response kiVorschlagNeuAnfordern(@PathParam("id") UUID id,
+                                            @HeaderParam(HttpHeaders.IF_MATCH)
+                                            @Parameter(required = true) String ifMatch) {
+        aufloesung.pruefen();
+        int aktuelleVersion = version(ifMatch);
+        kiVorschlagNeuAnfordern.anfordern(benutzer(identitaet), id, aktuelleVersion);
+        return Response.accepted().tag(new EntityTag(Integer.toString(aktuelleVersion))).build();
     }
 
     /**

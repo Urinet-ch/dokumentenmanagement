@@ -1334,6 +1334,25 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.textContent).toContain(T.keineAktion);
   });
 
+  it('zeigt den unvollständigen KI-Hinweis und fordert mit A10 einen neuen Vorschlag an (Req 8.15)', async () => {
+    await zeigen(dokument({ fehler: 'KI_VORSCHLAG_UNVOLLSTAENDIG' }));
+
+    expect(element.textContent).toContain(T.kiVorschlagUnvollstaendig);
+    expect(element.textContent).not.toContain('KI_VORSCHLAG_UNVOLLSTAENDIG');
+    expect(knoepfe()).toContain(T.kiVorschlagNeuAnfordern);
+
+    await klicken(T.kiVorschlagNeuAnfordern);
+    const anfrage = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/dokumente/d1/ki-vorschlag',
+    });
+    expect(anfrage.request.headers.get('If-Match')).toBe('"3"');
+    anfrage.flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+
+    expect(erledigt).toEqual([T.erfolgKiVorschlagNeuAnfordern(T.ohneTitel)]);
+  });
+
   it('fragt bei fehlender PDF/A-Fassung nach und sendet dann ohnePdfa (Req 5.9)', async () => {
     await zeigen(dokument({ art: 'LIEFERANTENRECHNUNG', pdfaFehlt: true }));
     expect(element.querySelector('[data-test=hinweis-pdfa]')).not.toBeNull();

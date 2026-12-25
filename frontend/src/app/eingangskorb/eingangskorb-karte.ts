@@ -439,8 +439,15 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       (this.status() === 'FEHLER' || this.status() === 'ARCHIVIERUNG_FEHLER') &&
       this.anmeldung.darf('A10'),
   );
+  protected readonly darfKiVorschlagNeuAnfordern = computed(
+    () => this.imKorb() && !this.hatVorschlag() && this.anmeldung.darf('A10'),
+  );
   protected readonly ohneAktion = computed(
-    () => !this.darfBestaetigen() && !this.darfVerwerfen() && !this.darfWiederholen(),
+    () =>
+      !this.darfBestaetigen() &&
+      !this.darfVerwerfen() &&
+      !this.darfWiederholen() &&
+      !this.darfKiVorschlagNeuAnfordern(),
   );
   protected readonly art = computed(() =>
     this.arten().get(this.entwurf().art || this.probeArtCode()),
@@ -1251,6 +1258,13 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
         ? this.texte.erfolgArchivierung(this.titel())
         : this.texte.erfolgWiederholt(this.titel());
     this.ausfuehren(this.api.apiV1DokumenteIdWiederholenPost(this.id(), this.etag()), meldung);
+  }
+
+  protected kiVorschlagNeuAnfordern(): void {
+    this.ausfuehren(
+      this.api.apiV1DokumenteIdKiVorschlagPost(this.id(), this.etag()),
+      this.texte.erfolgKiVorschlagNeuAnfordern(this.titel()),
+    );
   }
 
   private etag(): string {

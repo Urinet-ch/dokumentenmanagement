@@ -48,6 +48,47 @@ Funktionalität: Verarbeitung oder Archivierung wiederholen
       | ARCHIVIERT   |
       | VERWORFEN    |
 
+  @req-8.15 @req-10.2
+  Szenario: KI-Vorschlag neu anfordern reiht einen Auftrag ein und drosselt Doppelklicks
+    Angenommen im Mandanten «urinet» liegt das Dokument «W» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
+    Und die KI-Freigabe des Mandanten ist eingeschaltet
+    Wenn «inhaber-urinet» für das Dokument «W» «KI-Vorschlag neu anfordern» wählt
+    Dann meldet das Archiv Status 202
+    Und steht im Zugriffsprotokoll für «W» 1 Mal «WIEDERHOLEN» von «inhaber-urinet»
+    Und trägt die Antwort das ETag der neuen Version von «W»
+    Und ist für das Dokument «W» ein Auftrag «KI_VORSCHLAG» eingereiht
+    Wenn «inhaber-urinet» für das Dokument «W» «KI-Vorschlag neu anfordern» wählt
+    Dann meldet das Archiv Status 409 mit Fehlercode «STATUS_KONFLIKT»
+    Und ist für das Dokument «W» ein Auftrag «KI_VORSCHLAG» eingereiht
+
+  @req-8.15
+  Szenario: Ohne KI-Freigabe und ohne If-Match wird kein Vorschlagauftrag eingereiht
+    Angenommen im Mandanten «urinet» liegt das Dokument «W» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
+    Und die KI-Freigabe des Mandanten ist ausgeschaltet
+    Wenn «inhaber-urinet» für das Dokument «W» ohne If-Match «KI-Vorschlag neu anfordern» wählt
+    Dann meldet das Archiv Status 428 mit Fehlercode «VERSION_FEHLT»
+    Wenn «inhaber-urinet» für das Dokument «W» «KI-Vorschlag neu anfordern» wählt
+    Dann meldet das Archiv Status 409 mit Fehlercode «KI_NICHT_FREIGEGEBEN»
+    Und ist für das Dokument «W» kein Auftrag «KI_VORSCHLAG» eingereiht
+
+  @req-8.15
+  Szenario: KI-Vorschlag neu anfordern verlangt Recht A10 und den Eingangskorbstatus
+    Angenommen im Mandanten «urinet» liegt das Dokument «W» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
+    Und das Dokument «W» ist für alle Rollen sichtbar
+    Wenn «mitarbeiter-urinet» für das Dokument «W» «KI-Vorschlag neu anfordern» wählt
+    Dann meldet das Archiv Status 403 mit Fehlercode «NICHT_ERLAUBT»
+    Wenn «treuhaender-urinet» für das Dokument «W» «KI-Vorschlag neu anfordern» wählt
+    Dann meldet das Archiv Status 403 mit Fehlercode «NICHT_ERLAUBT»
+    Und ist für das Dokument «W» kein Auftrag «KI_VORSCHLAG» eingereiht
+
+  @req-8.15
+  Szenario: Ausserhalb des Eingangskorbs kann kein KI-Vorschlag neu angefordert werden
+    Angenommen im Mandanten «urinet» liegt das Dokument «W» im Status «FEHLER», erfasst von «inhaber-urinet»
+    Und die KI-Freigabe des Mandanten ist eingeschaltet
+    Wenn «inhaber-urinet» für das Dokument «W» «KI-Vorschlag neu anfordern» wählt
+    Dann meldet das Archiv Status 409 mit Fehlercode «STATUS_KONFLIKT»
+    Und ist für das Dokument «W» kein Auftrag «KI_VORSCHLAG» eingereiht
+
   @req-2.16
   Szenario: mitarbeiter und treuhaender dürfen nicht wiederholen
     Angenommen im Mandanten «urinet» liegt das Dokument «W» im Status «FEHLER», erfasst von «mitarbeiter-urinet»

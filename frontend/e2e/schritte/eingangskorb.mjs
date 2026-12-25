@@ -1074,6 +1074,16 @@ Then(/^hat das Archiv «([^»]+)» (bestätigt|verworfen|wiederholt)$/, async fu
   await aktionPruefen(this, titel, was);
 });
 
+Then(/^hat das Archiv «([^»]+)» neu angefordert$/, async function (titel) {
+  await warten(
+    () =>
+      this.archiv.aktionen.some(
+        (aktion) => aktion.titel === titel && aktion.aktion === 'ki-vorschlag' && !aktion.abgelehnt,
+      ),
+    `KI-Vorschlag für «${titel}» nicht angefordert`,
+  );
+});
+
 Then(
   /^hat das Archiv «([^»]+)» (bestätigt|verworfen|wiederholt) mit:$/,
   async function (titel, was, tabelle) {

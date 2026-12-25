@@ -52,7 +52,7 @@ export interface Dokument {
      */
     warnungen: Array<Warnung>;
     /**
-     * Grund des Fehlers bei FEHLER oder ARCHIVIERUNG_FEHLER (Req 8.7)
+     * Grund des Fehlers bei FEHLER oder ARCHIVIERUNG_FEHLER (Req 8.7), oder KI_VORSCHLAG_UNVOLLSTAENDIG bei EINGANGSKORB (Req 7.13)
      */
     fehler?: string | null;
     /**

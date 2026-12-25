@@ -10,14 +10,23 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Driven Port zum Sprachmodell der Erfassung (ADR-011, Req 7.1, 7.3, 16.13; design.md «KI»): genau ein Aufruf je
- * {@link #metadaten}, ohne Wiederholung im Adapter. Adapter {@code LangChain4jKiAdapter} gegen Infomaniak AI Services,
- * Dev-Stub über {@code archiv.ki.stub}, in Tests WireMock. Der Adapter loggt nie Inhalte, nur Klassennamen (Req 16.7).
+ * Driven Port zum Sprachmodell der Erfassung (ADR-011, Req 7.1, 7.3, 7.13, 16.13; design.md «KI»): genau ein Aufruf je
+ * Methode; {@link #metadatenWiederholen} ist ausschliesslich die explizite Wiederholung nach Ausgabegrenze.
+ * Adapter {@code LangChain4jKiAdapter} gegen Infomaniak AI Services, Dev-Stub über {@code archiv.ki.stub}, in Tests
+ * WireMock. Der Adapter loggt nie Inhalte, nur Klassennamen (Req 16.7).
  */
 public interface KiPort {
 
     /** Ein Aufruf; eine Ausnahme gibt es nicht, jeder Fehler ist eine {@link Antwort}. */
     Antwort metadaten(Anfrage anfrage);
+
+    /**
+     * Einmalige Wiederholung einer Antwort, die an der Ausgabegrenze endete. Adapter dürfen dafür die konfigurierte
+     * Ausgabegrenze verdoppeln; der Aufruf bleibt separat im Verbrauch sichtbar.
+     */
+    default Antwort metadatenWiederholen(Anfrage anfrage) {
+        return metadaten(anfrage);
+    }
 
     /** Ein strukturierter Einzelaufruf für einen Ingest-Schritt der Wissensbasis. */
     WissensAntwort wissensIngest(WissensAnfrage anfrage);
@@ -110,7 +119,7 @@ public interface KiPort {
     }
 
     /** Ergebnis eines Aufrufs; {@link Verbrauch} auch bei Fehlern, soweit das Modell Tokens meldete. */
-    sealed interface Antwort permits Gueltig, Schemafehler, Ausfall, OhneZugang {
+    sealed interface Antwort permits Gueltig, Schemafehler, AusgabeAbgeschnitten, Ausfall, OhneZugang {
         Verbrauch verbrauch();
     }
 
@@ -120,6 +129,10 @@ public interface KiPort {
 
     /** Antwort, die nicht dem Schema entspricht; {@code grund} ist eine sichere Kategorie, nie Inhalt. */
     record Schemafehler(String grund, Verbrauch verbrauch) implements Antwort {
+    }
+
+    /** Das Modell hat die Ausgabegrenze erreicht, unabhängig davon, ob der Teilauszug parsebar wäre. */
+    record AusgabeAbgeschnitten(Verbrauch verbrauch) implements Antwort {
     }
 
     /**

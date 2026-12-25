@@ -59,6 +59,18 @@ Funktionalität: KI-Vorschlag der Metadaten (KI_VORSCHLAG)
     Und das Dokument ist «EINGANGSKORB» ohne Vorschlag
     Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FERTIG»
 
+  @req-7.13
+  Szenario: Eine zweimal begrenzte Ausgabe erhält einen Hinweis statt eines stillen Erfolgs
+    Angenommen ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-195»
+    Und das Sprachmodell antwortet zweimal an der Ausgabegrenze
+    Wenn der Worker die Aufträge bearbeitet
+    Dann wurde das Sprachmodell 2-mal aufgerufen
+    Und die beiden Aufrufe verwenden die Ausgabegrenzen 2048 und 4096
+    Und der Dokumentstatus und der Hinweis kennzeichnen den unvollständigen Vorschlag
+    Und das unvollständige KI-Ergebnis ist protokolliert
+    Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FEHLER»
+    Und «ki_verbrauch» enthält 2 Zeilen «ERFASSUNG» mit 1200 Tokens ein und 80 Tokens aus
+
   @req-7.3
   Szenario: Eine Antwort ohne Pflichtfelder des Schemas löst die Nachfrage aus
     Angenommen ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-127»
