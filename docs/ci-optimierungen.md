@@ -193,18 +193,32 @@ Rechnerische Testzeit nachher (Lauf 51843374228 auf die neue Zuordnung umgelegt,
 `gruppe-2` rund 601 s, `gruppe-3` rund 667 s, `gruppe-4` rund 589 s, `gruppe-5` rund 686 s. Die längste Gruppe sinkt
 damit um rund 35 s; die Streuung zwischen Läufen (20 bis 40 %, Abschnitt C) ist grösser als dieser Effekt.
 
-**Startfehler-Proben ohne Dev Services (PR #1745):** Acht Profile prüfen ungültige Konfiguration und schalten dafür
-Datenbank-, Keycloak- und Compose-Dev-Services ab. ORM und Liquibase bleiben aus; eine nicht erreichbare Platzhalter-URL
-verhindert versehentliche Datenbankverbindungen. Die Assertions prüfen die konkrete Ursache des Startfehlers, nicht nur
-Exit-Code 3. `MandantKommandoStartfehlerTest` behält PostgreSQL, weil der falsche Eigentümer-Zugang die
-Datenbankauthentisierung prüft; Keycloak und Compose sind dort abgeschaltet, die Prüfung des Authentisierungsfehlers
-bleibt grün. `SecretEigentuemerFehltTest` behält PostgreSQL, weil es nachweist, dass Liquibase vor der Prüfung keine
-Tabellen angelegt hat. Drei weitere Proben verwenden bereits `prod` ohne Dev Services. Die Startgruppen-Tags bleiben
-unverändert; `StartGruppenTest` ist grün.
+**Startfehler-Proben ohne Dev Services (PR #1745):** Von neun Profilen, die vorher PostgreSQL und Keycloak starteten,
+schalten acht Datenbank-, Keycloak- und Compose-Dev-Services ab. ORM und Liquibase bleiben aus; eine nicht erreichbare
+Platzhalter-URL verhindert versehentliche Datenbankverbindungen. Die Assertions prüfen die konkrete Ursache des
+Startfehlers, nicht nur Exit-Code 3. `MandantKommandoStartfehlerTest` behält PostgreSQL, weil der falsche
+Eigentümer-Zugang die Datenbankauthentisierung prüft; Keycloak und Compose sind dort abgeschaltet, und die Prüfung des
+Authentisierungsfehlers bleibt grün. Damit startet keine der neun Proben mehr Keycloak. `SecretEigentuemerFehltTest`
+behält PostgreSQL, weil es nachweist, dass Liquibase vor der Prüfung keine Tabellen angelegt hat. Drei weitere Proben
+verwenden bereits `prod` ohne Dev Services. Die Startgruppen-Tags bleiben unverändert; `StartGruppenTest` ist grün.
 
 Im erfolgreichen `main`-Lauf
-[51843374228](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51843374228) brauchten die acht
-geänderten Klassen zusammen 294,42 s CI-Testzeit (33,41 bis 38,64 s je Klasse). Die Nachher-Zeiten folgen nach Abschluss des CI-Laufs von PR #1745.
+[51843374228](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51843374228) brauchten die neun
+geänderten Klassen zusammen 331,527 s CI-Testzeit. Im grünen PR-Lauf
+[51863210088](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51863210088) waren es 94,794 s:
+236,733 s bzw. 71,4 % weniger. Die Zeit je Klasse stammt aus dem `time`-Attribut der Surefire-Berichte.
+
+| Testklasse | Vorher | Nachher |
+| --- | ---: | ---: |
+| `SicherungFristNegativStartTest` | 38,318 s | 10,706 s |
+| `SicherungFristNullStartTest` | 33,415 s | 10,570 s |
+| `UeberwachungGrenzeStartTest` | 38,639 s | 9,687 s |
+| `WartezeitNegativStartTest` | 36,768 s | 9,508 s |
+| `KeinPlatzStartTest` | 35,588 s | 10,133 s |
+| `StepUpUngueltigStartTest` | 37,438 s | 11,195 s |
+| `UploadImportGrenzeNullStartTest` | 37,523 s | 10,872 s |
+| `GeschaeftsjahrStartfehlerTest` | 36,734 s | 9,888 s |
+| `MandantKommandoStartfehlerTest` | 37,104 s | 12,235 s |
 
 **Offen, nicht umgesetzt** (jeweils mit Grund):
 1. **Dev-Services-Container über Profilwechsel behalten.** Grösster Hebel (rund 30 s × gut 40 Starts in den Gruppen).
