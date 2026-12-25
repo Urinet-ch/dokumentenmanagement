@@ -48,7 +48,7 @@ public class ZugangRouteFilter {
                 anfrage.response().headers().remove("Set-Cookie");
             });
         }
-        if (istBetriebspfad(pfad) || !tailnetWeg.istVertrauenswuerdig(peer(anfrage))) {
+        if (istBetriebspfad(pfad)) {
             kontext.next();
             return;
         }

@@ -141,7 +141,7 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Anforderungen: 9.3, 10.4, 11.3, 11.4_
   - _Abhängig von: 53.5, 54.2_
 
-- [ ] 54.5 Angriffs-Tests [QA]
+- [x] 54.5 Angriffs-Tests [QA]
   - Missbrauchsfälle nach design.md «Prüfbereich B17»: gefälschte Header und Tailnet-Quellen,
     Container im gemeinsamen Netz als Peer, Pfade an der Sperre vorbei, Schalter ohne Step-up oder
     Recht, Selbstaussperrung, Wirkfrist, unterscheidbare Antworten.
