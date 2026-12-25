@@ -75,7 +75,9 @@ class WorkflowDeploySicherheitTest {
         assertThat(deploy.toString()).contains("SUMME=${{ needs.bauen.outputs.summe }}", "sha256sum --check --strict");
     }
 
-    /** Spec 13, 42.6 (W1): Die Betriebswerte kommen nie aus GitHub-Variablen. */
+    /** Spec 13, 42.6 (W1): Die Betriebswerte kommen nie aus GitHub-Variablen. Variablen sind nur Schalter und
+     *  Zuordnungen ohne Adressen, darunter die Zugangsvarianten aus Spec 16 (10.1, 7.2); deren Quellbereiche bleiben
+     *  ein Geheimnis. */
     @Test
     @Tag("spec-13")
     void betriebswerteSindKeineVariablen() throws Exception {
@@ -83,7 +85,8 @@ class WorkflowDeploySicherheitTest {
         assertThat(java.util.regex.Pattern.compile("vars\\.([A-Z0-9_]+)").matcher(inhalt).results()
                 .map(treffer -> treffer.group(1)).distinct().toList())
                 .containsExactlyInAnyOrder("DEPLOY_AKTIV", "ARCHIV_SCAN_MANDANTEN", "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV",
-                        "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM");
+                        "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM", "ARCHIV_LANDSPERRE",
+                        "ARCHIV_ANMELDUNG_NUR_TAILNET");
     }
 
     @Test

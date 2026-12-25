@@ -37,15 +37,22 @@ Die Standard-Compose-Datei behält die Länder-Sperre bei. `ARCHIV_LANDSPERRE=au
 separate Notfall-Variante ohne Länder-Sperre; ein solcher Deploy muss sichtbar gewarnt und als
 Notfall gemeldet werden. `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` wählt die separate Variante, welche
 den Anmeldezugang auf die in der Deploy-Konfiguration freigegebenen Tailnet-Bereiche begrenzt.
-Beide Varianten werden erst mit der vorgesehenen Workflow-Anpassung wirksam; deren Änderungsvorschlag
-steht im PR-Text. Die Anmeldevariante setzt zusätzlich voraus, dass der interne Bezug der
-Anmeldedienst-Metadaten nach Aufgabe 53.4 bestätigt ist.
+Der Deploy-Workflow (Schritt «Zugangsvarianten», Aufgabe 53.7) lässt für beide Schalter nur `ein`
+oder `aus` zu; leer gilt als Standard (Länder-Sperre ein, Anmeldevariante aus), jeder andere Wert
+bricht den Deploy ab. Die Schalter sind Variablen der Umgebung `produktion`, die Quellbereiche der
+Anmeldevariante ein Geheimnis derselben Umgebung (Betriebswert). Mit Variante führt «Bundle schnüren»
+die Overrides zur `compose.yml` des Bundles zusammen und schreibt `ARCHIV_LANDSPERRE=aus`
+beziehungsweise die geprüften Quellbereiche in die `.env` des Bundles; die Compose-Policy der VPS
+prüft das Ergebnis. Die Notfallvariante erscheint im Lauf als Warnung. Die Alarm-Mail
+`ZUGANG_NOTFALL` ist noch offen (Aufgabe 54.2). Die Anmeldevariante setzt zusätzlich voraus, dass der
+interne Bezug der Anmeldedienst-Metadaten nach Aufgabe 53.4 bestätigt ist und die Compose-Policy der
+VPS die feste Form der Tailnet-Quellsperre am Anmelde-Router zulässt.
 
 | Einstellung | Zweck |
 | --- | --- |
 | `ARCHIV_LANDSPERRE` | Notfallübersteuerung der Länder-Sperre für einen freigegebenen Deploy. |
 | `ARCHIV_ANMELDUNG_NUR_TAILNET` | Option, den Anmeldezugang auf das Tailnet zu beschränken. |
-| `ARCHIV_TAILNET_BEREICHE` | Deploy-Konfiguration für die Quellbereiche der Anmeldevariante. |
+| `ARCHIV_TAILNET_BEREICHE` | Deploy-Konfiguration für die Quellbereiche der Anmeldevariante; nur Teilnetze des IPv4-Tailnet-Bereichs (wie die Compose-Policy auf der VPS). |
 | `ARCHIV_NUR_TAILNET_NOTAUS` | Notfallübersteuerung des App-Schalters beim Start. |
 | Zusatzbereiche | Werden ausschliesslich über den vorgesehenen Infra-Deploy verwaltet; Namen und Werte hier nicht festhalten. |
 

@@ -99,6 +99,10 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Prüfungen des Runners nach OD-4 anpassen (Liveness bleibt, übrige Prüfungen über das
     Deploy-Kommando auf der VPS); externe Überwachung prüfen. Workflow-Änderung, Variablenübergabe,
     Warnung und Alarm bleiben bei Fabian; der konkrete Änderungsvorschlag steht im PR-Text.
+  - Repo-Teil vorbereitet (Workflow, Review und Merge Fabian): Schritt «Zugangsvarianten» mit Prüfung und
+    Warnung, Overrides und `.env` im Bundle, öffentliche Prüfung mit 403 als Hinweis;
+    `tools/tests/test_deploy_zugangsvarianten.py`. Offen: Alarm-Mail `ZUGANG_NOTFALL` (54.2), Prüfung
+    der übrigen Pfade auf der VPS (Infra), Policy-Form der Anmeldevariante (Infra), externe Überwachung.
   - _Anforderungen: 11.1, 11.2_
   - _Abhängig von: 53.5_
 

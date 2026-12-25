@@ -169,6 +169,7 @@ jobs:
           KEYCLOAK_SMTP_PASSWORT: ${{ secrets.KEYCLOAK_SMTP_PASSWORT }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          ARCHIV_TAILNET_BEREICHE: ${{ secrets.ARCHIV_TAILNET_BEREICHE }}
           SECRET_DATEINAMEN: |
             archiv_db_postgres
             archiv_db_owner
@@ -238,7 +239,8 @@ jobs:
             "$KEYCLOAK_VERWALTUNG_SECRET" \
             "$KEYCLOAK_SMTP_PASSWORT" \
             "$GOOGLE_CLIENT_ID" \
-            "$GOOGLE_CLIENT_SECRET"; do
+            "$GOOGLE_CLIENT_SECRET" \
+            "$ARCHIV_TAILNET_BEREICHE"; do
             maskiere "$wert"
           done
           maskiere "$SECRET_DATEINAMEN"
@@ -458,6 +460,33 @@ jobs:
           chmod 600 bundle/image.tar
           echo "SHA-256 von image.tar stimmt: $SUMME"
 
+      - name: Zugangsvarianten (Spec 16, 10.1 und 7.2)
+        id: zugang
+        env:
+          # Schalter als Variablen der Umgebung «produktion», nur erlaubte Werte, sonst kein Deploy. Die Quellbereiche
+          # der Anmeldevariante sind Betriebswerte und darum ein Geheimnis (42.6, W1); «Bundle schnüren» prüft sie.
+          ARCHIV_LANDSPERRE: ${{ vars.ARCHIV_LANDSPERRE }}
+          ARCHIV_ANMELDUNG_NUR_TAILNET: ${{ vars.ARCHIV_ANMELDUNG_NUR_TAILNET }}
+        run: |
+          umask 077
+          case "${ARCHIV_LANDSPERRE:-ein}" in
+            ein) landsperre=ein ;;
+            aus)
+              landsperre=aus
+              echo "::warning::Notfallvariante ARCHIV_LANDSPERRE=aus: Die Router des Archivs laufen ohne Länder-Sperre. Nach dem Notfall die Variable entfernen und erneut deployen."
+              ;;
+            *) echo "::error::ARCHIV_LANDSPERRE darf nur ein oder aus sein; kein Deploy."; exit 1 ;;
+          esac
+          case "${ARCHIV_ANMELDUNG_NUR_TAILNET:-aus}" in
+            aus) anmeldung=aus ;;
+            ein)
+              anmeldung=ein
+              echo "::notice::Anmelde-Host nur über den Tailnet-Weg (ARCHIV_ANMELDUNG_NUR_TAILNET=ein)."
+              ;;
+            *) echo "::error::ARCHIV_ANMELDUNG_NUR_TAILNET darf nur ein oder aus sein; kein Deploy."; exit 1 ;;
+          esac
+          printf 'landsperre=%s\nanmeldung_nur_tailnet=%s\n' "$landsperre" "$anmeldung" >> "$GITHUB_OUTPUT"
+
       - name: Bundle schnüren
         env:
           ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
@@ -495,10 +524,29 @@ jobs:
           ARCHIV_SCAN_MANDANTEN: ${{ vars.ARCHIV_SCAN_MANDANTEN }}
           ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
           ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          # Spec 16: im Schritt «Zugangsvarianten» geprüft
+          ZUGANG_LANDSPERRE: ${{ steps.zugang.outputs.landsperre }}
+          ZUGANG_ANMELDUNG_NUR_TAILNET: ${{ steps.zugang.outputs.anmeldung_nur_tailnet }}
+          ARCHIV_TAILNET_BEREICHE: ${{ secrets.ARCHIV_TAILNET_BEREICHE }}
         run: |
           umask 077
           mkdir -p bundle/secrets
-          cp deploy/infomaniak/compose.yml bundle/compose.yml
+          # Spec 16 (10.1, 7.2): Ohne Variante geht compose.yml unverändert ins Bundle. Mit Variante führt Compose die
+          # Overrides ohne Interpolation zusammen; die Werte setzt deploy-app.sh aus der .env, die Compose-Policy der
+          # VPS prüft das Ergebnis.
+          compose_dateien=(-f deploy/infomaniak/compose.yml)
+          if [ "$ZUGANG_LANDSPERRE" = aus ]; then
+            compose_dateien+=(-f deploy/infomaniak/compose.land-sperre-aus.yml)
+          fi
+          if [ "$ZUGANG_ANMELDUNG_NUR_TAILNET" = ein ]; then
+            compose_dateien+=(-f deploy/infomaniak/compose.anmeldung-nur-tailnet.yml)
+          fi
+          if [ "${#compose_dateien[@]}" -eq 2 ]; then
+            cp deploy/infomaniak/compose.yml bundle/compose.yml
+          else
+            docker compose "${compose_dateien[@]}" config --no-interpolate --no-env-resolution --no-path-resolution \
+              --format yaml > bundle/compose.yml
+          fi
           # Eine Datei je Secret, nur der Wert (deploy-app.sh liest bundle/secrets/<name>)
           schreibe() { printf '%s' "$2" > "bundle/secrets/$1"; }
           schreibe archiv_db_postgres "$ARCHIV_DB_POSTGRES"
@@ -541,6 +589,14 @@ jobs:
           printf 'ARCHIV_WERKZEUGE_IMAGE=%s\n' "$ARCHIV_WERKZEUGE_IMAGE" >> bundle/.env
           printf 'ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=%s\n' "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" >> bundle/.env
           printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
+          # deploy-app.sh der VPS liest ARCHIV_LANDSPERRE aus der .env und lässt nur «aus» zu (Compose-Policy)
+          if [ "${ZUGANG_LANDSPERRE:-}" = aus ]; then
+            printf 'ARCHIV_LANDSPERRE=aus\n' >> bundle/.env
+          fi
+          if [ "${ZUGANG_ANMELDUNG_NUR_TAILNET:-}" = ein ]; then
+            python3 tools/pruefe_deploy_netze.py --tailnet
+            printf 'ARCHIV_TAILNET_BEREICHE=%s\n' "$ARCHIV_TAILNET_BEREICHE" >> bundle/.env
+          fi
           # Die Datenbank sieht nur SCRAM-Verifier, nie die Passwörter der Rollen
           for rolle in archiv_db_owner archiv_db_app keycloak_db; do
             python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"
@@ -635,25 +691,54 @@ jobs:
           exit 1
 
       - name: Öffentliche Prüfung
+        env:
+          ZUGANG_LANDSPERRE: ${{ steps.zugang.outputs.landsperre }}
+          ZUGANG_ANMELDUNG_NUR_TAILNET: ${{ steps.zugang.outputs.anmeldung_nur_tailnet }}
         run: |
+          # Spec 16, OD-4 (11.1): Die Liveness hat keine Länder-Sperre und wird wie bisher erwartet. Die übrigen Pfade
+          # beantwortet die Sperre einem Runner ausserhalb der Schweiz mit 403; das gilt nur als Hinweis, kein Fehler,
+          # weil ein Runner auch in der Schweiz stehen kann. Die Bereitschaft von API und Keycloak (OIDC) belegt
+          # «Container gesund» über das Deploy-Kommando auf der VPS. Ohne Sperre (Notfallvariante) gelten die Erwartungen
+          # wie vor Spec 16.
           code() { curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$1"; }
+          gesperrt=403
+          if [ "$ZUGANG_LANDSPERRE" = aus ]; then gesperrt=""; fi
+          auth_gesperrt=$gesperrt
+          if [ "$ZUGANG_ANMELDUNG_NUR_TAILNET" = ein ]; then auth_gesperrt=403; fi
           warte() {
-            for _ in $(seq 1 30); do [ "$(code "$1")" = 200 ] && return 0; sleep 10; done
+            local ist
+            for _ in $(seq 1 30); do
+              ist=$(code "$1")
+              if [ "$ist" = 200 ] || { [ -n "$2" ] && [ "$ist" = "$2" ]; }; then return 0; fi
+              sleep 10
+            done
             echo "::error::Öffentliche Prüfung liefert nach 5 Minuten nicht 200"; return 1
           }
-          warte "https://$HOST_ARCHIV/q/health/live"
-          warte "https://$HOST_AUTH/realms/urinet-archiv/.well-known/openid-configuration"
+          warte "https://$HOST_ARCHIV/q/health/live" ""
+          warte "https://$HOST_AUTH/realms/urinet-archiv/.well-known/openid-configuration" "$auth_gesperrt"
           fehler=0
+          sperre=0
           erwarte() {
-            ist=$(code "$2")
-            if [ "$ist" = "$1" ]; then echo "Prüfung erfolgreich: $ist"; else echo "::error::Prüfung: $ist, erwartet $1"; fehler=1; fi
+            ist=$(code "$3")
+            if [ "$ist" = "$1" ]; then
+              echo "Prüfung erfolgreich: $ist"
+            elif [ -n "$2" ] && [ "$ist" = "$2" ]; then
+              echo "Prüfung von der Sperre beantwortet: $ist"; sperre=$((sperre + 1))
+            else
+              echo "::error::Prüfung: $ist, erwartet $1"; fehler=1
+            fi
           }
           # API ohne Anmeldung, interne Health- und Admin-Pfade nicht öffentlich
-          erwarte 401 "https://$HOST_ARCHIV/api/v1/api-tokens"
-          erwarte 404 "https://$HOST_ARCHIV/q/health/ready"
-          erwarte 404 "https://$HOST_ARCHIV/q/openapi"
-          erwarte 404 "https://$HOST_AUTH/admin/"
-          erwarte 404 "https://$HOST_AUTH/realms/master/.well-known/openid-configuration"
+          erwarte 401 "$gesperrt" "https://$HOST_ARCHIV/api/v1/api-tokens"
+          erwarte 404 "$gesperrt" "https://$HOST_ARCHIV/q/health/ready"
+          erwarte 404 "$gesperrt" "https://$HOST_ARCHIV/q/openapi"
+          erwarte 404 "$auth_gesperrt" "https://$HOST_AUTH/admin/"
+          erwarte 404 "$auth_gesperrt" "https://$HOST_AUTH/realms/master/.well-known/openid-configuration"
+          if [ "$sperre" -gt 0 ]; then
+            echo "::notice::$sperre öffentliche Prüfungen mit 403 beantwortet: Runner ausserhalb der Schweiz oder des Tailnets (Spec 16, OD-4)."
+          elif [ -n "$gesperrt" ]; then
+            echo "::notice::Kein Archiv-Pfad lieferte dem Runner 403: Runner in der Schweiz, oder die Länder-Sperre wirkt nicht (Spec 16, OD-4)."
+          fi
           exit "$fehler"
 
       - name: Speicherabbrüche des Archivs (Req 16.18)
