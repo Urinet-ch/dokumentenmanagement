@@ -635,6 +635,9 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("req-5.2")
+    @Tag("mf-17")
     void pdfSeiteKnappUeberDerPixelgrenzeWirdVorOcrAbgelehnt() throws Exception {
         adapter = adapterMitGrenzen(10_000, 500);
         byte[] pdf = pdfMitFormat(24, 24);
