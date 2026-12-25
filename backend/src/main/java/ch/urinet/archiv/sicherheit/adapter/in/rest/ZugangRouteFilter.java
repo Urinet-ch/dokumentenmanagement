@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
+import ch.urinet.archiv.sicherheit.application.ZugangKennzahlen;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.SocketAddress;
@@ -26,10 +27,12 @@ public class ZugangRouteFilter {
 
     private final ZugangZustandCache zustand;
     private final TailnetWeg tailnetWeg;
+    private final ZugangKennzahlen kennzahlen;
 
-    public ZugangRouteFilter(ZugangZustandCache zustand, TailnetWeg tailnetWeg) {
+    public ZugangRouteFilter(ZugangZustandCache zustand, TailnetWeg tailnetWeg, ZugangKennzahlen kennzahlen) {
         this.zustand = zustand;
         this.tailnetWeg = tailnetWeg;
+        this.kennzahlen = kennzahlen;
     }
 
     void einrichten(@Observes Router router) {
@@ -49,11 +52,11 @@ public class ZugangRouteFilter {
             kontext.next();
             return;
         }
-        var einstellung = zustand.stand();
-        if (einstellung.isPresent() && !einstellung.get().nurTailnet()) {
+        if (!zustand.nurTailnet()) {
             kontext.next();
             return;
         }
+        var einstellung = zustand.stand();
         if (einstellung.map(s -> s.ausnahmeWebseiten()).orElse(false) && istWebseitenpfad(pfad)) {
             kontext.next();
             return;
@@ -62,6 +65,7 @@ public class ZugangRouteFilter {
             kontext.next();
             return;
         }
+        kennzahlen.verweigert();
         kontext.response().setStatusCode(403).putHeader("Content-Type", CONTENT_TYPE)
                 .putHeader("Cache-Control", NO_STORE).end(ANTWORT);
     }

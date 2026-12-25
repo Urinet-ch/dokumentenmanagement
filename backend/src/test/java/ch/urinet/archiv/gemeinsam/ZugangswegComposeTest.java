@@ -32,6 +32,16 @@ class ZugangswegComposeTest {
     private static final String TAILNET_ROUTER = "traefik.http.routers.archiv-api-tailnet";
     private static final Pattern ROUTER = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\..+");
 
+    @Test
+    @Tag("spec-16")
+    @Tag("req-10.1")
+    void notfallschalterWerdenAnDieApiWeitergegeben() throws IOException {
+        Map<?, ?> services = map(compose().get("services"));
+        Map<?, ?> umgebung = map(map(services.get("api")).get("environment"));
+        assertThat(umgebung.get("ARCHIV_LANDSPERRE")).isEqualTo("${ARCHIV_LANDSPERRE-ein}");
+        assertThat(umgebung.get("ARCHIV_NUR_TAILNET_NOTAUS")).isEqualTo("${ARCHIV_NUR_TAILNET_NOTAUS-aus}");
+    }
+
     /** SR-B16-03: Das Merkmal gilt nur von der festen Traefik-Adresse in web-archiv (Infra-Repo traefik/compose.yml);
      *  die übrigen Mitglieder des Netzes sind fest anders adressiert, keines davon ist vertrauenswürdig. */
     @Test

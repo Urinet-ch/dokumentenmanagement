@@ -77,6 +77,27 @@ class JdbcVerwaltungsalarmZustellungTest {
         assertThat(quelle.offene(VHF)).extracting(Befund::schluessel).contains(befund.schluessel());
     }
 
+    @Test
+    void zugangsaenderungIstJeVersionVorgemerktUndNachFehlversandWiederholbar() throws Exception {
+        vorbereiten(URINET);
+        Befund ersteVersion = new Befund(Befund.Quelle.ZUGANG, "version-31", Befund.ZUGANG_GEAENDERT);
+        Befund zweiteVersion = new Befund(Befund.Quelle.ZUGANG, "version-32", Befund.ZUGANG_GEAENDERT);
+        speicher.vormerken(URINET, ersteVersion);
+        speicher.vormerken(URINET, zweiteVersion);
+
+        assertThat(quelle.offene(URINET)).extracting(Befund::schluessel)
+                .contains(ersteVersion.schluessel(), zweiteVersion.schluessel());
+        Instant ersteZustellung = speicher.beanspruchen(URINET, ersteVersion).orElseThrow();
+        speicher.bestaetigen(URINET, ersteVersion, ersteZustellung);
+        Instant fehlgeschlagenerVersand = speicher.beanspruchen(URINET, zweiteVersion).orElseThrow();
+        speicher.freigeben(URINET, zweiteVersion, fehlgeschlagenerVersand);
+        Instant wiederholung = speicher.beanspruchen(URINET, zweiteVersion).orElseThrow();
+        speicher.bestaetigen(URINET, zweiteVersion, wiederholung);
+
+        assertThat(quelle.offene(URINET)).extracting(Befund::schluessel)
+                .doesNotContain(ersteVersion.schluessel(), zweiteVersion.schluessel());
+    }
+
     private Optional<Instant> beanspruchen(CountDownLatch start, Befund befund) {
         try {
             if (!start.await(30, TimeUnit.SECONDS)) {

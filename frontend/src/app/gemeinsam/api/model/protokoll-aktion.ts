@@ -56,6 +56,8 @@ export const ProtokollAktion = {
     SchluesselWiderruf: 'SCHLUESSEL_WIDERRUF',
     SchluesselRotation: 'SCHLUESSEL_ROTATION',
     SchluesselPruefungFehlgeschlagen: 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN',
+    ZugangGeaendert: 'ZUGANG_GEAENDERT',
+    ZugangNotfall: 'ZUGANG_NOTFALL',
     Wiederherstellung: 'WIEDERHERSTELLUNG',
     Suchen: 'SUCHEN',
     ProtokollEinsicht: 'PROTOKOLL_EINSICHT',

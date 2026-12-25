@@ -55,10 +55,25 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
     }
 
     @Override
+    public void vormerken(MandantCode mandant, Befund befund) {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into " + mandant.schema() + ".alarm (schluessel) values (?) on conflict (schluessel) do nothing")) {
+            einfuegen.setString(1, befund.schluessel());
+            einfuegen.executeUpdate();
+        } catch (SQLException e) {
+            throw JdbcAuftragSchlange.fehler("Alarm nicht vorgemerkt", e);
+        }
+    }
+
+    @Override
     public Optional<Instant> beanspruchen(MandantCode mandant, Befund befund) {
+        // Ein rückgestellter Zugangsnotfall bleibt bis zur erfolgreichen Zustellung meldbar.
         String sql = verwaltungsalarm(befund)
                 ? "update " + mandant.schema() + ".alarm set anspruch_bis = clock_timestamp() + interval '10 minutes' "
-                    + "where schluessel = ? and gemeldet is null and erledigt is null "
+                    + "where schluessel = ? and gemeldet is null and (erledigt is null"
+                    + (befund.quelle() == Befund.Quelle.ZUGANG ? " or starts_with(schluessel, 'zugang:')" : "")
+                    + ") "
                     + "and (anspruch_bis is null or anspruch_bis < clock_timestamp()) returning anspruch_bis"
                 : "update " + mandant.schema() + ".alarm set gemeldet = clock_timestamp() "
                     + "where schluessel = ? and gemeldet is null and erledigt is null returning gemeldet";
@@ -88,7 +103,9 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
             aendern.setBoolean(1, befund.quelle() == Befund.Quelle.APITOKEN
                     || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
                     && !Befund.DIENSTKONTO.equals(befund.gegenstand())
-                    || befund.quelle() == Befund.Quelle.SCAN);
+                    || befund.quelle() == Befund.Quelle.SCAN
+                    || befund.quelle() == Befund.Quelle.ZUGANG
+                    && Befund.ZUGANG_GEAENDERT.equals(befund.status()));
             aendern.setString(2, befund.schluessel());
             aendern.setObject(3, anspruch.atOffset(ZoneOffset.UTC));
             if (aendern.executeUpdate() != 1) {
@@ -115,6 +132,7 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
 
     private static boolean verwaltungsalarm(Befund befund) {
         return befund.quelle() == Befund.Quelle.ABGLEICH || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
-                || befund.quelle() == Befund.Quelle.SCAN || befund.quelle() == Befund.Quelle.APITOKEN;
+                || befund.quelle() == Befund.Quelle.SCAN || befund.quelle() == Befund.Quelle.APITOKEN
+                || befund.quelle() == Befund.Quelle.ZUGANG;
     }
 }

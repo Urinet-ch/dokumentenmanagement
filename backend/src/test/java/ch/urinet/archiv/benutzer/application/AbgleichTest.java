@@ -128,6 +128,9 @@ class AbgleichTest {
                 assertThat(quelle).isEqualTo(Befund.Quelle.ABGLEICH);
                 befunde.put(mandant, List.copyOf(neu));
             }
+            @Override public void vormerken(MandantCode mandant, Befund befund) {
+                throw new UnsupportedOperationException();
+            }
             @Override public Optional<Instant> beanspruchen(MandantCode mandant, Befund befund) {
                 throw new UnsupportedOperationException();
             }
