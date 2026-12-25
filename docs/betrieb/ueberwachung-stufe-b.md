@@ -25,6 +25,7 @@ bereits bestätigten Betrieb. «Fehlt» bezeichnet eine nicht vorhandene Funktio
 | 16.30: erwartete Ausfälle im Restore-Fenster und Wiederanlauf danach | `.kiro/specs/01-archiv-kern/tasks.md:685`, `docs/betrieb/restore-probe-diagnose.md:20–22` | nur Infra: Fenster und unabhängiger Alarm nach Fensterende; Ablaufbeschreibung ist kein Zustellnachweis |
 | 16.30: gleichzeitiger Betrieb von API und Migration | `tools/ueberwachung_pruefen.py:37–73`, `deploy/infomaniak/compose.yml:21–34,77–103` | im Repo belegt: lesende Momentaufnahme; nur Infra: kontinuierliche Überwachung und Alarm |
 | 31.5: externe Einzelprüfung des Anmelde-Hosts | `docs/betrieb/ueberwachung-erreichbarkeit.md:4–7,15–16`, `.kiro/specs/01-archiv-kern/tasks.md:686` | fehlt: bewusst nicht gewählt; kein eigener externer Alarm |
+| Postfachquote | Mail-Postfächer beim jeweiligen Anbieter | nur Betrieb: Quote und Alarmweg je eingerichtetem Postfach prüfen; Schwellen und Zustellung festlegen |
 | Prüfung des Werkzeugs in der CI | `tools/test_ueberwachung_pruefen.py`, `.github/workflows/ci.yml` | im Repo belegt: synthetische Tests laufen in der CI; das ist kein Betriebsnachweis |
 
 **Auftragsalarm:** Die App bündelt neue endgültige Fehler je aktivem Mandanten und versendet höchstens eine Mail pro
@@ -206,6 +207,9 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
 7. **Abschluss.** Zu installieren: unabhängiger Alarmweg mit Verantwortlichkeit und Eskalation. Nachweis: Zeitpunkt,
    geprüfter Commit, Zustellung, Ergebnisse und Verweis auf Betriebsnachweise ausserhalb des Repos. Wie prüfen:
    alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen. Erst nach allen Nachweisen darf Fabian 31.5 abhaken.
+8. **Postfachquote.** Zu prüfen: Quote und verfügbaren Speicher jedes eingerichteten Mail-Postfachs beim Anbieter;
+   Schwellen, Empfänger und Alarmweg festlegen. Nachweis: synthetische Prüfung der Schwellen und Zustellung.
+   Eine fehlende Quote oder Zustellungsbestätigung gilt nicht als geprüft.
 
 Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen. Die verschobenen Alarme für fehlgeschlagene Aufträge verhindern den Wechsel nicht, müssen aber vor den ersten echten Belegen belegt sein.
 

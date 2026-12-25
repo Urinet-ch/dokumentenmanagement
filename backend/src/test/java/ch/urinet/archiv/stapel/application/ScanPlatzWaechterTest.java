@@ -19,7 +19,7 @@ class ScanPlatzWaechterTest {
     void alarmiertJeStufeUndMeldetNachRueckgangErneut() throws Exception {
         List<Stufe> meldungen = new ArrayList<>();
         long[] frei = {80};
-        ScanPlatzWaechter waechter = new ScanPlatzWaechter(100, 20, alarm(meldungen),
+        ScanPlatzWaechter waechter = new ScanPlatzWaechter(100, 20, 20, alarm(meldungen),
                 ignoriert -> frei[0]);
 
         waechter.pruefen(Path.of("scan"));
@@ -37,11 +37,27 @@ class ScanPlatzWaechterTest {
 
     @Test
     void unbekannterPlatzWirdFailClosedWeitergegeben() {
-        ScanPlatzWaechter waechter = new ScanPlatzWaechter(100, 20, alarm(new ArrayList<>()),
+        ScanPlatzWaechter waechter = new ScanPlatzWaechter(100, 20, 20, alarm(new ArrayList<>()),
                 ignoriert -> { throw new IOException("synthetischer Messfehler"); });
 
         assertThatThrownBy(() -> waechter.pruefen(Path.of("scan")))
                 .isInstanceOf(IOException.class).hasMessage("synthetischer Messfehler");
+    }
+
+    @Test
+    void startLehntEineHarteSchwelleUnterDerMaximalenDateigroesseAb() {
+        assertThatThrownBy(() -> new ScanPlatzWaechter(100, 20, 21, alarm(new ArrayList<>()),
+                ignoriert -> Long.MAX_VALUE))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-groesse");
+    }
+
+    @Test
+    void knapperPlatzWirdAlsEigenerRueckstellgrundGemeldet() {
+        ScanPlatzWaechter waechter = new ScanPlatzWaechter(100, 20, 20, alarm(new ArrayList<>()),
+                ignoriert -> 10);
+
+        assertThatThrownBy(() -> waechter.pruefen(Path.of("scan")))
+                .isInstanceOf(ScanPlatzUnterschritten.class);
     }
 
     private static SpeicherAlarm alarm(List<Stufe> meldungen) {

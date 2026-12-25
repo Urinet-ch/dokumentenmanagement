@@ -32,6 +32,8 @@ final class Protokoll implements SessionListener, SftpEventListener {
     static final AttributeRepository.AttributeKey<String> BENUTZER = new AttributeRepository.AttributeKey<>();
     static final AttributeRepository.AttributeKey<Boolean> ANMELDE_GESPERRT =
             new AttributeRepository.AttributeKey<>();
+    static final AttributeRepository.AttributeKey<Boolean> SITZUNGS_KONTINGENT =
+            new AttributeRepository.AttributeKey<>();
 
     private final JsonLog log;
 
@@ -55,7 +57,8 @@ final class Protokoll implements SessionListener, SftpEventListener {
 
     @Override
     public void sessionEvent(Session session, Event event) {
-        if (event == Event.Authenticated) {
+        if (event == Event.Authenticated
+                && !Boolean.TRUE.equals(session.getAttribute(SITZUNGS_KONTINGENT))) {
             log.ereignis("anmeldung", "benutzer", kuerzen(session.getUsername()), "adresse", adresse(session),
                     "ergebnis", "angenommen", "schluesseltyp", session.getAttribute(SCHLUESSELTYP));
         }
@@ -63,6 +66,12 @@ final class Protokoll implements SessionListener, SftpEventListener {
 
     @Override
     public void sessionClosed(Session session) {
+        boolean kontingentErreicht = Boolean.TRUE.equals(session.getAttribute(SITZUNGS_KONTINGENT));
+        if (kontingentErreicht) {
+            log.ereignis("anmeldung", "benutzer", session.getAttribute(BENUTZER), "adresse", adresse(session),
+                    "ergebnis", "abgelehnt", "grund", "sitzungskontingent");
+            return;
+        }
         if (!session.isAuthenticated() && session.getAttribute(BENUTZER) != null) {
             boolean gesperrt = Boolean.TRUE.equals(session.getAttribute(ANMELDE_GESPERRT));
             log.ereignis("anmeldung", "benutzer", session.getAttribute(BENUTZER), "adresse", adresse(session),

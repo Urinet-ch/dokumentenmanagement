@@ -9,6 +9,7 @@ import ch.urinet.archiv.verarbeitung.application.DokumentArchivierungSperre;
 import ch.urinet.archiv.verarbeitung.application.SpeicherAlarm;
 import ch.urinet.archiv.verarbeitung.application.SpeicherMessung;
 import ch.urinet.archiv.verarbeitung.application.SpeicherUeberwachung.Stufe;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -63,6 +65,7 @@ class StapelEmpfangTest {
     void ungueltigesPdfWirdMitAlarmInFehlerverzeichnisVerschoben() throws Exception {
         Path datei = eingang("kaputt.pdf");
         Files.writeString(datei, "%PDF-kaputt");
+        Files.setLastModifiedTime(datei, FileTime.from(Instant.now().minus(Duration.ofDays(31))));
         empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.EINZELN, datei, attribute(datei));
         assertThat(schritte).containsExactly("empfangen", "vorhanden", "fehler");
         assertThat(speichern.grund).isEqualTo("PDF");
@@ -71,6 +74,8 @@ class StapelEmpfangTest {
             assertThat(dateien.map(p -> p.getFileName().toString()).toList())
                     .hasSize(2).noneMatch(n -> n.contains("kaputt"));
         }
+        assertThat(StapelEmpfang.fehlerAufraeumen(wurzel, Set.of("scan-urinet"), Duration.ofDays(30),
+                Instant.now())).isZero();
     }
 
     @Test
@@ -173,7 +178,8 @@ class StapelEmpfangTest {
     @Test
     void beiUnterschrittenerPlatzgrenzeBleibtDerScanUnveraendert() throws Exception {
         Path datei = pdf();
-        ScanPlatzWaechter platz = new ScanPlatzWaechter(100, 20, new SpeicherAlarm() {
+        ScanPlatzWaechter platz = new ScanPlatzWaechter(2 * 1024 * 1024, 1024 * 1024, 1024 * 1024,
+                new SpeicherAlarm() {
             @Override
             public boolean speicherKnapp(Stufe stufe, SpeicherMessung messung) {
                 throw new UnsupportedOperationException();
@@ -196,19 +202,50 @@ class StapelEmpfangTest {
     @Test
     void fehlerdateienWerdenErstNachAblaufDerAufbewahrungEntfernt() throws Exception {
         Path fehler = Files.createDirectories(wurzel.resolve("scan-urinet/fehler"));
-        Path abgelaufen = Files.writeString(fehler.resolve("alt.pdf"), "synthetisch");
-        Path aktuell = Files.writeString(fehler.resolve("neu.pdf"), "synthetisch");
+        UUID stapelId = UUID.randomUUID();
+        String kennung = stapelId + "-" + UUID.randomUUID();
+        Path abgelaufen = Files.writeString(fehler.resolve(kennung + ".pdf"), "synthetisch");
+        Path abgelaufenerGrund = Files.writeString(fehler.resolve(kennung + ".grund.txt"), "synthetischer Grund");
+        String aktuelleKennung = UUID.randomUUID() + "-" + UUID.randomUUID();
+        Path aktuell = Files.writeString(fehler.resolve(aktuelleKennung + ".pdf"), "synthetisch");
+        Path aktuellerGrund = Files.writeString(fehler.resolve(aktuelleKennung + ".grund.txt"), "synthetischer Grund");
         Path verknuepfung = fehler.resolve("link.pdf");
         Files.createSymbolicLink(verknuepfung, abgelaufen.getFileName());
         Files.setLastModifiedTime(abgelaufen, FileTime.from(Instant.now().minus(Duration.ofDays(31))));
+        Files.setLastModifiedTime(abgelaufenerGrund, FileTime.from(Instant.now().minus(Duration.ofDays(31))));
 
-        int entfernt = StapelEmpfang.fehlerAufraeumen(wurzel, Set.of("scan-urinet"), Duration.ofDays(30),
-                Instant.now());
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            int entfernt = StapelEmpfang.fehlerAufraeumen(wurzel, Set.of("scan-urinet"), Duration.ofDays(30),
+                    Instant.now());
 
-        assertThat(entfernt).isEqualTo(1);
-        assertThat(abgelaufen).doesNotExist();
-        assertThat(aktuell).exists();
-        assertThat(Files.isSymbolicLink(verknuepfung)).isTrue();
+            assertThat(entfernt).isEqualTo(2);
+            assertThat(abgelaufen).doesNotExist();
+            assertThat(abgelaufenerGrund).doesNotExist();
+            assertThat(aktuell).exists();
+            assertThat(aktuellerGrund).exists();
+            assertThat(Files.isSymbolicLink(verknuepfung)).isTrue();
+            assertThat(log.eintraege()).anySatisfy(eintrag ->
+                    assertThat(log.nachricht(eintrag)).contains(kennung + ".pdf", stapelId.toString()));
+            assertThat(log.eintraege()).anySatisfy(eintrag ->
+                    assertThat(log.nachricht(eintrag)).contains(kennung + ".grund.txt", stapelId.toString()));
+            assertThat(log.eintraege()).allSatisfy(eintrag ->
+                    assertThat(log.nachricht(eintrag)).doesNotContain("synthetischer Grund", "synthetisch"));
+        }
+    }
+
+    @Test
+    void beanspruchterScanVerwendetDasKonfigurierteVerzeichnis() throws Exception {
+        Path datei = privateDatei();
+        Files.writeString(datei, "%PDF-kaputt");
+
+        empfang(pruefung, 1024 * 1024, platz(1024 * 1024), Map.of("scan-eingang", MANDANT))
+                .annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+
+        Path fehler = wurzel.resolve("scan-eingang/fehler");
+        assertThat(fehler).isDirectory();
+        try (var dateien = Files.list(fehler)) {
+            assertThat(dateien).hasSize(2);
+        }
     }
 
     @Test
@@ -259,7 +296,7 @@ class StapelEmpfangTest {
     }
 
     private StapelEmpfang empfang(ScanPdfPort scanPruefung, long max) {
-        ScanPlatzWaechter platz = new ScanPlatzWaechter(2, 1, new SpeicherAlarm() {
+        ScanPlatzWaechter platz = new ScanPlatzWaechter(max + 2, max + 1, max, new SpeicherAlarm() {
             @Override
             public boolean speicherKnapp(Stufe stufe, SpeicherMessung messung) {
                 throw new UnsupportedOperationException();
@@ -269,6 +306,11 @@ class StapelEmpfangTest {
     }
 
     private StapelEmpfang empfang(ScanPdfPort scanPruefung, long max, ScanPlatzWaechter platz) {
+        return empfang(scanPruefung, max, platz, Map.of("scan-urinet", MANDANT));
+    }
+
+    private StapelEmpfang empfang(ScanPdfPort scanPruefung, long max, ScanPlatzWaechter platz,
+                                  Map<String, MandantCode> scanZuordnung) {
         AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> {
                     if (!methode.getName().equals("ablegenStapelEingang")) {
@@ -291,7 +333,16 @@ class StapelEmpfangTest {
             return () -> { };
         };
         return new StapelEmpfang(scanPruefung, speichern, ablage, sperre, wurzel.resolve("arbeit").toString(),
-                wurzel.toString(), Set.of("scan-urinet"), Duration.ofDays(30), max, platz);
+                wurzel.toString(), scanZuordnung, Duration.ofDays(30), max, platz);
+    }
+
+    private ScanPlatzWaechter platz(long max) {
+        return new ScanPlatzWaechter(max + 2, max + 1, max, new SpeicherAlarm() {
+            @Override
+            public boolean speicherKnapp(Stufe stufe, SpeicherMessung messung) {
+                throw new UnsupportedOperationException();
+            }
+        }, ignored -> Long.MAX_VALUE);
     }
 
     private Path pdf() throws Exception {

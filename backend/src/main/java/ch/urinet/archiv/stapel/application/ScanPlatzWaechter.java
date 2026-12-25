@@ -34,8 +34,9 @@ public class ScanPlatzWaechter {
     public ScanPlatzWaechter(
             @ConfigProperty(name = "archiv.scan.platz.warnschwelle") long warnschwelle,
             @ConfigProperty(name = "archiv.scan.platz.hartschwelle") long hartschwelle,
+            @ConfigProperty(name = "archiv.scan.max-groesse") long maxGroesse,
             SpeicherAlarm alarm) {
-        this(warnschwelle, hartschwelle, alarm, verzeichnis -> {
+        this(warnschwelle, hartschwelle, maxGroesse, alarm, verzeichnis -> {
             if (!Files.exists(verzeichnis, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(verzeichnis)) {
                 throw new IOException("Scan-Eingang ist nicht verfügbar");
             }
@@ -43,9 +44,10 @@ public class ScanPlatzWaechter {
         });
     }
 
-    ScanPlatzWaechter(long warnschwelle, long hartschwelle, SpeicherAlarm alarm, FreierPlatz freierPlatz) {
-        if (hartschwelle < 1 || warnschwelle <= hartschwelle) {
-            throw new IllegalArgumentException("archiv.scan.platz: 0 < hartschwelle < warnschwelle verlangt");
+    ScanPlatzWaechter(long warnschwelle, long hartschwelle, long maxGroesse, SpeicherAlarm alarm,
+                      FreierPlatz freierPlatz) {
+        if (maxGroesse < 1 || hartschwelle < maxGroesse || warnschwelle <= hartschwelle) {
+            throw new IllegalArgumentException("archiv.scan.platz: max-groesse <= hartschwelle < warnschwelle verlangt");
         }
         this.warnschwelle = warnschwelle;
         this.hartschwelle = hartschwelle;
@@ -78,7 +80,7 @@ public class ScanPlatzWaechter {
             gemeldet.addAll(EnumSet.range(Stufe.WARNUNG, stufe));
         }
         if (frei < hartschwelle) {
-            throw new IOException("Scan-Eingang pausiert: freier Platz unter der Mindestgrenze");
+            throw new ScanPlatzUnterschritten();
         }
     }
 }

@@ -21,7 +21,7 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
         List<String> aeltereVerfahren, int maxFehlanmeldungen, Duration fehlanmeldeFenster,
         Duration fehlanmeldeSperre, Duration sitzungsLeerlauf, Duration sitzungsMaxDauer,
         int maxSitzungen, long maxDateigroesseBytes, int maxDateienProSitzung,
-        long maxGesamtgroesseProSitzungBytes) {
+        long maxGesamtgroesseProSitzungBytes, int maxSitzungenProStunde) {
 
     static final String PORT = "ARCHIV_SFTP_PORT";
     static final String WURZEL = "ARCHIV_SFTP_WURZEL";
@@ -34,6 +34,7 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
     static final String SITZUNGS_LEERLAUF = "ARCHIV_SFTP_SITZUNGS_LEERLAUF";
     static final String SITZUNGS_MAX_DAUER = "ARCHIV_SFTP_SITZUNGS_MAX_DAUER";
     static final String MAX_SITZUNGEN = "ARCHIV_SFTP_MAX_SITZUNGEN";
+    static final String MAX_SITZUNGEN_PRO_STUNDE = "ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE";
     static final String MAX_DATEIGROESSE = "ARCHIV_SFTP_MAX_DATEIGROESSE_BYTES";
     static final String MAX_DATEIEN_PRO_SITZUNG = "ARCHIV_SFTP_MAX_DATEIEN_PRO_SITZUNG";
     static final String MAX_GESAMTGROESSE_PRO_SITZUNG = "ARCHIV_SFTP_MAX_GESAMTGROESSE_PRO_SITZUNG_BYTES";
@@ -46,6 +47,7 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
     private static final long STANDARD_MAX_DATEIGROESSE = MAX_EINGANGSGROESSE;
     private static final int STANDARD_MAX_DATEIEN_PRO_SITZUNG = 1;
     private static final long STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG = MAX_EINGANGSGROESSE;
+    private static final int STANDARD_MAX_SITZUNGEN_PRO_STUNDE = 12;
 
     public Konfiguration {
         if (port <= 1024 || port > 65535) {
@@ -56,7 +58,8 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
             throw new IllegalArgumentException(AELTERE_VERFAHREN + " erlaubt ausschliesslich ssh-rsa");
         }
         if (maxFehlanmeldungen < 1 || maxSitzungen < 1 || maxDateigroesseBytes < 1
-                || maxDateienProSitzung < 1 || maxGesamtgroesseProSitzungBytes < 1) {
+                || maxDateienProSitzung < 1 || maxGesamtgroesseProSitzungBytes < 1
+                || maxSitzungenProStunde < 1) {
             throw new IllegalArgumentException("SFTP-Grenzwerte müssen positiv sein");
         }
         if (maxDateigroesseBytes > MAX_EINGANGSGROESSE) {
@@ -77,7 +80,8 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
         this(port, wurzel, hostSchluessel, schluesselDatei, aeltereVerfahren, 5,
                 STANDARD_FEHLANMELDE_FENSTER, STANDARD_FEHLANMELDE_SPERRZEIT, STANDARD_SITZUNGS_LEERLAUF,
                 STANDARD_SITZUNGS_MAX_DAUER, 4, STANDARD_MAX_DATEIGROESSE,
-                STANDARD_MAX_DATEIEN_PRO_SITZUNG, STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG);
+                STANDARD_MAX_DATEIEN_PRO_SITZUNG, STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG,
+                STANDARD_MAX_SITZUNGEN_PRO_STUNDE);
     }
 
     public Konfiguration(int port, Path wurzel, Path hostSchluessel, Path schluesselDatei,
@@ -86,7 +90,19 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
             int maxSitzungen, long maxDateigroesseBytes) {
         this(port, wurzel, hostSchluessel, schluesselDatei, aeltereVerfahren, maxFehlanmeldungen,
                 fehlanmeldeFenster, fehlanmeldeSperre, sitzungsLeerlauf, sitzungsMaxDauer, maxSitzungen,
-                maxDateigroesseBytes, STANDARD_MAX_DATEIEN_PRO_SITZUNG, STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG);
+                maxDateigroesseBytes, STANDARD_MAX_DATEIEN_PRO_SITZUNG, STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG,
+                STANDARD_MAX_SITZUNGEN_PRO_STUNDE);
+    }
+
+    public Konfiguration(int port, Path wurzel, Path hostSchluessel, Path schluesselDatei,
+            List<String> aeltereVerfahren, int maxFehlanmeldungen, Duration fehlanmeldeFenster,
+            Duration fehlanmeldeSperre, Duration sitzungsLeerlauf, Duration sitzungsMaxDauer,
+            int maxSitzungen, long maxDateigroesseBytes, int maxDateienProSitzung,
+            long maxGesamtgroesseProSitzungBytes) {
+        this(port, wurzel, hostSchluessel, schluesselDatei, aeltereVerfahren, maxFehlanmeldungen,
+                fehlanmeldeFenster, fehlanmeldeSperre, sitzungsLeerlauf, sitzungsMaxDauer, maxSitzungen,
+                maxDateigroesseBytes, maxDateienProSitzung, maxGesamtgroesseProSitzungBytes,
+                STANDARD_MAX_SITZUNGEN_PRO_STUNDE);
     }
 
     static Konfiguration aus(Map<String, String> umgebung) {
@@ -113,7 +129,8 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
                 positivLong(umgebung, MAX_DATEIGROESSE, STANDARD_MAX_DATEIGROESSE),
                 positivInt(umgebung, MAX_DATEIEN_PRO_SITZUNG, STANDARD_MAX_DATEIEN_PRO_SITZUNG),
                 positivLong(umgebung, MAX_GESAMTGROESSE_PRO_SITZUNG,
-                        STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG));
+                        STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG),
+                positivInt(umgebung, MAX_SITZUNGEN_PRO_STUNDE, STANDARD_MAX_SITZUNGEN_PRO_STUNDE));
     }
 
     private static int positivInt(Map<String, String> umgebung, String name, int standard) {

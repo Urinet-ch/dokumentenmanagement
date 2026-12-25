@@ -42,6 +42,12 @@ class MailEingangTest {
     void abrufgrenzeDarfDieVorgeseheneNachrichtenmengeNichtUeberschreiten() {
         assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
                 null, post, 51)).hasMessageContaining("zwischen 1 und 50");
+        assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, null, post, 50, 51, 50, 5)).hasMessageContaining("quarantaene.max-je-abruf");
+        assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, null, post, 50, 10, 50, 0)).hasMessageContaining("alarm-mindestmenge");
+        assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, null, post, 50, 10, 50, 101)).hasMessageContaining("alarm-mindestmenge");
     }
 
     @Test
@@ -166,18 +172,20 @@ class MailEingangTest {
         einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
                 List.of("inhaber@example.invalid"));
         MailEingang mitAlarm = new MailEingang(new Register(), null, konfiguration, schluessel, postfach, null, null,
-                null, post, 50, 10, 50);
-        postfach.abruf = new PostfachPort.Abruf(2, 0, 0, 0, 2);
+                null, post, 50, 10, 50, 5);
+        postfach.abruf = new PostfachPort.Abruf(5, 0, 0, 0, 5);
 
         mitAlarm.abrufen(URINET);
         mitAlarm.abrufen(URINET);
 
         postfach.abruf = new PostfachPort.Abruf(10, 0);
         mitAlarm.abrufen(URINET);
-        postfach.abruf = new PostfachPort.Abruf(2, 0, 0, 0, 1);
+        postfach.abruf = new PostfachPort.Abruf(4, 0, 0, 0, 4);
+        mitAlarm.abrufen(URINET);
+        postfach.abruf = new PostfachPort.Abruf(5, 0, 0, 0, 5);
         mitAlarm.abrufen(URINET);
 
-        assertThat(post.quarantaeneMeldungen).containsExactly("urinet:2/2:50", "urinet:1/2:50");
+        assertThat(post.quarantaeneMeldungen).containsExactly("urinet:5/5:50", "urinet:5/5:50");
     }
 
     @Test

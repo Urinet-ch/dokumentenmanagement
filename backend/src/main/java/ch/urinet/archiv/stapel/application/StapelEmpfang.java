@@ -20,17 +20,23 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @ApplicationScoped
 public class StapelEmpfang {
     private static final Logger LOG = Logger.getLogger(StapelEmpfang.class);
+    private static final Pattern FEHLERDATEI = Pattern.compile(
+            "^([0-9a-fA-F-]{36})-([0-9a-fA-F-]{36})[.]pdf$");
 
     private final ScanPdfPort pruefung;
     private final StapelEmpfangSpeicher speichern;
@@ -38,7 +44,7 @@ public class StapelEmpfang {
     private final DokumentArchivierungSperre sperre;
     private final Path arbeit;
     private final Path scanVerzeichnis;
-    private final Set<String> scanOrdner;
+    private final Map<String, MandantCode> scanZuordnung;
     private final Duration fehlerAufbewahrung;
     private final ScanPlatzWaechter platz;
     private final long maxGroesse;
@@ -53,17 +59,19 @@ public class StapelEmpfang {
                          @ConfigProperty(name = "archiv.scan.max-groesse") long maxGroesse,
                          ScanPlatzWaechter platz) {
         this(pruefung, speichern, ablage, sperre, arbeit, scanVerzeichnis,
-                ScanVerzeichnisse.lesen(scanMandanten.orElse("")).keySet(), fehlerAufbewahrung, maxGroesse, platz);
+                ScanVerzeichnisse.lesen(scanMandanten.orElse("")), fehlerAufbewahrung, maxGroesse, platz);
     }
 
     public StapelEmpfang(ScanPdfPort pruefung, StapelEmpfangSpeicher speichern, AblagePort ablage,
                          DokumentArchivierungSperre sperre, String arbeit, long maxGroesse) {
-        this(pruefung, speichern, ablage, sperre, arbeit, null, Set.of(), Duration.ofDays(30), maxGroesse,
-                new ScanPlatzWaechter(2, 1, (stufe, messung) -> false, ignored -> Long.MAX_VALUE));
+        this(pruefung, speichern, ablage, sperre, arbeit, null, Map.of(), Duration.ofDays(30), maxGroesse,
+                new ScanPlatzWaechter(maxGroesse + 1, maxGroesse, maxGroesse,
+                        (stufe, messung) -> false, ignored -> Long.MAX_VALUE));
     }
 
     StapelEmpfang(ScanPdfPort pruefung, StapelEmpfangSpeicher speichern, AblagePort ablage,
-                  DokumentArchivierungSperre sperre, String arbeit, String scanVerzeichnis, Set<String> scanOrdner,
+                  DokumentArchivierungSperre sperre, String arbeit, String scanVerzeichnis,
+                  Map<String, MandantCode> scanZuordnung,
                   Duration fehlerAufbewahrung, long maxGroesse, ScanPlatzWaechter platz) {
         this.pruefung = pruefung;
         this.speichern = speichern;
@@ -71,7 +79,7 @@ public class StapelEmpfang {
         this.sperre = sperre;
         this.arbeit = Path.of(arbeit).resolve("scan");
         this.scanVerzeichnis = scanVerzeichnis == null ? null : Path.of(scanVerzeichnis).toAbsolutePath().normalize();
-        this.scanOrdner = Set.copyOf(scanOrdner);
+        this.scanZuordnung = Map.copyOf(scanZuordnung);
         if (fehlerAufbewahrung == null || fehlerAufbewahrung.isNegative() || fehlerAufbewahrung.isZero()) {
             throw new IllegalArgumentException("archiv.scan.fehler.aufbewahrung muss grösser als 0 sein");
         }
@@ -180,10 +188,10 @@ public class StapelEmpfang {
     }
 
     public int fehlerAufraeumen() throws IOException {
-        if (scanVerzeichnis == null || scanOrdner.isEmpty()) {
+        if (scanVerzeichnis == null || scanZuordnung.isEmpty()) {
             return 0;
         }
-        return fehlerAufraeumen(scanVerzeichnis, scanOrdner, fehlerAufbewahrung, Instant.now());
+        return fehlerAufraeumen(scanVerzeichnis, scanZuordnung.keySet(), fehlerAufbewahrung, Instant.now());
     }
 
     static int fehlerAufraeumen(Path scanWurzel, Set<String> scanOrdner, Duration aufbewahrung, Instant jetzt)
@@ -213,24 +221,46 @@ public class StapelEmpfang {
             if (!Files.isDirectory(fehlerVerzeichnis, LinkOption.NOFOLLOW_LINKS)) {
                 continue;
             }
-            try (DirectoryStream<Path> dateien = Files.newDirectoryStream(fehlerVerzeichnis)) {
-                for (Path datei : dateien) {
-                    BasicFileAttributes attribute;
+            try (DirectoryStream<Path> dateien = Files.newDirectoryStream(fehlerVerzeichnis, "*.pdf")) {
+                for (Path pdf : dateien) {
+                    Matcher matcher = FEHLERDATEI.matcher(pdf.getFileName().toString());
+                    if (!matcher.matches()) {
+                        continue;
+                    }
+                    UUID stapelId;
                     try {
-                        attribute = Files.readAttributes(datei, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                        stapelId = UUID.fromString(matcher.group(1));
+                    } catch (IllegalArgumentException e) {
+                        continue;
+                    }
+                    Path grund = pdf.resolveSibling(pdf.getFileName().toString().replaceFirst("[.]pdf$", ".grund.txt"));
+                    BasicFileAttributes pdfAttribute;
+                    BasicFileAttributes grundAttribute;
+                    try {
+                        pdfAttribute = Files.readAttributes(pdf, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                        grundAttribute = Files.readAttributes(grund, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
                     } catch (java.nio.file.NoSuchFileException e) {
                         continue;
                     }
-                    if (!attribute.isRegularFile() || !attribute.lastModifiedTime().toInstant().isBefore(vor)) {
+                    Instant abgelegtAm = pdfAttribute.lastModifiedTime().toInstant()
+                            .isAfter(grundAttribute.lastModifiedTime().toInstant())
+                            ? pdfAttribute.lastModifiedTime().toInstant() : grundAttribute.lastModifiedTime().toInstant();
+                    if (!pdfAttribute.isRegularFile() || !grundAttribute.isRegularFile()
+                            || !abgelegtAm.isBefore(vor)) {
                         continue;
                     }
-                    try {
-                        if (Files.deleteIfExists(datei)) {
-                            geloescht++;
+                    for (Path datei : new Path[]{pdf, grund}) {
+                        try {
+                            if (Files.deleteIfExists(datei)) {
+                                geloescht++;
+                                LOG.infof("Scan-Fehlerdatei entfernt: kennung=%s stapel=%s",
+                                        datei.getFileName(), stapelId);
+                            }
+                        } catch (IOException e) {
+                            fehler++;
+                            LOG.warnf("Stapel-Fehlerablage konnte nicht bereinigt werden: kennung=%s stapel=%s ursache=%s",
+                                    datei.getFileName(), stapelId, e.getClass().getName());
                         }
-                    } catch (IOException e) {
-                        fehler++;
-                        LOG.warnf("Stapel-Fehlerablage konnte nicht bereinigt werden (%s)", e.getClass().getName());
                     }
                 }
             }
@@ -280,11 +310,17 @@ public class StapelEmpfang {
         speichern.fehler(id, grund);
         String dateiId = id + "-" + UUID.randomUUID();
         Path begruendung = fehler.resolve(dateiId + ".grund.txt");
+        Path pdf = fehler.resolve(dateiId + ".pdf");
         Files.writeString(begruendung, "Scan " + id + ": " + grund + "\n", StandardOpenOption.CREATE_NEW);
         try {
-            Files.move(uebernahme, fehler.resolve(dateiId + ".pdf"), StandardCopyOption.ATOMIC_MOVE);
+            Files.move(uebernahme, pdf, StandardCopyOption.ATOMIC_MOVE);
+            FileTime abgelegt = FileTime.from(Instant.now());
+            Files.setLastModifiedTime(pdf, abgelegt);
+            Files.setLastModifiedTime(begruendung, abgelegt);
         } catch (IOException e) {
-            Files.deleteIfExists(begruendung);
+            if (!Files.exists(pdf, LinkOption.NOFOLLOW_LINKS)) {
+                Files.deleteIfExists(begruendung);
+            }
             throw e;
         }
         LOG.warnf("Scan fehlgeschlagen: stapel=%s grund=%s", id, grund);
@@ -292,8 +328,13 @@ public class StapelEmpfang {
 
     private Path fehlerOrdner(Path datei, MandantCode mandant, ScanProfil profil) {
         if (beansprucht(datei, mandant, profil)) {
-            return datei.getParent().getParent().getParent().getParent()
-                    .resolve("scan-" + mandant.wert());
+            String scanOrdner = scanZuordnung.entrySet().stream()
+                    .filter(eintrag -> eintrag.getValue().equals(mandant))
+                    .map(Map.Entry::getKey)
+                    .sorted()
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Scan-Verzeichnis für Mandant fehlt"));
+            return scanVerzeichnis.resolve(scanOrdner);
         }
         return datei.getParent().getParent();
     }

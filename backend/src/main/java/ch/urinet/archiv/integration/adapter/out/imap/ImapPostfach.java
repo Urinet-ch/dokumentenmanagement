@@ -205,10 +205,7 @@ public class ImapPostfach implements PostfachPort {
                 eingang.close(false);
                 return new Abruf(0, 0);
             }
-            FetchProfile profil = new FetchProfile();
-            profil.add(FetchProfile.Item.SIZE);
-            profil.add(UIDFolder.FetchProfileItem.UID);
-            eingang.fetch(nachrichten, profil);
+            kopfzeilenLaden(eingang, nachrichten);
             String ort = postfach.host() + "|" + postfach.port() + "|" + postfach.benutzer() + "|"
                     + ((UIDFolder) eingang).getUIDValidity() + "|";
             Instant jetzt = uhr.instant();
@@ -228,20 +225,32 @@ public class ImapPostfach implements PostfachPort {
             List<Message> bevorzugt = new ArrayList<>(Math.min(maxZugelassen, nachrichten.length));
             List<Message> quaranteneNachrichten = new ArrayList<>(Math.min(maxQuarantaene, nachrichten.length));
             for (Message nachricht : nachrichten) {
-                boolean zugelassen = zulassung == null || absenderZugelassen(nachricht, zulassung);
-                List<Message> gruppe = zugelassen ? bevorzugt : quaranteneNachrichten;
-                int grenze = zugelassen ? maxZugelassen : maxQuarantaene;
-                if (gruppe.size() >= grenze) {
-                    continue;
+                if (bevorzugt.size() >= maxZugelassen && quaranteneNachrichten.size() >= maxQuarantaene) {
+                    break;
                 }
+                boolean zugelassen = zulassung == null || absenderZugelassen(nachricht, zulassung);
                 String schluessel = ort + ((UIDFolder) eingang).getUID(nachricht);
                 Instant naechster = zurueckgestellt.get(schluessel);
-                if (naechster == null || !jetzt.isBefore(naechster)) {
-                    gruppe.add(nachricht);
+                if (naechster != null && jetzt.isBefore(naechster)) {
+                    continue;
+                }
+                if (zugelassen) {
+                    if (bevorzugt.size() < maxZugelassen) {
+                        bevorzugt.add(nachricht);
+                        int quarantaeneKontingent = maxQuarantaene + maxZugelassen - bevorzugt.size();
+                        while (quaranteneNachrichten.size() > quarantaeneKontingent) {
+                            quaranteneNachrichten.removeLast();
+                        }
+                    }
+                } else {
+                    int quarantaeneKontingent = maxQuarantaene + maxZugelassen - bevorzugt.size();
+                    if (quaranteneNachrichten.size() < quarantaeneKontingent) {
+                        quaranteneNachrichten.add(nachricht);
+                    }
                 }
             }
             List<List<Message>> gruppen = List.of(bevorzugt, quaranteneNachrichten);
-            int[] grenzen = {maxZugelassen, maxQuarantaene};
+            int[] grenzen = {maxZugelassen, maxQuarantaene + maxZugelassen - bevorzugt.size()};
             for (int gruppe = 0; gruppe < gruppen.size(); gruppe++) {
                 int versucht = 0;
                 for (Message nachricht : gruppen.get(gruppe)) {
@@ -302,7 +311,16 @@ public class ImapPostfach implements PostfachPort {
         }
     }
 
-    private boolean absenderZugelassen(Message nachricht, Zulassungsliste zulassung) {
+    void kopfzeilenLaden(Folder eingang, Message[] nachrichten) throws MessagingException {
+        FetchProfile profil = new FetchProfile();
+        profil.add(FetchProfile.Item.SIZE);
+        profil.add(UIDFolder.FetchProfileItem.UID);
+        profil.add("From");
+        profil.add("Authentication-Results");
+        eingang.fetch(nachrichten, profil);
+    }
+
+    boolean absenderZugelassen(Message nachricht, Zulassungsliste zulassung) {
         if (zulassung == null || !(nachricht instanceof MimeMessage mime)) {
             return false;
         }

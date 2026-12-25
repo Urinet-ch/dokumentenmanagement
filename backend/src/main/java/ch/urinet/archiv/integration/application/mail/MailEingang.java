@@ -33,6 +33,7 @@ public class MailEingang {
 
     static final int MELDEN_NACH = 6;
     private static final int MAX_NACHRICHTEN_PRO_ABRUF = 50;
+    private static final int MAX_QUARANTAENE_ALARM_MENGE = 100;
 
     private static final Logger LOG = Logger.getLogger(MailEingang.class);
 
@@ -48,6 +49,7 @@ public class MailEingang {
     private final int maxJeAbruf;
     private final int maxQuarantaeneJeAbruf;
     private final int quarantaeneAlarmSchwelleProzent;
+    private final int quarantaeneAlarmMindestmenge;
     /** Je Mandant der zuletzt gemeldete Grund, warum nichts abgerufen wird. */
     private final Map<MandantCode, String> gemeldet = new ConcurrentHashMap<>();
     private final Set<MandantCode> nachrichtenGestoert = ConcurrentHashMap.newKeySet();
@@ -61,7 +63,9 @@ public class MailEingang {
                        @ConfigProperty(name = "archiv.mail.max-je-abruf") int maxJeAbruf,
                        @ConfigProperty(name = "archiv.mail.quarantaene.max-je-abruf") int maxQuarantaeneJeAbruf,
                        @ConfigProperty(name = "archiv.mail.quarantaene.alarm-schwelle-prozent")
-                       int quarantaeneAlarmSchwelleProzent) {
+                       int quarantaeneAlarmSchwelleProzent,
+                       @ConfigProperty(name = "archiv.mail.quarantaene.alarm-mindestmenge")
+                       int quarantaeneAlarmMindestmenge) {
         if (maxJeAbruf < 1 || maxJeAbruf > MAX_NACHRICHTEN_PRO_ABRUF) {
             throw new IllegalArgumentException("archiv.mail.max-je-abruf muss zwischen 1 und "
                     + MAX_NACHRICHTEN_PRO_ABRUF + " liegen");
@@ -73,6 +77,10 @@ public class MailEingang {
         if (quarantaeneAlarmSchwelleProzent < 1 || quarantaeneAlarmSchwelleProzent > 100) {
             throw new IllegalArgumentException("archiv.mail.quarantaene.alarm-schwelle-prozent muss zwischen 1 und "
                     + "100 liegen");
+        }
+        if (quarantaeneAlarmMindestmenge < 1 || quarantaeneAlarmMindestmenge > MAX_QUARANTAENE_ALARM_MENGE) {
+            throw new IllegalArgumentException("archiv.mail.quarantaene.alarm-mindestmenge muss zwischen 1 und "
+                    + MAX_QUARANTAENE_ALARM_MENGE + " liegen");
         }
         this.register = register;
         this.kontext = kontext;
@@ -86,6 +94,7 @@ public class MailEingang {
         this.maxJeAbruf = maxJeAbruf;
         this.maxQuarantaeneJeAbruf = maxQuarantaeneJeAbruf;
         this.quarantaeneAlarmSchwelleProzent = quarantaeneAlarmSchwelleProzent;
+        this.quarantaeneAlarmMindestmenge = quarantaeneAlarmMindestmenge;
     }
 
     public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
@@ -93,7 +102,17 @@ public class MailEingang {
                        SammelpostfachNachricht gemeinsameNachricht, SammelpostfachAbruf sammelpostfach,
                        InhaberBenachrichtigung benachrichtigung, int maxJeAbruf) {
         this(register, kontext, konfiguration, verschluesselung, postfach, erfassen, gemeinsameNachricht,
-                sammelpostfach, benachrichtigung, maxJeAbruf, 10, 50);
+                sammelpostfach, benachrichtigung, maxJeAbruf, 10, 50, 5);
+    }
+
+    public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
+                       Verschluesselung verschluesselung, PostfachPort postfach, MailErfassen erfassen,
+                       SammelpostfachNachricht gemeinsameNachricht, SammelpostfachAbruf sammelpostfach,
+                       InhaberBenachrichtigung benachrichtigung, int maxJeAbruf, int maxQuarantaeneJeAbruf,
+                       int quarantaeneAlarmSchwelleProzent) {
+        this(register, kontext, konfiguration, verschluesselung, postfach, erfassen, gemeinsameNachricht,
+                sammelpostfach, benachrichtigung, maxJeAbruf, maxQuarantaeneJeAbruf,
+                quarantaeneAlarmSchwelleProzent, 5);
     }
 
     public MailEingang(MandantRegister register, MandantKontext kontext, MailKonfigurationPort konfiguration,
@@ -179,7 +198,7 @@ public class MailEingang {
     }
 
     private void quarantaeneAlarmPruefen(MandantCode mandant, PostfachPort.Abruf abruf) {
-        if (abruf.verarbeitet() == 0) {
+        if (abruf.verarbeitet() < quarantaeneAlarmMindestmenge) {
             return;
         }
         boolean schwelleErreicht = (long) abruf.quarantaene() * 100
