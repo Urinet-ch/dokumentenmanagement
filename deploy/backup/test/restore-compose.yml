@@ -91,6 +91,7 @@ services:
       QUARKUS_S3_AWS_REGION: us-east-1
       QUARKUS_HTTP_HOST: 0.0.0.0
       ARCHIV_ROLLE: api
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       # Isolierter Wiederherstellungs-Test: die API darf die Testdatenbank auf den Image-Stand migrieren.
       ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_STUFE: A
@@ -291,6 +292,7 @@ services:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
       ARCHIV_ROLLE: api
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       # Isolierter Restore-Test: die API darf ein älteres wiederhergestelltes Schema aktualisieren.
       ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_STUFE: P
@@ -358,6 +360,7 @@ services:
       QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
       QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous
       ARCHIV_ROLLE: kommando
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       ARCHIV_STUFE: P
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
@@ -413,6 +416,7 @@ services:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
       ARCHIV_ROLLE: kommando
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       ARCHIV_STUFE: P
       ARCHIV_RESTORE_QUELLSTUFE: A
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
@@ -471,6 +475,7 @@ services:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
       ARCHIV_ROLLE: kommando
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: 127.0.0.1/32,::1/128
       ARCHIV_STUFE: P
       ARCHIV_RESTORE_QUELLSTUFE: A
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
