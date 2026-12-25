@@ -617,9 +617,19 @@ jobs:
         env:
           ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
+          # Bis zu drei Versuche je Adresse: Vom Runner aus erreichen einzelne Anfragen die VPS gelegentlich nicht
+          # (Zeitüberschreitung ohne Eintrag im Traefik-Log, 25.12.2026). Eine kranke App antwortet in allen drei Versuchen
+          # falsch und bleibt ein Fehler.
+          gesund() {
+            for versuch in 1 2 3; do
+              curl -fs -o /dev/null --max-time 10 "$1" && return 0
+              [ "$versuch" -lt 3 ] && sleep 5
+            done
+            return 1
+          }
           fehler=0
           for url in $ANDERE_APPS; do
-            if curl -fs -o /dev/null --max-time 15 "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
+            if gesund "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
           done
           if [ "$fehler" -ne 0 ]; then
             echo "::error::Eine andere App ist schon vor dem Deploy nicht gesund; kein Deploy, Fabian prüft die VPS."
@@ -771,9 +781,19 @@ jobs:
         env:
           ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
+          # Bis zu drei Versuche je Adresse: Vom Runner aus erreichen einzelne Anfragen die VPS gelegentlich nicht
+          # (Zeitüberschreitung ohne Eintrag im Traefik-Log, 25.12.2026). Eine kranke App antwortet in allen drei Versuchen
+          # falsch und bleibt ein Fehler.
+          gesund() {
+            for versuch in 1 2 3; do
+              curl -fs -o /dev/null --max-time 10 "$1" && return 0
+              [ "$versuch" -lt 3 ] && sleep 5
+            done
+            return 1
+          }
           fehler=0
           for url in $ANDERE_APPS; do
-            if curl -fs -o /dev/null --max-time 15 "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
+            if gesund "$url"; then echo "Prüfung erfolgreich."; else echo "::error::Eine Prüfung ist fehlgeschlagen."; fehler=1; fi
           done
           if [ "$fehler" -ne 0 ]; then
             echo "::error::Req 16.18 eingetreten: Abbruchkriterium 1.10. Fabian informieren; er stoppt die Archiv-Dienste auf der VPS (der Deploy-Befehl kennt kein Stoppen), K5 und Wechsel (5.11) vorziehen."
