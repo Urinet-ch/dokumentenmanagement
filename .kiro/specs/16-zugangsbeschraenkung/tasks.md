@@ -80,11 +80,12 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     auf separatem konfiguriertem HTTPS-Port. Die lokale `url`-Angabe für beide Lese-Token-Werkzeuge
     muss diesen Port enthalten; Laufzeitwerte bleiben ausserhalb des Repositories.
 
-- [ ] 53.5 Archiv-Labels mit `geo-ch@file` [Backend]
+- [x] 53.5 Archiv-Labels mit `geo-ch@file` [Backend] — Router fertig, Notfall-Meldung offen (53.7/54.2)
   - `deploy/infomaniak/compose.yml`: alle öffentlichen Router (Web-App, API, `/public/`,
     Anmelde-Host) mit `geo-ch@file` an erster Stelle; Liveness nach OD-4; Notfallvariable
     `ARCHIV_LANDSPERRE`; harte Variante `ARCHIV_ANMELDUNG_NUR_TAILNET` (OD-5).
   - `ZugangComposeTest`; `oeffentliche-routen.json` nachführen, falls nötig.
+  - Deploy-Vorbedingung: nicht vor Urinet-ch/infomaniak-vps#73 und #77 + einrichten.sh deployen.
   - _Anforderungen: 1.1–1.3, 1.6, 7.2, 10.1_
   - _Abhängig von: 53.3_
 
@@ -96,8 +97,8 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
 
 - [ ] 53.7 Deploy-Prüfungen und Überwachung [Infra] [Fabian]
   - Prüfungen des Runners nach OD-4 anpassen (Liveness bleibt, übrige Prüfungen über das
-    Deploy-Kommando auf der VPS, 403 nur als Hinweis); externe Überwachung prüfen. Workflow-Änderung
-    mergt Fabian.
+    Deploy-Kommando auf der VPS); externe Überwachung prüfen. Workflow-Änderung, Variablenübergabe,
+    Warnung und Alarm bleiben bei Fabian; der konkrete Änderungsvorschlag steht im PR-Text.
   - _Anforderungen: 11.1, 11.2_
   - _Abhängig von: 53.5_
 

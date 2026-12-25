@@ -101,6 +101,10 @@ public final class FakeKeycloak implements QuarkusTestResourceLifecycleManager {
         System.setProperty(VERFUEGBAR, "true");
     }
 
+    static void spaeterNichtVerfuegbarMachen() {
+        System.setProperty(VERFUEGBAR, "false");
+    }
+
     private static HttpServer serverErstellen(int port, String realm, RsaJsonWebKey schluessel) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         String issuer = issuer(server.getAddress().getPort(), realm);

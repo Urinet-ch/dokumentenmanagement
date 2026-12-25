@@ -205,7 +205,7 @@ const PDF = Buffer.from(
 );
 
 /** Richtet die Attrappe auf der Seite ein; die Anfragen stehen danach in welt.suche.anfragen. */
-export async function sucheAttrappe(welt) {
+export async function sucheAttrappe(welt, { nurDokumentliste = false } = {}) {
   if (welt.suche) {
     return welt.suche;
   }
@@ -217,7 +217,10 @@ export async function sucheAttrappe(welt) {
   const ungueltig = (route, was) => json(route, 400, { status: 400, title: 'Anfrage ungültig', fehlercode: 'ANFRAGE_UNGUELTIG', detail: was });
   // Rang im Modus hybrid: erst die Sammeldokumente in der Reihenfolge des Rerankers, dann die übrigen in Listenreihenfolge
   const rangHybrid = (d) => (d.sammel ? HYBRID_RANG.get(d.titel) : 1000 + DOKUMENTE.indexOf(d));
-  await welt.seite.route(`${origin}/api/v1/**`, async (route) => {
+  const muster = nurDokumentliste
+    ? (url) => url.origin === origin && url.pathname === '/api/v1/dokumente'
+    : `${origin}/api/v1/**`;
+  await welt.seite.route(muster, async (route) => {
     const anfrage = route.request();
     const url = new URL(anfrage.url());
     const pfad = url.pathname;

@@ -5226,9 +5226,9 @@ components:
           type: boolean
   securitySchemes:
     SecurityScheme:
+      description: Authentication
       type: openIdConnect
       openIdConnectUrl: https://archiv-auth.apps.urinet.ch/realms/urinet-archiv/.well-known/openid-configuration
-      description: Authentication
 openapi: 3.1.0
 tags:
 - name: API-Tokens
