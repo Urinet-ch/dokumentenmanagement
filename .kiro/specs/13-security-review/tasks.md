@@ -311,7 +311,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Weitere Teilnachweise sind mit #1618, #1619, #1620 und #1621 auf `main`; die vollständigen weiteren Nachweise
     bleiben offen.
   - Teilstand 25.12.2026: `features/chat/agent.feature` ergänzt einen WireMock-gestützten Szenariogrundriss für MF-02,
-    MF-08 und MF-26 (`@req-5.2` sowie Fall-Tags). Die Aufgabe bleibt offen; weitere Fälle sind nicht abgedeckt.
+    MF-08 und MF-26 (`@req-5.2` sowie Fall-Tags).
+  - Teilstand 25.12.2026 (weitere Nachweise): Die Übersicht im Review-Bericht führt alle 46 Fälle; zusätzliche
+    automatisierte Nachweise sind für MF-03, MF-09 und MF-17 markiert. Der Chat-Agent hat zudem einen Positivfall für
+    sichtbare Dokumente. Die Aufgabe bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
