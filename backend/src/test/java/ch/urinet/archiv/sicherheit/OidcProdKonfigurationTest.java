@@ -24,6 +24,8 @@ class OidcProdKonfigurationTest {
         assertThat(config.getValue("quarkus.oidc.discovery-enabled", boolean.class)).isFalse();
         assertThat(config.getValue("quarkus.oidc.jwks-path", String.class))
                 .isEqualTo("protocol/openid-connect/certs");
+        assertThat(config.getValue("quarkus.oidc.health.enabled", boolean.class)).isFalse();
+        assertThat(config.getValue("archiv.oidc.jwks-bereitschaft.enabled", boolean.class)).isTrue();
         assertThat(config.getValue("quarkus.oidc.token.issuer", String.class))
                 .isEqualTo(config.getValue("archiv.oidc.public-issuer", String.class))
                 .endsWith("/realms/urinet-archiv");

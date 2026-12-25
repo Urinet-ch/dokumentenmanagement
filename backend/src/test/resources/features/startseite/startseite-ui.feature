@@ -65,6 +65,7 @@ Funktionalität: Persönliche Startseite im Browser
   @req-3.1 @req-3.2
   Szenario: Ausblenden betrifft nur die Startseite
     Angenommen die persönliche Startseiten-API ist bereit
+    Und die Suche liefert synthetische Suchtreffer
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich die Startseite anpasse
     Und ich «Suche ausblenden» wähle
@@ -75,8 +76,10 @@ Funktionalität: Persönliche Startseite im Browser
     Wenn ich die Ansicht auf Handybreite ändere
     Und ich im Menü «Suche» wähle
     Dann bin ich auf der Seite «/suche»
+    Und hat die Suche ihre Treffer geladen
     Wenn ich die direkte Adresse der Suche neu öffne und mich erneut anmelde
     Dann bin ich auf der Seite «/suche»
+    Und hat die Suche ihre Treffer geladen
 
   @req-3.3 @req-3.4
   Szenario: Alle ausgeblendeten Elemente bleiben im Bearbeitungsmodus erreichbar

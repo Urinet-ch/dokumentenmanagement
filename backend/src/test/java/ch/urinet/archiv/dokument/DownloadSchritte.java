@@ -138,6 +138,13 @@ public class DownloadSchritte {
         antwort = herunterladen(benutzer, name, null);
     }
 
+    @Wenn("«{word}» die Datei von «{word}» mit Tailnet öffnet")
+    public void oeffnenMitTailnet(String benutzer, String name) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .header("X-Archiv-Zugangsweg", "tailnet").redirects().follow(false)
+                .when().get("/api/v1/dokumente/" + dokumente.get(name).id() + "/datei");
+    }
+
     @Wenn("«{word}» die Datei von «{word}» mit «{}» öffnet")
     public void oeffnenMit(String benutzer, String name, String anfrage) {
         antwort = herunterladen(benutzer, name, anfrage);

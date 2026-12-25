@@ -43,6 +43,7 @@ import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.LeseToken;
 import ch.urinet.archiv.sicherheit.application.LeseTokenGrenzen;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
+import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -134,6 +135,7 @@ public class DokumentResource {
     private final HttpServerRequest anfrage;
     private final LeseTokenGrenzen leseGrenzen;
     private final TransactionSynchronizationRegistry transaktionen;
+    private final ZugangZustandCache zugang;
 
     public DokumentResource(DokumentLesen lesen, DokumentDatei datei, DokumentAendern aendern,
                             DokumentBestaetigen bestaetigen, DokumentVerwerfen verwerfen,
@@ -144,7 +146,7 @@ public class DokumentResource {
                             KonfigurationLesen konfiguration, SteuerMarkierungen steuerMarkierungen,
                             ZugriffProtokoll protokoll,
                             HttpServerRequest anfrage, LeseTokenGrenzen leseGrenzen,
-                            TransactionSynchronizationRegistry transaktionen) {
+                            TransactionSynchronizationRegistry transaktionen, ZugangZustandCache zugang) {
         this.lesen = lesen;
         this.datei = datei;
         this.aendern = aendern;
@@ -164,6 +166,7 @@ public class DokumentResource {
         this.anfrage = anfrage;
         this.leseGrenzen = leseGrenzen;
         this.transaktionen = transaktionen;
+        this.zugang = zugang;
     }
 
     @Schema(name = "Warnung", description = "Hinweis, der die Bestätigung nicht verhindert (Req 8.10)")
@@ -602,9 +605,9 @@ public class DokumentResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", ApiTokenScope.ROLLE_LESEN})
     @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN)
     @Operation(summary = "Datei eines Dokuments herunterladen",
-            description = "Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als "
-                    + "geschützten API-Stream. "
-                    + "Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens "
+            description = "Im Modus «nur Tailnet» erhalten Benutzer die gespeicherte Version nach Sichtprüfung als "
+                    + "geschützten API-Stream. Bei deaktiviertem Modus erhalten Treuhänder im Privatmandanten den "
+                    + "Stream; für andere Rollen gilt unverändert die vorsignierte URL für höchstens "
                     + "5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), "
                     + "kommt diese Adresse als JSON mit 200. "
                     + "variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). "
@@ -647,30 +650,35 @@ public class DokumentResource {
         if (leseToken) {
             return leseTokenStream(akteur, mandant, id, rolle, nummer, darstellung, http);
         }
-        if (akteur.rolle() == Rolle.TREUHAENDER
-                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT) {
-            DokumentDatei.DateiDownload download = datei.streamen(akteur, mandant, id, rolle, nummer, darstellung);
-            DateiStrom strom = download.strom();
-            boolean inline = darstellung == Ansicht.VORSCHAU
-                    && Ansicht.anzeigbarerTyp(download.schluessel()).isPresent();
-            String typ = Ansicht.anzeigbarerTyp(download.schluessel()).orElse(MediaType.APPLICATION_OCTET_STREAM);
-            StreamingOutput ausgabe = ziel -> {
-                try (strom) {
-                    strom.inhalt().transferTo(ziel);
-                }
-            };
-            return Response.ok(ausgabe, typ)
-                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
-                    .header(HttpHeaders.CONTENT_LENGTH, strom.laenge())
-                    .header("Content-Disposition", (inline ? "inline" : "attachment") + "; filename=\""
-                            + Ansicht.dateiname(download.schluessel()) + "\"")
-                    .build();
+        if (zugang.nurTailnet() || (akteur.rolle() == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT)) {
+            return geschuetzterDateiStream(akteur, mandant, id, rolle, nummer, darstellung);
         }
         VorsignierteUrl url = datei.herunterladen(akteur, mandant, id, rolle, nummer, darstellung);
         Response.ResponseBuilder antwort = alsJson(kopf)
                 ? Response.ok(new DownloadAdresseDto(url.url().toString(), url.gueltigBis()))
                 : Response.status(Response.Status.FOUND).location(url.url());
         return antwort.header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+    }
+
+    private Response geschuetzterDateiStream(Benutzer akteur, MandantCode mandant, UUID id, DateiRolle rolle,
+                                              int nummer, Ansicht darstellung) {
+        DokumentDatei.DateiDownload download = datei.streamen(akteur, mandant, id, rolle, nummer, darstellung);
+        DateiStrom strom = download.strom();
+        boolean inline = darstellung == Ansicht.VORSCHAU
+                && Ansicht.anzeigbarerTyp(download.schluessel()).isPresent();
+        String typ = Ansicht.anzeigbarerTyp(download.schluessel()).orElse(MediaType.APPLICATION_OCTET_STREAM);
+        StreamingOutput ausgabe = ziel -> {
+            try (strom) {
+                strom.inhalt().transferTo(ziel);
+            }
+        };
+        return Response.ok(ausgabe, typ)
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .header(HttpHeaders.CONTENT_LENGTH, strom.laenge())
+                .header("Content-Disposition", (inline ? "inline" : "attachment") + "; filename=\""
+                        + Ansicht.dateiname(download.schluessel()) + "\"")
+                .build();
     }
 
     /**

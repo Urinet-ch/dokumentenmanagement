@@ -1,4 +1,4 @@
-import { After, AfterAll, Before, Then, When, setDefaultTimeout } from '@cucumber/cucumber';
+import { After, AfterAll, Before, Then, When } from '@cucumber/cucumber';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import axe from 'axe-core';
@@ -11,8 +11,6 @@ import {
 const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 const browser = new Map();
 const WCAG_21_A_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-
-setDefaultTimeout(30_000);
 
 export async function axeBefunde(seite, tags = WCAG_21_A_AA) {
   // null: alle axe-Regeln (auch best-practice), wie die früheren Einzelprüfungen ohne runOnly

@@ -9,7 +9,7 @@ Funktionalität: Schema nur über versionierte Migrationen
 
   Szenario: Liquibase legt die Tabellen an, Hibernate prüft nur und erzeugt nichts
     Dann hat Liquibase im Schema «public» die Changesets «001-mandant», «002-auftrag» und «003-api-client» ausgeführt
-    Und das Schema «public» enthält nur die Tabellen «api_client», «auftrag», «auftrag_alarm», «auftrag_alarm_takt», «benutzername_sperre», «benutzername_sperre_status», «databasechangelog», «databasechangeloglock», «mail_absender», «mail_message_id», «mandant», «mandant_budget», «sammelpostfach», «sicherung_export», «token_widerruf» und «verwaltung_vorgang»
+    Und das Schema «public» enthält nur die Tabellen «api_client», «auftrag», «auftrag_alarm», «auftrag_alarm_takt», «benutzername_sperre», «benutzername_sperre_status», «databasechangelog», «databasechangeloglock», «mail_absender», «mail_message_id», «mandant», «mandant_budget», «sammelpostfach», «sicherung_export», «token_widerruf», «verwaltung_vorgang», «zugang_einstellung» und «zugang_einstellung_verlauf»
     Und das Schema «public» enthält nur die Sequenzen «auftrag_id_seq» und «auftrag_alarm_id_seq»
     Und Hibernate bildet die Entität «MandantEintrag» auf die Tabelle «mandant» ab
 

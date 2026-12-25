@@ -95,6 +95,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `archiv.rolle`, `archiv.stufe`, `archiv.db.*`, `archiv.secrets.*`, `quarkus.*` | `application.properties`, Compose | bestimmen die Laufart und den Start; ein Fehler legt die Instanz still |
 | JVM-Optionen, `mem_limit`, `cpus`, Traefik-Labels und Raten je Quelladresse, Netze | Compose, Infra-Repo | Speicherbudget der Stufen A und B; gilt für alle Mandanten gemeinsam |
 | `archiv.ablage.*` (Bucket-Präfix, Sperrmodus, URL-Gültigkeit, Stub) | Konfiguration | Unveränderbarkeit nach GeBüV (ADR-007); darf kein Mandant lockern |
+| `archiv.zugang.*` | `application.properties` | Betreiberzuordnung der globalen Zugangseinstellung; instanzweite Konfiguration |
 | `archiv.ki.*` (Basis-URL, Produkt-ID, Modelle, Reranker, Chat-Runden, Temperatur, Zeitgrenzen, Stubs) | Konfiguration | Datenstandort (Regel 6), Gate 0 und Golden-Lauf (Modellwechsel braucht neuen Lauf), Kosten |
 | `archiv.steuer.nachlauf.monatsbudget-tokens` | Konfiguration | Instanzweite Budgetgrenze für den KI-Nachlauf je Mandant; Standard 0 sperrt den Nachlauf |
 | `archiv.steuer.mappe.*` | Konfiguration | Instanzweite Dokument-, Seiten- und Grössengrenzen der asynchronen Steuer-PDF-Mappe |
@@ -110,7 +111,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `archiv.mail.*` (Postfach, Intervall, Ordner, Grössen, `mime-max-tiefe`, `zerlegung-zeitgrenze`, `html-zeitgrenze`) | Konfiguration | ein Postfach und ein Abrufer je Instanz (Spec 02) |
 | `archiv.scan.*` (Verzeichnisse, Zuordnung, Takt, Ruhezeit, Grössengrenze, temporäre Namen, Fehlversuche bis Alarm) | Konfiguration | Betreiberzuordnung und Schutz des gemeinsamen Scan-Eingangs (Spec 09) |
 | `archiv.mandant.geschaeftsjahr-folgt-belegdatum` | Konfiguration | Betreiberliste der Mandanten mit Geschäftsjahr nach Belegdatum, Standard `urinet` (Spec 09, 29.11) |
-| `archiv.ueberwachung.*`, `archiv.oidc.waechter.*`, `archiv.oidc.public-issuer`, `archiv.kennzahlen.*`, `archiv.mandant.bericht.*` | Konfiguration | Betrieb und Alarmschwellen der Instanz |
+| `archiv.ueberwachung.*`, `archiv.oidc.waechter.*`, `archiv.oidc.jwks-bereitschaft.enabled`, `archiv.oidc.public-issuer`, `archiv.kennzahlen.*`, `archiv.mandant.bericht.*` | Konfiguration | Betrieb und Alarmschwellen der Instanz |
 | `archiv.last.histogramme` | Konfiguration, nur Messprojekt (Spec 01, 31.6) | feste HTTP-Ziel-Buckets der Leistungsmessung, standardmässig aus; keine Mandanteneinstellung |
 | `archiv.adresse`, `archiv.integration.*` | Konfiguration | Instanzweite Adresse und Integrationsadapter; keine Mandanten-Einstellung |
 | `archiv.wissen.*` | Konfiguration | Instanzweite Modelle und technische Grenzen; die oben einzeln genannten Startwerte der Klasse (a) sind ausgenommen |
