@@ -560,6 +560,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     Referenzen und Anforderungstags. Weitere Nachweise bleiben bis 31.03.2027 offen.
   - Teil 3 ergänzt 16 Zuordnungen zu tatsächlich aufrufenden Laufzeittests, darunter ein neues Szenario zum
     Anlegen eines Klassifikationswerts. Neu sind 122 von 211 Endpunkten zugeordnet (89 Lücken).
+  - Vor Teil 4 waren auf `origin/main` 123 von 211 Endpunkten zugeordnet (88 Lücken). Teil 4 ergänzt
+    32 Zuordnungen und ein Szenario zum berechtigten und verweigerten Entfernen eines Alias;
+    neu sind 155 von 211 Endpunkten zugeordnet (56 Lücken). Die Zuordnungen sind Teilnachweise.
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 
