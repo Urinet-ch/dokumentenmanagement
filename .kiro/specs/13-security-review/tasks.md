@@ -244,7 +244,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
     | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
     | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
-    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | umgesetzt; Nachprüfung offen |
+    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nachgeprüft 26.12.2026, bestanden mit Rest: Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme |
     | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
     | SR-B8-Z5 | Tabellenregeln und Tests | tief | bestanden |
     | SR-B9-03 | Zuordnung von Aufnahmen | tief | bestanden |
@@ -583,7 +583,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.4_
 
 - [x] 46.163 SR-B6-04 Mengen und Vorrang der Eingangskanäle (`tief`) [Backend]
-  - Umgesetzt; Nachprüfung offen.
+  - Umgesetzt. Nachprüfung 26.12.2026 (Claude): bestanden mit Rest; Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme.
   - _Anforderungen: 7.4, 7.6_
   - _Abhängig von: 43.6_
 
@@ -600,7 +600,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.13_
 
 - [x] 46.166 SR-B2-03 PWA-Client: Rücksprungadressen (`tief`)
-  - Status: umgesetzt; Nachprüfung offen.
+  - Status: umgesetzt. Nachprüfung 26.12.2026 (Claude): bestanden mit Rest; Abgleich des bestehenden Realms betrieblich zu belegen.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.2_
 
