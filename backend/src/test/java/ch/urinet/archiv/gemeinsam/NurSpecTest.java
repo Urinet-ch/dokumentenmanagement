@@ -64,7 +64,7 @@ class NurSpecTest {
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente/belegnummer-aliase"),
                     "`produktivimport/dubletten.feature (@req-11.3)`"),
             Map.entry(new Endpunkt("PUT", "/api/v1/dokumente/belegnummer-aliase"),
-                    "`produktivimport/dubletten.feature (@req-11.3)`"),
+                    "`produktivimport/dubletten.feature (@req-11.3 @alias-put-fremdmandant)`"),
             Map.entry(new Endpunkt("DELETE", "/api/v1/dokumente/belegnummer-aliase/{art}/{alias}"),
                     "`produktivimport/dubletten.feature (@req-11.3)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dubletten"),
