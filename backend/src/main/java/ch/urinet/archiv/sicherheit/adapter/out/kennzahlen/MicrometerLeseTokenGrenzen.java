@@ -14,7 +14,8 @@ import java.util.Map;
  * Kennzahl {@code archiv_lese_token_grenze_abgelehnt_total} mit dem Tag {@code grund} aus der festen Liste
  * {@code ANFRAGEN}, {@code SUCHE}, {@code LAEUFT} (alle von Beginn an mit 0 angelegt) und
  * {@code archiv_lese_token_grenze_ausgefallen_total} (Prüfung ausgefallen, Anfrage durchgelassen). Nie Token-ID, Halter
- * oder Mandant als Tag (Kardinalität fest; Spec 15, Req 2.4: kein Token in Metriken).
+ * oder Mandant als Tag (Kardinalität fest; Spec 15, Req 2.4: kein Token in Metriken). Die getrennte Kennzahl
+ * {@code archiv_lese_token_verweigerungsgrenze_abgelehnt_total} hat keine Tags.
  */
 @ApplicationScoped
 @Startup
@@ -25,6 +26,7 @@ public class MicrometerLeseTokenGrenzen implements LeseTokenGrenzenKennzahl {
 
     private final Map<ZuVieleAnfragen.Grund, Counter> abgelehnt = new EnumMap<>(ZuVieleAnfragen.Grund.class);
     private final Counter ausgefallen;
+    private final Counter verweigerungAbgelehnt;
 
     public MicrometerLeseTokenGrenzen(MeterRegistry registry) {
         for (ZuVieleAnfragen.Grund g : new ZuVieleAnfragen.Grund[] {ZuVieleAnfragen.Grund.ANFRAGEN,
@@ -32,6 +34,12 @@ public class MicrometerLeseTokenGrenzen implements LeseTokenGrenzenKennzahl {
             abgelehnt.put(g, Counter.builder(ABGELEHNT).tag("grund", g.name()).register(registry));
         }
         ausgefallen = Counter.builder(AUSGEFALLEN).register(registry);
+        verweigerungAbgelehnt = Counter.builder("archiv.lese.token.verweigerungsgrenze.abgelehnt").register(registry);
+    }
+
+    @Override
+    public void verweigerungAbgelehnt() {
+        verweigerungAbgelehnt.increment();
     }
 
     @Override

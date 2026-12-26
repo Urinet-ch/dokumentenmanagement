@@ -4,15 +4,19 @@ import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.protokoll.adapter.out.kennzahlen.MicrometerProtokollFehlerMelder;
 import ch.urinet.archiv.sicherheit.application.Verweigerung;
+import ch.urinet.archiv.sicherheit.application.LeseTokenVerweigerungsgrenze;
+import ch.urinet.archiv.sicherheit.adapter.out.kennzahlen.MicrometerLeseTokenGrenzen;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.enterprise.inject.Instance;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,7 +42,12 @@ class ProtokollVerweigerungMelderTest {
                     }
                     throw new UnsupportedOperationException(methode.getName());
                 });
-        var melder = new ProtokollVerweigerungMelder(protokoll, anfrage, fehlerMelder);
+        SecurityIdentity identitaet = (SecurityIdentity) Proxy.newProxyInstance(
+                SecurityIdentity.class.getClassLoader(), new Class<?>[]{SecurityIdentity.class},
+                (proxy, methode, args) -> null);
+        var grenze = new LeseTokenVerweigerungsgrenze(1, 1, 1, Clock.systemUTC(),
+                new MicrometerLeseTokenGrenzen(registry));
+        var melder = new ProtokollVerweigerungMelder(protokoll, anfrage, fehlerMelder, identitaet, grenze);
         UUID dokumentId = UUID.randomUUID();
 
         try (LogMitschnitt log = LogMitschnitt.starten()) {
