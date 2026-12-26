@@ -511,7 +511,7 @@ public class GeneratorSchritte {
         UUID id = UUID.randomUUID();
         ausfuehren("delete from " + schema(code) + ".kontakt where crm_id = ?", crmId);
         ausfuehren("insert into " + schema(code) + ".kontakt (id, typ, name, name_normalisiert, quelle, crm_id) "
-                + "values (?, 'ORGANISATION', ?, ?, 'TEST', ?)", id, name, name.toLowerCase(), crmId);
+                + "values (?, 'ORGANISATION', ?, ?, 'TEST', ?)", id, name, Normalisierer.name(name), crmId);
         kontakte.add(new Ort(code, id));
     }
 
