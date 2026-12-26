@@ -187,9 +187,14 @@ public class LokaleVorschlagAuswertung {
                 return Status.FEHLER_KEIN_ZUGANG;
             }
         }
-        byte[] inhalt = format.schreiben(formatgerecht(Vorschlagsdatei.aus(sha256, modell, ohneSteuer(antwort.roh()))));
+        byte[] inhalt = vorschlagsdatei(sha256, modell, antwort.roh());
         atomarSchreiben(ziel, inhalt);
         return aufbereitung.fristErreicht() ? Status.GESCHRIEBEN_FRIST : Status.GESCHRIEBEN;
+    }
+
+    /** Erstellt die für Requirement 17 und 18 gemeinsame, bereinigte Transportdatei. */
+    public byte[] vorschlagsdatei(String sha256, String modell, Rohvorschlag roh) {
+        return format.schreiben(formatgerecht(Vorschlagsdatei.aus(sha256, modell, ohneSteuer(roh))));
     }
 
     /** Ohne Steuervorschläge und ohne Sicherheit für Felder, die das Format v1 nicht trägt. */

@@ -82,3 +82,42 @@ mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="vorschlag a
      sie nicht mehr benötigt werden.
    - Die Modellumgebung beenden (LM Studio schliessen).
 3. Das Original im Archiv ist die einzige Fassung; die lokale Kopie dient nur der Vorbereitung.
+
+## 5. Lokale Erstklassifizierung im laufenden Betrieb
+
+Diese Betriebsart holt bereitgestellte Dokumente aus dem Archiv ab, verwendet die exportierte Mandantenkonfiguration
+der lokalen Instanz und denselben Prompt- und Schema-Code wie 29.14. Das Werkzeug ruft LM Studio ausschliesslich
+unter `localhost` oder `127.0.0.1` auf. Das Archiv wird nur über die im eigenen Tailnet konfigurierte Adresse
+angesprochen; konkrete Adressen und Mandantencodes gehören nicht in diese Anleitung oder ins Repository.
+
+1. Im Archiv ein Token mit dem alleinigen Scope `klassifizieren`, gebunden an genau einen Mandanten, ausstellen.
+   Das Ablaufdatum darf höchstens ein Jahr in der Zukunft liegen. Den einmal angezeigten Token in den macOS-
+   Schlüsselbund legen; der Wert wird verdeckt abgefragt und steht nicht in der Befehlszeile:
+   ```sh
+   security add-generic-password -U -s urinet-archiv-klassifizieren -a <mandant> -w
+   ```
+   Ohne Schlüsselbund ist eine eigene Token-Datei mit Rechten 600 zulässig. Der Befehl liest sie über `--token-datei`;
+   das Token darf nie als Argument oder Umgebungsvariable übergeben werden.
+2. Die lokale Instanz mit derselben Datenbank, dem Profil `lokal`, der importierten Mandantenkonfiguration und dem
+   laufenden LM Studio starten. Als Betriebsmodus dient:
+   ```sh
+   cd backend
+   mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal \
+     -Dquarkus.args="klassifizierung lokal <mandant> --archiv <tailnet-url>"
+   ```
+   Das Werkzeug fragt standardmässig alle zwei Minuten ab; das Intervall ist über
+   `archiv.klassifizierung.intervall` konfigurierbar. `--einmal` führt nur eine Abfrage aus. `--trockenlauf` holt
+   bereitgestellte Einträge ab, ruft kein Modell auf, schreibt keinen Vorschlag zurück und gibt jede Sperre wieder frei.
+3. Ist das Archiv nicht erreichbar, versucht es nach dem Intervall erneut. Ist LM Studio nicht erreichbar, gibt es
+   die abgeholten Sperren frei und versucht es im nächsten Durchgang erneut. Bei HTTP 409
+   `DOKUMENT_GEAENDERT` wird die Sperre ausdrücklich freigegeben und mit dem nächsten Dokument fortgefahren.
+   Bei `VERSION_ABWEICHEND` werden die Sperren freigegeben und das Werkzeug beendet; die lokale Instanz muss mit dem
+   aktuellen Prompt- und Schema-Code aktualisiert werden.
+4. Volltext, QR-Werte und gegebenenfalls gerenderte Seiten bleiben nur im Arbeitsspeicher oder im temporären
+   Arbeitsverzeichnis mit Rechten 700 unter `~/.cache/urinet-archiv/arbeit`. Seitenbilder haben Rechte 600 und werden
+   nach Zurückschreiben, Freigabe oder Fehler sofort entfernt. Protokoll und Ausgabe nennen keine Inhalte,
+   Dateinamen, Vorschlagswerte oder Token.
+5. Das Kommando kann von Hand laufen. Optional kann der Inhaber im eigenen macOS-Benutzerkonto einen LaunchAgent
+   einrichten, der dieselbe lokale Instanz startet. Die launchd-Konfiguration darf keine Token enthalten und wird
+   nicht mit dem Repository geteilt. Echte Belege werden nur auf dem verschlüsselten Datenträger des eigenen,
+   für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.

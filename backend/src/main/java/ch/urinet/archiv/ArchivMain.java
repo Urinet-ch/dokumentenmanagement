@@ -24,6 +24,7 @@ import ch.urinet.archiv.sicherung.adapter.in.kommando.RestoreAnmeldungKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SperrpruefungKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.EmbeddingKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.VorschlagKommando;
+import ch.urinet.archiv.verarbeitung.adapter.in.kommando.KlassifizierungKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.AlarmTestKommando;
 import ch.urinet.archiv.wissen.adapter.in.kommando.WissenFreischaltungKommando;
@@ -178,6 +179,9 @@ public class ArchivMain implements QuarkusApplication {
 
     @Inject
     VorschlagKommando vorschlag;
+
+    @Inject
+    KlassifizierungKommando klassifizierung;
 
     @Inject
     WissenFreischaltungKommando wissen;
@@ -362,6 +366,8 @@ public class ArchivMain implements QuarkusApplication {
                     : Optional.of(EmbeddingKommando.AUFRUF);
             case "vorschlag" -> VorschlagKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(VorschlagKommando.AUFRUF);
+            case "klassifizierung" -> KlassifizierungKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(KlassifizierungKommando.AUFRUF);
             default -> Optional.of("Unbekanntes Kommando. " + MandantKommando.AUFRUF + System.lineSeparator()
                     + TokenKommando.AUFRUF + System.lineSeparator() + WebseitenSchluesselKommando.AUFRUF
                     + System.lineSeparator() + DatenschluesselKommando.AUFRUF
@@ -373,6 +379,7 @@ public class ArchivMain implements QuarkusApplication {
                     + System.lineSeparator() + AlteLinksKommando.AUFRUF + System.lineSeparator()
                     + EmbeddingKommando.AUFRUF + System.lineSeparator()
                     + VorschlagKommando.AUFRUF + System.lineSeparator()
+                    + KlassifizierungKommando.AUFRUF + System.lineSeparator()
                     + "archiv datenbank migrieren" + System.lineSeparator()
                     + BenutzerAbgleichenKommando.AUFRUF + System.lineSeparator()
                     + BestehendenInhaberKommando.AUFRUF + System.lineSeparator()
@@ -437,6 +444,7 @@ public class ArchivMain implements QuarkusApplication {
             case "alte-links" -> alteLinks.ausfuehren(rest, ergebnis, System.err);
             case "embedding" -> embedding.ausfuehren(rest, ergebnis, System.err);
             case "vorschlag" -> vorschlag.ausfuehren(rest, ergebnis, System.err);
+            case "klassifizierung" -> klassifizierung.ausfuehren(rest, ergebnis, System.err);
             case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("ki-probelauf")
                     ? kiProbelauf.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err)
                     : !rest.isEmpty() && rest.getFirst().equals("konfiguration")
