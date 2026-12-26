@@ -806,8 +806,8 @@ export class DokumenteService extends BaseService {
      * KI-Vorschlag neu anfordern
      * Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI (sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.
      * @endpoint post /api/v1/dokumente/{id}/ki-vorschlag
-     * @param id
-     * @param ifMatch
+     * @param id 
+     * @param ifMatch 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
