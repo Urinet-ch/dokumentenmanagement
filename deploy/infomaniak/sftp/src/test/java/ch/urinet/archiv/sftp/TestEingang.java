@@ -39,9 +39,15 @@ final class TestEingang implements AutoCloseable {
     final SshClient client;
 
     TestEingang(Path verzeichnis, List<String> aeltereVerfahren) throws IOException, GeneralSecurityException {
+        this(verzeichnis, aeltereVerfahren, false);
+    }
+
+    TestEingang(Path verzeichnis, List<String> aeltereVerfahren, boolean mehrereSchluessel)
+            throws IOException, GeneralSecurityException {
         this(verzeichnis, new Konfiguration(2222, verzeichnis.resolve("eingang"), verzeichnis.resolve("hostkey"),
                 verzeichnis.resolve("schluessel"), aeltereVerfahren),
-                KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false);
+                KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false,
+                SftpDateisystemAccessor.KanalOeffner.dateisystem(), _ -> { }, Clock.systemUTC(), mehrereSchluessel);
     }
 
     TestEingang(Path verzeichnis, List<String> aeltereVerfahren,
@@ -83,6 +89,14 @@ final class TestEingang implements AutoCloseable {
             boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner,
             SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr)
             throws IOException, GeneralSecurityException {
+        this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa, kanalOeffner,
+                nachVeroeffentlichung, uhr, false);
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner,
+            SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr,
+            boolean mehrereSchluessel) throws IOException, GeneralSecurityException {
         wurzel = verzeichnis.resolve("eingang");
         scanner = scannerSchluessel;
         andere = KeyUtils.generateKeyPair(KeyPairProvider.ECDSA_SHA2_NISTP256, 256);
@@ -96,10 +110,13 @@ final class TestEingang implements AutoCloseable {
             }
         }
         Path schluessel = verzeichnis.resolve("schluessel");
+        String ersatzschluessel = mehrereSchluessel
+                ? "scan-test " + PublicKeyEntry.toString(andere.getPublic()) + " ersatzgeraet\n"
+                : "";
         Files.writeString(schluessel, "# Testschlüssel\n"
                 + "scan-urinet " + PublicKeyEntry.toString(scanner.getPublic()) + " geraet\n"
                 + "scan-test " + PublicKeyEntry.toString(scanner.getPublic()) + " geraet\n"
-                + "scan-test " + PublicKeyEntry.toString(andere.getPublic()) + " ersatzgeraet\n"
+                + ersatzschluessel
                 + "scan-andere " + PublicKeyEntry.toString(andere.getPublic()) + "\n", StandardCharsets.UTF_8);
         Konfiguration effektiveKonfiguration = new Konfiguration(konfiguration.port(), wurzel, host, schluessel,
                 konfiguration.aeltereVerfahren(), konfiguration.maxFehlanmeldungen(),

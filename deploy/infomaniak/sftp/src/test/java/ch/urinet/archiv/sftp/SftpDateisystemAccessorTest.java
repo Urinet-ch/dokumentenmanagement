@@ -57,7 +57,7 @@ class SftpDateisystemAccessorTest {
 
     @Test
     void dateiereignisVerwendetDenFingerabdruckDesErfolgreichenSchluessels() throws Exception {
-        eingang = new TestEingang(tmp, List.of());
+        eingang = new TestEingang(tmp, List.of(), true);
         byte[] inhalt = "%PDF-1.7\nsynthetischer Upload\n".getBytes(StandardCharsets.UTF_8);
 
         try (ClientSession session = eingang.anmelden("scan-test", eingang.andere);
