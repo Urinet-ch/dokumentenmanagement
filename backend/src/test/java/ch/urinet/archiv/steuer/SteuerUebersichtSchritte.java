@@ -582,6 +582,8 @@ public class SteuerUebersichtSchritte {
         for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet",
                 "geschaeftsstelle-vhf-gsk", "ohne-rolle-urinet")) {
             String ohneRecht = Testanmeldung.token(benutzer);
+            given().auth().oauth2(ohneRecht).get(basis).then().statusCode(403);
+            given().auth().oauth2(ohneRecht).get(basis + "/" + markierungId + "/historie").then().statusCode(403);
             given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(angaben)
                     .post(basis).then().statusCode(403);
             given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(mehrfach)
