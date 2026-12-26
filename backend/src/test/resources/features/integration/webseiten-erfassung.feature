@@ -117,7 +117,7 @@ Funktionalität: Erfassung über einen Webseiten-Schlüssel
     Und gibt es in der Referenztabelle für «A» und Referenz «ref-031» genau 0 Eintrag
     Und gibt es in der Referenztabelle für «A» und Referenz «ref-032» genau 0 Eintrag
 
-  @req-10.9
+  @req-5.2 @mf-15 @req-10.9
   Szenario: Ungültige Bearbeiterkennungen werden abgelehnt und speichern nichts
     Angenommen der Erfassungs-Schlüssel «A» für die Webseite «erfassung-a» im Mandanten «urinet» ist angelegt
     Und die Zahl der Dokumente im Mandanten «urinet» wird gemerkt
