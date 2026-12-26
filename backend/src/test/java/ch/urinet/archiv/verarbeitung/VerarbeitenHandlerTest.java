@@ -16,10 +16,12 @@ import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
-import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.common.TestResourceScope;
+import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.model.ObjectVersion;
 
@@ -47,7 +49,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Generator-Dokumente ohne KI weiter zur Archivierung (Aufgabe 4.7, Req 11.2).
  */
 @QuarkusTest
-@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
+@Tag("start-4")
+@WithTestResource(value = WerkzeugImageTestRessource.class, scope = TestResourceScope.MATCHING_RESOURCES)
 class VerarbeitenHandlerTest {
 
     private static final String URINET = "urinet";

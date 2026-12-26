@@ -220,7 +220,7 @@ geänderten Klassen zusammen 331,527 s CI-Testzeit. Im grünen PR-Lauf
 | `GeschaeftsjahrStartfehlerTest` | 36,734 s | 9,888 s |
 | `MandantKommandoStartfehlerTest` | 37,104 s | 12,235 s |
 
-**Offen, nicht umgesetzt** (jeweils mit Grund):
+**Offen im Auftrag ci-testprofile** (Stand 25.12.2026):
 1. **Dev-Services-Container über Profilwechsel behalten (Auftrag «ci-container», 26.12.2026): nicht umgesetzt.**
    Die offizielle [Quarkus-Dokumentation zu Datenbank-Dev-Services](https://quarkus.io/guides/databases-dev-services#reuse)
    sagt: Innerhalb eines Testlaufs werden Container nur bei unveränderter Dev-Services-Konfiguration wiederverwendet;
@@ -242,17 +242,45 @@ geänderten Klassen zusammen 331,527 s CI-Testzeit. Im grünen PR-Lauf
    Wiederverwendung über die beobachteten Profilstarts zugesichert ist oder Datenzustand zwischen Profilen geteilt
    würde. Für eine sichere Umsetzung wäre ein eigener, profilbewusster Testressourcen-Lebenszyklus mit Datenbank- und
    Realm-Provisionierung nötig; das ist ausserhalb eines nachweislich verhaltensneutralen Konfigurationswechsels.
-   Daher gibt es in diesem PR keine Nachher-Startzeiten je Gruppe; die oben aufgeführte Tabelle bleibt die gültige
-   Messbasis. Ein CI-Lauf dieses Analyse-PRs kann diese Nachher-Messung nicht ersetzen, da keine Tests geändert werden.
+   Daher gab es im Analyse-PR ci-testprofile keine Nachher-Startzeiten je Gruppe; die oben aufgeführte Tabelle blieb die
+   gültige Messbasis. Ein Lauf dieses Analyse-PRs konnte diese Nachher-Messung nicht ersetzen, da dort keine Tests
+   geändert wurden.
 2. **`KeycloakVerwaltungSpikeTest.DevService` ist ein leeres Profil.** Es erzwingt nur einen eigenen Start (mit
    frischem Keycloak). Ohne Profil liefe die Klasse im Standardstart der Shards; ob sie dort mit dem geteilten Keycloak
-   anderer Tests stabil bleibt, ist nicht geprüft.
+   anderer Tests stabil bleibt, war zu diesem Stand nicht geprüft.
 3. **`@QuarkusTestResource(restrictToAnnotatedClass = true)`** erzwingt je Klasse einen Neustart, auch bei gleichen
    Ressourcen. `VerarbeitenHandlerTest`, `VerarbeitungResilienzTest` und `LokaleSzenarienIT` haben dieselbe Ressource;
    mit `@WithTestResource(scope = MATCHING_RESOURCES)` teilten sie einen Start. `StartGruppenTest` erkennt die alte
    Annotation nicht als eigenen Start; nach der Umstellung bräuchten die Klassen eine Startgruppe, was die Aufteilung
-   zwischen Shards und Gruppen verschiebt.
+   zwischen Shards und Gruppen verschiebt. Auch dieser Punkt wurde im Nachtrag umgesetzt.
 4. **Weitere Profile vereinen** nur nach Lesen beider Tests: `LangChain4jKiAdapterAusgabegrenzeTest` und
    `LangChain4jKiAdapterWissenTimeoutTest` (beide `start-4`; die Zeitgrenze `PT1S` gälte dann auch für die
    Ausgabegrenze, Flake-Risiko), sowie die Profile mit nur einem zufälligen Datenbanknamen (`OkfExportDatenTest`,
    `MandantBerichtSzenarienTest`, `VerwaltungCacheHttpTest.Isoliert`), die dann eine Datenbank teilten.
+
+**Nachtrag Auftrag ci-startgruppen (26.12.2026):** `StartGruppenTest` erkennt nun auch
+`@QuarkusTestResource(restrictToAnnotatedClass = true)` als eigenen Start; ein Regressionstest stellt sicher, dass eine
+klassenbeschränkte Ressource als eigener Start zählt und eine globale nicht. `VerarbeitenHandlerTest`,
+`VerarbeitungResilienzTest` und `LokaleSzenarienIT` verwenden dieselbe Werkzeug-Ressource und das Standardprofil.
+Ihre alte Klassenisolation wurde durch `@WithTestResource(scope = MATCHING_RESOURCES)` ersetzt; alle drei laufen in
+`start-4` und teilen dort einen Start. `SteuerMarkierungenSzenarienTest` behält die Klassenisolation, da es zusätzlich
+`TsaTestRessource` verwendet; es läuft neu in `start-2`. Damit fallen in den Backend-Shards die vier zusätzlichen
+klassenspezifischen Starts weg; die Standardstarts je Shard bleiben unverändert. Im Job `start-2` ersetzt die
+Steuer-Klasse den Start von `KeycloakVerwaltungSpikeTest`, dessen leeres Profil und Startgruppen-Tag entfallen; der
+Keycloak-Test läuft im Standardstart des Shards. `MandantEigentuemerTest.ProdRollen` verwendet neu `Map.ofEntries`.
+
+Die folgende Startbilanz zählt Klassen und Startkonfigurationen, nicht gemessene Laufzeiten:
+
+| Job | Klassen vorher | Starts vorher | Klassen nachher | Starts nachher |
+| --- | ---: | ---: | ---: | ---: |
+| `start-1` | 12 | 11 | 12 | 11 |
+| `start-2` | 11 | 11 | 11 | 11 |
+| `start-3` | 24 | 22 | 24 | 22 |
+| `start-4` | 20 | 17 | 23 | 18 |
+| `start-5` | 4 | 4 | 4 | 4 |
+| `szenarien-1` bis `-3` | 3 | 3 | 3 | 3 |
+| Summe Gruppen | 74 | 68 | 77 | 69 |
+
+Damit sinkt die Zahl der zusätzlichen Starts über Gruppen und Shards zusammen um drei: Die vier isolierten Shard-Starts
+werden zu einem gemeinsamen Start in `start-4` und einem isolierten Start in `start-2`; zugleich entfällt der eigene
+Keycloak-Profilstart.
