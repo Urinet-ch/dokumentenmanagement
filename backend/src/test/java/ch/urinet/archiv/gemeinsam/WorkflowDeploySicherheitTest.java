@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,20 +59,28 @@ class WorkflowDeploySicherheitTest {
     @Tag("spec-13")
     @Tag("req-5.2")
     @Tag("mf-41")
-    void prePushHookSperrtMainUndErlaubtFeatureBranch() throws Exception {
+    void prePushHookSperrtMainUndErlaubtFeatureBranch(@TempDir Path temp) throws Exception {
         var hook = GemeinsamSchritte.REPO.resolve(".githooks/pre-push");
-        Process main = new ProcessBuilder("bash", hook.toString()).redirectErrorStream(true).start();
-        main.getOutputStream().write("refs/heads/feature/test abc refs/heads/main def\n".getBytes(StandardCharsets.UTF_8));
-        main.getOutputStream().close();
-        String meldung = new String(main.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertThat(main.waitFor()).isEqualTo(1);
-        assertThat(meldung).contains("direkter Push auf main ist gesperrt");
+        Path ausgabe = temp.resolve("hook.log");
+        assertThat(hookAusfuehren(hook, ausgabe, "main")).isEqualTo(1);
+        assertThat(Files.readString(ausgabe)).contains("direkter Push auf main ist gesperrt");
+        assertThat(hookAusfuehren(hook, ausgabe, "feature/test")).isZero();
+    }
 
-        Process feature = new ProcessBuilder("bash", hook.toString()).redirectErrorStream(true).start();
-        feature.getOutputStream().write("refs/heads/feature/test abc refs/heads/feature/test def\n"
-                .getBytes(StandardCharsets.UTF_8));
-        feature.getOutputStream().close();
-        assertThat(feature.waitFor()).isZero();
+    private static int hookAusfuehren(Path hook, Path ausgabe, String ziel) throws Exception {
+        Process prozess = new ProcessBuilder("bash", hook.toString())
+                .redirectErrorStream(true).redirectOutput(ausgabe.toFile()).start();
+        try {
+            prozess.getOutputStream().write(("refs/heads/feature/test abc refs/heads/" + ziel + " def\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            prozess.getOutputStream().close();
+            assertThat(prozess.waitFor(10, TimeUnit.SECONDS)).as("pre-push-Zeitgrenze").isTrue();
+            return prozess.exitValue();
+        } finally {
+            if (prozess.isAlive()) {
+                prozess.destroyForcibly();
+            }
+        }
     }
 
     /** Spec 13, 42.6 (W2): Gebaut wird ohne Umgebung und ohne Geheimnisse, ausgeliefert wird ohne Build und ohne Caches. */
