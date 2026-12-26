@@ -19,6 +19,7 @@ import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
@@ -202,6 +203,7 @@ class VerarbeitenHandlerTest {
     }
 
     @Test
+    @Tag("req-18.2")
     void lokalZuerstStelltVerarbeiteteEingaengeOhneKiVorschlagBereit() throws Exception {
         JdbcVerwaltungGrenzen urspruenglicheGrenzen = ClientProxy.unwrap(verwaltungGrenzen);
         QuarkusMock.installMockForType(new JdbcVerwaltungGrenzen(null, null, 1, 1, 1, 1) {
@@ -217,6 +219,8 @@ class VerarbeitenHandlerTest {
             Response umgestellt = einstellungAendern(vorher.header("ETag"), "\"lokal-zuerst\"");
             assertThat(umgestellt.statusCode()).as(umgestellt.asString()).isEqualTo(200);
 
+            UUID stapelId = UUID.randomUUID();
+            UUID stapelDokument = null;
             try {
                 List<UUID> dokumente = new ArrayList<>();
                 List<Long> verarbeitungsauftraege = new ArrayList<>();
@@ -225,6 +229,17 @@ class VerarbeitenHandlerTest {
                     dokumente.add(id);
                     verarbeitungsauftraege.add(hilfe.einreihen(URINET, id));
                 }
+                String stapelHash = stapelId.toString().replace("-", "").repeat(2);
+                auftraege.ausfuehren("insert into m_urinet.stapel "
+                        + "(id, profil, eingang, sha256, groesse, s3_schluessel, status, empfangen) values ('"
+                        + stapelId + "', 'STAPEL', 'SFTP', '" + stapelHash + "', 1, 'eingang/stapel/"
+                        + stapelId + ".pdf', 'GETRENNT', now())");
+                stapelDokument = hilfe.anlegen(URINET, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+                        "application/pdf", OcrTestdateien.swissQrPdf("250.50"))));
+                auftraege.ausfuehren("update m_urinet.dokument set stapel_id = '" + stapelId
+                        + "', stapel_von = 1, stapel_bis = 1 where id = '" + stapelDokument + "'");
+                dokumente.add(stapelDokument);
+                verarbeitungsauftraege.add(hilfe.einreihen(URINET, stapelDokument));
 
                 hilfe.abarbeiten();
 
@@ -235,12 +250,25 @@ class VerarbeitenHandlerTest {
                     assertThat(hilfe.dokument(URINET, id).get("lokal_bereitgestellt_am")).isNotNull();
                     assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
                 }
+                var qrDaten = new ObjectMapper().readTree(
+                        (String) hilfe.dokument(URINET, stapelDokument).get("qr_daten"));
+                assertThat(qrDaten.path("qr").path("gueltig").asBoolean()).isTrue();
+                assertThat(qrDaten.path("qrCode").path("betrag").asText()).isEqualTo("250.50");
+                assertThat(qrDaten.path("qrCode").path("konto").asText()).isEqualTo("CH9300762011623852957");
             } finally {
-                Response aktuell = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                        .get("/api/v1/mandant/einstellungen");
-                String wert = vorherigerModus == null ? "null" : "\"" + vorherigerModus + "\"";
-                Response wiederhergestellt = einstellungAendern(aktuell.header("ETag"), wert);
-                assertThat(wiederhergestellt.statusCode()).as(wiederhergestellt.asString()).isEqualTo(200);
+                try {
+                    if (stapelDokument != null) {
+                        auftraege.ausfuehren("update m_urinet.dokument set stapel_id = null, stapel_von = null, "
+                                + "stapel_bis = null where id = '" + stapelDokument + "'");
+                        auftraege.ausfuehren("delete from m_urinet.stapel where id = '" + stapelId + "'");
+                    }
+                } finally {
+                    Response aktuell = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                            .get("/api/v1/mandant/einstellungen");
+                    String wert = vorherigerModus == null ? "null" : "\"" + vorherigerModus + "\"";
+                    Response wiederhergestellt = einstellungAendern(aktuell.header("ETag"), wert);
+                    assertThat(wiederhergestellt.statusCode()).as(wiederhergestellt.asString()).isEqualTo(200);
+                }
             }
         } finally {
             QuarkusMock.installMockForType(urspruenglicheGrenzen, JdbcVerwaltungGrenzen.class);

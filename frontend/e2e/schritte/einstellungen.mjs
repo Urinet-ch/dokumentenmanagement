@@ -17,7 +17,7 @@ const KATALOG = [{
 }, {
   gruppe: 'ERSTKLASSIFIZIERUNG', schluessel: 'erstklassifizierung.modus', name: 'Erstklassifizierung',
   beschreibung: 'Legt fest, ob die Klassifizierung online oder lokal zuerst erfolgt.',
-  typ: 'AUSWAHL', aktuellerWert: 'online', standard: 'online', optionen: ['online', 'lokal-zuerst'],
+  typ: 'AUSWAHL', aktuellerWert: 'lokal-zuerst', standard: 'online', optionen: ['online', 'lokal-zuerst'],
 }];
 
 Given('die Einstellungen liefern synthetische Daten', async function () {
@@ -49,7 +49,7 @@ Given('die Einstellungen liefern synthetische Daten', async function () {
 Then('sind die Einstellungen ohne Überlauf und Sichtbefund sichtbar', async function () {
   await this.seite.getByRole('heading', { name: 'Chat-Aufbewahrung' }).waitFor();
   const modus = this.seite.getByRole('combobox', { name: 'Neuer Wert: Erstklassifizierung' });
-  assert.equal(await modus.inputValue(), 'online');
+  assert.equal(await modus.inputValue(), 'lokal-zuerst');
   assert.deepEqual(await modus.locator('option').allTextContents(), ['Online', 'Lokal zuerst']);
   await modus.scrollIntoViewIfNeeded();
   const ueberlauf = await this.seite.evaluate(() =>

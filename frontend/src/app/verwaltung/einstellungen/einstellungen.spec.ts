@@ -63,7 +63,7 @@ describe('Einstellungskatalog', () => {
   it('zeigt Auswahlwerte und sendet nur einen angebotenen Modus', () => {
     service.apiV1MandantEinstellungenGet.mockReturnValue(of(antwort([
       { gruppe: 'ERSTKLASSIFIZIERUNG', schluessel: 'erstklassifizierung.modus', name: 'Erstklassifizierung',
-        typ: 'AUSWAHL', aktuellerWert: 'online', standard: 'online', optionen: ['online', 'lokal-zuerst'] },
+        typ: 'AUSWAHL', aktuellerWert: 'lokal-zuerst', standard: 'online', optionen: ['online', 'lokal-zuerst'] },
     ])));
     const fixture = starten();
     const element = fixture.nativeElement as HTMLElement;
@@ -73,6 +73,7 @@ describe('Einstellungskatalog', () => {
     const select = element.querySelector<HTMLSelectElement>('[id="eingabe-erstklassifizierung.modus"]')!;
     expect([...select.options].map((option) => option.textContent?.trim()))
       .toEqual(['Online', 'Lokal zuerst']);
+    expect(select.value).toBe('lokal-zuerst');
     select.value = 'lokal-zuerst';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
@@ -87,6 +88,18 @@ describe('Einstellungskatalog', () => {
       { 'erstklassifizierung.modus': 'unbekannt' },
     )).toThrow();
     http.verify();
+  });
+
+  it('zeigt den aktuellen Wochentag als ausgewählte Option', () => {
+    service.apiV1MandantEinstellungenGet.mockReturnValue(of(antwort([
+      { gruppe: 'WISSEN', schluessel: 'wissen.lintZeitplan.wochentag', name: 'Wochentag',
+        typ: 'WOCHENTAG', aktuellerWert: 'SUNDAY', standard: 'SUNDAY' },
+    ])));
+    const element = starten().nativeElement as HTMLElement;
+    const select = element.querySelector<HTMLSelectElement>('[id="eingabe-wissen.lintZeitplan.wochentag"]')!;
+
+    expect(select.value).toBe('SUNDAY');
+    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Sonntag');
   });
 
   it('blendet die Gruppe der Wissensbasis ohne freigeschaltetes Wissen aus (Spec 04, Req 22.5)', () => {
