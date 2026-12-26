@@ -186,6 +186,33 @@ class VorschlagNachbearbeitungTest {
         assertThat(v.herkunft()).doesNotContainKey("betrag");
     }
 
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-45")
+    void ungueltigerQrMitEigenerIbanBestimmtAusstellerUndArtNicht() {
+        String gueltig = QrDatenTest.gueltigerPayload("250.50");
+        QrDaten ungueltigerQr = QrDaten.parse(gueltig.replace("\nCHF\n", "\nUSD\n")).orElseThrow();
+        QrDaten gueltigerQr = QrDaten.parse(gueltig).orElseThrow();
+        Rohvorschlag roh = roh("PROJEKTDOKUMENT", "2026-003", new BigDecimal("0.9"), "NORMAL");
+
+        assertThat(ungueltigerQr.gueltig()).isFalse();
+        assertThat(ungueltigerQr.pruefergebnis().grund()).isEqualTo(QrErgebnis.Grund.QR_WAEHRUNG);
+        Vorschlag ungueltig = bearbeite(roh, Optional.of(ungueltigerQr), "ohne Kennung");
+        assertThat(ungueltig.mandantIstAussteller()).isFalse();
+        assertThat(ungueltig.art()).isEqualTo("PROJEKTDOKUMENT");
+        assertThat(ungueltig.betrag()).isEqualByComparingTo("100.00");
+        assertThat(ungueltig.sicherheit().get(Feld.BETRAG)).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(ungueltig.partnerIban()).isNull();
+        assertThat(ungueltig.qrCode()).isNull();
+
+        assertThat(gueltigerQr.gueltig()).isTrue();
+        Vorschlag gueltigerVorschlag = bearbeite(roh, Optional.of(gueltigerQr), "ohne Kennung");
+        assertThat(gueltigerVorschlag.mandantIstAussteller()).isTrue();
+        assertThat(gueltigerVorschlag.art()).isEqualTo("AUSGANGSRECHNUNG");
+        assertThat(gueltigerVorschlag.betrag()).isEqualByComparingTo("250.50");
+    }
+
     /** Ein QR mit der IBAN des Mandanten macht ihn zum Aussteller; der Partner bleibt der des Modells. */
     @Test
     void eigenerQrBehaeltPartner() {
