@@ -13,6 +13,11 @@ import ch.urinet.archiv.kontakt.application.PartnerAbgleich;
 import ch.urinet.archiv.kontakt.domain.AbgleichErgebnis;
 import ch.urinet.archiv.kontakt.domain.Kontakt;
 import ch.urinet.archiv.kontakt.domain.PartnerAngaben;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.ki.application.KiVorschlagKennzahlPort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -21,6 +26,7 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -37,23 +43,31 @@ public class KiVorschlagSpeichern {
     private final KontaktRegister kontakte;
     private final SteuerVorschlagAblage steuerVorschlagAblage;
     private final LokalerVorschlagPort lokaleVorschlaege;
+    private final ZugriffProtokoll protokoll;
+    private final KiVorschlagKennzahlPort kennzahl;
+    private final ch.urinet.archiv.dokument.application.DokumentEreignisse ereignisse;
 
     @Inject
     public KiVorschlagSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
                                 PartnerAbgleich abgleich, KontaktRegister kontakte,
                                 SteuerVorschlagAblage steuerVorschlagAblage,
-                                LokalerVorschlagPort lokaleVorschlaege) {
+                                LokalerVorschlagPort lokaleVorschlaege, ZugriffProtokoll protokoll,
+                                KiVorschlagKennzahlPort kennzahl,
+                                ch.urinet.archiv.dokument.application.DokumentEreignisse ereignisse) {
         this.dokumente = dokumente;
         this.auftraege = auftraege;
         this.abgleich = abgleich;
         this.kontakte = kontakte;
         this.steuerVorschlagAblage = steuerVorschlagAblage;
         this.lokaleVorschlaege = lokaleVorschlaege;
+        this.protokoll = protokoll;
+        this.kennzahl = kennzahl;
+        this.ereignisse = ereignisse;
     }
 
     public KiVorschlagSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
                                 PartnerAbgleich abgleich, KontaktRegister kontakte) {
-        this(dokumente, auftraege, abgleich, kontakte, null, null);
+        this(dokumente, auftraege, abgleich, kontakte, null, null, null, null, null);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -119,6 +133,20 @@ public class KiVorschlagSpeichern {
     public boolean ohneVorschlagWeiter(Auftrag auftrag, UUID id) {
         auftraege.anspruchSichern(auftrag);
         return dokumente.ohneVorschlagWeiter(id);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean ausgabeUnvollstaendig(Auftrag auftrag, KiStand stand, int erwarteteVersion) {
+        auftraege.anspruchSichern(auftrag);
+        if (!dokumente.kiVorschlagUnvollstaendig(stand.id(), erwarteteVersion)) {
+            return false;
+        }
+        ereignisse.geaendert(stand.id(), Set.of("status"));
+        protokoll.schreiben(new ZugriffEintrag(Optional.empty(), Optional.empty(), ProtokollAktion.AENDERN,
+                Optional.of(stand.id()), Optional.empty(),
+                ProtokollDetails.fehlercode("KI_VORSCHLAG_UNVOLLSTAENDIG")));
+        kennzahl.unvollstaendig();
+        return true;
     }
 
     /** Für den Hook nach dem letzten Fehlversuch: der Auftrag ist schon {@code FEHLER}, darum ohne Anspruch. */

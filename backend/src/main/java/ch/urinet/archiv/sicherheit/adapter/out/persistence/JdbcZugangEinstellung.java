@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.out.persistence;
 
 import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort;
+import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort.Aenderung;
 import ch.urinet.archiv.sicherheit.application.ZugangSpeicherfehler;
 import ch.urinet.archiv.sicherheit.application.ZugangVersionKonflikt;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
@@ -46,8 +47,7 @@ public class JdbcZugangEinstellung implements ZugangEinstellungPort {
 
     @Override
     @Transactional
-    public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
-                                     String benutzer) {
+    public Aenderung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten, String benutzer) {
         try (Connection verbindung = aktiveDatenbank().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
                      "select version, nur_tailnet, ausnahme_webseiten, geaendert_von, geaendert_am "
@@ -61,7 +61,7 @@ public class JdbcZugangEinstellung implements ZugangEinstellungPort {
                 throw new ZugangVersionKonflikt();
             }
             if (aktuell.nurTailnet() == nurTailnet && aktuell.ausnahmeWebseiten() == ausnahmeWebseiten) {
-                return aktuell;
+                return new Aenderung(aktuell, aktuell);
             }
             int neueVersion = aktuell.version() + 1;
             Instant zeit = Instant.now();
@@ -91,8 +91,8 @@ public class JdbcZugangEinstellung implements ZugangEinstellungPort {
                 verlauf.setTimestamp(7, Timestamp.from(zeit));
                 verlauf.executeUpdate();
             }
-            return new ZugangEinstellung(neueVersion, nurTailnet, ausnahmeWebseiten,
-                    Optional.of(benutzer), zeit);
+            return new Aenderung(aktuell, new ZugangEinstellung(neueVersion, nurTailnet, ausnahmeWebseiten,
+                    Optional.of(benutzer), zeit));
         } catch (SQLException e) {
             throw new ZugangSpeicherfehler("Zugangseinstellung konnte nicht gespeichert werden", e);
         }

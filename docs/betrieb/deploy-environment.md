@@ -27,7 +27,7 @@ der Deploy vom 20.12. lief damit. MF-38: nachgeprüft, bestanden.
    Freigabe eines Deploy-Laufs prüfen, dass das Environment und die Schutzregeln im
    Lauf angezeigt werden und alle benötigten Secrets vorhanden sind.
 
-## Zugangsbeschränkung (Spec 16; Umsetzung offen)
+## Zugangsbeschränkung (Spec 16; Workflow-Arbeit 53.7 offen)
 
 Diese Tabelle dokumentiert die vorgesehenen Schalter, nicht ihre Aktivierung. Werte gehören
 ausschliesslich in die dafür vorgesehene Deploy-Konfiguration; keine Werte oder Adressbereiche
@@ -43,10 +43,13 @@ bricht den Deploy ab. Die Schalter sind Variablen der Umgebung `produktion`, die
 Anmeldevariante ein Geheimnis derselben Umgebung (Betriebswert). Mit Variante führt «Bundle schnüren»
 die Overrides zur `compose.yml` des Bundles zusammen und schreibt `ARCHIV_LANDSPERRE=aus`
 beziehungsweise die geprüften Quellbereiche in die `.env` des Bundles; die Compose-Policy der VPS
-prüft das Ergebnis. Die Notfallvariante erscheint im Lauf als Warnung. Die Alarm-Mail
-`ZUGANG_NOTFALL` ist noch offen (Aufgabe 54.2). Die Anmeldevariante setzt zusätzlich voraus, dass der
-interne Bezug der Anmeldedienst-Metadaten nach Aufgabe 53.4 bestätigt ist und die Compose-Policy der
-VPS die feste Form der Tailnet-Quellsperre am Anmelde-Router zulässt.
+prüft das Ergebnis. Die Notfallvariante soll im Lauf als Warnung erscheinen (Aufgabe 53.7). Die
+Alarmierung `ZUGANG_NOTFALL` ist mit 54.2 umgesetzt: Bei aktivem Notfallschalter protokolliert jeder
+API-Start den Zustand; je Schalter wird bis zur Rückstellung höchstens eine Mail ausgelöst. Ein
+weiterer Deploy mit unverändert gesetztem Schalter löst keine neue Mail aus. Die Anmeldevariante
+setzt zusätzlich voraus, dass der interne Bezug der Anmeldedienst-Metadaten nach Aufgabe 53.4
+bestätigt ist und die Compose-Policy der VPS die feste Form der Tailnet-Quellsperre am
+Anmelde-Router zulässt.
 
 | Einstellung | Zweck |
 | --- | --- |

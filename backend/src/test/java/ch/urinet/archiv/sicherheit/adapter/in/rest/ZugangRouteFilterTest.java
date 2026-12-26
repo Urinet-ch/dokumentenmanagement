@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 import ch.urinet.archiv.sicherheit.application.QuellAdresse;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort;
+import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort.Aenderung;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.vertx.core.Vertx;
@@ -81,7 +82,18 @@ class ZugangRouteFilterTest {
         assertThat(abrufen(port, "/api/v1/dokumentarten", List.of(), null).statusCode()).isEqualTo(200);
     }
 
+    @Test
+    void notausUebersteuertDenGespeichertenSchalterAuchBeiExternerAnfrage() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)), true);
+
+        assertThat(abrufen(port, "/api/v1/dokumentarten", List.of(), null).statusCode()).isEqualTo(200);
+    }
+
     private int starten(List<String> proxyNetze, Optional<ZugangEinstellung> stand) throws Exception {
+        return starten(proxyNetze, stand, false);
+    }
+
+    private int starten(List<String> proxyNetze, Optional<ZugangEinstellung> stand, boolean notaus) throws Exception {
         if (vertx == null) {
             vertx = Vertx.vertx();
         }
@@ -92,15 +104,15 @@ class ZugangRouteFilterTest {
             }
 
             @Override
-            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet,
-                                              boolean ausnahmeWebseiten, String benutzer) {
+            public Aenderung aendern(int erwarteteVersion, boolean nurTailnet,
+                                     boolean ausnahmeWebseiten, String benutzer) {
                 throw new UnsupportedOperationException();
             }
         };
-        ZugangZustandCache cache = new ZugangZustandCache(port);
+        ZugangZustandCache cache = new ZugangZustandCache(port, notaus);
         stand.ifPresent(cache::veroeffentlichen);
         Router router = Router.router(vertx);
-        new ZugangRouteFilter(cache, new TailnetWeg(new QuellAdresse(proxyNetze))).einrichten(router);
+        new ZugangRouteFilter(cache, new TailnetWeg(new QuellAdresse(proxyNetze)), () -> { }).einrichten(router);
         router.route().handler(kontext -> kontext.response().setStatusCode(200).end("ok"));
         return vertx.createHttpServer().requestHandler(router).listen(0, "127.0.0.1")
                 .toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS).actualPort();

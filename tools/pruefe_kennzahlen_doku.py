@@ -25,6 +25,7 @@ GAUGE_EINHEITEN = {
     "archiv.ki.feld.korrekturquote": "Verhältnis",
     "archiv.ki.lokal.feld.korrekturquote": "Verhältnis",
     "archiv.oeffentliche.fragen.ohne.beleg": "Anzahl",
+    "archiv.zugang.zustand": "Binärwert",
     "mail_versand_konfiguriert": "Binärwert",
     "mail_versand_anmeldung_ok": "Binärwert",
     "mail_versand_letzter_erfolg_sekunden": "Sekunden",

@@ -445,6 +445,24 @@ public class BestaetigenSchritte {
         antwort = mitVersion(benutzer, name).when().post("/api/v1/dokumente/" + ort(name).id() + "/wiederholen");
     }
 
+    @Wenn("«{word}» für das Dokument «{word}» «KI-Vorschlag neu anfordern» wählt")
+    public void kiVorschlagNeuAnfordern(String benutzer, String name) throws SQLException {
+        antwort = mitVersion(benutzer, name).when()
+                .post("/api/v1/dokumente/" + ort(name).id() + "/ki-vorschlag");
+    }
+
+    @Wenn("«{word}» für das Dokument «{word}» ohne If-Match «KI-Vorschlag neu anfordern» wählt")
+    public void kiVorschlagNeuAnfordernOhneIfMatch(String benutzer, String name) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .when().post("/api/v1/dokumente/" + ort(name).id() + "/ki-vorschlag");
+    }
+
+    @Wenn("«{word}» für das Dokument «{word}» mit einer veralteten Version «KI-Vorschlag neu anfordern» wählt")
+    public void kiVorschlagNeuAnfordernVeraltet(String benutzer, String name) throws SQLException {
+        antwort = mitVeralteterVersion(benutzer, name)
+                .when().post("/api/v1/dokumente/" + ort(name).id() + "/ki-vorschlag");
+    }
+
     @Wenn("«{word}» das Dokument «{word}» ohne If-Match verwirft")
     public void verwerfenOhneIfMatch(String benutzer, String name) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
@@ -741,6 +759,7 @@ public class BestaetigenSchritte {
                 .containsExactlyInAnyOrderElementsOf(Arrays.asList(felder.split(",\\s*")));
     }
 
+    @Dann("trägt die Antwort das ETag der aktuellen Version von «{word}»")
     @Dann("trägt die Antwort das ETag der neuen Version von «{word}»")
     public void etag(String name) throws SQLException {
         assertThat(antwort.header("ETag")).isEqualTo("\"" + spalte(ort(name), "version") + "\"");

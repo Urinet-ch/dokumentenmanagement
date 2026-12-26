@@ -109,7 +109,9 @@ class ScanEmpfangIntegrationTest {
             assertThat(wert("select count(*) from " + a.schema()
                     + ".stapel where id = ? and dateiname = ? and empfangen is not null", idA, "scan.pdf"))
                     .isEqualTo(1);
-            assertThat(wert("select count(*) from " + b.schema() + ".stapel where id = ? and sha256 = ?", idB, sha))
+            assertThat(wert("select count(*) from " + b.schema()
+                    + ".stapel where id = ? and sha256 = ? and dateiname = ? and empfangen is not null",
+                    idB, sha, "scan.pdf"))
                     .isEqualTo(1);
             assertThat(wert("select count(*) from public.auftrag where typ = 'STAPEL_ANALYSE' "
                     + "and nutzlast ->> 'stapelId' in (?, ?)", idA.toString(), idB.toString())).isEqualTo(2);

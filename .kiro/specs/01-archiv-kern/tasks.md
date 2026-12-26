@@ -865,10 +865,11 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - _Anforderungen: 2.2, 2.3, 2.6, 2.30–2.32_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 
-- [ ] 55.1 KI-Vorschlag: abgeschnittene Antwort erkennen, neu anfordern [Backend] [Frontend]
+- [x] 55.1 KI-Vorschlag: abgeschnittene Antwort erkennen, neu anfordern [Backend] [Frontend]
   - Herkunft: Befund im Betrieb 25.12.2026 (Antwort zweimal an `archiv.ki.erfassung.max-tokens=1024` abgeschnitten, Dokument ohne Vorschlag und ohne Hinweis), Entscheid Fabian 25.12.2026
   - Grenze 2048, Wiederholung mit doppelter Grenze, Hinweis «KI-Vorschlag unvollständig», Protokoll, Kennzahl; Aktion «KI-Vorschlag neu anfordern» im Eingangskorb (A10, If-Match, Drossel, KI-Freigabe); Prompt v8 unverändert
   - _Anforderungen: 7.13, 8.15_
+  - Umsetzung: Wiederholung und Abbruchhinweis im Worker, Endpunkt und Eingangskorb-Aktion mit A10, OpenAPI-Client, Hilfe und Anleitung; Prompt v8 unverändert.
 
 - [x] 55.2 Generator: Partner ohne CRM-ID [Backend]
   - Herkunft: Befund 25.12.2026 (Generator-Upload braucht `crmId`, ausserhalb des Archivs oft nicht vorhanden), Entscheid Fabian 25.12.2026

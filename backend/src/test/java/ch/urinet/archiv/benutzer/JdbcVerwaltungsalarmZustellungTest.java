@@ -1,9 +1,15 @@
 package ch.urinet.archiv.benutzer;
 
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.sicherheit.adapter.in.start.ZugangStartTesthilfe;
+import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort;
+import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.verarbeitung.application.AbgleichAlarmQuelle;
 import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
+import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -33,6 +39,11 @@ class JdbcVerwaltungsalarmZustellungTest {
     @Inject AlarmSpeicher speicher;
     @Inject AbgleichAlarmQuelle quelle;
     @Inject AgroalDataSource datenquelle;
+    @Inject ZugangEinstellungPort zugangEinstellungen;
+    @Inject ZugangZustandCache zugangZustand;
+    @Inject ZugriffProtokoll zugriffProtokoll;
+    @Inject InhaberBenachrichtigung benachrichtigung;
+    @Inject MandantRegister mandantRegister;
 
     @Test
     void verschwundenerBefundBleibtBisZurZustellungUndAbgelaufenerAnspruchIstErneuerbar() throws Exception {
@@ -75,6 +86,42 @@ class JdbcVerwaltungsalarmZustellungTest {
         speicher.bestaetigen(URINET, befund, anspruch);
         assertThat(quelle.offene(URINET)).extracting(Befund::schluessel).doesNotContain(befund.schluessel());
         assertThat(quelle.offene(VHF)).extracting(Befund::schluessel).contains(befund.schluessel());
+    }
+
+    @Test
+    void zugangsaenderungIstJeVersionVorgemerktUndNachFehlversandWiederholbar() throws Exception {
+        vorbereiten(URINET);
+        Befund ersteVersion = new Befund(Befund.Quelle.ZUGANG, "version-31", Befund.ZUGANG_GEAENDERT);
+        Befund zweiteVersion = new Befund(Befund.Quelle.ZUGANG, "version-32", Befund.ZUGANG_GEAENDERT);
+        speicher.vormerken(URINET, ersteVersion);
+        speicher.vormerken(URINET, zweiteVersion);
+
+        assertThat(quelle.offene(URINET)).extracting(Befund::schluessel)
+                .contains(ersteVersion.schluessel(), zweiteVersion.schluessel());
+        Instant ersteZustellung = speicher.beanspruchen(URINET, ersteVersion).orElseThrow();
+        speicher.bestaetigen(URINET, ersteVersion, ersteZustellung);
+        Instant fehlgeschlagenerVersand = speicher.beanspruchen(URINET, zweiteVersion).orElseThrow();
+        speicher.freigeben(URINET, zweiteVersion, fehlgeschlagenerVersand);
+        Instant wiederholung = speicher.beanspruchen(URINET, zweiteVersion).orElseThrow();
+        speicher.bestaetigen(URINET, zweiteVersion, wiederholung);
+
+        assertThat(quelle.offene(URINET)).extracting(Befund::schluessel)
+                .doesNotContain(ersteVersion.schluessel(), zweiteVersion.schluessel());
+    }
+
+    @Test
+    void apiStartMitOffenemZugangGeaendertLaesstAlarmMeldbar() throws Exception {
+        vorbereiten(URINET);
+        Befund befund = new Befund(Befund.Quelle.ZUGANG, "version-" + UUID.randomUUID(),
+                Befund.ZUGANG_GEAENDERT);
+        speicher.vormerken(URINET, befund);
+        zugangZustand.veroeffentlichen(zugangEinstellungen.lesen());
+
+        ZugangStartTesthilfe.apiStart(zugangZustand, zugriffProtokoll, benachrichtigung, speicher, mandantRegister);
+
+        assertThat(quelle.offene(URINET)).extracting(Befund::schluessel).contains(befund.schluessel());
+        Instant anspruch = speicher.beanspruchen(URINET, befund).orElseThrow();
+        speicher.bestaetigen(URINET, befund, anspruch);
     }
 
     private Optional<Instant> beanspruchen(CountDownLatch start, Befund befund) {

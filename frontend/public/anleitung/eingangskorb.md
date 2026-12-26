@@ -21,6 +21,7 @@ Wenn Sie einen Stapel einsehen dürfen und er angehalten wurde, erscheint hier e
 ## Zustände
 
 - «Zu prüfen»: Der Vorschlag ist bereit.
+- Fehlt ein KI-Vorschlag oder steht «KI-Vorschlag unvollständig» auf der Karte, können berechtigte Personen «KI-Vorschlag neu anfordern» wählen. Der neue Vorschlag bleibt unbestätigt.
 - «Fehler bei der Verarbeitung»: Das Archiv konnte das Dokument nicht lesen. Die Karte zeigt den Fehler.
 - «Archivierung fehlgeschlagen»: Das Dokument war bestätigt, die Ablage im Archiv hat aber nicht geklappt.
 

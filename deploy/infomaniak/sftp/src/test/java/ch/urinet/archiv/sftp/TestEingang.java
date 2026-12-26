@@ -99,6 +99,7 @@ final class TestEingang implements AutoCloseable {
         Files.writeString(schluessel, "# Testschlüssel\n"
                 + "scan-urinet " + PublicKeyEntry.toString(scanner.getPublic()) + " geraet\n"
                 + "scan-test " + PublicKeyEntry.toString(scanner.getPublic()) + " geraet\n"
+                + "scan-test " + PublicKeyEntry.toString(andere.getPublic()) + " ersatzgeraet\n"
                 + "scan-andere " + PublicKeyEntry.toString(andere.getPublic()) + "\n", StandardCharsets.UTF_8);
         Konfiguration effektiveKonfiguration = new Konfiguration(konfiguration.port(), wurzel, host, schluessel,
                 konfiguration.aeltereVerfahren(), konfiguration.maxFehlanmeldungen(),

@@ -409,10 +409,15 @@ public class StapelEmpfang {
         return codePoints <= 255 ? wert : wert.substring(0, wert.offsetByCodePoints(0, 255));
     }
 
-    private static void beanspruchungsverzeichnisEntfernen(Path datei) throws IOException {
+    private static void beanspruchungsverzeichnisEntfernen(Path datei) {
         Path verzeichnis = datei.getParent();
         if (verzeichnis != null && uuidVerzeichnis(verzeichnis)) {
-            Files.delete(verzeichnis);
+            try {
+                Files.deleteIfExists(verzeichnis);
+            } catch (IOException | SecurityException e) {
+                LOG.warnf("Scan-Beanspruchungsverzeichnis konnte nicht entfernt werden: ursache=%s",
+                        e.getClass().getName());
+            }
         }
     }
 

@@ -68,6 +68,9 @@ public interface DokumentVerarbeitungPort {
     boolean vorschlagSpeichern(UUID id, int erwarteteVersion, Map<String, Object> vorschlag,
                                Map<String, BigDecimal> sicherheit, UUID partnerId, String partnerName);
 
+    /** Markiert eine nach der Ausgabegrenzen-Wiederholung unvollständige Antwort und belässt das Dokument im Eingangskorb. */
+    boolean kiVorschlagUnvollstaendig(UUID id, int erwarteteVersion);
+
     /**
      * Req 7.1, 7.3: ohne Vorschlag {@code VERARBEITUNG} → {@code EINGANGSKORB}; {@code false}, wenn das Dokument nicht
      * mehr in {@code VERARBEITUNG} ist (nichts geändert).

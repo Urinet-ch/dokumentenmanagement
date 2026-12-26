@@ -1191,8 +1191,8 @@ components:
           type:
           - string
           - "null"
-          description: Grund des Fehlers bei FEHLER oder ARCHIVIERUNG_FEHLER (Req
-            8.7)
+          description: "Grund des Fehlers bei FEHLER oder ARCHIVIERUNG_FEHLER (Req\
+            \ 8.7), oder KI_VORSCHLAG_UNVOLLSTAENDIG bei EINGANGSKORB (Req 7.13)"
         pdfaFehlt:
           type: boolean
           description: PDF/A-Fassung fehlt (Req 5.9)
@@ -1880,6 +1880,7 @@ components:
       - gesamt
       - seite
       - groesse
+      - kiFreigegeben
       properties:
         eintraege:
           type: array
@@ -1895,6 +1896,9 @@ components:
         groesse:
           type: integer
           format: int32
+        kiFreigegeben:
+          type: boolean
+          description: KI-Texte des Mandanten sind freigegeben
     Einstellungen:
       type: object
       properties:
@@ -3505,6 +3509,8 @@ components:
       - SCHLUESSEL_WIDERRUF
       - SCHLUESSEL_ROTATION
       - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
+      - ZUGANG_GEAENDERT
+      - ZUGANG_NOTFALL
       - WIEDERHERSTELLUNG
       - SUCHEN
       - PROTOKOLL_EINSICHT
@@ -7408,6 +7414,47 @@ paths:
         - treuhaender
         - geschaeftsstelle
         - api-token:lesen
+  /api/v1/dokumente/{id}/ki-vorschlag:
+    post:
+      summary: KI-Vorschlag neu anfordern
+      description: Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und
+        bei freigegebener KI (sonst 409); reiht einen Auftrag ein und ändert keine
+        Dokumentfelder.
+      tags:
+      - Dokumente
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - required: true
+        name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "202":
+          description: KI-Vorschlag eingereiht
+          headers:
+            ETag:
+              description: Unveränderte Version des Dokuments
+        "409":
+          description: Statuskonflikt oder KI nicht freigegeben
+        "412":
+          description: If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)
+        "428":
+          description: If-Match fehlt (VERSION_FEHLT)
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/dokumente/{id}/steuer-markierungen:
     get:
       summary: Steuermarkierungen eines archivierten Dokuments lesen

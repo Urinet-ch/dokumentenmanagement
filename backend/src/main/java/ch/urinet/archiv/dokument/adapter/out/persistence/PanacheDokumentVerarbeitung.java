@@ -234,6 +234,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
         zeitgrenze();
         String sql = "update dokument set ki_vorschlag = cast(:vorschlag as jsonb), "
                 + "ki_sicherheit = cast(:sicherheit as jsonb), status = 'EINGANGSKORB', version = version + 1, "
+                + "fehler = case when fehler = 'KI_VORSCHLAG_UNVOLLSTAENDIG' then null else fehler end, "
                 + "geaendert = clock_timestamp()"
                 + (partnerId == null ? "" : ", partner_name = case when partner_id is null then :partnerName "
                         + "else partner_name end, partner_id = coalesce(partner_id, :partner), ki_partner_id = :partner")
@@ -248,6 +249,20 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
             abfrage.setParameter("partner", partnerId).setParameter("partnerName", partnerName);
         }
         return abfrage.executeUpdate() == 1;
+    }
+
+    @Override
+    public boolean kiVorschlagUnvollstaendig(UUID id, int erwarteteVersion) {
+        zeitgrenze();
+        return em().createNativeQuery("""
+                        update dokument set fehler = 'KI_VORSCHLAG_UNVOLLSTAENDIG',
+                            status = 'EINGANGSKORB', version = version + 1, geaendert = clock_timestamp()
+                        where id = :id and status in ('VERARBEITUNG', 'EINGANGSKORB')
+                            and bestaetigt is null and ki_vorschlag is null and version = :erwartet
+                        """)
+                .setParameter("id", id)
+                .setParameter("erwartet", erwarteteVersion)
+                .executeUpdate() == 1;
     }
 
     @Override

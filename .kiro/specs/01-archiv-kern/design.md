@@ -351,7 +351,8 @@ Rollen nach Rechtematrix (Req 2.6); `inhaber` und `geschaeftsstelle` haben A1–
 | POST | `/dokumente/{id}/bestaetigen` | bestätigte Metadaten inkl. Vertraulichkeit → 202 mit `DokumentDto` (ETag = `version`), Status `ARCHIVIERUNG`; 409 `STATUS_KONFLIKT` (nicht `EINGANGSKORB`), `BELEGNUMMER_VERGEBEN`, `FRIST_ABGELAUFEN`; 422 `PFLICHTFELD_FEHLT`, `REGEL_VERLETZT` mit `regeln`; 412, 428 | A7 (+A8) |
 | POST | `/dokumente/{id}/verwerfen` | `{grund}` → 204; 409 bei `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `ARCHIVIERT`; 412, 428 | A9 |
 | POST | `/dokumente/{id}/wiederholen` | `FEHLER` → `NEU`, `ARCHIVIERUNG_FEHLER` → `ARCHIVIERUNG` → 202; sonst 409; 412, 428 | A10 |
-| GET | `/eingangskorb` | Status `EINGANGSKORB`, `FEHLER`, `ARCHIVIERUNG_FEHLER`, neueste zuerst | A5 |
+| POST | `/dokumente/{id}/ki-vorschlag` | `EINGANGSKORB` ohne Vorschlag → `KI_VORSCHLAG` → 202; nur bei freigegebener KI, keine bestätigten oder vorhandenen Vorschläge; Drossel gegen offene Aufträge; sonst 409; 412, 428 | A10 (Req 8.15) |
+| GET | `/eingangskorb` | Status `EINGANGSKORB`, `FEHLER`, `ARCHIVIERUNG_FEHLER`, neueste zuerst; `kiFreigegeben` steuert die Anzeige von «KI-Vorschlag neu anfordern» | A5 |
 | GET | `/dokumentarten` | aktive und inaktive Arten (Auswahllisten) | alle Rollen |
 | POST, PATCH | `/dokumentarten`, `/dokumentarten/{code}` | anlegen, ändern, `aktiv=false`; `If-Match` der Konfigurationsversion erforderlich (428 `VERSION_FEHLT`, 412 `VERSION_KONFLIKT`); 422 `ZUSATZ_UNGUELTIG` bei ungültigem Schema | A11 |
 | GET | `/konfiguration/versionen`, `/konfiguration/versionen/{n}` | Konfigurationsversionen lesen (Spec 05, Req 7.1, 7.2); `ETag` der aktuellen Version | A11 |
@@ -751,6 +752,7 @@ Aufgabe 5.9 bleiben offen.
 - Driven Port `KiPort` mit Adapter gegen Infomaniak AI Services und Dev-Stub (feste Antworten); in Tests WireMock.
 - Modell der Erfassung (Gate 0, entschieden von Fabian am 09.11.2026): `archiv.ki.erfassung-modell=google/gemma-4-31B-it`, getrennt von `archiv.ki.chat-modell` (Chat Spec 02, Standard für `archiv.wissen.modell` in Spec 04), weil Gate 0 nur den Metadaten-Vorschlag misst. Aufrufparameter wie im Gate-Lauf: `temperature` 0, `top_p` 1, `presence_penalty` und `frequency_penalty` 0, `json_schema` mit `strict`. Ein anderes Erfassungsmodell oder andere Parameter gelten erst nach einem neuen Golden-Lauf (Req 0.3, 0.9). `archiv.ki.erfassung-modell` ist ein Modellname, keine URL, und gehört nicht zu den URL-Schlüsseln der Startprüfung. gemma-4-31B-it nimmt bei Infomaniak höchstens 100'000 Eingabe-Tokens an (Modellliste 09.11.2026). Im Gate-Lauf brauchte ein Beleg im Mittel rund 1'300 Eingabe-Tokens, als Text (12'000 Zeichen) wie als Bild (Prototyp: alle Seiten in einem Seitenbild, lange Kante höchstens 2000 px, `Seitenbild`); sendet das Produkt mehrere Seitenbilder einzeln, ist die Grenze mit Aufgabe 3.2 neu zu prüfen.
 - Genau ein Aufruf je Beleg (Req 7.1). Prompt (Deutsch): Rolle «Archivassistent für ein Schweizer KMU», Liste der Dokumentarten mit Beschreibung und Standard-Vertraulichkeit, Partner-Hinweis (Ordnerpfad, Absenderadresse), Werte aus dem Swiss QR Code, bis 5 Beispiele aus der Vorauswahl, Text gekürzt auf 12'000 Zeichen (Anfang + Ende).
+- Ausgabegrenze (Req 7.13; SR-B7-03 «Erfassung: Ausgabegrenzen», Stufe tief, Status teilweise nachgeprüft, bestanden mit Rest): `archiv.ki.erfassung.max-tokens` ist 2048 und wird beim Start auf höchstens 2048 begrenzt. Antwortet das Modell mit `finish_reason=length`, folgt genau eine Wiederholung mit doppelter Ausgabegrenze (höchstens 4096); jede Antwort wird separat in `ki_verbrauch` erfasst. Endet auch die Wiederholung an der Grenze, erhält das Dokument den Hinweis «KI-Vorschlag unvollständig», einen Protokolleintrag und einen Zuwachs von `archiv.ki.vorschlag.unvollstaendig`; der Auftrag endet nicht als Erfolg. Prompt v8 bleibt unverändert. Der reine Abschneidepfad begrenzt die Summe auf 6144 Ausgabe-Tokens über zwei Aufrufe; wenn zuvor zusätzlich eine Schema-Nachfrage nötig war, sind es höchstens 8192 über drei Aufrufe. Die bisherige Kostenschätzung ist für diese Grenze nicht neu gemessen.
 - Feldregeln im Prompt (Fabian, 09.11.2026):
   - `art`: Sozialversicherungen (AHV-Ausgleichskassen, IV, EO, FAK; frz. caisse de compensation, ital. cassa di compensazione) sind BEHOERDE, auch bei Rückerstattungen und Gutschriften; Policen von UVG- und Krankentaggeld-Versicherern sind VERSICHERUNG. Prämienrechnungen von Versicherern und Mahnungen mit Mahngebühr oder Verzugszins sind LIEFERANTENBELEG, Mahnungen ohne Gebühr KORRESPONDENZ (entschieden von Fabian am 10.11.2026); das gilt für alle Prämienrechnungen, auch von UVG-, Krankentaggeld- und BVG-Versicherern (entschieden von Fabian am 11.11.2026).
   - `zusatz.periode_von`/`zusatz.periode_bis` (BANK): Bei einzelnen Belastungs- und Gutschriftsanzeigen ist die Periode der Buchungstag (entschieden von Fabian am 10.11.2026; bisher in der Beschreibung von BANK).
@@ -1269,7 +1271,7 @@ Drive-Import (Req 12):
 | `AENDERN` | `PATCH /dokumente/{id}` |
 | `BESTAETIGEN` | `POST /dokumente/{id}/bestaetigen` |
 | `VERWERFEN` | `POST /dokumente/{id}/verwerfen` (mit SHA-256 und Grund) |
-| `WIEDERHOLEN` | `POST /dokumente/{id}/wiederholen` |
+| `WIEDERHOLEN` | `POST /dokumente/{id}/wiederholen`, `POST /dokumente/{id}/ki-vorschlag` |
 | `EXPORTIEREN` | Jahresexport (`02-abgleich-chat`); OKF-Export der Wissensbasis (Spec 04, mit Export-ID und SHA-256) |
 | `VERWEIGERT` | jede 403 oder 404 nach Req 1.4, 2.3 oder 2.6 an den obigen Endpunkten, an A11–A14 und an den Endpunkten der Wissensbasis (Spec 04), mit Fehlercode |
 | `SPERRE_KONFLIKT` | Systemaktion bei Req 9.7 (altes und neues Datum) |
@@ -2062,6 +2064,7 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 409 | `API_TOKEN_ABGELAUFEN` | Ablauf eines abgelaufenen API-Tokens setzen oder entfernen; ein neues Token muss ausgestellt werden (Req 2.5, Review PR #248) |
 | 409 | `ZUGANG_NICHT_TAILNET` | Einschalten des Modus «nur Tailnet» ausserhalb des bestätigten Zugangswegs (Spec 16, Req 6.5) |
 | 409 | `STATUS_KONFLIKT` | Aktion im falschen Status (Req 6.7, 6.13, 8.8) |
+| 409 | `KI_NICHT_FREIGEGEBEN` | KI-Vorschlag neu anfordern, obwohl die KI-Texte des Mandanten nicht freigegeben sind (Req 8.15) |
 | 409 | `STAPEL_STATUS` | Stapelaktion ausserhalb des Status `ANGEHALTEN` oder wenn für den Stapel bereits ein Auftrag läuft (Spec 09, Req 3.9) |
 | 409 | `LETZTER_INHABER` | Vorgang liesse den Mandanten ohne aktiven Inhaber (Spec 06, Req 4.7) |
 | 409 | `BENUTZER_EXISTIERT` | Benutzername oder E-Mail vergeben oder Benutzername früher einer anderen Kennung zugeordnet; ohne Angabe von Feld oder Mandant (Spec 06, Req 3.4) |

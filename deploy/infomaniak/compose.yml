@@ -103,6 +103,8 @@ services:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       ARCHIV_ROLLE: api,worker
+      ARCHIV_LANDSPERRE: ${ARCHIV_LANDSPERRE-ein}
+      ARCHIV_NUR_TAILNET_NOTAUS: ${ARCHIV_NUR_TAILNET_NOTAUS-aus}
       ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM:-urinet}
       ARCHIV_SCAN_MANDANTEN: ${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}
       # Stufen A und B: ein Platz im Worker (tech.md «Plattform und Betrieb», design.md «Stufen der Plattform»), damit OCR

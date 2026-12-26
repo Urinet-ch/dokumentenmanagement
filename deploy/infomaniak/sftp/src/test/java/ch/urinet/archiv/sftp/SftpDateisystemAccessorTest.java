@@ -56,6 +56,22 @@ class SftpDateisystemAccessorTest {
     }
 
     @Test
+    void dateiereignisVerwendetDenFingerabdruckDesErfolgreichenSchluessels() throws Exception {
+        eingang = new TestEingang(tmp, List.of());
+        byte[] inhalt = "%PDF-1.7\nsynthetischer Upload\n".getBytes(StandardCharsets.UTF_8);
+
+        try (ClientSession session = eingang.anmelden("scan-test", eingang.andere);
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+             OutputStream out = sftp.write("/stapel/synthetisch.pdf")) {
+            out.write(inhalt);
+        }
+
+        String ereignis = eingang.logZeile("\"ereignis\":\"datei\"");
+        assertThat(ereignis).contains("\"schluesselFingerabdruck\":\""
+                + org.apache.sshd.common.config.keys.KeyUtils.getFingerPrint(eingang.andere.getPublic()) + "\"");
+    }
+
+    @Test
     @Tag("spec-13")
     @Tag("req-5.2")
     @Tag("mf-24")

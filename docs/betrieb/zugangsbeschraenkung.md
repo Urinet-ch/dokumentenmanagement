@@ -57,7 +57,7 @@ freigegeben und eingerichtet ist, darf niemand eine Wirkung voraussetzen.
 | Variable | Wirkung |
 | --- | --- |
 | `ARCHIV_LANDSPERRE=aus` | Wählt die Compose-Variante ohne die Länder-Sperre. |
-| `ARCHIV_NUR_TAILNET_NOTAUS=ein` | Übersteuert beim Start den App-Schalter «nur Tailnet»; die Länder-Sperre bleibt davon unberührt. Jeder Start mit aktivem Notaus wird protokolliert und alarmiert. |
+| `ARCHIV_NUR_TAILNET_NOTAUS=ein` | Übersteuert beim Start den App-Schalter «nur Tailnet»; die Länder-Sperre bleibt davon unberührt. Bei aktivem Schalter wird jeder API-Start protokolliert; bis zur Rückstellung wird höchstens eine Alarm-Mail ausgelöst. |
 | `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` | Wählt die gesonderte Compose-Variante, welche den Anmeldezugang auf die bereitgestellten Tailnet-Bereiche beschränkt; keine Notfall-Rückstellung. |
 | Zusatzbereiche | Ausschliesslich über die vorgesehene Infra-Deploy-Konfiguration; Name und Werte gehören nicht ins Repository. |
 
@@ -71,7 +71,9 @@ dagegen den Anmeldezugang ein und ist dafür nicht zu verwenden.
 Sobald die Workflow-Unterstützung freigegeben und eingerichtet ist, die erforderlichen Variablen
 im vorgesehenen GitHub-Environment setzen und den freigegebenen Deploy mit
 `workflow_dispatch` auslösen (auch vom Telefon möglich). Die Länder-Sperren-Übersteuerung wird
-als Warnung und Alarm gemeldet; Starts mit aktivem App-Notaus lösen jeweils `ZUGANG_NOTFALL` aus.
+als Warnung und Alarm gemeldet. Bei aktivem Notfallschalter protokolliert jeder API-Start den
+Zustand; je Schalter wird bis zur Rückstellung höchstens eine `ZUGANG_NOTFALL`-Mail ausgelöst.
+Ein weiterer Deploy mit unverändert gesetztem Schalter löst keine neue Mail aus.
 Nach Wiederherstellung des regulären Zugangs die Übersteuerungen entfernen und über denselben
 freigegebenen Weg normal deployen. Danach Zugang, App-Schalter und Alarmstatus prüfen. Keine
 direkte Serveränderung und keine anderen Werte ausprobieren.
@@ -81,8 +83,9 @@ direkte Serveränderung und keine anderen Werte ausprobieren.
 - Bei `ZUGANG_GEAENDERT` den aktuellen Zustand und die Webseiten-Ausnahme mit dem erwarteten
   Änderungsauftrag vergleichen. Die wirksame Änderung und das Zugriffsprotokoll prüfen.
 - Bei `ZUGANG_NOTFALL` den freigegebenen Deploy, die gesetzte Notfallvariable und den Zustand
-  nach dem Start prüfen. Solange der App-Notaus gesetzt ist, löst jeder Start erneut diesen Alarm
-  aus. Nach dem Notfall die Variable entfernen, normal deployen und den Zugangszustand bestätigen.
+  nach dem Start prüfen. Bei gesetzter Variable wird jeder API-Start protokolliert; die Mail wird
+  je Schalter nur einmal bis zur Rückstellung ausgelöst. Nach dem Notfall die Variable entfernen,
+  normal deployen und den Zugangszustand bestätigen.
 - Für eine Länder-Sperren-Übersteuerung zusätzlich die Deploy-Warnung und den zugehörigen
   Notfallalarm kontrollieren. Die vollständigen Ereignisse und Kennzahlen stehen in
   [Alarme](../alarme.md).

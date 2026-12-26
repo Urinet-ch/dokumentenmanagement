@@ -1233,6 +1233,9 @@ export const TEXTE = {
       } as Record<string, string>,
     },
     partnerVorschlag: (name: string) => `erkannt: «${name}», noch keinem Kontakt zugeordnet`,
+    kiVorschlagUnvollstaendig: 'KI-Vorschlag unvollständig',
+    kiVorschlagNeuAnfordern: 'KI-Vorschlag neu anfordern',
+    kiVorschlagNeuAnfordernLaeuft: 'KI-Vorschlag wird angefordert …',
     hinweisPdfa:
       'Keine PDF/A-Fassung möglich: Es werden nur Original und Arbeitsfassung archiviert.',
     scanqualitaet: {
@@ -1325,6 +1328,8 @@ export const TEXTE = {
     erfolgBestaetigt: (titel: string) => `«${titel}» bestätigt, wird archiviert.`,
     erfolgVerworfen: (titel: string) => `«${titel}» verworfen.`,
     erfolgWiederholt: (titel: string) => `«${titel}» wird erneut verarbeitet.`,
+    erfolgKiVorschlagNeuAnfordern: (titel: string) =>
+      `Für «${titel}» wird ein neuer KI-Vorschlag angefordert.`,
     erfolgArchivierung: (titel: string) => `Archivierung von «${titel}» wird wiederholt.`,
     fehlerPflichtfelder: (felder: string) => `Bitte ergänzen: ${felder}.`,
     zusatzFeld: (name: string) => `Zusatzfeld «${name}»`,
@@ -1342,6 +1347,8 @@ export const TEXTE = {
     fehlercode: {
       STATUS_KONFLIKT:
         'Das Dokument hat sich inzwischen geändert. Ihre Eingaben bleiben erhalten. Sie können den Eingangskorb neu laden.',
+      KI_NICHT_FREIGEGEBEN:
+        'Die KI ist für diesen Mandanten nicht freigegeben. Bitte wenden Sie sich an den Inhaber.',
       VERSION_KONFLIKT:
         'Das Dokument wurde inzwischen geändert. Ihre Eingaben bleiben erhalten. Sie können den Eingangskorb neu laden.',
       NICHT_GEFUNDEN:
@@ -2760,6 +2767,8 @@ export const TEXTE = {
       SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
       SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
       SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
+      ZUGANG_GEAENDERT: 'Zugang geändert',
+      ZUGANG_NOTFALL: 'Zugangsnotfall',
       WIEDERHERSTELLUNG: 'Manifest-Wiederherstellung protokolliert',
       SUCHEN: 'Gesucht (Lese-Token)',
       PROTOKOLL_EINSICHT: 'Protokolleinsicht',

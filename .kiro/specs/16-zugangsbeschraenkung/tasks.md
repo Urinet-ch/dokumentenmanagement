@@ -129,11 +129,15 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Entscheid Fabian 25.12.2026 (K1721C): Proxy-Netze sind im Profil `prod` Pflicht; die isolierten
     Compose-Stacks setzen Loopback-Netze explizit.
 
-- [ ] 54.2 Protokoll, Alarm, Kennzahlen und Notaus [Backend]
+- [x] 54.2 Protokoll, Alarm, Kennzahlen und Notaus [Backend]
   - Aktion `ZUGANG_GEAENDERT`, Alarm-Mails `ZUGANG_GEAENDERT` und `ZUGANG_NOTFALL` (Spec 06, 6.7);
     `archiv_zugang_verweigert_total`, `archiv_zugang_zustand`; Deploy-Variable
-    `ARCHIV_NUR_TAILNET_NOTAUS` mit Protokoll und Alarm bei jedem Start.
-  - _Anforderungen: 6.7, 9.1, 9.2, 10.2, 10.3_
+    `ARCHIV_NUR_TAILNET_NOTAUS` mit Protokoll bei jedem API-Start und einer Alarm-Mail je Notfallschalter bis zur
+    Rückstellung.
+  - Entscheid Fabian 25.12.2026: `ARCHIV_LANDSPERRE` an die API weitergeben und beim Start
+    protokollieren und alarmieren, wenn die Länder-Sperre ausgeschaltet ist; ungültige Werte ablehnen.
+    Wiederholungen werden über den bestehenden Alarmweg gedrosselt.
+  - _Anforderungen: 6.7, 9.1, 9.2, 10.1, 10.2, 10.3_
   - _Abhängig von: 54.1_
 
 - [x] 54.3 Verwaltung «Zugang» und Namensnennung [Frontend]
@@ -167,3 +171,13 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     trocken geübt, Zertifikatserneuerung beobachtet; B17 ohne offenen Befund `hoch` oder `kritisch`.
   - _Anforderungen: 1.3, 4.2, 5.2, 11.1, 11.2, 12.2_
   - _Abhängig von: 53.7, 54.3, 54.4, 54.6_
+
+- [x] 54.8 Review R: Kann-Punkte K1–K5 [Backend]
+  - Den Altzustand aus der gesperrten Zeile übernehmen, No-op ohne Protokoll/Alarm lassen und
+    Zustandsveröffentlichung sowie Notfall-Mail an den erfolgreichen Commit binden.
+  - Notfall-Protokollierung ohne aktiven Betreiber-Mandanten auslassen und den Start dennoch fortsetzen.
+  - Die `zugang:`-Sonderbehandlung benennen und den API-Start mit offenem `ZUGANG_GEAENDERT` testen.
+  - Nachweis: `ZugangEinstellungVerwaltungTest`, `ZugangZustandStartTest`,
+    `JdbcVerwaltungsalarmZustellungTest`.
+  - _Anforderungen: 6.7, 9.2, 10.3_
+  - _Abhängig von: 54.2_

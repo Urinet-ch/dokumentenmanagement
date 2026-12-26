@@ -128,5 +128,6 @@
     <include file="changesets/245-api-token-alarm.xml" relativeToChangelogFile="true"/>
     <include file="changesets/246-api-token-alarm-ip.xml" relativeToChangelogFile="true"/>
     <include file="changesets/247-protokoll-einsicht.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/249-zugang-protokoll.xml" relativeToChangelogFile="true"/>
     <include file="changesets/250-stapel-dateiname.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

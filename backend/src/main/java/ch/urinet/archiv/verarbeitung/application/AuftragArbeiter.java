@@ -397,9 +397,13 @@ public class AuftragArbeiter {
     }
 
     private void fehlversuch(Auftrag auftrag, String art, Throwable ursache) {
+        boolean kiAusgabegrenze = ursache != null && Ursachen.enthaelt(ursache,
+                ch.urinet.archiv.ki.application.KiAusgabeUnvollstaendig.class);
         boolean deaktiviert = ursache != null && Ursachen.enthaelt(ursache,
                 ch.urinet.archiv.ki.application.SteuerNachlaufDeaktiviert.class);
-        if (deaktiviert) {
+        if (kiAusgabegrenze) {
+            art = "ki_ausgabegrenze";
+        } else if (deaktiviert) {
             art = "steuer_deaktiviert";
         } else if (ursache != null && Ursachen.enthaelt(ursache,
                 ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)) {
@@ -427,7 +431,7 @@ public class AuftragArbeiter {
         AuftragFehler fehler = AuftragFehler.neu(art, wertefreieUrsache);
         int versuch = auftrag.versuche() + 1;
         Optional<Duration> wartezeit =
-                deaktiviert || ursache != null && Ursachen.enthaelt(ursache,
+                kiAusgabegrenze || deaktiviert || ursache != null && Ursachen.enthaelt(ursache,
                         ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)
                         || ocrGrenze || ocrTexterkennung || verarbeitungZeitgrenze
                         ? Optional.empty() : Wiederholung.nachFehlversuch(versuch);
@@ -443,10 +447,11 @@ public class AuftragArbeiter {
                     Wiederholung.MAX_VERSUCHE, art, fehler.fehlerId(), wartezeit.get(), ursachen);
             return;
         }
-        if (ocrGrenze || verarbeitungZeitgrenze) {
-            LOG.errorf("Auftrag %d (%s, Mandant %s): Zeit- oder Ressourcengrenze im Versuch %d, keine automatische "
-                            + "Wiederholung, Fehler %s, Status FEHLER, ursache=%s", auftrag.id(), auftrag.typ(),
-                    auftrag.mandant().wert(), versuch, fehler.fehlerId(), ursachen);
+        if (kiAusgabegrenze || ocrGrenze || verarbeitungZeitgrenze) {
+            String grenze = kiAusgabegrenze ? "KI-Ausgabegrenze" : "Zeit- oder Ressourcengrenze";
+            LOG.errorf("Auftrag %d (%s, Mandant %s): %s im Versuch %d, keine automatische Wiederholung, Fehler %s, "
+                            + "Status FEHLER, ursache=%s", auftrag.id(), auftrag.typ(), auftrag.mandant().wert(),
+                    grenze, versuch, fehler.fehlerId(), ursachen);
             nachbearbeitenImPlatz(auftrag, fehler);
             return;
         }

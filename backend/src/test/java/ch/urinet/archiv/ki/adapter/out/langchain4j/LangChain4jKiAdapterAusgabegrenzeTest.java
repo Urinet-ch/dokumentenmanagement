@@ -25,6 +25,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 @Tag("start-4")
@@ -65,6 +66,31 @@ class LangChain4jKiAdapterAusgabegrenzeTest {
         assertThat(antwort).isInstanceOf(KiPort.Schemafehler.class);
     }
 
+    @Test
+    void abgeschnitteneAntwortWirdMitVerdoppelterGrenzeEinmalWiederholt() throws Exception {
+        var wireMock = KiWireMock.zuruecksetzen();
+        wireMock.register(post(urlPathEqualTo(KiWireMock.CHAT_PFAD))
+                .withRequestBody(matchingJsonPath("$.max_tokens", equalTo("512"))).atPriority(1)
+                .willReturn(okJson(chatAntwort(antwortInhalt("abgeschnitten"), "length"))));
+        wireMock.register(post(urlPathEqualTo(KiWireMock.CHAT_PFAD))
+                .withRequestBody(matchingJsonPath("$.max_tokens", equalTo("1024"))).atPriority(2)
+                .willReturn(okJson(chatAntwort(antwortInhalt("Synthetischer Titel"), "stop"))));
+
+        KiPort.Antwort ersteAntwort = ki.metadaten(anfrage());
+        KiPort.Antwort wiederholung = ki.metadatenWiederholen(anfrage());
+
+        assertThat(ersteAntwort).isInstanceOf(KiPort.AusgabeAbgeschnitten.class);
+        assertThat(wiederholung).isInstanceOfSatisfying(KiPort.Gueltig.class, gueltig ->
+                assertThat(gueltig.vorschlag().titel()).isEqualTo("Synthetischer Titel"));
+    }
+
+    @Test
+    void konfigurationOberhalbDerFestgelegtenGrenzeWirdAbgewiesen() {
+        assertThatThrownBy(() -> new LangChain4jKiAdapter(null, null, null, 2049))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("zwischen 1 und 2048");
+    }
+
     private static KiPort.Anfrage anfrage() {
         ArtEintrag art = new ArtEintrag("QUITTUNG", "Quittung", null, "INTERN", List.of("finanz"),
                 false, true, List.of(), null, null, List.of(), null, 0,
@@ -85,11 +111,15 @@ class LangChain4jKiAdapterAusgabegrenzeTest {
     }
 
     private static String chatAntwort(String inhalt) throws JsonProcessingException {
+        return chatAntwort(inhalt, "stop");
+    }
+
+    private static String chatAntwort(String inhalt, String finishReason) throws JsonProcessingException {
         return """
                 {"id":"erfassung-test","object":"chat.completion","created":1773565200,
                 "model":"google/gemma-4-31B-it","choices":[{"index":0,"message":{"role":"assistant","content":%s},
-                "finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":20,"total_tokens":30}}
-                """.formatted(JSON.writeValueAsString(inhalt));
+                "finish_reason":%s}],"usage":{"prompt_tokens":10,"completion_tokens":20,"total_tokens":30}}
+                """.formatted(JSON.writeValueAsString(inhalt), JSON.writeValueAsString(finishReason));
     }
 
     public static class KonfigurierteAusgabegrenze implements QuarkusTestProfile {

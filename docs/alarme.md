@@ -2,7 +2,8 @@
 
 Diese Seite erklärt, welche Alarm-Mails das Archiv an den Inhaber eines Mandanten schickt, welche Kennzahlen es
 bereitstellt und was man bei einem Alarm zuerst prüft. Sie beschreibt den Stand des Codes (`Ueberwachung`,
-`SpeicherUeberwachung`, `SicherungUeberwachungAdapter`, `ManifestBefunde`, `MicrometerKennzahlen`); Betrieb und
+`SpeicherUeberwachung`, `SicherungUeberwachungAdapter`, `ManifestBefunde`, `MicrometerKennzahlen`,
+`MicrometerZugangKennzahlen`); Betrieb und
 Einrichtung des Mailversands stehen im [README](../README.md#benachrichtigungen-per-mail-spec-01-aufgabe-56).
 
 ## Betriebsnachweis für Fabian (Aufgabe 5.6)
@@ -73,11 +74,14 @@ lesende Vorprüfungen; auch sie ist kein Betriebsnachweis.
   eigene Log-Zeile (es bleibt die WARN-Zeile «Speicher … knapp»), und der Versuch wiederholt sich im Takt der
   Speicherprüfung (Standard 5 Minuten).
 
-## Vorgesehene Zugangsalarm-Auslöser (Spec 16)
+## Zugangsalarm-Auslöser (Spec 16)
 
-`ZUGANG_GEAENDERT` und `ZUGANG_NOTFALL` sind als Alarm-Auslöser vorgesehen (Spec 06, Requirement 6.7).
-Die Umsetzung ist in Spec 16, Aufgabe 54.2, geplant; bis dahin sind diese Alarme nicht als aktiv
-nachgewiesen.
+`ZUGANG_GEAENDERT` wird bei jeder wirksamen Änderung der Zugangseinstellung ausgelöst.
+Die Einstellungsversion identifiziert den Alarm; die Überwachung versendet ihn erst nach dem Commit und wiederholt
+fehlgeschlagene Zustellungen.
+`ZUGANG_NOTFALL` wird bei jedem API-Start mit aktivem Notaus oder ausgeschalteter Länder-Sperre protokolliert.
+Je gesetztem Notfallschalter wird bis zur Rückstellung höchstens eine Mail versandt; fehlgeschlagene Zustellungen
+wiederholt die Überwachung. Deploys ohne aktiven Notfallschalter lösen keine neue Mail aus.
 
 ## Alarmmeldungen
 
@@ -95,6 +99,8 @@ nachgewiesen.
 | `Neuer Passkey eingerichtet` | Ein Benutzer des Mandanten hat einen Passkey (Credential `webauthn-passwordless`) eingerichtet, der noch keinen Alarm hat (Entscheid Fabian 23.12.2026). Beim ersten Lauf nach der Einführung meldet die Überwachung einmal jeden schon bestehenden Passkey | Takt der Überwachung; je Passkey genau eine Mail; ein entfernter Passkey erledigt seinen Alarm ohne Mail. Nur eine vollständig gelesene Benutzerliste wird abgeglichen; bei einem Seitenfehler oder geänderter Benutzerzahl wird der Abgleich im Takt ausgelassen. Die Überwachung liest die Passkeys über das Dienstkonto der Verwaltung (`view-users`); ohne Identitätsdienst (Entwicklung) keine Prüfung | `PASSKEY_EINGERICHTET`, Benutzer-ID, nicht umkehrbare Kennung des Passkeys (SHA-256 der Credential-ID, 12 Zeichen) und Zeitpunkt der Einrichtung; nie Bezeichnung oder Gerätedaten | War die Einrichtung nicht erwartet: in der Verwaltung beim Benutzer die Passkeys entfernen oder den Zugang zurücksetzen und den Betreiber benachrichtigen; Keycloak-Ereignisse mit `ereignisse-auflisten-vorlage.sh --typ UPDATE_CREDENTIAL` prüfen |
 | `Lesezugriff prüfen` | Die Zahl verschiedener Dokumente mit protokolliertem `HERUNTERLADEN` für ein Lese-Token erreicht am UTC-Kalendertag die Schwelle | `archiv.api-token.lesen.abrufe-warnung-schwelle` (Standard `100`, mindestens `1`); je Token und UTC-Tag höchstens ein Alarm | Token-Kennung und Zeitpunkt; keine Benutzerkennung oder IP | Zugriffsprotokoll des Tokens prüfen; bei unerwarteten Abrufen das Token widerrufen |
 | `Abweichung in der Benutzerverwaltung` | Der Abgleich findet einen offenen Vorgang oder eine Abweichung zwischen Keycloak und Verwaltungsstand | Beim Worker-Start und täglich um 01:20 Uhr Europe/Zurich; Meldung im nächsten Überwachungstakt | `BENUTZER_ABWEICHUNG`, Anzahl, Zeit, Kennung und Abweichungscode | Verwaltungsprotokoll und Keycloak prüfen; für `VORGANG_OFFEN` `archiv verwaltung vorgang pruefen --mandant <code>` und danach bei Bedarf `archiv verwaltung vorgang klaeren --mandant <code> --vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie>` verwenden. Der Abgleich selbst ändert nichts ([Anleitung](anleitung-verwaltung.md#unklaren-verwaltungsvorgang-prüfen-und-klären)); andere Abweichungen mit `archiv benutzer abgleichen <code> --pruefen` untersuchen ([Anleitung](anleitung-verwaltung.md#normaler-weg-admin-kommando)) |
+| `Zugangseinstellung geändert` | Jede wirksame Änderung des Zugangsschalters | Je Einstellungsversion; Zustellung nach dem Commit durch die Überwachung, fehlgeschlagene Zustellungen werden wiederholt | `ZUGANG_GEAENDERT` und Zeitpunkt; keine Adresse | Zugangseinstellung und Zugriffsprotokoll prüfen |
+| `Notfallzugang gesetzt` | API-Start mit aktiviertem Deploy-Notaus oder ausgeschalteter Länder-Sperre | Eine Mail je gesetztem Notfallschalter bis zur Rückstellung; jeder API-Start wird protokolliert | `ZUGANG_NOTFALL` und Zeitpunkt; keine Adresse | Zugangszustand und Deploy-Konfiguration prüfen |
 | Jahresexport mit Status `FEHLER` | Der Auftrag `EXPORT_JAHR` ist nach dem letzten Fehlversuch gescheitert | Zeitgrenze `archiv.auftrag.zeitgrenze.EXPORT_JAHR` | Auftragsalarm mit Mandant, Gesamtzahl offener Ereignisse, Auftrags-ID, Typ, Zeitpunkt und Fehler-ID (Entscheid Fabian, 16.12.2026); der Export zeigt Status `FEHLER`, die Fehlerart und die Fehler-ID | Fehlerart lesen: `VERWAIST` (Worker hat sich nicht mehr gemeldet, z. B. JVM beendet), `ZEITGRENZE` (Lauf zu lang), `FEHLGESCHLAGEN` (anderer Fehler, im Log nach der Fehler-ID suchen); danach den Export neu anfordern |
 
 Zur Stufe des Speicher-Alarms: Pro Bereich geht je eine Mail für `warn` und für `kritisch`. Erneut meldet das Archiv
@@ -141,12 +147,15 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_auftraege` | Gauge | `mandant`, `status` (`OFFEN`, `LAEUFT`, `FEHLER`) | Anzahl | Offene, laufende und fehlgeschlagene Aufträge; ein dauerhaft hoher Wert für `FEHLER` oder `OFFEN` heisst, dass die Schlange nicht abgearbeitet wird |
 | `archiv_dokumente` | Gauge | `mandant`, `status` (`NEU`, `VERARBEITUNG`, `EINGANGSKORB`, `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `FEHLER`) | Anzahl | Dokumente je Status ohne die Endzustände `ARCHIVIERT` und `VERWORFEN`; `FEHLER` und `ARCHIVIERUNG_FEHLER` sind die Fehler, die der Dokument-Alarm nach der Grenze meldet |
 | `archiv_eingangskorb` | Gauge | `mandant` | Anzahl | Dokumente im Eingangskorb, also Status `EINGANGSKORB`, `FEHLER` und `ARCHIVIERUNG_FEHLER` zusammen |
+| `archiv_zugang_verweigert_total` | Zähler | `grund` (`NUR_TAILNET`) | Anzahl | Vom Zugangsschalter abgewiesene Anfragen; ohne Adresse, Benutzer oder Pfad |
+| `archiv_zugang_zustand` | Gauge | – | Binärwert | Effektiver Zustand des Zugangsschalters: `1` bei aktivem Tailnet-Zugang, sonst `0` |
 | `mail_versand_konfiguriert` | Gauge | – | Binärwert | `1`, wenn das SMTP-Passwort gesetzt ist, sonst `0`; enthält keine Mail-Zugangsdaten |
 | `mail_versand_anmeldung_ok` | Gauge | – | Binärwert | Letzter bekannter SMTP-Anmeldestatus: `1` bei Erfolg, `0` bei Anmeldefehler; ohne Passwort, vor dem ersten Versuch oder nach einem Verbindungsfehler des Anmeldetests fehlt die Reihe. Nicht-Auth-Fehler eines tatsächlichen Versands lassen den letzten Status unverändert |
 | `mail_versand_letzter_erfolg_sekunden` | Gauge | – | Sekunden | Unix-Zeit des letzten erfolgreichen SMTP-Versuchs seit Prozessstart; fehlt bis zum ersten Erfolg |
 | `archiv_jvm_speicher_prozent` | Gauge | `pool` (`Metaspace`, `Compressed Class Space`, `Heap`) | Prozent | Auslastung des Bereichs in Prozent des Maximums, gemessen im Takt der Speicherprüfung; ohne Maximum keine Reihe. Grundlage des Speicher-Alarms, siehe [speicherbudget.md](speicherbudget.md) |
 | `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Wie oft ein KI-Vorschlag für das Feld unverändert bestätigt bzw. korrigiert wurde; die Reihen aller Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
 | `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | korrigiert geteilt durch bestätigt seit dem Start des Prozesses (0 ohne Bestätigung); die Quote über einen längeren Zeitraum rechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
+| `archiv_ki_vorschlag_unvollstaendig_total` | Zähler | – | Anzahl | Erfassungsvorschläge, die auch nach einer Wiederholung an der Ausgabegrenze unvollständig bleiben; je Dokument einmal gezählt |
 | `archiv_ki_lokal_feld_bestaetigt_total`, `archiv_ki_lokal_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Bestätigungen und Korrekturen lokal vorbereiteter Vorschläge je Feld |
 | `archiv_ki_lokal_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | Korrekturquote lokal vorbereiteter Vorschläge seit Prozessstart; längere Zeiträume aus den Zählern berechnen |
 | `archiv_ki_beispiele` | Gauge | `mandant` | Anzahl | Zeilen in `ki_beispiel` je aktivem Mandanten, erhoben im Takt von `archiv.kennzahlen.intervall`; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |

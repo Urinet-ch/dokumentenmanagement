@@ -60,6 +60,28 @@ class StapelEmpfangTest {
     }
 
     @Test
+    void nichtEntfernbaresBeanspruchungsverzeichnisBrichtErfolgreichenEmpfangNichtAb() throws Exception {
+        Path datei = pdf();
+        speichern.beimAnlegen = () -> {
+            try {
+                Files.writeString(beanspruchteDatei().getParent().resolve("rest"), "synthetisch");
+            } catch (Exception e) {
+                throw new java.io.UncheckedIOException(new java.io.IOException(e));
+            }
+        };
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+
+            assertThat(Files.exists(datei)).isFalse();
+            assertThat(speichern.dateiname).isEqualTo("synthetisch.pdf");
+            assertThat(log.eintraege()).anySatisfy(eintrag ->
+                    assertThat(log.nachricht(eintrag))
+                            .contains("Scan-Beanspruchungsverzeichnis konnte nicht entfernt werden"));
+        }
+    }
+
+    @Test
     @Tag("spec-13")
     @Tag("req-5.2")
     @Tag("mf-24")
@@ -426,6 +448,7 @@ class StapelEmpfangTest {
         String dateiname;
         Runnable beimEmpfang;
         Runnable beimAblage;
+        Runnable beimAnlegen;
 
         @Override
         public void empfangen(UUID id, String sha256) {
@@ -453,6 +476,9 @@ class StapelEmpfangTest {
             this.profil = profil;
             this.seiten = seiten;
             this.dateiname = dateiname;
+            if (beimAnlegen != null) {
+                beimAnlegen.run();
+            }
         }
 
         @Override
