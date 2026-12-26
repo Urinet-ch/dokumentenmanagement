@@ -179,6 +179,63 @@ class SftpSitzungskontingentMarkierungenTest {
     }
 
     @Test
+    void begrenztGeleseneEintraegeAuchBeiVielenUnterordnern() throws Exception {
+        Path verzeichnis = Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(BENUTZER));
+        for (int nummer = 0; nummer < 99; nummer++) {
+            Files.createDirectory(verzeichnis.resolve("ordner-" + nummer));
+        }
+        var markierungen = markierungen(new ArrayList<>());
+
+        try (LogMitschnitt logs = LogMitschnitt.starten()) {
+            assertThat(markierungen.verarbeiten(Instant.now())).isZero();
+            assertThat(logs.volltext()).doesNotContain("SFTP-Kontingentmarkierungen");
+        }
+
+        Files.createDirectory(verzeichnis.resolve("ordner-99.json"));
+        try (LogMitschnitt logs = LogMitschnitt.starten()) {
+            assertThat(markierungen.verarbeiten(Instant.now())).isZero();
+            assertThat(logs.volltext()).contains("gelesen=100", "geprüft=0", "verworfen=0",
+                    "pruefgrenze=false", "eintragsgrenze=true").doesNotContain(BENUTZER, "ordner-");
+        }
+
+        Files.createDirectory(verzeichnis.resolve("ordner-100"));
+        try (LogMitschnitt logs = LogMitschnitt.starten()) {
+            assertThat(markierungen.verarbeiten(Instant.now())).isZero();
+            assertThat(logs.volltext()).contains("gelesen=100", "geprüft=0", "verworfen=0",
+                    "eintragsgrenze=true").doesNotContain(BENUTZER, "ordner-");
+        }
+        try (var eintraege = Files.list(verzeichnis)) {
+            assertThat(eintraege).hasSize(101);
+        }
+    }
+
+    @Test
+    void eintragsgrenzeGiltJeBenutzer() throws Exception {
+        Path verzeichnis = Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(BENUTZER));
+        for (int nummer = 0; nummer < 101; nummer++) {
+            Files.createDirectory(verzeichnis.resolve("ordner-" + nummer));
+        }
+        String zweiterBenutzer = "scan-zwei";
+        Instant jetzt = Instant.parse("2026-12-26T13:00:00Z");
+        UUID id = id(zweiterBenutzer, jetzt);
+        Path datei = Files.writeString(
+                Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(zweiterBenutzer)).resolve(id + ".json"),
+                """
+                {"benutzer":"%s","zeitpunkt":"%s","kontingent":60}
+                """.formatted(zweiterBenutzer, jetzt));
+        List<UUID> vorgemerkteAlarme = new ArrayList<>();
+
+        try (LogMitschnitt logs = LogMitschnitt.starten()) {
+            assertThat(markierungen(vorgemerkteAlarme, Map.of(BENUTZER, MANDANT, zweiterBenutzer, MANDANT))
+                    .verarbeiten(jetzt)).isEqualTo(1);
+            assertThat(logs.volltext()).contains("eintragsgrenze=true")
+                    .doesNotContain(BENUTZER, zweiterBenutzer, "ordner-");
+        }
+        assertThat(datei).doesNotExist();
+        assertThat(vorgemerkteAlarme).containsExactly(id);
+    }
+
+    @Test
     void warntEinmalUndEntferntZuGrosseOderMehrdeutigeMarkierungen() throws Exception {
         Path verzeichnis = Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(BENUTZER));
         Path doppelt = Files.writeString(verzeichnis.resolve(UUID.randomUUID() + ".json"), """
@@ -208,6 +265,11 @@ class SftpSitzungskontingentMarkierungenTest {
     }
 
     private SftpSitzungskontingentMarkierungen markierungen(List<UUID> vorgemerkteAlarme) {
+        return markierungen(vorgemerkteAlarme, Map.of(BENUTZER, MANDANT));
+    }
+
+    private SftpSitzungskontingentMarkierungen markierungen(List<UUID> vorgemerkteAlarme,
+                                                             Map<String, MandantCode> zuordnung) {
         StapelEmpfang empfang = new StapelEmpfang(null, null, null, null, wurzel.toString(), 100) {
             @Override
             public void sftpSitzungskontingentAlarm(UUID id) {
@@ -221,7 +283,7 @@ class SftpSitzungskontingentMarkierungenTest {
                 arbeit.run();
             }
         };
-        return new SftpSitzungskontingentMarkierungen(wurzel, Map.of(BENUTZER, MANDANT), empfang, kontext);
+        return new SftpSitzungskontingentMarkierungen(wurzel, zuordnung, empfang, kontext);
     }
 
     private static UUID id(String benutzer, Instant zeitpunkt) {
