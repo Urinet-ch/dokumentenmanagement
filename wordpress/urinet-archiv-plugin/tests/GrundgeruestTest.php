@@ -119,14 +119,16 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		update_option( Urinet_Archiv_Einstellungen::OPTION, $werte );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 
-		$id       = '00000000-0000-4000-8000-000000000001';
-		$anfragen = 0;
-		$handler  = static function () {
-			return static function ( $meldung, $titel, $argumente ) {
-				throw new RuntimeException( (string) $meldung, (int) $argumente['response'] );
+		$id             = '00000000-0000-4000-8000-000000000001';
+		$anfragen       = 0;
+		$wp_die_meldung = '';
+		$handler        = static function () use ( &$wp_die_meldung ) {
+			return static function ( $meldung, $titel, $argumente ) use ( &$wp_die_meldung ) {
+				$wp_die_meldung = (string) $meldung;
+				throw new RuntimeException( 'Seitenantwort', (int) $argumente['response'] );
 			};
 		};
-		$mock     = static function () use ( &$anfragen ) {
+		$mock           = static function () use ( &$anfragen ) {
 			++$anfragen;
 			return new WP_Error( 'test', 'Synthetischer Ausfall' );
 		};
@@ -145,11 +147,8 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 				$this->fail( 'Eine Seitenantwort wurde erwartet.' );
 			} catch ( RuntimeException $fehler ) {
 				$this->assertSame( 403, $fehler->getCode() );
-				$this->assertSame(
-					'Die Erfassung ist für diese WordPress-Rolle nicht freigegeben.',
-					$fehler->getMessage()
-				);
 			}
+			$this->assertSame( 'Die Erfassung ist für diese WordPress-Rolle nicht freigegeben.', $wp_die_meldung );
 			$this->assertSame( 0, $anfragen );
 		} finally {
 			$_GET = $vorher;
