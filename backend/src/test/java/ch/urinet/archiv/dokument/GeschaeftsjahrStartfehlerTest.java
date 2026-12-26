@@ -1,6 +1,7 @@
 package ch.urinet.archiv.dokument;
 
 import ch.urinet.archiv.ArchivMain;
+import ch.urinet.archiv.gemeinsam.StartfehlerProfil;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.junit.main.Launch;
@@ -21,7 +22,8 @@ class GeschaeftsjahrStartfehlerTest {
     public static class UngueltigerCode implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.mandant.geschaeftsjahr-folgt-belegdatum", "urinet,Ungueltig");
+            return StartfehlerProfil.ohneDatenbankUndOidc(
+                    "archiv.mandant.geschaeftsjahr-folgt-belegdatum", "urinet,Ungueltig");
         }
     }
 
@@ -34,6 +36,7 @@ class GeschaeftsjahrStartfehlerTest {
     @Launch(value = {"mandant", "anlegen", "probe-startfehler"}, exitCode = 3)
     void ungueltigerCodeVerhindertDenStart(LaunchResult ergebnis) {
         assertThat(ergebnis.getErrorOutput())
-                .contains("archiv.mandant.geschaeftsjahr-folgt-belegdatum");
+                .contains("Start fehlgeschlagen",
+                        "Ungültiger Mandant-Code in archiv.mandant.geschaeftsjahr-folgt-belegdatum");
     }
 }

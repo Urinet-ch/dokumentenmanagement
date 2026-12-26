@@ -1,6 +1,7 @@
 package ch.urinet.archiv.benutzer;
 
 import ch.urinet.archiv.ArchivMain;
+import ch.urinet.archiv.gemeinsam.StartfehlerProfil;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.junit.main.Launch;
@@ -22,7 +23,7 @@ class StepUpUngueltigStartTest {
     public static class Einstellung implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.verwaltung.step-up-gueltigkeit", "PT16M");
+            return StartfehlerProfil.ohneDatenbankUndOidc("archiv.verwaltung.step-up-gueltigkeit", "PT16M");
         }
     }
 
@@ -35,7 +36,8 @@ class StepUpUngueltigStartTest {
     @Launch(value = {"token", "erstellen", "probe-gibts-nicht", "Probe", "import"}, exitCode = 3)
     void startBrichtBeiUngueltigerGueltigkeitAb(LaunchResult ergebnis) {
         assertThat(ergebnis.getErrorOutput())
-                .contains("Start fehlgeschlagen", "archiv.verwaltung.step-up-gueltigkeit");
+                .contains("Start fehlgeschlagen",
+                        "archiv.verwaltung.step-up-gueltigkeit muss eine positive ganze Sekundenzahl");
         assertThat(ergebnis.getOutput()).doesNotContain("ua_");
     }
 }

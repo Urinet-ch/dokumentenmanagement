@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung;
 
 import ch.urinet.archiv.ArchivMain;
+import ch.urinet.archiv.gemeinsam.StartfehlerProfil;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.junit.main.Launch;
@@ -27,7 +28,7 @@ class UeberwachungGrenzeStartTest {
     public static class Einstellung implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.ueberwachung.grenze", "0s");
+            return StartfehlerProfil.ohneDatenbankUndOidc("archiv.ueberwachung.grenze", "0s");
         }
     }
 
@@ -43,7 +44,7 @@ class UeberwachungGrenzeStartTest {
         String fehlerAusgabe = ergebnis.getErrorOutput();
         assertThat(fehlerAusgabe)
                 .as("stderr der Startprüfung; stdout=%s", ausgabe)
-                .contains("Start fehlgeschlagen", "archiv.ueberwachung.grenze");
+                .contains("Start fehlgeschlagen", "archiv.ueberwachung.grenze muss grösser als 0 sein");
         assertThat(ausgabe)
                 .as("kein Token ausgegeben; stderr=%s", fehlerAusgabe)
                 .doesNotContain("ua_");
