@@ -126,9 +126,12 @@ public class KlassifizierungVerwalten {
             }
             throw new FachFehler(Fehlercode.DOKUMENT_GEAENDERT);
         }
+        // Ohne DOKUMENT_VERSION: Ändert ein Mensch das Dokument vor der Abarbeitung, entsteht der Vorschlag trotzdem.
+        // Grenze ist allein der Feldschutz der Nachbearbeitung (Req 18.3): vorschlagSpeichern schreibt nur
+        // ki_vorschlag und setzt den Partner nur über coalesce; ein bestätigtes Dokument oder eines mit Vorschlag
+        // lässt der Handler unverändert.
         auftraege.einreihen(VerarbeitungSpeichern.KI_VORSCHLAG, new Nutzlast(Map.of(
-                VerarbeitenHandler.DOKUMENT_ID, sperre.dokumentId(),
-                VerarbeitenHandler.DOKUMENT_VERSION, sperre.dokumentVersion())));
+                VerarbeitenHandler.DOKUMENT_ID, sperre.dokumentId())));
         protokoll(tokenId, sperre.dokumentId(), ProtokollAktion.AENDERN);
     }
 

@@ -45,9 +45,22 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
     Und ein Mensch den Titel vor der ersten Abholung ändert
+    Und ein Mensch vor der ersten Abholung einen Partner setzt
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Und das Klassifizierungstoken «mac» den gültigen Vorschlag mit einem anderen Partner zurückschreibt
+    Und der Worker den lokalen Vorschlag verarbeitet
+    Dann bleibt der menschlich geänderte Titel erhalten
+    Und bleibt der vom Menschen gesetzte Partner erhalten
+
+  @req-18.3 @req-18.5
+  Szenario: Eine Benutzeränderung zwischen Zurückschreiben und Nachbearbeitung verhindert den Vorschlag nicht
+    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
     Und das Klassifizierungstoken «mac» den gültigen Vorschlag zurückschreibt
+    Und ein Mensch den Titel nach dem Zurückschreiben ändert
     Und der Worker den lokalen Vorschlag verarbeitet
     Dann bleibt der menschlich geänderte Titel erhalten
 
