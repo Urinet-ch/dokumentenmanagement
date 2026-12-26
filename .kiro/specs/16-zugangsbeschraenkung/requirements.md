@@ -264,7 +264,8 @@ funktionieren.
 2. Die externe Erreichbarkeitsprüfung SOLL weiter einen Ausfall des Anwendungs-Hosts erkennen (OD-4,
    entschieden 24.12.2026). Nachweis: manuell [Fabian].
 3. Zusatzbereiche SOLLEN nur über eine Deploy-Variable gesetzt, im Deploy-Log ohne Werte gezählt und
-   nur als öffentliche Unicast-Bereiche begrenzter Grösse zugelassen werden. Nachweis: Infra-Test.
+   nur als öffentliche Unicast-Bereiche begrenzter Grösse zugelassen werden. Nachweis: Dokument
+   (`docs/betrieb/zugangsbeschraenkung.md`, «Zusatzbereiche und Geltungsbereich der Middleware») und Infra-Test.
 4. Mail-Eingang und SFTP gehören nicht zum Umfang; ihre bestehenden Grenzen bleiben unverändert.
    Nachweis: Dokument.
 
