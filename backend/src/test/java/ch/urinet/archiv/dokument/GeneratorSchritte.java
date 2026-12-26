@@ -528,6 +528,16 @@ public class GeneratorSchritte {
         kontakte.add(new Ort(code, UUID.fromString(erstellt.jsonPath().getString("id"))));
     }
 
+    @Angenommen("im Mandanten «{word}» gibt es eine Person mit Vorname «{}» und Name «{}»")
+    public void personAnlegen(String code, String vorname, String name) {
+        Response erstellt = given().auth().oauth2(Testanmeldung.token("inhaber-" + code))
+                .contentType(ContentType.JSON)
+                .body(Map.of("typ", "PERSON", "vorname", vorname, "name", name))
+                .when().post("/api/v1/kontakte");
+        assertThat(erstellt.statusCode()).as(erstellt.asString()).isEqualTo(201);
+        kontakte.add(new Ort(code, UUID.fromString(erstellt.jsonPath().getString("id"))));
+    }
+
     @Dann("hat das Generator-Dokument «{word}» einen Kontakt aus Quelle «{word}»")
     public void kontaktQuelle(String dokument, String quelle) throws SQLException {
         Ort ort = ort(dokument);

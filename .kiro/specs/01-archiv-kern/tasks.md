@@ -874,7 +874,7 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
 
 - [x] 55.2 Generator: Partner ohne CRM-ID [Backend]
   - Herkunft: Befund 25.12.2026 (Generator-Upload braucht `crmId`, ausserhalb des Archivs oft nicht vorhanden), Entscheid Fabian 25.12.2026
-  - Suchkette uid → iban → Name, `PARTNER_MEHRDEUTIG`, Kontakt mit `quelle = GENERATOR` anlegen; `tools/archiv_client.py` und `tools/README.md` nachführen
+  - Suchkette uid → iban → Name; bei Personen zusätzlich `vorname + " " + name` exakt normalisiert vergleichen (Entscheid Fabian 26.12.2026); `PARTNER_MEHRDEUTIG`, Kontakt mit `quelle = GENERATOR` anlegen; `tools/archiv_client.py` und `tools/README.md` nachführen
   - _Anforderungen: 11.13, 11.14_
 
 - [x] 55.5 Generator-Namenssperre: Wartezeit als 503 [Backend] [Python]

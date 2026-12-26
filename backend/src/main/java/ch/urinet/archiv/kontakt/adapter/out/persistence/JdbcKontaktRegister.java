@@ -391,7 +391,10 @@ public class JdbcKontaktRegister implements KontaktRegister {
             try (ResultSet zeile = abfrage.executeQuery()) {
                 while (zeile.next()) {
                     Kontakt kontakt = kontakt(zeile);
-                    if (Normalisierer.exakterName(kontakt.name()).equals(nameNormalisiert)) {
+                    boolean personExakt = kontakt.typ() == KontaktTyp.PERSON && kontakt.vorname() != null
+                            && Normalisierer.exakterName(kontakt.vorname() + " " + kontakt.name())
+                                    .equals(nameNormalisiert);
+                    if (Normalisierer.exakterName(kontakt.name()).equals(nameNormalisiert) || personExakt) {
                         treffer.add(kontakt);
                     }
                 }
