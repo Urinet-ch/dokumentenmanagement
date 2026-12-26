@@ -552,6 +552,15 @@ public class GeneratorSchritte {
                 .containsExactly("1");
     }
 
+    @Dann("ist das Generator-Dokument «{word}» mit dem Personenkontakt Vorname «{}» Name «{}» verknüpft")
+    public void personVerknuepft(String dokument, String vorname, String name) throws SQLException {
+        Ort ort = ort(dokument);
+        assertThat(abfragen("select count(*) from " + schema(ort.mandant()) + ".dokument d join "
+                + schema(ort.mandant()) + ".kontakt k on k.id = d.partner_id "
+                + "where d.id = ? and k.typ = 'PERSON' and k.vorname = ? and k.name = ?",
+                ort.id(), vorname, name)).containsExactly("1");
+    }
+
     @Dann("gibt es im Mandanten «{word}» genau {int} Kontakte")
     public void kontaktAnzahl(String code, int erwartet) throws SQLException {
         assertThat(abfragen("select count(*) from " + schema(code) + ".kontakt")).containsExactly(

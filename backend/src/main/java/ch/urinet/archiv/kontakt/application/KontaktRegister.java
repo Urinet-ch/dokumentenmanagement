@@ -53,7 +53,10 @@ public interface KontaktRegister {
      */
     Optional<Kontakt> mitCrmId(String crmId);
 
-    /** Aktive Kontakte mit exakt gleichem Namen nach Gross-/Kleinschreibung und Leerraum normalisiert. */
+    /**
+     * Aktive Kontakte mit exakt gleichem, normalisiertem Namen; bei Personen wird {@code vorname + " " + name}
+     * verglichen.
+     */
     List<Kontakt> mitExaktemNamen(String nameNormalisiert);
 
     /**
