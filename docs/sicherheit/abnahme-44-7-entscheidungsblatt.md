@@ -65,7 +65,7 @@ alle Befunde.
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | mittel | 30 | 25 | 0 | 1 | 0 | 0 | 1 | 3 |
-| tief | 52 | 15 | 0 | 0 | 17 | 6 | 11 | 3 |
+| tief | 52 | 16 | 0 | 0 | 16 | 6 | 11 | 3 |
 | Hinweis | 53 | 9 | 0 | 1 | 34 | 0 | 8 | 1 |
 
 Die Stufenzahlen beruhen auf den 142 Zeilen des öffentlichen Kurzformenregisters;
