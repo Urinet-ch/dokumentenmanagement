@@ -36,7 +36,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.13 | Bericht B14 | SR-B14-05 (`Hinweis`, ASVS V16): Protokollierung der Protokolleinsicht. | Nachgeprüft, bestanden. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-06 (`Hinweis`, ASVS V14): Löschweg und Auskunft für Personendaten im Protokoll. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-07 (`Hinweis`, ASVS V16): Aufbewahrung der Container-Logs. | Offen. |
-| Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Nachprüfung nicht bestanden; Meldungen von FachFehler und WertefreieMeldung werden weiter nicht auf feste Texte geprüft. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Umgesetzt (#1790); Nachprüfung offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-09 (`Hinweis`, ASVS V16): Konfigurationsänderungen im Protokoll. | Nachgeprüft, bestanden. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-03 (`tief`): Erfassung: Ausgabegrenzen. | Teilweise nachgeprüft, bestanden mit Rest; nach dem Start, kein Gate für das Go. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z1 (`Hinweis`, ASVS V8): Chat-Kontext. | Nachgeprüft: #1243. |
@@ -84,7 +84,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z3 (`tief`): Ressourcen bei Uploads. | Teilweise nachgeprüft, bestanden mit Rest. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z7 (`Hinweis`, B5, ASVS V1): Gemeinsame Regel für Formelschutz in Exporten. | Nachgeprüft, bestanden mit Rest: drei getrennte Umsetzungen statt einer gemeinsamen Funktion, durch Tests abgesichert. |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-03 (`tief`): Zuordnung der Mail-Kanäle. | Teilweise nachgeprüft, bestanden mit Rest. |
-| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-04 (`tief`): Mengen und Vorrang der Eingangskanäle. | Nachgeprüft, bestanden mit Rest: Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme. |
+| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-04 (`tief`): Mengen und Vorrang der Eingangskanäle. | Nachgeprüft, bestanden mit Rest: Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme. Rest angenommen (Fabian, 26.12.2026). |
 | Spec 13, 44.8 | Bericht B12 | MF-38: Umgebungsnachprüfung, Stufe nicht festgelegt. | Lesend nachgeprüft am 20.12.2026 (Claude), bestanden; Abgleich 44.2 abgeschlossen. |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-05 (`Hinweis`, B6, ASVS V16): Verknüpfung von SFTP-Ereignis und Stapel. | Nachgeprüft, bestanden mit Rest: Aufbewahrung der SFTP-Protokolle betrieblich zu belegen. |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-06 (`Hinweis`, B6, ASVS V16): Quelle der Uploads mit Import-Token. | Offen (Security Review 2026-12). |

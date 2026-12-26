@@ -57,18 +57,18 @@ durch Entscheid gedeckt; Fabian hat die Prüfliste am 20.12.2026 abgenommen. Ein
 Gezählt sind die Befundzeilen mit Stufe und Status in der Befundliste des
 [Abschlussberichts](abschlussbericht-2026-12.md). Abgeglichene Zweitlesungs-Kennungen,
 die bestehende Befunde ergänzen, werden nicht doppelt gezählt. Infrastruktur-Review 47
-ist separat zu führen; diese Tabelle bildet die 132 öffentlichen Kurzformen ab, nicht
+ist separat zu führen; diese Tabelle bildet die 142 öffentlichen Kurzformen ab (132 aus dem Abschlussbericht und zehn aus B16), nicht
 alle Befunde.
 
 | Stufe | Anzahl | Nachgeprüft | Code geprüft; Betriebsnachweis offen | Umgesetzt / behoben | Offen | In Arbeit | Teilweise | Angenommen |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | kritisch | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | hoch | 7 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
-| mittel | 29 | 25 | 0 | 0 | 0 | 0 | 1 | 3 |
-| tief | 48 | 13 | 0 | 0 | 19 | 5 | 7 | 4 |
-| Hinweis | 48 | 4 | 0 | 6 | 35 | 0 | 2 | 1 |
+| mittel | 30 | 25 | 0 | 1 | 0 | 0 | 1 | 3 |
+| tief | 52 | 15 | 0 | 0 | 17 | 6 | 11 | 3 |
+| Hinweis | 53 | 9 | 0 | 1 | 34 | 0 | 8 | 1 |
 
-Die Stufenzahlen beruhen auf den 132 Zeilen des öffentlichen Kurzformenregisters;
+Die Stufenzahlen beruhen auf den 142 Zeilen des öffentlichen Kurzformenregisters;
 die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
 geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
 `teilweise umgesetzt` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
@@ -81,7 +81,8 @@ SR-B6-04 (20.12.2026), SR-B9-05
 Offene Aufgaben oder Restpunkte werden nicht allein durch
 einen nachgeprüften Teilnachweis geschlossen.
 
-Die Statusverteilung wurde am 20.12.2026 mit dem öffentlichen Register abgeglichen. Der
+Die Statusverteilung wurde am 20.12.2026 mit dem öffentlichen Register abgeglichen und am 26.12.2026
+mit den Statuswerten aus [review-2026-12.md](review-2026-12.md) neu gezählt (#1790). Der
 Review-Bericht enthält die Einzelstände der Nachprüfung 44.6 vom 20.12.2026 (Claude);
 SR-B13-02 und SR-B13-05 sind nachgeprüft,
 die befristeten Annahmen dazu entfallen. SR-B8-03 ist nachgeprüft; SR-B12-02 ist
