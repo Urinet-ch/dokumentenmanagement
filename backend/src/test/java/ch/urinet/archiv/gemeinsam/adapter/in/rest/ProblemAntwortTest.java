@@ -2,6 +2,7 @@ package ch.urinet.archiv.gemeinsam.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.sql.SQLException;
@@ -12,6 +13,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ProblemAntwortTest {
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-43")
     void fehlerantwortEnthaeltKeineUrsachenwerte() {
         var fehler = new IllegalArgumentException("probe-inhalt", new SQLException("probe-betrag", "23505"));
         var antwort = ProblemAntwort.fuer(Fehlercode.INTERNER_FEHLER, fehler);

@@ -267,8 +267,12 @@ public class GeneratorSchritte {
 
     @Wenn("der Mitarbeiter den Alias zu löschen versucht")
     public void mitarbeiterLoeschtAlias() {
-        Response antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
+        antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
                 .when().delete("/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + dublettenAlias);
+    }
+
+    @Dann("wird das Löschen des Alias mit 403 abgelehnt")
+    public void mitarbeiterLoeschenAbgelehnt() {
         assertThat(antwort.statusCode()).isEqualTo(403);
     }
 
@@ -311,13 +315,13 @@ public class GeneratorSchritte {
     public void aliasZuordnungJeMandantGetrennt() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
         Response urinetAliasse = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
-                .queryParam("art", "AUSGANGSRECHNUNG").when().get("/api/v1/dokumente/belegnummer-aliase");
+                .when().get("/api/v1/dokumente/belegnummer-aliase");
         assertThat(urinetAliasse.statusCode()).as(urinetAliasse.asString()).isEqualTo(200);
         assertThat(urinetAliasse.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
         assertThat(urinetAliasse.jsonPath().getList("belegnummer", String.class)).contains(dublettenBelegnummer)
                 .doesNotContain(fremdeDublettenBelegnummer);
         Response vhfAliasse = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
-                .queryParam("art", fremdeDublettenArt).when().get("/api/v1/dokumente/belegnummer-aliase");
+                .when().get("/api/v1/dokumente/belegnummer-aliase");
         assertThat(vhfAliasse.statusCode()).as(vhfAliasse.asString()).isEqualTo(200);
         assertThat(vhfAliasse.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
         assertThat(vhfAliasse.jsonPath().getList("belegnummer", String.class))

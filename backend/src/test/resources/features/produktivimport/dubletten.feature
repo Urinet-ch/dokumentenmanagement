@@ -69,6 +69,7 @@ Funktionalität: Fachliche Dubletten und Hauptfassung
     Und der Generator von «urinet» hat ein API-Token
     Und der Dublettentest hat einen Alias zu einer synthetischen Rechnungsnummer
     Wenn der Mitarbeiter den Alias zu löschen versucht
+    Dann wird das Löschen des Alias mit 403 abgelehnt
     Wenn der Inhaber den unveränderten Alias löscht
     Dann ist der Alias gelöscht
 
