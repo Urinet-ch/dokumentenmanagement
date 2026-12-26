@@ -325,6 +325,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 26.12.2026 (Teil 5): gezielte Backend-Tests mit `@req-5.2` und Fall-Tags ergänzen Teilnachweise zu
     festgelegten Basis-Images (MF-39) sowie Workflow-Rechten und Secret-Verwendung (MF-40). Die Zuordnungen bleiben
     Teilnachweise; die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (MF-39/MF-40): Digest- und Workflow-Tests sind den Fällen zugeordnet; externe
+    Workflow-Referenzen werden auf vollständige Commit-SHAs geprüft. Grenzen des Nachweises stehen im Review-Bericht.
+    Die Aufgabe bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
