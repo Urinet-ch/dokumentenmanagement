@@ -120,7 +120,9 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Changeset `public.zugang_einstellung` und Verlauf; `GET`/`PUT /api/v1/verwaltung/zugang` mit
     Recht nach OD-7, Step-up, Bestätigung, `If-Match`, 409 `ZUGANG_NICHT_TAILNET`.
   - `ZugangRouteFilter` (Vert.x) vor JAX-RS und statischen Dateien; Tailnet-Erkennung nur vom Peer mit
-    fester Traefik-Adresse; Ausnahmen Liveness, interne Pfade, `/public/` nach OD-1; Wirkfrist
+    fester Traefik-Adresse; Ausnahmen Liveness und ausdrücklich definierte Betriebspfade sowie
+    `/public/` nach OD-1; auch direkte Verbindungen aus anderen Containern unterliegen dem Schalter;
+    Wirkfrist
     5 Sekunden; bis zum ersten erfolgreichen Lesen fail-closed, danach letzten gültigen Zustand bei
     vorübergehendem Lesefehler behalten; neutrale Antwort wie Traefik.
   - Im Modus «nur Tailnet» Dateien als Stream statt vorsignierter Adresse (OD-8).
@@ -128,6 +130,8 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Abhängig von: 52.1, 52.3_
   - Entscheid Fabian 25.12.2026 (K1721C): Proxy-Netze sind im Profil `prod` Pflicht; die isolierten
     Compose-Stacks setzen Loopback-Netze explizit.
+  - Entscheid Fabian 26.12.2026: Die Ausnahme für Verbindungen ausserhalb der Traefik-Adresse entfällt,
+    weil Container im gemeinsamen Netz sonst die Tailnet-Sperre umgehen könnten.
 
 - [x] 54.2 Protokoll, Alarm, Kennzahlen und Notaus [Backend]
   - Aktion `ZUGANG_GEAENDERT`, Alarm-Mails `ZUGANG_GEAENDERT` und `ZUGANG_NOTFALL` (Spec 06, 6.7);
@@ -153,10 +157,16 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Anforderungen: 9.3, 10.4, 11.3, 11.4_
   - _Abhängig von: 53.5, 54.2_
 
-- [ ] 54.5 Angriffs-Tests [QA]
+- [x] 54.5 Angriffs-Tests [QA]
   - Missbrauchsfälle nach design.md «Prüfbereich B17»: gefälschte Header und Tailnet-Quellen,
     Container im gemeinsamen Netz als Peer, Pfade an der Sperre vorbei, Schalter ohne Step-up oder
-    Recht, Selbstaussperrung, Wirkfrist, unterscheidbare Antworten.
+    Recht, Selbstaussperrung, Wirkfrist, unterscheidbare Antworten. Direkte Verbindungen aus anderen
+    Containern unterliegen ebenfalls dem Schalter; die Restore-Probe setzt den Zustand nur im
+    Wegwerf-Stack nach dem Restore zurück.
+  - JUnit- und Cucumber-Nachweise nutzen synthetische Testquellen; die simulierten Peer- und Pfadtests
+    belegen keine Live-Netztrennung oder Traefik-Antwort.
+  - Entscheid Fabian 26.12.2026: Die Ausnahme für Verbindungen ausserhalb der Traefik-Adresse entfällt,
+    weil Container im gemeinsamen Netz sonst die Tailnet-Sperre umgehen könnten.
   - _Anforderungen: 4.1, 4.3, 5.3, 6.1–6.5, 8.1, 8.2_
   - _Abhängig von: 53.2, 53.5, 54.1_
 
@@ -169,6 +179,10 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Probe von aussen (Ausland ohne Tailnet gesperrt, Schweiz offen, Ausland mit Tailnet offen),
     Website-Probe beider Mandanten, Schalter ein und aus über das Tailnet mit Alarm-Mail, Notaus
     trocken geübt, Zertifikatserneuerung beobachtet; B17 ohne offenen Befund `hoch` oder `kritisch`.
+  - Live-Probe nach Deploy unter 54.7 [Fabian]: echte Quellpfade einschliesslich eines Peers aus dem
+    gemeinsamen Netz, clientseitige Header-Manipulation sowie Vergleich der neutralen Antworten von
+    Länder-Sperre und Backend prüfen; kein Live-Nachweis wird durch die automatisierten Tests
+    vorweggenommen.
   - _Anforderungen: 1.3, 4.2, 5.2, 11.1, 11.2, 12.2_
   - _Abhängig von: 53.7, 54.3, 54.4, 54.6_
 

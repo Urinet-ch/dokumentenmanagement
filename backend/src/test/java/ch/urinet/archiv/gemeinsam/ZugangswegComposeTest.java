@@ -86,6 +86,44 @@ class ZugangswegComposeTest {
         }
     }
 
+    @Test
+    @Tag("spec-16")
+    @Tag("req-4.1")
+    void laendersperreStehtAnAllenOeffentlichenHttpRouternVoran() throws IOException {
+        Map<String, String> labels = alleLabels();
+        Set<String> router = new TreeSet<>();
+        labels.forEach((schluessel, wert) -> {
+            Matcher matcher = ROUTER.matcher(schluessel);
+            if (matcher.matches() && schluessel.endsWith(".entrypoints")) {
+                List<String> entrypoints = Arrays.asList(wert.replace(" ", "").split(","));
+                if (entrypoints.contains("websecure") && !matcher.group(1).equals("archiv-health")) {
+                    assertThat(entrypoints).as(matcher.group(1)).containsExactly("websecure");
+                    router.add(matcher.group(1));
+                }
+            }
+        });
+
+        assertThat(router).isNotEmpty();
+        for (String name : router) {
+            String middleware = labels.get("traefik.http.routers." + name + ".middlewares");
+            assertThat(middleware).as(name).isNotBlank();
+            assertThat(middleware.replace(" ", "").split(",")[0]).as(name).isEqualTo("geo-ch@file");
+        }
+        assertThat(labels.get("traefik.http.routers.archiv-health.rule"))
+                .contains("Path(`/q/health/live`)")
+                .doesNotContain("PathPrefix");
+        assertThat(labels.keySet())
+                .noneMatch(k -> k.toLowerCase(Locale.ROOT).contains(".ipallowlist.ipstrategy."));
+    }
+
+    @Test
+    @Tag("spec-16")
+    @Tag("req-6.3")
+    void wiederherstellungsStacksSetzenTailnetVorApiStartZurueck() throws IOException {
+        ruecksetzenPruefen("deploy/probe/compose.yml", "restore-db", "api", "archiv");
+        ruecksetzenPruefen("deploy/backup/test/restore-compose.yml", "restore_db", "api_restore", "archiv_restore");
+    }
+
     /** Genau ein Router setzt das Merkmal (Aufgabe 51.1): nur über den EntryPoint tailnet hinter tailscale serve,
      *  nur /api/, mit Quellsperre auf das Gateway von web-archiv; ohne TLS, weil tailscale serve TLS terminiert.
      *  Die Compose-Policy der VPS verlangt dieselbe Form. */
@@ -176,6 +214,24 @@ class ZugangswegComposeTest {
         Path compose = GemeinsamSchritte.REPO.resolve("deploy/infomaniak/compose.yml");
         return map(new Yaml(new SafeConstructor(new LoaderOptions()))
                 .load(Files.readString(compose, StandardCharsets.UTF_8)));
+    }
+
+    private static void ruecksetzenPruefen(String datei, String restoreDienst, String apiDienst, String datenbank)
+            throws IOException {
+        Path pfad = GemeinsamSchritte.REPO.resolve(datei);
+        Map<?, ?> stack = map(new Yaml(new SafeConstructor(new LoaderOptions()))
+                .load(Files.readString(pfad, StandardCharsets.UTF_8)));
+        Map<?, ?> services = map(stack.get("services"));
+        Map<?, ?> restore = map(services.get(restoreDienst));
+        String skript = String.valueOf(((List<?>) restore.get("command")).get(3));
+        int einschalten = skript.indexOf("SET nur_tailnet = true");
+        int zuruecksetzen = skript.indexOf("SET nur_tailnet = false");
+
+        assertThat(skript).contains("to_regclass('public.zugang_einstellung')", "--dbname=" + datenbank);
+        assertThat(einschalten).isGreaterThanOrEqualTo(0);
+        assertThat(zuruecksetzen).isGreaterThan(einschalten);
+        assertThat(map(map(map(services.get(apiDienst)).get("depends_on")).get(restoreDienst)).get("condition"))
+                .isEqualTo("service_completed_successfully");
     }
 
     private static Map<?, ?> map(Object value) {

@@ -27,7 +27,7 @@ Funktionalität: Zugangseinstellung «nur Tailnet»
     Wenn «inhaber-urinet» die Zugangseinstellung abfragt
     Dann ist der Zugangszustand «nurTailnet» «false» und «ausnahmeWebseiten» «true»
 
-  @req-4.3 @req-5.1 @req-5.3 @req-6.3 @req-8.1 @req-8.2 @req-8.3
+  @req-4.1 @req-4.3 @req-5.1 @req-5.3 @req-6.3 @req-8.1 @req-8.2 @req-8.3
   Szenario: Das Tailnet-Merkmal steuert den Zugang unabhängig vom Standort
     Wenn «inhaber-urinet» den Zugang mit Passkey über Tailnet einschaltet
     Dann ist der Zugangszustand «nurTailnet» «true» und «ausnahmeWebseiten» «true»

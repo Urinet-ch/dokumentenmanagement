@@ -45,7 +45,8 @@ Client ──HTTPS──▶ Traefik websecure ── Router des Archivs
                       │  Schalter «nur Tailnet» aus? ─▶ weiter
                       │  ein: Tailnet-Weg? (X-Real-Ip in Tailnet-Bereich von fester Traefik-Adresse,
                       │       oder X-Archiv-Zugangsweg: tailnet) ─▶ weiter, sonst 403 neutral
-                      │  Ausnahmen: /q/health/live, interne Pfade, /public/ wenn Ausnahme gesetzt
+                      │  Ausnahmen: /q/health/live und ausdrücklich definierte Betriebspfade,
+                      │             /public/ wenn Ausnahme gesetzt
                       ▼
                  Anmeldung, Rechte, Sichtbarkeit unverändert
 
@@ -183,9 +184,12 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   der letzte gültige Zustand aktiv und eine Warnung wird protokolliert.
 - Tailnet-Weg im Filter: genau ein `X-Archiv-Zugangsweg: tailnet`-Merkmal, nur vom Peer mit der festen
   Traefik-Adresse. Der Schalter leitet den Tailnet-Weg nicht aus `X-Real-Ip` ab.
-- Ausnahmen: `/q/health/live`; interne Pfade, die nicht über Traefik laufen (Verbindung nicht von der
-  Traefik-Adresse, z.B. Worker, Probe); `/public/`, solange `ausnahme_webseiten` gesetzt ist. Die
-  Anmeldung und Rechte laufen nach dem Filter unverändert.
+- Ausnahmen: `/q/health/live` und die ausdrücklich definierten Betriebspfade; `/public/`, solange
+  `ausnahme_webseiten` gesetzt ist. Auch direkte Verbindungen aus anderen Containern werden im Modus
+  «nur Tailnet» gesperrt, sofern sie nicht über den Tailnet-Weg oder eine dieser Pfadausnahmen kommen.
+  Entscheid Fabian 26.12.2026: Die Ausnahme für Verbindungen ausserhalb der Traefik-Adresse entfällt,
+  weil Container im gemeinsamen Netz sonst die Tailnet-Sperre umgehen könnten. Die Anmeldung und
+  Rechte laufen nach dem Filter unverändert.
 - Oberfläche: Bereich «Zugang» in der Verwaltung, nur für Berechtigte sichtbar; Bestätigungsdialog
   mit den Folgen (alle Benutzer aller Mandanten ausserhalb des Tailnets ausgesperrt; Ausnahme
   Webseiten). Nach dem Step-up öffnet die PWA den Dialog wieder (Muster Spec 15).
