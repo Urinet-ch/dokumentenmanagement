@@ -124,6 +124,10 @@ public class KiVorschlagSpeichern {
                 : dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte, sicherheit(vorschlag),
                         partnerId, partnerName);
         if (gespeichert) {
+            if (onlineErsetzen && probeLauf.isEmpty() && steuerVorschlagAblage != null) {
+                // Req 18.14: der Online-Vorschlag ersetzt den lokalen ganz, auch dessen offene KI-Markierungen.
+                steuerVorschlagAblage.kiVorschlaegeVerwerfen(stand.id());
+            }
             if (probeLauf.isEmpty() && !vorschlag.steuerVorschlaege().isEmpty()) {
                 steuerVorschlagAblage.vorschlaegeSpeichern(stand.id(), vorschlag.steuerVorschlaege());
             }

@@ -26,6 +26,7 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Wenn die offenen Klassifizierungssperren des Tokens «mac» ablaufen
     Und das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
     Dann werden die abgelaufenen Dokumente mit neuen Zehn-Minuten-Sperren abgeholt
+    Und enthält die Abholung das Dokument mit offenem Online-Auftrag nicht
 
   @req-18.4
   Szenario: Nach drei abgelaufenen Sperren zeigt der Eingangskorb den Fehlerhinweis

@@ -118,6 +118,35 @@ public class OnlineVorschlagSchritte {
         }
     }
 
+    /** Wie aus dem Import oder beim Anlegen: Name ohne Kontakt, direkt gesetzt, darum ohne neue {@code version}. */
+    @Wenn("der Beleg trägt den importierten Partnernamen «{}» ohne Kontakt")
+    public void importierterPartnername(String name) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "update m_urinet.dokument set partner_name = ?, partner_id = null, ki_partner_id = null "
+                             + "where id = ?")) {
+            befehl.setString(1, name);
+            befehl.setObject(2, id());
+            assertThat(befehl.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Dann("der Beleg behält den Partnernamen «{}» ohne Kontakt")
+    public void partnernameBleibt(String name) throws SQLException {
+        assertThat(hilfe.kiVorschlag(MANDANT, id())).containsEntry("partner_name", name)
+                .containsEntry("partner_id", null);
+    }
+
+    @Dann("der Online-Vorschlag hat keinen KI-Partner")
+    public void ohneKiPartner() throws SQLException {
+        assertThat(hilfe.kiVorschlag(MANDANT, id())).containsEntry("ki_partner_id", null);
+    }
+
+    @Dann("der Online-Vorschlag hat den Kontakt nur als KI-Partner vermerkt")
+    public void nurKiPartner() throws SQLException {
+        assertThat(hilfe.kiVorschlag(MANDANT, id()).get("ki_partner_id")).isNotNull();
+    }
+
     private RequestSpecification mitVersion() throws SQLException {
         int version = ((Number) hilfe.kiVorschlag(MANDANT, id()).get("version")).intValue();
         return given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))

@@ -742,6 +742,7 @@ class MetadatenExtraktionTest {
             public List<SteuerVorschlag> vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege) {
                 return List.of();
             }
+            public int kiVorschlaegeVerwerfen(UUID id) { return 0; }
         };
         KiVerbrauchPort protokoll = new KiVerbrauchPort() {
             @Override

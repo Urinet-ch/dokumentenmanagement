@@ -1137,7 +1137,7 @@ export const TEXTE = {
     ohneTitel: 'Ohne Titel',
     eingang: (datum: string) => `Eingang ${datum}`,
     lokalVorbereitet: (modell: string) => `lokal vorbereitet · ${modell}`,
-    onlineVorschlag: 'online',
+    onlineVorschlag: 'Online-Vorschlag',
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',

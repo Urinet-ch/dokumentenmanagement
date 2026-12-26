@@ -34,3 +34,34 @@ Funktionalität: Online-Vorschlag bei lokaler Klassifizierung
     Und die Herkunft des Vorschlags ist «ONLINE»
     Wenn die berechtigte Person für den Beleg den Online-Vorschlag anfordert
     Dann wird die Online-Anforderung mit Status 409 und Fehlercode «STATUS_KONFLIKT» abgelehnt
+
+  @req-18.14
+  Szenario: Der Online-Vorschlag ohne Kontakttreffer behält einen importierten Partnernamen
+    Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
+    Und ein Beleg als digitales PDF mit «Muster Online-Ersatz AG» und «Online-Ersatz 2026-198»
+    Und der Beleg trägt einen lokal vorbereiteten Vorschlag
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-198» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Und der Beleg trägt den importierten Partnernamen «Import Partner GmbH» ohne Kontakt
+    Und die berechtigte Person für den Beleg den Online-Vorschlag anfordert
+    Dann wird die Online-Anforderung mit Status 202 angenommen
+    Wenn der Worker die Aufträge bearbeitet
+    Dann die Herkunft des Vorschlags ist «ONLINE»
+    Und der Beleg behält den Partnernamen «Import Partner GmbH» ohne Kontakt
+    Und der Online-Vorschlag hat keinen KI-Partner
+
+  @req-18.14
+  Szenario: Der Online-Vorschlag mit Kontakttreffer behält einen importierten Partnernamen
+    Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
+    Und im Mandanten gibt es den Kontakt «Muster Bürobedarf AG» mit der IBAN «CH9300762011623852957»
+    Und ein Beleg als digitales PDF mit «Muster Online-Ersatz AG» und «Online-Ersatz 2026-198»
+    Und der Beleg trägt einen lokal vorbereiteten Vorschlag
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-198» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Und der Beleg trägt den importierten Partnernamen «Import Partner GmbH» ohne Kontakt
+    Und die berechtigte Person für den Beleg den Online-Vorschlag anfordert
+    Dann wird die Online-Anforderung mit Status 202 angenommen
+    Wenn der Worker die Aufträge bearbeitet
+    Dann die Herkunft des Vorschlags ist «ONLINE»
+    Und der Beleg behält den Partnernamen «Import Partner GmbH» ohne Kontakt
+    Und der Online-Vorschlag hat den Kontakt nur als KI-Partner vermerkt
