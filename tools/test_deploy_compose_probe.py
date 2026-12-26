@@ -654,7 +654,8 @@ docker() {{
             printf '%s\\n' \
                 'Wiederhergestellter Schalter «nur Tailnet»: t' \
                 'interner Testtext' \
-                'Wiederhergestellter Schalter «nur Tailnet»: f'
+                'Schalter «nur Tailnet» zurückgesetzt: f' \
+                'wiederhergestellter schalter «nur tailnet»: T'
             ;;
     esac
 }}
@@ -666,13 +667,11 @@ show_diagnostics "$1"
                 check=True, capture_output=True, text=True,
             )
             self.assertEqual(
-                "Wiederhergestellter Schalter «nur Tailnet»: t\n"
-                "Wiederhergestellter Schalter «nur Tailnet»: f\n",
+                "Wiederhergestellter Schalter «nur Tailnet»: t\n",
                 log.read_text(encoding="utf-8"),
             )
             self.assertEqual(
-                "Wiederhergestellter Schalter «nur Tailnet»: t\n"
-                "Wiederhergestellter Schalter «nur Tailnet»: f\n",
+                "Wiederhergestellter Schalter «nur Tailnet»: t\n",
                 ergebnis.stdout,
             )
 

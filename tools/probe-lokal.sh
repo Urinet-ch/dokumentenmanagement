@@ -335,16 +335,19 @@ collect_states() {
 }
 
 collect_safe_logs() {
-  local project=$1 output=$2 id service
+  local project=$1 output=$2 id service logs
   while IFS= read -r id; do
     [[ -n $id ]] || continue
     service=$(docker inspect --format \
       '{{index .Config.Labels "com.docker.compose.service"}}' "$id" 2>/dev/null) || continue
     case "$service" in
       api|kc|realm-import|restore-auth|restore-db|restore-vorbereitung)
-        docker logs "$id" 2>&1 \
-          | grep -Ei 'invalid_grant|Restore-Anmeldung fehlgeschlagen|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore fehlgeschlagen: Phase|OutOfMemoryError: Direct buffer memory|^Wiederhergestellter Schalter «nur Tailnet»: [tf]$' \
-          >> "$output" || true
+        logs=$(docker logs "$id" 2>&1) || true
+        {
+          # Schalterzeile exakt (ohne -i), nur wie restore-db sie schreibt.
+          grep -E '^Wiederhergestellter Schalter «nur Tailnet»: [tf]$' <<< "$logs" || true
+          grep -Ei 'invalid_grant|Restore-Anmeldung fehlgeschlagen|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore fehlgeschlagen: Phase|OutOfMemoryError: Direct buffer memory' <<< "$logs" || true
+        } >> "$output"
         ;;
     esac
   done < <(docker ps --all --quiet --filter "label=com.docker.compose.project=$project")
@@ -353,8 +356,10 @@ collect_safe_logs() {
 show_diagnostics() {
   local log=$1
   [[ -f $log ]] || return 0
-  grep -Ei 'invalid_grant|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError|^Wiederhergestellter Schalter «nur Tailnet»: [tf]$' \
-    "$log" \
+  {
+    grep -E '^Wiederhergestellter Schalter «nur Tailnet»: [tf]$' "$log" || true
+    grep -Ei 'invalid_grant|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' "$log" || true
+  } \
     | sed -E 's#https?://[^[:space:]]+#<Endpunkt>#g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<Adresse>/g; s/[[:alnum:].-]+:[0-9]{2,5}/<Dienst>/g' \
     | head -n 8 || true
   python3 - "$log" <<'PY'
