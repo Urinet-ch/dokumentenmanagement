@@ -65,7 +65,7 @@ public class ZugangRouteFilter {
                     .putHeader("Cache-Control", NO_STORE).end("Unauthorized");
             return;
         }
-        if (istBetriebspfad(pfad, anfrage.uri()) || !tailnetWeg.istVertrauenswuerdig(peer(anfrage))) {
+        if (istBetriebspfad(pfad, anfrage.uri())) {
             kontext.next();
             return;
         }

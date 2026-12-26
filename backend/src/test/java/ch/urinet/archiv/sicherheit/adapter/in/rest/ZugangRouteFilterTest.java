@@ -122,13 +122,6 @@ class ZugangRouteFilterTest {
     }
 
     @Test
-    void nichtVertrauenswuerdigerPeerIstEinInternerZugangsweg() throws Exception {
-        int port = starten(List.of("192.0.2.1/32"), Optional.of(einstellung(true, false)));
-
-        assertThat(abrufen(port, "/api/v1/dokumentarten", List.of(), null).statusCode()).isEqualTo(200);
-    }
-
-    @Test
     @Tag("req-4.1")
     @Tag("req-4.3")
     @Tag("req-5.3")
