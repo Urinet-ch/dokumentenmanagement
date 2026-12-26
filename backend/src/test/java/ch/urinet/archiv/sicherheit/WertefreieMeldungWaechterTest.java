@@ -57,7 +57,9 @@ class WertefreieMeldungWaechterTest {
             // Namen der Secret-Dateien, ohne Werte und Verzeichnis
             "ch/urinet/archiv/sicherheit/adapter/in/start/SecretPruefung.java", 1,
             // Portnamen aus dem Code
-            "ch/urinet/archiv/gemeinsam/adapter/in/start/PortAuswahlPruefung.java", 1);
+            "ch/urinet/archiv/gemeinsam/adapter/in/start/PortAuswahlPruefung.java", 1,
+            // Konfigurationsschlüssel und Sollwerte der Stufenprüfung aus dem Code
+            "ch/urinet/archiv/ablage/domain/Stufenregel.java", 2);
 
     @Test
     void meldungenStammenNurAusFestenTexten() throws IOException {
