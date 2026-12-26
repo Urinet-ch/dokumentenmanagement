@@ -72,10 +72,80 @@ class SftpSitzungskontingentMarkierungenIntegrationTest {
         }
     }
 
+    @Test
+    @Tag("spec-03")
+    @Tag("req-1.4")
+    @Tag("req-9.1")
+    void markierungenFolgenAusschliesslichDerBenutzerzuordnung() throws Exception {
+        auftraege.vorbereiten();
+        MandantCode a = new MandantCode("urinet");
+        MandantCode b = new MandantCode("vhf-gsk");
+        String benutzerA = "isolation-scan-a";
+        String benutzerB = "isolation-scan-b";
+        Instant zeit = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        UUID idA = id(benutzerA, zeit);
+        UUID idB = id(benutzerB, zeit);
+        String schluesselA = "scan:" + idA + ":SFTP_SITZUNGSKONTINGENT_ERREICHT";
+        String schluesselB = "scan:" + idB + ":SFTP_SITZUNGSKONTINGENT_ERREICHT";
+        var markierungen = new SftpSitzungskontingentMarkierungen(temp,
+                Map.of(benutzerA, a, benutzerB, b), empfang, kontext);
+        try {
+            markierung(benutzerA, benutzerB, idA, zeit);
+            markierung(benutzerB, benutzerA, idB, zeit);
+            try (var thread = Executors.newSingleThreadExecutor()) {
+                assertThat(thread.submit(() -> markierungen.verarbeiten(zeit)).get()).isZero();
+                assertThat(alarmQuelle.offene(a)).noneMatch(f -> f.schluessel().equals(schluesselA)
+                        || f.schluessel().equals(schluesselB));
+                assertThat(alarmQuelle.offene(b)).noneMatch(f -> f.schluessel().equals(schluesselA)
+                        || f.schluessel().equals(schluesselB));
+                markierungMitFremdemMandanten(benutzerA, idA, zeit, b);
+                markierungMitFremdemMandanten(benutzerB, idB, zeit, a);
+                assertThat(thread.submit(() -> markierungen.verarbeiten(zeit)).get()).isZero();
+                assertThat(alarmQuelle.offene(a)).noneMatch(f -> f.schluessel().equals(schluesselA)
+                        || f.schluessel().equals(schluesselB));
+                assertThat(alarmQuelle.offene(b)).noneMatch(f -> f.schluessel().equals(schluesselA)
+                        || f.schluessel().equals(schluesselB));
+                markierung(benutzerA, benutzerA, idA, zeit);
+                markierung(benutzerB, benutzerB, idB, zeit);
+                assertThat(thread.submit(() -> markierungen.verarbeiten(zeit)).get()).isEqualTo(2);
+            }
+            assertThat(alarmQuelle.offene(a)).anyMatch(f -> f.schluessel().equals(schluesselA))
+                    .noneMatch(f -> f.schluessel().equals(schluesselB));
+            assertThat(alarmQuelle.offene(b)).anyMatch(f -> f.schluessel().equals(schluesselB))
+                    .noneMatch(f -> f.schluessel().equals(schluesselA));
+        } finally {
+            entferneAlarm(a, schluesselA);
+            entferneAlarm(a, schluesselB);
+            entferneAlarm(b, schluesselA);
+            entferneAlarm(b, schluesselB);
+        }
+    }
+
+    private void markierung(String ordner, String benutzer, UUID id, Instant zeit) throws Exception {
+        Path datei = Files.createDirectories(temp.resolve(".sftp-alarme").resolve(ordner))
+                .resolve(id + ".json");
+        Files.writeString(datei, """
+                {"benutzer":"%s","zeitpunkt":"%s","kontingent":60}
+                """.formatted(benutzer, zeit));
+    }
+
+    private void markierungMitFremdemMandanten(String benutzer, UUID id, Instant zeit, MandantCode fremd)
+            throws Exception {
+        Path datei = Files.createDirectories(temp.resolve(".sftp-alarme").resolve(benutzer))
+                .resolve(id + ".json");
+        Files.writeString(datei, """
+                {"benutzer":"%s","zeitpunkt":"%s","kontingent":60,"mandant":"%s"}
+                """.formatted(benutzer, zeit, fremd.wert()));
+    }
+
     private void entferneAlarm(String schluessel) throws Exception {
+        entferneAlarm(MANDANT, schluessel);
+    }
+
+    private void entferneAlarm(MandantCode mandant, String schluessel) throws Exception {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement anweisung = verbindung.prepareStatement(
-                     "delete from " + MANDANT.schema() + ".alarm where schluessel = ?")) {
+                     "delete from " + mandant.schema() + ".alarm where schluessel = ?")) {
             anweisung.setString(1, schluessel);
             anweisung.executeUpdate();
         }
