@@ -108,6 +108,15 @@ public class VerarbeitungSpeichern {
         auftraege.anspruchSichern(auftrag);
     }
 
+    /** Ob die Verarbeitung ohne mitgelieferten lokalen Vorschlag den modellfreien QR-Lesepfad braucht. */
+    public boolean qrLokalErfassen(UUID id) {
+        return lokalZuerst() && !lokaleVorschlaege.vorhanden(id);
+    }
+
+    private boolean lokalZuerst() {
+        return "lokal-zuerst".equals(konfiguration.aktuell().einstellungen().erstklassifizierung().wirksamerModus());
+    }
+
     /**
      * Speichert das Ergebnis und reiht {@code KI_VORSCHLAG} in derselben Transaktion ein (kein doppelter Folgeauftrag).
      * Status: {@code EINGANGSKORB} bei {@code pdfa_fehlt} (Req 5.9) und ohne freigegebene KI oder Handler ohne Vorschlag;
@@ -123,6 +132,12 @@ public class VerarbeitungSpeichern {
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public boolean ergebnisSpeichern(Auftrag auftrag, UUID id, Verarbeitungsergebnis ergebnis, boolean ohneKi) {
+        return ergebnisSpeichern(auftrag, id, ergebnis, ohneKi, !ohneKi && lokalZuerst());
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean ergebnisSpeichern(Auftrag auftrag, UUID id, Verarbeitungsergebnis ergebnis, boolean ohneKi,
+                                     boolean lokalZuerst) {
         auftraege.anspruchSichern(auftrag);
         if (ohneKi) {
             DokumentStatus status = ergebnis.pdfaFehlt() ? DokumentStatus.EINGANGSKORB : DokumentStatus.ARCHIVIERUNG;
@@ -141,15 +156,17 @@ public class VerarbeitungSpeichern {
         }
         Optional<UUID> probeLauf = Optional.empty();
         boolean lokalerVorschlag = lokaleVorschlaege.vorhanden(id);
-        boolean kiFreigegeben = konfiguration.aktuell().kiTexte().kiFreigegeben();
-        boolean ki = auftraege.hatHandler(KI_VORSCHLAG)
+        var aktuelleKonfiguration = konfiguration.aktuell();
+        boolean lokalBereitstellen = lokalZuerst && !lokalerVorschlag;
+        boolean kiFreigegeben = aktuelleKonfiguration.kiTexte().kiFreigegeben();
+        boolean ki = !lokalBereitstellen && auftraege.hatHandler(KI_VORSCHLAG)
                 && (lokalerVorschlag || kiFreigegeben);
-        if (!ki && auftraege.hatHandler(KI_VORSCHLAG) && proben != null) {
-            probeLauf = proben.reservieren(id, konfiguration.aktuell().version());
+        if (!ki && !lokalBereitstellen && auftraege.hatHandler(KI_VORSCHLAG) && proben != null) {
+            probeLauf = proben.reservieren(id, aktuelleKonfiguration.version());
             ki = probeLauf.isPresent();
         }
         DokumentStatus status = ergebnis.pdfaFehlt() || !ki ? DokumentStatus.EINGANGSKORB : DokumentStatus.VERARBEITUNG;
-        OptionalInt version = dokumente.ergebnisSpeichern(id, ergebnis, status);
+        OptionalInt version = dokumente.ergebnisSpeichern(id, ergebnis, status, lokalBereitstellen);
         if (version.isEmpty()) {
             return false;
         }

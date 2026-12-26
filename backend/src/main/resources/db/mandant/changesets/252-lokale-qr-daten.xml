@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="252-lokale-qr-daten" author="copilot">
+        <sql>alter table dokument add column qr_daten jsonb;</sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from dokument where qr_daten is not null) then
+                        raise exception 'Rollback 252-lokale-qr-daten nur ohne gespeicherte QR-Daten';
+                    end if;
+                end;
+                $$;
+            ]]></sql>
+            <sql>alter table dokument drop column qr_daten;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

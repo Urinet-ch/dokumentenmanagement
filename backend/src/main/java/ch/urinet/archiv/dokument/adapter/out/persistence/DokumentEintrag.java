@@ -107,6 +107,9 @@ public class DokumentEintrag extends PanacheEntityBase {
     @Column(name = "s3_version_pdfa")
     public String s3VersionPdfa;
 
+    @Column(name = "lokal_bereitgestellt_am")
+    public OffsetDateTime lokalBereitgestelltAm;
+
     @Column(name = "pdfa_fehlt", nullable = false)
     public boolean pdfaFehlt;
 

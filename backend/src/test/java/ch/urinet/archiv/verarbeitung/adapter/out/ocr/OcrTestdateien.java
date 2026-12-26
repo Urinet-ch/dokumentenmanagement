@@ -1,5 +1,10 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -46,6 +51,7 @@ import java.time.Instant;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Synthetische Testdateien für den OCR-Adapter (keine echten Belege, Req 16.15): Fotos mit gezeichnetem Text,
@@ -121,6 +127,26 @@ public final class OcrTestdateien {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Gescannter PDF-Beleg mit einem gültigen, synthetischen Swiss QR Code. */
+    public static byte[] swissQrPdf(String betrag) {
+        String payload = String.join("\n", "SPC", "0200", "1", "CH9300762011623852957", "S", "Lieferant GmbH",
+                "Teststrasse", "1", "6000", "Luzern", "CH", "", "", "", "", "", "", "", betrag, "CHF", "", "",
+                "", "", "", "", "", "NON", "", "", "EPD");
+        BufferedImage seite = seite(0, "Synthetischer QR-Beleg", "Total CHF " + betrag);
+        Graphics2D g = seite.createGraphics();
+        try {
+            var matrix = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 300, 300,
+                    Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M,
+                            EncodeHintType.CHARACTER_SET, "UTF-8"));
+            g.drawImage(MatrixToImageWriter.toBufferedImage(matrix), 400, 1300, null);
+        } catch (com.google.zxing.WriterException e) {
+            throw new IllegalStateException("Synthetischer Swiss QR Code konnte nicht erstellt werden", e);
+        } finally {
+            g.dispose();
+        }
+        return bildPdf(List.of(seite));
     }
 
     /** Einseitiges JPEG-PDF mit explizitem Seitenformat. */

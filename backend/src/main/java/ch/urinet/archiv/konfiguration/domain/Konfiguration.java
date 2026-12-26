@@ -24,7 +24,7 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
             "geschaeftsjahrEnde", "branding.primaerfarbe", "chat.aufbewahrungMonate",
             "webseitenChat.aufbewahrungTage", "wissen.budgetTokens", "wissen.lintBudgetTokens",
             "wissen.monatsbudgetTokens", "wissen.lintZeitplan.wochentag", "wissen.lintZeitplan.stunde",
-            "stapel.leerSchwelleProzent");
+            "stapel.leerSchwelleProzent", "erstklassifizierung.modus");
     private static final Set<String> AENDERUNGEN_MIT_WERTEN = java.util.stream.Stream.concat(
             Einstellungskatalog.alle().stream()
                     .map(Einstellungskatalog.Einstellung::schluessel)
@@ -144,6 +144,11 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                     || schwelle.compareTo(Einstellungskatalog.STAPEL_LEER_MAX) > 0)) {
                 befunde.add(new Befund("einstellungen.stapel.leerSchwelleProzent", "WERT_UNGUELTIG",
                         "Die Leerseiten-Schwelle muss zwischen 0.1 und 3 Prozent liegen."));
+            }
+            if (!Einstellungskatalog.ERSTKLASSIFIZIERUNG_MODI
+                    .contains(einstellungen.erstklassifizierung().wirksamerModus())) {
+                befunde.add(new Befund("einstellungen.erstklassifizierung.modus", "WERT_UNGUELTIG",
+                        "Wählen Sie einen unterstützten Modus der Erstklassifizierung."));
             }
         }
         Set<String> codes = new HashSet<>();
@@ -639,6 +644,8 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                 einstellungen.wissen().lintZeitplan().stunde(), neu.einstellungen.wissen().lintZeitplan().stunde());
         feld(aenderungen, "einstellungen.stapel.leerSchwelleProzent",
                 einstellungen.stapel().leerSchwelleProzent(), neu.einstellungen.stapel().leerSchwelleProzent());
+        feld(aenderungen, "einstellungen.erstklassifizierung.modus",
+                einstellungen.erstklassifizierung().modus(), neu.einstellungen.erstklassifizierung().modus());
         feld(aenderungen, "kiTexte.rolle", kiTexte.rolle(), neu.kiTexte.rolle());
         feld(aenderungen, "kiTexte.feldregeln", kiTexte.feldregeln(), neu.kiTexte.feldregeln());
         feld(aenderungen, "kiTexte.kiFreigegeben", kiTexte.kiFreigegeben(), neu.kiTexte.kiFreigegeben());
@@ -866,15 +873,22 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
 
     public record Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen, EinstellungenBranding branding,
                                 ChatEinstellungen chat, WebseitenChatEinstellungen webseitenChat,
-                                WissenEinstellungen wissen, StapelEinstellungen stapel) {
+                                WissenEinstellungen wissen, StapelEinstellungen stapel,
+                                ErstklassifizierungEinstellungen erstklassifizierung) {
         public Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen) {
-            this(geschaeftsjahrEnde, kennungen, null, null, null, null, null);
+            this(geschaeftsjahrEnde, kennungen, null, null, null, null, null, null);
         }
 
         public Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen, EinstellungenBranding branding,
                              ChatEinstellungen chat, WebseitenChatEinstellungen webseitenChat,
                              WissenEinstellungen wissen) {
-            this(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, wissen, null);
+            this(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, wissen, null, null);
+        }
+
+        public Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen, EinstellungenBranding branding,
+                             ChatEinstellungen chat, WebseitenChatEinstellungen webseitenChat,
+                             WissenEinstellungen wissen, StapelEinstellungen stapel) {
+            this(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, wissen, stapel, null);
         }
 
         public Einstellungen {
@@ -884,11 +898,20 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
             webseitenChat = webseitenChat == null ? new WebseitenChatEinstellungen(null) : webseitenChat;
             wissen = wissen == null ? new WissenEinstellungen(null, null, null, null) : wissen;
             stapel = stapel == null ? new StapelEinstellungen(null) : stapel;
+            erstklassifizierung = erstklassifizierung == null
+                    ? new ErstklassifizierungEinstellungen(null) : erstklassifizierung;
         }
 
         /** Dieselben Einstellungen mit anderen Einstellungen der Wissensbasis. */
         public Einstellungen mitWissen(WissenEinstellungen andere) {
-            return new Einstellungen(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, andere, stapel);
+            return new Einstellungen(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, andere, stapel,
+                    erstklassifizierung);
+        }
+    }
+
+    public record ErstklassifizierungEinstellungen(String modus) {
+        public String wirksamerModus() {
+            return modus == null ? "online" : modus;
         }
     }
 

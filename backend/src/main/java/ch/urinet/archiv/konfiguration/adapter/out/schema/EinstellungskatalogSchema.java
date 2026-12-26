@@ -18,6 +18,7 @@ final class EinstellungskatalogSchema {
             "webseitenChat", "webseitenChatEinstellungen",
             "wissen", "wissenEinstellungen",
             "stapel", "stapelEinstellungen",
+            "erstklassifizierung", "erstklassifizierungEinstellungen",
             "wissen.lintZeitplan", "lintZeitplan");
 
     private EinstellungskatalogSchema() {
@@ -91,6 +92,12 @@ final class EinstellungskatalogSchema {
                     for (DayOfWeek tag : DayOfWeek.values()) {
                         werte.add(tag.name());
                     }
+                    werte.addNull();
+                }
+                case AUSWAHL -> {
+                    eigenschaft.putArray("type").add("string").add("null");
+                    var werte = eigenschaft.putArray("enum");
+                    einstellung.optionen().forEach(werte::add);
                     werte.addNull();
                 }
             }

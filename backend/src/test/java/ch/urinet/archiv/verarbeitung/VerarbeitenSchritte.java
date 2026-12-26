@@ -204,6 +204,13 @@ public class VerarbeitenSchritte {
         assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
     }
 
+    @Dann("ist das Dokument ohne Vorschlag lokal bereitgestellt")
+    public void lokalBereitgestellt() throws Exception {
+        Map<String, Object> dokument = hilfe.dokument(MANDANT, id);
+        assertThat(dokument).containsEntry("status", "EINGANGSKORB");
+        assertThat(dokument.get("lokal_bereitgestellt_am")).isNotNull();
+    }
+
     @Dann("die Dateien aus dem Eingang sind unverändert")
     public void eingangUnveraendert() throws Exception {
         assertThat(hilfe.dateien(MANDANT, id)).usingRecursiveComparison().isEqualTo(dateienVorher);

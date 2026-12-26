@@ -189,6 +189,13 @@ const SOLL: readonly Soll[] = [
     pfade: ['/verwaltung/einstellungen'],
   },
   {
+    anker: 'verwaltung-erstklassifizierung',
+    titel: 'Erstklassifizierung je Mandant',
+    eltern: 'verwaltung',
+    eine: ['A20'],
+    pfade: ['/verwaltung/einstellungen'],
+  },
+  {
     anker: 'verwaltung-steuerkategorien',
     titel: 'Steuerfunktion und Kategorien',
     eltern: 'verwaltung',
@@ -267,6 +274,7 @@ const GRUPPEN_SOLL: readonly [HilfeGruppe, readonly string[]][] = [
       'verwaltung-zugang',
       'verwaltung-dokumentarten',
       'verwaltung-mail',
+      'verwaltung-erstklassifizierung',
       'verwaltung-steuerkategorien',
       'verwaltung-protokoll',
       'verwaltung-api-tokens',

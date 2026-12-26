@@ -21,6 +21,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
@@ -77,9 +78,10 @@ public class MandantEinstellungenSchritte {
     public void katalogPruefen() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(antwort.header("ETag")).isEqualTo(etag);
-        assertThat(antwort.jsonPath().<Map<String, Object>>getList("katalog")).hasSize(13).allSatisfy(eintrag ->
+        assertThat(antwort.jsonPath().<Map<String, Object>>getList("katalog")).hasSize(14).allSatisfy(eintrag ->
                 assertThat(eintrag).containsKeys("schluessel", "gruppe", "name", "beschreibung", "typ", "einheit",
-                        "minimum", "maximum", "standard", "aktuellerWert", "eigenerWert", "riskant", "wirksamAb"));
+                        "minimum", "maximum", "standard", "aktuellerWert", "eigenerWert", "riskant", "wirksamAb",
+                        "optionen"));
         assertThat(antwort.jsonPath().getMap("betrieb.oeffentlicherChat"))
                 .containsKeys("monat", "budgetTokens", "verbrauchteTokens");
         assertThat(antwort.jsonPath().getLong("betrieb.wissenMonatsbudgetTokens")).isPositive();
@@ -91,6 +93,38 @@ public class MandantEinstellungenSchritte {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(antwort.jsonPath().getString("katalog.find { it.schluessel == 'branding.name' }.standard"))
                 .isEqualTo("VHF/GSK Archiv");
+    }
+
+    @Dann("zeigt der Katalog den Standard und die Auswahlwerte der Erstklassifizierung")
+    public void erstklassifizierungImKatalog() {
+        Response katalog = given().auth().oauth2(token()).get(PFAD);
+        assertThat(katalog.statusCode()).as(katalog.asString()).isEqualTo(200);
+        Map<String, Object> eintrag = katalog.jsonPath()
+                .getMap("katalog.find { it.schluessel == 'erstklassifizierung.modus' }");
+        assertThat(eintrag).containsEntry("gruppe", "ERSTKLASSIFIZIERUNG")
+                .containsEntry("standard", "online").containsEntry("aktuellerWert", "online")
+                .containsEntry("optionen", List.of("online", "lokal-zuerst"));
+    }
+
+    @Wenn("der Inhaber die Erstklassifizierung auf «{}» setzt")
+    public void erstklassifizierungSetzen(String modus) {
+        patch("{\"erstklassifizierung\":{\"modus\":\"" + modus + "\"}}");
+    }
+
+    @Dann("ist nur der eigene Mandant auf «lokal-zuerst» und ein Mitarbeiter darf nicht umstellen")
+    public void modusMandantenbezogenUndInhaberrecht() {
+        Response eigener = export("inhaber-urinet");
+        assertThat(eigener.jsonPath().getString("einstellungen.erstklassifizierung.modus"))
+                .isEqualTo("lokal-zuerst");
+        Response andererKatalog = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk")).get(PFAD);
+        assertThat(andererKatalog.jsonPath().getString(
+                "katalog.find { it.schluessel == 'erstklassifizierung.modus' }.aktuellerWert"))
+                .isEqualTo("online");
+        antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
+                .header("If-Match", eigener.header("ETag"))
+                .contentType("application/merge-patch+json")
+                .body("{\"erstklassifizierung\":{\"modus\":\"online\"}}").patch(PFAD);
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
     }
 
     @Angenommen("das öffentliche Branding beider Mandanten ist gemerkt")

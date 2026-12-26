@@ -151,7 +151,8 @@ public class VerarbeitungTestHilfe {
     /** Zeile des Dokuments als Spaltenname → Wert. */
     public Map<String, Object> dokument(String mandant, UUID id) throws SQLException {
         return zeile("select status, fehler, pdfa_fehlt, sha256_pdfa, s3_pdfa, s3_version_pdfa, seiten, volltext, "
-                + "version from " + schema(mandant) + ".dokument where id = ?", id);
+                + "lokal_bereitgestellt_am, qr_daten::text as qr_daten, version from " + schema(mandant)
+                + ".dokument where id = ?", id);
     }
 
     /** KI-Vorschlag des Dokuments (Aufgabe 3.2): {@code ki_vorschlag} und {@code ki_sicherheit} als JSON-Text. */

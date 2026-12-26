@@ -98,11 +98,21 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
 
     @Override
     public OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus) {
+        return ergebnisSpeichern(id, ergebnis, neuerStatus, false);
+    }
+
+    @Override
+    public OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus,
+                                         boolean lokalBereitstellen) {
         zeitgrenze();
         List<?> zeilen = em().createNativeQuery("""
                         update dokument set sha256_pdfa = :sha256, s3_pdfa = :s3, s3_version_pdfa = :version,
                             pdfa_fehlt = :fehlt, fehler = :fehler, seiten = :seiten, volltext = :volltext,
-                            status = :status, version = version + 1, geaendert = clock_timestamp()
+                            qr_daten = cast(:qrDaten as jsonb), status = :status,
+                            lokal_bereitgestellt_am = case when :bereitstellen
+                                then coalesce(lokal_bereitgestellt_am, clock_timestamp())
+                                else lokal_bereitgestellt_am end,
+                            version = version + 1, geaendert = clock_timestamp()
                         where id = :id and status = 'VERARBEITUNG' and s3_version_pdfa is null and not pdfa_fehlt
                         returning version""")
                 .unwrap(NativeQuery.class)
@@ -115,7 +125,10 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 .setParameter("seiten", ergebnis.seiten(), Integer.class)
                 // PostgreSQL nimmt kein NUL in text an; pdftotext kann es aus kaputten Schriften liefern
                 .setParameter("volltext", ergebnis.volltext().replace("\u0000", ""))
+                .setParameter("qrDaten", ergebnis.qrDaten().map(PanacheDokumentVerarbeitung::qrJson)
+                        .orElse(null), String.class)
                 .setParameter("status", neuerStatus.name())
+                .setParameter("bereitstellen", lokalBereitstellen)
                 .setParameter("id", id)
                 .getResultList();
         if (zeilen.isEmpty()) {
@@ -123,6 +136,29 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
         }
         seitenvermerke.speichern(id, ergebnis.volltext());
         return OptionalInt.of(((Number) zeilen.getFirst()).intValue());
+    }
+
+    private static String qrJson(DokumentVerarbeitungPort.SwissQrDaten qr) {
+        Map<String, Object> pruefung = new java.util.LinkedHashMap<>();
+        pruefung.put("gueltig", qr.gueltig());
+        pruefung.put("grund", qr.grund());
+        pruefung.put("anzahl", qr.anzahl());
+        Map<String, Object> werte = new java.util.LinkedHashMap<>();
+        werte.put("qr", pruefung);
+        if (qr.qrCode() != null) {
+            Map<String, Object> code = new java.util.LinkedHashMap<>();
+            code.put("konto", qr.qrCode().konto());
+            code.put("referenztyp", qr.qrCode().referenztyp());
+            if (qr.qrCode().referenz() != null) {
+                code.put("referenz", qr.qrCode().referenz());
+            }
+            if (qr.qrCode().betrag() != null) {
+                code.put("betrag", qr.qrCode().betrag().toPlainString());
+            }
+            code.put("waehrung", qr.qrCode().waehrung());
+            werte.put("qrCode", code);
+        }
+        return json(werte);
     }
 
     @Override

@@ -29,6 +29,7 @@ export interface EinstellungskatalogEintrag {
     riskant?: boolean;
     wirksamAb?: string;
     hinweis?: string;
+    optionen?: Array<string>;
 }
 export namespace EinstellungskatalogEintrag {
 }
