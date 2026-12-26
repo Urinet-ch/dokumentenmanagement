@@ -233,7 +233,8 @@ Personendaten ablegt.
 2. Gesperrte Anfragen SOLLEN keinen Eintrag im Zugriffsprotokoll erzeugen; Umschalten (6.7) und
    Notfallschalter (10.3) SOLLEN dort stehen. Nachweis: Cucumber (`@req-9.2`).
 3. Die Aufbewahrung des Zugriffslogs von Traefik, das auch gesperrte Anfragen mit Adresse enthält,
-   SOLL dokumentiert sein. Nachweis: Dokument (Infra-Anteil, Spec 13 B14).
+   SOLL dokumentiert sein. Nachweis: Dokument (Infra-Anteil, Spec 13 B14; App-Seite
+   `docs/betrieb/zugangsbeschraenkung.md`).
 
 ### Requirement 10: Notfallzugang
 **User Story:** Als Fabian möchte ich auch dann ins Archiv kommen, wenn das Tailnet ausfällt und ich im
@@ -250,7 +251,7 @@ Ausland bin.
    Cucumber (`@req-10.3`).
 4. Die Notfallanleitung SOLL beschreiben, wie Fabian aus dem Ausland ohne Tailnet einen Deploy mit
    Notfallschalter auslöst und danach zurückstellt. Nachweis: Dokument
-   (`docs/notfall/notfallunterlagen.md`).
+   (`docs/notfall/notfallunterlagen.md`, Ablauf in `docs/betrieb/zugangsbeschraenkung.md`).
 
 ### Requirement 11: Betrieb, Prüfungen und Ausnahmen
 **User Story:** Als Betreiber möchte ich, dass Deploy, Überwachung und beauftragte Prüfungen weiter
@@ -263,7 +264,8 @@ funktionieren.
 2. Die externe Erreichbarkeitsprüfung SOLL weiter einen Ausfall des Anwendungs-Hosts erkennen (OD-4,
    entschieden 24.12.2026). Nachweis: manuell [Fabian].
 3. Zusatzbereiche SOLLEN nur über eine Deploy-Variable gesetzt, im Deploy-Log ohne Werte gezählt und
-   nur als öffentliche Unicast-Bereiche begrenzter Grösse zugelassen werden. Nachweis: Infra-Test.
+   nur als öffentliche Unicast-Bereiche begrenzter Grösse zugelassen werden. Nachweis: Dokument
+   (`docs/betrieb/zugangsbeschraenkung.md`, «Zusatzbereiche und Geltungsbereich der Middleware») und Infra-Test.
 4. Mail-Eingang und SFTP gehören nicht zum Umfang; ihre bestehenden Grenzen bleiben unverändert.
    Nachweis: Dokument.
 
