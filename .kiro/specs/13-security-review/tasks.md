@@ -558,6 +558,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     (105 Lücken). Nur konkrete Laufzeitnachweise zählen; der allgemeine
     Authentifizierungslauf und Browser-Attrappen belegen keine einzelne Operation. Die Prüfung kontrolliert
     Referenzen und Anforderungstags. Weitere Nachweise bleiben bis 31.03.2027 offen.
+  - Teil 3 ergänzt 16 Zuordnungen zu tatsächlich aufrufenden Laufzeittests, darunter ein neues Szenario zum
+    Anlegen eines Klassifikationswerts. Neu sind 122 von 211 Endpunkten zugeordnet (89 Lücken).
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 
