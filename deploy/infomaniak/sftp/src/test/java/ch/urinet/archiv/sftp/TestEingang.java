@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * Startet den Scan-Eingang in-process an einem freien Port, mit Schlüsseln, die nur für den Test erzeugt werden
@@ -82,21 +83,44 @@ final class TestEingang implements AutoCloseable {
     TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
             boolean nurSshRsa, Clock uhr) throws IOException, GeneralSecurityException {
         this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa,
-                SftpDateisystemAccessor.KanalOeffner.dateisystem(), _ -> { }, uhr);
+                SftpDateisystemAccessor.KanalOeffner.dateisystem(), _ -> { }, uhr, System::nanoTime);
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa, Clock uhr, LongSupplier monotoneZeit) throws IOException, GeneralSecurityException {
+        this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa,
+                SftpDateisystemAccessor.KanalOeffner.dateisystem(), _ -> { }, uhr, monotoneZeit);
     }
 
     TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
             boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner,
             SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr)
             throws IOException, GeneralSecurityException {
+        this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa, kanalOeffner, nachVeroeffentlichung,
+                uhr, System::nanoTime);
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner,
+            SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr,
+            LongSupplier monotoneZeit)
+            throws IOException, GeneralSecurityException {
         this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa, kanalOeffner,
-                nachVeroeffentlichung, uhr, false);
+                nachVeroeffentlichung, uhr, monotoneZeit, false);
     }
 
     TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
             boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner,
             SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr,
             boolean mehrereSchluessel) throws IOException, GeneralSecurityException {
+        this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa, kanalOeffner, nachVeroeffentlichung,
+                uhr, System::nanoTime, mehrereSchluessel);
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner,
+            SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr,
+            LongSupplier monotoneZeit, boolean mehrereSchluessel) throws IOException, GeneralSecurityException {
         wurzel = verzeichnis.resolve("eingang");
         scanner = scannerSchluessel;
         andere = KeyUtils.generateKeyPair(KeyPairProvider.ECDSA_SHA2_NISTP256, 256);
@@ -125,7 +149,7 @@ final class TestEingang implements AutoCloseable {
                 konfiguration.maxDateigroesseBytes(), konfiguration.maxDateienProSitzung(),
                 konfiguration.maxGesamtgroesseProSitzungBytes(), konfiguration.maxSitzungenProStunde());
         server = ScanServer.bauen(effektiveKonfiguration, new JsonLog(log::add), kanalOeffner,
-                nachVeroeffentlichung, uhr).server();
+                nachVeroeffentlichung, uhr, monotoneZeit).server();
         server.setPort(0);
         server.start();
         client = SshClient.setUpDefaultClient();
