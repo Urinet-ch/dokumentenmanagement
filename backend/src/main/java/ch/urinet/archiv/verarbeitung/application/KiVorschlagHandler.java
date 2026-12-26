@@ -190,6 +190,8 @@ public class KiVorschlagHandler implements AuftragHandler {
         if (stand.bestaetigt() || stand.vorschlagVorhanden()) {
             return false;
         }
+        // EINGANGSKORB ist für die explizite Neuanforderung nötig; KiVorschlagNeuAnfordern prüft Freigabe und Status,
+        // DokumentResource verlangt A10.
         return stand.status() == DokumentStatus.VERARBEITUNG
                 || stand.status() == DokumentStatus.EINGANGSKORB;
     }

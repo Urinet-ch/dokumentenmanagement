@@ -52,6 +52,8 @@ Funktionalität: Verarbeitung oder Archivierung wiederholen
   Szenario: KI-Vorschlag neu anfordern reiht einen Auftrag ein und drosselt Doppelklicks
     Angenommen im Mandanten «urinet» liegt das Dokument «W» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
     Und die KI-Freigabe des Mandanten ist eingeschaltet
+    Wenn «inhaber-urinet» den Eingangskorb abruft
+    Dann meldet der Eingangskorb die KI-Freigabe
     Wenn «inhaber-urinet» für das Dokument «W» «KI-Vorschlag neu anfordern» wählt
     Dann meldet das Archiv Status 202
     Und steht im Zugriffsprotokoll für «W» 1 Mal «WIEDERHOLEN» von «inhaber-urinet»
