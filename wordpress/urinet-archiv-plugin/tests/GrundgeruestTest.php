@@ -123,7 +123,7 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$anfragen = 0;
 		$handler  = static function () {
 			return static function ( $meldung, $titel, $argumente ) {
-				throw new RuntimeException( 'Seitenantwort', (int) $argumente['response'] );
+				throw new RuntimeException( (string) $meldung, (int) $argumente['response'] );
 			};
 		};
 		$mock     = static function () use ( &$anfragen ) {
@@ -145,6 +145,10 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 				$this->fail( 'Eine Seitenantwort wurde erwartet.' );
 			} catch ( RuntimeException $fehler ) {
 				$this->assertSame( 403, $fehler->getCode() );
+				$this->assertSame(
+					'Die Erfassung ist für diese WordPress-Rolle nicht freigegeben.',
+					$fehler->getMessage()
+				);
 			}
 			$this->assertSame( 0, $anfragen );
 		} finally {

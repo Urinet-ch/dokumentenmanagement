@@ -24,6 +24,9 @@ class ProblemAntwortTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-43")
     void anmeldungHatEineEinheitlicheAntwortUndIndividuelleLogkennung() {
         try (var log = LogMitschnitt.starten()) {
             var erste = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
