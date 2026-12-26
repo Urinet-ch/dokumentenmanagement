@@ -59,6 +59,13 @@ public class KlassifikationenSchritte {
                 .when().post("/api/v1/klassifikationen");
     }
 
+    @Wenn("«{word}» ergänzt den Wert «{word}» mit Namen «{word}» zur Klassifikation «{word}»")
+    public void wertAnlegen(String benutzer, String wert, String name, String code) {
+        antwort = mitVersion(benutzer).contentType(ContentType.JSON)
+                .body(Map.of("code", wert, "name", name))
+                .when().post("/api/v1/klassifikationen/" + code + "/werte");
+    }
+
     @Wenn("«{word}» ordnet die Klassifikation «{word}» der Dokumentart «{word}» mit dem Standardwert «{word}» zu")
     public void zuordnen(String benutzer, String klassifikation, String art, String standardWert) {
         eigeneZuordnungen.add(new Zuordnung(mandant(benutzer), art, klassifikation));
@@ -301,6 +308,11 @@ public class KlassifikationenSchritte {
     @Dann("enthält die Antwort den Wert «{word}» der Klassifikation")
     public void wertInAntwort(String wert) {
         assertThat(antwort.jsonPath().<String>getList("werte.code")).contains(wert);
+    }
+
+    @Dann("hat die angelegte Klassifikation den Wertcode «{word}»")
+    public void wertcodeInAntwort(String wert) {
+        assertThat(antwort.jsonPath().getString("code")).isEqualTo(wert);
     }
 
     @Dann("enthält die Antwort den Standardwert «{word}»")
