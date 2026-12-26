@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.start;
 
+import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
@@ -142,10 +143,15 @@ public class ZugangZustandStart {
                     return;
                 }
                 for (Zustellung zustellung : zustellungen) {
-                    if (benachrichtigung.alarm(betreiberMandant, zustellung.befund())) {
-                        alarme.bestaetigen(betreiberMandant, zustellung.befund(), zustellung.anspruch());
-                    } else {
-                        alarme.freigeben(betreiberMandant, zustellung.befund(), zustellung.anspruch());
+                    try {
+                        if (benachrichtigung.alarm(betreiberMandant, zustellung.befund())) {
+                            alarme.bestaetigen(betreiberMandant, zustellung.befund(), zustellung.anspruch());
+                        } else {
+                            alarme.freigeben(betreiberMandant, zustellung.befund(), zustellung.anspruch());
+                        }
+                    } catch (RuntimeException e) {
+                        LOG.warnf("Zugangsalarm-Zustellung konnte nach Commit nicht abgeschlossen werden; "
+                                + "weitere Zustellungen werden fortgesetzt, ursache=%s", Ursachen.kette(e));
                     }
                 }
             }

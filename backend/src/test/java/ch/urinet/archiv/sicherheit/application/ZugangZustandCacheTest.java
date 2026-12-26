@@ -26,4 +26,37 @@ class ZugangZustandCacheTest {
         }
     }
 
+    @Test
+    @Tag("spec-16")
+    @Tag("req-10.2")
+    void aeltererZustandUeberschreibtEinenBereitsVeroeffentlichtenNeuerenNicht() {
+        ZugangZustandCache cache = new ZugangZustandCache(einstellungen());
+        ZugangEinstellung neuer = einstellung(9, true);
+        ZugangEinstellung aelter = einstellung(8, false);
+
+        cache.veroeffentlichen(neuer);
+        cache.veroeffentlichen(aelter);
+
+        assertThat(cache.stand()).contains(neuer);
+        assertThat(cache.nurTailnet()).isTrue();
+    }
+
+    private static ZugangEinstellungPort einstellungen() {
+        return new ZugangEinstellungPort() {
+            @Override
+            public ZugangEinstellung lesen() {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public ZugangEinstellungPort.Aenderung aendern(int erwarteteVersion, boolean nurTailnet,
+                                                           boolean ausnahmeWebseiten, String benutzer) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
+
+    private static ZugangEinstellung einstellung(int version, boolean nurTailnet) {
+        return new ZugangEinstellung(version, nurTailnet, false, Optional.empty(), Instant.EPOCH);
+    }
 }
