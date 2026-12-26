@@ -1,5 +1,6 @@
 package ch.urinet.archiv.stapel.adapter.in.job;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.application.StapelEmpfang;
@@ -30,7 +31,7 @@ class SftpSitzungskontingentMarkierungenTest {
     void verarbeitetJeBenutzerHoechstensEineGueltigeMarkierungProTakt() throws Exception {
         Instant jetzt = Instant.parse("2026-12-26T13:00:00Z");
         Instant ersteZeit = jetzt.plus(Duration.ofMinutes(4));
-        Instant zweiteZeit = jetzt.minus(Duration.ofHours(2));
+        Instant zweiteZeit = jetzt.minus(Duration.ofMinutes(30));
         Path erste = markieren(ersteZeit, 60);
         Path zweite = markieren(zweiteZeit, 60);
         List<UUID> vorgemerkteAlarme = new ArrayList<>();
@@ -58,6 +59,61 @@ class SftpSitzungskontingentMarkierungenTest {
         assertThat(zukunft).doesNotExist();
         assertThat(veraltet).doesNotExist();
         assertThat(vorgemerkteAlarme).isEmpty();
+    }
+
+    @Test
+    void verarbeitetNurMarkierungenAusDemAktuellenAltersfensterAuchBeiVerschiedenenStunden() throws Exception {
+        Instant jetzt = Instant.parse("2026-12-26T13:30:00Z");
+        Path veraltet = markieren(Instant.parse("2026-12-26T11:00:00Z"), 60);
+        Path vorherigeStunde = markieren(Instant.parse("2026-12-26T12:45:00Z"), 60);
+        Path aktuelleStunde = markieren(Instant.parse("2026-12-26T13:15:00Z"), 60);
+        List<UUID> vorgemerkteAlarme = new ArrayList<>();
+        var markierungen = markierungen(vorgemerkteAlarme);
+        int gesamt = 0;
+
+        for (int takt = 0; takt < 3; takt++) {
+            int vorgemerkt = markierungen.verarbeiten(jetzt);
+            assertThat(vorgemerkt).isBetween(0, 1);
+            gesamt += vorgemerkt;
+        }
+
+        assertThat(gesamt).isEqualTo(2);
+        assertThat(vorgemerkteAlarme).hasSize(2).doesNotHaveDuplicates();
+        assertThat(veraltet).doesNotExist();
+        assertThat(vorherigeStunde).doesNotExist();
+        assertThat(aktuelleStunde).doesNotExist();
+    }
+
+    @Test
+    void begrenztGepruefteDateienUndZaehltVerworfeneInEinerWertefreienWarnung() throws Exception {
+        Path verzeichnis = Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(BENUTZER));
+        List<Path> markierungen = new ArrayList<>();
+        for (int nummer = 0; nummer < 21; nummer++) {
+            markierungen.add(Files.writeString(verzeichnis.resolve("ungueltig-" + nummer + ".json"), "{}"));
+        }
+        List<UUID> vorgemerkteAlarme = new ArrayList<>();
+
+        try (LogMitschnitt logs = LogMitschnitt.starten()) {
+            assertThat(markierungen(vorgemerkteAlarme).verarbeiten(Instant.parse("2026-12-26T13:00:00Z")))
+                    .isZero();
+            assertThat(markierungen.stream().filter(Files::exists)).hasSize(1);
+            assertThat(logs.volltext()).contains("geprüft=20", "verworfen=20", "DATEINAME=20",
+                    "pruefgrenze=true").doesNotContain(BENUTZER);
+        }
+
+        assertThat(markierungen(vorgemerkteAlarme).verarbeiten(Instant.parse("2026-12-26T13:00:00Z"))).isZero();
+        assertThat(markierungen).allSatisfy(datei -> assertThat(datei).doesNotExist());
+        assertThat(vorgemerkteAlarme).isEmpty();
+    }
+
+    @Test
+    void entferntDateienOhneJsonEndung() throws Exception {
+        Path verzeichnis = Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(BENUTZER));
+        Path fremdeDatei = Files.writeString(verzeichnis.resolve("rest.txt"), "nicht verwenden");
+
+        assertThat(markierungen(new ArrayList<>()).verarbeiten(Instant.parse("2026-12-26T13:00:00Z"))).isZero();
+
+        assertThat(fremdeDatei).doesNotExist();
     }
 
     @Test
