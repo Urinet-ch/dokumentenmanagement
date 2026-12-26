@@ -458,6 +458,14 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
   - `docs/alarme.md:92` und `docs/betrieb/ueberwachung-stufe-b.md` (Gegenüberstellung und Zustellweg) nachführen.
   - Falls ein Liquibase-Changeset nötig ist, höchste Nummer auf `main` prüfen; Nummer 250 ist für SR-B6-05 reserviert.
   - _Anforderungen: 1.11_
+- [x] 55.6 SFTP-Markierungen begrenzen und sicher verarbeiten [Backend]
+  - Das Backend akzeptiert nur Markierungen aus einem Altersfenster von rund einer Stunde plus Toleranz und prüft je
+    Benutzer höchstens 20 Dateien pro Takt. Verworfene Markierungen werden in einer wertefreien Warnung gezählt und
+    zusammengefasst.
+  - Dateizugriffe erfolgen, wo unterstützt, relativ zum geöffneten Verzeichnis; Dateien ohne `.json` werden entfernt.
+  - Tests decken mehrere Vormerkstunden, die Prüfgrenze, die Warnungszählung und Dateien ohne JSON-Endung ab.
+  - `docs/alarme.md:96` präzisieren; keine Changesets oder Betriebsdokumente ändern.
+  - _Anforderungen: 1.11_
 
 ## Klassifizierung lokal zuerst (26.12.2026)
 **Entschieden von Fabian am 26.12.2026 (Grundsätze, Requirement 18):** Erstklassifizierung für alle Eingänge auf dem
