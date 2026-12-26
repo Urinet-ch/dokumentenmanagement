@@ -191,10 +191,11 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   weil Container im gemeinsamen Netz sonst die Tailnet-Sperre umgehen könnten. Die Anmeldung und
   Rechte laufen nach dem Filter unverändert.
 - Der Filter nimmt als Betriebspfade `/q/health/live`, `/q/health/ready`, `/q/metrics`,
-  `/q/openapi` sowie `/q/swagger-ui` und dessen Unterpfade aus. Diese Pfade gehören zur lokalen
-  Quarkus-Management-Schnittstelle und werden nicht über öffentliche Router veröffentlicht; die
-  Management-Schnittstelle bleibt an Loopback gebunden. Im Produktionsprofil sind OpenAPI und
-  Swagger UI deaktiviert; das OpenAPI-Dokument für den Client wird beim Build erzeugt. Pfade mit
+  `/q/openapi` sowie `/q/swagger-ui` und dessen Unterpfade aus. Der öffentliche Liveness-Router
+  beantwortet ausschliesslich `/q/health/live`. Die übrigen Betriebspfade gehören zur lokalen
+  Quarkus-Management-Schnittstelle und werden nicht über öffentliche Router veröffentlicht; diese
+  Schnittstelle bleibt an Loopback gebunden. Im Produktionsprofil sind OpenAPI und Swagger UI
+  deaktiviert; das OpenAPI-Dokument für den Client wird beim Build erzeugt. Pfade mit
   Segmentparametern gelten nicht als Ausnahmen.
 - Oberfläche: Bereich «Zugang» in der Verwaltung, nur für Berechtigte sichtbar; Bestätigungsdialog
   mit den Folgen (alle Benutzer aller Mandanten ausserhalb des Tailnets ausgesperrt; Ausnahme
