@@ -6,6 +6,7 @@ import ch.urinet.archiv.gemeinsam.adapter.in.job.VorMigrationUeberspringen;
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.stapel.application.ScanDateien;
+import ch.urinet.archiv.stapel.application.ScanPlatzUnterschritten;
 import ch.urinet.archiv.stapel.application.ScanStabilitaet;
 import ch.urinet.archiv.stapel.application.ScanVerzeichnisse;
 import ch.urinet.archiv.stapel.application.ScanWiederholungen;
@@ -80,6 +81,12 @@ public class ScanEingangTakt {
 
     void einmal() {
         try {
+            empfang.fehlerAufraeumen();
+        } catch (IOException | RuntimeException e) {
+            LOG.warnf("Scan-Fehlerablage konnte nicht bereinigt werden, ursache=%s", Ursachen.kette(e));
+        }
+        try {
+            empfang.platzPruefen();
             dateien.abrufen(Instant.now(), (mandant, profil, datei, beobachtet) -> {
                 Instant jetzt = Instant.now();
                 if (!wiederholungen.bereit(datei, beobachtet.size(), beobachtet.lastModifiedTime(),
@@ -98,6 +105,9 @@ public class ScanEingangTakt {
                 } catch (UncheckedIOException e) {
                     if (e.getCause() instanceof java.nio.file.NoSuchFileException) {
                         wiederholungen.erfolgreich(datei);
+                        return;
+                    }
+                    if (e.getCause() instanceof ScanPlatzUnterschritten) {
                         return;
                     }
                     fehlgeschlagen(mandant, datei, beobachtet, e);

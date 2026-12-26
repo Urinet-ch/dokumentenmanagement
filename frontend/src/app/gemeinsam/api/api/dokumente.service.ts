@@ -803,6 +803,72 @@ export class DokumenteService extends BaseService {
     }
 
     /**
+     * KI-Vorschlag neu anfordern
+     * Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI (sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.
+     * @endpoint post /api/v1/dokumente/{id}/ki-vorschlag
+     * @param id 
+     * @param ifMatch 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdKiVorschlagPost(id: string, ifMatch: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1DokumenteIdKiVorschlagPost(id: string, ifMatch: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1DokumenteIdKiVorschlagPost(id: string, ifMatch: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1DokumenteIdKiVorschlagPost(id: string, ifMatch: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdKiVorschlagPost.');
+        }
+        if (ifMatch === null || ifMatch === undefined) {
+            throw new Error('Required parameter ifMatch was null or undefined when calling apiV1DokumenteIdKiVorschlagPost.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/ki-vorschlag`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<any>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
      * Metadaten eines Dokuments ändern
      * Nur in EINGANGSKORB, FEHLER und ARCHIVIERT (sonst 409 STATUS_KONFLIKT). Vertraulichkeit oder personBenutzer ohne Recht A8 → 403 für die ganze Änderung. Bei ARCHIVIERT ist grund Pflicht (422 PFLICHTFELD_FEHLT), die vorherige Fassung geht nach dokument_version, kein Pflichtfeld der Art darf neu fehlen, und eine Änderung von datum, art, geschaeftsjahr oder gueltigBis berechnet die Aufbewahrungsfrist neu: Frist und Sperre werden nur verlängert, ein früheres Ergebnis bei gesperrten Dokumenten als SPERRE_KONFLIKT protokolliert (Req 9.7, 10.1). Ungültige Zusatzfelder → 422 ZUSATZ_UNGUELTIG; Partner unbekannt → 422 PARTNER_UNBEKANNT; Belegnummer einer eigenen Art schon vergeben → 409 BELEGNUMMER_VERGEBEN.
      * @endpoint patch /api/v1/dokumente/{id}

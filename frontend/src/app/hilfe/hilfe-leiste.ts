@@ -46,6 +46,7 @@ export class HilfeLeisteAnsicht {
       this.katalog,
       this.hilfe.rolle(),
       this.funktionen.wissenVerfuegbar(),
+      this.hilfe.darfZugang(),
     ).flatMap(({ eintrag, unter }) => [eintrag, ...unter]),
   );
   protected readonly navigationsgruppen = computed(() =>

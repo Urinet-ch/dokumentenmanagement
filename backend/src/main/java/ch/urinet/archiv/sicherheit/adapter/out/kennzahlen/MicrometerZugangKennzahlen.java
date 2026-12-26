@@ -20,7 +20,8 @@ public class MicrometerZugangKennzahlen implements ZugangKennzahlen {
 
     public MicrometerZugangKennzahlen(MeterRegistry registry, ZugangZustandCache zustand) {
         verweigert = Counter.builder(VERWEIGERT).tag("grund", GRUND).register(registry);
-        Gauge.builder(ZUSTAND, zustand, cache -> cache.nurTailnet() ? 1 : 0).register(registry);
+        Gauge.builder(ZUSTAND, zustand, cache -> cache.nurTailnet() ? 1 : 0)
+                .strongReference(true).register(registry);
     }
 
     @Override

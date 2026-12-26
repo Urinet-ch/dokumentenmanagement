@@ -2,7 +2,6 @@ package ch.urinet.archiv.mandant;
 
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Tag;
@@ -12,31 +11,15 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Der einmalige Migrationslauf bringt bestehende Mandanten-Schemas mit der Eigentümerrolle auf Stand. */
-@Tag("start-2")
+@Tag("start-4")
 @QuarkusTest
-@TestProfile(MigrationBeimStartTest.MitStartMandant.class)
+// gemeinsames Profil mit MandantEigentuemerTest: ein Quarkus-Start für beide Klassen
+@TestProfile(MandantEigentuemerTest.ProdRollen.class)
 class MigrationBeimStartTest {
-
-    public static class MitStartMandant implements QuarkusTestProfile {
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of(
-                    "archiv.test.start-mandant", "probe-start",
-                    "archiv.rolle", "migration",
-                    "quarkus.datasource.devservices.init-script-path", "db-test/rollen.sql",
-                    "quarkus.datasource.devservices.username", "quarkus",
-                    "quarkus.datasource.devservices.password", "dev-nur-test",
-                    "quarkus.datasource.username", "archiv_app",
-                    "quarkus.datasource.password", "app-nur-test",
-                    "quarkus.liquibase.username", "archiv_owner",
-                    "quarkus.liquibase.password", "owner-nur-test");
-        }
-    }
 
     @Inject
     AgroalDataSource datenbank;

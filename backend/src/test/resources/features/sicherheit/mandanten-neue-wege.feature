@@ -79,3 +79,47 @@ Funktionalität: Mandantentrennung bei Quellläufen und Jahreszuordnung
     Wenn zwei Belege mit demselben Swiss QR Code über CHF 310.00 am 2026-05-04 und am 2026-05-04 verarbeitet werden
     Dann legt das Archiv für beide Belege eine sichere Dublette mit der Regel QR_KONTO_REFERENZ an
     Und derselbe QR-Code im anderen Mandanten erzeugt keine mandantenübergreifende Dublette
+
+  @req-1.4 @req-9.1 @isolation-123e
+  Szenario: Lese-Tokens werden im Mandanten des Inhabers ausgestellt und verwaltet
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und im Benutzerverzeichnis von «urinet» steht «inhaber-urinet» zuletzt als «inhaber-urinet» mit Rolle «INHABER»
+    Und im Benutzerverzeichnis von «vhf-gsk» steht «inhaber-vhf-gsk» zuletzt als «inhaber-vhf-gsk» mit Rolle «INHABER»
+    Wenn «inhaber-urinet» das Lese-Token «lesen-urinet» mit Ablauf «morgen» und Bestätigung true anlegt
+    Dann enthält die Antwort das Token «lesen-urinet» genau dieses eine Mal, nicht zwischenspeicherbar
+    Und das Lese-Token «lesen-urinet» ist dem Inhaber «inhaber-urinet» zugeordnet und nur als Prüfwert gespeichert
+    Wenn «inhaber-vhf-gsk» das Lese-Token «lesen-vhf-gsk» mit Ablauf «morgen» und Bestätigung true anlegt
+    Dann enthält die Antwort das Token «lesen-vhf-gsk» genau dieses eine Mal, nicht zwischenspeicherbar
+    Und das Lese-Token «lesen-vhf-gsk» ist dem Inhaber «inhaber-vhf-gsk» zugeordnet und nur als Prüfwert gespeichert
+    Wenn «inhaber-urinet» die Tokens auflistet
+    Dann die Lese-Token-Liste enthält «lesen-urinet» mit Halter «inhaber-urinet» und ohne Geheimnis
+    Und enthält die Liste das Token «lesen-vhf-gsk» nicht
+    Wenn «inhaber-vhf-gsk» das Token «lesen-urinet» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+    Und ist die Token-Ablehnung wie bei einer unbekannten ID
+    Wenn «inhaber-vhf-gsk» die Tokens auflistet
+    Dann die Lese-Token-Liste enthält «lesen-vhf-gsk» mit Halter «inhaber-vhf-gsk» und ohne Geheimnis
+    Und enthält die Liste das Token «lesen-urinet» nicht
+    Wenn «inhaber-urinet» das Token «lesen-vhf-gsk» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+    Und ist die Token-Ablehnung wie bei einer unbekannten ID
+    Wenn «inhaber-urinet» die Tokens auflistet
+    Dann die Lese-Token-Liste enthält «lesen-urinet» mit Halter «inhaber-urinet» und ohne Geheimnis
+    Wenn «inhaber-urinet» das Token «lesen-urinet» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Und das Lese-Token «lesen-urinet» hat im Protokoll von «urinet» die Aktion «SCHLUESSEL_WIDERRUF» mit Halter und Ablauf
+    Wenn «inhaber-vhf-gsk» das Token «lesen-vhf-gsk» widerruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 204
+    Und das Lese-Token «lesen-vhf-gsk» hat im Protokoll von «vhf-gsk» die Aktion «SCHLUESSEL_WIDERRUF» mit Halter und Ablauf
+
+  @req-1.4 @req-9.1 @infra-zugang-testdaten @isolation-123e
+  Szenario: Die Zugangseinstellung ist nur im Betreiber-Mandanten lesbar
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und der Stand des Zugriffsprotokolls von «vhf-gsk» ist gemerkt
+    Wenn «inhaber-vhf-gsk» die Zugangseinstellung abfragt
+    Dann ist die Zugangsantwort HTTP 403 mit Fehlercode «NICHT_ERLAUBT»
+    Und das Zugriffsprotokoll von «vhf-gsk» hat genau einen neuen Eintrag:
+      | benutzer        | rolle   | aktion     | dokument | ip             | grund | fehlercode   |
+      | inhaber-vhf-gsk | INHABER | VERWEIGERT |          | QUELLADRESSE   | A14   | NICHT_ERLAUBT |
+    Wenn «inhaber-urinet» die Zugangseinstellung abfragt
+    Dann ist der Zugangszustand «nurTailnet» «false» und «ausnahmeWebseiten» «true»

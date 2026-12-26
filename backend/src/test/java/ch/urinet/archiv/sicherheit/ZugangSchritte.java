@@ -149,6 +149,22 @@ public class ZugangSchritte {
         notausErgebnis = ZugangStartTesthilfe.notausStarten(2);
     }
 
+    @Wenn("die Länder-Sperre beim Start ausgeschaltet ist")
+    public void landsperreAusStart() {
+        notausErgebnis = ZugangStartTesthilfe.landsperreStarten(2, "aus");
+    }
+
+    @Dann("ist jeder Start zur Länder-Sperre protokolliert und der Alarm gedrosselt")
+    public void landsperreProtokolliertUndAlarmiert() {
+        assertThat(notausErgebnis.protokoll().eintraege()).hasSize(2)
+                .allSatisfy(eintrag -> {
+                    assertThat(eintrag.eintrag().aktion()).isEqualTo(ProtokollAktion.ZUGANG_NOTFALL);
+                    assertThat(eintrag.eintrag().details().grund()).isEqualTo("ARCHIV_LANDSPERRE");
+                });
+        assertThat(notausErgebnis.alarme()).singleElement()
+                .satisfies(alarm -> assertThat(alarm.status()).isEqualTo("ZUGANG_NOTFALL"));
+    }
+
     @Dann("ist die Zugangsantwort HTTP {int} mit Fehlercode «{word}»")
     public void zugangFehler(int status, String code) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
@@ -206,6 +222,22 @@ public class ZugangSchritte {
                         .contains("NUR_TAILNET=false->true", "AUSNAHME_WEBSEITEN=true->true");
             }
         }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement version = verbindung.prepareStatement(
+                     "select version from public.zugang_einstellung where id = 1");
+             var zeile = version.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            String schluessel = "zugang:version-" + zeile.getInt(1) + ":ZUGANG_GEAENDERT";
+            try (PreparedStatement alarm = verbindung.prepareStatement(
+                    "select count(*) from " + new MandantCode("urinet").schema()
+                            + ".alarm where schluessel = ? and erledigt is null")) {
+                alarm.setString(1, schluessel);
+                try (var alarmZeile = alarm.executeQuery()) {
+                    assertThat(alarmZeile.next()).isTrue();
+                    assertThat(alarmZeile.getLong(1)).isEqualTo(1);
+                }
+            }
+        }
     }
 
     @Dann("ist die gesperrte Anfrage gezählt, aber nicht protokolliert")
@@ -224,7 +256,7 @@ public class ZugangSchritte {
                 .allSatisfy(eintrag -> assertThat(eintrag.eintrag().aktion())
                         .isEqualTo(ProtokollAktion.ZUGANG_NOTFALL));
         assertThat(notausErgebnis.alarme()).extracting(alarm -> alarm.status())
-                .containsExactly("ZUGANG_NOTFALL", "ZUGANG_NOTFALL");
+                .containsExactly("ZUGANG_NOTFALL");
     }
 
     private void aendern(String benutzer, boolean passkey, boolean tailnet, boolean nurTailnet,

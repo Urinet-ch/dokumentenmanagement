@@ -103,7 +103,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       url.pathname === '/api/v1/kontakte' ||
       /^\/api\/v1\/dokumente\/[^/]+\/steuer-markierungen$/.test(url.pathname) ||
       /^\/api\/v1\/dokumentarten\/[^/]+\/klassifikationen$/.test(url.pathname) ||
-      /^\/api\/v1\/dokumente\/[^/]+\/(vorschau|datei|bestaetigen|verwerfen|wiederholen)$/.test(
+      /^\/api\/v1\/dokumente\/[^/]+\/(vorschau|datei|bestaetigen|verwerfen|wiederholen|ki-vorschlag)$/.test(
         url.pathname,
       ) ||
       // Zusatzangaben ändern (PATCH) vor dem Bestätigen, wenn die Art Zusatzfelder hat
@@ -143,6 +143,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return json(route, 200, {
         finanzVerfuegbar: true,
         wissenVerfuegbar: !archiv.wissenAus.has(mandant),
+        betreiberMandant: mandant === 'urinet',
       });
     }
     if (url.pathname === '/api/v1/eingangskorb') {
@@ -152,7 +153,13 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       const mandant = mandantAusToken(await anfrage.headerValue('authorization'));
       const alleEintraege = archiv.eintraegeJeMandant?.get(mandant) ?? archiv.eintraege;
       const eintraege = alleEintraege.slice(seite * groesse, (seite + 1) * groesse);
-      return json(route, 200, { eintraege, gesamt: alleEintraege.length, seite, groesse });
+      return json(route, 200, {
+        eintraege,
+        gesamt: alleEintraege.length,
+        seite,
+        groesse,
+        kiFreigegeben: true,
+      });
     }
     if (url.pathname === '/api/v1/stapel') {
       return json(route, 200, []);

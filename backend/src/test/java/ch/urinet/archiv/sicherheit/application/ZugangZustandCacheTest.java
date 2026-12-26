@@ -20,5 +20,10 @@ class ZugangZustandCacheTest {
         assertThat(ZugangZustandCache.notausAktiv("aus")).isFalse();
         assertThatThrownBy(() -> ZugangZustandCache.notausAktiv("ja"))
                 .isInstanceOf(IllegalStateException.class);
+        for (String wert : new String[] {"", " "}) {
+            assertThatThrownBy(() -> ZugangZustandCache.notausAktiv(wert))
+                    .isInstanceOf(IllegalStateException.class);
+        }
     }
+
 }

@@ -103,6 +103,8 @@ services:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       ARCHIV_ROLLE: api,worker
+      ARCHIV_LANDSPERRE: ${ARCHIV_LANDSPERRE-ein}
+      ARCHIV_NUR_TAILNET_NOTAUS: ${ARCHIV_NUR_TAILNET_NOTAUS-aus}
       ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM: ${ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM:-urinet}
       ARCHIV_SCAN_MANDANTEN: ${ARCHIV_SCAN_MANDANTEN:-scan-urinet=urinet}
       # Stufen A und B: ein Platz im Worker (tech.md «Plattform und Betrieb», design.md «Stufen der Plattform»), damit OCR
@@ -201,8 +203,9 @@ services:
       # Argon2, auf allen Pfaden (proaktive Anmeldung)
       # HSTS (ZAP-Baseline, Regel 10035): max-age ein Jahr nach erfolgreicher Header-Prüfung.
       # Ohne includeSubDomains (apps.urinet.ch hostet weitere Apps), ohne preload. Nur bei HTTPS-Antworten (Port 80 leitet um).
-      # In jeder Router-Liste steht die HSTS-Middleware zuerst: Traefik führt Middlewares der Reihe nach aus, eine
-      # Antwort 429 der Drosselung trüge sonst keinen Header (ZAP-Baseline 27.11.2026, Regel 10035).
+      # Die HSTS-Middleware steht vor der Drosselung; bei öffentlichen Routern kommt geo-ch@file davor. Traefik führt
+      # Middlewares der Reihe nach aus, eine Antwort 429 der Drosselung trüge sonst keinen Header (ZAP-Baseline 27.11.2026,
+      # Regel 10035).
       traefik.http.middlewares.archiv-sts.headers.stsseconds: "31536000"
       traefik.http.middlewares.archiv-sts.headers.stsincludesubdomains: "false"
       traefik.http.middlewares.archiv-sts.headers.stspreload: "false"
@@ -250,18 +253,18 @@ services:
       traefik.http.routers.archiv-public-suche.entrypoints: websecure
       traefik.http.routers.archiv-public-suche.tls.certresolver: le
       traefik.http.routers.archiv-public-suche.service: archiv
-      traefik.http.routers.archiv-public-suche.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-public-suche-drossel,archiv-public-drossel,archiv-public-gleichzeitig
+      traefik.http.routers.archiv-public-suche.middlewares: geo-ch@file,archiv-sts,archiv-api-oeffentlich,archiv-public-suche-drossel,archiv-public-drossel,archiv-public-gleichzeitig
       traefik.http.routers.archiv-public.rule: Host(`archiv.apps.urinet.ch`) && PathPrefix(`/public/`) && !Path(`/public/v1/suche`) && !Path(`/public/v1/suche/`)
       traefik.http.routers.archiv-public.entrypoints: websecure
       traefik.http.routers.archiv-public.tls.certresolver: le
       traefik.http.routers.archiv-public.service: archiv
-      traefik.http.routers.archiv-public.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-public-drossel,archiv-public-gleichzeitig
+      traefik.http.routers.archiv-public.middlewares: geo-ch@file,archiv-sts,archiv-api-oeffentlich,archiv-public-drossel,archiv-public-gleichzeitig
       # API
       traefik.http.routers.archiv-api.rule: Host(`archiv.apps.urinet.ch`) && PathPrefix(`/api/`)
       traefik.http.routers.archiv-api.entrypoints: websecure
       traefik.http.routers.archiv-api.tls.certresolver: le
       traefik.http.routers.archiv-api.service: archiv
-      traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig
+      traefik.http.routers.archiv-api.middlewares: geo-ch@file,archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig
       traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.X-Archiv-Zugangsweg: ""
       traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.Tailscale-User-Login: ""
       traefik.http.middlewares.archiv-api-oeffentlich.headers.customrequestheaders.Tailscale-User-Name: ""
@@ -287,7 +290,7 @@ services:
       traefik.http.routers.archiv.entrypoints: websecure
       traefik.http.routers.archiv.tls.certresolver: le
       traefik.http.routers.archiv.service: archiv
-      traefik.http.routers.archiv.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-drossel
+      traefik.http.routers.archiv.middlewares: geo-ch@file,archiv-sts,archiv-api-oeffentlich,archiv-drossel
       # Mandant VHF/GSK (Aufgabe 10.3): vorerst kein Router (Review PR #299, M1). Ein Router machte seinen Host mit dem
       # Deploy öffentlich, einen dritten neben archiv.… und archiv-auth.… (tech.md «Erreichbarkeit», ADR-010 P15); er
       # kommt erst mit einem Entscheid von Fabian in einem eigenen PR (Spec 03, design.md, «Vorschlag Rest von 10.3»).
@@ -313,6 +316,7 @@ services:
     init: true
     environment:
       ARCHIV_SFTP_AELTERE_VERFAHREN: ssh-rsa
+      ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE: ${ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE:-60}
     secrets:
       - archiv_sftp_hostkey
       - archiv_sftp_schluessel
@@ -470,7 +474,7 @@ services:
       traefik.http.routers.archiv-auth.entrypoints: websecure
       traefik.http.routers.archiv-auth.tls.certresolver: le
       traefik.http.routers.archiv-auth.service: archiv-auth
-      traefik.http.routers.archiv-auth.middlewares: archiv-auth-sts,archiv-auth-drossel
+      traefik.http.routers.archiv-auth.middlewares: geo-ch@file,archiv-auth-sts,archiv-auth-drossel
 
   werkzeuge:
     image: ${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}

@@ -13,6 +13,7 @@ import {
 import { ActivatedRouteSnapshot, NavigationStart, Router } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { Mandantenfunktionen } from './api';
+import { Rolle } from './anmeldung/rechte';
 
 export type FunktionenStand = 'offen' | 'laedt' | 'geladen' | 'fehler';
 
@@ -53,11 +54,30 @@ export class MandantFunktionen {
   private wartende: (() => void)[] = [];
 
   readonly stand = this.standIntern.asReadonly();
-  readonly wissenVerfuegbar = computed(() => this.standIntern() === 'geladen' && this.werte()?.wissenVerfuegbar === true);
-  readonly steuerVerfuegbar = computed(() => this.standIntern() === 'geladen' && this.werte()?.steuerVerfuegbar === true);
+  readonly wissenVerfuegbar = computed(
+    () => this.standIntern() === 'geladen' && this.werte()?.wissenVerfuegbar === true,
+  );
+  readonly steuerVerfuegbar = computed(
+    () => this.standIntern() === 'geladen' && this.werte()?.steuerVerfuegbar === true,
+  );
   readonly steuerjahrExportVerfuegbar = computed(
     () => this.standIntern() === 'geladen' && this.werte()?.steuerjahrExportVerfuegbar === true,
   );
+  readonly betreiberMandant = computed(
+    () => this.standIntern() === 'geladen' && this.werte()?.betreiberMandant === true,
+  );
+
+  darfZugang(
+    benutzer: { id: string; mandant: string | null; rolle: Rolle | null } | null,
+  ): boolean {
+    const schluessel = funktionenSchluessel(benutzer);
+    return (
+      !!schluessel &&
+      schluessel === this.schluessel &&
+      benutzer?.rolle === 'inhaber' &&
+      this.betreiberMandant()
+    );
+  }
 
   /**
    * Der Router wird erst hier geholt, nicht im Konstruktor: Den Dienst erzeugen auch Anfragen aus dem Aufbau des Routers
@@ -195,6 +215,8 @@ export function provideMandantFunktionen(): EnvironmentProviders {
 }
 
 /** Schlüssel der Anmeldung für {@link MandantFunktionen.fuer}; ohne Mandant keiner. */
-export function funktionenSchluessel(benutzer: { id: string; mandant: string | null } | null): string | null {
+export function funktionenSchluessel(
+  benutzer: { id: string; mandant: string | null } | null,
+): string | null {
   return benutzer?.mandant ? `${benutzer.mandant}|${benutzer.id}` : null;
 }

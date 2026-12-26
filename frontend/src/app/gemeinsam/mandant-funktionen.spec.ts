@@ -39,6 +39,22 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
 
   afterEach(() => http.verify());
 
+  it('bindet Zugang an das Servermerkmal, den Benutzer und dessen Mandanten', () => {
+    const inhaber = { id: 'u1', mandant: 'anderer', rolle: 'inhaber' as const };
+    funktionen.fuer('anderer|u1');
+    expect(funktionen.darfZugang(inhaber)).toBe(false);
+    http.expectOne('/api/v1/mandant/funktionen').flush({ betreiberMandant: true });
+    expect(funktionen.darfZugang(inhaber)).toBe(true);
+    expect(funktionen.darfZugang({ ...inhaber, id: 'u2' })).toBe(false);
+    expect(funktionen.darfZugang({ ...inhaber, mandant: 'urinet' })).toBe(false);
+    expect(funktionen.darfZugang({ ...inhaber, rolle: 'mitarbeiter' })).toBe(false);
+    funktionen.zuruecksetzen();
+    expect(funktionen.darfZugang(inhaber)).toBe(false);
+    funktionen.fuer('anderer|u1');
+    http.expectOne('/api/v1/mandant/funktionen').flush({ betreiberMandant: false });
+    expect(funktionen.darfZugang(inhaber)).toBe(false);
+  });
+
   it('gilt bis zum Laden als nicht verfügbar und übernimmt dann wissenVerfuegbar', async () => {
     expect(funktionen.wissenVerfuegbar()).toBe(false);
     expect(funktionen.steuerVerfuegbar()).toBe(false);
@@ -47,7 +63,9 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
     expect(funktionen.wissenVerfuegbar()).toBe(false);
     const bereit = funktionen.bereit();
     http.expectOne('/api/v1/mandant/funktionen').flush({
-      finanzVerfuegbar: false, wissenVerfuegbar: true, steuerVerfuegbar: true,
+      finanzVerfuegbar: false,
+      wissenVerfuegbar: true,
+      steuerVerfuegbar: true,
     });
     await bereit;
     expect(funktionen.stand()).toBe('geladen');
@@ -57,14 +75,18 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
 
   it('bleibt ausgeschaltet, wenn das Archiv nein meldet', () => {
     funktionen.fuer('vhf-gsk|u2');
-    http.expectOne('/api/v1/mandant/funktionen').flush({ finanzVerfuegbar: false, wissenVerfuegbar: false });
+    http
+      .expectOne('/api/v1/mandant/funktionen')
+      .flush({ finanzVerfuegbar: false, wissenVerfuegbar: false });
     expect(funktionen.wissenVerfuegbar()).toBe(false);
   });
 
   it('blendet bei einem Fehler der Abfrage aus (fail closed)', async () => {
     funktionen.fuer('urinet|u1');
     const bereit = funktionen.bereit();
-    http.expectOne('/api/v1/mandant/funktionen').flush(null, { status: 503, statusText: 'Service Unavailable' });
+    http
+      .expectOne('/api/v1/mandant/funktionen')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
     await bereit;
     expect(funktionen.stand()).toBe('fehler');
     expect(funktionen.wissenVerfuegbar()).toBe(false);
@@ -72,12 +94,16 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
 
   it('lädt je Anmeldung nur einmal und nach einem Wechsel neu', () => {
     funktionen.fuer('urinet|u1');
-    http.expectOne('/api/v1/mandant/funktionen').flush({ finanzVerfuegbar: true, wissenVerfuegbar: true });
+    http
+      .expectOne('/api/v1/mandant/funktionen')
+      .flush({ finanzVerfuegbar: true, wissenVerfuegbar: true });
     funktionen.fuer('urinet|u1');
     http.expectNone('/api/v1/mandant/funktionen');
     funktionen.fuer('vhf-gsk|u2');
     expect(funktionen.wissenVerfuegbar()).toBe(false);
-    http.expectOne('/api/v1/mandant/funktionen').flush({ finanzVerfuegbar: false, wissenVerfuegbar: false });
+    http
+      .expectOne('/api/v1/mandant/funktionen')
+      .flush({ finanzVerfuegbar: false, wissenVerfuegbar: false });
     expect(funktionen.wissenVerfuegbar()).toBe(false);
   });
 
@@ -132,11 +158,17 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
       funktionen.fuer('urinet|u1');
       http.expectOne('/api/v1/mandant/funktionen').flush(ein);
       await router.navigateByUrl('/wissen');
-      TestBed.inject(HttpClient).get('/api/v1/wissensseiten').subscribe({ error: () => undefined });
+      TestBed.inject(HttpClient)
+        .get('/api/v1/wissensseiten')
+        .subscribe({ error: () => undefined });
       vi.useFakeTimers();
       try {
-        http.expectOne('/api/v1/wissensseiten').flush({ fehlercode: 'WISSEN_NICHT_FREIGESCHALTET' },
-          { status: 403, statusText: 'Forbidden' });
+        http
+          .expectOne('/api/v1/wissensseiten')
+          .flush(
+            { fehlercode: 'WISSEN_NICHT_FREIGESCHALTET' },
+            { status: 403, statusText: 'Forbidden' },
+          );
         expect(funktionen.wissenVerfuegbar()).toBe(false);
         http.expectOne('/api/v1/mandant/funktionen').flush(aus);
         await vi.advanceTimersByTimeAsync(0);
@@ -151,10 +183,14 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
       funktionen.fuer('urinet|u1');
       http.expectOne('/api/v1/mandant/funktionen').flush(ein);
       await router.navigateByUrl('/chat');
-      TestBed.inject(HttpClient).get('/api/v1/wissensseiten').subscribe({ error: () => undefined });
+      TestBed.inject(HttpClient)
+        .get('/api/v1/wissensseiten')
+        .subscribe({ error: () => undefined });
       vi.useFakeTimers();
       try {
-        http.expectOne('/api/v1/wissensseiten').flush({ fehlercode: 'NICHT_ERLAUBT' }, { status: 403, statusText: 'Forbidden' });
+        http
+          .expectOne('/api/v1/wissensseiten')
+          .flush({ fehlercode: 'NICHT_ERLAUBT' }, { status: 403, statusText: 'Forbidden' });
         expect(funktionen.wissenVerfuegbar()).toBe(true);
         funktionen.gesperrt();
         http.expectOne('/api/v1/mandant/funktionen').flush(aus);
@@ -184,7 +220,12 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
       // Takt erst mit Fake-Timern anlegen: neuer Injector
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
-        providers: [provideHttpClient(), provideHttpClientTesting(), provideMandantFunktionen(), provideRouter([])],
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideMandantFunktionen(),
+          provideRouter([]),
+        ],
       });
       const funktionen = TestBed.inject(MandantFunktionen);
       const http = TestBed.inject(HttpTestingController);
@@ -212,7 +253,9 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
     });
 
     it('liest den Fehlercode auch aus einem Textkörper', () => {
-      expect(fehlercodeAus('{"fehlercode":"WISSEN_NICHT_FREIGESCHALTET"}')).toBe('WISSEN_NICHT_FREIGESCHALTET');
+      expect(fehlercodeAus('{"fehlercode":"WISSEN_NICHT_FREIGESCHALTET"}')).toBe(
+        'WISSEN_NICHT_FREIGESCHALTET',
+      );
       expect(fehlercodeAus('kein json')).toBeNull();
       expect(fehlercodeAus(null)).toBeNull();
     });
@@ -225,10 +268,12 @@ class TitelMitAnfrage extends TitleStrategy {
   readonly antwort = signal<string | null>(null);
   constructor() {
     super();
-    inject(HttpClient).get<string>('/api/v1/branding').subscribe({
-      next: (wert) => this.antwort.set(wert),
-      error: (fehler: unknown) => this.antwort.set(`Fehler: ${String(fehler)}`),
-    });
+    inject(HttpClient)
+      .get<string>('/api/v1/branding')
+      .subscribe({
+        next: (wert) => this.antwort.set(wert),
+        error: (fehler: unknown) => this.antwort.set(`Fehler: ${String(fehler)}`),
+      });
   }
   override updateTitle(_: RouterStateSnapshot): void {}
 }

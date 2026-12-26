@@ -35,6 +35,8 @@ public enum Fehlercode {
             "Schalten Sie den Modus über den vorgesehenen Zugangsweg ein und versuchen Sie es erneut."),
     STATUS_KONFLIKT(409, "Aktion im aktuellen Status nicht möglich",
             "Das Dokument steht in einem Status, in dem diese Aktion nicht möglich ist. Bitte laden Sie es neu."),
+    KI_NICHT_FREIGEGEBEN(409, "KI-Vorschlag nicht freigegeben",
+            "Die KI ist für diesen Mandanten nicht freigegeben. Bitte wenden Sie sich an den Inhaber."),
     STAPEL_STATUS(409, "Stapelaktion nicht möglich",
             "Der Stapel ist nicht angehalten oder für ihn läuft bereits ein Auftrag. Bitte laden Sie das Stapelprotokoll neu."),
     LETZTER_INHABER(409, "Letzter Inhaber",
@@ -92,7 +94,11 @@ public enum Fehlercode {
     PFLICHTFELD_FEHLT(422, "Pflichtfeld fehlt",
             "Mindestens ein Pflichtfeld ist leer. Bitte füllen Sie die Pflichtfelder aus."),
     PARTNER_UNBEKANNT(422, "Partner unbekannt",
-            "Der angegebene Partner ist im Archiv nicht bekannt. Bitte importieren Sie zuerst die Kontakte."),
+            "Die angegebene crmId gehört zu keinem aktiven Kontakt. Bitte prüfen Sie die crmId oder verwenden Sie "
+                    + "Partnerangaben ohne crmId."),
+    PARTNER_MEHRDEUTIG(422, "Partner mehrdeutig",
+            "Mehrere aktive Kontakte passen zu den Partnerangaben. Bitte ergänzen Sie eine eindeutige UID, IBAN oder "
+                    + "crmId und senden Sie die Anfrage erneut."),
     ZUSATZ_UNGUELTIG(422, "Zusatzfelder ungültig",
             "Die Zusatzfelder passen nicht zur Dokumentart. Bitte prüfen Sie die Angaben."),
     KONFIGURATION_UNGUELTIG(422, "Konfiguration ungültig",

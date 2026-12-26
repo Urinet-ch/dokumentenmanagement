@@ -61,6 +61,7 @@
         <app-eingangskorb-karte
           [dokument]="dokument"
           [arten]="arten()"
+          [kiFreigegeben]="kiFreigegeben()"
           (erledigt)="neuLaden($event, dokument.id)"
           (dublettenEntschieden)="neuLaden($event)"
           (veraltet)="neuLaden($event, dokument.id)"

@@ -26,7 +26,7 @@ class DokumentGeneratorTest {
 
         assertThatThrownBy(() -> generator.annehmen("token:synthetisch", Path.of("probe.pdf"), "probe.pdf", () -> {
             aufrufe.add("metadaten");
-            return new DokumentGenerator.Anfrage(ohneArt(), null, null, Set.of());
+            return new DokumentGenerator.Anfrage(ohneArt(), null, null, null, Set.of());
         })).isInstanceOf(PflichtfelderFehlen.class)
                 .satisfies(fehler -> assertThat(((PflichtfelderFehlen) fehler).felder()).containsExactly("art"));
 
@@ -40,7 +40,7 @@ class DokumentGeneratorTest {
 
         assertThatThrownBy(() -> generator.annehmen("token:synthetisch", Path.of("ungueltig.pdf"), null, () -> {
             aufrufe.add("metadaten");
-            return new DokumentGenerator.Anfrage(ohneArt(), null, null, Set.of());
+            return new DokumentGenerator.Anfrage(ohneArt(), null, null, null, Set.of());
         })).isInstanceOf(FachFehler.class)
                 .extracting(fehler -> ((FachFehler) fehler).code())
                 .isEqualTo(Fehlercode.DATEI_UNGUELTIG);
@@ -49,7 +49,7 @@ class DokumentGeneratorTest {
     }
 
     private static DokumentGenerator generator(DokumentErfassen erfassen) {
-        return new DokumentGenerator(erfassen, null, null, null, null, null, null, null, null, null, null);
+        return new DokumentGenerator(erfassen, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static Bestaetigung ohneArt() {

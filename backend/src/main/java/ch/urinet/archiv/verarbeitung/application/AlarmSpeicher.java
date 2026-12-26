@@ -19,6 +19,9 @@ public interface AlarmSpeicher {
      */
     void abgleichen(MandantCode mandant, Befund.Quelle quelle, Collection<Befund> befunde);
 
+    /** Legt einen einzelnen, dauerhaft identifizierten Alarm an, ohne andere Alarme derselben Quelle abzugleichen. */
+    void vormerken(MandantCode mandant, Befund befund);
+
     /**
      * Beansprucht einen offenen, noch nicht gemeldeten Alarm; leer, wenn bereits ein Anspruch besteht. Für
      * Verwaltungsalarme läuft ein Anspruch nach zehn Minuten ab und die Zustellung muss bestätigt werden.

@@ -31,6 +31,8 @@ class QuellAdresseTest {
     @Test
     @Tag("spec-01")
     @Tag("teilnachweis-16.28")
+    @Tag("req-5.2")
+    @Tag("mf-11")
     void gefaelschterHeaderEinesFremdenPeersIstWirkungslos() {
         assertThat(proxyNetz.aufloesen("198.51.100.9", "203.0.113.17")).contains("198.51.100.9");
         assertThat(proxyNetz.aufloesen("172.32.0.1", "203.0.113.17")).as("knapp ausserhalb des Netzes")

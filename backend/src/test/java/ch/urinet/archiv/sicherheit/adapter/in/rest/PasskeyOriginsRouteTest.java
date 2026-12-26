@@ -19,16 +19,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PasskeyOriginsRouteTest {
     @Test
-    void liefertNurDieKonfigurierteKeycloakOriginAlsJson() throws Exception {
-        pruefen(Optional.of("https://auth.example.invalid:8443/realms/test"), 200,
+    void liefertDieOeffentlicheOriginStattDerInternenKeycloakAdresse() throws Exception {
+        pruefen(Optional.of("https://auth.example.invalid:8443/realms/test"),
+                Optional.of("http://kc-intern:8080/realms/test"), 200,
                 "{\"origins\":[\"https://auth.example.invalid:8443\"]}", "application/json");
     }
 
     @Test
     void fehlendeOderUngueltigeKonfigurationLiefertKeinenErfolg() throws Exception {
-        pruefen(Optional.empty(), 503, null, "application/problem+json");
-        pruefen(Optional.of("https://user@auth.example.invalid/realms/test"), 503,
+        pruefen(Optional.empty(), Optional.empty(), 503, null, "application/problem+json");
+        pruefen(Optional.of("https://user@auth.example.invalid/realms/test"), Optional.empty(), 503,
                 null, "application/problem+json");
+    }
+
+    @Test
+    void ohneGesondertenIssuerBleibtDieKeycloakAdresseDerRueckfall() throws Exception {
+        pruefen(Optional.empty(), Optional.of("https://auth.example.invalid/realms/test"), 200,
+                "{\"origins\":[\"https://auth.example.invalid\"]}", "application/json");
     }
 
     @Test
@@ -39,11 +46,12 @@ class PasskeyOriginsRouteTest {
                 .contains("http://localhost");
     }
 
-    private void pruefen(Optional<String> url, int status, String inhalt, String contentType) throws Exception {
+    private void pruefen(Optional<String> publicIssuer, Optional<String> keycloakUrl,
+                         int status, String inhalt, String contentType) throws Exception {
         Vertx vertx = Vertx.vertx();
         try {
             Router router = Router.router(vertx);
-            new PasskeyOriginsRoute(url,
+            new PasskeyOriginsRoute(publicIssuer, keycloakUrl,
                     new ProblemAbbildung(new AnfragelimitEreignisMelder(new SimpleMeterRegistry())))
                     .einrichten(router);
             var server = vertx.createHttpServer().requestHandler(router).listen(0, "127.0.0.1")

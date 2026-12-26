@@ -1339,7 +1339,7 @@
           },
           "fehler" : {
             "type" : [ "string", "null" ],
-            "description" : "Grund des Fehlers bei FEHLER oder ARCHIVIERUNG_FEHLER (Req 8.7)"
+            "description" : "Grund des Fehlers bei FEHLER oder ARCHIVIERUNG_FEHLER (Req 8.7), oder KI_VORSCHLAG_UNVOLLSTAENDIG bei EINGANGSKORB (Req 7.13)"
           },
           "pdfaFehlt" : {
             "type" : "boolean",
@@ -2045,7 +2045,7 @@
       },
       "EingangskorbSeite" : {
         "type" : "object",
-        "required" : [ "eintraege", "gesamt", "seite", "groesse" ],
+        "required" : [ "eintraege", "gesamt", "seite", "groesse", "kiFreigegeben" ],
         "properties" : {
           "eintraege" : {
             "type" : "array",
@@ -2065,6 +2065,10 @@
           "groesse" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "kiFreigegeben" : {
+            "type" : "boolean",
+            "description" : "KI-Texte des Mandanten sind freigegeben"
           }
         }
       },
@@ -2526,7 +2530,7 @@
       },
       "GeneratorPartner" : {
         "type" : "object",
-        "description" : "Partner aus 21.CRM; massgeblich ist nur crmId (Req 11.7)",
+        "description" : "crmId hat Vorrang. Ohne crmId wird nach UID, IBAN und exakt normalisiertem Namen gesucht; unbekannte Partner werden bei gesetztem name neu angelegt (Req 11.13).",
         "properties" : {
           "crmId" : {
             "type" : "string",
@@ -2534,7 +2538,35 @@
           },
           "name" : {
             "type" : "string",
-            "description" : "Nur zur Lesbarkeit; das Archiv übernimmt den Namen des Kontakts"
+            "maxLength" : 200,
+            "description" : "Pflicht beim Anlegen eines neuen Kontakts"
+          },
+          "uid" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "description" : "Schweizer UID, optional mit Punkten/Bindestrichen"
+          },
+          "iban" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "description" : "IBAN; Leerraum wird normalisiert"
+          },
+          "strasse" : {
+            "type" : "string",
+            "maxLength" : 200
+          },
+          "plz" : {
+            "type" : "string",
+            "maxLength" : 20
+          },
+          "ort" : {
+            "type" : "string",
+            "maxLength" : 200
+          },
+          "email" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "format" : "email"
           }
         }
       },
@@ -3282,7 +3314,7 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "MANUELL", "CSV_IMPORT" ]
+            "enum" : [ "MANUELL", "CSV_IMPORT", "GENERATOR" ]
           },
           "nichtImExport" : {
             "type" : "boolean"
@@ -3416,7 +3448,7 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "MANUELL", "CSV_IMPORT" ]
+            "enum" : [ "MANUELL", "CSV_IMPORT", "GENERATOR" ]
           },
           "nichtImExport" : {
             "type" : "boolean",
@@ -3491,7 +3523,7 @@
           },
           "quelle" : {
             "type" : "string",
-            "enum" : [ "MANUELL", "CSV_IMPORT" ]
+            "enum" : [ "MANUELL", "CSV_IMPORT", "GENERATOR" ]
           },
           "aktiv" : {
             "type" : "boolean"
@@ -3508,6 +3540,30 @@
           "grund" : {
             "type" : [ "string", "null" ],
             "maxLength" : 1000
+          }
+        }
+      },
+      "KontaktLeseTreffer" : {
+        "description" : "Feldbeschränkter Treffer für den Lesezugriff (Spec 15, Req 3.7)",
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "vorname" : {
+            "type" : [ "string", "null" ]
+          },
+          "uid" : {
+            "type" : [ "string", "null" ]
+          },
+          "ort" : {
+            "type" : [ "string", "null" ]
+          },
+          "kategorie" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -3750,7 +3806,7 @@
       },
       "Mandantenfunktionen" : {
         "type" : "object",
-        "required" : [ "finanzVerfuegbar", "wissenVerfuegbar", "steuerVerfuegbar", "steuerjahrExportVerfuegbar" ],
+        "required" : [ "finanzVerfuegbar", "wissenVerfuegbar", "steuerVerfuegbar", "steuerjahrExportVerfuegbar", "betreiberMandant" ],
         "properties" : {
           "finanzVerfuegbar" : {
             "type" : "boolean",
@@ -3767,6 +3823,10 @@
           "steuerjahrExportVerfuegbar" : {
             "type" : "boolean",
             "description" : "Der Treuhänder-Jahresexport im Privatmandanten verwendet das Kalenderjahr (OD-13)"
+          },
+          "betreiberMandant" : {
+            "type" : "boolean",
+            "description" : "Der aktuelle Mandant ist der Betreiber-Mandant"
           }
         }
       },
@@ -5930,9 +5990,9 @@
     },
     "securitySchemes" : {
       "SecurityScheme" : {
+        "description" : "Authentication",
         "type" : "openIdConnect",
-        "openIdConnectUrl" : "https://archiv-auth.apps.urinet.ch/realms/urinet-archiv/.well-known/openid-configuration",
-        "description" : "Authentication"
+        "openIdConnectUrl" : "https://archiv-auth.apps.urinet.ch/realms/urinet-archiv/.well-known/openid-configuration"
       }
     }
   },
@@ -8372,7 +8432,7 @@
             }
           },
           "400" : {
-            "description" : "Metadaten kein gültiges JSON, unbekanntes Feld, unbekannte Art oder ungültiger Wert (Richtung, Währung, Betrag, Vertraulichkeit); ungültige Quelllauf-ID oder ein Quelllauf, der nicht zur Quelle «generatoren» gehört"
+            "description" : "Metadaten kein gültiges JSON, unbekanntes Feld, unbekannte Art oder ungültiger Wert einschliesslich zu langer Partnerangaben oder ungültiger UID/IBAN (Req 11.13) und ungültiger E-Mail (Req 11.14); ungültige Quelllauf-ID oder ein Quelllauf, der nicht zur Quelle «generatoren» gehört"
           },
           "403" : {
             "description" : "Kein API-Token vom Scope generator"
@@ -8387,7 +8447,7 @@
             "description" : "Keine PDF"
           },
           "422" : {
-            "description" : "PFLICHTFELD_FEHLT mit Liste (Req 11.6, 11.10), PARTNER_UNBEKANNT (Req 11.7), ZUSATZ_UNGUELTIG oder Datei leer bzw. beschädigt"
+            "description" : "PFLICHTFELD_FEHLT mit Liste (Req 11.6, 11.10), PARTNER_UNBEKANNT (Req 11.7), PARTNER_MEHRDEUTIG (Req 11.13), ZUSATZ_UNGUELTIG oder Datei leer bzw. beschädigt"
           },
           "503" : {
             "description" : "Speicher nicht erreichbar; nichts wurde angelegt",
@@ -8692,6 +8752,56 @@
         },
         "security" : [ {
           "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle", "api-token:lesen" ]
+        } ]
+      }
+    },
+    "/api/v1/dokumente/{id}/ki-vorschlag" : {
+      "post" : {
+        "summary" : "KI-Vorschlag neu anfordern",
+        "description" : "Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI (sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.",
+        "tags" : [ "Dokumente" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "required" : true,
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "KI-Vorschlag eingereiht",
+            "headers" : {
+              "ETag" : {
+                "description" : "Unveränderte Version des Dokuments"
+              }
+            }
+          },
+          "409" : {
+            "description" : "Statuskonflikt oder KI nicht freigegeben"
+          },
+          "412" : {
+            "description" : "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)"
+          },
+          "428" : {
+            "description" : "If-Match fehlt (VERSION_FEHLT)"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -10957,10 +11067,10 @@
     "/api/v1/kontakte" : {
       "get" : {
         "summary" : "Kontakte suchen (Partnerauswahl)",
-        "description" : "Ähnliche oder enthaltene Namen, die besten zuerst; höchstens 20 Treffer; nur aktive Kontakte (Req 17.12).",
+        "description" : "Ähnliche oder enthaltene Namen. Recht A6 (inhaber, geschaeftsstelle); sonst 403 NICHT_ERLAUBT.",
         "tags" : [ "Kontakte" ],
         "parameters" : [ {
-          "description" : "Suchtext (Name)",
+          "description" : "Ähnlicher oder enthaltener Suchtext für die Partnerauswahl",
           "name" : "q",
           "in" : "query",
           "schema" : {
@@ -10969,7 +11079,7 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Treffer",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10981,11 +11091,11 @@
               }
             }
           },
+          "403" : {
+            "description" : "NICHT_ERLAUBT: ohne Recht A6"
+          },
           "401" : {
             "description" : "Not Authorized"
-          },
-          "403" : {
-            "description" : "Not Allowed"
           }
         },
         "security" : [ {
@@ -11068,7 +11178,7 @@
         }, {
           "schema" : {
             "type" : "string",
-            "enum" : [ "CSV_IMPORT", "MANUELL" ]
+            "enum" : [ "CSV_IMPORT", "GENERATOR", "MANUELL" ]
           },
           "name" : "quelle",
           "in" : "query"
@@ -11114,6 +11224,59 @@
         },
         "security" : [ {
           "SecurityScheme" : [ "inhaber", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/kontakte/treffer" : {
+      "get" : {
+        "summary" : "Feldbeschränkte Kontaktsuche (Spec 15, Req 3.7)",
+        "description" : "Höchstens 25 aktive Kontakte mit nur id, name, vorname, uid, ort und kategorie. Protokolliert wird für Lese-Tokens nur die Trefferzahl und optional der Tailnet-Login.",
+        "tags" : [ "Kontakte" ],
+        "parameters" : [ {
+          "description" : "1–200 Zeichen; nur aktive Kontakte, höchstens 25 Treffer",
+          "name" : "suche",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Feldbeschränkte Treffer",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/KontaktLeseTreffer"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: suche fehlt, ist ungültig oder wird mit weiteren Parametern kombiniert"
+          },
+          "403" : {
+            "description" : "NICHT_ERLAUBT: ohne Recht A6 oder gültigen Lese-Token"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Suchgrenze des Lese-Tokens überschritten",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            },
+            "content" : {
+              "application/problem+json" : { }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "geschaeftsstelle", "api-token:lesen" ]
         } ]
       }
     },

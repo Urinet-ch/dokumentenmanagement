@@ -293,6 +293,10 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         return new ProtokollDetails("ARCHIV_NUR_TAILNET_NOTAUS", null, null);
     }
 
+    public static ProtokollDetails landsperreNotfall() {
+        return new ProtokollDetails("ARCHIV_LANDSPERRE", null, null);
+    }
+
     public record PruefsummenAbfrage(int angefragt, int treffer) {
         public PruefsummenAbfrage {
             if (angefragt < 0 || treffer < 0 || treffer > angefragt) {
@@ -308,10 +312,11 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
     public record Suche(String modus, int seite, int treffer) {
         public static final String VOLLTEXT = "volltext";
         public static final String HYBRID = "hybrid";
+        public static final String KONTAKTE = "kontakte";
 
         public Suche {
-            if (!VOLLTEXT.equals(modus) && !HYBRID.equals(modus)) {
-                throw new IllegalArgumentException("modus ist volltext oder hybrid");
+            if (!VOLLTEXT.equals(modus) && !HYBRID.equals(modus) && !KONTAKTE.equals(modus)) {
+                throw new IllegalArgumentException("modus ist volltext, hybrid oder kontakte");
             }
             if (seite < 0 || treffer < 0) {
                 throw new IllegalArgumentException("Seite und Treffer sind nicht negativ");
@@ -395,6 +400,10 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         }
 
         public static Kontakte markieren(UUID kontakt) {
+            return new Kontakte(null, null, kontakt, null, null, null);
+        }
+
+        public static Kontakte angelegt(UUID kontakt) {
             return new Kontakte(null, null, kontakt, null, null, null);
         }
     }

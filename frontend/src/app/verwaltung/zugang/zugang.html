@@ -1,0 +1,54 @@
+<div class="seitenkopf">
+  <p class="vorzeile">{{ texte.bereich }}</p>
+  <h1>{{ texte.titel }}</h1>
+  <p>{{ texte.einleitung }}</p>
+</div>
+
+@if (fehler(); as meldung) {
+  <div class="hinweis gefahr" role="alert">
+    <p>{{ meldung }}</p>
+    @if (zustand() === null) {
+      <button mat-button type="button" (click)="laden()">{{ texte.erneut }}</button>
+    }
+  </div>
+}
+@if (meldung(); as erfolg) {
+  <p class="hinweis ok" role="status">{{ erfolg }}</p>
+}
+
+@if (laedt()) {
+  <p role="status">{{ texte.laden }}</p>
+} @else if (zustand(); as stand) {
+  <section class="karte zugang">
+    <dl>
+      <dt>{{ texte.zustand }}</dt>
+      <dd>
+        <span class="pille" [class.ok]="stand.nurTailnet">
+          {{ stand.nurTailnet ? texte.eingeschaltet : texte.ausgeschaltet }}
+        </span>
+      </dd>
+    </dl>
+    <mat-checkbox
+      [checked]="nurTailnet()"
+      [disabled]="speichert()"
+      (change)="nurTailnet.set($event.checked)"
+    >
+      {{ texte.nurTailnet }}
+    </mat-checkbox>
+    <mat-checkbox
+      [checked]="ausnahmeWebseiten()"
+      [disabled]="speichert()"
+      (change)="ausnahmeWebseiten.set($event.checked)"
+    >
+      {{ texte.ausnahmeWebseiten }}
+    </mat-checkbox>
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="speichert() || !geaendert()"
+      (click)="speichern()"
+    >
+      {{ speichert() ? texte.speichernLaeuft : texte.speichern }}
+    </button>
+  </section>
+}

@@ -10,6 +10,7 @@ export function hilfeKontext(
   katalog: readonly HilfeEintrag[],
   abgemeldetOffline = false,
   wissen = true,
+  zugang = false,
 ): string | null {
   const eintraege = katalog.filter((eintrag) => eintrag.pfade?.length);
   const pfad = aktiverPfad(
@@ -22,7 +23,7 @@ export function hilfeKontext(
     ? eintraege.find((kandidat) => kandidat.anker === 'startseite')
     : eintraege.find((kandidat) => kandidat.pfade?.includes(pfad ?? ''));
   if (!eintrag) return null;
-  const sichtbar = sichtbareAnker(sichtbareAbschnitte(katalog, rolle, wissen));
+  const sichtbar = sichtbareAnker(sichtbareAbschnitte(katalog, rolle, wissen, zugang));
   if (abgemeldetOffline && eintrag.anker === 'erfassen' && sichtbar.has('erfassen-offline')) {
     return 'erfassen-offline';
   }

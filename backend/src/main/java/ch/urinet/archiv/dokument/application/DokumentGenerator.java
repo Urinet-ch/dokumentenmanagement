@@ -12,9 +12,12 @@ import ch.urinet.archiv.dokumentart.domain.Dokumentart;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
 import ch.urinet.archiv.gemeinsam.domain.PflichtfelderFehlen;
 import ch.urinet.archiv.kontakt.application.KontaktRegister;
+import ch.urinet.archiv.kontakt.application.KontaktVerwaltung;
 import ch.urinet.archiv.kontakt.domain.Kontakt;
+import ch.urinet.archiv.kontakt.domain.KontaktAngaben;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.konfiguration.application.RegelPruefung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
@@ -45,8 +48,8 @@ import org.jboss.logging.Logger;
  * <ol>
  *   <li>PDF wie beim Upload prüfen, Prüfsumme zuerst (Regel 3).</li>
  *   <li>Metadaten gegen die Art: Pflichtfelder samt {@code vertraulichkeit} und {@code person_benutzer} bei Standard
- *       {@code PERSONAL} (422 {@code PFLICHTFELD_FEHLT}, Req 11.6, 11.10), Werte (400), {@code partner.crmId}
- *       (422 {@code PARTNER_UNBEKANNT}, Req 11.7), {@code zusatz} (422 {@code ZUSATZ_UNGUELTIG}).</li>
+ *       {@code PERSONAL} (422 {@code PFLICHTFELD_FEHLT}, Req 11.6, 11.10), Werte (400), Partner (Req 11.7, 11.13)
+ *       und {@code zusatz} (422 {@code ZUSATZ_UNGUELTIG}).</li>
  *   <li>Dublette (SHA-256 eines nicht verworfenen Dokuments): das vorhandene Dokument, nichts Neues (Req 11.8).</li>
  *   <li>Eigene Art mit vergebener Belegnummer: 409 {@code BELEGNUMMER_VERGEBEN} (Req 11.3).</li>
  *   <li>Frist schon abgelaufen: 409 {@code FRIST_ABGELAUFEN}; das entscheidet der Inhaber bei der Erfassung von Hand
@@ -68,6 +71,7 @@ public class DokumentGenerator {
     private final DokumentStatusPort status;
     private final DokumentartVerwaltung arten;
     private final KontaktRegister kontakte;
+    private final KontaktVerwaltung kontaktVerwaltung;
     private final MandantAufloesung aufloesung;
     private final MandantEinstellungen einstellungen;
     private final AuftragService auftraege;
@@ -76,7 +80,8 @@ public class DokumentGenerator {
     private final GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie;
 
     public DokumentGenerator(DokumentErfassen erfassen, DokumentRepository repository, DokumentStatusPort status,
-                             DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
+                             DokumentartVerwaltung arten, KontaktRegister kontakte, KontaktVerwaltung kontaktVerwaltung,
+                             MandantAufloesung aufloesung,
                              MandantEinstellungen einstellungen, AuftragService auftraege,
                              KlassifikationVerwaltung klassifikationen, RegelPruefung regelPruefung,
                              GeschaeftsjahrRichtlinie geschaeftsjahrRichtlinie) {
@@ -85,6 +90,7 @@ public class DokumentGenerator {
         this.status = status;
         this.arten = arten;
         this.kontakte = kontakte;
+        this.kontaktVerwaltung = kontaktVerwaltung;
         this.aufloesung = aufloesung;
         this.einstellungen = einstellungen;
         this.auftraege = auftraege;
@@ -94,10 +100,12 @@ public class DokumentGenerator {
     }
 
     /**
-     * Metadaten des Generators. {@code angaben.partnerId()} bleibt leer, der Partner kommt nur über {@code crmId};
+     * Metadaten des Generators. {@code angaben.partnerId()} bleibt leer; ohne {@code crmId} können Partnerangaben
+     * verwendet werden, um einen bestehenden Kontakt zu finden oder einen neuen anzulegen.
      * {@code zusatzJson} ist ein JSON-Objekt oder {@code null}, {@code zusatzFelder} sind seine Schlüssel mit Wert.
      */
-    public record Anfrage(Bestaetigung angaben, String crmId, String zusatzJson, Set<String> zusatzFelder) {
+    public record Anfrage(Bestaetigung angaben, String crmId, KontaktAngaben partner,
+                          String zusatzJson, Set<String> zusatzFelder) {
 
         public Anfrage {
             Objects.requireNonNull(angaben, "angaben");
@@ -129,10 +137,15 @@ public class DokumentGenerator {
         }
         Dokumentart art = DokumentBestaetigen.art(arten, b.art());
         klassifikationen.dokumentKlassifikationenPruefen(art.code(), b.klassifikationen(), Map.of());
-        Optional<Kontakt> partner = anfrage.crmId() == null ? Optional.empty() : kontakte.mitCrmId(anfrage.crmId());
+        Optional<Kontakt> partner = partnerFinden(anfrage);
+        boolean partnerNeu = anfrage.crmId() == null && partner.isEmpty() && anfrage.partner() != null
+                && anfrage.partner().name() != null && !anfrage.partner().name().isBlank();
         Bestaetigung mitPartner = mitPartner(b, partner.map(Kontakt::id).orElse(null));
         List<String> fehlen = new ArrayList<>(DokumentBestaetigen.fehlendePflichtfelder(art, mitPartner,
                 anfrage.zusatzFelder()));
+        if (partnerNeu) {
+            fehlen.remove("partner");
+        }
         if (anfrage.crmId() != null) {
             // eine unbekannte crmId ist kein fehlendes Feld, sondern 422 PARTNER_UNBEKANNT (unten)
             fehlen.remove("partner");
@@ -163,6 +176,10 @@ public class DokumentGenerator {
                     .orElseThrow(() -> new IllegalStateException("Dublette ohne Dokument: " + vorhanden.get()));
             LOG.infof("Generator: Dublette sha256=%s vorhanden=%s", pdf.sha256(), vorhanden.get());
             return new Ergebnis(vorhanden.get(), stand, false, List.of());
+        }
+        if (partnerNeu) {
+            partner = Optional.of(kontaktVerwaltung.anlegenAusGenerator(anfrage.partner()));
+            mitPartner = mitPartner(b, partner.orElseThrow().id());
         }
         List<RegelPruefung.Warnung> warnungen = regelPruefung.pruefen(art.code(),
                 RegelMetadaten.aus(mitPartner, art.vertraulichkeit().name(), art.gruppen().contains("finanz"),
@@ -213,6 +230,46 @@ public class DokumentGenerator {
                 new Nutzlast(Map.of(DokumentErfassen.NUTZLAST_DOKUMENT, id, OHNE_KI, true)));
         LOG.infof("Generator: angenommen dokument=%s art=%s", id, art.code());
         return new Ergebnis(id, DokumentStatus.NEU, true, warnungen);
+    }
+
+    private Optional<Kontakt> partnerFinden(Anfrage anfrage) {
+        if (anfrage.crmId() != null) {
+            Optional<Kontakt> treffer = kontakte.mitCrmId(anfrage.crmId());
+            return treffer.flatMap(k -> kontakte.fuerZuordnung(k.id())).filter(Kontakt::aktiv);
+        }
+        KontaktAngaben partner = anfrage.partner();
+        if (partner == null) {
+            return Optional.empty();
+        }
+        if (partner.uid() != null && !Normalisierer.uid(partner.uid()).isEmpty()) {
+            Optional<Kontakt> treffer = eindeutigerTreffer(kontakte.mitUid(Normalisierer.uid(partner.uid())));
+            if (treffer.isPresent()) {
+                return treffer;
+            }
+        }
+        if (partner.iban() != null && !Normalisierer.iban(partner.iban()).isEmpty()) {
+            Optional<Kontakt> treffer = eindeutigerTreffer(kontakte.mitIban(Normalisierer.iban(partner.iban())));
+            if (treffer.isPresent()) {
+                return treffer;
+            }
+        }
+        if (partner.name() != null && !partner.name().isBlank()) {
+            List<Kontakt> treffer = kontakte.mitExaktemNamen(Normalisierer.exakterName(partner.name()));
+            if (treffer.size() > 1) {
+                throw new FachFehler(Fehlercode.PARTNER_MEHRDEUTIG);
+            }
+            if (!treffer.isEmpty()) {
+                return kontakte.fuerZuordnung(treffer.getFirst().id()).filter(Kontakt::aktiv);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Kontakt> eindeutigerTreffer(Set<UUID> ids) {
+        if (ids.size() > 1) {
+            throw new FachFehler(Fehlercode.PARTNER_MEHRDEUTIG);
+        }
+        return ids.stream().findFirst().flatMap(kontakte::fuerZuordnung).filter(Kontakt::aktiv);
     }
 
     private static Bestaetigung mitPartner(Bestaetigung b, UUID partnerId) {

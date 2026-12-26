@@ -7,6 +7,7 @@ import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Datei;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.KiStand;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.ki.application.KiAusfall;
+import ch.urinet.archiv.ki.application.KiAusgabeUnvollstaendig;
 import ch.urinet.archiv.ki.application.MetadatenExtraktion;
 import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.ki.domain.Vorschlag;
@@ -42,10 +43,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Handler für {@code KI_VORSCHLAG} (Aufgabe 3.2; Req 7.1–7.6, 7.11, 7.12; design.md «KI», «Umsetzung 3.2»): PDF/A aus
+ * Handler für {@code KI_VORSCHLAG} (Aufgabe 3.2; Req 7.1–7.6, 7.11–7.13; design.md «KI», «Umsetzung 3.2»): PDF/A aus
  * {@code eingang/} laden und gegen ihre SHA-256 prüfen, Text mit {@code pdftotext -layout} wie im Golden-Lauf, Seiten
- * rendern (graustufig für den Swiss QR Code, farbig nur im Bildweg), {@link MetadatenExtraktion} (Prompt v6, genau eine
- * Nachfrage, Nachbearbeitung), Vorschlag speichern, Partner bei eindeutigem Treffer verknüpfen und
+ * rendern (graustufig für den Swiss QR Code, farbig nur im Bildweg), {@link MetadatenExtraktion} (Prompt v8, eine
+ * Nachfrage bei Schemafehler und eine Wiederholung bei Ausgabegrenze, Nachbearbeitung), Vorschlag speichern, Partner
+ * bei eindeutigem Treffer verknüpfen und
  * {@code EINGANGSKORB} setzen. Antwortet das Modell zweimal ausserhalb des Schemas, geht das Dokument ohne Vorschlag in
  * den Eingangskorb (Req 7.3); antwortet es nicht ({@link KiAusfall}) oder scheitert das Rendern, ist es ein Fehlversuch
  * des Auftrags (Req 5.4). Reicht die Frist des Renderns nicht, geht es ohne QR bzw. Seitenbild weiter (kein
@@ -136,7 +138,18 @@ public class KiVorschlagHandler implements AuftragHandler {
         Optional<UUID> probeLauf = auftrag.nutzlast().uuid(VerarbeitungSpeichern.PROBE_LAUF);
         Optional<Vorschlagsdatei> lokal = probeLauf.isPresent()
                 ? Optional.empty() : speichern.lokalenVorschlagLaden(id);
-        Optional<Vorschlag> vorschlag = vorschlagen(auftrag.mandant(), stand, lokal, probeLauf);
+        int version = erwartet.isPresent() ? (int) erwartet.getAsLong() : stand.version();
+        Optional<Vorschlag> vorschlag;
+        try {
+            vorschlag = vorschlagen(auftrag.mandant(), stand, lokal, probeLauf);
+        } catch (KiAusgabeUnvollstaendig e) {
+            if (speichern.ausgabeUnvollstaendig(auftrag, stand, version)) {
+                LOG.errorf("KI-Vorschlag für Dokument %s unvollständig, Auftrag endet ohne Erfolg", id);
+                throw e;
+            }
+            LOG.infof("KI-Vorschlag für Dokument %s nicht als unvollständig markiert: Dokument inzwischen geändert", id);
+            return;
+        }
         unterbrochen();
         if (vorschlag.isEmpty()) {
             if (speichern.ohneVorschlagWeiter(auftrag, id)) {
@@ -144,7 +157,6 @@ public class KiVorschlagHandler implements AuftragHandler {
             }
             return;
         }
-        int version = erwartet.isPresent() ? (int) erwartet.getAsLong() : stand.version();
         boolean gespeichert = probeLauf.isPresent()
                 ? speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get(), probeLauf)
                 : speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get());
@@ -165,12 +177,21 @@ public class KiVorschlagHandler implements AuftragHandler {
         }
     }
 
+    @Override
+    public void nachLetztemFehlversuch(Auftrag auftrag,
+                                       ch.urinet.archiv.verarbeitung.domain.AuftragFehler fehler) {
+        if ("ki_ausgabegrenze".equals(fehler.art())) {
+            return;
+        }
+        AuftragHandler.super.nachLetztemFehlversuch(auftrag, fehler);
+    }
+
     static boolean zuBearbeiten(KiStand stand) {
         if (stand.bestaetigt() || stand.vorschlagVorhanden()) {
             return false;
         }
         return stand.status() == DokumentStatus.VERARBEITUNG
-                || stand.status() == DokumentStatus.EINGANGSKORB && stand.pdfaFehlt();
+                || stand.status() == DokumentStatus.EINGANGSKORB;
     }
 
     private Optional<Vorschlag> vorschlagen(MandantCode mandant, KiStand stand, Optional<Vorschlagsdatei> lokal,

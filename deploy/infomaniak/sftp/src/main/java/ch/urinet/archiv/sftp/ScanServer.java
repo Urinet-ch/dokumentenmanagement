@@ -40,6 +40,8 @@ public final class ScanServer {
             new AttributeRepository.AttributeKey<>();
     private static final AttributeRepository.AttributeKey<Boolean> SITZUNG_RESERVIERT =
             new AttributeRepository.AttributeKey<>();
+    private static final AttributeRepository.AttributeKey<Boolean> SITZUNG_KONTINGENT_GEPRUEFT =
+            new AttributeRepository.AttributeKey<>();
 
     private ScanServer() {
     }
@@ -87,6 +89,8 @@ public final class ScanServer {
         server.setHostBasedAuthenticator(null);
         AnmeldeSperre anmeldeSperre = new AnmeldeSperre(konfiguration.maxFehlanmeldungen(),
                 konfiguration.fehlanmeldeFenster(), konfiguration.fehlanmeldeSperre(), uhr, schluessel.keySet());
+        SitzungsZeitkontingent zeitkontingent = new SitzungsZeitkontingent(
+                konfiguration.maxSitzungenProStunde(), uhr);
         Semaphore sitzungsplaetze = new Semaphore(konfiguration.maxSitzungen());
         server.setPublickeyAuthenticator((benutzer, key, session) -> {
             session.setAttribute(Protokoll.BENUTZER, Protokoll.kuerzen(benutzer));
@@ -117,7 +121,22 @@ public final class ScanServer {
             @Override
             public void sessionEvent(Session session, Event event) {
                 if (event == Event.Authenticated) {
+                    session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
                     anmeldeSperre.erfolgreich(session.getIoSession().getRemoteAddress(), session.getUsername());
+                    if (!Boolean.TRUE.equals(session.getAttribute(SITZUNG_KONTINGENT_GEPRUEFT))) {
+                        session.setAttribute(SITZUNG_KONTINGENT_GEPRUEFT, true);
+                        SitzungsZeitkontingent.Ergebnis ergebnis =
+                                zeitkontingent.reservieren(session.getUsername());
+                        if (ergebnis != SitzungsZeitkontingent.Ergebnis.RESERVIERT) {
+                            session.setAttribute(Protokoll.SITZUNGS_KONTINGENT, true);
+                            if (ergebnis == SitzungsZeitkontingent.Ergebnis.ABGELEHNT_ALARM) {
+                                log.ereignis("sitzungskontingent_alarm",
+                                        "benutzer", Protokoll.kuerzen(session.getUsername()),
+                                        "maxJeStunde", konfiguration.maxSitzungenProStunde());
+                            }
+                            session.close(true);
+                        }
+                    }
                 }
             }
 

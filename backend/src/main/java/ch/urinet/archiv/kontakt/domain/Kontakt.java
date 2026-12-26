@@ -17,6 +17,8 @@ public record Kontakt(UUID id, String crmId, KontaktTyp typ, String name, String
 
     /** Quelle eines von Hand angelegten Kontakts. */
     public static final String QUELLE_MANUELL = "MANUELL";
+    /** Quelle eines Kontakts, der beim Generator-Import angelegt wurde. */
+    public static final String QUELLE_GENERATOR = "GENERATOR";
 
     public Kontakt {
         Objects.requireNonNull(id, "id");

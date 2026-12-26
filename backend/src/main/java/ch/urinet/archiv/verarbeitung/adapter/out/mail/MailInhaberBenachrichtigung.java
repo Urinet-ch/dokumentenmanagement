@@ -229,6 +229,16 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     }
 
     @Override
+    public boolean mailQuarantaeneRate(MandantCode mandant, int quarantaene, int verarbeitet, int schwelleProzent) {
+        return mailStoerung(mandant, "Quarantäne-Rate erreicht",
+                "Mandant: " + mandant.wert() + "\n"
+                        + "Im letzten Mail-Abruf wurden " + quarantaene + " von " + verarbeitet
+                        + " Nachrichten in die Quarantäne gestellt.\n"
+                        + "Schwelle: " + schwelleProzent + " %.\n",
+                mandant.wert());
+    }
+
+    @Override
     public boolean sammelpostfachGestoert(int fehlschlaege) {
         return mailStoerung(betrieb, "Sammelpostfach gestört",
                 "Das Sammelpostfach konnte wiederholt nicht abgerufen werden. Der Abruf wird fortgesetzt.\n",
@@ -367,7 +377,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case ZUGANG -> "Aktion: " + befund.status() + "\nZeitpunkt: "
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Zugangalarms fehlt")
                     + "\n\n" + (Befund.ZUGANG_NOTFALL.equals(befund.status())
-                    ? "Der Notfallschalter ist beim Start aktiv; der Zugangsschalter ist übersteuert. "
+                    ? ("landsperre".equals(befund.gegenstand())
+                        ? "Die Länder-Sperre ist beim Start ausgeschaltet. "
+                        : "Der Notfallschalter ist beim Start aktiv; der Zugangsschalter ist übersteuert. ")
                         + "Falls dies nicht erwartet war, die Deploy-Konfiguration prüfen."
                     : "Die Zugangseinstellung wurde geändert. Falls dies nicht erwartet war, "
                         + "Zugangseinstellung und Zugriffsprotokoll prüfen.");

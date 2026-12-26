@@ -61,7 +61,7 @@ public class ZugangZustandCache {
         }
     }
 
-    static boolean notausAktiv(String wert) {
+    public static boolean notausAktiv(String wert) {
         return switch (wert) {
             case "ein" -> true;
             case "aus" -> false;

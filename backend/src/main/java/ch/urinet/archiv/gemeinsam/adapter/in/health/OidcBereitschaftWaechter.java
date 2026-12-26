@@ -21,11 +21,9 @@ import java.util.concurrent.ExecutionException;
 
 /**
  * Selbstheilung der Readiness (entschieden von Fabian am 11.11.2026, PR #42 P42-1; design.md «Betrieb auf der VPS»):
- * Die Readiness umfasst den OIDC-Tenant ({@code quarkus.oidc.health.enabled=true}). War Keycloak beim Start nicht
- * erreichbar (Neustart der VPS: Docker startet {@code api} ohne {@code depends_on}), bleibt der Tenant «Not Ready», bis
- * eine angemeldete Anfrage ihn neu aufbaut – die kommt nicht, weil Traefik nicht an einen unhealthy Container leitet.
- * Ist der Tenant {@code archiv.oidc.waechter.frist} lang nicht bereit, beendet sich die API darum mit
- * {@value #EXIT_CODE}, und {@code restart: unless-stopped} startet sie neu. Jeder Neustart beginnt die Frist neu
+ * Der Wächter prüft den OIDC-Readiness-Check des aktiven Profils. Ist der Provider
+ * {@code archiv.oidc.waechter.frist} lang nicht bereit, beendet sich die API mit {@value #EXIT_CODE};
+ * {@code restart: unless-stopped} startet sie neu. Jeder Neustart beginnt die Frist neu
  * (mindestens {@link Bereitschaftsfrist#MINDESTFRIST}), das verhindert eine schnelle Schleife.
  * <p>
  * Gilt auch im Betrieb (Review PR #42, Runde 2, K2): Fällt Keycloak aus, meldet die Readiness DOWN und Traefik leitet
@@ -36,7 +34,7 @@ import java.util.concurrent.ExecutionException;
  * Keycloak nicht, zählt die Prüfung als «nicht bereit», statt den Wächter anzuhalten.
  * <p>
  * Das Log nennt eine Fehler-ID und den festen Code {@value #FEHLERCODE} (für den Deploy-Workflow), nie Adressen oder
- * Meldungen. Ohne OIDC-Health-Check (z. B. im Kommando-Modus, Tenant aus) prüft der Wächter nichts.
+ * Meldungen. Ohne konfigurierten OIDC-Readiness-Check (z. B. im Kommando-Modus, Tenant aus) prüft der Wächter nichts.
  */
 @Startup
 @ApplicationScoped
@@ -45,7 +43,8 @@ public class OidcBereitschaftWaechter {
     /** EX_TEMPFAIL (sysexits.h): vorübergehender Fehler, ein Neustart kann helfen. */
     public static final int EXIT_CODE = 75;
     public static final String FEHLERCODE = "OIDC_NICHT_BEREIT";
-    static final String OIDC_CHECK = "io.quarkus.oidc.runtime.health.OidcTenantHealthCheck";
+    static final String QUARKUS_OIDC_CHECK = "io.quarkus.oidc.runtime.health.OidcTenantHealthCheck";
+    static final String JWKS_OIDC_CHECK = OidcJwksBereitschaft.class.getName();
 
     private static final Logger LOG = Logger.getLogger(OidcBereitschaftWaechter.class);
 
@@ -53,6 +52,7 @@ public class OidcBereitschaftWaechter {
     private final ProzessEnde ende;
     private final Bereitschaftsfrist frist;
     private final boolean aktiv;
+    private final String oidcCheckClass;
     private final BegrenzterAufruf<Boolean> aufruf;
     private final Duration zeitlimit;
     private volatile Optional<HealthCheck> oidc;
@@ -63,12 +63,15 @@ public class OidcBereitschaftWaechter {
                                     @ConfigProperty(name = "archiv.oidc.waechter.zeitlimit") Duration zeitlimit,
                                     @ConfigProperty(name = "quarkus.oidc.health.enabled") boolean health,
                                     @ConfigProperty(name = "quarkus.oidc.tenant-enabled", defaultValue = "true")
-                                    boolean tenant) {
+                                    boolean tenant,
+                                    @ConfigProperty(name = "archiv.oidc.jwks-bereitschaft.enabled",
+                                            defaultValue = "false") boolean jwksBereitschaft) {
         this.checks = checks;
         this.ende = ende;
         // bricht den Start bei einer zu kurzen Frist ab (Schleifenschutz)
         this.frist = new Bereitschaftsfrist(frist);
-        this.aktiv = health && tenant;
+        this.aktiv = tenant && (health || jwksBereitschaft);
+        this.oidcCheckClass = jwksBereitschaft ? JWKS_OIDC_CHECK : QUARKUS_OIDC_CHECK;
         this.aufruf = new BegrenzterAufruf<>("oidc-waechter-pruefung", zeitlimit);
         this.zeitlimit = zeitlimit;
     }
@@ -129,7 +132,7 @@ public class OidcBereitschaftWaechter {
         Optional<HealthCheck> gefunden = oidc;
         if (gefunden == null) {
             gefunden = checks.handlesStream()
-                    .filter(h -> h.getBean().getBeanClass().getName().equals(OIDC_CHECK))
+                    .filter(h -> h.getBean().getBeanClass().getName().equals(oidcCheckClass))
                     .findFirst()
                     .map(Instance.Handle::get);
             if (gefunden.isEmpty()) {

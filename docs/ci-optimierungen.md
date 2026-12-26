@@ -1,6 +1,6 @@
 # Offene CI-Optimierungen
 
-Stand 14.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
+Stand 25.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
 Messbasis: Die Backend-Tests laufen in zwei Shards; Messwerte vom 14.12.2026 stehen unter Abschnitt B.
 
 ## A. `RealmExportKeycloakTest` beschleunigen
@@ -89,4 +89,151 @@ entfernt; der aktuelle Patchbestand steht im [Workflow-Patchinventar](betrieb/wo
   bleiben unverändert; die `@req`-Abdeckung ändert sich nicht.
 - **Status:** Die Aufteilung wurde mit #1393 in die CI übernommen.
 
+## C. Backend-Gruppen ausgleichen, Szenarien-Rest teilen
+- **Stand:** Auftrag Fabian 25.12.2026, Branch `ci/backend-gruppen-ausgleich`. Keine Prüfung entfällt, keine
+  Zeitgrenze ändert sich; jede Testklasse und jedes Szenario läuft weiter genau einmal (`StartGruppenTest`,
+  `SzenarienShardTest`, Job «Backend-Tests vollständig»).
+- **Ausgangslage:** Im erfolgreichen `main`-Lauf
+  [51818013014](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51818013014) bestimmten die Jobs
+  «Backend-Gruppe» die Laufzeit. `SzenarienRestTest` lief allein 605 s (1557 Testfälle in einem Runner), `start-4`
+  hatte 22 Klassen mit zusammen 837 s. Gesamtlauf 18 min 59 s.
+- **Änderung:**
+  - Die Szenarien von `SzenarienRestTest` teilen sich zwei Runner: `SzenarienRest2Test` (Tag `szenarien-3`,
+    `SzenarienShards.SHARD_4`) läuft `@spec-03`, `@spec-09` und `@spec-14`, `SzenarienRestTest` den Rest, auch neue
+    Spec-Tags und Szenarien ohne Spec-Tag. Gemessen je rund 282 s Szenariozeit plus rund 41 s Quarkus-Start.
+  - Neue fünfte Gruppe `gruppe-5` mit `start-5,szenarien-3`.
+  - Startklassen fest neu zugeordnet (Weg a, nachvollziehbar statt automatisch), erste Runde nach Lauf 51818013014:
+    `RealmExportKeycloakTest` (166 s) `start-1` → `start-5`, `IntegrationKommandoStartTest` (116 s) und
+    `SicherheitsHeaderTest` (39 s) `start-4` → `start-5`, `UeberwachungGrenzeStartTest` (38 s) `start-4` → `start-3`.
+    Zweite Runde nach dem Mittel aus diesem und dem PR-Lauf 51829948294, weil `gruppe-3` mit 27 Klassen dort am
+    stärksten unter langsameren Quarkus-Starts litt: `TokenKommandoStartTest` (47 s) `start-3` → `start-5`,
+    `GoogleAnmeldungSzenarienTest` (41 s) `start-3` → `start-1`, `AblageStufeWorkerStartTest` (11 s)
+    `start-4` → `start-5`.
+- **Messmethode:** Summe der `time`-Attribute der `TEST-*.xml` aus den Artefakten `surefire-gruppe-N-1`
+  (Klassenzeiten inklusive Quarkus-Start). Die Szenariozeit je Spec-Tag stammt aus den Testfällen von
+  `SzenarienRestTest`, je Feature-Datei zusammengezählt. Jobzeiten messen `startedAt` bis `completedAt`; sie
+  enthalten zusätzlich rund 2,3 bis 3,2 min für Einrichtung, Werkzeug-Image und Kompilieren.
+
+Testzeit = Summe der Klassenzeiten; «berechnet» = Mittel der Läufe vorher und PR-Lauf 1 je Klasse, auf die
+endgültige Zuordnung gerechnet. PR-Lauf 1 ist
+[51829948294](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51829948294) (erste Runde der
+Zuordnung), PR-Lauf 2 ist [51834532422](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51834532422)
+(endgültige Zuordnung); beide vollständig grün.
+
+| Gruppe | Test vorher | Job vorher | Test PR-Lauf 1 | Job PR-Lauf 1 | Test berechnet | Test PR-Lauf 2 | Job PR-Lauf 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| gruppe-1 | 814 s | 16 min 27 s | 570 s | 12 min 01 s | 650 s | 788 s | 16 min 28 s |
+| gruppe-2 | 915 s | 18 min 12 s | 694 s | 14 min 51 s | 664 s | 670 s | 14 min 31 s |
+| gruppe-3 | 606 s | 12 min 24 s | 800 s | 15 min 57 s | 649 s | 723 s | 14 min 36 s |
+| gruppe-4 | 837 s | 17 min 15 s | 697 s | 15 min 13 s | 659 s | 566 s | 18 min 54 s |
+| gruppe-5 | – | – | 552 s | 11 min 02 s | 656 s | 830 s | 15 min 56 s |
+
+Befund:
+- Die grösste Testzeit einer Gruppe sank von 915 s auf 800 s bzw. 830 s, der längste Gruppen-Job von 18 min 12 s
+  auf 15 min 57 s (PR-Lauf 1) bzw. 16 min 28 s (PR-Lauf 2 ohne `gruppe-4`).
+- `gruppe-4` verlor in PR-Lauf 2 rund 8 min, weil Maven Central mit HTTP 429 antwortete (`prefixes.txt`, Wiederholung
+  im Minutentakt); die Tests selbst brauchten nur 566 s. Gesamtlauf darum 19 min 20 s (vorher 18 min 59 s).
+- In PR-Lauf 1 warteten mehrere Jobs bis 15 min auf freie Runner; der Gesamtlauf von 33 min 50 s misst vor allem diese
+  Wartezeit.
+- Die Klassenzeiten streuen zwischen den Läufen um 20 bis 40 % (`SzenarienRest2Test` 277 s und 384 s,
+  `IntegrationKommandoStartTest` 101 s und 148 s). Eine feste Zuordnung gleicht den Mittelwert aus, nicht die Streuung
+  eines einzelnen Laufs.
+- Das Ziel von 12 bis 13 min Gesamtlauf ist damit nicht erreicht. Bei rund 53 bis 60 min Testzeit für alle Gruppen
+  bleibt jede der fünf Gruppen bei 11 bis 14 min Testzeit plus 2 bis 3 min Einrichtung. Kürzer ginge es nur mit weiteren
+  Gruppen (mehr gleichzeitige Runner, mehr Wartezeit) oder mit schnelleren Klassen, etwa weniger eigenen
+  Quarkus-Starts. Ein stabiler Maven-Cache würde die 429-Ausfälle vermeiden.
+
 Offene Vorschläge stehen im [Workflow-Patchinventar](betrieb/workflow-patches.md).
+
+## D. Weniger eigene Quarkus-Starts
+- **Stand:** Auftrag Fabian 25.12.2026, Branch `claude/ci-testprofile`. Keine Prüfung entfällt, kein Test wird
+  deaktiviert; jede Klasse läuft weiter genau einmal (`StartGruppenTest`, Job «Backend-Tests vollständig»).
+- **Messbasis:** erfolgreicher `main`-Lauf
+  [51843374228](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51843374228), Artefakte
+  `surefire-gruppe-N-1`. Gruppen-Jobs 767 s bis 861 s (`gruppe-3` am längsten), Testzeit je Gruppe
+  `gruppe-1` 616 s, `gruppe-2` 598 s, `gruppe-3` 704 s, `gruppe-4` 591 s, `gruppe-5` 719 s.
+- **Was ein Start kostet:** Klassenzeit minus Summe der Testfallzeiten. Bei 41 Klassen startete Quarkus dabei neue
+  Postgres- und Keycloak-Container (Dev Services), Median 29,7 s. Ohne neue Container (gleiches Profil, nur die
+  Testressource wechselt) waren es 3,6 s bis 4,7 s. Teuer ist also nicht der Quarkus-Start (`started in` meist 3 bis
+  4 s), sondern der Neustart der Dev-Services-Container bei jedem Profilwechsel. Zusammen gut 1250 s der rund 3230 s
+  Testzeit aller fünf Gruppen sind solcher Start-Aufwand.
+
+**Inventar** (eigener Start nach der Definition von `StartGruppenTest`; ein Start = eigene Kombination aus Profil und
+nicht globalen Testressourcen je Job, jede `@QuarkusMainTest`-Klasse zählt einzeln):
+
+| Job | Klassen vorher | Starts vorher | Klassen nachher | Starts nachher |
+| --- | ---: | ---: | ---: | ---: |
+| `start-1` | 12 | 11 | 12 | 11 |
+| `start-2` | 11 | 11 | 11 | 11 |
+| `start-3` | 25 | 23 | 24 | 22 |
+| `start-4` | 18 | 18 | 20 | 17 |
+| `start-5` | 5 | 5 | 4 | 4 |
+| `szenarien-1` bis `-3` | 3 | 3 | 3 | 3 |
+| Summe Gruppen | 74 | 71 | 74 | 68 |
+
+Dazu kommen in den Shards «Backend-Tests» der Standardstart je Shard und vier Klassen mit
+`@QuarkusTestResource(restrictToAnnotatedClass = true)` ohne Profil (`VerarbeitenHandlerTest`,
+`VerarbeitungResilienzTest`, `SteuerMarkierungenSzenarienTest`, `LokaleSzenarienIT`), je ein eigener Start. 25 der 71
+Gruppen-Starts sind `@QuarkusMainTest`-Klassen, davon 13 Startfehler-Proben mit je eigenem Profil (ein falscher Wert,
+`exitCode = 3`).
+
+**Umgesetzt** (−3 Starts):
+- `SicherheitsHeaderTest` `start-5` → `start-4`: verwendet schon `VerwaltungCacheHttpTest.Isoliert` und teilt den Start
+  wieder mit `VerwaltungCacheHttpTest` (vor der Umverteilung in Abschnitt C lief das so). Ersparnis rund 30 s.
+- `MigrationBeimStartTest` `start-2` → `start-4` und auf `MandantEigentuemerTest.ProdRollen`: Die beiden Profile waren
+  gleich bis auf den Start-Mandanten der Testkonfiguration. `ProdRollen` setzt den Wert jetzt mit; `MandantEigentuemerTest` arbeitet
+  nur mit eigenen Mandanten-Codes und Schemas (`probe-*`, `m_probe_*` ausser `m_probe_start`). Ersparnis rund 30 s.
+- `AuftragSchemaNachFehlerTest` erhält die Testressource `WerkzeugImageTestRessource` (`MATCHING_RESOURCES`) wie
+  `DateiMandantenwechselTest` mit demselben Profil; beide teilen den Start. Die Tests der Klasse verwenden den
+  Werkzeug-Dienst nicht (`TestHandler`, Embedding-Aufträge); `archiv.worker.parallel=1` setzen Profil und Ressource
+  gleich. Ersparnis rund 5 s (der Neustart dort war schon ohne neue Container).
+- Ausgleich: `GeschaeftsjahrStartfehlerTest` (37 s) `start-3` → `start-2`.
+
+Rechnerische Testzeit nachher (Lauf 51843374228 auf die neue Zuordnung umgelegt, ohne Streuung): `gruppe-1` 616 s,
+`gruppe-2` rund 601 s, `gruppe-3` rund 667 s, `gruppe-4` rund 589 s, `gruppe-5` rund 686 s. Die längste Gruppe sinkt
+damit um rund 35 s; die Streuung zwischen Läufen (20 bis 40 %, Abschnitt C) ist grösser als dieser Effekt.
+
+**Startfehler-Proben ohne Dev Services (PR #1745):** Von neun Profilen, die vorher PostgreSQL und Keycloak starteten,
+schalten acht Datenbank-, Keycloak- und Compose-Dev-Services ab. ORM und Liquibase bleiben aus; eine nicht erreichbare
+Platzhalter-URL verhindert versehentliche Datenbankverbindungen. Die Assertions prüfen die konkrete Ursache des
+Startfehlers, nicht nur Exit-Code 3. `MandantKommandoStartfehlerTest` behält PostgreSQL, weil der falsche
+Eigentümer-Zugang die Datenbankauthentisierung prüft; Keycloak und Compose sind dort abgeschaltet, und die Prüfung des
+Authentisierungsfehlers bleibt grün. Damit startet keine der neun Proben mehr Keycloak. `SecretEigentuemerFehltTest`
+behält PostgreSQL, weil es nachweist, dass Liquibase vor der Prüfung keine Tabellen angelegt hat. Drei weitere Proben
+verwenden bereits `prod` ohne Dev Services. Die Startgruppen-Tags bleiben unverändert; `StartGruppenTest` ist grün.
+
+Im erfolgreichen `main`-Lauf
+[51843374228](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51843374228) brauchten die neun
+geänderten Klassen zusammen 331,527 s CI-Testzeit. Im grünen PR-Lauf
+[51863210088](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/51863210088) waren es 94,794 s:
+236,733 s bzw. 71,4 % weniger. Die Zeit je Klasse stammt aus dem `time`-Attribut der Surefire-Berichte.
+
+| Testklasse | Vorher | Nachher |
+| --- | ---: | ---: |
+| `SicherungFristNegativStartTest` | 38,318 s | 10,706 s |
+| `SicherungFristNullStartTest` | 33,415 s | 10,570 s |
+| `UeberwachungGrenzeStartTest` | 38,639 s | 9,687 s |
+| `WartezeitNegativStartTest` | 36,768 s | 9,508 s |
+| `KeinPlatzStartTest` | 35,588 s | 10,133 s |
+| `StepUpUngueltigStartTest` | 37,438 s | 11,195 s |
+| `UploadImportGrenzeNullStartTest` | 37,523 s | 10,872 s |
+| `GeschaeftsjahrStartfehlerTest` | 36,734 s | 9,888 s |
+| `MandantKommandoStartfehlerTest` | 37,104 s | 12,235 s |
+
+**Offen, nicht umgesetzt** (jeweils mit Grund):
+1. **Dev-Services-Container über Profilwechsel behalten.** Grösster Hebel (rund 30 s × gut 40 Starts in den Gruppen).
+   Zu prüfen: ob Quarkus 3.40 die Container bei Profilwechsel weiterverwenden kann, wenn sich die Dev-Services-
+   Konfiguration nicht ändert, oder Testcontainers-Wiederverwendung im Runner. Das berührt Workflow oder globale
+   Testkonfiguration und braucht eigene CI-Messläufe; lokal ohne Docker nicht prüfbar.
+2. **`KeycloakVerwaltungSpikeTest.DevService` ist ein leeres Profil.** Es erzwingt nur einen eigenen Start (mit
+   frischem Keycloak). Ohne Profil liefe die Klasse im Standardstart der Shards; ob sie dort mit dem geteilten Keycloak
+   anderer Tests stabil bleibt, ist nicht geprüft.
+3. **`@QuarkusTestResource(restrictToAnnotatedClass = true)`** erzwingt je Klasse einen Neustart, auch bei gleichen
+   Ressourcen. `VerarbeitenHandlerTest`, `VerarbeitungResilienzTest` und `LokaleSzenarienIT` haben dieselbe Ressource;
+   mit `@WithTestResource(scope = MATCHING_RESOURCES)` teilten sie einen Start. `StartGruppenTest` erkennt die alte
+   Annotation nicht als eigenen Start; nach der Umstellung bräuchten die Klassen eine Startgruppe, was die Aufteilung
+   zwischen Shards und Gruppen verschiebt.
+4. **Weitere Profile vereinen** nur nach Lesen beider Tests: `LangChain4jKiAdapterAusgabegrenzeTest` und
+   `LangChain4jKiAdapterWissenTimeoutTest` (beide `start-4`; die Zeitgrenze `PT1S` gälte dann auch für die
+   Ausgabegrenze, Flake-Risiko), sowie die Profile mit nur einem zufälligen Datenbanknamen (`OkfExportDatenTest`,
+   `MandantBerichtSzenarienTest`, `VerwaltungCacheHttpTest.Isoliert`), die dann eine Datenbank teilten.

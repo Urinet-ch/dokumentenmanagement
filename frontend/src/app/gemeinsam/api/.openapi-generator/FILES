@@ -150,6 +150,7 @@ model/kontakt-angaben.ts
 model/kontakt-detail.ts
 model/kontakt-eintrag.ts
 model/kontakt-inaktiv.ts
+model/kontakt-lese-treffer.ts
 model/kontakt-liste.ts
 model/kontakt-verweis.ts
 model/kontakt-verweise.ts

@@ -17,4 +17,7 @@ public interface KontaktProtokoll {
 
     /** {@code KONTAKT_AKTIV} bzw. {@code KONTAKT_INAKTIV} ohne Dokument mit Kontakt und Grund ({@code null} erlaubt). */
     void markiert(UUID kontakt, boolean aktiv, String grund);
+
+    /** Eintrag {@code ERFASSEN} mit der ID eines durch den Generator neu angelegten Kontakts. */
+    void generatorKontakt(UUID kontakt);
 }

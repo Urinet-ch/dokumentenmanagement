@@ -50,6 +50,11 @@ public final class Normalisierer {
         return name((vorname == null ? "" : vorname) + " " + (name == null ? "" : name));
     }
 
+    /** Nur Gross-/Kleinschreibung und Leerraum normalisieren; Satzzeichen und Rechtsformen bleiben erhalten. */
+    public static String exakterName(String name) {
+        return name == null ? "" : LEERRAUM.matcher(name.strip()).replaceAll(" ").toLowerCase(Locale.ROOT);
+    }
+
     /** Nur Ziffern. */
     public static String plz(String plz) {
         return plz == null ? "" : NICHT_ZIFFER.matcher(plz).replaceAll("");

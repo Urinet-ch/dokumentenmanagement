@@ -14,7 +14,12 @@ ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "tools/go-probe.sh"
 DISCOVERY = "/realms/urinet-archiv/.well-known/openid-configuration"
 MASTER = "/realms/master/.well-known/openid-configuration"
-API = ("/api/v1/dokumente", "/api/v1/dokumentarten", "/api/v1/kontakte")
+API = (
+    "/api/v1/dokumente",
+    "/api/v1/dokumentarten",
+    "/api/v1/kontakte",
+    "/api/v1/kontakte/treffer?suche=probe",
+)
 HEADERS = {
     "Strict-Transport-Security": "max-age=31536000",
     "X-Content-Type-Options": "nosniff",

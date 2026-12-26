@@ -9,8 +9,9 @@ Die RP-ID ist der Host der App-Basisadresse. Bei Anmeldung auf einer anderen Key
 
 `<KEYCLOAK-ORIGIN>` ist die öffentliche Origin von Keycloak, einschliesslich eines abweichenden Ports, ohne Pfad oder
 Schrägstrich. Sie wird nicht aus der Anfrage oder dem Host-Header abgeleitet. Die Route des Archivs liest sie aus
-`quarkus.oidc.auth-server-url`; diese Adresse muss im Betrieb auf die öffentliche Keycloak-Origin zeigen. Fehlt sie oder
-ist sie ungültig, antwortet die Route mit 503 statt einer leeren Erfolgsmeldung.
+`archiv.oidc.public-issuer`, ersatzweise aus `quarkus.oidc.auth-server-url`; diese Adresse muss im Betrieb auf die
+öffentliche Keycloak-Origin zeigen. Fehlt sie oder ist sie ungültig, antwortet die Route mit 503 statt einer leeren
+Erfolgsmeldung.
 
 Vor der Inbetriebnahme prüft Fabian die HTTPS-Auslieferung auf der RP-ID-Origin: HTTP 200, `Content-Type:
 application/json`, das Feld `origins` mit genau der öffentlichen Keycloak-Origin und keine Weiterleitung auf die

@@ -27,16 +27,35 @@ der Deploy vom 20.12. lief damit. MF-38: nachgeprüft, bestanden.
    Freigabe eines Deploy-Laufs prüfen, dass das Environment und die Schutzregeln im
    Lauf angezeigt werden und alle benötigten Secrets vorhanden sind.
 
-## Zugangsbeschränkung (Spec 16; Umsetzung offen)
+## Zugangsbeschränkung (Spec 16; Workflow-Arbeit 53.7 offen)
 
 Diese Tabelle dokumentiert die vorgesehenen Schalter, nicht ihre Aktivierung. Werte gehören
 ausschliesslich in die dafür vorgesehene Deploy-Konfiguration; keine Werte oder Adressbereiche
 in dieses Repository übernehmen.
 
+Die Standard-Compose-Datei behält die Länder-Sperre bei. `ARCHIV_LANDSPERRE=aus` wählt die
+separate Notfall-Variante ohne Länder-Sperre; ein solcher Deploy muss sichtbar gewarnt und als
+Notfall gemeldet werden. `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` wählt die separate Variante, welche
+den Anmeldezugang auf die in der Deploy-Konfiguration freigegebenen Tailnet-Bereiche begrenzt.
+Der Deploy-Workflow (Schritt «Zugangsvarianten», Aufgabe 53.7) lässt für beide Schalter nur `ein`
+oder `aus` zu; leer gilt als Standard (Länder-Sperre ein, Anmeldevariante aus), jeder andere Wert
+bricht den Deploy ab. Die Schalter sind Variablen der Umgebung `produktion`, die Quellbereiche der
+Anmeldevariante ein Geheimnis derselben Umgebung (Betriebswert). Mit Variante führt «Bundle schnüren»
+die Overrides zur `compose.yml` des Bundles zusammen und schreibt `ARCHIV_LANDSPERRE=aus`
+beziehungsweise die geprüften Quellbereiche in die `.env` des Bundles; die Compose-Policy der VPS
+prüft das Ergebnis. Die Notfallvariante soll im Lauf als Warnung erscheinen (Aufgabe 53.7). Die
+Alarmierung `ZUGANG_NOTFALL` ist mit 54.2 umgesetzt: Bei aktivem Notfallschalter protokolliert jeder
+API-Start den Zustand; je Schalter wird bis zur Rückstellung höchstens eine Mail ausgelöst. Ein
+weiterer Deploy mit unverändert gesetztem Schalter löst keine neue Mail aus. Die Anmeldevariante
+setzt zusätzlich voraus, dass der interne Bezug der Anmeldedienst-Metadaten nach Aufgabe 53.4
+bestätigt ist und die Compose-Policy der VPS die feste Form der Tailnet-Quellsperre am
+Anmelde-Router zulässt.
+
 | Einstellung | Zweck |
 | --- | --- |
 | `ARCHIV_LANDSPERRE` | Notfallübersteuerung der Länder-Sperre für einen freigegebenen Deploy. |
 | `ARCHIV_ANMELDUNG_NUR_TAILNET` | Option, den Anmeldezugang auf das Tailnet zu beschränken. |
+| `ARCHIV_TAILNET_BEREICHE` | Deploy-Konfiguration für die Quellbereiche der Anmeldevariante; nur Teilnetze des IPv4-Tailnet-Bereichs (wie die Compose-Policy auf der VPS). |
 | `ARCHIV_NUR_TAILNET_NOTAUS` | Notfallübersteuerung des App-Schalters beim Start. |
 | Zusatzbereiche | Werden ausschliesslich über den vorgesehenen Infra-Deploy verwaltet; Namen und Werte hier nicht festhalten. |
 
@@ -44,6 +63,10 @@ Der gemeinsame Middleware-Verweis lautet ausschliesslich `geo-ch@file`. Zusätzl
 werden dort geprüft und im Deploy-Protokoll nur gezählt. Deploy-Variablen und die dazugehörige
 Workflow-Anpassung aus Aufgabe 52.3 bleiben bei Fabian; bis dahin sind die Schalter nicht als
 aktiviert vorauszusetzen.
+
+Für den Deploy mit den Archiv-Routern aus Aufgabe 53.5 gilt: nicht vor
+Urinet-ch/infomaniak-vps#73 und #77 + einrichten.sh deployen. Erst danach ist `geo-ch@file` auf der VPS
+verfügbar.
 
 ## Rückweg
 

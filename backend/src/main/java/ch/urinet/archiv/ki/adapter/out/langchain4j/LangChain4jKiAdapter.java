@@ -24,6 +24,7 @@ import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 import dev.langchain4j.model.chat.request.json.JsonSchema;
 import dev.langchain4j.model.chat.request.json.JsonRawSchema;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.FinishReason;
 import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.service.output.JsonSchemas;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -45,9 +46,10 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Adapter des {@link KiPort} mit Quarkus LangChain4j gegen Infomaniak AI Services (design.md «KI»; Req 7.1, 7.3): genau
- * ein Request je {@link #metadaten}, ohne Wiederholung ({@link KiModell}). Eine Antwort ausserhalb des Schemas (nicht
- * lesbar, leer oder gegen das strikte Schema ungültig, {@link AntwortSchema}) ist ein
+ * Adapter des {@link KiPort} mit Quarkus LangChain4j gegen Infomaniak AI Services (design.md «KI»; Req 7.1, 7.3, 7.13):
+ * genau ein Request je Methodenaufruf, ohne Transportwiederholung ({@link KiModell}). Die explizite
+ * {@link #metadatenWiederholen(KiPort.Anfrage)} verwendet nach Ausgabegrenze einmalig die doppelte Tokenzahl. Eine
+ * Antwort ausserhalb des Schemas (nicht lesbar, leer oder gegen das strikte Schema ungültig, {@link AntwortSchema}) ist ein
  * {@link KiPort.Schemafehler}, jeder andere Fehler ein {@link KiPort.Ausfall}; die Gründe nennen nur Klassennamen (Req
  * 16.7). Ohne Token ({@link KiModell#bereit()}) kein Request, sondern {@link KiPort.OhneZugang}. Nur über
  * {@code KiAuswahl} wählbar.
@@ -57,6 +59,8 @@ import java.util.Objects;
 public class LangChain4jKiAdapter implements KiPort {
 
     private static final Logger LOG = Logger.getLogger(LangChain4jKiAdapter.class);
+    private static final int MAX_ERFASSUNG_TOKENS = 2048;
+    private static final int MAX_WIEDERHOLUNG_TOKENS = 4096;
 
     private final TokenZaehler zaehler;
     private final KiModell modell;
@@ -69,14 +73,23 @@ public class LangChain4jKiAdapter implements KiPort {
         this.zaehler = zaehler;
         this.modell = modell;
         this.freischaltung = freischaltung;
-        if (maxAusgabeTokens < 1) {
-            throw new IllegalArgumentException("archiv.ki.erfassung.max-tokens muss positiv sein");
+        if (maxAusgabeTokens < 1 || maxAusgabeTokens > MAX_ERFASSUNG_TOKENS) {
+            throw new IllegalArgumentException("archiv.ki.erfassung.max-tokens muss zwischen 1 und 2048 liegen");
         }
         this.maxAusgabeTokens = maxAusgabeTokens;
     }
 
     @Override
     public Antwort metadaten(Anfrage anfrage) {
+        return metadaten(anfrage, maxAusgabeTokens);
+    }
+
+    @Override
+    public Antwort metadatenWiederholen(Anfrage anfrage) {
+        return metadaten(anfrage, Math.min(maxAusgabeTokens * 2, MAX_WIEDERHOLUNG_TOKENS));
+    }
+
+    private Antwort metadaten(Anfrage anfrage, int maxTokens) {
         if (!modell.bereit()) {
             return new OhneZugang(new Verbrauch(modell.modell(), 0, 0));
         }
@@ -88,12 +101,16 @@ public class LangChain4jKiAdapter implements KiPort {
             String benutzer = benutzertext(anfrage);
             benutzerZeichen = benutzer.length();
             schema = antwortschema(anfrage);
-            ChatResponse ergebnis = modell.get().chat(aufbau(anfrage, schema, benutzer));
+            ChatResponse ergebnis = modell.get().chat(aufbau(anfrage, schema, benutzer, maxTokens));
             String roh = ergebnis == null || ergebnis.aiMessage() == null ? null : ergebnis.aiMessage().text();
             TokenUsage tokenUsage = ergebnis == null ? null : ergebnis.tokenUsage();
             Verbrauch verbrauch = tokenUsage == null || tokenUsage.inputTokenCount() == null
                     || tokenUsage.outputTokenCount() == null
                     ? verbrauch(null) : verbrauch(tokenUsage, modell.modell());
+            if (ergebnis != null && ergebnis.finishReason() == FinishReason.LENGTH) {
+                diagnose(anfrage, schema, benutzerZeichen, "Ausgabegrenze", start);
+                return new AusgabeAbgeschnitten(verbrauch);
+            }
             if (roh == null) {
                 diagnose(anfrage, schema, benutzerZeichen, "leere Antwort", start);
                 return new Schemafehler("leere Antwort", verbrauch);
@@ -195,7 +212,7 @@ public class LangChain4jKiAdapter implements KiPort {
         }
     }
 
-    private ChatRequest aufbau(Anfrage anfrage, String schema, String text) {
+    private ChatRequest aufbau(Anfrage anfrage, String schema, String text, int maxTokens) {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(SystemMessage.from(anfrage.systemPrompt()));
         if (anfrage.bildJpeg().isPresent()) {
@@ -214,7 +231,7 @@ public class LangChain4jKiAdapter implements KiPort {
                         .topP(1.0)
                         .presencePenalty(0.0)
                         .frequencyPenalty(0.0)
-                        .maxOutputTokens(maxAusgabeTokens)
+                        .maxOutputTokens(maxTokens)
                         .responseFormat(antwortschema)
                         .build())
                 .build();

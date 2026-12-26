@@ -168,6 +168,13 @@ const SOLL: readonly Soll[] = [
     pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'],
   },
   {
+    anker: 'verwaltung-zugang',
+    titel: 'Zugang',
+    eltern: 'verwaltung',
+    eine: ['A14'],
+    pfade: ['/verwaltung/einstellungen/zugang'],
+  },
+  {
     anker: 'verwaltung-dokumentarten',
     titel: 'Dokumentarten',
     eltern: 'verwaltung',
@@ -257,6 +264,7 @@ const GRUPPEN_SOLL: readonly [HilfeGruppe, readonly string[]][] = [
     'verwaltung',
     [
       'verwaltung',
+      'verwaltung-zugang',
       'verwaltung-dokumentarten',
       'verwaltung-mail',
       'verwaltung-steuerkategorien',
@@ -336,6 +344,15 @@ const FUNKTIONSABGLEICH = [
       TEXTE.mailAbsender.hinzufuegen,
       TEXTE.mailAbsender.entfernen,
       TEXTE.mailAbsender.bestaetigen,
+    ],
+  },
+  {
+    anker: 'verwaltung-zugang',
+    beschriftungen: [
+      TEXTE.zugang.titel,
+      TEXTE.zugang.nurTailnet,
+      TEXTE.zugang.ausnahmeWebseiten,
+      TEXTE.zugang.bestaetigen,
     ],
   },
   {
@@ -431,9 +448,13 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
   });
 
   it('beschreibt die Einschränkungen von Steuerbewertung und Scan-Eingang', () => {
-    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Ein Freitextfeld gibt es hier nicht.');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain(
+      'Ein Freitextfeld gibt es hier nicht.',
+    );
     for (const anker of ['erfassen', 'erfassen-trennblaetter', 'stapel']) {
-      expect(lesen(`public/anleitung/${anker}.md`), anker).toContain('beim Start noch nicht in Gebrauch');
+      expect(lesen(`public/anleitung/${anker}.md`), anker).toContain(
+        'beim Start noch nicht in Gebrauch',
+      );
     }
   });
 

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Echte OIDC-Broker-Szenarien gegen Keycloak und den lokalen Test-IdP. */
-@Tag("start-3")
+@Tag("start-1")
 @TestProfile(GoogleAnmeldungSzenarienTest.MitExport.class)
 @CucumberOptions(features = "classpath:features/sicherheit/google-anmeldung.feature", glue = "ch.urinet.archiv",
         tags = "@google-oidc")

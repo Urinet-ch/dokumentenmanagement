@@ -205,6 +205,19 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void quarantaneAlarmNenntNurMandantMengeUndSchwelle() {
+        var benachrichtigung = benachrichtigung("inhaber@example.invalid", mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.mailQuarantaeneRate(MANDANT, 5, 8, 50)).isTrue();
+
+        assertThat(gesendet).singleElement().satisfies(mail -> {
+            assertThat(mail.getSubject()).isEqualTo("UriNet Archiv: Quarantäne-Rate erreicht");
+            assertThat(mail.getText()).contains("Mandant: urinet", "5 von 8", "Schwelle: 50 %")
+                    .doesNotContain("@", "://");
+        });
+    }
+
+    @Test
     void sammelpostfachOhneEmpfaengerWirdNurProtokolliert() {
         MailInhaberBenachrichtigung benachrichtigung =
                 benachrichtigung(null, mails -> gesendet.addAll(List.of(mails)));
@@ -351,6 +364,19 @@ class MailInhaberBenachrichtigungTest {
             assertThat(mail.getSubject()).isEqualTo("UriNet Archiv: Notfallzugang gesetzt");
             assertThat(mail.getText()).contains("Aktion: ZUGANG_NOTFALL", "Zeitpunkt: 2026-12-24T08:00:00Z");
         });
+    }
+
+    @Test
+    @Tag("req-10.1")
+    void landsperreNotfallWirdInDerAlarmmailRichtigBenannt() {
+        Befund befund = new Befund(Befund.Quelle.ZUGANG, "landsperre", Befund.ZUGANG_NOTFALL,
+                Instant.parse("2026-12-24T08:00:00Z"));
+        var benachrichtigung = benachrichtigung("inhaber@example.ch", mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(benachrichtigung.alarm(MANDANT, befund)).isTrue();
+        assertThat(gesendet).singleElement().satisfies(mail -> assertThat(mail.getText())
+                .contains("ZUGANG_NOTFALL", "Länder-Sperre")
+                .doesNotContain("Zugangsschalter ist übersteuert"));
     }
 
     @Test

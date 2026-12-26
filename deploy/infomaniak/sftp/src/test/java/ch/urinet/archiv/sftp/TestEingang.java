@@ -96,7 +96,7 @@ final class TestEingang implements AutoCloseable {
                 konfiguration.fehlanmeldeFenster(), konfiguration.fehlanmeldeSperre(),
                 konfiguration.sitzungsLeerlauf(), konfiguration.sitzungsMaxDauer(), konfiguration.maxSitzungen(),
                 konfiguration.maxDateigroesseBytes(), konfiguration.maxDateienProSitzung(),
-                konfiguration.maxGesamtgroesseProSitzungBytes());
+                konfiguration.maxGesamtgroesseProSitzungBytes(), konfiguration.maxSitzungenProStunde());
         server = ScanServer.bauen(effektiveKonfiguration, new JsonLog(log::add), kanalOeffner,
                 nachVeroeffentlichung, uhr).server();
         server.setPort(0);

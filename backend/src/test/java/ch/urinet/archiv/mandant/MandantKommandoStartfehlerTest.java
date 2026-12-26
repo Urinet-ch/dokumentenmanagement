@@ -25,7 +25,12 @@ class MandantKommandoStartfehlerTest {
         public Map<String, String> getConfigOverrides() {
             return Map.of(
                     "quarkus.liquibase.username", "kein_eigentuemer",
-                    "quarkus.liquibase.password", "falsch");
+                    "quarkus.liquibase.password", "falsch",
+                    "quarkus.keycloak.devservices.enabled", "false",
+                    "quarkus.oidc.tenant-enabled", "false",
+                    "quarkus.compose.devservices.enabled", "false",
+                    "quarkus.s3.aws.credentials.static-provider.access-key-id", "attrappe-schluessel-id",
+                    "quarkus.s3.aws.credentials.static-provider.secret-access-key", "attrappe-geheimnis");
         }
     }
 

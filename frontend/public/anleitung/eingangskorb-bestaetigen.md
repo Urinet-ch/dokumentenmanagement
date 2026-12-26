@@ -32,6 +32,7 @@ Mit «Änderungen verwerfen» schliessen Sie das Formular, ohne etwas zu ändern
 
 ## Rückfragen und Warnungen
 
+- **Kein oder unvollständiger KI-Vorschlag:** Wenn der Vorschlag fehlt oder die Karte «KI-Vorschlag unvollständig» zeigt, können berechtigte Personen «KI-Vorschlag neu anfordern» wählen, sofern die KI für den Mandanten freigegeben ist. Der neue Vorschlag bleibt unbestätigt und Ihre Dokumentangaben werden nicht überschrieben.
 - **Keine PDF/A-Fassung:** Die Karte zeigt «Keine PDF/A-Fassung möglich: Es werden nur Original und Arbeitsfassung archiviert.» Beim Bestätigen fragt das Archiv nach. Wählen Sie «Ohne PDF/A bestätigen» oder «Abbrechen».
 - **Frist abgelaufen:** Ist die Aufbewahrungsfrist schon vorbei, fragt das Archiv nach. Wählen Sie «Trotzdem archivieren» oder «Abbrechen»; ein solches Dokument können Sie stattdessen auch verwerfen.
 - **Pflichtfelder fehlen:** Die Meldung beginnt mit «Bitte ergänzen:» und nennt die Felder. Ergänzen Sie sie im Formular.

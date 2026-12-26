@@ -1,0 +1,10 @@
+services:
+  api:
+    labels:
+      traefik.http.routers.archiv.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-drossel
+      traefik.http.routers.archiv-api.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-drossel,archiv-api-gleichzeitig
+      traefik.http.routers.archiv-public.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-public-drossel,archiv-public-gleichzeitig
+      traefik.http.routers.archiv-public-suche.middlewares: archiv-sts,archiv-api-oeffentlich,archiv-public-suche-drossel,archiv-public-drossel,archiv-public-gleichzeitig
+  kc:
+    labels:
+      traefik.http.routers.archiv-auth.middlewares: archiv-auth-sts,archiv-auth-drossel

@@ -16,6 +16,7 @@ import { Start, startseiteAenderungGuard } from './start/start';
 import { HttpSucheService } from './suche/http-suche.service';
 import { SuchePort } from './suche/suche-port';
 import { verwaltungGuard } from './verwaltung/dokumentarten/verwaltung.guard';
+import { zugangGuard } from './verwaltung/zugang/zugang.guard';
 
 const titel = (seite: string) => `${seite} · ${TEXTE.appTitel}`;
 
@@ -39,6 +40,11 @@ export const routes: Routes = [
     path: 'hilfe',
     loadComponent: () => import('./hilfe/hilfe-seite').then((m) => m.HilfeSeite),
     title: titel(TEXTE.hilfe.titel),
+  },
+  {
+    path: 'impressum',
+    loadComponent: () => import('./impressum').then((m) => m.Impressum),
+    title: titel(TEXTE.impressum.titel),
   },
   // Mein Konto (Spec 06, Req 11): nur mit Anmeldung, ohne Recht der Rechtematrix; Einstieg über die Kopfzeile
   {
@@ -214,6 +220,12 @@ export const routes: Routes = [
       import('./verwaltung/einstellungen/einstellungen').then((m) => m.EinstellungenSeite),
     canActivate: [rechtGuard('A20', '/nicht-gefunden')],
     title: titel(TEXTE.menue.einstellungen),
+  },
+  {
+    path: 'verwaltung/einstellungen/zugang',
+    loadComponent: () => import('./verwaltung/zugang/zugang').then((m) => m.Zugang),
+    canActivate: [zugangGuard],
+    title: titel(TEXTE.zugang.titel),
   },
   {
     path: 'verwaltung/benutzer',

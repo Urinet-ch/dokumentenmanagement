@@ -42,7 +42,7 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4, 50.5 und
     Und hat das Zugriffsprotokoll von «urinet» für das Lese-Token «mac» 1 Eintrag/Einträge «HERUNTERLADEN» für «P_NORMAL»
     Und ist jeder Eintrag des Lese-Tokens «mac» im Zugriffsprotokoll von «urinet» ohne Rolle und mit IP-Spalte
 
-  @req-6.1 @req-6.2
+  @req-6.1 @req-6.2 @req-3.7
   Szenario: Lässt sich das Protokoll nicht schreiben, erhält das Lese-Token weder Treffer noch Metadaten noch Datei
     Angenommen im Schema von «urinet» scheitert jeder neue Eintrag ins Zugriffsprotokoll beim Festschreiben
     Wenn das Lese-Token «mac» die Dokumente sucht mit «q=Probebeleg»
@@ -50,6 +50,8 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4, 50.5 und
     Wenn das Lese-Token «mac» die Metadaten von «P_NORMAL» liest
     Dann antwortet das Archiv dem Lese-Token mit Status 500 und Fehlercode «INTERNER_FEHLER»
     Wenn das Lese-Token «mac» die Datei von «P_NORMAL» mit «» holt
+    Dann antwortet das Archiv dem Lese-Token mit Status 500 und Fehlercode «INTERNER_FEHLER»
+    Wenn das Lese-Token «mac» die Kontakte mit Suche «Partner» sucht
     Dann antwortet das Archiv dem Lese-Token mit Status 500 und Fehlercode «INTERNER_FEHLER»
     Und belegen die Lese-Tokens nach höchstens 2 Sekunden noch 0 Plätze für Streams
 

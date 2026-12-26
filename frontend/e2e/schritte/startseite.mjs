@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { axeBefunde } from './gemeinsam.mjs';
 import { archivAttrappe, STARTSEITE_ELEMENTE as ELEMENTE } from '../hilfen/archiv-attrappe.mjs';
 import { basisUrl, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
+import { sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
 
 Given('die persönliche Startseiten-API ist bereit', async function () {
   await keycloakAttrappe(this);
@@ -273,6 +274,10 @@ Given('ein synthetisches Dokument wartet im Eingangskorb', function () {
   this.archiv.eintraege.push({ id: '00000000-0000-4000-8000-000000000001' });
 });
 
+Given('die Suche liefert synthetische Suchtreffer', async function () {
+  await sucheAttrappe(this, { nurDokumentliste: true });
+});
+
 When('das Gerät geht offline', async function () {
   await this.kontext.setOffline(true);
 });
@@ -286,6 +291,10 @@ When('ich die direkte Adresse der Suche neu öffne und mich erneut anmelde', asy
   await this.seite.goto(`${basisUrl}/suche`);
   await this.seite.getByRole('button', { name: 'Anmelden', exact: true }).click();
   await this.seite.getByRole('link', { name: /^Mein Konto/ }).waitFor();
+});
+
+Then('hat die Suche ihre Treffer geladen', async function () {
+  await this.seite.locator('[data-test=anzahl]').waitFor();
 });
 
 Then('nennt die Rückfrage die Startseite nicht', async function () {

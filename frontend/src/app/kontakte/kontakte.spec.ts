@@ -99,7 +99,7 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
     await oeffnen();
     await antworten(
       liste(
-        3,
+        4,
         eintrag({ vorname: 'Anna' }),
         eintrag({
           id: 'k2',
@@ -109,7 +109,8 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
           email: null,
           nichtImExport: true,
         }),
-        eintrag({ id: 'k3', name: 'Neu AG', quelle: 'MANUELL' }),
+        eintrag({ id: 'k3', name: 'Generator AG', quelle: 'GENERATOR' }),
+        eintrag({ id: 'k4', name: 'Neu AG', quelle: 'MANUELL' }),
       ),
     );
     const karten = [...element.querySelectorAll<HTMLElement>('[data-test=kontakt]')];
@@ -128,7 +129,8 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
       T.kennzeichenManuell,
       T.kennzeichenNichtImExport,
     ]);
-    expect(marken(karten[2])).toEqual([T.kennzeichenManuell]);
+    expect(marken(karten[2])).toEqual([T.kennzeichenGenerator]);
+    expect(marken(karten[3])).toEqual([T.kennzeichenManuell]);
     expect(karten[1].querySelector('[data-test=email]')).toBeNull();
   });
 

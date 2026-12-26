@@ -39,7 +39,11 @@ keine Betriebsadressen, Werkzeugnamen oder Alarmwege.
 ## Zugangsbeschränkung (Spec 16)
 
 Der Liveness-Router bleibt von der Länder-Sperre ausgenommen und dient weiterhin
-der externen Erreichbarkeitsprüfung. Andere öffentliche Prüfungen werden gemäss
-Spec 16, Requirement 11.1, über den Deploy-Ablauf ausgeführt; die Anpassung des
-Deploy-Workflows bleibt bei Fabian. Diese Änderung ist geplant und hier kein
-Nachweis einer bereits erfolgten Umsetzung.
+der externen Erreichbarkeitsprüfung. Die öffentliche Prüfung des Deploy-Workflows
+erwartet die Liveness wie bisher; die übrigen öffentlichen Pfade darf die Sperre
+einem Runner ausserhalb der Schweiz mit 403 beantworten. Das gilt nach Spec 16
+(OD-4, Requirement 11.1) nur als Hinweis im Lauf, kein Fehler; jede andere
+unerwartete Antwort bleibt ein Fehler. Die Bereitschaft von API und Anmeldedienst
+belegt der Schritt «Container gesund» über das Deploy-Kommando auf der VPS. Eine
+eigene Prüfung der übrigen Pfade auf der VPS (Infra-Anteil) ist noch offen. Der
+Nachweis erfolgt mit dem ersten Deploy unter aktiver Sperre.

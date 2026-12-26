@@ -18,5 +18,9 @@ export interface EingangskorbSeite {
     gesamt: number;
     seite: number;
     groesse: number;
+    /**
+     * KI-Texte des Mandanten sind freigegeben
+     */
+    kiFreigegeben: boolean;
 }
 

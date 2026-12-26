@@ -3,8 +3,9 @@ package ch.urinet.archiv.konfiguration.adapter.in.rest;
 import ch.urinet.archiv.konfiguration.application.Funktionen;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
+import ch.urinet.archiv.sicherheit.application.BetreiberMandant;
+import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -23,11 +24,14 @@ public class FunktionenResource {
     private final Funktionen funktionen;
     private final MandantAufloesung aufloesung;
     private final Wissensfreischaltung freischaltung;
+    private final BetreiberMandant betreiberMandant;
 
-    public FunktionenResource(Funktionen funktionen, MandantAufloesung aufloesung, Wissensfreischaltung freischaltung) {
+    public FunktionenResource(Funktionen funktionen, MandantAufloesung aufloesung, Wissensfreischaltung freischaltung,
+                             BetreiberMandant betreiberMandant) {
         this.funktionen = funktionen;
         this.aufloesung = aufloesung;
         this.freischaltung = freischaltung;
+        this.betreiberMandant = betreiberMandant;
     }
 
     @Schema(name = "Mandantenfunktionen")
@@ -42,7 +46,9 @@ public class FunktionenResource {
                                   boolean steuerVerfuegbar,
                                   @Schema(required = true,
             description = "Der Treuhänder-Jahresexport im Privatmandanten verwendet das Kalenderjahr (OD-13)")
-                                  boolean steuerjahrExportVerfuegbar) {
+                                  boolean steuerjahrExportVerfuegbar,
+                                  @Schema(required = true, description = "Der aktuelle Mandant ist der Betreiber-Mandant")
+                                  boolean betreiberMandant) {
     }
 
     @GET
@@ -53,6 +59,7 @@ public class FunktionenResource {
     public FunktionenDto lesen() {
         MandantCode mandant = aufloesung.pruefen();
         return new FunktionenDto(funktionen.finanzVerfuegbar(), freischaltung.freigeschaltet(mandant),
-                funktionen.steuerVerfuegbar(), funktionen.steuerjahrExportVerfuegbar());
+                funktionen.steuerVerfuegbar(), funktionen.steuerjahrExportVerfuegbar(),
+                betreiberMandant.istBetreiber(mandant));
     }
 }

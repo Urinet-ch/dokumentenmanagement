@@ -89,7 +89,7 @@ export const TEXTE = {
     verwaltung: 'Verwaltung',
   },
   stand: {
-    beschriftung: 'Stand der App',
+    beschriftung: 'App-Stand und Impressum',
     version: (version: string) => `Version ${version}`,
     build: (build: string) => `Build ${build}`,
     gebaut: (zeit: string) => `gebaut am ${zeit}`,
@@ -277,7 +277,8 @@ export const TEXTE = {
     titel: 'E-Mail-Eingang',
     sammeladresse: 'Sammeladresse',
     nichtEingerichtet: 'Nicht eingerichtet',
-    gegenprobe: (code: string) => `Ein anderer Mandantencode am Anfang des Betreffs führt zur Quarantäne. Ihr Mandantencode: ${code}.`,
+    gegenprobe: (code: string) =>
+      `Ein anderer Mandantencode am Anfang des Betreffs führt zur Quarantäne. Ihr Mandantencode: ${code}.`,
     zugelassene: 'Zugelassene Absender',
     keine: 'Es sind keine Absender zugelassen.',
     adresse: 'Absenderadresse',
@@ -291,7 +292,8 @@ export const TEXTE = {
     ungueltig: 'Bitte geben Sie eine vollständige Absenderadresse ein.',
     grenze: 'Höchstens 20 Absenderadressen sind erlaubt.',
     belegt: 'Adresse kann nicht zugelassen werden.',
-    antwortUngueltig: 'Der E-Mail-Eingang konnte nicht gelesen werden. Bitte versuchen Sie es erneut.',
+    antwortUngueltig:
+      'Der E-Mail-Eingang konnte nicht gelesen werden. Bitte versuchen Sie es erneut.',
   },
   einstellungen: {
     titel: 'Einstellungen',
@@ -360,6 +362,61 @@ export const TEXTE = {
       STAPEL: 'Stapelverarbeitung',
       WISSEN: 'Wissensbasis',
     } as Record<string, string>,
+  },
+  zugang: {
+    titel: 'Zugang',
+    einleitung: 'Legen Sie fest, ob Web-App und API nur über das Tailnet erreichbar sind.',
+    bereich: 'Verwaltung',
+    laden: 'Zugangseinstellung wird geladen …',
+    erneut: 'Erneut laden',
+    fehlerLaden:
+      'Die Zugangseinstellung konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
+    antwortUngueltig:
+      'Die Antwort zur Zugangseinstellung ist ungültig. Bitte laden Sie die Seite neu.',
+    nurTailnet: 'Nur über das Tailnet erreichbar',
+    ausnahmeWebseiten: 'Webseiten-Schnittstelle ausserhalb des Tailnets erreichbar lassen',
+    zustand: 'Zustand',
+    eingeschaltet: 'Nur Tailnet',
+    ausgeschaltet: 'Aus',
+    speichern: 'Änderungen speichern',
+    speichernLaeuft: 'Zugangseinstellung wird gespeichert …',
+    gespeichert: 'Die Zugangseinstellung wurde gespeichert.',
+    bestaetigungTitel: 'Zugangseinstellung bestätigen',
+    einschaltenFolgen:
+      'Wenn Sie «Nur über das Tailnet erreichbar» einschalten, verlieren alle Benutzer aller Mandanten ausserhalb des Tailnets den Zugang zur Web-App und API.',
+    ausnahmeJa: 'Die Webseiten-Schnittstelle bleibt ausserhalb des Tailnets erreichbar.',
+    ausnahmeNein: 'Die Webseiten-Schnittstelle wird ebenfalls gesperrt.',
+    ausschaltenFolgen:
+      'Beim Ausschalten wird der Zugang ausserhalb des Tailnets wieder freigegeben, sofern die übrigen Zugangsbeschränkungen ihn zulassen.',
+    abbrechen: 'Abbrechen',
+    bestaetigen: 'Bestätigen und speichern',
+    fehlerBerechtigung: 'Sie dürfen diese Zugangseinstellung nicht ändern.',
+    fehlerTailnet:
+      'Zum Einschalten muss die Anfrage über das Tailnet erfolgen. Verbinden Sie sich damit und versuchen Sie es erneut.',
+    fehlerVersion:
+      'Die Zugangseinstellung wurde inzwischen geändert. Laden Sie den aktuellen Stand und prüfen Sie Ihre Auswahl erneut.',
+    fehlerVersionFehlt:
+      'Die Version der Zugangseinstellung fehlt. Laden Sie den aktuellen Stand und versuchen Sie es erneut.',
+    ausnahmeGeaendertFolgen:
+      'Sie ändern nur, ob die Webseiten-Schnittstelle ausserhalb des Tailnets erreichbar bleibt. Der Zugang zur Web-App und API bleibt unverändert.',
+    fehlerPasskey:
+      'Die Passkey-Anmeldung konnte nicht abgeschlossen werden. Bitte laden Sie den aktuellen Stand und versuchen Sie es erneut.',
+    fehlerFortsetzung:
+      'Die Änderung konnte nach der erneuten Anmeldung nicht fortgesetzt werden. Bitte laden Sie den aktuellen Stand und versuchen Sie es erneut.',
+    fehlerSpeichern:
+      'Die Zugangseinstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+    erneuteAnmeldungFehler:
+      'Die Passkey-Anmeldung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
+  },
+  impressum: {
+    titel: 'Impressum',
+    vorzeile: 'Angaben zur Web-App',
+    einleitung: 'Datenquelle der Zugangsbeschränkung.',
+    datenquellen: 'Länderliste',
+    datenquelle:
+      'Die Länderliste basiert auf «IP to Country Lite» von DB-IP. Die Daten stehen unter der Lizenz «CC BY 4.0».',
+    lieferant: 'DB-IP (öffnet in neuem Tab)',
+    lizenz: 'CC BY 4.0 (öffnet in neuem Tab)',
   },
   steuerkategorien: {
     titel: 'Steuerkategorien',
@@ -1176,6 +1233,9 @@ export const TEXTE = {
       } as Record<string, string>,
     },
     partnerVorschlag: (name: string) => `erkannt: «${name}», noch keinem Kontakt zugeordnet`,
+    kiVorschlagUnvollstaendig: 'KI-Vorschlag unvollständig',
+    kiVorschlagNeuAnfordern: 'KI-Vorschlag neu anfordern',
+    kiVorschlagNeuAnfordernLaeuft: 'KI-Vorschlag wird angefordert …',
     hinweisPdfa:
       'Keine PDF/A-Fassung möglich: Es werden nur Original und Arbeitsfassung archiviert.',
     scanqualitaet: {
@@ -1268,6 +1328,8 @@ export const TEXTE = {
     erfolgBestaetigt: (titel: string) => `«${titel}» bestätigt, wird archiviert.`,
     erfolgVerworfen: (titel: string) => `«${titel}» verworfen.`,
     erfolgWiederholt: (titel: string) => `«${titel}» wird erneut verarbeitet.`,
+    erfolgKiVorschlagNeuAnfordern: (titel: string) =>
+      `Für «${titel}» wird ein neuer KI-Vorschlag angefordert.`,
     erfolgArchivierung: (titel: string) => `Archivierung von «${titel}» wird wiederholt.`,
     fehlerPflichtfelder: (felder: string) => `Bitte ergänzen: ${felder}.`,
     zusatzFeld: (name: string) => `Zusatzfeld «${name}»`,
@@ -1285,6 +1347,8 @@ export const TEXTE = {
     fehlercode: {
       STATUS_KONFLIKT:
         'Das Dokument hat sich inzwischen geändert. Ihre Eingaben bleiben erhalten. Sie können den Eingangskorb neu laden.',
+      KI_NICHT_FREIGEGEBEN:
+        'Die KI ist für diesen Mandanten nicht freigegeben. Bitte wenden Sie sich an den Inhaber.',
       VERSION_KONFLIKT:
         'Das Dokument wurde inzwischen geändert. Ihre Eingaben bleiben erhalten. Sie können den Eingangskorb neu laden.',
       NICHT_GEFUNDEN:
@@ -1911,7 +1975,12 @@ export const TEXTE = {
     status: 'Status',
     stati: { AKTIV: 'aktiv', INAKTIV: 'inaktiv', ALLE: 'alle' } as Record<string, string>,
     herkunft: 'Herkunft',
-    herkuenfte: { '': 'alle', CSV_IMPORT: 'Import', MANUELL: 'manuell' } as Record<string, string>,
+    herkuenfte: {
+      '': 'alle',
+      CSV_IMPORT: 'Import',
+      GENERATOR: 'neu durch Generator',
+      MANUELL: 'manuell',
+    } as Record<string, string>,
     nichtImExportFilter: 'Nur «nicht mehr im CRM-Export»',
     zuruecksetzen: 'Filter zurücksetzen',
     treffer: 'Kontakte',
@@ -1928,6 +1997,7 @@ export const TEXTE = {
     typen: { PERSON: 'Person', ORGANISATION: 'Organisation' } as Record<string, string>,
     kennzeichenInaktiv: 'inaktiv',
     kennzeichenImport: 'Import',
+    kennzeichenGenerator: 'neu durch Generator',
     kennzeichenManuell: 'manuell',
     kennzeichenNichtImExport: 'nicht mehr im CRM-Export',
     vorherige: 'Vorherige',
@@ -1964,6 +2034,7 @@ export const TEXTE = {
     crmId: 'Kontakt-ID aus 21.CRM',
     herkunftZeile: 'Herkunft',
     herkunftImport: 'Import',
+    herkunftGenerator: 'neu durch Generator',
     herkunftManuell: 'manuell erfasst',
     nichtImExport: 'nicht mehr im CRM-Export',
     nichtImExportJa: 'ja, der Kontakt fehlte im letzten Vollexport',
@@ -2149,8 +2220,7 @@ export const TEXTE = {
   },
   apiTokens: {
     titel: 'API-Tokens',
-    einleitung:
-      'API-Tokens dieses Mandanten und ihre letzte Nutzung.',
+    einleitung: 'API-Tokens dieses Mandanten und ihre letzte Nutzung.',
     tokenAusstellen: 'API-Token ausstellen',
     artWaehlen: 'Art des Tokens',
     artLesen: 'Lese-Token',
@@ -2159,11 +2229,14 @@ export const TEXTE = {
     generatorTokenAusstellen: 'Generator-Token ausstellen',
     passkeyHinweis: 'Für die Ausstellung ist eine frische Anmeldung mit Passkey erforderlich.',
     passkeyEinrichten: 'Passkey in der Kontoverwaltung einrichten',
-    fehlerPasskey: 'Die Passkey-Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen.',
+    fehlerPasskey:
+      'Die Passkey-Anmeldung konnte nicht abgeschlossen werden. Bitte erneut versuchen.',
     halter: 'Halter',
-    umfang: 'Das Token erhält Zugriff auf alle Dokumente dieses Mandanten wie der Inhaber, einschliesslich PERSONAL und Eingangskorb. Das gewählte Ablaufdatum gilt einschliesslich; nutzbar nur im Tailnet.',
+    umfang:
+      'Das Token erhält Zugriff auf alle Dokumente dieses Mandanten wie der Inhaber, einschliesslich PERSONAL und Eingangskorb. Das gewählte Ablaufdatum gilt einschliesslich; nutzbar nur im Tailnet.',
     umfangBestaetigen: 'Umfang und Ablaufdatum ausdrücklich bestätigen',
-    generatorUmfang: 'Das Token darf nur Dokumente einliefern (Generator-Schnittstelle); es liest keine Dokumente und verwaltet keine Tokens. Das Ablaufdatum ist freiwillig, höchstens fünf Jahre voraus und gilt einschliesslich; ohne Datum gilt das Token bis zum Widerruf.',
+    generatorUmfang:
+      'Das Token darf nur Dokumente einliefern (Generator-Schnittstelle); es liest keine Dokumente und verwaltet keine Tokens. Das Ablaufdatum ist freiwillig, höchstens fünf Jahre voraus und gilt einschliesslich; ohne Datum gilt das Token bis zum Widerruf.',
     generatorUmfangBestaetigen: 'Umfang «Dokumente einliefern» ausdrücklich bestätigen',
     einmalig: 'Das Geheimnis wird nur jetzt angezeigt. Direkt im Schlüsselbund ablegen.',
     geheimnisSchliessen: 'Geheimnis schliessen',
@@ -2200,7 +2273,8 @@ export const TEXTE = {
     abbrechen: 'Abbrechen',
     widerrufErfolgreich: 'Das API-Token wurde widerrufen.',
     nichtMehrVorhanden: 'Das API-Token ist nicht mehr vorhanden. Die Liste wurde neu geladen.',
-    nichtMehrBearbeitbar: 'Das Ablaufdatum dieses API-Tokens lässt sich nicht mehr ändern, weil es abgelaufen oder widerrufen ist.',
+    nichtMehrBearbeitbar:
+      'Das Ablaufdatum dieses API-Tokens lässt sich nicht mehr ändern, weil es abgelaufen oder widerrufen ist.',
     fehlerRecht: 'Für diese Aktion fehlt Ihnen das Recht.',
     fehlerLaden:
       'Die API-Tokens konnten nicht geladen werden. Bitte prüfen Sie die Verbindung und laden Sie neu.',
@@ -2693,6 +2767,8 @@ export const TEXTE = {
       SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
       SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
       SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
+      ZUGANG_GEAENDERT: 'Zugang geändert',
+      ZUGANG_NOTFALL: 'Zugangsnotfall',
       WIEDERHERSTELLUNG: 'Manifest-Wiederherstellung protokolliert',
       SUCHEN: 'Gesucht (Lese-Token)',
       PROTOKOLL_EINSICHT: 'Protokolleinsicht',
@@ -2886,6 +2962,7 @@ export const TEXTE = {
       'verwaltung-dokumentarten': 'Dokumentarten',
       'verwaltung-steuerkategorien': 'Steuerfunktion und Kategorien',
       'verwaltung-mail': 'E-Mail-Eingang',
+      'verwaltung-zugang': 'Zugang',
       'verwaltung-protokoll': 'Zugriffsprotokoll',
       'verwaltung-api-tokens': 'API-Tokens',
       'verwaltung-steuer': 'Steuerbereich',

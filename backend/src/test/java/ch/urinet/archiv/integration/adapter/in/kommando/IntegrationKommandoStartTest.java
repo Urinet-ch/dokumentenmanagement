@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Die Tastatur liefert das Mail-Passwort nur, solange der Leser noch vor {@code Quarkus.run} steht: Im
  * Wegwerf-Container kam die Standardeingabe nach dem Start nicht mehr an (Befund Stufe A vom 13.11.2026).
  */
-@Tag("start-4")
+@Tag("start-5")
 @QuarkusMainTest
 class IntegrationKommandoStartTest {
 

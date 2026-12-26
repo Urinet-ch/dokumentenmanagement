@@ -80,11 +80,12 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     auf separatem konfiguriertem HTTPS-Port. Die lokale `url`-Angabe für beide Lese-Token-Werkzeuge
     muss diesen Port enthalten; Laufzeitwerte bleiben ausserhalb des Repositories.
 
-- [ ] 53.5 Archiv-Labels mit `geo-ch@file` [Backend]
+- [x] 53.5 Archiv-Labels mit `geo-ch@file` [Backend] — Router fertig, Notfall-Meldung offen (53.7/54.2)
   - `deploy/infomaniak/compose.yml`: alle öffentlichen Router (Web-App, API, `/public/`,
     Anmelde-Host) mit `geo-ch@file` an erster Stelle; Liveness nach OD-4; Notfallvariable
     `ARCHIV_LANDSPERRE`; harte Variante `ARCHIV_ANMELDUNG_NUR_TAILNET` (OD-5).
   - `ZugangComposeTest`; `oeffentliche-routen.json` nachführen, falls nötig.
+  - Deploy-Vorbedingung: nicht vor Urinet-ch/infomaniak-vps#73 und #77 + einrichten.sh deployen.
   - _Anforderungen: 1.1–1.3, 1.6, 7.2, 10.1_
   - _Abhängig von: 53.3_
 
@@ -96,8 +97,12 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
 
 - [ ] 53.7 Deploy-Prüfungen und Überwachung [Infra] [Fabian]
   - Prüfungen des Runners nach OD-4 anpassen (Liveness bleibt, übrige Prüfungen über das
-    Deploy-Kommando auf der VPS, 403 nur als Hinweis); externe Überwachung prüfen. Workflow-Änderung
-    mergt Fabian.
+    Deploy-Kommando auf der VPS); externe Überwachung prüfen. Workflow-Änderung, Variablenübergabe,
+    Warnung und Alarm bleiben bei Fabian; der konkrete Änderungsvorschlag steht im PR-Text.
+  - Repo-Teil vorbereitet (Workflow, Review und Merge Fabian): Schritt «Zugangsvarianten» mit Prüfung und
+    Warnung, Overrides und `.env` im Bundle, öffentliche Prüfung mit 403 als Hinweis;
+    `tools/tests/test_deploy_zugangsvarianten.py`. Offen: Alarm-Mail `ZUGANG_NOTFALL` (54.2), Prüfung
+    der übrigen Pfade auf der VPS (Infra), Policy-Form der Anmeldevariante (Infra), externe Überwachung.
   - _Anforderungen: 11.1, 11.2_
   - _Abhängig von: 53.5_
 
@@ -127,11 +132,15 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
 - [x] 54.2 Protokoll, Alarm, Kennzahlen und Notaus [Backend]
   - Aktion `ZUGANG_GEAENDERT`, Alarm-Mails `ZUGANG_GEAENDERT` und `ZUGANG_NOTFALL` (Spec 06, 6.7);
     `archiv_zugang_verweigert_total`, `archiv_zugang_zustand`; Deploy-Variable
-    `ARCHIV_NUR_TAILNET_NOTAUS` mit Protokoll und Alarm bei jedem Start.
-  - _Anforderungen: 6.7, 9.1, 9.2, 10.2, 10.3_
+    `ARCHIV_NUR_TAILNET_NOTAUS` mit Protokoll bei jedem API-Start und einer Alarm-Mail je Notfallschalter bis zur
+    Rückstellung.
+  - Entscheid Fabian 25.12.2026: `ARCHIV_LANDSPERRE` an die API weitergeben und beim Start
+    protokollieren und alarmieren, wenn die Länder-Sperre ausgeschaltet ist; ungültige Werte ablehnen.
+    Wiederholungen werden über den bestehenden Alarmweg gedrosselt.
+  - _Anforderungen: 6.7, 9.1, 9.2, 10.1, 10.2, 10.3_
   - _Abhängig von: 54.1_
 
-- [ ] 54.3 Verwaltung «Zugang» und Namensnennung [Frontend]
+- [x] 54.3 Verwaltung «Zugang» und Namensnennung [Frontend]
   - Bereich «Zugang» mit Zustand, Schalter, Ausnahme Webseiten, Bestätigungsdialog mit Folgen,
     Step-up und Wiederöffnen nach der Anmeldung; Namensnennung der Länderliste nach OD-9.
   - Browser-Szenario.
@@ -162,3 +171,13 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     trocken geübt, Zertifikatserneuerung beobachtet; B17 ohne offenen Befund `hoch` oder `kritisch`.
   - _Anforderungen: 1.3, 4.2, 5.2, 11.1, 11.2, 12.2_
   - _Abhängig von: 53.7, 54.3, 54.4, 54.6_
+
+- [x] 54.8 Review R: Kann-Punkte K1–K5 [Backend]
+  - Den Altzustand aus der gesperrten Zeile übernehmen, No-op ohne Protokoll/Alarm lassen und
+    Zustandsveröffentlichung sowie Notfall-Mail an den erfolgreichen Commit binden.
+  - Notfall-Protokollierung ohne aktiven Betreiber-Mandanten auslassen und den Start dennoch fortsetzen.
+  - Die `zugang:`-Sonderbehandlung benennen und den API-Start mit offenem `ZUGANG_GEAENDERT` testen.
+  - Nachweis: `ZugangEinstellungVerwaltungTest`, `ZugangZustandStartTest`,
+    `JdbcVerwaltungsalarmZustellungTest`.
+  - _Anforderungen: 6.7, 9.2, 10.3_
+  - _Abhängig von: 54.2_

@@ -50,6 +50,10 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -98,6 +102,7 @@ public class GeneratorSchritte {
     private final Set<String> clientPdfs = new LinkedHashSet<>();
     private String mandant;
     private Response antwort;
+    private List<Response> paralleleAntworten = List.of();
     private Path skript;
     private String clientZustand;
     private String clientId;
@@ -112,6 +117,7 @@ public class GeneratorSchritte {
     private UUID bestaetigungsDokument;
     private String bestaetigungsStatus;
     private Map<String, Integer> dublettenVersionen;
+    private String generatorKontaktProtokolleVorher;
 
     @After
     public void aufraeumen() {
@@ -488,6 +494,15 @@ public class GeneratorSchritte {
                 """.formatted(belegnummer);
     }
 
+    private static String paralleleMetadaten(String partnerName, String belegnummer) throws IOException {
+        String jsonName = new ObjectMapper().writeValueAsString(partnerName);
+        return """
+                {"art":"AUSGANGSRECHNUNG","titel":"Synthetische Generatorrechnung",
+                 "partner":{"name":%s},"datum":"2026-03-10",
+                 "finanz":{"belegnummer":"%s","richtung":"EINNAHME","betrag":"50.00","waehrung":"CHF"}}
+                """.formatted(jsonName, belegnummer);
+    }
+
     @Angenommen("im Mandanten «{word}» gibt es den CRM-Kontakt «{}» mit der crmId «{word}»")
     public void kontakt(String code, String name, String crmId) throws SQLException {
         UUID id = UUID.randomUUID();
@@ -495,6 +510,59 @@ public class GeneratorSchritte {
         ausfuehren("insert into " + schema(code) + ".kontakt (id, typ, name, name_normalisiert, quelle, crm_id) "
                 + "values (?, 'ORGANISATION', ?, ?, 'TEST', ?)", id, name, name.toLowerCase(), crmId);
         kontakte.add(new Ort(code, id));
+    }
+
+    @Angenommen("im Mandanten «{word}» gibt es den Kontakt «{}» mit UID «{}» und IBAN «{}»")
+    public void partnerAnlegen(String code, String name, String uid, String iban) {
+        Map<String, String> angaben = new LinkedHashMap<>();
+        angaben.put("typ", "ORGANISATION");
+        angaben.put("name", name);
+        angaben.put("uid", uid);
+        angaben.put("iban", iban);
+        Response erstellt = given().auth().oauth2(Testanmeldung.token("inhaber-" + code))
+                .contentType(ContentType.JSON).body(angaben).when().post("/api/v1/kontakte");
+        assertThat(erstellt.statusCode()).as(erstellt.asString()).isEqualTo(201);
+        kontakte.add(new Ort(code, UUID.fromString(erstellt.jsonPath().getString("id"))));
+    }
+
+    @Dann("hat das Generator-Dokument «{word}» einen Kontakt aus Quelle «{word}»")
+    public void kontaktQuelle(String dokument, String quelle) throws SQLException {
+        Ort ort = ort(dokument);
+        UUID partner = (UUID) zeile(ort, "partner_id").get("partner_id");
+        assertThat(partner).isNotNull();
+        kontakte.add(new Ort(ort.mandant(), partner));
+        assertThat(abfragen("select quelle from " + schema(ort.mandant()) + ".kontakt where id = ?", partner))
+                .containsExactly(quelle);
+        assertThat(abfragen("select count(*) from " + schema(ort.mandant())
+                + ".zugriff_protokoll where aktion = 'ERFASSEN' and dokument_id is null "
+                + "and details ->> 'kontakt' = ?", partner.toString()))
+                .containsExactly("1");
+    }
+
+    @Dann("gibt es im Mandanten «{word}» genau {int} Kontakte")
+    public void kontaktAnzahl(String code, int erwartet) throws SQLException {
+        assertThat(abfragen("select count(*) from " + schema(code) + ".kontakt")).containsExactly(
+                Integer.toString(erwartet));
+    }
+
+    @Dann("ist die Zahl der Kontakte in «{word}» genau {int}")
+    public void kontaktAnzahlUnveraendert(String code, int erwartet) throws SQLException {
+        kontaktAnzahl(code, erwartet);
+    }
+
+    @Angenommen("die Zahl der Kontaktprotokolle zur Generator-Anlage in «{word}» wird gespeichert")
+    public void generatorKontaktProtokolleSpeichern(String code) throws SQLException {
+        generatorKontaktProtokolleVorher = abfragen("select count(*) from " + schema(code)
+                + ".zugriff_protokoll where aktion = 'ERFASSEN' and dokument_id is null "
+                + "and details ->> 'kontakt' is not null").getFirst();
+    }
+
+    @Dann("ist die Zahl der Kontaktprotokolle zur Generator-Anlage in «{word}» unverändert")
+    public void generatorKontaktProtokolleUnveraendert(String code) throws SQLException {
+        assertThat(generatorKontaktProtokolleVorher).isNotNull();
+        assertThat(abfragen("select count(*) from " + schema(code)
+                + ".zugriff_protokoll where aktion = 'ERFASSEN' and dokument_id is null "
+                + "and details ->> 'kontakt' is not null")).containsExactly(generatorKontaktProtokolleVorher);
     }
 
     @Angenommen("es gibt einen offenen Generator-Quelllauf")
@@ -578,6 +646,64 @@ public class GeneratorSchritte {
     @Wenn("der Generator die PDF «{word}» mit diesen Metadaten sendet:")
     public void senden(String pdf, String metadaten) {
         antwort = senden(given().header("Authorization", "Bearer " + tokenJeMandant.get(mandant)), pdf, metadaten);
+    }
+
+    @Wenn("der Generator die PDFs «{word}» und «{word}» gleichzeitig mit dem neuen Partner «{}» sendet")
+    public void gleichzeitigSenden(String pdfA, String pdfB, String partnerName) throws Exception {
+        String token = tokenJeMandant.get(mandant);
+        String metadatenA = paralleleMetadaten(partnerName, "2026-936");
+        String metadatenB = paralleleMetadaten(partnerName, "2026-937");
+        pdf(pdfA);
+        pdf(pdfB);
+        clientPdfs.add(pdfA);
+        clientPdfs.add(pdfB);
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<Response> aufrufA = pool.submit(() -> {
+                start.await(30, TimeUnit.SECONDS);
+                return senden(given().header("Authorization", "Bearer " + token), pdfA, metadatenA);
+            });
+            Future<Response> aufrufB = pool.submit(() -> {
+                start.await(30, TimeUnit.SECONDS);
+                return senden(given().header("Authorization", "Bearer " + token), pdfB, metadatenB);
+            });
+            paralleleAntworten = List.of(aufrufA.get(60, TimeUnit.SECONDS), aufrufB.get(60, TimeUnit.SECONDS));
+        }
+    }
+
+    @Dann("antworten beide Generator-Aufrufe mit 202 und verknüpfen denselben Kontakt für die PDFs «{word}» und «{word}»")
+    public void paralleleAntwortenPruefen(String pdfA, String pdfB) throws SQLException {
+        assertThat(paralleleAntworten).hasSize(2);
+        UUID gemeinsamerKontakt = null;
+        List<String> namen = List.of(pdfA, pdfB);
+        for (int i = 0; i < paralleleAntworten.size(); i++) {
+            Response ergebnis = paralleleAntworten.get(i);
+            assertThat(ergebnis.statusCode()).as(ergebnis.asString()).isEqualTo(202);
+            UUID dokumentId = UUID.fromString(ergebnis.jsonPath().getString("id"));
+            Ort dokument = new Ort(mandant, dokumentId);
+            dokumente.put(namen.get(i), dokument);
+            Object wert = zeile(dokument, "partner_id").get("partner_id");
+            UUID kontaktId = wert instanceof UUID id ? id : null;
+            assertThat(kontaktId).isNotNull();
+            if (gemeinsamerKontakt == null) {
+                gemeinsamerKontakt = kontaktId;
+            } else {
+                assertThat(kontaktId).isEqualTo(gemeinsamerKontakt);
+            }
+        }
+        assertThat(gemeinsamerKontakt).isNotNull();
+        kontakte.add(new Ort(mandant, gemeinsamerKontakt));
+    }
+
+    @Wenn("der Generator sendet Partnerangaben mit Feld «{word}» und {int} Zeichen für PDF «{word}»")
+    public void partnerLaenge(String feld, int laenge, String pdf) {
+        assertThat(Set.of("name", "uid", "iban", "strasse", "plz", "ort", "email")).contains(feld);
+        String metadaten = """
+                {"art":"AUSGANGSRECHNUNG","titel":"Probe-Partnerlaenge","datum":"2026-03-10",
+                 "partner":{"%s":"%s"},
+                 "finanz":{"belegnummer":"2026-918","richtung":"EINNAHME","betrag":"50.00","waehrung":"CHF"}}
+                """.formatted(feld, "x".repeat(laenge));
+        senden(pdf, metadaten);
     }
 
     /**
