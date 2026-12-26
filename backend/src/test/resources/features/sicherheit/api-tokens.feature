@@ -71,7 +71,7 @@ Funktionalität: API-Tokens für Skripte
       | generator | /api/v1/dokumente            | Endpunkt des anderen Scopes            |
       | import    | /api/v1/probe/erfassen       | Endpunkt ohne Scope (nur für Benutzer) |
 
-  @req-2.5
+  @req-5.2 @mf-13 @req-2.5
   Szenario: Ein Token verwaltet keine Tokens
     Angenommen für «urinet» gibt es das Token «import» mit Scope «import»
     Wenn das Token «import» die Tokens auflistet

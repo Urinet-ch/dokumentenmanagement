@@ -104,7 +104,7 @@ Image `archiv:sftp-…` nach dem Muster von `db` und `kc`) auf Basis Apache MINA
 - Ein `SftpFileSystemAccessor` bzw. `SftpEventListener` lässt nur `open` zum Schreiben neuer Dateien, `write`, `close`, `stat`/`lstat` und, falls der Spike es verlangt, `rename` innerhalb desselben Unterordners zu; `remove`, `rmdir`, `mkdir`, `symlink`, `link`, `setstat` auf fremde Dateien und Lesen fremder Dateien werden mit `SSH_FX_PERMISSION_DENIED` abgelehnt (Requirement 1.4).
 - Verfahren: Standard sind die sicheren Voreinstellungen von MINA SSHD (Ed25519/ECDSA, curve25519, AES-GCM/ChaCha20). Ausschliesslich das vom Spike benötigte `ssh-rsa` mit SHA-1 darf über die feste Positivliste im README und in der Konfiguration des Dienstes freigeschaltet werden (Requirement 1.5); andere alte oder unbekannte Namen brechen den Start ab.
 - Sperre je Quelladresse und Benutzer: ausschliesslich fehlgeschlagene Schlüsselanmeldungen zählen; nach 5 Fehlschlägen in 10 Minuten wird das betroffene Paar 1 Stunde gesperrt. Verbindungen ohne Anmeldeversuch zählen nicht; dafür gelten die Grenze von höchstens 4 globalen gleichzeitigen SSH-Sitzungen (einschliesslich nicht angemeldeter Verbindungen) und die Leerlauf-Zeitgrenze von 2 Minuten. Die Sperre wird erst nach `Event.Authenticated` für das betreffende Paar zurückgesetzt. Hinter einem gemeinsamen TCP-Proxy ist die Quelladresse für alle Verbindungen gleich; die Trennung nach Benutzer verhindert, dass Fehlversuche für einen fremden Benutzernamen `scan-urinet` sperren. Fehlversuche für `scan-urinet` selbst können das Konto weiterhin sperren; der Zugang ist nur über das Tailnet freigegeben.
-- **Entscheid Fabian 25.12.2026:** Erfolgreiche SFTP-Sitzungen werden zusätzlich je konfiguriertem Benutzer in einem gleitenden Stundenfenster begrenzt. Der Standard beträgt 60 Sitzungen und ist über `ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE` konfigurierbar; gezählt wird erst nach erfolgreicher Anmeldung. Eine abgelehnte Sitzung erhält einen neutralen Protokollgrund; die erste Ablehnung je Benutzer und Stunde erzeugt das gedrosselte JSON-Ereignis `sitzungskontingent_alarm` für die Betriebsüberwachung. Konfigurations- und Integrationstests decken Grenze, Benutzertrennung, Zeitablauf, Alarmdrosselung und Protokollierung ab.
+- **Entscheid Fabian 25.12.2026:** Erfolgreiche SFTP-Sitzungen werden zusätzlich je konfiguriertem Benutzer in einem gleitenden Stundenfenster begrenzt. Der Standard beträgt 60 Sitzungen und ist über `ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE` konfigurierbar; gezählt wird erst nach erfolgreicher Anmeldung. Eine abgelehnte Sitzung erhält einen neutralen Protokollgrund; die erste Ablehnung je Benutzer und Stunde erzeugt das gedrosselte JSON-Ereignis `sitzungskontingent_alarm` und atomar eine Markierung je Benutzer und Alarmfenster auf dem gemeinsamen Eingangs-Volume, ohne eine vorhandene Markierung zu überschreiben. Die Markierung enthält nur Benutzerkennung, Zeitpunkt und Kontingent. Das Backend übernimmt sie idempotent in den bestehenden App-Alarmweg, versendet nach Commit an den bestehenden Empfänger und entfernt die Markierung nach dem dauerhaften Vormerken; ein Versandfehler lässt den vorgemerkten Alarm für die bestehende Wiederholung bestehen. Der eigene Alarmtyp lautet `SFTP-Sitzungskontingent erreicht`; Alarmtyp und Mailtext sind neutral und enthalten keine Quelladresse oder Pfadangabe. Konfigurations- und Integrationstests decken Grenze, Benutzertrennung, Zeitablauf, Alarmdrosselung und Protokollierung ab; die Backend-Tests prüfen genau einen Alarm, Wiederholung nach Versandfehler und die entfernte Markierung.
 - Eine erfolglose Sitzung mit Schlüsselversuch zählt beim Schliessen höchstens einmal, auch wenn mehrere Schlüssel
   angeboten wurden; ein späterer gültiger Schlüssel derselben Sitzung kann zur Anmeldung führen. Nicht konfigurierte
   oder ungültige Benutzernamen teilen je Quelladresse einen festen Zähler samt Sperre. So ist die Zahl der Zähler je
@@ -804,8 +804,9 @@ create table stapel (
   s3_schluessel text not null, s3_version text,
   seiten int, inhalt int, trenn int, ordner int, leer int, dokumente int,
   status text not null, bilanz_ok boolean, meldungen jsonb not null default '[]',
-  quelle_lauf_id uuid, empfangen timestamptz not null, abgeschlossen timestamptz
-);  -- bewusst ohne Dateinamen (Spec 01, 3.12)
+  quelle_lauf_id uuid, empfangen timestamptz not null, dateiname text, abgeschlossen timestamptz
+);  -- interne SFTP-Eingangsspur gemäss SR-B6-05 (Req 1.7), nicht Teil des Stapelprotokolls (Req 5.1);
+    -- ändert die bisherige Design-Festlegung «bewusst ohne Dateinamen»; Spec 01, 3.12 bleibt eingehalten
 create table stapel_seite (
   stapel_id uuid not null references stapel(id), nr int not null,
   typ text not null check (typ in ('INHALT','LEER','TRENN','ORDNER')),
@@ -1171,3 +1172,159 @@ Bedrohungsmodell.
 - **Archiv ruft ein Modell auf dem Mac auf:** das Archiv hinge von einem privaten Gerät ab und bräuchte einen Weg ins
   Heimnetz.
 - **PDF/A und Volltext lokal erzeugen und mitliefern:** das Archiv könnte die Fassung nicht mehr selbst verantworten.
+
+## Klassifizierung lokal zuerst (26.12.2026)
+**Status: Grundsätze und Einzelheiten (OD-L1 bis OD-L10) entschieden von Fabian am 26.12.2026, noch nicht
+umgesetzt.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er gehört zu Requirement 18. Die Werte unten folgen
+den Entscheiden OD-L1 bis OD-L10 (Aufgabe 56.1, alle Empfehlungen übernommen); die Changeset-Nummer wird bei Beginn der
+Umsetzung vergeben.
+
+**Entscheide Fabian vom 26.12.2026:**
+
+| Frage | Entscheid |
+| --- | --- |
+| Wo läuft die Erstklassifizierung | Für alle Eingänge auf Fabians Mac mit LM Studio |
+| Wer baut die Verbindung auf | Der Mac holt ab (Pull) und schreibt zurück; das Archiv ruft LM Studio nie auf (ADR-012) |
+| Mac aus oder nicht erreichbar | Dokument bleibt ohne Vorschlag im Eingangskorb; kein automatischer Online-Fallback |
+| Online-Fallback | Bestehende KI des Archivs bei Infomaniak (Spec 01, 16.7), kein anderer Anbieter |
+| Auslösung | Knopf «Online-Vorschlag anfordern» im Eingangskorb, auch bei lokalem Vorschlag; nur bei KI-Freigabe |
+| Ergebnis | Online-Vorschlag ersetzt den lokalen; Herkunft sichtbar; Bestätigung durch einen Menschen unverändert |
+
+**Warum ein neues Requirement statt einer Erweiterung von Requirement 17:** Requirement 17 beschreibt einen Upload mit
+mitgeliefertem Vorschlag aus einem Ordner auf dem Mac, ausgelöst von Hand, mit Token vom Scope `import`. Requirement 18
+ändert dagegen das Standardverhalten des Archivs für Dokumente, die bereits im Archiv liegen: Das Archiv hält den
+Modellaufruf zurück, stellt Dokumente bereit, sperrt sie und nimmt einen Vorschlag nachträglich an. Das braucht eigene
+Endpunkte, ein eigenes Token-Recht, eine Sperre und einen Mandanten-Schalter. Gemeinsam sind nur Format, Prüfung,
+Nachbearbeitung und Anzeige; diese übernimmt Requirement 18 durch Verweis auf 17.1 bis 17.7, damit es eine einzige
+Definition gibt. Requirement 17 bleibt daneben für den Bestandsimport nutzbar.
+
+**Ausgangslage:** `VerarbeitungSpeichern` reiht nach der Verarbeitung `KI_VORSCHLAG` ein, sofern die KI freigegeben
+ist; `KiVorschlagHandler` ruft `KiPort` auf. Mit Requirement 17 kann ein Rohvorschlag am Dokument gespeichert und von
+`VorschlagNachbearbeitung` ohne Modellaufruf angewendet werden. «KI-Vorschlag neu anfordern» (Spec 01, 8.15,
+Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
+
+**Ablauf (Mandant mit «lokal zuerst»):**
+1. Ein Eingang legt ein Dokument an; die Verarbeitung (Prüfsumme, Dublette, PDF/A, Volltext, Vorschau, Swiss QR Code,
+   Dateinamen-Regel) läuft unverändert.
+2. `VerarbeitungSpeichern` reiht statt `KI_VORSCHLAG` nichts ein und setzt am Dokument den Zustand «bereitgestellt
+   für lokale Klassifizierung» mit Zeitpunkt. Das Dokument erscheint im Eingangskorb mit «wartet auf lokalen
+   Vorschlag».
+3. Das Werkzeug auf dem Mac fragt das Archiv im festen Intervall (Standard 2 Minuten, konfigurierbar; OD-L4) nach
+   bereitgestellten Dokumenten und erhält für höchstens 5 Dokumente je Abholung je eine Sperre mit Kennung und Ablauf
+   nach 10 Minuten (OD-L5), als Eingaben für den Prompt den Volltext und die Werte des Swiss QR Code des Archivs,
+   Seitenbilder nur beim Bildweg und nie das Original (OD-L7), sowie die Kennung von Prompt-Version, Schemaversion und
+   Konfigurationsstand.
+4. Die lokale Instanz (Profil `lokal`, ADR-012) baut daraus mit denselben Klassen wie das Archiv Prompt und
+   Antwortschema (wie 17.8) und ruft LM Studio unter `localhost` auf.
+5. Das Werkzeug schreibt den Rohvorschlag im Format `urinet-vorschlag-v1` (Abschnitt «Lokal vorbereitete Vorschläge»)
+   mit Sperrkennung zurück und löscht die abgeholten Daten sofort, auch nach einem Fehler (OD-L8).
+6. Das Archiv prüft Sperre, Zustand und Format, speichert den Rohvorschlag am Dokument und reiht einen Auftrag ein,
+   der ihn wie bei Requirement 17 über `VorschlagNachbearbeitung` anwendet. Danach zeigt der Eingangskorb den
+   Vorschlag mit Herkunft «lokal vorbereitet».
+7. Ein Mensch bestätigt, korrigiert oder fordert mit «Online-Vorschlag anfordern» einen Vorschlag der KI des Archivs
+   an.
+
+**Endpunkte:**
+
+| Methode | Pfad | Zweck | Antworten |
+| --- | --- | --- | --- |
+| POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 401, 403 |
+| GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 404, 409 |
+| PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 409, 422 `VORSCHLAG_UNGUELTIG` |
+| DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet | 204, 404 |
+
+Neue Fehlercodes: 409 `SPERRE_UNGUELTIG` (abgelaufen, aufgehoben, fremdes Token), 409 `DOKUMENT_GEAENDERT` (Zustand
+nach 18.6), 409 `VERSION_ABWEICHEND` (abweichende Prompt- oder Schemaversion, OD-L6). Sie kommen mit Aufgabe 56.3
+in Spec 01, design.md, «Error Handling».
+
+Der bestehende Endpunkt `POST /api/v1/dokumente/{id}/ki-vorschlag` (Spec 01, 8.15) bleibt der Weg für den
+Online-Vorschlag. Neu ist er auch bei einem lokal vorbereiteten Vorschlag zulässig; die Anzeige im Eingangskorb heisst
+«Online-Vorschlag anfordern». Der Auftrag `KI_VORSCHLAG` ruft dann `KiPort` (Infomaniak) auf, auch in einem Mandanten
+mit «lokal zuerst», hebt eine offene Sperre auf und überschreibt nur Felder, die kein Benutzer bestätigt oder geändert
+hat. Die Herkunft wechselt auf «online»; der lokale Rohvorschlag bleibt für Auswertungen gespeichert.
+
+**Datenmodell (Changeset-Nummer bei Beginn der Umsetzung):** Am Dokument Zeitpunkt der Bereitstellung und
+Herkunft des aktuellen Vorschlags (`LOKAL`, `ONLINE`; Requirement 17 führt `LOKAL` bereits ein). Eine Tabelle für
+Sperren mit Dokument, Token, Kennung, Ablauf und Status; höchstens eine offene Sperre je Dokument (eindeutiger Index);
+die Zahl der abgelaufenen Sperren je Dokument für die Grenze nach OD-L5. Der Schalter «Erstklassifizierung» (`online` /
+`lokal-zuerst`, Standard `online`, umschaltbar nur durch `inhaber`; OD-L1) als Mandanten-Einstellung, eingetragen im
+Inventar von Spec 06, design.md.
+
+**Zustände eines Dokuments im Eingangskorb (nur «lokal zuerst»):**
+
+| Zustand | Übergang |
+| --- | --- |
+| bereitgestellt, ohne Vorschlag | → gesperrt (Abholen); → online (Knopf); → bestätigt oder verworfen |
+| gesperrt | → bereitgestellt (Ablauf oder Freigabe der Sperre); → lokaler Vorschlag (Zurückschreiben); → online (Knopf, Sperre aufgehoben) |
+| lokaler Vorschlag | → online (Knopf); → bestätigt oder verworfen |
+| online | → bestätigt oder verworfen; erneutes Anfordern wie Spec 01, 8.15 gedrosselt |
+
+Eine Sperre wird nicht verlängert. Nach der dritten abgelaufenen Sperre stellt das Archiv das Dokument nicht mehr
+bereit; es bleibt «wartet» mit dem Hinweis «lokale Klassifizierung gescheitert», und «Online-Vorschlag anfordern»,
+Bestätigen und Verwerfen bleiben möglich (OD-L5).
+
+**Sicherheitsfolgen:**
+- **Neuer Datenabfluss.** Bisher verliessen Dokumentdaten das Archiv nur zu Infomaniak (Schweiz) und als verschlüsselte
+  Sicherung. Neu gehen Volltext, Werte des Swiss QR Code und beim Bildweg Seitenbilder aller neuen Belege auf einen Mac, nie das
+  Original. Spec 01, 16.7 und 16.20,
+  ADR-012 und `tech.md`, Regel 6, erhalten mit Aufgabe 56.2 eine weitere Ausnahme: Daten eines Mandanten mit «lokal
+  zuerst» dürfen zur Klassifizierung auf das Gerät des Inhabers abgeholt werden. Das Gerät darf auch ausserhalb der
+  Schweiz sein (Spec 16, Tailnet-Weg ist standortunabhängig), weil die Daten nur auf dem eigenen verschlüsselten Gerät
+  verarbeitet werden und über das Tailnet gehen; das wird in der Verfahrensbeschreibung festgehalten (OD-L9).
+- **Token-Diebstahl.** Ein entwendetes Token erlaubt das Lesen aller neuen, unbestätigten Belege des Mandanten, auch
+  der Stufe `PERSONAL` (Spec 01, 2.21), und das Einschleusen falscher Vorschläge. Gegenmittel: eigener Scope ohne
+  weitere Rechte `klassifizieren` (OD-L2), nur über das Tailnet, öffentlich 401 (OD-L3), Ablaufdatum Pflicht
+  (höchstens ein Jahr), Ausstellung nur durch `inhaber` mit Passkey-Step-up wie bei Spec 15, Zugriffsprotokoll (18.11),
+  höchstens 5 Dokumente pro Abholung (OD-L5). Ein falscher Vorschlag bleibt ein Vorschlag (18.16).
+- **Prompt-Injection.** Der Belegtext ist Eingabe für das lokale Modell wie für das Online-Modell; das Antwortschema und
+  die Prüfung nach 17.2 begrenzen die Wirkung auf Feldwerte. Der Mensch bestätigt.
+- **Mandantentrennung.** Das Token ist an einen Mandanten gebunden; Abholen, Seiten und Zurückschreiben prüfen den
+  Mandanten der Sperre. Für jeden Mandanten braucht das Werkzeug ein eigenes Token.
+- **Keine Verbindung zum Mac.** Das Archiv kennt keine Adresse des Macs, und es gibt keinen Weg ins Heimnetz; die
+  abgelehnte Alternative «Archiv ruft ein Modell auf dem Mac auf» (Requirement 17) bleibt abgelehnt.
+- **Liegenbleiben.** Ohne Mac bleibt der Eingangskorb voll, aber nichts geht verloren; die Kennzahl «älteste
+  Wartezeit» (18.15) macht das sichtbar. Ist das älteste wartende Dokument älter als 24 Stunden, löst das Archiv einen
+  App-Alarm aus (OD-L10).
+
+**Werkzeug auf dem Mac:** Neue Betriebsart des Kommandos aus Aufgabe 29.14 in der lokalen Instanz, gestartet als
+Benutzerdienst (launchd) unter dem eigenen Benutzerkonto nach 17.11. Es nutzt die Konfiguration des Mandanten wie
+29.14 (Export und Einspielen im Profil `lokal`). Weicht deren Stand vom Archiv ab, nimmt das Archiv den Vorschlag
+trotzdem an und bearbeitet ihn mit dem aktuellen Stand nach wie 17.2; weicht die Prompt- oder Schemaversion (Code) ab,
+antwortet es mit 409 `VERSION_ABWEICHEND`, und das Werkzeug muss aktualisiert werden (OD-L6). Abgeholte Daten hält das
+Werkzeug nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechten 700 im verschlüsselten, für Agenten
+nicht lesbaren Benutzerkonto (17.11) und löscht sie sofort nach dem Zurückschreiben oder Freigeben, auch nach einem
+Fehler; das Protokoll enthält keine Inhalte (OD-L8). LM Studio wird nur unter `localhost` angesprochen. Ist LM Studio nicht bereit, gibt das Werkzeug die Sperren frei und
+versucht es beim nächsten Durchgang wieder.
+
+**Abgelehnte Alternativen:**
+- **Automatischer Online-Fallback nach einer Wartezeit:** von Fabian am 26.12.2026 ausgeschlossen; er hätte die
+  Kostenersparnis bei jedem ausgeschalteten Mac aufgehoben.
+- **Claude oder ein anderer Anbieter als Fallback:** widerspricht Spec 01, 16.7 (nur Schweizer Rechenzentren, KI nur
+  über Infomaniak gemäss AVV).
+- **Archiv ruft LM Studio auf dem Mac auf:** wie bei Requirement 17 abgelehnt (Weg ins Heimnetz, Abhängigkeit vom
+  privaten Gerät, ADR-012).
+- **Lese-Token nach Spec 15 für das Abholen:** kann nicht schreiben, erreicht `GET /eingangskorb` bewusst nicht (Spec
+  15, 1.5) und hätte mit dem Zurückschreiben ein Schreibrecht erhalten, das Spec 15 ausschliesst.
+- **Abholen nur von einer Quelladresse in der Schweiz:** aufwendiger, und Spec 16 verzichtet bewusst auf eine
+  Standortprüfung (OD-L9).
+- **Ereignisse statt Abfrage im Intervall (z. B. Long-Polling):** erst, wenn die Wartezeit stört (OD-L4).
+
+### Entscheide OD-L1 bis OD-L10 (Fabian, 26.12.2026)
+
+| Nr. | Frage | Entscheid |
+| --- | --- | --- |
+| OD-L1 | Schalter je Mandant: Gibt es ihn, welcher Standard, wer schaltet? | Mandanten-Einstellung «Erstklassifizierung» mit `online` / `lokal-zuerst`, nur durch `inhaber` in der Verwaltung umschaltbar; Standard `online` für neue und fremde Mandanten, `lokal-zuerst` für die Mandanten von Fabian nach der Abnahme 56.8. |
+| OD-L2 | Token und Scope für Abholen und Zurückschreiben | Neuer Scope `klassifizieren`, gebunden an einen Mandanten, nur die Endpunkte unter `/api/v1/klassifizierung/`, Ablaufdatum Pflicht (höchstens ein Jahr), Ausstellung nur durch `inhaber` mit Passkey-Step-up wie Spec 15. Lese-Token und `import` reichen nicht bzw. wären zu breit. |
+| OD-L3 | Zugangsweg | Nur über das Tailnet wie Spec 15, 8.1; öffentlich 401. |
+| OD-L4 | Wie erfährt der Mac von neuen Dokumenten? | Abfrage im festen Intervall (Standard 2 Minuten, konfigurierbar), weil sie ohne eingehende Verbindung und ohne neuen Dienst auskommt; Ereignisse (z. B. Long-Polling) erst, wenn die Wartezeit stört. |
+| OD-L5 | Sperre gegen doppelte Bearbeitung | Sperre je Dokument 10 Minuten, höchstens 5 Dokumente je Abholung, keine Verlängerung; nach Ablauf wieder bereitgestellt; höchstens 3 abgelaufene Sperren je Dokument, danach bleibt es «wartet» mit Hinweis «lokale Klassifizierung gescheitert». |
+| OD-L6 | Prompt-/Schemaversion oder Konfigurationsstand ungleich | Abweichende Prompt- oder Schemaversion (Code) ablehnen mit 409 `VERSION_ABWEICHEND`, damit das Werkzeug aktualisiert wird; abweichender Konfigurationsstand annehmen und mit dem aktuellen Stand nachbearbeiten wie 17.2. |
+| OD-L7 | Was holt der Mac ab? | Volltext und Werte des Swiss QR Code des Archivs, Seitenbilder nur beim Bildweg, nie das Original; so sieht das lokale Modell dieselbe Eingabe wie das Online-Modell und es liegt weniger auf dem Mac. |
+| OD-L8 | Datenhaltung auf dem Mac | Abgeholte Daten nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechten 700 im verschlüsselten, für Agenten nicht lesbaren Benutzerkonto (17.11), sofort nach dem Zurückschreiben oder Freigeben gelöscht, auch nach einem Fehler; Protokoll ohne Inhalte. |
+| OD-L9 | Mac ausserhalb der Schweiz | Zulässig, weil die Daten nur auf dem eigenen verschlüsselten Gerät verarbeitet werden und über das Tailnet gehen; in der Verfahrensbeschreibung festhalten. Die Alternative mit Standortprüfung ist abgelehnt (siehe oben). |
+| OD-L10 | Kosten- und Zeitvergleich, Alarm | Kennzahlen nach 18.15 plus geschätzte eingesparte Tokens (Tokens vergleichbarer Online-Aufrufe nach Spec 01, 7.8); Auswertung nach vier Wochen Betrieb durch Fabian; App-Alarm, wenn das älteste wartende Dokument älter als 24 Stunden ist. |
+
+**Folgeänderungen mit der Umsetzung:** Spec 01, 16.7 und 16.20 (Ausnahme Datenabfluss, 56.2), Spec 01, 8.15 und
+design.md (Endpunkt, Anzeige, Fehlercodes, 56.3 und 56.4), Spec 01, 2.5 (neuer Scope, 56.3), ADR-006 und ADR-012
+(Nachtrag 26.12.2026), `tech.md`, Regel 6, Spec 06 Einstellungsinventar (Schalter), Spec 13 Prüfbereich (18.18),
+OpenAPI-Beschreibung, Benutzeranleitung, Hilfe und Bedrohungsmodell.

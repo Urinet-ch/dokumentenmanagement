@@ -31,6 +31,7 @@ import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyPairResourceW
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.sftp.client.SftpClientFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -42,6 +43,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -62,6 +64,9 @@ class ScanEmpfangIntegrationTest {
     @TempDir Path temp;
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
     void identischeScansBleibenAufIhreMandantenBeschraenkt() throws Exception {
         auftraege.vorbereiten();
         MandantCode a = new MandantCode("urinet");
@@ -102,7 +107,12 @@ class ScanEmpfangIntegrationTest {
             assertThat(Files.exists(zweites)).isFalse();
             assertThat(wert("select count(*) from " + a.schema() + ".stapel where id = ? and sha256 = ?", idA, sha))
                     .isEqualTo(1);
-            assertThat(wert("select count(*) from " + b.schema() + ".stapel where id = ? and sha256 = ?", idB, sha))
+            assertThat(wert("select count(*) from " + a.schema()
+                    + ".stapel where id = ? and dateiname = ? and empfangen is not null", idA, "scan.pdf"))
+                    .isEqualTo(1);
+            assertThat(wert("select count(*) from " + b.schema()
+                    + ".stapel where id = ? and sha256 = ? and dateiname = ? and empfangen is not null",
+                    idB, sha, "scan.pdf"))
                     .isEqualTo(1);
             assertThat(wert("select count(*) from public.auftrag where typ = 'STAPEL_ANALYSE' "
                     + "and nutzlast ->> 'stapelId' in (?, ?)", idA.toString(), idB.toString())).isEqualTo(2);
@@ -163,6 +173,37 @@ class ScanEmpfangIntegrationTest {
             });
         } finally {
             ausfuehren("delete from " + mandant.schema() + ".alarm where schluessel = ?", "scan:" + id + ":SCAN_SCAN");
+        }
+    }
+
+    @Test
+    @Tag("spec-09")
+    @Tag("req-1.11")
+    void sftpKontingentalarmWirdIdempotentInDerMandantendatenbankVorgemerkt() throws Exception {
+        auftraege.vorbereiten();
+        MandantCode mandant = new MandantCode("urinet");
+        MandantCode andererMandant = new MandantCode("vhf-gsk");
+        UUID id = UUID.randomUUID();
+        String schluessel = "scan:" + id + ":SFTP_SITZUNGSKONTINGENT_ERREICHT";
+        try {
+            try (var thread = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+                thread.submit(() -> {
+                    for (MandantCode code : List.of(mandant, andererMandant)) {
+                        kontext.mit(code, () -> {
+                            empfang.sftpSitzungskontingentAlarm(id);
+                            empfang.sftpSitzungskontingentAlarm(id);
+                        });
+                    }
+                }).get();
+            }
+
+            assertThat(alarmQuelle.offene(mandant).stream()
+                    .filter(befund -> befund.schluessel().equals(schluessel)).toList()).hasSize(1);
+            assertThat(alarmQuelle.offene(andererMandant).stream()
+                    .filter(befund -> befund.schluessel().equals(schluessel)).toList()).hasSize(1);
+        } finally {
+            ausfuehren("delete from " + mandant.schema() + ".alarm where schluessel = ?", schluessel);
+            ausfuehren("delete from " + andererMandant.schema() + ".alarm where schluessel = ?", schluessel);
         }
     }
 

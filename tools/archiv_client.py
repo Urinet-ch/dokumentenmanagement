@@ -8,8 +8,9 @@ Generatoren wie rechnung_gen.py und urinet_pdf.py legen ein fertiges PDF mit ein
 
 Verhalten:
 - 202 (angenommen) oder 200 (dieselbe Datei liegt schon im Archiv): Erfolg, Rückgabe mit der Dokument-ID.
-- Archiv nicht erreichbar (Netzfehler, Zeitüberschreitung, HTTP 5xx): Das PDF wird als Kopie samt Metadaten in
-  `archiv-ausstehend/` abgelegt und beim nächsten Aufruf vor dem neuen PDF erneut gesendet (Req 11.5).
+- Archiv nicht erreichbar (Netzfehler, Zeitüberschreitung, HTTP 5xx einschliesslich vorübergehendem 503): Das PDF
+  wird als Kopie samt Metadaten in `archiv-ausstehend/` abgelegt und beim nächsten Aufruf vor dem neuen PDF erneut
+  gesendet (Req 11.5).
 - 409 (Belegnummer vergeben, Frist abgelaufen): Das PDF wird nach `archiv-konflikt/` verschoben und nicht erneut
   gesendet (Req 11.9).
 - andere Fehler (400, 401, 403, 413, 415, 422): `ArchivFehler` mit Fehlercode (`fehlercode` der Problem Details) und
@@ -89,7 +90,7 @@ class ArchivFehler(Exception):
 
 @dataclass(frozen=True)
 class Ergebnis:
-    """`zustand`: ANGENOMMEN (202), VORHANDEN (200), AUSSTEHEND (Archiv nicht erreichbar) oder KONFLIKT (409)."""
+    """`zustand`: ANGENOMMEN (202), VORHANDEN (200), AUSSTEHEND (vorübergehender Fehler) oder KONFLIKT (409)."""
 
     zustand: str
     id: str | None = None

@@ -64,6 +64,22 @@ class UeberwachungTest {
     }
 
     @Test
+    void sftpKontingentalarmWirdNachFehlversandErneutZugestellt() {
+        Befund befund = new Befund(Befund.Quelle.SCAN, UUID.randomUUID().toString(),
+                Befund.SFTP_SITZUNGSKONTINGENT_ERREICHT, Instant.parse("2026-12-26T07:00:00Z"));
+        speicher.vormerken(URINET, befund);
+        Ueberwachung ueberwachung = ueberwachung(List.of(URINET), Optional.empty(), m -> List.of(),
+                m -> List.of(befund));
+        post.zustellen = false;
+
+        assertThat(ueberwachung.pruefen()).isZero();
+        post.zustellen = true;
+        assertThat(ueberwachung.pruefen()).isEqualTo(2);
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(post.versuche).filteredOn(befund::equals).containsExactly(befund, befund);
+    }
+
+    @Test
     void sicherungNurBeimBetriebsMandanten() {
         Ueberwachung ueberwachung = ueberwachung(List.of(URINET, VHF), Optional.of(List.of(SICHERUNG)));
 

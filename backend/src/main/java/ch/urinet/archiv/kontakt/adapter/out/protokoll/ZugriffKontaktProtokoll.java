@@ -61,13 +61,13 @@ public class ZugriffKontaktProtokoll implements KontaktProtokoll {
     public void markiert(UUID kontakt, boolean aktiv, String grund) {
         protokoll.schreiben(new ZugriffEintrag(benutzer(), rolle(),
                 aktiv ? ProtokollAktion.KONTAKT_AKTIV : ProtokollAktion.KONTAKT_INAKTIV, Optional.empty(), ip(),
-                ProtokollDetails.kontakte(grund, ProtokollDetails.Kontakte.markieren(kontakt))));
+                ProtokollDetails.kontakte(grund, ProtokollDetails.Kontakte.kontakt(kontakt))));
     }
 
     @Override
     public void generatorKontakt(UUID kontakt) {
         protokoll.schreiben(new ZugriffEintrag(benutzer(), rolle(), ProtokollAktion.ERFASSEN, Optional.empty(), ip(),
-                ProtokollDetails.kontakte(null, ProtokollDetails.Kontakte.angelegt(kontakt))));
+                ProtokollDetails.kontakte(null, ProtokollDetails.Kontakte.kontakt(kontakt))));
     }
 
     private Optional<String> benutzer() {

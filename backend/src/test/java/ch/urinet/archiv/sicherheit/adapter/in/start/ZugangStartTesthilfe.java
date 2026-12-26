@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public final class ZugangStartTesthilfe {
 
@@ -51,12 +52,22 @@ public final class ZugangStartTesthilfe {
         return starten(1, true, "ein", true, false);
     }
 
+    public static Ergebnis startenMitZustellungsfehler() {
+        return starten(1, true, "aus", true, false, befund -> befund.gegenstand().equals("tailnet"));
+    }
+
     public static Ergebnis betreiberNichtAktivStarten() {
         return starten(1, true, "ein", false, true);
     }
 
     private static Ergebnis starten(int anzahl, boolean notaus, String landsperre,
                                     boolean betreiberAktiv, boolean commit) {
+        return starten(anzahl, notaus, landsperre, betreiberAktiv, commit, befund -> false);
+    }
+
+    private static Ergebnis starten(int anzahl, boolean notaus, String landsperre,
+                                    boolean betreiberAktiv, boolean commit,
+                                    Predicate<Befund> zustellungsfehler) {
         ZugangEinstellungPort einstellungen = new ZugangEinstellungPort() {
             @Override
             public ZugangEinstellung lesen() {
@@ -73,7 +84,8 @@ public final class ZugangStartTesthilfe {
         InMemoryZugriffProtokoll protokoll = new InMemoryZugriffProtokoll(eintrag -> { });
         List<Befund> alarme = new ArrayList<>();
         TestTransaktionsRegistrierung transaktionen = new TestTransaktionsRegistrierung();
-        ZugangZustandStart start = new ZugangZustandStart(cache, protokoll, benachrichtigung(alarme),
+        InhaberBenachrichtigung zustellung = benachrichtigung(alarme, true, zustellungsfehler);
+        ZugangZustandStart start = new ZugangZustandStart(cache, protokoll, zustellung,
                 new TestAlarmSpeicher(), register(betreiberAktiv), transaktionen,
                 "urinet", landsperre, "api", true);
 
@@ -84,7 +96,8 @@ public final class ZugangStartTesthilfe {
             }
         }
 
-        return new Ergebnis(cache, protokoll, alarme, transaktionen::committieren);
+        return new Ergebnis(cache, protokoll, alarme,
+                transaktionen::committieren, transaktionen::zurueckrollen);
     }
 
     public static void apiStart(ZugangZustandCache cache, ZugriffProtokoll protokoll,
@@ -145,11 +158,21 @@ public final class ZugangStartTesthilfe {
         }
 
         private void committieren() {
+            abschliessen(Status.STATUS_COMMITTED);
+        }
+
+        private void zurueckrollen() {
+            abschliessen(Status.STATUS_ROLLEDBACK);
+        }
+
+        private void abschliessen(int status) {
             List<Synchronization> abgeschlossen = List.copyOf(synchronisationen);
             synchronisationen.clear();
             abgeschlossen.forEach(synchronisation -> {
-                synchronisation.beforeCompletion();
-                synchronisation.afterCompletion(Status.STATUS_COMMITTED);
+                if (status == Status.STATUS_COMMITTED) {
+                    synchronisation.beforeCompletion();
+                }
+                synchronisation.afterCompletion(status);
             });
         }
     }
@@ -184,6 +207,11 @@ public final class ZugangStartTesthilfe {
     }
 
     static InhaberBenachrichtigung benachrichtigung(List<Befund> alarme, boolean zustellen) {
+        return benachrichtigung(alarme, zustellen, befund -> false);
+    }
+
+    private static InhaberBenachrichtigung benachrichtigung(List<Befund> alarme, boolean zustellen,
+                                                            Predicate<Befund> fehler) {
         return new InhaberBenachrichtigung() {
             @Override
             public void archivierungGescheitert(MandantCode mandant, UUID dokumentId, UUID fehlerId) {
@@ -203,6 +231,9 @@ public final class ZugangStartTesthilfe {
 
             @Override
             public boolean alarm(MandantCode mandant, Befund befund) {
+                if (fehler.test(befund)) {
+                    throw new IllegalStateException("Testfehler der Zustellung");
+                }
                 alarme.add(befund);
                 return zustellen;
             }
@@ -230,9 +261,13 @@ public final class ZugangStartTesthilfe {
     }
 
     public record Ergebnis(ZugangZustandCache cache, InMemoryZugriffProtokoll protokoll, List<Befund> alarme,
-                           Runnable commit) {
+                           Runnable commit, Runnable rollback) {
         public void committieren() {
             commit.run();
+        }
+
+        public void zurueckrollen() {
+            rollback.run();
         }
     }
 }

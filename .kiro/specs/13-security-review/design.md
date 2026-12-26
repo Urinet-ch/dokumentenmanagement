@@ -188,7 +188,11 @@ Endpunktzeile bricht den Test ab (2.2); eine ausdrücklich als `Lücke` bezeichn
 in 43.3 geprüft. Endpunkte ohne HTTP-Verb oder Umsetzung sowie öffentliche Pfade ausserhalb `/public/v<n>` führen
 ebenfalls zum Abbruch, statt stillschweigend ausgelassen zu werden. Die Ermittlung nutzt dieselben
 Methoden-Erkennungshilfen wie `EndpunktWaechterTest`, dessen Prüfung die Ressourcen unabhängig validiert. Weil der Test
-eine Datei unter `docs/` liest, kommt er in die Liste von `NurSpecTest`.
+eine Datei unter `docs/` liest, kommt er in die Liste von `NurSpecTest`. Der allgemeine Lauf, der unangemeldete
+Aufrufe gegen alle Endpunkte prüft, belegt nur die Authentifizierungsmarkierung und wird keinem Endpunkt als
+Laufzeitnachweis zugeordnet. Gleiches gilt für Browser-Attrappen, die keine Produktionsoperation aufrufen. Der
+Inventartest prüft, dass zugeordnete Testreferenzen existieren und die angegebenen `@req`-Tags in den Feature-Dateien
+vorkommen; fehlende Zuordnungen bleiben als Lücke sichtbar.
 
 ## Befunde
 ### Stufen

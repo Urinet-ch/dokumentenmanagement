@@ -13,9 +13,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.logging.Level;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -145,5 +147,53 @@ class ScanEingangTaktTest {
         }
         assertThat(datei).doesNotExist();
         assertThat(claim).exists();
+    }
+
+    @Test
+    void kontingentmarkierungBleibtBeiFehlerOffenUndWirdNachVormerkenEntfernt() throws Exception {
+        for (String profil : new String[]{"stapel", "einzeln", "glas"}) {
+            Files.createDirectories(wurzel.resolve("scan-urinet").resolve(profil));
+        }
+        String benutzer = "scan-urinet";
+        Instant zeitpunkt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        int kontingent = 60;
+        UUID id = UUID.nameUUIDFromBytes(("sftp-sitzungskontingent:" + benutzer + ":"
+                + zeitpunkt.truncatedTo(java.time.temporal.ChronoUnit.HOURS))
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Path markierung = Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(benutzer))
+                .resolve(id + ".json");
+        Files.writeString(markierung, """
+                {"benutzer":"scan-urinet","zeitpunkt":"%s","kontingent":60}
+                """.formatted(zeitpunkt));
+        List<UUID> vorgemerkteAlarme = new ArrayList<>();
+        StapelEmpfang empfang = new StapelEmpfang(null, null, null, null, wurzel.toString(), 100) {
+            @Override
+            public void sftpSitzungskontingentAlarm(UUID alarmId) {
+                if (vorgemerkteAlarme.isEmpty()) {
+                    vorgemerkteAlarme.add(alarmId);
+                    throw new IllegalStateException("synthetischer Datenbankfehler");
+                }
+                vorgemerkteAlarme.add(alarmId);
+            }
+        };
+        MandantKontext kontext = new MandantKontext(null, null, null) {
+            @Override
+            public void mit(MandantCode code, Runnable arbeit) {
+                assertThat(code).isEqualTo(new MandantCode("urinet"));
+                arbeit.run();
+            }
+        };
+        var takt = new ScanEingangTakt(empfang, kontext, "worker", "A", wurzel.toString(),
+                Optional.of("scan-urinet=urinet"), Duration.ofNanos(1), ".*\\.part", 5);
+
+        takt.einmal();
+
+        assertThat(markierung).exists();
+        assertThat(vorgemerkteAlarme).containsExactly(id);
+
+        takt.einmal();
+
+        assertThat(markierung).doesNotExist();
+        assertThat(vorgemerkteAlarme).containsExactly(id, id);
     }
 }

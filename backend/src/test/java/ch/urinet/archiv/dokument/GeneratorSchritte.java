@@ -3,6 +3,7 @@ package ch.urinet.archiv.dokument;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -50,6 +51,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -118,6 +120,7 @@ public class GeneratorSchritte {
     private String bestaetigungsStatus;
     private Map<String, Integer> dublettenVersionen;
     private String generatorKontaktProtokolleVorher;
+    private String generatorNamenssperreName;
 
     @After
     public void aufraeumen() {
@@ -508,7 +511,7 @@ public class GeneratorSchritte {
         UUID id = UUID.randomUUID();
         ausfuehren("delete from " + schema(code) + ".kontakt where crm_id = ?", crmId);
         ausfuehren("insert into " + schema(code) + ".kontakt (id, typ, name, name_normalisiert, quelle, crm_id) "
-                + "values (?, 'ORGANISATION', ?, ?, 'TEST', ?)", id, name, name.toLowerCase(), crmId);
+                + "values (?, 'ORGANISATION', ?, ?, 'TEST', ?)", id, name, Normalisierer.name(name), crmId);
         kontakte.add(new Ort(code, id));
     }
 
@@ -521,6 +524,16 @@ public class GeneratorSchritte {
         angaben.put("iban", iban);
         Response erstellt = given().auth().oauth2(Testanmeldung.token("inhaber-" + code))
                 .contentType(ContentType.JSON).body(angaben).when().post("/api/v1/kontakte");
+        assertThat(erstellt.statusCode()).as(erstellt.asString()).isEqualTo(201);
+        kontakte.add(new Ort(code, UUID.fromString(erstellt.jsonPath().getString("id"))));
+    }
+
+    @Angenommen("im Mandanten «{word}» gibt es eine Person mit Vorname «{}» und Name «{}»")
+    public void personAnlegen(String code, String vorname, String name) {
+        Response erstellt = given().auth().oauth2(Testanmeldung.token("inhaber-" + code))
+                .contentType(ContentType.JSON)
+                .body(Map.of("typ", "PERSON", "vorname", vorname, "name", name))
+                .when().post("/api/v1/kontakte");
         assertThat(erstellt.statusCode()).as(erstellt.asString()).isEqualTo(201);
         kontakte.add(new Ort(code, UUID.fromString(erstellt.jsonPath().getString("id"))));
     }
@@ -548,6 +561,12 @@ public class GeneratorSchritte {
     @Dann("ist die Zahl der Kontakte in «{word}» genau {int}")
     public void kontaktAnzahlUnveraendert(String code, int erwartet) throws SQLException {
         kontaktAnzahl(code, erwartet);
+    }
+
+    @Dann("wurde für die gehaltene Generator-Namenssperre kein Kontakt angelegt")
+    public void keinKontaktZurNamenssperre() throws SQLException {
+        assertThat(abfragen("select id from " + schema(mandant) + ".kontakt where name = ?",
+                generatorNamenssperreName)).isEmpty();
     }
 
     @Angenommen("die Zahl der Kontaktprotokolle zur Generator-Anlage in «{word}» wird gespeichert")
@@ -669,6 +688,52 @@ public class GeneratorSchritte {
             });
             paralleleAntworten = List.of(aufrufA.get(60, TimeUnit.SECONDS), aufrufB.get(60, TimeUnit.SECONDS));
         }
+    }
+
+    @Wenn("der Generator unter gehaltener Namenssperre für «{}» die PDF «{word}» sendet")
+    public void namenSperreGehalten(String name, String pdfName) throws Exception {
+        CountDownLatch gesperrt = new CountDownLatch(1);
+        CountDownLatch freigeben = new CountDownLatch(1);
+        generatorNamenssperreName = name + " " + UUID.randomUUID();
+        String nameNormalisiert = Normalisierer.exakterName(generatorNamenssperreName);
+        try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+            Future<?> sperre = pool.submit(() -> {
+                try (Connection verbindung = datenbank.get().getConnection()) {
+                    verbindung.setAutoCommit(false);
+                    try (PreparedStatement anfrage = verbindung.prepareStatement(
+                            "select pg_advisory_xact_lock(1906, hashtext(? || ':' || ?))")) {
+                        anfrage.setString(1, mandant);
+                        anfrage.setString(2, nameNormalisiert);
+                        anfrage.execute();
+                    }
+                    gesperrt.countDown();
+                    if (!freigeben.await(30, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Die Test-Namenssperre wurde nicht freigegeben");
+                    }
+                    verbindung.commit();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            try {
+                assertThat(gesperrt.await(10, TimeUnit.SECONDS)).isTrue();
+                String metadaten = paralleleMetadaten(generatorNamenssperreName, "2026-938");
+                pdf(pdfName);
+                clientPdfs.add(pdfName);
+                antwort = senden(given().header("Authorization", "Bearer " + tokenJeMandant.get(mandant)),
+                        pdfName, metadaten);
+            } finally {
+                freigeben.countDown();
+                sperre.get(15, TimeUnit.SECONDS);
+            }
+        }
+    }
+
+    @Dann("antwortet der Generator mit Status 503 und «Retry-After»")
+    public void namenssperreUeberlastet() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(503);
+        assertThat(ProblemDetails.pruefen(antwort, 503)).isEqualTo("UEBERLASTET");
+        assertThat(antwort.header("Retry-After")).isEqualTo("1");
     }
 
     @Dann("antworten beide Generator-Aufrufe mit 202 und verknüpfen denselben Kontakt für die PDFs «{word}» und «{word}»")

@@ -629,7 +629,10 @@ jobs:
           QUARKUS_HIBERNATE_ORM_ACTIVE: 'false'
           QUARKUS_DATASOURCE_ACTIVE: 'false'
           QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://localhost:1/keine-datenbank
-          # ohne Keycloak beendet sich das Archiv sonst nach 5 Minuten mit Exit-Code 75 (OIDC-Wächter)
+          # Dieser Prozess dient nur als lokaler PWA-Host ohne Datenbank. Die Tailnet-Sperre bleibt ohne gespeicherten
+          # Zustand fail-closed; der Notaus erlaubt hier die Oberfläche. API-Aufrufe gehen an das separate Test-Backend.
+          ARCHIV_NUR_TAILNET_NOTAUS: ein
+          # Ohne Keycloak beendet sich das Archiv sonst nach der Frist mit Exit-Code 75.
           ARCHIV_OIDC_WAECHTER_FRIST: PT60M
           # prod nutzt /var/lib/archiv/arbeit (im Image angelegt, Volume archiv_arbeit); auf dem Runner darf der
           # Prozess es nicht anlegen, und der Start bricht ab (PR #55). Hier ein Verzeichnis des Runners

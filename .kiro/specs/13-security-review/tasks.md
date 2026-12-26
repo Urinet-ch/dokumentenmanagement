@@ -317,6 +317,14 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     sichtbare Dokumente. Die Aufgabe bleibt offen.
   - Teilstand 25.12.2026 (Teil 3): zusätzliche automatisierte Nachweise für MF-11, MF-12, MF-18 und MF-19 sind im
     Review-Bericht markiert. Die Aufgabe bleibt offen.
+  - Teilstand 25.12.2026 (SR-B6-05): weitere automatisierte Teilnachweise für MF-24 sind im Review-Bericht markiert;
+    der QA-Backlog nennt den aktuellen Status. Die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (Teil 4): weitere automatisierte Teilnachweise für MF-05, MF-07, MF-10, MF-13 bis MF-16,
+    MF-20, MF-27, MF-28, MF-34, MF-36, MF-38 und MF-41 sind im Review-Bericht markiert; der Push-Hook ist zusätzlich
+    als Laufzeittest abgedeckt. Alle Zuordnungen bleiben Teilnachweise; die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (Teil 5): gezielte Backend-Tests mit `@req-5.2` und Fall-Tags ergänzen Teilnachweise zu
+    festgelegten Basis-Images (MF-39) sowie Workflow-Rechten und Secret-Verwendung (MF-40). Die Zuordnungen bleiben
+    Teilnachweise; die Aufgabe bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
@@ -545,6 +553,13 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]
   - Entscheid Fabian 20.12.2026: weitere Nachweise bis 31.03.2027.
+  - Nach #1751: 51 von 211 Endpunkten waren konkreten Laufzeitnachweisen zugeordnet (160 Lücken). Vor Teil 2 auf
+    `origin/main` waren 52 zugeordnet (159 Lücken). Teil 2 ergänzt 54 Zuordnungen; neu sind 106 von 211 zugeordnet
+    (105 Lücken). Nur konkrete Laufzeitnachweise zählen; der allgemeine
+    Authentifizierungslauf und Browser-Attrappen belegen keine einzelne Operation. Die Prüfung kontrolliert
+    Referenzen und Anforderungstags. Weitere Nachweise bleiben bis 31.03.2027 offen.
+  - Teil 3 ergänzt 16 Zuordnungen zu tatsächlich aufrufenden Laufzeittests, darunter ein neues Szenario zum
+    Anlegen eines Klassifikationswerts. Neu sind 122 von 211 Endpunkten zugeordnet (89 Lücken).
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 

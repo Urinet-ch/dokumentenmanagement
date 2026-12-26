@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +34,7 @@ class NurSpecTest {
     private static final Path SKRIPT = REPO.resolve(".github/scripts/nur-spec.py");
     private static final Path ENDPOINT_INVENTAR = REPO.resolve("docs/sicherheit/endpunkt-inventar.md");
     private static final String NULL = "0".repeat(40);
+    private static final Pattern REQUIREMENT_TAG = Pattern.compile("@req-\\d+\\.\\d+");
     private static final Set<String> RESSOURCEN_MIT_DOKUMENTDATEN = Set.of(
             "AenderungFeedResource", "ChatAuswertungResource", "ChatResource", "DokumentGeneratorResource",
             "DokumentResource", "DokumentUploadResource", "DokumentVorschauResource", "DublettenResource",
@@ -67,6 +70,14 @@ class NurSpecTest {
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumentarten"),
+                    "`dokumentart/verwaltung.feature (@req-9.1)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumentarten"),
+                    "`dokumentart/verwaltung.feature (@req-9.1)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/dokumentarten/{code}"),
+                    "`dokumentart/verwaltung.feature (@req-9.1)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/dokumentarten/{code}"),
+                    "`dokumentart/verwaltung.feature (@req-9.1, @req-9.4)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}/datei"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen"),
@@ -80,7 +91,7 @@ class NurSpecTest {
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen"),
                     "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wissen-ingest"),
-                    "`wissen/ingest.feature (@req-5.2, @req-5.7, @req-20.11)`"),
+                    "`wissen/ingest.feature (@req-5.2, @req-5.7)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/pruefsummen"),
                     "`QuellenSchritte (@req-10.6)`"),
             Map.entry(new Endpunkt("DELETE", "/api/v1/dokumente/{id}/wissensquelle"),
@@ -88,10 +99,32 @@ class NurSpecTest {
             Map.entry(new Endpunkt("GET", "/api/v1/kontakte"),
                     "`kontakt/kontakte.feature (@req-2.6, @req-1.2); "
                             + "kontakt/kontakte-pflegen.feature (@req-17.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/klassifikationen/{code}/werte"),
+                    "`konfiguration/klassifikationen.feature (@req-3.1)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/kontakte"),
                     "`kontakt/kontakte.feature (@req-2.18); kontakt/kontakte-pflegen.feature (@req-2.18)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/klassifikationen"),
+                    "`konfiguration/klassifikationen.feature (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/klassifikationen"),
+                    "`konfiguration/klassifikationen.feature (@req-1.2)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/klassifikationen/{code}"),
+                    "`konfiguration/klassifikationen.feature (@req-1.3)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/klassifikationen/{code}"),
+                    "`konfiguration/klassifikationen.feature (@req-3.3)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/klassifikationen/{code}/werte/{wert}"),
+                    "`konfiguration/klassifikationen.feature (@req-1.3, @req-3.3)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/klassifikationen/{code}/werte/{wert}"),
+                    "`konfiguration/klassifikationen.feature (@req-3.3)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumentarten/{art}/klassifikationen"),
+                    "`konfiguration/klassifikationen.feature (@req-3.4)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/dokumentarten/{art}/klassifikationen/{code}"),
+                    "`konfiguration/klassifikationen.feature (@req-1.3)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/dokumentarten/{art}/klassifikationen/{code}"),
+                    "`konfiguration/klassifikationen.feature (@req-1.2, @req-9.3)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/kontakte/liste"),
                     "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte/treffer"),
+                    "`sicherheit/lesezugriff/kontakte.feature (@req-3.7)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/kontakte/{kontaktId}"),
                     "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.5)`"),
             Map.entry(new Endpunkt("PATCH", "/api/v1/kontakte/{kontaktId}"),
@@ -150,10 +183,6 @@ class NurSpecTest {
                     "`steuerunterlagen/mappe.feature (@req-6.5)`"),
             Map.entry(new Endpunkt("PATCH", "/api/v1/steuer/uebersicht/{jahr}/mehrfach"),
                     "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
-            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/csv"),
-                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
-            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/xlsx"),
-                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/exporte"),
                     "`export/jahresexport.feature (@req-7.5)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/exporte"),
@@ -163,10 +192,121 @@ class NurSpecTest {
             Map.entry(new Endpunkt("GET", "/api/v1/exporte/{id}/datei"),
                     "`export/jahresexport.feature (@req-7.5)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/log"),
-                    "`WissenLesenSchritte (@req-3.1)`"));
-
-    private static final String ALLGEMEINER_LAUFZEITTEST =
-            "`konfiguration/MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`";
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/api-tokens"),
+                    "`sicherheit/api-tokens.feature (@req-2.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/verwaltung/zugang"),
+                    "`sicherheit/zugang/schalter.feature (@req-6.1, @req-6.2)`"),
+            Map.entry(new Endpunkt("PUT", "/api/v1/verwaltung/zugang"),
+                    "`sicherheit/zugang/schalter.feature (@req-6.1, @req-6.2)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/api-tokens"),
+                    "`sicherheit/api-tokens.feature (@req-2.5, @req-2.20)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/api-tokens/{tokenId}"),
+                    "`sicherheit/api-tokens.feature (@req-2.5)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/api-tokens/{tokenId}/gueltig-bis"),
+                    "`sicherheit/api-tokens.feature (@req-2.5)`"),
+            Map.entry(new Endpunkt("PUT", "/api/v1/api-tokens/{tokenId}/gueltig-bis"),
+                    "`sicherheit/api-tokens.feature (@req-2.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/benutzer"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.1)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.2)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/benutzer/antraege"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-4.11)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/antraege/{antragId}/ablehnen"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.11, @req-4.11)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/antraege/{antragId}/bestaetigen"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-4.11)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/antraege/{antragId}/zurueckziehen"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.11)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/benutzer/{benutzerId}"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.1)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/benutzer/{benutzerId}"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.18)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/deaktivieren"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.9)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/einladung"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.6)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/entsperren"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.8)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/benutzer/{benutzerId}/google-verknuepfung"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.15)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/loeschen"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.11)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/benutzer/{benutzerId}/loeschvorschau"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.11)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/reaktivieren"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.9)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/benutzer/{benutzerId}/rechte"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-4.12)`"),
+            Map.entry(new Endpunkt("PUT", "/api/v1/benutzer/{benutzerId}/rolle"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.18, @req-4.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/sperren"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.8)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/zugang-zuruecksetzen"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.13)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente"),
+                    "`dokument/upload.feature (@req-3.1, @req-3.2)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/generator"),
+                    "`dokument/generator.feature (@req-11.1)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/dokumente/{id}"),
+                    "`dokument/aendern.feature (@req-10.1)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/bestaetigen"),
+                    "`dokument/bestaetigen.feature (@req-8.2)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/verwerfen"),
+                    "`dokument/verwerfen.feature (@req-6.6)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wiederholen"),
+                    "`dokument/wiederholen.feature (@req-6.13)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/ki-vorschlag"),
+                    "`ki/ki-vorschlag.feature (@req-7.1)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/quellen"),
+                    "`produktivimport/quellen.feature (@req-10.1)`"),
+            Map.entry(new Endpunkt("PATCH", "/api/v1/quellen/{code}"),
+                    "`produktivimport/quellen.feature (@req-10.1)`"),
+            Map.entry(new Endpunkt("PUT", "/api/v1/quellen/{code}/geheimnis"),
+                    "`produktivimport/quellen.feature (@req-10.1)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/quellen/{code}/laeufe"),
+                    "`produktivimport/quellen.feature (@req-10.3, @req-10.4)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/quellen/laeufe/{laufId}/abschliessen"),
+                    "`produktivimport/quellen.feature (@req-10.3)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/stapel/{id}/als-ein-dokument"),
+                    "`produktivimport/stapel-web.feature (@req-5.7)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/stapel/{id}/neu-analysieren"),
+                    "`produktivimport/stapel-web.feature (@req-5.7)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/trennblaetter"),
+                    "`produktivimport/trennblaetter.feature (@req-6.1)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dubletten/{id}/entscheiden"),
+                    "`produktivimport/dubletten.feature (@req-11.6)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/steuer/jahresfreigaben"),
+                    "`steuerunterlagen/rollen-jahresfreigabe.feature (@req-8.3)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen"),
+                    "`steuerunterlagen/rollen-jahresfreigabe.feature (@req-8.3)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/chat"),
+                    "`chat/agent.feature (@req-3.7, @req-4.2, @req-5.3)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/chat/gespraeche"),
+                    "`wissen/wissenschat.feature (@req-21.1)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/chat/gespraeche"),
+                    "`wissen/wissenschat.feature (@req-21.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/chat/gespraeche/{id}"),
+                    "`wissen/wissenschat.feature (@req-21.1)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/chat/nachrichten/{id}/bewertung"),
+                    "`chat/chat-bewertungen.feature (@req-15.2)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/chat/nachrichten/{id}/bewertung"),
+                    "`chat/chat-bewertungen.feature (@req-15.2)`"),
+            Map.entry(new Endpunkt("PUT", "/api/v1/chat/nachrichten/{id}/bewertung"),
+                    "`chat/chat-bewertungen.feature (@req-15.2)`"),
+            Map.entry(new Endpunkt("GET", "/public/v1/dokumente"),
+                    "`integration/webseiten-lesen.feature (@req-5.1, @req-5.3)`"),
+            Map.entry(new Endpunkt("GET", "/public/v1/dokumente/{id}"),
+                    "`integration/webseiten-lesen.feature (@req-5.1, @req-5.3)`"),
+            Map.entry(new Endpunkt("POST", "/public/v1/erfassung/dokumente"),
+                    "`integration/webseiten-erfassung.feature (@req-3.1, @req-10.1)`"),
+            Map.entry(new Endpunkt("GET", "/public/v1/erfassung/dokumente"),
+                    "`integration/webseiten-erfassung.feature (@req-10.13)`"),
+            Map.entry(new Endpunkt("GET", "/public/v1/erfassung/dokumente/{id}"),
+                    "`integration/webseiten-erfassung.feature (@req-3.1)`"),
+            Map.entry(new Endpunkt("PUT", "/public/v1/erfassung/bearbeiter/{kennung}"),
+                    "`integration/webseiten-erfassung.feature (@req-10.12)`"));
 
     @TempDir
     Path tmp;
@@ -467,7 +607,7 @@ class NurSpecTest {
     }
 
     @Test
-    void endpunktInventarHatFuerJedeRessourceRechteUndNachweis() {
+    void endpunktInventarWeistUnzugeordneteNachweiseAlsLueckeAus() {
         assertThat(EndpunktWaechterTest.class.getDeclaredMethods())
                 .anyMatch(m -> m.getName().equals("jederEndpunktFragtDieRegelAb")
                         && m.isAnnotationPresent(Test.class));
@@ -482,6 +622,8 @@ class NurSpecTest {
             Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
             String test = laufzeittest(endpunkt);
             String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
+            assertThat(test == null).as(endpunkt.methode() + " " + endpunkt.pfad())
+                    .isEqualTo(!LAUFZEITTEST_NACH_ENDPUNKT.containsKey(endpunkt));
             boolean dokumentdaten = bearbeitetDokumentdaten(e.ressource(), endpunkt);
             assertThat(vertraulichkeit.startsWith("`geprüft in "))
                     .as(endpunkt.methode() + " " + endpunkt.pfad()).isEqualTo(dokumentdaten && test != null);
@@ -493,22 +635,50 @@ class NurSpecTest {
     }
 
     @Test
-    void zugeordneteVertraulichkeitstestsExistieren() throws IOException {
+    void allgemeinerAuthentifizierungstestIstKeinOperationsnachweis() {
+        Endpunkt vorschau = new Endpunkt("GET", "/api/v1/dokumente/{id}/vorschau");
+
+        assertThat(laufzeittest(vorschau)).isNull();
+        assertThat(vertraulichkeit("DokumentVorschauResource", vorschau, null))
+                .isEqualTo("`Lücke: kein Laufzeittest`");
+    }
+
+    @Test
+    void zugeordneteLaufzeitnachweiseExistierenUndSindMarkiert() throws IOException {
+        Path featureVerzeichnis = REPO.resolve("backend/src/test/resources/features");
         List<String> testklassen;
         try (Stream<Path> dateien = Files.walk(REPO.resolve("backend/src/test/java"))) {
             testklassen = dateien.filter(p -> p.toString().endsWith(".java"))
                     .map(p -> p.getFileName().toString().replace(".java", "")).toList();
         }
-        Stream.concat(LAUFZEITTEST_NACH_ENDPUNKT.values().stream(), Stream.of(ALLGEMEINER_LAUFZEITTEST))
-                .flatMap(test -> testPfade(test).stream()).forEach(pfad -> {
-            if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
-                assertThat(Files.exists(REPO.resolve("backend/src/test/resources/features").resolve(pfad)))
-                        .as("Feature " + pfad).isTrue();
-            } else {
-                String klasse = pfad.substring(pfad.lastIndexOf('/') + 1).split("\\.", 2)[0];
-                assertThat(testklassen).as("Testklasse " + klasse).contains(klasse);
+        Map<Path, String> featureInhalte = new LinkedHashMap<>();
+        try (Stream<Path> dateien = Files.walk(featureVerzeichnis)) {
+            for (Path datei : dateien.filter(p -> p.toString().endsWith(".feature")).toList()) {
+                featureInhalte.put(featureVerzeichnis.relativize(datei),
+                        Files.readString(datei, StandardCharsets.UTF_8));
             }
-        });
+        }
+        LAUFZEITTEST_NACH_ENDPUNKT.values().stream().flatMap(test -> testEintraege(test).stream())
+                .forEach(eintrag -> {
+                    String pfad = testPfad(eintrag);
+                    Set<String> anforderungen = anforderungstags(eintrag);
+                    if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
+                        String inhalt = featureInhalte.get(Path.of(pfad));
+                        assertThat(inhalt).as("Feature " + pfad).isNotNull();
+                        assertThat(anforderungen).as("Anforderungstags in " + pfad).isNotEmpty();
+                        assertThat(istAttrappeFeature(inhalt)).as("Feature " + pfad).isFalse();
+                        assertThat(anforderungen).as("Anforderungstags in " + pfad)
+                                .allSatisfy(tag -> assertThat(inhalt).contains(tag));
+                    } else {
+                        String klasse = pfad.substring(pfad.lastIndexOf('/') + 1).split("\\.", 2)[0];
+                        assertThat(testklassen).as("Testklasse " + klasse).contains(klasse);
+                        if (!anforderungen.isEmpty()) {
+                            assertThat(featureInhalte.values().stream().filter(inhalt -> !istAttrappeFeature(inhalt))
+                                    .anyMatch(inhalt -> anforderungen.stream().allMatch(inhalt::contains)))
+                                    .as("Feature mit den zugeordneten Anforderungstags für " + pfad).isTrue();
+                        }
+                    }
+                });
     }
 
     @Test
@@ -532,7 +702,8 @@ class NurSpecTest {
                 Vertraulichkeit: In 43.3 jede solche Zeile und den Inhalt der Tests einzeln daraufhin prüfen.
                 Der Sammeltest `MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`
                 prüft unangemeldete Aufrufe und belegt nur die Authentifizierungsmarkierung, nicht Rollen,
-                Mandantentrennung oder Vertraulichkeit je Endpunkt.
+                Mandantentrennung oder Vertraulichkeit je Endpunkt; er wird deshalb nicht als Nachweis einer konkreten
+                Operation zugeordnet.
                 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
                 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
@@ -558,7 +729,29 @@ class NurSpecTest {
     }
 
     private static String laufzeittest(Endpunkt endpunkt) {
-        return LAUFZEITTEST_NACH_ENDPUNKT.getOrDefault(endpunkt, ALLGEMEINER_LAUFZEITTEST);
+        return LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
+    }
+
+    private static List<String> testEintraege(String test) {
+        return Arrays.stream(test.substring(1, test.length() - 1).split("; ")).toList();
+    }
+
+    private static String testPfad(String eintrag) {
+        return eintrag.split(" \\(", 2)[0];
+    }
+
+    private static Set<String> anforderungstags(String eintrag) {
+        Set<String> tags = new LinkedHashSet<>();
+        Matcher matcher = REQUIREMENT_TAG.matcher(eintrag);
+        while (matcher.find()) {
+            tags.add(matcher.group());
+        }
+        return tags;
+    }
+
+    private static boolean istAttrappeFeature(String inhalt) {
+        return inhalt.lines().map(String::trim).filter(zeile -> zeile.startsWith("@"))
+                .anyMatch(zeile -> Arrays.asList(zeile.split("\\s+")).contains("@attrappe"));
     }
 
     private static String vertraulichkeit(String ressource, Endpunkt endpunkt, String test) {
@@ -573,8 +766,7 @@ class NurSpecTest {
     }
 
     private static List<String> testPfade(String test) {
-        return Arrays.stream(test.substring(1, test.length() - 1).split("; "))
-                .map(eintrag -> eintrag.split(" \\(", 2)[0]).toList();
+        return testEintraege(test).stream().map(NurSpecTest::testPfad).toList();
     }
 
     private static boolean bearbeitetDokumentdaten(String ressource, Endpunkt endpunkt) {

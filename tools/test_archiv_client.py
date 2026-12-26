@@ -389,6 +389,26 @@ class ArchivClientTest(unittest.TestCase):
         self.assertEqual("AUSSTEHEND", ergebnis.zustand)
         self.assertTrue((self.ausgabe / "archiv-ausstehend" / "r.pdf").is_file())
 
+    def test_req_11_15_namenssperre_503_bleibt_ausstehend_und_wird_erneut_gesendet(self):
+        _Archiv.antworten = [(503, {"fehlercode": "UEBERLASTET"})]
+        pdf = self.pdf("namenssperre.pdf")
+
+        ergebnis = archiv_client.archivieren(pdf, self.metadaten("2026-901"), url=self.url)
+
+        ausstehend = self.ausgabe / "archiv-ausstehend"
+        self.assertEqual("AUSSTEHEND", ergebnis.zustand)
+        self.assertTrue((ausstehend / pdf.name).is_file())
+        self.assertFalse((self.ausgabe / "archiv-konflikt").exists())
+
+        _Archiv.antworten = [(202, {"id": "d-1", "status": "NEU"}),
+                             (202, {"id": "d-2", "status": "NEU"})]
+        archiv_client.archivieren(self.pdf("spaeter.pdf"), self.metadaten("2026-902"), url=self.url)
+
+        self.assertEqual(["2026-901", "2026-902"],
+                         [anfrage["metadaten"]["finanz"]["belegnummer"] for anfrage in _Archiv.empfangen[1:]])
+        self.assertEqual([], list(ausstehend.iterdir()))
+        self.assertFalse((self.ausgabe / "archiv-konflikt").exists())
+
     def test_req_11_5_bleibt_das_archiv_weg_wird_das_neue_pdf_ohne_versuch_angehaengt(self):
         weg = self.unerreichbar()
         archiv_client.archivieren(self.pdf("a.pdf"), self.metadaten("2026-901"), url=weg)

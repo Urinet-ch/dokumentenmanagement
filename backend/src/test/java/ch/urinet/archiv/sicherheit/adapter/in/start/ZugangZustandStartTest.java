@@ -44,6 +44,24 @@ class ZugangZustandStartTest {
     }
 
     @Test
+    void notfallMailWirdNachRollbackNichtVersendet() {
+        var ergebnis = ZugangStartTesthilfe.startenOhneCommit();
+
+        ergebnis.zurueckrollen();
+
+        assertThat(ergebnis.alarme()).isEmpty();
+    }
+
+    @Test
+    void fehlerBeiEinerZustellungVerhindertDieUebrigenNicht() {
+        var ergebnis = ZugangStartTesthilfe.startenMitZustellungsfehler();
+
+        ergebnis.committieren();
+
+        assertThat(ergebnis.alarme()).extracting(Befund::gegenstand).containsExactly("landsperre");
+    }
+
+    @Test
     void inaktiverBetreiberMandantVerhindertNotfallProtokollierungOhneDenStartScheiternZuLassen() {
         var ergebnis = ZugangStartTesthilfe.betreiberNichtAktivStarten();
 

@@ -201,7 +201,7 @@ class ScanEingangTest {
         Konfiguration k = konfiguration(List.of(), 5, Duration.ofMinutes(10), Duration.ofHours(1),
                 Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024, 1, 1024, 1);
         TestEingang e = new TestEingang(tmp, k, KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256),
-                false, false, uhr);
+                false, false, uhr, uhr::monotoneNanos);
         eingang = e;
 
         try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
@@ -231,6 +231,12 @@ class ScanEingangTest {
         assertThat(e.logSnapshot().stream()
                 .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
                 .isEqualTo(1);
+        Path alarmVerzeichnis = e.wurzel.resolve(SitzungskontingentMarkierung.VERZEICHNIS)
+                .resolve("scan-urinet");
+        assertThat(alarmMarkierungen(alarmVerzeichnis)).isEqualTo(1);
+        String markierung = Files.readString(alarmDateien(alarmVerzeichnis).getFirst());
+        assertThat(markierung).contains("\"benutzer\":\"scan-urinet\"", "\"kontingent\":1")
+                .doesNotContain("\"adresse\"", "\"pfad\"");
         assertThat(e.wurzel.resolve("scan-urinet/stapel")).isEmptyDirectory();
         assertThat(e.wurzel.resolve("scan-urinet/.sftp-staging")).isEmptyDirectory();
 
@@ -246,6 +252,7 @@ class ScanEingangTest {
         assertThat(e.logSnapshot().stream()
                 .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
                 .isEqualTo(1);
+        assertThat(alarmMarkierungen(alarmVerzeichnis)).isEqualTo(1);
 
         try (ClientSession andererBenutzer = e.anmelden("scan-test", e.scanner)) {
             assertThat(andererBenutzer.isAuthenticated()).isTrue();
@@ -262,6 +269,8 @@ class ScanEingangTest {
         assertThat(e.logSnapshot().stream()
                 .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
                 .isEqualTo(2);
+        assertThat(alarmMarkierungen(e.wurzel.resolve(SitzungskontingentMarkierung.VERZEICHNIS)
+                .resolve("scan-test"))).isEqualTo(1);
         uhr.vorruecken(Duration.ofHours(1));
         try (ClientSession abgelaufen = e.anmelden("scan-urinet", e.scanner)) {
             assertThat(abgelaufen.isAuthenticated()).isTrue();
@@ -278,6 +287,19 @@ class ScanEingangTest {
         assertThat(e.logSnapshot().stream()
                 .filter(zeile -> zeile.contains("\"ereignis\":\"sitzungskontingent_alarm\"")).count())
                 .isEqualTo(3);
+        assertThat(alarmMarkierungen(alarmVerzeichnis)).isEqualTo(2);
+    }
+
+    private static long alarmMarkierungen(Path verzeichnis) throws IOException {
+        try (var dateien = Files.list(verzeichnis)) {
+            return dateien.filter(datei -> datei.getFileName().toString().endsWith(".json")).count();
+        }
+    }
+
+    private static List<Path> alarmDateien(Path verzeichnis) throws IOException {
+        try (var dateien = Files.list(verzeichnis)) {
+            return dateien.filter(datei -> datei.getFileName().toString().endsWith(".json")).toList();
+        }
     }
 
     @Test
@@ -959,14 +981,17 @@ class ScanEingangTest {
 
     private static final class TestUhr extends Clock {
         private final AtomicReference<Instant> jetzt;
+        private final java.util.concurrent.atomic.AtomicLong monotoneZeit;
         private final ZoneId zone;
 
         private TestUhr(Instant start) {
-            this(new AtomicReference<>(start), ZoneOffset.UTC);
+            this(new AtomicReference<>(start), new java.util.concurrent.atomic.AtomicLong(), ZoneOffset.UTC);
         }
 
-        private TestUhr(AtomicReference<Instant> jetzt, ZoneId zone) {
+        private TestUhr(AtomicReference<Instant> jetzt, java.util.concurrent.atomic.AtomicLong monotoneZeit,
+                ZoneId zone) {
             this.jetzt = jetzt;
+            this.monotoneZeit = monotoneZeit;
             this.zone = zone;
         }
 
@@ -977,7 +1002,7 @@ class ScanEingangTest {
 
         @Override
         public Clock withZone(ZoneId zone) {
-            return new TestUhr(jetzt, zone);
+            return new TestUhr(jetzt, monotoneZeit, zone);
         }
 
         @Override
@@ -987,6 +1012,11 @@ class ScanEingangTest {
 
         private void vorruecken(Duration dauer) {
             jetzt.updateAndGet(zeit -> zeit.plus(dauer));
+            monotoneZeit.addAndGet(dauer.toNanos());
+        }
+
+        private long monotoneNanos() {
+            return monotoneZeit.get();
         }
     }
 

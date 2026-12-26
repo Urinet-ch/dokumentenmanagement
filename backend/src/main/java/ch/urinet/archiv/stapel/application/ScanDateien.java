@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 /** Ermittelt stabile Dateien nur in ausdrücklich konfigurierten Verzeichnissen. */
 public final class ScanDateien {
@@ -125,20 +126,49 @@ public final class ScanDateien {
                     }
                     try (var dateien = Files.newDirectoryStream(profilOrdner, "*.pdf")) {
                         for (Path datei : dateien) {
-                            BasicFileAttributes attribute;
-                            try {
-                                attribute = Files.readAttributes(datei, BasicFileAttributes.class,
-                                        LinkOption.NOFOLLOW_LINKS);
-                            } catch (java.nio.file.NoSuchFileException e) {
+                            beanspruchteDatei(datei, mandant, profil, empfang);
+                        }
+                    }
+                    try (var verzeichnisse = Files.newDirectoryStream(profilOrdner)) {
+                        for (Path verzeichnis : verzeichnisse) {
+                            if (!uuidVerzeichnis(verzeichnis)
+                                    || !Files.isDirectory(verzeichnis, LinkOption.NOFOLLOW_LINKS)) {
                                 continue;
                             }
-                            if (attribute.isRegularFile()) {
-                                empfang.annehmen(mandant, profil, datei, attribute);
+                            try (var dateien = Files.newDirectoryStream(verzeichnis, "*.pdf")) {
+                                for (Path datei : dateien) {
+                                    beanspruchteDatei(datei, mandant, profil, empfang);
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    private static void beanspruchteDatei(Path datei, MandantCode mandant, ScanProfil profil, Empfang empfang)
+            throws IOException {
+        BasicFileAttributes attribute;
+        try {
+            attribute = Files.readAttributes(datei, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        } catch (java.nio.file.NoSuchFileException e) {
+            return;
+        }
+        if (attribute.isRegularFile()) {
+            empfang.annehmen(mandant, profil, datei, attribute);
+        }
+    }
+
+    private static boolean uuidVerzeichnis(Path verzeichnis) {
+        if (verzeichnis.getFileName() == null) {
+            return false;
+        }
+        try {
+            UUID.fromString(verzeichnis.getFileName().toString());
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 
@@ -148,11 +178,26 @@ public final class ScanDateien {
             if (!Files.isDirectory(ordner, LinkOption.NOFOLLOW_LINKS)) {
                 continue;
             }
-            try (var dateien = Files.newDirectoryStream(ordner, "*.pdf")) {
+            try (var dateien = Files.newDirectoryStream(ordner)) {
                 for (Path datei : dateien) {
-                    if (Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS)) {
+                    if (Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS)
+                            || (uuidVerzeichnis(datei) && beanspruchungsverzeichnisHatDateien(datei))) {
                         return true;
                     }
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean beanspruchungsverzeichnisHatDateien(Path verzeichnis) throws IOException {
+        if (!Files.isDirectory(verzeichnis, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        try (var dateien = Files.newDirectoryStream(verzeichnis, "*.pdf")) {
+            for (Path datei : dateien) {
+                if (Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS)) {
+                    return true;
                 }
             }
         }

@@ -34,6 +34,18 @@ Funktionalität: Klassifikationen je Mandant
     Dann antwortet die Klassifikationsverwaltung mit Status 201
     Und enthält die Antwort den Standardwert «bau»
 
+  @req-3.1
+  Szenario: Der Inhaber ergänzt einen Wert zu einer bestehenden Klassifikation
+    Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:
+      """
+      {"code":"fachgebiet","name":"Fachgebiet","werte":[],"mehrfach":true,
+       "kiVorschlag":false,"suchfilter":true,"oeffentlichFilter":false}
+      """
+    Dann antwortet die Klassifikationsverwaltung mit Status 201
+    Wenn «inhaber-urinet» ergänzt den Wert «elektro» mit Namen «Elektro» zur Klassifikation «fachgebiet»
+    Dann antwortet die Klassifikationsverwaltung mit Status 201
+    Und hat die angelegte Klassifikation den Wertcode «elektro»
+
   @req-3.3 @req-1.7
   Szenario: Inaktive Werte bleiben an Dokumenten sichtbar und ungültige Eingangskorbwerte werden markiert
     Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:

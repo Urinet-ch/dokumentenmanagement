@@ -7,6 +7,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 @ApplicationScoped
 public class ZugangZustandCache {
@@ -15,7 +16,7 @@ public class ZugangZustandCache {
 
     private final ZugangEinstellungPort einstellungen;
     private final boolean notaus;
-    private volatile ZugangEinstellung stand;
+    private final AtomicReference<ZugangEinstellung> stand = new AtomicReference<>();
 
     @Inject
     public ZugangZustandCache(ZugangEinstellungPort einstellungen,
@@ -34,14 +35,14 @@ public class ZugangZustandCache {
     }
 
     public Optional<ZugangEinstellung> stand() {
-        return Optional.ofNullable(stand);
+        return Optional.ofNullable(stand.get());
     }
 
     public boolean nurTailnet() {
         if (notaus) {
             return false;
         }
-        ZugangEinstellung aktuell = stand;
+        ZugangEinstellung aktuell = stand.get();
         return aktuell == null || aktuell.nurTailnet();
     }
 
@@ -50,12 +51,13 @@ public class ZugangZustandCache {
     }
 
     public void veroeffentlichen(ZugangEinstellung einstellung) {
-        stand = einstellung;
+        stand.accumulateAndGet(einstellung, (aktuell, neu) ->
+                aktuell == null || neu.version() >= aktuell.version() ? neu : aktuell);
     }
 
     public void abgleichen() {
         try {
-            stand = einstellungen.lesen();
+            veroeffentlichen(einstellungen.lesen());
         } catch (ZugangSpeicherfehler e) {
             LOG.warn("Zugangseinstellung ist vorübergehend nicht verfügbar; der letzte gültige Zustand bleibt aktiv.");
         }

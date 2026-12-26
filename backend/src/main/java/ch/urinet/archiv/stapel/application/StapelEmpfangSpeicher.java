@@ -12,7 +12,10 @@ public interface StapelEmpfangSpeicher {
 
     void dublette(UUID id, String sha256);
 
-    void anlegen(MandantCode mandant, UUID id, ScanProfil profil, String sha256, int seiten, AbgelegteDatei datei);
+    void anlegen(MandantCode mandant, UUID id, ScanProfil profil, String sha256, int seiten, String dateiname,
+                 AbgelegteDatei datei);
 
     void fehler(UUID id, String grund);
+
+    void sftpSitzungskontingentAlarm(UUID id);
 }

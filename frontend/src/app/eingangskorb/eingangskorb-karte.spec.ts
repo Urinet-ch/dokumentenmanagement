@@ -1353,6 +1353,14 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await fixture.whenStable();
 
     expect(erledigt).toEqual([T.erfolgKiVorschlagNeuAnfordern(T.ohneTitel)]);
+    expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
+
+    fixture.componentRef.setInput(
+      'dokument',
+      dokument({ fehler: 'KI_VORSCHLAG_UNVOLLSTAENDIG', version: 4 }),
+    );
+    await fixture.whenStable();
+    expect(knoepfe()).toContain(T.kiVorschlagNeuAnfordern);
   });
 
   it('blendet den Hinweis aus, sobald ein vollständiger Vorschlag vorliegt', async () => {

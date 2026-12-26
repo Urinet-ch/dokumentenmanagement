@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
+import java.util.function.LongSupplier;
 
 /**
  * Baut den SSH-Server des Scan-Eingangs (Spec 09, design.md Abschnitt 1, Requirements 1.2 und 1.3): nur das Subsystem
@@ -71,6 +72,13 @@ public final class ScanServer {
             SftpDateisystemAccessor.KanalOeffner kanalOeffner,
             SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr)
             throws IOException, GeneralSecurityException {
+        return bauen(konfiguration, log, kanalOeffner, nachVeroeffentlichung, uhr, System::nanoTime);
+    }
+
+    static Eingang bauen(Konfiguration konfiguration, JsonLog log,
+            SftpDateisystemAccessor.KanalOeffner kanalOeffner,
+            SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr,
+            LongSupplier monotoneZeit) throws IOException, GeneralSecurityException {
         Map<String, List<PublicKey>> schluessel = SchluesselDatei.lesen(konfiguration.schluesselDatei());
         List<KeyPair> hostSchluessel = hostSchluessel(konfiguration.hostSchluessel());
 
@@ -90,7 +98,7 @@ public final class ScanServer {
         AnmeldeSperre anmeldeSperre = new AnmeldeSperre(konfiguration.maxFehlanmeldungen(),
                 konfiguration.fehlanmeldeFenster(), konfiguration.fehlanmeldeSperre(), uhr, schluessel.keySet());
         SitzungsZeitkontingent zeitkontingent = new SitzungsZeitkontingent(
-                konfiguration.maxSitzungenProStunde(), uhr);
+                konfiguration.maxSitzungenProStunde(), uhr, monotoneZeit);
         Semaphore sitzungsplaetze = new Semaphore(konfiguration.maxSitzungen());
         server.setPublickeyAuthenticator((benutzer, key, session) -> {
             session.setAttribute(Protokoll.BENUTZER, Protokoll.kuerzen(benutzer));
@@ -105,6 +113,7 @@ public final class ScanServer {
             boolean bekannt = erlaubt != null && erlaubt.stream().anyMatch(k -> KeyUtils.compareKeys(k, key));
             if (bekannt) {
                 session.setAttribute(Protokoll.SCHLUESSELTYP, KeyUtils.getKeyType(key));
+                session.setAttribute(Protokoll.SCHLUESSEL_FINGERABDRUCK_KANDIDAT, KeyUtils.getFingerPrint(key));
             }
             return bekannt;
         });
@@ -125,14 +134,22 @@ public final class ScanServer {
                     anmeldeSperre.erfolgreich(session.getIoSession().getRemoteAddress(), session.getUsername());
                     if (!Boolean.TRUE.equals(session.getAttribute(SITZUNG_KONTINGENT_GEPRUEFT))) {
                         session.setAttribute(SITZUNG_KONTINGENT_GEPRUEFT, true);
-                        SitzungsZeitkontingent.Ergebnis ergebnis =
+                        SitzungsZeitkontingent.Entscheidung entscheidung =
                                 zeitkontingent.reservieren(session.getUsername());
-                        if (ergebnis != SitzungsZeitkontingent.Ergebnis.RESERVIERT) {
+                        if (entscheidung.ergebnis() != SitzungsZeitkontingent.Ergebnis.RESERVIERT) {
                             session.setAttribute(Protokoll.SITZUNGS_KONTINGENT, true);
-                            if (ergebnis == SitzungsZeitkontingent.Ergebnis.ABGELEHNT_ALARM) {
+                            if (entscheidung.ergebnis() == SitzungsZeitkontingent.Ergebnis.ABGELEHNT_ALARM) {
                                 log.ereignis("sitzungskontingent_alarm",
                                         "benutzer", Protokoll.kuerzen(session.getUsername()),
                                         "maxJeStunde", konfiguration.maxSitzungenProStunde());
+                                try {
+                                    SitzungskontingentMarkierung.speichern(konfiguration.wurzel(),
+                                            session.getUsername(), entscheidung.alarmzeit().orElseThrow(),
+                                            konfiguration.maxSitzungenProStunde());
+                                } catch (IOException e) {
+                                    log.ereignis("sitzungskontingent_markierung_fehlgeschlagen",
+                                            "ursache", e.getClass().getName());
+                                }
                             }
                             session.close(true);
                         }
@@ -183,6 +200,7 @@ public final class ScanServer {
             }
             dateisystem.setUserHomeDir(benutzer, home);
         }
+        SitzungskontingentMarkierung.vorbereiten(konfiguration.wurzel(), benutzerNamen);
         accessor.vorbereiten(benutzerNamen);
         server.setFileSystemFactory(dateisystem);
 
