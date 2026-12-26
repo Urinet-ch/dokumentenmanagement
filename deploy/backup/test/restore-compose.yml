@@ -218,6 +218,7 @@ services:
             echo "Der Tailnet-Zustand konnte im Wiederherstellungstest nicht zurückgesetzt werden." >&2
             exit 1
           }
+          printf 'Wiederhergestellter Schalter «nur Tailnet»: %s\n' "$$zugang_aus"
         fi
         lock_owner=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
           --tuples-only --no-align --command="SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'public.databasechangeloglock'::regclass")

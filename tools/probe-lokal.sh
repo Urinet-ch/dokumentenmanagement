@@ -343,7 +343,7 @@ collect_safe_logs() {
     case "$service" in
       api|kc|realm-import|restore-auth|restore-db|restore-vorbereitung)
         docker logs "$id" 2>&1 \
-          | grep -Ei 'invalid_grant|Restore-Anmeldung fehlgeschlagen|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore fehlgeschlagen: Phase|OutOfMemoryError: Direct buffer memory' \
+          | grep -Ei 'invalid_grant|Restore-Anmeldung fehlgeschlagen|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore fehlgeschlagen: Phase|OutOfMemoryError: Direct buffer memory|^Wiederhergestellter Schalter «nur Tailnet»: [tf]$' \
           >> "$output" || true
         ;;
     esac
@@ -353,7 +353,7 @@ collect_safe_logs() {
 show_diagnostics() {
   local log=$1
   [[ -f $log ]] || return 0
-  grep -Ei 'invalid_grant|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' \
+  grep -Ei 'invalid_grant|Restore-(Vorbereitung|Probe) fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError|^Wiederhergestellter Schalter «nur Tailnet»: [tf]$' \
     "$log" \
     | sed -E 's#https?://[^[:space:]]+#<Endpunkt>#g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<Adresse>/g; s/[[:alnum:].-]+:[0-9]{2,5}/<Dienst>/g' \
     | head -n 8 || true

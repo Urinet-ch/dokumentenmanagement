@@ -596,6 +596,13 @@ else
   compose logs --no-color --tail 40 restore_db realm_import kc_restore api_restore restore_auth restore_vorbereitung >&2 || true
   exit 3
 fi
+restore_logs=$(compose logs --no-color --no-log-prefix restore_db) \
+  || fehler "Wiederhergestellter Schalter «nur Tailnet» konnte nicht gelesen werden."
+restore_schalter=$(printf '%s\n' "$restore_logs" \
+  | grep -E '^Wiederhergestellter Schalter «nur Tailnet»: [tf]$' | tail -n 1 || true)
+if [[ -n $restore_schalter ]]; then
+  printf '%s\n' "$restore_schalter"
+fi
 
 erwartet_geloescht=${ARCHIV_RESTORE_UEBUNG_ERWARTET_GELOESCHT:-2}
 [[ $erwartet_geloescht == 2 || $erwartet_geloescht == 3 ]] \

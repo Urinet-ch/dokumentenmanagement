@@ -635,6 +635,47 @@ time.sleep(120)
             )
             self.assertEqual("Probe-Sperrprüfung: ORIGINAL_ZU_KURZ=2, SPERRE_FEHLT=0\n", ergebnis.stdout)
 
+    def test_tailnet_schalter_wird_in_sicheren_logs_gefiltert_und_angezeigt(self):
+        runner = (ROOT / "tools/probe-lokal.sh").read_text(encoding="utf-8")
+        collect = runner.split("collect_safe_logs() {", 1)[1].split("\n}\n\nshow_diagnostics()", 1)[0]
+        diagnose = runner.split("show_diagnostics() {", 1)[1].split("\n}\n\nrun_probe()", 1)[0]
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            log = Path(verzeichnis) / "probe.log"
+            script = f"""
+collect_safe_logs() {{{collect}
+}}
+show_diagnostics() {{{diagnose}
+}}
+docker() {{
+    case "$1" in
+        ps) printf 'restore-container\\n' ;;
+        inspect) printf 'restore-db\\n' ;;
+        logs)
+            printf '%s\\n' \
+                'Wiederhergestellter Schalter «nur Tailnet»: t' \
+                'interner Testtext' \
+                'Wiederhergestellter Schalter «nur Tailnet»: f'
+            ;;
+    esac
+}}
+collect_safe_logs probe "$1"
+show_diagnostics "$1"
+"""
+            ergebnis = subprocess.run(
+                ["bash", "-c", script, "_", str(log)],
+                check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(
+                "Wiederhergestellter Schalter «nur Tailnet»: t\n"
+                "Wiederhergestellter Schalter «nur Tailnet»: f\n",
+                log.read_text(encoding="utf-8"),
+            )
+            self.assertEqual(
+                "Wiederhergestellter Schalter «nur Tailnet»: t\n"
+                "Wiederhergestellter Schalter «nur Tailnet»: f\n",
+                ergebnis.stdout,
+            )
+
     def test_skript_ist_aufrufbar(self):
         result = subprocess.run(
             [sys.executable, str(PROBE), "--help"],
