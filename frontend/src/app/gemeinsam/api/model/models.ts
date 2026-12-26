@@ -134,6 +134,8 @@ export * from './korrektur-antwort';
 export * from './letzte-aktion';
 export * from './lint-zeitplan';
 export * from './loeschvorschau';
+export * from './lokale-klassifizierung-eingabe';
+export * from './lokaler-klassifizierung-vorschlag';
 export * from './luecke';
 export * from './mail-absender-eingabe';
 export * from './mail-absender-stand';

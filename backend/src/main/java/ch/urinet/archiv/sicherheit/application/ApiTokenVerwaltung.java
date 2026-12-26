@@ -32,7 +32,7 @@ public class ApiTokenVerwaltung {
 
     static final int NAME_MAX = 100;
     static final int GUELTIGKEIT_MAX_JAHRE = 5;
-    static final int KLASSIFIZIEREN_GUELTIGKEIT_MAX_JAHRE = 1;
+    static final int ABLAUFSPFLICHT_MAX_JAHRE = 1;
     private static final ZoneId ZEITZONE = ZoneId.of("Europe/Zurich");
     private static final Logger LOG = Logger.getLogger(ApiTokenVerwaltung.class);
 
@@ -122,7 +122,7 @@ public class ApiTokenVerwaltung {
         }
         Optional<Instant> ablauf = ablauf(gueltigBis,
                 gueltig == ApiTokenScope.LESEN || gueltig == ApiTokenScope.KLASSIFIZIEREN
-                        ? KLASSIFIZIEREN_GUELTIGKEIT_MAX_JAHRE : GUELTIGKEIT_MAX_JAHRE);
+                        ? ABLAUFSPFLICHT_MAX_JAHRE : GUELTIGKEIT_MAX_JAHRE);
         ApiToken token = ApiToken.neu(zufall);
         ApiClient client = new ApiClient(token.id(), code.wert(), bereinigt, gueltig, true, uhr.instant(),
                 Optional.empty(), Optional.empty(), Optional.empty(), ablauf, false, halter.map(String::strip));
@@ -171,7 +171,7 @@ public class ApiTokenVerwaltung {
         Instant ablauf = ablauf(Optional.ofNullable(datum),
                 client.filter(c -> c.scope() == ApiTokenScope.LESEN
                         || c.scope() == ApiTokenScope.KLASSIFIZIEREN).isPresent()
-                        ? KLASSIFIZIEREN_GUELTIGKEIT_MAX_JAHRE : GUELTIGKEIT_MAX_JAHRE)
+                        ? ABLAUFSPFLICHT_MAX_JAHRE : GUELTIGKEIT_MAX_JAHRE)
                 .orElseThrow(() -> new FachFehler(Fehlercode.PFLICHTFELD_FEHLT));
         gueltigkeitAendern(mandant, id, Optional.of(ablauf));
         Optional<ApiClient> aktualisiert = clientImMandanten(mandant, id);

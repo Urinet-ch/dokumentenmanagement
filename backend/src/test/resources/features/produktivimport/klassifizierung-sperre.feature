@@ -40,6 +40,71 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Und das Klassifizierungstoken «mac» den gültigen Vorschlag zurückschreibt
     Dann bleibt der lokale Vorschlag unbestätigt und ist im Zugriffsprotokoll nur mit Kennungen erfasst
 
+  @req-18.3
+  Szenario: Ein Mensch kann vor der ersten Abholung ändern, ohne dass der Vorschlag seine Werte überschreibt
+    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
+    Und ein Mensch den Titel vor der ersten Abholung ändert
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Und das Klassifizierungstoken «mac» den gültigen Vorschlag zurückschreibt
+    Und der Worker den lokalen Vorschlag verarbeitet
+    Dann bleibt der menschlich geänderte Titel erhalten
+
+  @req-18.3 @req-18.6 @req-18.7
+  Szenario: Ein fremdes Klassifizierungstoken kann eine fremde Sperre nicht verwenden
+    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Und das Klassifizierungstoken «anderes» ist ausgestellt
+    Wenn das Klassifizierungstoken «anderes» die bereitgestellten Dokumente abholt
+    Und das Klassifizierungstoken «mac» versucht, die fremde Sperre für Seite, Vorschlag und Freigabe zu verwenden
+    Dann werden fremde Seiten und Vorschläge abgewiesen und die fremde Sperre bleibt bestehen
+
+  @req-18.3 @req-18.6 @req-18.7
+  Szenario: Zurückschreiben nach Freigabe oder ein zweites Mal wird abgewiesen
+    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Angenommen es gibt 2 bereitgestellte Klassifizierungsdokumente
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Und das Klassifizierungstoken «mac» den gültigen Vorschlag zurückschreibt
+    Dann bleibt der lokale Vorschlag unbestätigt und ist im Zugriffsprotokoll nur mit Kennungen erfasst
+    Wenn das Klassifizierungstoken «mac» denselben Vorschlag nochmals zurückschreibt
+    Dann antwortet der Klassifizierungs-Endpunkt mit 409 «SPERRE_UNGUELTIG»
+    Wenn das Klassifizierungstoken «mac» die zweite Sperre freigibt
+    Und das Klassifizierungstoken «mac» denselben Vorschlag für die zweite Sperre zurückschreibt
+    Dann antwortet der Klassifizierungs-Endpunkt mit 409 «SPERRE_UNGUELTIG»
+
+  @req-18.3
+  Szenario: Ein Klassifizierungstoken liest weder Dokumentmetadaten noch Originale
+    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die Dokumentmetadaten und das Original anfordert
+    Dann werden Dokumentmetadaten und Original mit 403 abgewiesen
+
+  @req-18.2
+  Szenario: Ein Klassifizierungstoken kann keine Dokumente eines anderen Mandanten abrufen
+    Angenommen ein Dokument liegt nur im Mandanten «vhf-gsk»
+    Wenn der Inhaber des Mandanten «urinet» dieses fremde Dokument abruft
+    Dann ist das fremde Dokument für den Mandanten «urinet» nicht auffindbar
+
+  @req-18.3 @req-18.6 @req-18.7
+  Szenario: Ein Klassifizierungstoken kann keine Sperre aus einem anderen Mandanten verwenden
+    Angenommen ein Dokument liegt nur im Mandanten «vhf-gsk»
+    Und das Klassifizierungstoken «vhf» ist im Mandanten «vhf-gsk» ausgestellt
+    Und das Dokument im Mandanten «vhf-gsk» ist mit dem Klassifizierungstoken «vhf» gesperrt
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» versucht, die mandantenfremde Sperre für Seite, Vorschlag und Freigabe zu verwenden
+    Dann werden fremde Seiten und Vorschläge abgewiesen und die mandantenfremde Sperre bleibt bestehen
+
+  @req-18.3
+  Szenario: Ein gültiges Klassifizierungstoken ohne Tailnet-Zugangsweg erhält 401
+    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» ohne Tailnet-Zugangsweg abholt
+    Dann antwortet die öffentliche Klassifizierung mit 401 als Problem-Details
+
   @req-18.6 @req-18.7
   Szenario: Versionen und Sperre werden vor dem Zurückschreiben geprüft
     Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt

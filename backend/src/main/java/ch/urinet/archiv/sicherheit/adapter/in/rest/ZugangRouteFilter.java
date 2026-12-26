@@ -1,5 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.ZugangKennzahlen;
@@ -19,8 +21,6 @@ public class ZugangRouteFilter {
 
     private static final String ZUGANGSWEG = TailnetIdentitaet.ZUGANGSWEG;
     private static final String NO_STORE = "no-store";
-    private static final String CONTENT_TYPE = "text/plain";
-    private static final String ANTWORT = "Forbidden";
     private static final String LIVE = "/q/health/live";
     private static final String READY = "/q/health/ready";
     private static final String METRICS = "/q/metrics";
@@ -61,8 +61,11 @@ public class ZugangRouteFilter {
                 return;
             }
             kennzahlen.verweigert();
-            kontext.response().setStatusCode(401).putHeader("Content-Type", CONTENT_TYPE)
-                    .putHeader("Cache-Control", NO_STORE).end("Unauthorized");
+            ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
+            kontext.response().setStatusCode(problem.status())
+                    .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
+                    .putHeader("WWW-Authenticate", "Bearer")
+                    .putHeader("Cache-Control", NO_STORE).end(problem.json());
             return;
         }
         if (istBetriebspfad(pfad, anfrage.uri())) {
@@ -85,8 +88,8 @@ public class ZugangRouteFilter {
             return;
         }
         kennzahlen.verweigert();
-        kontext.response().setStatusCode(403).putHeader("Content-Type", CONTENT_TYPE)
-                .putHeader("Cache-Control", NO_STORE).end(ANTWORT);
+        kontext.response().setStatusCode(403).putHeader("Content-Type", "text/plain")
+                .putHeader("Cache-Control", NO_STORE).end("Forbidden");
     }
 
     private static boolean istZugangspfad(String pfad) {

@@ -120,6 +120,10 @@ public class KlassifizierungVerwalten {
 
         String json = new String(kanonisch, StandardCharsets.UTF_8);
         if (!klassifizierung.vorschlagSichern(tokenId, sperreId, sperre.dokumentVersion(), json, datei.modell())) {
+            Optional<Sperre> aktuell = klassifizierung.sperreLaden(tokenId, sperreId, false);
+            if (aktuell.filter(s -> s.gueltig() && "OFFEN".equals(s.status())).isEmpty()) {
+                throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
+            }
             throw new FachFehler(Fehlercode.DOKUMENT_GEAENDERT);
         }
         auftraege.einreihen(VerarbeitungSpeichern.KI_VORSCHLAG, new Nutzlast(Map.of(

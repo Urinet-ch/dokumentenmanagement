@@ -53,6 +53,9 @@ public class KlassifizierungSchritte {
     ApiTokenVerwaltung tokens;
 
     @Inject
+    AuftragTestHilfe arbeiter;
+
+    @Inject
     Clock uhr;
 
     @Inject
@@ -63,33 +66,61 @@ public class KlassifizierungSchritte {
     private final Map<String, String> tokenIds = new HashMap<>();
     private final Map<UUID, UUID> sperren = new HashMap<>();
     private final Map<UUID, String> hashes = new HashMap<>();
+    private UUID fremdesDokument;
+    private UUID mandantenfremdeSperre;
+    private String fremdeAbholungHash;
     private Response antwort;
     private List<Map<String, Object>> letzteAbholung = List.of();
 
     @Angenommen("es gibt {int} bereitgestellte Klassifizierungsdokumente")
     public void dokumenteBereitstellen(int anzahl) throws SQLException {
         for (int i = 0; i < anzahl; i++) {
-            UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
-                    MANDANT, null, "NORMAL", false, "probe-klassifizierung", null, "EINGANGSKORB"));
-            dokumente.add(id);
-            String hash = "%064x".formatted(dokumente.size());
-            hashes.put(id, hash);
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement dokument = verbindung.prepareStatement("update " + SCHEMA + ".dokument set "
-                         + "lokal_bereitgestellt_am = clock_timestamp(), volltext = ?, qr_daten = ?::jsonb, "
-                         + "konfiguration_version = 1, seiten = 2 where id = ?");
-                 PreparedStatement datei = verbindung.prepareStatement("insert into " + SCHEMA
-                         + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, mime, groesse) "
-                         + "values (?, 1, 'ORIGINAL', ?, 'test/original', 'application/pdf', 1)")) {
-                dokument.setString(1, "synthetischer Volltext " + dokumente.size());
-                dokument.setString(2, "{\"qr\":{\"iban\":\"CH9300762011623852957\"}}");
-                dokument.setObject(3, id);
-                dokument.executeUpdate();
-                datei.setObject(1, id);
-                datei.setString(2, hash);
-                datei.executeUpdate();
-            }
+            dokumentBereitstellen();
         }
+    }
+
+    @Angenommen("ein Dokument liegt nur im Mandanten «{word}»")
+    public void fremdesDokumentAnlegen(String mandant) throws SQLException {
+        fremdesDokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                mandant, null, "NORMAL", false, "probe-klassifizierung", null, "EINGANGSKORB"));
+    }
+
+    @Angenommen("das Dokument im Mandanten «{word}» ist mit dem Klassifizierungstoken «{word}» gesperrt")
+    public void fremdeSperreAnlegen(String mandant, String token) throws SQLException {
+        String schema = new MandantCode(mandant).schema();
+        mandantenfremdeSperre = UUID.randomUUID();
+        fremdeAbholungHash = "%064x".formatted(8001);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + schema
+                     + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
+                     + " values (?, ?, ?, (select version from " + schema
+                     + ".dokument where id = ?), clock_timestamp(), clock_timestamp() + interval '10 minutes', 'OFFEN')")) {
+            einfuegen.setObject(1, mandantenfremdeSperre);
+            einfuegen.setObject(2, fremdesDokument);
+            einfuegen.setString(3, tokenIds.get(token));
+            einfuegen.setObject(4, fremdesDokument);
+            einfuegen.executeUpdate();
+        }
+    }
+
+    @Wenn("der Inhaber des Mandanten «{word}» dieses fremde Dokument abruft")
+    public void fremdesDokumentAbrufen(String mandant) {
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .when().get("/api/v1/dokumente/" + fremdesDokument);
+    }
+
+    @Dann("ist das fremde Dokument für den Mandanten «{word}» nicht auffindbar")
+    public void fremdesDokumentNichtAuffindbar(String mandant) {
+        assertThat(antwort.statusCode()).isEqualTo(404);
+        assertThat(antwort.asString()).doesNotContain(fremdesDokument.toString());
+    }
+
+    @Angenommen("das Klassifizierungstoken «{word}» ist im Mandanten «{word}» ausgestellt")
+    public void tokenImMandantenAusstellen(String name, String mandant) {
+        var erstellt = tokens.erstellen(mandant, "Probe " + name, "klassifizieren",
+                Optional.of(LocalDate.now(uhr.withZone(ZEITZONE)).plusDays(1)));
+        tokenTexte.put(name, erstellt.token().text());
+        tokenIds.put(name, erstellt.token().id());
     }
 
     @Angenommen("das Klassifizierungstoken «{word}» ist ausgestellt")
@@ -197,17 +228,143 @@ public class KlassifizierungSchritte {
 
     @Wenn("das Klassifizierungstoken «{word}» den gültigen Vorschlag zurückschreibt")
     public void vorschlagZurueckschreiben(String name) throws Exception {
-        Map<String, Object> abholung = letzteAbholung.stream()
-                .filter(eintrag -> dokumente.getFirst().toString().equals(eintrag.get("dokumentId")))
-                .findFirst().orElseThrow();
+        antwort = vorschlagZurueckschreiben(name, letzteAbholung.getFirst());
+    }
+
+    @Wenn("ein Mensch den Titel vor der ersten Abholung ändert")
+    public void titelVorAbholungAendern() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + SCHEMA
+                     + ".dokument set titel = 'Von Menschen geändert', version = version + 1, "
+                     + "geaendert = clock_timestamp() where id = ?")) {
+            aendern.setObject(1, dokumente.getFirst());
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Wenn("der Worker den lokalen Vorschlag verarbeitet")
+    public void lokalenVorschlagVerarbeiten() throws Exception {
+        arbeiter.abarbeiten();
+    }
+
+    @Dann("bleibt der menschlich geänderte Titel erhalten")
+    public void menschlicherTitelBleibt() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select titel, ki_vorschlag::text from "
+                     + SCHEMA + ".dokument where id = ?")) {
+            abfrage.setObject(1, dokumente.getFirst());
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString("titel")).isEqualTo("Von Menschen geändert");
+                assertThat(zeile.getString("ki_vorschlag")).contains("Lokaler Vorschlag");
+            }
+        }
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» versucht, die fremde Sperre für Seite, Vorschlag und Freigabe zu verwenden")
+    public void fremdeSperreVerwenden(String name) throws Exception {
+        Map<String, Object> abholung = letzteAbholung.getFirst();
         UUID sperre = UUID.fromString((String) abholung.get("sperre"));
-        String vorschlag = "{\"promptVersion\":\"" + ErfassungPrompt.VERSION + "\","
-                + "\"schemaVersion\":\"" + Vorschlagsdatei.FORMAT + "\","
-                + "\"konfigurationVersion\":" + abholung.get("konfigurationVersion") + ","
-                + "\"vorschlag\":{\"format\":\"" + Vorschlagsdatei.FORMAT + "\",\"sha256\":\""
-                + abholung.get("sha256") + "\",\"modell\":\"lokal-test\",\"felder\":{}}}";
-        antwort = tokenAnfrage(name).contentType("application/json").body(vorschlag)
-                .when().put("/api/v1/klassifizierung/" + sperre + "/vorschlag");
+        Response seite = tokenAnfrage(name).when().get("/api/v1/klassifizierung/" + sperre + "/seiten/1");
+        Response vorschlag = vorschlagZurueckschreiben(name, abholung);
+        Response freigabe = tokenAnfrage(name).when().delete("/api/v1/klassifizierung/" + sperre);
+        assertThat(seite.statusCode()).as(seite.asString()).isEqualTo(409);
+        assertThat(seite.jsonPath().getString("fehlercode")).isEqualTo("SPERRE_UNGUELTIG");
+        assertThat(vorschlag.statusCode()).as(vorschlag.asString()).isEqualTo(409);
+        assertThat(vorschlag.jsonPath().getString("fehlercode")).isEqualTo("SPERRE_UNGUELTIG");
+        assertThat(freigabe.statusCode()).as(freigabe.asString()).isEqualTo(404);
+        assertThat(freigabe.jsonPath().getString("fehlercode")).isEqualTo("NICHT_GEFUNDEN");
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» versucht, die mandantenfremde Sperre für Seite, Vorschlag und Freigabe zu verwenden")
+    public void mandantenfremdeSperreVerwenden(String name) throws Exception {
+        Map<String, Object> abholung = Map.of(
+                "sperre", mandantenfremdeSperre.toString(),
+                "sha256", fremdeAbholungHash,
+                "konfigurationVersion", 1);
+        Response seite = tokenAnfrage(name).when()
+                .get("/api/v1/klassifizierung/" + mandantenfremdeSperre + "/seiten/1");
+        Response vorschlag = vorschlagZurueckschreiben(name, abholung);
+        Response freigabe = tokenAnfrage(name).when()
+                .delete("/api/v1/klassifizierung/" + mandantenfremdeSperre);
+        assertThat(seite.statusCode()).as(seite.asString()).isEqualTo(409);
+        assertThat(seite.jsonPath().getString("fehlercode")).isEqualTo("SPERRE_UNGUELTIG");
+        assertThat(vorschlag.statusCode()).as(vorschlag.asString()).isEqualTo(409);
+        assertThat(vorschlag.jsonPath().getString("fehlercode")).isEqualTo("SPERRE_UNGUELTIG");
+        assertThat(freigabe.statusCode()).as(freigabe.asString()).isEqualTo(404);
+        assertThat(freigabe.jsonPath().getString("fehlercode")).isEqualTo("NICHT_GEFUNDEN");
+    }
+
+    @Dann("werden fremde Seiten und Vorschläge abgewiesen und die fremde Sperre bleibt bestehen")
+    public void fremdeSperreBleibt() throws SQLException {
+        UUID sperre = UUID.fromString((String) letzteAbholung.getFirst().get("sperre"));
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select status from " + SCHEMA
+                     + ".klassifizierung_sperre where id = ?")) {
+            abfrage.setObject(1, sperre);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString("status")).isEqualTo("OFFEN");
+            }
+        }
+    }
+
+    @Dann("werden fremde Seiten und Vorschläge abgewiesen und die mandantenfremde Sperre bleibt bestehen")
+    public void mandantenfremdeSperreBleibt() throws SQLException {
+        String schema = new MandantCode("vhf-gsk").schema();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select status from " + schema + ".klassifizierung_sperre where id = ?")) {
+            abfrage.setObject(1, mandantenfremdeSperre);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString("status")).isEqualTo("OFFEN");
+            }
+        }
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» denselben Vorschlag nochmals zurückschreibt")
+    public void vorschlagNochmal(String name) throws Exception {
+        antwort = vorschlagZurueckschreiben(name, letzteAbholung.getFirst());
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» die zweite Sperre freigibt")
+    public void zweiteSperreFreigeben(String name) {
+        UUID sperre = UUID.fromString((String) letzteAbholung.get(1).get("sperre"));
+        antwort = tokenAnfrage(name).when().delete("/api/v1/klassifizierung/" + sperre);
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» denselben Vorschlag für die zweite Sperre zurückschreibt")
+    public void vorschlagFuerZweiteSperre(String name) throws Exception {
+        antwort = vorschlagZurueckschreiben(name, letzteAbholung.get(1));
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» die Dokumentmetadaten und das Original anfordert")
+    public void dokumentdatenAnfordern(String name) {
+        List<Response> antworten = List.of(
+                tokenAnfrage(name).when().get("/api/v1/dokumente"),
+                tokenAnfrage(name).when().get("/api/v1/dokumente/" + dokumente.getFirst()),
+                tokenAnfrage(name).when().get("/api/v1/dokumente/" + dokumente.getFirst() + "/datei"));
+        antworten.forEach(r -> assertThat(r.statusCode()).as(r.asString()).isEqualTo(403));
+        antwort = antworten.getLast();
+    }
+
+    @Dann("werden Dokumentmetadaten und Original mit 403 abgewiesen")
+    public void dokumentdatenAbgewiesen() {
+        assertThat(antwort.statusCode()).isEqualTo(403);
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» ohne Tailnet-Zugangsweg abholt")
+    public void ohneTailnetAbholen(String name) {
+        antwort = given().auth().oauth2(tokenTexte.get(name)).when().post(ABHOLEN);
+    }
+
+    @Dann("antwortet die öffentliche Klassifizierung mit 401 als Problem-Details")
+    public void problemAntwortOeffentlich() {
+        assertThat(antwort.statusCode()).isEqualTo(401);
+        assertThat(antwort.getContentType()).contains("application/problem+json");
+        assertThat(antwort.jsonPath().getString("fehlercode")).isEqualTo("NICHT_ANGEMELDET");
     }
 
     @Dann("bleibt der lokale Vorschlag unbestätigt und ist im Zugriffsprotokoll nur mit Kennungen erfasst")
@@ -275,6 +432,16 @@ public class KlassifizierungSchritte {
 
     @After("@infra-klassifizierung-testcleanup")
     public void aufraeumen() throws SQLException {
+        if (fremdesDokument != null) {
+            String schema = new MandantCode("vhf-gsk").schema();
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement sperreLoeschen = verbindung.prepareStatement(
+                         "delete from " + schema + ".klassifizierung_sperre where dokument_id = ?")) {
+                sperreLoeschen.setObject(1, fremdesDokument);
+                sperreLoeschen.executeUpdate();
+            }
+            Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(fremdesDokument));
+        }
         if (!dokumente.isEmpty()) {
             try (Connection verbindung = datenbank.get().getConnection()) {
                 verbindung.setAutoCommit(false);
@@ -321,6 +488,42 @@ public class KlassifizierungSchritte {
                 + "\"vorschlag\":{\"format\":\"" + Vorschlagsdatei.FORMAT + "\",\"sha256\":\""
                 + abholung.get("sha256") + "\",\"modell\":\"lokal-test\",\"felder\":{}}}";
         antwort = tokenAnfrage(name).contentType("application/json").body(vorschlag)
+                .when().put("/api/v1/klassifizierung/" + sperre + "/vorschlag");
+    }
+
+    private UUID dokumentBereitstellen() throws SQLException {
+        UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                MANDANT, null, "NORMAL", false, "probe-klassifizierung", null, "EINGANGSKORB"));
+        dokumente.add(id);
+        String hash = "%064x".formatted(dokumente.size());
+        hashes.put(id, hash);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement dokument = verbindung.prepareStatement("update " + SCHEMA + ".dokument set "
+                     + "lokal_bereitgestellt_am = clock_timestamp(), volltext = ?, qr_daten = ?::jsonb, "
+                     + "konfiguration_version = 1, seiten = 2 where id = ?");
+             PreparedStatement datei = verbindung.prepareStatement("insert into " + SCHEMA
+                     + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, mime, groesse) "
+                     + "values (?, 1, 'ORIGINAL', ?, 'test/original', 'application/pdf', 1)")) {
+            dokument.setString(1, "synthetischer Volltext " + dokumente.size());
+            dokument.setString(2, "{\"qr\":{\"iban\":\"CH9300762011623852957\"}}");
+            dokument.setObject(3, id);
+            dokument.executeUpdate();
+            datei.setObject(1, id);
+            datei.setString(2, hash);
+            datei.executeUpdate();
+        }
+        return id;
+    }
+
+    private Response vorschlagZurueckschreiben(String name, Map<String, Object> abholung) throws Exception {
+        UUID sperre = UUID.fromString((String) abholung.get("sperre"));
+        String vorschlag = "{\"promptVersion\":\"" + ErfassungPrompt.VERSION + "\","
+                + "\"schemaVersion\":\"" + Vorschlagsdatei.FORMAT + "\","
+                + "\"konfigurationVersion\":" + abholung.get("konfigurationVersion") + ","
+                + "\"vorschlag\":{\"format\":\"" + Vorschlagsdatei.FORMAT + "\",\"sha256\":\""
+                + abholung.get("sha256") + "\",\"modell\":\"lokal-test\",\"felder\":{"
+                + "\"titel\":{\"wert\":\"Lokaler Vorschlag\",\"sicherheit\":0.95}}}}";
+        return tokenAnfrage(name).contentType("application/json").body(vorschlag)
                 .when().put("/api/v1/klassifizierung/" + sperre + "/vorschlag");
     }
 

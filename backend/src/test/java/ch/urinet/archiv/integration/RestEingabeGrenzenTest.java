@@ -7,6 +7,7 @@ import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import io.agroal.api.AgroalDataSource;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,6 +45,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +72,9 @@ class RestEingabeGrenzenTest {
     MandantProvisionierung provisionierung;
 
     @jakarta.inject.Inject
+    ApiTokenVerwaltung apiTokens;
+
+    @jakarta.inject.Inject
     AgroalDataSource datenbank;
 
     @TempDir
@@ -81,6 +87,7 @@ class RestEingabeGrenzenTest {
     private boolean testDokumentartAngelegt;
     private UUID testDokumentId;
     private String testKontaktId;
+    private String testKlassifizierungsTokenId;
 
     private static final Path OPENAPI = Path.of("../frontend/openapi/openapi.json");
     private static final Path PUBLIC_OPENAPI = Path.of("../docs/schnittstelle/public-v1.yaml");
@@ -120,6 +127,14 @@ class RestEingabeGrenzenTest {
 
     @AfterAll
     void testdatenLoeschenUndStepUpWiederherstellen() throws SQLException {
+        if (testKlassifizierungsTokenId != null) {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from public.api_client where id = ?")) {
+                loeschen.setString(1, testKlassifizierungsTokenId);
+                loeschen.executeUpdate();
+            }
+        }
         kontaktLoeschen();
         if (testDokumentId != null) {
             Testdokumente.loeschen(datenbank, "urinet", List.of(testDokumentId));
@@ -180,6 +195,32 @@ class RestEingabeGrenzenTest {
             assertThat(geprueft).isNotEmpty();
             assertThat(logs.volltext()).doesNotContain(MARKER, "NumberFormatException", "\tat ");
         }
+    }
+
+    @Test
+    void klassifizierungLehntUeberlangenVorschlagMitGueltigemTailnetTokenMit413Ab()
+            throws IOException, InterruptedException {
+        long grenze = ConfigProvider.getConfig().getValue("archiv.http.max-anfrage", MemorySize.class)
+                .asLongValue();
+        Path body = sparseAnfrage(Math.addExact(grenze, 1));
+        ApiTokenVerwaltung.Erstellt token = apiTokens.erstellen("urinet", "Grenztest Klassifizierung",
+                "klassifizieren", java.util.Optional.of(LocalDate.now(ZoneId.of("Europe/Zurich")).plusDays(1)));
+        testKlassifizierungsTokenId = token.client().id();
+        HttpRequest anfrage = HttpRequest.newBuilder(basis.resolve(
+                        "/api/v1/klassifizierung/" + UUID.randomUUID() + "/vorschlag"))
+                .header("Authorization", "Bearer " + token.token().text())
+                .header("X-Archiv-Zugangsweg", "tailnet")
+                .header("Content-Type", "application/json")
+                .expectContinue(true)
+                .timeout(Duration.ofSeconds(30))
+                .PUT(HttpRequest.BodyPublishers.ofFile(body))
+                .build();
+
+        HttpResponse<String> antwort = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+                .send(anfrage, HttpResponse.BodyHandlers.ofString());
+
+        assertThat(antwort.statusCode()).isEqualTo(413);
+        assertThat(antwort.body()).doesNotContain(MARKER, "Exception", "at ch.urinet");
     }
 
     @Test
