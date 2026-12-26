@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# main nur über PR. Auf privaten Repos im GitHub-Gratis-Plan gibt es keine Branch
-# Protection, darum sperrt dieser Hook lokal. Er bindet nur Klone mit
+# main nur über PR. Die serverseitigen Regeln für main beschreibt
+# docs/betrieb/deploy-environment.md (SR-B12-10); dieser Hook sperrt zusätzlich lokal. Er bindet nur Klone mit
 # core.hooksPath=.githooks; ein Mensch kann im Notfall --no-verify nehmen, Claude nicht.
 while read -r _lokal _sha ziel _rest; do
   if [[ "$ziel" == refs/heads/main ]]; then
