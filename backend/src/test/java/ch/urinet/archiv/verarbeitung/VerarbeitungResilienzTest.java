@@ -21,7 +21,8 @@ import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrErgebnis;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import io.agroal.api.AgroalDataSource;
-import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.common.TestResourceScope;
+import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -30,6 +31,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -63,7 +65,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Fehlerpfade von VERARBEITEN mit synthetischen Dokumenten (Req 5.4, 5.6 und 5.7). */
 @QuarkusTest
-@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
+@Tag("start-4")
+@WithTestResource(value = WerkzeugImageTestRessource.class, scope = TestResourceScope.MATCHING_RESOURCES)
 class VerarbeitungResilienzTest {
 
     private static final String MANDANT = "urinet";
