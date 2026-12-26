@@ -115,7 +115,7 @@ describe('anleitungMarkdown (Spec 07, Req 7.3, 7.4)', () => {
       });
     });
 
-    it('HTML, auch ein Skript, nur als Text', () => {
+    it('MF-34: HTML, auch ein Skript, nur als Text', () => {
       const ergebnis = lesen('<script>alert(1)</script> und <b>fett</b>');
       expect(ergebnis.teile).toEqual([absatz(...text('<script>alert(1)</script> und <b>fett</b>'))]);
       expect(ergebnis.befunde.length).toBeGreaterThan(0);

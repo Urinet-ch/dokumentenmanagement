@@ -289,6 +289,8 @@ class RealmExportTest {
      * auch Vor- und Nachname nicht mehr selbst; Wirkung gegen Keycloak: {@code RealmExportKeycloakTest}.
      */
     @Test
+    @Tag("req-5.2")
+    @Tag("mf-05")
     void benutzerprofilBehaeltSeineBerechtigungen() throws IOException {
         JsonNode export = JSON.readTree(KEYCLOAK.resolve("realm-export.json").toFile());
         assertThat(export.path("editUsernameAllowed").asBoolean(true)).isFalse();

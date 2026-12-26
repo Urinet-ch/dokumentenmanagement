@@ -97,6 +97,7 @@ Funktionalität: Chat in der PWA
     Dann sehe ich 13 Quellen
     Und ragt nichts über den Bildschirm hinaus
 
+  @req-5.2 @mf-27
   Szenario: Eine Quelle öffnet das Dokument, Links ausserhalb von /dokument/ sind nicht klickbar
     Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
     Wenn ich die Seite «/chat» öffne

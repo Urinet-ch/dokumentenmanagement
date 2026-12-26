@@ -7,6 +7,7 @@ import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -31,6 +32,8 @@ class WorkflowDeploySicherheitTest {
     @Test
     @Tag("spec-01")
     @Tag("req-16.10")
+    @Tag("req-5.2")
+    @Tag("mf-38")
     void deployWorkflowLaeuftNurVonHandAufMainUndHatNurLeserechte() throws Exception {
         var datei = GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml");
         Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(Files.readString(datei));
@@ -48,6 +51,26 @@ class WorkflowDeploySicherheitTest {
         assertThat(rechte.keySet().stream().map(Object::toString).toList())
                 .containsExactlyInAnyOrder("contents", "actions", "pull-requests");
         assertThat(rechte.values().stream().map(Object::toString).toList()).containsOnly("read");
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-41")
+    void prePushHookSperrtMainUndErlaubtFeatureBranch() throws Exception {
+        var hook = GemeinsamSchritte.REPO.resolve(".githooks/pre-push");
+        Process main = new ProcessBuilder("bash", hook.toString()).redirectErrorStream(true).start();
+        main.getOutputStream().write("refs/heads/feature/test abc refs/heads/main def\n".getBytes(StandardCharsets.UTF_8));
+        main.getOutputStream().close();
+        String meldung = new String(main.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(main.waitFor()).isEqualTo(1);
+        assertThat(meldung).contains("direkter Push auf main ist gesperrt");
+
+        Process feature = new ProcessBuilder("bash", hook.toString()).redirectErrorStream(true).start();
+        feature.getOutputStream().write("refs/heads/feature/test abc refs/heads/feature/test def\n"
+                .getBytes(StandardCharsets.UTF_8));
+        feature.getOutputStream().close();
+        assertThat(feature.waitFor()).isZero();
     }
 
     /** Spec 13, 42.6 (W2): Gebaut wird ohne Umgebung und ohne Geheimnisse, ausgeliefert wird ohne Build und ohne Caches. */
