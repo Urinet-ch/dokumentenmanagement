@@ -8,7 +8,7 @@ Wenn Sie einen Stapel einsehen dürfen und er angehalten wurde, erscheint hier e
 - Die Zahl bei «Eingangskorb» in der Seitenleiste und auf der Kachel der Startseite zeigt, wie viele Dokumente warten.
 - Treuhänder sehen nur bestätigte Dokumente, die für sie sichtbar sind. Unbestätigte Dokumente bleiben ausgeblendet; ein leerer Eingangskorb bedeutet, dass keine für sie sichtbaren Dokumente darin liegen.
 - Jede Karte zeigt die erste Seite, den Titel, den Zustand und das Datum des Eingangs. Fehlt ein Titel, steht dort «Ohne Titel» und, falls vorhanden, der Dateiname.
-- Lokal vorbereitete Vorschläge sind mit «lokal vorbereitet» und dem Modellnamen gekennzeichnet. Die Kennzeichnung ersetzt weder die Prüfung noch die Bestätigung. «Bitte prüfen» erscheint bei Vorschlagsfeldern, deren Sicherheit unter der Schwelle liegt; QR- und Dateinamen-Angaben behalten ihre bisherige Anzeige. Weitere Hinweise stehen unter [«Lokal vorbereitete Vorschläge»](#eingangskorb-lokal-vorbereitet).
+- Lokal vorbereitete Vorschläge sind mit «lokal vorbereitet» und dem Modellnamen gekennzeichnet; Online-Vorschläge mit «online». Die Kennzeichnung ersetzt weder die Prüfung noch die Bestätigung. «Bitte prüfen» erscheint bei Vorschlagsfeldern, deren Sicherheit unter der Schwelle liegt; QR- und Dateinamen-Angaben behalten ihre bisherige Anzeige. Weitere Hinweise stehen unter [«Lokal vorbereitete Vorschläge»](#eingangskorb-lokal-vorbereitet).
 - Wählen Sie das Vorschaubild oder «Dokument gross ansehen». In der Grossansicht blättern Sie mit «Vorherige Seite» und «Nächste Seite» und passen die Ansicht mit «Vergrössern» und «Verkleinern» an. «Datei in voller Auflösung öffnen» öffnet die PDF- oder Bilddatei in einem neuen Browser-Tab, wo Sie weiter vergrössern können. Schliessen Sie diesen Tab und wählen Sie danach «Schliessen», um zur gleichen Stelle und Ihren Eingaben zurückzukehren. Auch bei Fehlern können Sie eine vorhandene darstellbare Datei öffnen; fehlt die PDF/A-Fassung, wechseln Sie bei Bedarf zur nächsten Originaldatei. Nicht jeder Originaldateityp ist im Browser darstellbar.
 - Unsichere Angaben im Vorschlag sind mit «bitte prüfen» markiert. Dazu zählt auch eine Belegnummer aus dem Dateinamen, wenn sie im erkannten Text fehlt. Unten auf der Karte steht, wie viele unsichere Felder es gibt, oder «Vorschlag vollständig».
 - Angaben, die aus einem geprüften QR-Code oder dessen Rechnungsinformationen stammen, sind beim jeweiligen Feld mit «aus QR-Rechnung» gekennzeichnet. Ist ein QR-Code ungültig, erklärt ein Hinweis den Prüfgrund. Bei mehreren verschiedenen QR-Codes nennt der Hinweis deren Anzahl. Vergleichen Sie die markierten Angaben mit dem Beleg; Konto und Referenz werden im Hinweis nicht wiederholt.
@@ -21,7 +21,7 @@ Wenn Sie einen Stapel einsehen dürfen und er angehalten wurde, erscheint hier e
 ## Zustände
 
 - «Zu prüfen»: Der Vorschlag ist bereit.
-- Fehlt ein KI-Vorschlag oder steht «KI-Vorschlag unvollständig» auf der Karte, können berechtigte Personen «KI-Vorschlag neu anfordern» wählen. Der neue Vorschlag bleibt unbestätigt.
+- Fehlt ein Vorschlag, ist er unvollständig oder wurde er lokal vorbereitet, können berechtigte Personen mit freigegebener KI «Online-Vorschlag anfordern» wählen. Der Online-Vorschlag ersetzt den lokalen Vorschlag, nicht aber bestätigte oder geänderte Angaben. Jeder Vorschlag bleibt unbestätigt.
 - «Fehler bei der Verarbeitung»: Das Archiv konnte das Dokument nicht lesen. Die Karte zeigt den Fehler.
 - «Archivierung fehlgeschlagen»: Das Dokument war bestätigt, die Ablage im Archiv hat aber nicht geklappt.
 

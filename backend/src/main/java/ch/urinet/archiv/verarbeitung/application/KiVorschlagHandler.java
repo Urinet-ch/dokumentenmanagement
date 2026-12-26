@@ -130,13 +130,15 @@ public class KiVorschlagHandler implements AuftragHandler {
             }
             return;
         }
-        if (!zuBearbeiten(stand)) {
+        boolean onlineAnfordern = auftrag.nutzlast()
+                .schalter(VerarbeitungSpeichern.ONLINE_VORSCHLAG_ANFORDERN).orElse(false);
+        if (!zuBearbeiten(stand, onlineAnfordern)) {
             LOG.infof("KI-Vorschlag übersprungen: Dokument %s ist %s (bestätigt %s, Vorschlag %s)", id, stand.status(),
                     stand.bestaetigt(), stand.vorschlagVorhanden());
             return;
         }
         Optional<UUID> probeLauf = auftrag.nutzlast().uuid(VerarbeitungSpeichern.PROBE_LAUF);
-        Optional<Vorschlagsdatei> lokal = probeLauf.isPresent()
+        Optional<Vorschlagsdatei> lokal = onlineAnfordern || probeLauf.isPresent()
                 ? Optional.empty() : speichern.lokalenVorschlagLaden(id);
         int version = erwartet.isPresent() ? (int) erwartet.getAsLong() : stand.version();
         Optional<Vorschlag> vorschlag;
@@ -157,9 +159,15 @@ public class KiVorschlagHandler implements AuftragHandler {
             }
             return;
         }
-        boolean gespeichert = probeLauf.isPresent()
-                ? speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get(), probeLauf)
-                : speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get());
+        boolean gespeichert;
+        if (probeLauf.isPresent()) {
+            gespeichert = speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get(), probeLauf);
+        } else if (onlineAnfordern) {
+            gespeichert = speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get(), Optional.empty(),
+                    true);
+        } else {
+            gespeichert = speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get());
+        }
         if (gespeichert) {
             LOG.infof("KI-Vorschlag für Dokument %s gespeichert", id);
         } else {
@@ -187,7 +195,11 @@ public class KiVorschlagHandler implements AuftragHandler {
     }
 
     static boolean zuBearbeiten(KiStand stand) {
-        if (stand.bestaetigt() || stand.vorschlagVorhanden()) {
+        return zuBearbeiten(stand, false);
+    }
+
+    static boolean zuBearbeiten(KiStand stand, boolean onlineAnfordern) {
+        if (stand.bestaetigt() || stand.vorschlagVorhanden() && !onlineAnfordern) {
             return false;
         }
         // EINGANGSKORB ist für die explizite Neuanforderung nötig; KiVorschlagNeuAnfordern prüft Freigabe und Status,

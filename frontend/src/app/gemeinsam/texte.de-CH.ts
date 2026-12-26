@@ -1137,6 +1137,7 @@ export const TEXTE = {
     ohneTitel: 'Ohne Titel',
     eingang: (datum: string) => `Eingang ${datum}`,
     lokalVorbereitet: (modell: string) => `lokal vorbereitet · ${modell}`,
+    onlineVorschlag: 'online',
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',
@@ -1239,8 +1240,8 @@ export const TEXTE = {
     },
     partnerVorschlag: (name: string) => `erkannt: «${name}», noch keinem Kontakt zugeordnet`,
     kiVorschlagUnvollstaendig: 'KI-Vorschlag unvollständig',
-    kiVorschlagNeuAnfordern: 'KI-Vorschlag neu anfordern',
-    kiVorschlagNeuAnfordernLaeuft: 'KI-Vorschlag wird angefordert …',
+    kiVorschlagNeuAnfordern: 'Online-Vorschlag anfordern',
+    kiVorschlagNeuAnfordernLaeuft: 'Online-Vorschlag wird angefordert …',
     hinweisPdfa:
       'Keine PDF/A-Fassung möglich: Es werden nur Original und Arbeitsfassung archiviert.',
     scanqualitaet: {
@@ -1334,7 +1335,7 @@ export const TEXTE = {
     erfolgVerworfen: (titel: string) => `«${titel}» verworfen.`,
     erfolgWiederholt: (titel: string) => `«${titel}» wird erneut verarbeitet.`,
     erfolgKiVorschlagNeuAnfordern: (titel: string) =>
-      `Für «${titel}» wird ein neuer KI-Vorschlag angefordert.`,
+      `Für «${titel}» wird ein Online-Vorschlag angefordert.`,
     erfolgArchivierung: (titel: string) => `Archivierung von «${titel}» wird wiederholt.`,
     fehlerPflichtfelder: (felder: string) => `Bitte ergänzen: ${felder}.`,
     zusatzFeld: (name: string) => `Zusatzfeld «${name}»`,

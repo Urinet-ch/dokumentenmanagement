@@ -719,6 +719,26 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelectorAll('[data-test=bitte-pruefen]')).toHaveLength(1);
     expect(element.querySelector('[data-feld=betrag] [data-test=bitte-pruefen]')).not.toBeNull();
     expect(element.querySelector('[data-feld=art] [data-test=bitte-pruefen]')).toBeNull();
+    expect(knoepfe()).toContain(T.kiVorschlagNeuAnfordern);
+  });
+
+  it('zeigt die Online-Herkunft statt des ersetzten lokalen Vorschlags (Req 18.14)', async () => {
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        lokalesModell: 'synthetisches-lokalmodell',
+        vorschlag: {
+          ...MIT_VORSCHLAG.vorschlag,
+          herkunft: { vorschlag: 'ONLINE' },
+        },
+      }),
+    );
+
+    expect(element.querySelector('[data-test=online-vorschlag]')?.textContent).toContain(
+      T.onlineVorschlag,
+    );
+    expect(element.querySelector('[data-test=lokal-vorbereitet]')).toBeNull();
+    expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
   });
 
   it.each([undefined, null, {}])(
@@ -1361,6 +1381,23 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     );
     await fixture.whenStable();
     expect(knoepfe()).toContain(T.kiVorschlagNeuAnfordern);
+  });
+
+  it('fordert mit A10 auch bei einem lokalen Vorschlag einen Online-Vorschlag an (Req 18.13)', async () => {
+    await zeigen(dokument({ ...MIT_VORSCHLAG, lokalesModell: 'synthetisches-lokalmodell' }));
+
+    expect(knoepfe()).toContain(T.kiVorschlagNeuAnfordern);
+    await klicken(T.kiVorschlagNeuAnfordern);
+    const anfrage = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/dokumente/d1/ki-vorschlag',
+    });
+    expect(anfrage.request.headers.get('If-Match')).toBe('"3"');
+    anfrage.flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+
+    expect(erledigt).toEqual([T.erfolgKiVorschlagNeuAnfordern('Rechnung Muster AG')]);
+    expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
   });
 
   it('blendet den Hinweis aus, sobald ein vollständiger Vorschlag vorliegt', async () => {

@@ -597,10 +597,10 @@ public class DokumentResource {
     @ErfordertAktion(Aktion.A10)
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Protokolliert(aktion = ProtokollAktion.WIEDERHOLEN)
-    @Operation(summary = "KI-Vorschlag neu anfordern",
-            description = "Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI "
-                    + "(sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.")
-    @APIResponse(responseCode = "202", description = "KI-Vorschlag eingereiht",
+    @Operation(summary = "Online-Vorschlag anfordern",
+            description = "Im Eingangskorb ohne, mit unvollständigem oder mit lokal vorbereitetem Vorschlag und bei "
+                    + "freigegebener KI; reiht einen Auftrag für Infomaniak ein und ändert keine Dokumentfelder.")
+    @APIResponse(responseCode = "202", description = "Online-Vorschlag eingereiht",
             headers = @Header(name = "ETag", description = "Unveränderte Version des Dokuments"))
     @APIResponse(responseCode = "409", description = "Statuskonflikt oder KI nicht freigegeben")
     @APIResponse(responseCode = "412", description = "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)")

@@ -1,0 +1,27 @@
+# language: de
+@spec-09
+Funktionalität: Online-Vorschlag bei lokaler Klassifizierung
+  Hintergrund:
+    Angenommen die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+
+  @req-18.13 @req-18.14 @req-18.19
+  Szenario: Ein lokaler Vorschlag kann durch einen Online-Vorschlag ersetzt werden
+    Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
+    Und ein Beleg als digitales PDF mit «Muster Online-Ersatz AG» und «Online-Ersatz 2026-198»
+    Und der Beleg trägt einen lokal vorbereiteten Vorschlag
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-198» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Dann wurde das Sprachmodell 0-mal aufgerufen
+    Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
+    Wenn die berechtigte Person den Titel «Manuell geprüfter Titel» ändert
+    Dann wird die Titeländerung mit Status 200 angenommen
+    Wenn die berechtigte Person für den Beleg den Online-Vorschlag anfordert
+    Dann wird die Online-Anforderung mit Status 202 angenommen
+    Und für den Beleg ist ein Auftrag «KI_VORSCHLAG» eingereiht
+    Wenn der Worker die Aufträge bearbeitet
+    Dann wurde das Sprachmodell 1-mal aufgerufen
+    Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
+    Und der Beleg behält den manuell geänderten Titel «Manuell geprüfter Titel»
+    Und der lokale Rohvorschlag bleibt gespeichert
+    Und die Herkunft des Vorschlags ist «ONLINE»
