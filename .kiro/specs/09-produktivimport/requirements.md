@@ -313,9 +313,9 @@ laden, damit für die Erfassung keine Kosten beim KI-Anbieter entstehen und ich 
 
 ### Requirement 18: Klassifizierung lokal zuerst, Online-Vorschlag auf Knopfdruck (26.12.2026)
 
-**Status:** entschieden von Fabian am 26.12.2026 (Grundsätze unten), Einzelheiten offen (OD-L1 bis OD-L10 in design.md,
-Abschnitt «Klassifizierung lokal zuerst»); noch nicht umgesetzt. Kriterien mit `[offen: OD-L…]` werden erst nach dem
-Entscheid umgesetzt (Aufgabe 56.1). Requirement 17 bleibt unverändert gültig; dieses Requirement nutzt dessen Format,
+**Status:** entschieden von Fabian am 26.12.2026 (Grundsätze und OD-L1 bis OD-L10); noch nicht umgesetzt. Die
+Einzelheiten stehen in design.md, Abschnitt «Klassifizierung lokal zuerst», Tabelle «Entscheide OD-L1 bis OD-L10»
+(Aufgabe 56.1). Requirement 17 bleibt unverändert gültig; dieses Requirement nutzt dessen Format,
 Prüfung, Nachbearbeitung und Anzeige (17.1 bis 17.7) für Dokumente, die schon ohne Vorschlag im Archiv liegen. Spec 01,
 8.15 wird erweitert (18.13, 18.14); Spec 01, 8.2 und 12.8 (Bestätigung durch einen Menschen) bleiben unverändert.
 
@@ -335,7 +335,10 @@ alles im Eingangskorb bestätige.
 
 #### Akzeptanzkriterien
 1. Das Archiv SOLL je Mandant die Erstklassifizierung «online» (bisheriges Verhalten nach Spec 01, 7.1) oder «lokal
-   zuerst» führen. [offen: OD-L1 – Schalter, Standardwert und wer umschaltet] Nachweis: Cucumber (`@req-18.1`) und
+   zuerst» führen, als Mandanten-Einstellung «Erstklassifizierung» mit den Werten `online` und `lokal-zuerst`. Nur
+   ein Benutzer mit Rolle `inhaber` SOLL sie in der Verwaltung umschalten können. Standard SOLL `online` sein für neue
+   und fremde Mandanten; die Mandanten von Fabian SOLLEN nach der Abnahme 56.8 auf `lokal-zuerst` stehen (OD-L1).
+   Nachweis: Cucumber (`@req-18.1`) und
    `EinstellungsInventarTest`.
 2. WENN in einem Mandanten mit «lokal zuerst» ein Dokument ohne mitgelieferten Vorschlag verarbeitet ist, gleich über
    welchen Eingang (Web- und Handy-Upload, E-Mail-Eingang, Scan-Eingang samt Dokumenten aus Stapeln, Gmail-Import,
@@ -347,10 +350,15 @@ alles im Eingangskorb bestätige.
 3. WENN das Werkzeug auf dem Mac Dokumente zur Klassifizierung abholt, DANN SOLL das Archiv nur Dokumente des Mandanten
    liefern, an den das Token gebunden ist, und nur solche im Status `EINGANGSKORB`, die bereitgestellt sind (18.2),
    keinen Vorschlag haben, von keinem Benutzer geändert und nicht gesperrt sind (18.4). Zu jedem Dokument SOLL es die
-   Eingaben für den Prompt und die Kennung des Konfigurationsstands liefern. [offen: OD-L7 – Umfang der Eingaben]
-   [offen: OD-L4 – Abfrage oder Ereignis]
+   Eingaben für den Prompt und die Kennung von Prompt-Version, Schemaversion und Konfigurationsstand liefern. Als
+   Eingaben SOLL das Archiv nur den Volltext und die Werte des Swiss QR Code des Archivs liefern, Seitenbilder nur beim
+   Bildweg und nie das Original (OD-L7). Das Werkzeug SOLL das Archiv im festen Intervall abfragen, standardmässig alle
+   2 Minuten, konfigurierbar; das Archiv meldet neue Dokumente nicht von sich aus (OD-L4).
 4. Das Archiv SOLL ein abgeholtes Dokument für eine begrenzte Zeit für dieses Token sperren, damit es nicht doppelt
-   bearbeitet wird, und es nach Ablauf der Sperre wieder bereitstellen. [offen: OD-L5 – Dauer, Höchstzahl, Verlängerung]
+   bearbeitet wird, und es nach Ablauf der Sperre wieder bereitstellen. Die Sperre SOLL 10 Minuten je Dokument gelten
+   und nicht verlängert werden; je Abholung SOLL das Archiv höchstens 5 Dokumente liefern. WENN für ein Dokument die
+   dritte Sperre abgelaufen ist, DANN SOLL das Archiv es nicht mehr bereitstellen; es bleibt «wartet» mit dem Hinweis
+   «lokale Klassifizierung gescheitert» (OD-L5).
 5. WENN das Werkzeug einen Vorschlag zurückschreibt, DANN SOLL das Archiv ihn im Format nach 17.1 annehmen, nach 17.2
    prüfen (Verstoss gegen das feste Format: HTTP 422 `VORSCHLAG_UNGUELTIG`, nichts geändert) und danach wie einen
    mitgelieferten Vorschlag behandeln: Nachbearbeitung mit der aktuellen Konfiguration ohne Aufruf des Sprachmodells
@@ -359,8 +367,10 @@ alles im Eingangskorb bestätige.
 6. FALLS beim Zurückschreiben die Sperre abgelaufen oder aufgehoben ist, das Dokument nicht mehr im Status
    `EINGANGSKORB` steht, inzwischen einen Vorschlag hat oder von einem Benutzer geändert wurde, DANN SOLL das Archiv
    mit HTTP 409 antworten und nichts eintragen; der lokale Vorschlag verfällt.
-7. FALLS die Prompt- oder Schemaversion bzw. der Konfigurationsstand des zurückgeschriebenen Vorschlags vom Stand des
-   Archivs abweicht, DANN SOLL das Archiv nach OD-L6 verfahren. [offen: OD-L6 – annehmen, nachbearbeiten oder ablehnen]
+7. FALLS die Prompt- oder Schemaversion (Code) des zurückgeschriebenen Vorschlags vom Stand des Archivs abweicht, DANN
+   SOLL das Archiv mit HTTP 409 `VERSION_ABWEICHEND` antworten und nichts eintragen, damit das Werkzeug aktualisiert
+   wird. FALLS nur der Konfigurationsstand abweicht, DANN SOLL das Archiv den Vorschlag annehmen und mit dem aktuellen
+   Stand nachbearbeiten wie 17.2 (OD-L6).
 8. Das Archiv SOLL LM Studio und das Werkzeug auf dem Mac nie selbst aufrufen und keine Verbindung zum Mac aufbauen.
    Das Werkzeug SOLL das Sprachmodell nur unter `localhost` oder `127.0.0.1` aufrufen (17.9) und Dokumentdaten nur vom
    und an das konfigurierte Archiv übertragen. Nachweis: JUnit (Werkzeug) und Dokument (Bedrohungsmodell).
@@ -370,13 +380,22 @@ alles im Eingangskorb bestätige.
    8.5) bleiben jederzeit möglich.
 10. Das Archiv SOLL Abholen und Zurückschreiben nur mit einem Token zulassen, das an genau einen Mandanten gebunden ist,
     für diese Endpunkte bestimmt ist und kein weiteres Recht erhält; es kann weder bestätigen, archivieren, verwerfen
-    noch Metadaten direkt setzen. [offen: OD-L2 – Scope und Ausstellung] [offen: OD-L3 – Zugangsweg]
+    noch Metadaten direkt setzen. Das Token SOLL den Scope `klassifizieren` tragen, nur die Endpunkte unter
+    `/api/v1/klassifizierung/` erreichen und ein Ablaufdatum von höchstens einem Jahr haben (Pflicht); ausstellen SOLL
+    es nur ein Benutzer mit Rolle `inhaber` mit Passkey-Step-up wie Spec 15. Lese-Token und Tokens mit Scope `import`
+    SOLLEN diese Endpunkte nicht erreichen (OD-L2). Die Endpunkte SOLLEN nur über das Tailnet erreichbar sein wie
+    Spec 15, 8.1; WENN eine Anfrage über den öffentlichen Zugang kommt, DANN SOLL das Archiv mit HTTP 401 antworten
+    (OD-L3).
 11. Das Archiv SOLL jedes Abholen und Zurückschreiben im Zugriffsprotokoll (Spec 01, Requirement 10) mit der Kennung
     des Tokens und der Dokument-ID protokollieren, ohne Inhalte und ohne Vorschlagswerte.
 12. Das Werkzeug SOLL Prompt und Antwortschema des Archivs mit dessen Konfiguration verwenden, nicht eigene, mit der
     Abweichung nach 17.8 (keine Steuervorschläge), das Token nur aus dem macOS-Schlüsselbund oder einer Datei mit Rechten
     600 lesen (Spec 15, 9.1), in Ausgaben und Logs keine Inhalte, Dateinamen oder Vorschlagswerte nennen (17.10) und
-    abgeholte Daten nach OD-L8 entfernen, auch nach einem Fehler. [offen: OD-L8 – Datenhaltung auf dem Mac]
+    abgeholte Daten nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechten 700 im verschlüsselten, für
+    Agenten nicht lesbaren Benutzerkonto (17.11) halten und sofort nach dem Zurückschreiben oder Freigeben löschen,
+    auch nach einem Fehler; das Protokoll SOLL keine Inhalte enthalten (OD-L8). Das Gerät darf ausserhalb der Schweiz
+    sein, weil die Daten nur auf dem eigenen verschlüsselten Gerät verarbeitet werden und über das Tailnet gehen; die
+    Verfahrensbeschreibung SOLL das festhalten (OD-L9).
 13. WO ein Dokument im Status `EINGANGSKORB` ohne Vorschlag, mit unvollständigem Vorschlag (Spec 01, 7.13) oder mit
     einem lokal vorbereiteten Vorschlag (Requirement 17 oder 18) liegt und der Mandant die KI freigegeben hat, SOLL der
     Eingangskorb Benutzern mit Recht A10 die Aktion «Online-Vorschlag anfordern» anbieten (Erweiterung von Spec 01, 8.15:
@@ -390,7 +409,9 @@ alles im Eingangskorb bestätige.
     nicht erneut angewendet werden.
 15. Das Archiv SOLL je Mandant ausweisen: Anzahl wartender Dokumente und älteste Wartezeit, Zeit von der Bereitstellung
     bis zum lokalen Vorschlag, Anteil der Dokumente mit Online-Vorschlag nach lokalem Vorschlag und die Korrekturquote je
-    Herkunft («lokal», «online»). [offen: OD-L10 – Kosten- und Zeitvergleich]
+    Herkunft («lokal», «online») sowie die geschätzten eingesparten Tokens (Tokens vergleichbarer Online-Aufrufe nach
+    Spec 01, 7.8). WENN das älteste wartende Dokument eines Mandanten älter als 24 Stunden ist, DANN SOLL das Archiv
+    einen App-Alarm auslösen. Fabian wertet die Kennzahlen nach vier Wochen Betrieb aus (OD-L10).
 16. Ein lokal vorbereiteter oder online angeforderter Vorschlag SOLL nie als bestätigt gelten; archiviert wird erst
     nach der Bestätigung durch einen Menschen mit Recht A7 (Spec 01, 8.2 und 12.8 unverändert).
 17. Echte Belege SOLLEN auf diesem Weg erst nach dem Gate 30.1, dem Vergleich der Modelle nach Aufgabe 29.15 und dem

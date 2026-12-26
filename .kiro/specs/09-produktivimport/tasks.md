@@ -462,15 +462,17 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
 ## Klassifizierung lokal zuerst (26.12.2026)
 **Entschieden von Fabian am 26.12.2026 (Grundsätze, Requirement 18):** Erstklassifizierung für alle Eingänge auf dem
 Mac mit LM Studio (Pull), kein automatischer Online-Fallback, Fallback per Knopf über die KI des Archivs bei
-Infomaniak. Die Einzelheiten OD-L1 bis OD-L10 (design.md, «Klassifizierung lokal zuerst») entscheidet Fabian mit
-Aufgabe 56.1; bis dahin wartet jede Aufgabe, die einen `[offen: OD-L…]`-Wert braucht. Rolle **[Werkzeug]**: Code unter
+Infomaniak. Die Einzelheiten OD-L1 bis OD-L10 (design.md, «Klassifizierung lokal zuerst») hat Fabian am 26.12.2026
+mit Aufgabe 56.1 entschieden (alle Empfehlungen übernommen); die Aufgaben 56.2 bis 56.8 warten nicht mehr darauf. Rolle **[Werkzeug]**: Code unter
 `tools/` und Kommandos der lokalen Instanz (Profil `lokal`). Alle Tests mit synthetischen Belegen; echte Belege erst
 nach 18.17.
 
-- [ ] 56.1 Offene Entscheide OD-L1 bis OD-L10 [Fabian]
-  - Entscheide in design.md eintragen, `[offen: OD-L…]` in requirements.md auflösen; Changeset- und Fehlercode-Namen
-    bestätigen.
-  - _Anforderungen: 18.1, 18.3, 18.4, 18.7, 18.10, 18.12, 18.15_
+- [x] 56.1 Entscheide OD-L1 bis OD-L10 [Fabian]
+  - Entscheid Fabian 26.12.2026: alle Empfehlungen übernommen.
+  - Entscheide in design.md eingetragen, offene Werte in requirements.md aufgelöst; Fehlercode-Namen bestätigt
+    (`SPERRE_UNGUELTIG`, `DOKUMENT_GEAENDERT`, `VERSION_ABWEICHEND`), Changeset-Nummer bei Beginn von 56.3.
+  - Betrifft die Kriterien 18.1, 18.3, 18.4, 18.7, 18.10, 18.12 und 18.15; umgesetzt werden sie mit 56.2 bis 56.8,
+    darum ohne Anforderungszeile (sonst gälten sie mit diesem Haken als erfüllt).
 - [ ] 56.2 Modus je Mandant und Bereitstellung [Backend] [QA]
   - Mandanten-Einstellung nach OD-L1 (Inventar Spec 06); in «lokal zuerst» kein `KI_VORSCHLAG` nach der Verarbeitung,
     Zustand «bereitgestellt» mit Zeitpunkt, alle Eingänge (Upload, Mail, Scan samt Stapel, Gmail, Mac-Eingang,
@@ -479,7 +481,7 @@ nach 18.17.
   - Tests: je Eingang ein Szenario ohne Modellaufruf; Mandant «online» unverändert; zwei Mandanten mit verschiedenem
     Modus; Upload mit mitgeliefertem Vorschlag unverändert.
   - _Anforderungen: 18.1, 18.2, 18.19_
-  - _Abhängig von: 56.1 (OD-L1), 29.12_
+  - _Abhängig von: 56.1 (OD-L1, erfüllt), 29.12_
 - [ ] 56.3 Abholen, Sperre und Zurückschreiben [Backend] [QA]
   - Scope nach OD-L2 (Spec 01, 2.5 und Rechtematrix-Nachtrag ADR-009), Zugangsweg nach OD-L3, Endpunkte nach design.md,
     Sperrtabelle (neues Changeset, höchste Nummer auf `main` prüfen), Prüfung nach 17.2, Anwendung über
@@ -489,7 +491,7 @@ nach 18.17.
     Formatfehler 422, fremdes Token 403, Token mit anderem Scope 403, Lese-Token erreicht die Endpunkte nicht,
     Protokoll ohne Inhalte, kein Modellaufruf im Archiv.
   - _Anforderungen: 18.3, 18.4, 18.5, 18.6, 18.7, 18.10, 18.11, 18.16_
-  - _Abhängig von: 56.1 (OD-L2 bis OD-L7), 56.2_
+  - _Abhängig von: 56.1 (OD-L2 bis OD-L7, erfüllt), 56.2_
 - [ ] 56.4 «Online-Vorschlag anfordern» auch bei lokalem Vorschlag [Backend] [Frontend] [QA]
   - Erweiterung von Spec 01, 8.15 und Aufgabe 55.1: zulässig auch bei lokal vorbereitetem Vorschlag (Requirement 17
     und 18) und in «lokal zuerst»; Infomaniak über `KiPort`; ersetzt nicht bestätigte und nicht geänderte Felder,
@@ -514,7 +516,7 @@ nach 18.17.
   - _Anforderungen: 18.8, 18.12_
   - _Abhängig von: 56.3, 29.14_
 - [ ] 56.7 Kennzahlen und Sicherheitsprüfung [Backend] [QA]
-  - Kennzahlen nach 18.15 und OD-L10; Prüfbereich in Spec 13 (18.18) mit Prüfbericht; Bedrohungsmodell nachführen.
+  - Kennzahlen nach 18.15 und OD-L10 samt geschätzten eingesparten Tokens und App-Alarm nach 24 Stunden; Prüfbereich in Spec 13 (18.18) mit Prüfbericht; Bedrohungsmodell nachführen.
   - _Anforderungen: 18.15, 18.18_
   - _Abhängig von: 56.3, 56.4_
 - [ ] 56.8 Einrichtung und Abnahme [Fabian] [QA]
