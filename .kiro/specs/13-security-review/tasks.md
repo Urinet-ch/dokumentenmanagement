@@ -550,10 +550,11 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]
   - Entscheid Fabian 20.12.2026: weitere Nachweise bis 31.03.2027.
-  - Nachführung 26.12.2026: Das Inventar ordnet nur konkrete Laufzeitnachweise zu; der allgemeine
-    Authentifizierungslauf und Browser-Attrappen zählen nicht als Nachweis je Operation. Die Prüfung kontrolliert
-    Referenzen und Anforderungstags. Von 211 Endpunkten sind 51 zugeordnet, 160 bleiben als Lücke sichtbar; weitere
-    Nachweise bleiben bis 31.03.2027 offen.
+  - Nach #1751: 51 von 211 Endpunkten waren konkreten Laufzeitnachweisen zugeordnet (160 Lücken). Vor Teil 2 auf
+    `origin/main` waren 52 zugeordnet (159 Lücken). Teil 2 ergänzt 54 Zuordnungen; neu sind 106 von 211 zugeordnet
+    (105 Lücken). Nur konkrete Laufzeitnachweise zählen; der allgemeine
+    Authentifizierungslauf und Browser-Attrappen belegen keine einzelne Operation. Die Prüfung kontrolliert
+    Referenzen und Anforderungstags. Weitere Nachweise bleiben bis 31.03.2027 offen.
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 
