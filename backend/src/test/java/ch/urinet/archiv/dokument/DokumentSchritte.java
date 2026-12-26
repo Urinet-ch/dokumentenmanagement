@@ -155,6 +155,12 @@ public class DokumentSchritte {
         assertThat(antwort.jsonPath().getBoolean("kiFreigegeben")).isFalse();
     }
 
+    @Dann("meldet der Eingangskorb die KI-Freigabe")
+    public void eingangskorbMitKiFreigabe() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().getBoolean("kiFreigegeben")).isTrue();
+    }
+
     @Wenn("«{word}» den Eingangskorb mit Seite {int} und Grösse {int} abruft")
     public void eingangskorbSeite(String benutzer, int seite, int groesse) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("seite", seite)

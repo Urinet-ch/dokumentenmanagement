@@ -213,6 +213,14 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly zusatzEingaben = linkedSignal<Record<string, string>>(() =>
     this.zusatzStart(),
   );
+  private readonly kiVorschlagEreignis = computed(() => {
+    const dokument = this.dokument();
+    return `${dokument.version}|${dokument.status}|${dokument.fehler ?? ''}|${Boolean(dokument.vorschlag)}|${this.kiFreigegeben()}`;
+  });
+  protected readonly kiVorschlagNeuanforderungErfolgreich = linkedSignal({
+    source: () => this.kiVorschlagEreignis(),
+    computation: () => false,
+  });
   protected readonly klassifikationEingaben = linkedSignal<
     Readonly<Record<string, readonly string[]>>
   >(() =>
@@ -445,6 +453,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       this.imKorb() &&
       !this.hatVorschlag() &&
       this.kiFreigegeben() &&
+      !this.kiVorschlagNeuanforderungErfolgreich() &&
       this.anmeldung.darf('A10'),
   );
   protected readonly ohneAktion = computed(
@@ -452,6 +461,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       !this.darfBestaetigen() &&
       !this.darfVerwerfen() &&
       !this.darfWiederholen() &&
+      !this.kiVorschlagNeuanforderungErfolgreich() &&
       !this.darfKiVorschlagNeuAnfordern(),
   );
   protected readonly art = computed(() =>
@@ -1267,7 +1277,9 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   protected kiVorschlagNeuAnfordern(): void {
     this.ausfuehren(
-      this.api.apiV1DokumenteIdKiVorschlagPost(this.id(), this.etag()),
+      this.api
+        .apiV1DokumenteIdKiVorschlagPost(this.id(), this.etag())
+        .pipe(tap(() => this.kiVorschlagNeuanforderungErfolgreich.set(true))),
       this.texte.erfolgKiVorschlagNeuAnfordern(this.titel()),
     );
   }
