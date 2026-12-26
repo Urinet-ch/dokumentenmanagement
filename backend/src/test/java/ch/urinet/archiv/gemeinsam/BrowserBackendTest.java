@@ -50,7 +50,7 @@ import java.util.stream.Stream;
  * (PostgreSQL, Keycloak mit Test-Realm, MinIO) und dem Test-Handler für {@code VERARBEITEN}, legt die Mandanten
  * {@code urinet}, {@code vhf-gsk} und den privaten Mandanten {@code fabian-aschwanden} mit seinem Produktiv-Seed an
  * und schreibt {@code target/browser-backend.json} mit den Adressen von API und Keycloak. Danach wartet er, bis
- * {@code target/browser-backend.stop} erscheint (höchstens 180 Minuten).
+ * {@code target/browser-backend.stop} erscheint (höchstens 60 Minuten).
  * <p>
  * Testhilfe für den Status (Aufgabe 4.10): Im Testmodus läuft kein Worker, hochgeladene Dokumente bleiben in
  * {@code NEU}. Während des Wartens führt er Anfragedateien {@code target/browser-backend-anfragen/<uuid>.json}
@@ -142,7 +142,7 @@ class BrowserBackendTest {
         Files.writeString(BEREIT, "{\"api\":\"" + api + "\",\"keycloak\":\"" + keycloak + "\",\"modell\":\""
                 + modell + "\"}\n");
         try {
-            Instant ende = Instant.now().plus(Duration.ofMinutes(180));
+            Instant ende = Instant.now().plus(Duration.ofMinutes(60));
             while (!Files.exists(STOPP) && Instant.now().isBefore(ende)) {
                 anfragenBearbeiten();
                 Thread.sleep(200);
