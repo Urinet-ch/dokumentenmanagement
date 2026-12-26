@@ -255,7 +255,8 @@ Modus nicht unterscheidbar sind. Kein Problem-Details-Code, kein Hinweis auf Sch
 - Backend: `archiv_zugang_verweigert_total` mit `grund` (`NUR_TAILNET`); `archiv_zugang_zustand` (0/1).
   Kein Eintrag im Zugriffsprotokoll je gesperrter Anfrage.
 - Das Zugriffslog von Traefik enthält gesperrte Anfragen mit Adresse; Aufbewahrung im Infra-Anteil
-  festhalten (B14).
+  festhalten (B14); Stand und offene Punkte in `docs/betrieb/zugangsbeschraenkung.md`
+  «Protokolle und Aufbewahrung».
 
 ### Überwachung und Deploy-Prüfungen (OD-4)
 - Entschieden 24.12.2026 (Fabian, OD-4): Der Liveness-Router `archiv-health` bleibt ohne `geo-ch@file`; er beantwortet nur
@@ -292,7 +293,9 @@ ab und nimmt keine HTTP-Anfragen von aussen an.
 - Modus «nur Tailnet» ohne Tailnet: `ARCHIV_NUR_TAILNET_NOTAUS=ein` übersteuert den Schalter beim
   Start; jeder API-Start mit aktivem Schalter wird protokolliert. Je Schalter wird bis zur
   Rückstellung höchstens eine Mail ausgelöst; ein weiterer Deploy löst keine neue Mail aus.
-- Beide in `docs/notfall/notfallunterlagen.md` und `docs/betrieb/deploy-environment.md`.
+- Beide in `docs/notfall/notfallunterlagen.md` und `docs/betrieb/deploy-environment.md`; Ablauf,
+  Rückstellung, Alarme, Zusatzbereiche und Aufbewahrung in `docs/betrieb/zugangsbeschraenkung.md`
+  (Aufgabe 54.4).
 
 ## Sicherheitsfolgen
 - Die Länder-Sperre ist keine Authentisierung. VPN, Proxys und gemietete Server mit Ausgang in der
