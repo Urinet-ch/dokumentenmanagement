@@ -217,7 +217,7 @@
         <app-symbol name="warnung" /><span>{{ d.fehler }}</span>
       </p>
     }
-    @if (d.fehler === 'KI_VORSCHLAG_UNVOLLSTAENDIG') {
+    @if (d.fehler === 'KI_VORSCHLAG_UNVOLLSTAENDIG' && !hatVorschlag()) {
       <p class="hinweis warnung" role="status" data-test="ki-vorschlag-unvollstaendig">
         <app-symbol name="warnung" /><span>{{ texte.kiVorschlagUnvollstaendig }}</span>
       </p>

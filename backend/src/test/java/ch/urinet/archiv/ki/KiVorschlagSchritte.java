@@ -1703,6 +1703,32 @@ public class KiVorschlagSchritte {
                 .willReturn(okJson(antwort)));
     }
 
+    @Angenommen("das Sprachmodell antwortet zweimal an der Ausgabegrenze und danach mit «{word}»")
+    public void zweimalAusgabegrenzeDannVollstaendig(String art) throws Exception {
+        ObjectNode a = (ObjectNode) JSON.readTree(antwort(""));
+        ((ObjectNode) a.path("choices").get(0)).put("finish_reason", "length");
+        String abgeschnitten = JSON.writeValueAsString(a);
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("erneute-ausgabe")
+                .whenScenarioStateIs(STARTED).willReturn(okJson(abgeschnitten))
+                .willSetStateTo("wiederholung"));
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("erneute-ausgabe")
+                .whenScenarioStateIs("wiederholung").willReturn(okJson(abgeschnitten))
+                .willSetStateTo("erfolgreich"));
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("erneute-ausgabe")
+                .whenScenarioStateIs("erfolgreich")
+                .willReturn(okJson(antwort(modellVorschlag(art, "2026-196", "INTERN")))));
+    }
+
+    @Wenn("die berechtigte Person den unvollständigen KI-Vorschlag neu anfordert")
+    public void unvollstaendigenVorschlagNeuAnfordern() throws Exception {
+        int version = ((Number) hilfe.kiVorschlag(MANDANT, id).get("version")).intValue();
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .header("If-Match", "\"" + version + "\"")
+                .when().post("/api/v1/dokumente/" + id + "/ki-vorschlag");
+        assertThat(antwort.statusCode()).isEqualTo(202);
+        assertThat(antwort.header("ETag")).isEqualTo("\"" + version + "\"");
+    }
+
     @Wenn("der Auftrag «KI_VORSCHLAG» zweimal wieder fällig wird und der Worker ihn bearbeitet")
     public void zweimalWiederholen() throws Exception {
         long auftrag = hilfe.auftraege("KI_VORSCHLAG", id).getFirst();
@@ -1960,6 +1986,13 @@ public class KiVorschlagSchritte {
         assertThat(dokument).containsEntry("status", "EINGANGSKORB")
                 .containsEntry("fehler", "KI_VORSCHLAG_UNVOLLSTAENDIG")
                 .containsEntry("ki_vorschlag", null);
+    }
+
+    @Dann("der erfolgreiche KI-Vorschlag hat keinen Hinweis auf unvollständige Ausgabe")
+    public void erfolgreicherVorschlagOhneUnvollstaendigHinweis() throws Exception {
+        Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id);
+        assertThat(dokument).containsEntry("status", "EINGANGSKORB").containsEntry("fehler", null);
+        assertThat(dokument.get("ki_vorschlag")).isNotNull();
     }
 
     @Dann("die beiden Aufrufe verwenden die Ausgabegrenzen {int} und {int}")

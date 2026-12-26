@@ -71,6 +71,21 @@ Funktionalität: KI-Vorschlag der Metadaten (KI_VORSCHLAG)
     Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FEHLER»
     Und «ki_verbrauch» enthält 2 Zeilen «ERFASSUNG» mit 1200 Tokens ein und 80 Tokens aus
 
+  @req-7.13 @req-8.15 @req-10.2
+  Szenario: Eine erfolgreiche Neuanforderung entfernt den Hinweis auf die unvollständige Ausgabe
+    Angenommen ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-196»
+    Und die KI-Freigabe des Mandanten ist eingeschaltet
+    Und das Sprachmodell antwortet zweimal an der Ausgabegrenze und danach mit «LIEFERANTENBELEG»
+    Wenn der Worker die Aufträge bearbeitet
+    Dann wurde das Sprachmodell 2-mal aufgerufen
+    Und der Dokumentstatus und der Hinweis kennzeichnen den unvollständigen Vorschlag
+    Wenn die berechtigte Person den unvollständigen KI-Vorschlag neu anfordert
+    Wenn der Worker die Aufträge bearbeitet
+    Dann wurde das Sprachmodell 3-mal aufgerufen
+    Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
+    Und der erfolgreiche KI-Vorschlag hat keinen Hinweis auf unvollständige Ausgabe
+    Und «ki_verbrauch» enthält 3 Zeilen «ERFASSUNG» mit 1200 Tokens ein und 80 Tokens aus
+
   @req-7.3
   Szenario: Eine Antwort ohne Pflichtfelder des Schemas löst die Nachfrage aus
     Angenommen ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-127»

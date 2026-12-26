@@ -1355,6 +1355,17 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(erledigt).toEqual([T.erfolgKiVorschlagNeuAnfordern(T.ohneTitel)]);
   });
 
+  it('blendet den Hinweis aus, sobald ein vollständiger Vorschlag vorliegt', async () => {
+    await zeigen(
+      dokument({
+        fehler: 'KI_VORSCHLAG_UNVOLLSTAENDIG',
+        vorschlag: { art: 'LIEFERANTENRECHNUNG', titel: 'Vorgeschlagene Rechnung' },
+      }),
+    );
+
+    expect(element.querySelector('[data-test=ki-vorschlag-unvollstaendig]')).toBeNull();
+  });
+
   it('zeigt die Neuanforderung nicht, wenn die KI des Mandanten nicht freigegeben ist', async () => {
     await zeigen(dokument({ fehler: 'KI_VORSCHLAG_UNVOLLSTAENDIG' }), 'inhaber', ARTEN, {}, false);
 

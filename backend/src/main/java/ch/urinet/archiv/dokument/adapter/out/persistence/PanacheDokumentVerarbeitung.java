@@ -234,6 +234,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
         zeitgrenze();
         String sql = "update dokument set ki_vorschlag = cast(:vorschlag as jsonb), "
                 + "ki_sicherheit = cast(:sicherheit as jsonb), status = 'EINGANGSKORB', version = version + 1, "
+                + "fehler = case when fehler = 'KI_VORSCHLAG_UNVOLLSTAENDIG' then null else fehler end, "
                 + "geaendert = clock_timestamp()"
                 + (partnerId == null ? "" : ", partner_name = case when partner_id is null then :partnerName "
                         + "else partner_name end, partner_id = coalesce(partner_id, :partner), ki_partner_id = :partner")
