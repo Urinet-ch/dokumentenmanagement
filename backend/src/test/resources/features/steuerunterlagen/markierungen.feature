@@ -101,6 +101,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
     Wenn ich die Steuerübersicht für das Geschäftsjahr lese
     Dann darf der Inhaber Markierungen anlegen, lesen, bestätigen, ändern und ablehnen
+    Und nur der Inhaber kann die Verfügbarkeit der Steuerfunktion abfragen
     Und ohne vollständiges Steuerrecht werden keine Summen geliefert
 
   @steuer-uebersicht @steuer-unbestaetigt @req-8.2 @req-8.4 @req-8.6 @req-5.1 @infra-steuer-uebersicht-testsetup @infra-steuer-uebersicht-testaufraeumen

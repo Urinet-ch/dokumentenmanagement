@@ -557,7 +557,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     `docs/qa-backlog.md`, nach dem Start; kein Gate für das Go.
   - _Anforderungen: 7.3, 7.4, 7.5_
 
-- [ ] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]
+- [x] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]
   - Entscheid Fabian 20.12.2026: weitere Nachweise bis 31.03.2027.
   - Nach #1751: 51 von 211 Endpunkten waren konkreten Laufzeitnachweisen zugeordnet (160 Lücken). Vor Teil 2 auf
     `origin/main` waren 52 zugeordnet (159 Lücken). Teil 2 ergänzt 54 Zuordnungen; neu sind 106 von 211 zugeordnet
@@ -572,6 +572,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Vor Teil 5 waren 155 von 211 Endpunkten zugeordnet (56 Lücken). Teil 5 ergänzt 50 Zuordnungen
     und ein Szenario zum berechtigten und verweigerten Konfigurationsvergleich; neu sind 205 von
     211 Endpunkten zugeordnet (6 Lücken). Die Zuordnungen sind Teilnachweise.
+  - Teil 6 ergänzt die sechs verbleibenden Zuordnungen, darunter einen Rollenfall zur Steuerverfügbarkeit.
+    Damit sind 211 von 211 Endpunkten konkrete Laufzeitnachweise zugeordnet; dies ist kein vollständiger
+    Nachweis aller Rechte und Vertraulichkeitsfälle.
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 

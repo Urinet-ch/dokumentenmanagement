@@ -593,10 +593,20 @@ public class SteuerUebersichtSchritte {
                 given().auth().oauth2(ohneRecht).header("If-Match", abgelehnt.getHeader("ETag"))
                         .post(basis + "/" + markierungId + "/" + aktion).then().statusCode(403);
             }
+
             given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(auswahl)
                     .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(403);
         }
         assertThat(im(() -> markierungen.historie(markierungId))).isEqualTo(historie);
+    }
+
+    @Und("nur der Inhaber kann die Verfügbarkeit der Steuerfunktion abfragen")
+    public void steuerfunktionVerfuegbarkeit() {
+        String pfad = "/api/v1/steuer/uebersicht/verfuegbar";
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).get(pfad)
+                .then().statusCode(200).body("aktiv", equalTo(true));
+        given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet")).get(pfad)
+                .then().statusCode(403);
     }
 
     @Angenommen("ein unbestätigtes Dokument mit einem Steuervorschlag liegt vor")

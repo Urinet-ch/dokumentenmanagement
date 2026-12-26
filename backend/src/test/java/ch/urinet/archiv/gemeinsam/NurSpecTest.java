@@ -110,9 +110,11 @@ class NurSpecTest {
             Map.entry(new Endpunkt("GET", "/api/v1/protokoll"),
                     "`protokoll/protokoll-einsicht.feature (@req-2.19, @req-10.5)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/protokoll/benutzer"),
-                    "`protokoll/protokoll-einsicht.feature (@req-2.19, @req-10.10)`"),
+                    "`protokoll/protokoll-einsicht.feature (@req-2.19); "
+                            + "protokoll/protokoll-einsicht.feature (@req-10.10)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/protokoll/benutzer/{benutzer}/austritt"),
-                    "`protokoll/protokoll-einsicht.feature (@req-2.19, @req-10.10)`"),
+                    "`protokoll/protokoll-einsicht.feature (@req-2.19); "
+                            + "protokoll/protokoll-einsicht.feature (@req-10.10)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/stapel"),
                     "`produktivimport/stapel-web.feature (@req-5.7, @req-15.2)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/stapel/{id}"),
@@ -121,6 +123,8 @@ class NurSpecTest {
                     "`produktivimport/stapel-web.feature (@req-5.7, @req-15.2)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/steuer/uebersicht/{jahr}"),
                     "`steuerunterlagen/markierungen.feature (@req-4.1, @req-8.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuer/uebersicht/verfuegbar"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/csv"),
                     "`steuerunterlagen/markierungen.feature (@req-5.1, @req-8.5)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/xlsx"),
@@ -169,6 +173,10 @@ class NurSpecTest {
                     "`produktivimport/dubletten.feature (@req-11.3)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dubletten"),
                     "`produktivimport/dubletten.feature (@req-11.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dubletten/beziehungen"),
+                    "`produktivimport/dubletten.feature (@req-11.6)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/rollen"),
+                    "`VerwaltungCacheHttpTest.rollenListeZeigtNurMandantenrollenMitRechtenAusDerMatrix`"),
             Map.entry(new Endpunkt("GET", "/api/v1/einstellungen/mail-absender"),
                     "`integration/mail-absender-einstellungen.feature (@req-16.6)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/einstellungen/mail-absender"),
@@ -222,6 +230,10 @@ class NurSpecTest {
                     "`SteuerNachlaufIsolationTest.vorschlaegeUndNachlaufSindMandantengetrenntUndNurFuerBerechtigte`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}"),
                     "`SteuerNachlaufIsolationTest.vorschlaegeUndNachlaufSindMandantengetrenntUndNurFuerBerechtigte`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}/steuer-markierungen"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie"),
+                    "`steuerunterlagen/markierungen.feature (@req-8.5)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/wissensbasis/embeddings"),
                     "`wissen/suche.feature (@req-9.6)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/berichte/luecken"),
@@ -282,6 +294,8 @@ class NurSpecTest {
                     "`konfiguration/klassifikationen.feature (@req-3.3)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumentarten/{art}/klassifikationen"),
                     "`konfiguration/klassifikationen.feature (@req-3.4)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumentarten/{art}/klassifikationen"),
+                    "`MandantenIsolationTest.konfigurationsRessourcenSindWieUnbekannteIDsIsoliert`"),
             Map.entry(new Endpunkt("PATCH", "/api/v1/dokumentarten/{art}/klassifikationen/{code}"),
                     "`konfiguration/klassifikationen.feature (@req-1.3)`"),
             Map.entry(new Endpunkt("DELETE", "/api/v1/dokumentarten/{art}/klassifikationen/{code}"),
@@ -801,7 +815,7 @@ class NurSpecTest {
 
     @Test
     void allgemeinerAuthentifizierungstestIstKeinOperationsnachweis() {
-        Endpunkt markierungen = new Endpunkt("GET", "/api/v1/dokumente/{id}/steuer-markierungen");
+        Endpunkt markierungen = new Endpunkt("GET", "/api/v1/dokumente/{id}/nicht-zugeordneter-testpfad");
 
         assertThat(laufzeittest(markierungen)).isNull();
         assertThat(vertraulichkeit("SteuerMarkierungResource", markierungen, null))
@@ -854,6 +868,9 @@ class NurSpecTest {
                 "chat/chat-steuer-bewertung.feature");
         assertThat(vertraulichkeit("ChatAuswertungResource", export, test))
                 .isEqualTo("`geprüft in chat/chat-auswertung.feature, chat/chat-steuer-bewertung.feature`");
+        Endpunkt austritt = new Endpunkt("POST", "/api/v1/protokoll/benutzer/{benutzer}/austritt");
+        assertThat(testPfade(LAUFZEITTEST_NACH_ENDPUNKT.get(austritt)))
+                .containsExactly("protokoll/protokoll-einsicht.feature");
     }
 
     private static String endpunktInventar(List<EndpunktWaechterTest.InventarEndpunkt> endpunkte) {
@@ -869,6 +886,10 @@ class NurSpecTest {
                 prüft unangemeldete Aufrufe und belegt nur die Authentifizierungsmarkierung, nicht Rollen,
                 Mandantentrennung oder Vertraulichkeit je Endpunkt; er wird deshalb nicht als Nachweis einer konkreten
                 Operation zugeordnet.
+                `zugeordneteLaufzeitnachweiseExistierenUndSindMarkiert` prüft nur vorhandene Testklassen und Tags in Features,
+                nicht Methoden, ausgeführte Aufrufe, Ergebnisse oder die inhaltliche Eignung als Nachweis. Mehrere
+                Tags einer Referenz können auf verschiedenen Szenarien stehen und bedeuten nicht, dass ein Szenario
+                alle Tags trägt; die Zuordnung und den tatsächlichen Nachweis jeweils einzeln prüfen.
                 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
                 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
@@ -932,7 +953,7 @@ class NurSpecTest {
     }
 
     private static List<String> testPfade(String test) {
-        return testEintraege(test).stream().map(NurSpecTest::testPfad).toList();
+        return testEintraege(test).stream().map(NurSpecTest::testPfad).distinct().toList();
     }
 
     private static boolean bearbeitetDokumentdaten(String ressource, Endpunkt endpunkt) {
