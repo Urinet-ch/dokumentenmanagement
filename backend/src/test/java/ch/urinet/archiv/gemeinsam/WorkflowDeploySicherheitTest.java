@@ -76,6 +76,8 @@ class WorkflowDeploySicherheitTest {
     /** Spec 13, 42.6 (W2): Gebaut wird ohne Umgebung und ohne Geheimnisse, ausgeliefert wird ohne Build und ohne Caches. */
     @Test
     @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-40")
     void bauenUndAusliefernSindGetrennt() throws Exception {
         String inhalt = Files.readString(GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml"));
         Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(inhalt);
@@ -114,6 +116,8 @@ class WorkflowDeploySicherheitTest {
 
     @Test
     @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-40")
     void prWorkflowsHabenNurLeserechte() throws Exception {
         Path verzeichnis = GemeinsamSchritte.REPO.resolve(".github/workflows");
         pruefeBestand(verzeichnis);
@@ -122,6 +126,8 @@ class WorkflowDeploySicherheitTest {
 
     @Test
     @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-40")
     void prWorkflowsVerwendenKeineSecrets() throws Exception {
         Path verzeichnis = GemeinsamSchritte.REPO.resolve(".github/workflows");
         pruefeBestand(verzeichnis);
@@ -130,6 +136,8 @@ class WorkflowDeploySicherheitTest {
 
     @Test
     @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-40")
     void neuePrWorkflowsWerdenMitAllenAusloeserformenGeprueft(@TempDir Path verzeichnis) throws Exception {
         Path datei = verzeichnis.resolve("neu.yml");
         for (String ausloeser : List.of("pull_request", "[push, pull_request]", "{pull_request: {}}")) {
@@ -152,6 +160,8 @@ class WorkflowDeploySicherheitTest {
 
     @Test
     @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-40")
     void neuePrWorkflowsWerdenAufSecretsGeprueft(@TempDir Path verzeichnis) throws Exception {
         Path datei = verzeichnis.resolve("neu.yaml");
         for (String inhalt : List.of(

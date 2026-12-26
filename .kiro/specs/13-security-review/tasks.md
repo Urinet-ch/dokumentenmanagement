@@ -322,6 +322,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 26.12.2026 (Teil 4): weitere automatisierte Teilnachweise für MF-05, MF-07, MF-10, MF-13 bis MF-16,
     MF-20, MF-27, MF-28, MF-34, MF-36, MF-38 und MF-41 sind im Review-Bericht markiert; der Push-Hook ist zusätzlich
     als Laufzeittest abgedeckt. Alle Zuordnungen bleiben Teilnachweise; die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (Teil 5): gezielte Backend-Tests mit `@req-5.2` und Fall-Tags ergänzen Teilnachweise zu
+    festgelegten Basis-Images (MF-39) sowie Workflow-Rechten und Secret-Verwendung (MF-40). Die Zuordnungen bleiben
+    Teilnachweise; die Aufgabe bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
