@@ -124,6 +124,7 @@
         },
         "kennungen": { "$ref": "#/$defs/kennungen" },
         "branding": { "$ref": "#/$defs/einstellungenBranding" },
+        "erstklassifizierung": { "$ref": "#/$defs/erstklassifizierungEinstellungen" },
         "chat": { "$ref": "#/$defs/chatEinstellungen" },
         "webseitenChat": { "$ref": "#/$defs/webseitenChatEinstellungen" },
         "wissen": { "$ref": "#/$defs/wissenEinstellungen" },
@@ -158,6 +159,17 @@
       "properties": {
         "name": { "type": ["string", "null"], "minLength": 1, "maxLength": 60 },
         "primaerfarbe": { "type": ["string", "null"], "pattern": "^#[0-9a-fA-F]{6}$" }
+      },
+      "patternProperties": { "^_": { "$ref": "#/$defs/kommentar" } },
+      "additionalProperties": false
+    },
+    "erstklassifizierungEinstellungen": {
+      "type": ["object", "null"],
+      "properties": {
+        "modus": {
+          "type": ["string", "null"],
+          "enum": ["online", "lokal-zuerst", null]
+        }
       },
       "patternProperties": { "^_": { "$ref": "#/$defs/kommentar" } },
       "additionalProperties": false

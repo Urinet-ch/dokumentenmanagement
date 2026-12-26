@@ -124,7 +124,7 @@ public final class EinstellungenPatch {
 
     private static boolean typGueltig(Einstellungskatalog.Typ typ, JsonNode wert) {
         return switch (typ) {
-            case DATUM, UID, TEXT, FARBE -> wert.isTextual();
+            case DATUM, UID, TEXT, FARBE, AUSWAHL -> wert.isTextual();
             case GANZZAHL -> wert.isIntegralNumber() && wert.canConvertToInt();
             case DEZIMALZAHL -> wert.isNumber();
             case IBANS -> wert.isArray() && alleTexte(wert);

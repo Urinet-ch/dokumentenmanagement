@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 import { EinstellungenService } from '../../gemeinsam/api';
 import { AnmeldungService, FENSTER } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
+import { einstellungenPatch } from './einstellungen-patch';
 import { EinstellungenSeite } from './einstellungen';
 
 describe('Einstellungskatalog', () => {
@@ -57,6 +58,35 @@ describe('Einstellungskatalog', () => {
     expect(element.textContent).toContain("10'000 – 5'000'000");
     expect(element.textContent).toContain('Beim nächsten Lauf');
     expect(element.textContent).toContain('CH00, CH01');
+  });
+
+  it('zeigt Auswahlwerte und sendet nur einen angebotenen Modus', () => {
+    service.apiV1MandantEinstellungenGet.mockReturnValue(of(antwort([
+      { gruppe: 'ERSTKLASSIFIZIERUNG', schluessel: 'erstklassifizierung.modus', name: 'Erstklassifizierung',
+        typ: 'AUSWAHL', aktuellerWert: 'online', standard: 'online', optionen: ['online', 'lokal-zuerst'] },
+    ])));
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/konfiguration/versionen').flush([]);
+
+    const select = element.querySelector<HTMLSelectElement>('[id="eingabe-erstklassifizierung.modus"]')!;
+    expect([...select.options].map((option) => option.textContent?.trim()))
+      .toEqual(['Online', 'Lokal zuerst']);
+    select.value = 'lokal-zuerst';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.einstellungen.vorschau)!.click();
+
+    const request = http.expectOne('/api/v1/mandant/einstellungen/vorschau');
+    expect(request.request.body).toEqual({ erstklassifizierung: { modus: 'lokal-zuerst' } });
+    request.flush({ auswirkungen: [] });
+    expect(() => einstellungenPatch(
+      [{ schluessel: 'erstklassifizierung.modus', typ: 'AUSWAHL', optionen: ['online', 'lokal-zuerst'] }],
+      { 'erstklassifizierung.modus': 'unbekannt' },
+    )).toThrow();
+    http.verify();
   });
 
   it('blendet die Gruppe der Wissensbasis ohne freigeschaltetes Wissen aus (Spec 04, Req 22.5)', () => {

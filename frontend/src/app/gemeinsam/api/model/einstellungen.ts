@@ -12,6 +12,7 @@ import { StapelEinstellungen } from './stapel-einstellungen';
 import { ChatEinstellungen } from './chat-einstellungen';
 import { Kennungen } from './kennungen';
 import { EinstellungenBranding } from './einstellungen-branding';
+import { ErstklassifizierungEinstellungen } from './erstklassifizierung-einstellungen';
 import { WissenEinstellungen1 } from './wissen-einstellungen1';
 
 
@@ -23,5 +24,6 @@ export interface Einstellungen {
     webseitenChat?: WebseitenChatEinstellungen;
     wissen?: WissenEinstellungen1;
     stapel?: StapelEinstellungen;
+    erstklassifizierung?: ErstklassifizierungEinstellungen;
 }
 

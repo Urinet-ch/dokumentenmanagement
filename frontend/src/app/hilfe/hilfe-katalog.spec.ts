@@ -178,6 +178,11 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
         eltern: 'verwaltung',
         pfade: ['/verwaltung/dokumentarten'],
       },
+      'verwaltung-erstklassifizierung': {
+        eine: ['A20'],
+        eltern: 'verwaltung',
+        pfade: ['/verwaltung/einstellungen'],
+      },
       'verwaltung-protokoll': {
         eine: ['A13'],
         eltern: 'verwaltung',

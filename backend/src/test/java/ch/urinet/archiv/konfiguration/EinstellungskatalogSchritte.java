@@ -13,7 +13,7 @@ public class EinstellungskatalogSchritte {
                         "branding.name", "branding.primaerfarbe", "chat.aufbewahrungMonate",
                         "webseitenChat.aufbewahrungTage", "wissen.budgetTokens", "wissen.lintBudgetTokens",
                         "wissen.monatsbudgetTokens", "wissen.lintZeitplan.wochentag", "wissen.lintZeitplan.stunde",
-                        "stapel.leerSchwelleProzent");
+                        "stapel.leerSchwelleProzent", "erstklassifizierung.modus");
     }
 
     @Dann("gilt ohne eigenen Zahlenwert zuerst der bisherige Startwert und danach der Katalogstandard")

@@ -30,7 +30,10 @@ public class EinstellungskatalogLesen {
                           Einstellungskatalog.Typ typ, String einheit, Integer minimum, Integer maximum,
                           BigDecimal minimumDezimal, BigDecimal maximumDezimal,
                           String formregel, Object standard, Object aktuellerWert, boolean eigenerWert,
-                          boolean riskant, String wirksamAb, String hinweis) {
+                          boolean riskant, String wirksamAb, String hinweis, List<String> optionen) {
+        public Eintrag {
+            optionen = List.copyOf(optionen);
+        }
     }
 
     /** {@code wissenMonatsbudgetTokens} fehlt ({@code null}), solange Wissen nicht freigeschaltet ist (Spec 04, Req 22.6). */
@@ -139,7 +142,8 @@ public class EinstellungskatalogLesen {
                 zahl == null ? null : zahl.maximum(), dezimal ? Einstellungskatalog.STAPEL_LEER_MIN : null,
                 dezimal ? Einstellungskatalog.STAPEL_LEER_MAX : null, formregel(einstellung), standard,
                 aktuellerWert, eigenerWert != null,
-                einstellung.risiko() != Einstellungskatalog.Risiko.KEINES, einstellung.wirksamAb(), hinweis);
+                einstellung.risiko() != Einstellungskatalog.Risiko.KEINES, einstellung.wirksamAb(), hinweis,
+                einstellung.optionen());
     }
 
     private static Object eigenerWissenswert(String schluessel,
@@ -164,6 +168,7 @@ public class EinstellungskatalogLesen {
             case "chat.aufbewahrungMonate" -> werte.chat().aufbewahrungMonate();
             case "webseitenChat.aufbewahrungTage" -> werte.webseitenChat().aufbewahrungTage();
             case "stapel.leerSchwelleProzent" -> werte.stapel().leerSchwelleProzent();
+            case "erstklassifizierung.modus" -> werte.erstklassifizierung().modus();
             default -> throw new IllegalStateException("Katalogeintrag ohne Wert");
         };
     }
@@ -178,6 +183,7 @@ public class EinstellungskatalogLesen {
             case WOCHENTAG -> "MONDAY bis SUNDAY.";
             case GANZZAHL -> null;
             case DEZIMALZAHL -> "Prozentwert von 0.1 bis 3.";
+            case AUSWAHL -> "Wählen Sie einen der angebotenen Werte.";
         };
     }
 

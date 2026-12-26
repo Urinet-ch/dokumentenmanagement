@@ -66,7 +66,7 @@ public class MandantEinstellungenResource {
                                     Integer minimum, Integer maximum, BigDecimal minimumDezimal,
                                     BigDecimal maximumDezimal, String formregel, Object standard,
                                     Object aktuellerWert, boolean eigenerWert, boolean riskant,
-                                    String wirksamAb, String hinweis) {
+                                    String wirksamAb, String hinweis, List<String> optionen) {
     }
 
     @Schema(name = "OeffentlichesChatBudget")

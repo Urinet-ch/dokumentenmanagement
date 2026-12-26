@@ -18,6 +18,7 @@ export const Typ = {
     Ganzzahl: 'GANZZAHL',
     Wochentag: 'WOCHENTAG',
     Dezimalzahl: 'DEZIMALZAHL',
+    Auswahl: 'AUSWAHL',
 } as const;
 export type Typ = typeof Typ[keyof typeof Typ];
 

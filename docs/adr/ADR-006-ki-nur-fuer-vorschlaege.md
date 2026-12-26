@@ -91,3 +91,11 @@ bleibt unverändert; der Vorbehalt zur Sicherheitsschwelle ist damit erfüllt.
 Ein Import-Token kann einen lokal vorbereiteten Rohvorschlag mit einer Datei übergeben (Spec 09, Requirement 17).
 Das Archiv bearbeitet ihn ohne eigenen Modellaufruf nach. Die Bestätigung durch einen Menschen bleibt erforderlich;
 Korrekturen werden getrennt gezählt und nicht als Beispiele verwendet. Der Generator-Weg bleibt unverändert.
+
+## Nachtrag 26.12.2026 (Erstklassifizierung lokal zuerst)
+Spec 09, Requirement 18 (Entscheid Fabian am 26.12.2026, OD-L1 bis OD-L9) ergänzt eine mandantenbezogene Betriebsart
+`lokal-zuerst`, Standard `online`. In diesem Modus reiht das Archiv für Dokumente ohne mitgelieferten Vorschlag nach der
+Verarbeitung keinen automatischen `KI_VORSCHLAG` ein, sondern stellt sie ohne Vorschlag zur lokalen Klassifizierung
+bereit. Das Archiv ruft LM Studio nie selbst auf. Das lokale Werkzeug holt nur die vorgesehenen Eingaben und schreibt
+einen Vorschlag zurück; dieser bleibt unbestätigt, bis ein Mensch ihn prüft. Generatoren und Uploads mit mitgeliefertem
+Vorschlag bleiben unverändert.

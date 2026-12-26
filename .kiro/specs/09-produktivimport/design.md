@@ -1250,6 +1250,13 @@ die Zahl der abgelaufenen Sperren je Dokument für die Grenze nach OD-L5. Der Sc
 `lokal-zuerst`, Standard `online`, umschaltbar nur durch `inhaber`; OD-L1) als Mandanten-Einstellung, eingetragen im
 Inventar von Spec 06, design.md.
 
+**Umsetzung Aufgabe 56.2 (Changeset 251):** `dokument.lokal_bereitgestellt_am` belegt den Zeitpunkt, ab dem ein
+verarbeitetes Dokument im Mandantenmodus «lokal zuerst» ohne mitgelieferten Vorschlag bereitsteht. Der Status bleibt
+`EINGANGSKORB`; ein eigener Statuswert wird dafür nicht eingeführt. Der Modus liegt als versionierte
+Mandanten-Einstellung `erstklassifizierung.modus` vor; ein fehlender Wert wirkt wie `online`. Bei «lokal zuerst» wird
+für Dokumente ohne Vorschlag kein Auftrag `KI_VORSCHLAG` eingereiht. Der Online-Pfad, Generator-Dokumente und Uploads
+mit mitgeliefertem Vorschlag bleiben unverändert.
+
 **Zustände eines Dokuments im Eingangskorb (nur «lokal zuerst»):**
 
 | Zustand | Übergang |

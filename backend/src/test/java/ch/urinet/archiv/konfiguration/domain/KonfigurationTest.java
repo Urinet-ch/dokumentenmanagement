@@ -84,7 +84,8 @@ class KonfigurationTest {
                 "einstellungen.chat.aufbewahrungMonate", "einstellungen.webseitenChat.aufbewahrungTage",
                 "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
                 "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
-                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent");
+                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent",
+                "einstellungen.erstklassifizierung.modus");
 
         assertThat(pfade.stream().filter(pfad -> !new Konfiguration.Aenderung(pfad, "alt", "neu").ohneWerte())
                 .toList()).containsExactlyInAnyOrder(
@@ -92,7 +93,8 @@ class KonfigurationTest {
                 "einstellungen.chat.aufbewahrungMonate", "einstellungen.webseitenChat.aufbewahrungTage",
                 "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
                 "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
-                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent");
+                "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent",
+                "einstellungen.erstklassifizierung.modus");
         assertThat(pfade.stream().filter(pfad -> new Konfiguration.Aenderung(pfad, "alt", "neu").ohneWerte())
                 .toList()).containsExactlyInAnyOrder(
                 "einstellungen.kennungen.uid", "einstellungen.kennungen.ibans", "einstellungen.branding.name");
@@ -110,6 +112,7 @@ class KonfigurationTest {
                 "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
                 "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
                 "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent",
+                "einstellungen.erstklassifizierung.modus",
                 "kiTexte.rolle", "kiTexte.feldregeln", "kiTexte.kiFreigegeben", "dateinamenRegeln",
                 "steuer.mandantenart", "steuer.funktionAktiv", "steuer.kategorien",
                 "arten.*", "arten.*.name", "arten.*.beschreibung", "arten.*.gruppen", "arten.*.pflichtfelder",
@@ -133,6 +136,7 @@ class KonfigurationTest {
                 "einstellungen.wissen.budgetTokens", "einstellungen.wissen.lintBudgetTokens",
                 "einstellungen.wissen.monatsbudgetTokens", "einstellungen.wissen.lintZeitplan.wochentag",
                 "einstellungen.wissen.lintZeitplan.stunde", "einstellungen.stapel.leerSchwelleProzent",
+                "einstellungen.erstklassifizierung.modus",
                 "arten.*.name", "arten.*.beschreibung", "arten.*.aufbewahrung.jahre",
                 "arten.*.gesetzlichePflicht", "klassifikationen.*.name", "klassifikationen.*.beschreibung");
 
@@ -444,7 +448,8 @@ class KonfigurationTest {
                         neu ? 200_000 : 100_000,
                         new Konfiguration.LintZeitplan(neu ? java.time.DayOfWeek.MONDAY : java.time.DayOfWeek.SUNDAY,
                                 neu ? 6 : 5)),
-                new Konfiguration.StapelEinstellungen(new BigDecimal(neu ? "1.0" : "0.5")));
+                new Konfiguration.StapelEinstellungen(new BigDecimal(neu ? "1.0" : "0.5")),
+                new Konfiguration.ErstklassifizierungEinstellungen(neu ? "lokal-zuerst" : "online"));
         var art = new Konfiguration.Art("RECHNUNG", suffix, suffix, List.of(suffix), List.of(suffix), suffix,
                 neu ? "PERSONAL" : "NORMAL", new Konfiguration.Aufbewahrung(neu ? 11 : 10, suffix, suffix),
                 neu, !neu, neu, List.of(suffix), suffix, suffix, neu, List.of(suffix), suffix, neu ? 2 : 1,

@@ -29,7 +29,19 @@ class EinstellungskatalogTest {
                         "branding.name", "branding.primaerfarbe", "chat.aufbewahrungMonate",
                         "webseitenChat.aufbewahrungTage", "wissen.budgetTokens", "wissen.lintBudgetTokens",
                         "wissen.monatsbudgetTokens", "wissen.lintZeitplan.wochentag", "wissen.lintZeitplan.stunde",
-                        "stapel.leerSchwelleProzent");
+                        "stapel.leerSchwelleProzent", "erstklassifizierung.modus");
+    }
+
+    @Test
+    void erstklassifizierungHatMandantenstandardOnlineUndZweiAuswahlwerte() {
+        var einstellung = Einstellungskatalog.alle().stream()
+                .filter(e -> e.schluessel().equals("erstklassifizierung.modus"))
+                .findFirst().orElseThrow();
+
+        assertThat(einstellung.standard()).isEqualTo("online");
+        assertThat(einstellung.optionen()).containsExactly("online", "lokal-zuerst");
+        assertThat(einstellung.recht()).isEqualTo(Einstellungskatalog.Recht.A20);
+        assertThat(einstellung.gruppe()).isEqualTo(Einstellungskatalog.Gruppe.ERSTKLASSIFIZIERUNG);
     }
 
     @Test

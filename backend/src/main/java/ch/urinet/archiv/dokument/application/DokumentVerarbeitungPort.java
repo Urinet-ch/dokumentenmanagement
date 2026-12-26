@@ -41,6 +41,15 @@ public interface DokumentVerarbeitungPort {
      */
     OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus);
 
+    /**
+     * Speichert das Ergebnis optional als zur lokalen Klassifizierung bereitgestellt. Adapter, die diese Angabe nicht
+     * persistieren, behalten ihr bisheriges Verhalten.
+     */
+    default OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus,
+                                          boolean lokalBereitstellen) {
+        return ergebnisSpeichern(id, ergebnis, neuerStatus);
+    }
+
     /** {@code NEU}/{@code VERARBEITUNG} → {@code FEHLER} mit Fehlertext; {@code false}, wenn nichts geändert wurde. */
     boolean fehlerSetzen(UUID id, String fehlertext);
 

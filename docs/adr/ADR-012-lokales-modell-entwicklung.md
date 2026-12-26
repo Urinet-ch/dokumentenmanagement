@@ -162,6 +162,15 @@ Eingangskorb; archiviert wird erst nach der Bestätigung durch einen Menschen.
   sind nachgeführt.
 - Die Auswertung läuft auch für Mandanten ohne KI-Freigabe und setzt nie eine Freigabe oder Abnahme (Spec 09, 17.8).
 
+## Nachtrag 26.12.2026 (Erstklassifizierung lokal zuerst)
+Der Mandantenmodus `lokal-zuerst` (Spec 09, Requirement 18, Entscheid Fabian 26.12.2026) ist vom Quarkus-Profil `lokal`
+getrennt. Er erlaubt dem Werkzeug auf dem Gerät des Inhabers, Dokumenteingaben aus dem eigenen Archiv abzuholen, das
+Modell ausschliesslich lokal anzusprechen und einen unbestätigten Vorschlag an dasselbe Archiv zurückzuschreiben.
+Das Archiv ruft kein Modell ausserhalb von Infomaniak auf und baut keine Verbindung zum Mac auf. Die übermittelten Daten
+sind auf Volltext, Swiss-QR-Werte und Seitenbilder beim Bildweg begrenzt; das Original wird nie abgeholt. Das Gerät darf
+ausserhalb der Schweiz sein, sofern es dem Inhaber gehört und verschlüsselt ist. Diese Ausnahme wird mit Spec 09,
+Aufgaben 56.2 bis 56.6 umgesetzt.
+
 ## Verweise
 - Req 0.2, 0.3, 0.8, 7.3, 16.7, 16.14, 16.20–16.22; P19
 - tech.md Regel 6 und «Infomaniak AI Services»; design.md «KI», Abschnitt «Profil `lokal`»

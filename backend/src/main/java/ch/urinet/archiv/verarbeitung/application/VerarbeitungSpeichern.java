@@ -141,15 +141,19 @@ public class VerarbeitungSpeichern {
         }
         Optional<UUID> probeLauf = Optional.empty();
         boolean lokalerVorschlag = lokaleVorschlaege.vorhanden(id);
-        boolean kiFreigegeben = konfiguration.aktuell().kiTexte().kiFreigegeben();
-        boolean ki = auftraege.hatHandler(KI_VORSCHLAG)
+        var aktuelleKonfiguration = konfiguration.aktuell();
+        boolean lokalZuerst = "lokal-zuerst".equals(
+                aktuelleKonfiguration.einstellungen().erstklassifizierung().wirksamerModus());
+        boolean lokalBereitstellen = lokalZuerst && !lokalerVorschlag;
+        boolean kiFreigegeben = aktuelleKonfiguration.kiTexte().kiFreigegeben();
+        boolean ki = !lokalBereitstellen && auftraege.hatHandler(KI_VORSCHLAG)
                 && (lokalerVorschlag || kiFreigegeben);
-        if (!ki && auftraege.hatHandler(KI_VORSCHLAG) && proben != null) {
-            probeLauf = proben.reservieren(id, konfiguration.aktuell().version());
+        if (!ki && !lokalBereitstellen && auftraege.hatHandler(KI_VORSCHLAG) && proben != null) {
+            probeLauf = proben.reservieren(id, aktuelleKonfiguration.version());
             ki = probeLauf.isPresent();
         }
         DokumentStatus status = ergebnis.pdfaFehlt() || !ki ? DokumentStatus.EINGANGSKORB : DokumentStatus.VERARBEITUNG;
-        OptionalInt version = dokumente.ergebnisSpeichern(id, ergebnis, status);
+        OptionalInt version = dokumente.ergebnisSpeichern(id, ergebnis, status, lokalBereitstellen);
         if (version.isEmpty()) {
             return false;
         }

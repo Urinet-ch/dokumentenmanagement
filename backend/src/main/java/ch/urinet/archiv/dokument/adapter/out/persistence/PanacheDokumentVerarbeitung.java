@@ -98,11 +98,21 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
 
     @Override
     public OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus) {
+        return ergebnisSpeichern(id, ergebnis, neuerStatus, false);
+    }
+
+    @Override
+    public OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus,
+                                         boolean lokalBereitstellen) {
         zeitgrenze();
         List<?> zeilen = em().createNativeQuery("""
                         update dokument set sha256_pdfa = :sha256, s3_pdfa = :s3, s3_version_pdfa = :version,
                             pdfa_fehlt = :fehlt, fehler = :fehler, seiten = :seiten, volltext = :volltext,
-                            status = :status, version = version + 1, geaendert = clock_timestamp()
+                            status = :status,
+                            lokal_bereitgestellt_am = case when :bereitstellen
+                                then coalesce(lokal_bereitgestellt_am, clock_timestamp())
+                                else lokal_bereitgestellt_am end,
+                            version = version + 1, geaendert = clock_timestamp()
                         where id = :id and status = 'VERARBEITUNG' and s3_version_pdfa is null and not pdfa_fehlt
                         returning version""")
                 .unwrap(NativeQuery.class)
@@ -116,6 +126,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 // PostgreSQL nimmt kein NUL in text an; pdftotext kann es aus kaputten Schriften liefern
                 .setParameter("volltext", ergebnis.volltext().replace("\u0000", ""))
                 .setParameter("status", neuerStatus.name())
+                .setParameter("bereitstellen", lokalBereitstellen)
                 .setParameter("id", id)
                 .getResultList();
         if (zeilen.isEmpty()) {

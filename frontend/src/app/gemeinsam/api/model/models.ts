@@ -80,6 +80,7 @@ export * from './entscheidung';
 export * from './ergebnis';
 export * from './ergebnis1';
 export * from './ergebnis2';
+export * from './erstklassifizierung-einstellungen';
 export * from './export';
 export * from './export-anfrage';
 export * from './fortschritt-antwort';

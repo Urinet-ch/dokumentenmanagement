@@ -353,6 +353,10 @@ export const TEXTE = {
       SATURDAY: 'Samstag',
       SUNDAY: 'Sonntag',
     },
+    auswahlwerte: {
+      online: 'Online',
+      'lokal-zuerst': 'Lokal zuerst',
+    } as Record<string, string>,
     gruppen: {
       GESCHAEFTSJAHR: 'Geschäftsjahr',
       KENNUNGEN: 'Kennungen',
@@ -361,6 +365,7 @@ export const TEXTE = {
       WEBSEITEN_CHAT: 'Webseiten-Chat',
       STAPEL: 'Stapelverarbeitung',
       WISSEN: 'Wissensbasis',
+      ERSTKLASSIFIZIERUNG: 'Erstklassifizierung',
     } as Record<string, string>,
   },
   zugang: {
@@ -2962,6 +2967,7 @@ export const TEXTE = {
       'verwaltung-dokumentarten': 'Dokumentarten',
       'verwaltung-steuerkategorien': 'Steuerfunktion und Kategorien',
       'verwaltung-mail': 'E-Mail-Eingang',
+      'verwaltung-erstklassifizierung': 'Erstklassifizierung je Mandant',
       'verwaltung-zugang': 'Zugang',
       'verwaltung-protokoll': 'Zugriffsprotokoll',
       'verwaltung-api-tokens': 'API-Tokens',

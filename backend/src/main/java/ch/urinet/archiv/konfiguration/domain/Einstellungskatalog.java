@@ -20,19 +20,29 @@ public final class Einstellungskatalog {
     public static final BigDecimal STAPEL_LEER_MIN = new BigDecimal("0.1");
     public static final BigDecimal STAPEL_LEER_MAX = new BigDecimal("3");
     public static final BigDecimal STAPEL_LEER_STANDARD = new BigDecimal("0.5");
+    public static final List<String> ERSTKLASSIFIZIERUNG_MODI = List.of("online", "lokal-zuerst");
     public static final int IBAN_ANZAHL_MAX = 20;
     /** Längste IBAN-Schreibweise (34 Zeichen); je Eintrag begrenzt, damit kein Freitext in Konfiguration und Export gelangt. */
     public static final int IBAN_LAENGE_MAX = 34;
     private static final Pattern UID = Pattern.compile(UID_MUSTER);
 
-    public enum Gruppe { GESCHAEFTSJAHR, KENNUNGEN, BRANDING, CHAT, WEBSEITEN_CHAT, WISSEN, STAPEL }
-    public enum Typ { DATUM, UID, IBANS, TEXT, FARBE, GANZZAHL, WOCHENTAG, DEZIMALZAHL }
+    public enum Gruppe { GESCHAEFTSJAHR, KENNUNGEN, BRANDING, CHAT, WEBSEITEN_CHAT, WISSEN, STAPEL, ERSTKLASSIFIZIERUNG }
+    public enum Typ { DATUM, UID, IBANS, TEXT, FARBE, GANZZAHL, WOCHENTAG, DEZIMALZAHL, AUSWAHL }
     public enum Risiko { KEINES, IMMER, WENN_KUERZER, WENN_UEBER_DOPPELTEM_STANDARD }
     public enum Recht { A19, A20 }
     public enum Standard { INSTANZ }
 
     public record Einstellung(String schluessel, Gruppe gruppe, Typ typ, Object standard, Risiko risiko,
-                              Recht recht, Zahl zahl) {
+                              Recht recht, Zahl zahl, List<String> optionen) {
+        public Einstellung(String schluessel, Gruppe gruppe, Typ typ, Object standard, Risiko risiko,
+                           Recht recht, Zahl zahl) {
+            this(schluessel, gruppe, typ, standard, risiko, recht, zahl, List.of());
+        }
+
+        public Einstellung {
+            optionen = List.copyOf(optionen);
+        }
+
         public Object standardFuer(String mandant) {
             return zahl == null ? standard : zahl.standardFuer(mandant);
         }
@@ -52,6 +62,7 @@ public final class Einstellungskatalog {
                 case "wissen.lintZeitplan.wochentag" -> "Wochentag der Wissensprüfung";
                 case "wissen.lintZeitplan.stunde" -> "Stunde der Wissensprüfung";
                 case "stapel.leerSchwelleProzent" -> "Leerseiten-Schwelle";
+                case "erstklassifizierung.modus" -> "Erstklassifizierung";
                 default -> throw new IllegalStateException("Katalogeintrag ohne Namen");
             };
         }
@@ -72,6 +83,7 @@ public final class Einstellungskatalog {
                 case "wissen.lintZeitplan.stunde" -> "Stunde der geplanten Wissensprüfung in Zürich.";
                 case "stapel.leerSchwelleProzent" -> "Tintenanteil unter dem eine Seite als leer gilt. "
                         + "Wirksam, sobald die Stapelverarbeitung verfügbar ist.";
+                case "erstklassifizierung.modus" -> "Legt fest, ob neue Dokumente online oder lokal zuerst klassifiziert werden.";
                 default -> throw new IllegalStateException("Katalogeintrag ohne Beschreibung");
             };
         }
@@ -96,6 +108,7 @@ public final class Einstellungskatalog {
                 case WISSEN -> schluessel.startsWith("wissen.lintZeitplan.")
                         ? "Beim nächsten Planungslauf nach höchstens 5 Minuten." : "Bei der nächsten Budgetprüfung.";
                 case STAPEL -> "Bei der nächsten Seitenanalyse.";
+                case ERSTKLASSIFIZIERUNG -> "Bei der nächsten Dokumentverarbeitung.";
             };
         }
     }
@@ -118,7 +131,9 @@ public final class Einstellungskatalog {
                     Risiko.KEINES, Recht.A19, null),
             zahl(Zahl.WISSEN_LINT_STUNDE, Gruppe.WISSEN, Risiko.KEINES, Recht.A19),
             new Einstellung("stapel.leerSchwelleProzent", Gruppe.STAPEL, Typ.DEZIMALZAHL, STAPEL_LEER_STANDARD,
-                    Risiko.KEINES, Recht.A20, null));
+                    Risiko.KEINES, Recht.A20, null),
+            new Einstellung("erstklassifizierung.modus", Gruppe.ERSTKLASSIFIZIERUNG, Typ.AUSWAHL, "online",
+                    Risiko.KEINES, Recht.A20, null, ERSTKLASSIFIZIERUNG_MODI));
 
     private Einstellungskatalog() {
     }

@@ -5,6 +5,7 @@ import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitungsergebnis;
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
@@ -20,9 +21,12 @@ import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import io.restassured.response.Response;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.services.s3.model.ObjectVersion;
 
 import java.io.ByteArrayInputStream;
@@ -40,6 +44,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import static ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien.seite;
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -190,6 +195,36 @@ class VerarbeitenHandlerTest {
         assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"UPLOAD", "EMAIL", "SCAN", "GMAIL", "ORDNER", "DRIVE"})
+    void lokalZuerstStelltVerarbeiteteEingaengeOhneKiVorschlagBereit(String quelle) throws Exception {
+        Response vorher = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/mandant/einstellungen");
+        assertThat(vorher.statusCode()).as(vorher.asString()).isEqualTo(200);
+        String vorherigerModus = vorher.jsonPath()
+                .getString("katalog.find { it.schluessel == 'erstklassifizierung.modus' }.aktuellerWert");
+        Response umgestellt = einstellungAendern(vorher.header("ETag"), "\"lokal-zuerst\"");
+        assertThat(umgestellt.statusCode()).as(umgestellt.asString()).isEqualTo(200);
+
+        try {
+            UUID id = hilfe.anlegen(URINET, quelle, foto("synthetische Eingabe " + quelle));
+            long auftrag = hilfe.einreihen(URINET, id);
+
+            hilfe.abarbeiten();
+
+            assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FERTIG");
+            assertThat(hilfe.dokument(URINET, id)).containsEntry("status", "EINGANGSKORB");
+            assertThat(hilfe.dokument(URINET, id).get("lokal_bereitgestellt_am")).isNotNull();
+            assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
+        } finally {
+            Response aktuell = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                    .get("/api/v1/mandant/einstellungen");
+            String wert = vorherigerModus == null ? "null" : "\"" + vorherigerModus + "\"";
+            Response wiederhergestellt = einstellungAendern(aktuell.header("ETag"), wert);
+            assertThat(wiederhergestellt.statusCode()).as(wiederhergestellt.asString()).isEqualTo(200);
+        }
+    }
+
     @Test
     void einDokumentImEingangskorbBleibtUnveraendert() throws Exception {
         UUID id = hilfe.anlegen(URINET, "SCAN", "EINGANGSKORB", foto("schon im Eingangskorb"));
@@ -267,5 +302,12 @@ class VerarbeitenHandlerTest {
     private static List<Quelle> foto(String text) {
         return List.of(new Quelle(DateiRolle.ORIGINAL, 1, "jpg", "image/jpeg", OcrTestdateien.jpeg(seite(2, "Testbeleg",
                 text, HexFormat.of().formatHex(VerarbeitungTestHilfe.zufall(4))))));
+    }
+
+    private static Response einstellungAendern(String etag, String wert) {
+        return given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).header("If-Match", etag)
+                .contentType("application/merge-patch+json")
+                .body("{\"erstklassifizierung\":{\"modus\":" + wert + "}}")
+                .patch("/api/v1/mandant/einstellungen");
     }
 }
