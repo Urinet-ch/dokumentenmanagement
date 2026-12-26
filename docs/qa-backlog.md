@@ -28,7 +28,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.11 | Bericht B12 | SR-B12-08 (`tief`, ASVS V15): Agentenregeln im öffentlichen Repo. | Offen. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-09 (`Hinweis`, ASVS V15): Deploy-Nachweis: geforderte Jobs. | Offen. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-10 (`Hinweis`, ASVS V15): Dokumentation Branch-Schutz. | Nachgeprüft, bestanden mit Rest: zwei Spec-Texte und ein Hook-Kommentar nennen noch die alte Annahme. |
-| Spec 13, 43.11 | Bericht B12 | SR-B12-11 (`Hinweis`, ASVS V13): Rollback-Konzept. | Nachgeprüft, bestanden mit Rest: Rückweg-Probe nur organisatorisch, kein Eintrag in der Prüfliste Betrieb. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-11 (`Hinweis`, ASVS V13): Rollback-Konzept. | Rest behoben (Prüfliste, #1793). |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-12 (`Hinweis`, ASVS V15): Skill-Prüfung: Umfang. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-02 (`tief`): Protokoll fehlgeschlagener Schlüsselprüfungen. | Nachgeprüft, bestanden. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-03 (`tief`): Protokoll der Anfragegrenzen. | Teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164). |
