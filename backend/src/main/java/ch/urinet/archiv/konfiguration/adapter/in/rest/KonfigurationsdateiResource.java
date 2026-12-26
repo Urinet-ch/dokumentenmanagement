@@ -8,8 +8,11 @@ import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung;
 import ch.urinet.archiv.konfiguration.application.EinstellungsAenderungsPruefung;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration.Befund;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -51,14 +54,17 @@ public class KonfigurationsdateiResource {
     private static final String GRUND_DATEI = "Konfigurationsdatei eingespielt";
     private final KonfigurationsdateiVerwaltung verwaltung;
     private final MandantAufloesung aufloesung;
+    private final Berechtigung rechte;
     private final SecurityIdentity identitaet;
     private final Wissensfreischaltung wissen;
     private final ObjectMapper json;
 
     public KonfigurationsdateiResource(KonfigurationsdateiVerwaltung verwaltung, MandantAufloesung aufloesung,
-                                       SecurityIdentity identitaet, Wissensfreischaltung wissen, ObjectMapper json) {
+                                       Berechtigung rechte, SecurityIdentity identitaet,
+                                       Wissensfreischaltung wissen, ObjectMapper json) {
         this.verwaltung = verwaltung;
         this.aufloesung = aufloesung;
+        this.rechte = rechte;
         this.identitaet = identitaet;
         this.wissen = wissen;
         this.json = json;
@@ -144,6 +150,7 @@ public class KonfigurationsdateiResource {
     public Response einspielen(@HeaderParam("X-Aenderungsgrund") String aenderungsgrund,
                                @QueryParam("bestaetigt") String bestaetigt, String body) {
         aufloesung.pruefen();
+        rechte.aktion(new Benutzer(wer(), Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow()), Aktion.A36);
         String grund = aenderungsgrund == null || aenderungsgrund.isBlank() ? GRUND_DATEI : aenderungsgrund.strip();
         if (grund.codePointCount(0, grund.length()) > GRUND_MAX) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
