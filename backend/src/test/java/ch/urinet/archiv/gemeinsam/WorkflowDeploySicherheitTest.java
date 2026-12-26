@@ -34,6 +34,7 @@ class WorkflowDeploySicherheitTest {
     @Tag("req-16.10")
     @Tag("req-5.2")
     @Tag("mf-38")
+    @Tag("mf-40")
     void deployWorkflowLaeuftNurVonHandAufMainUndHatNurLeserechte() throws Exception {
         var datei = GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml");
         Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(Files.readString(datei));
@@ -77,6 +78,7 @@ class WorkflowDeploySicherheitTest {
     @Test
     @Tag("spec-13")
     @Tag("req-5.2")
+    @Tag("mf-39")
     @Tag("mf-40")
     void bauenUndAusliefernSindGetrennt() throws Exception {
         String inhalt = Files.readString(GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml"));
@@ -98,6 +100,35 @@ class WorkflowDeploySicherheitTest {
         assertThat(deploy.toString()).doesNotContainPattern("\\b(npm|npx|node|mvn|java)\\s")
                 .doesNotContain("docker build", "docker load", "docker run");
         assertThat(deploy.toString()).contains("SUMME=${{ needs.bauen.outputs.summe }}", "sha256sum --check --strict");
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
+    void externeWorkflowActionsSindAufCommitShaFixiert() throws Exception {
+        pruefeActionReferenzen(GemeinsamSchritte.REPO.resolve(".github/workflows"));
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
+    void actionReferenzenErfordernVollstaendigeCommitSha(@TempDir Path verzeichnis) throws Exception {
+        Path datei = verzeichnis.resolve("neu.yml");
+        String sha = "a".repeat(40);
+        Files.writeString(datei, "on: push\njobs:\n  test:\n    steps:\n"
+                + "      - uses: beispiel/action@" + sha + "\n"
+                + "      - uses: ./lokale-action\n  wiederverwendet:\n"
+                + "    uses: beispiel/repo/.github/workflows/test.yml@" + sha + "\n");
+        assertThatCode(() -> pruefeActionReferenzen(verzeichnis)).doesNotThrowAnyException();
+        for (String referenz : List.of("beispiel/action@v1", "beispiel/action@" + "a".repeat(39),
+                "beispiel/action@" + "g".repeat(40), "beispiel/action")) {
+            Files.writeString(datei, "on: push\njobs:\n  test:\n    steps:\n      - uses: " + referenz + "\n");
+            assertThatThrownBy(() -> pruefeActionReferenzen(verzeichnis)).isInstanceOf(AssertionError.class);
+            Files.writeString(datei, "on: push\njobs:\n  test:\n    uses: " + referenz + "\n");
+            assertThatThrownBy(() -> pruefeActionReferenzen(verzeichnis)).isInstanceOf(AssertionError.class);
+        }
     }
 
     /** Spec 13, 42.6 (W1): Die Betriebswerte kommen nie aus GitHub-Variablen. Variablen sind nur Schalter und
@@ -213,6 +244,40 @@ class WorkflowDeploySicherheitTest {
             if (ausloeser(workflow).contains("pull_request") && !ausnahme(name, Regel.SECRETS)) {
                 assertThat(SECRET_KONTEXT.matcher(Files.readString(datei)).find()).as(name).isFalse();
             }
+        }
+    }
+
+    private static void pruefeActionReferenzen(Path verzeichnis) throws Exception {
+        for (Path datei : workflowDateien(verzeichnis)) {
+            Map<?, ?> workflow = workflow(datei);
+            assertThat(workflow.get("jobs")).as(datei.toString()).isInstanceOf(Map.class);
+            Map<?, ?> jobs = (Map<?, ?>) workflow.get("jobs");
+            for (var eintrag : jobs.entrySet()) {
+                assertThat(eintrag.getValue()).as(datei + ": " + eintrag.getKey()).isInstanceOf(Map.class);
+                Map<?, ?> job = (Map<?, ?>) eintrag.getValue();
+                if (job.containsKey("uses")) {
+                    pruefeActionReferenz(job.get("uses"), datei);
+                }
+                if (job.containsKey("steps")) {
+                    assertThat(job.get("steps")).as(datei.toString()).isInstanceOf(List.class);
+                    for (Object schritt : (List<?>) job.get("steps")) {
+                        assertThat(schritt).as(datei.toString()).isInstanceOf(Map.class);
+                        Map<?, ?> daten = (Map<?, ?>) schritt;
+                        if (daten.containsKey("uses")) {
+                            pruefeActionReferenz(daten.get("uses"), datei);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void pruefeActionReferenz(Object wert, Path datei) {
+        assertThat(wert).as(datei.toString()).isInstanceOf(String.class);
+        String referenz = (String) wert;
+        if (!referenz.startsWith("./")) {
+            assertThat(referenz).as(datei.toString())
+                    .matches("[^\\s@]+/[^\\s@]+@[0-9a-f]{40}");
         }
     }
 

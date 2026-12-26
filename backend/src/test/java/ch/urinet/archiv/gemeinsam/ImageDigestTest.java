@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -37,16 +38,25 @@ class ImageDigestTest {
     private static final Set<String> LOKALE_BASIS_IMAGES = Set.of("archiv:current");
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void gleicheImagesHabenGleicheDigests() throws IOException {
         assertThat(abweichungen(GemeinsamSchritte.REPO)).isEmpty();
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void dockerfilesHabenGepinnteBasisImages() throws IOException {
         assertThat(dockerfileFehler(GemeinsamSchritte.REPO)).isEmpty();
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void findetAlleFundstellenEinerAbweichung(@TempDir Path repo) throws IOException {
         String image = "beispiel/test:1";
         String ersterDigest = "sha256:" + "a".repeat(64);
