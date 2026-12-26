@@ -7,6 +7,7 @@ import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -115,6 +116,9 @@ class VorschlagsdateiJsonTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-46")
     void mandantenangabenInHuelleUndFeldernWerdenAbgelehnt() {
         for (String json : List.of(
                 DATEI.replace("\"felder\":", "\"mandant\":\"probe\",\"felder\":"),

@@ -520,6 +520,9 @@ class MandantEigentuemerTest {
     @Test
     @Tag("spec-01")
     @Tag("teilnachweis-10.3")
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-31")
     void laufzeitrolleKannProtokolltabellenNichtUmkonfigurieren() throws SQLException {
         for (String schema : List.of("m_probe_mf31a", "m_probe_mf31b")) {
             datenbank.schemaAnlegen(schema);
@@ -688,6 +691,9 @@ class MandantEigentuemerTest {
      * TRUNCATE. Die triggergeschützte Steuermarkierung behält UPDATE für die Zeilensperre.
      */
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-31")
     void alleNurEinfuegenTabellenSindGeschuetzt() throws Exception {
         String schema = "m_probe_einfuegen";
         datenbank.schemaAnlegen(schema);

@@ -333,6 +333,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     präzisiert. Der Hook-Test hat eine Zeitgrenze. Die Aufgabe bleibt offen.
   - Teilstand 26.12.2026 (Teil 7): Zusätzliche zugeordnete Tests prüfen den Mail-Eingang mit Anhang (MF-22) und die
     Nachbearbeitung eines ungültigen QR-Codes (MF-45), jeweils mit Positivfall. Weitere Nachweise bleiben offen.
+  - Teilstand 26.12.2026 (Teil 8): Getaggte JUnit-Tests ergänzen Teilnachweise zu MF-01, MF-04, MF-06, MF-25,
+    MF-29 bis MF-31, MF-33, MF-37, MF-42 bis MF-44 und MF-46. Die Übersicht nennt Tests und Grenzen; die Aufgabe
+    bleibt offen, da keine Zuordnung einen Fall vollständig belegt.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 

@@ -70,6 +70,7 @@ import io.restassured.builder.MultiPartSpecBuilder;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -293,6 +294,9 @@ class FehlerInjektionTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-43")
     void wiederholenBeiStatuskonfliktOhneEingabeUndStacktrace() throws Exception {
         for (String mandant : List.of("urinet", "vhf-gsk")) {
             String token = Testanmeldung.token("inhaber-" + mandant);

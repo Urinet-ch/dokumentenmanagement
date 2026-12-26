@@ -45,6 +45,9 @@ class BypassVerbotTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-30")
     void lehntDenBypassHeaderAbBevorErGesendetWird() {
         try (S3Client s3 = client(true)) {
             assertThat(BypassVerbot.pruefen(s3)).isSameAs(s3);
