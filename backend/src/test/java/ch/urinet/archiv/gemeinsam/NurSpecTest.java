@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +34,7 @@ class NurSpecTest {
     private static final Path SKRIPT = REPO.resolve(".github/scripts/nur-spec.py");
     private static final Path ENDPOINT_INVENTAR = REPO.resolve("docs/sicherheit/endpunkt-inventar.md");
     private static final String NULL = "0".repeat(40);
+    private static final Pattern REQUIREMENT_TAG = Pattern.compile("@req-\\d+\\.\\d+");
     private static final Set<String> RESSOURCEN_MIT_DOKUMENTDATEN = Set.of(
             "AenderungFeedResource", "ChatAuswertungResource", "ChatResource", "DokumentGeneratorResource",
             "DokumentResource", "DokumentUploadResource", "DokumentVorschauResource", "DublettenResource",
@@ -80,7 +83,7 @@ class NurSpecTest {
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen"),
                     "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wissen-ingest"),
-                    "`wissen/ingest.feature (@req-5.2, @req-5.7, @req-20.11)`"),
+                    "`wissen/ingest.feature (@req-5.2, @req-5.7)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/pruefsummen"),
                     "`QuellenSchritte (@req-10.6)`"),
             Map.entry(new Endpunkt("DELETE", "/api/v1/dokumente/{id}/wissensquelle"),
@@ -150,10 +153,6 @@ class NurSpecTest {
                     "`steuerunterlagen/mappe.feature (@req-6.5)`"),
             Map.entry(new Endpunkt("PATCH", "/api/v1/steuer/uebersicht/{jahr}/mehrfach"),
                     "`steuerunterlagen/markierungen.feature (@req-8.5, @req-9.2)`"),
-            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/csv"),
-                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
-            Map.entry(new Endpunkt("GET", "/api/v1/steuerjahre/{jahr}/export/xlsx"),
-                    "`steuerunterlagen/steuer-uebersicht-pwa.feature (@req-5.1)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/exporte"),
                     "`export/jahresexport.feature (@req-7.5)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/exporte"),
@@ -164,9 +163,6 @@ class NurSpecTest {
                     "`export/jahresexport.feature (@req-7.5)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/log"),
                     "`WissenLesenSchritte (@req-3.1)`"));
-
-    private static final String ALLGEMEINER_LAUFZEITTEST =
-            "`konfiguration/MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`";
 
     @TempDir
     Path tmp;
@@ -467,7 +463,7 @@ class NurSpecTest {
     }
 
     @Test
-    void endpunktInventarHatFuerJedeRessourceRechteUndNachweis() {
+    void endpunktInventarWeistUnzugeordneteNachweiseAlsLueckeAus() {
         assertThat(EndpunktWaechterTest.class.getDeclaredMethods())
                 .anyMatch(m -> m.getName().equals("jederEndpunktFragtDieRegelAb")
                         && m.isAnnotationPresent(Test.class));
@@ -482,6 +478,8 @@ class NurSpecTest {
             Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
             String test = laufzeittest(endpunkt);
             String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
+            assertThat(test == null).as(endpunkt.methode() + " " + endpunkt.pfad())
+                    .isEqualTo(!LAUFZEITTEST_NACH_ENDPUNKT.containsKey(endpunkt));
             boolean dokumentdaten = bearbeitetDokumentdaten(e.ressource(), endpunkt);
             assertThat(vertraulichkeit.startsWith("`geprüft in "))
                     .as(endpunkt.methode() + " " + endpunkt.pfad()).isEqualTo(dokumentdaten && test != null);
@@ -493,22 +491,50 @@ class NurSpecTest {
     }
 
     @Test
-    void zugeordneteVertraulichkeitstestsExistieren() throws IOException {
+    void allgemeinerAuthentifizierungstestIstKeinOperationsnachweis() {
+        Endpunkt upload = new Endpunkt("POST", "/api/v1/dokumente");
+
+        assertThat(laufzeittest(upload)).isNull();
+        assertThat(vertraulichkeit("DokumentUploadResource", upload, null))
+                .isEqualTo("`Lücke: kein Laufzeittest`");
+    }
+
+    @Test
+    void zugeordneteLaufzeitnachweiseExistierenUndSindMarkiert() throws IOException {
+        Path featureVerzeichnis = REPO.resolve("backend/src/test/resources/features");
         List<String> testklassen;
         try (Stream<Path> dateien = Files.walk(REPO.resolve("backend/src/test/java"))) {
             testklassen = dateien.filter(p -> p.toString().endsWith(".java"))
                     .map(p -> p.getFileName().toString().replace(".java", "")).toList();
         }
-        Stream.concat(LAUFZEITTEST_NACH_ENDPUNKT.values().stream(), Stream.of(ALLGEMEINER_LAUFZEITTEST))
-                .flatMap(test -> testPfade(test).stream()).forEach(pfad -> {
-            if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
-                assertThat(Files.exists(REPO.resolve("backend/src/test/resources/features").resolve(pfad)))
-                        .as("Feature " + pfad).isTrue();
-            } else {
-                String klasse = pfad.substring(pfad.lastIndexOf('/') + 1).split("\\.", 2)[0];
-                assertThat(testklassen).as("Testklasse " + klasse).contains(klasse);
+        Map<Path, String> featureInhalte = new LinkedHashMap<>();
+        try (Stream<Path> dateien = Files.walk(featureVerzeichnis)) {
+            for (Path datei : dateien.filter(p -> p.toString().endsWith(".feature")).toList()) {
+                featureInhalte.put(featureVerzeichnis.relativize(datei),
+                        Files.readString(datei, StandardCharsets.UTF_8));
             }
-        });
+        }
+        LAUFZEITTEST_NACH_ENDPUNKT.values().stream().flatMap(test -> testEintraege(test).stream())
+                .forEach(eintrag -> {
+                    String pfad = testPfad(eintrag);
+                    Set<String> anforderungen = anforderungstags(eintrag);
+                    if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
+                        String inhalt = featureInhalte.get(Path.of(pfad));
+                        assertThat(inhalt).as("Feature " + pfad).isNotNull();
+                        assertThat(anforderungen).as("Anforderungstags in " + pfad).isNotEmpty();
+                        assertThat(istAttrappeFeature(inhalt)).as("Feature " + pfad).isFalse();
+                        assertThat(anforderungen).as("Anforderungstags in " + pfad)
+                                .allSatisfy(tag -> assertThat(inhalt).contains(tag));
+                    } else {
+                        String klasse = pfad.substring(pfad.lastIndexOf('/') + 1).split("\\.", 2)[0];
+                        assertThat(testklassen).as("Testklasse " + klasse).contains(klasse);
+                        if (!anforderungen.isEmpty()) {
+                            assertThat(featureInhalte.values().stream().filter(inhalt -> !istAttrappeFeature(inhalt))
+                                    .anyMatch(inhalt -> anforderungen.stream().allMatch(inhalt::contains)))
+                                    .as("Feature mit den zugeordneten Anforderungstags für " + pfad).isTrue();
+                        }
+                    }
+                });
     }
 
     @Test
@@ -532,7 +558,8 @@ class NurSpecTest {
                 Vertraulichkeit: In 43.3 jede solche Zeile und den Inhalt der Tests einzeln daraufhin prüfen.
                 Der Sammeltest `MandantenIsolationTest.alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung`
                 prüft unangemeldete Aufrufe und belegt nur die Authentifizierungsmarkierung, nicht Rollen,
-                Mandantentrennung oder Vertraulichkeit je Endpunkt.
+                Mandantentrennung oder Vertraulichkeit je Endpunkt; er wird deshalb nicht als Nachweis einer konkreten
+                Operation zugeordnet.
                 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
                 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
@@ -558,7 +585,29 @@ class NurSpecTest {
     }
 
     private static String laufzeittest(Endpunkt endpunkt) {
-        return LAUFZEITTEST_NACH_ENDPUNKT.getOrDefault(endpunkt, ALLGEMEINER_LAUFZEITTEST);
+        return LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
+    }
+
+    private static List<String> testEintraege(String test) {
+        return Arrays.stream(test.substring(1, test.length() - 1).split("; ")).toList();
+    }
+
+    private static String testPfad(String eintrag) {
+        return eintrag.split(" \\(", 2)[0];
+    }
+
+    private static Set<String> anforderungstags(String eintrag) {
+        Set<String> tags = new LinkedHashSet<>();
+        Matcher matcher = REQUIREMENT_TAG.matcher(eintrag);
+        while (matcher.find()) {
+            tags.add(matcher.group());
+        }
+        return tags;
+    }
+
+    private static boolean istAttrappeFeature(String inhalt) {
+        return inhalt.lines().map(String::trim).filter(zeile -> zeile.startsWith("@"))
+                .anyMatch(zeile -> Arrays.asList(zeile.split("\\s+")).contains("@attrappe"));
     }
 
     private static String vertraulichkeit(String ressource, Endpunkt endpunkt, String test) {
@@ -573,8 +622,7 @@ class NurSpecTest {
     }
 
     private static List<String> testPfade(String test) {
-        return Arrays.stream(test.substring(1, test.length() - 1).split("; "))
-                .map(eintrag -> eintrag.split(" \\(", 2)[0]).toList();
+        return testEintraege(test).stream().map(NurSpecTest::testPfad).toList();
     }
 
     private static boolean bearbeitetDokumentdaten(String ressource, Endpunkt endpunkt) {
