@@ -50,7 +50,8 @@ Then('sind die Einstellungen ohne Überlauf und Sichtbefund sichtbar', async fun
   await this.seite.getByRole('heading', { name: 'Chat-Aufbewahrung' }).waitFor();
   const modus = this.seite.getByRole('combobox', { name: 'Neuer Wert: Erstklassifizierung' });
   assert.equal(await modus.inputValue(), 'lokal-zuerst');
-  assert.deepEqual(await modus.locator('option').allTextContents(), ['Online', 'Lokal zuerst']);
+  assert.deepEqual((await modus.locator('option').allTextContents()).map((text) => text.trim()),
+    ['Online', 'Lokal zuerst']);
   await modus.scrollIntoViewIfNeeded();
   const ueberlauf = await this.seite.evaluate(() =>
     [document.documentElement, document.querySelector('mat-sidenav-content')]
