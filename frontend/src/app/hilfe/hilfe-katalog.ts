@@ -373,6 +373,15 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/verwaltung/einstellungen'],
   },
   {
+    anker: 'verwaltung-erstklassifizierung',
+    titel: TEXTE.hilfe.abschnitte['verwaltung-erstklassifizierung'],
+    datei: '/anleitung/verwaltung-erstklassifizierung.md',
+    gruppe: 'verwaltung',
+    eltern: 'verwaltung',
+    bedingung: { eine: ['A20'] },
+    pfade: ['/verwaltung/einstellungen'],
+  },
+  {
     anker: 'verwaltung-steuerkategorien',
     titel: TEXTE.hilfe.abschnitte['verwaltung-steuerkategorien'],
     datei: '/anleitung/verwaltung-steuerkategorien.md',

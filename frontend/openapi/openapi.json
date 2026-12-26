@@ -2095,6 +2095,9 @@
           },
           "stapel" : {
             "$ref" : "#/components/schemas/StapelEinstellungen"
+          },
+          "erstklassifizierung" : {
+            "$ref" : "#/components/schemas/ErstklassifizierungEinstellungen"
           }
         }
       },
@@ -2236,6 +2239,12 @@
           },
           "hinweis" : {
             "type" : "string"
+          },
+          "optionen" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -2282,6 +2291,14 @@
         "properties" : {
           "antragId" : {
             "$ref" : "#/components/schemas/UUID"
+          }
+        }
+      },
+      "ErstklassifizierungEinstellungen" : {
+        "type" : "object",
+        "properties" : {
+          "modus" : {
+            "type" : "string"
           }
         }
       },
@@ -2610,7 +2627,7 @@
       },
       "Gruppe" : {
         "type" : "string",
-        "enum" : [ "GESCHAEFTSJAHR", "KENNUNGEN", "BRANDING", "CHAT", "WEBSEITEN_CHAT", "WISSEN", "STAPEL" ]
+        "enum" : [ "GESCHAEFTSJAHR", "KENNUNGEN", "BRANDING", "CHAT", "WEBSEITEN_CHAT", "WISSEN", "STAPEL", "ERSTKLASSIFIZIERUNG" ]
       },
       "ImportHerkunft" : {
         "type" : "object",
@@ -5087,7 +5104,7 @@
       },
       "Typ" : {
         "type" : "string",
-        "enum" : [ "DATUM", "UID", "IBANS", "TEXT", "FARBE", "GANZZAHL", "WOCHENTAG", "DEZIMALZAHL" ]
+        "enum" : [ "DATUM", "UID", "IBANS", "TEXT", "FARBE", "GANZZAHL", "WOCHENTAG", "DEZIMALZAHL", "AUSWAHL" ]
       },
       "UUID" : {
         "type" : "string",

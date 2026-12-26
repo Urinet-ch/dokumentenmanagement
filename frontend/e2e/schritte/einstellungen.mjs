@@ -14,6 +14,10 @@ const KATALOG = [{
 }, {
   gruppe: 'KENNUNGEN', schluessel: 'kennungen.ibans', name: 'IBANs', beschreibung: 'Eigene Kontoverbindungen',
   typ: 'IBANS', aktuellerWert: [], standard: [], wirksamAb: 'Bei der nächsten Erfassung',
+}, {
+  gruppe: 'ERSTKLASSIFIZIERUNG', schluessel: 'erstklassifizierung.modus', name: 'Erstklassifizierung',
+  beschreibung: 'Legt fest, ob die Klassifizierung online oder lokal zuerst erfolgt.',
+  typ: 'AUSWAHL', aktuellerWert: 'lokal-zuerst', standard: 'online', optionen: ['online', 'lokal-zuerst'],
 }];
 
 Given('die Einstellungen liefern synthetische Daten', async function () {
@@ -44,6 +48,11 @@ Given('die Einstellungen liefern synthetische Daten', async function () {
 
 Then('sind die Einstellungen ohne Überlauf und Sichtbefund sichtbar', async function () {
   await this.seite.getByRole('heading', { name: 'Chat-Aufbewahrung' }).waitFor();
+  const modus = this.seite.getByRole('combobox', { name: 'Neuer Wert: Erstklassifizierung' });
+  assert.equal(await modus.inputValue(), 'lokal-zuerst');
+  assert.deepEqual((await modus.locator('option').allTextContents()).map((text) => text.trim()),
+    ['Online', 'Lokal zuerst']);
+  await modus.scrollIntoViewIfNeeded();
   const ueberlauf = await this.seite.evaluate(() =>
     [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),

@@ -110,6 +110,7 @@ model/entscheidung.ts
 model/ergebnis.ts
 model/ergebnis1.ts
 model/ergebnis2.ts
+model/erstklassifizierung-einstellungen.ts
 model/export-anfrage.ts
 model/export.ts
 model/fortschritt-antwort.ts

@@ -44,6 +44,7 @@ final class EinstellungenZuruecksetzen {
             case WEBSEITEN_CHAT -> "webseitenChat";
             case WISSEN -> "wissen";
             case STAPEL -> "stapel";
+            case ERSTKLASSIFIZIERUNG -> "erstklassifizierung";
         });
         return patch;
     }

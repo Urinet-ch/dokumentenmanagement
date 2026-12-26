@@ -473,7 +473,7 @@ nach 18.17.
     (`SPERRE_UNGUELTIG`, `DOKUMENT_GEAENDERT`, `VERSION_ABWEICHEND`), Changeset-Nummer bei Beginn von 56.3.
   - Betrifft die Kriterien 18.1, 18.3, 18.4, 18.7, 18.10, 18.12 und 18.15; umgesetzt werden sie mit 56.2 bis 56.8,
     darum ohne Anforderungszeile (sonst gälten sie mit diesem Haken als erfüllt).
-- [ ] 56.2 Modus je Mandant und Bereitstellung [Backend] [QA]
+- [x] 56.2 Modus je Mandant und Bereitstellung [Backend] [QA]
   - Mandanten-Einstellung nach OD-L1 (Inventar Spec 06); in «lokal zuerst» kein `KI_VORSCHLAG` nach der Verarbeitung,
     Zustand «bereitgestellt» mit Zeitpunkt, alle Eingänge (Upload, Mail, Scan samt Stapel, Gmail, Mac-Eingang,
     Import-Werkzeuge ohne Vorschlag); Requirement 17 und Generator unverändert.

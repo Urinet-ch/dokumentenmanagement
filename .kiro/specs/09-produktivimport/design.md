@@ -1250,6 +1250,15 @@ die Zahl der abgelaufenen Sperren je Dokument für die Grenze nach OD-L5. Der Sc
 `lokal-zuerst`, Standard `online`, umschaltbar nur durch `inhaber`; OD-L1) als Mandanten-Einstellung, eingetragen im
 Inventar von Spec 06, design.md.
 
+**Umsetzung Aufgabe 56.2 (Changeset 251):** `dokument.lokal_bereitgestellt_am` belegt den Zeitpunkt, ab dem ein
+verarbeitetes Dokument im Mandantenmodus «lokal zuerst» ohne mitgelieferten Vorschlag bereitsteht. Der Status bleibt
+`EINGANGSKORB`; ein eigener Statuswert wird dafür nicht eingeführt. Der Modus liegt als versionierte
+Mandanten-Einstellung `erstklassifizierung.modus` vor; ein fehlender Wert wirkt wie `online`. Bei «lokal zuerst» wird
+für Dokumente ohne Vorschlag kein Auftrag `KI_VORSCHLAG` eingereiht. Der Online-Pfad, Generator-Dokumente und Uploads
+mit mitgeliefertem Vorschlag bleiben unverändert. Der Worker liest in diesem Pfad den Swiss QR Code direkt aus der
+PDF/A und ohne Modellaufruf; die normalisierten Felder `qr` und `qrCode` werden im bestehenden Format in
+`dokument.qr_daten` (Changeset 252) gespeichert. So stehen sie für 18.3 bereit, ohne einen KI-Vorschlag vorzutäuschen.
+
 **Zustände eines Dokuments im Eingangskorb (nur «lokal zuerst»):**
 
 | Zustand | Übergang |
@@ -1295,6 +1304,10 @@ Werkzeug nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechte
 nicht lesbaren Benutzerkonto (17.11) und löscht sie sofort nach dem Zurückschreiben oder Freigeben, auch nach einem
 Fehler; das Protokoll enthält keine Inhalte (OD-L8). LM Studio wird nur unter `localhost` angesprochen. Ist LM Studio nicht bereit, gibt das Werkzeug die Sperren frei und
 versucht es beim nächsten Durchgang wieder.
+
+**Hinweis für Aufgabe 56.3:** Der Abhol-Endpunkt prüft den aktuellen Mandantenmodus bei jeder Abholung und liefert
+nichts, solange `erstklassifizierung.modus` nicht `lokal-zuerst` ist. QR-Werte kommen aus `dokument.qr_daten`; sie
+werden nicht aus einem KI-Vorschlag abgeleitet.
 
 **Abgelehnte Alternativen:**
 - **Automatischer Online-Fallback nach einer Wartezeit:** von Fabian am 26.12.2026 ausgeschlossen; er hätte die

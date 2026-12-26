@@ -4,7 +4,10 @@ import ch.urinet.archiv.ablage.S3Verzoegerung;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
+import ch.urinet.archiv.benutzer.adapter.out.persistence.JdbcVerwaltungGrenzen;
+import ch.urinet.archiv.benutzer.application.VerwaltungGrenzen;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitungsergebnis;
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
@@ -16,10 +19,14 @@ import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
+import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import io.restassured.response.Response;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -28,6 +35,7 @@ import software.amazon.awssdk.services.s3.model.ObjectVersion;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +48,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import static ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien.seite;
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -69,6 +78,9 @@ class VerarbeitenHandlerTest {
 
     @Inject
     AblagePort ablage;
+
+    @Inject
+    JdbcVerwaltungGrenzen verwaltungGrenzen;
 
     private final ExecutorService threads = Executors.newCachedThreadPool();
 
@@ -191,6 +203,79 @@ class VerarbeitenHandlerTest {
     }
 
     @Test
+    @Tag("req-18.2")
+    void lokalZuerstStelltVerarbeiteteEingaengeOhneKiVorschlagBereit() throws Exception {
+        JdbcVerwaltungGrenzen urspruenglicheGrenzen = ClientProxy.unwrap(verwaltungGrenzen);
+        QuarkusMock.installMockForType(new JdbcVerwaltungGrenzen(null, null, 1, 1, 1, 1) {
+            @Override
+            public void pruefen(String akteur, VerwaltungGrenzen.Art art, UUID ziel) { }
+        }, JdbcVerwaltungGrenzen.class);
+        try {
+            Response vorher = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                    .get("/api/v1/mandant/einstellungen");
+            assertThat(vorher.statusCode()).as(vorher.asString()).isEqualTo(200);
+            String vorherigerModus = vorher.jsonPath()
+                    .getString("katalog.find { it.schluessel == 'erstklassifizierung.modus' }.aktuellerWert");
+            Response umgestellt = einstellungAendern(vorher.header("ETag"), "\"lokal-zuerst\"");
+            assertThat(umgestellt.statusCode()).as(umgestellt.asString()).isEqualTo(200);
+
+            UUID stapelId = UUID.randomUUID();
+            UUID stapelDokument = null;
+            try {
+                List<UUID> dokumente = new ArrayList<>();
+                List<Long> verarbeitungsauftraege = new ArrayList<>();
+                for (String quelle : List.of("UPLOAD", "EMAIL", "SCAN", "GMAIL", "ORDNER", "DRIVE")) {
+                    UUID id = hilfe.anlegen(URINET, quelle, foto("synthetische Eingabe " + quelle));
+                    dokumente.add(id);
+                    verarbeitungsauftraege.add(hilfe.einreihen(URINET, id));
+                }
+                String stapelHash = stapelId.toString().replace("-", "").repeat(2);
+                auftraege.ausfuehren("insert into m_urinet.stapel "
+                        + "(id, profil, eingang, sha256, groesse, s3_schluessel, status, empfangen) values ('"
+                        + stapelId + "', 'STAPEL', 'SFTP', '" + stapelHash + "', 1, 'eingang/stapel/"
+                        + stapelId + ".pdf', 'GETRENNT', now())");
+                stapelDokument = hilfe.anlegen(URINET, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+                        "application/pdf", OcrTestdateien.swissQrPdf("250.50"))));
+                auftraege.ausfuehren("update m_urinet.dokument set stapel_id = '" + stapelId
+                        + "', stapel_von = 1, stapel_bis = 1 where id = '" + stapelDokument + "'");
+                dokumente.add(stapelDokument);
+                verarbeitungsauftraege.add(hilfe.einreihen(URINET, stapelDokument));
+
+                hilfe.abarbeiten();
+
+                for (int i = 0; i < dokumente.size(); i++) {
+                    UUID id = dokumente.get(i);
+                    assertThat(auftraege.zeile(verarbeitungsauftraege.get(i)).status()).isEqualTo("FERTIG");
+                    assertThat(hilfe.dokument(URINET, id)).containsEntry("status", "EINGANGSKORB");
+                    assertThat(hilfe.dokument(URINET, id).get("lokal_bereitgestellt_am")).isNotNull();
+                    assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
+                }
+                var qrDaten = new ObjectMapper().readTree(
+                        (String) hilfe.dokument(URINET, stapelDokument).get("qr_daten"));
+                assertThat(qrDaten.path("qr").path("gueltig").asBoolean()).isTrue();
+                assertThat(qrDaten.path("qrCode").path("betrag").asText()).isEqualTo("250.50");
+                assertThat(qrDaten.path("qrCode").path("konto").asText()).isEqualTo("CH9300762011623852957");
+            } finally {
+                try {
+                    if (stapelDokument != null) {
+                        auftraege.ausfuehren("update m_urinet.dokument set stapel_id = null, stapel_von = null, "
+                                + "stapel_bis = null where id = '" + stapelDokument + "'");
+                        auftraege.ausfuehren("delete from m_urinet.stapel where id = '" + stapelId + "'");
+                    }
+                } finally {
+                    Response aktuell = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                            .get("/api/v1/mandant/einstellungen");
+                    String wert = vorherigerModus == null ? "null" : "\"" + vorherigerModus + "\"";
+                    Response wiederhergestellt = einstellungAendern(aktuell.header("ETag"), wert);
+                    assertThat(wiederhergestellt.statusCode()).as(wiederhergestellt.asString()).isEqualTo(200);
+                }
+            }
+        } finally {
+            QuarkusMock.installMockForType(urspruenglicheGrenzen, JdbcVerwaltungGrenzen.class);
+        }
+    }
+
+    @Test
     void einDokumentImEingangskorbBleibtUnveraendert() throws Exception {
         UUID id = hilfe.anlegen(URINET, "SCAN", "EINGANGSKORB", foto("schon im Eingangskorb"));
         Map<String, Object> vorher = hilfe.dokument(URINET, id);
@@ -267,5 +352,12 @@ class VerarbeitenHandlerTest {
     private static List<Quelle> foto(String text) {
         return List.of(new Quelle(DateiRolle.ORIGINAL, 1, "jpg", "image/jpeg", OcrTestdateien.jpeg(seite(2, "Testbeleg",
                 text, HexFormat.of().formatHex(VerarbeitungTestHilfe.zufall(4))))));
+    }
+
+    private static Response einstellungAendern(String etag, String wert) {
+        return given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).header("If-Match", etag)
+                .contentType("application/merge-patch+json")
+                .body("{\"erstklassifizierung\":{\"modus\":" + wert + "}}")
+                .patch("/api/v1/mandant/einstellungen");
     }
 }

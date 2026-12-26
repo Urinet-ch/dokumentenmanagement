@@ -56,6 +56,8 @@ public class JdbcMandantVollexportKonfiguration implements MandantVollexportKonf
                                     'aufbewahrungTage', s.inhalt #> '{einstellungen,webseitenChat,aufbewahrungTage}'),
                                 'stapel', jsonb_build_object(
                                     'leerSchwelleProzent', s.inhalt #> '{einstellungen,stapel,leerSchwelleProzent}'),
+                                'erstklassifizierung', jsonb_build_object(
+                                    'modus', s.inhalt #> '{einstellungen,erstklassifizierung,modus}'),
                                 'wissen', jsonb_build_object(
                                     'budgetTokens', s.inhalt #> '{einstellungen,wissen,budgetTokens}',
                                     'lintBudgetTokens', s.inhalt #> '{einstellungen,wissen,lintBudgetTokens}',

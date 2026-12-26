@@ -6,18 +6,24 @@ import ch.urinet.archiv.ablage.domain.Ablageort;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Datei;
+import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.SwissQrCode;
+import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.SwissQrDaten;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitungsergebnis;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitungsstand;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.ki.application.QrLeserPort;
+import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrErgebnis;
 import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import ch.urinet.archiv.verarbeitung.domain.Wiederholung;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -30,12 +36,16 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Handler für {@code VERARBEITEN} (Aufgabe 2.6, Req 5.1–5.4, 5.8–5.10; design.md «Verarbeitung»): Status
@@ -74,14 +84,34 @@ public class VerarbeitenHandler implements AuftragHandler {
     private final VerarbeitungSpeichern speichern;
     private final AblagePort ablage;
     private final OcrPort ocr;
+    private final QrLeserPort qrLeser;
     private final Path arbeitsverzeichnis;
+    private final int renderSeitenMax;
+    private final Duration renderZeitgrenze;
+    private final long renderPixelMax;
+    private final Semaphore renderSperre = new Semaphore(1, true);
 
+    @Inject
     public VerarbeitenHandler(VerarbeitungSpeichern speichern, AblagePort ablage, OcrPort ocr,
-                              @ConfigProperty(name = "archiv.ocr.arbeitsverzeichnis") Path arbeitsverzeichnis) {
+                              QrLeserPort qrLeser,
+                              @ConfigProperty(name = "archiv.ocr.arbeitsverzeichnis") Path arbeitsverzeichnis,
+                              @ConfigProperty(name = "archiv.ki.render-seiten-max") int renderSeitenMax,
+                              @ConfigProperty(name = "archiv.ki.render-zeitgrenze") Duration renderZeitgrenze,
+                              @ConfigProperty(name = "archiv.ki.render-pixel-max") long renderPixelMax) {
         this.speichern = speichern;
         this.ablage = ablage;
         this.ocr = ocr;
+        this.qrLeser = qrLeser;
         this.arbeitsverzeichnis = arbeitsverzeichnis;
+        this.renderSeitenMax = renderSeitenMax;
+        this.renderZeitgrenze = renderZeitgrenze;
+        this.renderPixelMax = renderPixelMax;
+    }
+
+    public VerarbeitenHandler(VerarbeitungSpeichern speichern, AblagePort ablage, OcrPort ocr,
+                              Path arbeitsverzeichnis) {
+        this(speichern, ablage, ocr, (dokument, seiten, ende) -> Optional.empty(), arbeitsverzeichnis, 1,
+                Duration.ofSeconds(1), 1);
     }
 
     @Override
@@ -116,6 +146,7 @@ public class VerarbeitenHandler implements AuftragHandler {
             LOG.infof("Verarbeitung übersprungen: Dokument %s inzwischen verarbeitet oder nicht mehr offen", id);
             return;
         }
+        boolean qrLokalErfassen = !generator && speichern.qrLokalErfassen(id);
         unterbrochen();
         // ohne Sperre, damit Lebenszeichen und Aufräumer nicht auf den Object Storage warten (Review PR #54, S2)
         ablage.abgeleiteteBereinigen(mandant, jahr, id, List.of(), () -> speichern.anspruchPruefen(auftrag));
@@ -129,9 +160,10 @@ public class VerarbeitenHandler implements AuftragHandler {
                 unterbrochen();
                 eingabe.add(new OcrQuelle(quelle.typ(), () -> Files.newInputStream(ziel)));
             }
-            Abgelegt abgelegt = ocr.verarbeiten(new OcrEingabe(eingabe), e -> ablegen(mandant, jahr, id, e));
+            Abgelegt abgelegt = ocr.verarbeiten(new OcrEingabe(eingabe),
+                    e -> ablegen(mandant, jahr, id, e, qrLokalErfassen));
             unterbrochen();
-            if (!speichern.ergebnisSpeichern(auftrag, id, abgelegt.ergebnis(), generator)) {
+            if (!speichern.ergebnisSpeichern(auftrag, id, abgelegt.ergebnis(), generator, qrLokalErfassen)) {
                 LOG.warnf("Ergebnis nicht gespeichert: Dokument %s ist nicht mehr in VERARBEITUNG", id);
                 return;
             }
@@ -270,10 +302,12 @@ public class VerarbeitenHandler implements AuftragHandler {
         return punkt < 0 ? "" : schluessel.substring(punkt + 1);
     }
 
-    private Abgelegt ablegen(MandantCode mandant, int jahr, UUID id, OcrErgebnis ergebnis)
+    private Abgelegt ablegen(MandantCode mandant, int jahr, UUID id, OcrErgebnis ergebnis, boolean qrLokalErfassen)
             throws IOException, InterruptedException {
         List<AbgelegteDatei> dateien = new ArrayList<>();
         Optional<AbgelegteDatei> pdfa = Optional.empty();
+        Optional<SwissQrDaten> qrDaten = qrLokalErfassen && ergebnis.pdfa().isPresent()
+                ? qrLesen(id, ergebnis.pdfa().get()) : Optional.empty();
         if (ergebnis.pdfa().isPresent()) {
             Path datei = ergebnis.pdfa().get();
             try (InputStream inhalt = Files.newInputStream(datei)) {
@@ -291,10 +325,42 @@ public class VerarbeitenHandler implements AuftragHandler {
         Integer seiten = seite == 0 ? null : seite;
         Verarbeitungsergebnis gespeichert = pdfa
                 .map(d -> new Verarbeitungsergebnis(d.sha256(), d.schluessel(), d.versionId(), false, null, seiten,
-                        ergebnis.volltext()))
+                        ergebnis.volltext(), qrDaten))
                 .orElseGet(() -> new Verarbeitungsergebnis(null, null, null, true,
                         ergebnis.pdfaFehlt().orElseThrow().fehlertext(), seiten, ergebnis.volltext()));
         return new Abgelegt(gespeichert, dateien);
+    }
+
+    private Optional<SwissQrDaten> qrLesen(UUID id, Path pdfa) throws InterruptedException {
+        Instant ende = Instant.now().plus(renderZeitgrenze);
+        if (!renderSperre.tryAcquire(renderZeitgrenze.toMillis(), TimeUnit.MILLISECONDS)) {
+            LOG.warnf("Swiss QR Code für Dokument %s nicht innerhalb der Frist gerendert", id);
+            return Optional.empty();
+        }
+        try {
+            return ocr.seitenbilder(pdfa,
+                    new OcrPort.Render(renderSeitenMax, false, renderPixelMax, renderZeitgrenze),
+                    seiten -> qrLeser.lesen(id, seiten, ende).map(VerarbeitenHandler::qrSpeichern));
+        } catch (OcrFehlgeschlagen e) {
+            if (e.art() != OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG) {
+                throw e;
+            }
+            LOG.warnf("Swiss QR Code für Dokument %s nicht innerhalb der Frist gerendert", id);
+            return Optional.empty();
+        } finally {
+            renderSperre.release();
+        }
+    }
+
+    private static SwissQrDaten qrSpeichern(QrDaten qr) {
+        if (qr.pruefergebnis() == null) {
+            throw new IllegalStateException("Swiss QR Code ohne Prüfergebnis");
+        }
+        SwissQrCode code = qr.gueltig()
+                ? new SwissQrCode(qr.iban(), qr.referenztyp(), qr.referenz(), qr.betrag(), qr.waehrung())
+                : null;
+        String grund = Optional.ofNullable(qr.pruefergebnis().grund()).map(Enum::name).orElse(null);
+        return new SwissQrDaten(qr.gueltig(), grund, qr.anzahl(), code);
     }
 
     /** Nach dem Commit: übrige Versionen (z. B. von einem Lauf ohne Anspruch) löschen; ein Fehler ändert nichts. */

@@ -130,7 +130,6 @@
                 <select
                   #feld
                   [id]="'eingabe-' + eintrag.schluessel"
-                  [value]="eingabe(eintrag)"
                   [disabled]="speichert()"
                   [attr.aria-invalid]="feldfehler()[eintrag.schluessel ?? ''] ? 'true' : null"
                   [attr.aria-describedby]="
@@ -142,7 +141,27 @@
                   (change)="setzen(eintrag, feld.value)"
                 >
                   @for (tag of wochentage; track tag[0]) {
-                    <option [value]="tag[0]">{{ tag[1] }}</option>
+                    <option [value]="tag[0]" [selected]="tag[0] === eingabe(eintrag)">{{ tag[1] }}</option>
+                  }
+                </select>
+              } @else if (eintrag.typ === 'AUSWAHL') {
+                <select
+                  #feld
+                  [id]="'eingabe-' + eintrag.schluessel"
+                  [disabled]="speichert()"
+                  [attr.aria-invalid]="feldfehler()[eintrag.schluessel ?? ''] ? 'true' : null"
+                  [attr.aria-describedby]="
+                    (eintrag.beschreibung ? 'hilfe-' + eintrag.schluessel : '') +
+                      (feldfehler()[eintrag.schluessel ?? '']
+                        ? ' fehler-' + eintrag.schluessel
+                        : '') || null
+                  "
+                  (change)="setzen(eintrag, feld.value)"
+                >
+                  @for (option of eintrag.optionen ?? []; track option) {
+                    <option [value]="option" [selected]="option === eingabe(eintrag)">
+                      {{ texte.auswahlwerte[option] ?? option }}
+                    </option>
                   }
                 </select>
               } @else {

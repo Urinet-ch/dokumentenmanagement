@@ -41,6 +41,15 @@ public interface DokumentVerarbeitungPort {
      */
     OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus);
 
+    /**
+     * Speichert das Ergebnis optional als zur lokalen Klassifizierung bereitgestellt. Adapter, die diese Angabe nicht
+     * persistieren, behalten ihr bisheriges Verhalten.
+     */
+    default OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus,
+                                          boolean lokalBereitstellen) {
+        return ergebnisSpeichern(id, ergebnis, neuerStatus);
+    }
+
     /** {@code NEU}/{@code VERARBEITUNG} → {@code FEHLER} mit Fehlertext; {@code false}, wenn nichts geändert wurde. */
     boolean fehlerSetzen(UUID id, String fehlertext);
 
@@ -127,9 +136,15 @@ public interface DokumentVerarbeitungPort {
      * {@code pdfaFehlt} mit {@code fehlertext} (Req 5.9).
      */
     record Verarbeitungsergebnis(String sha256Pdfa, String s3Pdfa, String s3VersionPdfa, boolean pdfaFehlt,
-                                 String fehlertext, Integer seiten, String volltext) {
+                                 String fehlertext, Integer seiten, String volltext, Optional<SwissQrDaten> qrDaten) {
+        public Verarbeitungsergebnis(String sha256Pdfa, String s3Pdfa, String s3VersionPdfa, boolean pdfaFehlt,
+                                     String fehlertext, Integer seiten, String volltext) {
+            this(sha256Pdfa, s3Pdfa, s3VersionPdfa, pdfaFehlt, fehlertext, seiten, volltext, Optional.empty());
+        }
+
         public Verarbeitungsergebnis {
             Objects.requireNonNull(volltext, "volltext");
+            Objects.requireNonNull(qrDaten, "qrDaten");
             boolean pdfa = sha256Pdfa != null && s3Pdfa != null && s3VersionPdfa != null;
             if (pdfa == pdfaFehlt || (pdfaFehlt && (fehlertext == null || fehlertext.isBlank()))) {
                 throw new IllegalArgumentException("Entweder PDF/A oder pdfa_fehlt mit Fehlertext");
@@ -138,5 +153,21 @@ public interface DokumentVerarbeitungPort {
                 throw new IllegalArgumentException("Seitenzahl ohne Seiten");
             }
         }
+    }
+
+    /** Modellunabhängig gelesene QR-Werte im selben Format wie im bisherigen KI-Vorschlag. */
+    record SwissQrDaten(boolean gueltig, String grund, int anzahl, SwissQrCode qrCode) {
+        public SwissQrDaten {
+            if (anzahl < 1) {
+                throw new IllegalArgumentException("Ein Code zählt mindestens einmal");
+            }
+            if (gueltig == (grund != null)) {
+                throw new IllegalArgumentException("Nur ein ungültiger Swiss QR Code hat einen Prüfgrund");
+            }
+        }
+    }
+
+    /** Werte des gültigen Swiss QR Codes; ungültige Codes speichern nur ihren Prüfstatus. */
+    record SwissQrCode(String konto, String referenztyp, String referenz, BigDecimal betrag, String waehrung) {
     }
 }

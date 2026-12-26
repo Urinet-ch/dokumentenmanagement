@@ -37,6 +37,11 @@ function wert(eintrag: EinstellungskatalogEintrag, eingabe: string | null): stri
     case 'FARBE':
     case 'WOCHENTAG':
       return eingabe;
+    case 'AUSWAHL':
+      if (!eintrag.optionen?.includes(eingabe)) {
+        throw new EinstellungenEingabeFehler(eintrag.schluessel ?? '');
+      }
+      return eingabe;
     default:
       throw new EinstellungenEingabeFehler(eintrag.schluessel ?? '');
   }

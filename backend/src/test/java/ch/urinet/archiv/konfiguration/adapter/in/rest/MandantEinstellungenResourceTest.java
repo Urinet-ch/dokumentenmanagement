@@ -182,7 +182,7 @@ class MandantEinstellungenResourceTest {
         assertThat(urinet.statusCode()).as(urinet.asString()).isEqualTo(200);
         assertThat(vhf.statusCode()).as(vhf.asString()).isEqualTo(200);
         assertThat(urinet.getHeader("ETag")).isEqualTo("\"" + urinet.jsonPath().getInt("version") + "\"");
-        assertThat(urinet.jsonPath().getList("katalog")).hasSize(13);
+        assertThat(urinet.jsonPath().getList("katalog")).hasSize(14);
         String stapel = "katalog.find { it.schluessel == 'stapel.leerSchwelleProzent' }";
         assertThat(urinet.jsonPath().getFloat(stapel + ".minimumDezimal")).isEqualTo(0.1f);
         assertThat(urinet.jsonPath().getFloat(stapel + ".maximumDezimal")).isEqualTo(3f);
