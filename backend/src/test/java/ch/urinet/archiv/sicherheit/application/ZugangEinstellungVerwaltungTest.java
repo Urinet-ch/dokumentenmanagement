@@ -51,6 +51,24 @@ class ZugangEinstellungVerwaltungTest {
     }
 
     @Test
+    void veroeffentlichtDenGeaendertenZustandNichtNachRollback() {
+        ZugangEinstellung vorher = einstellung(7, false, false);
+        ZugangEinstellung aktuell = einstellung(8, true, true);
+        TestTransaktionsRegistrierung transaktionen = new TestTransaktionsRegistrierung();
+        ZugangZustandCache cache = new ZugangZustandCache(port(new Aenderung(vorher, aktuell)));
+        cache.veroeffentlichen(vorher);
+        ZugangEinstellungVerwaltung verwaltung = new ZugangEinstellungVerwaltung(
+                port(new Aenderung(vorher, aktuell)), cache,
+                new InMemoryZugriffProtokoll(eintrag -> { }), new TestAlarmSpeicher(),
+                transaktionen, "urinet");
+
+        verwaltung.aendern(7, true, true, true, true, "benutzer");
+        transaktionen.zurueckrollen();
+
+        assertThat(cache.stand()).contains(vorher);
+    }
+
+    @Test
     void noOpAendertWederProtokollAlarmNochCache() {
         ZugangEinstellung stand = einstellung(7, false, false);
         TestTransaktionsRegistrierung transaktionen = new TestTransaktionsRegistrierung();
@@ -162,11 +180,21 @@ class ZugangEinstellungVerwaltungTest {
         }
 
         private void committieren() {
+            abschliessen(Status.STATUS_COMMITTED);
+        }
+
+        private void zurueckrollen() {
+            abschliessen(Status.STATUS_ROLLEDBACK);
+        }
+
+        private void abschliessen(int status) {
             List<Synchronization> abgeschlossen = List.copyOf(synchronisationen);
             synchronisationen.clear();
             abgeschlossen.forEach(synchronisation -> {
-                synchronisation.beforeCompletion();
-                synchronisation.afterCompletion(Status.STATUS_COMMITTED);
+                if (status == Status.STATUS_COMMITTED) {
+                    synchronisation.beforeCompletion();
+                }
+                synchronisation.afterCompletion(status);
             });
         }
     }

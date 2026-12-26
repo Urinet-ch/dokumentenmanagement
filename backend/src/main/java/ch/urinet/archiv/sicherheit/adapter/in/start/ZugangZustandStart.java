@@ -142,10 +142,15 @@ public class ZugangZustandStart {
                     return;
                 }
                 for (Zustellung zustellung : zustellungen) {
-                    if (benachrichtigung.alarm(betreiberMandant, zustellung.befund())) {
-                        alarme.bestaetigen(betreiberMandant, zustellung.befund(), zustellung.anspruch());
-                    } else {
-                        alarme.freigeben(betreiberMandant, zustellung.befund(), zustellung.anspruch());
+                    try {
+                        if (benachrichtigung.alarm(betreiberMandant, zustellung.befund())) {
+                            alarme.bestaetigen(betreiberMandant, zustellung.befund(), zustellung.anspruch());
+                        } else {
+                            alarme.freigeben(betreiberMandant, zustellung.befund(), zustellung.anspruch());
+                        }
+                    } catch (RuntimeException e) {
+                        LOG.warn("Zugangsalarm-Zustellung konnte nach Commit nicht abgeschlossen werden; "
+                                + "weitere Zustellungen werden fortgesetzt.", e);
                     }
                 }
             }
