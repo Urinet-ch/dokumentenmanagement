@@ -7,7 +7,10 @@ import ch.urinet.archiv.stapel.application.StapelEmpfang;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -19,6 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SftpSitzungskontingentMarkierungenTest {
     private static final String BENUTZER = "scan-urinet";
@@ -114,6 +118,64 @@ class SftpSitzungskontingentMarkierungenTest {
         assertThat(markierungen(new ArrayList<>()).verarbeiten(Instant.parse("2026-12-26T13:00:00Z"))).isZero();
 
         assertThat(fremdeDatei).doesNotExist();
+    }
+
+    @Test
+    void folgtKeinemLinkAufDasAlarmverzeichnis(@TempDir Path ausserhalb) throws Exception {
+        Path fremdeDatei = Files.writeString(
+                Files.createDirectories(ausserhalb.resolve(BENUTZER)).resolve("rest.txt"), "unberührt");
+        Files.createSymbolicLink(wurzel.resolve(".sftp-alarme"), ausserhalb);
+
+        assertThatThrownBy(() -> markierungen(new ArrayList<>()).verarbeiten(Instant.now()))
+                .isInstanceOf(IOException.class);
+        assertThat(fremdeDatei).hasContent("unberührt");
+    }
+
+    @Test
+    void folgtKeinemLinkAufDasBenutzerverzeichnis(@TempDir Path ausserhalb) throws Exception {
+        Path fremdeDatei = Files.writeString(ausserhalb.resolve("rest.txt"), "unberührt");
+        Path verzeichnis = Files.createDirectory(wurzel.resolve(".sftp-alarme"));
+        Files.createSymbolicLink(verzeichnis.resolve(BENUTZER), ausserhalb);
+
+        try (LogMitschnitt logs = LogMitschnitt.starten()) {
+            assertThat(markierungen(new ArrayList<>()).verarbeiten(Instant.now())).isZero();
+            assertThat(logs.volltext()).contains("SFTP-Kontingentalarm nicht übernommen")
+                    .doesNotContain(BENUTZER, ausserhalb.toString());
+        }
+        assertThat(fremdeDatei).hasContent("unberührt");
+    }
+
+    @Test
+    void verarbeitetOhneSicherenVerzeichnisstromKeineMarkierungen() throws Exception {
+        URI archiv = URI.create("jar:" + wurzel.resolve("test.zip").toUri());
+        try (var dateisystem = FileSystems.newFileSystem(archiv, Map.of("create", "true"))) {
+            Path zipWurzel = dateisystem.getPath("/");
+            Path datei = Files.writeString(
+                    Files.createDirectories(zipWurzel.resolve(".sftp-alarme").resolve(BENUTZER)).resolve("rest.txt"),
+                    "unberührt");
+            var markierungen = new SftpSitzungskontingentMarkierungen(zipWurzel, Map.of(BENUTZER, MANDANT),
+                    null, null);
+
+            assertThatThrownBy(() -> markierungen.verarbeiten(Instant.now())).isInstanceOf(IOException.class)
+                    .hasMessage("Sicherer Verzeichniszugriff wird nicht unterstützt");
+            assertThat(Files.readString(datei)).isEqualTo("unberührt");
+        }
+    }
+
+    @Test
+    void ignoriertUnterordnerMitUndOhneJsonEndungBeiDerPruefgrenze() throws Exception {
+        Path verzeichnis = Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(BENUTZER));
+        for (int nummer = 0; nummer < 25; nummer++) {
+            Files.createDirectory(verzeichnis.resolve("ordner-" + nummer + (nummer % 2 == 0 ? ".json" : "")));
+        }
+        Path ungueltig = Files.writeString(verzeichnis.resolve("ungueltig.json"), "{}");
+
+        try (LogMitschnitt logs = LogMitschnitt.starten()) {
+            assertThat(markierungen(new ArrayList<>()).verarbeiten(Instant.now())).isZero();
+            assertThat(ungueltig).doesNotExist();
+            assertThat(logs.volltext()).contains("geprüft=1", "verworfen=1", "DATEINAME=1", "pruefgrenze=false")
+                    .doesNotContain(BENUTZER, "ordner-");
+        }
     }
 
     @Test
