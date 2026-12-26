@@ -9,13 +9,18 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Und die Ausgangsstände der Einstellungen sind gemerkt
 
-  @req-18.3 @req-18.4
+  @req-18.3 @req-18.4 @req-18.13 @req-18.14
   Szenario: Abholung ist begrenzt und eine abgelaufene Sperre wird neu erteilt
     Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
     Angenommen es gibt 5 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
     Dann enthält die Abholung höchstens fünf Dokumente mit nur Text- und QR-Eingaben
+    Wenn der Inhaber für das abgeholte Dokument einen Online-Vorschlag anfordert
+    Dann ist die Online-Anforderung für das abgeholte Dokument angenommen
+    Wenn das Klassifizierungstoken «mac» denselben Vorschlag nochmals zurückschreibt
+    Dann antwortet der Klassifizierungs-Endpunkt mit 409 «SPERRE_UNGUELTIG»
     Wenn das Klassifizierungstoken «mac» nochmals abholt
     Dann ist die Abholung leer
     Wenn die offenen Klassifizierungssperren des Tokens «mac» ablaufen

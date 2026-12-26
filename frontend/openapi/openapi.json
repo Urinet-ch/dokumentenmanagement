@@ -8879,7 +8879,7 @@
         } ],
         "responses" : {
           "202" : {
-            "description" : "KI-Vorschlag eingereiht",
+            "description" : "Online-Vorschlag eingereiht",
             "headers" : {
               "ETag" : {
                 "description" : "Unveränderte Version des Dokuments"

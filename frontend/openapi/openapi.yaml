@@ -7512,9 +7512,9 @@ paths:
   /api/v1/dokumente/{id}/ki-vorschlag:
     post:
       summary: Online-Vorschlag anfordern
-      description: Im Eingangskorb ohne, mit unvollständigem oder mit lokal vorbereitetem
-        Vorschlag und bei freigegebener KI; reiht einen Auftrag für Infomaniak ein und
-        ändert keine Dokumentfelder.
+      description: "Im Eingangskorb ohne, mit unvollständigem oder mit lokal vorbereitetem\
+        \ Vorschlag und bei freigegebener KI; reiht einen Auftrag für Infomaniak ein\
+        \ und ändert keine Dokumentfelder."
       tags:
       - Dokumente
       parameters:
@@ -7530,7 +7530,7 @@ paths:
           type: string
       responses:
         "202":
-          description: KI-Vorschlag eingereiht
+          description: Online-Vorschlag eingereiht
           headers:
             ETag:
               description: Unveränderte Version des Dokuments

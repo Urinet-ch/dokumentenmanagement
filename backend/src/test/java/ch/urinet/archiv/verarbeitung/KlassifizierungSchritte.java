@@ -169,6 +169,19 @@ public class KlassifizierungSchritte {
         dokumenteAbholen(name);
     }
 
+    @Wenn("der Inhaber für das abgeholte Dokument einen Online-Vorschlag anfordert")
+    public void onlineVorschlagAnfordern() {
+        Map<String, Object> abholung = letzteAbholung.getFirst();
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .header("If-Match", "\"" + abholung.get("dokumentVersion") + "\"")
+                .when().post("/api/v1/dokumente/" + abholung.get("dokumentId") + "/ki-vorschlag");
+    }
+
+    @Dann("ist die Online-Anforderung für das abgeholte Dokument angenommen")
+    public void onlineVorschlagAngenommen() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+    }
+
     @Dann("ist die Abholung leer")
     public void abholungLeer() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);

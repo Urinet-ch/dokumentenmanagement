@@ -14,6 +14,12 @@ Funktionalität: Online-Vorschlag bei lokaler Klassifizierung
     Wenn der Worker die Aufträge bearbeitet
     Dann wurde das Sprachmodell 0-mal aufgerufen
     Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
+    Wenn «mitarbeiter-urinet» für den lokalen Beleg einen Online-Vorschlag anfordert
+    Dann wird die Online-Anforderung mit Status 404 und Fehlercode «NICHT_GEFUNDEN» abgelehnt
+    Angenommen die KI-Freigabe des Mandanten ist ausgeschaltet
+    Wenn die berechtigte Person für den Beleg den Online-Vorschlag anfordert
+    Dann wird die Online-Anforderung mit Status 409 und Fehlercode «KI_NICHT_FREIGEGEBEN» abgelehnt
+    Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
     Wenn die berechtigte Person den Titel «Manuell geprüfter Titel» ändert
     Dann wird die Titeländerung mit Status 200 angenommen
     Wenn die berechtigte Person für den Beleg den Online-Vorschlag anfordert
@@ -23,5 +29,8 @@ Funktionalität: Online-Vorschlag bei lokaler Klassifizierung
     Dann wurde das Sprachmodell 1-mal aufgerufen
     Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
     Und der Beleg behält den manuell geänderten Titel «Manuell geprüfter Titel»
+    Und der Online-Vorschlag ersetzt den lokalen Betrag
     Und der lokale Rohvorschlag bleibt gespeichert
     Und die Herkunft des Vorschlags ist «ONLINE»
+    Wenn die berechtigte Person für den Beleg den Online-Vorschlag anfordert
+    Dann wird die Online-Anforderung mit Status 409 und Fehlercode «STATUS_KONFLIKT» abgelehnt

@@ -44,6 +44,12 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                                 and d.bestaetigt is null
                                 and d.ki_vorschlag is null
                                 and d.lokaler_vorschlag is null
+                                and not exists (select 1 from public.auftrag a
+                                    join public.mandant m on m.code = a.mandant
+                                    where m.schema_name = current_schema()
+                                        and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                                        and a.nutzlast->>'dokumentId' = d.id::text
+                                        and a.nutzlast->>'onlineVorschlagAnfordern' = 'true')
                                 and exists (select 1 from dokument_datei f
                                     where f.dokument_id = d.id and f.rolle = 'ORIGINAL'
                                         and f.status = 'AKTIV' and f.sha256 is not null)
@@ -103,6 +109,18 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
 
     @Override
     public Optional<Sperre> sperreLaden(String tokenId, UUID sperre, boolean sperren) {
+        if (sperren) {
+            // Dieselbe Reihenfolge wie bei der Online-Anforderung: erst Dokument, dann Sperre.
+            em.get().createNativeQuery("""
+                            select d.id from dokument d
+                            join klassifizierung_sperre s on s.dokument_id = d.id
+                            where s.id = :sperre and s.token_id = :tokenId
+                            for update of d
+                            """)
+                    .setParameter("sperre", sperre)
+                    .setParameter("tokenId", tokenId)
+                    .getResultList();
+        }
         String sql = """
                 select s.id, s.dokument_id, s.status, s.ablauf > clock_timestamp(), s.dokument_version,
                     d.version, d.status, d.bestaetigt is not null, d.ki_vorschlag is not null,
@@ -113,7 +131,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                     where dokument_id = d.id and rolle = 'ORIGINAL' and status = 'AKTIV'
                     order by nr limit 1) original on true
                 where s.id = :sperre and s.token_id = :tokenId
-                """ + (sperren ? " for update of s, d" : "");
+                """ + (sperren ? " for update of s" : "");
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = em.get().createNativeQuery(sql)
                 .setParameter("sperre", sperre)
@@ -163,6 +181,16 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                 .setParameter("sperre", sperre)
                 .setParameter("tokenId", tokenId)
                 .executeUpdate() == 1;
+    }
+
+    @Override
+    public void sperrenAufheben(UUID dokumentId) {
+        em.get().createNativeQuery("""
+                        update klassifizierung_sperre set status = 'FREIGEGEBEN'
+                        where dokument_id = :dokumentId and status = 'OFFEN'
+                        """)
+                .setParameter("dokumentId", dokumentId)
+                .executeUpdate();
     }
 
     private static Abholung abholung(Object[] z) {

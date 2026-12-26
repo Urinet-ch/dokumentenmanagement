@@ -62,9 +62,23 @@ public class OnlineVorschlagSchritte {
         antwort = mitVersion().post("/api/v1/dokumente/" + id() + "/ki-vorschlag");
     }
 
+    @Wenn("«{word}» für den lokalen Beleg einen Online-Vorschlag anfordert")
+    public void onlineVorschlagAls(String benutzer) throws SQLException {
+        int version = ((Number) hilfe.kiVorschlag(MANDANT, id()).get("version")).intValue();
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .header("If-Match", "\"" + version + "\"")
+                .post("/api/v1/dokumente/" + id() + "/ki-vorschlag");
+    }
+
     @Dann("wird die Online-Anforderung mit Status {int} angenommen")
     public void onlineAnforderungStatus(int status) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
+    }
+
+    @Dann("wird die Online-Anforderung mit Status {int} und Fehlercode «{word}» abgelehnt")
+    public void onlineAnforderungAbgelehnt(int status, String fehlercode) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
+        assertThat(antwort.jsonPath().getString("fehlercode")).isEqualTo(fehlercode);
     }
 
     @Dann("für den Beleg ist ein Auftrag «KI_VORSCHLAG» eingereiht")
@@ -75,6 +89,13 @@ public class OnlineVorschlagSchritte {
     @Dann("der Beleg behält den manuell geänderten Titel «{}»")
     public void titelBleibt(String titel) throws Exception {
         assertThat(hilfe.kiVorschlag(MANDANT, id())).containsEntry("titel", titel);
+    }
+
+    @Dann("der Online-Vorschlag ersetzt den lokalen Betrag")
+    public void betragErsetzt() throws Exception {
+        Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id());
+        JsonNode vorschlag = JSON.readTree((String) dokument.get("ki_vorschlag"));
+        assertThat(vorschlag.path("betrag").decimalValue()).isEqualByComparingTo("123.40");
     }
 
     @Dann("die Herkunft des Vorschlags ist «{word}»")
