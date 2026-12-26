@@ -165,8 +165,13 @@ class RestEingabeGrenzenTest {
 
                     String endpoint = operation.getKey().toUpperCase() + " " + pfad.getKey();
                     geprueft.add(endpoint);
-                    assertThat(antwort.statusCode()).as(endpoint + " muss die Body-Grenze anwenden")
-                            .isEqualTo(413);
+                    if (pfad.getKey().startsWith("/api/v1/klassifizierung/")) {
+                        assertThat(antwort.statusCode()).as(endpoint + " muss öffentlichen Zugriff abweisen")
+                                .isEqualTo(401);
+                    } else {
+                        assertThat(antwort.statusCode()).as(endpoint + " muss die Body-Grenze anwenden")
+                                .isEqualTo(413);
+                    }
                     assertThat(antwort.body()).as(endpoint + " darf Eingaben nicht zurückgeben")
                             .doesNotContain(MARKER, "Exception", "at ch.urinet");
                 }
@@ -291,9 +296,14 @@ class RestEingabeGrenzenTest {
 
                 String endpoint = operation.getKey().toUpperCase() + " " + pfad.getKey();
                 geprueft.add(endpoint);
-                assertThat(antwort.statusCode()).as(endpoint + " muss den JSON-Typ ablehnen; fehlercode="
-                                + antwort.path("fehlercode"))
-                        .isIn(400, 413, 422);
+                if (pfad.getKey().startsWith("/api/v1/klassifizierung/")) {
+                    assertThat(antwort.statusCode()).as(endpoint + " muss öffentlichen Zugriff abweisen")
+                            .isEqualTo(401);
+                } else {
+                    assertThat(antwort.statusCode()).as(endpoint + " muss den JSON-Typ ablehnen; fehlercode="
+                                    + antwort.path("fehlercode"))
+                            .isIn(400, 413, 422);
+                }
                 assertThat(antwort.asString()).as(endpoint + " darf Eingaben nicht zurückgeben")
                         .doesNotContain(MARKER, "Exception", "at ch.urinet");
             }));

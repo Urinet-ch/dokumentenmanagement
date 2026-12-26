@@ -264,13 +264,14 @@ class NurSpecTest {
                     "`ZugangFilterScopeTest.klassifizierungsEndpunktErlaubtNurDenEigenenScope`, "
                             + "`ZugangRouteFilterTest.klassifizierungIstImmerTailnetGeschuetztUndAntwortetOeffentlichMit401`"),
             Map.entry(new Endpunkt("GET", "/api/v1/klassifizierung/{sperre}/seiten/{nr}"),
-                    "`KlassifizierungVerwaltenTest.abgelaufeneOderFremdeSperreWirdNichtZurueckgeschrieben`, "
-                            + "`ZugangFilterScopeTest.klassifizierungsEndpunktErlaubtNurDenEigenenScope`"),
+                    "`PanacheKlassifizierungTest.abholungIstMandantengebundenLiefertQrWerteUndNieDasOriginal`, "
+                            + "`KlassifizierungVerwaltenTest.abgelaufeneOderFremdeSperreWirdNichtZurueckgeschrieben`"),
             Map.entry(new Endpunkt("PUT", "/api/v1/klassifizierung/{sperre}/vorschlag"),
                     "`KlassifizierungVerwaltenTest.abweichendePromptOderSchemaversionWirdVorSperrenpruefungAbgelehnt`, "
                             + "`KlassifizierungVerwaltenTest.ungueltigeVorschlagsdateiAntwortet422OhneSpeichern`"),
             Map.entry(new Endpunkt("DELETE", "/api/v1/klassifizierung/{sperre}"),
-                    "`PanacheKlassifizierungTest`, `ZugangFilterScopeTest.klassifizierungsEndpunktErlaubtNurDenEigenenScope`"),
+                    "`PanacheKlassifizierungTest.abgelaufeneSperreWirdNeuErteiltAberNieVerlaengert`, "
+                            + "`ZugangFilterScopeTest.klassifizierungsEndpunktErlaubtNurDenEigenenScope`"),
             Map.entry(new Endpunkt("GET", "/api/v1/verwaltung/zugang"),
                     "`sicherheit/zugang/schalter.feature (@req-6.1, @req-6.2)`"),
             Map.entry(new Endpunkt("PUT", "/api/v1/verwaltung/zugang"),

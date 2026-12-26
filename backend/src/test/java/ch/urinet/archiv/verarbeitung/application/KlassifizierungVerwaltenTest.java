@@ -64,6 +64,18 @@ class KlassifizierungVerwaltenTest {
     }
 
     @Test
+    void bestaetigtesDokumentWirdNichtZurueckgeschrieben() {
+        Port port = new Port();
+        port.sperre = Optional.of(sperre(true, 4, 4, "EINGANGSKORB", true));
+
+        assertThatThrownBy(() -> verwalten(port, null).vorschlagZurueckschreiben("token", UUID.randomUUID(),
+                ErfassungPrompt.VERSION, Vorschlagsdatei.FORMAT, 1, new byte[0]))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.DOKUMENT_GEAENDERT));
+        assertThat(port.vorschlaegeGespeichert).isFalse();
+    }
+
+    @Test
     void ungueltigeVorschlagsdateiAntwortet422OhneSpeichern() {
         Port port = new Port();
         port.sperre = Optional.of(sperre(true, 4, 4, "EINGANGSKORB", false));
