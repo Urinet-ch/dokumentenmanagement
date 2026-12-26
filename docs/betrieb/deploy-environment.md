@@ -56,8 +56,11 @@ Anmelde-Router zulässt.
 | `ARCHIV_LANDSPERRE` | Notfallübersteuerung der Länder-Sperre für einen freigegebenen Deploy. |
 | `ARCHIV_ANMELDUNG_NUR_TAILNET` | Option, den Anmeldezugang auf das Tailnet zu beschränken. |
 | `ARCHIV_TAILNET_BEREICHE` | Deploy-Konfiguration für die Quellbereiche der Anmeldevariante; nur Teilnetze des IPv4-Tailnet-Bereichs (wie die Compose-Policy auf der VPS). |
-| `ARCHIV_NUR_TAILNET_NOTAUS` | Notfallübersteuerung des App-Schalters beim Start. |
+| `ARCHIV_NUR_TAILNET_NOTAUS` | Notfallübersteuerung des App-Schalters beim Start (`ein`/`aus`). Die Compose-Datei liest sie; «Bundle schnüren» übergibt sie noch nicht (offen, Aufgabe 53.7). |
 | Zusatzbereiche | Werden ausschliesslich über den vorgesehenen Infra-Deploy verwaltet; Namen und Werte hier nicht festhalten. |
+
+Ablauf im Notfall, Rückstellung, Alarme und Geltungsbereich der Middleware:
+[Zugangsbeschränkung, Notfallanleitung](zugangsbeschraenkung.md#notfallanleitung).
 
 Der gemeinsame Middleware-Verweis lautet ausschliesslich `geo-ch@file`. Zusätzliche Bereiche
 werden dort geprüft und im Deploy-Protokoll nur gezählt. Deploy-Variablen und die dazugehörige

@@ -152,9 +152,14 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - _Anforderungen: 2.5, 6.2, 6.6_
   - _Abhängig von: 54.1_
 
-- [ ] 54.4 Betriebs- und Notfalldokumente [Backend] [Infra]
+- [x] 54.4 Betriebs- und Notfalldokumente [Backend] [Infra]
   - Notfallanleitung (Deploy aus dem Ausland ohne Tailnet, Rückstellung), Deploy-Variablen,
     Zusatzbereiche, Aufbewahrung des Traefik-Zugriffslogs, Alarme.
+  - Umgesetzt in `docs/betrieb/zugangsbeschraenkung.md` («Notfallanleitung», «Alarme»,
+    «Zusatzbereiche und Geltungsbereich der Middleware», «Protokolle und Aufbewahrung») mit Verweisen aus
+    `docs/betrieb/deploy-environment.md` und `docs/notfall/notfallunterlagen.md`. Offen markiert:
+    Aufbewahrungsdauer des Traefik-Zugriffslogs (Infra), Übergabe von `ARCHIV_NUR_TAILNET_NOTAUS` im
+    Deploy-Workflow (53.7, Fabian).
   - _Anforderungen: 9.3, 10.4, 11.3, 11.4_
   - _Abhängig von: 53.5, 54.2_
 
