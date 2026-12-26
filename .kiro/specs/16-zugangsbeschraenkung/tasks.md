@@ -157,6 +157,8 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Missbrauchsfälle nach design.md «Prüfbereich B17»: gefälschte Header und Tailnet-Quellen,
     Container im gemeinsamen Netz als Peer, Pfade an der Sperre vorbei, Schalter ohne Step-up oder
     Recht, Selbstaussperrung, Wirkfrist, unterscheidbare Antworten.
+  - JUnit- und Cucumber-Nachweise nutzen synthetische Testquellen; die simulierten Peer- und Pfadtests
+    belegen keine Live-Netztrennung oder Traefik-Antwort.
   - _Anforderungen: 4.1, 4.3, 5.3, 6.1–6.5, 8.1, 8.2_
   - _Abhängig von: 53.2, 53.5, 54.1_
 
@@ -169,6 +171,9 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Probe von aussen (Ausland ohne Tailnet gesperrt, Schweiz offen, Ausland mit Tailnet offen),
     Website-Probe beider Mandanten, Schalter ein und aus über das Tailnet mit Alarm-Mail, Notaus
     trocken geübt, Zertifikatserneuerung beobachtet; B17 ohne offenen Befund `hoch` oder `kritisch`.
+  - [ ] [Fabian]-Probe nach Deploy: echte Quellpfade einschliesslich eines Peers aus dem gemeinsamen
+    Netz, clientseitige Header-Manipulation sowie Vergleich der neutralen Antworten von Länder-Sperre
+    und Backend prüfen; kein Live-Nachweis wird durch die automatisierten Tests vorweggenommen.
   - _Anforderungen: 1.3, 4.2, 5.2, 11.1, 11.2, 12.2_
   - _Abhängig von: 53.7, 54.3, 54.4, 54.6_
 

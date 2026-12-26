@@ -9,6 +9,7 @@ import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.vertx.core.Vertx;
 import io.vertx.ext.web.Router;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -18,14 +19,17 @@ import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Tag("spec-16")
 class ZugangRouteFilterTest {
 
     private final HttpClient client = HttpClient.newHttpClient();
     private Vertx vertx;
+    private ZugangZustandCache cache;
 
     @AfterEach
     void schliessen() throws Exception {
@@ -48,6 +52,7 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    @Tag("req-5.3")
     void nurDasEinzelneMerkmalVomVertrauenswuerdigenPeerErlaubtDenTailnetWeg() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
 
@@ -58,6 +63,7 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    @Tag("req-6.4")
     void ausnahmeWebseitenUndLivenessSindBegrenzt() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, true)));
 
@@ -76,10 +82,54 @@ class ZugangRouteFilterTest {
     }
 
     @Test
-    void nichtVertrauenswuerdigerPeerIstEinInternerZugangsweg() throws Exception {
-        int port = starten(List.of("192.0.2.1/32"), Optional.of(einstellung(true, false)));
+    @Tag("req-4.1")
+    @Tag("req-4.3")
+    @Tag("req-5.3")
+    @Tag("req-8.1")
+    @Tag("req-8.2")
+    void nichtVertrauenswuerdigerPeerKannTailnetUndWebseitenAusnahmeNichtVortaeuschen() throws Exception {
+        int vertrauenswuerdigerPort = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, true)));
+        int andererPeerPort = starten(List.of("192.0.2.1/32"), Optional.of(einstellung(true, true)));
+
+        HttpResponse<String> ohneMerkmal = abrufen(vertrauenswuerdigerPort,
+                "/api/v1/dokumentarten", List.of(), null);
+        HttpResponse<String> gefaelschteTailnetQuelle = abrufen(andererPeerPort,
+                "/api/v1/dokumentarten", List.of("tailnet"), "192.0.2.1", "192.0.2.1");
+        HttpResponse<String> gefaelschterWebseitenaufruf = abrufen(andererPeerPort,
+                "/public/v1/chat", List.of("tailnet"), "192.0.2.1", "192.0.2.1");
+
+        assertNeutral(ohneMerkmal);
+        assertNeutral(gefaelschteTailnetQuelle);
+        assertNeutral(gefaelschterWebseitenaufruf);
+        assertThat(gefaelschteTailnetQuelle.statusCode()).isEqualTo(ohneMerkmal.statusCode());
+        assertThat(gefaelschteTailnetQuelle.headers().firstValue("Content-Type"))
+                .isEqualTo(ohneMerkmal.headers().firstValue("Content-Type"));
+        assertThat(gefaelschteTailnetQuelle.body()).isEqualTo(ohneMerkmal.body());
+    }
+
+    @Test
+    @Tag("req-6.3")
+    @Tag("req-8.1")
+    void gesperrterModusErfasstPwaApiDateienUndWebseitenpfade() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
+        List<String> pfade = List.of("/", "/index.html", "/assets/app.js", "/api/v1/dokumentarten",
+                "/api/v1/dokumente/" + UUID.randomUUID() + "/datei", "/public/v1/chat",
+                "/api/v1/public/chat");
+
+        for (String pfad : pfade) {
+            assertNeutral(abrufen(port, pfad, List.of(), null));
+        }
+    }
+
+    @Test
+    @Tag("req-6.3")
+    void geaenderterSchalterWirktAufDenNaechstenAufruf() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
 
         assertThat(abrufen(port, "/api/v1/dokumentarten", List.of(), null).statusCode()).isEqualTo(200);
+        cache.veroeffentlichen(einstellung(true, false));
+
+        assertNeutral(abrufen(port, "/api/v1/dokumentarten", List.of(), null));
     }
 
     @Test
@@ -109,7 +159,7 @@ class ZugangRouteFilterTest {
                 throw new UnsupportedOperationException();
             }
         };
-        ZugangZustandCache cache = new ZugangZustandCache(port, notaus);
+        cache = new ZugangZustandCache(port, notaus);
         stand.ifPresent(cache::veroeffentlichen);
         Router router = Router.router(vertx);
         new ZugangRouteFilter(cache, new TailnetWeg(new QuellAdresse(proxyNetze)), () -> { }).einrichten(router);
@@ -120,12 +170,28 @@ class ZugangRouteFilterTest {
 
     private HttpResponse<String> abrufen(int port, String pfad, List<String> merkmale, String realIp)
             throws Exception {
+        return abrufen(port, pfad, merkmale, realIp, null);
+    }
+
+    private HttpResponse<String> abrufen(int port, String pfad, List<String> merkmale, String realIp,
+                                          String forwardedFor) throws Exception {
         HttpRequest.Builder anfrage = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + pfad));
         merkmale.forEach(merkmal -> anfrage.header("X-Archiv-Zugangsweg", merkmal));
         if (realIp != null) {
             anfrage.header("X-Real-Ip", realIp);
         }
+        if (forwardedFor != null) {
+            anfrage.header("X-Forwarded-For", forwardedFor);
+        }
         return client.send(anfrage.GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static void assertNeutral(HttpResponse<String> antwort) {
+        assertThat(antwort.statusCode()).isEqualTo(403);
+        assertThat(antwort.body()).isEqualTo("Forbidden");
+        assertThat(antwort.headers().firstValue("Content-Type")).contains("text/plain");
+        assertThat(antwort.headers().firstValue("Cache-Control")).contains("no-store");
+        assertThat(antwort.headers().firstValue("Set-Cookie")).isEmpty();
     }
 
     private static ZugangEinstellung einstellung(boolean nurTailnet, boolean ausnahmeWebseiten) {

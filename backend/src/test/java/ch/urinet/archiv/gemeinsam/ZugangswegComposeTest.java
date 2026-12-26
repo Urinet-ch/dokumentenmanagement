@@ -86,6 +86,34 @@ class ZugangswegComposeTest {
         }
     }
 
+    @Test
+    @Tag("spec-16")
+    @Tag("req-4.1")
+    void laendersperreStehtAnAllenOeffentlichenHttpRouternVoran() throws IOException {
+        Map<String, String> labels = alleLabels();
+        Set<String> router = new TreeSet<>();
+        labels.forEach((schluessel, wert) -> {
+            Matcher matcher = ROUTER.matcher(schluessel);
+            if (matcher.matches() && schluessel.endsWith(".entrypoints")
+                    && Arrays.asList(wert.replace(" ", "").split(",")).contains("websecure")
+                    && !matcher.group(1).equals("archiv-health")) {
+                router.add(matcher.group(1));
+            }
+        });
+
+        assertThat(router).isNotEmpty();
+        for (String name : router) {
+            String middleware = labels.get("traefik.http.routers." + name + ".middlewares");
+            assertThat(middleware).as(name).isNotBlank();
+            assertThat(middleware.replace(" ", "").split(",")[0]).as(name).isEqualTo("geo-ch@file");
+        }
+        assertThat(labels.get("traefik.http.routers.archiv-health.rule"))
+                .contains("Path(`/q/health/live`)")
+                .doesNotContain("PathPrefix");
+        assertThat(labels.keySet())
+                .noneMatch(k -> k.toLowerCase(Locale.ROOT).contains(".ipallowlist.ipstrategy."));
+    }
+
     /** Genau ein Router setzt das Merkmal (Aufgabe 51.1): nur über den EntryPoint tailnet hinter tailscale serve,
      *  nur /api/, mit Quellsperre auf das Gateway von web-archiv; ohne TLS, weil tailscale serve TLS terminiert.
      *  Die Compose-Policy der VPS verlangt dieselbe Form. */

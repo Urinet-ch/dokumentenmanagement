@@ -48,7 +48,7 @@ public class ZugangRouteFilter {
                 anfrage.response().headers().remove("Set-Cookie");
             });
         }
-        if (istBetriebspfad(pfad) || !tailnetWeg.istVertrauenswuerdig(peer(anfrage))) {
+        if (istBetriebspfad(pfad)) {
             kontext.next();
             return;
         }
@@ -57,11 +57,13 @@ public class ZugangRouteFilter {
             return;
         }
         var einstellung = zustand.stand();
-        if (einstellung.map(s -> s.ausnahmeWebseiten()).orElse(false) && istWebseitenpfad(pfad)) {
+        String peer = peer(anfrage);
+        if (tailnetWeg.istTailnet(peer, anfrage.headers().getAll(ZUGANGSWEG))) {
             kontext.next();
             return;
         }
-        if (tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG))) {
+        if (einstellung.map(s -> s.ausnahmeWebseiten()).orElse(false)
+                && tailnetWeg.istVertrauenswuerdig(peer) && istWebseitenpfad(pfad)) {
             kontext.next();
             return;
         }

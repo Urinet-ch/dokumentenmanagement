@@ -6,6 +6,7 @@ import ch.urinet.archiv.sicherheit.application.ZugangSpeicherfehler;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.quarkus.scheduler.Scheduled;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -17,9 +18,11 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+@Tag("spec-16")
 class ZugangZustandAbgleichTest {
 
     @Test
+    @Tag("req-6.3")
     void gleichtDenDatenbankstandAlleFuenfSekundenAb() throws NoSuchMethodException {
         AtomicReference<ZugangEinstellung> datenbankStand = new AtomicReference<>(einstellung(1, false));
         ZugangEinstellungPort speicher = new ZugangEinstellungPort() {
