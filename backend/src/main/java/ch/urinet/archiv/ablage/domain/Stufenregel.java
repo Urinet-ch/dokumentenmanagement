@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ablage.domain;
 
+import ch.urinet.archiv.gemeinsam.domain.WertefreieMeldung;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -90,14 +91,22 @@ public final class Stufenregel {
     public static void pruefe(Stufe stufe, Ablageeinstellungen einstellungen) {
         List<String> verstoesse = verstoesse(stufe, einstellungen);
         if (!verstoesse.isEmpty() && stufe == Stufe.P) {
-            throw new IllegalStateException("Ablage Stufe P: nicht zulässig sind " + String.join(", ", verstoesse)
+            throw new StufeUnzulaessig("Ablage Stufe P: nicht zulässig sind " + String.join(", ", verstoesse)
                     + ". Manifeste nur COMPLIANCE, beide Höchstfristen höchstens " + HOECHSTFRIST_STUFE_P
                     + " und der Präfix " + PRAEFIX_STUFE_P + " (Req 16.24).");
         }
         if (!verstoesse.isEmpty()) {
-            throw new IllegalStateException("Ablage ab Stufe B: nicht zulässig sind " + String.join(", ", verstoesse)
+            throw new StufeUnzulaessig("Ablage ab Stufe B: nicht zulässig sind " + String.join(", ", verstoesse)
                     + ". Manifeste nur COMPLIANCE ohne Höchstfrist, keine Höchstfrist und nicht der Präfix "
                     + PRAEFIX_STUFE_A + " oder " + PRAEFIX_STUFE_P + " (Req 6.11). Stufe A setzt archiv.stufe=A.");
+        }
+    }
+
+    /** Die Meldung nennt nur Konfigurationsschlüssel und Sollwerte aus dem Code und geht so auch beim Startfehler auf stderr (SR-B14-08). */
+    static final class StufeUnzulaessig extends IllegalStateException implements WertefreieMeldung {
+
+        StufeUnzulaessig(String meldung) {
+            super(meldung);
         }
     }
 }

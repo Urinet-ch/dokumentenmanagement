@@ -112,7 +112,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | nachgeprüft am 19.12.2026 (Claude), bestanden |
 | SR-B3-07 | Protokollierung des Tabellenexports | tief | angenommen |
-| SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden; weitere Nachweise bis 31.03.2027 offen |
+| SR-B3-08 | Zuordnung der Laufzeittests | tief | nachgeprüft, bestanden |
 | SR-B3-09 | Prüfung beim Bestätigen | Hinweis | offen |
 | SR-B3-10 | Prüfung der Steuerkategorien | Hinweis | offen |
 | SR-B3-Z1 | Sichtumfang des Erfassungsschlüssels | mittel | nachgeprüft |

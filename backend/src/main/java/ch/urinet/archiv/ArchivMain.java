@@ -5,6 +5,7 @@ import ch.urinet.archiv.benutzer.adapter.in.kommando.BestehendenInhaberKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.BenutzerAbgleichenKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.BenutzerMandantSperrenKommando;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.VerwaltungVorgangKommando;
+import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.integration.adapter.in.kommando.AlteLinksKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailKommando;
 import ch.urinet.archiv.integration.adapter.in.kommando.MailPasswortEingabe;
@@ -17,6 +18,7 @@ import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestWiederherstellenKo
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.DatenschluesselKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.WebseitenSchluesselKommando;
+import ch.urinet.archiv.sicherheit.adapter.in.start.SecretPruefung;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungsregisterAbgleichKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.RestoreProbeKommando;
@@ -31,6 +33,7 @@ import io.quarkus.runtime.ApplicationLifecycleManager;
 import io.quarkus.runtime.Quarkus;
 import io.quarkus.runtime.QuarkusApplication;
 import io.quarkus.runtime.annotations.QuarkusMain;
+import io.smallrye.config.ConfigValidationException;
 import jakarta.inject.Inject;
 import liquibase.Scope;
 import liquibase.ui.LoggerUIService;
@@ -246,9 +249,8 @@ public class ArchivMain implements QuarkusApplication {
                 }
             });
             if (ursache != null) {
-                // mit eigenem Handler meldet Quarkus den Startfehler nicht selbst; nur die Meldung, kein Stacktrace
-                System.err.println("Start fehlgeschlagen: " + (argumente[0].equals("alarm")
-                        ? grundursache(ursache).getClass().getSimpleName() : grundursache(ursache).getMessage()));
+                // mit eigenem Handler meldet Quarkus den Startfehler nicht selbst; kein Stacktrace
+                System.err.println(startfehler(argumente[0], ursache));
             }
             beenden.accept(ursache != null ? TECHNISCHER_FEHLER : code, ursache);
         }, argumente);
@@ -396,6 +398,29 @@ public class ArchivMain implements QuarkusApplication {
             System.err.println("Technischer Fehler: Standardeingabe nicht lesbar (" + e.getClass().getSimpleName() + ")");
             return TECHNISCHER_FEHLER;
         }
+    }
+
+    /**
+     * Zeile für stderr bei einem Startfehler (SR-B14-08): Klasse der Grundursache und ihre Meldung nur, wenn sie ein
+     * fester Text aus eigenem Code ist ({@link Ursachen#ketteMitMeldung}). So gelangen Benutzernamen, Pfade oder Inhalte
+     * aus Meldungen von Treibern und Bibliotheken nicht auf stderr. Beim Alarm-Kommando nur der einfache Klassenname.
+     */
+    static String startfehler(String kommando, Throwable ursache) {
+        Throwable grund = grundursache(ursache);
+        if (kommando.equals("alarm")) {
+            return "Start fehlgeschlagen: " + grund.getClass().getSimpleName();
+        }
+        StringBuilder zeile = new StringBuilder("Start fehlgeschlagen: ").append(Ursachen.ketteMitMeldung(grund));
+        if (grund instanceof ConfigValidationException pruefung) {
+            // SmallRye reicht Fehler der Konfigurationsphase nur als Text weiter; nur die eigene Secret-Prüfung zählt
+            for (int i = 0; i < pruefung.getProblemCount(); i++) {
+                String meldung = pruefung.getProblem(i).getMessage();
+                if (SecretPruefung.eigeneMeldung(meldung)) {
+                    zeile.append(" | ").append(meldung);
+                }
+            }
+        }
+        return zeile.toString();
     }
 
     private static Throwable grundursache(Throwable fehler) {

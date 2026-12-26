@@ -42,7 +42,8 @@ class MandantKommandoStartfehlerTest {
     @Test
     @Launch(value = {"mandant", "anlegen", "probe-startfehler"}, exitCode = 3)
     void startfehler(LaunchResult ergebnis) {
-        assertThat(ergebnis.getErrorOutput()).contains("Start fehlgeschlagen", "kein_eigentuemer")
-                .doesNotContain("MANDANT_EXISTIERT");
+        // Klasse und SQLState der Grundursache, nicht die Treibermeldung mit dem Benutzernamen (SR-B14-08)
+        assertThat(ergebnis.getErrorOutput()).contains("Start fehlgeschlagen", "sqlstate=")
+                .doesNotContain("kein_eigentuemer", "MANDANT_EXISTIERT");
     }
 }

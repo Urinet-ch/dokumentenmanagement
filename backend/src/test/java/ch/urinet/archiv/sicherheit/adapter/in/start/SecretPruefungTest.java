@@ -47,7 +47,12 @@ class SecretPruefungTest {
                 .hasMessageContaining("archiv_db_app")
                 .hasMessageContaining("archiv_api_token_pepper")
                 .hasMessageContaining("infomaniak_ai_token")
-                .hasMessageContaining(verzeichnis.toString());
+                .hasMessageNotContaining(verzeichnis.toString())
+                .satisfies(fehler -> assertThat(SecretPruefung.eigeneMeldung(fehler.getMessage())).isTrue())
+                .satisfies(fehler -> assertThat(SecretPruefung.eigeneMeldung(fehler.toString())).isTrue())
+                .satisfies(fehler -> assertThat(SecretPruefung.eigeneMeldung(
+                        fehler.getMessage().replace("archiv_db_app", verzeichnis.toString()))).isFalse());
+        assertThat(SecretPruefung.eigeneMeldung("Secret-Datei fehlt: " + verzeichnis)).isFalse();
     }
 
     @Test
