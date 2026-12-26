@@ -195,6 +195,12 @@ public class KonfigurationsVersionSchritte {
                 .body(konfigurationsdatei).when().post(KONFIGURATION + "/pruefen");
     }
 
+    @Wenn("«{word}» die exportierte Konfigurationsdatei vergleicht")
+    public void exportierteKonfigurationVergleichen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
+                .body(konfigurationsdatei).when().post(KONFIGURATION + "/vergleichen");
+    }
+
     @Wenn("«{word}» die exportierte Konfigurationsdatei mit Kommentar einspielt")
     public void exportierteKonfigurationMitKommentarEinspielen(String benutzer) {
         String dateiMitKommentar = konfigurationsdatei.replaceFirst("^\\{", "{\"_hinweis\":\"Probe\",");

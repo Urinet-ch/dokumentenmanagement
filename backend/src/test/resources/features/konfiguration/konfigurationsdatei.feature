@@ -25,6 +25,17 @@ Funktionalität: Konfigurationsdatei
     Und ist die Konfigurationsdatei gültig und ohne Änderungen
     Und ist die Konfigurationsversion unverändert
 
+  @req-6.2
+  Szenario: Nur der Inhaber darf die Konfigurationsdatei vergleichen
+    Wenn «inhaber-urinet» die Konfigurationsdatei exportiert
+    Und «inhaber-urinet» die exportierte Konfigurationsdatei vergleicht
+    Dann antwortet die Konfigurationsverwaltung mit Status 200
+    Und ist die Konfigurationsdatei gültig und ohne Änderungen
+    Und ist die Konfigurationsversion unverändert
+    Wenn «mitarbeiter-urinet» die exportierte Konfigurationsdatei vergleicht
+    Dann antwortet die Konfigurationsverwaltung mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Und ist die Konfigurationsversion unverändert
+
   @req-6.4
   Szenario: Eine Datei mit abweichender Basisversion wird nicht eingespielt
     Wenn «inhaber-urinet» die Konfigurationsdatei exportiert

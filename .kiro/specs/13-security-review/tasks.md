@@ -566,6 +566,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Vor Teil 4 waren auf `origin/main` 123 von 211 Endpunkten zugeordnet (88 Lücken). Teil 4 ergänzt
     32 Zuordnungen und ein Szenario zum berechtigten und verweigerten Entfernen eines Alias;
     neu sind 155 von 211 Endpunkten zugeordnet (56 Lücken). Die Zuordnungen sind Teilnachweise.
+  - Vor Teil 5 waren 155 von 211 Endpunkten zugeordnet (56 Lücken). Teil 5 ergänzt 50 Zuordnungen
+    und ein Szenario zum berechtigten und verweigerten Konfigurationsvergleich; neu sind 205 von
+    211 Endpunkten zugeordnet (6 Lücken). Die Zuordnungen sind Teilnachweise.
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 
