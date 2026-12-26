@@ -88,10 +88,15 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     http.verify();
   });
 
-  async function seite(seite: number, eintraege: Dokument[], gesamt: number) {
+  async function seite(
+    seite: number,
+    eintraege: Dokument[],
+    gesamt: number,
+    kiFreigegeben = true,
+  ) {
     http
       .expectOne(`/api/v1/eingangskorb?groesse=20&seite=${seite}`)
-      .flush({ eintraege, gesamt, seite, groesse: 20 });
+      .flush({ eintraege, gesamt, seite, groesse: 20, kiFreigegeben });
     await fixture.whenStable();
   }
 
@@ -110,6 +115,13 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     expect(
       [...element.querySelectorAll('button')].some((b) => b.textContent?.trim() === T.mehr),
     ).toBe(false);
+  });
+
+  it('verbirgt die KI-Neuanforderung, wenn der Mandant die KI-Texte nicht freigegeben hat', async () => {
+    await seite(0, [dokument('a', 'Ohne KI-Freigabe')], 1, false);
+
+    expect(titel()).toEqual(['Ohne KI-Freigabe']);
+    expect(element.textContent).not.toContain(T.kiVorschlagNeuAnfordern);
   });
 
   it('hängt beim Nachladen keine Dokumente doppelt an (Review PR #68, K2)', async () => {
@@ -280,7 +292,7 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     const listen = http.match('/api/v1/eingangskorb?groesse=20&seite=0');
     expect(listen).toHaveLength(2);
     listen.forEach((anfrage) =>
-      anfrage.flush({ eintraege: [], gesamt: 0, seite: 0, groesse: 20 }),
+      anfrage.flush({ eintraege: [], gesamt: 0, seite: 0, groesse: 20, kiFreigegeben: true }),
     );
     http.expectOne('/api/v1/dokumentarten').flush(null, { status: 503, statusText: 'Service Unavailable' });
     await fixture.whenStable();

@@ -48,6 +48,7 @@ export class Eingangskorb implements OnInit {
   protected readonly treuhaender = computed(() => this.anmeldung.benutzer()?.rolle === 'treuhaender');
   protected readonly darfStapelSehen = computed(() => this.anmeldung.darf('A25'));
   protected readonly eintraege = signal<readonly Dokument[]>([]);
+  protected readonly kiFreigegeben = signal(false);
   protected readonly gesamt = signal(0);
   protected readonly laedt = signal(true);
   protected readonly fehlerLaden = signal<string | null>(null);
@@ -103,6 +104,7 @@ export class Eingangskorb implements OnInit {
       .subscribe({
         next: (antwort) => {
           this.seite = seite;
+          this.kiFreigegeben.set(antwort.kiFreigegeben);
           // Ändert sich die Liste zwischen zwei Seiten, liefert der Offset Dokumente doppelt (NG0955).
           this.eintraege.update((alt) => {
             if (!weitere) {

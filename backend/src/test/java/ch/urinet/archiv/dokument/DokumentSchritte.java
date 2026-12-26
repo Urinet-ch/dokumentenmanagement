@@ -149,6 +149,12 @@ public class DokumentSchritte {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get("/api/v1/eingangskorb");
     }
 
+    @Dann("meldet der Eingangskorb keine KI-Freigabe")
+    public void eingangskorbOhneKiFreigabe() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().getBoolean("kiFreigegeben")).isFalse();
+    }
+
     @Wenn("«{word}» den Eingangskorb mit Seite {int} und Grösse {int} abruft")
     public void eingangskorbSeite(String benutzer, int seite, int groesse) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("seite", seite)

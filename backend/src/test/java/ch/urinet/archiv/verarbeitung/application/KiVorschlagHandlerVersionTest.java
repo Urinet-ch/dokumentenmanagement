@@ -121,10 +121,10 @@ class KiVorschlagHandlerVersionTest {
     }
 
     @Test
-    void zuBearbeitenNurInVerarbeitungOderOhnePdfaImEingangskorb() {
+    void zuBearbeitenNurInVerarbeitungOderOhneVorschlagImEingangskorb() {
         assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.VERARBEITUNG, false, false, false))).isTrue();
         assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.EINGANGSKORB, true, false, false))).isTrue();
-        assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.EINGANGSKORB, false, false, false))).isFalse();
+        assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.EINGANGSKORB, false, false, false))).isTrue();
         assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.VERARBEITUNG, false, true, false))).isFalse();
         assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.EINGANGSKORB, true, true, false))).isFalse();
         assertThat(KiVorschlagHandler.zuBearbeiten(stand(DokumentStatus.VERARBEITUNG, false, false, true))).isFalse();

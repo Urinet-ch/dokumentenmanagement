@@ -665,6 +665,17 @@ public class KiVorschlagSchritte {
                 vorher.dateinamenRegeln(), vorher.steuer()));
     }
 
+    @Angenommen("die KI-Freigabe des Mandanten ist eingeschaltet")
+    public void kiFreigabeEinschalten() throws Exception {
+        MandantCode mandant = new MandantCode(MANDANT);
+        Konfiguration vorher = aktuelleKonfiguration(mandant);
+        kiFreigabeGeaendert = true;
+        konfigurationCache.speichern(mandant, new Konfiguration(vorher.version(), vorher.einstellungen(),
+                vorher.arten(), vorher.klassifikationen(), vorher.regeln(),
+                new Konfiguration.KiTexte(vorher.kiTexte().rolle(), vorher.kiTexte().feldregeln(), true),
+                vorher.dateinamenRegeln(), vorher.steuer()));
+    }
+
     /** Req 8.1: Rolle und Feldregeln nur in der Konfiguration des Mandanten ändern; sie dürfen nicht aus dem Code kommen. */
     @Angenommen("die KI-Texte des Mandanten tragen die Kennung «{}»")
     public void kiTexteMitKennung(String kennung) throws Exception {
@@ -1681,6 +1692,43 @@ public class KiVorschlagSchritte {
         modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(JSON.writeValueAsString(a))));
     }
 
+    @Angenommen("das Sprachmodell antwortet zweimal an der Ausgabegrenze")
+    public void zweimalAusgabegrenze() throws Exception {
+        ObjectNode a = (ObjectNode) JSON.readTree(antwort(""));
+        ((ObjectNode) a.path("choices").get(0)).put("finish_reason", "length");
+        String antwort = JSON.writeValueAsString(a);
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("ausgabegrenze").whenScenarioStateIs(STARTED)
+                .willReturn(okJson(antwort)).willSetStateTo("wiederholung"));
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("ausgabegrenze").whenScenarioStateIs("wiederholung")
+                .willReturn(okJson(antwort)));
+    }
+
+    @Angenommen("das Sprachmodell antwortet zweimal an der Ausgabegrenze und danach mit «{word}»")
+    public void zweimalAusgabegrenzeDannVollstaendig(String art) throws Exception {
+        ObjectNode a = (ObjectNode) JSON.readTree(antwort(""));
+        ((ObjectNode) a.path("choices").get(0)).put("finish_reason", "length");
+        String abgeschnitten = JSON.writeValueAsString(a);
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("erneute-ausgabe")
+                .whenScenarioStateIs(STARTED).willReturn(okJson(abgeschnitten))
+                .willSetStateTo("wiederholung"));
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("erneute-ausgabe")
+                .whenScenarioStateIs("wiederholung").willReturn(okJson(abgeschnitten))
+                .willSetStateTo("erfolgreich"));
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("erneute-ausgabe")
+                .whenScenarioStateIs("erfolgreich")
+                .willReturn(okJson(antwort(modellVorschlag(art, "2026-196", "INTERN")))));
+    }
+
+    @Wenn("die berechtigte Person den unvollständigen KI-Vorschlag neu anfordert")
+    public void unvollstaendigenVorschlagNeuAnfordern() throws Exception {
+        int version = ((Number) hilfe.kiVorschlag(MANDANT, id).get("version")).intValue();
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .header("If-Match", "\"" + version + "\"")
+                .when().post("/api/v1/dokumente/" + id + "/ki-vorschlag");
+        assertThat(antwort.statusCode()).isEqualTo(202);
+        assertThat(antwort.header("ETag")).isEqualTo("\"" + version + "\"");
+    }
+
     @Wenn("der Auftrag «KI_VORSCHLAG» zweimal wieder fällig wird und der Worker ihn bearbeitet")
     public void zweimalWiederholen() throws Exception {
         long auftrag = hilfe.auftraege("KI_VORSCHLAG", id).getFirst();
@@ -1930,6 +1978,36 @@ public class KiVorschlagSchritte {
     @Dann("der Auftrag «KI_VORSCHLAG» des Belegs ist «{word}»")
     public void auftrag(String status) throws Exception {
         assertThat(hilfe.auftragStatus("KI_VORSCHLAG", id)).containsExactly(status);
+    }
+
+    @Dann("der Dokumentstatus und der Hinweis kennzeichnen den unvollständigen Vorschlag")
+    public void unvollstaendigerVorschlag() throws Exception {
+        Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id);
+        assertThat(dokument).containsEntry("status", "EINGANGSKORB")
+                .containsEntry("fehler", "KI_VORSCHLAG_UNVOLLSTAENDIG")
+                .containsEntry("ki_vorschlag", null);
+    }
+
+    @Dann("der erfolgreiche KI-Vorschlag hat keinen Hinweis auf unvollständige Ausgabe")
+    public void erfolgreicherVorschlagOhneUnvollstaendigHinweis() throws Exception {
+        Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id);
+        assertThat(dokument).containsEntry("status", "EINGANGSKORB").containsEntry("fehler", null);
+        assertThat(dokument.get("ki_vorschlag")).isNotNull();
+    }
+
+    @Dann("die beiden Aufrufe verwenden die Ausgabegrenzen {int} und {int}")
+    public void ausgabegrenzen(int ersteGrenze, int zweiteGrenze) throws Exception {
+        List<Integer> grenzen = new ArrayList<>();
+        for (LoggedRequest anfrage : anfragen()) {
+            grenzen.add(JSON.readTree(anfrage.getBodyAsString()).path("max_tokens").asInt());
+        }
+        assertThat(grenzen).containsExactly(ersteGrenze, zweiteGrenze);
+    }
+
+    @Dann("das unvollständige KI-Ergebnis ist protokolliert")
+    public void unvollstaendigProtokolliert() throws Exception {
+        assertThat(auftraege.wertAus("select count(*) from m_urinet.zugriff_protokoll where dokument_id = '"
+                + id + "' and details ->> 'fehlercode' = 'KI_VORSCHLAG_UNVOLLSTAENDIG'")).isEqualTo(1L);
     }
 
     @Dann("«ki_verbrauch» enthält {int} Zeile(n) «{word}» mit {int} Tokens ein und {int} Tokens aus")

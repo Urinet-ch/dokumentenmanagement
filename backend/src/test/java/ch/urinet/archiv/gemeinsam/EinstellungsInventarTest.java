@@ -90,7 +90,7 @@ class EinstellungsInventarTest {
         }
 
         assertThat(EinstellungsInventar.klasseImInventar("archiv.ki.erfassung.max-tokens")).isEqualTo('b');
-        assertThat(properties.getProperty("archiv.ki.erfassung.max-tokens")).isEqualTo("1024");
+        assertThat(properties.getProperty("archiv.ki.erfassung.max-tokens")).isEqualTo("2048");
     }
 
     @Test

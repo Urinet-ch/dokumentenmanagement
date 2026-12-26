@@ -6,6 +6,7 @@ import ch.urinet.archiv.dokument.application.DokumentKlassifikationenPort;
 import ch.urinet.archiv.dokument.application.Seite;
 import ch.urinet.archiv.dokument.application.Seitenvermerke;
 import ch.urinet.archiv.dokument.domain.Dokument;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.ki.application.KiProbelaufPort;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
@@ -38,6 +39,7 @@ import java.util.List;
 public class EingangskorbResource {
 
     private final DokumentLesen lesen;
+    private final KonfigurationLesen konfiguration;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
     private final ObjectMapper json;
@@ -46,11 +48,13 @@ public class EingangskorbResource {
     private final Seitenvermerke seitenvermerke;
     private final KiProbelaufPort proben;
 
-    public EingangskorbResource(DokumentLesen lesen, MandantAufloesung aufloesung, SecurityIdentity identitaet,
+    public EingangskorbResource(DokumentLesen lesen, KonfigurationLesen konfiguration, MandantAufloesung aufloesung,
+                                SecurityIdentity identitaet,
                                 ObjectMapper json, DokumentKlassifikationenPort klassifikationen,
                                 KlassifikationVerwaltung klassifikationVerwaltung, Seitenvermerke seitenvermerke,
                                 KiProbelaufPort proben) {
         this.lesen = lesen;
+        this.konfiguration = konfiguration;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
         this.json = json;
@@ -64,7 +68,9 @@ public class EingangskorbResource {
     public record EingangskorbDto(@Schema(required = true) List<DokumentDto> eintraege,
                                   @Schema(required = true, description = "Zahl aller sichtbaren Einträge") long gesamt,
                                   @Schema(required = true) int seite,
-                                  @Schema(required = true) int groesse) {
+                                  @Schema(required = true) int groesse,
+                                  @Schema(required = true, description = "KI-Texte des Mandanten sind freigegeben")
+                                  boolean kiFreigegeben) {
     }
 
     @GET
@@ -90,6 +96,6 @@ public class EingangskorbResource {
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
                             d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()), probeFelder);
         }).toList(),
-                treffer.gesamt(), seite, groesse);
+                treffer.gesamt(), seite, groesse, konfiguration.aktuell().kiTexte().kiFreigegeben());
     }
 }
