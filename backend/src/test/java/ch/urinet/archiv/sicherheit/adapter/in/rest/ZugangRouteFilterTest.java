@@ -98,6 +98,17 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    @Tag("req-6.8")
+    void segmentparameterErlaubenKeineAusnahme() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, true)));
+
+        for (String pfad : List.of("/q/health/live;parameter", "/q/health/live%3Bparameter",
+                "/public/v1/chat;parameter", "/public/v1/chat%3Bparameter")) {
+            assertNeutral(abrufen(port, pfad, List.of(), null));
+        }
+    }
+
+    @Test
     @Tag("req-4.1")
     @Tag("req-4.3")
     @Tag("req-5.3")
