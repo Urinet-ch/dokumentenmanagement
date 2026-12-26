@@ -77,7 +77,20 @@ When(/^ich im Menü «(.+)» wähle$/, async function (punkt) {
     .getByRole('link', { name: new RegExp(`^${regexEscapieren(punkt)}(?:\\s|,|$)`) })
     .click();
   if (mobil) {
-    await oeffnen.waitFor({ state: 'visible' });
+    await this.seite.waitForFunction(
+      () =>
+        document
+          .querySelector('button[aria-controls="hauptnavigation"]')
+          ?.getAttribute('aria-expanded') === 'false',
+    );
+    await this.seite.waitForFunction(() => {
+      const rahmen = document.querySelector('mat-sidenav-container.rahmen');
+      return rahmen
+        ?.getAnimations({ subtree: true })
+        .every(
+          (animation) => animation.playState !== 'running' && animation.playState !== 'pending',
+        );
+    });
   }
 });
 
