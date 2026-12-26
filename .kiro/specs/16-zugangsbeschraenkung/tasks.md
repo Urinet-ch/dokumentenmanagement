@@ -171,9 +171,10 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Probe von aussen (Ausland ohne Tailnet gesperrt, Schweiz offen, Ausland mit Tailnet offen),
     Website-Probe beider Mandanten, Schalter ein und aus über das Tailnet mit Alarm-Mail, Notaus
     trocken geübt, Zertifikatserneuerung beobachtet; B17 ohne offenen Befund `hoch` oder `kritisch`.
-  - [ ] [Fabian]-Probe nach Deploy: echte Quellpfade einschliesslich eines Peers aus dem gemeinsamen
-    Netz, clientseitige Header-Manipulation sowie Vergleich der neutralen Antworten von Länder-Sperre
-    und Backend prüfen; kein Live-Nachweis wird durch die automatisierten Tests vorweggenommen.
+  - Live-Probe nach Deploy unter 54.7 [Fabian]: echte Quellpfade einschliesslich eines Peers aus dem
+    gemeinsamen Netz, clientseitige Header-Manipulation sowie Vergleich der neutralen Antworten von
+    Länder-Sperre und Backend prüfen; kein Live-Nachweis wird durch die automatisierten Tests
+    vorweggenommen.
   - _Anforderungen: 1.3, 4.2, 5.2, 11.1, 11.2, 12.2_
   - _Abhängig von: 53.7, 54.3, 54.4, 54.6_
 
