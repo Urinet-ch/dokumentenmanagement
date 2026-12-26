@@ -2,6 +2,7 @@ package ch.urinet.archiv.stapel.domain;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -109,6 +110,9 @@ class TrennblattCodeTest {
     }
 
     @ParameterizedTest
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-23")
     @ValueSource(strings = {"URINET-TRENN;v=1;art=QUITTUNG;art=VERTRAG",
             "URINET-TRENN;v=1;art=QUITTUNG;titel=Ordner",
             "URINET-ORDNER;v=1;titel=Ordner;art=QUITTUNG"})
