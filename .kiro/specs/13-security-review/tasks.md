@@ -331,6 +331,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 26.12.2026 (Teil 6): Die Plugin-Ansicht (MF-16), Dateitypen (MF-21), Trennblatt-Codes (MF-23) und
     Fehlerantworten (MF-43) haben zugeordnete automatisierte Teilnachweise; MF-27 und die Grenzen von MF-39 sind
     präzisiert. Der Hook-Test hat eine Zeitgrenze. Die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (Teil 7): Zusätzliche zugeordnete Tests prüfen den Mail-Eingang mit Anhang (MF-22) und die
+    Nachbearbeitung eines ungültigen QR-Codes (MF-45), jeweils mit Positivfall. Weitere Nachweise bleiben offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
