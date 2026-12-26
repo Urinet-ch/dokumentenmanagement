@@ -155,15 +155,16 @@ class ScanEingangTaktTest {
             Files.createDirectories(wurzel.resolve("scan-urinet").resolve(profil));
         }
         String benutzer = "scan-urinet";
-        Instant zeitpunkt = Instant.parse("2026-12-26T07:00:00Z");
+        Instant zeitpunkt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         int kontingent = 60;
-        UUID id = UUID.nameUUIDFromBytes(("sftp-sitzungskontingent:" + benutzer + ":" + zeitpunkt + ":"
-                + kontingent).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        UUID id = UUID.nameUUIDFromBytes(("sftp-sitzungskontingent:" + benutzer + ":"
+                + zeitpunkt.truncatedTo(java.time.temporal.ChronoUnit.HOURS))
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         Path markierung = Files.createDirectories(wurzel.resolve(".sftp-alarme").resolve(benutzer))
                 .resolve(id + ".json");
         Files.writeString(markierung, """
-                {"benutzer":"scan-urinet","zeitpunkt":"2026-12-26T07:00:00Z","kontingent":60}
-                """);
+                {"benutzer":"scan-urinet","zeitpunkt":"%s","kontingent":60}
+                """.formatted(zeitpunkt));
         List<UUID> vorgemerkteAlarme = new ArrayList<>();
         StapelEmpfang empfang = new StapelEmpfang(null, null, null, null, wurzel.toString(), 100) {
             @Override

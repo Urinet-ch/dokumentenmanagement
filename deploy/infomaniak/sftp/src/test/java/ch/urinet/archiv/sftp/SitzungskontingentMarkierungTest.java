@@ -22,8 +22,11 @@ class SitzungskontingentMarkierungTest {
 
         Path markierung = SitzungskontingentMarkierung.speichern(wurzel, "scan-urinet", zeitpunkt, 60);
         String inhalt = Files.readString(markierung);
-        SitzungskontingentMarkierung.speichern(wurzel, "scan-urinet", zeitpunkt, 60);
+        SitzungskontingentMarkierung.vorbereiten(wurzel, List.of("scan-urinet"));
+        Path dieselbeStunde = SitzungskontingentMarkierung.speichern(wurzel, "scan-urinet",
+                zeitpunkt.plusSeconds(1800), 75);
 
+        assertThat(dieselbeStunde).isEqualTo(markierung);
         assertThat(Files.readString(markierung)).isEqualTo(inhalt);
         assertThat(inhalt).contains("\"benutzer\":\"scan-urinet\"", "\"zeitpunkt\":\"2026-12-26T07:00:00Z\"",
                 "\"kontingent\":60")
@@ -31,5 +34,18 @@ class SitzungskontingentMarkierungTest {
         try (var eintraege = Files.list(markierung.getParent())) {
             assertThat(eintraege.count()).isEqualTo(1);
         }
+    }
+
+    @Test
+    void entferntVerwaisteTemporäreMarkierungenBeimVorbereiten() throws Exception {
+        Path verzeichnis = Files.createDirectories(wurzel.resolve(SitzungskontingentMarkierung.VERZEICHNIS)
+                .resolve("scan-urinet"));
+        Path temporaer = Files.writeString(verzeichnis.resolve(".markierung-abgebrochen.tmp"), "unvollständig");
+        Path andereDatei = Files.writeString(verzeichnis.resolve("behalten.txt"), "behalten");
+
+        SitzungskontingentMarkierung.vorbereiten(wurzel, List.of("scan-urinet"));
+
+        assertThat(temporaer).doesNotExist();
+        assertThat(andereDatei).exists();
     }
 }

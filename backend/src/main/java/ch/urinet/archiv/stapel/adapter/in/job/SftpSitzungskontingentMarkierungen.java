@@ -4,26 +4,36 @@ import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.application.StapelEmpfang;
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 
 /** Liest die vom SFTP-Dienst atomar bereitgestellten Alarme aus dem gemeinsamen Eingangs-Volume. */
 final class SftpSitzungskontingentMarkierungen {
     private static final Logger LOG = Logger.getLogger(SftpSitzungskontingentMarkierungen.class);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new ObjectMapper(JsonFactory.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+            .build()).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final int MAX_MARKIERUNG_BYTES = 1024;
+    private static final Duration MAX_ALTER = Duration.ofHours(24);
+    private static final Duration MAX_ZUKUNFT = Duration.ofMinutes(5);
     private static final String VERZEICHNIS = ".sftp-alarme";
 
     private final Path wurzel;
@@ -40,6 +50,10 @@ final class SftpSitzungskontingentMarkierungen {
     }
 
     int verarbeiten() throws IOException {
+        return verarbeiten(Instant.now());
+    }
+
+    int verarbeiten(Instant jetzt) throws IOException {
         Path alarme = wurzel.resolve(VERZEICHNIS);
         if (!Files.exists(alarme, LinkOption.NOFOLLOW_LINKS)) {
             return 0;
@@ -59,22 +73,37 @@ final class SftpSitzungskontingentMarkierungen {
             }
             try (var markierungen = Files.newDirectoryStream(benutzerOrdner, "*.json")) {
                 for (Path datei : markierungen) {
+                    UUID id;
+                    Markierung markierung;
                     try {
-                        UUID id = idAusDateiname(datei);
-                        Markierung markierung = lesen(datei, eintrag.getKey());
-                        UUID erwarteteId = UUID.nameUUIDFromBytes(("sftp-sitzungskontingent:" + eintrag.getKey()
-                                + ":" + markierung.zeitpunkt() + ":" + markierung.kontingent())
-                                .getBytes(StandardCharsets.UTF_8));
+                        id = idAusDateiname(datei);
+                        markierung = lesen(datei, eintrag.getKey());
+                        if (markierung.zeitpunkt().isBefore(jetzt.minus(MAX_ALTER))
+                                || markierung.zeitpunkt().isAfter(jetzt.plus(MAX_ZUKUNFT))) {
+                            throw new IOException("SFTP-Kontingentmarkierung liegt ausserhalb des Zeitfensters");
+                        }
+                        UUID erwarteteId = id(eintrag.getKey(), markierung.zeitpunkt());
                         if (!erwarteteId.equals(id)) {
                             throw new IOException("SFTP-Kontingentmarkierung stimmt nicht mit ihrer Kennung überein");
                         }
+                    } catch (IOException | RuntimeException e) {
+                        verwerfen(datei, e);
+                        continue;
+                    }
+                    try {
                         kontext.mit(eintrag.getValue(),
                                 () -> empfang.sftpSitzungskontingentAlarm(id));
-                        Files.delete(datei);
                         vorgemerkt++;
-                    } catch (IOException | RuntimeException e) {
+                    } catch (RuntimeException e) {
+                        warnen(e);
+                        break;
+                    }
+                    try {
+                        Files.deleteIfExists(datei);
+                    } catch (IOException e) {
                         warnen(e);
                     }
+                    break;
                 }
             }
         }
@@ -89,22 +118,31 @@ final class SftpSitzungskontingentMarkierungen {
         return UUID.fromString(name.substring(0, name.length() - ".json".length()));
     }
 
+    private static UUID id(String benutzer, Instant zeitpunkt) {
+        String stundenschluessel = zeitpunkt.truncatedTo(ChronoUnit.HOURS).toString();
+        return UUID.nameUUIDFromBytes(("sftp-sitzungskontingent:" + benutzer + ":" + stundenschluessel)
+                .getBytes(StandardCharsets.UTF_8));
+    }
+
     private static Markierung lesen(Path datei, String benutzer) throws IOException {
         BasicFileAttributes attribute = Files.readAttributes(datei, BasicFileAttributes.class,
                 LinkOption.NOFOLLOW_LINKS);
-        if (!attribute.isRegularFile() || attribute.size() > MAX_MARKIERUNG_BYTES) {
-            throw new IOException("SFTP-Kontingentmarkierung ist keine kleine reguläre Datei");
+        if (!attribute.isRegularFile()) {
+            throw new IOException("SFTP-Kontingentmarkierung ist keine reguläre Datei");
         }
-        JsonNode json;
-        try (var eingabe = Files.newInputStream(datei, LinkOption.NOFOLLOW_LINKS)) {
-            json = JSON.readTree(eingabe);
+        byte[] inhalt;
+        try (InputStream eingabe = Files.newInputStream(datei, LinkOption.NOFOLLOW_LINKS)) {
+            inhalt = eingabe.readNBytes(MAX_MARKIERUNG_BYTES + 1);
         }
+        if (inhalt.length > MAX_MARKIERUNG_BYTES) {
+            throw new IOException("SFTP-Kontingentmarkierung ist zu gross");
+        }
+        JsonNode json = JSON.readTree(inhalt);
         if (json == null || !json.isObject() || json.size() != 3
                 || !json.path("benutzer").isTextual() || !json.path("zeitpunkt").isTextual()
                 || !json.path("kontingent").isIntegralNumber()
                 || !json.path("kontingent").canConvertToInt()
                 || !benutzer.equals(json.path("benutzer").textValue())
-                || !benutzer.matches("scan-[a-z0-9][a-z0-9-]{0,62}")
                 || json.path("kontingent").intValue() < 1) {
             throw new IOException("SFTP-Kontingentmarkierung hat ungültige Felder");
         }
@@ -113,6 +151,15 @@ final class SftpSitzungskontingentMarkierungen {
                     json.path("kontingent").intValue());
         } catch (DateTimeParseException e) {
             throw new IOException("SFTP-Kontingentmarkierung hat einen ungültigen Zeitpunkt", e);
+        }
+    }
+
+    private static void verwerfen(Path datei, Exception ursache) {
+        warnen(ursache);
+        try {
+            Files.deleteIfExists(datei);
+        } catch (IOException e) {
+            warnen(e);
         }
     }
 

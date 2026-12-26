@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +24,15 @@ final class SitzungskontingentMarkierung {
         Path alarme = wurzel.resolve(VERZEICHNIS);
         verzeichnisSicherstellen(alarme);
         for (String name : benutzer) {
-            verzeichnisSicherstellen(alarme.resolve(name));
+            Path verzeichnis = alarme.resolve(name);
+            verzeichnisSicherstellen(verzeichnis);
+            try (var temporäreDateien = Files.newDirectoryStream(verzeichnis, ".markierung-*.tmp")) {
+                for (Path datei : temporäreDateien) {
+                    if (Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(datei)) {
+                        Files.deleteIfExists(datei);
+                    }
+                }
+            }
         }
     }
 
@@ -36,8 +45,8 @@ final class SitzungskontingentMarkierung {
             throw new IOException("SFTP-Kontingentmarkierungsverzeichnis fehlt");
         }
 
-        UUID id = UUID.nameUUIDFromBytes(("sftp-sitzungskontingent:" + benutzer + ":" + zeitpunkt + ":" + kontingent)
-                .getBytes(StandardCharsets.UTF_8));
+        UUID id = UUID.nameUUIDFromBytes(("sftp-sitzungskontingent:" + benutzer + ":"
+                + zeitpunkt.truncatedTo(ChronoUnit.HOURS)).getBytes(StandardCharsets.UTF_8));
         Path ziel = verzeichnis.resolve(id + ".json");
         Path temporaer = Files.createTempFile(verzeichnis, ".markierung-", ".tmp");
         try {
