@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.job;
 
 import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort;
+import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort.Aenderung;
 import ch.urinet.archiv.sicherheit.application.ZugangSpeicherfehler;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
@@ -28,8 +29,8 @@ class ZugangZustandAbgleichTest {
             }
 
             @Override
-            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
-                                              String benutzer) {
+            public Aenderung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
+                                     String benutzer) {
                 throw new UnsupportedOperationException();
             }
         };
@@ -59,8 +60,8 @@ class ZugangZustandAbgleichTest {
             }
 
             @Override
-            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
-                                              String benutzer) {
+            public Aenderung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
+                                     String benutzer) {
                 throw new UnsupportedOperationException();
             }
         };
@@ -92,8 +93,8 @@ class ZugangZustandAbgleichTest {
             }
 
             @Override
-            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
-                                              String benutzer) {
+            public Aenderung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
+                                     String benutzer) {
                 throw new UnsupportedOperationException();
             }
         };

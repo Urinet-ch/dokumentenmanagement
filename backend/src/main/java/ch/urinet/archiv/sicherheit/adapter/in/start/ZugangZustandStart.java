@@ -16,6 +16,9 @@ import io.smallrye.config.ConfigValue;
 import io.smallrye.config.SmallRyeConfig;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -37,6 +40,7 @@ public class ZugangZustandStart {
     private final InhaberBenachrichtigung benachrichtigung;
     private final AlarmSpeicher alarme;
     private final MandantRegister register;
+    private final TransactionSynchronizationRegistry transaktionen;
     private final MandantCode betreiberMandant;
     private final boolean api;
     private final boolean hibernateOrmAktiv;
@@ -44,7 +48,7 @@ public class ZugangZustandStart {
 
     public ZugangZustandStart(ZugangZustandCache zustand, ZugriffProtokoll protokoll,
                               InhaberBenachrichtigung benachrichtigung, AlarmSpeicher alarme,
-                              MandantRegister register,
+                              MandantRegister register, TransactionSynchronizationRegistry transaktionen,
                               @ConfigProperty(name = "archiv.zugang.betreiber-mandant", defaultValue = "urinet")
                               String betreiberMandant,
                               @ConfigProperty(name = "archiv.zugang.landsperre", defaultValue = "ein")
@@ -57,6 +61,7 @@ public class ZugangZustandStart {
         this.benachrichtigung = benachrichtigung;
         this.alarme = alarme;
         this.register = register;
+        this.transaktionen = transaktionen;
         this.betreiberMandant = new MandantCode(betreiberMandant);
         this.api = Arrays.stream(rollen.split(",")).map(String::trim).anyMatch("api"::equals);
         this.hibernateOrmAktiv = hibernateOrmAktiv;
@@ -102,6 +107,7 @@ public class ZugangZustandStart {
         if (!betreiberAktiv) {
             LOG.warnf("Betreiber-Mandant %s ist nicht aktiv; Zugangsalarm-Abgleich ist nicht verfügbar",
                     betreiberMandant.wert());
+            return;
         }
         var befunde = new ArrayList<Befund>();
         if (zustand.notausAktiv()) {
@@ -110,18 +116,40 @@ public class ZugangZustandStart {
         if (landsperreAus) {
             befunde.add(notfall(ProtokollDetails.landsperreNotfall(), "landsperre"));
         }
-        if (!befunde.isEmpty() || zustand.stand().isPresent() && betreiberAktiv) {
+        if (!befunde.isEmpty() || zustand.stand().isPresent()) {
             alarme.abgleichen(betreiberMandant, Befund.Quelle.ZUGANG, befunde);
+            var zustellungen = new ArrayList<Zustellung>();
             for (Befund befund : befunde) {
-                alarme.beanspruchen(betreiberMandant, befund).ifPresent(anspruch -> {
-                    if (benachrichtigung.alarm(betreiberMandant, befund)) {
-                        alarme.bestaetigen(betreiberMandant, befund, anspruch);
-                    } else {
-                        alarme.freigeben(betreiberMandant, befund, anspruch);
-                    }
-                });
+                alarme.beanspruchen(betreiberMandant, befund)
+                        .ifPresent(anspruch -> zustellungen.add(new Zustellung(befund, anspruch)));
             }
+            versendenNachCommit(zustellungen);
         }
+    }
+
+    private void versendenNachCommit(ArrayList<Zustellung> zustellungen) {
+        if (zustellungen.isEmpty()) {
+            return;
+        }
+        transaktionen.registerInterposedSynchronization(new Synchronization() {
+            @Override
+            public void beforeCompletion() {
+            }
+
+            @Override
+            public void afterCompletion(int status) {
+                if (status != Status.STATUS_COMMITTED) {
+                    return;
+                }
+                for (Zustellung zustellung : zustellungen) {
+                    if (benachrichtigung.alarm(betreiberMandant, zustellung.befund())) {
+                        alarme.bestaetigen(betreiberMandant, zustellung.befund(), zustellung.anspruch());
+                    } else {
+                        alarme.freigeben(betreiberMandant, zustellung.befund(), zustellung.anspruch());
+                    }
+                }
+            }
+        });
     }
 
     private Befund notfall(ProtokollDetails details, String gegenstand) {
@@ -129,5 +157,8 @@ public class ZugangZustandStart {
                 Optional.of(Benutzerangaben.SYSTEM_KOMMANDO), Optional.empty(), ProtokollAktion.ZUGANG_NOTFALL,
                 Optional.empty(), Optional.empty(), details));
         return new Befund(Befund.Quelle.ZUGANG, gegenstand, Befund.ZUGANG_NOTFALL, Instant.now());
+    }
+
+    private record Zustellung(Befund befund, Instant anspruch) {
     }
 }

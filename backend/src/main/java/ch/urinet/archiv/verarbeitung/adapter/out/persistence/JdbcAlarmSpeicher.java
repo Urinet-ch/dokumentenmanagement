@@ -72,7 +72,8 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
         String sql = verwaltungsalarm(befund)
                 ? "update " + mandant.schema() + ".alarm set anspruch_bis = clock_timestamp() + interval '10 minutes' "
                     + "where schluessel = ? and gemeldet is null and (erledigt is null"
-                    + (befund.quelle() == Befund.Quelle.ZUGANG ? " or starts_with(schluessel, 'zugang:')" : "")
+                    + (befund.quelle() == Befund.Quelle.ZUGANG
+                    ? " or " + zugangsalarmBleibtMeldbarNachRueckstellung() : "")
                     + ") "
                     + "and (anspruch_bis is null or anspruch_bis < clock_timestamp()) returning anspruch_bis"
                 : "update " + mandant.schema() + ".alarm set gemeldet = clock_timestamp() "
@@ -134,5 +135,9 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
         return befund.quelle() == Befund.Quelle.ABGLEICH || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
                 || befund.quelle() == Befund.Quelle.SCAN || befund.quelle() == Befund.Quelle.APITOKEN
                 || befund.quelle() == Befund.Quelle.ZUGANG;
+    }
+
+    private static String zugangsalarmBleibtMeldbarNachRueckstellung() {
+        return "starts_with(schluessel, 'zugang:')";
     }
 }

@@ -12,6 +12,9 @@ import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -25,9 +28,11 @@ public class ZugangEinstellungVerwaltung {
     private final ZugriffProtokoll protokoll;
     private final AlarmSpeicher alarme;
     private final MandantCode betreiberMandant;
+    private final TransactionSynchronizationRegistry transaktionen;
 
     public ZugangEinstellungVerwaltung(ZugangEinstellungPort einstellungen, ZugangZustandCache zustand,
                                        ZugriffProtokoll protokoll, AlarmSpeicher alarme,
+                                       TransactionSynchronizationRegistry transaktionen,
                                        @ConfigProperty(name = "archiv.zugang.betreiber-mandant", defaultValue = "urinet")
                                        String betreiberMandant) {
         this.einstellungen = einstellungen;
@@ -35,6 +40,7 @@ public class ZugangEinstellungVerwaltung {
         this.protokoll = protokoll;
         this.alarme = alarme;
         this.betreiberMandant = new MandantCode(betreiberMandant);
+        this.transaktionen = transaktionen;
     }
 
     public ZugangEinstellung lesen() {
@@ -55,8 +61,10 @@ public class ZugangEinstellungVerwaltung {
             throw new FachFehler(Fehlercode.ZUGANG_NICHT_TAILNET);
         }
         try {
-            ZugangEinstellung vorher = einstellungen.lesen();
-            ZugangEinstellung aktualisiert = einstellungen.aendern(version, nurTailnet, ausnahmeWebseiten, benutzer);
+            ZugangEinstellungPort.Aenderung aenderung =
+                    einstellungen.aendern(version, nurTailnet, ausnahmeWebseiten, benutzer);
+            ZugangEinstellung vorher = aenderung.vorher();
+            ZugangEinstellung aktualisiert = aenderung.aktuell();
             if (aktualisiert.version() != vorher.version()) {
                 protokoll.schreiben(betreiberMandant, new ZugriffEintrag(Optional.of(benutzer),
                         Optional.of(Rolle.INHABER.name()),
@@ -65,8 +73,19 @@ public class ZugangEinstellungVerwaltung {
                                 aktualisiert.nurTailnet(), aktualisiert.ausnahmeWebseiten())));
                 alarme.vormerken(betreiberMandant, new Befund(Befund.Quelle.ZUGANG,
                         "version-" + aktualisiert.version(), Befund.ZUGANG_GEAENDERT));
+                transaktionen.registerInterposedSynchronization(new Synchronization() {
+                    @Override
+                    public void beforeCompletion() {
+                    }
+
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == Status.STATUS_COMMITTED) {
+                            zustand.veroeffentlichen(aktualisiert);
+                        }
+                    }
+                });
             }
-            zustand.veroeffentlichen(aktualisiert);
             return aktualisiert;
         } catch (ZugangVersionKonflikt e) {
             throw new FachFehler(Fehlercode.VERSION_KONFLIKT);

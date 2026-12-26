@@ -36,7 +36,8 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
                 + "where (starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?) "
                 + "or starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?) "
                 + "or starts_with(a.schluessel, ?)) "
-                + "and (a.erledigt is null or starts_with(a.schluessel, 'zugang:')) and a.gemeldet is null "
+                + "and (a.erledigt is null or " + zugangsalarmBleibtMeldbarNachRueckstellung()
+                + ") and a.gemeldet is null "
                 + "order by (starts_with(a.schluessel, 'apitoken:') and t.schluessel is null), "
                 + "a.erstmals, a.schluessel limit 200";
         String erledigenSql = "update " + mandant.schema() + ".alarm a set erledigt = clock_timestamp() "
@@ -82,5 +83,9 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
         } catch (SQLException e) {
             throw new IllegalStateException("Abgleichalarme nicht gelesen", e);
         }
+    }
+
+    private static String zugangsalarmBleibtMeldbarNachRueckstellung() {
+        return "starts_with(a.schluessel, 'zugang:')";
     }
 }
