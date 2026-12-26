@@ -291,7 +291,7 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
     Wenn das Werkzeug das Quellenregister abfragt
     Dann antwortet das Quellenregister mit Status 403
 
-  @req-10.9
+  @req-5.2 @mf-10 @req-10.9
   Szenario: Quellenpflege bleibt dem Inhaber vorbehalten
     Angenommen ein Werkzeug von «urinet» hat ein Token vom Scope «import»
     Wenn das Werkzeug die Quelle «drive» auf Status «ABGESCHLOSSEN» setzt

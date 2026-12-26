@@ -529,7 +529,7 @@ Funktionalität: Lesende Endpunkte der Webseiten-Schnittstelle (Aufgabe 11.2)
     Und ist die importierte alte URL im Mandanten «vhf-gsk» nicht gespeichert
     Und ist der alte-Link-Import nicht im Zugriffsprotokoll erfasst
 
-  @req-5.1 @req-5.3
+  @req-5.2 @mf-14 @req-5.1 @req-5.3
   Szenario: Suche und Filter ohne gemeldete Stufe
     Wenn der Webseiten-Lesezugang «vorstand» «/public/v1/suche?q=Zitronenkuchen» ohne Stufe aufruft
     Dann nennt die Antwort genau die Dokumente «b1,m1,a1»

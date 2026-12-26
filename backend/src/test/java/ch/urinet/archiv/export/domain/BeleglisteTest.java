@@ -61,6 +61,8 @@ class BeleglisteTest {
     }
 
     @Test
+    @Tag("req-5.2")
+    @Tag("mf-20")
     void exportzeileSchuetztUndZitiertTextfelderMitTrennzeichenUndSteuerzeichen() {
         for (String praefix : new String[]{"=", "+", "-", "@", "\t", "\r"}) {
             String wert = praefix + "A;\"B\"\nC";

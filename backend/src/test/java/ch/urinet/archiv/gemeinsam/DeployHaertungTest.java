@@ -324,6 +324,8 @@ class DeployHaertungTest {
     }
 
     @Test
+    @Tag("req-5.2")
+    @Tag("mf-36")
     void amArchivnetzNurApiKeycloakUndSftp() throws IOException {
         List<String> amWeb = new ArrayList<>();
         dienste().forEach((name, dienst) -> {

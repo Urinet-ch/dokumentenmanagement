@@ -415,6 +415,8 @@ class RealmExportKeycloakTest {
 
     @Test
     @Order(2)
+    @Tag("req-5.2")
+    @Tag("mf-07")
     void verwaltungDienstkontoHatNurVorgeseheneRechte() throws Exception {
         String client = clientId("archiv-verwaltung");
         String konto = adminGet(REALM + "/clients/{id}/service-account-user", client).path("id");
