@@ -56,6 +56,11 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Prüft die Bindung des Nonce an das Dokument.
+	 *
+	 * @group mf-16
+	 */
 	public function test_dateiansicht_prueft_den_dokumentbezogenen_nonce(): void {
 		$werte                           = Urinet_Archiv_Einstellungen::werte();
 		$werte['erfassung_schluessel']   = Urinet_Archiv_Einstellungen::verschluesseln( 'synthetisch-erfassung' );
@@ -95,6 +100,53 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 					$this->assertSame( $fall[1], $fehler->getCode() );
 				}
 			}
+		} finally {
+			$_GET = $vorher;
+			remove_filter( 'wp_die_handler', $handler );
+			remove_filter( 'pre_http_request', $mock );
+		}
+	}
+
+	/**
+	 * Prüft die Berechtigung vor dem Dateizugriff.
+	 *
+	 * @group mf-16
+	 */
+	public function test_dateiansicht_verweigert_fremde_rolle_auch_mit_gueltigem_nonce(): void {
+		$werte                           = Urinet_Archiv_Einstellungen::werte();
+		$werte['erfassung_schluessel']   = Urinet_Archiv_Einstellungen::verschluesseln( 'synthetisch-erfassung' );
+		$werte['rolle_geschaeftsstelle'] = 'editor';
+		update_option( Urinet_Archiv_Einstellungen::OPTION, $werte );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$id       = '00000000-0000-4000-8000-000000000001';
+		$anfragen = 0;
+		$handler  = static function () {
+			return static function ( $meldung, $titel, $argumente ) {
+				throw new RuntimeException( 'Seitenantwort', (int) $argumente['response'] );
+			};
+		};
+		$mock     = static function () use ( &$anfragen ) {
+			++$anfragen;
+			return new WP_Error( 'test', 'Synthetischer Ausfall' );
+		};
+		add_filter( 'wp_die_handler', $handler );
+		add_filter( 'pre_http_request', $mock );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Direkter Seitentest.
+		$vorher = $_GET;
+		try {
+			$_GET = array(
+				'dokument' => $id,
+				'aktion'   => 'datei',
+				'_wpnonce' => wp_create_nonce( 'urinet_archiv_datei_' . $id ),
+			);
+			try {
+				Urinet_Archiv_Erfassung::seite();
+				$this->fail( 'Eine Seitenantwort wurde erwartet.' );
+			} catch ( RuntimeException $fehler ) {
+				$this->assertSame( 403, $fehler->getCode() );
+			}
+			$this->assertSame( 0, $anfragen );
 		} finally {
 			$_GET = $vorher;
 			remove_filter( 'wp_die_handler', $handler );
