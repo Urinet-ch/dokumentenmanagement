@@ -133,9 +133,12 @@ public class MandantEinstellungenSchritte {
         Response zweiterVorher = export("inhaber-vhf-gsk");
         assertThat(ersterVorher.statusCode()).isEqualTo(200);
         assertThat(zweiterVorher.statusCode()).isEqualTo(200);
-        assertThat(zweiterVorher.jsonPath().getString("einstellungen.erstklassifizierung.modus"))
-                .isEqualTo("online");
         String token = Testanmeldung.token("inhaber-vhf-gsk");
+        Response katalog = given().auth().oauth2(token).get(PFAD);
+        assertThat(katalog.statusCode()).as(katalog.asString()).isEqualTo(200);
+        assertThat(katalog.jsonPath().getString(
+                "katalog.find { it.schluessel == 'erstklassifizierung.modus' }.aktuellerWert"))
+                .isEqualTo("online");
         Response aenderung = given().auth().oauth2(token).header("If-Match", zweiterVorher.header("ETag"))
                 .contentType("application/merge-patch+json")
                 .body("{\"erstklassifizierung\":{\"modus\":\"lokal-zuerst\"}}").patch(PFAD);
