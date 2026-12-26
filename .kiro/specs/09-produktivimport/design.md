@@ -1172,3 +1172,139 @@ Bedrohungsmodell.
 - **Archiv ruft ein Modell auf dem Mac auf:** das Archiv hinge von einem privaten Gerät ab und bräuchte einen Weg ins
   Heimnetz.
 - **PDF/A und Volltext lokal erzeugen und mitliefern:** das Archiv könnte die Fassung nicht mehr selbst verantworten.
+
+## Klassifizierung lokal zuerst (26.12.2026)
+**Status: Grundsätze entschieden, Einzelheiten offen, noch nicht umgesetzt.** Dieser Abschnitt beschreibt keine
+vorhandene Funktion. Er gehört zu Requirement 18. Endpunkte, Namen und Werte unten sind Vorschläge; verbindlich werden
+sie mit den Entscheiden OD-L1 bis OD-L10 (Aufgabe 56.1).
+
+**Entscheide Fabian vom 26.12.2026:**
+
+| Frage | Entscheid |
+| --- | --- |
+| Wo läuft die Erstklassifizierung | Für alle Eingänge auf Fabians Mac mit LM Studio |
+| Wer baut die Verbindung auf | Der Mac holt ab (Pull) und schreibt zurück; das Archiv ruft LM Studio nie auf (ADR-012) |
+| Mac aus oder nicht erreichbar | Dokument bleibt ohne Vorschlag im Eingangskorb; kein automatischer Online-Fallback |
+| Online-Fallback | Bestehende KI des Archivs bei Infomaniak (Spec 01, 16.7), kein anderer Anbieter |
+| Auslösung | Knopf «Online-Vorschlag anfordern» im Eingangskorb, auch bei lokalem Vorschlag; nur bei KI-Freigabe |
+| Ergebnis | Online-Vorschlag ersetzt den lokalen; Herkunft sichtbar; Bestätigung durch einen Menschen unverändert |
+
+**Warum ein neues Requirement statt einer Erweiterung von Requirement 17:** Requirement 17 beschreibt einen Upload mit
+mitgeliefertem Vorschlag aus einem Ordner auf dem Mac, ausgelöst von Hand, mit Token vom Scope `import`. Requirement 18
+ändert dagegen das Standardverhalten des Archivs für Dokumente, die bereits im Archiv liegen: Das Archiv hält den
+Modellaufruf zurück, stellt Dokumente bereit, sperrt sie und nimmt einen Vorschlag nachträglich an. Das braucht eigene
+Endpunkte, ein eigenes Token-Recht, eine Sperre und einen Mandanten-Schalter. Gemeinsam sind nur Format, Prüfung,
+Nachbearbeitung und Anzeige; diese übernimmt Requirement 18 durch Verweis auf 17.1 bis 17.7, damit es eine einzige
+Definition gibt. Requirement 17 bleibt daneben für den Bestandsimport nutzbar.
+
+**Ausgangslage:** `VerarbeitungSpeichern` reiht nach der Verarbeitung `KI_VORSCHLAG` ein, sofern die KI freigegeben
+ist; `KiVorschlagHandler` ruft `KiPort` auf. Mit Requirement 17 kann ein Rohvorschlag am Dokument gespeichert und von
+`VorschlagNachbearbeitung` ohne Modellaufruf angewendet werden. «KI-Vorschlag neu anfordern» (Spec 01, 8.15,
+Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
+
+**Ablauf (Mandant mit «lokal zuerst»):**
+1. Ein Eingang legt ein Dokument an; die Verarbeitung (Prüfsumme, Dublette, PDF/A, Volltext, Vorschau, Swiss QR Code,
+   Dateinamen-Regel) läuft unverändert.
+2. `VerarbeitungSpeichern` reiht statt `KI_VORSCHLAG` nichts ein und setzt am Dokument den Zustand «bereitgestellt
+   für lokale Klassifizierung» mit Zeitpunkt. Das Dokument erscheint im Eingangskorb mit «wartet auf lokalen
+   Vorschlag».
+3. Das Werkzeug auf dem Mac fragt das Archiv nach bereitgestellten Dokumenten (OD-L4) und erhält je Dokument eine
+   Sperre mit Kennung und Ablauf (OD-L5), die Eingaben für den Prompt (OD-L7) und die Kennung von Prompt-Version und
+   Konfigurationsstand.
+4. Die lokale Instanz (Profil `lokal`, ADR-012) baut daraus mit denselben Klassen wie das Archiv Prompt und
+   Antwortschema (wie 17.8) und ruft LM Studio unter `localhost` auf.
+5. Das Werkzeug schreibt den Rohvorschlag im Format `urinet-vorschlag-v1` (Abschnitt «Lokal vorbereitete Vorschläge»)
+   mit Sperrkennung zurück und löscht die abgeholten Daten (OD-L8).
+6. Das Archiv prüft Sperre, Zustand und Format, speichert den Rohvorschlag am Dokument und reiht einen Auftrag ein,
+   der ihn wie bei Requirement 17 über `VorschlagNachbearbeitung` anwendet. Danach zeigt der Eingangskorb den
+   Vorschlag mit Herkunft «lokal vorbereitet».
+7. Ein Mensch bestätigt, korrigiert oder fordert mit «Online-Vorschlag anfordern» einen Vorschlag der KI des Archivs
+   an.
+
+**Endpunkte (grob, Namen vorläufig):**
+
+| Methode | Pfad | Zweck | Antworten |
+| --- | --- | --- | --- |
+| POST | `/api/v1/klassifizierung/abholen` | bis zu n bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 401, 403 |
+| GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre (falls OD-L7 Seiten vorsieht) | 200, 404, 409 |
+| PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 409, 422 `VORSCHLAG_UNGUELTIG` |
+| DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet | 204, 404 |
+
+Neue Fehlercodes (Vorschlag): 409 `SPERRE_UNGUELTIG` (abgelaufen, aufgehoben, fremdes Token), 409
+`DOKUMENT_GEAENDERT` (Zustand nach 18.6), gegebenenfalls 409 `VERSION_ABWEICHEND` (OD-L6). Sie kommen mit Aufgabe 56.3
+in Spec 01, design.md, «Error Handling».
+
+Der bestehende Endpunkt `POST /api/v1/dokumente/{id}/ki-vorschlag` (Spec 01, 8.15) bleibt der Weg für den
+Online-Vorschlag. Neu ist er auch bei einem lokal vorbereiteten Vorschlag zulässig; die Anzeige im Eingangskorb heisst
+«Online-Vorschlag anfordern». Der Auftrag `KI_VORSCHLAG` ruft dann `KiPort` (Infomaniak) auf, auch in einem Mandanten
+mit «lokal zuerst», hebt eine offene Sperre auf und überschreibt nur Felder, die kein Benutzer bestätigt oder geändert
+hat. Die Herkunft wechselt auf «online»; der lokale Rohvorschlag bleibt für Auswertungen gespeichert.
+
+**Datenmodell (Vorschlag, Changeset-Nummer bei Beginn der Umsetzung):** Am Dokument Zeitpunkt der Bereitstellung und
+Herkunft des aktuellen Vorschlags (`LOKAL`, `ONLINE`; Requirement 17 führt `LOKAL` bereits ein). Eine Tabelle für
+Sperren mit Dokument, Token, Kennung, Ablauf und Status; höchstens eine offene Sperre je Dokument (eindeutiger Index).
+Der Schalter nach OD-L1 als Mandanten-Einstellung, eingetragen im Inventar von Spec 06, design.md.
+
+**Zustände eines Dokuments im Eingangskorb (nur «lokal zuerst»):**
+
+| Zustand | Übergang |
+| --- | --- |
+| bereitgestellt, ohne Vorschlag | → gesperrt (Abholen); → online (Knopf); → bestätigt oder verworfen |
+| gesperrt | → bereitgestellt (Ablauf oder Freigabe der Sperre); → lokaler Vorschlag (Zurückschreiben); → online (Knopf, Sperre aufgehoben) |
+| lokaler Vorschlag | → online (Knopf); → bestätigt oder verworfen |
+| online | → bestätigt oder verworfen; erneutes Anfordern wie Spec 01, 8.15 gedrosselt |
+
+**Sicherheitsfolgen:**
+- **Neuer Datenabfluss.** Bisher verliessen Dokumentdaten das Archiv nur zu Infomaniak (Schweiz) und als verschlüsselte
+  Sicherung. Neu gehen Text und gegebenenfalls Seitenbilder aller neuen Belege auf einen Mac. Spec 01, 16.7 und 16.20,
+  ADR-012 und `tech.md`, Regel 6, erhalten mit Aufgabe 56.2 eine weitere Ausnahme: Daten eines Mandanten mit «lokal
+  zuerst» dürfen zur Klassifizierung auf das Gerät des Inhabers abgeholt werden. Dass das Gerät auch ausserhalb der
+  Schweiz sein kann (Spec 16, Tailnet-Weg ist standortunabhängig), ist eine eigene Frage (OD-L9).
+- **Token-Diebstahl.** Ein entwendetes Token erlaubt das Lesen aller neuen, unbestätigten Belege des Mandanten, auch
+  der Stufe `PERSONAL` (Spec 01, 2.21), und das Einschleusen falscher Vorschläge. Gegenmittel: eigener Scope ohne
+  weitere Rechte (OD-L2), nur über das Tailnet (OD-L3), Ablaufdatum, Ausstellung mit Passkey-Step-up wie bei Spec 15,
+  Zugriffsprotokoll (18.11), Mengenbegrenzung pro Abholung. Ein falscher Vorschlag bleibt ein Vorschlag (18.16).
+- **Prompt-Injection.** Der Belegtext ist Eingabe für das lokale Modell wie für das Online-Modell; das Antwortschema und
+  die Prüfung nach 17.2 begrenzen die Wirkung auf Feldwerte. Der Mensch bestätigt.
+- **Mandantentrennung.** Das Token ist an einen Mandanten gebunden; Abholen, Seiten und Zurückschreiben prüfen den
+  Mandanten der Sperre. Für jeden Mandanten braucht das Werkzeug ein eigenes Token.
+- **Keine Verbindung zum Mac.** Das Archiv kennt keine Adresse des Macs, und es gibt keinen Weg ins Heimnetz; die
+  abgelehnte Alternative «Archiv ruft ein Modell auf dem Mac auf» (Requirement 17) bleibt abgelehnt.
+- **Liegenbleiben.** Ohne Mac bleibt der Eingangskorb voll, aber nichts geht verloren; die Kennzahl «älteste
+  Wartezeit» (18.15) macht das sichtbar. Ob ein Alarm nötig ist, gehört zu OD-L10.
+
+**Werkzeug auf dem Mac:** Neue Betriebsart des Kommandos aus Aufgabe 29.14 in der lokalen Instanz, gestartet als
+Benutzerdienst (launchd) unter dem eigenen Benutzerkonto nach 17.11. Es nutzt die Konfiguration des Mandanten wie
+29.14 (Export und Einspielen im Profil `lokal`) oder, falls OD-L6 das vorsieht, den beim Abholen gelieferten Stand.
+LM Studio wird nur unter `localhost` angesprochen. Ist LM Studio nicht bereit, gibt das Werkzeug die Sperren frei und
+versucht es beim nächsten Durchgang wieder.
+
+**Abgelehnte Alternativen:**
+- **Automatischer Online-Fallback nach einer Wartezeit:** von Fabian am 26.12.2026 ausgeschlossen; er hätte die
+  Kostenersparnis bei jedem ausgeschalteten Mac aufgehoben.
+- **Claude oder ein anderer Anbieter als Fallback:** widerspricht Spec 01, 16.7 (nur Schweizer Rechenzentren, KI nur
+  über Infomaniak gemäss AVV).
+- **Archiv ruft LM Studio auf dem Mac auf:** wie bei Requirement 17 abgelehnt (Weg ins Heimnetz, Abhängigkeit vom
+  privaten Gerät, ADR-012).
+- **Lese-Token nach Spec 15 für das Abholen:** kann nicht schreiben, erreicht `GET /eingangskorb` bewusst nicht (Spec
+  15, 1.5) und hätte mit dem Zurückschreiben ein Schreibrecht erhalten, das Spec 15 ausschliesst.
+
+### Offene Entscheide (OD-L1 bis OD-L10, für Fabian)
+
+| Nr. | Frage | Vorschlag |
+| --- | --- | --- |
+| OD-L1 | Schalter je Mandant: Gibt es ihn, welcher Standard, wer schaltet? | Mandanten-Einstellung «Erstklassifizierung» mit `online` / `lokal-zuerst`, nur durch `inhaber` in der Verwaltung umschaltbar; Standard `online` für neue und fremde Mandanten, `lokal-zuerst` für die Mandanten von Fabian nach der Abnahme 56.8. |
+| OD-L2 | Token und Scope für Abholen und Zurückschreiben | Neuer Scope `klassifizieren`, gebunden an einen Mandanten, nur die Endpunkte unter `/api/v1/klassifizierung/`, Ablaufdatum Pflicht (höchstens ein Jahr), Ausstellung nur durch `inhaber` mit Passkey-Step-up wie Spec 15. Lese-Token und `import` reichen nicht bzw. wären zu breit. |
+| OD-L3 | Zugangsweg | Nur über das Tailnet wie Spec 15, 8.1; öffentlich 401. |
+| OD-L4 | Wie erfährt der Mac von neuen Dokumenten? | Abfrage im festen Intervall (Vorschlag 2 Minuten, konfigurierbar), weil sie ohne eingehende Verbindung und ohne neuen Dienst auskommt; Ereignisse (z. B. Long-Polling) erst, wenn die Wartezeit stört. |
+| OD-L5 | Sperre gegen doppelte Bearbeitung | Sperre je Dokument 10 Minuten, höchstens 5 Dokumente je Abholung, keine Verlängerung; nach Ablauf wieder bereitgestellt; höchstens 3 abgelaufene Sperren je Dokument, danach bleibt es «wartet» mit Hinweis «lokale Klassifizierung gescheitert». |
+| OD-L6 | Prompt-/Schemaversion oder Konfigurationsstand ungleich | Abweichende Prompt- oder Schemaversion (Code) ablehnen mit 409 `VERSION_ABWEICHEND`, damit das Werkzeug aktualisiert wird; abweichender Konfigurationsstand annehmen und mit dem aktuellen Stand nachbearbeiten wie 17.2. |
+| OD-L7 | Was holt der Mac ab? | Volltext und Werte des Swiss QR Code des Archivs, Seitenbilder nur beim Bildweg, nie das Original; so sieht das lokale Modell dieselbe Eingabe wie das Online-Modell und es liegt weniger auf dem Mac. |
+| OD-L8 | Datenhaltung auf dem Mac | Abgeholte Daten nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechten 700 im verschlüsselten, für Agenten nicht lesbaren Benutzerkonto (17.11), sofort nach dem Zurückschreiben oder Freigeben gelöscht, auch nach einem Fehler; Protokoll ohne Inhalte. |
+| OD-L9 | Mac ausserhalb der Schweiz | Zulässig, weil die Daten nur auf dem eigenen verschlüsselten Gerät verarbeitet werden und über das Tailnet gehen; in der Verfahrensbeschreibung festhalten. Alternativ: Abholen nur, wenn die Quelladresse des Tailnet-Geräts in der Schweiz liegt (aufwendiger, Spec 16 verzichtet bewusst auf Standortprüfung). |
+| OD-L10 | Kosten- und Zeitvergleich, Alarm | Kennzahlen nach 18.15 plus geschätzte eingesparte Tokens (Tokens vergleichbarer Online-Aufrufe nach Spec 01, 7.8); Auswertung nach vier Wochen Betrieb durch Fabian; App-Alarm, wenn das älteste wartende Dokument älter als 24 Stunden ist. |
+
+**Folgeänderungen mit der Umsetzung:** Spec 01, 16.7 und 16.20 (Ausnahme Datenabfluss, 56.2), Spec 01, 8.15 und
+design.md (Endpunkt, Anzeige, Fehlercodes, 56.3 und 56.4), Spec 01, 2.5 (neuer Scope, 56.3), ADR-006 und ADR-012
+(Nachtrag 26.12.2026), `tech.md`, Regel 6, Spec 06 Einstellungsinventar (Schalter), Spec 13 Prüfbereich (18.18),
+OpenAPI-Beschreibung, Benutzeranleitung, Hilfe und Bedrohungsmodell.

@@ -351,7 +351,7 @@ Rollen nach Rechtematrix (Req 2.6); `inhaber` und `geschaeftsstelle` haben A1–
 | POST | `/dokumente/{id}/bestaetigen` | bestätigte Metadaten inkl. Vertraulichkeit → 202 mit `DokumentDto` (ETag = `version`), Status `ARCHIVIERUNG`; 409 `STATUS_KONFLIKT` (nicht `EINGANGSKORB`), `BELEGNUMMER_VERGEBEN`, `FRIST_ABGELAUFEN`; 422 `PFLICHTFELD_FEHLT`, `REGEL_VERLETZT` mit `regeln`; 412, 428 | A7 (+A8) |
 | POST | `/dokumente/{id}/verwerfen` | `{grund}` → 204; 409 bei `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `ARCHIVIERT`; 412, 428 | A9 |
 | POST | `/dokumente/{id}/wiederholen` | `FEHLER` → `NEU`, `ARCHIVIERUNG_FEHLER` → `ARCHIVIERUNG` → 202; sonst 409; 412, 428 | A10 |
-| POST | `/dokumente/{id}/ki-vorschlag` | `EINGANGSKORB` ohne Vorschlag → `KI_VORSCHLAG` → 202; nur bei freigegebener KI, keine bestätigten oder vorhandenen Vorschläge; Drossel gegen offene Aufträge; sonst 409; 412, 428 | A10 (Req 8.15) |
+| POST | `/dokumente/{id}/ki-vorschlag` | `EINGANGSKORB` ohne Vorschlag → `KI_VORSCHLAG` → 202; nur bei freigegebener KI, keine bestätigten oder vorhandenen Vorschläge; Drossel gegen offene Aufträge; sonst 409; 412, 428. Spec 09, 18.13 (noch nicht umgesetzt, Aufgabe 56.4): auch bei lokal vorbereitetem Vorschlag, ersetzt ihn | A10 (Req 8.15) |
 | GET | `/eingangskorb` | Status `EINGANGSKORB`, `FEHLER`, `ARCHIVIERUNG_FEHLER`, neueste zuerst; `kiFreigegeben` steuert die Anzeige von «KI-Vorschlag neu anfordern» | A5 |
 | GET | `/dokumentarten` | aktive und inaktive Arten (Auswahllisten) | alle Rollen |
 | POST, PATCH | `/dokumentarten`, `/dokumentarten/{code}` | anlegen, ändern, `aktiv=false`; `If-Match` der Konfigurationsversion erforderlich (428 `VERSION_FEHLT`, 412 `VERSION_KONFLIKT`); 422 `ZUSATZ_UNGUELTIG` bei ungültigem Schema | A11 |

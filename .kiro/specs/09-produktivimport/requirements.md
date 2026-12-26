@@ -311,6 +311,96 @@ laden, damit für die Erfassung keine Kosten beim KI-Anbieter entstehen und ich 
 11. Die Anleitung SOLL beschreiben, dass echte Belege nur unter einem eigenen Benutzerkonto auf einem verschlüsselten Datenträger verarbeitet werden, das für Entwicklungs-Agenten nicht lesbar ist, und wie die lokalen Kopien nach dem Import entfernt werden. Nachweis: Dokument.
 12. WENN ein Upload keinen Vorschlag mitliefert, DANN SOLL sich nichts am bisherigen Verhalten ändern.
 
+### Requirement 18: Klassifizierung lokal zuerst, Online-Vorschlag auf Knopfdruck (26.12.2026)
+
+**Status:** entschieden von Fabian am 26.12.2026 (Grundsätze unten), Einzelheiten offen (OD-L1 bis OD-L10 in design.md,
+Abschnitt «Klassifizierung lokal zuerst»); noch nicht umgesetzt. Kriterien mit `[offen: OD-L…]` werden erst nach dem
+Entscheid umgesetzt (Aufgabe 56.1). Requirement 17 bleibt unverändert gültig; dieses Requirement nutzt dessen Format,
+Prüfung, Nachbearbeitung und Anzeige (17.1 bis 17.7) für Dokumente, die schon ohne Vorschlag im Archiv liegen. Spec 01,
+8.15 wird erweitert (18.13, 18.14); Spec 01, 8.2 und 12.8 (Bestätigung durch einen Menschen) bleiben unverändert.
+
+**Entscheide Fabian vom 26.12.2026:**
+- Standard für alle Eingänge ist ein lokales Modell in LM Studio auf Fabians Mac. Der Mac holt Dokumente ohne Vorschlag
+  ab, klassifiziert lokal mit Prompt und Antwortschema des Archivs und schreibt den Vorschlag zurück. Das Archiv ruft
+  LM Studio nie auf; LM Studio bleibt an `localhost` (ADR-012).
+- Ist der Mac nicht erreichbar, bleibt das Dokument ohne Vorschlag im Eingangskorb. Es gibt keinen automatischen
+  Online-Fallback.
+- Der Fallback ist die bestehende KI des Archivs bei Infomaniak (Spec 01, 16.7), kein anderer Anbieter. Ein Mensch löst
+  ihn im Eingangskorb mit «Online-Vorschlag anfordern» aus, auch wenn schon ein lokaler Vorschlag vorliegt. Der
+  Online-Vorschlag ersetzt den lokalen, die Herkunft ist sichtbar, und er steht nur bei KI-Freigabe zur Verfügung.
+
+**User Story:** Als Inhaber möchte ich, dass jeder neue Beleg zuerst auf meinem eigenen Mac klassifiziert wird und ich
+nur bei einem schlechten Ergebnis die Online-KI bemühe, damit kaum Kosten beim KI-Anbieter entstehen und ich weiterhin
+alles im Eingangskorb bestätige.
+
+#### Akzeptanzkriterien
+1. Das Archiv SOLL je Mandant die Erstklassifizierung «online» (bisheriges Verhalten nach Spec 01, 7.1) oder «lokal
+   zuerst» führen. [offen: OD-L1 – Schalter, Standardwert und wer umschaltet] Nachweis: Cucumber (`@req-18.1`) und
+   `EinstellungsInventarTest`.
+2. WENN in einem Mandanten mit «lokal zuerst» ein Dokument ohne mitgelieferten Vorschlag verarbeitet ist, gleich über
+   welchen Eingang (Web- und Handy-Upload, E-Mail-Eingang, Scan-Eingang samt Dokumenten aus Stapeln, Gmail-Import,
+   Mac-Eingang, Import-Werkzeuge), DANN SOLL das Archiv keinen Auftrag `KI_VORSCHLAG` einreihen, das Sprachmodell für
+   den Vorschlag der Metadaten nicht aufrufen, das Dokument ohne Vorschlag in den Eingangskorb legen und es zur
+   lokalen Klassifizierung bereitstellen. Werte aus Dateinamen-Regel (9.2) und Swiss QR Code (Spec 01, 7.11) setzt das
+   Archiv wie bisher. Ein Upload mit mitgeliefertem Vorschlag (Requirement 17) und ein Generator-Dokument mit
+   vollständigen Metadaten (Spec 01, 11.2) bleiben unverändert.
+3. WENN das Werkzeug auf dem Mac Dokumente zur Klassifizierung abholt, DANN SOLL das Archiv nur Dokumente des Mandanten
+   liefern, an den das Token gebunden ist, und nur solche im Status `EINGANGSKORB`, die bereitgestellt sind (18.2),
+   keinen Vorschlag haben, von keinem Benutzer geändert und nicht gesperrt sind (18.4). Zu jedem Dokument SOLL es die
+   Eingaben für den Prompt und die Kennung des Konfigurationsstands liefern. [offen: OD-L7 – Umfang der Eingaben]
+   [offen: OD-L4 – Abfrage oder Ereignis]
+4. Das Archiv SOLL ein abgeholtes Dokument für eine begrenzte Zeit für dieses Token sperren, damit es nicht doppelt
+   bearbeitet wird, und es nach Ablauf der Sperre wieder bereitstellen. [offen: OD-L5 – Dauer, Höchstzahl, Verlängerung]
+5. WENN das Werkzeug einen Vorschlag zurückschreibt, DANN SOLL das Archiv ihn im Format nach 17.1 annehmen, nach 17.2
+   prüfen (Verstoss gegen das feste Format: HTTP 422 `VORSCHLAG_UNGUELTIG`, nichts geändert) und danach wie einen
+   mitgelieferten Vorschlag behandeln: Nachbearbeitung mit der aktuellen Konfiguration ohne Aufruf des Sprachmodells
+   (17.3), Rangfolge und Partnerangaben (17.5), Herkunft «lokal vorbereitet» samt Modellname und «bitte prüfen» unter
+   der Schwelle (17.6), getrennte Korrekturquote und kein Korrekturbeispiel (17.7).
+6. FALLS beim Zurückschreiben die Sperre abgelaufen oder aufgehoben ist, das Dokument nicht mehr im Status
+   `EINGANGSKORB` steht, inzwischen einen Vorschlag hat oder von einem Benutzer geändert wurde, DANN SOLL das Archiv
+   mit HTTP 409 antworten und nichts eintragen; der lokale Vorschlag verfällt.
+7. FALLS die Prompt- oder Schemaversion bzw. der Konfigurationsstand des zurückgeschriebenen Vorschlags vom Stand des
+   Archivs abweicht, DANN SOLL das Archiv nach OD-L6 verfahren. [offen: OD-L6 – annehmen, nachbearbeiten oder ablehnen]
+8. Das Archiv SOLL LM Studio und das Werkzeug auf dem Mac nie selbst aufrufen und keine Verbindung zum Mac aufbauen.
+   Das Werkzeug SOLL das Sprachmodell nur unter `localhost` oder `127.0.0.1` aufrufen (17.9) und Dokumentdaten nur vom
+   und an das konfigurierte Archiv übertragen. Nachweis: JUnit (Werkzeug) und Dokument (Bedrohungsmodell).
+9. SOLANGE ein bereitgestelltes Dokument keinen Vorschlag hat, SOLL der Eingangskorb es als «wartet auf lokalen
+   Vorschlag» mit dem Zeitpunkt der Bereitstellung anzeigen. Das Archiv SOLL dabei nie von selbst, auch nicht nach einer
+   Wartezeit oder wenn der Mac nicht erreichbar ist, die Online-KI aufrufen; Bestätigen und Verwerfen (Spec 01, 8.2 und
+   8.5) bleiben jederzeit möglich.
+10. Das Archiv SOLL Abholen und Zurückschreiben nur mit einem Token zulassen, das an genau einen Mandanten gebunden ist,
+    für diese Endpunkte bestimmt ist und kein weiteres Recht erhält; es kann weder bestätigen, archivieren, verwerfen
+    noch Metadaten direkt setzen. [offen: OD-L2 – Scope und Ausstellung] [offen: OD-L3 – Zugangsweg]
+11. Das Archiv SOLL jedes Abholen und Zurückschreiben im Zugriffsprotokoll (Spec 01, Requirement 10) mit der Kennung
+    des Tokens und der Dokument-ID protokollieren, ohne Inhalte und ohne Vorschlagswerte.
+12. Das Werkzeug SOLL Prompt und Antwortschema des Archivs mit dessen Konfiguration verwenden, nicht eigene, mit der
+    Abweichung nach 17.8 (keine Steuervorschläge), das Token nur aus dem macOS-Schlüsselbund oder einer Datei mit Rechten
+    600 lesen (Spec 15, 9.1), in Ausgaben und Logs keine Inhalte, Dateinamen oder Vorschlagswerte nennen (17.10) und
+    abgeholte Daten nach OD-L8 entfernen, auch nach einem Fehler. [offen: OD-L8 – Datenhaltung auf dem Mac]
+13. WO ein Dokument im Status `EINGANGSKORB` ohne Vorschlag, mit unvollständigem Vorschlag (Spec 01, 7.13) oder mit
+    einem lokal vorbereiteten Vorschlag (Requirement 17 oder 18) liegt und der Mandant die KI freigegeben hat, SOLL der
+    Eingangskorb Benutzern mit Recht A10 die Aktion «Online-Vorschlag anfordern» anbieten (Erweiterung von Spec 01, 8.15:
+    Endpunkt, `If-Match`, Drossel und Protokoll wie dort). Ohne KI-Freigabe SOLL das Archiv mit HTTP 409
+    `KI_NICHT_FREIGEGEBEN` antworten. Der Vorschlag SOLL ausschliesslich von der KI des Archivs bei Infomaniak stammen
+    (Spec 01, 16.7); einen anderen Anbieter gibt es dafür nicht.
+14. WENN der Online-Vorschlag vorliegt, DANN SOLL er den lokalen Vorschlag in allen Feldern ersetzen, die kein Benutzer
+    bestätigt oder geändert hat; die Herkunft SOLL im Eingangskorb als «online» erscheinen. Eine bestehende Sperre nach
+    18.4 SOLL mit der Anforderung aufgehoben werden, sodass ein späteres Zurückschreiben nach 18.6 abgelehnt wird. Der
+    ersetzte lokale Rohvorschlag SOLL für die Auswertung nach 18.15 gespeichert bleiben, aber nicht mehr angezeigt und
+    nicht erneut angewendet werden.
+15. Das Archiv SOLL je Mandant ausweisen: Anzahl wartender Dokumente und älteste Wartezeit, Zeit von der Bereitstellung
+    bis zum lokalen Vorschlag, Anteil der Dokumente mit Online-Vorschlag nach lokalem Vorschlag und die Korrekturquote je
+    Herkunft («lokal», «online»). [offen: OD-L10 – Kosten- und Zeitvergleich]
+16. Ein lokal vorbereiteter oder online angeforderter Vorschlag SOLL nie als bestätigt gelten; archiviert wird erst
+    nach der Bestätigung durch einen Menschen mit Recht A7 (Spec 01, 8.2 und 12.8 unverändert).
+17. Echte Belege SOLLEN auf diesem Weg erst nach dem Gate 30.1, dem Vergleich der Modelle nach Aufgabe 29.15 und dem
+    Prüfbereich nach 18.18 verarbeitet werden; Entwicklung und Tests verwenden synthetische Belege. Nachweis: manuell
+    [Fabian] (Abnahmebericht).
+18. Spec 13 SOLL einen Prüfbereich «Lokale Klassifizierung» erhalten, der Token-Bindung, Sperre, Mandantentrennung,
+    Datenabfluss zum Mac und die Löschung auf dem Mac prüft. Nachweis: Dokument (Prüfbericht).
+19. Das Archiv SOLL in einem Mandanten mit «online» (18.1) das bisherige Verhalten beibehalten; dort gilt für die
+    Aktion nach 18.13 nur die Erweiterung auf lokal vorbereitete Vorschläge nach Requirement 17.
+
 ---
 
 ## Rückverfolgung Konzept → Spec
@@ -334,3 +424,4 @@ laden, damit für die Erfassung keine Kosten beim KI-Anbieter entstehen und ich 
 | (ohne Konzept-ID) | 15 |
 | Ablauf der Produktivstellung | 16 |
 | ohne Konzept-ID (Auftrag und Entscheid Fabian 17.12.2026) | 17 |
+| ohne Konzept-ID (Auftrag und Entscheid Fabian 26.12.2026) | 18 |
