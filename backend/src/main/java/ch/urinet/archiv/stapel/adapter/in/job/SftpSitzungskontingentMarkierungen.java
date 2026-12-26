@@ -45,6 +45,7 @@ final class SftpSitzungskontingentMarkierungen {
             .build()).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final int MAX_MARKIERUNG_BYTES = 1024;
     private static final int MAX_DATEIEN_PRO_TAKT = 20;
+    private static final int MAX_EINTRAEGE_PRO_TAKT = 5 * MAX_DATEIEN_PRO_TAKT;
     private static final Duration MAX_ALTER = Duration.ofMinutes(65);
     private static final Duration MAX_ZUKUNFT = Duration.ofMinutes(5);
     private static final String VERZEICHNIS = ".sftp-alarme";
@@ -107,11 +108,13 @@ final class SftpSitzungskontingentMarkierungen {
         EnumMap<Grund, Integer> gruende = new EnumMap<>(Grund.class);
         Set<String> ursachen = new TreeSet<>();
         int geprueft = 0;
+        int gelesen = 0;
         int vorgemerkt = 0;
         Iterator<Path> dateien = sichererBenutzerOrdner.iterator();
-        while (dateien.hasNext() && geprueft < MAX_DATEIEN_PRO_TAKT) {
+        while (gelesen < MAX_EINTRAEGE_PRO_TAKT && geprueft < MAX_DATEIEN_PRO_TAKT && dateien.hasNext()) {
             Path dateiname = dateien.next().getFileName();
             Path relativ = Path.of(dateiname.toString());
+            gelesen++;
             geprueft++;
 
             try {
@@ -173,9 +176,11 @@ final class SftpSitzungskontingentMarkierungen {
             break;
         }
 
-        boolean pruefgrenzeErreicht = geprueft == MAX_DATEIEN_PRO_TAKT && dateien.hasNext();
-        if (!gruende.isEmpty() || pruefgrenzeErreicht) {
-            warnenVerworfen(geprueft, gruende, ursachen, pruefgrenzeErreicht);
+        boolean eintragsgrenzeErreicht = gelesen == MAX_EINTRAEGE_PRO_TAKT;
+        boolean pruefgrenzeErreicht = geprueft == MAX_DATEIEN_PRO_TAKT
+                && !eintragsgrenzeErreicht && dateien.hasNext();
+        if (!gruende.isEmpty() || pruefgrenzeErreicht || eintragsgrenzeErreicht) {
+            warnenVerworfen(gelesen, geprueft, gruende, ursachen, pruefgrenzeErreicht, eintragsgrenzeErreicht);
         }
         return vorgemerkt;
     }
@@ -265,7 +270,7 @@ final class SftpSitzungskontingentMarkierungen {
         try {
             loeschen(relativ, ordner);
         } catch (IOException e) {
-            if (!(e instanceof java.nio.file.NoSuchFileException)) {
+            if (!(e instanceof NoSuchFileException)) {
                 verwerfen(gruende, ursachen, Grund.LOESCHEN, e);
             }
         }
@@ -281,8 +286,9 @@ final class SftpSitzungskontingentMarkierungen {
         ordner.deleteFile(relativ);
     }
 
-    private static void warnenVerworfen(int geprueft, EnumMap<Grund, Integer> gruende, Set<String> ursachen,
-                                        boolean pruefgrenzeErreicht) {
+    private static void warnenVerworfen(int gelesen, int geprueft, EnumMap<Grund, Integer> gruende,
+                                        Set<String> ursachen, boolean pruefgrenzeErreicht,
+                                        boolean eintragsgrenzeErreicht) {
         int verworfen = gruende.entrySet().stream()
                 .filter(eintrag -> eintrag.getKey() != Grund.LOESCHEN)
                 .mapToInt(Map.Entry::getValue)
@@ -291,8 +297,8 @@ final class SftpSitzungskontingentMarkierungen {
                 .map(eintrag -> eintrag.getKey().name() + "=" + eintrag.getValue())
                 .collect(java.util.stream.Collectors.joining(","));
         String ursachenText = ursachen.isEmpty() ? "-" : String.join(",", ursachen);
-        LOG.warnf("SFTP-Kontingentmarkierungen geprüft=%d, verworfen=%d, gruende=%s, ursachen=%s, pruefgrenze=%s",
-                geprueft, verworfen, grundText, ursachenText, pruefgrenzeErreicht);
+        LOG.warnf("SFTP-Kontingentmarkierungen gelesen=%d, geprüft=%d, verworfen=%d, gruende=%s, ursachen=%s, pruefgrenze=%s, eintragsgrenze=%s",
+                gelesen, geprueft, verworfen, grundText, ursachenText, pruefgrenzeErreicht, eintragsgrenzeErreicht);
     }
 
     private static SecureDirectoryStream<Path> sichererStream(DirectoryStream<Path> stream) throws IOException {
