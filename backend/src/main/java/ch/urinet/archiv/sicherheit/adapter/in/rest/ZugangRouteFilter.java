@@ -27,6 +27,7 @@ public class ZugangRouteFilter {
     private static final String OPENAPI = "/q/openapi";
     private static final String SWAGGER_UI = "/q/swagger-ui";
     private static final String VERWALTUNG = "/api/v1/verwaltung/zugang";
+    private static final String KLASSIFIZIERUNG = "/api/v1/klassifizierung";
     private static final Pattern KODIERTER_TRENNER = Pattern.compile("%(?:25)*(?:2f|5c)", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_PUNKT = Pattern.compile("%(?:25)*2e", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_SEGMENTPARAMETER = Pattern.compile("%(?:25)*3b", Pattern.CASE_INSENSITIVE);
@@ -54,7 +55,17 @@ public class ZugangRouteFilter {
                 anfrage.response().headers().remove("Set-Cookie");
             });
         }
-        if (istBetriebspfad(pfad, anfrage.uri())) {
+        if (unter(pfad, KLASSIFIZIERUNG)) {
+            if (tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG))) {
+                kontext.next();
+                return;
+            }
+            kennzahlen.verweigert();
+            kontext.response().setStatusCode(401).putHeader("Content-Type", CONTENT_TYPE)
+                    .putHeader("Cache-Control", NO_STORE).end("Unauthorized");
+            return;
+        }
+        if (istBetriebspfad(pfad, anfrage.uri()) || !tailnetWeg.istVertrauenswuerdig(peer(anfrage))) {
             kontext.next();
             return;
         }

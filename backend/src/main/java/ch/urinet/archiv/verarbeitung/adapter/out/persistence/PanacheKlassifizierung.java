@@ -1,0 +1,189 @@
+package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
+
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+import org.hibernate.query.NativeQuery;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Mandantenschema für lokale Klassifizierungssperren (Changeset 253). */
+@ApplicationScoped
+@Transactional(Transactional.TxType.MANDATORY)
+public class PanacheKlassifizierung implements KlassifizierungPort {
+
+    private final Instance<EntityManager> em;
+
+    public PanacheKlassifizierung(Instance<EntityManager> em) {
+        this.em = em;
+    }
+
+    @Override
+    public List<Abholung> abholen(String tokenId, int anzahl) {
+        if (anzahl < 1 || anzahl > 5) {
+            throw new IllegalArgumentException("Abholungsgrenze ausserhalb 1 bis 5");
+        }
+        em.get().createNativeQuery("""
+                        update klassifizierung_sperre set status = 'ABGELAUFEN'
+                        where status = 'OFFEN' and ablauf <= clock_timestamp()
+                        """).executeUpdate();
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = em.get().createNativeQuery("""
+                        with kandidaten as (
+                            select d.id, d.version
+                            from dokument d
+                            where d.status = 'EINGANGSKORB'
+                                and d.lokal_bereitgestellt_am is not null
+                                and d.bestaetigt is null
+                                and d.ki_vorschlag is null
+                                and d.lokaler_vorschlag is null
+                                and exists (select 1 from dokument_datei f
+                                    where f.dokument_id = d.id and f.rolle = 'ORIGINAL'
+                                        and f.status = 'AKTIV' and f.sha256 is not null)
+                                and not exists (select 1 from klassifizierung_sperre s
+                                    where s.dokument_id = d.id and s.status = 'OFFEN')
+                                and (select count(*) from klassifizierung_sperre s
+                                    where s.dokument_id = d.id and s.status = 'ABGELAUFEN') < 3
+                            order by d.lokal_bereitgestellt_am, d.id
+                            limit :anzahl
+                            for update of d skip locked
+                        ), neue_sperren as (
+                            insert into klassifizierung_sperre
+                                (id, dokument_id, token_id, dokument_version, ablauf)
+                            select gen_random_uuid(), id, :tokenId, version,
+                                clock_timestamp() + interval '10 minutes'
+                            from kandidaten
+                            returning id, dokument_id, token_id, dokument_version, erstellt, ablauf, status
+                        )
+                        select s.id, s.dokument_id, s.dokument_version, s.ablauf, f.sha256, d.volltext,
+                            d.qr_daten::text, d.konfiguration_version, f.mime, d.seiten
+                        from neue_sperren s
+                        join dokument d on d.id = s.dokument_id
+                        join lateral (select sha256, mime from dokument_datei
+                            where dokument_id = d.id and rolle = 'ORIGINAL' and status = 'AKTIV'
+                            order by nr limit 1) f on true
+                        order by s.erstellt, s.dokument_id
+                        """)
+                .setParameter("anzahl", anzahl)
+                .setParameter("tokenId", tokenId)
+                .getResultList();
+        return zeilen.stream().map(PanacheKlassifizierung::abholung).toList();
+    }
+
+    @Override
+    public List<UUID> gescheiterte(List<UUID> dokumente) {
+        if (dokumente.isEmpty()) {
+            return List.of();
+        }
+        @SuppressWarnings("unchecked")
+        List<UUID> ids = em.get().createNativeQuery("""
+                        select d.id
+                        from dokument d
+                        join klassifizierung_sperre s on s.dokument_id = d.id
+                        where d.id in (:ids) and d.status = 'EINGANGSKORB'
+                            and d.lokal_bereitgestellt_am is not null
+                            and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
+                            and (s.status = 'ABGELAUFEN'
+                                or (s.status = 'OFFEN' and s.ablauf <= clock_timestamp()))
+                        group by d.id
+                        having count(*) >= 3
+                        order by d.id
+                        """)
+                .setParameter("ids", dokumente)
+                .getResultList();
+        return ids;
+    }
+
+    @Override
+    public Optional<Sperre> sperreLaden(String tokenId, UUID sperre, boolean sperren) {
+        String sql = """
+                select s.id, s.dokument_id, s.status, s.ablauf > clock_timestamp(), s.dokument_version,
+                    d.version, d.status, d.bestaetigt is not null, d.ki_vorschlag is not null,
+                    original.sha256, original.mime, d.seiten
+                from klassifizierung_sperre s
+                join dokument d on d.id = s.dokument_id
+                left join lateral (select sha256, mime from dokument_datei
+                    where dokument_id = d.id and rolle = 'ORIGINAL' and status = 'AKTIV'
+                    order by nr limit 1) original on true
+                where s.id = :sperre and s.token_id = :tokenId
+                """ + (sperren ? " for update of s, d" : "");
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = em.get().createNativeQuery(sql)
+                .setParameter("sperre", sperre)
+                .setParameter("tokenId", tokenId)
+                .getResultList();
+        return zeilen.stream().findFirst().map(PanacheKlassifizierung::sperre);
+    }
+
+    @Override
+    public boolean vorschlagSichern(String tokenId, UUID sperre, int erwarteteVersion, String json, String modell) {
+        int dokumentAktualisiert = em.get().createNativeQuery("""
+                        update dokument d set lokaler_vorschlag = cast(:json as jsonb), lokales_modell = :modell
+                        where d.id = (select s.dokument_id from klassifizierung_sperre s
+                            where s.id = :sperre and s.token_id = :tokenId and s.status = 'OFFEN'
+                                and s.ablauf > clock_timestamp() and s.dokument_version = :version)
+                            and d.status = 'EINGANGSKORB' and d.version = :version and d.bestaetigt is null
+                            and d.ki_vorschlag is null and d.lokaler_vorschlag is null
+                            and d.lokal_bereitgestellt_am is not null
+                        """)
+                .setParameter("json", json)
+                .setParameter("modell", modell)
+                .setParameter("sperre", sperre)
+                .setParameter("tokenId", tokenId)
+                .setParameter("version", erwarteteVersion)
+                .executeUpdate();
+        if (dokumentAktualisiert != 1) {
+            return false;
+        }
+        return em.get().createNativeQuery("""
+                        update klassifizierung_sperre set status = 'ZURUECKGESCHRIEBEN'
+                        where id = :sperre and token_id = :tokenId and status = 'OFFEN'
+                            and ablauf > clock_timestamp() and dokument_version = :version
+                        """)
+                .setParameter("sperre", sperre)
+                .setParameter("tokenId", tokenId)
+                .setParameter("version", erwarteteVersion)
+                .executeUpdate() == 1;
+    }
+
+    @Override
+    public boolean freigeben(String tokenId, UUID sperre) {
+        return em.get().createNativeQuery("""
+                        update klassifizierung_sperre set status = 'FREIGEGEBEN'
+                        where id = :sperre and token_id = :tokenId and status = 'OFFEN'
+                            and ablauf > clock_timestamp()
+                        """)
+                .setParameter("sperre", sperre)
+                .setParameter("tokenId", tokenId)
+                .executeUpdate() == 1;
+    }
+
+    private static Abholung abholung(Object[] z) {
+        return new Abholung((UUID) z[0], (UUID) z[1], ((Number) z[2]).intValue(), instant(z[3]),
+                (String) z[4], (String) z[5], (String) z[6], ((Number) z[7]).intValue(), (String) z[8],
+                z[9] == null ? null : ((Number) z[9]).intValue());
+    }
+
+    private static Sperre sperre(Object[] z) {
+        return new Sperre((UUID) z[0], (UUID) z[1], (String) z[2], (Boolean) z[3],
+                ((Number) z[4]).intValue(), ((Number) z[5]).intValue(), (String) z[6], (Boolean) z[7],
+                (Boolean) z[8], (String) z[9], (String) z[10],
+                z[11] == null ? null : ((Number) z[11]).intValue());
+    }
+
+    private static Instant instant(Object wert) {
+        return switch (wert) {
+            case Instant i -> i;
+            case OffsetDateTime d -> d.toInstant();
+            case Timestamp t -> t.toInstant();
+            default -> throw new IllegalStateException("Unbekannter SQL-Zeitstempeltyp");
+        };
+    }
+}

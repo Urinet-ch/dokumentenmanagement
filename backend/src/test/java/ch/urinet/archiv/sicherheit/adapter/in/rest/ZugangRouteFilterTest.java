@@ -109,6 +109,26 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    void klassifizierungIstImmerTailnetGeschuetztUndAntwortetOeffentlichMit401() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
+
+        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null).statusCode()).isEqualTo(401);
+        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null).statusCode())
+                .isEqualTo(200);
+
+        int nichtVertrauenswuerdig = starten(List.of("192.0.2.1/32"), Optional.empty());
+        assertThat(abrufen(nichtVertrauenswuerdig, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null)
+                .statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void nichtVertrauenswuerdigerPeerIstEinInternerZugangsweg() throws Exception {
+        int port = starten(List.of("192.0.2.1/32"), Optional.of(einstellung(true, false)));
+
+        assertThat(abrufen(port, "/api/v1/dokumentarten", List.of(), null).statusCode()).isEqualTo(200);
+    }
+
+    @Test
     @Tag("req-4.1")
     @Tag("req-4.3")
     @Tag("req-5.3")
