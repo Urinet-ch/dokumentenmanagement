@@ -30,6 +30,9 @@ assert grep -Fq '"-Dquarkus.http.test-port=$test_port"' "$script"
 assert grep -Fq 'cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"' "$script"
 assert grep -Fq 'mkdir -p "$ziel/lauf" "$ziel/klartext" "$ziel/sammlung" "$ziel/secrets"' "$script"
 assert test -z "$(grep -n '19004' "$script" "$repo_root/tools/probe-lokal.sh" || true)"
+assert grep -Fq 'Wiederhergestellter Schalter «nur Tailnet»: [tf]$' "$script"
+assert grep -Fq 'echo "Schalter «nur Tailnet» zurückgesetzt: $$zugang_aus"' "$compose_file"
+assert test -z "$(grep -n "Wiederhergestellter Schalter «nur Tailnet»: .*zugang_aus" "$compose_file" || true)"
 assert grep -Fq 'archiv_probe_restore_sammlung' "$runbook"
 assert grep -Fq 'com.docker.compose.project' "$runbook"
 assert grep -Fq 'archiv_probe_restore_sammlung archiv-probe restore_sammlung' "$runbook"
@@ -298,6 +301,12 @@ if [[ ${1:-} == compose ]]; then
   done
   case " $* " in
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
+    *" logs --no-color --no-log-prefix restore_db "*)
+      if [[ -n ${MOCK_RESTORE_SCHALTER-t} ]]; then
+        printf 'Wiederhergestellter Schalter «nur Tailnet»: %s\n' "${MOCK_RESTORE_SCHALTER-t}"
+        printf 'Schalter «nur Tailnet» zurückgesetzt: f\n'
+      fi
+      ;;
     *" run --rm restore "*)
       read -r -a mock_mandanten <<< "${ARCHIV_RESTORE_MANDANTEN:-urinet fabian-aschwanden vhf-gsk}"
       while IFS= read -r mandant; do
@@ -428,6 +437,16 @@ assert grep -q '^OK      Echter täglicher Export' "$temp/erfolg.stdout"
 assert grep -q '^OK      Lauf-Manifest prüfen, synthetische Artefakte sammeln und Restore-Index schreiben' "$temp/erfolg.stdout"
 assert grep -q '^OK      Fehlendes Artefakt vor API-Stopp zurückweisen' "$temp/erfolg.stdout"
 assert grep -q '^OK      compose run --rm restore, Anmeldung je Mandant und Prüflauf' "$temp/erfolg.stdout"
+assert grep -Fxq 'Wiederhergestellter Schalter «nur Tailnet»: t' "$temp/erfolg.stdout"
+assert test -z "$(grep -n 'Wiederhergestellter Schalter «nur Tailnet»: f' "$temp/erfolg.stdout" || true)"
+cp "$MOCK_LOG" "$temp/mock-erfolg.log"
+if ! MOCK_RESTORE_SCHALTER= ARCHIV_RESTORE_MANDANTEN='urinet vhf-gsk' "$script" >"$temp/ohne-schalter.stdout" 2>"$temp/ohne-schalter.stderr"; then
+  shelltest_abbruch 'Restore-Übung ohne Schalterzeile' \
+    'Restore ohne Tabelle zugang_einstellung bleibt erfolgreich und meldet die fehlende Zeile' \
+    "$temp/ohne-schalter.stdout" "$temp/ohne-schalter.stderr"
+fi
+assert grep -Fxq 'HINWEIS Wiederhergestellter Schalter «nur Tailnet» fehlt im Restore-Protokoll.' "$temp/ohne-schalter.stdout"
+cp "$temp/mock-erfolg.log" "$MOCK_LOG"
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase probe-buckets' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
