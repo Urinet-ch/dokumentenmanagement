@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.SecureDirectoryStream;
@@ -66,59 +67,67 @@ final class SftpSitzungskontingentMarkierungen {
     }
 
     int verarbeiten(Instant jetzt) throws IOException {
-        Path alarme = wurzel.resolve(VERZEICHNIS);
-        if (!Files.exists(alarme, LinkOption.NOFOLLOW_LINKS)) {
+        DirectoryStream<Path> wurzelStream;
+        try {
+            wurzelStream = Files.newDirectoryStream(wurzel);
+        } catch (NoSuchFileException e) {
             return 0;
         }
-        if (!Files.isDirectory(alarme, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("SFTP-Kontingentalarmverzeichnis fehlt oder ist ein Link");
+        try (wurzelStream) {
+            SecureDirectoryStream<Path> sichereWurzel = sichererStream(wurzelStream);
+            SecureDirectoryStream<Path> alarmVerzeichnis;
+            try {
+                alarmVerzeichnis = sichereWurzel.newDirectoryStream(Path.of(VERZEICHNIS), LinkOption.NOFOLLOW_LINKS);
+            } catch (NoSuchFileException e) {
+                return 0;
+            }
+            try (alarmVerzeichnis) {
+                return verarbeiten(alarmVerzeichnis, jetzt);
+            }
         }
+    }
+
+    private int verarbeiten(SecureDirectoryStream<Path> alarmVerzeichnis, Instant jetzt) {
         int vorgemerkt = 0;
-        try (DirectoryStream<Path> alarmVerzeichnis = Files.newDirectoryStream(alarme)) {
-            SecureDirectoryStream<Path> sichererAlarmOrdner = sichererStream(alarmVerzeichnis);
-            for (Map.Entry<String, MandantCode> eintrag : zuordnung.entrySet()) {
-                Path benutzerOrdner = alarme.resolve(eintrag.getKey());
-                if (!Files.exists(benutzerOrdner, LinkOption.NOFOLLOW_LINKS)) {
-                    continue;
-                }
-                if (!Files.isDirectory(benutzerOrdner, LinkOption.NOFOLLOW_LINKS)) {
-                    warnen(new IOException("SFTP-Kontingentmarkierungsverzeichnis fehlt oder ist ein Link"));
-                    continue;
-                }
-                try (DirectoryStream<Path> benutzerVerzeichnis = sichererAlarmOrdner == null
-                        ? Files.newDirectoryStream(benutzerOrdner)
-                        : sichererAlarmOrdner.newDirectoryStream(Path.of(eintrag.getKey()),
-                                LinkOption.NOFOLLOW_LINKS)) {
-                    vorgemerkt += verarbeiten(eintrag, benutzerOrdner, benutzerVerzeichnis, jetzt);
-                } catch (IOException e) {
-                    warnen(e);
-                }
+        for (Map.Entry<String, MandantCode> eintrag : zuordnung.entrySet()) {
+            try (SecureDirectoryStream<Path> benutzerVerzeichnis = alarmVerzeichnis.newDirectoryStream(
+                    Path.of(eintrag.getKey()), LinkOption.NOFOLLOW_LINKS)) {
+                vorgemerkt += verarbeiten(eintrag, benutzerVerzeichnis, jetzt);
+            } catch (NoSuchFileException e) {
+                continue;
+            } catch (IOException e) {
+                warnen(e);
             }
         }
         return vorgemerkt;
     }
 
-    private int verarbeiten(Map.Entry<String, MandantCode> eintrag, Path benutzerOrdner,
-                            DirectoryStream<Path> benutzerVerzeichnis, Instant jetzt) {
-        SecureDirectoryStream<Path> sichererBenutzerOrdner = sichererStream(benutzerVerzeichnis);
+    private int verarbeiten(Map.Entry<String, MandantCode> eintrag,
+                            SecureDirectoryStream<Path> sichererBenutzerOrdner, Instant jetzt) {
         EnumMap<Grund, Integer> gruende = new EnumMap<>(Grund.class);
         Set<String> ursachen = new TreeSet<>();
         int geprueft = 0;
         int vorgemerkt = 0;
-        Iterator<Path> dateien = benutzerVerzeichnis.iterator();
+        Iterator<Path> dateien = sichererBenutzerOrdner.iterator();
         while (dateien.hasNext() && geprueft < MAX_DATEIEN_PRO_TAKT) {
             Path dateiname = dateien.next().getFileName();
             Path relativ = Path.of(dateiname.toString());
-            Path datei = benutzerOrdner.resolve(relativ);
             geprueft++;
+
+            try {
+                if (attribute(relativ, sichererBenutzerOrdner).isDirectory()) {
+                    geprueft--;
+                    continue;
+                }
+            } catch (IOException e) {
+                verwerfen(gruende, ursachen, Grund.DATEIZUGRIFF, e);
+                continue;
+            }
 
             if (!dateiname.toString().endsWith(".json")) {
                 try {
-                    BasicFileAttributes attribute = attribute(relativ, datei, sichererBenutzerOrdner);
-                    if (!attribute.isDirectory()) {
-                        loeschen(relativ, datei, sichererBenutzerOrdner);
-                        verwerfen(gruende, ursachen, Grund.ENDUNG, new IOException("SFTP-Markierung ohne JSON-Endung"));
-                    }
+                    loeschen(relativ, sichererBenutzerOrdner);
+                    verwerfen(gruende, ursachen, Grund.ENDUNG, new IOException("SFTP-Markierung ohne JSON-Endung"));
                 } catch (IOException e) {
                     verwerfen(gruende, ursachen, Grund.DATEIZUGRIFF, e);
                 }
@@ -129,13 +138,13 @@ final class SftpSitzungskontingentMarkierungen {
             try {
                 id = idAusDateiname(dateiname);
             } catch (IllegalArgumentException e) {
-                verwerfen(relativ, datei, sichererBenutzerOrdner, gruende, ursachen, Grund.DATEINAME, e);
+                verwerfen(relativ, sichererBenutzerOrdner, gruende, ursachen, Grund.DATEINAME, e);
                 continue;
             }
 
             Markierung markierung;
             try {
-                markierung = lesen(relativ, datei, sichererBenutzerOrdner, eintrag.getKey());
+                markierung = lesen(relativ, sichererBenutzerOrdner, eintrag.getKey());
                 if (markierung.zeitpunkt().isBefore(jetzt.minus(MAX_ALTER))
                         || markierung.zeitpunkt().isAfter(jetzt.plus(MAX_ZUKUNFT))) {
                     throw new MarkierungsFehler(Grund.ZEITFENSTER);
@@ -145,7 +154,7 @@ final class SftpSitzungskontingentMarkierungen {
                     throw new MarkierungsFehler(Grund.KENNUNG);
                 }
             } catch (MarkierungsFehler e) {
-                verwerfen(relativ, datei, sichererBenutzerOrdner, gruende, ursachen, e.grund, e);
+                verwerfen(relativ, sichererBenutzerOrdner, gruende, ursachen, e.grund, e);
                 continue;
             }
 
@@ -157,7 +166,7 @@ final class SftpSitzungskontingentMarkierungen {
                 break;
             }
             try {
-                loeschen(relativ, datei, sichererBenutzerOrdner);
+                loeschen(relativ, sichererBenutzerOrdner);
             } catch (IOException e) {
                 warnen("SFTP-Kontingentmarkierung konnte nicht entfernt werden", e);
             }
@@ -189,11 +198,11 @@ final class SftpSitzungskontingentMarkierungen {
                 .getBytes(StandardCharsets.UTF_8));
     }
 
-    private static Markierung lesen(Path relativ, Path datei, SecureDirectoryStream<Path> ordner, String benutzer)
+    private static Markierung lesen(Path relativ, SecureDirectoryStream<Path> ordner, String benutzer)
             throws MarkierungsFehler {
         byte[] inhalt;
         try {
-            BasicFileAttributes attribute = attribute(relativ, datei, ordner);
+            BasicFileAttributes attribute = attribute(relativ, ordner);
             if (!attribute.isRegularFile()) {
                 throw new MarkierungsFehler(Grund.DATEITYP);
             }
@@ -201,11 +210,9 @@ final class SftpSitzungskontingentMarkierungen {
                 throw new MarkierungsFehler(Grund.DATEIGROESSE);
             }
             Set<OpenOption> optionen = Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
-            try (SeekableByteChannel kanal = ordner == null
-                    ? Files.newByteChannel(datei, optionen)
-                    : ordner.newByteChannel(relativ, optionen);
+            try (SeekableByteChannel kanal = ordner.newByteChannel(relativ, optionen);
                  InputStream eingabe = Channels.newInputStream(kanal)) {
-                BasicFileAttributes geoeffnet = attribute(relativ, datei, ordner);
+                BasicFileAttributes geoeffnet = attribute(relativ, ordner);
                 if (!geoeffnet.isRegularFile()) {
                     throw new MarkierungsFehler(Grund.DATEITYP);
                 }
@@ -245,21 +252,18 @@ final class SftpSitzungskontingentMarkierungen {
         }
     }
 
-    private static BasicFileAttributes attribute(Path relativ, Path datei, SecureDirectoryStream<Path> ordner)
+    private static BasicFileAttributes attribute(Path relativ, SecureDirectoryStream<Path> ordner)
             throws IOException {
-        if (ordner == null) {
-            return Files.readAttributes(datei, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        }
         return ordner.getFileAttributeView(relativ, BasicFileAttributeView.class, LinkOption.NOFOLLOW_LINKS)
                 .readAttributes();
     }
 
-    private static void verwerfen(Path relativ, Path datei, SecureDirectoryStream<Path> ordner,
+    private static void verwerfen(Path relativ, SecureDirectoryStream<Path> ordner,
                                   EnumMap<Grund, Integer> gruende, Set<String> ursachen, Grund grund,
                                   Throwable ursache) {
         verwerfen(gruende, ursachen, grund, ursache);
         try {
-            loeschen(relativ, datei, ordner);
+            loeschen(relativ, ordner);
         } catch (IOException e) {
             if (!(e instanceof java.nio.file.NoSuchFileException)) {
                 verwerfen(gruende, ursachen, Grund.LOESCHEN, e);
@@ -273,12 +277,8 @@ final class SftpSitzungskontingentMarkierungen {
         ursachen.add(Ursachen.kette(ursache));
     }
 
-    private static void loeschen(Path relativ, Path datei, SecureDirectoryStream<Path> ordner) throws IOException {
-        if (ordner == null) {
-            Files.deleteIfExists(datei);
-        } else {
-            ordner.deleteFile(relativ);
-        }
+    private static void loeschen(Path relativ, SecureDirectoryStream<Path> ordner) throws IOException {
+        ordner.deleteFile(relativ);
     }
 
     private static void warnenVerworfen(int geprueft, EnumMap<Grund, Integer> gruende, Set<String> ursachen,
@@ -295,9 +295,9 @@ final class SftpSitzungskontingentMarkierungen {
                 geprueft, verworfen, grundText, ursachenText, pruefgrenzeErreicht);
     }
 
-    private static SecureDirectoryStream<Path> sichererStream(DirectoryStream<Path> stream) {
+    private static SecureDirectoryStream<Path> sichererStream(DirectoryStream<Path> stream) throws IOException {
         if (!(stream instanceof SecureDirectoryStream<?> sicher)) {
-            return null;
+            throw new IOException("Sicherer Verzeichniszugriff wird nicht unterstützt");
         }
         @SuppressWarnings("unchecked")
         SecureDirectoryStream<Path> sichererStream = (SecureDirectoryStream<Path>) sicher;
