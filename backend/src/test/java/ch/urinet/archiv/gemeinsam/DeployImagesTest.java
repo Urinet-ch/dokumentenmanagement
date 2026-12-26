@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -30,12 +31,18 @@ class DeployImagesTest {
     private static final Pattern FROM_STAGE = Pattern.compile("^FROM\\s+(\\S+?)(?:\\s+AS\\s+(\\S+))?$");
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void postgresqlWieInDevServices() throws IOException {
         assertThat(basisImages("deploy/infomaniak/db/Dockerfile").getFirst())
                 .isEqualTo(eigenschaft("quarkus.datasource.devservices.image-name"));
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void keycloakWieInDevServices() throws IOException {
         assertThat(basisImages("deploy/infomaniak/keycloak/Dockerfile").getFirst())
                 .isEqualTo(eigenschaft("quarkus.keycloak.devservices.image-name"));
@@ -51,6 +58,9 @@ class DeployImagesTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void apiUndKeycloakNutzenDasGepatchteTemurin25() throws IOException {
         String temurinJre = "eclipse-temurin:25.0.5.1_2-jre-noble";
         assertThat(basisImages("backend/src/main/docker/Dockerfile.jvm")).contains(temurinJre);
