@@ -113,6 +113,8 @@ public class GeneratorSchritte {
     private JsonNode nachlaufAntwort;
     private String dublettenAlias;
     private String dublettenBelegnummer;
+    private String fremdeDublettenArt;
+    private String fremdeDublettenBelegnummer;
     private String dublettenAltName;
     private String dublettenNeuName;
     private UUID dublettenId;
@@ -129,6 +131,13 @@ public class GeneratorSchritte {
                     if (dublettenAlias != null && mandant != null) {
                         ausfuehren("delete from " + schema(mandant) + ".belegnummer_alias "
                                 + "where art = 'AUSGANGSRECHNUNG' and alias = ?", dublettenAlias);
+                    }
+                },
+                () -> {
+                    if (dublettenAlias != null && fremdeDublettenBelegnummer != null) {
+                        ausfuehren("delete from " + schema("vhf-gsk")
+                                + ".belegnummer_alias where art = ? and alias = ?",
+                                fremdeDublettenArt, dublettenAlias);
                     }
                 },
                 () -> {
@@ -254,6 +263,69 @@ public class GeneratorSchritte {
                         "belegnummer", "SYN-" + UUID.randomUUID()))
                 .when().put("/api/v1/dokumente/belegnummer-aliase");
         assertThat(ProblemDetails.pruefen(antwort, 400)).as(antwort.asString()).isEqualTo("ANFRAGE_UNGUELTIG");
+    }
+
+    @Wenn("der Mitarbeiter den Alias zu löschen versucht")
+    public void mitarbeiterLoeschtAlias() {
+        antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
+                .when().delete("/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + dublettenAlias);
+    }
+
+    @Dann("wird das Löschen des Alias mit 403 abgelehnt")
+    public void mitarbeiterLoeschenAbgelehnt() {
+        assertThat(antwort.statusCode()).isEqualTo(403);
+    }
+
+    @Wenn("der Inhaber den unveränderten Alias löscht")
+    public void inhaberLoeschtAlias() {
+        String pfad = "/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + dublettenAlias;
+        String token = Testanmeldung.token("inhaber-" + mandant);
+        Response aliases = given().auth().oauth2(token).queryParam("art", "AUSGANGSRECHNUNG")
+                .when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(aliases.statusCode()).isEqualTo(200);
+        assertThat(aliases.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
+        antwort = given().auth().oauth2(token).when().delete(pfad);
+    }
+
+    @Dann("ist der Alias gelöscht")
+    public void aliasIstGeloescht() {
+        assertThat(antwort.statusCode()).isEqualTo(204);
+        String token = Testanmeldung.token("inhaber-" + mandant);
+        String pfad = "/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + dublettenAlias;
+        Response danach = given().auth().oauth2(token).queryParam("art", "AUSGANGSRECHNUNG")
+                .when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(danach.statusCode()).isEqualTo(200);
+        assertThat(danach.jsonPath().getList("alias", String.class)).doesNotContain(dublettenAlias);
+        Response erneut = given().auth().oauth2(token).when().delete(pfad);
+        assertThat(ProblemDetails.pruefen(erneut, 404)).isEqualTo("NICHT_GEFUNDEN");
+    }
+
+    @Wenn("der Inhaber des anderen Mandanten denselben Alias anders zuordnet")
+    public void andererMandantOrdnetAliasAndersZu() {
+        fremdeDublettenArt = "BULLETIN";
+        fremdeDublettenBelegnummer = "SYN-" + UUID.randomUUID();
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .contentType(ContentType.JSON)
+                .body(Map.of("art", fremdeDublettenArt, "alias", dublettenAlias,
+                        "belegnummer", fremdeDublettenBelegnummer))
+                .when().put("/api/v1/dokumente/belegnummer-aliase");
+    }
+
+    @Dann("bleibt die Alias-Zuordnung je Mandant getrennt")
+    public void aliasZuordnungJeMandantGetrennt() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+        Response urinetAliasse = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(urinetAliasse.statusCode()).as(urinetAliasse.asString()).isEqualTo(200);
+        assertThat(urinetAliasse.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
+        assertThat(urinetAliasse.jsonPath().getList("belegnummer", String.class)).contains(dublettenBelegnummer)
+                .doesNotContain(fremdeDublettenBelegnummer);
+        Response vhfAliasse = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(vhfAliasse.statusCode()).as(vhfAliasse.asString()).isEqualTo(200);
+        assertThat(vhfAliasse.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
+        assertThat(vhfAliasse.jsonPath().getList("belegnummer", String.class))
+                .contains(fremdeDublettenBelegnummer).doesNotContain(dublettenBelegnummer);
     }
 
     @Wenn("der Generator legt beide Dublettenkandidaten ab")
@@ -550,6 +622,15 @@ public class GeneratorSchritte {
                 + ".zugriff_protokoll where aktion = 'ERFASSEN' and dokument_id is null "
                 + "and details ->> 'kontakt' = ?", partner.toString()))
                 .containsExactly("1");
+    }
+
+    @Dann("ist das Generator-Dokument «{word}» mit dem Personenkontakt Vorname «{}» Name «{}» verknüpft")
+    public void personVerknuepft(String dokument, String vorname, String name) throws SQLException {
+        Ort ort = ort(dokument);
+        assertThat(abfragen("select count(*) from " + schema(ort.mandant()) + ".dokument d join "
+                + schema(ort.mandant()) + ".kontakt k on k.id = d.partner_id "
+                + "where d.id = ? and k.typ = 'PERSON' and k.vorname = ? and k.name = ?",
+                ort.id(), vorname, name)).containsExactly("1");
     }
 
     @Dann("gibt es im Mandanten «{word}» genau {int} Kontakte")

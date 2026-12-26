@@ -127,11 +127,16 @@ public class Berechtigung {
         verweigern(benutzerId, rolle, aktion, Optional.empty(), Verweigerung.Grund.NICHT_ERLAUBT);
     }
 
-    /** Lese-Token ausserhalb des vorgesehenen Zugangswegs: protokolliert als VERWEIGERT, Antwort bleibt allgemein 401. */
-    public void leseTokenZugangswegVerweigert(Optional<String> tokenPrincipal, Optional<Aktion> aktion) {
+    /** API-Token ausserhalb des vorgesehenen Zugangswegs: protokolliert als VERWEIGERT, Antwort bleibt allgemein 401. */
+    public void apiTokenZugangswegVerweigert(Optional<String> tokenPrincipal, Optional<Aktion> aktion) {
         melder.verweigert(tokenPrincipal, Optional.empty(), aktion, Optional.empty(),
                 Verweigerung.Grund.ZUGANGSWEG);
         throw new FachFehler(Fehlercode.NICHT_ANGEMELDET);
+    }
+
+    /** Lese-Token ausserhalb des vorgesehenen Zugangswegs: protokolliert als VERWEIGERT, Antwort bleibt allgemein 401. */
+    public void leseTokenZugangswegVerweigert(Optional<String> tokenPrincipal, Optional<Aktion> aktion) {
+        apiTokenZugangswegVerweigert(tokenPrincipal, aktion);
     }
 
     /** Das Protokoll hält den fachlichen Grund fest; die Antwort verwendet den einheitlichen Fehlercode für ID-Abfragen. */

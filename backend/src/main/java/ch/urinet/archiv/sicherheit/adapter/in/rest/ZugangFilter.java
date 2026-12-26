@@ -99,7 +99,7 @@ public class ZugangFilter {
         ErfordertAktion erklaerung = methode.getAnnotation(ErfordertAktion.class);
         Optional<Aktion> aktion = Optional.ofNullable(erklaerung).map(ErfordertAktion::value);
         Object scope = identitaet.getAttribute(TokenIdentitaet.SCOPE);
-        if (LeseToken.ist(scope)) {
+        if (LeseToken.ist(scope) || scope == ApiTokenScope.KLASSIFIZIEREN) {
             zugangswegPruefen(anfrage.getHeaders().get(ZUGANGSWEG_HEADER), benutzerId, aktion, berechtigung);
         }
         MandantCode mandant = null;
@@ -161,7 +161,7 @@ public class ZugangFilter {
     static void zugangswegPruefen(List<String> werte, Optional<String> benutzerId, Optional<Aktion> aktion,
                                  Berechtigung berechtigung) {
         if (werte == null || werte.size() != 1 || !"tailnet".equals(werte.getFirst())) {
-            berechtigung.leseTokenZugangswegVerweigert(benutzerId, aktion);
+            berechtigung.apiTokenZugangswegVerweigert(benutzerId, aktion);
         }
     }
 

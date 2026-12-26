@@ -244,7 +244,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
     | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
     | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
-    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | umgesetzt; Nachprüfung offen |
+    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nachgeprüft 26.12.2026, bestanden mit Rest: Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme |
     | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
     | SR-B8-Z5 | Tabellenregeln und Tests | tief | bestanden |
     | SR-B9-03 | Zuordnung von Aufnahmen | tief | bestanden |
@@ -325,6 +325,14 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 26.12.2026 (Teil 5): gezielte Backend-Tests mit `@req-5.2` und Fall-Tags ergänzen Teilnachweise zu
     festgelegten Basis-Images (MF-39) sowie Workflow-Rechten und Secret-Verwendung (MF-40). Die Zuordnungen bleiben
     Teilnachweise; die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (MF-39/MF-40): Digest- und Workflow-Tests sind den Fällen zugeordnet; externe
+    Workflow-Referenzen werden auf vollständige Commit-SHAs geprüft. Grenzen des Nachweises stehen im Review-Bericht.
+    Die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (Teil 6): Die Plugin-Ansicht (MF-16), Dateitypen (MF-21), Trennblatt-Codes (MF-23) und
+    Fehlerantworten (MF-43) haben zugeordnete automatisierte Teilnachweise; MF-27 und die Grenzen von MF-39 sind
+    präzisiert. Der Hook-Test hat eine Zeitgrenze. Die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (Teil 7): Zusätzliche zugeordnete Tests prüfen den Mail-Eingang mit Anhang (MF-22) und die
+    Nachbearbeitung eines ungültigen QR-Codes (MF-45), jeweils mit Positivfall. Weitere Nachweise bleiben offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
@@ -560,6 +568,16 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     Referenzen und Anforderungstags. Weitere Nachweise bleiben bis 31.03.2027 offen.
   - Teil 3 ergänzt 16 Zuordnungen zu tatsächlich aufrufenden Laufzeittests, darunter ein neues Szenario zum
     Anlegen eines Klassifikationswerts. Neu sind 122 von 211 Endpunkten zugeordnet (89 Lücken).
+  - Vor Teil 4 waren auf `origin/main` 123 von 211 Endpunkten zugeordnet (88 Lücken). Teil 4 ergänzt
+    32 Zuordnungen und ein Szenario zum berechtigten und verweigerten Entfernen eines Alias;
+    neu sind 155 von 211 Endpunkten zugeordnet (56 Lücken). Die Zuordnungen sind Teilnachweise.
+  - Vor Teil 5 waren 155 von 211 Endpunkten zugeordnet (56 Lücken). Teil 5 ergänzt 50 Zuordnungen
+    und ein Szenario zum berechtigten und verweigerten Konfigurationsvergleich; neu sind 205 von
+    211 Endpunkten zugeordnet (6 Lücken). Die Zuordnungen sind Teilnachweise.
+  - Teil 6 ergänzt die sechs verbleibenden Zuordnungen, darunter einen Rollenfall zur Steuerverfügbarkeit.
+    Damit sind 211 von 211 Endpunkten konkrete Laufzeitnachweise zugeordnet; dies ist kein vollständiger
+    Nachweis aller Rechte und Vertraulichkeitsfälle.
+  - Teilstand: 211/211 zugeordnet, Korrektur nach Nachprüfung 26.12.; erneute Nachprüfung offen.
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 
@@ -569,7 +587,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.4_
 
 - [x] 46.163 SR-B6-04 Mengen und Vorrang der Eingangskanäle (`tief`) [Backend]
-  - Umgesetzt; Nachprüfung offen.
+  - Umgesetzt. Nachprüfung 26.12.2026 (Claude): bestanden mit Rest; Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme.
   - _Anforderungen: 7.4, 7.6_
   - _Abhängig von: 43.6_
 
@@ -586,7 +604,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.13_
 
 - [x] 46.166 SR-B2-03 PWA-Client: Rücksprungadressen (`tief`)
-  - Status: umgesetzt; Nachprüfung offen.
+  - Status: umgesetzt. Nachprüfung 26.12.2026 (Claude): bestanden mit Rest; Abgleich des bestehenden Realms betrieblich zu belegen.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.2_
 

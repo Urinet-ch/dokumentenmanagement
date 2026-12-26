@@ -852,6 +852,8 @@ Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen daf
 Fehlt dem Folgemanifest die Signatur, wird auch der Vortag abgelehnt: stoppen und klären. Bei einem
 unvollständigen letzten Tag können gültige Tage bis zu dessen Vortag übernommen werden. Für den
 unvollständigen Tag selbst stoppen und klären; er darf nicht übersprungen werden.
+Wenn die wiederhergestellte Zugangs-Version älter ist als der im laufenden API-Prozess zwischengespeicherte Stand,
+muss die API neu gestartet werden: Der Cache übernimmt nur dieselbe oder eine neuere Version und springt nicht zurück.
 Nach Abschluss aller Teilaufrufe für alle Mandanten die App wieder starten und unmittelbar danach
 je Mandant den [Prüflauf von Hand](betrieb/prueflauf-von-hand.md) durchführen und seine Abweichungen prüfen.
 Der Prüflauf erfolgt nicht zwischen Teilaufrufen; bis zum erfolgreichen Nachweis keine Freigabe erteilen.

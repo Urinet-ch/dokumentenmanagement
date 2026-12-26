@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,6 +35,7 @@ class WorkflowDeploySicherheitTest {
     @Tag("req-16.10")
     @Tag("req-5.2")
     @Tag("mf-38")
+    @Tag("mf-40")
     void deployWorkflowLaeuftNurVonHandAufMainUndHatNurLeserechte() throws Exception {
         var datei = GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml");
         Map<?, ?> workflow = new Yaml(new SafeConstructor(new LoaderOptions())).load(Files.readString(datei));
@@ -57,26 +59,35 @@ class WorkflowDeploySicherheitTest {
     @Tag("spec-13")
     @Tag("req-5.2")
     @Tag("mf-41")
-    void prePushHookSperrtMainUndErlaubtFeatureBranch() throws Exception {
+    void prePushHookSperrtMainUndErlaubtFeatureBranch(@TempDir Path temp) throws Exception {
         var hook = GemeinsamSchritte.REPO.resolve(".githooks/pre-push");
-        Process main = new ProcessBuilder("bash", hook.toString()).redirectErrorStream(true).start();
-        main.getOutputStream().write("refs/heads/feature/test abc refs/heads/main def\n".getBytes(StandardCharsets.UTF_8));
-        main.getOutputStream().close();
-        String meldung = new String(main.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertThat(main.waitFor()).isEqualTo(1);
-        assertThat(meldung).contains("direkter Push auf main ist gesperrt");
+        Path ausgabe = temp.resolve("hook.log");
+        assertThat(hookAusfuehren(hook, ausgabe, "main")).isEqualTo(1);
+        assertThat(Files.readString(ausgabe)).contains("direkter Push auf main ist gesperrt");
+        assertThat(hookAusfuehren(hook, ausgabe, "feature/test")).isZero();
+    }
 
-        Process feature = new ProcessBuilder("bash", hook.toString()).redirectErrorStream(true).start();
-        feature.getOutputStream().write("refs/heads/feature/test abc refs/heads/feature/test def\n"
-                .getBytes(StandardCharsets.UTF_8));
-        feature.getOutputStream().close();
-        assertThat(feature.waitFor()).isZero();
+    private static int hookAusfuehren(Path hook, Path ausgabe, String ziel) throws Exception {
+        Process prozess = new ProcessBuilder("bash", hook.toString())
+                .redirectErrorStream(true).redirectOutput(ausgabe.toFile()).start();
+        try {
+            prozess.getOutputStream().write(("refs/heads/feature/test abc refs/heads/" + ziel + " def\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            prozess.getOutputStream().close();
+            assertThat(prozess.waitFor(10, TimeUnit.SECONDS)).as("pre-push-Zeitgrenze").isTrue();
+            return prozess.exitValue();
+        } finally {
+            if (prozess.isAlive()) {
+                prozess.destroyForcibly();
+            }
+        }
     }
 
     /** Spec 13, 42.6 (W2): Gebaut wird ohne Umgebung und ohne Geheimnisse, ausgeliefert wird ohne Build und ohne Caches. */
     @Test
     @Tag("spec-13")
     @Tag("req-5.2")
+    @Tag("mf-39")
     @Tag("mf-40")
     void bauenUndAusliefernSindGetrennt() throws Exception {
         String inhalt = Files.readString(GemeinsamSchritte.REPO.resolve(".github/workflows/infomaniak-deploy.yml"));
@@ -98,6 +109,35 @@ class WorkflowDeploySicherheitTest {
         assertThat(deploy.toString()).doesNotContainPattern("\\b(npm|npx|node|mvn|java)\\s")
                 .doesNotContain("docker build", "docker load", "docker run");
         assertThat(deploy.toString()).contains("SUMME=${{ needs.bauen.outputs.summe }}", "sha256sum --check --strict");
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
+    void externeWorkflowActionsSindAufCommitShaFixiert() throws Exception {
+        pruefeActionReferenzen(GemeinsamSchritte.REPO.resolve(".github/workflows"));
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
+    void actionReferenzenErfordernVollstaendigeCommitSha(@TempDir Path verzeichnis) throws Exception {
+        Path datei = verzeichnis.resolve("neu.yml");
+        String sha = "a".repeat(40);
+        Files.writeString(datei, "on: push\njobs:\n  test:\n    steps:\n"
+                + "      - uses: beispiel/action@" + sha + "\n"
+                + "      - uses: ./lokale-action\n  wiederverwendet:\n"
+                + "    uses: beispiel/repo/.github/workflows/test.yml@" + sha + "\n");
+        assertThatCode(() -> pruefeActionReferenzen(verzeichnis)).doesNotThrowAnyException();
+        for (String referenz : List.of("beispiel/action@v1", "beispiel/action@" + "a".repeat(39),
+                "beispiel/action@" + "g".repeat(40), "beispiel/action")) {
+            Files.writeString(datei, "on: push\njobs:\n  test:\n    steps:\n      - uses: " + referenz + "\n");
+            assertThatThrownBy(() -> pruefeActionReferenzen(verzeichnis)).isInstanceOf(AssertionError.class);
+            Files.writeString(datei, "on: push\njobs:\n  test:\n    uses: " + referenz + "\n");
+            assertThatThrownBy(() -> pruefeActionReferenzen(verzeichnis)).isInstanceOf(AssertionError.class);
+        }
     }
 
     /** Spec 13, 42.6 (W1): Die Betriebswerte kommen nie aus GitHub-Variablen. Variablen sind nur Schalter und
@@ -213,6 +253,40 @@ class WorkflowDeploySicherheitTest {
             if (ausloeser(workflow).contains("pull_request") && !ausnahme(name, Regel.SECRETS)) {
                 assertThat(SECRET_KONTEXT.matcher(Files.readString(datei)).find()).as(name).isFalse();
             }
+        }
+    }
+
+    private static void pruefeActionReferenzen(Path verzeichnis) throws Exception {
+        for (Path datei : workflowDateien(verzeichnis)) {
+            Map<?, ?> workflow = workflow(datei);
+            assertThat(workflow.get("jobs")).as(datei.toString()).isInstanceOf(Map.class);
+            Map<?, ?> jobs = (Map<?, ?>) workflow.get("jobs");
+            for (var eintrag : jobs.entrySet()) {
+                assertThat(eintrag.getValue()).as(datei + ": " + eintrag.getKey()).isInstanceOf(Map.class);
+                Map<?, ?> job = (Map<?, ?>) eintrag.getValue();
+                if (job.containsKey("uses")) {
+                    pruefeActionReferenz(job.get("uses"), datei);
+                }
+                if (job.containsKey("steps")) {
+                    assertThat(job.get("steps")).as(datei.toString()).isInstanceOf(List.class);
+                    for (Object schritt : (List<?>) job.get("steps")) {
+                        assertThat(schritt).as(datei.toString()).isInstanceOf(Map.class);
+                        Map<?, ?> daten = (Map<?, ?>) schritt;
+                        if (daten.containsKey("uses")) {
+                            pruefeActionReferenz(daten.get("uses"), datei);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void pruefeActionReferenz(Object wert, Path datei) {
+        assertThat(wert).as(datei.toString()).isInstanceOf(String.class);
+        String referenz = (String) wert;
+        if (!referenz.startsWith("./")) {
+            assertThat(referenz).as(datei.toString())
+                    .matches("[^\\s@]+/[^\\s@]+@[0-9a-f]{40}");
         }
     }
 

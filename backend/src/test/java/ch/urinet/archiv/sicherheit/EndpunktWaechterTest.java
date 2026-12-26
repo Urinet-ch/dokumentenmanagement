@@ -112,6 +112,11 @@ public class EndpunktWaechterTest {
     private static final String TRENNBLAETTER = "/trennblaetter";
     private static final Map<ApiTokenScope, String> SCOPE_PFAD =
             Map.of(ApiTokenScope.IMPORT, "/dokumente", ApiTokenScope.GENERATOR, "/dokumente/generator");
+    private static final Set<String> KLASSIFIZIEREN_ENDPUNKTE = Set.of(
+            "POST /klassifizierung/abholen",
+            "GET /klassifizierung/{sperre}/seiten/{nr}",
+            "PUT /klassifizierung/{sperre}/vorschlag",
+            "DELETE /klassifizierung/{sperre}");
     /**
      * Ausdrücklich gelistete Ausnahmen für den Scope {@code import} (Spec 09, 10.9, Aufgabe 27.6): Prüfsummen-Abfrage
      * mit A1 sowie Start und Abschluss von Quellläufen mit A28, je nur {@code POST}.
@@ -563,7 +568,12 @@ public class EndpunktWaechterTest {
             ErfordertAktion aktion = methode.getAnnotation(ErfordertAktion.class);
             boolean alle = methode.isAnnotationPresent(AlleArchivRollen.class);
             boolean oeffentlich = methode.isAnnotationPresent(Oeffentlich.class);
-            long erklaerungen = Stream.of(aktion != null, alle, oeffentlich).filter(b -> b).count();
+            ErlaubtScope scope = methode.getAnnotation(ErlaubtScope.class);
+            String httpMethode = HTTP.stream().filter(h -> deklarationen.stream()
+                    .anyMatch(m -> m.isAnnotationPresent(h))).findFirst().map(Class::getSimpleName).orElse("");
+            boolean scopeOnly = scope != null && scope.value() == ApiTokenScope.KLASSIFIZIEREN && aktion == null
+                    && KLASSIFIZIEREN_ENDPUNKTE.contains(httpMethode + " " + normalisiert(pfad));
+            long erklaerungen = Stream.of(aktion != null, alle, oeffentlich, scopeOnly).filter(b -> b).count();
             if (erklaerungen == 0) {
                 verstoesse.add(name + ": keine Erklärung (@ErfordertAktion, @AlleArchivRollen oder @Oeffentlich)");
                 continue;
@@ -600,14 +610,13 @@ public class EndpunktWaechterTest {
                 verstoesse.add(name + ": " + aktion.value() + " verlangt @Protokolliert(" + protokoll.get() + ") statt "
                         + (erklaert == null ? "keiner" : erklaert.aktion()));
             }
-            Set<String> erwartet = new LinkedHashSet<>(alle || dokumentbezogen ? ALLE
+            Set<String> erwartet = new LinkedHashSet<>(scopeOnly ? Set.of() : alle || dokumentbezogen ? ALLE
                     : Rechtematrix.zugelassen(aktion.value()).stream().map(Rolle::code).collect(Collectors.toSet()));
-            ErlaubtScope scope = methode.getAnnotation(ErlaubtScope.class);
             if (scope != null) {
                 boolean post = deklarationen.stream().anyMatch(m -> m.isAnnotationPresent(POST.class));
                 boolean ausnahme = scope.value() == ApiTokenScope.IMPORT && post && aktion != null
                         && IMPORT_AUSNAHMEN.get(normalisiert(pfad)) == aktion.value();
-                if (!ausnahme && (aktion == null || aktion.value() != Aktion.A1 || !post
+                if (!scopeOnly && !ausnahme && (aktion == null || aktion.value() != Aktion.A1 || !post
                         || !normalisiert(pfad).equals(SCOPE_PFAD.get(scope.value())))) {
                     verstoesse.add(name + ": @ErlaubtScope(" + scope.value() + ") nur an POST "
                             + SCOPE_PFAD.get(scope.value()) + " mit A1 (" + pfad + ")");

@@ -6,6 +6,7 @@ import ch.urinet.archiv.sicherheit.application.ZugangSpeicherfehler;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.quarkus.scheduler.Scheduled;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -17,11 +18,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+@Tag("spec-16")
 class ZugangZustandAbgleichTest {
 
     @Test
-    void gleichtDenDatenbankstandAlleFuenfSekundenAb() throws NoSuchMethodException {
-        AtomicReference<ZugangEinstellung> datenbankStand = new AtomicReference<>(einstellung(1, false));
+    @Tag("req-6.3")
+    void gleichtEineAenderungDerAnderenInstanzAlleFuenfSekundenAb() throws NoSuchMethodException {
+        ZugangEinstellung anfang = einstellung(1, false);
+        AtomicReference<ZugangEinstellung> datenbankStand = new AtomicReference<>(anfang);
         ZugangEinstellungPort speicher = new ZugangEinstellungPort() {
             @Override
             public ZugangEinstellung lesen() {
@@ -35,13 +39,16 @@ class ZugangZustandAbgleichTest {
             }
         };
         ZugangZustandCache cache = new ZugangZustandCache(speicher);
-        cache.veroeffentlichen(datenbankStand.get());
-        ZugangZustandAbgleich abgleich = new ZugangZustandAbgleich(cache);
+        ZugangZustandCache zweiteInstanz = new ZugangZustandCache(speicher);
+        cache.veroeffentlichen(anfang);
+        zweiteInstanz.veroeffentlichen(anfang);
+        ZugangZustandAbgleich abgleich = new ZugangZustandAbgleich(zweiteInstanz);
 
         datenbankStand.set(einstellung(2, true));
         abgleich.takt();
 
-        assertThat(cache.stand()).contains(datenbankStand.get());
+        assertThat(zweiteInstanz.stand()).contains(datenbankStand.get());
+        assertThat(cache.stand()).contains(anfang);
         Method takt = ZugangZustandAbgleich.class.getDeclaredMethod("takt");
         assertThat(takt.getAnnotation(Scheduled.class).every()).isEqualTo("5s");
     }

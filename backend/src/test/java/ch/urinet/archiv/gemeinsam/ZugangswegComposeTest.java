@@ -31,6 +31,7 @@ class ZugangswegComposeTest {
     private static final String ZUGANGSWEG = "headers.customrequestheaders.X-Archiv-Zugangsweg";
     private static final String TAILNET_ROUTER = "traefik.http.routers.archiv-api-tailnet";
     private static final Pattern ROUTER = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\..+");
+    private static final Set<String> HTTP_ENTRYPOINTS = Set.of("websecure", "tailnet");
 
     @Test
     @Tag("spec-16")
@@ -84,6 +85,45 @@ class ZugangswegComposeTest {
                 }
             });
         }
+    }
+
+    @Test
+    @Tag("spec-16")
+    @Tag("req-4.1")
+    void laendersperreStehtAnAllenOeffentlichenHttpRouternVoran() throws IOException {
+        Map<String, String> labels = alleLabels();
+        Set<String> router = new TreeSet<>();
+        labels.forEach((schluessel, wert) -> {
+            Matcher matcher = ROUTER.matcher(schluessel);
+            if (matcher.matches() && schluessel.endsWith(".entrypoints")) {
+                List<String> entrypoints = Arrays.asList(wert.replace(" ", "").split(","));
+                if (entrypoints.contains("websecure") && !matcher.group(1).equals("archiv-health")) {
+                    assertThat(entrypoints).as(matcher.group(1)).containsExactly("websecure");
+                    router.add(matcher.group(1));
+                }
+            }
+        });
+
+        assertThat(router).isNotEmpty();
+        for (String name : router) {
+            String middleware = labels.get("traefik.http.routers." + name + ".middlewares");
+            assertThat(middleware).as(name).isNotBlank();
+            assertThat(middleware.replace(" ", "").split(",")[0]).as(name).isEqualTo("geo-ch@file");
+        }
+        assertThat(labels.get("traefik.http.routers.archiv-health.rule"))
+                .contains("Path(`/q/health/live`)")
+                .doesNotContain("PathPrefix");
+        assertThat(labels.keySet())
+                .noneMatch(k -> k.toLowerCase(Locale.ROOT).contains(".ipallowlist.ipstrategy."));
+    }
+
+    @Test
+    @Tag("spec-16")
+    @Tag("req-6.3")
+    void wiederherstellungsStacksProtokollierenDenWiederhergestelltenTailnetZustandVorDemZuruecksetzen()
+            throws IOException {
+        ruecksetzenPruefen("deploy/probe/compose.yml", "restore-db", "api", "archiv");
+        ruecksetzenPruefen("deploy/backup/test/restore-compose.yml", "restore_db", "api_restore", "archiv_restore");
     }
 
     /** Genau ein Router setzt das Merkmal (Aufgabe 51.1): nur über den EntryPoint tailnet hinter tailscale serve,
@@ -140,6 +180,19 @@ class ZugangswegComposeTest {
         }
     }
 
+    @Test
+    @Tag("spec-16")
+    @Tag("req-1.1")
+    void httpRouterenNutzenNurFreigegebeneEntryPoints() throws IOException {
+        Map<String, String> labels = alleLabels();
+        Set<Map.Entry<String, String>> entrypoints = labels.entrySet().stream()
+                .filter(e -> e.getKey().matches("traefik\\.http\\.routers\\.[^.]+\\.entrypoints"))
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertThat(entrypoints).isNotEmpty().allSatisfy(e ->
+                assertThat(e.getValue()).as(e.getKey()).isIn(HTTP_ENTRYPOINTS));
+    }
+
     /** Nur archiv-api-tailnet setzt das Merkmal; jede andere Middleware (Schreibweise egal) darf es nur leeren. */
     @Test
     void merkmalWirdAusserhalbDerTailnetMiddlewareNurGeleert() throws IOException {
@@ -176,6 +229,27 @@ class ZugangswegComposeTest {
         Path compose = GemeinsamSchritte.REPO.resolve("deploy/infomaniak/compose.yml");
         return map(new Yaml(new SafeConstructor(new LoaderOptions()))
                 .load(Files.readString(compose, StandardCharsets.UTF_8)));
+    }
+
+    private static void ruecksetzenPruefen(String datei, String restoreDienst, String apiDienst, String datenbank)
+            throws IOException {
+        Path pfad = GemeinsamSchritte.REPO.resolve(datei);
+        Map<?, ?> stack = map(new Yaml(new SafeConstructor(new LoaderOptions()))
+                .load(Files.readString(pfad, StandardCharsets.UTF_8)));
+        Map<?, ?> services = map(stack.get("services"));
+        Map<?, ?> restore = map(services.get(restoreDienst));
+        String skript = String.valueOf(((List<?>) restore.get("command")).get(3));
+        int zustandLesen = skript.indexOf("SELECT nur_tailnet FROM public.zugang_einstellung WHERE id=1");
+        int protokollieren = skript.indexOf("Wiederhergestellter Schalter «nur Tailnet»: $$zugang_wiederhergestellt");
+        int zuruecksetzen = skript.indexOf("SET nur_tailnet = false");
+
+        assertThat(skript).contains("to_regclass('public.zugang_einstellung')", "--dbname=" + datenbank);
+        assertThat(skript).doesNotContain("SET nur_tailnet = true");
+        assertThat(zustandLesen).isGreaterThanOrEqualTo(0);
+        assertThat(protokollieren).isGreaterThan(zustandLesen);
+        assertThat(zuruecksetzen).isGreaterThan(protokollieren);
+        assertThat(map(map(map(services.get(apiDienst)).get("depends_on")).get(restoreDienst)).get("condition"))
+                .isEqualTo("service_completed_successfully");
     }
 
     private static Map<?, ?> map(Object value) {

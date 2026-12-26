@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="253-lokale-klassifizierung-sperre" author="copilot">
+        <createTable tableName="klassifizierung_sperre">
+            <column name="id" type="uuid">
+                <constraints primaryKey="true" primaryKeyName="klassifizierung_sperre_pk" nullable="false"/>
+            </column>
+            <column name="dokument_id" type="uuid">
+                <constraints nullable="false" foreignKeyName="klassifizierung_sperre_dokument_fk"
+                             references="dokument(id)"/>
+            </column>
+            <column name="token_id" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="dokument_version" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="erstellt" type="timestamp with time zone" defaultValueComputed="clock_timestamp()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ablauf" type="timestamp with time zone">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="text" defaultValue="OFFEN">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            alter table klassifizierung_sperre
+                add constraint klassifizierung_sperre_status_ck
+                    check (status in ('OFFEN', 'ABGELAUFEN', 'FREIGEGEBEN', 'ZURUECKGESCHRIEBEN')),
+                add constraint klassifizierung_sperre_version_ck
+                    check (dokument_version &gt;= 0 and ablauf &gt; erstellt);
+        </sql>
+        <createIndex tableName="klassifizierung_sperre" indexName="klassifizierung_sperre_dokument_status_ix">
+            <column name="dokument_id"/>
+            <column name="status"/>
+        </createIndex>
+        <sql>
+            create unique index klassifizierung_sperre_offen_ux
+                on klassifizierung_sperre (dokument_id) where status = 'OFFEN';
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from klassifizierung_sperre) then
+                        raise exception 'Rollback 253 nicht möglich: Klassifizierungssperren enthalten Zustandsdaten.';
+                    end if;
+                end;
+                $$;
+            ]]></sql>
+            <sql>drop index klassifizierung_sperre_offen_ux;</sql>
+            <dropIndex tableName="klassifizierung_sperre" indexName="klassifizierung_sperre_dokument_status_ix"/>
+            <dropTable tableName="klassifizierung_sperre"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -45,7 +45,8 @@ Client ──HTTPS──▶ Traefik websecure ── Router des Archivs
                       │  Schalter «nur Tailnet» aus? ─▶ weiter
                       │  ein: Tailnet-Weg? (X-Real-Ip in Tailnet-Bereich von fester Traefik-Adresse,
                       │       oder X-Archiv-Zugangsweg: tailnet) ─▶ weiter, sonst 403 neutral
-                      │  Ausnahmen: /q/health/live, interne Pfade, /public/ wenn Ausnahme gesetzt
+                      │  Ausnahmen: /q/health/live und ausdrücklich definierte Betriebspfade,
+                      │             /public/ wenn Ausnahme gesetzt
                       ▼
                  Anmeldung, Rechte, Sichtbarkeit unverändert
 
@@ -183,9 +184,19 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   der letzte gültige Zustand aktiv und eine Warnung wird protokolliert.
 - Tailnet-Weg im Filter: genau ein `X-Archiv-Zugangsweg: tailnet`-Merkmal, nur vom Peer mit der festen
   Traefik-Adresse. Der Schalter leitet den Tailnet-Weg nicht aus `X-Real-Ip` ab.
-- Ausnahmen: `/q/health/live`; interne Pfade, die nicht über Traefik laufen (Verbindung nicht von der
-  Traefik-Adresse, z.B. Worker, Probe); `/public/`, solange `ausnahme_webseiten` gesetzt ist. Die
-  Anmeldung und Rechte laufen nach dem Filter unverändert.
+- Ausnahmen: `/q/health/live` und die ausdrücklich definierten Betriebspfade; `/public/`, solange
+  `ausnahme_webseiten` gesetzt ist. Auch direkte Verbindungen aus anderen Containern werden im Modus
+  «nur Tailnet» gesperrt, sofern sie nicht über den Tailnet-Weg oder eine dieser Pfadausnahmen kommen.
+  Entscheid Fabian 26.12.2026: Die Ausnahme für Verbindungen ausserhalb der Traefik-Adresse entfällt,
+  weil Container im gemeinsamen Netz sonst die Tailnet-Sperre umgehen könnten. Die Anmeldung und
+  Rechte laufen nach dem Filter unverändert.
+- Der Filter nimmt als Betriebspfade `/q/health/live`, `/q/health/ready`, `/q/metrics`,
+  `/q/openapi` sowie `/q/swagger-ui` und dessen Unterpfade aus. Der öffentliche Liveness-Router
+  beantwortet ausschliesslich `/q/health/live`. Die übrigen Betriebspfade gehören zur lokalen
+  Quarkus-Management-Schnittstelle und werden nicht über öffentliche Router veröffentlicht; diese
+  Schnittstelle bleibt an Loopback gebunden. Im Produktionsprofil sind OpenAPI und Swagger UI
+  deaktiviert; das OpenAPI-Dokument für den Client wird beim Build erzeugt. Pfade mit
+  Segmentparametern gelten nicht als Ausnahmen.
 - Oberfläche: Bereich «Zugang» in der Verwaltung, nur für Berechtigte sichtbar; Bestätigungsdialog
   mit den Folgen (alle Benutzer aller Mandanten ausserhalb des Tailnets ausgesperrt; Ausnahme
   Webseiten). Nach dem Step-up öffnet die PWA den Dialog wieder (Muster Spec 15).
@@ -197,6 +208,14 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   Benutzer, altem und neuem Zustand, Ausnahme; nie Adressen. Alarm-Mail `ZUGANG_GEAENDERT` nach
   Spec 06, 6.7. Der Alarm wird mit der Einstellungsversion im selben Commit vorgemerkt und nach
   dessen Abschluss durch die Überwachung zugestellt; fehlgeschlagene Zustellungen werden wiederholt.
+
+### Wiederherstellung des Schalterzustands
+Die Zeile `public.zugang_einstellung` wird mit dem Datenbankstand wiederhergestellt. Das
+Wiederherstellen und gegebenenfalls gezielte Vorbereiten dieses Zustands ist ausschliesslich in
+einem isolierten Probe- oder Testprojekt zulässig und erfolgt mit der Datenbank-Eigentümerrolle
+`archiv_owner`, bevor die API gestartet wird. So liest der Start den wiederhergestellten Zustand
+ein, bevor der Laufzeit-Cache aktiv ist. Dieser Probeweg ändert weder den produktiven
+Ernstfall-Restore noch dessen bestehende Freigaben und Ablauf.
 
 ### Anmelde-Host (OD-5)
 - Entschieden 24.12.2026 (Fabian, OD-5): Der Anmelde-Host trägt `geo-ch@file`, aber nicht den Schalter. Eine Anmeldung von

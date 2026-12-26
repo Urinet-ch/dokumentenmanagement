@@ -13,6 +13,7 @@ import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.DmarcErgebnis;
 import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.Grund;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -78,6 +79,38 @@ class MailErfassenGmailTest {
         assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.QUARANTAENE);
         assertThat(register.herkunftJeId).containsEntry(MESSAGE_ID, MailHerkunft.POSTFACH);
         assertThat(dokumente.ids).isEmpty();
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-22")
+    void postfachPrueftBestaetigungUndZulassungAuchBeiVorhandenemAnhang() throws IOException {
+        TestRegister register = new TestRegister();
+        TestDokumente dokumente = new TestDokumente();
+        Path anhang = datei("synthetisch.pdf", 500);
+        var anhaenge = List.of(new PostfachPort.Anhang(anhang, Optional.empty()));
+        var zulassung = Zulassungsliste.aus(List.of("a@example.invalid"));
+        MailErfassen erfassen = new MailErfassen(register, dokumente, pfad -> Optional.of(Dateityp.PDF), null);
+
+        for (var nachricht : List.of(
+                new PostfachPort.Nachricht(MESSAGE_ID, Optional.of("a@example.invalid"), Optional.empty(),
+                        Optional.empty(), anhang, anhaenge, "", false),
+                new PostfachPort.Nachricht(MESSAGE_ID, Optional.of("b@example.invalid"), Optional.empty(),
+                        Optional.empty(), anhang, anhaenge, "", true))) {
+            assertThat(erfassen.erfassen(MANDANT, nachricht, zulassung)).isEqualTo(PostfachPort.Ziel.QUARANTAENE);
+            assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.QUARANTAENE);
+            assertThat(register.herkunftJeId).containsEntry(MESSAGE_ID, MailHerkunft.POSTFACH);
+            assertThat(register.dokumente).isEmpty();
+            assertThat(dokumente.uploads).isEmpty();
+        }
+
+        var zugelassen = new PostfachPort.Nachricht(MESSAGE_ID, Optional.of("a@example.invalid"), Optional.empty(),
+                Optional.empty(), anhang, anhaenge, "", true);
+        assertThat(erfassen.erfassen(MANDANT, zugelassen, zulassung)).isEqualTo(PostfachPort.Ziel.ARCHIVIERT);
+        assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.ERFASST);
+        assertThat(dokumente.uploads).hasSize(1);
+        assertThat(register.dokumente.get(MESSAGE_ID)).containsExactlyElementsOf(dokumente.ids);
     }
 
     @Test

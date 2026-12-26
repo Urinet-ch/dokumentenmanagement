@@ -15,16 +15,18 @@ public class ApiCacheSchritte {
 
     private static final String UUID_TEST = "00000000-0000-0000-0000-000000000001";
     private static final Pattern PARAMETER = Pattern.compile("\\{([^}:]+)(?::[^}]*)?}");
-    private static final Map<String, String> PARAMETERWERTE = Map.of(
-            "art", "rechnung",
-            "auftragId", UUID_TEST,
-            "benutzerId", UUID_TEST,
-            "code", "testquelle",
-            "id", UUID_TEST,
-            "jahr", "2026",
-            "kontaktId", UUID_TEST,
-            "markierungId", UUID_TEST,
-            "nummer", "1");
+    private static final Map<String, String> PARAMETERWERTE = Map.ofEntries(
+            Map.entry("art", "rechnung"),
+            Map.entry("auftragId", UUID_TEST),
+            Map.entry("benutzerId", UUID_TEST),
+            Map.entry("code", "testquelle"),
+            Map.entry("id", UUID_TEST),
+            Map.entry("jahr", "2026"),
+            Map.entry("kontaktId", UUID_TEST),
+            Map.entry("markierungId", UUID_TEST),
+            Map.entry("nr", "1"),
+            Map.entry("nummer", "1"),
+            Map.entry("sperre", UUID_TEST));
 
     @Dann("tragen alle GET-Operationen der internen API ausser Branding «no-store»")
     public void alleGetOperationenSindNichtCachebar() {

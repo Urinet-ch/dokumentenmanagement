@@ -52,8 +52,8 @@ Funktionalität: Missbrauchsfälle für Lese-Tokens (Aufgabe 51.3, design.md «P
       | /api/v1/DOKUMENTARTEN                                            | abgewiesen |
 
   @req-1.2 @req-1.3 @req-10.2
-  Szenario: Auch HEAD und OPTIONS erreichen ausser den Lese-Endpunkten keinen Endpunkt
-    Dann erreicht das Lese-Token «mac» auch mit HEAD und OPTIONS keinen anderen Endpunkt, mit Dokument «L_NORMAL»
+  Szenario: HEAD wird abgewiesen; OPTIONS legt nur die neutrale Methodenliste offen
+    Dann prüft das Lese-Token «mac» HEAD und OPTIONS ohne Ressourceninhalt, mit Dokument «L_NORMAL»
 
   @req-1.5 @req-10.2 @req-2.5
   Szenario: Die Inhaber-Sicht gibt keine Rechte, Tokens zu verlängern, zu widerrufen oder auszustellen

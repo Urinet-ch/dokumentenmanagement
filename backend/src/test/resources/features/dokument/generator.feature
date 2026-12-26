@@ -449,6 +449,7 @@ Funktionalität: Generator-Schnittstelle für Skripte
         "finanz": {"belegnummer": "2026-936", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
       """
     Dann antwortet der Generator mit 202 und dem neuen Dokument «P26»
+    Und ist das Generator-Dokument «P26» mit dem Personenkontakt Vorname «Ada» Name «Beispiel» verknüpft
     Und gibt es im Mandanten «urinet» genau 2 Kontakte
 
   @req-11.13

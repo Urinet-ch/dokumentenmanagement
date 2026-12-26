@@ -154,6 +154,17 @@ Funktionalität: Klassifikationen je Mandant
       """
     Dann antwortet die Klassifikationsverwaltung mit Status 403
 
+  @req-3.1
+  Szenario: Ein Mitarbeiter darf keinen Wert ergänzen
+    Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:
+      """
+      {"code":"fachgebiet","name":"Fachgebiet","werte":[],"mehrfach":false,"kiVorschlag":false,
+       "suchfilter":false,"oeffentlichFilter":false}
+      """
+    Dann antwortet die Klassifikationsverwaltung mit Status 201
+    Wenn «mitarbeiter-urinet» ergänzt den Wert «bau» mit Namen «Bau» zur Klassifikation «fachgebiet»
+    Dann antwortet die Klassifikationsverwaltung mit Status 403
+
   @req-3.5
   Szenario: Ein unverändert behaltener inaktiver Wert bleibt bei mehrfachen Klassifikationen erlaubt
     Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:

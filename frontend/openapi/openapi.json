@@ -275,7 +275,7 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import", "webseite-lesen", "webseite-erfassung", "lesen" ]
+            "enum" : [ "generator", "import", "webseite-lesen", "webseite-erfassung", "lesen", "klassifizieren" ]
           },
           "aktiv" : {
             "type" : "boolean"
@@ -335,7 +335,7 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import", "lesen" ]
+            "enum" : [ "generator", "import", "lesen", "klassifizieren" ]
           },
           "erstellt" : {
             "$ref" : "#/components/schemas/Instant"
@@ -365,10 +365,10 @@
           },
           "scope" : {
             "type" : "string",
-            "enum" : [ "generator", "import", "lesen" ]
+            "enum" : [ "generator", "import", "lesen", "klassifizieren" ]
           },
           "gueltigBis" : {
-            "description" : "Gültig bis einschliesslich dieses Tages; `lesen` Pflicht und höchstens ein Jahr, `generator` optional und höchstens fünf Jahre voraus",
+            "description" : "Gültig bis einschliesslich dieses Tages; `lesen` und `klassifizieren` Pflicht und höchstens ein Jahr, `generator` optional und höchstens fünf Jahre voraus",
             "type" : [ "string", "null" ],
             "anyOf" : [ {
               "$ref" : "#/components/schemas/LocalDate"
@@ -378,7 +378,7 @@
           },
           "umfangBestaetigt" : {
             "type" : "boolean",
-            "description" : "Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen` und `generator`"
+            "description" : "Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen`, `generator` und `klassifizieren`"
           }
         }
       },
@@ -2045,7 +2045,7 @@
       },
       "EingangskorbSeite" : {
         "type" : "object",
-        "required" : [ "eintraege", "gesamt", "seite", "groesse", "kiFreigegeben" ],
+        "required" : [ "eintraege", "gesamt", "seite", "groesse", "kiFreigegeben", "lokaleKlassifizierungGescheitert" ],
         "properties" : {
           "eintraege" : {
             "type" : "array",
@@ -2069,6 +2069,15 @@
           "kiFreigegeben" : {
             "type" : "boolean",
             "description" : "KI-Texte des Mandanten sind freigegeben"
+          },
+          "lokaleKlassifizierungGescheitert" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid",
+              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+            },
+            "description" : "Dokument-IDs mit dem Hinweis «lokale Klassifizierung gescheitert»"
           }
         }
       },
@@ -3776,6 +3785,80 @@
           "dokumente" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "LokaleKlassifizierungEingabe" : {
+        "description" : "Text- und QR-Eingaben, nie das Original",
+        "type" : "object",
+        "required" : [ "sperre", "dokumentId", "dokumentVersion", "laeuftAb", "sha256", "volltext", "qrDaten", "konfigurationVersion", "promptVersion", "schemaVersion", "bildweg" ],
+        "properties" : {
+          "sperre" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "dokumentId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "dokumentVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "laeuftAb" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "sha256" : {
+            "type" : "string",
+            "pattern" : "^[0-9a-f]{64}$"
+          },
+          "volltext" : {
+            "type" : "string"
+          },
+          "qrDaten" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/JsonObjekt"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "konfigurationVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "promptVersion" : {
+            "type" : "string"
+          },
+          "schemaVersion" : {
+            "type" : "string"
+          },
+          "bildweg" : {
+            "type" : "boolean"
+          },
+          "seiten" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Seitenzahl des PDF/A; Bildseiten werden nur über den Seiten-Endpunkt geladen"
+          }
+        }
+      },
+      "LokalerKlassifizierungVorschlag" : {
+        "type" : "object",
+        "required" : [ "promptVersion", "schemaVersion", "konfigurationVersion", "vorschlag" ],
+        "properties" : {
+          "promptVersion" : {
+            "type" : "string"
+          },
+          "schemaVersion" : {
+            "type" : "string"
+          },
+          "konfigurationVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vorschlag" : {
+            "description" : "Vorschlagsdatei urinet-vorschlag-v1",
+            "type" : "object",
+            "$ref" : "#/components/schemas/JsonObjekt"
           }
         }
       },
@@ -6035,6 +6118,8 @@
   }, {
     "name" : "Importe"
   }, {
+    "name" : "Klassifizierung"
+  }, {
     "name" : "Konfiguration"
   }, {
     "name" : "Kontakte"
@@ -6089,7 +6174,7 @@
       },
       "post" : {
         "summary" : "API-Token anlegen",
-        "description" : "Das Token steht nur in dieser Antwort. Scopes `lesen` und `generator` verlangen `umfangBestaetigt`.",
+        "description" : "Das Token steht nur in dieser Antwort. Scopes `lesen`, `generator` und `klassifizieren` verlangen `umfangBestaetigt`.",
         "tags" : [ "API-Tokens" ],
         "requestBody" : {
           "content" : {
@@ -10770,6 +10855,166 @@
         },
         "security" : [ {
           "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/klassifizierung/abholen" : {
+      "post" : {
+        "summary" : "Bereitgestellte Dokumente abholen",
+        "description" : "Sperrt bis zu fünf bereitgestellte Dokumente je zehn Minuten. Liefert nur Volltext, Swiss-QR-Werte, Versionskennungen und Seitenhinweise; Originale werden nie geliefert.",
+        "tags" : [ "Klassifizierung" ],
+        "responses" : {
+          "200" : {
+            "description" : "Abgeholte Dokumente; leere Liste, wenn nichts bereitsteht",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LokaleKlassifizierungEingabe"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Nicht über das Tailnet"
+          },
+          "403" : {
+            "description" : "Scope passt nicht"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "api-token:klassifizieren" ]
+        } ]
+      }
+    },
+    "/api/v1/klassifizierung/{sperre}" : {
+      "delete" : {
+        "summary" : "Klassifizierungssperre freigeben",
+        "tags" : [ "Klassifizierung" ],
+        "parameters" : [ {
+          "name" : "sperre",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Sperre freigegeben"
+          },
+          "401" : {
+            "description" : "Nicht über das Tailnet"
+          },
+          "403" : {
+            "description" : "Scope passt nicht"
+          },
+          "404" : {
+            "description" : "Sperre fehlt, ist abgelaufen oder gehört einem anderen Token"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "api-token:klassifizieren" ]
+        } ]
+      }
+    },
+    "/api/v1/klassifizierung/{sperre}/seiten/{nr}" : {
+      "get" : {
+        "summary" : "Seite für den Bildweg lesen",
+        "description" : "PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre.",
+        "tags" : [ "Klassifizierung" ],
+        "parameters" : [ {
+          "name" : "nr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "sperre",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "PNG-Seite",
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Nicht über das Tailnet"
+          },
+          "403" : {
+            "description" : "Scope passt nicht"
+          },
+          "404" : {
+            "description" : "Seite fehlt oder ist nicht Teil des Bildwegs"
+          },
+          "409" : {
+            "description" : "SPERRE_UNGUELTIG"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "api-token:klassifizieren" ]
+        } ]
+      }
+    },
+    "/api/v1/klassifizierung/{sperre}/vorschlag" : {
+      "put" : {
+        "summary" : "Lokalen Rohvorschlag zurückschreiben",
+        "description" : "Prüft Sperre, Version und urinet-vorschlag-v1, speichert den Rohvorschlag und reiht die bestehende Nachbearbeitung ein. Das Archiv ruft kein Modell auf.",
+        "tags" : [ "Klassifizierung" ],
+        "parameters" : [ {
+          "name" : "sperre",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LokalerKlassifizierungVorschlag"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Vorschlag angenommen"
+          },
+          "401" : {
+            "description" : "Nicht über das Tailnet"
+          },
+          "403" : {
+            "description" : "Scope passt nicht"
+          },
+          "409" : {
+            "description" : "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND"
+          },
+          "422" : {
+            "description" : "VORSCHLAG_UNGUELTIG"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "api-token:klassifizieren" ]
         } ]
       }
     },

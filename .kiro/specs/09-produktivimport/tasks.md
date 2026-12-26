@@ -458,6 +458,14 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
   - `docs/alarme.md:92` und `docs/betrieb/ueberwachung-stufe-b.md` (Gegenüberstellung und Zustellweg) nachführen.
   - Falls ein Liquibase-Changeset nötig ist, höchste Nummer auf `main` prüfen; Nummer 250 ist für SR-B6-05 reserviert.
   - _Anforderungen: 1.11_
+- [x] 55.6 SFTP-Markierungen begrenzen und sicher verarbeiten [Backend]
+  - Das Backend akzeptiert nur Markierungen aus einem Altersfenster von rund einer Stunde plus Toleranz und prüft je
+    Benutzer höchstens 20 Dateien pro Takt. Verworfene Markierungen werden in einer wertefreien Warnung gezählt und
+    zusammengefasst.
+  - Dateizugriffe erfolgen, wo unterstützt, relativ zum geöffneten Verzeichnis; Dateien ohne `.json` werden entfernt.
+  - Tests decken mehrere Vormerkstunden, die Prüfgrenze, die Warnungszählung und Dateien ohne JSON-Endung ab.
+  - `docs/alarme.md:96` präzisieren; keine Changesets oder Betriebsdokumente ändern.
+  - _Anforderungen: 1.11_
 
 ## Klassifizierung lokal zuerst (26.12.2026)
 **Entschieden von Fabian am 26.12.2026 (Grundsätze, Requirement 18):** Erstklassifizierung für alle Eingänge auf dem
@@ -482,7 +490,7 @@ nach 18.17.
     Modus; Upload mit mitgeliefertem Vorschlag unverändert.
   - _Anforderungen: 18.1, 18.2, 18.19_
   - _Abhängig von: 56.1 (OD-L1, erfüllt), 29.12_
-- [ ] 56.3 Abholen, Sperre und Zurückschreiben [Backend] [QA]
+- [x] 56.3 Abholen, Sperre und Zurückschreiben [Backend] [QA]
   - Scope nach OD-L2 (Spec 01, 2.5 und Rechtematrix-Nachtrag ADR-009), Zugangsweg nach OD-L3, Endpunkte nach design.md,
     Sperrtabelle (neues Changeset, höchste Nummer auf `main` prüfen), Prüfung nach 17.2, Anwendung über
     `VorschlagNachbearbeitung`, Versionsprüfung nach OD-L6, Zugriffsprotokoll; Fehlercodes in Spec 01, design.md.

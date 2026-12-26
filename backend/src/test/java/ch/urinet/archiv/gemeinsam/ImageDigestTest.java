@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -37,16 +38,25 @@ class ImageDigestTest {
     private static final Set<String> LOKALE_BASIS_IMAGES = Set.of("archiv:current");
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void gleicheImagesHabenGleicheDigests() throws IOException {
         assertThat(abweichungen(GemeinsamSchritte.REPO)).isEmpty();
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void dockerfilesHabenGepinnteBasisImages() throws IOException {
         assertThat(dockerfileFehler(GemeinsamSchritte.REPO)).isEmpty();
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void findetAlleFundstellenEinerAbweichung(@TempDir Path repo) throws IOException {
         String image = "beispiel/test:1";
         String ersterDigest = "sha256:" + "a".repeat(64);
@@ -62,19 +72,24 @@ class ImageDigestTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
     void prueftAlleDockerfilesUndErlaubtNurBekannteStufen(@TempDir Path repo) throws IOException {
         Path deploy = Files.createDirectories(repo.resolve("deploy/neu"));
         Path backend = Files.createDirectories(repo.resolve("backend/neu"));
-        Files.writeString(deploy.resolve("Dockerfile"), "FROM beispiel:1\nFROM basis AS weitere\n");
+        Files.writeString(deploy.resolve("Dockerfile"),
+                "FROM beispiel:1\nFROM basis AS weitere\nFROM docker://beispiel:1\n");
         Files.writeString(backend.resolve("Dockerfile.test"),
                 "FROM archiv:current AS basis\nFROM basis AS weitere\nFROM scratch\n"
                         + "COPY --from=0 /a /b\nCOPY --from=extern:1 /a /b\n"
                         + "RUN --mount=type=bind,from=extern:2,target=/a true\n"
                         + "COPY \\\n  --from=extern:3 /a /b\n");
 
-        assertThat(dockerfileFehler(repo)).hasSize(5)
+        assertThat(dockerfileFehler(repo)).hasSize(6)
                 .anySatisfy(fehler -> assertThat(fehler).contains("deploy/neu/Dockerfile:1"))
                 .anySatisfy(fehler -> assertThat(fehler).contains("deploy/neu/Dockerfile:2"))
+                .anySatisfy(fehler -> assertThat(fehler).contains("deploy/neu/Dockerfile:3"))
                 .anySatisfy(fehler -> assertThat(fehler).contains("backend/neu/Dockerfile.test:5"))
                 .anySatisfy(fehler -> assertThat(fehler).contains("backend/neu/Dockerfile.test:6"))
                 .anySatisfy(fehler -> assertThat(fehler).contains("backend/neu/Dockerfile.test:7"));
