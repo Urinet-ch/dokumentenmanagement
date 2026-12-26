@@ -347,9 +347,15 @@ alles im Eingangskorb bestätige.
    lokalen Klassifizierung bereitstellen. Werte aus Dateinamen-Regel (9.2) und Swiss QR Code (Spec 01, 7.11) setzt das
    Archiv wie bisher. Ein Upload mit mitgeliefertem Vorschlag (Requirement 17) und ein Generator-Dokument mit
    vollständigen Metadaten (Spec 01, 11.2) bleiben unverändert.
+**Entscheid Fabian am 26.12.2026:** Eine Benutzeränderung vor der ersten Abholung schliesst ein bereitgestelltes
+Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zurückgeschriebenen lokalen Vorschlags
+überschreibt nur Felder, die kein Mensch geändert hat.
+
 3. WENN das Werkzeug auf dem Mac Dokumente zur Klassifizierung abholt, DANN SOLL das Archiv nur Dokumente des Mandanten
    liefern, an den das Token gebunden ist, und nur solche im Status `EINGANGSKORB`, die bereitgestellt sind (18.2),
-   keinen Vorschlag haben, von keinem Benutzer geändert und nicht gesperrt sind (18.4). Zu jedem Dokument SOLL es die
+   keinen Vorschlag haben und nicht gesperrt sind (18.4), auch wenn ein Benutzer sie vor der ersten Abholung geändert
+   hat. Bei der Nachbearbeitung SOLL der lokale Vorschlag nur Felder überschreiben, die kein Mensch geändert hat. Zu
+   jedem Dokument SOLL es die
    Eingaben für den Prompt und die Kennung von Prompt-Version, Schemaversion und Konfigurationsstand liefern. Als
    Eingaben SOLL das Archiv nur den Volltext und die Werte des Swiss QR Code des Archivs liefern, Seitenbilder nur beim
    Bildweg und nie das Original (OD-L7). Das Werkzeug SOLL das Archiv im festen Intervall abfragen, standardmässig alle

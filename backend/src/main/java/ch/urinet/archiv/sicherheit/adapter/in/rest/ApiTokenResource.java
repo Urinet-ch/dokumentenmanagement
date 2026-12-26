@@ -40,7 +40,7 @@ import java.util.Optional;
 /**
  * API-Tokens des eigenen Mandanten verwalten (A14, nur {@code inhaber}; Req 2.5, 2.20). Der Mandant kommt nur aus der
  * Anmeldung. Das Token steht einzig in der Antwort auf {@code POST} und wird danach nirgends mehr ausgegeben.
- * {@code lesen} und {@code generator} verlangen die ausdrückliche Bestätigung des Umfangs (Entscheid Fabian 22.12.2026).
+ * {@code lesen}, {@code generator} und {@code klassifizieren} verlangen die ausdrückliche Bestätigung des Umfangs.
  */
 @Path("/api-tokens")
 @Tag(name = "API-Tokens")
@@ -65,11 +65,13 @@ public class ApiTokenResource {
     @Schema(name = "ApiTokenNeu")
     public record ApiTokenNeuDto(
             @Schema(required = true, maxLength = 100, description = "Bezeichnung, z. B. «Rechnungsgenerator»") String name,
-            @Schema(required = true, enumeration = {"generator", "import", "lesen"}) String scope,
+            @Schema(required = true, enumeration = {"generator", "import", "lesen", "klassifizieren"}) String scope,
             @Schema(format = "date", nullable = true, description = "Gültig bis einschliesslich dieses Tages; "
-                    + "`lesen` Pflicht und höchstens ein Jahr, `generator` optional und höchstens fünf Jahre voraus")
+                    + "`lesen` und `klassifizieren` Pflicht und höchstens ein Jahr, `generator` optional und höchstens "
+                    + "fünf Jahre voraus")
             LocalDate gueltigBis,
-            @Schema(description = "Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen` und `generator`")
+            @Schema(description = "Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen`, `generator` und "
+                    + "`klassifizieren`")
             Boolean umfangBestaetigt) {
     }
 
@@ -81,7 +83,7 @@ public class ApiTokenResource {
 
     @Schema(name = "ApiToken")
     public record ApiTokenDto(String id, String name, @Schema(enumeration = {"generator", "import", "webseite-lesen",
-            "webseite-erfassung", "lesen"}) String scope,
+            "webseite-erfassung", "lesen", "klassifizieren"}) String scope,
             boolean aktiv, Instant erstellt, @Schema(nullable = true) Instant zuletzt,
             @Schema(nullable = true) String webseite, @Schema(nullable = true) String hoechsteStufe,
             @Schema(nullable = true) Instant gueltigBis, boolean absenderPruefen, @Schema(nullable = true) String halter) {
@@ -96,7 +98,7 @@ public class ApiTokenResource {
 
     @Schema(name = "ApiTokenErstellt")
     public record ApiTokenErstelltDto(String id, String name,
-            @Schema(enumeration = {"generator", "import", "lesen"}) String scope, Instant erstellt,
+            @Schema(enumeration = {"generator", "import", "lesen", "klassifizieren"}) String scope, Instant erstellt,
             @Schema(nullable = true) Instant gueltigBis,
             @Schema(description = "Das Token `ua_<id>_<geheimnis>`; wird nur dieses eine Mal ausgegeben.") String token) {
     }
@@ -118,8 +120,8 @@ public class ApiTokenResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @ErfordertAktion(Aktion.A14)
     @RolesAllowed("inhaber")
-    @Operation(summary = "API-Token anlegen", description = "Das Token steht nur in dieser Antwort. Scopes `lesen` und "
-            + "`generator` verlangen `umfangBestaetigt`.")
+    @Operation(summary = "API-Token anlegen", description = "Das Token steht nur in dieser Antwort. Scopes `lesen`, "
+            + "`generator` und `klassifizieren` verlangen `umfangBestaetigt`.")
     @APIResponse(responseCode = "201", description = "Angelegt",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = ApiTokenErstelltDto.class)))
@@ -128,18 +130,21 @@ public class ApiTokenResource {
         passkey.pruefen();
         Optional<ApiTokenScope> scope = Optional.ofNullable(neu).map(ApiTokenNeuDto::scope)
                 .flatMap(ApiTokenScope::ausCode);
-        boolean lesen = scope.filter(ApiTokenScope.LESEN::equals).isPresent();
-        if (scope.filter(s -> s == ApiTokenScope.LESEN || s == ApiTokenScope.GENERATOR).isPresent()
+        boolean ablaufPflicht = scope.filter(s -> s == ApiTokenScope.LESEN
+                || s == ApiTokenScope.KLASSIFIZIEREN).isPresent();
+        if (scope.filter(s -> s == ApiTokenScope.LESEN || s == ApiTokenScope.GENERATOR
+                || s == ApiTokenScope.KLASSIFIZIEREN).isPresent()
                 && !Boolean.TRUE.equals(neu.umfangBestaetigt())) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        if (lesen && neu.gueltigBis() == null) {
+        if (ablaufPflicht && neu.gueltigBis() == null) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         String benutzer = identitaet.getPrincipal().getName();
         ApiTokenVerwaltung.Erstellt erstellt = verwaltung.erstellen(mandant.wert(), neu == null ? null : neu.name(),
                 neu == null ? null : neu.scope(), Optional.ofNullable(neu == null ? null : neu.gueltigBis()),
-                Optional.of(benutzer), lesen ? Optional.of(benutzer) : Optional.empty());
+                Optional.of(benutzer), scope.filter(ApiTokenScope.LESEN::equals).isPresent()
+                        ? Optional.of(benutzer) : Optional.empty());
         ApiClient client = erstellt.client();
         return Response.status(Response.Status.CREATED)
                 .header("Cache-Control", "no-store")

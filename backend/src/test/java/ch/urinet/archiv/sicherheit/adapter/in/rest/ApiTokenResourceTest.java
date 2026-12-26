@@ -64,7 +64,7 @@ class ApiTokenResourceTest {
         MandantAufloesung mandant = new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of(code.schema()));
         ApiTokenResource resource = new ApiTokenResource(null, mandant, identitaet, null, passkey);
-        for (String scope : List.of("lesen", "generator", "import")) {
+        for (String scope : List.of("lesen", "generator", "import", "klassifizieren")) {
             gemeldet.set(null);
             assertThatThrownBy(() -> resource.erstellen(new ApiTokenResource.ApiTokenNeuDto(
                     "Probe", scope, LocalDate.of(2026, 12, 24), true)))
@@ -159,11 +159,11 @@ class ApiTokenResourceTest {
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of(code.schema()));
         ApiTokenResource resource = new ApiTokenResource(verwaltung, mandant, identitaet,
                 SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), passkey);
-        for (String scope : List.of("lesen", "generator", "import")) {
+        for (String scope : List.of("lesen", "generator", "import", "klassifizieren")) {
             assertThat(resource.erstellen(new ApiTokenResource.ApiTokenNeuDto(
                     "Probe", scope, LocalDate.of(2026, 12, 24), true)).getStatus()).isEqualTo(201);
         }
-        assertThat(ausgestellt).containsExactly("lesen", "generator", "import");
+        assertThat(ausgestellt).containsExactly("lesen", "generator", "import", "klassifizieren");
     }
 
     @Test
@@ -191,6 +191,22 @@ class ApiTokenResourceTest {
         for (var daten : new ApiTokenResource.ApiTokenNeuDto[] {
                 new ApiTokenResource.ApiTokenNeuDto("Probe", "generator", null, null),
                 new ApiTokenResource.ApiTokenNeuDto("Probe", "generator", LocalDate.of(2027, 1, 1), false) }) {
+            assertThatThrownBy(() -> resource.erstellen(daten))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        }
+    }
+
+    @Test
+    void klassifizierungsTokenBrauchtBestaetigungUndAblaufVorDerAusstellung() {
+        MandantAufloesung mandant = new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of(code.schema()));
+        ApiTokenResource resource = new ApiTokenResource(null, mandant, null,
+                SchluesselEreignisProtokollTesthelfer.benutzerVerzeichnis(null, null), passkey());
+        for (var daten : new ApiTokenResource.ApiTokenNeuDto[] {
+                new ApiTokenResource.ApiTokenNeuDto("Probe", "klassifizieren", LocalDate.of(2027, 1, 1), null),
+                new ApiTokenResource.ApiTokenNeuDto("Probe", "klassifizieren", LocalDate.of(2027, 1, 1), false),
+                new ApiTokenResource.ApiTokenNeuDto("Probe", "klassifizieren", null, true) }) {
             assertThatThrownBy(() -> resource.erstellen(daten))
                     .isInstanceOfSatisfying(FachFehler.class,
                             fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));

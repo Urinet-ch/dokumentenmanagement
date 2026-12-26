@@ -109,6 +109,24 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    void klassifizierungIstImmerTailnetGeschuetztUndAntwortetOeffentlichMit401() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
+
+        HttpResponse<String> oeffentlich = abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null);
+        assertThat(oeffentlich.statusCode()).isEqualTo(401);
+        assertThat(oeffentlich.headers().firstValue("Content-Type"))
+                .contains("application/problem+json");
+        assertThat(oeffentlich.headers().firstValue("WWW-Authenticate")).contains("Bearer");
+        assertThat(oeffentlich.body()).contains("\"fehlercode\":\"NICHT_ANGEMELDET\"");
+        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null).statusCode())
+                .isEqualTo(200);
+
+        int nichtVertrauenswuerdig = starten(List.of("192.0.2.1/32"), Optional.empty());
+        assertThat(abrufen(nichtVertrauenswuerdig, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null)
+                .statusCode()).isEqualTo(401);
+    }
+
+    @Test
     @Tag("req-4.1")
     @Tag("req-4.3")
     @Tag("req-5.3")

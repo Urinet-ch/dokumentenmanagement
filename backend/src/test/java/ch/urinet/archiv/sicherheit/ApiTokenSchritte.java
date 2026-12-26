@@ -138,6 +138,15 @@ public class ApiTokenSchritte {
         tokenMandant.put(name, mandant);
     }
 
+    @Angenommen("für «{word}» gibt es das Klassifizierungs-Gegenprobe-Lese-Token «{word}»")
+    public void leseTokenAnlegen(String mandant, String name) {
+        ApiTokenVerwaltung.Erstellt erstellt = verwaltung.erstellen(mandant, "Probe " + name, "lesen",
+                Optional.of(LocalDate.now(uhr.withZone(ZEITZONE)).plusDays(1)), Optional.empty(),
+                Optional.of(Testanmeldung.sub("inhaber-" + mandant)));
+        merken(name, erstellt.token().text());
+        tokenMandant.put(name, mandant);
+    }
+
     @Angenommen("das Ablaufdatum des Tokens «{word}» liegt in der Vergangenheit")
     public void tokenAbgelaufen(String name) throws SQLException {
         String id = ApiToken.lesen(tokens.get(name)).orElseThrow().id();
@@ -190,6 +199,17 @@ public class ApiTokenSchritte {
     @Wenn("das Token «{word}» {word} «{}» mit einem leeren JSON-Objekt aufruft")
     public void aufrufen(String name, String methode, String pfad) {
         antwort = mitToken(tokens.get(name)).contentType(ContentType.JSON).body("{}").when().request(methode, pfad);
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» mit Tailnet den Abhol-Endpunkt aufruft")
+    public void klassifizierungAbholen(String name) {
+        antwort = mitToken(tokens.get(name)).header("X-Archiv-Zugangsweg", "tailnet")
+                .contentType(ContentType.JSON).body("{}").when().post("/api/v1/klassifizierung/abholen");
+    }
+
+    @Wenn("der öffentliche Zugang den Klassifizierungs-Endpunkt ohne Token aufruft")
+    public void klassifizierungOeffentlich() {
+        antwort = given().when().post("/api/v1/klassifizierung/abholen");
     }
 
     @Wenn("das Token «{word}» mit falschem Geheimnis an «{}» sendet")

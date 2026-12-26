@@ -29,6 +29,7 @@ export namespace ApiToken {
         WebseiteLesen: 'webseite-lesen',
         WebseiteErfassung: 'webseite-erfassung',
         Lesen: 'lesen',
+        Klassifizieren: 'klassifizieren',
     } as const;
     export type ScopeEnum = typeof ScopeEnum[keyof typeof ScopeEnum];
 }

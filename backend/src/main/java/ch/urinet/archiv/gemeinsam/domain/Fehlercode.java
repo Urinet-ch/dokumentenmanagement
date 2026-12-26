@@ -35,6 +35,13 @@ public enum Fehlercode {
             "Schalten Sie den Modus über den vorgesehenen Zugangsweg ein und versuchen Sie es erneut."),
     STATUS_KONFLIKT(409, "Aktion im aktuellen Status nicht möglich",
             "Das Dokument steht in einem Status, in dem diese Aktion nicht möglich ist. Bitte laden Sie es neu."),
+    SPERRE_UNGUELTIG(409, "Klassifizierungssperre ungültig",
+            "Die Sperre ist abgelaufen oder nicht mehr gültig. Bitte holen Sie das Dokument erneut ab."),
+    DOKUMENT_GEAENDERT(409, "Dokument geändert",
+            "Das Dokument wurde inzwischen geändert oder bestätigt. Bitte holen Sie den aktuellen Stand erneut ab."),
+    VERSION_ABWEICHEND(409, "Version abweichend",
+            "Prompt- oder Schemaversion stimmt nicht mit dem Archiv überein. Bitte aktualisieren Sie das "
+                    + "Klassifizierungswerkzeug."),
     KI_NICHT_FREIGEGEBEN(409, "KI-Vorschlag nicht freigegeben",
             "Die KI ist für diesen Mandanten nicht freigegeben. Bitte wenden Sie sich an den Inhaber."),
     STAPEL_STATUS(409, "Stapelaktion nicht möglich",
