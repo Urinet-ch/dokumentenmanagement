@@ -221,10 +221,29 @@ geänderten Klassen zusammen 331,527 s CI-Testzeit. Im grünen PR-Lauf
 | `MandantKommandoStartfehlerTest` | 37,104 s | 12,235 s |
 
 **Offen, nicht umgesetzt** (jeweils mit Grund):
-1. **Dev-Services-Container über Profilwechsel behalten.** Grösster Hebel (rund 30 s × gut 40 Starts in den Gruppen).
-   Zu prüfen: ob Quarkus 3.40 die Container bei Profilwechsel weiterverwenden kann, wenn sich die Dev-Services-
-   Konfiguration nicht ändert, oder Testcontainers-Wiederverwendung im Runner. Das berührt Workflow oder globale
-   Testkonfiguration und braucht eigene CI-Messläufe; lokal ohne Docker nicht prüfbar.
+1. **Dev-Services-Container über Profilwechsel behalten (Auftrag «ci-container», 26.12.2026): nicht umgesetzt.**
+   Die offizielle [Quarkus-Dokumentation zu Datenbank-Dev-Services](https://quarkus.io/guides/databases-dev-services#reuse)
+   sagt: Innerhalb eines Testlaufs werden Container nur bei unveränderter Dev-Services-Konfiguration wiederverwendet;
+   ändert sie sich, startet Quarkus die Datenbank-Dev-Services neu. Testcontainers-Wiederverwendung über Testläufe
+   hinweg muss zusätzlich in einer Testcontainers-Konfigurationsdatei eingeschaltet werden und übernimmt ausdrücklich
+   den internen Datenbankzustand. `quarkus.datasource.devservices.reuse` schafft keine getrennte Datenbank oder
+   Schema je Profil und setzt diese Testcontainers-Freigabe nicht selbst.
+
+   Bei Keycloak sucht Dev Services gemäss der
+   [OIDC-Dev-Services-Dokumentation](https://quarkus.io/guides/security-openid-connect-dev-services#dev-services-for-keycloak)
+   einen laufenden Container mit passendem `service-name`; das ist kein Zurücksetzen des Realm-Zustands bei einem
+   Profilwechsel. Ein gemeinsamer Container mit mehreren unabhängigen Profilen bräuchte deshalb zusätzlich eine
+   getrennte Datenbank und einen getrennten Realm je Profil sowie eine verlässliche Provisionierung und Bereinigung.
+   Dafür gibt es in der bestehenden Testkonfiguration keinen solchen Lebenszyklus; eine Änderung allein an
+   `application.properties` würde die vorhandene Isolation nicht belegen. Der Wechsel auf feste Datenbanknamen oder
+   einen gemeinsamen Realm wäre keine verhaltensneutrale Alternative.
+
+   **Ergebnis:** Kein Container-Reuse-Schalter wurde gesetzt und kein Test geändert, weil damit entweder keine
+   Wiederverwendung über die beobachteten Profilstarts zugesichert ist oder Datenzustand zwischen Profilen geteilt
+   würde. Für eine sichere Umsetzung wäre ein eigener, profilbewusster Testressourcen-Lebenszyklus mit Datenbank- und
+   Realm-Provisionierung nötig; das ist ausserhalb eines nachweislich verhaltensneutralen Konfigurationswechsels.
+   Daher gibt es in diesem PR keine Nachher-Startzeiten je Gruppe; die oben aufgeführte Tabelle bleibt die gültige
+   Messbasis. Ein CI-Lauf dieses Analyse-PRs kann diese Nachher-Messung nicht ersetzen, da keine Tests geändert werden.
 2. **`KeycloakVerwaltungSpikeTest.DevService` ist ein leeres Profil.** Es erzwingt nur einen eigenen Start (mit
    frischem Keycloak). Ohne Profil liefe die Klasse im Standardstart der Shards; ob sie dort mit dem geteilten Keycloak
    anderer Tests stabil bleibt, ist nicht geprüft.
