@@ -315,6 +315,23 @@ services:
           echo "Keycloak-Datenbankdump konnte nicht als Anwendungsrolle eingespielt werden." >&2
           exit 1
         fi
+        zugangstabelle=$$(psql --quiet --no-password --host=db --dbname=archiv --username=archiv_owner \
+          --tuples-only --no-align --command="SELECT to_regclass('public.zugang_einstellung') IS NOT NULL")
+        if [[ "$$zugangstabelle" == t ]]; then
+          # Im Wegwerf-Stack den eingeschalteten Zustand durchspielen und vor dem API-Start zurücksetzen.
+          zugang_ein=$$(psql --quiet --no-password --host=db --dbname=archiv --username=archiv_owner \
+            --tuples-only --no-align --command="UPDATE public.zugang_einstellung SET nur_tailnet = true WHERE id=1 RETURNING nur_tailnet")
+          [[ "$$zugang_ein" == t ]] || {
+            echo "Der Tailnet-Zustand konnte in der Restore-Probe nicht eingeschaltet werden." >&2
+            exit 1
+          }
+          zugang_aus=$$(psql --quiet --no-password --host=db --dbname=archiv --username=archiv_owner \
+            --tuples-only --no-align --command="UPDATE public.zugang_einstellung SET nur_tailnet = false WHERE id=1 RETURNING nur_tailnet")
+          [[ "$$zugang_aus" == f ]] || {
+            echo "Der Tailnet-Zustand konnte in der Restore-Probe nicht zurückgesetzt werden." >&2
+            exit 1
+          }
+        fi
         lock_owner=$$(psql --quiet --no-password --host=db --dbname=archiv --username=archiv_owner \
           --tuples-only --no-align --command="SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'public.databasechangeloglock'::regclass")
         [[ "$$lock_owner" == archiv_owner ]] || {

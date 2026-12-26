@@ -39,6 +39,7 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    @Tag("req-6.3")
     void fehlenderZustandSperrtMitNeutralerAntwort() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.empty());
 
@@ -79,6 +80,21 @@ class ZugangRouteFilterTest {
         assertThat(abrufen(ohneAusnahme, "/public/v1/chat", List.of(), null).statusCode()).isEqualTo(403);
         assertThat(abrufen(ohneAusnahme, "/", List.of(), null).statusCode()).isEqualTo(403);
         assertThat(abrufen(ohneAusnahme, "/index.html", List.of(), null).statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    @Tag("req-6.4")
+    void kodierteTrennzeichenUnterWebseitenAusnahmenWerdenAbgelehnt() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, true)));
+
+        for (String pfad : List.of(
+                "/public/v1%2Fchat",
+                "/public/v1/%2e%2e/chat",
+                "/public/v1/%252e%252e/chat",
+                "/api/v1/public/v1%2fchat",
+                "/api/v1/public/v1/%2e%2e/chat")) {
+            assertNeutral(abrufen(port, pfad, List.of(), null));
+        }
     }
 
     @Test
@@ -133,6 +149,7 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    @Tag("req-10.2")
     void notausUebersteuertDenGespeichertenSchalterAuchBeiExternerAnfrage() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)), true);
 
