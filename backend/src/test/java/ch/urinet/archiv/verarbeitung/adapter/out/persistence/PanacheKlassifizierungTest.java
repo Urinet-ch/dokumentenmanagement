@@ -135,6 +135,29 @@ class PanacheKlassifizierungTest {
         assertThat(alle).extracting(Abholung::dokumentId).containsExactlyInAnyOrderElementsOf(urinetDokumente);
     }
 
+    @Test
+    void gleichzeitigGesperrtesDokumentWirdUebersprungenStattAmTeilindexZuScheitern() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        UUID fremd = sperreAnlegen("urinet", dokument, "andere-abholung", "ABGELAUFEN", -20, -10);
+        String schema = new MandantCode("urinet").schema();
+        try (Connection andere = datenbank.getConnection()) {
+            // Die andere Abholung öffnet ihre Sperre, ohne das Dokument zu sperren (keine Änderung am Fremdschlüssel),
+            // und committet erst, nachdem diese Abholung ihren Schnappschuss genommen hat.
+            andere.setAutoCommit(false);
+            try (PreparedStatement oeffnen = andere.prepareStatement("update " + schema + ".klassifizierung_sperre "
+                    + "set status = 'OFFEN', ablauf = clock_timestamp() + interval '10 minutes' where id = ?")) {
+                oeffnen.setObject(1, fremd);
+                assertThat(oeffnen.executeUpdate()).isEqualTo(1);
+            }
+            var abholung = CompletableFuture.supplyAsync(() -> abholen("urinet", "token"));
+            Thread.sleep(500);
+            andere.commit();
+
+            assertThat(abholung.get(30, TimeUnit.SECONDS)).isEmpty();
+        }
+        assertThat(sperrStatus("urinet", fremd)).isEqualTo("OFFEN");
+    }
+
     private UUID dokumentAnlegen(String mandant, String mime) throws SQLException {
         UUID id = Testdokumente.anlegen(datenbank,
                 new Testdokumente.Angaben(mandant, null, "NORMAL", false, "probe", null, "EINGANGSKORB"));
