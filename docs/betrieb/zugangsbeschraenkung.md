@@ -48,47 +48,89 @@ werden. Über den freigegebenen Deploy-Weg setzen und danach Anmeldung über das
 Website- und App-Zugang prüfen. Diese Einstellung beschränkt den Anmelde-Host; sie ersetzt weder
 die Länder-Sperre noch den App-Schalter.
 
-## Notfallvariablen und Rückstellung
+## Notfallanleitung
+Dieser Abschnitt erfüllt Spec 16, Requirement 10.4; die [Notfallunterlagen](../notfall/notfallunterlagen.md)
+verweisen hierher. Er beschreibt den vorgesehenen Ablauf, er belegt keinen geübten Notfall-Deploy
+(Probe «Notaus trocken geübt» unter Aufgabe 54.7).
 
-Die folgenden Variablen werden erst über den freigegebenen Deploy-Weg wirksam. Die Auswahl,
-Übergabe und Warnungen der Workflow-Variablen sind eine separate Deploy-Aufgabe; bis diese
-freigegeben und eingerichtet ist, darf niemand eine Wirkung voraussetzen.
+### Notfallvariablen
+Alle Variablen gehören zur GitHub-Umgebung `produktion`. Hier stehen nur Namen und Zweck; Werte,
+Quellbereiche und Betriebswerte stehen nie im Repository.
 
-| Variable | Wirkung |
-| --- | --- |
-| `ARCHIV_LANDSPERRE=aus` | Wählt die Compose-Variante ohne die Länder-Sperre. |
-| `ARCHIV_NUR_TAILNET_NOTAUS=ein` | Übersteuert beim Start den App-Schalter «nur Tailnet»; die Länder-Sperre bleibt davon unberührt. Bei aktivem Schalter wird jeder API-Start protokolliert; bis zur Rückstellung wird höchstens eine Alarm-Mail ausgelöst. |
-| `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` | Wählt die gesonderte Compose-Variante, welche den Anmeldezugang auf die bereitgestellten Tailnet-Bereiche beschränkt; keine Notfall-Rückstellung. |
-| Zusatzbereiche | Ausschliesslich über die vorgesehene Infra-Deploy-Konfiguration; Name und Werte gehören nicht ins Repository. |
+| Variable | Zulässig | Zweck |
+| --- | --- | --- |
+| `ARCHIV_LANDSPERRE` | leer oder `ein` (Standard), `aus` | `aus` wählt die Compose-Variante ohne `geo-ch@file` an den Archiv-Routern. Der Deploy-Lauf zeigt eine Warnung; die API protokolliert jeden Start und alarmiert mit `ZUGANG_NOTFALL`. Andere Werte brechen den Deploy ab. |
+| `ARCHIV_NUR_TAILNET_NOTAUS` | `aus` (Standard), `ein` | `ein` übersteuert beim API-Start den App-Schalter «nur Tailnet»; die Länder-Sperre bleibt davon unberührt. Jeder Start wird protokolliert und mit `ZUGANG_NOTFALL` alarmiert. Andere Werte verhindern den API-Start. |
+| `ARCHIV_ANMELDUNG_NUR_TAILNET` | leer oder `aus` (Standard), `ein` | Kein Notfallschalter: beschränkt den Anmelde-Host auf den Tailnet-Weg. Im Notfall nicht setzen; ein gesetzter Wert sperrt die Anmeldung von ausserhalb des Tailnets. |
+| `ARCHIV_TAILNET_BEREICHE` | Betriebswert | Quellbereiche der Anmeldevariante; nur zusammen mit `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` wirksam. |
 
-Wenn der Tailnet-Zugang fehlt und der Zugang von ausserhalb der Schweiz wiederhergestellt werden
-muss, braucht es `ARCHIV_LANDSPERRE=aus`. Ist zusätzlich der App-Schalter «nur Tailnet» aktiv,
-muss für denselben freigegebenen Notfall-Deploy auch `ARCHIV_NUR_TAILNET_NOTAUS=ein` gesetzt
-werden. Ein Passkey-Ausfall verhindert das Umschalten in der Verwaltung; die genehmigte
-Deploy-Übersteuerung ist der vorgesehene Notweg. `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` schränkt
-dagegen den Anmeldezugang ein und ist dafür nicht zu verwenden.
+[offen: Der Deploy-Workflow übergibt `ARCHIV_NUR_TAILNET_NOTAUS` noch nicht an das Bundle; die
+Compose-Datei liest die Variable, «Bundle schnüren» schreibt sie aber nicht in die `.env`. Bis die
+Übergabe als Workflow-Änderung (Fabian, Aufgabe 53.7) gemergt ist, wirkt der App-Notaus über den
+Deploy-Weg nicht.]
 
-Sobald die Workflow-Unterstützung freigegeben und eingerichtet ist, die erforderlichen Variablen
-im vorgesehenen GitHub-Environment setzen und den freigegebenen Deploy mit
-`workflow_dispatch` auslösen (auch vom Telefon möglich). Die Länder-Sperren-Übersteuerung wird
-als Warnung und Alarm gemeldet. Bei aktivem Notfallschalter protokolliert jeder API-Start den
-Zustand; je Schalter wird bis zur Rückstellung höchstens eine `ZUGANG_NOTFALL`-Mail ausgelöst.
-Ein weiterer Deploy mit unverändert gesetztem Schalter löst keine neue Mail aus.
-Nach Wiederherstellung des regulären Zugangs die Übersteuerungen entfernen und über denselben
-freigegebenen Weg normal deployen. Danach Zugang, App-Schalter und Alarmstatus prüfen. Keine
-direkte Serveränderung und keine anderen Werte ausprobieren.
+### Fall A: im Ausland, Tailnet nicht verfügbar
+Voraussetzung: Der App-Schalter «nur Tailnet» ist aus. Ist er ein, zusätzlich Fall B anwenden.
 
-## Zugangsalarm prüfen
+1. Entscheid: Nur der Inhaber löst den Notfall-Deploy aus. Anlass und Zeitpunkt notieren, ohne
+   Adressen.
+2. Auf GitHub (auch vom Telefon) in der Umgebung `produktion` die Variable `ARCHIV_LANDSPERRE`
+   auf `aus` setzen.
+3. Den Deploy-Workflow per `workflow_dispatch` auf `main` starten. Der Lauf zeigt die Warnung zur
+   Notfallvariante; fehlt sie, wurde die Variable nicht übernommen.
+4. Nach dem Lauf: Die öffentliche Prüfung erwartet ohne Sperre wieder die Antworten wie vor Spec 16.
+   Die Mail «Notfallzugang gesetzt» (`ZUGANG_NOTFALL`) muss eintreffen.
+5. Archiv aufrufen und anmelden. Der Anmelde-Host läuft in der Notfallvariante ebenfalls ohne
+   Länder-Sperre, solange `ARCHIV_ANMELDUNG_NUR_TAILNET` nicht gesetzt ist.
 
-- Bei `ZUGANG_GEAENDERT` den aktuellen Zustand und die Webseiten-Ausnahme mit dem erwarteten
-  Änderungsauftrag vergleichen. Die wirksame Änderung und das Zugriffsprotokoll prüfen.
-- Bei `ZUGANG_NOTFALL` den freigegebenen Deploy, die gesetzte Notfallvariable und den Zustand
-  nach dem Start prüfen. Bei gesetzter Variable wird jeder API-Start protokolliert; die Mail wird
-  je Schalter nur einmal bis zur Rückstellung ausgelöst. Nach dem Notfall die Variable entfernen,
-  normal deployen und den Zugangszustand bestätigen.
-- Für eine Länder-Sperren-Übersteuerung zusätzlich die Deploy-Warnung und den zugehörigen
-  Notfallalarm kontrollieren. Die vollständigen Ereignisse und Kennzahlen stehen in
-  [Alarme](../alarme.md).
+Folge: Während der Übersteuerung ist das Archiv aus dem ganzen Internet erreichbar; Anmeldung,
+Rechte und Token-Prüfung bleiben unverändert wirksam. Die Übersteuerung so kurz wie möglich halten.
+
+### Fall B: Modus «nur Tailnet» aktiv, Tailnet oder Passkey nicht verfügbar
+1. In der Umgebung `produktion` `ARCHIV_NUR_TAILNET_NOTAUS` auf `ein` setzen; im Ausland zusätzlich
+   Fall A, Schritt 2, im selben Deploy.
+2. Deploy per `workflow_dispatch` auf `main` starten; danach die Mail `ZUGANG_NOTFALL` prüfen. Je
+   gesetztem Schalter kommt bis zur Rückstellung höchstens eine Mail; ein weiterer Deploy mit
+   unverändertem Schalter löst keine neue aus.
+3. Den App-Schalter nicht durch eine direkte Serveränderung oder in der Datenbank zurücksetzen. Soll
+   er dauerhaft aus sein, ihn in der Verwaltung mit Passkey-Step-up ausschalten (Abschnitt «Schalter
+   in der Verwaltung»), bevor der Notaus zurückgestellt wird.
+
+### Rückstellung
+1. Sobald der reguläre Zugang wieder möglich ist, `ARCHIV_LANDSPERRE` und
+   `ARCHIV_NUR_TAILNET_NOTAUS` in der Umgebung `produktion` löschen (leer gilt als Standard).
+2. Normal per `workflow_dispatch` auf `main` deployen. Der Lauf darf keine Warnung zur
+   Notfallvariante mehr zeigen; ein Runner ausserhalb der Schweiz erhält an den gesperrten Pfaden
+   wieder 403, was der Lauf als Hinweis meldet.
+3. Mit dem ersten Start ohne Notfallschalter erledigt die API den offenen `ZUGANG_NOTFALL`-Alarm
+   ohne weitere Mail. Danach Zugangszustand in der Verwaltung, Zugriffsprotokoll und Alarmstatus
+   prüfen.
+4. War der App-Schalter vor dem Notfall ein und ist er es noch, wirkt er nach der Rückstellung
+   wieder; Zugang über das Tailnet prüfen.
+
+Keine anderen Werte ausprobieren und keine direkte Serveränderung vornehmen. Ein Passkey-Ausfall
+verhindert das Umschalten in der Verwaltung; die Deploy-Übersteuerung ist dann der einzige
+vorgesehene Notweg. [offen: Die Spec legt keine Höchstdauer für eine Übersteuerung und keine
+Nachkontrolle nach dem Notfall fest.]
+
+## Alarme
+Die Zugangsalarme gehen an den Alarm-Empfänger des Betreiber-Mandanten
+(`archiv.zugang.betreiber-mandant`, Standard `urinet`; Empfänger wie die übrigen App-Alarme). Ist der
+Betreiber-Mandant nicht aktiv, protokolliert die API den Notfallzustand nicht und versendet keine
+Mail; der Start läuft trotzdem weiter (Aufgabe 54.8). Die Mails enthalten Aktion und Zeitpunkt, nie
+Adressen, Benutzer oder Pfade. Details und Kennzahlen: [Alarme](../alarme.md).
+
+| Meldung | Auslöser | Wer reagiert | Vorgehen |
+| --- | --- | --- | --- |
+| Mail «Zugangseinstellung geändert» (`ZUGANG_GEAENDERT`) | Jede wirksame Änderung des App-Schalters oder der Webseiten-Ausnahme; je Einstellungsversion eine Mail nach dem Commit | Inhaber | Zustand und Webseiten-Ausnahme mit der eigenen Änderung vergleichen. War sie nicht erwartet: Zugriffsprotokoll prüfen, Passkeys der Inhaber-Konten kontrollieren, Zustand mit Step-up zurückstellen. |
+| Mail «Notfallzugang gesetzt» (`ZUGANG_NOTFALL`) | API-Start mit `ARCHIV_NUR_TAILNET_NOTAUS=ein` oder `ARCHIV_LANDSPERRE=aus`; eine Mail je Schalter bis zur Rückstellung | Inhaber | Erwarteten Notfall-Deploy und gesetzte Variable bestätigen. War er nicht erwartet: Deploy-Läufe und Änderungen an der Umgebung `produktion` prüfen, Variable entfernen und nach «Rückstellung» deployen. |
+| Warnung im Deploy-Lauf zur Notfallvariante | Deploy mit `ARCHIV_LANDSPERRE=aus` | Wer den Deploy auslöst | Nur im Notfall hinnehmen; sonst Lauf prüfen und Variable entfernen. |
+| Hinweis «von der Sperre beantwortet» im Deploy-Lauf | Runner ausserhalb der Schweiz erhält 403 | keine | Erwartet bei aktiver Sperre (OD-4), kein Fehler. |
+| Warnung der Altersprüfung der Länderliste | Aktive Liste älter als 45 Tage (OD-2) | Betreiber | Abschnitt «Monatliche Länderliste». [offen: Zustellweg und Empfänger dieser Warnung legt der Infra-Anteil fest.] |
+
+Kennzahlen ohne Alarm: `archiv_zugang_verweigert_total` mit `grund` (`NUR_TAILNET`) und
+`archiv_zugang_zustand` (0/1); die Länder-Sperre selbst zählt Traefik je Router und Status.
+[offen: Die Spec legt keine Schwelle fest, ab der viele Abweisungen alarmiert werden.]
 
 ## Monatliche Länderliste
 
@@ -116,22 +158,47 @@ Listenstand und die Website-Prüfung kontrollieren. Die tägliche Altersprüfung
 45 Tagen; bei einer Warnung die Quelle, den Workflow und den letzten Listen-Pull-Request
 prüfen. Die letzte gültige Liste bleibt währenddessen aktiv.
 
-## Zusatzbereiche
+## Zusatzbereiche und Geltungsbereich der Middleware
+`geo-ch@file` lässt die Länderliste der Schweiz, die Tailnet-Bereiche und die Zusatzbereiche zu. Im
+Archiv tragen sie alle öffentlichen HTTP-Router am öffentlichen EntryPoint, jeweils an erster Stelle
+der Middleware-Kette:
 
-Zusatzbereiche werden ausschliesslich in der vorgesehenen Infra-Deploy-Konfiguration gepflegt.
-Sie müssen die dort festgelegten Grenzen für öffentliche Unicast-Bereiche einhalten. Ihre Werte
-gehören weder in dieses Repository noch in Protokolle oder öffentliche Nachweise; Deploy-Logs
-halten nur die Anzahl fest. Der Name und die Mechanik von `geo-ch@file` werden nicht app-seitig
-geändert.
+- Web-App (alle Pfade ausser API, Betriebspfaden und Webseiten-Schnittstelle);
+- API;
+- Webseiten-Schnittstelle der Mandanten-Websites einschliesslich Suche;
+- Anmelde-Host mit den Realm- und Ressourcenpfaden (in der Anmeldevariante ersetzt durch die
+  Tailnet-Quellsperre).
+
+Ohne `geo-ch@file` bleiben: der Liveness-Router (nur `/q/health/live`, gedrosselt, OD-4), die Router
+am Tailnet-EntryPoint, die SFTP-Freigabe (eigene Quellsperre) und der Mail-Eingang (kein HTTP von
+aussen, Requirement 11.4). Die ACME-Validierung und SSH für den Deploy liegen ausserhalb der
+App-Router. Der Baustein ist VPS-weit; andere Apps nutzen ihn über dieselben Labels.
+
+Zusatzbereiche werden ausschliesslich in der vorgesehenen Infra-Deploy-Konfiguration gepflegt. Sie
+gelten für jeden Router mit `geo-ch@file`, nicht nur für das Archiv. Vorgesehene Anlässe: beauftragte
+Prüfungen von aussen (befristet, Spec 13, Requirement 9), die eigene Adresse der VPS, falls eine
+Prüfung von der VPS sonst gesperrt würde, und belegte Fehlzuordnungen der Länderliste. Sie müssen
+öffentliche Unicast-Bereiche begrenzter Grösse sein (Requirement 11.3). Ihre Werte gehören weder in
+dieses Repository noch in Protokolle oder öffentliche Nachweise; Deploy-Logs halten nur die Anzahl
+fest. Der Name und die Mechanik von `geo-ch@file` werden nicht app-seitig geändert.
+[offen: Die Spec nennt weder die Höchstgrösse noch das Verfahren für Befristung und Entfernung; beides
+regelt der Infra-Anteil.]
 
 ## Protokolle und Aufbewahrung
+Was wo festgehalten wird:
 
-Das Traefik-Zugriffslog umfasst auch abgewiesene HTTP-Anfragen und enthält Quelladressen. Der
-Zugriff darauf und seine Aufbewahrung werden durch den Infra-Betrieb geregelt; das App-Repo
-übernimmt keine Kopie dieses Logs. Die konkrete Aufbewahrungsfrist ist in der
-Infra-Betriebsdokumentation festzuhalten und vor dem produktiven Einsatz zu prüfen. Öffentliche
-Nachweise und Pull-Requests enthalten keine Logzeilen oder Einzeladressen.
+- **Traefik-Zugriffslog (Infra):** jede HTTP-Anfrage an Traefik, auch die von der Länder-Sperre
+  abgewiesenen, mit Quelladresse. Es ist das einzige Protokoll mit Adressen gesperrter Anfragen.
+  [offen: Felder, Ablageort und Zugriffsrechte des Logs legt der Infra-Anteil fest.]
+- **Traefik-Kennzahlen:** Anfragen je Router und Status ohne Adressen; 403 am Archiv-Router ist die
+  Kennzahl der Länder-Sperre.
+- **App-Kennzahlen:** `archiv_zugang_verweigert_total` (Tag `grund`) und `archiv_zugang_zustand`;
+  ohne Adresse, Benutzer oder Pfad.
+- **Zugriffsprotokoll der App:** kein Eintrag je gesperrter Anfrage (Requirement 9.2); Einträge nur für
+  das Umschalten (`ZUGANG_GEAENDERT`) und für jeden API-Start mit gesetztem Notfallschalter
+  (`ZUGANG_NOTFALL`).
 
-Gesperrte Anfragen werden in der App nicht je Anfrage ins Zugriffsprotokoll geschrieben. Für
-Zugangsschalter und Notfallzugang sind die Ereignisse und die Alarmreaktion in
-[Alarme](../alarme.md) beschrieben.
+Aufbewahrung des Traefik-Zugriffslogs: [offen: Spec 16 legt keine Dauer fest; Requirement 9.3
+verlangt nur, dass sie dokumentiert ist, und weist sie dem Infra-Anteil zu (Spec 13, B14). Dauer
+festlegen und vor dem produktiven Einsatz hier nachtragen.] Das App-Repo übernimmt keine Kopie
+dieses Logs. Öffentliche Nachweise und Pull-Requests enthalten keine Logzeilen oder Einzeladressen.
