@@ -123,3 +123,70 @@ Funktionalität: Mandantentrennung bei Quellläufen und Jahreszuordnung
       | inhaber-vhf-gsk | INHABER | VERWEIGERT |          | QUELLADRESSE   | A14   | NICHT_ERLAUBT |
     Wenn «inhaber-urinet» die Zugangseinstellung abfragt
     Dann ist der Zugangszustand «nurTailnet» «false» und «ausnahmeWebseiten» «true»
+
+  @req-1.4 @req-9.1 @i123-t5
+  Szenario: Lese-Tokens finden Kontakte nur im eigenen Mandanten
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und in den Mandanten «urinet» und «vhf-gsk» gibt es keine Kontakte
+    Und im Mandanten «urinet» gibt es die Kontakte:
+      | typ          | name               |
+      | ORGANISATION | Isolation Partner A |
+    Und im Mandanten «vhf-gsk» gibt es die Kontakte:
+      | typ          | name               |
+      | ORGANISATION | Isolation Partner B |
+    Und für «urinet» gibt es das Lese-Token «lesenA»
+    Und für «vhf-gsk» gibt es das Lese-Token «lesenB»
+    Wenn das Lese-Token «lesenA» die Kontakte mit Suche «Isolation Partner» sucht
+    Dann findet die Kontaktabfrage genau «Isolation Partner A»
+    Und enthält jeder Kontakt nur die freigegebenen Felder
+    Wenn das Lese-Token «lesenB» die Kontakte mit Suche «Isolation Partner» sucht
+    Dann findet die Kontaktabfrage genau «Isolation Partner B»
+    Und enthält jeder Kontakt nur die freigegebenen Felder
+
+  @req-1.4 @req-9.1 @i123-t5
+  Szenario: Das Lese-Token des zweiten Mandanten findet und holt nur eigene Dokumente
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und für «vhf-gsk» gibt es das Lese-Token «lesenB»
+    Und im Mandanten «urinet» liegen für das Lese-Token diese Dokumente:
+      | name     | vertraulichkeit | bestaetigt | erfasser       | status     | dateien |
+      | LESEN_A  | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT | pdfa    |
+    Und im Mandanten «vhf-gsk» liegen für das Lese-Token diese Dokumente:
+      | name     | vertraulichkeit | bestaetigt | erfasser        | status     | dateien |
+      | LESEN_B  | NORMAL          | ja         | inhaber-vhf-gsk | ARCHIVIERT | pdfa    |
+    Wenn das Lese-Token «lesenB» die Dokumente sucht mit «q=Probebeleg»
+    Dann findet die Suche genau «LESEN_B»
+    Und liefert die Suche dem Lese-Token dieselbe Antwort wie «inhaber-vhf-gsk»
+    Wenn das Lese-Token «lesenB» die Metadaten von «LESEN_B» liest
+    Dann sind die Metadaten von «LESEN_B» für das Lese-Token gleich wie für «inhaber-vhf-gsk»
+    Wenn das Lese-Token «lesenB» die Datei von «LESEN_B» mit «» holt
+    Dann erhält das Lese-Token den Datei-Stream «PDF/A LESEN_B» ohne Object-Storage-Adresse
+    Wenn das Lese-Token «lesenB» die Datei von «LESEN_A» mit «» holt
+    Dann antwortet das Archiv dem Lese-Token mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+
+  @req-1.4 @req-9.1 @i123-t5
+  Szenario: Generatoren gleichen Partner ohne CRM-ID nur im eigenen Mandanten ab
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und der Generator ist bereit
+    Und im Mandanten «urinet» gibt es den Kontakt «Isolation Generator A» mit UID «CHE-111.222.333 MWST» und IBAN «»
+    Und im Mandanten «vhf-gsk» gibt es den Kontakt «Isolation Generator B» mit UID «CHE-111.222.333 MWST» und IBAN «»
+    Und der Generator von «urinet» hat ein API-Token
+    Wenn der Generator die PDF «GA» mit diesen Metadaten sendet:
+      """
+      {"art":"PROJEKTDOKUMENT","titel":"Isolation A","projekt":"Probe",
+       "partner":{"name":"Isolation Generator","uid":"CHE-111.222.333 MWST"}}
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «GA»
+    Und ist das Generator-Dokument «GA» mit dem angelegten Kontakt «Isolation Generator A» verknüpft
+    Angenommen der Generator von «vhf-gsk» hat ein API-Token
+    Wenn der Generator die PDF «GB» mit diesen Metadaten sendet:
+      """
+      {"art":"SONSTIGES","titel":"Isolation B",
+       "partner":{"name":"Isolation Generator","uid":"CHE-111.222.333 MWST"}}
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «GB»
+    Und ist das Generator-Dokument «GB» mit dem angelegten Kontakt «Isolation Generator B» verknüpft
+
+  @req-1.4 @req-9.1 @i123-t5 @infra-konfigurationsgrenzen-testsetup
+  Szenario: Die lokale Erstklassifizierung des zweiten Mandanten ändert den ersten nicht
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Dann kann der zweite Inhaber die lokale Erstklassifizierung nur für seinen Mandanten ändern
