@@ -16,11 +16,11 @@ export interface ApiTokenNeu {
     name: string;
     scope: ApiTokenNeu.ScopeEnum;
     /**
-     * Gültig bis einschliesslich dieses Tages; `lesen` Pflicht und höchstens ein Jahr, `generator` optional und höchstens fünf Jahre voraus
+     * Gültig bis einschliesslich dieses Tages; `lesen` und `klassifizieren` Pflicht und höchstens ein Jahr, `generator` optional und höchstens fünf Jahre voraus
      */
     gueltigBis?: string | null;
     /**
-     * Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen` und `generator`
+     * Ausdrückliche Bestätigung des Umfangs; Pflicht für `lesen`, `generator` und `klassifizieren`
      */
     umfangBestaetigt?: boolean;
 }
@@ -29,6 +29,7 @@ export namespace ApiTokenNeu {
         Generator: 'generator',
         Import: 'import',
         Lesen: 'lesen',
+        Klassifizieren: 'klassifizieren',
     } as const;
     export type ScopeEnum = typeof ScopeEnum[keyof typeof ScopeEnum];
 }

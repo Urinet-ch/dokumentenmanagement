@@ -98,7 +98,7 @@ export class APITokensService extends BaseService {
 
     /**
      * API-Token anlegen
-     * Das Token steht nur in dieser Antwort. Scopes &#x60;lesen&#x60; und &#x60;generator&#x60; verlangen &#x60;umfangBestaetigt&#x60;.
+     * Das Token steht nur in dieser Antwort. Scopes &#x60;lesen&#x60;, &#x60;generator&#x60; und &#x60;klassifizieren&#x60; verlangen &#x60;umfangBestaetigt&#x60;.
      * @endpoint post /api/v1/api-tokens
      * @param apiTokenNeu 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

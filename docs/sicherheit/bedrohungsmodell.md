@@ -114,6 +114,7 @@ flowchart LR
   kc -. "G2 Broker" .- google
   web -- "G3 /public/v1, Schlüssel, Stufe" --> traefik
   client -- "G4 API-Token" --> traefik
+  client -- "G17 Tailnet, Scope klassifizieren" --> traefik
   scanner -- "G5 SFTP über TCP-Eingang" --> traefik --> sftp --> eingang --> api
   absender --> postfach -- "G6 IMAP" --> api
   api -- "G7 Dateien, isolierter Werkzeugaufruf" --> werkzeuge
@@ -138,7 +139,7 @@ flowchart LR
 | D3 | Handy → Offline-Warteschlange (IndexedDB) → Upload | Belegfotos, Metadaten | G11, G1 |
 | D4 | Webseite → `/public/v1`: Lesen, Suche, Datei, Änderungs-Feed, öffentlicher Chat und Wissens-Chat mit Lese-Schlüssel und gemeldeter Stufe (`X-Archiv-Zugriff`) | veröffentlichte Dokumente, Fragen und Antworten | G3, G8 |
 | D5 | Webseite → `/public/v1/erfassung`: Upload, Ändern, Bestätigen, Veröffentlichen mit Erfassungs-Schlüssel und gemeldetem Bearbeiter | Dateien, Metadaten | G3, G7 |
-| D6 | Generator-Client (Scope `generator`), Drive-Import und Mac-Eingang (Scope `import`) → `/api/v1` | Dateien, Prüfsummen-Abfragen, Quellläufe | G4, G7 |
+| D6 | Generator-Client (Scope `generator`) und Drive-Import (Scope `import`) → `/api/v1` | Dateien, Prüfsummen-Abfragen, Quellläufe | G4, G7 |
 | D7 | Scanner → TCP-Eingang → `sftp` → Volume `archiv_eingang` → Takt `ScanEingangTakt` → Stapel, QR-Trennblätter | Scans, QR-Inhalte | G5, G7 |
 | D8 | Postfach → `MailTakt` (IMAP; E-Mail-Eingang, Gmail-Import über Labels) | Mails, Anhänge, Absender; Bestätigung für den E-Mail-Eingang | G6, G7 |
 | D9 | Worker → Werkzeuge per `ProcessBuilder` (`Werkzeugstarter`), Tika, PDFBox, ZXing; Import von Wissenspaket, Konfigurationsdatei, CSV | fremde Bytes | G7 |
@@ -153,6 +154,7 @@ flowchart LR
 | D18 | Agenten, Entwickler, Dependabot, Fork-PRs → Repo → CI → `main` | Code, Workflows, Texte | G14 |
 | D19 | Archiv und CI → Logs, CI-Ausgaben, Issues (`ci-fehler.yml`), Alarm-Mails | IDs, Ereignisse | G15 |
 | D20 | Kurzlebiger Migrationsdienst → PostgreSQL | Datenbankänderungen mit Eigentümerrolle; Prüfung mit Laufzeitrolle | G16 |
+| D21 | Mac-Eingang (Scope `klassifizieren`) → Tailnet → `/api/v1/klassifizierung/` | Volltext, Werte des Swiss QR Code und beim Bildweg Seitenbilder; niemals das Original | G17 |
 
 ## 5 Vertrauensgrenzen
 Die Grenzen G1 bis G10 und G13, G14 entsprechen den Zeilen der Tabelle in design.md; G11, G12 und G15 sind aus
@@ -177,6 +179,7 @@ Zugänge haben.
 | G14 Agenten, Entwickler, Dependabot, öffentliche Beiträge → Repo | Code, Merges, Texte | B12 |
 | G15 Archiv und CI → Logs, Issues, Alarme (ergänzt) | Text, der das Archiv verlässt | B14 |
 | G16 Kurzlebiger Migrationsdienst → PostgreSQL | Eigentümerzugang nur während Migration, Mandantenanlage und Mandantenabbau | B8, B11 |
+| G17 Mac-Eingang → Tailnet → `archiv-api` | mandantengebundenes Token `klassifizieren`, Eingaben und lokaler Rohvorschlag | B1, B4, B6, B7, B15 |
 
 ## 6 STRIDE je Vertrauensgrenze
 S Spoofing, T Tampering, R Repudiation, I Information Disclosure, D Denial of Service, E Elevation of Privilege.
@@ -228,6 +231,20 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **E** Scope erreicht mehr als `generator` bzw. `import` (MF-13).
 - Vorhanden: Token nur aus Datei mit Rechten 600 (tech.md, Regel 7; Drive-Import bricht bei falschen Rechten ab),
   Schlüsselprüfung, Scopes (structure.md).
+
+### G17 Mac-Eingang → Tailnet → `/api/v1/klassifizierung/`
+- **S** Gestohlenes oder mandantenfremdes Klassifizierungstoken; gefälschter Tailnet-Header von einem nicht
+  vertrauenswürdigen Peer.
+- **T** Fremde Vorschlagswerte einschleusen oder eine Sperre eines anderen Tokens verwenden.
+- **R** Abholen oder Zurückschreiben ohne Zugriffsprotokolleintrag bzw. mit Vorschlagsinhalt im Protokoll.
+- **I** Internetzugriff auf Volltext, Swiss-QR-Werte oder Seitenbilder; Abholen aus einem fremden Mandantenschema.
+- **D** Wiederholtes Abholen oder Sperren, um Dokumente aus der lokalen Verarbeitung zu halten.
+- **E** Scope erreicht Lese-, Bestätigungs-, Archivierungs- oder Verwerfungs-Endpunkte.
+- Vorhanden nach Spec 09, Req 18: eigene Scope-Bindung an genau vier Endpunkte, Pflichtablauf bis höchstens ein Jahr,
+  A14-Ausstellung mit Passkey-Step-up und Umfangsbestätigung, Tailnet-Prüfung vor der REST-Authentifizierung, öffentlich
+  401, Sperren im aktuellen Mandantenschema, höchstens fünf Dokumente pro Abholung, und Protokolle ohne Inhalte.
+  Abgeholt werden nur Volltext, Archiv-QR-Werte und beim Bildweg Seitenbilder, nie das Original. Ein zurückgeschriebener
+  Vorschlag bleibt bis zur menschlichen Bestätigung ein Vorschlag.
 
 ### G5 Heimanschluss → `sftp` → `archiv_eingang`
 - **S** Anmeldung ohne Schlüssel oder von anderer Adresse (MF-24).
@@ -408,6 +425,7 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-44 | Lokales Werkzeug liest Token mit falschen Rechten, prüft TLS nicht oder schreibt Ausgaben ins Repo | A4 | G4 | B15 | Test |
 | MF-45 | Ungültiger Swiss QR Code als Quelle von Konto, Art oder Beträgen im KI-Vorschlag (Spec 14, Aufgabe 47.3) | A5 | G7, G8 | B7 | Test |
 | MF-46 | Lokal vorbereitete Vorschläge | A5 | G4, G8 | B7, B15 | Test |
+| MF-47 | Klassifizierungstoken gestohlen oder missbraucht: fremde Mandantendaten abholen, eine Sperre umgehen oder Vorschläge einschleusen | A3, A4, A5 | G17 | B1, B4, B6, B7 | Test |
 
 ## 8 Nachführung (Requirement 1.4)
 Sobald nach der Abnahme (Requirement 8.2) eine Spec oder Aufgabe eine Vertrauensgrenze ändert, führt ihr PR dieses

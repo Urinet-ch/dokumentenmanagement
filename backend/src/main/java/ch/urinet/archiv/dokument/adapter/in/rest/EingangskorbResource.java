@@ -13,6 +13,7 @@ import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungVerwalten;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
@@ -27,6 +28,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Eingangskorb lesen (A5, Req 2.3, 2.24): nur sichtbare Dokumente, mitarbeiter nur selbst erfasste; die Gesamtzahl
@@ -47,12 +49,13 @@ public class EingangskorbResource {
     private final KlassifikationVerwaltung klassifikationVerwaltung;
     private final Seitenvermerke seitenvermerke;
     private final KiProbelaufPort proben;
+    private final KlassifizierungVerwalten klassifizierung;
 
     public EingangskorbResource(DokumentLesen lesen, KonfigurationLesen konfiguration, MandantAufloesung aufloesung,
                                 SecurityIdentity identitaet,
                                 ObjectMapper json, DokumentKlassifikationenPort klassifikationen,
                                 KlassifikationVerwaltung klassifikationVerwaltung, Seitenvermerke seitenvermerke,
-                                KiProbelaufPort proben) {
+                                KiProbelaufPort proben, KlassifizierungVerwalten klassifizierung) {
         this.lesen = lesen;
         this.konfiguration = konfiguration;
         this.aufloesung = aufloesung;
@@ -62,6 +65,7 @@ public class EingangskorbResource {
         this.klassifikationVerwaltung = klassifikationVerwaltung;
         this.seitenvermerke = seitenvermerke;
         this.proben = proben;
+        this.klassifizierung = klassifizierung;
     }
 
     @Schema(name = "EingangskorbSeite")
@@ -70,7 +74,10 @@ public class EingangskorbResource {
                                   @Schema(required = true) int seite,
                                   @Schema(required = true) int groesse,
                                   @Schema(required = true, description = "KI-Texte des Mandanten sind freigegeben")
-                                  boolean kiFreigegeben) {
+                                  boolean kiFreigegeben,
+                                  @Schema(required = true, description = "Dokument-IDs mit dem Hinweis "
+                                          + "«lokale Klassifizierung gescheitert»") List<UUID>
+                                          lokaleKlassifizierungGescheitert) {
     }
 
     @GET
@@ -85,7 +92,9 @@ public class EingangskorbResource {
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
         Seite<Dokument> treffer = lesen.eingangskorb(benutzer, seite, groesse);
         var regeln = lesen.regeln();
-        var vermerke = seitenvermerke.laden(treffer.eintraege().stream().map(Dokument::id).toList());
+        List<UUID> dokumente = treffer.eintraege().stream().map(Dokument::id).toList();
+        var vermerke = seitenvermerke.laden(dokumente);
+        List<UUID> lokalGescheitert = klassifizierung.gescheiterte(dokumente);
         return new EingangskorbDto(treffer.eintraege().stream().map(d -> {
             var werte = klassifikationen.laden(d.id());
             var vorschlag = DokumentResource.lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json);
@@ -96,6 +105,7 @@ public class EingangskorbResource {
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
                             d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()), probeFelder);
         }).toList(),
-                treffer.gesamt(), seite, groesse, konfiguration.aktuell().kiTexte().kiFreigegeben());
+                treffer.gesamt(), seite, groesse, konfiguration.aktuell().kiTexte().kiFreigegeben(),
+                lokalGescheitert);
     }
 }

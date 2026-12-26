@@ -45,4 +45,11 @@ class ApiTokenTest {
         assertThat(ApiTokenScope.LESEN.rolle()).isEqualTo(ApiTokenScope.ROLLE_LESEN);
         assertThat(ApiTokenScope.LESEN.webseitenSchluessel()).isFalse();
     }
+
+    @Test
+    void klassifizierungsScopeHatEigeneRolle() {
+        assertThat(ApiTokenScope.ausCode("klassifizieren")).contains(ApiTokenScope.KLASSIFIZIEREN);
+        assertThat(ApiTokenScope.KLASSIFIZIEREN.rolle()).isEqualTo(ApiTokenScope.ROLLE_KLASSIFIZIEREN);
+        assertThat(ApiTokenScope.KLASSIFIZIEREN.webseitenSchluessel()).isFalse();
+    }
 }

@@ -1,5 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.ZugangKennzahlen;
@@ -19,14 +21,13 @@ public class ZugangRouteFilter {
 
     private static final String ZUGANGSWEG = TailnetIdentitaet.ZUGANGSWEG;
     private static final String NO_STORE = "no-store";
-    private static final String CONTENT_TYPE = "text/plain";
-    private static final String ANTWORT = "Forbidden";
     private static final String LIVE = "/q/health/live";
     private static final String READY = "/q/health/ready";
     private static final String METRICS = "/q/metrics";
     private static final String OPENAPI = "/q/openapi";
     private static final String SWAGGER_UI = "/q/swagger-ui";
     private static final String VERWALTUNG = "/api/v1/verwaltung/zugang";
+    private static final String KLASSIFIZIERUNG = "/api/v1/klassifizierung";
     private static final Pattern KODIERTER_TRENNER = Pattern.compile("%(?:25)*(?:2f|5c)", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_PUNKT = Pattern.compile("%(?:25)*2e", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_SEGMENTPARAMETER = Pattern.compile("%(?:25)*3b", Pattern.CASE_INSENSITIVE);
@@ -54,6 +55,19 @@ public class ZugangRouteFilter {
                 anfrage.response().headers().remove("Set-Cookie");
             });
         }
+        if (unter(pfad, KLASSIFIZIERUNG)) {
+            if (tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG))) {
+                kontext.next();
+                return;
+            }
+            kennzahlen.verweigert();
+            ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
+            kontext.response().setStatusCode(problem.status())
+                    .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
+                    .putHeader("WWW-Authenticate", "Bearer")
+                    .putHeader("Cache-Control", NO_STORE).end(problem.json());
+            return;
+        }
         if (istBetriebspfad(pfad, anfrage.uri())) {
             kontext.next();
             return;
@@ -74,8 +88,8 @@ public class ZugangRouteFilter {
             return;
         }
         kennzahlen.verweigert();
-        kontext.response().setStatusCode(403).putHeader("Content-Type", CONTENT_TYPE)
-                .putHeader("Cache-Control", NO_STORE).end(ANTWORT);
+        kontext.response().setStatusCode(403).putHeader("Content-Type", "text/plain")
+                .putHeader("Cache-Control", NO_STORE).end("Forbidden");
     }
 
     private static boolean istZugangspfad(String pfad) {

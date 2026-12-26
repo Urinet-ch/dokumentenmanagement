@@ -43,7 +43,7 @@ class NurSpecTest {
             "StapelResource", "SteuerExportResource", "SteuerJahresfreigabeResource", "SteuerMappeResource",
             "SteuerMarkierungResource",
             "SteuerMappeStatusResource", "SteuerNachlaufResource", "SteuerUebersichtResource", "SucheResource",
-            "VollstaendigkeitResource", "WebseitenLesenResource", "WissenEntwurfResource",
+            "VollstaendigkeitResource", "WebseitenLesenResource", "WissenEntwurfResource", "KlassifizierungResource",
             "WissenExportResource", "WissenImportResource", "WissenIngestResource", "WissenLintResource",
             "WissensquelleResource", "WissensquellenResource", "WissensseiteResource", "BelegnummerAliasResource");
     private static final Set<String> RESSOURCEN_OHNE_DOKUMENTDATEN = Set.of(
@@ -360,6 +360,18 @@ class NurSpecTest {
                     "`WissenLesenSchritte (@req-3.1)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/api-tokens"),
                     "`sicherheit/api-tokens.feature (@req-2.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/klassifizierung/abholen"),
+                    "`ZugangFilterScopeTest.klassifizierungsEndpunktErlaubtNurDenEigenenScope`, "
+                            + "`ZugangRouteFilterTest.klassifizierungIstImmerTailnetGeschuetztUndAntwortetOeffentlichMit401`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/klassifizierung/{sperre}/seiten/{nr}"),
+                    "`PanacheKlassifizierungTest.abholungIstMandantengebundenLiefertQrWerteUndNieDasOriginal`, "
+                            + "`KlassifizierungVerwaltenTest.abgelaufeneOderFremdeSperreWirdNichtZurueckgeschrieben`"),
+            Map.entry(new Endpunkt("PUT", "/api/v1/klassifizierung/{sperre}/vorschlag"),
+                    "`KlassifizierungVerwaltenTest.abweichendePromptOderSchemaversionWirdVorSperrenpruefungAbgelehnt`, "
+                            + "`KlassifizierungVerwaltenTest.ungueltigeVorschlagsdateiAntwortet422OhneSpeichern`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/klassifizierung/{sperre}"),
+                    "`PanacheKlassifizierungTest.abgelaufeneSperreWirdNeuErteiltAberNieVerlaengert`, "
+                            + "`ZugangFilterScopeTest.klassifizierungsEndpunktErlaubtNurDenEigenenScope`"),
             Map.entry(new Endpunkt("GET", "/api/v1/verwaltung/zugang"),
                     "`sicherheit/zugang/schalter.feature (@req-6.1, @req-6.2)`"),
             Map.entry(new Endpunkt("PUT", "/api/v1/verwaltung/zugang"),
