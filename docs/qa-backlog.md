@@ -45,6 +45,11 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z4 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z5 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z6 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-10 (`tief`, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit und Budget gegenüber automatisierten Anfragen. | Offen (Security Review 2026-12). |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-11 (`tief`, ASVS V2.3): Öffentlicher Chat: Themenbindung der Antwort. | Offen (Security Review 2026-12). |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z7 (`Hinweis`): Öffentlicher Chat: Zeitgrenzen Plugin und Archiv. | Offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z8 (`Hinweis`, ASVS V8): Öffentlicher Chat: Zugriffsstufe im Plugin. | Offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z9 (`Hinweis`, ASVS V14): Öffentlicher Chat: Bereinigung der Frage. | Offen. |
 | Spec 13, 44.6 | Bericht | SR-B13-04 (`mittel`): Konfiguration der Sicherungsüberwachung. | Nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026). |
 | Spec 13, 44.6 | Bericht | SR-A426-01 (`mittel`): Robustheit des Mail-Abrufs. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |
 | Spec 13, 44.6 | Bericht | SR-A426-02 (`tief`): Robustheit des Wissenspaket-Imports. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |

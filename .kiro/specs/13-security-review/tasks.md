@@ -286,6 +286,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: 44.7_
 
 - [ ] 45.2 B7 öffentlicher Chat [Review]
+  - Erste Lesung 27.12.2026 (Claude); Zweitlesung und Entscheide offen.
   - _Anforderungen: 3.7, 3.16_
   - _Abhängig von: 43.7_
 
