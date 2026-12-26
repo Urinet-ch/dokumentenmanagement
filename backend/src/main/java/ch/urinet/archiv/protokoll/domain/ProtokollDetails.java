@@ -399,11 +399,7 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
             return new Kontakte(quelle, ziel, null, null, null, null);
         }
 
-        public static Kontakte markieren(UUID kontakt) {
-            return new Kontakte(null, null, kontakt, null, null, null);
-        }
-
-        public static Kontakte angelegt(UUID kontakt) {
+        public static Kontakte kontakt(UUID kontakt) {
             return new Kontakte(null, null, kontakt, null, null, null);
         }
     }

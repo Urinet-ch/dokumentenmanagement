@@ -23,6 +23,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -148,9 +149,10 @@ class JdbcKontaktRegisterTest {
         anlegen(ZWEITER, name);
         im(URINET, () -> register.statusSetzen(ruhend, false, null));
 
-        assertThat(im(URINET, () -> register.mitExaktemNamen(name.toLowerCase())))
+        String normalisiert = Normalisierer.exakterName(" \t" + name.toUpperCase(Locale.ROOT) + "  ");
+        assertThat(im(URINET, () -> register.mitExaktemNamen(normalisiert)))
                 .extracting(Kontakt::id).containsExactly(eigener);
-        assertThat(im(ZWEITER, () -> register.mitExaktemNamen(name.toLowerCase()))).hasSize(1);
+        assertThat(im(ZWEITER, () -> register.mitExaktemNamen(normalisiert))).hasSize(1);
     }
 
     /** Wortanfänge: Mitte ja/nein, Mehrwort, inaktiv, Wildcards als Literal, exakter Name zuerst, Limit, Mandantengrenze. */

@@ -2,6 +2,7 @@ package ch.urinet.archiv.kontakt.adapter.out.persistence;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
 import ch.urinet.archiv.kontakt.application.KontaktRegister;
 import ch.urinet.archiv.kontakt.application.KontaktSeite;
 import ch.urinet.archiv.kontakt.application.KontaktSuche;
@@ -377,16 +378,22 @@ public class JdbcKontaktRegister implements KontaktRegister {
 
     @Override
     public List<Kontakt> mitExaktemNamen(String nameNormalisiert) {
+        if (nameNormalisiert == null || nameNormalisiert.isEmpty()) {
+            return List.of();
+        }
         String sql = "select " + SPALTEN + " from " + tabelle()
-                + " where aktiv and lower(regexp_replace(name, '[[:space:]]+', ' ', 'g')) = ? "
+                + " where aktiv and name_normalisiert = ? "
                 + "order by id";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
-            abfrage.setString(1, nameNormalisiert);
+            abfrage.setString(1, Normalisierer.name(nameNormalisiert));
             List<Kontakt> treffer = new ArrayList<>();
             try (ResultSet zeile = abfrage.executeQuery()) {
                 while (zeile.next()) {
-                    treffer.add(kontakt(zeile));
+                    Kontakt kontakt = kontakt(zeile);
+                    if (Normalisierer.exakterName(kontakt.name()).equals(nameNormalisiert)) {
+                        treffer.add(kontakt);
+                    }
                 }
             }
             return treffer;
@@ -407,12 +414,13 @@ public class JdbcKontaktRegister implements KontaktRegister {
             }
             einstellen(verbindung, "lock_timeout", sperreWartezeit);
             try (PreparedStatement sperren =
-                         verbindung.prepareStatement("select pg_advisory_xact_lock(1906, hashtext(?))")) {
-                sperren.setString(1, nameNormalisiert);
+                         verbindung.prepareStatement("select pg_advisory_xact_lock(1906, hashtext(? || ':' || ?))")) {
+                sperren.setString(1, aufloesung.pruefen().wert());
+                sperren.setString(2, nameNormalisiert);
                 sperren.execute();
             } catch (SQLException e) {
                 if (SPERRE_BELEGT.equals(e.getSQLState()) || VERKLEMMT.equals(e.getSQLState())) {
-                    throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+                    throw new FachFehler(Fehlercode.UEBERLASTET);
                 }
                 throw e;
             }

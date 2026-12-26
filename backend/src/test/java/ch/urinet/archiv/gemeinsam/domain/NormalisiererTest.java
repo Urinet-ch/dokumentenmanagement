@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Tabellentests zur Normalisierung nach design.md «Normalisierung» (Req 7.4); alle Werte sind erfunden. */
@@ -69,6 +71,18 @@ class NormalisiererTest {
     @Test
     void exakterNameOhneWertIstLeer() {
         assertThat(Normalisierer.exakterName(null)).isEmpty();
+    }
+
+    @Test
+    void nameNormalisierungIstLocaleUnabhaengig() {
+        Locale vorher = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"));
+            assertThat(Normalisierer.name("I")).isEqualTo("i");
+            assertThat(Normalisierer.exakterName("I")).isEqualTo("i");
+        } finally {
+            Locale.setDefault(vorher);
+        }
     }
 
     @ParameterizedTest(name = "«{0}» «{1}» → «{2}»")

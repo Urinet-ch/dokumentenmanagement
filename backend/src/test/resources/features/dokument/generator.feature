@@ -575,3 +575,12 @@ Funktionalität: Generator-Schnittstelle für Skripte
     Und hat das Generator-Dokument «P27» einen Kontakt aus Quelle «GENERATOR»
     Und hat das Generator-Dokument «P28» einen Kontakt aus Quelle «GENERATOR»
     Und gibt es im Mandanten «urinet» genau 2 Kontakte
+
+  @req-11.15
+  Szenario: Eine zu lange gehaltene Namenssperre ergibt 503 ohne Kontakt- oder Dokumentanlage
+    Angenommen die Zahl der Kontaktprotokolle zur Generator-Anlage in «urinet» wird gespeichert
+    Wenn der Generator unter gehaltener Namenssperre für «Sperre Probe AG» die PDF «P29» sendet
+    Dann antwortet der Generator mit Status 503 und «Retry-After»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P29»
+    Und wurde für die gehaltene Generator-Namenssperre kein Kontakt angelegt
+    Und ist die Zahl der Kontaktprotokolle zur Generator-Anlage in «urinet» unverändert
