@@ -328,6 +328,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 26.12.2026 (MF-39/MF-40): Digest- und Workflow-Tests sind den Fällen zugeordnet; externe
     Workflow-Referenzen werden auf vollständige Commit-SHAs geprüft. Grenzen des Nachweises stehen im Review-Bericht.
     Die Aufgabe bleibt offen.
+  - Teilstand 26.12.2026 (Teil 6): Die Plugin-Ansicht (MF-16), Dateitypen (MF-21), Trennblatt-Codes (MF-23) und
+    Fehlerantworten (MF-43) haben zugeordnete automatisierte Teilnachweise; MF-27 und die Grenzen von MF-39 sind
+    präzisiert. Der Hook-Test hat eine Zeitgrenze. Die Aufgabe bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
@@ -566,6 +569,9 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Vor Teil 4 waren auf `origin/main` 123 von 211 Endpunkten zugeordnet (88 Lücken). Teil 4 ergänzt
     32 Zuordnungen und ein Szenario zum berechtigten und verweigerten Entfernen eines Alias;
     neu sind 155 von 211 Endpunkten zugeordnet (56 Lücken). Die Zuordnungen sind Teilnachweise.
+  - Vor Teil 5 waren 155 von 211 Endpunkten zugeordnet (56 Lücken). Teil 5 ergänzt 50 Zuordnungen
+    und ein Szenario zum berechtigten und verweigerten Konfigurationsvergleich; neu sind 205 von
+    211 Endpunkten zugeordnet (6 Lücken). Die Zuordnungen sind Teilnachweise.
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 
