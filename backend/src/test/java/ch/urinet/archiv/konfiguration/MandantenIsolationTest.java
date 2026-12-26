@@ -243,6 +243,44 @@ abstract class MandantenIsolationIT {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-04")
+    void volltextsucheLiefertNurTrefferDesAngemeldetenMandanten() throws Exception {
+        UUID urinetDokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben("urinet", null, "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        UUID vhfDokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben("vhf-gsk", null, "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        String suchbegriff = "mf04suchprobe" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        try {
+            for (var dokument : List.of(new String[] {"urinet", urinetDokument.toString()},
+                    new String[] {"vhf-gsk", vhfDokument.toString()})) {
+                try (Connection verbindung = datenbank.get().getConnection();
+                     PreparedStatement aktualisieren = verbindung.prepareStatement("update "
+                             + new MandantCode(dokument[0]).schema()
+                             + ".dokument set volltext = ? where id = ?")) {
+                    aktualisieren.setString(1, suchbegriff);
+                    aktualisieren.setObject(2, UUID.fromString(dokument[1]));
+                    assertThat(aktualisieren.executeUpdate()).isEqualTo(1);
+                }
+            }
+
+            List<String> urinetTreffer = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                    .queryParam("q", suchbegriff).get("/api/v1/dokumente").then().statusCode(200)
+                    .extract().jsonPath().getList("treffer.id", String.class);
+            List<String> vhfTreffer = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                    .queryParam("q", suchbegriff).get("/api/v1/dokumente").then().statusCode(200)
+                    .extract().jsonPath().getList("treffer.id", String.class);
+
+            assertThat(urinetTreffer).contains(urinetDokument.toString()).doesNotContain(vhfDokument.toString());
+            assertThat(vhfTreffer).contains(vhfDokument.toString()).doesNotContain(urinetDokument.toString());
+        } finally {
+            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(urinetDokument));
+            Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhfDokument));
+        }
+    }
+
+    @Test
     @Tag("spec-01")
     @Tag("teilnachweis-1.2")
     void konfigurationBleibtBeiMandantenHeaderImAngemeldetenMandanten() {
@@ -1156,6 +1194,9 @@ abstract class MandantenIsolationIT {
     @Tag("teilnachweis-1.2")
     @Tag("spec-05")
     @Tag("teilnachweis-9.3")
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-01")
     void fremderMandantInHeaderQueryUndKonfigurationsdateiAendertNichtDenZielmandanten() throws Exception {
         String urinet = Testanmeldung.token("inhaber-urinet");
         String vhf = Testanmeldung.token("inhaber-vhf-gsk");

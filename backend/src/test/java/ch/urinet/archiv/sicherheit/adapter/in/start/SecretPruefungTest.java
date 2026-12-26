@@ -106,6 +106,9 @@ class SecretPruefungTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-37")
     void zugangAusUmgebungOderSystemproperty() throws IOException {
         alleDateien();
         for (var ziel : SecretPruefung.ZIELE.entrySet()) {
