@@ -278,6 +278,18 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void sftpKontingentalarmHatNeutralenBetreffUndMailtext() {
+        Befund befund = new Befund(Befund.Quelle.SCAN, UUID.randomUUID().toString(),
+                Befund.SFTP_SITZUNGSKONTINGENT_ERREICHT, Instant.parse("2026-12-26T07:00:00Z"));
+
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund))
+                .isEqualTo("UriNet Archiv: SFTP-Sitzungskontingent erreicht");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
+                .contains("SFTP-Sitzungskontingent wurde erreicht", "Scan-Eingang")
+                .doesNotContain(befund.gegenstand(), "adresse", "pfad", "Quelle");
+    }
+
+    @Test
     void offenerStapelAbschlussNenntStapelUndEingangOhneDokumentText() {
         String stapel = UUID.randomUUID().toString();
         Befund befund = new Befund(Befund.Quelle.DOKUMENT, stapel, Befund.STAPEL_ABSCHLUSS_OFFEN);

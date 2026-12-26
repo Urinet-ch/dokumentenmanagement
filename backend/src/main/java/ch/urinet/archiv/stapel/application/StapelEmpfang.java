@@ -186,6 +186,10 @@ public class StapelEmpfang {
         speichern.fehler(id, "SCAN");
     }
 
+    public void sftpSitzungskontingentAlarm(UUID id) {
+        speichern.sftpSitzungskontingentAlarm(id);
+    }
+
     public void platzPruefen() throws IOException {
         if (scanVerzeichnis != null) {
             platz.pruefen(scanVerzeichnis);

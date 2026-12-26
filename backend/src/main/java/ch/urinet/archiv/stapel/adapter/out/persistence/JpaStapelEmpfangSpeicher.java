@@ -96,4 +96,14 @@ public class JpaStapelEmpfangSpeicher implements StapelEmpfangSpeicher {
                 where alarm.erledigt is not null
                 """).setParameter("schluessel", "scan:" + id + ":SCAN_" + grund).executeUpdate();
     }
+
+    @Override
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void sftpSitzungskontingentAlarm(UUID id) {
+        entityManager.get().createNativeQuery("""
+                insert into alarm (schluessel) values (:schluessel)
+                on conflict (schluessel) do nothing
+                """).setParameter("schluessel", "scan:" + id + ":SFTP_SITZUNGSKONTINGENT_ERREICHT")
+                .executeUpdate();
+    }
 }

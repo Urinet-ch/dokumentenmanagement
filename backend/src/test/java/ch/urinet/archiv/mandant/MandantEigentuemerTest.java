@@ -60,18 +60,18 @@ class MandantEigentuemerTest {
     public static class ProdRollen implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of(
+            return Map.ofEntries(
                     // für MigrationBeimStartTest (gleiches Profil, ein Quarkus-Start): Mandant mit leerem Schema vor
                     // dem Migrationslauf beim Start; die Tests hier verwenden eigene Mandanten-Codes
-                    "archiv.test.start-mandant", "probe-start",
-                    "quarkus.datasource.devservices.init-script-path", "db-test/rollen.sql",
-                    "archiv.rolle", "migration",
-                    "quarkus.datasource.devservices.username", "quarkus",
-                    "quarkus.datasource.devservices.password", "dev-nur-test",
-                    "quarkus.datasource.username", "archiv_app",
-                    "quarkus.datasource.password", "app-nur-test",
-                    "quarkus.liquibase.username", "archiv_owner",
-                    "quarkus.liquibase.password", "owner-nur-test");
+                    Map.entry("archiv.test.start-mandant", "probe-start"),
+                    Map.entry("quarkus.datasource.devservices.init-script-path", "db-test/rollen.sql"),
+                    Map.entry("archiv.rolle", "migration"),
+                    Map.entry("quarkus.datasource.devservices.username", "quarkus"),
+                    Map.entry("quarkus.datasource.devservices.password", "dev-nur-test"),
+                    Map.entry("quarkus.datasource.username", "archiv_app"),
+                    Map.entry("quarkus.datasource.password", "app-nur-test"),
+                    Map.entry("quarkus.liquibase.username", "archiv_owner"),
+                    Map.entry("quarkus.liquibase.password", "owner-nur-test"));
         }
     }
 

@@ -43,6 +43,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -172,6 +173,37 @@ class ScanEmpfangIntegrationTest {
             });
         } finally {
             ausfuehren("delete from " + mandant.schema() + ".alarm where schluessel = ?", "scan:" + id + ":SCAN_SCAN");
+        }
+    }
+
+    @Test
+    @Tag("spec-09")
+    @Tag("req-1.11")
+    void sftpKontingentalarmWirdIdempotentInDerMandantendatenbankVorgemerkt() throws Exception {
+        auftraege.vorbereiten();
+        MandantCode mandant = new MandantCode("urinet");
+        MandantCode andererMandant = new MandantCode("vhf-gsk");
+        UUID id = UUID.randomUUID();
+        String schluessel = "scan:" + id + ":SFTP_SITZUNGSKONTINGENT_ERREICHT";
+        try {
+            try (var thread = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+                thread.submit(() -> {
+                    for (MandantCode code : List.of(mandant, andererMandant)) {
+                        kontext.mit(code, () -> {
+                            empfang.sftpSitzungskontingentAlarm(id);
+                            empfang.sftpSitzungskontingentAlarm(id);
+                        });
+                    }
+                }).get();
+            }
+
+            assertThat(alarmQuelle.offene(mandant).stream()
+                    .filter(befund -> befund.schluessel().equals(schluessel)).toList()).hasSize(1);
+            assertThat(alarmQuelle.offene(andererMandant).stream()
+                    .filter(befund -> befund.schluessel().equals(schluessel)).toList()).hasSize(1);
+        } finally {
+            ausfuehren("delete from " + mandant.schema() + ".alarm where schluessel = ?", schluessel);
+            ausfuehren("delete from " + andererMandant.schema() + ".alarm where schluessel = ?", schluessel);
         }
     }
 
