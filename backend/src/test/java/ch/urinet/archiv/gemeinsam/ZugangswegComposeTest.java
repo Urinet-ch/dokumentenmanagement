@@ -31,6 +31,7 @@ class ZugangswegComposeTest {
     private static final String ZUGANGSWEG = "headers.customrequestheaders.X-Archiv-Zugangsweg";
     private static final String TAILNET_ROUTER = "traefik.http.routers.archiv-api-tailnet";
     private static final Pattern ROUTER = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\..+");
+    private static final Set<String> HTTP_ENTRYPOINTS = Set.of("websecure", "tailnet");
 
     @Test
     @Tag("spec-16")
@@ -176,6 +177,19 @@ class ZugangswegComposeTest {
                     .as(r).contains("archiv-api-oeffentlich")
                     .doesNotContain("archiv-api-tailnet", "archiv-api-tailnet-quelle");
         }
+    }
+
+    @Test
+    @Tag("spec-16")
+    @Tag("req-1.1")
+    void httpRouterenNutzenNurFreigegebeneEntryPoints() throws IOException {
+        Map<String, String> labels = alleLabels();
+        Set<Map.Entry<String, String>> entrypoints = labels.entrySet().stream()
+                .filter(e -> e.getKey().matches("traefik\\.http\\.routers\\.[^.]+\\.entrypoints"))
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertThat(entrypoints).isNotEmpty().allSatisfy(e ->
+                assertThat(e.getValue()).as(e.getKey()).isIn(HTTP_ENTRYPOINTS));
     }
 
     /** Nur archiv-api-tailnet setzt das Merkmal; jede andere Middleware (Schreibweise egal) darf es nur leeren. */

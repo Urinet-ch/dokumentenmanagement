@@ -29,6 +29,7 @@ public class ZugangRouteFilter {
     private static final String VERWALTUNG = "/api/v1/verwaltung/zugang";
     private static final Pattern KODIERTER_TRENNER = Pattern.compile("%(?:25)*(?:2f|5c)", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_PUNKT = Pattern.compile("%(?:25)*2e", Pattern.CASE_INSENSITIVE);
+    private static final Pattern KODIERTER_SEGMENTPARAMETER = Pattern.compile("%(?:25)*3b", Pattern.CASE_INSENSITIVE);
 
     private final ZugangZustandCache zustand;
     private final TailnetWeg tailnetWeg;
@@ -53,7 +54,7 @@ public class ZugangRouteFilter {
                 anfrage.response().headers().remove("Set-Cookie");
             });
         }
-        if (istBetriebspfad(pfad)) {
+        if (istBetriebspfad(pfad, anfrage.uri())) {
             kontext.next();
             return;
         }
@@ -81,7 +82,10 @@ public class ZugangRouteFilter {
         return pfad.equals(VERWALTUNG) || pfad.equals(VERWALTUNG + "/");
     }
 
-    private static boolean istBetriebspfad(String pfad) {
+    private static boolean istBetriebspfad(String pfad, String uri) {
+        if (enthaeltSegmentparameter(pfad, uri)) {
+            return false;
+        }
         return LIVE.equals(pfad) || READY.equals(pfad) || METRICS.equals(pfad) || OPENAPI.equals(pfad)
                 || pfad.equals(SWAGGER_UI) || pfad.startsWith(SWAGGER_UI + "/");
     }
@@ -92,13 +96,20 @@ public class ZugangRouteFilter {
         }
         int queryIndex = uri.indexOf('?');
         String rohPfad = queryIndex < 0 ? uri : uri.substring(0, queryIndex);
-        if (KODIERTER_TRENNER.matcher(rohPfad).find()
+        if (enthaeltSegmentparameter(pfad, uri) || KODIERTER_TRENNER.matcher(rohPfad).find()
                 || Arrays.stream(rohPfad.split("/", -1))
                         .map(segment -> KODIERTER_PUNKT.matcher(segment).replaceAll("."))
                         .anyMatch(segment -> segment.equals(".") || segment.equals(".."))) {
             return false;
         }
         return unter(rohPfad, "/public") || unter(rohPfad, "/api/v1/public");
+    }
+
+    private static boolean enthaeltSegmentparameter(String pfad, String uri) {
+        int queryIndex = uri.indexOf('?');
+        String rohPfad = queryIndex < 0 ? uri : uri.substring(0, queryIndex);
+        return pfad.indexOf(';') >= 0 || rohPfad.indexOf(';') >= 0
+                || KODIERTER_SEGMENTPARAMETER.matcher(rohPfad).find();
     }
 
     private static boolean unter(String pfad, String praefix) {
