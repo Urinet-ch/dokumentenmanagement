@@ -140,8 +140,7 @@ public enum Fehlercode {
     IDENTITAETSDIENST_NICHT_ERREICHBAR(503, "Identitätsdienst nicht erreichbar",
             "Der Identitätsdienst ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut."),
     UEBERLASTET(503, "Archiv ausgelastet",
-            "Das Archiv prüft gerade zu viele Anmeldungen gleichzeitig. Bitte versuchen Sie es in einigen Sekunden "
-                    + "erneut."),
+            "Das Archiv ist gerade ausgelastet. Bitte versuchen Sie es nach der angegebenen Zeit erneut."),
     SPEICHERPLATZ_FEHLT(503, "Zu wenig Speicherplatz",
             "Für den Upload steht vorübergehend zu wenig Speicherplatz zur Verfügung. "
                     + "Bitte versuchen Sie es später erneut."),

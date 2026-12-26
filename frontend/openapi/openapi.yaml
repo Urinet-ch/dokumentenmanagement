@@ -7144,7 +7144,8 @@ paths:
             \ (Req 11.7), PARTNER_MEHRDEUTIG (Req 11.13), ZUSATZ_UNGUELTIG oder Datei\
             \ leer bzw. beschädigt"
         "503":
-          description: Speicher nicht erreichbar; nichts wurde angelegt
+          description: Speicher nicht erreichbar oder die Namenssperre ist ausgelastet;
+            nichts wurde angelegt
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch

@@ -95,6 +95,8 @@ class NurSpecTest {
                     "`kontakt/kontakte.feature (@req-2.18); kontakt/kontakte-pflegen.feature (@req-2.18)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/kontakte/liste"),
                     "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.5)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/kontakte/treffer"),
+                    "`sicherheit/lesezugriff/kontakte.feature (@req-3.7)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/kontakte/{kontaktId}"),
                     "`kontakt/kontakte-pflegen.feature (@req-17.3, @req-17.5)`"),
             Map.entry(new Endpunkt("PATCH", "/api/v1/kontakte/{kontaktId}"),

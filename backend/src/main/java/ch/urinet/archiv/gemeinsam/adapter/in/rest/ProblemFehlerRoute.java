@@ -41,9 +41,10 @@ import java.util.Optional;
  * {@code archiv.http.max-anfrage}. Bei einer Überschreitung wird die Verbindung geschlossen, weil der Rest der Anfrage
  * nicht gelesen wird.
  * <p>
- * {@code UEBERLASTET} aus der Prüfung eines API-Tokens (Req 2.5) entsteht bei der proaktiven Anmeldung auf jedem Pfad,
- * auch unter {@code /q/}; {@link #ueberlastet} antwortet darum auf allen Pfaden mit 503, {@code Retry-After} und Problem
- * Details.
+ * {@code UEBERLASTET} entsteht unter anderem bei der Prüfung eines API-Tokens (Req 2.5), die vor der Resource auf jedem
+ * Pfad, auch unter {@code /q/}, erfolgt. {@link #ueberlastet} antwortet darum auf allen Pfaden mit 503,
+ * {@code Retry-After} und Problem Details. Der Generator verwendet denselben Fehlercode, wenn die Namenssperre nicht
+ * rechtzeitig verfügbar ist (Req 11.15).
  */
 @ApplicationScoped
 public class ProblemFehlerRoute {

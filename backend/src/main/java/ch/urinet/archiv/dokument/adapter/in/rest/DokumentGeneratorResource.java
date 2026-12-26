@@ -226,7 +226,8 @@ public class DokumentGeneratorResource {
     @APIResponse(responseCode = "422", description = "PFLICHTFELD_FEHLT mit Liste (Req 11.6, 11.10), "
             + "PARTNER_UNBEKANNT (Req 11.7), PARTNER_MEHRDEUTIG (Req 11.13), ZUSATZ_UNGUELTIG oder Datei leer "
             + "bzw. beschädigt")
-    @APIResponse(responseCode = "503", description = "Speicher nicht erreichbar; nichts wurde angelegt",
+    @APIResponse(responseCode = "503", description = "Speicher nicht erreichbar oder die Namenssperre ist ausgelastet; "
+            + "nichts wurde angelegt",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response ablegen(@RestForm("datei") @Schema(description = "PDF bis 50 MB") FileUpload datei,
                             @RestForm("metadaten") @Schema(description = "GeneratorMetadaten als JSON-Text")

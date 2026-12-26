@@ -439,6 +439,32 @@ Funktionalität: Generator-Schnittstelle für Skripte
     Und hat das Generator-Dokument «P14» diese Werte:
       | partner_name | Probe AG |
 
+  @req-11.13
+  Szenario: Eine Person wird über den exakten normalisierten Vor- und Nachnamen gefunden
+    Angenommen im Mandanten «urinet» gibt es eine Person mit Vorname «Ada» und Name «Beispiel»
+    Wenn der Generator die PDF «P26» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "  aDA   beispiel  "},
+        "finanz": {"belegnummer": "2026-936", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «P26»
+    Und gibt es im Mandanten «urinet» genau 2 Kontakte
+
+  @req-11.13
+  Szenario: Mehrere Personen mit demselben Vor- und Nachnamen ergeben PARTNER_MEHRDEUTIG
+    Angenommen im Mandanten «urinet» gibt es eine Person mit Vorname «Ada» und Name «Beispiel»
+    Und im Mandanten «urinet» gibt es eine Person mit Vorname «Ada» und Name «Beispiel»
+    Wenn der Generator die PDF «P27» mit diesen Metadaten sendet:
+      """
+      { "art": "AUSGANGSRECHNUNG", "titel": "Probe-Rechnung", "datum": "2026-03-10",
+        "partner": {"name": "Ada Beispiel"},
+        "finanz": {"belegnummer": "2026-937", "richtung": "EINNAHME", "betrag": "50.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit Status 422 und Fehlercode «PARTNER_MEHRDEUTIG»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P27»
+    Und gibt es im Mandanten «urinet» genau 3 Kontakte
+
   @req-11.13 @req-11.14
   Szenario: Ein unbekannter Partner ohne CRM-ID wird zusammen mit Quelle und Protokoll angelegt
     Wenn der Generator die PDF «P15» mit diesen Metadaten sendet:
@@ -575,3 +601,12 @@ Funktionalität: Generator-Schnittstelle für Skripte
     Und hat das Generator-Dokument «P27» einen Kontakt aus Quelle «GENERATOR»
     Und hat das Generator-Dokument «P28» einen Kontakt aus Quelle «GENERATOR»
     Und gibt es im Mandanten «urinet» genau 2 Kontakte
+
+  @req-11.15
+  Szenario: Eine zu lange gehaltene Namenssperre ergibt 503 ohne Kontakt- oder Dokumentanlage
+    Angenommen die Zahl der Kontaktprotokolle zur Generator-Anlage in «urinet» wird gespeichert
+    Wenn der Generator unter gehaltener Namenssperre für «Sperre Probe AG» die PDF «P29» sendet
+    Dann antwortet der Generator mit Status 503 und «Retry-After»
+    Und gibt es im Mandanten «urinet» kein Dokument zur PDF «P29»
+    Und wurde für die gehaltene Generator-Namenssperre kein Kontakt angelegt
+    Und ist die Zahl der Kontaktprotokolle zur Generator-Anlage in «urinet» unverändert

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Abfrage-Skript für den Lesezugriff per API-Token (Spec 15, Requirements 9 und 12).
+"""Abfrage-Skript für den Lesezugriff per API-Token (Spec 15, Requirement 9 und 3.7).
 
 Befehle:
     python3 tools/archiv_lesen.py suchen "<begriff>" [--hybrid] [--seite N ab 1] [--groesse N] [Filter] [--json]
