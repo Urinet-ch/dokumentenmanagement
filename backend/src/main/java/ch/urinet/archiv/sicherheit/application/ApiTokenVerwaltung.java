@@ -32,6 +32,7 @@ public class ApiTokenVerwaltung {
 
     static final int NAME_MAX = 100;
     static final int GUELTIGKEIT_MAX_JAHRE = 5;
+    static final int KLASSIFIZIEREN_GUELTIGKEIT_MAX_JAHRE = 1;
     private static final ZoneId ZEITZONE = ZoneId.of("Europe/Zurich");
     private static final Logger LOG = Logger.getLogger(ApiTokenVerwaltung.class);
 
@@ -107,15 +108,21 @@ public class ApiTokenVerwaltung {
         if (gueltig.webseitenSchluessel()) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        if (gueltig == ApiTokenScope.LESEN && (gueltigBis.isEmpty() || halter.isEmpty()
-                || halter.orElseThrow().isBlank() || halter.orElseThrow().length() > 200
+        if ((gueltig == ApiTokenScope.LESEN || gueltig == ApiTokenScope.KLASSIFIZIEREN)
+                && gueltigBis.isEmpty()) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        if (gueltig == ApiTokenScope.LESEN && (halter.isEmpty() || halter.orElseThrow().isBlank()
+                || halter.orElseThrow().length() > 200
                 || halter.orElseThrow().chars().anyMatch(Character::isISOControl))) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         if (gueltig != ApiTokenScope.LESEN && halter.isPresent()) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        Optional<Instant> ablauf = ablauf(gueltigBis, gueltig == ApiTokenScope.LESEN ? 1 : GUELTIGKEIT_MAX_JAHRE);
+        Optional<Instant> ablauf = ablauf(gueltigBis,
+                gueltig == ApiTokenScope.LESEN || gueltig == ApiTokenScope.KLASSIFIZIEREN
+                        ? KLASSIFIZIEREN_GUELTIGKEIT_MAX_JAHRE : GUELTIGKEIT_MAX_JAHRE);
         ApiToken token = ApiToken.neu(zufall);
         ApiClient client = new ApiClient(token.id(), code.wert(), bereinigt, gueltig, true, uhr.instant(),
                 Optional.empty(), Optional.empty(), Optional.empty(), ablauf, false, halter.map(String::strip));
@@ -162,11 +169,14 @@ public class ApiTokenVerwaltung {
     public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum, Optional<String> erfasstVon) {
         Optional<ApiClient> client = clientImMandanten(mandant, id);
         Instant ablauf = ablauf(Optional.ofNullable(datum),
-                client.filter(c -> c.scope() == ApiTokenScope.LESEN).isPresent() ? 1 : GUELTIGKEIT_MAX_JAHRE)
+                client.filter(c -> c.scope() == ApiTokenScope.LESEN
+                        || c.scope() == ApiTokenScope.KLASSIFIZIEREN).isPresent()
+                        ? KLASSIFIZIEREN_GUELTIGKEIT_MAX_JAHRE : GUELTIGKEIT_MAX_JAHRE)
                 .orElseThrow(() -> new FachFehler(Fehlercode.PFLICHTFELD_FEHLT));
         gueltigkeitAendern(mandant, id, Optional.of(ablauf));
         Optional<ApiClient> aktualisiert = clientImMandanten(mandant, id);
-        if (aktualisiert.filter(c -> c.scope() == ApiTokenScope.LESEN).isPresent()) {
+        if (aktualisiert.filter(c -> c.scope() == ApiTokenScope.LESEN
+                || c.scope() == ApiTokenScope.KLASSIFIZIEREN).isPresent()) {
             ereignisse.erfassen(aktualisiert.orElseThrow(), ProtokollAktion.SCHLUESSEL_AENDERN, erfasstVon);
         } else {
             ereignisse.erfassen(mandant, id, ProtokollAktion.SCHLUESSEL_AENDERN, erfasstVon);
@@ -187,7 +197,8 @@ public class ApiTokenVerwaltung {
     @Transactional
     public void gueltigBisEntfernen(MandantCode mandant, String id, Optional<String> erfasstVon) {
         Optional<ApiClient> client = clientImMandanten(mandant, id);
-        if (client.filter(c -> c.scope() == ApiTokenScope.LESEN).isPresent()) {
+        if (client.filter(c -> c.scope() == ApiTokenScope.LESEN
+                || c.scope() == ApiTokenScope.KLASSIFIZIEREN).isPresent()) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         gueltigkeitAendern(mandant, id, Optional.empty());

@@ -77,6 +77,14 @@ class TokenKommandoTest {
     }
 
     @Test
+    void klassifizierungsTokenKannNichtOhnePasskeyUeberDasBetreiberKommandoAusgestelltWerden() {
+        assertThat(ausfuehren("erstellen", "urinet", "Probe", "klassifizieren", "--gueltig-bis",
+                LocalDate.now(ZoneId.of("Europe/Zurich")).plusDays(1).toString())).isEqualTo(2);
+        assertThat(angelegt).isEmpty();
+        assertThat(aus.size()).isZero();
+    }
+
+    @Test
     void falscherAufrufIstExit2() {
         assertThat(ausfuehren("erstellen", "urinet", "Probe")).isEqualTo(2);
         assertThat(ausfuehren("anlegen", "urinet", "Probe", "import")).isEqualTo(2);
