@@ -797,6 +797,7 @@ class NurSpecTest {
         return LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
     }
 
+    /** Liest die Inventarzelle als in Backticks eingefasste Liste mit Semikolon und Leerzeichen als Trenner. */
     private static List<String> testEintraege(String test) {
         return Arrays.stream(test.substring(1, test.length() - 1).split("; ")).toList();
     }
