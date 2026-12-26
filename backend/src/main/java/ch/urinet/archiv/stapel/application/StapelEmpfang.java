@@ -392,7 +392,7 @@ public class StapelEmpfang {
                 return false;
             }
         }
-        Path mandantenOrdner = profilOrdner == null ? null : profilOrdner.getParent();
+        Path mandantenOrdner = profilOrdner.getParent();
         Path workerOrdner = mandantenOrdner == null ? null : mandantenOrdner.getParent();
         boolean mandantPasst = mandantenOrdner != null
                 && mandantenOrdner.getFileName().toString().equals(mandant.wert());
