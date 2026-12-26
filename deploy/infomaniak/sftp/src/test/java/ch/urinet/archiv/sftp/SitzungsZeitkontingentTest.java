@@ -33,6 +33,6 @@ class SitzungsZeitkontingentTest {
                 .isEqualTo(SitzungsZeitkontingent.Ergebnis.RESERVIERT);
         SitzungsZeitkontingent.Entscheidung folgeAlarm = kontingent.reservieren("scan-urinet");
         assertThat(folgeAlarm.ergebnis()).isEqualTo(SitzungsZeitkontingent.Ergebnis.ABGELEHNT_ALARM);
-        assertThat(folgeAlarm.alarmzeit()).isEqualTo(Instant.parse("2026-12-26T07:00:00Z"));
+        assertThat(folgeAlarm.alarmzeit()).contains(Instant.parse("2026-12-26T07:00:00Z"));
     }
 }

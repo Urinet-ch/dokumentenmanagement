@@ -16,4 +16,6 @@ public interface StapelEmpfangSpeicher {
                  AbgelegteDatei datei);
 
     void fehler(UUID id, String grund);
+
+    void sftpSitzungskontingentAlarm(UUID id);
 }

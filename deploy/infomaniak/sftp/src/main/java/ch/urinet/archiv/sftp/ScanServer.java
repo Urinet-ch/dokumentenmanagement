@@ -144,7 +144,7 @@ public final class ScanServer {
                                         "maxJeStunde", konfiguration.maxSitzungenProStunde());
                                 try {
                                     SitzungskontingentMarkierung.speichern(konfiguration.wurzel(),
-                                            session.getUsername(), entscheidung.alarmzeit(),
+                                            session.getUsername(), entscheidung.alarmzeit().orElseThrow(),
                                             konfiguration.maxSitzungenProStunde());
                                 } catch (IOException e) {
                                     log.ereignis("sitzungskontingent_markierung_fehlgeschlagen",

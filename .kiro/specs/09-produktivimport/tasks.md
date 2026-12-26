@@ -445,7 +445,7 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
 
 ## Ergänzung nach Entscheid Fabian vom 25.12.2026
 
-- [ ] 55.4 SFTP-Sitzungskontingent per App-Mail alarmieren [Backend]
+- [x] 55.4 SFTP-Sitzungskontingent per App-Mail alarmieren [Backend]
   - Der SFTP-Dienst schreibt beim gedrosselten Alarm zusätzlich zum JSON-Ereignis atomar eine Markierung je Benutzer
     und Alarmfenster auf das gemeinsame Eingangs-Volume; sie überschreibt keine bestehende Markierung und ihr Inhalt
     umfasst nur Benutzerkennung, Zeitpunkt und Kontingent.

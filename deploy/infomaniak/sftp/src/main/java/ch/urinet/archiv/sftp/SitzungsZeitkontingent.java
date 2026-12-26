@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.LongSupplier;
@@ -18,7 +19,7 @@ final class SitzungsZeitkontingent {
         ABGELEHNT_ALARM
     }
 
-    record Entscheidung(Ergebnis ergebnis, Instant alarmzeit) {
+    record Entscheidung(Ergebnis ergebnis, Optional<Instant> alarmzeit) {
     }
 
     private static final class Verlauf {
@@ -55,12 +56,12 @@ final class SitzungsZeitkontingent {
             if (verlauf.angenommen.size() >= maximum) {
                 if (verlauf.letzterAlarm == null || jetzt - verlauf.letzterAlarm >= FENSTER_NANOS) {
                     verlauf.letzterAlarm = jetzt;
-                    return new Entscheidung(Ergebnis.ABGELEHNT_ALARM, uhr.instant());
+                    return new Entscheidung(Ergebnis.ABGELEHNT_ALARM, Optional.of(uhr.instant()));
                 }
-                return new Entscheidung(Ergebnis.ABGELEHNT, null);
+                return new Entscheidung(Ergebnis.ABGELEHNT, Optional.empty());
             }
             verlauf.angenommen.addLast(jetzt);
-            return new Entscheidung(Ergebnis.RESERVIERT, null);
+            return new Entscheidung(Ergebnis.RESERVIERT, Optional.empty());
         }
     }
 }

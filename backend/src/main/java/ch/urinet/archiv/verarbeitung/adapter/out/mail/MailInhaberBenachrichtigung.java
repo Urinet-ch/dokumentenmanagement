@@ -295,7 +295,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case VERWALTUNG -> "UriNet Archiv: Verwaltungsvorgang " + befund.gegenstand() + " ungeklärt";
             case ABGLEICH -> "UriNet Archiv: Abweichung in der Benutzerverwaltung";
             case VERWALTUNGSALARM -> "UriNet Archiv: Alarm der Benutzerverwaltung";
-            case SCAN -> "UriNet Archiv: Scan-Eingang " + befund.gegenstand() + " fehlgeschlagen";
+            case SCAN -> Befund.SFTP_SITZUNGSKONTINGENT_ERREICHT.equals(befund.status())
+                    ? "UriNet Archiv: SFTP-Sitzungskontingent erreicht"
+                    : "UriNet Archiv: Scan-Eingang " + befund.gegenstand() + " fehlgeschlagen";
             case PASSKEY -> "UriNet Archiv: Neuer Passkey eingerichtet";
             case APITOKEN -> Befund.LESEABRUF_SCHWELLE_ERREICHT.equals(befund.status())
                     ? "UriNet Archiv: Lesezugriff prüfen"
@@ -372,8 +374,11 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + "\nAusstellende Benutzer-ID: " + befund.token().benutzer()
                     + "\n\nFalls du dies nicht veranlasst hast, widerrufe das Token in der Verwaltung "
                     + "und benachrichtige den Betreiber.";
-            case SCAN -> "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
-                    + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
+            case SCAN -> Befund.SFTP_SITZUNGSKONTINGENT_ERREICHT.equals(befund.status())
+                    ? "Das SFTP-Sitzungskontingent wurde erreicht. Bitte den vorgesehenen Zugriff für den "
+                        + "Scan-Eingang prüfen."
+                    : "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
+                        + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
             case ZUGANG -> "Aktion: " + befund.status() + "\nZeitpunkt: "
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Zugangalarms fehlt")
                     + "\n\n" + (Befund.ZUGANG_NOTFALL.equals(befund.status())

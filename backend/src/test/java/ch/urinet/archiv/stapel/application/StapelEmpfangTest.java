@@ -487,6 +487,10 @@ class StapelEmpfangTest {
             this.grund = grund;
         }
 
+        @Override
+        public void sftpSitzungskontingentAlarm(UUID id) {
+        }
+
         private void beimAblage() {
             if (beimAblage != null) {
                 beimAblage.run();
