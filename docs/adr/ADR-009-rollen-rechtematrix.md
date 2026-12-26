@@ -114,6 +114,15 @@ ohne ihn wird nichts angelegt und `VERWEIGERT` protokolliert. Entscheid Fabian v
 jede Änderung des Ablaufdatums (Verlängern, Verkürzen, Entfernen). Das Betreiber-Kommando sowie Anzeigen und
 Widerrufen bleiben ohne Step-up. Die Rollenmatrix bleibt unverändert.
 
+## Nachtrag 26.12.2026 (Scope `klassifizieren`, Spec 09, Req 18.10)
+Der Scope `klassifizieren` ist ein mandantengebundenes API-Token für genau die vier
+Endpunkte unter `/api/v1/klassifizierung/`. Er ergänzt keine Rollen- oder Aktionszeile der
+Rechtematrix und gewährt keine weiteren Rechte. Seine Ausstellung fällt unter A14, verlangt
+Passkey-Step-up und eine Umfangsbestätigung; ein Ablaufdatum ist Pflicht und darf höchstens
+ein Jahr vorausliegen. Die vier Endpunkte sind nur über das Tailnet erreichbar. `EndpunktWaechterTest`
+führt die eng begrenzte Ausnahme zu den Scope-Regeln für A1-POST-Endpunkte auf und prüft
+Methode, Pfad und Rolle `api-token:klassifizieren`.
+
 ## Verweise
 - Req 1.4, 2.1–2.24, 10.7, 11.10
 - P3, P17; `product.md` (Benutzer und Rollen)

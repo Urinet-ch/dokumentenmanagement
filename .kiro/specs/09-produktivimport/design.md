@@ -1309,6 +1309,10 @@ versucht es beim nächsten Durchgang wieder.
 nichts, solange `erstklassifizierung.modus` nicht `lokal-zuerst` ist. QR-Werte kommen aus `dokument.qr_daten`; sie
 werden nicht aus einem KI-Vorschlag abgeleitet.
 
+Wird der Modus nach einer Abholung auf `online` umgestellt, bleiben bereits ausgestellte Sperren bis zum Ablauf oder
+bis zur Freigabe durch das Werkzeug gültig; ein Zurückschreiben wird für diese Sperren weiterhin angenommen. Es werden
+bei `online` keine weiteren Dokumente für die lokale Klassifizierung abgeholt.
+
 **Abgelehnte Alternativen:**
 - **Automatischer Online-Fallback nach einer Wartezeit:** von Fabian am 26.12.2026 ausgeschlossen; er hätte die
   Kostenersparnis bei jedem ausgeschalteten Mac aufgehoben.

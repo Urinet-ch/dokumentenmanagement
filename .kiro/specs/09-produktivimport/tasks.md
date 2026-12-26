@@ -490,7 +490,7 @@ nach 18.17.
     Modus; Upload mit mitgeliefertem Vorschlag unverändert.
   - _Anforderungen: 18.1, 18.2, 18.19_
   - _Abhängig von: 56.1 (OD-L1, erfüllt), 29.12_
-- [ ] 56.3 Abholen, Sperre und Zurückschreiben [Backend] [QA]
+- [x] 56.3 Abholen, Sperre und Zurückschreiben [Backend] [QA]
   - Scope nach OD-L2 (Spec 01, 2.5 und Rechtematrix-Nachtrag ADR-009), Zugangsweg nach OD-L3, Endpunkte nach design.md,
     Sperrtabelle (neues Changeset, höchste Nummer auf `main` prüfen), Prüfung nach 17.2, Anwendung über
     `VorschlagNachbearbeitung`, Versionsprüfung nach OD-L6, Zugriffsprotokoll; Fehlercodes in Spec 01, design.md.

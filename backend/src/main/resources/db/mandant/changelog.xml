@@ -132,4 +132,5 @@
     <include file="changesets/250-stapel-dateiname.xml" relativeToChangelogFile="true"/>
     <include file="changesets/251-lokale-klassifizierung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/252-lokale-qr-daten.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/253-lokale-klassifizierung-sperre.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
