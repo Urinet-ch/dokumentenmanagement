@@ -236,7 +236,8 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                         select status, bestaetigt is not null, version, pdfa_fehlt, ki_vorschlag is not null, volltext,
                             eingang, s3_pdfa, s3_version_pdfa, sha256_pdfa,
                             (select mime from dokument_datei where dokument_id = d.id and rolle = 'ORIGINAL'
-                                and status = 'AKTIV' order by nr limit 1), dateiname_regel::text
+                                and status = 'AKTIV' order by nr limit 1), dateiname_regel::text,
+                            coalesce(ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE', false)
                         from dokument d where id = :id""")
                 .setParameter("id", id).getResultList();
         if (zeilen.isEmpty()) {
@@ -248,7 +249,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                         (String) d[9]));
         return Optional.of(new KiStand(id, DokumentStatus.valueOf((String) d[0]), (Boolean) d[1],
                 ((Number) d[2]).intValue(), (Boolean) d[3], (Boolean) d[4], (String) d[5], zeitpunkt(d[6]), pdfa,
-                (String) d[10], dateinamenRegel((String) d[11])));
+                (String) d[10], dateinamenRegel((String) d[11]), (Boolean) d[12]));
     }
 
     private static Optional<DateinamenTreffer> dateinamenRegel(String json) {
@@ -267,21 +268,42 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
     @Override
     public boolean vorschlagSpeichern(UUID id, int erwarteteVersion, Map<String, Object> vorschlag,
                                       Map<String, BigDecimal> sicherheit, UUID partnerId, String partnerName) {
+        return vorschlagSpeichern(id, erwarteteVersion, vorschlag, sicherheit, partnerId, partnerName, false);
+    }
+
+    @Override
+    public boolean onlineVorschlagErsetzen(UUID id, int erwarteteVersion, Map<String, Object> vorschlag,
+                                           Map<String, BigDecimal> sicherheit, UUID partnerId, String partnerName) {
+        return vorschlagSpeichern(id, erwarteteVersion, vorschlag, sicherheit, partnerId, partnerName, true);
+    }
+
+    private boolean vorschlagSpeichern(UUID id, int erwarteteVersion, Map<String, Object> vorschlag,
+                                       Map<String, BigDecimal> sicherheit, UUID partnerId, String partnerName,
+                                       boolean onlineErsetzen) {
         zeitgrenze();
         String sql = "update dokument set ki_vorschlag = cast(:vorschlag as jsonb), "
                 + "ki_sicherheit = cast(:sicherheit as jsonb), status = 'EINGANGSKORB', version = version + 1, "
                 + "fehler = case when fehler = 'KI_VORSCHLAG_UNVOLLSTAENDIG' then null else fehler end, "
                 + "geaendert = clock_timestamp()"
-                + (partnerId == null ? "" : ", partner_name = case when partner_id is null then :partnerName "
-                        + "else partner_name end, partner_id = coalesce(partner_id, :partner), ki_partner_id = :partner")
+                + (onlineErsetzen
+                        ? ", partner_id = case when partner_id is not distinct from ki_partner_id then :partner "
+                                + "else partner_id end, partner_name = case when partner_id is not distinct from "
+                                + "ki_partner_id then :partnerName else partner_name end, ki_partner_id = :partner"
+                        : partnerId == null ? "" : ", partner_name = case when partner_id is null then :partnerName "
+                                + "else partner_name end, partner_id = coalesce(partner_id, :partner), "
+                                + "ki_partner_id = :partner")
                 + " where id = :id and status in ('VERARBEITUNG', 'EINGANGSKORB') and bestaetigt is null "
-                + "and ki_vorschlag is null and version = :erwartet";
+                + (onlineErsetzen
+                        ? "and (ki_vorschlag is null or (lokaler_vorschlag is not null and lokales_modell is not null "
+                                + "and ki_vorschlag->'herkunft'->>'vorschlag' is distinct from 'ONLINE')) "
+                        : "and ki_vorschlag is null ")
+                + "and version = :erwartet";
         var abfrage = em().createNativeQuery(sql)
                 .setParameter("vorschlag", json(vorschlag))
                 .setParameter("sicherheit", json(sicherheit))
                 .setParameter("id", id)
                 .setParameter("erwartet", erwarteteVersion);
-        if (partnerId != null) {
+        if (onlineErsetzen || partnerId != null) {
             abfrage.setParameter("partner", partnerId).setParameter("partnerName", partnerName);
         }
         return abfrage.executeUpdate() == 1;

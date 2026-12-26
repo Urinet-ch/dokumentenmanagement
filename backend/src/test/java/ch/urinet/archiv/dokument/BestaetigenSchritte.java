@@ -445,19 +445,24 @@ public class BestaetigenSchritte {
         antwort = mitVersion(benutzer, name).when().post("/api/v1/dokumente/" + ort(name).id() + "/wiederholen");
     }
 
-    @Wenn("«{word}» für das Dokument «{word}» «KI-Vorschlag neu anfordern» wählt")
+    @Wenn("«{word}» für das Dokument «{word}» «Online-Vorschlag anfordern» wählt")
     public void kiVorschlagNeuAnfordern(String benutzer, String name) throws SQLException {
         antwort = mitVersion(benutzer, name).when()
                 .post("/api/v1/dokumente/" + ort(name).id() + "/ki-vorschlag");
     }
 
-    @Wenn("«{word}» für das Dokument «{word}» ohne If-Match «KI-Vorschlag neu anfordern» wählt")
+    @Wenn("«{word}» für das Dokument «{word}» einen Online-Vorschlag anfordert")
+    public void onlineVorschlagAnfordern(String benutzer, String name) throws SQLException {
+        kiVorschlagNeuAnfordern(benutzer, name);
+    }
+
+    @Wenn("«{word}» für das Dokument «{word}» ohne If-Match «Online-Vorschlag anfordern» wählt")
     public void kiVorschlagNeuAnfordernOhneIfMatch(String benutzer, String name) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
                 .when().post("/api/v1/dokumente/" + ort(name).id() + "/ki-vorschlag");
     }
 
-    @Wenn("«{word}» für das Dokument «{word}» mit einer veralteten Version «KI-Vorschlag neu anfordern» wählt")
+    @Wenn("«{word}» für das Dokument «{word}» mit einer veralteten Version «Online-Vorschlag anfordern» wählt")
     public void kiVorschlagNeuAnfordernVeraltet(String benutzer, String name) throws SQLException {
         antwort = mitVeralteterVersion(benutzer, name)
                 .when().post("/api/v1/dokumente/" + ort(name).id() + "/ki-vorschlag");

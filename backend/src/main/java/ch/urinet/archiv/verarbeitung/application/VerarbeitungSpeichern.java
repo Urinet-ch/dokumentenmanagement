@@ -32,6 +32,7 @@ public class VerarbeitungSpeichern {
 
     public static final AuftragTyp KI_VORSCHLAG = new AuftragTyp("KI_VORSCHLAG");
     public static final String PROBE_LAUF = "probeLauf";
+    public static final String ONLINE_VORSCHLAG_ANFORDERN = "onlineVorschlagAnfordern";
 
     private final DokumentVerarbeitungPort dokumente;
     private final AuftragService auftraege;

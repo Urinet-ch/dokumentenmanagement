@@ -803,8 +803,8 @@ export class DokumenteService extends BaseService {
     }
 
     /**
-     * KI-Vorschlag neu anfordern
-     * Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI (sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.
+     * Online-Vorschlag anfordern
+     * Im Eingangskorb ohne, mit unvollständigem oder mit lokal vorbereitetem Vorschlag und bei freigegebener KI; reiht einen Auftrag für Infomaniak ein und ändert keine Dokumentfelder.
      * @endpoint post /api/v1/dokumente/{id}/ki-vorschlag
      * @param id 
      * @param ifMatch 

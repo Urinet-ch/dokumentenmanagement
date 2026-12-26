@@ -91,12 +91,18 @@ public class KiVorschlagSpeichern {
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public boolean vorschlagSpeichern(Auftrag auftrag, KiStand stand, int erwarteteVersion, Vorschlag vorschlag) {
-        return vorschlagSpeichern(auftrag, stand, erwarteteVersion, vorschlag, Optional.empty());
+        return vorschlagSpeichern(auftrag, stand, erwarteteVersion, vorschlag, Optional.empty(), false);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public boolean vorschlagSpeichern(Auftrag auftrag, KiStand stand, int erwarteteVersion, Vorschlag vorschlag,
                                       Optional<UUID> probeLauf) {
+        return vorschlagSpeichern(auftrag, stand, erwarteteVersion, vorschlag, probeLauf, false);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean vorschlagSpeichern(Auftrag auftrag, KiStand stand, int erwarteteVersion, Vorschlag vorschlag,
+                                      Optional<UUID> probeLauf, boolean onlineErsetzen) {
         auftraege.anspruchSichern(auftrag);
         UUID partnerId = null;
         String partnerName = null;
@@ -111,9 +117,13 @@ public class KiVorschlagSpeichern {
                 }
             }
         }
-        if (dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte(vorschlag, probeLauf),
-                sicherheit(vorschlag),
-                partnerId, partnerName)) {
+        Map<String, Object> werte = werte(vorschlag, probeLauf, onlineErsetzen);
+        boolean gespeichert = onlineErsetzen
+                ? dokumente.onlineVorschlagErsetzen(stand.id(), erwarteteVersion, werte, sicherheit(vorschlag),
+                        partnerId, partnerName)
+                : dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte, sicherheit(vorschlag),
+                        partnerId, partnerName);
+        if (gespeichert) {
             if (probeLauf.isEmpty() && !vorschlag.steuerVorschlaege().isEmpty()) {
                 steuerVorschlagAblage.vorschlaegeSpeichern(stand.id(), vorschlag.steuerVorschlaege());
             }
@@ -157,10 +167,14 @@ public class KiVorschlagSpeichern {
 
     /** Inhalt von {@code ki_vorschlag}: die Felder mit Wert, Namen wie im Antwortschema (liest der Eingangskorb). */
     static Map<String, Object> werte(Vorschlag v) {
-        return werte(v, Optional.empty());
+        return werte(v, Optional.empty(), false);
     }
 
     static Map<String, Object> werte(Vorschlag v, Optional<UUID> probeLauf) {
+        return werte(v, probeLauf, false);
+    }
+
+    static Map<String, Object> werte(Vorschlag v, Optional<UUID> probeLauf, boolean online) {
         Map<String, Object> werte = new LinkedHashMap<>();
         setzen(werte, Feld.ART.schluessel(), v.art());
         setzen(werte, Feld.TITEL.schluessel(), v.titel());
@@ -180,8 +194,12 @@ public class KiVorschlagSpeichern {
             werte.put("tags", v.tags());
         }
         werte.putAll(v.dynamischeWerte());
-        if (!v.herkunft().isEmpty()) {
-            werte.put("herkunft", v.herkunft());
+        if (!v.herkunft().isEmpty() || online) {
+            Map<String, String> herkunft = new LinkedHashMap<>(v.herkunft());
+            if (online) {
+                herkunft.put("vorschlag", "ONLINE");
+            }
+            werte.put("herkunft", herkunft);
         }
         if (!v.steuerVorschlaege().isEmpty()) {
             werte.put("steuerVorschlaege", v.steuerVorschlaege().stream().map(position -> {

@@ -43,7 +43,7 @@ public class KiVorschlagNeuAnfordern {
     }
 
     public void anfordern(Benutzer benutzer, UUID id, int erwarteteVersion) {
-        repository.finden(id, Sichtregel.fuer(benutzer))
+        var dokument = repository.finden(id, Sichtregel.fuer(benutzer))
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         ereignisse.vorAenderung();
         Stand stand = status.stand(id, true)
@@ -56,9 +56,9 @@ public class KiVorschlagNeuAnfordern {
         if (kiStand.version() != erwarteteVersion) {
             throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
         }
+        boolean lokalerVorschlag = dokument.lokalesModell() != null && !dokument.lokalesModell().isBlank();
         if (stand.status() != DokumentStatus.EINGANGSKORB || kiStand.status() != DokumentStatus.EINGANGSKORB
-                || kiStand.bestaetigt()
-                || kiStand.vorschlagVorhanden()) {
+                || kiStand.bestaetigt() || kiStand.vorschlagVorhanden() && !lokalerVorschlag) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         if (!konfiguration.aktuell().kiTexte().kiFreigegeben()) {

@@ -8774,8 +8774,8 @@
     },
     "/api/v1/dokumente/{id}/ki-vorschlag" : {
       "post" : {
-        "summary" : "KI-Vorschlag neu anfordern",
-        "description" : "Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und bei freigegebener KI (sonst 409); reiht einen Auftrag ein und ändert keine Dokumentfelder.",
+        "summary" : "Online-Vorschlag anfordern",
+        "description" : "Im Eingangskorb ohne, mit unvollständigem oder mit lokal vorbereitetem Vorschlag und bei freigegebener KI; reiht einen Auftrag für Infomaniak ein und ändert keine Dokumentfelder.",
         "tags" : [ "Dokumente" ],
         "parameters" : [ {
           "name" : "id",

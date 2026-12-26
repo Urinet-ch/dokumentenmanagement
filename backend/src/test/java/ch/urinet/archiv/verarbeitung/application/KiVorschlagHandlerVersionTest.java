@@ -39,6 +39,7 @@ class KiVorschlagHandlerVersionTest {
     private final List<Integer> gespeichertMit = new ArrayList<>();
     private int ohneVorschlag;
     private boolean lokal;
+    private boolean onlineErsetzen;
     private boolean ersterLokalerVersuchFehlt;
     private final List<Rohvorschlag> lokaleEingaben = new ArrayList<>();
     private int nachFehlversuch;
@@ -86,6 +87,17 @@ class KiVorschlagHandlerVersionTest {
         assertThat(eingaben).isEmpty();
         assertThat(gespeichertMit).isEmpty();
         assertThat(ohneVorschlag).isZero();
+    }
+
+    @Test
+    void onlineAnforderungRuftOnlineKiStattLokalemRohvorschlagAuf(@TempDir Path ordner) throws Exception {
+        lokal = true;
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, true, false, true)).ausfuehren(auftrag(1L, true));
+
+        assertThat(eingaben).hasSize(1);
+        assertThat(lokaleEingaben).isEmpty();
+        assertThat(gespeichertMit).containsExactly(1);
+        assertThat(onlineErsetzen).isTrue();
     }
 
     @Test
@@ -140,10 +152,17 @@ class KiVorschlagHandlerVersionTest {
     }
 
     private Auftrag auftrag(Long version) {
+        return auftrag(version, false);
+    }
+
+    private Auftrag auftrag(Long version, boolean online) {
         Map<String, Object> werte = new HashMap<>();
         werte.put(VerarbeitenHandler.DOKUMENT_ID, id);
         if (version != null) {
             werte.put(VerarbeitenHandler.DOKUMENT_VERSION, version);
+        }
+        if (online) {
+            werte.put(VerarbeitungSpeichern.ONLINE_VORSCHLAG_ANFORDERN, true);
         }
         return new Auftrag(1, new MandantCode("urinet"), VerarbeitungSpeichern.KI_VORSCHLAG, new Nutzlast(werte), 1);
     }
@@ -187,6 +206,14 @@ class KiVorschlagHandlerVersionTest {
             public boolean vorschlagSpeichern(Auftrag auftrag, KiStand geladen, int erwarteteVersion,
                                               Vorschlag vorschlag) {
                 gespeichertMit.add(erwarteteVersion);
+                return true;
+            }
+
+            @Override
+            public boolean vorschlagSpeichern(Auftrag auftrag, KiStand geladen, int erwarteteVersion,
+                                              Vorschlag vorschlag, Optional<UUID> probeLauf, boolean onlineErsetzen) {
+                gespeichertMit.add(erwarteteVersion);
+                KiVorschlagHandlerVersionTest.this.onlineErsetzen = onlineErsetzen;
                 return true;
             }
         };
