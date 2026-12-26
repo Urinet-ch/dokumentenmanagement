@@ -256,6 +256,30 @@ public class GeneratorSchritte {
         assertThat(ProblemDetails.pruefen(antwort, 400)).as(antwort.asString()).isEqualTo("ANFRAGE_UNGUELTIG");
     }
 
+    @Wenn("der Mitarbeiter den Alias zu löschen versucht")
+    public void mitarbeiterLoeschtAlias() {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
+                .when().delete("/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + dublettenAlias);
+        assertThat(antwort.statusCode()).isEqualTo(403);
+    }
+
+    @Dann("kann der Inhaber den unveränderten Alias löschen")
+    public void inhaberLoeschtAlias() {
+        String pfad = "/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + dublettenAlias;
+        String token = Testanmeldung.token("inhaber-" + mandant);
+        Response aliases = given().auth().oauth2(token).queryParam("art", "AUSGANGSRECHNUNG")
+                .when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(aliases.statusCode()).isEqualTo(200);
+        assertThat(aliases.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
+        assertThat(given().auth().oauth2(token).when().delete(pfad).statusCode()).isEqualTo(204);
+        Response danach = given().auth().oauth2(token).queryParam("art", "AUSGANGSRECHNUNG")
+                .when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(danach.statusCode()).isEqualTo(200);
+        assertThat(danach.jsonPath().getList("alias", String.class)).doesNotContain(dublettenAlias);
+        Response erneut = given().auth().oauth2(token).when().delete(pfad);
+        assertThat(ProblemDetails.pruefen(erneut, 404)).isEqualTo("NICHT_GEFUNDEN");
+    }
+
     @Wenn("der Generator legt beide Dublettenkandidaten ab")
     public void dublettenAnlegen() throws Exception {
         dublettenAltName = "dublette-alt-" + UUID.randomUUID();

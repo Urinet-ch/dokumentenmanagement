@@ -62,3 +62,11 @@ Funktionalität: Fachliche Dubletten und Hauptfassung
     Und der Generator von «urinet» hat ein API-Token
     Und der Dublettentest hat einen Alias zu einer synthetischen Rechnungsnummer
     Dann lehnt das Archiv einen Alias vom bisherigen Ziel zu einer weiteren Nummer ab
+
+  @req-11.3
+  Szenario: Nur der Inhaber kann einen Alias entfernen
+    Angenommen der Generator ist bereit
+    Und der Generator von «urinet» hat ein API-Token
+    Und der Dublettentest hat einen Alias zu einer synthetischen Rechnungsnummer
+    Wenn der Mitarbeiter den Alias zu löschen versucht
+    Dann kann der Inhaber den unveränderten Alias löschen
