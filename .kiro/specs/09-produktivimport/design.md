@@ -804,8 +804,9 @@ create table stapel (
   s3_schluessel text not null, s3_version text,
   seiten int, inhalt int, trenn int, ordner int, leer int, dokumente int,
   status text not null, bilanz_ok boolean, meldungen jsonb not null default '[]',
-  quelle_lauf_id uuid, empfangen timestamptz not null, abgeschlossen timestamptz
-);  -- bewusst ohne Dateinamen (Spec 01, 3.12)
+  quelle_lauf_id uuid, empfangen timestamptz not null, dateiname text, abgeschlossen timestamptz
+);  -- interne SFTP-Eingangsspur gemäss SR-B6-05 (Req 1.7), nicht Teil des Stapelprotokolls (Req 5.1);
+    -- ändert die bisherige Design-Festlegung «bewusst ohne Dateinamen»; Spec 01, 3.12 bleibt eingehalten
 create table stapel_seite (
   stapel_id uuid not null references stapel(id), nr int not null,
   typ text not null check (typ in ('INHALT','LEER','TRENN','ORDNER')),

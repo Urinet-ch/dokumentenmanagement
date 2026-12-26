@@ -56,6 +56,7 @@ Die folgenden Dokumente liegen unter `docs/betrieb/`:
 | `quarkus4-bewertung.md` | Bewertung von Quarkus 4 und Cucumber-Hauptversionen |
 | `restore-probe-diagnose.md` | Fehlerdiagnose und lokaler Vorabtest der Restore-Probe; der zugehörige lokale Ablauf ist `tools/probe-lokal.sh` mit `tools/probe-lokal.override.yml` |
 | `sicherung-mandant2.md` | Sicherung des zweiten Mandanten |
+| `sftp-protokollierung.md` | SFTP-Ereignisprotokollierung und Aufbewahrung |
 | `speichermessung-stufe-a.md` | Vorbereitung der Speichermessung |
 | `start-echtbelege.md` | Go/No-go-Checkliste für den Start mit echten Belegen |
 | `stufe-b-messung.md` | Messvorbereitung für die Fotoverarbeitung |

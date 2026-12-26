@@ -70,15 +70,16 @@ public class JpaStapelEmpfangSpeicher implements StapelEmpfangSpeicher {
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void anlegen(MandantCode mandant, UUID id, ScanProfil profil, String sha256, int seiten,
-                        AbgelegteDatei datei) {
+                        String dateiname, AbgelegteDatei datei) {
         entityManager.get().createNativeQuery("""
                 insert into stapel (id, profil, eingang, sha256, groesse, s3_schluessel, s3_version, seiten,
-                                    status, empfangen)
+                                    status, empfangen, dateiname)
                 values (:id, :profil, 'SFTP', :sha, :groesse, :schluessel, :version, :seiten,
-                        'EMPFANGEN', clock_timestamp())
+                        'EMPFANGEN', clock_timestamp(), :dateiname)
                 """).setParameter("id", id).setParameter("profil", profil.name()).setParameter("sha", sha256)
                 .setParameter("groesse", datei.groesse()).setParameter("schluessel", datei.schluessel())
-                .setParameter("version", datei.versionId()).setParameter("seiten", seiten).executeUpdate();
+                .setParameter("version", datei.versionId()).setParameter("seiten", seiten)
+                .setParameter("dateiname", dateiname).executeUpdate();
         auftraege.einreihen(StapelAuftragstypen.ANALYSE, new Nutzlast(Map.of("stapelId", id)));
     }
 

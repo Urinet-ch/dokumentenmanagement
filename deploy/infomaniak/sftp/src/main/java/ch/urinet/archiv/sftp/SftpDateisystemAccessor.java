@@ -174,6 +174,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
             channel.close();
             return;
         }
+        boolean zielVeroeffentlicht = false;
         try {
             channel.close();
             if (upload.abgebrochen.get() || upload.sitzung.isClosing() || upload.sitzung.isClosed()) {
@@ -188,6 +189,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
             upload.groesseVorerfasst = true;
             upload.sha256 = sha256(upload.staging);
             Files.createLink(upload.ziel, upload.staging);
+            zielVeroeffentlicht = true;
             nachVeroeffentlichung.ausfuehren(upload.ziel);
             try {
                 Files.delete(upload.staging);
@@ -201,8 +203,17 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
             }
             log.ereignis("datei", "benutzer", upload.benutzer, "unterordner",
                     upload.ziel.getParent().getFileName().toString(), "dateiname", upload.ziel.getFileName().toString(),
-                    "groesse", groesse, "sha256", upload.sha256, "ergebnis", "ok");
+                    "groesse", groesse, "sha256", upload.sha256,
+                    "schluesselFingerabdruck", upload.sitzung.getAttribute(Protokoll.SCHLUESSEL_FINGERABDRUCK),
+                    "ergebnis", "ok");
         } catch (IOException e) {
+            if (zielVeroeffentlicht) {
+                try {
+                    Files.deleteIfExists(upload.ziel);
+                } catch (IOException aufraeumFehler) {
+                    e.addSuppressed(aufraeumFehler);
+                }
+            }
             upload.verwerfen("schreibfehler");
             protokolliereAbbruch(upload, upload.abbruchGrund);
             throw e;
@@ -345,7 +356,9 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
     private void protokolliereAbbruch(Upload upload, String grund) {
         log.ereignis("datei", "benutzer", upload.benutzer, "unterordner",
                 upload.ziel.getParent().getFileName().toString(), "dateiname", upload.ziel.getFileName().toString(),
-                "groesse", upload.groesse, "sha256", upload.sha256, "ergebnis", "unvollstaendig", "grund", grund);
+                "groesse", upload.groesse, "sha256", upload.sha256,
+                "schluesselFingerabdruck", upload.sitzung.getAttribute(Protokoll.SCHLUESSEL_FINGERABDRUCK),
+                "ergebnis", "unvollstaendig", "grund", grund);
     }
 
     private static String sha256(Path datei) throws IOException {

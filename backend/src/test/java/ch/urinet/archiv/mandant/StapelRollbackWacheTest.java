@@ -27,7 +27,10 @@ class StapelRollbackWacheTest {
             new Wache("db/mandant/changesets/175-dokument-seite-vermerk.xml",
                     "insert into dokument_seite_vermerk values "
                             + "('00000000-0000-0000-0000-000000000001', 1, 'AUFLOESUNG', 150)",
-                    "würde Vermerke verlieren"));
+                    "würde Vermerke verlieren"),
+            new Wache("db/mandant/changesets/250-stapel-dateiname.xml",
+                    "insert into stapel (dateiname) values ('synthetisch.pdf')",
+                    "nur vor dem Speichern von Dateinamen"));
 
     @Inject AgroalDataSource datenbank;
 
@@ -69,6 +72,8 @@ class StapelRollbackWacheTest {
             try (Statement befehl = verbindung.createStatement()) {
                 befehl.execute("create schema " + schema);
                 befehl.execute("set local search_path to " + schema);
+                befehl.execute("create table stapel (dateiname text constraint stapel_dateiname_ck "
+                        + "check (dateiname is null or char_length(dateiname) between 1 and 255))");
                 befehl.execute("create table stapel_seite (aufloesung_dpi numeric)");
                 befehl.execute("create table dokument_seite_vermerk "
                         + "(dokument_id uuid, seite int, grund text, wert numeric)");

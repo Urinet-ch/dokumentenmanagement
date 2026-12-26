@@ -28,6 +28,10 @@ import java.util.Map;
 final class Protokoll implements SessionListener, SftpEventListener {
 
     static final AttributeRepository.AttributeKey<String> SCHLUESSELTYP = new AttributeRepository.AttributeKey<>();
+    static final AttributeRepository.AttributeKey<String> SCHLUESSEL_FINGERABDRUCK =
+            new AttributeRepository.AttributeKey<>();
+    static final AttributeRepository.AttributeKey<String> SCHLUESSEL_FINGERABDRUCK_KANDIDAT =
+            new AttributeRepository.AttributeKey<>();
     /** Benutzername eines Schlüssel-Versuchs; MINA setzt {@code getUsername()} erst nach erfolgreicher Anmeldung. */
     static final AttributeRepository.AttributeKey<String> BENUTZER = new AttributeRepository.AttributeKey<>();
     static final AttributeRepository.AttributeKey<Boolean> ANMELDE_GESPERRT =
@@ -59,6 +63,10 @@ final class Protokoll implements SessionListener, SftpEventListener {
     public void sessionEvent(Session session, Event event) {
         if (event == Event.Authenticated && session.isOpen()
                 && !Boolean.TRUE.equals(session.getAttribute(SITZUNGS_KONTINGENT))) {
+            String fingerabdruck = session.removeAttribute(SCHLUESSEL_FINGERABDRUCK_KANDIDAT);
+            if (fingerabdruck != null) {
+                session.setAttribute(SCHLUESSEL_FINGERABDRUCK, fingerabdruck);
+            }
             log.ereignis("anmeldung", "benutzer", kuerzen(session.getUsername()), "adresse", adresse(session),
                     "ergebnis", "angenommen", "schluesseltyp", session.getAttribute(SCHLUESSELTYP));
         }
