@@ -37,6 +37,7 @@ public class TokenKommando {
     /** Prüft die Argumente nach {@code token}, ohne die Anwendung zu brauchen; leer bei falschem Aufruf. */
     public static Optional<Aufruf> lesen(List<String> argumente) {
         if (argumente.size() < 4 || !argumente.getFirst().equals("erstellen")
+                || argumente.get(3).equals("klassifizieren")
                 || (argumente.size() - 4) % 2 != 0) {
             return Optional.empty();
         }

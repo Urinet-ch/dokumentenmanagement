@@ -25,7 +25,9 @@ public record ApiClient(String id, String mandant, String name, ApiTokenScope sc
         Objects.requireNonNull(halter, "halter");
         if (scope == ApiTokenScope.LESEN
                 ? gueltigBis.isEmpty() || halter.isEmpty() || halter.orElseThrow().isBlank()
-                : halter.isPresent()) {
+                : scope == ApiTokenScope.KLASSIFIZIEREN
+                        ? gueltigBis.isEmpty() || halter.isPresent()
+                        : halter.isPresent()) {
             throw new IllegalArgumentException("Halter oder Ablauf passen nicht zum Token-Scope");
         }
         if (scope.webseitenSchluessel() != webseite.isPresent()

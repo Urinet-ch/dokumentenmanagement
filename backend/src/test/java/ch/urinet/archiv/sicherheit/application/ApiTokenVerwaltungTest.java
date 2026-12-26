@@ -59,7 +59,7 @@ class ApiTokenVerwaltungTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"lesen", "generator", "import"})
+    @ValueSource(strings = {"lesen", "generator", "import", "klassifizieren"})
     void ausstellungUndAblaufaenderungMeldenJedenScopeOhneGeheimnis(String scope) {
         ApiTokenVerwaltung verwaltung = verwaltung("2026-06-10T12:00:00Z");
         var erstellt = verwaltung.erstellen("urinet", "Probe", scope, Optional.of(LocalDate.parse("2026-06-11")),
@@ -78,7 +78,7 @@ class ApiTokenVerwaltungTest {
         verwaltung.gueltigBisSetzen(MANDANT, erstellt.client().id(), LocalDate.parse("2026-06-12"),
                 Optional.of("benutzer-synthetisch"));
         assertThat(alarme).hasSize(2);
-        if (!scope.equals("lesen")) {
+        if (!scope.equals("lesen") && !scope.equals("klassifizieren")) {
             verwaltung.gueltigBisEntfernen(MANDANT, erstellt.client().id(), Optional.of("benutzer-synthetisch"));
             assertThat(alarme).hasSize(3);
             assertThat(alarme.getLast().client().gueltigBis()).isEmpty();
@@ -185,6 +185,30 @@ class ApiTokenVerwaltungTest {
                 .isInstanceOfSatisfying(FachFehler.class,
                         f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
         assertThat(gesetzt).isEmpty();
+        verwaltung.gueltigBisSetzen(MANDANT, ID, LocalDate.parse("2027-06-10"));
+        assertThat(gesetzt).containsExactly(Optional.of(Instant.parse("2027-06-10T22:00:00Z")));
+    }
+
+    @Test
+    void klassifizierungsTokenBenoetigtEinAblaufdatumUndIstAufEinJahrBegrenzt() {
+        ApiTokenVerwaltung verwaltung = verwaltung("2026-06-10T12:00:00Z");
+        assertThatThrownBy(() -> verwaltung.erstellen("urinet", "Probe", "klassifizieren", Optional.empty()))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThatThrownBy(() -> verwaltung.erstellen("urinet", "Probe", "klassifizieren",
+                Optional.of(LocalDate.parse("2027-06-11"))))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+
+        leseClient = new ApiClient(ID, MANDANT.wert(), "Probe", ApiTokenScope.KLASSIFIZIEREN, true,
+                Instant.parse("2026-06-01T12:00:00Z"), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.of(Instant.parse("2026-12-01T12:00:00Z")), false, Optional.empty());
+        assertThatThrownBy(() -> verwaltung.gueltigBisSetzen(MANDANT, ID, LocalDate.parse("2027-06-11")))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThatThrownBy(() -> verwaltung.gueltigBisEntfernen(MANDANT, ID))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
         verwaltung.gueltigBisSetzen(MANDANT, ID, LocalDate.parse("2027-06-10"));
         assertThat(gesetzt).containsExactly(Optional.of(Instant.parse("2027-06-10T22:00:00Z")));
     }
