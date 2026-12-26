@@ -61,6 +61,9 @@ public class KlassifizierungSchritte {
     @Inject
     ObjectMapper json;
 
+    @Inject
+    VerarbeitungTestHilfe hilfe;
+
     private final List<UUID> dokumente = new ArrayList<>();
     private final Map<String, String> tokenTexte = new HashMap<>();
     private final Map<String, String> tokenIds = new HashMap<>();
@@ -71,6 +74,9 @@ public class KlassifizierungSchritte {
     private String fremdeAbholungHash;
     private Response antwort;
     private List<Map<String, Object>> letzteAbholung = List.of();
+    private UUID menschlicherPartner;
+    private UUID vorgeschlagenerPartner;
+    private String vorgeschlagenerName;
 
     @Angenommen("es gibt {int} bereitgestellte Klassifizierungsdokumente")
     public void dokumenteBereitstellen(int anzahl) throws SQLException {
@@ -252,6 +258,59 @@ public class KlassifizierungSchritte {
                      + "geaendert = clock_timestamp() where id = ?")) {
             aendern.setObject(1, dokumente.getFirst());
             assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Wenn("ein Mensch den Titel nach dem Zurückschreiben ändert")
+    public void titelNachZurueckschreibenAendern() throws SQLException {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+        titelVorAbholungAendern();
+    }
+
+    @Wenn("ein Mensch vor der ersten Abholung einen Partner setzt")
+    public void partnerVorAbholungSetzen() throws SQLException {
+        String menschName = "Treuhand Menschenwahl " + UUID.randomUUID().toString().substring(0, 8);
+        menschlicherPartner = hilfe.kontaktAnlegen(MANDANT, menschName, null);
+        vorgeschlagenerName = "Lieferant Vorschlagsprobe " + UUID.randomUUID().toString().substring(0, 8);
+        vorgeschlagenerPartner = hilfe.kontaktAnlegen(MANDANT, vorgeschlagenerName, null);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + SCHEMA
+                     + ".dokument set partner_id = ?, partner_name = ?, version = version + 1, "
+                     + "geaendert = clock_timestamp() where id = ?")) {
+            aendern.setObject(1, menschlicherPartner);
+            aendern.setString(2, menschName);
+            aendern.setObject(3, dokumente.getFirst());
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» den gültigen Vorschlag mit einem anderen Partner zurückschreibt")
+    public void vorschlagMitPartnerZurueckschreiben(String name) {
+        Map<String, Object> abholung = letzteAbholung.getFirst();
+        UUID sperre = UUID.fromString((String) abholung.get("sperre"));
+        String vorschlag = "{\"promptVersion\":\"" + ErfassungPrompt.VERSION + "\","
+                + "\"schemaVersion\":\"" + Vorschlagsdatei.FORMAT + "\","
+                + "\"konfigurationVersion\":" + abholung.get("konfigurationVersion") + ","
+                + "\"vorschlag\":{\"format\":\"" + Vorschlagsdatei.FORMAT + "\",\"sha256\":\""
+                + abholung.get("sha256") + "\",\"modell\":\"lokal-test\",\"felder\":{"
+                + "\"titel\":{\"wert\":\"Lokaler Vorschlag\",\"sicherheit\":0.95},"
+                + "\"partnerName\":{\"wert\":\"" + vorgeschlagenerName + "\",\"sicherheit\":0.95}}}}";
+        antwort = tokenAnfrage(name).contentType("application/json").body(vorschlag)
+                .when().put("/api/v1/klassifizierung/" + sperre + "/vorschlag");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+    }
+
+    @Dann("bleibt der vom Menschen gesetzte Partner erhalten")
+    public void menschlicherPartnerBleibt() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select partner_id, ki_partner_id from "
+                     + SCHEMA + ".dokument where id = ?")) {
+            abfrage.setObject(1, dokumente.getFirst());
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getObject("partner_id")).isEqualTo(menschlicherPartner);
+                assertThat(zeile.getObject("ki_partner_id")).isEqualTo(vorgeschlagenerPartner);
+            }
         }
     }
 
@@ -489,6 +548,11 @@ public class KlassifizierungSchritte {
                 }
             }
             Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente);
+        }
+        for (UUID kontakt : java.util.Arrays.asList(menschlicherPartner, vorgeschlagenerPartner)) {
+            if (kontakt != null) {
+                hilfe.kontaktLoeschen(MANDANT, kontakt);
+            }
         }
     }
 

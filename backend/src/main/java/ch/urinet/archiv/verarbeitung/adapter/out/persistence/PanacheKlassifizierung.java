@@ -25,6 +25,11 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
         this.em = em;
     }
 
+    /**
+     * Sperrt bis zu {@code anzahl} bereitgestellte Dokumente. Hat eine gleichzeitige Abholung ein Dokument nach dem
+     * Schnappschuss dieser Abfrage gesperrt, überspringt {@code on conflict … do nothing} es am Teilindex
+     * {@code klassifizierung_sperre_offen_ux}; geliefert werden nur die übrigen, im Grenzfall keines.
+     */
     @Override
     public List<Abholung> abholen(String tokenId, int anzahl) {
         if (anzahl < 1 || anzahl > 5) {
@@ -66,6 +71,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                             select gen_random_uuid(), id, :tokenId, version,
                                 clock_timestamp() + interval '10 minutes'
                             from kandidaten
+                            on conflict (dokument_id) where status = 'OFFEN' do nothing
                             returning id, dokument_id, token_id, dokument_version, erstellt, ablauf, status
                         )
                         select s.id, s.dokument_id, s.dokument_version, s.ablauf, f.sha256, d.volltext,

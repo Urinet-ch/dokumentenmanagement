@@ -1315,6 +1315,21 @@ Wird der Modus nach einer Abholung auf `online` umgestellt, bleiben bereits ausg
 bis zur Freigabe durch das Werkzeug gültig; ein Zurückschreiben wird für diese Sperren weiterhin angenommen. Es werden
 bei `online` keine weiteren Dokumente für die lokale Klassifizierung abgeholt.
 
+**Folge-Review PR #1769:**
+- *Benutzeränderung nach dem Zurückschreiben.* Der Auftrag `KI_VORSCHLAG` aus dem Zurückschreiben trägt keine
+  Dokumentversion. Ändert ein Mensch das Dokument, bevor der Worker den Auftrag abarbeitet, entsteht der Vorschlag
+  trotzdem. Die einzige Grenze ist der Feldschutz der Nachbearbeitung (18.3): Gespeichert wird nur `ki_vorschlag`,
+  der Partner nur, wenn noch keiner gesetzt ist, und ein bestätigtes Dokument oder eines mit Vorschlag bleibt
+  unverändert. Ändert sich die Version während der Nachbearbeitung, speichert der Handler den lokalen Vorschlag einmal
+  mit der neu geladenen Version. Ohne diese Regel hätte das Dokument einen lokalen Rohvorschlag, aber keinen
+  Vorschlag; es würde weder erneut abgeholt noch als «gescheitert» angezeigt.
+- *Gleichzeitige Abholungen.* Sperrt eine zweite Abholung dasselbe Dokument erst nach dem Schnappschuss der ersten,
+  überspringt die erste es (`on conflict do nothing` am Teilindex `klassifizierung_sperre_offen_ux`) und liefert die
+  übrigen oder eine leere Liste statt eines Fehlers.
+- *409 `DOKUMENT_GEAENDERT`.* Das Werkzeug (56.6) gibt die Sperre nach einer Antwort 409 mit `DELETE` frei. Sonst
+  läuft sie ab und zählt zur Grenze von drei abgelaufenen Sperren (OD-L5), obwohl LM Studio geantwortet hat. Das
+  Archiv selbst kann die Sperre beim 409 nicht freigeben, weil die Transaktion mit dem Fehler zurückgerollt wird.
+
 **Abgelehnte Alternativen:**
 - **Automatischer Online-Fallback nach einer Wartezeit:** von Fabian am 26.12.2026 ausgeschlossen; er hätte die
   Kostenersparnis bei jedem ausgeschalteten Mac aufgehoben.

@@ -67,6 +67,11 @@ import java.util.concurrent.TimeoutException;
  * {@code pdfa_fehlt}-Dokument im Eingangskorb zwischen zwei Versuchen), und der Handler ruft das Modell nicht auf und
  * schreibt weder Vorschlag noch Partner (Review PR #93, Claude S2). Aufträge ohne den Schlüssel (vor dem Deploy
  * eingereiht) prüfen wie bisher die beim Laden gelesene {@code version}.
+ * <p>
+ * Aufträge aus dem Zurückschreiben eines lokalen Vorschlags (Spec 09, Req 18.3) tragen den Schlüssel nicht: Eine
+ * Benutzeränderung verhindert den Vorschlag nicht, der Feldschutz von {@link KiVorschlagSpeichern#vorschlagSpeichern}
+ * ist die einzige Grenze. Ändert sich die Version während der Nachbearbeitung, speichert der Handler den lokalen
+ * Vorschlag einmal mit der neu geladenen Version.
  */
 @ApplicationScoped
 public class KiVorschlagHandler implements AuftragHandler {
@@ -167,6 +172,15 @@ public class KiVorschlagHandler implements AuftragHandler {
                     true);
         } else {
             gespeichert = speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get());
+        }
+        if (!gespeichert && lokal.isPresent() && erwartet.isEmpty()) {
+            // Req 18.3: Ein Mensch hat das Dokument während der Nachbearbeitung geändert. Der lokale Vorschlag ändert
+            // keine Metadaten; er wird einmal mit der aktuellen Version gespeichert.
+            Optional<KiStand> aktuell = speichern.laden(id).filter(KiVorschlagHandler::zuBearbeiten);
+            if (aktuell.isPresent()) {
+                gespeichert = speichern.vorschlagSpeichern(auftrag, aktuell.get(), aktuell.get().version(),
+                        vorschlag.get());
+            }
         }
         if (gespeichert) {
             LOG.infof("KI-Vorschlag für Dokument %s gespeichert", id);
