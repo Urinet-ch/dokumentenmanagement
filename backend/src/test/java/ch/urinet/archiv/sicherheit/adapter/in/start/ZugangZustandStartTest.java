@@ -35,6 +35,23 @@ class ZugangZustandStartTest {
     }
 
     @Test
+    void notfallMailWirdErstNachErfolgreichemCommitVersendet() {
+        var ergebnis = ZugangStartTesthilfe.startenOhneCommit();
+
+        assertThat(ergebnis.alarme()).isEmpty();
+        ergebnis.committieren();
+        assertThat(ergebnis.alarme()).extracting(Befund::status).containsExactly(Befund.ZUGANG_NOTFALL);
+    }
+
+    @Test
+    void inaktiverBetreiberMandantVerhindertNotfallProtokollierungOhneDenStartScheiternZuLassen() {
+        var ergebnis = ZugangStartTesthilfe.betreiberNichtAktivStarten();
+
+        assertThat(ergebnis.protokoll().eintraege()).isEmpty();
+        assertThat(ergebnis.alarme()).isEmpty();
+    }
+
+    @Test
     @Tag("spec-16")
     @Tag("req-10.1")
     void landsperreAusProtokolliertJedenStartUndDrosseltDenAlarm() {

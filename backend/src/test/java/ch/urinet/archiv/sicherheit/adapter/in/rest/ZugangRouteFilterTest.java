@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 import ch.urinet.archiv.sicherheit.application.QuellAdresse;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort;
+import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort.Aenderung;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.vertx.core.Vertx;
@@ -103,8 +104,8 @@ class ZugangRouteFilterTest {
             }
 
             @Override
-            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet,
-                                              boolean ausnahmeWebseiten, String benutzer) {
+            public Aenderung aendern(int erwarteteVersion, boolean nurTailnet,
+                                     boolean ausnahmeWebseiten, String benutzer) {
                 throw new UnsupportedOperationException();
             }
         };

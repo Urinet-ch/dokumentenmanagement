@@ -171,3 +171,13 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     trocken geübt, Zertifikatserneuerung beobachtet; B17 ohne offenen Befund `hoch` oder `kritisch`.
   - _Anforderungen: 1.3, 4.2, 5.2, 11.1, 11.2, 12.2_
   - _Abhängig von: 53.7, 54.3, 54.4, 54.6_
+
+- [x] 54.8 Review R: Kann-Punkte K1–K5 [Backend]
+  - Den Altzustand aus der gesperrten Zeile übernehmen, No-op ohne Protokoll/Alarm lassen und
+    Zustandsveröffentlichung sowie Notfall-Mail an den erfolgreichen Commit binden.
+  - Notfall-Protokollierung ohne aktiven Betreiber-Mandanten auslassen und den Start dennoch fortsetzen.
+  - Die `zugang:`-Sonderbehandlung benennen und den API-Start mit offenem `ZUGANG_GEAENDERT` testen.
+  - Nachweis: `ZugangEinstellungVerwaltungTest`, `ZugangZustandStartTest`,
+    `JdbcVerwaltungsalarmZustellungTest`.
+  - _Anforderungen: 6.7, 9.2, 10.3_
+  - _Abhängig von: 54.2_

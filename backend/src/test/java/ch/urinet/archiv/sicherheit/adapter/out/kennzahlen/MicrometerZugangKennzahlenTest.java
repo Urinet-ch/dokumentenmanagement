@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.out.kennzahlen;
 
 import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort;
+import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort.Aenderung;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -26,8 +27,8 @@ class MicrometerZugangKennzahlenTest {
             }
 
             @Override
-            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
-                                              String benutzer) {
+            public Aenderung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
+                                     String benutzer) {
                 throw new UnsupportedOperationException();
             }
         };
@@ -55,8 +56,8 @@ class MicrometerZugangKennzahlenTest {
             }
 
             @Override
-            public ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
-                                              String benutzer) {
+            public Aenderung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
+                                     String benutzer) {
                 throw new UnsupportedOperationException();
             }
         };

@@ -13,6 +13,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ class ZugangNotfallAlarmTest {
     @Inject ZugangZustandCache zustand;
     @Inject AlarmSpeicher speicher;
     @Inject AbgleichAlarmQuelle offeneAlarme;
+    @Inject TransactionSynchronizationRegistry transaktionen;
     private final List<MandantCode> angelegteMandanten = new ArrayList<>();
 
     @AfterEach
@@ -57,7 +59,7 @@ class ZugangNotfallAlarmTest {
         var protokoll = new InMemoryZugriffProtokoll(e -> { });
         var fehler = new ZugangZustandStart(zustand, protokoll,
                 ZugangStartTesthilfe.benachrichtigung(new ArrayList<>(), false),
-                speicher, register, erster.wert(), "aus", "api", true);
+                speicher, register, transaktionen, erster.wert(), "aus", "api", true);
         var aus = start(erster, "aus", mails, protokoll);
         var ausZweiter = start(zweiter, "aus", mails, protokoll);
         var ein = start(erster, "ein", mails, protokoll);
@@ -93,7 +95,7 @@ class ZugangNotfallAlarmTest {
         speicher.vormerken(betreiber, offen);
         var protokoll = new InMemoryZugriffProtokoll(e -> { });
         var start = new ZugangZustandStart(zustand, protokoll,
-                ZugangStartTesthilfe.benachrichtigung(new ArrayList<>()), speicher, register,
+                ZugangStartTesthilfe.benachrichtigung(new ArrayList<>()), speicher, register, transaktionen,
                 betreiber.wert(), "aus", "migration", true);
 
         start.beimStart(null);
@@ -108,7 +110,7 @@ class ZugangNotfallAlarmTest {
     private ZugangZustandStart start(MandantCode code, String landsperre, List<Befund> mails,
                                      InMemoryZugriffProtokoll protokoll) {
         return new ZugangZustandStart(zustand, protokoll, ZugangStartTesthilfe.benachrichtigung(mails),
-                speicher, register, code.wert(), landsperre, "api", true);
+                speicher, register, transaktionen, code.wert(), landsperre, "api", true);
     }
 
     private MandantCode mandant() throws Exception {

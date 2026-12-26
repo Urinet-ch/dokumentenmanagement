@@ -4,7 +4,10 @@ import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 
 public interface ZugangEinstellungPort {
 
+    record Aenderung(ZugangEinstellung vorher, ZugangEinstellung aktuell) {
+    }
+
     ZugangEinstellung lesen();
 
-    ZugangEinstellung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten, String benutzer);
+    Aenderung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten, String benutzer);
 }
