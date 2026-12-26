@@ -194,15 +194,14 @@ class SftpSitzungskontingentMarkierungenTest {
         Files.createDirectory(verzeichnis.resolve("ordner-99.json"));
         try (LogMitschnitt logs = LogMitschnitt.starten()) {
             assertThat(markierungen.verarbeiten(Instant.now())).isZero();
-            assertThat(logs.volltext()).contains("gelesen=100", "geprüft=0", "verworfen=0",
-                    "pruefgrenze=false", "eintragsgrenze=true").doesNotContain(BENUTZER, "ordner-");
+            assertThat(logs.volltext()).doesNotContain("SFTP-Kontingentmarkierungen");
         }
 
         Files.createDirectory(verzeichnis.resolve("ordner-100"));
         try (LogMitschnitt logs = LogMitschnitt.starten()) {
             assertThat(markierungen.verarbeiten(Instant.now())).isZero();
             assertThat(logs.volltext()).contains("gelesen=100", "geprüft=0", "verworfen=0",
-                    "eintragsgrenze=true").doesNotContain(BENUTZER, "ordner-");
+                    "pruefgrenze=false", "eintragsgrenze=true").doesNotContain(BENUTZER, "ordner-");
         }
         try (var eintraege = Files.list(verzeichnis)) {
             assertThat(eintraege).hasSize(101);

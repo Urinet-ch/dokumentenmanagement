@@ -36,6 +36,17 @@ Funktionalität: Zugangseinstellung «nur Tailnet»
     Wenn «inhaber-urinet» die API über das Tailnet-Merkmal aufruft
     Dann ist die API-Antwort HTTP 200
 
+  @req-6.3
+  Szenario: Das Ausschalten aus dem eingeschalteten Zustand öffnet den Zugang wieder
+    Wenn «inhaber-urinet» den Zugang mit Passkey über Tailnet einschaltet
+    Wenn «inhaber-urinet» die API ohne Tailnet-Merkmal und mit Quelladressenkopf aufruft
+    Dann ist die neutrale Sperrantwort HTTP 403
+    Wenn «inhaber-urinet» den Zugang mit Passkey über Tailnet ausschaltet
+    Wenn «inhaber-urinet» die Zugangseinstellung abfragt
+    Dann ist der Zugangszustand «nurTailnet» «false» und «ausnahmeWebseiten» «true»
+    Wenn «inhaber-urinet» die API ohne Tailnet-Merkmal und mit Quelladressenkopf aufruft
+    Dann ist die API-Antwort HTTP 200
+
   @req-6.4 @req-6.5
   Szenario: Die Webseiten-Ausnahme kann beim Einschalten beibehalten oder aufgehoben werden
     Wenn «inhaber-urinet» den Zugang mit Passkey ohne Tailnet einschaltet

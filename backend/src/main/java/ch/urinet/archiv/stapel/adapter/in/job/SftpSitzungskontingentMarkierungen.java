@@ -176,7 +176,7 @@ final class SftpSitzungskontingentMarkierungen {
             break;
         }
 
-        boolean eintragsgrenzeErreicht = gelesen == MAX_EINTRAEGE_PRO_TAKT;
+        boolean eintragsgrenzeErreicht = gelesen == MAX_EINTRAEGE_PRO_TAKT && dateien.hasNext();
         boolean pruefgrenzeErreicht = geprueft == MAX_DATEIEN_PRO_TAKT
                 && !eintragsgrenzeErreicht && dateien.hasNext();
         if (!gruende.isEmpty() || pruefgrenzeErreicht || eintragsgrenzeErreicht) {
