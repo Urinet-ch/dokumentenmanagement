@@ -5,6 +5,7 @@ import ch.urinet.archiv.gemeinsam.adapter.in.job.TaktThread;
 import ch.urinet.archiv.gemeinsam.adapter.in.job.VorMigrationUeberspringen;
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.application.ScanDateien;
 import ch.urinet.archiv.stapel.application.ScanPlatzUnterschritten;
 import ch.urinet.archiv.stapel.application.ScanStabilitaet;
@@ -25,6 +26,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -36,6 +38,7 @@ public class ScanEingangTakt {
     private final MandantKontext kontext;
     private final boolean aktiv;
     private final ScanWiederholungen wiederholungen;
+    private final SftpSitzungskontingentMarkierungen kontingentMarkierungen;
 
     public ScanEingangTakt(StapelEmpfang empfang, MandantKontext kontext,
                            @ConfigProperty(name = "archiv.rolle") String rolle,
@@ -49,8 +52,11 @@ public class ScanEingangTakt {
         this.kontext = kontext;
         this.aktiv = Arrays.stream(rolle.split(",")).map(String::trim).anyMatch("worker"::equals)
                 && Stufe.aus(Optional.ofNullable(stufe)) != Stufe.P;
-        this.dateien = new ScanDateien(Path.of(wurzel), ScanVerzeichnisse.lesen(zuordnung.orElse("")),
+        Map<String, MandantCode> scanZuordnung = ScanVerzeichnisse.lesen(zuordnung.orElse(""));
+        this.dateien = new ScanDateien(Path.of(wurzel), scanZuordnung,
                 new ScanStabilitaet(stabil, Pattern.compile(ignorieren)));
+        this.kontingentMarkierungen = new SftpSitzungskontingentMarkierungen(Path.of(wurzel), scanZuordnung,
+                empfang, kontext);
         this.wiederholungen = new ScanWiederholungen(alarmNach);
     }
 
@@ -80,6 +86,11 @@ public class ScanEingangTakt {
     }
 
     void einmal() {
+        try {
+            kontingentMarkierungen.verarbeiten();
+        } catch (IOException | RuntimeException e) {
+            LOG.warnf("SFTP-Kontingentalarme konnten nicht geprüft werden, ursache=%s", Ursachen.kette(e));
+        }
         try {
             empfang.fehlerAufraeumen();
         } catch (IOException | RuntimeException e) {
