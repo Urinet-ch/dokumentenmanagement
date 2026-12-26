@@ -54,11 +54,9 @@ durch Entscheid gedeckt; Fabian hat die Prüfliste am 20.12.2026 abgenommen. Ein
 
 ## Befundübersicht
 
-Gezählt sind die Befundzeilen mit Stufe und Status in der Befundliste des
-[Abschlussberichts](abschlussbericht-2026-12.md). Abgeglichene Zweitlesungs-Kennungen,
-die bestehende Befunde ergänzen, werden nicht doppelt gezählt. Infrastruktur-Review 47
-ist separat zu führen; diese Tabelle bildet die 142 öffentlichen Kurzformen ab (132 aus dem Abschlussbericht und zehn aus B16), nicht
-alle Befunde.
+Gezählt sind 142 öffentliche Kurzformen mit Stufe und Status: 132 aus der Befundliste des
+[Abschlussberichts](abschlussbericht-2026-12.md) und zehn aus B16. Abgeglichene Zweitlesungs-Kennungen,
+die bestehende Befunde ergänzen, werden nicht doppelt gezählt. Infrastruktur-Review 47 ist separat zu führen.
 
 | Stufe | Anzahl | Nachgeprüft | Code geprüft; Betriebsnachweis offen | Umgesetzt / behoben | Offen | In Arbeit | Teilweise | Angenommen |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -68,13 +66,11 @@ alle Befunde.
 | tief | 52 | 16 | 0 | 0 | 16 | 6 | 11 | 3 |
 | Hinweis | 53 | 9 | 0 | 1 | 34 | 0 | 8 | 1 |
 
-Die Stufenzahlen beruhen auf den 142 Zeilen des öffentlichen Kurzformenregisters;
-die zwei Hoch-Befunde aus Infrastruktur-Review 47 sind separat zu zählen. «Code
-geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
+«Code geprüft; Betriebsnachweis offen» bleibt von «Nachgeprüft» getrennt. Die Registerwerte
 `teilweise umgesetzt` und `teilweise nachgeprüft` werden unter «Teilweise» zusammengefasst;
 «bestanden mit Rest» zählt ebenfalls als «Teilweise», «nicht bestanden» als «Offen»,
-ausser wenn Fabian das Restrisiko angenommen hat;
-der jeweilige Rest bleibt offen. `umgesetzt` und `behoben` belegen keine Nachprüfung. Der Bericht
+auch wenn Fabian das Restrisiko angenommen hat (z. B. SR-B6-04); der Rest bleibt in der Bewertung sichtbar.
+`umgesetzt` und `behoben` belegen keine Nachprüfung. Der Bericht
 führt `angenommen` ausdrücklich: SR-B3-07 und SR-B5-04 (11.12.2026), SR-B4-03 und
 SR-B6-04 (20.12.2026), SR-B9-05
 (08.12.2026), SR-B12-02 (15.12.2026), SR-B13-03 und SR-B11-01 bis zur Durchsetzung (19.12.2026).
