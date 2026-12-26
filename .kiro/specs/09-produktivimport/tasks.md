@@ -458,3 +458,70 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
   - `docs/alarme.md:92` und `docs/betrieb/ueberwachung-stufe-b.md` (Gegenüberstellung und Zustellweg) nachführen.
   - Falls ein Liquibase-Changeset nötig ist, höchste Nummer auf `main` prüfen; Nummer 250 ist für SR-B6-05 reserviert.
   - _Anforderungen: 1.11_
+
+## Klassifizierung lokal zuerst (26.12.2026)
+**Entschieden von Fabian am 26.12.2026 (Grundsätze, Requirement 18):** Erstklassifizierung für alle Eingänge auf dem
+Mac mit LM Studio (Pull), kein automatischer Online-Fallback, Fallback per Knopf über die KI des Archivs bei
+Infomaniak. Die Einzelheiten OD-L1 bis OD-L10 (design.md, «Klassifizierung lokal zuerst») hat Fabian am 26.12.2026
+mit Aufgabe 56.1 entschieden (alle Empfehlungen übernommen); die Aufgaben 56.2 bis 56.8 warten nicht mehr darauf. Rolle **[Werkzeug]**: Code unter
+`tools/` und Kommandos der lokalen Instanz (Profil `lokal`). Alle Tests mit synthetischen Belegen; echte Belege erst
+nach 18.17.
+
+- [x] 56.1 Entscheide OD-L1 bis OD-L10 [Fabian]
+  - Entscheid Fabian 26.12.2026: alle Empfehlungen übernommen.
+  - Entscheide in design.md eingetragen, offene Werte in requirements.md aufgelöst; Fehlercode-Namen bestätigt
+    (`SPERRE_UNGUELTIG`, `DOKUMENT_GEAENDERT`, `VERSION_ABWEICHEND`), Changeset-Nummer bei Beginn von 56.3.
+  - Betrifft die Kriterien 18.1, 18.3, 18.4, 18.7, 18.10, 18.12 und 18.15; umgesetzt werden sie mit 56.2 bis 56.8,
+    darum ohne Anforderungszeile (sonst gälten sie mit diesem Haken als erfüllt).
+- [ ] 56.2 Modus je Mandant und Bereitstellung [Backend] [QA]
+  - Mandanten-Einstellung nach OD-L1 (Inventar Spec 06); in «lokal zuerst» kein `KI_VORSCHLAG` nach der Verarbeitung,
+    Zustand «bereitgestellt» mit Zeitpunkt, alle Eingänge (Upload, Mail, Scan samt Stapel, Gmail, Mac-Eingang,
+    Import-Werkzeuge ohne Vorschlag); Requirement 17 und Generator unverändert.
+  - Folgeänderungen: Spec 01, 16.7 und 16.20, ADR-012 und ADR-006 (Nachtrag 26.12.2026), `tech.md`, Regel 6.
+  - Tests: je Eingang ein Szenario ohne Modellaufruf; Mandant «online» unverändert; zwei Mandanten mit verschiedenem
+    Modus; Upload mit mitgeliefertem Vorschlag unverändert.
+  - _Anforderungen: 18.1, 18.2, 18.19_
+  - _Abhängig von: 56.1 (OD-L1, erfüllt), 29.12_
+- [ ] 56.3 Abholen, Sperre und Zurückschreiben [Backend] [QA]
+  - Scope nach OD-L2 (Spec 01, 2.5 und Rechtematrix-Nachtrag ADR-009), Zugangsweg nach OD-L3, Endpunkte nach design.md,
+    Sperrtabelle (neues Changeset, höchste Nummer auf `main` prüfen), Prüfung nach 17.2, Anwendung über
+    `VorschlagNachbearbeitung`, Versionsprüfung nach OD-L6, Zugriffsprotokoll; Fehlercodes in Spec 01, design.md.
+  - Tests: nur eigener Mandant, nur bereitgestellte Dokumente, Sperre läuft ab, zwei gleichzeitige Abholungen erhalten
+    verschiedene Dokumente, Zurückschreiben nach Ablauf, nach Benutzeränderung und nach Bestätigung ergibt 409,
+    Formatfehler 422, fremdes Token 403, Token mit anderem Scope 403, Lese-Token erreicht die Endpunkte nicht,
+    Protokoll ohne Inhalte, kein Modellaufruf im Archiv.
+  - _Anforderungen: 18.3, 18.4, 18.5, 18.6, 18.7, 18.10, 18.11, 18.16_
+  - _Abhängig von: 56.1 (OD-L2 bis OD-L7, erfüllt), 56.2_
+- [ ] 56.4 «Online-Vorschlag anfordern» auch bei lokalem Vorschlag [Backend] [Frontend] [QA]
+  - Erweiterung von Spec 01, 8.15 und Aufgabe 55.1: zulässig auch bei lokal vorbereitetem Vorschlag (Requirement 17
+    und 18) und in «lokal zuerst»; Infomaniak über `KiPort`; ersetzt nicht bestätigte und nicht geänderte Felder,
+    hebt Sperre auf, Herkunft «online», lokaler Rohvorschlag bleibt gespeichert; ohne KI-Freigabe 409
+    `KI_NICHT_FREIGEGEBEN`; Beschriftung und Hilfe nachführen.
+  - Tests: lokaler Vorschlag wird ersetzt, Benutzeränderung bleibt, gesperrtes Dokument danach 409 beim Zurückschreiben,
+    Drossel, ohne Freigabe 409, Mandant «online» mit Vorschlag nach Requirement 17.
+  - _Anforderungen: 18.13, 18.14, 18.19_
+  - _Abhängig von: 56.2; Spec 01: 55.1_
+- [ ] 56.5 Anzeige im Eingangskorb [Frontend] [QA]
+  - «wartet auf lokalen Vorschlag» mit Zeitpunkt; Herkunft «lokal vorbereitet» bzw. «online» sichtbar und für
+    Screenreader angesagt; Bedienung bei 375 px; Benutzeranleitung nachführen.
+  - _Anforderungen: 18.9, 18.14_
+  - _Abhängig von: 56.2, 56.4_
+- [ ] 56.6 Werkzeug auf dem Mac [Werkzeug] [QA]
+  - Neue Betriebsart der lokalen Instanz aus 29.14: abholen, lokal klassifizieren, zurückschreiben, Sperre freigeben,
+    wenn LM Studio nicht bereit ist; Start als Benutzerdienst; Token aus dem Schlüsselbund (Spec 15, 9.1); Löschen der
+    Daten nach OD-L8; Anleitung `docs/betrieb/lokale-vorschlaege-mac.md` ergänzen.
+  - Tests: andere Modelladresse als `localhost` bricht ab, Archiv nicht erreichbar, LM Studio nicht erreichbar gibt
+    Sperren frei, Ausgaben ohne Inhalte und Dateinamen, temporäre Daten nach Fehler entfernt, Datei aus 29.14 und
+    Rückschreiben ergeben denselben `Rohvorschlag`.
+  - _Anforderungen: 18.8, 18.12_
+  - _Abhängig von: 56.3, 29.14_
+- [ ] 56.7 Kennzahlen und Sicherheitsprüfung [Backend] [QA]
+  - Kennzahlen nach 18.15 und OD-L10 samt geschätzten eingesparten Tokens und App-Alarm nach 24 Stunden; Prüfbereich in Spec 13 (18.18) mit Prüfbericht; Bedrohungsmodell nachführen.
+  - _Anforderungen: 18.15, 18.18_
+  - _Abhängig von: 56.3, 56.4_
+- [ ] 56.8 Einrichtung und Abnahme [Fabian] [QA]
+  - Token ausstellen, Werkzeug einrichten, Mandanten auf «lokal zuerst» umstellen; Probe mit synthetischen Belegen über
+    jeden Eingang, Mac aus und wieder an, Online-Vorschlag auf Knopfdruck; danach echte Belege nach 18.17; Auswertung
+    nach OD-L10. Ergebnis in `docs/abnahme/09-lokal-zuerst.md` (ohne Inhalte echter Belege).
+  - _Anforderungen: 18.17_
+  - _Abhängig von: 56.5, 56.6, 56.7, 29.15, 30.1_
