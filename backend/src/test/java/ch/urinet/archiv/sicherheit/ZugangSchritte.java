@@ -95,6 +95,12 @@ public class ZugangSchritte {
         aendern(benutzer, true, true, true, true);
     }
 
+    @Wenn("«{word}» den Zugang mit Passkey über Tailnet ausschaltet")
+    public void mitPasskeyAusschalten(String benutzer) {
+        aendern(benutzer, true, true, false, true);
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+    }
+
     @Wenn("«{word}» den Zugang mit Passkey ohne Tailnet einschaltet")
     public void ohneTailnetEinschalten(String benutzer) {
         aendern(benutzer, true, false, true, true);
