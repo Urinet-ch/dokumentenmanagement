@@ -120,7 +120,8 @@ class ZugangswegComposeTest {
     @Test
     @Tag("spec-16")
     @Tag("req-6.3")
-    void wiederherstellungsStacksSetzenTailnetVorApiStartZurueck() throws IOException {
+    void wiederherstellungsStacksProtokollierenDenWiederhergestelltenTailnetZustandVorDemZuruecksetzen()
+            throws IOException {
         ruecksetzenPruefen("deploy/probe/compose.yml", "restore-db", "api", "archiv");
         ruecksetzenPruefen("deploy/backup/test/restore-compose.yml", "restore_db", "api_restore", "archiv_restore");
     }
@@ -238,12 +239,15 @@ class ZugangswegComposeTest {
         Map<?, ?> services = map(stack.get("services"));
         Map<?, ?> restore = map(services.get(restoreDienst));
         String skript = String.valueOf(((List<?>) restore.get("command")).get(3));
-        int einschalten = skript.indexOf("SET nur_tailnet = true");
+        int zustandLesen = skript.indexOf("SELECT nur_tailnet FROM public.zugang_einstellung WHERE id=1");
+        int protokollieren = skript.indexOf("Wiederhergestellter Schalter «nur Tailnet»: $$zugang_wiederhergestellt");
         int zuruecksetzen = skript.indexOf("SET nur_tailnet = false");
 
         assertThat(skript).contains("to_regclass('public.zugang_einstellung')", "--dbname=" + datenbank);
-        assertThat(einschalten).isGreaterThanOrEqualTo(0);
-        assertThat(zuruecksetzen).isGreaterThan(einschalten);
+        assertThat(skript).doesNotContain("SET nur_tailnet = true");
+        assertThat(zustandLesen).isGreaterThanOrEqualTo(0);
+        assertThat(protokollieren).isGreaterThan(zustandLesen);
+        assertThat(zuruecksetzen).isGreaterThan(protokollieren);
         assertThat(map(map(map(services.get(apiDienst)).get("depends_on")).get(restoreDienst)).get("condition"))
                 .isEqualTo("service_completed_successfully");
     }

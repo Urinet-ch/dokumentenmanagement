@@ -120,8 +120,9 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Changeset `public.zugang_einstellung` und Verlauf; `GET`/`PUT /api/v1/verwaltung/zugang` mit
     Recht nach OD-7, Step-up, Bestätigung, `If-Match`, 409 `ZUGANG_NICHT_TAILNET`.
   - `ZugangRouteFilter` (Vert.x) vor JAX-RS und statischen Dateien; Tailnet-Erkennung nur vom Peer mit
-    fester Traefik-Adresse; Ausnahmen Liveness und ausdrücklich definierte Betriebspfade sowie
-    `/public/` nach OD-1; auch direkte Verbindungen aus anderen Containern unterliegen dem Schalter;
+    fester Traefik-Adresse; Ausnahmen Liveness und ausdrücklich definierte Betriebspfade
+    (gemäss Betriebspfadliste in design.md) sowie `/public/` nach OD-1; auch direkte Verbindungen
+    aus anderen Containern unterliegen dem Schalter;
     Wirkfrist
     5 Sekunden; bis zum ersten erfolgreichen Lesen fail-closed, danach letzten gültigen Zustand bei
     vorübergehendem Lesefehler behalten; neutrale Antwort wie Traefik.
