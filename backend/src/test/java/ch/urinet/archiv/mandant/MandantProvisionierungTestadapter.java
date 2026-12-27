@@ -18,10 +18,13 @@ import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Provisionierung ist ein Admin-Kommando ohne Request-Kontext. Tests rufen den Dienst oft aus einem aktiven
@@ -34,6 +37,9 @@ import java.util.concurrent.FutureTask;
 @Priority(1)
 @Dependent
 public class MandantProvisionierungTestadapter extends MandantProvisionierung {
+
+    /** Eine Provisionierung dauert in der CI Sekunden; danach gilt sie als Hänger und wird mit Befund abgebrochen. */
+    static final Duration HAENGER_FRIST = Duration.ofMinutes(3);
 
     @Inject
     public MandantProvisionierungTestadapter(MandantRegister register, MandantDatenbank datenbank,
@@ -62,7 +68,11 @@ public class MandantProvisionierungTestadapter extends MandantProvisionierung {
         FutureTask<T> lauf = new FutureTask<>(aufgabe);
         Thread.ofPlatform().name("mandant-provisionierung-test").start(lauf);
         try {
-            return lauf.get();
+            return lauf.get(HAENGER_FRIST.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            HaengerBefund.ausgeben("Mandanten-Provisionierung nach " + HAENGER_FRIST);
+            lauf.cancel(true);
+            throw new IllegalStateException("Mandanten-Provisionierung hängt (" + HAENGER_FRIST + ")", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Mandanten-Provisionierung wurde unterbrochen", e);
