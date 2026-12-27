@@ -348,6 +348,28 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void chatBudgetAlarmNenntSchwelleMonatUndMandant() {
+        var befund = new Befund(Befund.Quelle.CHAT_BUDGET, "vhf-gsk", "CHAT_BUDGET_80_202612");
+
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund))
+                .isEqualTo("UriNet Archiv: Budget des öffentlichen Chats");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
+                .contains("Mandant: urinet", "Mandanten vhf-gsk", "Monat 12.2026", "Schwelle 80 %")
+                .doesNotContain("keine weitere Mail");
+    }
+
+    @Test
+    void chatTagesbudgetAlarmNenntDatumUndMandant() {
+        var befund = new Befund(Befund.Quelle.CHAT_BUDGET, "vhf-gsk", "CHAT_BUDGET_TAG_20261227");
+
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund))
+                .isEqualTo("UriNet Archiv: Budget des öffentlichen Chats");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
+                .contains("Mandant: urinet", "Mandanten vhf-gsk", "27.12.2026", "Tageskontingent")
+                .doesNotContain("keine weitere Mail");
+    }
+
+    @Test
     @Tag("req-6.7")
     void zugangsaenderungLoestAlarmMitEreignisUndZeitpunktAus() {
         Befund befund = new Befund(Befund.Quelle.ZUGANG, "global", Befund.ZUGANG_GEAENDERT,

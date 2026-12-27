@@ -93,7 +93,7 @@ public final class OeffentlicherChatPrueflauf {
 
     /**
      * Abbruch statt stundenlangem Weiterlaufen: 401 (Schlüssel ungültig), 403 (Schlüssel gesperrt, ohne Scope oder Stufe)
-     * und 429 {@code BUDGET} (Monatsbudget erschöpft) ändern sich während des Laufs nicht.
+     * und 429 {@code BUDGET} (Tages- oder Monatsbudget erschöpft) ändern sich während des Laufs nicht.
      */
     static boolean aussichtslos(Antwort antwort) {
         return antwort.status() == 401 || antwort.status() == 403

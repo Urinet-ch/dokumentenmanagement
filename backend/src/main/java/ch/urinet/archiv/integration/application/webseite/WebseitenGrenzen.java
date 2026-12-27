@@ -189,4 +189,11 @@ public class WebseitenGrenzen {
     synchronized int eintraege() {
         return eintraege.size();
     }
+
+    /** Setzt die Bucket-Zustände zurück, damit Tests voneinander unabhängig bleiben. */
+    public synchronized void zuruecksetzen() {
+        eintraege.clear();
+        sammel = null;
+        letzteBereinigung = Instant.EPOCH;
+    }
 }

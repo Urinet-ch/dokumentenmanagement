@@ -31,13 +31,14 @@ class KiVorschlagSpeichernTest {
     private final List<String> schritte = new ArrayList<>();
 
     @Test
-    void markiertAusdruecklichAngefordertenOnlineVorschlagAlsHerkunft() {
+    void speichertDieHerkunftDesOnlineVorschlagsGetrenntVonFeldherkuenften() {
         Vorschlag vorschlag = new Vorschlag("QUITTUNG", null, null, null, null, null, null, null, null, null,
                 null, null, null, "INTERN", List.of(), Map.of(), false, null);
 
         Map<String, Object> werte = KiVorschlagSpeichern.werte(vorschlag, Optional.empty(), true);
 
-        assertThat(werte.get("herkunft")).isEqualTo(Map.of("vorschlag", "ONLINE"));
+        assertThat(werte.get("vorschlagHerkunft")).isEqualTo("ONLINE");
+        assertThat(werte.get("herkunft")).isEqualTo(Map.of());
     }
 
     @Test

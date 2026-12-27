@@ -59,14 +59,16 @@ public class OeffentlicherChatResource {
     private final MandantAufloesung aufloesung;
     private final LeseAnfrage anfrage;
     private final Config konfiguration;
+    private final OeffentlicheFragenKennzahl kennzahl;
 
     @Inject
     public OeffentlicherChatResource(OeffentlicheFragen fragen, MandantAufloesung aufloesung, LeseAnfrage anfrage,
-                                     Config konfiguration) {
+                                     Config konfiguration, OeffentlicheFragenKennzahl kennzahl) {
         this.fragen = fragen;
         this.aufloesung = aufloesung;
         this.anfrage = anfrage;
         this.konfiguration = konfiguration;
+        this.kennzahl = kennzahl;
     }
 
     @Schema(name = "ChatFrage")
@@ -94,8 +96,8 @@ public class OeffentlicherChatResource {
                     + "ist leer. Die Webseite zeigt «hinweis» unter dem Chatfenster und bildet Dokumentlinks aus "
                     + "dokumentId. Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 403 NICHT_ERLAUBT, 429 ZU_VIELE_ANFRAGEN mit "
                     + "Retry-After und dem Feld grund (STUNDENLIMIT: mehr als 20 Fragen je Client oder je Webseite in "
-                    + "60 Minuten; LAEUFT: schon eine Frage des Clients, Retry-After 5 s) oder 429 BUDGET (Monatsbudget "
-                    + "des Mandanten erschöpft, ohne Retry-After; die Suche funktioniert weiterhin).")
+                    + "60 Minuten; LAEUFT: schon eine Frage des Clients, Retry-After 5 s) oder 429 BUDGET (Tages- oder "
+                    + "Monatsbudget des Mandanten erschöpft, ohne Retry-After; die Suche funktioniert weiterhin).")
     @Parameter(name = "X-Archiv-Zugriff", in = ParameterIn.HEADER, required = false,
             schema = @Schema(type = SchemaType.STRING, enumeration = {"oeffentlich", "mitglieder", "vorstand"}),
             description = "Stufe des Besuchers; fehlt der Header, gilt oeffentlich; über der Stufe des Schlüssels 403")
@@ -118,13 +120,21 @@ public class OeffentlicherChatResource {
                 eingabe.gespraechId());
         String hinweis = hinweis(konfiguration, mandant);
         ChatAbbruch abbruch = new ChatAbbruch();
+        OeffentlicheFragenKennzahl.Messung messung = kennzahl.neueFrage();
         // sofort starten und puffern, bis Quarkus abonniert: der Platz wird auch frei, wenn nie jemand abonniert
         UnicastProcessor<OutboundSseEvent> strom = UnicastProcessor.create();
-        fragen.starten(annahme, ausgabe ->
+        fragen.starten(annahme, ausgabe -> {
+            if (ausgabe instanceof OeffentlicheAusgabe.Fehler) {
+                messung.gescheitert();
+            }
             strom.onNext(sse.newEventBuilder().name(ausgabe.name()).mediaType(MediaType.TEXT_PLAIN_TYPE)
-                    .data(String.class, daten(ausgabe, hinweis)).build()), abbruch, strom::onComplete);
+                    .data(String.class, daten(ausgabe, hinweis)).build());
+        }, abbruch, strom::onComplete);
         // Client hat den Stream geschlossen (Abmeldung des Abonnenten)
-        return strom.onCancellation().invoke(abbruch::setzen);
+        return strom.onCancellation().invoke(() -> {
+            messung.abgebrochen();
+            abbruch.setzen();
+        });
     }
 
     record Eingabe(String frage, Optional<UUID> gespraechId) {

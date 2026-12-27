@@ -8,9 +8,16 @@ import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantAusAnmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -98,11 +105,70 @@ class KlassifizierungVerwaltenTest {
         assertThat(port.vorschlaegeGespeichert).isFalse();
     }
 
+    @Test
+    void fremdeOffeneSperreWirdMitNurKennungenProtokolliert() {
+        Port port = new Port();
+        port.sperreAufgehoben = true;
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+        ZugriffProtokoll protokoll = protokoll(eintraege);
+        UUID dokumentId = UUID.randomUUID();
+        Benutzer benutzer = new Benutzer("benutzer-id", Rolle.INHABER);
+
+        verwalten(port, null, protokoll).sperrenAufheben(dokumentId, benutzer);
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.benutzer()).contains("benutzer-id");
+            assertThat(eintrag.rolle()).contains("INHABER");
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.AENDERN);
+            assertThat(eintrag.dokumentId()).contains(dokumentId);
+            assertThat(eintrag.ip()).isEmpty();
+            assertThat(eintrag.details().grund()).isEqualTo("LOKALE_SPERRUNG_AUFGEHOBEN");
+            assertThat(eintrag.details().sha256()).isNull();
+            assertThat(eintrag.details().fehlercode()).isNull();
+        });
+    }
+
+    @Test
+    void ohneOffeneSperreEntstehtKeinZusaetzlicherProtokolleintrag() {
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+        Port port = new Port();
+
+        verwalten(port, null, protokoll(eintraege)).sperrenAufheben(UUID.randomUUID(),
+                new Benutzer("benutzer-id", Rolle.INHABER));
+
+        assertThat(eintraege).isEmpty();
+    }
+
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei) {
+        return verwalten(port, datei, null);
+    }
+
+    private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,
+                                                       ZugriffProtokoll protokoll) {
         MandantCode code = new MandantCode("urinet");
         MandantAufloesung mandant = new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(code), c -> Optional.of(c.schema()));
-        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, null);
+        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, protokoll);
+    }
+
+    private static ZugriffProtokoll protokoll(List<ZugriffEintrag> eintraege) {
+        return new ZugriffProtokoll() {
+            @Override
+            public void schreiben(ZugriffEintrag eintrag) {
+                eintraege.add(eintrag);
+            }
+
+            @Override
+            public void schreiben(MandantCode mandant, ZugriffEintrag eintrag) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void nichtProtokolliert(UUID fehlerId, Optional<String> benutzerId, Optional<UUID> dokumentId,
+                                           Optional<String> aktion, RuntimeException ursache) {
+                throw new UnsupportedOperationException();
+            }
+        };
     }
 
     private static Sperre sperre(boolean gueltig, int dokumentVersion, int aktuelleVersion,
@@ -115,6 +181,7 @@ class KlassifizierungVerwaltenTest {
         private Optional<Sperre> sperre = Optional.empty();
         private int sperrenAbfragen;
         private boolean vorschlaegeGespeichert;
+        private boolean sperreAufgehoben;
 
         @Override
         public List<Abholung> abholen(String tokenId, int anzahl) {
@@ -144,8 +211,8 @@ class KlassifizierungVerwaltenTest {
         }
 
         @Override
-        public void sperrenAufheben(UUID dokumentId) {
-            throw new UnsupportedOperationException();
+        public boolean sperrenAufheben(UUID dokumentId) {
+            return sperreAufgehoben;
         }
     }
 }
