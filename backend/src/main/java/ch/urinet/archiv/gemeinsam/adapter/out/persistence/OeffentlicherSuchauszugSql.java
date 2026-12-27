@@ -6,6 +6,8 @@ import java.util.regex.Pattern;
 public final class OeffentlicherSuchauszugSql {
 
     private static final String MARKEN = "chr(2) || chr(3) || chr(31)";
+    /** Zwischen zwei Fragmenten, damit Textstellen nicht aneinanderkleben. */
+    private static final String TRENNER = "' … '";
     private static final String BLANK = "chr(12) || chr(13) || chr(10) || chr(9)";
     private static final Pattern ALIAS = Pattern.compile("^[a-z][a-z0-9_]{0,15}$");
 
@@ -18,10 +20,10 @@ public final class OeffentlicherSuchauszugSql {
             throw new IllegalArgumentException("Ungültige Auszuggrenzen");
         }
         String sauber = sauber(alias, zeichen);
-        return "translate(ts_headline('german', " + sauber
+        return "translate(replace(ts_headline('german', " + sauber
                 + ", websearch_to_tsquery('german', :begriff), 'StartSel=' || chr(2) || ', StopSel=' || chr(3) "
                 + "|| ', FragmentDelimiter=' || chr(31) || ', MaxFragments=" + maxFragmente + ", MaxWords="
-                + maxWoerter + ", MinWords=" + minWoerter + "'), " + MARKEN + ", '')";
+                + maxWoerter + ", MinWords=" + minWoerter + "'), chr(31), " + TRENNER + "), " + MARKEN + ", '')";
     }
 
     public static String anfang(String alias, int zeichen, int maxWoerter) {
