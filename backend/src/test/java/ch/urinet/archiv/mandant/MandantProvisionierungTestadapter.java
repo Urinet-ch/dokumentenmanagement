@@ -84,6 +84,7 @@ public class MandantProvisionierungTestadapter extends MandantProvisionierung {
             }
         });
         Thread.ofPlatform().name("mandant-provisionierung-test").start(lauf);
+        HaengerBefund.abtasten(lauf);
         // Unabhängig vom wartenden Test-Thread: Hängt die ganze Ausgabe, blockiert auch dessen Meldung
         Thread.ofPlatform().daemon().name("mandant-provisionierung-waechter").start(() -> {
             try {

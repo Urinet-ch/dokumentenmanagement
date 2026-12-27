@@ -100,6 +100,46 @@ final class HaengerBefund {
         System.out.println(z);
     }
 
+    /** Tastet bis {@code fertig} alle 500 ms Speicher, Last und die grössten Prozesse ab (Linux, CI-Diagnose). */
+    static void abtasten(java.util.concurrent.Future<?> fertig) {
+        if (!System.getProperty("os.name", "").startsWith("Linux")) {
+            return;
+        }
+        Thread.ofPlatform().daemon().name("haenger-abtaster").start(() -> {
+            long ende = Long.MAX_VALUE;
+            while (System.nanoTime() < ende) {
+                if (fertig.isDone() && ende == Long.MAX_VALUE) {
+                    ende = System.nanoTime() + 2_000_000_000L;
+                }
+                StringBuilder z = new StringBuilder("=== TAST ");
+                try {
+                    for (String zeile : Files.readAllLines(Path.of("/proc/meminfo"))) {
+                        if (zeile.startsWith("MemAvailable") || zeile.startsWith("SwapFree")
+                                || zeile.startsWith("Dirty")) {
+                            z.append(zeile.replaceAll("\\s+", "")).append(' ');
+                        }
+                    }
+                    z.append("load=").append(Files.readString(Path.of("/proc/loadavg")).trim());
+                    Process ps = new ProcessBuilder("ps", "-eo", "pid,rss,pcpu,nlwp,comm", "--sort=-rss", "--no-headers")
+                            .redirectErrorStream(true).start();
+                    String[] zeilen = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8).split("\n");
+                    z.append(" prozesse=").append(zeilen.length).append(" top:");
+                    for (int i = 0; i < Math.min(6, zeilen.length); i++) {
+                        z.append(" [").append(zeilen[i].trim().replaceAll("\\s+", " ")).append(']');
+                    }
+                } catch (Exception e) {
+                    z.append(" Fehler ").append(e);
+                }
+                System.out.println(z);
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        });
+    }
+
     private static void threads(StringBuilder text) {
         for (ThreadInfo info : ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) {
             text.append('"').append(info.getThreadName()).append("\" ").append(info.getThreadState());
