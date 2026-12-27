@@ -106,18 +106,24 @@ angesprochen; konkrete Adressen und Mandantencodes gehören nicht in diese Anlei
      -Dquarkus.args="klassifizierung lokal <mandant> --archiv <tailnet-url>"
    ```
    Das Werkzeug fragt standardmässig alle zwei Minuten ab; das Intervall ist über
-   `archiv.klassifizierung.intervall` konfigurierbar. `--einmal` führt nur eine Abfrage aus. `--trockenlauf` holt
-   bereitgestellte Einträge ab, ruft kein Modell auf, schreibt keinen Vorschlag zurück und gibt jede Sperre wieder frei.
-3. Ist das Archiv nicht erreichbar, versucht es nach dem Intervall erneut. Ist LM Studio nicht erreichbar, gibt es
-   die abgeholten Sperren frei und versucht es im nächsten Durchgang erneut. Bei HTTP 409
-   `DOKUMENT_GEAENDERT` wird die Sperre ausdrücklich freigegeben und mit dem nächsten Dokument fortgefahren.
-   Bei `VERSION_ABWEICHEND` werden die Sperren freigegeben und das Werkzeug beendet; die lokale Instanz muss mit dem
-   aktuellen Prompt- und Schema-Code aktualisiert werden.
+   `archiv.klassifizierung.intervall` konfigurierbar. Vor jedem Abholen prüft das Werkzeug LM Studio mit
+   `GET /v1/models`; bei einem Fehler holt es keine Dokumente und versucht es im nächsten Durchgang erneut.
+   `--einmal` führt nur eine Abfrage aus. `--trockenlauf` holt bereitgestellte Einträge ab, ruft kein Modell auf,
+   schreibt keinen Vorschlag zurück und gibt jede Sperre wieder frei. Mit aktivem `archiv.ki.stub` bricht das Werkzeug
+   vor Tokenzugriff und Abholung ab.
+3. Ist das Archiv nicht erreichbar, versucht es nach dem Intervall erneut. Ist LM Studio nach erfolgreicher
+   Bereitschaftsprobe während der Klassifizierung nicht mehr erreichbar, gibt es die abgeholten Sperren frei und
+   versucht es im nächsten Durchgang erneut. Gibt das Modell für ein Dokument kein Ergebnis zurück, wird dessen
+   Sperre freigegeben und das nächste Dokument bearbeitet. `KEIN_ZUGANG` und `KEINE_ART` beenden den Durchgang.
+   Bei HTTP 409 `DOKUMENT_GEAENDERT` wird die Sperre ausdrücklich freigegeben und mit dem nächsten Dokument
+   fortgefahren. Bei `VERSION_ABWEICHEND` werden die Sperren freigegeben und das Werkzeug beendet; die lokale Instanz
+   muss mit dem aktuellen Prompt- und Schema-Code aktualisiert werden.
 4. Volltext, QR-Werte und gegebenenfalls gerenderte Seiten bleiben nur im Arbeitsspeicher oder im temporären
    Arbeitsverzeichnis mit Rechten 700 unter `~/.cache/urinet-archiv/arbeit`. Seitenbilder haben Rechte 600 und werden
-   nach Zurückschreiben, Freigabe oder Fehler sofort entfernt. Protokoll und Ausgabe nennen keine Inhalte,
-   Dateinamen, Vorschlagswerte oder Token.
+   nach Zurückschreiben, Freigabe oder Fehler sofort entfernt. Beim Start entfernt das Werkzeug dort verbliebene
+   `klassifizierung-*`-Verzeichnisse. Protokoll und Ausgabe nennen keine Inhalte, Dateinamen, Vorschlagswerte oder Token.
 5. Das Kommando kann von Hand laufen. Optional kann der Inhaber im eigenen macOS-Benutzerkonto einen LaunchAgent
    einrichten, der dieselbe lokale Instanz startet. Die launchd-Konfiguration darf keine Token enthalten und wird
-   nicht mit dem Repository geteilt. Echte Belege werden nur auf dem verschlüsselten Datenträger des eigenen,
-   für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.
+   nicht mit dem Repository geteilt. Als Modelladresse werden nur `http://localhost` und `http://127.0.0.1`
+   unterstützt; `[::1]` wird nicht unterstützt. Echte Belege werden nur auf dem verschlüsselten Datenträger des
+   eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.

@@ -22,10 +22,16 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.nio.file.FileVisitResult;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -47,6 +53,7 @@ public class KlassifizierungKommando {
     private static final int NOCHMALS_VERSUCHEN = 4;
     static final Set<String> LOKALE_HOSTS = Set.of("localhost", "127.0.0.1");
     static final Duration STANDARD_INTERVALL = Duration.ofMinutes(2);
+    private static final Duration BEREITSCHAFTS_FRIST = Duration.ofSeconds(5);
     private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
 
     record Aufruf(MandantCode mandant, URI archiv, Path tokenDatei, boolean einmal, boolean trockenlauf) {
@@ -56,14 +63,17 @@ public class KlassifizierungKommando {
     private final LokaleVorschlagAuswertung vorschlagAuswertung;
     private final MandantKontext kontext;
     private final String modellUrl;
+    private final boolean kiStub;
     private final Duration intervall;
     private final Path arbeit;
     private final ObjectMapper json;
+    private final HttpClient modellHttp;
 
     public KlassifizierungKommando(MetadatenExtraktion extraktion,
                                   LokaleVorschlagAuswertung vorschlagAuswertung,
                                   MandantKontext kontext,
                                   @ConfigProperty(name = "archiv.ki.basis-url") String modellUrl,
+                                  @ConfigProperty(name = "archiv.ki.stub") boolean kiStub,
                                   @ConfigProperty(name = "archiv.klassifizierung.intervall",
                                           defaultValue = "PT2M") Duration intervall,
                                   @ConfigProperty(name = "archiv.klassifizierung.arbeitsverzeichnis",
@@ -73,9 +83,12 @@ public class KlassifizierungKommando {
         this.vorschlagAuswertung = vorschlagAuswertung;
         this.kontext = kontext;
         this.modellUrl = modellUrl;
+        this.kiStub = kiStub;
         this.intervall = intervall;
         this.arbeit = arbeit;
         this.json = json;
+        this.modellHttp = HttpClient.newBuilder().connectTimeout(BEREITSCHAFTS_FRIST)
+                .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
     /** Prüft Kommandozeilenargumente, bevor Quarkus gestartet wird. */
@@ -169,8 +182,18 @@ public class KlassifizierungKommando {
             fehler.println("Die Modelladresse zeigt nicht auf «localhost» oder «127.0.0.1».");
             return 1;
         }
+        if (kiStub) {
+            fehler.println("Die lokale Klassifizierung ist mit aktivem KI-Stub nicht verfügbar.");
+            return 1;
+        }
         if (intervall.isZero() || intervall.isNegative()) {
             fehler.println("Das Abfrageintervall muss grösser als null sein.");
+            return 1;
+        }
+        try {
+            bereinigeVerwaisteArbeitsverzeichnisse();
+        } catch (IOException e) {
+            fehler.println("Temporäre Arbeitsdaten konnten nicht sicher angelegt oder entfernt werden.");
             return 1;
         }
         String token;
@@ -214,6 +237,10 @@ public class KlassifizierungKommando {
 
     private int zyklus(Aufruf aufruf, KlassifizierungClient client, PrintStream aus, PrintStream fehler)
             throws KlassifizierungClient.ArchivFehler, InterruptedException, IOException {
+        if (!aufruf.trockenlauf() && !modellBereit()) {
+            fehler.println("Lokales Modell nicht bereit; es wurde nichts abgeholt.");
+            return NOCHMALS_VERSUCHEN;
+        }
         List<KlassifizierungClient.Eingabe> eingaben = client.abholen();
         if (aufruf.trockenlauf()) {
             boolean freigegeben = sperrenFreigeben(client, eingaben, fehler);
@@ -252,9 +279,14 @@ public class KlassifizierungKommando {
                             bild, LocalDate.now(ZUERICH), Optional.empty());
                     MetadatenExtraktion.LokaleAntwort antwort = kontext.mit(aufruf.mandant(),
                             () -> extraktion.rohvorschlag(modellEingabe));
+                    if (antwort.status() == MetadatenExtraktion.LokaleAntwort.Status.OHNE_ERGEBNIS) {
+                        fehler.println("Lokale Klassifizierung ohne Ergebnis; Dokument wird übersprungen.");
+                        continue;
+                    }
                     if (antwort.status() != MetadatenExtraktion.LokaleAntwort.Status.GUELTIG) {
-                        fehler.println("Lokale Klassifizierung ohne gültigen Vorschlag; Sperren werden freigegeben.");
+                        fehler.println("Lokale Klassifizierung kann nicht fortgesetzt werden; Sperren werden freigegeben.");
                         fehleranzahl++;
+                        abbruch = true;
                         break;
                     }
                     byte[] vorschlag = vorschlagAuswertung.vorschlagsdatei(eingabe.sha256(), antwort.modell(),
@@ -327,6 +359,17 @@ public class KlassifizierungKommando {
                 && Vorschlagsdatei.FORMAT.equals(eingabe.schemaVersion());
     }
 
+    private boolean modellBereit() throws InterruptedException {
+        try {
+            String basis = modellUrl.strip().replaceFirst("/+$", "");
+            HttpRequest request = HttpRequest.newBuilder(URI.create(basis + "/models"))
+                    .timeout(BEREITSCHAFTS_FRIST).GET().build();
+            return modellHttp.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+        } catch (IOException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     private Optional<QrDaten> qrDaten(JsonNode daten) {
         if (daten == null || !daten.path("qr").path("gueltig").asBoolean(false)) {
             return Optional.empty();
@@ -371,6 +414,25 @@ public class KlassifizierungKommando {
         return temporaer;
     }
 
+    private void bereinigeVerwaisteArbeitsverzeichnisse() throws IOException {
+        Path ziel = arbeit.toAbsolutePath().normalize();
+        if (!Files.exists(ziel, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        if (Files.isSymbolicLink(ziel) || !Files.isDirectory(ziel, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Arbeitsverzeichnis ist kein gewöhnliches Verzeichnis");
+        }
+        Files.setPosixFilePermissions(ziel, PosixFilePermissions.fromString("rwx------"));
+        try (var eintraege = Files.list(ziel)) {
+            for (Path eintrag : eintraege.toList()) {
+                if (eintrag.getFileName().toString().startsWith("klassifizierung-")
+                        && Files.isDirectory(eintrag, LinkOption.NOFOLLOW_LINKS)) {
+                    verzeichnisbaumLoeschen(eintrag);
+                }
+            }
+        }
+    }
+
     private List<Path> seitenLaden(KlassifizierungClient client, KlassifizierungClient.Eingabe eingabe,
                                    Path verzeichnis) throws KlassifizierungClient.ArchivFehler, InterruptedException,
             IOException {
@@ -409,5 +471,24 @@ public class KlassifizierungKommando {
             }
             Files.deleteIfExists(verzeichnis);
         }
+    }
+
+    private static void verzeichnisbaumLoeschen(Path verzeichnis) throws IOException {
+        Files.walkFileTree(verzeichnis, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult visitFile(Path datei, BasicFileAttributes attribute) throws IOException {
+                Files.delete(datei);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path ordner, IOException fehler) throws IOException {
+                if (fehler != null) {
+                    throw fehler;
+                }
+                Files.delete(ordner);
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 }
