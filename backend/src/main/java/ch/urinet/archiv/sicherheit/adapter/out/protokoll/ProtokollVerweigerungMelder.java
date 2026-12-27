@@ -14,11 +14,14 @@ import ch.urinet.archiv.sicherheit.application.LeseTokenVerweigerungsgrenze;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.ContextNotActiveException;
 import jakarta.enterprise.inject.Instance;
+import jakarta.enterprise.inject.IllegalProductException;
 import org.jboss.logging.Logger;
 
 import java.util.Optional;
@@ -63,12 +66,13 @@ public class ProtokollVerweigerungMelder implements VerweigerungMelder {
             return;
         }
         ProtokollDetails details = new ProtokollDetails(aktion.map(Aktion::name).orElse(null), null, fehlercode);
-        if (anfrage.isResolvable()) {
-            details = TailnetIdentitaet.loginAusAnfrage(() -> anfrage.get().headers()::getAll)
+        Optional<HttpServerRequest> aktuelleAnfrage = anfrage();
+        if (aktuelleAnfrage.isPresent()) {
+            details = TailnetIdentitaet.loginAusAnfrage(() -> aktuelleAnfrage.get().headers()::getAll)
                     .map(details::mitTailnetLogin).orElse(details);
         }
         ZugriffEintrag eintrag = new ZugriffEintrag(benutzerId, rolle.map(Rolle::name), ProtokollAktion.VERWEIGERT,
-                dokumentId, ip(), details);
+                dokumentId, ip(aktuelleAnfrage), details);
         UUID fehlerId = UUID.randomUUID();
         try {
             QuarkusTransaction.requiringNew().run(() -> protokoll.schreiben(eintrag));
@@ -81,10 +85,22 @@ public class ProtokollVerweigerungMelder implements VerweigerungMelder {
         }
     }
 
-    private Optional<IpAdresse> ip() {
+    private Optional<HttpServerRequest> anfrage() {
+        return anfrage(Arc.container().requestContext().isActive(), anfrage);
+    }
+
+    static Optional<HttpServerRequest> anfrage(boolean kontextAktiv, Instance<HttpServerRequest> anfrage) {
         try {
-            return anfrage.isResolvable() ? IpAdresse.aus(anfrage.get().getHeader(REAL_IP)) : Optional.empty();
-        } catch (RuntimeException e) {
+            return kontextAktiv && anfrage.isResolvable() ? Optional.of(anfrage.get()) : Optional.empty();
+        } catch (ContextNotActiveException | IllegalProductException e) {
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<IpAdresse> ip(Optional<HttpServerRequest> anfrage) {
+        try {
+            return anfrage.flatMap(aktuelle -> IpAdresse.aus(aktuelle.getHeader(REAL_IP)));
+        } catch (ContextNotActiveException | IllegalProductException e) {
             return Optional.empty();
         }
     }

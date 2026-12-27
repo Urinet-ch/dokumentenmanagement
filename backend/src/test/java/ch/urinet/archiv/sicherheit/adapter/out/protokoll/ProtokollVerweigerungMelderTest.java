@@ -12,6 +12,7 @@ import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.core.http.HttpServerRequest;
+import jakarta.enterprise.context.ContextNotActiveException;
 import jakarta.enterprise.inject.Instance;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -27,6 +29,28 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 @Tag("spec-01")
 @Tag("req-10.7")
 class ProtokollVerweigerungMelderTest {
+
+    @Test
+    void anfrageWirdOhneAktivenKontextNichtAufgeloest() {
+        AtomicBoolean abgerufen = new AtomicBoolean();
+        @SuppressWarnings("unchecked")
+        Instance<HttpServerRequest> anfrage = (Instance<HttpServerRequest>) Proxy.newProxyInstance(
+                Instance.class.getClassLoader(), new Class<?>[]{Instance.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("isResolvable")) {
+                        return true;
+                    }
+                    if (methode.getName().equals("get")) {
+                        abgerufen.set(true);
+                        throw new ContextNotActiveException();
+                    }
+                    throw new UnsupportedOperationException(methode.getName());
+                });
+
+        assertThat(ProtokollVerweigerungMelder.anfrage(false, anfrage)).isEmpty();
+        assertThat(abgerufen).isFalse();
+        assertThat(ProtokollVerweigerungMelder.anfrage(true, anfrage)).isEmpty();
+        assertThat(abgerufen).isTrue();
+    }
 
     @Test
     void transaktionsfehlerErzeugtDiagnoseUndZaehlerOhneAntwortaenderung() {
