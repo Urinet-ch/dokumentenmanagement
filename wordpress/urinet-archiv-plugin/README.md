@@ -11,13 +11,26 @@ WordPress-Seite gesperrt. Diese Nachweise sind nachgelagert [Fabian].
 
 Unter «Einstellungen → UriNet Archiv» werden HTTPS-Archiv-URL, Lese-Schlüssel, optional
 Erfassungs-Schlüssel, Cache-Dauer und Rollen eingestellt. Ein leeres Schlüsselfeld behält den
-bisherigen Wert. Mitglieder- und Vorstandsrolle bestimmen serverseitig die höchste Zugriffsstufe.
+bisherigen Wert. Eine Änderung der Archiv-URL verwirft beide gespeicherten Schlüssel; bisher
+verwendete Schlüssel müssen für die neue Adresse erneut eingegeben werden. Der Erfassungs-
+Schlüssel bleibt optional. Mitglieder- und Vorstandsrolle bestimmen serverseitig die höchste
+Zugriffsstufe.
 Die Geschäftsstelle-Rolle wird erst mit der Erfassung verwendet (Aufgabe 11.12).
 Das Speichern benötigt JavaScript und sendet ein JSON mit festem Feldschema an
 `wp-admin/admin-post.php?action=urinet_archiv_speichern`. Der Endpunkt liest höchstens
 8'193 Bytes und verwirft Anfragen über 8'192 Bytes, auch ohne `Content-Length`. Die Erfassung
 sendet Dateien bis 50 MiB an `wp-admin/admin.php?page=urinet-archiv-erfassung`; sie werden nicht
 in der Mediathek abgelegt.
+
+## Besucherkennung hinter einem Proxy
+
+Standardmässig verwendet das Plugin nur `REMOTE_ADDR`; Proxy-Header werden nicht ausgewertet.
+Falls das Hosting einen vertrauenswürdigen Reverse-Proxy verwendet, können die Betreiber die
+exakten Proxy-Adressen mit dem Filter `urinet_archiv_vertrauenswuerdige_proxies` und den Namen
+des vom Proxy gesetzten `HTTP_...`-Felds mit `urinet_archiv_client_ip_header` konfigurieren.
+Der Wert des Headers muss eine einzelne IP-Adresse sein; Ketten und ungültige Werte werden
+ignoriert. Der Proxy muss diesen Header selbst setzen und darf keinen Clientwert durchreichen.
+Ohne beide Einstellungen bleibt die direkte Verbindungsadresse massgeblich.
 
 ## Grenzen beim Hochladen
 

@@ -33,8 +33,9 @@ final class Urinet_Archiv_Frontend {
 	}
 
 	public static function rewrite(): void {
-		add_rewrite_rule( '^urinet-archiv/dokument/([^/]+)/?$', 'index.php?urinet_archiv_dokument=$matches[1]', 'top' );
-		add_rewrite_rule( '^urinet-archiv-datei/([^/]+)/?$', 'index.php?urinet_archiv_datei=$matches[1]', 'top' );
+		$id_muster = '([A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})';
+		add_rewrite_rule( '^urinet-archiv/dokument/' . $id_muster . '/?$', 'index.php?urinet_archiv_dokument=$matches[1]', 'top' );
+		add_rewrite_rule( '^urinet-archiv-datei/' . $id_muster . '/?$', 'index.php?urinet_archiv_datei=$matches[1]', 'top' );
 		add_rewrite_rule( '^urinet-archiv-umleitung/?$', 'index.php?urinet_archiv_umleitung=1', 'top' );
 		add_rewrite_tag( '%urinet_archiv_dokument%', '([^&]+)' );
 		add_rewrite_tag( '%urinet_archiv_datei%', '([^&]+)' );
@@ -63,12 +64,13 @@ final class Urinet_Archiv_Frontend {
 	}
 
 	public static function liste( array $atts = array() ): string {
+		self::keine_seitenablage_fuer_erhoehte_stufe();
 		$filter = Urinet_Archiv_Client::lesen( 'filter' );
 		if ( is_wp_error( $filter ) || ! isset( $filter['reihen'], $filter['klassifikationen'] )
 			|| ! is_array( $filter['reihen'] ) || ! is_array( $filter['klassifikationen'] )
 		) {
 			$fehler = is_wp_error( $filter ) ? $filter : Urinet_Archiv_Client::nicht_verfuegbar();
-			return '<p class="urinet-archiv-fehler">' . esc_html( $fehler->get_error_message() ) . '</p>';
+			return self::fehler_html( $fehler );
 		}
 
 		$reihen = array();
@@ -221,14 +223,16 @@ final class Urinet_Archiv_Frontend {
 
 		$daten = Urinet_Archiv_Client::lesen( 'dokumente', $parameter );
 		if ( is_wp_error( $daten ) ) {
-			return '<p class="urinet-archiv-fehler">' . esc_html( $daten->get_error_message() ) . '</p>';
+			return self::fehler_html( $daten );
 		}
 		$html .= '<ul class="urinet-archiv-liste">';
 		foreach ( $daten['eintraege'] as $eintrag ) {
-			if ( ! is_array( $eintrag ) || ! isset( $eintrag['id'] ) ) {
+			if ( ! is_array( $eintrag ) || ! isset( $eintrag['id'] ) || ! is_string( $eintrag['id'] )
+				|| ! Urinet_Archiv_Client::dokument_id_gueltig( $eintrag['id'] )
+			) {
 				continue;
 			}
-			$id    = sanitize_text_field( (string) $eintrag['id'] );
+			$id    = strtolower( $eintrag['id'] );
 			$titel = isset( $eintrag['titel'] ) ? (string) $eintrag['titel'] : $id;
 			$html .= '<li><a href="' . esc_url( self::dokument_url( $id ) ) . '">' . esc_html( $titel ) . '</a></li>';
 		}
@@ -260,6 +264,7 @@ final class Urinet_Archiv_Frontend {
 	}
 
 	public static function suche(): string {
+		self::keine_seitenablage_fuer_erhoehte_stufe();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Public search query is sanitized immediately and has no state-changing effect.
 		$query = isset( $_GET['urinet_archiv_q'] ) && is_scalar( $_GET['urinet_archiv_q'] )
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Public search query is read-only.
@@ -272,14 +277,16 @@ final class Urinet_Archiv_Frontend {
 		}
 		$daten = Urinet_Archiv_Client::lesen( 'suche', array( 'q' => $query ) );
 		if ( is_wp_error( $daten ) ) {
-			return $html . '<p class="urinet-archiv-fehler">' . esc_html( $daten->get_error_message() ) . '</p>';
+			return $html . self::fehler_html( $daten );
 		}
 		$html .= '<ul class="urinet-archiv-suche-treffer">';
 		foreach ( $daten['treffer'] as $treffer ) {
-			if ( ! is_array( $treffer ) || ! isset( $treffer['id'] ) ) {
+			if ( ! is_array( $treffer ) || ! isset( $treffer['id'] ) || ! is_string( $treffer['id'] )
+				|| ! Urinet_Archiv_Client::dokument_id_gueltig( $treffer['id'] )
+			) {
 				continue;
 			}
-			$id    = sanitize_text_field( (string) $treffer['id'] );
+			$id    = strtolower( $treffer['id'] );
 			$titel = isset( $treffer['titel'] ) ? (string) $treffer['titel'] : $id;
 			$html .= '<li><a href="' . esc_url( self::dokument_url( $id ) ) . '">' . esc_html( $titel ) . '</a></li>';
 		}
@@ -334,10 +341,21 @@ final class Urinet_Archiv_Frontend {
 	public static function route(): void {
 		$id = get_query_var( 'urinet_archiv_dokument' );
 		if ( '' !== $id ) {
+			if ( ! is_string( $id ) || ! Urinet_Archiv_Client::dokument_id_gueltig( $id ) ) {
+				nocache_headers();
+				status_header( 404 );
+				exit;
+			}
+			if ( ! self::get_request() ) {
+				nocache_headers();
+				header( 'Allow: GET' );
+				status_header( 405 );
+				exit;
+			}
+			nocache_headers();
 			$daten = Urinet_Archiv_Client::details( $id );
 			if ( ! is_wp_error( $daten ) ) {
 				status_header( 200 );
-				nocache_headers();
 				$titel = isset( $daten['titel'] ) ? (string) $daten['titel'] : $id;
 				echo '<main class="urinet-archiv-dokument"><h1>' . esc_html( $titel ) . '</h1>';
 				if ( isset( $daten['auszug'] ) ) {
@@ -346,14 +364,22 @@ final class Urinet_Archiv_Frontend {
 				echo '<a href="' . esc_url( home_url( '/urinet-archiv-datei/' . rawurlencode( $id ) ) ) . '">Datei öffnen</a></main>';
 				exit;
 			}
-			status_header( 404 );
+			$status = (int) ( $daten->get_error_data()['status'] ?? 404 );
+			if ( 429 === $status ) {
+				header( 'Retry-After: 60' );
+			} else {
+				$status = 404;
+			}
+			status_header( $status );
 			exit;
 		}
 		if ( get_query_var( 'urinet_archiv_umleitung' ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Public legacy URL lookup is read-only and sanitized immediately.
 			$alt   = isset( $_GET['url'] ) && is_scalar( $_GET['url'] ) ? esc_url_raw( wp_unslash( $_GET['url'] ) ) : '';
 			$daten = Urinet_Archiv_Client::umleitung( $alt );
-			if ( ! is_wp_error( $daten ) && isset( $daten['dokumentId'] ) ) {
+			if ( ! is_wp_error( $daten ) && isset( $daten['dokumentId'] ) && is_string( $daten['dokumentId'] )
+				&& Urinet_Archiv_Client::dokument_id_gueltig( $daten['dokumentId'] )
+			) {
 				wp_redirect( self::dokument_url( (string) $daten['dokumentId'] ), 301 ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Ziel wird aus der validierten Archivantwort gebildet.
 				exit;
 			}
@@ -362,13 +388,44 @@ final class Urinet_Archiv_Frontend {
 		}
 		$datei = get_query_var( 'urinet_archiv_datei' );
 		if ( '' !== $datei ) {
-			Urinet_Archiv_Client::ausliefern( (string) $datei );
+			if ( ! is_string( $datei ) || ! Urinet_Archiv_Client::dokument_id_gueltig( $datei ) ) {
+				nocache_headers();
+				status_header( 404 );
+				exit;
+			}
+			if ( ! self::get_request() ) {
+				nocache_headers();
+				header( 'Allow: GET' );
+				status_header( 405 );
+				exit;
+			}
+			Urinet_Archiv_Client::ausliefern( $datei );
 			exit;
 		}
 	}
 
 	private static function dokument_url( string $id ): string {
-		return home_url( '/urinet-archiv/dokument/' . rawurlencode( $id ) );
+		return home_url( '/urinet-archiv/dokument/' . rawurlencode( strtolower( $id ) ) );
+	}
+
+	private static function get_request(): bool {
+		return isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] )
+			&& 'GET' === strtoupper( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	}
+
+	private static function keine_seitenablage_fuer_erhoehte_stufe(): void {
+		if ( 'oeffentlich' !== Urinet_Archiv_Einstellungen::stufe() ) {
+			nocache_headers();
+		}
+	}
+
+	private static function fehler_html( WP_Error $fehler ): string {
+		if ( 429 === (int) ( $fehler->get_error_data()['status'] ?? 0 ) && ! headers_sent() ) {
+			nocache_headers();
+			header( 'Retry-After: 60' );
+			status_header( 429 );
+		}
+		return '<p class="urinet-archiv-fehler">' . esc_html( $fehler->get_error_message() ) . '</p>';
 	}
 
 	private static function listenwert( string $feld, string $standard ): string {

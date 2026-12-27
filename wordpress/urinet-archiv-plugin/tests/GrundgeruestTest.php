@@ -48,6 +48,58 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_proxy_header_wird_nur_fuer_einen_vertrauenswuerdigen_proxy_verwendet(): void {
+		$client_hash = new ReflectionMethod( Urinet_Archiv_Client::class, 'client_hash' );
+		$client_hash->setAccessible( true );
+		$hatte_peer                = array_key_exists( 'REMOTE_ADDR', $_SERVER );
+		$alter_peer                = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Controlled synthetic test address.
+			: null;
+		$hatte_header              = array_key_exists( 'HTTP_X_REAL_IP', $_SERVER );
+		$alter_header              = isset( $_SERVER['HTTP_X_REAL_IP'] ) && is_string( $_SERVER['HTTP_X_REAL_IP'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ) ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Controlled synthetic test header.
+			: null;
+		$_SERVER['REMOTE_ADDR']    = '192.0.2.10';
+		$_SERVER['HTTP_X_REAL_IP'] = '198.51.100.10';
+		$proxy_header              = static fn() => 'HTTP_X_REAL_IP';
+		$proxy_adressen            = static fn() => array( '192.0.2.10' );
+
+		try {
+			$ohne_trust                = $client_hash->invoke( null );
+			$_SERVER['HTTP_X_REAL_IP'] = '198.51.100.11';
+			$this->assertSame( $ohne_trust, $client_hash->invoke( null ) );
+
+			add_filter( 'urinet_archiv_client_ip_header', $proxy_header );
+			add_filter( 'urinet_archiv_vertrauenswuerdige_proxies', $proxy_adressen );
+			$mit_trust                 = $client_hash->invoke( null );
+			$_SERVER['HTTP_X_REAL_IP'] = '198.51.100.12';
+			$this->assertNotSame( $mit_trust, $client_hash->invoke( null ) );
+
+			$_SERVER['HTTP_X_REAL_IP'] = '198.51.100.12, 198.51.100.10';
+			$this->assertSame( $ohne_trust, $client_hash->invoke( null ) );
+
+			$_SERVER['HTTP_X_REAL_IP'] = '2001:db8:1234:5678::1';
+			$ipv6_erste                = $client_hash->invoke( null );
+			$_SERVER['HTTP_X_REAL_IP'] = '2001:db8:1234:5678:ffff:ffff:ffff:ffff';
+			$this->assertSame( $ipv6_erste, $client_hash->invoke( null ) );
+			$_SERVER['HTTP_X_REAL_IP'] = '2001:db8:1234:5679::1';
+			$this->assertNotSame( $ipv6_erste, $client_hash->invoke( null ) );
+		} finally {
+			remove_filter( 'urinet_archiv_client_ip_header', $proxy_header );
+			remove_filter( 'urinet_archiv_vertrauenswuerdige_proxies', $proxy_adressen );
+			if ( $hatte_peer ) {
+				$_SERVER['REMOTE_ADDR'] = $alter_peer;
+			} else {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			}
+			if ( $hatte_header ) {
+				$_SERVER['HTTP_X_REAL_IP'] = $alter_header;
+			} else {
+				unset( $_SERVER['HTTP_X_REAL_IP'] );
+			}
+		}
+	}
+
 	public function test_shortcodes_und_bloecke_sind_registriert(): void {
 		foreach ( array( 'urinet_archiv_liste', 'urinet_archiv_suche', 'urinet_chatbot' ) as $shortcode ) {
 			$this->assertTrue( shortcode_exists( $shortcode ), $shortcode );
@@ -271,6 +323,7 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$html = ob_get_clean();
 		$this->assertStringNotContainsString( $erfassung, $html );
 		$this->assertStringNotContainsString( $neu['erfassung_schluessel'], $html );
+		$this->assertStringContainsString( 'Bei Änderung der Archiv-URL werden beide gespeicherten Schlüssel verworfen.', $html );
 		$this->assertStringContainsString( 'rolle_geschaeftsstelle', $html );
 		$entfernt = Urinet_Archiv_Einstellungen::validieren(
 			array(
@@ -281,6 +334,59 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( '', $entfernt['erfassung_schluessel'] );
 		$this->assertSame( '', $entfernt['rolle_geschaeftsstelle'] );
+	}
+
+	public function test_geaenderte_archiv_url_verwirft_bisherige_schluessel_und_verlangt_neue(): void {
+		$neuer_lese_schluessel = 'neu-lesen-' . bin2hex( random_bytes( 8 ) );
+		$neu                   = Urinet_Archiv_Einstellungen::validieren(
+			array(
+				'url'             => 'https://neues-archiv.example.invalid',
+				'cache_minuten'   => '10',
+				'lese_schluessel' => $neuer_lese_schluessel,
+			)
+		);
+		$this->assertSame( 'https://neues-archiv.example.invalid', $neu['url'] );
+		$this->assertSame( $neuer_lese_schluessel, Urinet_Archiv_Einstellungen::entschluesseln( $neu['lese_schluessel'] ) );
+
+		$alterfassung                = 'alt-erfassung-' . bin2hex( random_bytes( 8 ) );
+		$alt                         = Urinet_Archiv_Einstellungen::werte();
+		$alt['erfassung_schluessel'] = Urinet_Archiv_Einstellungen::verschluesseln( $alterfassung );
+		update_option( Urinet_Archiv_Einstellungen::OPTION, $alt );
+		$neu_ohne_erfassung = Urinet_Archiv_Einstellungen::validieren(
+			array(
+				'url'             => 'https://anderes-archiv.example.invalid',
+				'cache_minuten'   => '10',
+				'lese_schluessel' => $neuer_lese_schluessel,
+			)
+		);
+		$this->assertSame( $alt, $neu_ohne_erfassung );
+		$this->assertStringContainsString( 'neuen Erfassungs-Schlüssel', get_settings_errors( Urinet_Archiv_Einstellungen::OPTION )[0]['message'] );
+
+		$neuer_erfassungsschluessel = 'neu-erfassung-' . bin2hex( random_bytes( 8 ) );
+		$neu_mit_beiden             = Urinet_Archiv_Einstellungen::validieren(
+			array(
+				'url'                    => 'https://anderes-archiv.example.invalid',
+				'cache_minuten'          => '10',
+				'lese_schluessel'        => $neuer_lese_schluessel,
+				'erfassung_schluessel'   => $neuer_erfassungsschluessel,
+				'rolle_geschaeftsstelle' => 'editor',
+			)
+		);
+		$this->assertSame( $neuer_lese_schluessel, Urinet_Archiv_Einstellungen::entschluesseln( $neu_mit_beiden['lese_schluessel'] ) );
+		$this->assertSame( $neuer_erfassungsschluessel, Urinet_Archiv_Einstellungen::entschluesseln( $neu_mit_beiden['erfassung_schluessel'] ) );
+	}
+
+	public function test_geaenderte_archiv_url_ohne_neuen_leseschluessel_bleibt_unveraendert(): void {
+		$GLOBALS['wp_settings_errors'] = array();
+		$alt                           = Urinet_Archiv_Einstellungen::werte();
+		$neu                           = Urinet_Archiv_Einstellungen::validieren(
+			array(
+				'url'           => 'https://anderes-archiv.example.invalid',
+				'cache_minuten' => '10',
+			)
+		);
+		$this->assertSame( $alt, $neu );
+		$this->assertStringContainsString( 'neuen Lese-Schlüssel', get_settings_errors( Urinet_Archiv_Einstellungen::OPTION )[0]['message'] );
 	}
 
 	public function test_invalidierung_erhaelt_bisherige_einstellungen(): void {
@@ -316,14 +422,172 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		wp_set_current_user( $mitglied );
 		$this->assertSame( 'mitglieder', Urinet_Archiv_Einstellungen::stufe() );
 		Urinet_Archiv_Client::lesen( 'dokumente' );
+		Urinet_Archiv_Client::lesen( 'dokumente' );
 		$user = wp_get_current_user();
 		$user->add_role( 'editor' );
 		$this->assertSame( 'vorstand', Urinet_Archiv_Einstellungen::stufe() );
 		Urinet_Archiv_Client::lesen( 'dokumente' );
+		Urinet_Archiv_Client::lesen( 'dokumente' );
 		remove_filter( 'pre_http_request', $mock, 10 );
-		$this->assertCount( 3, $aufrufe );
-		$this->assertSame( array( 'oeffentlich', 'mitglieder', 'vorstand' ), array_column( $aufrufe, 'X-Archiv-Zugriff' ) );
+		$this->assertCount( 5, $aufrufe );
+		$this->assertSame( array( 'oeffentlich', 'mitglieder', 'mitglieder', 'vorstand', 'vorstand' ), array_column( $aufrufe, 'X-Archiv-Zugriff' ) );
 		$this->assertSame( 'Bearer ' . $this->token, $aufrufe[0]['Authorization'] );
+	}
+
+	public function test_details_cache_gilt_nur_fuer_oeffentliche_stufe(): void {
+		$id      = '11111111-2222-4333-8444-555555555555';
+		$aufrufe = 0;
+		update_option( Urinet_Archiv_Feed::LESE_OK, time() );
+		$mock = static function ( $preempt, $args, $url ) use ( &$aufrufe ) {
+			if ( str_ends_with( $url, '/public/v1/dokumente/11111111-2222-4333-8444-555555555555' ) ) {
+				++$aufrufe;
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '{"titel":"Öffentlicher Titel"}',
+					'headers'  => array(),
+				);
+			}
+			return $preempt;
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		try {
+			$this->assertSame( 'Öffentlicher Titel', Urinet_Archiv_Client::details( $id )['titel'] );
+			$this->assertSame( 'Öffentlicher Titel', Urinet_Archiv_Client::details( $id )['titel'] );
+			$this->assertSame( 1, $aufrufe );
+
+			$mitglied = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+			wp_set_current_user( $mitglied );
+			Urinet_Archiv_Client::details( $id );
+			Urinet_Archiv_Client::details( $id );
+			$this->assertSame( 3, $aufrufe );
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+		}
+	}
+
+	public function test_lese_und_download_verwenden_dieselben_besucher_slots(): void {
+		$client_hash = new ReflectionMethod( Urinet_Archiv_Client::class, 'client_hash' );
+		$client_hash->setAccessible( true );
+		$hatte_peer             = array_key_exists( 'REMOTE_ADDR', $_SERVER );
+		$peer                   = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Controlled synthetic test address.
+			: null;
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.20';
+		$client                 = $client_hash->invoke( null );
+		$belegen                = new ReflectionMethod( Urinet_Archiv_Client::class, 'request_slot_belegen' );
+		$belegen->setAccessible( true );
+		$slots        = array();
+		$anderer_slot = null;
+		$aufrufe      = 0;
+		$mock         = static function () use ( &$aufrufe ) {
+			++$aufrufe;
+			return new WP_Error( 'unerwartet', 'Keine externe Anfrage erwartet.' );
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		try {
+			$slots[]                = $belegen->invoke( null, $client );
+			$slots[]                = $belegen->invoke( null, $client );
+			$_SERVER['REMOTE_ADDR'] = '192.0.2.21';
+			$anderer_slot           = $belegen->invoke( null, $client_hash->invoke( null ) );
+			$this->assertNotNull( $anderer_slot );
+			$_SERVER['REMOTE_ADDR'] = '192.0.2.20';
+			$this->assertWPError( Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch' ) ) );
+			$this->assertSame( 429, Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch' ) )->get_error_data()['status'] );
+			$this->assertSame( 429, Urinet_Archiv_Client::details( '11111111-2222-4333-8444-555555555555' )->get_error_data()['status'] );
+			$this->assertSame( 0, $aufrufe );
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+			$freigeben = new ReflectionMethod( Urinet_Archiv_Client::class, 'request_slot_freigeben' );
+			$freigeben->setAccessible( true );
+			foreach ( $slots as $slot ) {
+				if ( null !== $slot ) {
+					$freigeben->invoke( null, $slot );
+				}
+			}
+			if ( null !== $anderer_slot ) {
+				$freigeben->invoke( null, $anderer_slot );
+			}
+			if ( $hatte_peer ) {
+				$_SERVER['REMOTE_ADDR'] = $peer;
+			} else {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			}
+		}
+	}
+
+	public function test_dokument_ids_und_download_abruf_sind_strikt(): void {
+		$this->assertTrue( Urinet_Archiv_Client::dokument_id_gueltig( '11111111-2222-4333-8444-555555555555' ) );
+		foreach ( array( '111111112222-4333-8444-555555555555', '11111111-2222-3333-4444-55555555555', '../11111111-2222-4333-8444-555555555555' ) as $id ) {
+			$this->assertFalse( Urinet_Archiv_Client::dokument_id_gueltig( $id ) );
+			$this->assertWPError( Urinet_Archiv_Client::details( $id ) );
+		}
+
+		$aufrufe = 0;
+		$mock    = static function () use ( &$aufrufe ) {
+			++$aufrufe;
+			return new WP_Error( 'unerwartet', 'Keine externe Anfrage erwartet.' );
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		try {
+			ob_start();
+			Urinet_Archiv_Client::ausliefern( '../11111111-2222-4333-8444-555555555555' );
+			ob_end_clean();
+			$this->assertSame( 0, $aufrufe );
+
+			$get_request = new ReflectionMethod( Urinet_Archiv_Frontend::class, 'get_request' );
+			$get_request->setAccessible( true );
+			$hatte_methode             = array_key_exists( 'REQUEST_METHOD', $_SERVER );
+			$methode                   = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] )
+				? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Controlled synthetic test method.
+				: null;
+			$_SERVER['REQUEST_METHOD'] = 'POST';
+			$this->assertFalse( $get_request->invoke( null ) );
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$this->assertTrue( $get_request->invoke( null ) );
+			if ( $hatte_methode ) {
+				$_SERVER['REQUEST_METHOD'] = $methode;
+			} else {
+				unset( $_SERVER['REQUEST_METHOD'] );
+			}
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+		}
+	}
+
+	public function test_download_url_und_fehlantworten_sind_abgesichert(): void {
+		$url_gueltig = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_url_gueltig' );
+		$url_gueltig->setAccessible( true );
+		$this->assertTrue( $url_gueltig->invoke( null, 'https://files.example.invalid/dokument?token=synthetisch' ) );
+		foreach ( array(
+			'http://files.example.invalid/dokument',
+			'https://user:pass@files.example.invalid/dokument',
+			'https://files.example.invalid/dokument#fragment',
+			'javascript:alert(1)',
+			'https://files.example.invalid/' . str_repeat( 'x', 8193 ),
+		) as $url ) {
+			$this->assertFalse( $url_gueltig->invoke( null, $url ) );
+		}
+
+		$stream        = array(
+			'inhalt' => '',
+			'laenge' => '',
+			'start'  => false,
+			'typ'    => 'application/json',
+			'status' => 429,
+		);
+		$write_methode = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_write_callback' );
+		$write_methode->setAccessible( true );
+		$argumente = array( &$stream );
+		$write     = $write_methode->invokeArgs( null, $argumente );
+		ob_start();
+		try {
+			$this->assertSame( 700000, $write( null, str_repeat( 'x', 700000 ) ) );
+			$this->assertSame( 0, $write( null, str_repeat( 'y', 400000 ) ) );
+			$this->assertSame( '', ob_get_contents() );
+			$this->assertFalse( $stream['start'] );
+		} finally {
+			ob_end_clean();
+		}
 	}
 
 	public function test_fehlantworten_nicht_gecacht_und_nicht_ausgegeben(): void {
@@ -730,9 +994,9 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 
 	public function test_download_slots_laufen_ab_und_loeschen_keine_fremde_lease(): void {
 		$client  = str_repeat( 'a', 64 );
-		$belegen = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_slot_belegen' );
+		$belegen = new ReflectionMethod( Urinet_Archiv_Client::class, 'request_slot_belegen' );
 		$belegen->setAccessible( true );
-		$freigeben = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_slot_freigeben' );
+		$freigeben = new ReflectionMethod( Urinet_Archiv_Client::class, 'request_slot_freigeben' );
 		$freigeben->setAccessible( true );
 		$erste  = null;
 		$zweite = null;
@@ -765,8 +1029,8 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 			$erneuert_alt = $belegen->invoke( null, $client );
 			$this->assertSame( $zweite['name'], $erneuert_alt['name'] );
 		} finally {
-			delete_option( 'ua_download_' . $client . '_1' );
-			delete_option( 'ua_download_' . $client . '_2' );
+			delete_option( 'ua_request_' . $client . '_1' );
+			delete_option( 'ua_request_' . $client . '_2' );
 		}
 	}
 
@@ -776,11 +1040,13 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 			'laenge' => '',
 			'start'  => false,
 			'typ'    => 'application/octet-stream',
+			'status' => 200,
 		);
 		$header_methode = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_header_callback' );
 		$header_methode->setAccessible( true );
 		$argumente = array( &$stream );
 		$header    = $header_methode->invokeArgs( null, $argumente );
+		$header( null, "HTTP/1.1 200 OK\r\n" );
 		$header( null, "Content-Type: application/pdf\r\n" );
 		$header( null, "Content-Length: 1048580\r\n" );
 		$this->assertSame( '1048580', $stream['laenge'] );
@@ -801,9 +1067,12 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$header_methode = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_response_headers' );
 		$header_methode->setAccessible( true );
 		$header = $header_methode->invoke( null, $stream );
-		$this->assertSame( 'application/pdf', $stream['typ'] );
+		$this->assertSame( 'application/octet-stream', $header['Content-Type'] );
 		$this->assertSame( '1048580', $header['Content-Length'] );
 		$this->assertSame( 'private, no-store', $header['Cache-Control'] );
+		$this->assertSame( 'attachment', $header['Content-Disposition'] );
+		$this->assertSame( 'nosniff', $header['X-Content-Type-Options'] );
+		$this->assertSame( "sandbox; default-src 'none'", $header['Content-Security-Policy'] );
 		$this->assertTrue( $stream['start'] );
 		$this->assertSame( '', $stream['inhalt'] );
 		$this->assertSame( 1048576, strlen( $ausgabe ) );
