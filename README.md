@@ -162,7 +162,7 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
 Nur Datenbankmigration, Mandantenanlage und Mandantenabbau brauchen die Eigentümerverbindung und laufen im kurzlebigen
 Dienst `migration`. Die übrigen Betreiberkommandos verwenden ausschliesslich die App-Datenbankrolle, ohne deren Rechte
 zu erweitern, und laufen im kurzlebigen Dienst `api`. Dazu gehören `token erstellen`, `mail einrichten`/`mail abschalten`,
-`embedding nachberechnen`, `mandant wissen`, `mandant pruefen`, Benutzerverwaltung, Konfiguration, `mandant export`,
+`embedding nachberechnen`, `qr-empfaenger nachtragen` ([Anleitung](docs/betrieb/qr-empfaenger-nachtragen.md)), `mandant wissen`, `mandant pruefen`, Benutzerverwaltung, Konfiguration, `mandant export`,
 `manifest pruefen` und `sicherung prueflauf`. Für den manuellen Prüflauf gelten die Hinweise zu Ressourcen und Dauer
 in der [Anleitung](docs/betrieb/prueflauf-von-hand.md); für den Go-Ablauf siehe
 [Mandantenbereitschaft prüfen](docs/betrieb/mandant-pruefen.md).

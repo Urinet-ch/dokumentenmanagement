@@ -123,7 +123,76 @@ angesprochen; konkrete Adressen und Mandantencodes gehören nicht in diese Anlei
    nach Zurückschreiben, Freigabe oder Fehler sofort entfernt. Beim Start entfernt das Werkzeug dort verbliebene
    `klassifizierung-*`-Verzeichnisse. Protokoll und Ausgabe nennen keine Inhalte, Dateinamen, Vorschlagswerte oder Token.
 5. Das Kommando kann von Hand laufen. Optional kann der Inhaber im eigenen macOS-Benutzerkonto einen LaunchAgent
-   einrichten, der dieselbe lokale Instanz startet. Die launchd-Konfiguration darf keine Token enthalten und wird
-   nicht mit dem Repository geteilt. Als Modelladresse werden nur `http://localhost` und `http://127.0.0.1`
-   unterstützt; `[::1]` wird nicht unterstützt. Echte Belege werden nur auf dem verschlüsselten Datenträger des
-   eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.
+   einrichten, der das gepackte Werkzeug startet. LaunchAgent und manueller Aufruf dürfen nicht gleichzeitig laufen:
+   pro Datenbank darf nur eine Werkzeug-Instanz aktiv sein.
+
+### Gepacktes Werkzeug und LaunchAgent
+
+Das Profil `werkzeug` ist ausschliesslich für das gepackte JAR bestimmt; es startet kein Dev-Modus und keine Dev Services.
+Für dieses Werkzeug eine **lokale PostgreSQL-Datenbank auf dem Mac** verwenden, niemals die Produktivdatenbank. Die
+lokale Instanz nur an `127.0.0.1` binden und mit einem lokalen Datenverzeichnis starten, zum Beispiel:
+
+```sh
+pg_ctl -D <LOKALES_PG_DATENVERZEICHNIS> -o "-h 127.0.0.1" start
+```
+
+Die `werkzeug`-Konfiguration deaktiviert Dev Services; die Anwendung verbindet sich über ihre geschützte Konfiguration
+mit dieser lokalen Datenbank. Die JDBC-Adresse muss `127.0.0.1` verwenden. App- und Liquibase-Zugangsdaten gehören nur
+zur lokalen Datenbank und dürfen nicht aus der Produktivkonfiguration übernommen werden.
+
+Die geschützte SmallRye-Konfigurationsquelle ist ein **Verzeichnis**, keine einzelne Datei. Darin liegt je
+Konfigurationsschlüssel eine Datei: Der Dateiname ist der Schlüssel, der Dateiinhalt sein Wert. Das Verzeichnis hat
+Rechte 700, jede Schlüsseldatei Rechte 600. Die Quelle enthält `quarkus.datasource.jdbc.url`,
+`quarkus.datasource.username`, `quarkus.datasource.password`, `quarkus.liquibase.username` und
+`quarkus.liquibase.password`; den Verzeichnispfad legt der Inhaber lokal fest und trägt ihn nur in seine private
+Agent-Konfiguration ein.
+
+Im Verzeichnis `backend` bauen:
+
+```sh
+mvn package
+```
+
+Quinoa baut dabei auch das Frontend. `-DskipTests` überspringt Java-Tests, nicht den Quinoa-Build.
+Das ausführbare Artefakt ist `target/quarkus-app/quarkus-run.jar`; die übrigen Dateien im Verzeichnis
+`target/quarkus-app/` müssen daneben erhalten bleiben. Das folgende plist ist ein Beispiel. Alle Platzhalter sind
+lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nicht ins Repository zurückgeschrieben.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ch.urinet.archiv.klassifizierung</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>PFAD_ZUR_JAVA_LAUFZEIT</string>
+    <string>-Dquarkus.profile=werkzeug</string>
+    <string>-Dsmallrye.config.source.file.locations=GESCHUETZTES_KONFIGURATIONSVERZEICHNIS</string>
+    <string>-jar</string>
+    <string>PFAD_ZUM_QUARKUS_APP/quarkus-run.jar</string>
+    <string>klassifizierung</string>
+    <string>lokal</string>
+    <string>MANDANT_CODE</string>
+    <string>--archiv</string>
+    <string>HTTPS_ARCHIV_ADRESSE</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>120</integer>
+</dict>
+</plist>
+```
+
+Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio nur unter `localhost` oder
+`127.0.0.1` ab; `[::1]` wird nicht unterstützt. Vor der Inbetriebnahme den manuellen Rauchtest mit
+`--einmal --trockenlauf` ausführen: Er prüft Archivzugriff und gibt Sperren frei, ruft kein Modell auf und schreibt
+keinen Vorschlag. Danach den Prozess beenden, bevor der LaunchAgent aktiviert wird. Echte Belege werden nur auf dem
+verschlüsselten Datenträger des eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.
