@@ -69,7 +69,7 @@ public class MandantProvisionierungTestadapter extends MandantProvisionierung {
     /** Führt {@code aufgabe} auf einem frischen Plattform-Thread aus und gibt Fehler unverändert weiter. */
     public static <T> T aufFrischemThread(Callable<T> aufgabe) {
         Path fertig = Path.of("target", "haenger-" + System.nanoTime() + ".fertig").toAbsolutePath();
-        HaengerBefund.externerWaechter(fertig, HAENGER_FRIST.toSeconds() + 30);
+        HaengerBefund.externerWaechter(fertig, HAENGER_FRIST.toSeconds() - 30);
         FutureTask<T> lauf = new FutureTask<>(() -> {
             try {
                 return aufgabe.call();
