@@ -453,6 +453,12 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(lesen('public/anleitung/eingangskorb.md')).toContain('«aus QR-Rechnung» gekennzeichnet');
     expect(lesen('public/anleitung/steuer.md')).toContain('mit einer «Begründung» ändern');
     expect(lesen('public/anleitung/stapel.md')).toContain('höchstens 24 MiB');
+
+    const apiTokens = lesen('public/anleitung/verwaltung-api-tokens.md');
+    expect(apiTokens).toContain('Im Tailnet kann ein Lese-Token Dokumente');
+    expect(apiTokens).toContain('eingeschränkte Suche nach aktiven Kontakten');
+    expect(apiTokens).toContain('«Personal»-Dokumente und der Eingangskorb');
+    expect(apiTokens).not.toContain('Bis zur Freischaltung der Lese-Endpunkte');
   });
 
   it('beschreibt die Einschränkungen von Steuerbewertung und Scan-Eingang', () => {
