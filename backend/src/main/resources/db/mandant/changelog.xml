@@ -135,4 +135,5 @@
     <include file="changesets/253-lokale-klassifizierung-sperre.xml" relativeToChangelogFile="true"/>
     <include file="changesets/254-klassifizierung-ohne-ergebnis.xml" relativeToChangelogFile="true"/>
     <include file="changesets/255-chat-budget-alarm-schluessel.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/256-lokaler-vorschlag-zeit.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
