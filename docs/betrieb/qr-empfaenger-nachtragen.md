@@ -14,7 +14,8 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar qr-empfaenger nachtragen <mandant>'
 ```
 - **Ruhige Zeit wählen:** Der Lauf rendert jede betroffene PDF/A (Grenzen `archiv.ki.render-*`) und braucht dafür
-  einen zweiten API-Container. Nicht während eines Imports oder einer Sicherung starten.
+  einen zweiten API-Container. Nicht während eines Imports, einer Sicherung oder gleichzeitiger OCR starten:
+  Der Werkzeugdienst wird auch von der OCR belegt.
 - **Arbeitsverzeichnis:** `archiv.qr-empfaenger.arbeitsverzeichnis`, Standard
   `${archiv.arbeit.verzeichnis}/qr-empfaenger`. Im Container (Benutzer ohne Home, Dateisystem `read_only`) liegt es
   damit im Volume «arbeit». Jede PDF/A liegt dort nur während ihrer Prüfung (Rechte 700/600) und wird danach gelöscht.
@@ -39,7 +40,8 @@ QR-Empfänger: <n> Dokumente geprüft, <m> ergänzt, <k> nicht lesbar.
   Darstellung scheitert am Werkzeug, an der Zeitgrenze oder an einer Grenze (Seiten, Pixel, Ressourcen). Das Dokument
   wird übersprungen, der Lauf geht weiter.
 - Abbruch statt «nicht lesbar»: volle Platte oder Netzabbruch beim Kopieren, Ein-/Ausgabe im Arbeitsverzeichnis,
-  Objektspeicher gestört, Werkzeugdienst nicht erreichbar. Die Fehlerzeile nennt nur den Klassennamen des Fehlers.
+  Objektspeicher gestört, Werkzeugdienst nicht erreichbar oder weist den Auftrag ab, Werkzeug nicht startbar.
+  Die Fehlerzeile nennt den Klassennamen und bei Fachfehlern zusätzlich den Fehlercode, aber keine Fehlerdetails.
 
 | Exit | Bedeutung |
 | --- | --- |
