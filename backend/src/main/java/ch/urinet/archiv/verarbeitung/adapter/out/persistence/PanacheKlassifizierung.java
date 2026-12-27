@@ -44,6 +44,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                         with kandidaten as (
                             select d.id, d.version
                             from dokument d
+                            left join klassifizierung_versuchsstand v on v.dokument_id = d.id
                             where d.status = 'EINGANGSKORB'
                                 and d.lokal_bereitgestellt_am is not null
                                 and d.bestaetigt is null
@@ -60,8 +61,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                                         and f.status = 'AKTIV' and f.sha256 is not null)
                                 and not exists (select 1 from klassifizierung_sperre s
                                     where s.dokument_id = d.id and s.status = 'OFFEN')
-                                and (select count(*) from klassifizierung_sperre s
-                                    where s.dokument_id = d.id and s.status = 'ABGELAUFEN') < 3
+                                and coalesce(v.gescheiterte_versuche, 0) < 3
                             order by d.lokal_bereitgestellt_am, d.id
                             limit :anzahl
                             for update of d skip locked
@@ -98,14 +98,11 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
         List<UUID> ids = em.get().createNativeQuery("""
                         select d.id
                         from dokument d
-                        join klassifizierung_sperre s on s.dokument_id = d.id
+                        join klassifizierung_versuchsstand v on v.dokument_id = d.id
                         where d.id in (:ids) and d.status = 'EINGANGSKORB'
                             and d.lokal_bereitgestellt_am is not null
                             and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
-                            and (s.status = 'ABGELAUFEN'
-                                or (s.status = 'OFFEN' and s.ablauf <= clock_timestamp()))
-                        group by d.id
-                        having count(*) >= 3
+                            and v.gescheiterte_versuche >= 3
                         order by d.id
                         """)
                 .setParameter("ids", dokumente)

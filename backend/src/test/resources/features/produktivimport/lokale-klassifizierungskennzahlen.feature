@@ -12,3 +12,10 @@ Funktionalität: Kennzahlen der lokalen Klassifizierung
     Angenommen synthetische Klassifizierungsdaten für «urinet» sind vorbereitet
     Wenn die Kennzahlen erhoben werden
     Dann zeigen die Kennzahlen für «urinet» die lokalen Klassifizierungswerte
+    Und bleiben die Klassifizierungskennzahlen für «vhf-gsk» unverändert
+
+  @req-18.15
+  Szenario: Der Ausfallalarm zählt nur noch lokal klassifizierbare Dokumente
+    Angenommen synthetische lokale Alarmkandidaten sind vorbereitet
+    Wenn der Datenbank-Ausfallalarm der lokalen Klassifizierung geprüft wird
+    Dann löst nur ein noch lokal klassifizierbares Dokument den Ausfallalarm aus
