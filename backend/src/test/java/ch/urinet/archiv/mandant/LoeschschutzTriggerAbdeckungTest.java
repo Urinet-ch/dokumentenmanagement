@@ -37,7 +37,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * @see ch.urinet.archiv.ki.adapter.out.persistence.KiProbelaufMigrationTest
  */
 @QuarkusTest
-@Tag("start-5")
 @Tag("spec-13")
 @Tag("req-5.2")
 class LoeschschutzTriggerAbdeckungTest {
