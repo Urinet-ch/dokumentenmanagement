@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
 import ch.urinet.archiv.integration.domain.webseite.Lesezugriff;
 import ch.urinet.archiv.integration.domain.webseite.Zugriffsstufe;
+import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheGrenzen.Lage;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import org.junit.jupiter.api.Test;
 
@@ -14,6 +15,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -206,7 +209,7 @@ class OeffentlicheGrenzenTest {
     void einMandantVerdraengtEinenGesichertenMandantenNie() {
         OeffentlicheGrenzen g = grenzen(20, 600, 1, 3, 8, new Uhr());
         MandantCode vhf = new MandantCode("vhf-gsk");
-        g.sichern(Set.of(URINET, vhf));
+        g.aufteilen(Set.of(URINET, vhf));
         // zwei erst im Betrieb dazugekommene Mandanten teilen sich den Rest über den gesicherten Plätzen
         MandantCode neu = new MandantCode("probe-neu");
         MandantCode weiterer = new MandantCode("probe-weiterer");
@@ -225,14 +228,65 @@ class OeffentlicheGrenzenTest {
     }
 
     @Test
-    void summeDerMandantenplaetzeMussUnterDerGesamtgrenzeLiegen() {
-        MandantCode vhf = new MandantCode("vhf-gsk");
-        grenzen(20, 600, 1, 3, 7, new Uhr()).sichern(Set.of(URINET, vhf));
-        assertThatThrownBy(() -> grenzen(20, 600, 1, 3, 6, new Uhr()).sichern(Set.of(URINET, vhf)))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("archiv.webseite.chat.gleichzeitig-gesamt")
-                .hasMessageContaining("archiv.webseite.chat.gleichzeitig-je-mandant")
-                .hasMessageNotContainingAny("urinet", "vhf-gsk", "3", "6");
+    void plaetzeWerdenGekuerztDamitDieSummeUnterDerGesamtgrenzeBleibt() {
+        for (int[] fall : new int[][]{{0, 3}, {1, 3}, {2, 3}, {3, 2}, {4, 1}, {7, 1}}) {
+            OeffentlicheGrenzen g = grenzen(20, 600, 1, 3, 8, new Uhr());
+            assertThat(g.aufteilen(mandanten(fall[0]))).as(fall[0] + " Mandanten")
+                    .isEqualTo(fall[1] == 3 ? Lage.VOLL : Lage.GEKUERZT);
+            // jeder Mandant findet seine Plätze, auch wenn alle anderen ihre schon belegen
+            for (MandantCode mandant : mandanten(fall[0])) {
+                assertThat(belegen(g, mandant)).as(fall[0] + " Mandanten").isEqualTo(fall[1]);
+            }
+            assertThat(g.belegt()).isEqualTo(fall[0] * fall[1]).isLessThan(8);
+        }
+    }
+
+    @Test
+    void mehrMandantenAlsPlaetzeLaufenMitEinemPlatzWeiterBisZurGesamtgrenze() {
+        OeffentlicheGrenzen g = grenzen(20, 600, 1, 3, 8, new Uhr());
+        assertThat(g.aufteilen(mandanten(12))).isEqualTo(Lage.ZU_VIELE_MANDANTEN);
+        assertThat(belegen(g, new MandantCode("probe-0"))).isEqualTo(1);
+        assertThat(belegen(g, new MandantCode("probe-neu"))).as("auch ein neuer Mandant ist nicht ausgesperrt").isEqualTo(1);
+        mandanten(12).forEach(mandant -> belegen(g, mandant));
+        assertThat(g.belegt()).isEqualTo(8);
+    }
+
+    @Test
+    void neueAufteilungImBetriebKuerztUndErhoehtOhneLaufendeFragenAbzubrechen() {
+        OeffentlicheGrenzen g = grenzen(20, 600, 1, 3, 8, new Uhr());
+        MandantCode erster = new MandantCode("probe-0");
+        g.aufteilen(mandanten(2));
+        OeffentlicheGrenzen.Platz a = g.annehmen(erster, zugriff("w", "a".repeat(64)));
+        OeffentlicheGrenzen.Platz b = g.annehmen(erster, zugriff("w", "b".repeat(64)));
+        OeffentlicheGrenzen.Platz c = g.annehmen(erster, zugriff("w", "c".repeat(64)));
+
+        assertThat(g.aufteilen(mandanten(3))).isEqualTo(Lage.GEKUERZT);
+        assertThat(g.belegt()).isEqualTo(3);
+        a.freigeben();
+        abgelehnt(g, erster, zugriff("w", "d".repeat(64)), ZuVieleAnfragen.Grund.LAEUFT);
+        b.freigeben();
+        g.annehmen(erster, zugriff("w", "d".repeat(64)));
+
+        assertThat(g.aufteilen(mandanten(2))).isEqualTo(Lage.VOLL);
+        g.annehmen(erster, zugriff("w", "e".repeat(64)));
+        c.freigeben();
+        assertThat(g.belegt()).isEqualTo(2);
+    }
+
+    private static Set<MandantCode> mandanten(int anzahl) {
+        return IntStream.range(0, anzahl).mapToObj(i -> new MandantCode("probe-" + i)).collect(Collectors.toSet());
+    }
+
+    /** Belegt mit immer neuen Clients, bis der Mandant keinen Platz mehr findet; gibt die Zahl zurück. */
+    private static int belegen(OeffentlicheGrenzen g, MandantCode mandant) {
+        for (int i = 0; ; i++) {
+            try {
+                g.annehmen(mandant, zugriff("w", String.format("%064x", i)));
+            } catch (ZuVieleAnfragen e) {
+                assertThat(e.grund()).isEqualTo(ZuVieleAnfragen.Grund.LAEUFT);
+                return i;
+            }
+        }
     }
 
     @Test

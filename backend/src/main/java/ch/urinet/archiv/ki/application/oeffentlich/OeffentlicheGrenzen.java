@@ -50,6 +50,8 @@ public class OeffentlicheGrenzen {
     private final Map<String, Integer> laufend = new HashMap<>();
     private final Map<MandantCode, Integer> laufendJeMandant = new HashMap<>();
     private Set<MandantCode> gesichert = Set.of();
+    private int jeMandantWirksam;
+    private Lage lage = Lage.VOLL;
     private int belegt;
 
     @Inject
@@ -82,22 +84,41 @@ public class OeffentlicheGrenzen {
         this.gleichzeitigJeClient = gleichzeitigJeClient;
         this.gleichzeitigJeMandant = gleichzeitigJeMandant;
         this.gleichzeitigGesamt = gleichzeitigGesamt;
+        this.jeMandantWirksam = gleichzeitigJeMandant;
         this.uhr = uhr;
         this.fensterMax = fensterMax;
     }
 
+    /** Lage der Plätze je Mandant; {@link #ordinal()} ist der Wert der Kennzahl (0, 1, 2). */
+    public enum Lage {
+        /** Jeder Mandant hat die eingestellte Zahl. */
+        VOLL,
+        /** Die Zahl je Mandant ist gekürzt, die Summe liegt unter der Gesamtgrenze. */
+        GEKUERZT,
+        /** Auch ein Platz je Mandant erreicht die Gesamtgrenze: Mandanten können einander verdrängen. */
+        ZU_VIELE_MANDANTEN
+    }
+
     /**
-     * Sichert diesen Mandanten ihre Plätze (SR-B1-Z7): Die Summe muss unter der Gesamtgrenze liegen, sonst Ausnahme und
-     * damit Startabbruch. Mandanten, die erst im Betrieb einen Lese-Schlüssel erhalten, teilen sich bis zum nächsten
-     * Start den Rest über dieser Summe und verdrängen darum keinen gesicherten Mandanten.
+     * Teilt die Plätze auf diese Mandanten auf (SR-B1-Z7): Je Mandant gilt die eingestellte Zahl, höchstens aber so viel,
+     * dass die Summe unter der Gesamtgrenze bleibt, und immer mindestens ein Platz. Läuft beim Start und danach im Takt;
+     * ein Mandant, der dazwischen dazukommt, teilt sich mit anderen neuen den Rest über dieser Summe. Laufende Fragen
+     * enden regulär, auch wenn die Zahl sinkt.
      */
-    public synchronized void sichern(Set<MandantCode> mandanten) {
-        if ((long) mandanten.size() * gleichzeitigJeMandant >= gleichzeitigGesamt) {
-            throw new IllegalStateException("Öffentlicher Chat: Die Plätze aller Mandanten mit Lese-Schlüssel erreichen "
-                    + "die Gesamtgrenze. archiv.webseite.chat.gleichzeitig-gesamt erhöhen oder "
-                    + "archiv.webseite.chat.gleichzeitig-je-mandant senken");
-        }
+    public synchronized Lage aufteilen(Set<MandantCode> mandanten) {
         gesichert = Set.copyOf(mandanten);
+        jeMandantWirksam = gesichert.isEmpty() ? gleichzeitigJeMandant
+                : Math.max(1, Math.min(gleichzeitigJeMandant, (gleichzeitigGesamt - 1) / gesichert.size()));
+        if (gesichert.size() >= gleichzeitigGesamt) {
+            lage = Lage.ZU_VIELE_MANDANTEN;
+        } else {
+            lage = jeMandantWirksam < gleichzeitigJeMandant ? Lage.GEKUERZT : Lage.VOLL;
+        }
+        return lage;
+    }
+
+    public synchronized Lage lage() {
+        return lage;
     }
 
     /** Belegter Platz; genau eine der Methoden gibt ihn genau einmal frei, jeder weitere Aufruf bleibt ohne Wirkung. */
@@ -189,15 +210,15 @@ public class OeffentlicheGrenzen {
 
     private boolean platzFrei(MandantCode mandant, String client) {
         if (laufend.getOrDefault(client, 0) >= gleichzeitigJeClient
-                || laufendJeMandant.getOrDefault(mandant, 0) >= gleichzeitigJeMandant || belegt >= gleichzeitigGesamt) {
+                || laufendJeMandant.getOrDefault(mandant, 0) >= jeMandantWirksam || belegt >= gleichzeitigGesamt) {
             return false;
         }
-        if (gesichert.contains(mandant)) {
+        if (gesichert.contains(mandant) || lage == Lage.ZU_VIELE_MANDANTEN) {
             return true;
         }
         int ungesichertBelegt = laufendJeMandant.entrySet().stream().filter(e -> !gesichert.contains(e.getKey()))
                 .mapToInt(Map.Entry::getValue).sum();
-        return ungesichertBelegt < gleichzeitigGesamt - gesichert.size() * gleichzeitigJeMandant;
+        return ungesichertBelegt < gleichzeitigGesamt - gesichert.size() * jeMandantWirksam;
     }
 
     private void zaehlen(String name, Instant jetzt) {

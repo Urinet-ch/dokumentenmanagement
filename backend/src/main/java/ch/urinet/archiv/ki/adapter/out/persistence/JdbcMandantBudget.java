@@ -5,6 +5,7 @@ import ch.urinet.archiv.ki.domain.oeffentlich.ChatBudgetGrenzen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -25,7 +26,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * {@code public.mandant_budget} und {@code public.mandant_budget_reservierung} per JDBC (Spec 03, Req 6.4; Changesets
@@ -118,8 +122,22 @@ public class JdbcMandantBudget implements MandantBudget {
     }
 
     @Override
-    @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Reservierung reservieren(MandantCode mandant) {
+        return danachMelden(mandant, alarme -> reservieren(mandant, alarme));
+    }
+
+    /**
+     * Führt die Arbeit in einer eigenen Transaktion aus und merkt die Alarme erst nach dem Commit vor: Das Vormerken braucht
+     * eine zweite Verbindung und soll die gesperrte Budgetzeile nicht aufhalten.
+     */
+    private <T> T danachMelden(MandantCode mandant, Function<Set<Befund>, T> arbeit) {
+        Set<Befund> alarme = new LinkedHashSet<>();
+        T ergebnis = QuarkusTransaction.requiringNew().call(() -> arbeit.apply(alarme));
+        alarme.forEach(befund -> vormerken(mandant, befund));
+        return ergebnis;
+    }
+
+    private Reservierung reservieren(MandantCode mandant, Set<Befund> alarme) {
         LocalDate monat = monat();
         LocalDate heute = heute();
         try (Connection verbindung = datenquelle.get().getConnection();
@@ -132,7 +150,7 @@ public class JdbcMandantBudget implements MandantBudget {
             anlegen.setLong(3, standard);
             anlegen.executeUpdate();
             // Eine Senkung von tokens_max kann eine Schwelle ohne neuen Verbrauch überschreiten.
-            meldeSchwellen(verbindung, mandant, monat);
+            meldeSchwellen(verbindung, mandant, monat, alarme);
             try (PreparedStatement tageswechsel = verbindung.prepareStatement(
                     "update public.mandant_budget set tagesdatum = ?, tages_tokens_verbraucht = 0 "
                             + "where mandant = ? and monat = ? and tagesdatum is distinct from ?")) {
@@ -143,15 +161,15 @@ public class JdbcMandantBudget implements MandantBudget {
                 tageswechsel.setQueryTimeout(ZEITGRENZE_S);
                 tageswechsel.executeUpdate();
             }
-            return platzBelegen(verbindung, mandant, monat, heute);
+            return platzBelegen(verbindung, mandant, monat, heute, alarme);
         } catch (SQLException e) {
             throw new IllegalStateException("Budget des Chatbots nicht reserviert", e);
         }
     }
 
     /** Entscheidet unter der Sperre der Budgetzeile; sie gilt bis zum Ende der Transaktion. */
-    private Reservierung platzBelegen(Connection verbindung, MandantCode mandant, LocalDate monat, LocalDate heute)
-            throws SQLException {
+    private Reservierung platzBelegen(Connection verbindung, MandantCode mandant, LocalDate monat, LocalDate heute,
+                                      Set<Befund> alarme) throws SQLException {
         Instant jetzt = uhr.instant();
         Timestamp ablaufgrenze = Timestamp.from(jetzt.minus(ablauf));
         long maximum;
@@ -187,7 +205,7 @@ public class JdbcMandantBudget implements MandantBudget {
         if (vorrang && !grenzen.restVorhanden(maximum, verbrauch, tagesverbrauch)) {
             if (maximum > 0 && tagesverbrauch >= grenzen.tageskontingent(maximum)) {
                 // je Mandant und Tag bleibt es bei einer Zeile (on conflict do nothing)
-                meldeTagesalarm(mandant, heute);
+                alarme.add(tagesalarm(mandant, heute));
             }
             return Reservierung.abgelehnt(ReservierungsStatus.BUDGET_ERSCHOEPFT, monat);
         }
@@ -248,7 +266,6 @@ public class JdbcMandantBudget implements MandantBudget {
     }
 
     @Override
-    @Transactional(Transactional.TxType.REQUIRES_NEW)
     public boolean verbrauchen(MandantCode mandant, Reservierung reservierung, long tokens) {
         if (tokens < 0) {
             throw new IllegalArgumentException("Tokens negativ");
@@ -256,6 +273,10 @@ public class JdbcMandantBudget implements MandantBudget {
         if (tokens == 0) {
             return true;
         }
+        return danachMelden(mandant, alarme -> verbrauchen(mandant, reservierung, tokens, alarme));
+    }
+
+    private boolean verbrauchen(MandantCode mandant, Reservierung reservierung, long tokens, Set<Befund> alarme) {
         LocalDate heute = heute();
         LocalDate monat = reservierung.monat();
         Timestamp ablaufgrenze = Timestamp.from(uhr.instant().minus(ablauf));
@@ -294,10 +315,10 @@ public class JdbcMandantBudget implements MandantBudget {
             boolean weiter = abziehen(verbindung, mandant, reservierung.id(), tokens, () -> grenzen.gedeckt(maximum,
                     verbrauch, tagesverbrauch,
                     laufende(verbindung, mandant, reservierung.id(), ablaufgrenze, vorgaengerLaeuft).tokens(), bedarf));
-            meldeSchwellen(mandant, monat, maximum, verbrauch);
+            meldeSchwellen(mandant, monat, maximum, verbrauch, alarme);
             // Budget 0 schaltet den Chat ab: kein Tagesalarm, wie bei den Monatsschwellen
             if (maximum > 0 && tagesverbrauch >= grenzen.tageskontingent(maximum)) {
-                meldeTagesalarm(mandant, heute);
+                alarme.add(tagesalarm(mandant, heute));
             }
             return weiter;
         } catch (SQLException e) {
@@ -345,7 +366,8 @@ public class JdbcMandantBudget implements MandantBudget {
         return true;
     }
 
-    private void meldeSchwellen(Connection verbindung, MandantCode mandant, LocalDate monat) throws SQLException {
+    private void meldeSchwellen(Connection verbindung, MandantCode mandant, LocalDate monat, Set<Befund> alarme)
+            throws SQLException {
         try (PreparedStatement abfrage = verbindung.prepareStatement(
                 "select tokens_max, tokens_verbraucht from public.mandant_budget where mandant = ? and monat = ?")) {
             abfrage.setQueryTimeout(ZEITGRENZE_S);
@@ -355,22 +377,21 @@ public class JdbcMandantBudget implements MandantBudget {
                 if (!zeile.next()) {
                     return;
                 }
-                meldeSchwellen(mandant, monat, zeile.getLong(1), zeile.getLong(2));
+                meldeSchwellen(mandant, monat, zeile.getLong(1), zeile.getLong(2), alarme);
             }
         }
     }
 
-    private void meldeSchwellen(MandantCode mandant, LocalDate monat, long maximum, long verbrauch) {
+    private void meldeSchwellen(MandantCode mandant, LocalDate monat, long maximum, long verbrauch,
+                                Set<Befund> alarme) {
         for (int prozent : grenzen.erreichteAlarmschwellen(maximum, verbrauch)) {
-            Befund befund = new Befund(Befund.Quelle.CHAT_BUDGET, mandant.wert(),
-                    ChatBudgetGrenzen.alarmStatus(prozent, monat));
-            vormerken(mandant, befund);
+            alarme.add(new Befund(Befund.Quelle.CHAT_BUDGET, mandant.wert(),
+                    ChatBudgetGrenzen.alarmStatus(prozent, monat)));
         }
     }
 
-    private void meldeTagesalarm(MandantCode mandant, LocalDate tag) {
-        vormerken(mandant, new Befund(Befund.Quelle.CHAT_BUDGET, mandant.wert(),
-                ChatBudgetGrenzen.tagesalarmStatus(tag)));
+    private static Befund tagesalarm(MandantCode mandant, LocalDate tag) {
+        return new Befund(Befund.Quelle.CHAT_BUDGET, mandant.wert(), ChatBudgetGrenzen.tagesalarmStatus(tag));
     }
 
     private void vormerken(MandantCode mandant, Befund befund) {

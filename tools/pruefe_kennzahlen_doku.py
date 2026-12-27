@@ -25,6 +25,7 @@ GAUGE_EINHEITEN = {
     "archiv.ki.feld.korrekturquote": "Verhältnis",
     "archiv.ki.lokal.feld.korrekturquote": "Verhältnis",
     "archiv.oeffentliche.fragen.ohne.beleg": "Anzahl",
+    "archiv.oeffentlicher_chat.plaetze_lage": "Stufe",
     "archiv.zugang.zustand": "Binärwert",
     "mail_versand_konfiguriert": "Binärwert",
     "mail_versand_anmeldung_ok": "Binärwert",

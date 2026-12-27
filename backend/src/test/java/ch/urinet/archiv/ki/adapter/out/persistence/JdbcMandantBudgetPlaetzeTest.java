@@ -194,6 +194,30 @@ class JdbcMandantBudgetPlaetzeTest {
                 + "and frage_laufend")).as("die Angaben des Vorgängers bleiben unberührt").isEqualTo(1);
     }
 
+    @Test
+    void alarmeWerdenErstNachDemCommitVorgemerkt() throws Exception {
+        List<Long> sichtbar = new ArrayList<>();
+        var vormerker = new MandantBudgetAlarmVormerker(null) {
+            @Override
+            public void vormerken(MandantCode mandant, Befund befund) {
+                // eigene Verbindung: sieht den Verbrauch nur nach dem Commit und fände die Zeile sonst gesperrt
+                try {
+                    sichtbar.add(zahl("select tokens_verbraucht from public.mandant_budget where mandant = 'urinet' "
+                            + "and monat = '1902-02-01' for update nowait"));
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        var budget = new JdbcMandantBudget(datenquelle, 100, BigDecimal.ONE, uhr(BEGINN), Duration.ofMinutes(5), 3, 10,
+                vormerker, URINET);
+
+        Reservierung reservierung = budget.reservieren(URINET);
+        budget.verbrauchen(URINET, reservierung, 60);
+
+        assertThat(sichtbar).containsExactly(60L);
+    }
+
     private JdbcMandantBudget budget(long maximum, int plaetze, long bedarf, Instant jetzt) {
         return new JdbcMandantBudget(datenquelle, maximum, BigDecimal.ONE, uhr(jetzt), Duration.ofMinutes(5), plaetze,
                 bedarf, ohneAlarm(), URINET);
@@ -212,7 +236,7 @@ class JdbcMandantBudgetPlaetzeTest {
         };
     }
 
-    // Der von Hand erzeugte Adapter hat keinen Interceptor: die Transaktion je Aufruf setzt der Test.
+    // Die Freigabe hat am von Hand erzeugten Adapter keinen Interceptor; die Transaktion je Aufruf setzt der Test.
 
     private static Reservierung reservieren(JdbcMandantBudget budget, MandantCode mandant) {
         return QuarkusTransaction.requiringNew().call(() -> budget.reservieren(mandant));
