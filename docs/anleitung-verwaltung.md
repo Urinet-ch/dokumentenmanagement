@@ -74,6 +74,12 @@ Nicht hier änderbar: Alarm-Empfänger, Budget des öffentlichen Chats, Modelle,
 
 ## Für den Betreiber
 
+### Öffentlicher Chat auf der Webseite
+Auf einer WordPress-Seite mit eingebautem Archiv-Chat erscheint das Feld «Frage zum Archiv» und die Schaltfläche
+«Fragen». Besuchende können eine Frage mit höchstens 500 Zeichen eingeben. Verfügbare Dokumentquellen erscheinen als
+Links. Der öffentliche Chat hat keine Modusauswahl. Im angemeldeten Chat der App wählen Sie für ein neues Gespräch
+«Archiv durchsuchen» oder «Wissen befragen».
+
 ### Öffentlicher Wissenschat
 Der öffentliche Wissenschat ist je Mandant über `archiv.mandant.<code>.oeffentlich.wissenschat` geschaltet; `<code>` ist ein
 Platzhalter für den Mandantencode. Der Standard ist ausgeschaltet. Der Schalter ersetzt weder die Webseitenfreigabe der
