@@ -3,6 +3,7 @@ package ch.urinet.archiv.integration;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
+import ch.urinet.archiv.ki.domain.oeffentlich.ChatBudgetGrenzen;
 import ch.urinet.archiv.ki.domain.Vektortext;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheFragenAufraeumen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -31,6 +32,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +44,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -110,6 +114,7 @@ public class OeffentlicherChatSchritte {
     private final Map<String, Dokument> dokumente = new LinkedHashMap<>();
     private final Map<String, Set<String>> reihen = new HashMap<>();
     private final Set<String> budgetMandanten = new LinkedHashSet<>();
+    private final Set<String> budgetAlarmSchluessel = new LinkedHashSet<>();
     private final Set<String> frageMandanten = new LinkedHashSet<>();
     private String ip;
     private Response antwort;
@@ -183,6 +188,15 @@ public class OeffentlicherChatSchritte {
                                 ausfuehren("delete from " + schema(e.getKey()) + ".dokumentart where code = ?", code))))),
                 () -> assertAll("Budgets entfernen", budgetMandanten.stream().<Executable>map(mandant -> () ->
                         ausfuehren("delete from public.mandant_budget where mandant = ?", mandant))),
+                () -> {
+                    if (!budgetAlarmSchluessel.isEmpty()) {
+                        String betreiber = schema(ConfigProvider.getConfig().getValue(
+                                "archiv.ueberwachung.betrieb-mandant", String.class));
+                        assertAll("Chat-Budget-Alarme entfernen", budgetAlarmSchluessel.stream()
+                                .<Executable>map(schluessel -> () -> ausfuehren(
+                                        "delete from " + betreiber + ".alarm where schluessel = ?", schluessel)));
+                    }
+                },
                 () -> assertAll("Fragen entfernen", frageMandanten.stream().<Executable>map(mandant -> () ->
                         assertAll("Mandant zurücksetzen",
                                 () -> ausfuehren("delete from " + schema(mandant) + ".oeffentliche_frage"),
@@ -195,6 +209,7 @@ public class OeffentlicherChatSchritte {
                     schluessel.clear();
                     schluesselMandant.clear();
                     budgetMandanten.clear();
+                    budgetAlarmSchluessel.clear();
                     frageMandanten.clear();
                     ip = null;
                     gespraech = null;
@@ -435,9 +450,33 @@ public class OeffentlicherChatSchritte {
     @Angenommen("das Monatsbudget des Chatbots für «{word}» beträgt {long} Tokens und ist zu {long} Tokens verbraucht")
     public void budget(String mandant, long maximum, long verbraucht) throws SQLException {
         budgetMandanten.add(mandant);
+        LocalDate monat = LocalDate.now(ZoneId.of("Europe/Zurich")).withDayOfMonth(1);
+        for (int prozent : ChatBudgetGrenzen.ALARMSCHWELLEN_PROZENT) {
+            budgetAlarmSchluessel.add("chat_budget:" + mandant + ":"
+                    + ChatBudgetGrenzen.alarmStatus(prozent, monat));
+        }
         ausfuehren("delete from public.mandant_budget where mandant = ?", mandant);
         ausfuehren("insert into public.mandant_budget (mandant, monat, tokens_max, tokens_verbraucht) values (?, "
                 + "date_trunc('month', now() at time zone 'Europe/Zurich')::date, ?, ?)", mandant, maximum, verbraucht);
+    }
+
+    @Angenommen("das Tageskontingent des Chatbots für «{word}» ist ausgeschöpft")
+    public void tageskontingentErschoepft(String mandant) throws SQLException {
+        BigDecimal anteil = ConfigProvider.getConfig().getValue("archiv.webseite.chat.tagesbudget-anteil",
+                BigDecimal.class);
+        ausfuehren("update public.mandant_budget set tagesdatum = "
+                        + "date_trunc('day', now() at time zone 'Europe/Zurich')::date, "
+                        + "tages_tokens_verbraucht = greatest(1, floor(tokens_max * ?)::bigint) where mandant = ? "
+                        + "and monat = date_trunc('month', now() at time zone 'Europe/Zurich')::date",
+                anteil, mandant);
+    }
+
+    @Angenommen("der Tag des Tageskontingents von «{word}» war gestern")
+    public void tageskontingentGestern(String mandant) throws SQLException {
+        ausfuehren("update public.mandant_budget set tagesdatum = "
+                        + "date_trunc('day', now() at time zone 'Europe/Zurich')::date - 1 where mandant = ? "
+                        + "and monat = date_trunc('month', now() at time zone 'Europe/Zurich')::date",
+                mandant);
     }
 
     @Angenommen("die Frage-Reservierung des Chatbots für «{word}» läuft seit {int} Minuten")
@@ -484,6 +523,16 @@ public class OeffentlicherChatSchritte {
     public void budgetAblehnungGezaehlt() {
         assertThat(registry.get("archiv.anfragelimit.abgelehnt").tag("grund", "BUDGET").counter().count())
                 .isEqualTo(budgetAblehnungVorher + 1);
+    }
+
+    @Dann("ist die Chat-Monatsbudgetschwelle {int} Prozent für «{word}» einmal vorgemerkt")
+    public void chatBudgetSchwelleVorgemerkt(int prozent, String mandant) throws SQLException {
+        LocalDate monat = LocalDate.now(ZoneId.of("Europe/Zurich")).withDayOfMonth(1);
+        String schluessel = "chat_budget:" + mandant + ":" + ChatBudgetGrenzen.alarmStatus(prozent, monat);
+        budgetAlarmSchluessel.add(schluessel);
+        String betreiber = schema(ConfigProvider.getConfig().getValue(
+                "archiv.ueberwachung.betrieb-mandant", String.class));
+        assertThat(zahl("select count(*) from " + betreiber + ".alarm where schluessel = ?", schluessel)).isEqualTo(1);
     }
 
     @Angenommen("in «{word}» liegt eine öffentliche Frage «{}» von vor {int} Tagen")

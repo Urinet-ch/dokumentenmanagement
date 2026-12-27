@@ -94,8 +94,8 @@ public class OeffentlicherChatResource {
                     + "ist leer. Die Webseite zeigt «hinweis» unter dem Chatfenster und bildet Dokumentlinks aus "
                     + "dokumentId. Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 403 NICHT_ERLAUBT, 429 ZU_VIELE_ANFRAGEN mit "
                     + "Retry-After und dem Feld grund (STUNDENLIMIT: mehr als 20 Fragen je Client oder je Webseite in "
-                    + "60 Minuten; LAEUFT: schon eine Frage des Clients, Retry-After 5 s) oder 429 BUDGET (Monatsbudget "
-                    + "des Mandanten erschöpft, ohne Retry-After; die Suche funktioniert weiterhin).")
+                    + "60 Minuten; LAEUFT: schon eine Frage des Clients, Retry-After 5 s) oder 429 BUDGET (Tages- oder "
+                    + "Monatsbudget des Mandanten erschöpft, ohne Retry-After; die Suche funktioniert weiterhin).")
     @Parameter(name = "X-Archiv-Zugriff", in = ParameterIn.HEADER, required = false,
             schema = @Schema(type = SchemaType.STRING, enumeration = {"oeffentlich", "mitglieder", "vorstand"}),
             description = "Stufe des Besuchers; fehlt der Header, gilt oeffentlich; über der Stufe des Schlüssels 403")
