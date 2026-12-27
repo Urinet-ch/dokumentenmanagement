@@ -147,10 +147,13 @@ class Werkzeugstarter {
             throw zeitueberschreitung(befehl);
         }
         try {
-            if (einstellungen.werkzeugDienst().isPresent()) {
-                return dienst(befehl, laufverzeichnis, rest);
+            Lauf ergebnis = einstellungen.werkzeugDienst().isPresent()
+                    ? dienst(befehl, laufverzeichnis, rest) : lokal(befehl, laufverzeichnis, rest);
+            if (ergebnis.exitCode() == NICHT_GEFUNDEN || ergebnis.exitCode() == NICHT_AUSFUEHRBAR) {
+                LOG.warnf("Werkzeug %s nicht startbar (Exit-Code %d)", befehl.programm(), ergebnis.exitCode());
+                throw new IOException("Werkzeug nicht startbar, Exit-Code " + ergebnis.exitCode());
             }
-            return lokal(befehl, laufverzeichnis, rest);
+            return ergebnis;
         } catch (IOException e) {
             throw new WerkzeugNichtErreichbar("Werkzeugdienst nicht erreichbar oder Werkzeug nicht startbar", e);
         }
@@ -186,10 +189,10 @@ class Werkzeugstarter {
         if (antwort.statusCode() != 200) {
             LOG.warnf("Werkzeug-Dienst weist %s ab (HTTP %d, Grund %s)", befehl.programm(), antwort.statusCode(),
                     dienstFehlerkategorie(antwort.body()));
-            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
+            throw new WerkzeugNichtErreichbar(
                     "Werkzeugdienst hat die Anfrage abgewiesen (HTTP " + antwort.statusCode() + ": "
                             + antwort.body().replaceAll("[\\r\\n]", " ").substring(0,
-                                    Math.min(120, antwort.body().length())) + ")");
+                                    Math.min(120, antwort.body().length())) + ")", null);
         }
         Antwort ergebnis = JsonMapper.INSTANCE.readValue(antwort.body(), Antwort.class);
         if (ergebnis.exitCode() == 124) {
@@ -197,7 +200,7 @@ class Werkzeugstarter {
         }
         String ausgabe = ergebnis.ausgabe() == null ? "" : ergebnis.ausgabe();
         boolean abgeschnitten = ergebnis.ausgabeAbgeschnitten() || ausgabe.length() > MAX_AUSGABE;
-        if (abgeschnitten) {
+        if (ausgabe.length() > MAX_AUSGABE) {
             ausgabe = ausgabe.substring(ausgabe.length() - MAX_AUSGABE);
         }
         return new Lauf(ergebnis.exitCode(), ausgabe, abgeschnitten);
@@ -226,10 +229,6 @@ class Werkzeugstarter {
         if (!fertig) {
             beenden(prozess);
             throw zeitueberschreitung(befehl);
-        }
-        // Unter Linux startet prlimit das Werkzeug: Ein fehlendes oder nicht ausführbares Programm meldet es per Exit-Code
-        if (prozess.exitValue() == NICHT_GEFUNDEN || prozess.exitValue() == NICHT_AUSFUEHRBAR) {
-            throw new IOException("Werkzeug nicht startbar, Exit-Code " + prozess.exitValue());
         }
         long laenge = Files.size(ausgabe);
         try (var eingabe = Files.newInputStream(ausgabe)) {

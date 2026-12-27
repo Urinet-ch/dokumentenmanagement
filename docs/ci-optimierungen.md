@@ -284,3 +284,232 @@ Die folgende Startbilanz zählt Klassen und Startkonfigurationen, nicht gemessen
 Damit sinkt die Zahl der zusätzlichen Starts über Gruppen und Shards zusammen um drei: Die vier isolierten Shard-Starts
 werden zu einem gemeinsamen Start in `start-4` und einem isolierten Start in `start-2`; zugleich entfällt der eigene
 Keycloak-Profilstart.
+
+## E. Messung nach #1819 und langsame Klassen
+
+**Stand 27.12.2026, Abfrage rund 22:00 CET.** #1819 wurde um 20:00 CET gemergt. Bis zur Abfrage waren danach 11
+vollständig grüne `ci.yml`-Läufe verfügbar, nicht 15; vier davon waren Spec-Läufe, bei denen Backend- und andere
+Build-Jobs absichtlich übersprungen wurden. Gemäss Auftrag wurde nicht auf weitere Läufe anderer PRs gewartet. Die
+Zeitstatistik verwendet nur erfolgreiche Jobs; `N` ist die Zahl der Läufe, in denen der Job tatsächlich lief. Der
+Job-Wartewert ist `created_at` bis `started_at`, die Laufzeit `started_at` bis `completed_at`; Wartezeit umfasst auch
+Voraussetzungen des Jobs und ist nicht gleich der reinen Runner-Warteschlange.
+
+Die 11 erfolgreichen Läufe (neuester zuerst) waren: [52166726338](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52166726338),
+[52164275849](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52164275849),
+[52163279924](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52163279924),
+[52163113739](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52163113739),
+[52162184467](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52162184467),
+[52160747434](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52160747434),
+[52160710962](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52160710962),
+[52159562659](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52159562659),
+[52158928367](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52158928367),
+[52158257408](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52158257408) und
+[52156416607](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52156416607). Vor #1819 liegende
+Läufe sind ausgeschlossen.
+
+| Job | N | Wartezeit Median / Maximum | Laufzeit Median / Maximum |
+| --- | ---: | ---: | ---: |
+| Änderungsart (nur Spec?) | 10 | 10:16 / 19:47 | 0:08 / 0:12 |
+| Betriebsverweise und Regressionstest-Zuordnung | 11 | 8:59 / 20:48 | 0:41 / 0:49 |
+| Spec-Prüfungen (nur Spec) | 10 | 10:14 / 32:14 | 2:05 / 2:25 |
+| Build (Quinoa, OpenAPI, Liquibase, Drive-Import) | 7 | 11:12 / 18:30 | 3:31 / 4:14 |
+| Golden-Synthesizer (pytest) | 7 | 8:59 / 18:35 | 2:09 / 2:35 |
+| Backend-Tests (Shard 1) | 7 | 7:45 / 20:03 | 12:01 / 16:39 |
+| Backend-Tests (Shard 2) | 7 | 8:23 / 19:16 | 10:01 / 11:15 |
+| Backend-Gruppe (gruppe-1) | 7 | 22:07 / 27:48 | 16:50 / 21:05 |
+| Backend-Gruppe (gruppe-2) | 7 | 22:10 / 30:41 | 12:39 / 14:54 |
+| Backend-Gruppe (gruppe-3) | 7 | 23:00 / 28:51 | 14:21 / 14:50 |
+| Backend-Gruppe (gruppe-4) | 7 | 14:21 / 31:37 | 19:07 / 20:14 |
+| Backend-Gruppe (gruppe-5) | 7 | 19:23 / 28:39 | 11:36 / 15:16 |
+| Backend-Tests vollständig (jede Klasse genau einmal) | 7 | 2:57 / 10:27 | 0:09 / 0:15 |
+| Frontend (ng test) | 7 | 7:47 / 20:32 | 1:11 / 2:12 |
+| Browser-Szenarien (rest) | 7 | 14:04 / 24:48 | 11:02 / 13:10 |
+| Browser-Szenarien (spec-01-und-06) | 7 | 13:54 / 20:40 | 12:06 / 13:44 |
+| WordPress-Plugin (PHP 8.2) | 7 | 13:07 / 25:57 | 2:36 / 3:19 |
+| Docker-Images (nur bauen) | 7 | 21:03 / 26:11 | 0:56 / 1:10 |
+
+### Langsamste Testklassen
+
+Quelle: Surefire-Berichte und Logs des vollständig grünen Laufs
+[52163279924](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52163279924). Angegeben sind die
+Klassenzeit aus `testsuite.time`, die Summe der `testcase.time` und deren Differenz. Die Differenz ist ein Näherungswert
+für Quarkus-/Testressourcen-Aufbau und Klassen-Setup, nicht reine Quarkus-Laufzeit. Bei `@QuarkusMainTest` liegt der
+Prozessstart innerhalb der Testfallzeit und erscheint daher nicht in der Differenz. Gruppen mit weniger als 25
+ausgeführten Klassen führen alle tatsächlich ausgeführten Klassen auf; übersprungene leere Berichte sind ausgelassen.
+
+| Job | Rang | Testklasse | Klasse | Testfälle | Aufbau/Start (Anteil) |
+| --- | ---: | --- | ---: | ---: | ---: |
+| gruppe-1 | 1 | `SzenarienTest` | 327.92 s | 295.69 s | 32.23 s (10%) |
+| gruppe-1 | 2 | `integration.WebseitenDateiMessfallTest` | 78.39 s | 48.89 s | 29.50 s (38%) |
+| gruppe-1 | 3 | `sicherheit.LeseStreamZeitlimitSzenarienTest` | 51.46 s | 21.10 s | 30.37 s (59%) |
+| gruppe-1 | 4 | `GoogleAnmeldungSzenarienTest` | 42.35 s | 6.68 s | 35.67 s (84%) |
+| gruppe-1 | 5 | `dokument.adapter.in.rest.UploadKontingentRouteTest` | 38.19 s | 8.48 s | 29.70 s (78%) |
+| gruppe-1 | 6 | `gemeinsam.BereitschaftOhneDatenbankTest` | 33.57 s | 2.49 s | 31.08 s (93%) |
+| gruppe-1 | 7 | `dokument.adapter.in.rest.UploadPlatzVerbindungTest` | 32.86 s | 3.19 s | 29.67 s (90%) |
+| gruppe-1 | 8 | `mandant.MandantPraefixTest` | 32.07 s | 1.80 s | 30.28 s (94%) |
+| gruppe-1 | 9 | `dokument.adapter.in.rest.WebseitenUploadKontingentTest` | 31.16 s | 2.16 s | 28.99 s (93%) |
+| gruppe-1 | 10 | `dokument.adapter.in.rest.UploadPlatzHttpTest` | 30.71 s | 1.86 s | 28.85 s (94%) |
+| gruppe-1 | 11 | `steuer.SteuerkategorienIntegrationTest` | 28.29 s | 0.05 s | 28.23 s (100%) |
+| gruppe-1 | 12 | `gemeinsam.BereitschaftOhneDatasourceTest` | 26.36 s | 0.25 s | 26.11 s (99%) |
+| gruppe-1 | 13 | `ablage.AblageStufeApiStartTest` | 10.88 s | 10.88 s | 0.00 s (0%) |
+| gruppe-1 | 14 | `gemeinsam.SecretDateienTest` | 4.83 s | 0.78 s | 4.05 s (84%) |
+| gruppe-1 | 15 | `verarbeitung.adapter.in.start.SmtpPasswortStartTest` | 0.01 s | 0.01 s | 0.00 s (0%) |
+| gruppe-2 | 1 | `SzenarienRestTest` | 345.99 s | 304.02 s | 41.97 s (12%) |
+| gruppe-2 | 2 | `protokoll.ManifestWiederherstellungTest` | 56.32 s | 21.75 s | 34.57 s (61%) |
+| gruppe-2 | 3 | `steuer.SteuerMarkierungenSzenarienTest` | 55.02 s | 23.01 s | 32.01 s (58%) |
+| gruppe-2 | 4 | `sicherheit.ApiTokenUeberlastTest` | 38.35 s | 3.12 s | 35.23 s (92%) |
+| gruppe-2 | 5 | `sicherheit.adapter.in.rest.QuellAdresseHttpTest` | 37.67 s | 3.05 s | 34.62 s (92%) |
+| gruppe-2 | 6 | `mandant.adapter.in.kommando.UrinetSeedBereitschaftTest` | 37.47 s | 2.22 s | 35.25 s (94%) |
+| gruppe-2 | 7 | `gemeinsam.adapter.in.rest.AnfragelimitHttpTest` | 36.94 s | 0.42 s | 36.52 s (99%) |
+| gruppe-2 | 8 | `ablage.AblageStufePAdminStartTest` | 14.79 s | 14.79 s | 0.00 s (0%) |
+| gruppe-2 | 9 | `dokument.GeschaeftsjahrStartfehlerTest` | 12.93 s | 12.92 s | 0.00 s (0%) |
+| gruppe-2 | 10 | `ablage.AblageStufePApiStartTest` | 12.58 s | 12.58 s | 0.00 s (0%) |
+| gruppe-2 | 11 | `gemeinsam.SecretDateiFehltTest` | 12.44 s | 12.44 s | 0.00 s (0%) |
+| gruppe-3 | 1 | `mandant.MandantComposeKommandoTest` | 61.88 s | 61.88 s | 0.00 s (0%) |
+| gruppe-3 | 2 | `protokoll.ManifestKommandoOhneDatenbankTest` | 55.34 s | 55.33 s | 0.00 s (0%) |
+| gruppe-3 | 3 | `MandantenIsolationSammelpostfachTest` | 54.42 s | 11.81 s | 42.61 s (78%) |
+| gruppe-3 | 4 | `verarbeitung.VerarbeitenOhneKiHandlerTest` | 46.11 s | 9.70 s | 36.41 s (79%) |
+| gruppe-3 | 5 | `mandant.MandantBerichtSzenarienTest` | 43.11 s | 5.60 s | 37.51 s (87%) |
+| gruppe-3 | 6 | `sicherheit.BetreiberMandantHttpTest` | 42.25 s | 4.87 s | 37.38 s (88%) |
+| gruppe-3 | 7 | `gemeinsam.adapter.in.kennzahlen.LastHistogrammeHttpTest` | 40.77 s | 3.39 s | 37.38 s (92%) |
+| gruppe-3 | 8 | `gemeinsam.OidcJwksBereitschaftTest` | 38.66 s | 0.64 s | 38.03 s (98%) |
+| gruppe-3 | 9 | `gemeinsam.OidcBereitschaftTest` | 38.48 s | 1.09 s | 37.38 s (97%) |
+| gruppe-3 | 10 | `mandant.MigrationKommandoStartTest` | 37.78 s | 37.78 s | 0.00 s (0%) |
+| gruppe-3 | 11 | `mandant.MigrationWorkerTest` | 35.02 s | 0.05 s | 34.97 s (100%) |
+| gruppe-3 | 12 | `mandant.MandantKommandoStartfehlerTest` | 17.32 s | 17.32 s | 0.00 s (0%) |
+| gruppe-3 | 13 | `ArchivMainSicherungsregisterAbgleichStartTest` | 15.91 s | 15.91 s | 0.00 s (0%) |
+| gruppe-3 | 14 | `sicherheit.adapter.in.start.SecretEigentuemerFehltTest` | 14.70 s | 14.70 s | 0.00 s (0%) |
+| gruppe-3 | 15 | `ablage.AblageStufePWorkerStartTest` | 13.83 s | 13.83 s | 0.00 s (0%) |
+| gruppe-3 | 16 | `benutzer.StepUpUngueltigStartTest` | 13.74 s | 13.74 s | 0.00 s (0%) |
+| gruppe-3 | 17 | `verarbeitung.SicherungFristNegativStartTest` | 13.71 s | 13.70 s | 0.00 s (0%) |
+| gruppe-3 | 18 | `dokument.UploadImportGrenzeNullStartTest` | 13.43 s | 13.43 s | 0.00 s (0%) |
+| gruppe-3 | 19 | `gemeinsam.PortAuswahlStartTest` | 13.28 s | 13.28 s | 0.00 s (0%) |
+| gruppe-3 | 20 | `verarbeitung.UeberwachungGrenzeStartTest` | 13.11 s | 13.10 s | 0.00 s (0%) |
+| gruppe-3 | 21 | `sicherheit.KeinPlatzStartTest` | 12.62 s | 12.62 s | 0.00 s (0%) |
+| gruppe-3 | 22 | `sicherheit.WartezeitNegativStartTest` | 11.59 s | 11.59 s | 0.00 s (0%) |
+| gruppe-4 | 1 | `verarbeitung.VerarbeitenHandlerTest` | 103.92 s | 65.03 s | 38.89 s (37%) |
+| gruppe-4 | 2 | `mandant.MandantKommandoTest` | 96.73 s | 96.71 s | 0.02 s (0%) |
+| gruppe-4 | 3 | `mandant.MandantEigentuemerTest` | 75.46 s | 34.58 s | 40.88 s (54%) |
+| gruppe-4 | 4 | `verarbeitung.VerarbeitenZeitgrenzeTest` | 63.90 s | 24.54 s | 39.36 s (62%) |
+| gruppe-4 | 5 | `ki.SteuerNachlaufIsolationTest` | 51.64 s | 12.67 s | 38.97 s (75%) |
+| gruppe-4 | 6 | `gemeinsam.OidcFalschKonfiguriertTest` | 49.37 s | 0.38 s | 48.99 s (99%) |
+| gruppe-4 | 7 | `benutzer.adapter.in.rest.SicherheitsHeaderTest` | 48.08 s | 6.38 s | 41.69 s (87%) |
+| gruppe-4 | 8 | `wissen.adapter.out.okf.OkfExportDatenTest` | 46.45 s | 7.97 s | 38.48 s (83%) |
+| gruppe-4 | 9 | `verarbeitung.SicherungUeberwachungSzenarienTest` | 45.59 s | 6.23 s | 39.36 s (86%) |
+| gruppe-4 | 10 | `mandant.JobsVorMigrationTest` | 44.55 s | 1.69 s | 42.85 s (96%) |
+| gruppe-4 | 11 | `verarbeitung.AuftragSchemaNachFehlerTest` | 43.67 s | 3.96 s | 39.70 s (91%) |
+| gruppe-4 | 12 | `sicherheit.adapter.out.persistence.DatenschluesselWechselTest` | 42.78 s | 0.36 s | 42.43 s (99%) |
+| gruppe-4 | 13 | `kontakt.SperrkonfliktAbbildungTest` | 42.72 s | 4.45 s | 38.27 s (90%) |
+| gruppe-4 | 14 | `ki.adapter.out.langchain4j.LangChain4jKiAdapterWissenTimeoutTest` | 39.78 s | 2.53 s | 37.25 s (94%) |
+| gruppe-4 | 15 | `ki.adapter.out.langchain4j.LangChain4jKiAdapterAusgabegrenzeTest` | 38.54 s | 0.49 s | 38.05 s (99%) |
+| gruppe-4 | 16 | `gemeinsam.OidcNichtErreichbarTest` | 38.24 s | 0.56 s | 37.68 s (99%) |
+| gruppe-4 | 17 | `verarbeitung.SicherungFristNullStartTest` | 16.63 s | 16.63 s | 0.00 s (0%) |
+| gruppe-4 | 18 | `ablage.BypassVerbotStartTest` | 15.62 s | 15.62 s | 0.00 s (0%) |
+| gruppe-4 | 19 | `verarbeitung.VerarbeitungResilienzTest` | 7.43 s | 7.41 s | 0.02 s (0%) |
+| gruppe-4 | 20 | `benutzer.adapter.in.rest.VerwaltungCacheHttpTest` | 6.67 s | 6.63 s | 0.05 s (1%) |
+| gruppe-4 | 21 | `verarbeitung.DateiMandantenwechselTest` | 4.95 s | 4.95 s | 0.00 s (0%) |
+| gruppe-4 | 22 | `mandant.MigrationBeimStartTest` | 0.01 s | 0.00 s | 0.00 s (0%) |
+| gruppe-5 | 1 | `SzenarienRest2Test` | 285.63 s | 256.10 s | 29.53 s (10%) |
+| gruppe-5 | 2 | `sicherheit.RealmExportKeycloakTest` | 154.00 s | 122.01 s | 31.99 s (21%) |
+| gruppe-5 | 3 | `integration.adapter.in.kommando.IntegrationKommandoStartTest` | 95.58 s | 95.58 s | 0.00 s (0%) |
+| gruppe-5 | 4 | `sicherheit.TokenKommandoStartTest` | 42.67 s | 42.67 s | 0.00 s (0%) |
+| gruppe-5 | 5 | `ablage.AblageStufeWorkerStartTest` | 10.33 s | 10.33 s | 0.00 s (0%) |
+| Shard 1 | 1 | `verarbeitung.adapter.out.ocr.OcrMyPdfAdapterTest` | 72.43 s | 71.69 s | 0.74 s (1%) |
+| Shard 1 | 2 | `sicherheit.KeycloakCliExportTest` | 36.49 s | 36.48 s | 0.00 s (0%) |
+| Shard 1 | 3 | `verarbeitung.adapter.out.ocr.OcrMyPdfAdapterRenderTest` | 35.02 s | 35.02 s | 0.00 s (0%) |
+| Shard 1 | 4 | `ki.application.chat.ChatBewertungAuswertungKnapperHeapTest` | 32.80 s | 32.80 s | 0.00 s (0%) |
+| Shard 1 | 5 | `ablage.S3ExportTest` | 27.64 s | 0.99 s | 26.64 s (96%) |
+| Shard 1 | 6 | `verarbeitung.AuftragArbeiterTest` | 24.83 s | 24.82 s | 0.02 s (0%) |
+| Shard 1 | 7 | `stapel.application.StapelDokumentErzeugerTest` | 22.98 s | 22.97 s | 0.00 s (0%) |
+| Shard 1 | 8 | `integration.FehlerInjektionTest` | 16.28 s | 16.20 s | 0.09 s (1%) |
+| Shard 1 | 9 | `konfiguration.MandantenIsolationTest` | 15.47 s | 15.45 s | 0.02 s (0%) |
+| Shard 1 | 10 | `konfiguration.adapter.out.persistence.KonfigurationMigrationTest` | 14.81 s | 14.80 s | 0.01 s (0%) |
+| Shard 1 | 11 | `gemeinsam.NurSpecTest` | 8.37 s | 8.36 s | 0.01 s (0%) |
+| Shard 1 | 12 | `verarbeitung.adapter.out.ocr.WerkzeugImageInitTest` | 7.42 s | 7.42 s | 0.00 s (0%) |
+| Shard 1 | 13 | `benutzer.EinladungVersandpfadeTest` | 6.61 s | 6.60 s | 0.01 s (0%) |
+| Shard 1 | 14 | `stapel.application.StapelTrennungTest` | 6.26 s | 6.26 s | 0.00 s (0%) |
+| Shard 1 | 15 | `sicherheit.application.ApiTokenPruefungTest` | 5.36 s | 5.36 s | 0.01 s (0%) |
+| Shard 1 | 16 | `stapel.adapter.out.pdf.SeitenBildAnalyseTest` | 5.29 s | 5.29 s | 0.00 s (0%) |
+| Shard 1 | 17 | `StartGruppenTest` | 4.74 s | 4.74 s | 0.00 s (0%) |
+| Shard 1 | 18 | `wissen.WissenSichtbarkeitSzenarienTest` | 4.34 s | 3.91 s | 0.43 s (10%) |
+| Shard 1 | 19 | `ki.adapter.out.SeitenKnapperHeapTest` | 4.10 s | 4.09 s | 0.00 s (0%) |
+| Shard 1 | 20 | `wissen.adapter.out.persistence.WissenPaketImportTest` | 3.90 s | 3.88 s | 0.02 s (1%) |
+| Shard 1 | 21 | `mandant.MandantVollexportDbTest` | 3.89 s | 3.88 s | 0.01 s (0%) |
+| Shard 1 | 22 | `dokument.adapter.out.persistence.DublettenVergleichIntegrationTest` | 3.74 s | 3.74 s | 0.00 s (0%) |
+| Shard 1 | 23 | `integration.VertragPruefungTest` | 3.59 s | 3.59 s | 0.00 s (0%) |
+| Shard 1 | 24 | `sicherheit.SchreibrechteA11Test` | 3.51 s | 3.50 s | 0.00 s (0%) |
+| Shard 1 | 25 | `protokoll.KeinLoeschpfadTest` | 3.42 s | 3.42 s | 0.00 s (0%) |
+| Shard 2 | 1 | `verarbeitung.adapter.out.ocr.SeitenbildGleichheitTest` | 51.68 s | 51.23 s | 0.45 s (1%) |
+| Shard 2 | 2 | `sicherheit.KeycloakBackchannelTest` | 48.64 s | 48.63 s | 0.00 s (0%) |
+| Shard 2 | 3 | `integration.adapter.out.imap.ImapPostfachTest` | 42.44 s | 42.44 s | 0.00 s (0%) |
+| Shard 2 | 4 | `ablage.S3AblageTest` | 33.37 s | 1.96 s | 31.41 s (94%) |
+| Shard 2 | 5 | `importe.adapter.out.csv.CsvImportSpeicherTest` | 31.36 s | 31.34 s | 0.02 s (0%) |
+| Shard 2 | 6 | `sicherheit.MeldungExportWaechterTest` | 30.24 s | 30.22 s | 0.03 s (0%) |
+| Shard 2 | 7 | `suche.SucheLeistungTest` | 29.77 s | 29.77 s | 0.00 s (0%) |
+| Shard 2 | 8 | `benutzer.VerwaltungIsolationTest` | 17.23 s | 17.22 s | 0.01 s (0%) |
+| Shard 2 | 9 | `stapel.adapter.out.pdf.PdfBoxStapelSeitenbildTest` | 11.74 s | 11.74 s | 0.00 s (0%) |
+| Shard 2 | 10 | `sicherheit.EndpunktWaechterTest` | 11.59 s | 11.59 s | 0.00 s (0%) |
+| Shard 2 | 11 | `stapel.adapter.out.pdf.PdfBoxSeitenAnalyseTest` | 10.53 s | 10.52 s | 0.01 s (0%) |
+| Shard 2 | 12 | `ki.adapter.out.qr.ZxingQrLeserTest` | 9.02 s | 9.02 s | 0.01 s (0%) |
+| Shard 2 | 13 | `benutzer.adapter.out.keycloak.KeycloakAdminAdapterTest` | 8.18 s | 8.16 s | 0.02 s (0%) |
+| Shard 2 | 14 | `mandant.application.MandantVollexportHandlerTest` | 7.02 s | 7.02 s | 0.00 s (0%) |
+| Shard 2 | 15 | `kontakt.PartnerAbgleichLeistungTest` | 5.52 s | 5.52 s | 0.00 s (0%) |
+| Shard 2 | 16 | `sicherheit.application.WebseitenSchluesselPruefungLastTest` | 5.01 s | 5.01 s | 0.00 s (0%) |
+| Shard 2 | 17 | `KurzeAbfrageJitTest` | 4.92 s | 0.09 s | 4.83 s (98%) |
+| Shard 2 | 18 | `konfiguration.adapter.out.persistence.KonfigurationMigrationSeedTest` | 4.85 s | 4.84 s | 0.00 s (0%) |
+| Shard 2 | 19 | `ablage.adapter.out.s3.ExportSpeicherTest` | 4.74 s | 4.74 s | 0.00 s (0%) |
+| Shard 2 | 20 | `mandant.WissensquelleBestandTest` | 4.69 s | 4.69 s | 0.00 s (0%) |
+| Shard 2 | 21 | `integration.RestEingabeGrenzenTest` | 4.00 s | 3.76 s | 0.24 s (6%) |
+| Shard 2 | 22 | `benutzer.VerwaltungVorgangTest` | 3.51 s | 3.50 s | 0.01 s (0%) |
+| Shard 2 | 23 | `protokoll.adapter.out.tsa.BcZeitstempelAdapterTest` | 3.21 s | 2.97 s | 0.24 s (8%) |
+| Shard 2 | 24 | `wissen.adapter.out.persistence.JdbcWissenIngestTest` | 2.96 s | 2.92 s | 0.04 s (1%) |
+| Shard 2 | 25 | `integration.application.webseite.DateiStreamTest` | 2.87 s | 2.87 s | 0.00 s (0%) |
+
+Die `Time elapsed`-Summen der CI-Logs zeigen die Startlast auf Gruppenebene:
+
+| Job | Quarkus-Appstarts | PostgreSQL-Starts | Keycloak-Starts |
+| --- | ---: | ---: | ---: |
+| gruppe-1 | 13 / 177 s | 10 / 15 s | 12 / 245 s |
+| gruppe-2 | 7 / 139 s | 7 / 9 s | 7 / 175 s |
+| gruppe-3 | 18 / 373 s | 12 / 17 s | 9 / 236 s |
+| gruppe-4 | 18 / 352 s | 16 / 26 s | 16 / 439 s |
+| gruppe-5 | 8 / 93 s | 3 / 4 s | 5 / 88 s |
+| Shard 1 | 1 / 38 s | 1 / 1 s | 2 / 38 s |
+| Shard 2 | 1 / 45 s | 1 / 1 s | 3 / 65 s |
+
+### Änderung ohne Workflow-Anpassung
+
+`LangChain4jKiAdapterAusgabegrenzeTest` und `LangChain4jKiAdapterWissenTimeoutTest` hatten dasselbe globale
+`KiWireMock`, aber je ein eigenes `@TestProfile`; dadurch starteten sie im selben Job je eine Quarkus-/Dev-Services-
+Kombination. Sie verwenden jetzt dasselbe Profil mit beiden Konfigurationswerten (`max-tokens=512` und `timeout=PT1S`).
+Die Assertions und Testfälle blieben unverändert. Im CI-Lauf 52163279924 dauerten die Klassen 38.541 s und 39.784 s;
+die Summe der Testfallzeiten war 0.495 s bzw. 2.534 s. Der übrige Klassenaufwand betrug damit 38.046 s und 37.250 s
+(überwiegend Quarkus und Dev Services).
+
+Lokale Zeiten mit Java 25 und Maven, gleicher Selektor für beide Klassen:
+
+| Testklasse | Vorher | Nachher |
+| --- | ---: | ---: |
+| `LangChain4jKiAdapterAusgabegrenzeTest` | 13.39 s | 13.02 s |
+| `LangChain4jKiAdapterWissenTimeoutTest` | 14.97 s | 2.13 s |
+| Zusammen | 28.36 s | 15.15 s |
+
+Die wiederholte Nachher-Messung war insgesamt 46.6 % kürzer. Ein erster Nachher-Lauf hatte für die erste Klasse
+43.97 s bei einem Quarkus-Start von 48.734 s; die Wiederholung lag wieder bei 13.02 s. Das zeigt die lokale Streuung
+durch den Start und ist kein eigener Leistungserfolg. `StartGruppenTest` und `ArchitekturTest` sowie beide geänderten
+Klassen waren grün. Die CI-Einsparung eines Starts ist noch nicht mit einem Nachher-CI-Lauf bestätigt.
+
+### Vorschläge mit Workflow-Bezug, nach erwartetem Gewinn
+
+1. **Runner-Wartezeit und Abhängigkeiten prüfen:** bei den fünf Gruppen lag die mediane Wartezeit bei 14:21 bis
+   23:00, bei den Shards bei 7:45 bis 8:23; Maxima reichten bis 31:37. Das ist der grösste mögliche Hebel, falls die
+   Zeit tatsächlich durch verfügbare Runner und nicht durch `needs`-Abhängigkeiten entsteht. Der Gewinn kann nicht
+   aus dieser Stichprobe isoliert werden; die Wartezeit ist nur eine Obergrenze.
+2. **Gruppe 4 ausgleichen:** mediane Laufzeit 19:07 gegenüber 11:36 für Gruppe 5. Eine messwertgestützte
+   Verschiebung von Startklassen könnte den kritischen Gruppenjob theoretisch um bis rund 3:45 senken; das braucht
+   neue Klassenmessungen und den Vollständigkeitsnachweis, ohne Tests wegzulassen.
+3. **Build- und Image-Vorbereitung wiederverwenden:** der Build-Job selbst dauerte median 3:31 (maximal 4:14);
+   Docker-Image-Bau dauerte median 0:56. Cache- oder Artefakt-Wiederverwendung kann höchstens diesen Anteil
+   einsparen und ist voraussichtlich kleiner als die Runner-Wartezeit.
+
+Diese Vorschläge sind nur beschrieben; in diesem Auftrag wurden keine Workflow-Dateien geändert.

@@ -230,12 +230,36 @@ können Mandanten einander Plätze wegnehmen. `archiv.webseite.chat.gleichzeitig
 als die Zahl der Mandanten mit Lese-Schlüssel mal `archiv.webseite.chat.gleichzeitig-je-mandant`, oder die Zahl je
 Mandant senken. Das Archiv startet in jedem Fall und versendet dafür keine Alarm-Mail.
 
+### Alarmvorschlag: Anfragen wegen einer Grenze abgewiesen
+
+Vorschlag für das externe Monitoring: Alarm, wenn
+`sum by (grund) (increase(archiv_anfragelimit_abgelehnt_total[5m])) > 0`.
+Die Schwelle ist eine Ablehnung innerhalb von fünf Minuten: Jede gezählte Antwort zeigt, dass eine Schutz- oder
+Ressourcengrenze erreicht wurde. Der kurze Zeitraum berücksichtigt den Abruf des Zählers, ohne einzelne Ablehnungen
+wegzufiltern. Ablehnungen können erwartete Schutzwirkung sein und sind für sich allein kein Hinweis auf einen Angriff.
+Die festen Werte von `grund` erlauben eine Einordnung ohne weitere Dimensionen. Die Spezialzähler
+`archiv_webseite_grenze_abgelehnt_total` und `archiv_lese_token_grenze_abgelehnt_total` können dieselbe Ablehnung
+abbilden und dürfen nicht zum allgemeinen Zähler addiert werden.
+
+Die Kennzahl zählt Antworten und enthält weder Mandant, Person, Adresse, Pfad noch Anfragewerte. Beim Alarm zuerst
+den festen Ablehnungsgrund sowie Erreichbarkeit und Ressourcenzustand prüfen und mit erwarteter Nutzung vergleichen.
+Bei unerwarteten oder anhaltenden Ablehnungen die zuständige Grenze und deren Fehlerursache untersuchen; keine
+Anfrage- oder Identitätsdaten in Alarm, Dashboard oder Nachweis übernehmen. Das Archiv versendet dafür keine
+Alarm-Mail.
+
 ### Alarmvorschlag: Verweigerungseintrag nicht gespeichert
 
 Vorschlag für das externe Monitoring: Alarm, wenn
-`increase(archiv_verweigerung_nicht_protokolliert_total[5m]) > 0`. Jeder Zähleranstieg ist ein einzelner Befund und
-soll ohne zusätzliche Wartezeit gemeldet werden. Der Alarm muss über den unabhängigen Monitoring-Alarmweg zugestellt
-werden; die Kennzahl richtet ihn nicht selbst ein.
+`increase(archiv_verweigerung_nicht_protokolliert_total[5m]) > 0`. Die Schwelle ist ein fehlgeschlagener Eintrag
+innerhalb von fünf Minuten: Jede solche Ablehnung fehlt im Zugriffsprotokoll und ist deshalb einzeln zu melden; eine
+zusätzliche Entprellung würde den Nachweisverlust verdecken. Der Zähler wird je JVM beim Start angelegt, zählt
+Fehlerereignisse und hat keine Tags. Er enthält weder Mandant, Person, Adresse, Pfad noch Anfragewerte.
+
+Bei Alarm zuerst Datenbank- und Protokollspeicher-Erreichbarkeit sowie den Zustand der API prüfen. Danach den
+Protokoll-Schreibfehler beheben und mit dem vorgesehenen Betriebsnachweis sicherstellen, dass neue Verweigerungen
+wieder protokolliert werden. Alarmtext und Dashboard bleiben auf Kennzahl, Zählerstand und Zeitpunkt beschränkt;
+Diagnoseangaben aus Logs gehören nicht in die Alarmmeldung. Der Alarm muss über den unabhängigen
+Monitoring-Alarmweg zugestellt werden; die Kennzahl richtet ihn nicht selbst ein.
 
 ## Abweichungen zwischen Spec und Code
 

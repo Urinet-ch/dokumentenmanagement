@@ -44,7 +44,7 @@ class QrEmpfaengerNachberechnenKommandoTest {
         assertThat(lauf.fehler()).isEmpty();
     }
 
-    /** Wie {@code S3Ablage.oeffnen} eine Störung meldet: Exit 3, nur der Klassenname, keine Werte. */
+    /** Wie {@code S3Ablage.oeffnen} eine Störung meldet: Exit 3, Fehlercode, keine Werte. */
     @Test
     void gestoerterObjektspeicherEndetMitExitDreiOhneWerte() {
         Lauf lauf = lauf(() -> {
@@ -54,7 +54,8 @@ class QrEmpfaengerNachberechnenKommandoTest {
         assertThat(lauf.status()).isEqualTo(3);
         assertThat(lauf.ausgabe()).isEmpty();
         assertThat(lauf.fehler())
-                .isEqualTo("QR-Daten konnten nicht sicher nachberechnet werden: FachFehler%n".formatted());
+                .isEqualTo("QR-Daten konnten nicht sicher nachberechnet werden: FachFehler (SPEICHER_NICHT_ERREICHBAR)%n"
+                        .formatted());
     }
 
     @Test

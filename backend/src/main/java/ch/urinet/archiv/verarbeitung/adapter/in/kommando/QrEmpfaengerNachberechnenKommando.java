@@ -1,5 +1,6 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantVerweigert;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -61,9 +62,13 @@ public class QrEmpfaengerNachberechnenKommando {
         }
     }
 
-    /** Nur der Klassenname, keine Meldung: sie könnte Schlüssel oder Werte enthalten. */
+    /** Keine Meldung: sie könnte Schlüssel oder Werte enthalten. */
     private static int technisch(PrintStream fehler, Exception e) {
-        fehler.println("QR-Daten konnten nicht sicher nachberechnet werden: " + e.getClass().getSimpleName());
+        String beschreibung = e.getClass().getSimpleName();
+        if (e instanceof FachFehler fachFehler) {
+            beschreibung += " (" + fachFehler.code() + ")";
+        }
+        fehler.println("QR-Daten konnten nicht sicher nachberechnet werden: " + beschreibung);
         return 3;
     }
 
