@@ -1319,6 +1319,14 @@ components:
           - string
           - "null"
           description: Modell eines lokal vorbereiteten Vorschlags
+        lokalBereitgestelltAm:
+          description: Zeitpunkt der Bereitstellung für die lokale Klassifizierung
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/Instant"
+          - type: "null"
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
