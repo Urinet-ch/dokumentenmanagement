@@ -141,7 +141,7 @@ Then('lässt sich die Dateiauswahl mit sichtbarem Tastaturfokus bedienen', async
   // Kam Enter direkt danach, öffnete der Browser bei langsamer CPU den Dialog noch ungefangen, und waitForEvent wartete
   // bis zum Schritt-Timeout (CI-Läufe 52006232058, 52016888750, 52028751621; lokal mit 6-facher CPU-Drosselung
   // nachgestellt). Der Listener steht darum vor der Tab-Schleife, deren Aufrufe ihm Zeit geben.
-  const dateiwahl = this.seite.waitForEvent('filechooser', { timeout: 10_000 }).catch(async () => {
+  const dateiwahl = this.seite.waitForEvent('filechooser', { timeout: 20_000 }).catch(async () => {
     const fokus = await this.seite.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) ?? 'kein Fokus');
     throw new Error(`Enter auf «Dateien auswählen» öffnete keinen Dateidialog; Fokus: ${fokus}`);
   });
