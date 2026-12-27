@@ -9,6 +9,7 @@ import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.integration.RohClient;
 import ch.urinet.archiv.sicherheit.application.ApiTokenPruefGrenzen;
 import ch.urinet.archiv.sicherheit.application.LeseTokenGrenzen;
+import ch.urinet.archiv.sicherheit.application.LeseTokenVerweigerungsgrenze;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.agroal.api.AgroalDataSource;
@@ -61,7 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * Dokumente, und erhält Dateien immer als Stream; jede Suche steht als {@code SUCHEN} im Protokoll, und Anfragen,
  * Suchen und Streams sind je Token begrenzt. Dokumente und Dateien sind synthetisch (Datei-Inhalt «PDF/A Name» usw.),
  * tragen einen eigenen Lauf-Tag und werden nach dem Szenario gelöscht; die Tokens räumt {@link LeseTokenTestbestand}
- * auf, offene Streams und eine geänderte Prüfgrenze setzt {@link #aufraeumen()} zurück.
+ * auf, offene Streams und geänderte Prüfgrenzen setzt {@link #aufraeumen()} zurück.
  */
 public class LesezugriffSchritte {
 
@@ -86,6 +87,9 @@ public class LesezugriffSchritte {
 
     @Inject
     LeseTokenGrenzen grenzen;
+
+    @Inject
+    LeseTokenVerweigerungsgrenze verweigerungsgrenze;
 
     @Inject
     ApiTokenPruefGrenzen pruefGrenzen;
@@ -136,6 +140,7 @@ public class LesezugriffSchritte {
                                                     + "/", k -> true)))))));
         } finally {
             dokumente.clear();
+            verweigerungsgrenze.zuruecksetzen();
         }
     }
 
@@ -619,17 +624,25 @@ public class LesezugriffSchritte {
         String mandant = tokens.mandant(token);
         long vorher = protokollZaehlen(mandant, "aktion = 'VERWEIGERT' and benutzer = ?", tokens.principal(token));
         List<String> falsch = new ArrayList<>();
+        List<String> pruefTokens = new ArrayList<>();
+        pruefTokens.add(token);
+        String aktuell = token;
         int geprueft = 0;
         for (EndpunktWaechterTest.InventarEndpunkt endpunkt : EndpunktWaechterTest.inventarEndpunkte()) {
             if (endpunkt.rechte().contains("@Oeffentlich") || endpunkt.rechte().contains("Lese-Token")) {
                 continue;
             }
+            if (geprueft > 0 && geprueft % 8 == 0) {
+                aktuell = "inventar" + geprueft;
+                tokens.leseTokenAnlegen(mandant, aktuell);
+                pruefTokens.add(aktuell);
+            }
             String pfad = pfad(endpunkt.pfad(), id(name));
-            Response r = mitToken(token).redirects().follow(false).contentType(ContentType.JSON).body("{}")
+            Response r = mitToken(aktuell).redirects().follow(false).contentType(ContentType.JSON).body("{}")
                     .when().request(endpunkt.methode(), pfad);
             if (r.statusCode() == 415) {
                 // Upload-Endpunkte nehmen nur multipart an; die Abweisung muss auch dann vor jeder Verarbeitung kommen
-                r = mitToken(token).redirects().follow(false)
+                r = mitToken(aktuell).redirects().follow(false)
                         .multiPart("datei", "probe.pdf", "%PDF-probe".getBytes(StandardCharsets.UTF_8),
                                 "application/pdf")
                         .when().request(endpunkt.methode(), pfad);
@@ -641,7 +654,12 @@ public class LesezugriffSchritte {
         }
         assertThat(geprueft).isGreaterThan(100);
         assertThat(falsch).as("Endpunkte, die das Lese-Token nicht mit 403 abweisen").isEmpty();
-        assertThat(protokollZaehlen(mandant, "aktion = 'VERWEIGERT' and benutzer = ?", tokens.principal(token)))
+        long protokolliert = 0;
+        for (String pruefToken : pruefTokens) {
+            protokolliert += protokollZaehlen(mandant, "aktion = 'VERWEIGERT' and benutzer = ?",
+                    tokens.principal(pruefToken));
+        }
+        assertThat(protokolliert)
                 .as("jede Abweisung als VERWEIGERT protokolliert").isGreaterThanOrEqualTo(vorher + geprueft);
     }
 
@@ -769,13 +787,18 @@ public class LesezugriffSchritte {
         List<String> falsch = new ArrayList<>();
         int head = 0;
         int options = 0;
+        String aktuell = token;
         for (EndpunktWaechterTest.InventarEndpunkt endpunkt : EndpunktWaechterTest.inventarEndpunkte()) {
             if (endpunkt.rechte().contains("@Oeffentlich") || endpunkt.rechte().contains("Lese-Token")) {
                 continue;
             }
             String pfad = pfad(endpunkt.pfad(), id(name));
             if ("GET".equals(endpunkt.methode())) {
-                Response r = mitToken(token).redirects().follow(false).when().head(pfad);
+                if (head > 0 && head % 8 == 0) {
+                    aktuell = "head" + head;
+                    tokens.leseTokenAnlegen(tokens.mandant(token), aktuell);
+                }
+                Response r = mitToken(aktuell).redirects().follow(false).when().head(pfad);
                 head++;
                 if (r.statusCode() != 403 || !r.asString().isEmpty()) {
                     falsch.add("HEAD " + pfad + " → " + r.statusCode());
@@ -1030,6 +1053,57 @@ public class LesezugriffSchritte {
     }
 
     // --- Aufgabe 50.5: Grenzen ---
+
+    @Wenn("das Lese-Token «{word}» die Metadaten von «{word}» {int} Mal erfolgreich liest")
+    public void metadatenWiederholt(String token, String name, int anzahl) {
+        for (int i = 0; i < anzahl; i++) {
+            Response r = mitToken(token).when().get(DOKUMENTE + "/" + id(name));
+            assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+        }
+    }
+
+    @Wenn("das Lese-Token «{word}» zehnmal abgewiesen wird und eine weitere Verweigerung auslöst")
+    public void verweigerungsgrenze(String token) {
+        for (int i = 0; i < 10; i++) {
+            Response r = i % 2 == 0 ? mitToken(token).when().get("/api/v1/eingangskorb")
+                    : mitToken(token).when().get(DOKUMENTE + "/" + UUID.randomUUID());
+            assertThat(r.statusCode()).as(r.asString()).isEqualTo(i % 2 == 0 ? 403 : 404);
+        }
+        ablehnung = mitToken(token).when().get(DOKUMENTE + "/" + UUID.randomUUID());
+    }
+
+    @Dann("sind für das Lese-Token «{word}» in «{word}» {int} Verweigerungen protokolliert")
+    public void verweigerungenProtokolliert(String token, String mandant, int anzahl) throws SQLException {
+        assertThat(protokollZaehlen(mandant, "aktion = 'VERWEIGERT' and benutzer = ?", tokens.principal(token)))
+                .isEqualTo(anzahl);
+    }
+
+    @Wenn("das Lese-Token «{word}» einen nicht erlaubten Endpunkt liest")
+    public void nichtErlaubterEndpunkt(String token) {
+        antwort = mitToken(token).when().get("/api/v1/eingangskorb");
+    }
+
+    @Wenn("das Lese-Token «{word}» erneut einen nicht erlaubten Endpunkt liest")
+    public void weitereVerweigerung(String token) {
+        ablehnung = mitToken(token).when().get("/api/v1/eingangskorb");
+    }
+
+    @Dann("erhält «{word}» für {int} unbekannte Dokumente weiterhin 404")
+    public void inhaberUnbegrenzt(String benutzer, int anzahl) {
+        String anmeldung = Testanmeldung.token(benutzer);
+        for (int i = 0; i < anzahl; i++) {
+            Response r = given().auth().oauth2(anmeldung).when().get(DOKUMENTE + "/" + UUID.randomUUID());
+            assertThat(r.statusCode()).as(r.asString()).isEqualTo(404);
+        }
+    }
+
+    @Dann("zählt die Kennzahl der Verweigerungsgrenze mindestens {int} ohne Tags")
+    public void verweigerungsKennzahl(int mindestens) {
+        Counter zaehler = registry.find("archiv.lese.token.verweigerungsgrenze.abgelehnt").counter();
+        assertThat(zaehler).isNotNull();
+        assertThat(zaehler.getId().getTags()).isEmpty();
+        assertThat(zaehler.count()).isGreaterThanOrEqualTo(mindestens);
+    }
 
     @Wenn("das Lese-Token «{word}» die Dokumente sucht, bis eine Anfrage abgelehnt wird")
     public void suchenBisAbgelehnt(String token) {
