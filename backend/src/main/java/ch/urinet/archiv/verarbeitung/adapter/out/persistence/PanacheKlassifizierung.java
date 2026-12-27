@@ -149,7 +149,8 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
     @Override
     public boolean vorschlagSichern(String tokenId, UUID sperre, int erwarteteVersion, String json, String modell) {
         int dokumentAktualisiert = em.get().createNativeQuery("""
-                        update dokument d set lokaler_vorschlag = cast(:json as jsonb), lokales_modell = :modell
+                        update dokument d set lokaler_vorschlag = cast(:json as jsonb), lokales_modell = :modell,
+                            lokaler_vorschlag_am = clock_timestamp()
                         where d.id = (select s.dokument_id from klassifizierung_sperre s
                             where s.id = :sperre and s.token_id = :tokenId and s.status = 'OFFEN'
                                 and s.ablauf > clock_timestamp() and s.dokument_version = :version)

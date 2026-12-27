@@ -12,6 +12,7 @@ import org.jboss.logging.Logger;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -119,8 +120,7 @@ public class Ueberwachung {
         offeneFreigabenNachholen();
         int gemeldet = 0;
         for (MandantCode mandant : mandanten) {
-            gemeldet += quelle(mandant, Befund.Quelle.DOKUMENT, () -> Optional.of(dokumente.laengerAls(mandant,
-                    grenze)));
+            gemeldet += quelle(mandant, Befund.Quelle.DOKUMENT, () -> dokumentBefunde(mandant));
             gemeldet += quelle(mandant, Befund.Quelle.MANIFEST, () -> manifeste.befunde(mandant));
             gemeldet += quelle(mandant, Befund.Quelle.VERWALTUNG, () -> Optional.of(vorgaenge.ungeklaert(mandant)));
             gemeldet += abgleichMelden(mandant);
@@ -133,6 +133,18 @@ public class Ueberwachung {
                     + "kein Alarm zur Sicherung möglich", betrieb.wert());
         }
         return gemeldet;
+    }
+
+    private Optional<List<Befund>> dokumentBefunde(MandantCode mandant) {
+        List<Befund> befunde = new ArrayList<>(dokumente.laengerAls(mandant, grenze));
+        try {
+            dokumente.lokaleKlassifizierungAusfall(mandant).ifPresent(befunde::add);
+        } catch (RuntimeException e) {
+            LOG.warnf("Überwachung der lokalen Klassifizierung für Mandant %s fehlgeschlagen, ursache=%s",
+                    mandant.wert(), Ursachen.kette(e));
+            return Optional.empty();
+        }
+        return Optional.of(befunde);
     }
 
     private int quelle(MandantCode mandant, Befund.Quelle quelle, Supplier<Optional<List<Befund>>> abfrage) {

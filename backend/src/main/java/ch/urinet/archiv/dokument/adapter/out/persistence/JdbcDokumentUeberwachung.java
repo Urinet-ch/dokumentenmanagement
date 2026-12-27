@@ -1,6 +1,7 @@
 package ch.urinet.archiv.dokument.adapter.out.persistence;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.ki.application.KiVerbrauchPort;
 import ch.urinet.archiv.verarbeitung.application.DokumentUeberwachung;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
@@ -16,6 +17,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalLong;
 
 /**
  * Überwachung der Dokumente per JDBC im Schema {@code m_<code>}, Schema immer qualifiziert (läuft im Scheduler ohne
@@ -85,6 +89,107 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
             return anzahl;
         } catch (SQLException e) {
             throw fehler("Dokumente nicht gezählt", e);
+        }
+    }
+
+    @Override
+    public Optional<KlassifizierungsKennzahlen> klassifizierungsKennzahlen(MandantCode mandant) {
+        String schema = mandant.schema();
+        String sql = """
+                with verbrauch as (
+                    select avg(tokens_ein::numeric + tokens_aus::numeric) mittel
+                    from %s.ki_verbrauch
+                    where zweck = ? and (tokens_ein > 0 or tokens_aus > 0)
+                )
+                select
+                    count(*) filter (where d.lokaler_vorschlag is not null) lokal,
+                    count(*) filter (where d.ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE') online,
+                    count(*) filter (where d.lokaler_vorschlag is not null
+                        and d.ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE') online_nach_lokal,
+                    coalesce(
+                        count(*) filter (where d.lokaler_vorschlag is not null
+                            and d.ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE')::double precision
+                        / nullif(count(*) filter (where d.lokaler_vorschlag is not null), 0),
+                        0.0) online_nach_lokal_anteil,
+                    count(*) filter (where d.status = 'EINGANGSKORB' and d.lokal_bereitgestellt_am is not null
+                        and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
+                        and (select count(*) from %s.klassifizierung_sperre s where s.dokument_id = d.id
+                            and (s.status = 'ABGELAUFEN'
+                                or (s.status = 'OFFEN' and s.ablauf <= clock_timestamp()))) >= 3) gescheitert,
+                    count(*) filter (where d.status = 'EINGANGSKORB' and d.lokal_bereitgestellt_am is not null
+                        and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null) wartend,
+                    coalesce(floor(extract(epoch from (clock_timestamp() - min(d.lokal_bereitgestellt_am)
+                        filter (where d.status = 'EINGANGSKORB' and d.lokal_bereitgestellt_am is not null
+                            and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null)))),
+                        0)::bigint aelteste_wartezeit,
+                    avg(extract(epoch from (d.lokaler_vorschlag_am - d.lokal_bereitgestellt_am)))
+                        filter (where d.lokaler_vorschlag_am is not null and d.lokal_bereitgestellt_am is not null)
+                        dauer,
+                    case
+                        when count(*) filter (where d.lokaler_vorschlag is not null
+                            and d.ki_vorschlag->'herkunft'->>'vorschlag' is distinct from 'ONLINE') = 0 then 0::bigint
+                        when max(verbrauch.mittel) is null then null
+                        else least(round(count(*) filter (where d.lokaler_vorschlag is not null
+                            and d.ki_vorschlag->'herkunft'->>'vorschlag' is distinct from 'ONLINE')
+                            * max(verbrauch.mittel)), 9223372036854775807)::bigint
+                    end tokens_eingespart
+                from %s.dokument d cross join verbrauch
+                """.formatted(schema, schema, schema);
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(5);
+            abfrage.setString(1, KiVerbrauchPort.ERFASSUNG);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    throw new IllegalStateException("Klassifizierungskennzahlen ohne Ergebnis");
+                }
+                long lokal = zeile.getLong("lokal");
+                long online = zeile.getLong("online");
+                long onlineNachLokal = zeile.getLong("online_nach_lokal");
+                double onlineNachLokalAnteil = zeile.getDouble("online_nach_lokal_anteil");
+                long gescheitert = zeile.getLong("gescheitert");
+                long wartend = zeile.getLong("wartend");
+                long aeltesteWartezeit = zeile.getLong("aelteste_wartezeit");
+                double dauer = zeile.getDouble("dauer");
+                OptionalDouble dauerSekunden = zeile.wasNull() ? OptionalDouble.empty()
+                        : OptionalDouble.of(dauer);
+                long tokens = zeile.getLong("tokens_eingespart");
+                OptionalLong tokensEingespart = zeile.wasNull() ? OptionalLong.empty() : OptionalLong.of(tokens);
+                return Optional.of(new KlassifizierungsKennzahlen(lokal, online, onlineNachLokal,
+                        onlineNachLokalAnteil, gescheitert, wartend, aeltesteWartezeit, dauerSekunden,
+                        tokensEingespart));
+            }
+        } catch (SQLException e) {
+            throw fehler("Klassifizierungskennzahlen nicht erhoben", e);
+        }
+    }
+
+    @Override
+    public Optional<Befund> lokaleKlassifizierungAusfall(MandantCode mandant) {
+        String schema = mandant.schema();
+        String sql = """
+                select exists (
+                    select 1
+                    from %s.dokument d
+                    where d.status = 'EINGANGSKORB' and d.lokal_bereitgestellt_am is not null
+                        and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
+                        and d.lokal_bereitgestellt_am < clock_timestamp() - interval '24 hours'
+                )
+                """.formatted(schema);
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(5);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    throw new IllegalStateException("Klassifizierungsalarm ohne Ergebnis");
+                }
+                return zeile.getBoolean(1)
+                        ? Optional.of(new Befund(Befund.Quelle.DOKUMENT, "lokale-klassifizierung",
+                                Befund.LOKALER_VORSCHLAG_AUSSTEHEND))
+                        : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw fehler("Lokaler Klassifizierungsausfall nicht geprüft", e);
         }
     }
 

@@ -85,7 +85,9 @@ public class UeberwachungSchritte {
     Optional<String> sicherungsEmpfaenger;
 
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
+    private final List<Long> kiVerbrauchEintraege = new ArrayList<>();
     private String metriken;
+    private Map<String, Double> klassifizierungskennzahlenVorher = Map.of();
     private List<String> aktiveVorher;
     private boolean sicherungsSzenarioVorbereitet;
 
@@ -101,8 +103,15 @@ public class UeberwachungSchritte {
                 () -> assertAll("Dokumentalarme entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
                         ausfuehren("delete from " + schema(ort) + ".alarm where starts_with(schluessel, ?)",
                                 "dokument:" + ort.id() + ":"))),
+                () -> assertAll("Klassifizierungssperren entfernen", dokumente.values().stream().<Executable>map(ort ->
+                        () -> ausfuehren("delete from " + schema(ort)
+                                + ".klassifizierung_sperre where dokument_id = ?", ort.id()))),
                 () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
                         Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> kiVerbrauchEintraege.forEach(id -> assertAll("KI-Verbrauch entfernen",
+                        () -> ausfuehren("delete from " + new MandantCode("urinet").schema()
+                                + ".ki_verbrauch where id = ?", id))),
+                kiVerbrauchEintraege::clear,
                 dokumente::clear,
                 () -> {
                     if (sicherungsSzenarioVorbereitet) {
@@ -149,6 +158,50 @@ public class UeberwachungSchritte {
     @Wenn("die Überwachung läuft")
     public void laeuft() {
         ueberwachung.pruefen();
+    }
+
+    @Angenommen("synthetische Klassifizierungsdaten für «{word}» sind vorbereitet")
+    public void klassifizierungsdatenVorbereiten(String mandant) throws SQLException {
+        kennzahlen.aktualisieren();
+        Response antwort = given().when().get("/q/metrics");
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        metriken = antwort.asString();
+        klassifizierungskennzahlenVorher = Map.of(
+                "archiv_klassifizierung_lokal_vorschlaege",
+                Optional.ofNullable(wert("archiv_klassifizierung_lokal_vorschlaege", mandant, null)).orElse(0.0),
+                "archiv_klassifizierung_online_nach_lokal",
+                Optional.ofNullable(wert("archiv_klassifizierung_online_nach_lokal", mandant, null)).orElse(0.0),
+                "archiv_klassifizierung_online_vorschlaege",
+                Optional.ofNullable(wert("archiv_klassifizierung_online_vorschlaege", mandant, null)).orElse(0.0),
+                "archiv_klassifizierung_wartend",
+                Optional.ofNullable(wert("archiv_klassifizierung_wartend", mandant, null)).orElse(0.0),
+                "archiv_klassifizierung_gescheitert",
+                Optional.ofNullable(wert("archiv_klassifizierung_gescheitert", mandant, null)).orElse(0.0));
+
+        erstelleKlassifizierungsDokument(mandant, "lokal");
+        erstelleKlassifizierungsDokument(mandant, "online");
+        erstelleKlassifizierungsDokument(mandant, "online-nach-lokal");
+        erstelleKlassifizierungsDokument(mandant, "wartend");
+        setzeKlassifizierungsstand("lokal", false, true);
+        setzeKlassifizierungsstand("online", true, false);
+        setzeKlassifizierungsstand("online-nach-lokal", true, true);
+        setzeKlassifizierungsstand("wartend", false, false);
+        for (int versuch = 0; versuch < 3; versuch++) {
+            Ort ort = ort("wartend");
+            ausfuehren("insert into " + schema(ort) + ".klassifizierung_sperre "
+                    + "(id, dokument_id, token_id, dokument_version, erstellt, ablauf, status) "
+                    + "values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
+                    + "clock_timestamp() - interval '1 hour', 'ABGELAUFEN')", UUID.randomUUID(), ort.id());
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into " + new MandantCode(mandant).schema()
+                             + ".ki_verbrauch (zweck, modell, tokens_ein, tokens_aus) "
+                             + "values ('ERFASSUNG', 'synthetische-kennzahlen', 120, 30) returning id");
+             var ergebnis = einfuegen.executeQuery()) {
+            assertThat(ergebnis.next()).isTrue();
+            kiVerbrauchEintraege.add(ergebnis.getLong(1));
+        }
     }
 
     @Angenommen("die Sicherungsüberwachung ist aktiviert und es gibt keine Exporte für den Betriebsmandanten")
@@ -236,6 +289,27 @@ public class UeberwachungSchritte {
             }
             assertThat(wert("archiv_eingangskorb", mandant, null)).isNotNull();
         }
+    }
+
+    @Dann("zeigen die Kennzahlen für «{word}» die lokalen Klassifizierungswerte")
+    public void lokaleKennzahlenPruefen(String mandant) {
+        Map<String, Double> erwartet = Map.of(
+                "archiv_klassifizierung_lokal_vorschlaege", 2.0,
+                "archiv_klassifizierung_online_vorschlaege", 2.0,
+                "archiv_klassifizierung_online_nach_lokal", 1.0,
+                "archiv_klassifizierung_wartend", 1.0,
+                "archiv_klassifizierung_gescheitert", 1.0);
+        erwartet.forEach((name, delta) -> assertThat(wert(name, mandant, null))
+                .as("Kennzahl %s", name).isEqualTo(klassifizierungskennzahlenVorher.get(name) + delta));
+        double lokalerNenner = klassifizierungskennzahlenVorher.get("archiv_klassifizierung_lokal_vorschlaege")
+                + 2.0;
+        double onlineNachLokal = klassifizierungskennzahlenVorher.get("archiv_klassifizierung_online_nach_lokal")
+                + 1.0;
+        assertThat(wert("archiv_klassifizierung_online_nach_lokal_anteil", mandant, null))
+                .isEqualTo(onlineNachLokal / lokalerNenner);
+        assertThat(wert("archiv_klassifizierung_aelteste_wartezeit_sekunden", mandant, null)).isGreaterThan(0.0);
+        assertThat(wert("archiv_klassifizierung_dauer_millisekunden", mandant, null)).isGreaterThan(0.0);
+        assertThat(wert("archiv_klassifizierung_tokens_eingespart", mandant, null)).isGreaterThan(0.0);
     }
 
     @Dann("zählt der Eingangskorb von «{word}» mindestens {int} Dokument(e)")
@@ -351,6 +425,30 @@ public class UeberwachungSchritte {
 
     private Ort ort(String name) {
         return Optional.ofNullable(dokumente.get(name)).orElseThrow(() -> new IllegalStateException(name));
+    }
+
+    private void erstelleKlassifizierungsDokument(String mandant, String name) throws SQLException {
+        UUID id = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben(mandant, null, "NORMAL", false, "synthetisch", null, "EINGANGSKORB"));
+        dokumente.put(name, new Ort(mandant, id));
+    }
+
+    private void setzeKlassifizierungsstand(String name, boolean online, boolean lokal) throws SQLException {
+        Ort ort = ort(name);
+        String sql = "update " + schema(ort) + ".dokument set lokal_bereitgestellt_am = "
+                + "clock_timestamp() - interval '48 hours', lokaler_vorschlag = ?, "
+                + "lokales_modell = case when ? then 'synthetisches-modell' else null end, "
+                + "lokaler_vorschlag_am = case when ? then clock_timestamp() else null end, "
+                + "ki_vorschlag = ?::jsonb where id = ?";
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aktualisieren = verbindung.prepareStatement(sql)) {
+            aktualisieren.setString(1, lokal ? "synthetischer-vorschlag" : null);
+            aktualisieren.setBoolean(2, lokal);
+            aktualisieren.setBoolean(3, lokal);
+            aktualisieren.setString(4, online ? "{\"herkunft\":{\"vorschlag\":\"ONLINE\"}}" : null);
+            aktualisieren.setObject(5, ort.id());
+            aktualisieren.executeUpdate();
+        }
     }
 
     private static String schema(Ort ort) {

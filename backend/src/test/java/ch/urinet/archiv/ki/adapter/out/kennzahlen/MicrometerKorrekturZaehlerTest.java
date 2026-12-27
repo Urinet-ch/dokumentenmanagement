@@ -71,7 +71,7 @@ class MicrometerKorrekturZaehlerTest {
         assertThat(quote("titel")).isEqualTo(1.0);
         assertThat(registry.get("archiv.ki.feld.korrekturquote").tag("feld", "titel").tag("mandant", "vhf-gsk")
                 .gauge().value()).isZero();
-        assertThat(registry.getMeters()).hasSize(2 * 3 * Feld.values().length);
+        assertThat(registry.getMeters()).hasSize(2 * 6 * Feld.values().length);
     }
 
     @Test
@@ -87,10 +87,22 @@ class MicrometerKorrekturZaehlerTest {
     }
 
     @Test
+    void korrekturquoteJeHerkunftIstGetrennt() {
+        zaehler.zaehlen(URINET, Set.of(Feld.TITEL), Set.of());
+        zaehler.zaehlen(URINET, Set.of(Feld.TITEL), Set.of(Feld.TITEL));
+        zaehler.zaehlenLokal(URINET, Set.of(Feld.TITEL), Set.of(Feld.TITEL));
+
+        assertThat(registry.get("archiv.ki.online.feld.korrekturquote")
+                .tags("feld", "titel", "mandant", "urinet").gauge().value()).isEqualTo(0.5);
+        assertThat(registry.get("archiv.ki.lokal.feld.korrekturquote")
+                .tags("feld", "titel", "mandant", "urinet").gauge().value()).isEqualTo(1.0);
+    }
+
+    @Test
     void keineAenderungOhneBestaetigtesFeldErzeugtNurDieNullReihen() {
         zaehler.zaehlen(URINET, Set.of(), Set.of());
 
-        assertThat(registry.getMeters()).hasSize(3 * Feld.values().length);
+        assertThat(registry.getMeters()).hasSize(6 * Feld.values().length);
         for (Feld feld : Feld.values()) {
             assertThat(quote(feld.schluessel())).isZero();
         }
@@ -124,6 +136,6 @@ class MicrometerKorrekturZaehlerTest {
         assertThat(registry.get("archiv.ki.feld.korrigiert").tag("feld", "titel").counter().count()).isEqualTo(800.0);
         assertThat(quote("titel")).isEqualTo(1.0);
         assertThat(quote("art")).isZero();
-        assertThat(registry.getMeters()).hasSize(3 * Feld.values().length);
+        assertThat(registry.getMeters()).hasSize(6 * Feld.values().length);
     }
 }

@@ -89,6 +89,24 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void lokalerKlassifizierungsausfallAlarmEnthaeltKeineDokumentangaben() {
+        var befund = new Befund(Befund.Quelle.DOKUMENT, "lokale-klassifizierung",
+                Befund.LOKALER_VORSCHLAG_AUSSTEHEND);
+
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund))
+                .isEqualTo("UriNet Archiv: Lokale Klassifizierung seit 24 Stunden ohne Rückschreibung");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund)).isEqualTo("""
+                Mandant: urinet
+                Seit mindestens 24 Stunden wurde kein lokaler Klassifizierungsvorschlag zurückgeschrieben, obwohl \
+                bereitgestellte Dokumente warten.
+
+                Die lokale Klassifizierung am Mac und die Verbindung zum Archiv prüfen.
+
+                Zu diesem Befund kommt keine weitere Mail, bis er behoben ist.
+                """).doesNotContain("dokument_id", "Dateiname", "Titel");
+    }
+
+    @Test
     void abbruchNenntNurIdsZaehlerUndAbweichungen() {
         assertThat(MailInhaberBenachrichtigung.abbruchBetreff(LAUF, BISHER))
                 .isEqualTo("UriNet Archiv: Prüflauf " + LAUF + " abgebrochen, 2 Abweichungen bis dahin");

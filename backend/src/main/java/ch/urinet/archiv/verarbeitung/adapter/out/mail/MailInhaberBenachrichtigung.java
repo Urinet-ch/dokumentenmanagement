@@ -282,7 +282,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String betreff(MandantCode mandant, Befund befund) {
         return switch (befund.quelle()) {
-            case DOKUMENT -> Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
+            case DOKUMENT -> Befund.LOKALER_VORSCHLAG_AUSSTEHEND.equals(befund.status())
+                    ? "UriNet Archiv: Lokale Klassifizierung seit 24 Stunden ohne Rückschreibung"
+                    : Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
                     ? "UriNet Archiv: Dublettenprüfung für Dokument " + befund.gegenstand() + " fehlgeschlagen"
                     : Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
                     ? "UriNet Archiv: Entscheid für Stapel " + befund.gegenstand() + " ungültig"
@@ -313,7 +315,11 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String text(MandantCode mandant, Befund befund, boolean letzteRunde) {
         String was = switch (befund.quelle()) {
-            case DOKUMENT -> Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
+            case DOKUMENT -> Befund.LOKALER_VORSCHLAG_AUSSTEHEND.equals(befund.status())
+                    ? "Seit mindestens 24 Stunden wurde kein lokaler Klassifizierungsvorschlag zurückgeschrieben, "
+                        + "obwohl bereitgestellte Dokumente warten.\n\nDie lokale Klassifizierung am Mac und die "
+                        + "Verbindung zum Archiv prüfen."
+                    : Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
                     ? letzteRunde
                         ? "Die Dublettenprüfung für Dokument " + befund.gegenstand() + " ist fehlgeschlagen. "
                             + "Die letzte automatische Runde wurde eingereiht. Schlägt sie fehl, bleibt das Dokument "

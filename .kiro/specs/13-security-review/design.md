@@ -116,6 +116,7 @@ Abdeckungsnotiz.
 | B15 | Lokale Werkzeuge | 3 | Token-Datei, TLS-Prüfung, Pfade, Ausgabe nur ausserhalb des Repos. | `tools/` |
 | B16 | Lesezugriff per API-Token | vor Ausstellung | Scope und Methoden, Inhaber-Sicht und Mandantentrennung, Dokumentstatus, Ablauf und Widerruf auch bei Streams; Ausstellung und Bestätigung, einmalige Anzeige, Protokollierung und Verhalten bei Protokollausfall; Grenzen, Last und Kosten einschliesslich hybrider Suche; Tailnet-Zugangsweg; Token-Ablage und Ausgaben auf dem Mac. Siehe Leitfragen unten. | Spec 15, Requirements und Design; `sicherheit/`, `suche/`, `dokument/`, `protokoll/`, Verwaltung und Abfrage-Skript |
 | B17 | Zugangsbeschränkung | vor der Anerkennung als Schutzmassnahme | Umsetzung und Betrieb gemäss Spec 16 sowie Rückwirkungen auf B4, B11 und B16. Status: offen bis zur dokumentierten Abnahme. | Spec 16, Requirements und Design; Betriebsdokumentation |
+| B18 | Lokale Klassifizierung und Kennzahlen | vor der Verarbeitung echter Belege über lokal zuerst | Tokenbindung und Sperren, Mandantentrennung, ausschliesslich erforderliche Daten auf dem Mac und deren Löschung; aggregierte Kennzahlen ohne Dokumentdaten; einmaliger Ausfallalarm und Rückstellung. | Spec 09, Requirement 18.18; `verarbeitung/`, `dokument/`, `sicherheit/`, internes Monitoring und App-Alarmweg |
 
 Für B4 und B15 sind die Rückwirkungen von B16 zu prüfen.
 
@@ -137,6 +138,16 @@ Für B4 und B15 sind die Rückwirkungen von B16 zu prüfen.
 ### B17: Zugangsbeschränkung (Spec 16)
 Prüfumfang und Abnahme richten sich nach Spec 16, Requirement 12. Das Ergebnis wird im Bericht mit Kennung,
 Prüfbereich, Stufe und Status dokumentiert.
+
+### B18: Lokale Klassifizierung und Kennzahlen (Spec 09, Requirement 18.18)
+- Sind Abholung und Rückschreiben an Mandant und Scope gebunden, und verhindern die Sperren eine parallele oder
+  veraltete Bearbeitung?
+- Bleiben Originaldateien und Dokumentinhalte aus Metriken, Logs und Alarmen heraus?
+- Sind Kennzahlen mandantenspezifisch, aggregiert und auf Werte beschränkt, die für Auswertung nach Requirement 18.15
+  nötig sind?
+- Wird der 24-Stunden-Alarm nur bei tatsächlich wartenden, ältesten Dokumenten ausgelöst, genau einmal je Ausfall und
+  nach Behebung zurückgesetzt?
+- Werden die lokal abgeholten Daten nach erfolgreichem Rückschreiben oder Freigeben auch bei Fehlern gelöscht?
 
 ## Methoden und Werkzeuge
 | Methode | Inhalt | Bereiche |
