@@ -116,16 +116,18 @@ async function perTabErreichen(seite, ziel) {
   await seite.evaluate(() => document.activeElement.blur());
   for (let i = 0; i < 80; i++) {
     await seite.keyboard.press('Tab');
-    if (await ziel.evaluate((element) => element === document.activeElement)) {
-      const fokus = await ziel.evaluate((element) => {
-        const stil = getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        return {
-          sichtbar: element.matches(':focus-visible') && stil.outlineStyle !== 'none'
-            && parseFloat(stil.outlineWidth) > 0,
-          imBild: rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth,
-        };
-      });
+    // Ein Aufruf je Schritt: Fokus am Ziel und, falls ja, sichtbarer Fokus im Bild
+    const fokus = await ziel.evaluate((element) => {
+      if (element !== document.activeElement) return null;
+      const stil = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return {
+        sichtbar: element.matches(':focus-visible') && stil.outlineStyle !== 'none'
+          && parseFloat(stil.outlineWidth) > 0,
+        imBild: rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth,
+      };
+    });
+    if (fokus) {
       assert.deepEqual(fokus, { sichtbar: true, imBild: true });
       return;
     }
@@ -135,8 +137,16 @@ async function perTabErreichen(seite, ziel) {
 
 Then('lässt sich die Dateiauswahl mit sichtbarem Tastaturfokus bedienen', async function () {
   const auswahl = this.seite.getByRole('button', { name: 'Dateien auswählen', exact: true });
+  // Playwright schaltet das Abfangen des Dateidialogs erst nach dem Anmelden des Listeners ein, ohne darauf zu warten.
+  // Kam Enter direkt danach, öffnete der Browser bei langsamer CPU den Dialog noch ungefangen, und waitForEvent wartete
+  // bis zum Schritt-Timeout (CI-Läufe 52006232058, 52016888750, 52028751621; lokal mit 6-facher CPU-Drosselung
+  // nachgestellt). Der Listener steht darum vor der Tab-Schleife, deren Aufrufe ihm Zeit geben.
+  const dateiwahl = this.seite.waitForEvent('filechooser', { timeout: 10_000 }).catch(async () => {
+    const fokus = await this.seite.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) ?? 'kein Fokus');
+    throw new Error(`Enter auf «Dateien auswählen» öffnete keinen Dateidialog; Fokus: ${fokus}`);
+  });
+  dateiwahl.catch(() => {}); // scheitert schon die Tab-Schleife, bleibt die Ablehnung nicht unbehandelt
   await perTabErreichen(this.seite, auswahl);
-  const dateiwahl = this.seite.waitForEvent('filechooser');
   await this.seite.keyboard.press('Enter');
   await (await dateiwahl).setFiles({
     name: 'beispiel.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetisch'),
