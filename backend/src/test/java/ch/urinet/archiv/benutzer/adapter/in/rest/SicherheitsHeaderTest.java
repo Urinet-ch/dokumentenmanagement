@@ -111,7 +111,8 @@ class SicherheitsHeaderTest {
                 .contains("script-src 'self'")
                 .contains("img-src 'self' data: blob:")
                 .contains("connect-src 'self' " + oidcOrigin)
-                .contains("frame-src 'self' " + oidcOrigin)
+                .contains("frame-src 'none'")
+                .doesNotContain("frame-src 'self'")
                 .doesNotContain("script-src 'unsafe-inline'")
                 .doesNotContain("'unsafe-eval'")
                 .doesNotContain("*");

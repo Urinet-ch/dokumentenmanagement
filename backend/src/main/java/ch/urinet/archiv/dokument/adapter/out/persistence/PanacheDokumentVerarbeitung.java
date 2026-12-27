@@ -138,7 +138,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
         return OptionalInt.of(((Number) zeilen.getFirst()).intValue());
     }
 
-    private static String qrJson(DokumentVerarbeitungPort.SwissQrDaten qr) {
+    static String qrJson(DokumentVerarbeitungPort.SwissQrDaten qr) {
         Map<String, Object> pruefung = new java.util.LinkedHashMap<>();
         pruefung.put("gueltig", qr.gueltig());
         pruefung.put("grund", qr.grund());
@@ -156,6 +156,9 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 code.put("betrag", qr.qrCode().betrag().toPlainString());
             }
             code.put("waehrung", qr.qrCode().waehrung());
+            if (qr.qrCode().zahlungsempfaenger() != null) {
+                code.put("zahlungsempfaenger", qr.qrCode().zahlungsempfaenger());
+            }
             werte.put("qrCode", code);
         }
         return json(werte);

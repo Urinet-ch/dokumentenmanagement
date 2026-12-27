@@ -137,11 +137,11 @@ public class KlassifizierungVerwalten {
     }
 
     @Transactional
-    public void freigeben(String tokenId, UUID sperreId) {
+    public void freigeben(String tokenId, UUID sperreId, boolean ohneErgebnis) {
         mandant.pruefen();
         Optional<Sperre> gesperrt = klassifizierung.sperreLaden(tokenId, sperreId, true);
         if (gesperrt.isEmpty() || !gesperrt.get().gueltig() || !"OFFEN".equals(gesperrt.get().status())
-                || !klassifizierung.freigeben(tokenId, sperreId)) {
+                || !klassifizierung.freigeben(tokenId, sperreId, ohneErgebnis)) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         protokoll(tokenId, gesperrt.get().dokumentId(), ProtokollAktion.AENDERN);

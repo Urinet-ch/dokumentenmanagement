@@ -77,7 +77,8 @@ class PanacheKlassifizierungTest {
 
         List<Abholung> urinetAbholung = abholen("urinet", "urinet-token");
         assertThat(urinetAbholung).extracting(Abholung::dokumentId).containsExactly(urinet);
-        assertThat(urinetAbholung.getFirst().qrDaten()).contains("qr", "CH9300762011623852957");
+        assertThat(urinetAbholung.getFirst().qrDaten())
+                .contains("qr", "CH9300762011623852957", "Testfirma AG");
 
         assertThat(imMandant("vhf-gsk", () -> klassifizierung.sperreLaden(
                 "urinet-token", urinetAbholung.getFirst().sperre(), true))).isEmpty();
@@ -167,7 +168,8 @@ class PanacheKlassifizierungTest {
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement dokument = verbindung.prepareStatement("update " + schema + ".dokument set "
                      + "lokal_bereitgestellt_am = clock_timestamp(), volltext = 'synthetischer Volltext', "
-                     + "qr_daten = '{\"qr\":{\"iban\":\"CH9300762011623852957\"}}'::jsonb, "
+                     + "qr_daten = '{\"qr\":{\"iban\":\"CH9300762011623852957\"},"
+                     + "\"qrCode\":{\"zahlungsempfaenger\":\"Testfirma AG\"}}'::jsonb, "
                      + "konfiguration_version = 1, seiten = 2 where id = ?");
              PreparedStatement datei = verbindung.prepareStatement("insert into " + schema + ".dokument_datei "
                      + "(dokument_id, nr, rolle, sha256, s3_schluessel, mime, groesse) "

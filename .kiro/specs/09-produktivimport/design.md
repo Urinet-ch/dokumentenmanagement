@@ -1231,7 +1231,7 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
 | POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 401, 403 |
 | GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 404, 409 |
 | PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 409, 422 `VORSCHLAG_UNGUELTIG` |
-| DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet | 204, 404 |
+| DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 404 |
 
 Neue Fehlercodes: 409 `SPERRE_UNGUELTIG` (abgelaufen, aufgehoben, fremdes Token), 409 `DOKUMENT_GEAENDERT` (Zustand
 nach 18.6), 409 `VERSION_ABWEICHEND` (abweichende Prompt- oder Schemaversion, OD-L6). Sie kommen mit Aufgabe 56.3
@@ -1256,7 +1256,7 @@ bestätigt ist. Der Feldschutz bleibt die Grenze, wie beim lokalen Vorschlag (18
 **Datenmodell (Changeset-Nummer bei Beginn der Umsetzung):** Am Dokument Zeitpunkt der Bereitstellung und
 Herkunft des aktuellen Vorschlags (`LOKAL`, `ONLINE`; Requirement 17 führt `LOKAL` bereits ein). Eine Tabelle für
 Sperren mit Dokument, Token, Kennung, Ablauf und Status; höchstens eine offene Sperre je Dokument (eindeutiger Index);
-die Zahl der abgelaufenen Sperren je Dokument für die Grenze nach OD-L5. Der Schalter «Erstklassifizierung» (`online` /
+die Zahl der abgelaufenen Sperren und Freigaben nach `OHNE_ERGEBNIS` je Dokument für die Grenze nach OD-L5. Der Schalter «Erstklassifizierung» (`online` /
 `lokal-zuerst`, Standard `online`, umschaltbar nur durch `inhaber`; OD-L1) als Mandanten-Einstellung, eingetragen im
 Inventar von Spec 06, design.md.
 
@@ -1269,6 +1269,18 @@ mit mitgeliefertem Vorschlag bleiben unverändert. Der Worker liest in diesem Pf
 PDF/A und ohne Modellaufruf; die normalisierten Felder `qr` und `qrCode` werden im bestehenden Format in
 `dokument.qr_daten` (Changeset 252) gespeichert. So stehen sie für 18.3 bereit, ohne einen KI-Vorschlag vorzutäuschen.
 
+**Entscheid Fabian vom 27.12.2026 (Folge 56.6):** `dokument.qr_daten` mit Zahlungsempfänger bleibt gespeichert.
+Bestehende Dokumente, deren gespeicherte QR-Daten noch keinen Zahlungsempfänger enthalten, werden einmalig und
+wiederholbar aus ihrer gespeicherten PDF/A nachberechnet. Das Kommando `archiv qr-empfaenger nachtragen <mandant>`
+liest die PDF/A erneut, prüft ihre SHA-256-Prüfsumme und ergänzt die QR-Daten nur, wenn Version und fehlender
+Empfänger unverändert sind. Es ruft kein Sprachmodell auf; Ausgabe und Fehlertexte enthalten keine QR-Werte. Ein einzelnes
+defektes Dokument (Schlüssel unbekannt oder abweichend, Prüfsumme abweichend, PDF/A fehlt, Darstellung scheitert
+an Werkzeug, Zeit oder Grenzen) wird übersprungen, als «nicht lesbar» gezählt und lässt den Lauf mit Exit 1 enden.
+Störungen der Instanz (Platte, Netz, Objektspeicher, Werkzeugdienst nicht erreichbar) brechen mit Exit 3 ab.
+Dokumente mit offenem oder laufendem `KI_VORSCHLAG`-Auftrag oder offener `klassifizierung_sperre` bleiben aussen vor. Das Arbeitsverzeichnis ist `archiv.qr-empfaenger.arbeitsverzeichnis`
+(Standard `${archiv.arbeit.verzeichnis}/qr-empfaenger`, im Container das Volume «arbeit»); Bedienung in
+[docs/betrieb/qr-empfaenger-nachtragen.md](../../../docs/betrieb/qr-empfaenger-nachtragen.md).
+
 **Zustände eines Dokuments im Eingangskorb (nur «lokal zuerst»):**
 
 | Zustand | Übergang |
@@ -1278,9 +1290,15 @@ PDF/A und ohne Modellaufruf; die normalisierten Felder `qr` und `qrCode` werden 
 | lokaler Vorschlag | → online (Knopf); → bestätigt oder verworfen |
 | online | → bestätigt oder verworfen; erneutes Anfordern wie Spec 01, 8.15 gedrosselt |
 
-Eine Sperre wird nicht verlängert. Nach der dritten abgelaufenen Sperre stellt das Archiv das Dokument nicht mehr
-bereit; es bleibt «wartet» mit dem Hinweis «lokale Klassifizierung gescheitert», und «Online-Vorschlag anfordern»,
-Bestätigen und Verwerfen bleiben möglich (OD-L5).
+Eine Sperre wird nicht verlängert. Nach insgesamt drei abgelaufenen Sperren und/oder Freigaben nach `OHNE_ERGEBNIS`
+stellt das Archiv das Dokument nicht mehr bereit; es bleibt «wartet» mit dem Hinweis «lokale Klassifizierung
+gescheitert», und «Online-Vorschlag anfordern», Bestätigen und Verwerfen bleiben möglich (OD-L5; Entscheid Fabian am
+27.12.2026).
+
+Das gepackte Werkzeug läuft im eigenen Profil `werkzeug` und nur in `LaunchMode.NORMAL`; Dev-Modus und alle anderen
+Profile bleiben für die lokale Klassifizierung gesperrt. Der Prozess läuft als `archiv`-Kommando ohne HTTP-Server,
+OIDC oder Scheduler. Datenbankadresse und Zugangsdaten kommen aus einer geschützten externen Konfigurationsquelle;
+LM Studio bleibt auf `localhost`.
 
 **Sicherheitsfolgen:**
 - **Neuer Datenabfluss.** Bisher verliessen Dokumentdaten das Archiv nur zu Infomaniak (Schweiz) und als verschlüsselte
@@ -1359,7 +1377,7 @@ bei `online` keine weiteren Dokumente für die lokale Klassifizierung abgeholt.
 | OD-L2 | Token und Scope für Abholen und Zurückschreiben | Neuer Scope `klassifizieren`, gebunden an einen Mandanten, nur die Endpunkte unter `/api/v1/klassifizierung/`, Ablaufdatum Pflicht (höchstens ein Jahr), Ausstellung nur durch `inhaber` mit Passkey-Step-up wie Spec 15. Lese-Token und `import` reichen nicht bzw. wären zu breit. |
 | OD-L3 | Zugangsweg | Nur über das Tailnet wie Spec 15, 8.1; öffentlich 401. |
 | OD-L4 | Wie erfährt der Mac von neuen Dokumenten? | Abfrage im festen Intervall (Standard 2 Minuten, konfigurierbar), weil sie ohne eingehende Verbindung und ohne neuen Dienst auskommt; Ereignisse (z. B. Long-Polling) erst, wenn die Wartezeit stört. |
-| OD-L5 | Sperre gegen doppelte Bearbeitung | Sperre je Dokument 10 Minuten, höchstens 5 Dokumente je Abholung, keine Verlängerung; nach Ablauf wieder bereitgestellt; höchstens 3 abgelaufene Sperren je Dokument, danach bleibt es «wartet» mit Hinweis «lokale Klassifizierung gescheitert». |
+| OD-L5 | Sperre gegen doppelte Bearbeitung | Sperre je Dokument 10 Minuten, höchstens 5 Dokumente je Abholung, keine Verlängerung; nach Ablauf wieder bereitgestellt; höchstens 3 abgelaufene Sperren oder Freigaben nach `OHNE_ERGEBNIS` je Dokument, danach bleibt es «wartet» mit Hinweis «lokale Klassifizierung gescheitert» (erweitert mit Entscheid Fabian am 27.12.2026). |
 | OD-L6 | Prompt-/Schemaversion oder Konfigurationsstand ungleich | Abweichende Prompt- oder Schemaversion (Code) ablehnen mit 409 `VERSION_ABWEICHEND`, damit das Werkzeug aktualisiert wird; abweichender Konfigurationsstand annehmen und mit dem aktuellen Stand nachbearbeiten wie 17.2. |
 | OD-L7 | Was holt der Mac ab? | Volltext und Werte des Swiss QR Code des Archivs, Seitenbilder nur beim Bildweg, nie das Original; so sieht das lokale Modell dieselbe Eingabe wie das Online-Modell und es liegt weniger auf dem Mac. |
 | OD-L8 | Datenhaltung auf dem Mac | Abgeholte Daten nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechten 700 im verschlüsselten, für Agenten nicht lesbaren Benutzerkonto (17.11), sofort nach dem Zurückschreiben oder Freigeben gelöscht, auch nach einem Fehler; Protokoll ohne Inhalte. |
