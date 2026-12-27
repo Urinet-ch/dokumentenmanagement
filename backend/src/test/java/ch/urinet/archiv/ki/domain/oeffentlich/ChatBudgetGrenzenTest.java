@@ -42,6 +42,15 @@ class ChatBudgetGrenzenTest {
     }
 
     @Test
+    void tagesalarmkennungEnthaeltDasDatum() {
+        LocalDate tag = LocalDate.of(2026, 12, 27);
+
+        assertThat(ChatBudgetGrenzen.tagesalarmStatus(tag)).isEqualTo("CHAT_BUDGET_TAG_20261227");
+        assertThat(ChatBudgetGrenzen.tagesalarmStatus(tag))
+                .isNotEqualTo(ChatBudgetGrenzen.tagesalarmStatus(tag.plusDays(1)));
+    }
+
+    @Test
     void lehntUngueltigeTagesanteileAb() {
         assertThatIllegalArgumentException().isThrownBy(() -> new ChatBudgetGrenzen(BigDecimal.ZERO));
         assertThatIllegalArgumentException().isThrownBy(() -> new ChatBudgetGrenzen(new BigDecimal("1.01")));
