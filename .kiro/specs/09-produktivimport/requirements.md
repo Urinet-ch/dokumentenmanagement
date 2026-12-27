@@ -401,7 +401,8 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
     Agenten nicht lesbaren Benutzerkonto (17.11) halten und sofort nach dem Zurückschreiben oder Freigeben löschen,
     auch nach einem Fehler; das Protokoll SOLL keine Inhalte enthalten (OD-L8). Das Gerät darf ausserhalb der Schweiz
     sein, weil die Daten nur auf dem eigenen verschlüsselten Gerät verarbeitet werden und über das Tailnet gehen; die
-    Verfahrensbeschreibung SOLL das festhalten (OD-L9).
+    Verfahrensbeschreibung SOLL das festhalten (OD-L9). Nachweis: JUnit (`KlassifizierungKommandoTest`,
+    `KlassifizierungsTokenTest`).
 13. WO ein Dokument im Status `EINGANGSKORB` ohne Vorschlag, mit unvollständigem Vorschlag (Spec 01, 7.13) oder mit
     einem lokal vorbereiteten Vorschlag (Requirement 17 oder 18) liegt und der Mandant die KI freigegeben hat, SOLL der
     Eingangskorb Benutzern mit Recht A10 die Aktion «Online-Vorschlag anfordern» anbieten (Erweiterung von Spec 01, 8.15:
