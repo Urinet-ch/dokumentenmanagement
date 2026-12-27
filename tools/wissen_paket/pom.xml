@@ -15,8 +15,8 @@
   </dependencies></dependencyManagement>
   <dependencies>
     <dependency><groupId>info.picocli</groupId><artifactId>picocli</artifactId></dependency>
-    <dependency><groupId>org.commonmark</groupId><artifactId>commonmark</artifactId><version>0.32.0</version></dependency>
-    <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-footnotes</artifactId><version>0.32.0</version></dependency>
+    <dependency><groupId>org.commonmark</groupId><artifactId>commonmark</artifactId><version>0.33.0</version></dependency>
+    <dependency><groupId>org.commonmark</groupId><artifactId>commonmark-ext-footnotes</artifactId><version>0.33.0</version></dependency>
     <dependency><groupId>org.snakeyaml</groupId><artifactId>snakeyaml-engine</artifactId><version>3.0.1</version></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
