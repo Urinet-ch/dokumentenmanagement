@@ -3,7 +3,6 @@ package ch.urinet.archiv.ki.adapter.out.persistence;
 import ch.urinet.archiv.ki.application.oeffentlich.MandantBudget;
 import ch.urinet.archiv.ki.domain.oeffentlich.ChatBudgetGrenzen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -49,7 +48,7 @@ public class JdbcMandantBudget implements MandantBudget {
     private final Clock uhr;
     private final Duration ablauf;
     private final ChatBudgetGrenzen grenzen;
-    private final AlarmSpeicher alarme;
+    private final MandantBudgetAlarmVormerker alarmVormerker;
     private final MandantCode betreiber;
 
     @Inject
@@ -57,13 +56,14 @@ public class JdbcMandantBudget implements MandantBudget {
                              @ConfigProperty(name = "archiv.webseite.chat.monatsbudget-tokens") long standard,
                              @ConfigProperty(name = "archiv.webseite.chat.tagesbudget-anteil") BigDecimal tagesanteil,
                              @ConfigProperty(name = "archiv.ueberwachung.betrieb-mandant") String betreiber,
-                             AlarmSpeicher alarme,
+                             MandantBudgetAlarmVormerker alarmVormerker,
                              @ConfigProperty(name = "archiv.webseite.chat.reservierung-ablauf") Duration ablauf) {
-        this(datenquelle, standard, tagesanteil, Clock.systemUTC(), ablauf, alarme, new MandantCode(betreiber));
+        this(datenquelle, standard, tagesanteil, Clock.systemUTC(), ablauf, alarmVormerker,
+                new MandantCode(betreiber));
     }
 
     JdbcMandantBudget(Instance<AgroalDataSource> datenquelle, long standard, BigDecimal tagesanteil, Clock uhr,
-                      Duration ablauf, AlarmSpeicher alarme, MandantCode betreiber) {
+                      Duration ablauf, MandantBudgetAlarmVormerker alarmVormerker, MandantCode betreiber) {
         if (standard < 0) {
             throw new IllegalArgumentException("archiv.webseite.chat.monatsbudget-tokens darf nicht negativ sein");
         }
@@ -75,7 +75,7 @@ public class JdbcMandantBudget implements MandantBudget {
         this.datenquelle = datenquelle;
         this.standard = standard;
         this.uhr = uhr;
-        this.alarme = alarme;
+        this.alarmVormerker = alarmVormerker;
         this.betreiber = betreiber;
     }
 
@@ -112,6 +112,7 @@ public class JdbcMandantBudget implements MandantBudget {
             anlegen.setDate(2, Date.valueOf(monat));
             anlegen.setLong(3, standard);
             anlegen.executeUpdate();
+            // Eine Senkung von tokens_max kann eine Schwelle ohne neuen Verbrauch überschreiten.
             meldeSchwellen(verbindung, mandant, monat);
             try (PreparedStatement tageswechsel = verbindung.prepareStatement(
                     "update public.mandant_budget set tagesdatum = ?, tages_tokens_verbraucht = 0 "
@@ -242,7 +243,7 @@ public class JdbcMandantBudget implements MandantBudget {
             Befund befund = new Befund(Befund.Quelle.CHAT_BUDGET, mandant.wert(),
                     ChatBudgetGrenzen.alarmStatus(prozent, monat));
             try {
-                alarme.vormerken(betreiber, befund);
+                alarmVormerker.vormerken(betreiber, befund);
             } catch (RuntimeException e) {
                 LOG.warnf("Chat-Budget-Alarm für Mandant %s konnte nicht vorgemerkt werden (%s)",
                         mandant.wert(), e.getClass().getName());

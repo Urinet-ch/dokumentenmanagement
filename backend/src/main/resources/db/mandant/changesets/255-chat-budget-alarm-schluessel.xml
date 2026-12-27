@@ -4,15 +4,19 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <changeSet id="254-chat-budget-alarm-schluessel" author="archiv">
+    <changeSet id="255-chat-budget-alarm-schluessel" author="archiv">
         <sql>
             alter table alarm drop constraint alarm_schluessel_ck;
             alter table alarm add constraint alarm_schluessel_ck
                 check (schluessel ~ '^[a-z_]+:[A-Za-z0-9-]+:[A-Z0-9_]+$');
         </sql>
         <rollback>
-            <!-- Die gelockerte Prüfung bleibt, damit gespeicherte Chat-Budget-Alarme gültig bleiben. -->
-            <sql>select 1;</sql>
+            <sql>
+                delete from alarm where schluessel like 'chat_budget:%';
+                alter table alarm drop constraint alarm_schluessel_ck;
+                alter table alarm add constraint alarm_schluessel_ck
+                    check (schluessel ~ '^[a-z]+:[A-Za-z0-9-]+:[A-Z_]+$');
+            </sql>
         </rollback>
     </changeSet>
 </databaseChangeLog>

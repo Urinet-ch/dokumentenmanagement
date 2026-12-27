@@ -4,9 +4,11 @@ import ch.urinet.archiv.ki.application.oeffentlich.MandantBudget;
 import ch.urinet.archiv.ki.application.oeffentlich.MandantBudget.Stand;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.adapter.out.persistence.JdbcAlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -17,15 +19,18 @@ import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,6 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JdbcMandantBudgetStandTest {
     @Inject Instance<AgroalDataSource> datenquelle;
     @Inject MandantProvisionierung provisionierung;
+    @Inject MandantBudget mandantBudget;
+    @Inject JdbcAlarmSpeicher originaleAlarme;
 
     @Test
     void liestDenLaufendenMonatGetrenntNachMandantOhneZeileAnzulegen() throws Exception {
@@ -129,9 +136,68 @@ class JdbcMandantBudgetStandTest {
         }
     }
 
+    @Test
+    void fehlgeschlageneAlarmvormerkungLaesstReservierungUndVerbrauchBestehen() throws Exception {
+        sicherstellenMandanten();
+        MandantCode urinet = new MandantCode("urinet");
+        LocalDate heute = LocalDate.now(ZoneId.of("Europe/Zurich"));
+        LocalDate monat = heute.withDayOfMonth(1);
+        FehlschlagendeAlarme alarme = new FehlschlagendeAlarme(datenquelle);
+        QuarkusMock.installMockForType(alarme, JdbcAlarmSpeicher.class);
+
+        try {
+            setzeBudget(monat, urinet, 50, heute);
+            assertThat(mandantBudget.reservieren(urinet).status())
+                    .isEqualTo(MandantBudget.ReservierungsStatus.RESERVIERT);
+            assertThat(reservierungLaeuft(monat, urinet)).isTrue();
+
+            mandantBudget.freigeben(urinet, monat);
+            setzeBudget(monat, urinet, 49, heute);
+            mandantBudget.verbrauchen(urinet, monat, 1);
+            assertThat(mandantBudget.stand(urinet).verbrauchteTokens()).isEqualTo(50);
+            assertThat(alarme.vormerkungen.get()).isEqualTo(2);
+            assertThat(alarme.constraintFehler.get()).isEqualTo(2);
+        } finally {
+            QuarkusMock.installMockForType(originaleAlarme, JdbcAlarmSpeicher.class);
+            loeschen(monat, urinet);
+        }
+    }
+
     private JdbcMandantBudget budget(long maximum, BigDecimal anteil, Clock uhr, TestAlarme alarme) {
-        return new JdbcMandantBudget(datenquelle, maximum, anteil, uhr, Duration.ofMinutes(5), alarme,
+        return new JdbcMandantBudget(datenquelle, maximum, anteil, uhr, Duration.ofMinutes(5),
+                new MandantBudgetAlarmVormerker(alarme),
                 new MandantCode("urinet"));
+    }
+
+    private void setzeBudget(LocalDate monat, MandantCode mandant, long verbrauch, LocalDate heute)
+            throws Exception {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "insert into public.mandant_budget (mandant, monat, tokens_max, tokens_verbraucht, "
+                             + "tagesdatum, tages_tokens_verbraucht, frage_laufend, laufend_seit) "
+                             + "values (?, ?, 100, ?, ?, 0, false, null) on conflict (mandant, monat) do update set "
+                             + "tokens_max = 100, tokens_verbraucht = excluded.tokens_verbraucht, "
+                             + "tagesdatum = excluded.tagesdatum, tages_tokens_verbraucht = 0, "
+                             + "frage_laufend = false, laufend_seit = null")) {
+            befehl.setString(1, mandant.wert());
+            befehl.setDate(2, Date.valueOf(monat));
+            befehl.setLong(3, verbrauch);
+            befehl.setDate(4, Date.valueOf(heute));
+            befehl.executeUpdate();
+        }
+    }
+
+    private boolean reservierungLaeuft(LocalDate monat, MandantCode mandant) throws Exception {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select frage_laufend from public.mandant_budget where mandant = ? and monat = ?")) {
+            abfrage.setString(1, mandant.wert());
+            abfrage.setDate(2, Date.valueOf(monat));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getBoolean(1);
+            }
+        }
     }
 
     private long anzahl(LocalDate monat) throws Exception {
@@ -219,5 +285,33 @@ class JdbcMandantBudgetStandTest {
         public void freigeben(MandantCode mandant, Befund befund, Instant anspruch) {
             throw new UnsupportedOperationException();
         }
+    }
+
+    private static class FehlschlagendeAlarme extends JdbcAlarmSpeicher {
+        private final Instance<AgroalDataSource> datenquelle;
+        private final AtomicInteger vormerkungen = new AtomicInteger();
+        private final AtomicInteger constraintFehler = new AtomicInteger();
+
+        private FehlschlagendeAlarme(Instance<AgroalDataSource> datenquelle) {
+            super(datenquelle);
+            this.datenquelle = datenquelle;
+        }
+
+        @Override
+        public void vormerken(MandantCode mandant, Befund befund) {
+            vormerkungen.incrementAndGet();
+            try (Connection verbindung = datenquelle.get().getConnection();
+                 PreparedStatement befehl = verbindung.prepareStatement(
+                         "insert into " + mandant.schema() + ".alarm (schluessel) values ('ungueltig')")) {
+                befehl.executeUpdate();
+                throw new AssertionError("Ungültiger Alarmschlüssel wurde angenommen");
+            } catch (SQLException e) {
+                if ("23514".equals(e.getSQLState())) {
+                    constraintFehler.incrementAndGet();
+                }
+                throw new IllegalStateException("Alarm nicht vorgemerkt", e);
+            }
+        }
+
     }
 }
