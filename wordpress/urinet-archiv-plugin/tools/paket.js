@@ -4,6 +4,7 @@ const { dirname, join, resolve } = require('node:path');
 
 const dateien = [
   'urinet-archiv.php',
+  'uninstall.php',
   'includes/class-client.php',
   'includes/class-einstellungen.php',
   'includes/class-feed.php',

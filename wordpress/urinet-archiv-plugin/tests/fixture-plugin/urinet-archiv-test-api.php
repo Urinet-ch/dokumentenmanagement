@@ -89,7 +89,7 @@ add_filter(
 			$daten     = array(
 				'eintraege' => array(
 					array(
-						'id'    => 'synthetisch-' . $seite,
+						'id'    => sprintf( '00000000-0000-4000-8000-%012d', $seite ),
 						'titel' => 'Synthetisches Merkblatt ' . $seite,
 					),
 				),
