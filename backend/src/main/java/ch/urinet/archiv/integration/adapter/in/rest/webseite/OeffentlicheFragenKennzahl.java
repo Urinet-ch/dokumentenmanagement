@@ -2,12 +2,14 @@ package ch.urinet.archiv.integration.adapter.in.rest.webseite;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Zählt fehlgeschlagene oder abgebrochene öffentliche Chat-Streams ohne Tags oder Nutzdaten. */
+/** Zählt fehlgeschlagene oder abgebrochene öffentliche Chat-Streams ohne Tags oder Nutzdaten; beim Start mit 0 angelegt. */
 @ApplicationScoped
+@Startup
 public class OeffentlicheFragenKennzahl {
 
     private final Counter zaehler;

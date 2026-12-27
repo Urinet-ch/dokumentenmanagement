@@ -180,7 +180,7 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_lese_token_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Lese-Token ist fehlgeschlagen; die Anfrage wurde wie bei den Webseiten-Grenzen durchgelassen |
 | `archiv_lese_token_verweigerungsgrenze_abgelehnt_total` | Zähler | – | Anzahl | Von der Verweigerungsgrenze abgelehnte Lese-Token-Anfragen; beim Start mit 0 angelegt |
 | `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben; beim Start mit 0 angelegt |
-| `archiv_oeffentliche_fragen_abgebrochen_oder_gescheitert_total` | Zähler | – | Anzahl | Öffentliche Chat- und Wissenschat-Fragen, die mit einem Fehlerereignis enden oder deren Stream abgebrochen wird; ohne Mandant, Client, Frage oder sonstige Tags |
+| `archiv_oeffentliche_fragen_abgebrochen_oder_gescheitert_total` | Zähler | – | Anzahl | Öffentliche Chat- und Wissenschat-Fragen, die mit einem Fehlerereignis enden oder deren Stream abgebrochen wird; Ablehnungen vor dem Start (429, auch bei erschöpftem Budget) zählen nicht mit; beim Start mit 0 angelegt, ohne Mandant, Client, Frage oder sonstige Tags |
 
 `UEBERLASTET` umfasst die Auslastung der Schlüsselprüfung und die Auslastung der Keycloak-Verwaltung.
 Ablehnungen je Webseiten-Schlüssel stehen sowohl in `archiv_webseite_grenze_abgelehnt_total` als auch in
