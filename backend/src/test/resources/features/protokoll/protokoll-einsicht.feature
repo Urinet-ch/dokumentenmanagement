@@ -111,8 +111,9 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
   Szenario: Ein Benutzer aus einem fremden Mandanten ergibt beim Protokollexport 404
     Wenn «inhaber-urinet» den Protokollexport für «inhaber-vhf-gsk» abruft
     Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
-    Wenn «inhaber-urinet» den Protokollexport für «erfundene-kennung» abruft
-    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+    Wenn «inhaber-urinet» den Protokollexport mit einer zufälligen, nicht existierenden Kennung abruft
+    Dann antwortet das Archiv auf die Einsicht gleich wie für eine Kennung aus dem fremden Mandanten
+    Und die Auskunft kann die Benutzer- und Bearbeiterindizes verwenden
 
   @req-10.5
   Szenariogrundriss: Ungültige Kennungen ergeben keinen Protokollexport

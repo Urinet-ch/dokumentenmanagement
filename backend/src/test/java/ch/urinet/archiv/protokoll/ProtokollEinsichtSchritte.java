@@ -60,6 +60,7 @@ public class ProtokollEinsichtSchritte {
     private Instant start;
     private Instant ende;
     private Response antwort;
+    private Response antwortFremderMandant;
 
     @Angenommen("Protokolleinträge von «{word}» und «{word}» sind angelegt")
     public void auskunftEintraege(String betroffenePerson, String anderePerson) throws SQLException {
@@ -280,6 +281,16 @@ public class ProtokollEinsichtSchritte {
         }
         antwort = als(akteur).contentType("application/json").body(Map.of("benutzer", kennung))
                 .when().post(PFAD + "/auskunft");
+        if ("inhaber-vhf-gsk".equals(betroffenePerson)) {
+            antwortFremderMandant = antwort;
+        }
+    }
+
+    @Wenn("«{word}» den Protokollexport mit einer zufälligen, nicht existierenden Kennung abruft")
+    public void auskunftMitZufaelligerKennung(String akteur) {
+        antwort = als(akteur).contentType("application/json")
+                .body(Map.of("benutzer", UUID.randomUUID().toString()))
+                .when().post(PFAD + "/auskunft");
     }
 
     @Wenn("«{word}» den Protokollexport mit Kennung der Länge {int} abruft")
@@ -390,6 +401,45 @@ public class ProtokollEinsichtSchritte {
     @Dann("antwortet das Archiv auf die Einsicht mit Status {int} und Fehlercode «{word}»")
     public void fehlercode(int status, String fehlercode) {
         assertThat(ProblemDetails.pruefen(antwort, status)).isEqualTo(fehlercode);
+    }
+
+    @Dann("antwortet das Archiv auf die Einsicht gleich wie für eine Kennung aus dem fremden Mandanten")
+    public void antwortWieFremderMandant() {
+        assertThat(antwortFremderMandant).isNotNull();
+        assertThat(antwort.statusCode()).isEqualTo(antwortFremderMandant.statusCode());
+        assertThat(ProblemDetails.pruefen(antwort, 404))
+                .isEqualTo(ProblemDetails.pruefen(antwortFremderMandant, 404));
+    }
+
+    @Dann("die Auskunft kann die Benutzer- und Bearbeiterindizes verwenden")
+    public void auskunftKannBeideIndizesVerwenden() throws SQLException {
+        String sql = "explain (costs off) select id from " + schema("urinet")
+                + ".zugriff_protokoll where benutzer = ? or bearbeiter = ?";
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            boolean autocommit = verbindung.getAutoCommit();
+            verbindung.setAutoCommit(false);
+            try {
+                try (Statement einstellung = verbindung.createStatement()) {
+                    einstellung.execute("set local enable_seqscan = off");
+                }
+                try (PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+                    String kennung = UUID.randomUUID().toString();
+                    abfrage.setString(1, kennung);
+                    abfrage.setString(2, kennung);
+                    try (ResultSet zeile = abfrage.executeQuery()) {
+                        List<String> plan = new ArrayList<>();
+                        while (zeile.next()) {
+                            plan.add(zeile.getString(1));
+                        }
+                        assertThat(String.join("\n", plan))
+                                .contains("zugriff_protokoll_benutzer_ix", "zugriff_protokoll_bearbeiter_ix");
+                    }
+                }
+            } finally {
+                verbindung.rollback();
+                verbindung.setAutoCommit(autocommit);
+            }
+        }
     }
 
     /** Neueste zuerst; leere Zelle heisst {@code null}; Benutzer als Name des Testbenutzers. */

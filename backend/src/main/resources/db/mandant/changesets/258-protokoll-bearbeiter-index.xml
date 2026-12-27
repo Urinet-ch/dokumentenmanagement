@@ -3,12 +3,10 @@
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
     <changeSet id="258-protokoll-bearbeiter-index" author="copilot">
-        <createIndex tableName="zugriff_protokoll" indexName="zugriff_protokoll_bearbeiter_ix">
-            <column name="bearbeiter"/>
-            <column name="zeit"/>
-        </createIndex>
+        <sql>create index zugriff_protokoll_bearbeiter_ix on zugriff_protokoll (bearbeiter, zeit)
+            where bearbeiter is not null;</sql>
         <rollback>
-            <dropIndex tableName="zugriff_protokoll" indexName="zugriff_protokoll_bearbeiter_ix"/>
+            <sql>drop index if exists zugriff_protokoll_bearbeiter_ix;</sql>
         </rollback>
     </changeSet>
 </databaseChangeLog>

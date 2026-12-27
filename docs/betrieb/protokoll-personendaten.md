@@ -17,9 +17,10 @@ Der JSON-Body enthält die Kennung:
 ```
 
 Der Endpunkt verlangt Rolle `inhaber` und Aktion A13. Er liefert chronologisch geordnet nur Zeilen, deren `benutzer`
-oder `bearbeiter` exakt der Kennung im Anfragekörper entspricht. Jede Zeile enthält beide Kennungen, den zugehörigen
-Namen und die Rolle zur Zeit des Eintrags (bei einem Treffer über `bearbeiter` aus dessen Verzeichniszeile), Aktion,
-Zeitpunkt, Dokument-ID, IP-Adresse und Protokolldetails. Der Export selbst wird als `PROTOKOLL_EINSICHT` mit
+oder `bearbeiter` exakt der Kennung im Anfragekörper entspricht. Jede Zeile enthält `benutzer` und `bearbeiter`
+(`bearbeiter` ist bei normalen Benutzeraktionen leer), den zugehörigen Namen und die Rolle zur Zeit des Eintrags
+(bei einem Treffer über `bearbeiter` aus dessen Verzeichniszeile), Aktion, Zeitpunkt, Dokument-ID, IP-Adresse und
+Protokolldetails. Der Export selbst wird als `PROTOKOLL_EINSICHT` mit
 `protokollEinsicht.export=true` protokolliert; der Filterwert wird nicht gespeichert. Eine im eigenen Mandanten
 unbekannte Kennung – auch eine Kennung aus einem anderen Mandanten – ergibt 404. Andere Rollen erhalten 403.
 
