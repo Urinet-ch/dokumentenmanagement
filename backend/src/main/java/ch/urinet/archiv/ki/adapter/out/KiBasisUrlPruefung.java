@@ -20,7 +20,8 @@ import java.util.Set;
 
 /**
  * Startprüfung der KI-Endpunkte (Req 16.21, 16.22; design.md «KI», Profil {@code lokal}; ADR-012): zulässig ist nur
- * HTTPS auf {@code api.infomaniak.com}, im Profil {@code lokal} zusätzlich HTTP auf {@code localhost}/{@code 127.0.0.1},
+ * HTTPS auf {@code api.infomaniak.com}, im Profil {@code lokal} und im gepackten Profil {@code werkzeug} zusätzlich
+ * HTTP auf {@code localhost}/{@code 127.0.0.1},
  * im Profil {@code test} nur mit dem Port der WireMock-Testressource (nie 1234). Die Meldung nennt nur Host und Profil.
  * Geprüft werden die eigenen Schlüssel, der Standard-Client von Quarkus LangChain4j und jeder benannte Client
  * ({@code quarkus.langchain4j.openai.<name>.*}); ein benannter Client ohne {@code base-url} fiele auf den Standard von
@@ -70,10 +71,11 @@ public class KiBasisUrlPruefung {
                                      Map<String, String> benannte) {
         OptionalInt wiremockPort = wiremockPort(config);
         boolean stub = config.getOptionalValue("archiv.ki.stub", Boolean.class).orElse(false);
+        String rolle = config.getOptionalValue("archiv.rolle", String.class).orElse("");
         if (!stub || config.getOptionalValue("quarkus.langchain4j.openai.base-url", String.class).isPresent()) {
-            pruefe(profile, standardUrl, false, wiremockPort);
+            pruefe(profile, standardUrl, false, wiremockPort, rolle);
         }
-        benannte.values().forEach(url -> pruefe(profile, url, false, wiremockPort));
+        benannte.values().forEach(url -> pruefe(profile, url, false, wiremockPort, rolle));
     }
 
     private static OptionalInt wiremockPort(Config config) {
@@ -94,10 +96,11 @@ public class KiBasisUrlPruefung {
     public static void pruefe(List<String> profile, Config config) {
         pruefeProfile(profile);
         OptionalInt wiremockPort = wiremockPort(config);
+        String rolle = config.getOptionalValue("archiv.rolle", String.class).orElse("");
         for (Schluessel schluessel : SCHLUESSEL) {
             String url = config.getOptionalValue(schluessel.url(), String.class).orElse(null);
             boolean stub = config.getOptionalValue(schluessel.stub(), Boolean.class).orElse(false);
-            pruefe(profile, url, stub, wiremockPort);
+            pruefe(profile, url, stub, wiremockPort, rolle);
         }
     }
 
@@ -121,6 +124,11 @@ public class KiBasisUrlPruefung {
      * geprüft.
      */
     public static void pruefe(List<String> profile, String url, boolean stub, OptionalInt wiremockPort) {
+        pruefe(profile, url, stub, wiremockPort, "");
+    }
+
+    /** Wie {@link #pruefe(List, String, boolean, OptionalInt)}, mit der wirksamen Archivrolle. */
+    public static void pruefe(List<String> profile, String url, boolean stub, OptionalInt wiremockPort, String rolle) {
         pruefeProfile(profile);
         if (url == null || url.isBlank()) {
             if (stub) {
@@ -139,14 +147,14 @@ public class KiBasisUrlPruefung {
             throw abgelehnt("(kein Host)", profile);
         }
         String schema = uri.getScheme() == null ? null : uri.getScheme().toLowerCase(Locale.ROOT);
-        if (uri.getRawUserInfo() == null && zulaessig(profile, schema, host, uri.getPort(), wiremockPort)) {
+        if (uri.getRawUserInfo() == null && zulaessig(profile, schema, host, uri.getPort(), wiremockPort, rolle)) {
             return;
         }
         throw abgelehnt(host, profile);
     }
 
     private static boolean zulaessig(List<String> profile, String schema, String host, int port,
-                                     OptionalInt wiremockPort) {
+                                     OptionalInt wiremockPort, String rolle) {
         if ("https".equals(schema) && INFOMANIAK.equals(host)) {
             return true;
         }
@@ -156,12 +164,13 @@ public class KiBasisUrlPruefung {
         if (profile.contains("test")) {
             return port != LM_STUDIO_PORT && wiremockPort.isPresent() && wiremockPort.getAsInt() == port;
         }
-        return profile.contains("lokal");
+        return profile.contains("lokal")
+                || profile.equals(List.of("werkzeug", "prod")) && rolle.equals("kommando");
     }
 
     private static IllegalStateException abgelehnt(String host, List<String> profile) {
         return new IllegalStateException("KI-Endpunkt abgelehnt: Host " + host + ", Profil "
                 + String.join(",", profile) + ". Zulässig ist nur https://" + INFOMANIAK
-                + ", im Profil lokal auch localhost (Req 16.21, ADR-012).");
+                + ", im Profil lokal oder im gepackten Werkzeugkommando auch localhost (Req 16.21, ADR-012).");
     }
 }

@@ -182,6 +182,7 @@ public interface DokumentVerarbeitungPort {
     }
 
     /** Werte des gültigen Swiss QR Codes; ungültige Codes speichern nur ihren Prüfstatus. */
-    record SwissQrCode(String konto, String referenztyp, String referenz, BigDecimal betrag, String waehrung) {
+    record SwissQrCode(String konto, String referenztyp, String referenz, BigDecimal betrag, String waehrung,
+                       String zahlungsempfaenger) {
     }
 }

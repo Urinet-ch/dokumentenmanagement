@@ -1,6 +1,6 @@
 # UriNet Archiv: WordPress-Plugin
 
-Plugin für die serverseitige Webseiten-Schnittstelle. Für die verschlüsselte Speicherung der
+Plugin für die serverseitige Webseiten-Schnittstelle, ab WordPress 6.2 und PHP 8.2. Für die verschlüsselte Speicherung der
 Webseiten-Schlüssel muss die Betreiberin oder der Betreiber `URINET_ARCHIV_KEY` in der
 WordPress-Konfiguration als Base64-kodierten, zufällig erzeugten Schlüssel aus 32 Bytes setzen.
 Dieser Schlüssel und die Webseiten-Schlüssel gehören nicht ins Repository. Geht der
@@ -11,13 +11,49 @@ WordPress-Seite gesperrt. Diese Nachweise sind nachgelagert [Fabian].
 
 Unter «Einstellungen → UriNet Archiv» werden HTTPS-Archiv-URL, Lese-Schlüssel, optional
 Erfassungs-Schlüssel, Cache-Dauer und Rollen eingestellt. Ein leeres Schlüsselfeld behält den
-bisherigen Wert. Mitglieder- und Vorstandsrolle bestimmen serverseitig die höchste Zugriffsstufe.
+bisherigen Wert. Eine Änderung der Archiv-URL verwirft beide gespeicherten Schlüssel; bisher
+verwendete Schlüssel müssen für die neue Adresse erneut eingegeben werden. Der Erfassungs-
+Schlüssel bleibt optional. Mitglieder- und Vorstandsrolle bestimmen serverseitig die höchste
+Zugriffsstufe.
 Die Geschäftsstelle-Rolle wird erst mit der Erfassung verwendet (Aufgabe 11.12).
 Das Speichern benötigt JavaScript und sendet ein JSON mit festem Feldschema an
 `wp-admin/admin-post.php?action=urinet_archiv_speichern`. Der Endpunkt liest höchstens
 8'193 Bytes und verwirft Anfragen über 8'192 Bytes, auch ohne `Content-Length`. Die Erfassung
 sendet Dateien bis 50 MiB an `wp-admin/admin.php?page=urinet-archiv-erfassung`; sie werden nicht
 in der Mediathek abgelegt.
+
+## Besucherkennung hinter einem Proxy
+
+Standardmässig verwendet das Plugin nur `REMOTE_ADDR`; Proxy-Header werden nicht ausgewertet.
+Falls das Hosting einen vertrauenswürdigen Reverse-Proxy verwendet, können die Betreiber die
+exakten Proxy-Adressen mit dem Filter `urinet_archiv_vertrauenswuerdige_proxies` und den Namen
+des vom Proxy gesetzten `HTTP_...`-Felds mit `urinet_archiv_client_ip_header` konfigurieren.
+Der Wert des Headers muss eine einzelne IP-Adresse sein. Mit Ketten, wie sie `X-Forwarded-For`
+enthalten kann, funktioniert die Liste nicht; Ketten und ungültige Werte werden ignoriert, und es
+zählt die Adresse des Proxys. Der Proxy muss diesen Header selbst setzen und darf keinen Clientwert durchreichen.
+Ohne beide Einstellungen bleibt die direkte Verbindungsadresse massgeblich. Die Liste ist
+standardmässig leer und opt-in; beim vorgesehenen Betrieb nimmt das Plugin Webseitenanfragen
+direkt entgegen und braucht sie nicht (Entscheid Fabian, 27.12.2026).
+
+## Grenzen je Besucher
+
+Alle Besucher teilen den Lese-Schlüssel und damit dessen Grenzen im Archiv. Das Plugin begrenzt
+deshalb jede Besucherkennung auf zwei gleichzeitige Downloads, davon getrennt auf zwei
+gleichzeitige übrige Lesezugriffe, und je Minute auf 6 Suchen sowie 60 übrige Lesezugriffe (Liste, Filter, Details, Dateien, Umleitungen). Eine Seite mit der Liste
+braucht zwei Lesezugriffe; Antworten aus dem Zwischenspeicher zählen mit. Darüber antwortet das
+Plugin ohne Archivaufruf mit einer Meldung, auf eigenen Routen mit HTTP 429 und `Retry-After`.
+Besucher hinter demselben Anschluss teilen sich die Grenze. Der Filter
+`urinet_archiv_rategrenzen` passt die Werte an, zum Beispiel
+`array( 'suche' => 10, 'lesen' => 60 )`; ungültige Werte fallen auf den Standard zurück. Die
+Werte sollen unter den Grenzen des Archivs je Schlüssel bleiben (Standard: 2 Suchen und
+20 Lesezugriffe pro Sekunde). Der Chat hat eigene Grenzen im Archiv.
+
+Ein Platz wird am Ende der Anfrage frei, auch wenn die Verbindung vorher abbricht. Beendet der
+Server den PHP-Prozess hart, läuft der Platz nach 20 Minuten ab.
+
+Die Zähler liegen in der Options-Tabelle unter einer täglich wechselnden, gehashten Kennung, nie
+mit der IP-Adresse. Neue Zähler räumen abgelaufene auf; die Deinstallation entfernt alle Zähler
+und Sperren. Die Einstellungen bleiben dabei bestehen.
 
 ## Grenzen beim Hochladen
 
@@ -47,6 +83,14 @@ Die Liste lädt ihre Reihen und öffentlich filterbaren Klassifikationen über
 freigegebenen Klassifikationen filtern, die Seitengrösse wählen und durch die
 Ergebnisse blättern; pro Seite sind höchstens 100 Einträge möglich.
 
+Die vorsignierte Download-URL wird standardmässig auf HTTPS, fehlende
+Zugangsdaten und fehlendes Fragment geprüft. Zusätzlich können Betreiber die
+Zielhosts optional mit der Konstante `URINET_ARCHIV_DOWNLOAD_ERLAUBTE_HOSTS`
+in `wp-config.php` oder über den Filter
+`urinet_archiv_download_erlaubte_hosts` einschränken. Die Liste enthält
+Hostnamen, die exakt verglichen werden; Platzhalter sind nicht zulässig. Ohne
+eine gesetzte Liste bleibt das bisherige Verhalten erhalten.
+
 Der Chat wird über `/wp-json/urinet-archiv/v1/chat` als Server-Sent Events
 weitergereicht. Der Schlüssel bleibt dabei auf dem Server. Die Seite muss
 `wp_enqueue_scripts` ausführen; das Plugin lädt `assets/chatbot.js` auf Seiten
@@ -54,8 +98,9 @@ mit dem Chatbot-Shortcode oder -Block. Einen vom Archiv im Ereignis `fertig`
 gelieferten `hinweis` zeigt das Plugin nach der Antwort an; den Wortlaut
 bestimmt die API.
 
-Die Liste vertrauenswürdiger Proxys bleibt standardmässig leer: Das Plugin nimmt Webseitenanfragen direkt entgegen
-(Entscheid Fabian, 27.12.2026).
+Für Mitglieder- und Vorstandsstufe setzen Liste und Suche `DONOTCACHEPAGE` und, solange noch
+möglich, No-Cache-Header. Ein Seiten-Cache (Plugin, Webserver oder CDN) muss die Konstante beachten
+oder angemeldete Personen ganz ausnehmen; vor dem Einsatz auf der echten Installation prüfen.
 
 ## Pflicht vor dem Einsatz: Empfang begrenzen
 

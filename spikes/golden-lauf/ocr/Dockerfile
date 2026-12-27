@@ -1,6 +1,6 @@
 # OCRmyPDF mit Italienisch und poppler (pdftotext, pdftoppm) für den Golden-Lauf (Aufgabe 0.5).
 # Gepinnt ist nur der Basis-Tag; die apt-Pakete sind nicht versioniert (Stand beim Bauen).
-FROM jbarlow83/ocrmypdf:v17.13.0
+FROM jbarlow83/ocrmypdf:v17.15.1
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr-ita poppler-utils \

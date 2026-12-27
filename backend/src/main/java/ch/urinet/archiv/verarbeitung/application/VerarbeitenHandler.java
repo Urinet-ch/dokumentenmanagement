@@ -357,7 +357,8 @@ public class VerarbeitenHandler implements AuftragHandler {
             throw new IllegalStateException("Swiss QR Code ohne Prüfergebnis");
         }
         SwissQrCode code = qr.gueltig()
-                ? new SwissQrCode(qr.iban(), qr.referenztyp(), qr.referenz(), qr.betrag(), qr.waehrung())
+                ? new SwissQrCode(qr.iban(), qr.referenztyp(), qr.referenz(), qr.betrag(), qr.waehrung(),
+                        qr.zahlungsempfaenger())
                 : null;
         String grund = Optional.ofNullable(qr.pruefergebnis().grund()).map(Enum::name).orElse(null);
         return new SwissQrDaten(qr.gueltig(), grund, qr.anzahl(), code);
