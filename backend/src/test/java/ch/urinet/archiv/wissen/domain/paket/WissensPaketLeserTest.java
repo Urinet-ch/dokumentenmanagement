@@ -131,6 +131,16 @@ class WissensPaketLeserTest {
                 "konfiguration.json", "{}")), WissensPaketException.Code.PFAD);
     }
 
+    @Test
+    @Tag("spec-04")
+    @Tag("req-5.2")
+    @Tag("mf-19")
+    void zipSlipEintragWirdAbgelehnt() {
+        assertThat(leser.lesen(zip(Map.of("paket.yaml", KOPF, "konzepte/test.md", SEITE))).seiten()).hasSize(1);
+        assertCode(zip(Map.of("paket.yaml", KOPF, "../ausserhalb.md", "synthetischer Inhalt")),
+                WissensPaketException.Code.PFAD);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"extra: !!str text\n", "extra: &a text\n", "extra: [*a]\n",
             "<<: {x: 1}\n", "---\nx: 1\n", "extra: [[[[[x]]]]]\n", "mandant: fremd\n"})
