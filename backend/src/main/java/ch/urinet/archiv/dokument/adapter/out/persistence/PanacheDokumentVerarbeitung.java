@@ -237,7 +237,8 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                             eingang, s3_pdfa, s3_version_pdfa, sha256_pdfa,
                             (select mime from dokument_datei where dokument_id = d.id and rolle = 'ORIGINAL'
                                 and status = 'AKTIV' order by nr limit 1), dateiname_regel::text,
-                            coalesce(ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE', false)
+                            coalesce(ki_vorschlag->>'vorschlagHerkunft' = 'ONLINE'
+                                or ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE', false)
                         from dokument d where id = :id""")
                 .setParameter("id", id).getResultList();
         if (zeilen.isEmpty()) {
@@ -302,6 +303,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 + " where id = :id and status in ('VERARBEITUNG', 'EINGANGSKORB') and bestaetigt is null "
                 + (onlineErsetzen
                         ? "and (ki_vorschlag is null or (lokaler_vorschlag is not null and lokales_modell is not null "
+                                + "and ki_vorschlag->>'vorschlagHerkunft' is distinct from 'ONLINE' "
                                 + "and ki_vorschlag->'herkunft'->>'vorschlag' is distinct from 'ONLINE')) "
                         : "and ki_vorschlag is null ")
                 + "and version = :erwartet";

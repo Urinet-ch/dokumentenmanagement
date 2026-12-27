@@ -471,10 +471,13 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   );
   protected readonly onlineVorschlag = computed(() => {
     const vorschlag = this.dokument().vorschlag;
-    if (!istObjekt(vorschlag) || !istObjekt(vorschlag['herkunft'])) {
+    if (!istObjekt(vorschlag)) {
       return false;
     }
-    return vorschlag['herkunft']['vorschlag'] === 'ONLINE';
+    return (
+      vorschlag['vorschlagHerkunft'] === 'ONLINE' ||
+      (istObjekt(vorschlag['herkunft']) && vorschlag['herkunft']['vorschlag'] === 'ONLINE')
+    );
   });
   protected readonly ohneAktion = computed(
     () =>

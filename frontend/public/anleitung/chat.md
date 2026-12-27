@@ -9,6 +9,9 @@ Im Chat stellen Sie Fragen zu den Dokumenten im Archiv in eigenen Worten. Jede A
 
 Eine Antwort, die zu lange dauert oder in die falsche Richtung geht, stoppen Sie mit «Abbrechen». Eine Frage darf höchstens 2'000 Zeichen lang sein.
 
+Vor der Verarbeitung entfernt das Archiv Personenangaben und Web-Adressen aus der Frage. Fragen zu einer konkreten
+Adresse können deshalb nur eingeschränkt beantwortet werden.
+
 ## Was der Chat kann
 - Dokumente suchen und lesen, wie in der [Suche](#suche).
 - Je nach Ihrer Rolle und den Funktionen Ihres Archivs: Summen und Anzahlen, Rechnungen mit Fälligkeit, Fristen von Verträgen und Offerten sowie Lücken bei den Belegen eines Geschäftsjahres.

@@ -40,7 +40,8 @@ public class JdbcKiProbelauf implements KiProbelaufPort {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final List<String> TECHNISCHE_FELDER = List.of(
-            "herkunft", "qr", "qrCode", "partnerUid", "partnerIban", "partnerEmail", "bittePruefen",
+            "herkunft", "vorschlagHerkunft", "qr", "qrCode", "partnerUid", "partnerIban", "partnerEmail",
+            "bittePruefen",
             "steuerVorschlaege", "probe", "probeLauf");
 
     private final Instance<AgroalDataSource> datenquelle;
