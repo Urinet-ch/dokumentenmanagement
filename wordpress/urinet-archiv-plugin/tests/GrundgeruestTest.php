@@ -402,7 +402,7 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$antwort = Urinet_Archiv_Client::chat( 'Synthetische Frage' );
 		remove_filter( 'pre_http_request', $mock, 10 );
 		$this->assertWPError( $antwort );
-		$this->assertStringContainsString( 'diesen Monat ausgelastet', $antwort->get_error_message() );
+		$this->assertStringContainsString( 'Der Chatbot ist ausgelastet', $antwort->get_error_message() );
 		$this->assertStringNotContainsString( 'intern', $antwort->get_error_message() );
 	}
 
