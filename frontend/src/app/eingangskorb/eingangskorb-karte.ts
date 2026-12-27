@@ -319,11 +319,17 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   );
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
+  protected readonly lokalerKlassifizierungszustand = computed(
+    () => this.dokument().lokalerKlassifizierungszustand,
+  );
+  protected readonly ohneLokalesErgebnis = computed(
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'OHNE_ERGEBNIS',
+  );
+  protected readonly onlineVorschlagAngefordert = computed(
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'ONLINE_ANGEFORDERT',
+  );
   protected readonly wartetAufLokalenVorschlag = computed(
-    () =>
-      this.imKorb() &&
-      Boolean(this.dokument().lokalBereitgestelltAm) &&
-      !this.hatVorschlag(),
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'WARTET',
   );
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
   protected readonly darfSteuerBestaetigen = computed(
@@ -459,6 +465,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     () =>
       this.imKorb() &&
       (!this.hatVorschlag() || this.lokalerVorschlag()) &&
+      !this.onlineVorschlagAngefordert() &&
       this.kiFreigegeben() &&
       !this.kiVorschlagNeuanforderungErfolgreich() &&
       this.anmeldung.darf('A10'),

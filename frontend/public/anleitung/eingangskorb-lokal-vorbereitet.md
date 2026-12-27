@@ -2,4 +2,6 @@ Ein lokal vorbereiteter Vorschlag wurde ausserhalb des Archivs erstellt. Die Kar
 
 Solange ein Dokument zur lokalen Klassifizierung bereitsteht und noch keinen Vorschlag hat, zeigt der Eingangskorb «wartet auf lokalen Vorschlag» mit dem Zeitpunkt der Bereitstellung. Das Archiv ruft die Online-KI nicht automatisch auf, auch nicht nach längerer Wartezeit oder wenn der Mac nicht erreichbar ist. Sie können das Dokument weiterhin bestätigen, verwerfen oder – bei freigegebener KI – selbst einen Online-Vorschlag anfordern.
 
+Bleibt die lokale Klassifizierung nach drei Versuchen ohne Ergebnis, erscheint «lokal ohne Ergebnis – Online-Vorschlag möglich». Wenn die KI des Mandanten freigegeben ist und Sie das Recht dazu haben, können Sie «Online-Vorschlag anfordern». Solange die Online-Anforderung läuft, zeigt die Karte «Online-Vorschlag angefordert» und bietet keine zweite Anforderung an.
+
 Die Markierung ist kein Prüf- oder Freigabestatus. Prüfen Sie alle Angaben wie bei anderen Vorschlägen; auch ein nicht markierter Wert kann falsch sein. Eine berechtigte Person korrigiert die Angaben bei Bedarf und bestätigt das Dokument wie gewohnt. «Bitte prüfen» kennzeichnet Vorschlagsfelder unter der Sicherheitsschwelle. Angaben aus QR-Code oder Dateinamen-Regeln behalten ihre bisherige Anzeige. Weder ein lokaler noch ein Online-Vorschlag bestätigt oder archiviert das Dokument.

@@ -1327,6 +1327,15 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Instant"
           - type: "null"
+        lokalerKlassifizierungszustand:
+          description: Zustand der lokalen Klassifizierung; nur im Eingangskorb
+          type: string
+          enum:
+          - WARTET
+          - OHNE_ERGEBNIS
+          - ONLINE_ANGEFORDERT
+          - LOKAL_VORBEREITET
+          $ref: "#/components/schemas/Klassifizierungszustand"
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
@@ -2872,6 +2881,13 @@ components:
           format: int64
           description: Anzahl sichtbarer Dokumente; im Modus hybrid nur unter den
             gelieferten Treffern
+    Klassifizierungszustand:
+      type: string
+      enum:
+      - WARTET
+      - OHNE_ERGEBNIS
+      - ONLINE_ANGEFORDERT
+      - LOKAL_VORBEREITET
     KonfigurationKiTexte:
       type: object
       properties:

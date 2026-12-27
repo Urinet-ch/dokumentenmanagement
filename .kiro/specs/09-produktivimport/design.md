@@ -1291,9 +1291,9 @@ Dokumente mit offenem oder laufendem `KI_VORSCHLAG`-Auftrag oder offener `klassi
 | online | → bestätigt oder verworfen; erneutes Anfordern wie Spec 01, 8.15 gedrosselt |
 
 Eine Sperre wird nicht verlängert. Nach insgesamt drei abgelaufenen Sperren und/oder Freigaben nach `OHNE_ERGEBNIS`
-stellt das Archiv das Dokument nicht mehr bereit; es bleibt «wartet» mit dem Hinweis «lokale Klassifizierung
-gescheitert», und «Online-Vorschlag anfordern», Bestätigen und Verwerfen bleiben möglich (OD-L5; Entscheid Fabian am
-27.12.2026).
+stellt das Archiv das Dokument nicht mehr bereit; es bleibt im Status `EINGANGSKORB` und wird in der Karte als
+«lokal ohne Ergebnis – Online-Vorschlag möglich» gekennzeichnet (Entscheid Fabian am 27.12.2026).
+«Online-Vorschlag anfordern», Bestätigen und Verwerfen bleiben möglich (OD-L5).
 
 Das gepackte Werkzeug läuft im eigenen Profil `werkzeug` und nur in `LaunchMode.NORMAL`; Dev-Modus und alle anderen
 Profile bleiben für die lokale Klassifizierung gesperrt. Der Prozess läuft als `archiv`-Kommando ohne HTTP-Server,

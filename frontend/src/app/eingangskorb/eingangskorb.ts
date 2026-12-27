@@ -105,15 +105,24 @@ export class Eingangskorb implements OnInit {
         next: (antwort) => {
           this.seite = seite;
           this.kiFreigegeben.set(antwort.kiFreigegeben);
+          const bisherigeEintraege = this.eintraege();
+          const geschuetzt = !weitere
+            ? new Set(
+                this.karten()
+                  .filter(
+                    (karte) => karte.dokument().id !== aktualisiertId && karte.schuetztEntwurf(),
+                  )
+                  .map((karte) => karte.dokument().id),
+              )
+            : new Set<string>();
+          const ansage = !weitere
+            ? this.lokalerZustandswechsel(antwort.eintraege, bisherigeEintraege, geschuetzt)
+            : null;
+          if (ansage) this.meldung.set(ansage);
           // Ändert sich die Liste zwischen zwei Seiten, liefert der Offset Dokumente doppelt (NG0955).
           this.eintraege.update((alt) => {
             if (!weitere) {
               // Bearbeitete Karten behalten auch ihre alte Version für die Konfliktprüfung beim Speichern.
-              const geschuetzt = new Set(
-                this.karten()
-                  .filter((karte) => karte.dokument().id !== aktualisiertId && karte.schuetztEntwurf())
-                  .map((karte) => karte.dokument().id),
-              );
               const bisher = new Map(alt.filter((d) => geschuetzt.has(d.id)).map((d) => [d.id, d]));
               const neu = antwort.eintraege.map((d) => bisher.get(d.id) ?? d);
               const vorhanden = new Set(neu.map((d) => d.id));
@@ -131,6 +140,30 @@ export class Eingangskorb implements OnInit {
           this.fehlerLaden.set(httpFehlerMeldung(fehler));
         },
       });
+  }
+
+  private lokalerZustandswechsel(
+    neueEintraege: readonly Dokument[],
+    bisherigeEintraege: readonly Dokument[],
+    geschuetzt: ReadonlySet<string>,
+  ): string | null {
+    const bisherigeZustaende = new Map(
+      bisherigeEintraege.map(
+        (dokument) => [dokument.id, dokument.lokalerKlassifizierungszustand] as const,
+      ),
+    );
+    const geaendert = neueEintraege.find(
+      (dokument) =>
+        !geschuetzt.has(dokument.id) &&
+        bisherigeZustaende.has(dokument.id) &&
+        bisherigeZustaende.get(dokument.id) !== dokument.lokalerKlassifizierungszustand,
+    );
+    if (!geaendert) return null;
+    const titel = geaendert.titel?.trim() || geaendert.dateiname || this.texte.ohneTitel;
+    const zustand = geaendert.lokalerKlassifizierungszustand
+      ? this.texte.lokaleZustaende[geaendert.lokalerKlassifizierungszustand]
+      : this.texte.lokalerZustandNichtVerfuegbar;
+    return this.texte.lokalerZustandGeaendert(titel, zustand);
   }
 
   protected neuLaden(meldung: string, dokumentId?: string): void {

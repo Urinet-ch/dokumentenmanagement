@@ -1,7 +1,10 @@
 package ch.urinet.archiv.verarbeitung.application;
 
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
+
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,6 +14,8 @@ public interface KlassifizierungPort {
     List<Abholung> abholen(String tokenId, int anzahl);
 
     List<UUID> gescheiterte(List<UUID> dokumente);
+
+    Map<UUID, Klassifizierungszustand> zustaende(List<UUID> dokumente);
 
     Optional<Sperre> sperreLaden(String tokenId, UUID sperre, boolean sperren);
 

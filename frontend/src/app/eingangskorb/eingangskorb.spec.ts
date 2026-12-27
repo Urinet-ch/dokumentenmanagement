@@ -172,6 +172,32 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     expect(document.activeElement?.tagName).toBe('H1');
   });
 
+  it('kündigt den Wechsel des lokalen Zustands zentral an', async () => {
+    const ohneErgebnis = {
+      ...dokument('a', 'Statusbeleg'),
+      lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' as const,
+    };
+    await seite(0, [ohneErgebnis], 1);
+
+    element.querySelector<HTMLButtonElement>('[data-test=online-vorschlag-anfordern]')!.click();
+    await fixture.whenStable();
+    const anforderung = http.expectOne('/api/v1/dokumente/a/ki-vorschlag');
+    expect(anforderung.request.headers.get('If-Match')).toBe('"1"');
+    anforderung.flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    await seite(0, [{ ...ohneErgebnis, lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT' }], 1);
+
+    const meldung = element.querySelector('[data-test=meldung]');
+    expect(meldung?.getAttribute('role')).toBe('status');
+    expect(meldung?.textContent?.trim()).toBe(
+      T.lokalerZustandGeaendert('Statusbeleg', T.lokaleZustaende.ONLINE_ANGEFORDERT),
+    );
+    const kennzeichnung = element.querySelector('[data-test=online-vorschlag-angefordert]');
+    expect(kennzeichnung?.getAttribute('role')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-live')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-label')).toBeNull();
+  });
+
   it.each([true, false])(
     'behält den Entwurf einer anderen Karte nach einem Dublettenentscheid (auf erster Seite: %s)',
     async (aufErsterSeite) => {

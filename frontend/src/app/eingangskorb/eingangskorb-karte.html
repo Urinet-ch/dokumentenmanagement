@@ -36,39 +36,27 @@
       </span>
       <span class="pille"><app-symbol name="uhr" />{{ eingang() }}</span>
       @if (wartetAufLokalenVorschlag()) {
-        <span
-          class="pille info wartet-lokal"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          [attr.aria-label]="texte.wartetAufLokalenVorschlag(zeitpunktLokalBereitstellung())"
-          data-test="wartet-lokaler-vorschlag"
-        >
+        <span class="pille info wartet-lokal" data-test="wartet-lokaler-vorschlag">
           {{ texte.wartetAufLokalenVorschlag(zeitpunktLokalBereitstellung()) }}
+        </span>
+      }
+      @if (ohneLokalesErgebnis()) {
+        <span class="pille warnung lokal-ohne-ergebnis" data-test="lokal-ohne-ergebnis">
+          {{ texte.lokaleZustaende.OHNE_ERGEBNIS }}
         </span>
       }
       @if (probe()) {
         <span class="pille warnung" data-test="probe-marker">{{ texte.probe.marker }}</span>
       }
+      @if (onlineVorschlagAngefordert()) {
+        <span class="pille info" data-test="online-vorschlag-angefordert">
+          {{ texte.lokaleZustaende.ONLINE_ANGEFORDERT }}
+        </span>
+      }
       @if (onlineVorschlag()) {
-        <span
-          class="pille info"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          [attr.aria-label]="texte.onlineVorschlag"
-          data-test="online-vorschlag"
-          >{{ texte.onlineVorschlag }}</span
-        >
+        <span class="pille info" data-test="online-vorschlag">{{ texte.onlineVorschlag }}</span>
       } @else if (lokalerVorschlag()) {
-        <span
-          class="pille info lokal-vorbereitet"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          [attr.aria-label]="texte.lokalVorbereitet(d.lokalesModell ?? '')"
-          data-test="lokal-vorbereitet"
-        >
+        <span class="pille info lokal-vorbereitet" data-test="lokal-vorbereitet">
           {{ texte.lokalVorbereitet(d.lokalesModell ?? '') }}
         </span>
       }
@@ -942,6 +930,7 @@
           @if (darfKiVorschlagNeuAnfordern()) {
             <button
               mat-flat-button
+              [class.online-vorschlag-fallback]="ohneLokalesErgebnis()"
               type="button"
               data-test="online-vorschlag-anfordern"
               [disabled]="laeuft()"

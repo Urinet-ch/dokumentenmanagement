@@ -112,6 +112,7 @@ export * from './klassifikation';
 export * from './klassifikation-wert';
 export * from './klassifikationsfacette';
 export * from './klassifikationswert-facette';
+export * from './klassifizierungszustand';
 export * from './konfiguration-ki-texte';
 export * from './konfigurations-version';
 export * from './konfigurations-version-detail';

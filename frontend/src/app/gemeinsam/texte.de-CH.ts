@@ -1140,6 +1140,15 @@ export const TEXTE = {
     onlineVorschlag: 'Online-Vorschlag',
     wartetAufLokalenVorschlag: (zeitpunkt: string) =>
       `wartet auf lokalen Vorschlag · bereitgestellt am ${zeitpunkt}`,
+    lokaleZustaende: {
+      WARTET: 'wartet auf lokalen Vorschlag',
+      OHNE_ERGEBNIS: 'lokal ohne Ergebnis – Online-Vorschlag möglich',
+      ONLINE_ANGEFORDERT: 'Online-Vorschlag angefordert',
+      LOKAL_VORBEREITET: 'lokal vorbereitet',
+    },
+    lokalerZustandGeaendert: (titel: string, zustand: string) =>
+      `Lokale Klassifizierung für «${titel}»: ${zustand}.`,
+    lokalerZustandNichtVerfuegbar: 'lokaler Klassifizierungsstatus nicht mehr verfügbar',
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',

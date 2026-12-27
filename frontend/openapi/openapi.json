@@ -1477,6 +1477,12 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "lokalerKlassifizierungszustand" : {
+            "description" : "Zustand der lokalen Klassifizierung; nur im Eingangskorb",
+            "type" : "string",
+            "enum" : [ "WARTET", "OHNE_ERGEBNIS", "ONLINE_ANGEFORDERT", "LOKAL_VORBEREITET" ],
+            "$ref" : "#/components/schemas/Klassifizierungszustand"
           }
         }
       },
@@ -3202,6 +3208,10 @@
             "description" : "Anzahl sichtbarer Dokumente; im Modus hybrid nur unter den gelieferten Treffern"
           }
         }
+      },
+      "Klassifizierungszustand" : {
+        "type" : "string",
+        "enum" : [ "WARTET", "OHNE_ERGEBNIS", "ONLINE_ANGEFORDERT", "LOKAL_VORBEREITET" ]
       },
       "KonfigurationKiTexte" : {
         "type" : "object",

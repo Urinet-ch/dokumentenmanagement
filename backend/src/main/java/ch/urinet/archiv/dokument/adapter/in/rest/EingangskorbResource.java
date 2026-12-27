@@ -14,6 +14,7 @@ import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungVerwalten;
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
@@ -95,6 +96,7 @@ public class EingangskorbResource {
         List<UUID> dokumente = treffer.eintraege().stream().map(Dokument::id).toList();
         var vermerke = seitenvermerke.laden(dokumente);
         List<UUID> lokalGescheitert = klassifizierung.gescheiterte(dokumente);
+        var lokaleZustaende = klassifizierung.zustaende(dokumente);
         return new EingangskorbDto(treffer.eintraege().stream().map(d -> {
             var werte = klassifikationen.laden(d.id());
             var vorschlag = DokumentResource.lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json);
@@ -103,7 +105,8 @@ public class EingangskorbResource {
             return DokumentResource.dtoImEingangskorb(d, benutzer, json, lesen.warnungen(benutzer, d, werte, regeln),
                     lesen.schwelle(), werte,
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
-                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()), probeFelder);
+                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()), probeFelder,
+                    lokaleZustaende.get(d.id()));
         }).toList(),
                 treffer.gesamt(), seite, groesse, konfiguration.aktuell().kiTexte().kiFreigegeben(),
                 lokalGescheitert);

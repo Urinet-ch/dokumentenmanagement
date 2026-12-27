@@ -89,10 +89,17 @@
 }
 
 .meta .lokal-vorbereitet,
-.meta .wartet-lokal {
+.meta .wartet-lokal,
+.meta .lokal-ohne-ergebnis {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.3;
+}
+
+.online-vorschlag-fallback {
+  font-weight: 700;
+  outline: 2px solid var(--akzent-text);
+  outline-offset: 2px;
 }
 
 // Vorschlag als Kacheln; `.zeile` bleibt für das Szenario
