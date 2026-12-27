@@ -149,7 +149,8 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
   Erstellung ist auf höchstens 15 Minuten begrenzt; `…stream-zeitlimit` darf höchstens 15 Minuten betragen,
   ein höherer Wert verhindert den Start. Danach verwirft der Zeitgeber Speicher- und Client-Verbindung.
   Bereits übertragene oder gepufferte Daten bleiben beim Empfänger. Neue Anfragen werden sofort abgewiesen.
-  Das Limit gilt ausschliesslich für Lese-Tokens, nicht für Downloads angemeldeter Benutzer.
+  Das Limit gilt ausschliesslich für Lese-Tokens, nicht für Downloads angemeldeter Benutzer. Es ist keine
+  harte Echtzeitgarantie: Ein blockierter oder verzögert ausgeführter Zeitgeber kann den Abbruch verzögern.
 - Konfiguration (Startwerte = Webseiten-Lese-Schlüssel, Spec 03 design.md «Grenzen» und «Dateiauslieferung
   und Stream»): `archiv.api-token.lesen.anfragen-je-sekunde` 20, `…anfragen-spitze` 100,
   `…suche-je-sekunde` 2, `…suche-spitze` 10, `…max-tokens` 1000, `…streams-je-token` 8, `…streams-gesamt`
