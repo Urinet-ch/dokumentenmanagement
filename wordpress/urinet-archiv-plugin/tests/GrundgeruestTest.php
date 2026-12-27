@@ -360,6 +360,22 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'intern', $antwort->get_error_message() );
 	}
 
+	public function test_chat_zeigt_feste_budgetmeldung_aus_dem_problemcode(): void {
+		$mock = static function () {
+			return array(
+				'response' => array( 'code' => 429 ),
+				'body'     => '{"fehlercode":"BUDGET","detail":"intern"}',
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		$antwort = Urinet_Archiv_Client::chat( 'Synthetische Frage' );
+		remove_filter( 'pre_http_request', $mock, 10 );
+		$this->assertWPError( $antwort );
+		$this->assertStringContainsString( 'diesen Monat ausgelastet', $antwort->get_error_message() );
+		$this->assertStringNotContainsString( 'intern', $antwort->get_error_message() );
+	}
+
 	public function test_feed_invalidiert_cache_vor_der_ausgabe_geaenderter_dokumente(): void {
 		$versionen = array(
 			'oeffentlich' => 0,
