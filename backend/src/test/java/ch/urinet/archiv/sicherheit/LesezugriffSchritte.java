@@ -9,6 +9,7 @@ import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.integration.RohClient;
 import ch.urinet.archiv.sicherheit.application.ApiTokenPruefGrenzen;
 import ch.urinet.archiv.sicherheit.application.LeseTokenGrenzen;
+import ch.urinet.archiv.sicherheit.application.LeseTokenVerweigerungsgrenze;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.agroal.api.AgroalDataSource;
@@ -60,7 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * Dokumente, und erhält Dateien immer als Stream; jede Suche steht als {@code SUCHEN} im Protokoll, und Anfragen,
  * Suchen und Streams sind je Token begrenzt. Dokumente und Dateien sind synthetisch (Datei-Inhalt «PDF/A Name» usw.),
  * tragen einen eigenen Lauf-Tag und werden nach dem Szenario gelöscht; die Tokens räumt {@link LeseTokenTestbestand}
- * auf, offene Streams und eine geänderte Prüfgrenze setzt {@link #aufraeumen()} zurück.
+ * auf, offene Streams und geänderte Prüfgrenzen setzt {@link #aufraeumen()} zurück.
  */
 public class LesezugriffSchritte {
 
@@ -85,6 +86,9 @@ public class LesezugriffSchritte {
 
     @Inject
     LeseTokenGrenzen grenzen;
+
+    @Inject
+    LeseTokenVerweigerungsgrenze verweigerungsgrenze;
 
     @Inject
     ApiTokenPruefGrenzen pruefGrenzen;
@@ -134,6 +138,7 @@ public class LesezugriffSchritte {
                                                     + "/", k -> true)))))));
         } finally {
             dokumente.clear();
+            verweigerungsgrenze.zuruecksetzen();
         }
     }
 

@@ -63,4 +63,26 @@ class LeseTokenVerweigerungsgrenzeTest {
         assertThatThrownBy(() -> grenze.pruefen("token:a")).isInstanceOf(ZuVieleAnfragen.class);
         assertThat(abgelehnt).hasValue(2);
     }
+
+    @Test
+    void zuruecksetzenGibtJeTokenDenVollenBucketZurueck() {
+        var grenze = new LeseTokenVerweigerungsgrenze(0.5, 1, 10, new TestUhr(),
+                new LeseTokenGrenzenKennzahl() {
+                    public void abgelehnt(ZuVieleAnfragen.Grund grund) {
+                    }
+
+                    public void verweigerungAbgelehnt() {
+                    }
+
+                    public void ausgefallen() {
+                    }
+                });
+        grenze.pruefen("token:a");
+        assertThatThrownBy(() -> grenze.pruefen("token:a")).isInstanceOf(ZuVieleAnfragen.class);
+
+        grenze.zuruecksetzen();
+
+        grenze.pruefen("token:a");
+        assertThatThrownBy(() -> grenze.pruefen("token:a")).isInstanceOf(ZuVieleAnfragen.class);
+    }
 }

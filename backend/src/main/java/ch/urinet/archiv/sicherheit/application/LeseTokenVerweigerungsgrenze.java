@@ -43,4 +43,9 @@ public class LeseTokenVerweigerungsgrenze {
     public void pruefen(String token) {
         grenzen.pruefen(token, Grenzklasse.LESEN);
     }
+
+    /** Setzt die Bucket-Zustände für einen unabhängigen Test zurück. */
+    public void zuruecksetzen() {
+        grenzen.zuruecksetzen();
+    }
 }
