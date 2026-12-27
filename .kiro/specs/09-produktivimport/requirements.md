@@ -413,7 +413,9 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
     bestätigt oder geändert hat; die Herkunft SOLL im Eingangskorb als «online» erscheinen. Eine bestehende Sperre nach
     18.4 SOLL mit der Anforderung aufgehoben werden, sodass ein späteres Zurückschreiben nach 18.6 abgelehnt wird. Der
     ersetzte lokale Rohvorschlag SOLL für die Auswertung nach 18.15 gespeichert bleiben, aber nicht mehr angezeigt und
-    nicht erneut angewendet werden.
+    nicht erneut angewendet werden. Ändert ein Benutzer das Dokument, während der Online-Auftrag wartet oder läuft, SOLL
+    das Archiv den Online-Vorschlag trotzdem mit der aktuellen Version speichern, solange das Dokument nicht bestätigt
+    ist; die geänderten Felder bleiben unverändert (Entscheid Fabian 27.12.2026).
 15. Das Archiv SOLL je Mandant ausweisen: Anzahl wartender Dokumente und älteste Wartezeit, Zeit von der Bereitstellung
     bis zum lokalen Vorschlag, Anteil der Dokumente mit Online-Vorschlag nach lokalem Vorschlag und die Korrekturquote je
     Herkunft («lokal», «online») sowie die geschätzten eingesparten Tokens (Tokens vergleichbarer Online-Aufrufe nach

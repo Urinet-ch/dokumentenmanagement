@@ -43,6 +43,13 @@ class KiVorschlagHandlerVersionTest {
     private boolean ersterLokalerVersuchFehlt;
     private final List<Rohvorschlag> lokaleEingaben = new ArrayList<>();
     private int nachFehlversuch;
+    /** Version in der «Datenbank», falls gesetzt: {@code laden} liefert sie, Speichern gelingt nur mit ihr. */
+    private Integer dbVersion;
+    /** Setzt der Test, wenn der Benutzer während des Modellaufrufs ändert. */
+    private Integer dbVersionNachAufruf;
+    private boolean bestaetigtNachAufruf;
+    private boolean dbBestaetigt;
+    private boolean gespeichert;
 
     @ParameterizedTest
     @EnumSource(value = DokumentStatus.class, names = {"EINGANGSKORB", "VERARBEITUNG"})
@@ -122,6 +129,54 @@ class KiVorschlagHandlerVersionTest {
         assertThat(gespeichertMit).isEmpty();
     }
 
+    @Test
+    void onlineAuftragNachBenutzerAenderungVorDemAufrufSpeichertMitAktuellerVersion(@TempDir Path ordner)
+            throws Exception {
+        dbVersion = 5;
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, 5)).ausfuehren(auftrag(4L, true));
+
+        assertThat(eingaben).as("Entscheid Fabian 27.12.2026: Online-Aufruf trotz Änderung").hasSize(1);
+        assertThat(gespeichertMit).containsExactly(5);
+        assertThat(onlineErsetzen).isTrue();
+        assertThat(ohneVorschlag).isZero();
+    }
+
+    @Test
+    void onlineAuftragNachBenutzerAenderungWaehrendDesAufrufsSpeichertEinmalMitNeuGeladenerVersion(
+            @TempDir Path ordner) throws Exception {
+        dbVersion = 4;
+        dbVersionNachAufruf = 5;
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, 4)).ausfuehren(auftrag(4L, true));
+
+        assertThat(eingaben).hasSize(1);
+        assertThat(gespeichertMit).as("erst mit 4 abgewiesen, dann einmal mit 5").containsExactly(4, 5);
+        assertThat(onlineErsetzen).isTrue();
+        assertThat(gespeichert).isTrue();
+    }
+
+    @Test
+    void onlineAuftragSpeichertNichtNachBestaetigungWaehrendDesAufrufs(@TempDir Path ordner) throws Exception {
+        dbVersion = 4;
+        dbVersionNachAufruf = 5;
+        bestaetigtNachAufruf = true;
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, 4)).ausfuehren(auftrag(4L, true));
+
+        assertThat(gespeichertMit).containsExactly(4);
+        assertThat(gespeichert).isFalse();
+    }
+
+    @Test
+    void normalerAuftragMitVersionWirdNachAenderungWaehrendDesAufrufsWeiterhinVerworfen(@TempDir Path ordner)
+            throws Exception {
+        dbVersion = 4;
+        dbVersionNachAufruf = 5;
+        handler(ordner, stand(DokumentStatus.EINGANGSKORB, 4)).ausfuehren(auftrag(4L));
+
+        assertThat(eingaben).hasSize(1);
+        assertThat(gespeichertMit).as("8.15 unverändert: kein zweiter Versuch").containsExactly(4);
+        assertThat(gespeichert).isFalse();
+    }
+
     @ParameterizedTest
     @EnumSource(value = DokumentStatus.class, names = {"EINGANGSKORB", "VERARBEITUNG"})
     void nachLetztemFehlversuchWirdOhneVorschlagFortgesetzt(DokumentStatus status, @TempDir Path ordner) {
@@ -187,7 +242,12 @@ class KiVorschlagHandlerVersionTest {
 
             @Override
             public Optional<KiStand> laden(UUID dokument) {
-                return Optional.of(stand);
+                if (dbVersion == null) {
+                    return Optional.of(stand);
+                }
+                return Optional.of(new KiStand(stand.id(), stand.status(), stand.bestaetigt() || dbBestaetigt,
+                        dbVersion, stand.pdfaFehlt(), stand.vorschlagVorhanden(), stand.volltext(),
+                        stand.eingang(), stand.pdfa(), stand.mime()));
             }
 
             @Override
@@ -206,7 +266,8 @@ class KiVorschlagHandlerVersionTest {
             public boolean vorschlagSpeichern(Auftrag auftrag, KiStand geladen, int erwarteteVersion,
                                               Vorschlag vorschlag) {
                 gespeichertMit.add(erwarteteVersion);
-                return true;
+                gespeichert = dbVersion == null || dbVersion == erwarteteVersion;
+                return gespeichert;
             }
 
             @Override
@@ -214,13 +275,19 @@ class KiVorschlagHandlerVersionTest {
                                               Vorschlag vorschlag, Optional<UUID> probeLauf, boolean onlineErsetzen) {
                 gespeichertMit.add(erwarteteVersion);
                 KiVorschlagHandlerVersionTest.this.onlineErsetzen = onlineErsetzen;
-                return true;
+                gespeichert = dbVersion == null || dbVersion == erwarteteVersion;
+                return gespeichert;
             }
         };
         MetadatenExtraktion extraktion = new MetadatenExtraktion(null, null, null, null, null, null, null, null, null) {
             @Override
             public Optional<Vorschlag> vorschlagen(Eingabe eingabe) {
                 eingaben.add(eingabe);
+                if (dbVersionNachAufruf != null) {
+                    dbVersion = dbVersionNachAufruf;
+                    dbVersionNachAufruf = null;
+                    dbBestaetigt = bestaetigtNachAufruf;
+                }
                 return Optional.of(new Vorschlag("QUITTUNG", null, null, null, null, null, null, null, null, null,
                         null, null, null, "INTERN", List.of(), Map.of(), false, null));
             }

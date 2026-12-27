@@ -72,6 +72,13 @@ import java.util.concurrent.TimeoutException;
  * Benutzeränderung verhindert den Vorschlag nicht, der Feldschutz von {@link KiVorschlagSpeichern#vorschlagSpeichern}
  * ist die einzige Grenze. Ändert sich die Version während der Nachbearbeitung, speichert der Handler den lokalen
  * Vorschlag einmal mit der neu geladenen Version.
+ * <p>
+ * Online-Aufträge aus «Online-Vorschlag anfordern» ({@link VerarbeitungSpeichern#ONLINE_VORSCHLAG_ANFORDERN}, Spec 09,
+ * Req 18.14; Entscheid Fabian 27.12.2026) tragen den Schlüssel, er bindet sie aber nicht: Hat der Benutzer vor dem
+ * Aufruf ein Feld geändert, ruft der Handler das Modell trotzdem auf und speichert mit der geladenen Version; ändert er
+ * während des Aufrufs, speichert der Handler den Online-Vorschlag einmal mit der neu geladenen Version, solange das
+ * Dokument {@link #zuBearbeiten(KiStand, boolean) zu bearbeiten} ist. Der bezahlte Aufruf geht so nicht verloren; der
+ * Feldschutz bleibt die Grenze.
  */
 @ApplicationScoped
 public class KiVorschlagHandler implements AuftragHandler {
@@ -128,15 +135,19 @@ public class KiVorschlagHandler implements AuftragHandler {
         KiStand stand = speichern.laden(id)
                 .orElseThrow(() -> new IllegalStateException("Dokument fehlt im Mandanten: " + id));
         OptionalLong erwartet = auftrag.nutzlast().zahl(VerarbeitenHandler.DOKUMENT_VERSION);
-        if (erwartet.isPresent() && stand.version() != erwartet.getAsLong()) {
-            LOG.infof("KI-Vorschlag für Dokument %s nicht erstellt: Dokument inzwischen geändert", id);
-            if (speichern.ohneVorschlagWeiter(auftrag, id)) {
-                LOG.infof("Dokument %s ohne KI-Vorschlag im Eingangskorb", id);
-            }
-            return;
-        }
         boolean onlineAnfordern = auftrag.nutzlast()
                 .schalter(VerarbeitungSpeichern.ONLINE_VORSCHLAG_ANFORDERN).orElse(false);
+        if (erwartet.isPresent() && stand.version() != erwartet.getAsLong()) {
+            if (!onlineAnfordern) {
+                LOG.infof("KI-Vorschlag für Dokument %s nicht erstellt: Dokument inzwischen geändert", id);
+                if (speichern.ohneVorschlagWeiter(auftrag, id)) {
+                    LOG.infof("Dokument %s ohne KI-Vorschlag im Eingangskorb", id);
+                }
+                return;
+            }
+            // Req 18.14, Entscheid Fabian 27.12.2026: Der Online-Vorschlag gilt der aktuellen Version.
+            LOG.infof("Online-Vorschlag für Dokument %s mit der aktuellen Version: Dokument inzwischen geändert", id);
+        }
         if (!zuBearbeiten(stand, onlineAnfordern)) {
             LOG.infof("KI-Vorschlag übersprungen: Dokument %s ist %s (bestätigt %s, Vorschlag %s)", id, stand.status(),
                     stand.bestaetigt(), stand.vorschlagVorhanden());
@@ -145,7 +156,7 @@ public class KiVorschlagHandler implements AuftragHandler {
         Optional<UUID> probeLauf = auftrag.nutzlast().uuid(VerarbeitungSpeichern.PROBE_LAUF);
         Optional<Vorschlagsdatei> lokal = onlineAnfordern || probeLauf.isPresent()
                 ? Optional.empty() : speichern.lokalenVorschlagLaden(id);
-        int version = erwartet.isPresent() ? (int) erwartet.getAsLong() : stand.version();
+        int version = erwartet.isPresent() && !onlineAnfordern ? (int) erwartet.getAsLong() : stand.version();
         Optional<Vorschlag> vorschlag;
         try {
             vorschlag = vorschlagen(auftrag.mandant(), stand, lokal, probeLauf);
@@ -180,6 +191,15 @@ public class KiVorschlagHandler implements AuftragHandler {
             if (aktuell.isPresent()) {
                 gespeichert = speichern.vorschlagSpeichern(auftrag, aktuell.get(), aktuell.get().version(),
                         vorschlag.get());
+            }
+        }
+        if (!gespeichert && onlineAnfordern && probeLauf.isEmpty()) {
+            // Req 18.14, Entscheid Fabian 27.12.2026: Ein Mensch hat das Dokument während des Aufrufs geändert. Der
+            // bezahlte Online-Vorschlag wird einmal mit der aktuellen Version gespeichert; der Feldschutz bleibt.
+            Optional<KiStand> aktuell = speichern.laden(id).filter(s -> zuBearbeiten(s, true));
+            if (aktuell.isPresent()) {
+                gespeichert = speichern.vorschlagSpeichern(auftrag, aktuell.get(), aktuell.get().version(),
+                        vorschlag.get(), Optional.empty(), true);
             }
         }
         if (gespeichert) {

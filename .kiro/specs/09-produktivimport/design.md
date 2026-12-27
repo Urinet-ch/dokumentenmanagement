@@ -1244,6 +1244,12 @@ mit «lokal zuerst», hebt eine offene Sperre auf und überschreibt nur Felder, 
 hat. Die Herkunft wechselt auf «online»; der lokale Rohvorschlag bleibt für Auswertungen gespeichert.
 Anforderung und Aufhebung offener Klassifizierungssperren erfolgen in derselben Transaktion; solange der
 Online-Auftrag offen ist oder läuft, wird das Dokument nicht erneut zur lokalen Klassifizierung abgeholt.
+Eine Benutzeränderung, während der Online-Auftrag wartet oder läuft, verwirft den Online-Vorschlag nicht (18.14,
+Entscheid Fabian 27.12.2026): Der Auftrag trägt `dokumentVersion`, bindet sich aber nicht daran. Weicht die Version
+vor dem Aufruf ab, ruft `KiVorschlagHandler` Infomaniak trotzdem auf und speichert mit der geladenen Version; weicht
+sie erst beim Speichern ab, lädt er das Dokument neu und speichert einmal mit dessen Version, solange es nicht
+bestätigt ist. Der Feldschutz bleibt die Grenze, wie beim lokalen Vorschlag (18.3). Andere Aufträge mit
+`dokumentVersion` (Spec 01, 8.15) verwerfen den Vorschlag weiterhin.
 
 **Datenmodell (Changeset-Nummer bei Beginn der Umsetzung):** Am Dokument Zeitpunkt der Bereitstellung und
 Herkunft des aktuellen Vorschlags (`LOKAL`, `ONLINE`; Requirement 17 führt `LOKAL` bereits ein). Eine Tabelle für

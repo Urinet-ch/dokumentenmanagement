@@ -65,3 +65,35 @@ Funktionalität: Online-Vorschlag bei lokaler Klassifizierung
     Dann die Herkunft des Vorschlags ist «ONLINE»
     Und der Beleg behält den Partnernamen «Import Partner GmbH» ohne Kontakt
     Und der Online-Vorschlag hat den Kontakt nur als KI-Partner vermerkt
+
+  @req-18.14
+  Szenario: Eine Benutzeränderung vor dem Aufruf verhindert den Online-Vorschlag nicht
+    Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
+    Und ein Beleg als digitales PDF mit «Muster Online-Ersatz AG» und «Online-Ersatz 2026-198»
+    Und der Beleg trägt einen lokal vorbereiteten Vorschlag
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-198» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Und die berechtigte Person für den Beleg den Online-Vorschlag anfordert
+    Dann wird die Online-Anforderung mit Status 202 angenommen
+    Wenn die berechtigte Person den Titel «Nach der Anforderung geändert» ändert
+    Dann wird die Titeländerung mit Status 200 angenommen
+    Wenn der Worker die Aufträge bearbeitet
+    Dann wurde das Sprachmodell 1-mal aufgerufen
+    Und die Herkunft des Vorschlags ist «ONLINE»
+    Und der Online-Vorschlag ersetzt den lokalen Betrag
+    Und der Beleg behält den manuell geänderten Titel «Nach der Anforderung geändert»
+
+  @req-18.14
+  Szenario: Eine Benutzeränderung während des Aufrufs verhindert den Online-Vorschlag nicht
+    Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
+    Und ein Beleg als digitales PDF mit «Muster Online-Ersatz AG» und «Online-Ersatz 2026-198»
+    Und der Beleg trägt einen lokal vorbereiteten Vorschlag
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-198» und Vertraulichkeit «INTERN» erst nach 3 Sekunden vor
+    Wenn der Worker die Aufträge bearbeitet
+    Und die berechtigte Person für den Beleg den Online-Vorschlag anfordert
+    Dann wird die Online-Anforderung mit Status 202 angenommen
+    Wenn der Worker die Aufträge bearbeitet und das Dokument während des Aufrufs geändert wird
+    Dann wurde das Sprachmodell 1-mal aufgerufen
+    Und die Herkunft des Vorschlags ist «ONLINE»
+    Und der Online-Vorschlag ersetzt den lokalen Betrag
+    Und der Beleg behält den manuell geänderten Titel «Titel des Benutzers»
