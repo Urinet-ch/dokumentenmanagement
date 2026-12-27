@@ -108,5 +108,8 @@ class ProtokollDetailsTest {
         assertThatThrownBy(() -> new ProtokollDetails.Verwaltung(id, ProtokollDetails.Verwaltungsphase.ABGESCHLOSSEN,
                 ziel, ProtokollDetails.Verwaltungsvorgang.SPERREN, null, null, List.of(), null, null, 1))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ProtokollDetails.Verwaltung(id, ProtokollDetails.Verwaltungsphase.ABGESCHLOSSEN,
+                ziel, ProtokollDetails.Verwaltungsvorgang.ENTSPERREN, null, null, List.of(), null, null, null, null,
+                true)).isInstanceOf(IllegalArgumentException.class);
     }
 }

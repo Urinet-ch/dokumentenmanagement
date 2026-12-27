@@ -19,6 +19,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.OptionalDouble;
+import java.util.OptionalLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,6 +35,13 @@ class MicrometerKennzahlenTest {
     private final Set<MandantCode> scheitert = new HashSet<>();
     private final Set<MandantCode> kiBeispielScheitert = new HashSet<>();
     private final Set<MandantCode> fragenScheitern = new HashSet<>();
+    private final Set<MandantCode> klassifizierungScheitert = new HashSet<>();
+    private final Map<MandantCode, DokumentUeberwachung.KlassifizierungsKennzahlen> klassifizierungen =
+            new HashMap<>(Map.of(
+                    URINET, new DokumentUeberwachung.KlassifizierungsKennzahlen(4, 3, 1, 0.25, 2, 5, 120,
+                            OptionalDouble.of(2.5), OptionalLong.of(240)),
+                    VHF, new DokumentUeberwachung.KlassifizierungsKennzahlen(6, 2, 0, 0, 1, 4, 60,
+                            OptionalDouble.empty(), OptionalLong.empty())));
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final MicrometerKennzahlen kennzahlen = new MicrometerKennzahlen(new Kennzahlen(register(),
             mandant -> Map.of("FEHLER", 2L), dokumente(), mandant -> {
@@ -120,6 +130,43 @@ class MicrometerKennzahlenTest {
         assertThat(beispiele("urinet")).isEqualTo(5.0);
     }
 
+    @Test
+    void lokaleKlassifizierungskennzahlenWerdenAktualisiertUndBeiFehlerIsoliertEntfernt() {
+        kennzahlen.aktualisieren();
+        assertThat(gauge("archiv.klassifizierung.lokal.vorschlaege", "urinet")).isEqualTo(4.0);
+        assertThat(gauge("archiv.klassifizierung.online.nach.lokal", "urinet")).isEqualTo(1.0);
+        assertThat(gauge("archiv.klassifizierung.online.nach.lokal.anteil", "urinet")).isEqualTo(0.25);
+        assertThat(gauge("archiv.klassifizierung.dauer.millisekunden", "urinet")).isEqualTo(2_500.0);
+        assertThat(gauge("archiv.klassifizierung.tokens.eingespart", "urinet")).isEqualTo(240.0);
+
+        klassifizierungScheitert.add(URINET);
+        kennzahlen.aktualisieren();
+
+        assertThat(registry.find("archiv.klassifizierung.lokal.vorschlaege").tag("mandant", "urinet").gauge())
+                .isNull();
+        assertThat(registry.find("archiv.klassifizierung.tokens.eingespart").tag("mandant", "urinet").gauge())
+                .isNull();
+        assertThat(registry.find("archiv.klassifizierung.online.nach.lokal.anteil").tag("mandant", "urinet").gauge())
+                .isNull();
+        assertThat(gauge("archiv.klassifizierung.lokal.vorschlaege", "vhf-gsk")).isEqualTo(6.0);
+        assertThat(fehler("urinet")).isEqualTo(3.0);
+
+        klassifizierungScheitert.clear();
+        klassifizierungen.put(URINET, new DokumentUeberwachung.KlassifizierungsKennzahlen(5, 4, 2, 0.4, 1, 3, 90,
+                OptionalDouble.empty(), OptionalLong.empty()));
+        kennzahlen.aktualisieren();
+        assertThat(gauge("archiv.klassifizierung.lokal.vorschlaege", "urinet")).isEqualTo(5.0);
+        assertThat(gauge("archiv.klassifizierung.online.nach.lokal.anteil", "urinet")).isEqualTo(0.4);
+        assertThat(registry.find("archiv.klassifizierung.dauer.millisekunden").tag("mandant", "urinet").gauge())
+                .isNull();
+        assertThat(registry.find("archiv.klassifizierung.tokens.eingespart").tag("mandant", "urinet").gauge())
+                .isNull();
+    }
+
+    private double gauge(String name, String mandant) {
+        return registry.get(name).tag("mandant", mandant).gauge().value();
+    }
+
     private double fehler(String mandant) {
         return registry.get("archiv.dokumente").tag("mandant", mandant).tag("status", "FEHLER").gauge().value();
     }
@@ -145,6 +192,14 @@ class MicrometerKennzahlenTest {
                     throw new IllegalStateException("Schema gesperrt");
                 }
                 return Map.of("FEHLER", 3L);
+            }
+
+            @Override
+            public Optional<KlassifizierungsKennzahlen> klassifizierungsKennzahlen(MandantCode mandant) {
+                if (klassifizierungScheitert.contains(mandant)) {
+                    throw new IllegalStateException("Zählen der lokalen Klassifizierung fehlgeschlagen");
+                }
+                return Optional.ofNullable(klassifizierungen.get(mandant));
             }
         };
     }

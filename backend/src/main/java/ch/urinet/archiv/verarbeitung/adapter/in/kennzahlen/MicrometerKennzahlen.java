@@ -1,9 +1,9 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.kennzahlen;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.job.VorMigrationUeberspringen;
 import ch.urinet.archiv.verarbeitung.application.Kennzahlen;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
-import ch.urinet.archiv.gemeinsam.adapter.in.job.VorMigrationUeberspringen;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -11,11 +11,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
- * Stellt die {@link Kennzahlen} als Micrometer-Gauges bereit (Req 16.4): {@code archiv_auftraege{mandant,status}},
+ * Stellt die {@link Kennzahlen} als Micrometer-Gauges bereit (Req 16.4, Spec 09 Req 18.15):
+ * {@code archiv_auftraege{mandant,status}},
  * {@code archiv_dokumente{mandant,status}}, {@code archiv_eingangskorb{mandant}} und
  * {@code archiv_ki_beispiele{mandant}} sowie {@code archiv_oeffentliche_fragen_ohne_beleg{mandant}}. Die Werte erhebt
  * ein eigener Takt ({@code archiv.kennzahlen.intervall}), nicht
@@ -36,7 +37,7 @@ public class MicrometerKennzahlen {
     private record Schluessel(String name, String mandant, String status) {
     }
 
-    private record Eintrag(AtomicLong wert, Gauge gauge) {
+    private record Eintrag(AtomicReference<Number> wert, Gauge gauge) {
     }
 
     public MicrometerKennzahlen(Kennzahlen kennzahlen, MeterRegistry registry) {
@@ -73,7 +74,45 @@ public class MicrometerKennzahlen {
             } else {
                 entfernen("archiv.oeffentliche.fragen.ohne.beleg", mandant);
             }
+            if (stand.klassifizierung().isPresent()) {
+                var k = stand.klassifizierung().get();
+                wert("archiv.klassifizierung.lokal.vorschlaege", mandant, null).set(k.lokalVorschlaege());
+                wert("archiv.klassifizierung.online.vorschlaege", mandant, null).set(k.onlineVorschlaege());
+                wert("archiv.klassifizierung.online.nach.lokal", mandant, null).set(k.onlineNachLokal());
+                wert("archiv.klassifizierung.online.nach.lokal.anteil", mandant, null)
+                        .set(k.onlineNachLokalAnteil());
+                wert("archiv.klassifizierung.gescheitert", mandant, null).set(k.gescheitert());
+                wert("archiv.klassifizierung.wartend", mandant, null).set(k.wartend());
+                wert("archiv.klassifizierung.aelteste.wartezeit.sekunden", mandant, null)
+                        .set(k.aeltesteWartezeitSekunden());
+                if (k.dauerSekunden().isPresent()) {
+                    wert("archiv.klassifizierung.dauer.millisekunden", mandant, null)
+                            .set(Math.round(k.dauerSekunden().getAsDouble() * 1_000));
+                } else {
+                    entfernen("archiv.klassifizierung.dauer.millisekunden", mandant);
+                }
+                if (k.tokensEingespart().isPresent()) {
+                    wert("archiv.klassifizierung.tokens.eingespart", mandant, null)
+                            .set(k.tokensEingespart().getAsLong());
+                } else {
+                    entfernen("archiv.klassifizierung.tokens.eingespart", mandant);
+                }
+            } else {
+                entfernenKlassifizierungskennzahlen(mandant);
+            }
         }
+    }
+
+    private void entfernenKlassifizierungskennzahlen(String mandant) {
+        entfernen("archiv.klassifizierung.lokal.vorschlaege", mandant);
+        entfernen("archiv.klassifizierung.online.vorschlaege", mandant);
+        entfernen("archiv.klassifizierung.online.nach.lokal", mandant);
+        entfernen("archiv.klassifizierung.online.nach.lokal.anteil", mandant);
+        entfernen("archiv.klassifizierung.gescheitert", mandant);
+        entfernen("archiv.klassifizierung.wartend", mandant);
+        entfernen("archiv.klassifizierung.aelteste.wartezeit.sekunden", mandant);
+        entfernen("archiv.klassifizierung.dauer.millisekunden", mandant);
+        entfernen("archiv.klassifizierung.tokens.eingespart", mandant);
     }
 
     private void entfernen(String name, String mandant) {
@@ -83,10 +122,11 @@ public class MicrometerKennzahlen {
         }
     }
 
-    private AtomicLong wert(String name, String mandant, String status) {
+    private AtomicReference<Number> wert(String name, String mandant, String status) {
         return werte.computeIfAbsent(new Schluessel(name, mandant, status), k -> {
-            AtomicLong wert = new AtomicLong();
-            Gauge.Builder<AtomicLong> gauge = Gauge.builder(name, wert, AtomicLong::get).tag("mandant", mandant);
+            AtomicReference<Number> wert = new AtomicReference<>(0L);
+            Gauge.Builder<AtomicReference<Number>> gauge = Gauge.builder(name, wert, v -> v.get().doubleValue())
+                    .tag("mandant", mandant);
             if (status != null) {
                 gauge.tag("status", status);
             }

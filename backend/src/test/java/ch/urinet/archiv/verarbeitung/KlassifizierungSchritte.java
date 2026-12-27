@@ -76,6 +76,8 @@ public class KlassifizierungSchritte {
     private Response antwort;
     private Response unbekannteDokumentAntwort;
     private List<Map<String, Object>> letzteAbholung = List.of();
+    private UUID lokalGescheitert;
+    private UUID neuerBereitgestellt;
     private UUID menschlicherPartner;
     private UUID vorgeschlagenerPartner;
     private UUID onlineDokument;
@@ -176,6 +178,58 @@ public class KlassifizierungSchritte {
                 UUID.fromString((String) eintrag.get("sperre"))));
     }
 
+    @Wenn("das Klassifizierungstoken «{word}» das älteste Dokument dreimal ohne Ergebnis freigibt")
+    public void aeltestesOhneErgebnis(String name) throws SQLException {
+        dokumenteBereitstellen(2);
+        lokalGescheitert = dokumente.get(dokumente.size() - 2);
+        neuerBereitgestellt = dokumente.getLast();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + SCHEMA
+                     + ".dokument set lokal_bereitgestellt_am = case when id = ? "
+                     + "then clock_timestamp() - interval '2 minutes' else clock_timestamp() - interval '1 minute' "
+                     + "end where id in (?, ?)")) {
+            aendern.setObject(1, lokalGescheitert);
+            aendern.setObject(2, lokalGescheitert);
+            aendern.setObject(3, neuerBereitgestellt);
+            aendern.executeUpdate();
+        }
+
+        for (int versuch = 0; versuch < 3; versuch++) {
+            Response abgeholt = tokenAnfrage(name).when().post(ABHOLEN);
+            assertThat(abgeholt.statusCode()).as(abgeholt.asString()).isEqualTo(200);
+            List<Map<String, Object>> eintraege;
+            try {
+                eintraege = json.readValue(abgeholt.asByteArray(), new TypeReference<>() { });
+            } catch (IOException e) {
+                throw new IllegalStateException("Abhol-Antwort ist kein gültiges JSON", e);
+            }
+            assertThat(eintraege).hasSize(2);
+            for (Map<String, Object> eintrag : eintraege) {
+                UUID dokument = UUID.fromString((String) eintrag.get("dokumentId"));
+                UUID sperre = UUID.fromString((String) eintrag.get("sperre"));
+                var freigabe = tokenAnfrage(name);
+                if (dokument.equals(lokalGescheitert)) {
+                    freigabe.queryParam("ohneErgebnis", true);
+                }
+                assertThat(freigabe.when().delete("/api/v1/klassifizierung/" + sperre).statusCode()).isEqualTo(204);
+            }
+        }
+        dokumenteAbholen(name);
+    }
+
+    @Dann("kommen nur neuere Dokumente dran und das ältere gilt als lokal gescheitert")
+    public void nurNeuereUndGescheitert() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(letzteAbholung).extracting(eintrag -> eintrag.get("dokumentId"))
+                .containsExactly(neuerBereitgestellt.toString());
+        Response eingangskorb = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/eingangskorb");
+        assertThat(eingangskorb.statusCode()).as(eingangskorb.asString()).isEqualTo(200);
+        assertThat(eingangskorb.<List<String>>path("lokaleKlassifizierungGescheitert"))
+                .contains(lokalGescheitert.toString())
+                .doesNotContain(neuerBereitgestellt.toString());
+    }
+
     @Dann("enthält die Abholung höchstens fünf Dokumente mit nur Text- und QR-Eingaben")
     public void abholungPruefen() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
@@ -185,7 +239,8 @@ public class KlassifizierungSchritte {
                     "laeuftAb", "sha256", "volltext", "qrDaten", "konfigurationVersion", "promptVersion",
                     "schemaVersion", "bildweg", "seiten");
             assertThat(eintrag.get("volltext")).asString().startsWith("synthetischer Volltext");
-            assertThat(eintrag.get("qrDaten").toString()).contains("CH9300762011623852957");
+            assertThat(eintrag.get("qrDaten").toString())
+                    .contains("CH9300762011623852957", "Testfirma AG");
             assertThat(eintrag.get("bildweg")).isEqualTo(false);
         });
         assertThat(antwort.asString()).doesNotContain("test/original", "s3_schluessel", "original");
@@ -635,7 +690,10 @@ public class KlassifizierungSchritte {
                      + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, mime, groesse) "
                      + "values (?, 1, 'ORIGINAL', ?, 'test/original', 'application/pdf', 1)")) {
             dokument.setString(1, "synthetischer Volltext " + dokumente.size());
-            dokument.setString(2, "{\"qr\":{\"iban\":\"CH9300762011623852957\"}}");
+            dokument.setString(2, "{\"qr\":{\"gueltig\":true,\"anzahl\":1},"
+                    + "\"qrCode\":{\"konto\":\"CH9300762011623852957\",\"betrag\":\"12.50\","
+                    + "\"waehrung\":\"CHF\",\"referenztyp\":\"NON\","
+                    + "\"zahlungsempfaenger\":\"Testfirma AG\"}}");
             dokument.setObject(3, id);
             dokument.executeUpdate();
             datei.setObject(1, id);

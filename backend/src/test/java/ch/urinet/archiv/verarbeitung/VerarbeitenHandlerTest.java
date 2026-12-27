@@ -255,6 +255,8 @@ class VerarbeitenHandlerTest {
                 assertThat(qrDaten.path("qr").path("gueltig").asBoolean()).isTrue();
                 assertThat(qrDaten.path("qrCode").path("betrag").asText()).isEqualTo("250.50");
                 assertThat(qrDaten.path("qrCode").path("konto").asText()).isEqualTo("CH9300762011623852957");
+                assertThat(qrDaten.path("qrCode").path("zahlungsempfaenger").asText())
+                        .isEqualTo("Lieferant GmbH");
             } finally {
                 try {
                     if (stapelDokument != null) {

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.benutzer.application;
 
+import ch.urinet.archiv.benutzer.domain.BenutzerStatus;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -33,15 +34,19 @@ public class BenutzerZugangZuruecksetzen {
     private final IdentitaetsDienst identitaet;
     private final BenutzerStatusSpeicher status;
     private final BenutzerEinladungSpeicher einladungen;
+    private final BenutzerAktivitaet aktivitaet;
     private final VerwaltungVorgang vorgang;
+    private final VerwaltungTransaktionen transaktionen;
     private final Berechtigung berechtigung;
     private final StepUp stepUp;
     private final TokenWiderruf tokenWiderruf;
     private final Duration gueltigkeit;
 
     public BenutzerZugangZuruecksetzen(IdentitaetsDienst identitaet, BenutzerStatusSpeicher status,
-                                      BenutzerEinladungSpeicher einladungen, VerwaltungVorgang vorgang, Berechtigung berechtigung, StepUp stepUp,
-                                      TokenWiderruf tokenWiderruf,
+                                      BenutzerEinladungSpeicher einladungen, BenutzerAktivitaet aktivitaet,
+                                      VerwaltungVorgang vorgang,
+                                      VerwaltungTransaktionen transaktionen, Berechtigung berechtigung,
+                                      StepUp stepUp, TokenWiderruf tokenWiderruf,
                                       @ConfigProperty(name = "archiv.verwaltung.einladung-gueltigkeit",
                                               defaultValue = "PT24H") Duration gueltigkeit) {
         if (gueltigkeit.isZero() || gueltigkeit.isNegative() || gueltigkeit.compareTo(Duration.ofDays(7)) > 0) {
@@ -50,16 +55,24 @@ public class BenutzerZugangZuruecksetzen {
         this.identitaet = identitaet;
         this.status = status;
         this.einladungen = einladungen;
+        this.aktivitaet = aktivitaet;
         this.vorgang = vorgang;
+        this.transaktionen = transaktionen;
         this.berechtigung = berechtigung;
         this.stepUp = stepUp;
         this.tokenWiderruf = tokenWiderruf;
         this.gueltigkeit = gueltigkeit;
     }
 
-    public void ausfuehren(MandantCode mandant, Benutzer akteur, String id, Optional<IpAdresse> ip) {
+    /**
+     * Auch für gesperrte Konten (Requirement 3.19): Die Sperre fällt erst mit dem Abschluss des Vorgangs. Bis dahin und
+     * bei jedem Fehler bleiben das Konto in Keycloak deaktiviert und der Sperrvermerk im Archiv bestehen.
+     * {@code ifMatch} ist der ETag der Ansicht, auf der die Bestätigung beruht; er enthält den Status.
+     */
+    public void ausfuehren(MandantCode mandant, Benutzer akteur, String id, String ifMatch, Optional<IpAdresse> ip) {
         berechtigung.aktion(akteur, Aktion.A22);
         stepUp.pruefen();
+        BenutzerAendern.ifMatchPruefen(ifMatch);
         UUID ziel;
         try {
             ziel = UUID.fromString(id);
@@ -71,11 +84,16 @@ public class BenutzerZugangZuruecksetzen {
         }
         UUID vorgangId = UUID.randomUUID();
         AtomicReference<IdentitaetsDienst.Benutzer> gefunden = new AtomicReference<>();
+        AtomicReference<BenutzerStatus> bisher = new AtomicReference<>();
         AtomicReference<IdentitaetsDienst.Zugangserneuerung> erneuerung = new AtomicReference<>();
         vorgang.ausfuehren(mandant,
-                eintrag(akteur, ip, vorgangId, ziel, ProtokollDetails.Verwaltungsphase.ANGEFRAGT, null),
+                eintrag(akteur, ip, vorgangId, ziel, ProtokollDetails.Verwaltungsphase.ANGEFRAGT, null, null),
                 () -> {
                     var benutzer = identitaet.benutzerLesen(mandant.wert(), id);
+                    BenutzerStatus zustand = BenutzerLesen.status(benutzer, status);
+                    if (!ifMatch.equals("\"" + BenutzerLesen.etag(benutzer, zustand, aktivitaet.lesen(id)) + "\"")) {
+                        throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
+                    }
                     if (benutzer.rollen().size() > 1) {
                         throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
                     }
@@ -85,34 +103,72 @@ public class BenutzerZugangZuruecksetzen {
                             != Vergaberegeln.Pruefung.ERLAUBT) {
                         berechtigung.eskalationVerweigern(akteur, Aktion.A22);
                     }
-                    if (!benutzer.aktiv() || status.lesen(id).isPresent()) {
+                    if (zustand != BenutzerStatus.AKTIV && zustand != BenutzerStatus.EINGELADEN
+                            && zustand != BenutzerStatus.GESPERRT) {
                         throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
                     }
-                    if (rolle == Rolle.INHABER && benutzer.aktionen().isEmpty()
+                    if (rolle == Rolle.INHABER && benutzer.aktiv() && benutzer.aktionen().isEmpty()
                             && identitaet.inhaberZaehlen(mandant.wert()) <= 1) {
                         throw new FachFehler(Fehlercode.LETZTER_INHABER);
                     }
                     gefunden.set(benutzer);
+                    bisher.set(zustand);
                 }, () -> {
                     var aktionen = EnumSet.noneOf(IdentitaetsDienst.ErforderlicheAktion.class);
                     aktionen.addAll(gefunden.get().aktionen());
                     aktionen.addAll(AKTIONEN);
                     tokenWiderruf.setzen(id, Instant.now());
+                    if (bisher.get() == BenutzerStatus.GESPERRT) {
+                        sperreVorbereiten(mandant, akteur, id);
+                    }
                     var erledigt = identitaet.zugangErneuern(mandant.wert(), id, aktionen, gueltigkeit);
                     erneuerung.set(erledigt);
                     return erledigt;
                 }, fehler -> {
-                    tokenWiderruf.setzen(id, Instant.now());
+                    if (bisher.get() == BenutzerStatus.GESPERRT) {
+                        // auch wenn erst das Speichern scheitert: kein aktives Konto trotz Sperrvermerk
+                        trotzFehler(fehler, () -> identitaet.aktivieren(mandant.wert(), id, false));
+                        trotzFehler(fehler, () -> identitaet.sitzungenBeenden(mandant.wert(), id));
+                    }
+                    trotzFehler(fehler, () -> tokenWiderruf.setzen(id, Instant.now()));
                     return VerwaltungVorgang.Kompensation.UNKLAR;
-                }, ignoriert -> einladungen.speichern(id, erneuerung.get().einladungSeit(), gueltigkeit),
+                }, ignoriert -> {
+                    einladungen.speichern(id, erneuerung.get().einladungSeit(), gueltigkeit);
+                    if (bisher.get() == BenutzerStatus.GESPERRT) {
+                        status.entfernen(id);
+                    }
+                },
                 erledigt -> eintrag(akteur, ip, vorgangId, ziel, ProtokollDetails.Verwaltungsphase.ABGESCHLOSSEN,
-                        erledigt.entferntePasskeys()));
+                        erledigt.entferntePasskeys(), bisher.get() == BenutzerStatus.GESPERRT ? true : null));
+    }
+
+    /** Ein Schritt der Kompensation darf die folgenden nicht verhindern (z. B. Datenbank aus, Keycloak erreichbar). */
+    private static void trotzFehler(RuntimeException ursache, Runnable schritt) {
+        try {
+            schritt.run();
+        } catch (RuntimeException e) {
+            if (e != ursache) {
+                ursache.addSuppressed(e);
+            }
+        }
+    }
+
+    private void sperreVorbereiten(MandantCode mandant, Benutzer akteur, String id) {
+        if (status.lesen(id).isEmpty()) {
+            // nur in Keycloak deaktiviert, z. B. nach einem gescheiterten Zurücksetzen: Vermerk vor jeder Aktivierung
+            transaktionen.neu(() -> status.setzen(id, new BenutzerStatusSpeicher.Eintrag(BenutzerStatus.GESPERRT,
+                    Instant.now(), ProtokollDetails.Verwaltungsgrund.SONSTIGES, akteur.id())));
+        }
+        identitaet.aktivieren(mandant.wert(), id, false);
+        identitaet.sperreAufheben(mandant.wert(), id);
     }
 
     private static ZugriffEintrag eintrag(Benutzer akteur, Optional<IpAdresse> ip, UUID vorgangId, UUID ziel,
-                                          ProtokollDetails.Verwaltungsphase phase, Integer passkeys) {
+                                          ProtokollDetails.Verwaltungsphase phase, Integer passkeys,
+                                          Boolean vorherGesperrt) {
         var details = new ProtokollDetails.Verwaltung(vorgangId, phase, ziel,
-                ProtokollDetails.Verwaltungsvorgang.ZUGANG_ZURUECKSETZEN, null, null, List.of(), null, null, passkeys);
+                ProtokollDetails.Verwaltungsvorgang.ZUGANG_ZURUECKSETZEN, null, null, List.of(), null, null, null, passkeys,
+                vorherGesperrt);
         return new ZugriffEintrag(Optional.of(akteur.id()), Optional.of(akteur.rolle().name()),
                 ProtokollAktion.BENUTZER_AENDERN, Optional.empty(), ip, ProtokollDetails.verwaltung(details));
     }

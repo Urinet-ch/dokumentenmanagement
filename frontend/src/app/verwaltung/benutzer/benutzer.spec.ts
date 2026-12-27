@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
@@ -7,6 +8,7 @@ import { Ansicht, BenutzerAnsicht, BenutzerverwaltungService, VerwaltungRolle } 
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { BenutzerDetail } from './benutzer-detail';
 import { BenutzerListe } from './benutzer-liste';
+import { BenutzerStatusaktionen } from './benutzer-statusaktionen';
 
 const PERSON: BenutzerAnsicht = JSON.parse(`{
   "id":"probe", "benutzername":"probe", "vorname":"Alex", "nachname":"Beispiel",
@@ -385,6 +387,16 @@ describe('Benutzerdetail (Spec 06, Req 8.7)', () => {
     expect(element.querySelector('app-benutzer-statusaktionen')).not.toBeNull();
     expect(element.querySelector('app-benutzer-rollenaktion')).not.toBeNull();
     expect(service.apiV1RollenGet).toHaveBeenCalledOnce();
+  });
+
+  it('zeigt bei veralteter Ansicht einen Hinweis und lädt die Angaben neu (Req 3.19)', async () => {
+    const fixture = await starten(PERSON, () => anmeldung.darf.mockReturnValue(true));
+    const abfragen = service.apiV1BenutzerBenutzerIdGet.mock.calls.length;
+    fixture.debugElement.query(By.directive(BenutzerStatusaktionen)).componentInstance.veraltet.emit();
+    fixture.detectChanges();
+    expect(service.apiV1BenutzerBenutzerIdGet).toHaveBeenCalledTimes(abfragen + 1);
+    expect(fixture.nativeElement.querySelector('[data-test=veraltet]')?.textContent)
+      .toContain(TEXTE.benutzerStatusaktionen.veraltet);
   });
 
   it('fragt bei Rollenkonflikt keine falschen Rechte ab', async () => {

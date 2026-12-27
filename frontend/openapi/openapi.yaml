@@ -6141,6 +6141,10 @@ paths:
         required: true
         schema:
           type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
       - name: X-Real-Ip
         in: header
         schema:
@@ -9084,6 +9088,10 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/UUID"
+      - name: ohneErgebnis
+        in: query
+        schema:
+          type: boolean
       responses:
         "204":
           description: Sperre freigegeben
