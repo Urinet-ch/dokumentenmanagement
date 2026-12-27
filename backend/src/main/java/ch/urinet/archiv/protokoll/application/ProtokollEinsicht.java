@@ -38,7 +38,7 @@ public class ProtokollEinsicht {
         ProtokollZeile.Seite seite = abfrage.suchen(filter);
         var details = new ProtokollDetails.ProtokollEinsicht(filter.von().isPresent(), filter.bis().isPresent(),
                 filter.benutzer().isPresent(), filter.dokumentId().isPresent(), filter.aktion().isPresent(),
-                filter.seite(), seite.gesamt());
+                filter.seite(), seite.gesamt(), false);
         protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), rolle, ProtokollAktion.PROTOKOLL_EINSICHT,
                 Optional.empty(), ip, ProtokollDetails.protokollEinsicht(details)));
         return seite;
@@ -61,7 +61,7 @@ public class ProtokollEinsicht {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         List<ProtokollZeile> zeilen = abfrage.auskunft(betroffenePerson);
-        var details = new ProtokollDetails.ProtokollEinsicht(false, false, true, false, false, 0, zeilen.size());
+        var details = new ProtokollDetails.ProtokollEinsicht(false, false, true, false, false, 0, zeilen.size(), true);
         protokoll.schreiben(new ZugriffEintrag(Optional.of(akteur), rolle, ProtokollAktion.PROTOKOLL_EINSICHT,
                 Optional.empty(), ip, ProtokollDetails.protokollEinsicht(details)));
         return zeilen;

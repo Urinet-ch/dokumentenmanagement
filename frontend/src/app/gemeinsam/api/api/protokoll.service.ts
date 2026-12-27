@@ -45,9 +45,9 @@ export class ProtokollService extends BaseService {
 
     /**
      * Personenbezogene Protokolleinträge exportieren
-     * Liefert als JSON-Datei ausschliesslich Einträge der angegebenen Kennung, älteste zuerst. Die Kennung wird im JSON-Body übermittelt, nicht in der URL. Unbekannte Kennungen im eigenen Mandanten → 404.
+     * Liefert als JSON-Datei ausschliesslich Einträge der angegebenen Kennung, älteste zuerst. Die Kennung wird im JSON-Body übermittelt, nicht in der URL; &#x60;benutzer&#x60; und &#x60;bearbeiter&#x60; werden exakt verglichen. Unbekannte Kennungen im eigenen Mandanten → 404.
      * @endpoint post /api/v1/protokoll/auskunft
-     * @param protokollAuskunftAnfrage Kennung der Person, deren Protokolleinträge exportiert werden.
+     * @param protokollAuskunftAnfrage Kennung der Person, deren Protokolleinträge als benutzer oder Webseiten-Bearbeiter exportiert werden.
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

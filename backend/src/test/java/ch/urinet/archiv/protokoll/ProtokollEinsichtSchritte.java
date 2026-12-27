@@ -99,6 +99,44 @@ public class ProtokollEinsichtSchritte {
         }
     }
 
+    @Angenommen("Webseiten-Erfassungseinträge für «{word}» und «{word}» sind angelegt")
+    public void webseitenAuskunftEintraege(String betroffenePerson, String anderePerson) throws SQLException {
+        String person = "synthetische-webseite/" + UUID.randomUUID();
+        String andere = "synthetische-webseite/" + UUID.randomUUID();
+        String token = "token:" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        auskunftKennungen.put(betroffenePerson, person);
+        auskunftKennungen.put(anderePerson, andere);
+        auskunftKennungen.put("webseiten-token", token);
+        String schema = schema("urinet");
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            try (PreparedStatement einfuegen = verbindung.prepareStatement(
+                    "insert into " + schema + ".benutzer_verzeichnis "
+                            + "(benutzer, name, rolle, gueltig_von, anlass) "
+                            + "values (?, ?, 'GESCHAEFTSSTELLE', clock_timestamp(), 'ANLAGE')")) {
+                einfuegen.setString(1, person);
+                einfuegen.setString(2, "Synthetische Webseiten-Bearbeitung");
+                einfuegen.executeUpdate();
+                einfuegen.setString(1, andere);
+                einfuegen.setString(2, "Andere synthetische Webseiten-Bearbeitung");
+                einfuegen.executeUpdate();
+            }
+            try (PreparedStatement einfuegen = verbindung.prepareStatement(
+                    "insert into " + schema + ".zugriff_protokoll "
+                            + "(benutzer, aktion, ip, bearbeiter) values (?, ?, ?::inet, ?)")) {
+                einfuegen.setString(1, token);
+                einfuegen.setString(2, "ERFASSEN");
+                einfuegen.setString(3, "192.0.2.42");
+                einfuegen.setString(4, person);
+                einfuegen.executeUpdate();
+                einfuegen.setString(1, token);
+                einfuegen.setString(2, "ERFASSEN");
+                einfuegen.setString(3, "198.51.100.8");
+                einfuegen.setString(4, andere);
+                einfuegen.executeUpdate();
+            }
+        }
+    }
+
     @Angenommen("die Hashes der vorhandenen Protokollzeilen von «{word}» sind gemerkt")
     public void protokollHashesMerken(String mandant) throws Exception {
         protokollHashes.clear();
@@ -244,6 +282,12 @@ public class ProtokollEinsichtSchritte {
                 .when().post(PFAD + "/auskunft");
     }
 
+    @Wenn("«{word}» den Protokollexport mit Kennung der Länge {int} abruft")
+    public void auskunftLaenge(String akteur, int laenge) {
+        antwort = als(akteur).contentType("application/json").body(Map.of("benutzer", "x".repeat(laenge)))
+                .when().post(PFAD + "/auskunft");
+    }
+
     @Wenn("«{word}» den Austritt von «{word}» erfasst")
     public void austritt(String benutzer, String person) {
         austrittKennung(benutzer, Testanmeldung.sub(person));
@@ -286,7 +330,8 @@ public class ProtokollEinsichtSchritte {
                     var details = new ObjectMapper().readTree(zeile.getString(4));
                     assertThat(details.size()).isEqualTo(1);
                     var einsicht = details.path("protokollEinsicht");
-                    assertThat(einsicht.size()).isEqualTo(7);
+                    assertThat(einsicht.size()).isEqualTo(8);
+                    assertThat(einsicht.path("export").isBoolean()).isTrue();
                     if (gelesen == anzahl) {
                         assertThat(einsicht.path("treffer").asLong()).isEqualTo(treffer);
                         assertThat(einsicht.path("seite").asInt()).isZero();
@@ -297,6 +342,24 @@ public class ProtokollEinsichtSchritte {
                     }
                 }
                 assertThat(gelesen).isEqualTo(anzahl);
+            }
+        }
+    }
+
+    @Dann("das Protokoll von «{word}» kennzeichnet den Export ohne die Kennung von «{word}»")
+    public void exportKennzeichnung(String mandant, String betroffenePerson) throws Exception {
+        String kennung = auskunftKennungen.get(betroffenePerson);
+        assertThat(kennung).isNotNull();
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select details::text from " + schema(mandant)
+                        + ".zugriff_protokoll where aktion = 'PROTOKOLL_EINSICHT' and zeit >= ? "
+                        + "order by id desc limit 1")) {
+            abfrage.setObject(1, start.atOffset(java.time.ZoneOffset.UTC));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                var details = new ObjectMapper().readTree(zeile.getString(1));
+                assertThat(details.path("protokollEinsicht").path("export").asBoolean()).isTrue();
+                assertThat(details.toString()).doesNotContain(kennung);
             }
         }
     }
@@ -383,8 +446,15 @@ public class ProtokollEinsichtSchritte {
         for (int i = 0; i < erwartet.size(); i++) {
             Map<String, Object> ist = eintraege.get(i);
             Map<String, String> soll = erwartet.get(i);
-            assertThat(ist.get("benutzer")).isEqualTo(kennung);
-            assertThat(ist.get("name")).isEqualTo("Synthetische Auskunftsperson");
+            String benutzer = soll.get("benutzer") == null ? kennung
+                    : auskunftKennungen.getOrDefault(soll.get("benutzer"), soll.get("benutzer"));
+            assertThat(ist.get("benutzer")).isEqualTo(benutzer);
+            if (soll.containsKey("bearbeiter")) {
+                assertThat(ist.get("bearbeiter")).isEqualTo(soll.get("bearbeiter") == null ? null
+                        : auskunftKennungen.getOrDefault(soll.get("bearbeiter"), soll.get("bearbeiter")));
+            }
+            assertThat(ist.get("name")).isEqualTo(soll.get("name") == null ? "Synthetische Auskunftsperson"
+                    : soll.get("name"));
             assertThat(ist.get("rolle")).isEqualTo(soll.get("rolle"));
             assertThat(ist.get("aktion")).isEqualTo(soll.get("aktion"));
             assertThat(ist.get("ip")).isEqualTo(soll.get("ip"));

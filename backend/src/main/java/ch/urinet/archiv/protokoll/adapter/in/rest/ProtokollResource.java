@@ -73,6 +73,8 @@ public class ProtokollResource {
             @Schema(required = true) Instant zeit,
             @Schema(nullable = true, description = "Keycloak-Kennung (sub) oder token:<id>; leer bei Systemaktionen")
             String benutzer,
+            @Schema(nullable = true, description = "Webseiten-Bearbeiterkennung <webseite>/<bearbeiter>")
+            String bearbeiter,
             @Schema(nullable = true) String name,
             @Schema(nullable = true, description = "INHABER, MITARBEITER, TREUHAENDER, GESCHAEFTSSTELLE oder API_TOKEN")
             String rolle,
@@ -91,9 +93,10 @@ public class ProtokollResource {
     }
 
     @Schema(name = "ProtokollAuskunftAnfrage",
-            description = "Kennung der Person, deren Protokolleinträge exportiert werden.")
+            description = "Kennung der Person, deren Protokolleinträge als benutzer oder bearbeiter exportiert werden.")
     public record ProtokollAuskunftAnfrageDto(
-            @Schema(required = true, description = "Keycloak-Kennung der betroffenen Person") String benutzer) {
+            @Schema(required = true, description = "Archiv-Kennung: Keycloak-sub, token:<id> oder <webseite>/<bearbeiter>")
+            String benutzer) {
     }
 
     @Schema(name = "VerzeichnisEintrag", description = "Zeile des Benutzerverzeichnisses (Req 10.10); gilt ab "
@@ -162,14 +165,14 @@ public class ProtokollResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "Personenbezogene Protokolleinträge exportieren",
             description = "Liefert als JSON-Datei ausschliesslich Einträge der angegebenen Kennung, älteste zuerst. "
-                    + "Die Kennung wird im JSON-Body übermittelt, nicht in der URL. Unbekannte Kennungen im eigenen "
-                    + "Mandanten → 404.")
+                    + "Die Kennung wird im JSON-Body übermittelt, nicht in der URL; `benutzer` und `bearbeiter` werden "
+                    + "exakt verglichen. Unbekannte Kennungen im eigenen Mandanten → 404.")
     @APIResponse(responseCode = "200", description = "Auskunftsexport", content = @Content(
             mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(type = SchemaType.ARRAY, implementation = ProtokollEintragDto.class)))
     @APIResponse(responseCode = "404", description = "Kennung im eigenen Mandanten unbekannt")
-    public Response auskunft(@RequestBody(description = "Kennung der Person, deren Protokolleinträge exportiert "
-            + "werden.") ProtokollAuskunftAnfrageDto anfrageDto) {
+    public Response auskunft(@RequestBody(description = "Kennung der Person, deren Protokolleinträge als benutzer "
+            + "oder Webseiten-Bearbeiter exportiert werden.") ProtokollAuskunftAnfrageDto anfrageDto) {
         aufloesung.pruefen();
         String benutzer = anfrageDto == null ? null : anfrageDto.benutzer();
         List<ProtokollEintragDto> eintraege = einsicht.auskunft(benutzer, identitaet.getPrincipal().getName(),
@@ -195,9 +198,9 @@ public class ProtokollResource {
     }
 
     private static ProtokollEintragDto dto(ProtokollZeile z) {
-        return new ProtokollEintragDto(z.id(), z.zeit(), z.benutzer().orElse(null), z.name().orElse(null),
-                z.rolle().orElse(null), ProtokollAktion.valueOf(z.aktion()), z.dokumentId().orElse(null), z.ip().orElse(null),
-                z.details().orElse(null));
+        return new ProtokollEintragDto(z.id(), z.zeit(), z.benutzer().orElse(null), z.bearbeiter().orElse(null),
+                z.name().orElse(null), z.rolle().orElse(null), ProtokollAktion.valueOf(z.aktion()),
+                z.dokumentId().orElse(null), z.ip().orElse(null), z.details().orElse(null));
     }
 
     private static VerzeichnisEintragDto dto(VerzeichnisEintrag e) {

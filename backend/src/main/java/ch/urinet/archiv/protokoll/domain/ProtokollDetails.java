@@ -257,7 +257,12 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
     }
 
     public record ProtokollEinsicht(boolean von, boolean bis, boolean benutzer, boolean dokument, boolean aktion,
-                                    int seite, long treffer) {
+                                    int seite, long treffer, boolean export) {
+        public ProtokollEinsicht(boolean von, boolean bis, boolean benutzer, boolean dokument, boolean aktion,
+                                 int seite, long treffer) {
+            this(von, bis, benutzer, dokument, aktion, seite, treffer, false);
+        }
+
         public ProtokollEinsicht {
             if (seite < 0 || treffer < 0) {
                 throw new IllegalArgumentException("Seite und Treffer sind nicht negativ");

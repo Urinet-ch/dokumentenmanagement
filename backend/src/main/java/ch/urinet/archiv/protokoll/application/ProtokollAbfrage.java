@@ -11,6 +11,6 @@ public interface ProtokollAbfrage {
     /** Treffer des Filters, neueste zuerst, mit Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags. */
     ProtokollZeile.Seite suchen(ProtokollFilter filter);
 
-    /** Alle Einträge einer bekannten Kennung, älteste zuerst, für deren Auskunftsexport. */
-    List<ProtokollZeile> auskunft(String benutzer);
+    /** Alle Einträge einer bekannten Kennung als Benutzer oder Webseiten-Bearbeiter, älteste zuerst. */
+    List<ProtokollZeile> auskunft(String kennung);
 }

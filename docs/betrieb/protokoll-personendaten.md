@@ -2,8 +2,9 @@
 
 ## Auskunftsexport
 
-Der Inhaber kann die Einträge einer bekannten Benutzerkennung im eigenen Mandanten als JSON-Datei exportieren. Die
-Kennung wird im Body und nicht in der URL übermittelt:
+Der Inhaber kann die Einträge einer bekannten Benutzerkennung im eigenen Mandanten als JSON-Datei exportieren. Dazu
+zählen Einträge, bei denen die Kennung entweder in `benutzer` oder als Webseiten-Bearbeiter in `bearbeiter`
+(`<webseite>/<bearbeiter>`) steht. Die Kennung wird im Body und nicht in der URL übermittelt:
 
 ```text
 POST /api/v1/protokoll/auskunft
@@ -12,17 +13,22 @@ POST /api/v1/protokoll/auskunft
 Der JSON-Body enthält die Kennung:
 
 ```json
-{"benutzer":"<Keycloak-sub>"}
+{"benutzer":"<kennung>"}
 ```
 
-Der Endpunkt verlangt Rolle `inhaber` und Aktion A13. Er liefert nur Zeilen, deren `benutzer` exakt der Kennung im
-Anfragekörper entspricht, chronologisch geordnet. Jede Zeile enthält Kennung, zugehörigen Namen und Rolle zur Zeit des
-Eintrags, Aktion, Zeitpunkt, Dokument-ID, IP-Adresse und Protokolldetails. Der Export selbst
-wird als `PROTOKOLL_EINSICHT` protokolliert; der Filterwert wird nicht in den Details gespeichert. Eine im eigenen
-Mandanten unbekannte Kennung – auch eine Kennung aus einem anderen Mandanten – ergibt 404. Andere Rollen erhalten 403.
+Der Endpunkt verlangt Rolle `inhaber` und Aktion A13. Er liefert chronologisch geordnet nur Zeilen, deren `benutzer`
+oder `bearbeiter` exakt der Kennung im Anfragekörper entspricht. Jede Zeile enthält beide Kennungen, den zugehörigen
+Namen und die Rolle zur Zeit des Eintrags (bei einem Treffer über `bearbeiter` aus dessen Verzeichniszeile), Aktion,
+Zeitpunkt, Dokument-ID, IP-Adresse und Protokolldetails. Der Export selbst wird als `PROTOKOLL_EINSICHT` mit
+`protokollEinsicht.export=true` protokolliert; der Filterwert wird nicht gespeichert. Eine im eigenen Mandanten
+unbekannte Kennung – auch eine Kennung aus einem anderen Mandanten – ergibt 404. Andere Rollen erhalten 403.
 
 Der Export ist ein technischer Auszug aus dem Zugriffsprotokoll, keine vollständige DSG-Auskunft über alle Datenorte.
-Der Inhaber prüft vor der Weitergabe insbesondere die Protokolldetails auf Angaben zu weiteren Personen.
+Er enthält nicht Einträge, in denen eine Person nur in den Protokolldetails erwähnt wird, Zugriffe der Person über
+Lese-Tokens (`token:<id>`) oder Zeilen ihres Benutzerverzeichnisses. Die Protokolldetails können weitere Personen
+betreffen, etwa die Kennung und Rolle eines Verwaltungsziels (`ziel`, `rolleAlt`, `rolleNeu`), den Halter eines
+API-Tokens (`halter`) oder ein Tailnet-Login (`tailnetLogin`). Auch Dokument- und IP-Angaben können Rückschlüsse auf
+weitere Personen erlauben. Der Inhaber prüft die Details vor der Weitergabe.
 
 ## Austritt und Aufbewahrung
 
@@ -37,7 +43,8 @@ Die Mindestfrist eines Protokolleintrags ist das spätere Datum aus:
   solches Dokument verweist. Bei unbefristeter Aufbewahrung gilt die Bindung, solange das Dokument besteht.
 
 Für andere Protokolleinträge gilt nur die erste Frist. Die Tabelle `zugriff_protokoll` ist append-only und ihre
-Zeilenhashes werden in den Manifesten festgehalten. Das Benutzerverzeichnis ist ebenfalls append-only.
+Zeilenhashes werden in den Manifesten festgehalten. Das Benutzerverzeichnis ist ebenfalls append-only. Es gibt keinen
+Lösch- oder Pseudonymisierungsweg für Protokolleinträge oder Verzeichniszeilen.
 
 ## Pseudonymisierung nach Frist
 
