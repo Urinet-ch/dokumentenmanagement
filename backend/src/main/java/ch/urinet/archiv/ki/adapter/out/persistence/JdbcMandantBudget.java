@@ -131,8 +131,8 @@ public class JdbcMandantBudget implements MandantBudget {
                             + "else greatest(1, floor(tokens_max * ?)::bigint) end "
                             + "and (not frage_laufend or laufend_seit is null or laufend_seit < ?)");
                  PreparedStatement abfrage = verbindung.prepareStatement(
-                         "select frage_laufend, tokens_verbraucht >= tokens_max, tages_tokens_verbraucht >= "
-                                 + "case when tokens_max = 0 then 0 else greatest(1, floor(tokens_max * ?)::bigint) end "
+                         "select frage_laufend, tokens_verbraucht >= tokens_max, tokens_max > 0 "
+                                 + "and tages_tokens_verbraucht >= greatest(1, floor(tokens_max * ?)::bigint) "
                                  + "from public.mandant_budget "
                                  + "where mandant = ? and monat = ?")) {
                 for (int versuch = 0; versuch < 2; versuch++) {
@@ -161,6 +161,7 @@ public class JdbcMandantBudget implements MandantBudget {
                         boolean tagesbudgetErschoepft = zeile.getBoolean(3);
                         if (monatsbudgetErschoepft || tagesbudgetErschoepft) {
                             if (tagesbudgetErschoepft) {
+                                // je Mandant und Tag bleibt es bei einer Zeile (on conflict do nothing)
                                 meldeTagesalarm(mandant, heute);
                             }
                             return new Reservierung(ReservierungsStatus.BUDGET_ERSCHOEPFT, monat);
@@ -223,7 +224,8 @@ public class JdbcMandantBudget implements MandantBudget {
                 }
                 long maximum = zeile.getLong(1);
                 meldeSchwellen(mandant, monat, maximum, zeile.getLong(2));
-                if (zeile.getLong(3) >= grenzen.tageskontingent(maximum)) {
+                // Budget 0 schaltet den Chat ab: kein Tagesalarm, wie bei den Monatsschwellen
+                if (maximum > 0 && zeile.getLong(3) >= grenzen.tageskontingent(maximum)) {
                     meldeTagesalarm(mandant, heute);
                 }
             }
