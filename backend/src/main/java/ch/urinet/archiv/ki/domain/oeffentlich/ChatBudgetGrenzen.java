@@ -12,6 +12,7 @@ public final class ChatBudgetGrenzen {
 
     public static final List<Integer> ALARMSCHWELLEN_PROZENT = List.of(50, 80, 100);
     private static final DateTimeFormatter JAHR_MONAT = DateTimeFormatter.ofPattern("yyyyMM");
+    private static final DateTimeFormatter JAHR_MONAT_TAG = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final BigDecimal tagesanteil;
 
@@ -63,5 +64,11 @@ public final class ChatBudgetGrenzen {
             throw new IllegalArgumentException("Budgetmonat muss am Monatsersten beginnen");
         }
         return "CHAT_BUDGET_" + prozent + "_" + JAHR_MONAT.format(monat);
+    }
+
+    /** Das Datum im Status macht den Tagesalarm je Mandant einmalig pro Zürcher Kalendertag. */
+    public static String tagesalarmStatus(LocalDate tag) {
+        Objects.requireNonNull(tag, "tag");
+        return "CHAT_BUDGET_TAG_" + JAHR_MONAT_TAG.format(tag);
     }
 }

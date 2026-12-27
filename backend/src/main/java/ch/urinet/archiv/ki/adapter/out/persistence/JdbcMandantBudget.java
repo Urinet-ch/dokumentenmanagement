@@ -131,8 +131,8 @@ public class JdbcMandantBudget implements MandantBudget {
                             + "else greatest(1, floor(tokens_max * ?)::bigint) end "
                             + "and (not frage_laufend or laufend_seit is null or laufend_seit < ?)");
                  PreparedStatement abfrage = verbindung.prepareStatement(
-                         "select frage_laufend, tokens_verbraucht >= tokens_max or tages_tokens_verbraucht >= "
-                                 + "case when tokens_max = 0 then 0 else greatest(1, floor(tokens_max * ?)::bigint) end "
+                         "select frage_laufend, tokens_verbraucht >= tokens_max, tokens_max > 0 "
+                                 + "and tages_tokens_verbraucht >= greatest(1, floor(tokens_max * ?)::bigint) "
                                  + "from public.mandant_budget "
                                  + "where mandant = ? and monat = ?")) {
                 for (int versuch = 0; versuch < 2; versuch++) {
@@ -157,7 +157,13 @@ public class JdbcMandantBudget implements MandantBudget {
                         if (zeile.getBoolean(1)) {
                             return new Reservierung(ReservierungsStatus.BEREITS_LAUFEND, monat);
                         }
-                        if (zeile.getBoolean(2)) {
+                        boolean monatsbudgetErschoepft = zeile.getBoolean(2);
+                        boolean tagesbudgetErschoepft = zeile.getBoolean(3);
+                        if (monatsbudgetErschoepft || tagesbudgetErschoepft) {
+                            if (tagesbudgetErschoepft) {
+                                // je Mandant und Tag bleibt es bei einer Zeile (on conflict do nothing)
+                                meldeTagesalarm(mandant, heute);
+                            }
                             return new Reservierung(ReservierungsStatus.BUDGET_ERSCHOEPFT, monat);
                         }
                     }
@@ -204,7 +210,7 @@ public class JdbcMandantBudget implements MandantBudget {
                              + "tages_tokens_verbraucht = case when public.mandant_budget.tagesdatum = excluded.tagesdatum "
                              + "then public.mandant_budget.tages_tokens_verbraucht + excluded.tages_tokens_verbraucht "
                              + "else excluded.tages_tokens_verbraucht end, tagesdatum = excluded.tagesdatum "
-                             + "returning tokens_max, tokens_verbraucht")) {
+                             + "returning tokens_max, tokens_verbraucht, tages_tokens_verbraucht")) {
             befehl.setQueryTimeout(ZEITGRENZE_S);
             befehl.setString(1, mandant.wert());
             befehl.setDate(2, Date.valueOf(monat));
@@ -216,7 +222,12 @@ public class JdbcMandantBudget implements MandantBudget {
                 if (!zeile.next()) {
                     throw new IllegalStateException("Budget des Chatbots nicht geschrieben");
                 }
-                meldeSchwellen(mandant, monat, zeile.getLong(1), zeile.getLong(2));
+                long maximum = zeile.getLong(1);
+                meldeSchwellen(mandant, monat, maximum, zeile.getLong(2));
+                // Budget 0 schaltet den Chat ab: kein Tagesalarm, wie bei den Monatsschwellen
+                if (maximum > 0 && zeile.getLong(3) >= grenzen.tageskontingent(maximum)) {
+                    meldeTagesalarm(mandant, heute);
+                }
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Budget des Chatbots nicht geschrieben", e);
@@ -242,12 +253,21 @@ public class JdbcMandantBudget implements MandantBudget {
         for (int prozent : grenzen.erreichteAlarmschwellen(maximum, verbrauch)) {
             Befund befund = new Befund(Befund.Quelle.CHAT_BUDGET, mandant.wert(),
                     ChatBudgetGrenzen.alarmStatus(prozent, monat));
-            try {
-                alarmVormerker.vormerken(betreiber, befund);
-            } catch (RuntimeException e) {
-                LOG.warnf("Chat-Budget-Alarm für Mandant %s konnte nicht vorgemerkt werden (%s)",
-                        mandant.wert(), e.getClass().getName());
-            }
+            vormerken(mandant, befund);
+        }
+    }
+
+    private void meldeTagesalarm(MandantCode mandant, LocalDate tag) {
+        vormerken(mandant, new Befund(Befund.Quelle.CHAT_BUDGET, mandant.wert(),
+                ChatBudgetGrenzen.tagesalarmStatus(tag)));
+    }
+
+    private void vormerken(MandantCode mandant, Befund befund) {
+        try {
+            alarmVormerker.vormerken(betreiber, befund);
+        } catch (RuntimeException e) {
+            LOG.warnf("Chat-Budget-Alarm für Mandant %s konnte nicht vorgemerkt werden (%s)",
+                    mandant.wert(), e.getClass().getName());
         }
     }
 

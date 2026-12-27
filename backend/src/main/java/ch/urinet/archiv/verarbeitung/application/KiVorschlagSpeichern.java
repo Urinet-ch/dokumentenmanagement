@@ -200,10 +200,10 @@ public class KiVorschlagSpeichern {
         werte.putAll(v.dynamischeWerte());
         if (!v.herkunft().isEmpty() || online) {
             Map<String, String> herkunft = new LinkedHashMap<>(v.herkunft());
-            if (online) {
-                herkunft.put("vorschlag", "ONLINE");
-            }
             werte.put("herkunft", herkunft);
+        }
+        if (online) {
+            werte.put("vorschlagHerkunft", "ONLINE");
         }
         if (!v.steuerVorschlaege().isEmpty()) {
             werte.put("steuerVorschlaege", v.steuerVorschlaege().stream().map(position -> {

@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.application.chat.ChatAbbruch;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheFragen;
+import ch.urinet.archiv.ki.domain.oeffentlich.OeffentlicheAusgabe;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.WebseitenZugang;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
@@ -44,15 +45,18 @@ public class OeffentlicherWissenschatResource {
     private final LeseAnfrage anfrage;
     private final Config konfiguration;
     private final Wissensfreischaltung freischaltung;
+    private final OeffentlicheFragenKennzahl kennzahl;
 
     public OeffentlicherWissenschatResource(OeffentlicheFragen fragen, MandantAufloesung aufloesung,
                                             LeseAnfrage anfrage, Config konfiguration,
-                                            Wissensfreischaltung freischaltung) {
+                                            Wissensfreischaltung freischaltung,
+                                            OeffentlicheFragenKennzahl kennzahl) {
         this.fragen = fragen;
         this.aufloesung = aufloesung;
         this.anfrage = anfrage;
         this.konfiguration = konfiguration;
         this.freischaltung = freischaltung;
+        this.kennzahl = kennzahl;
     }
 
     @POST
@@ -88,11 +92,18 @@ public class OeffentlicherWissenschatResource {
         var annahme = fragen.wissenAnnehmen(mandant, anfrage.zugriff(), eingabe.frage(), eingabe.gespraechId());
         String hinweis = OeffentlicherChatResource.hinweis(konfiguration, mandant);
         ChatAbbruch abbruch = new ChatAbbruch();
+        OeffentlicheFragenKennzahl.Messung messung = kennzahl.neueFrage();
         UnicastProcessor<OutboundSseEvent> strom = UnicastProcessor.create();
-        fragen.starten(annahme, ausgabe ->
-                strom.onNext(sse.newEventBuilder().name(ausgabe.name()).mediaType(MediaType.TEXT_PLAIN_TYPE)
-                        .data(String.class, OeffentlicherChatResource.daten(ausgabe, hinweis)).build()),
-                abbruch, strom::onComplete);
-        return strom.onCancellation().invoke(abbruch::setzen);
+        fragen.starten(annahme, ausgabe -> {
+            if (ausgabe instanceof OeffentlicheAusgabe.Fehler) {
+                messung.gescheitert();
+            }
+            strom.onNext(sse.newEventBuilder().name(ausgabe.name()).mediaType(MediaType.TEXT_PLAIN_TYPE)
+                    .data(String.class, OeffentlicherChatResource.daten(ausgabe, hinweis)).build());
+        }, abbruch, strom::onComplete);
+        return strom.onCancellation().invoke(() -> {
+            messung.abgebrochen();
+            abbruch.setzen();
+        });
     }
 }

@@ -40,7 +40,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
 | #1275 | `docs/ci-optimierung/deploy-diagnose-gate.md` | Deploy-Diagnose-Gate vorbereiten und den veralteten Workflow-Patch bei Bedarf neu erstellen. | Offen; abhängig vom Gate, keine Umsetzung ohne erneute Prüfung des aktuellen Stands. |
-| Spec 13, 43.11 | Bericht B12 | SR-B12-05 (`tief`, ASVS V15): Abhängigkeitsüberwachung: weitere Ökosysteme. | Offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-05 (`tief`, ASVS V15): Abhängigkeitsüberwachung: weitere Ökosysteme. | Umgesetzt (#1822); Nachprüfung offen. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-06 (`tief`): Fehlermeldungs-Workflow: Herkunft der Läufe. | Nachgeprüft, bestanden. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-07 (`tief`, ASVS V15): Image: Bau- und Teststand. | Offen. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-08 (`tief`, ASVS V15): Agentenregeln im öffentlichen Repo. | Offen. |
@@ -64,14 +64,14 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z5 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z6 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z9 (`Hinweis`, ASVS V14): Öffentlicher Chat: Bereinigung der Frage. | Umgesetzt (#1801); Nachprüfung offen. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-10 (`mittel` nach Abgleich 45.2, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit und Budget gegenüber automatisierten Anfragen. | Umsetzung in #1806 (Budget-Alarm, Tageskontingent); Rest gleichzeitige Fragen in SR-B7-13 und Client-Kennung hinter Proxy im Plugin-Auftrag B10; Nachprüfung offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-10 (`mittel` nach Abgleich 45.2, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit und Budget gegenüber automatisierten Anfragen. | Budget-Alarm und Tageskontingent umgesetzt (#1806, Tagesalarm ergänzt in #1818); Rest gleichzeitige Fragen in SR-B7-13 und Client-Kennung hinter Proxy im Plugin-Auftrag B10; Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-11 (`tief`, ASVS V2.3): Öffentlicher Chat: Themenbindung der Antwort. | Angenommen von Fabian am 27.12.2026: keine eigene Ausgabegrenze. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z7 (`Hinweis`): Öffentlicher Chat: Zeitgrenzen Plugin und Archiv. | Umgesetzt (#1802); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z8 (`Hinweis`, ASVS V8): Öffentlicher Chat: Zugriffsstufe im Plugin. | Angenommen von Fabian am 27.12.2026: Chat bleibt öffentlich, kein Nonce. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-12 (`mittel`, ASVS V14): Öffentlicher Chat: Inhalt des Suchauszugs für das Modell. | Behebung beauftragt. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-12 (`mittel`): Öffentlicher Chat: Felder im Suchauszug. | Umgesetzt (#1814); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-13 (`mittel`, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit bei gleichzeitigen Fragen je Mandant. | Behebung beauftragt; gleichzeitige Fragen je Mandant bleiben begrenzt (SR-B1-Z7). |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-14 (`tief`): Öffentlicher Chat: Kontaktangaben im Antworttext. | Offen; Entscheid Fabian offen. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-Z10 (`Hinweis`, ASVS V14): Öffentlicher Chat: Restrisiko bei gespeicherten Fragen. | Offen; Entscheid Fabian offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-14 (`tief`): Öffentlicher Chat: Kontaktangaben im Antworttext. | Restrisiko angenommen (Fabian, 27.12.2026). |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z10 (`Hinweis`, ASVS V14): Öffentlicher Chat: Restrisiko bei gespeicherten Fragen. | Restrisiko angenommen (Fabian, 27.12.2026); Kennzahl umgesetzt (#1818). |
 | Spec 13, 45.1 | Bericht B10 | SR-B10-01 (`tief`, ASVS V2.4): Plugin: Verfügbarkeit der gemeinsamen Lese- und Suchgrenzen. | Offen (Security Review 2026-12). |
 | Spec 13, 45.1 | Bericht B10 | SR-B10-02 (`tief`, ASVS V13.3): Plugin: Bindung der Schlüssel an die Archiv-Adresse. | Offen (Security Review 2026-12). |
 | Spec 13, 45.1 | Bericht B10 | SR-B10-Z1 (`Hinweis`, ASVS V3.4): Plugin: Härtung der öffentlichen Datei-Route. | Offen. |

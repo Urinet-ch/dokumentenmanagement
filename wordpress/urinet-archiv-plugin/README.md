@@ -54,6 +54,9 @@ mit dem Chatbot-Shortcode oder -Block. Einen vom Archiv im Ereignis `fertig`
 gelieferten `hinweis` zeigt das Plugin nach der Antwort an; den Wortlaut
 bestimmt die API.
 
+Die Liste vertrauenswürdiger Proxys bleibt standardmässig leer: Das Plugin nimmt Webseitenanfragen direkt entgegen
+(Entscheid Fabian, 27.12.2026).
+
 ## Pflicht vor dem Einsatz: Empfang begrenzen
 
 PHP liest formkodierte Anfragen bereits vor WordPress und seinen Hooks ein. Die Begrenzung des
