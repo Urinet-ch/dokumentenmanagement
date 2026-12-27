@@ -9,6 +9,8 @@ import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.SwissQrDat
 import ch.urinet.archiv.ki.application.QrLeserPort;
 import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import ch.urinet.archiv.verarbeitung.domain.WerkzeugNichtErreichbar;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -29,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class QrEmpfaengerNachberechnenTest {
 
@@ -105,6 +108,162 @@ class QrEmpfaengerNachberechnenTest {
         assertThat(daten.qrDaten).isNull();
         try (var dateien = Files.list(tmp.resolve("arbeit"))) {
             assertThat(dateien.toList()).isEmpty();
+        }
+    }
+
+    /** Review PR #1805, Muss 1: Ein nicht darstellbares PDF zählt als «nicht lesbar», der nächste wird ergänzt. */
+    @Test
+    void nichtDarstellbaresPdfWirdUebersprungenUndDasNaechsteErgaenzt() throws Exception {
+        Kandidat defekt = kandidat(new UUID(0, 3));
+        Kandidat gut = kandidat(new UUID(0, 4));
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(defekt, gut));
+        AtomicInteger renderaufrufe = new AtomicInteger();
+        OcrPort ocr = ocr(() -> {
+            if (renderaufrufe.incrementAndGet() == 1) {
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, "pdftoppm endete mit Exit-Code 1");
+            }
+        });
+
+        assertThat(nachberechnen(daten, ocr).ausfuehren(new MandantCode("probe")))
+                .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(2, 1, 1));
+        assertThat(daten.ergaenzt).containsOnlyKeys(gut.id());
+        try (var dateien = Files.list(tmp.resolve("arbeit"))) {
+            assertThat(dateien.toList()).isEmpty();
+        }
+    }
+
+    @Test
+    void zeitUndGrenzenZaehlenAlsNichtLesbar() throws Exception {
+        for (OcrFehlgeschlagen.Art art : List.of(OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG,
+                OcrFehlgeschlagen.Art.SEITEN_GRENZE, OcrFehlgeschlagen.Art.PIXEL_GRENZE,
+                OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE)) {
+            MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat(new UUID(0, 5))));
+            OcrPort ocr = ocr(() -> {
+                throw new OcrFehlgeschlagen(art, "Grenze");
+            });
+            assertThat(nachberechnen(daten, ocr).ausfuehren(new MandantCode("probe"))).as(art.name())
+                    .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 0, 1));
+        }
+    }
+
+    @Test
+    void unbekannterAblageortZaehltAlsNichtLesbar() throws Exception {
+        UUID id = new UUID(0, 6);
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(new Kandidat(id, 2026, null, "fremd/" + id, "version",
+                hash(PDFA))));
+
+        assertThat(nachberechnen(daten, ocr(() -> {
+            throw new AssertionError("nicht rendern");
+        })).ausfuehren(new MandantCode("probe"))).isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 0, 1));
+    }
+
+    /** Review PR #1805, Muss 1: Werkzeugdienst nicht erreichbar bricht den Lauf ab (Kommando: Exit 3). */
+    @Test
+    void nichtErreichbarerWerkzeugdienstBrichtAb() {
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat(new UUID(0, 7)), kandidat(new UUID(0, 8))));
+        OcrPort ocr = ocr(() -> {
+            throw new WerkzeugNichtErreichbar("Werkzeugdienst nicht erreichbar", new IOException("verbindung"));
+        });
+
+        assertThatThrownBy(() -> nachberechnen(daten, ocr).ausfuehren(new MandantCode("probe")))
+                .isInstanceOf(WerkzeugNichtErreichbar.class);
+        assertThat(daten.ergaenzt).isEmpty();
+    }
+
+    @Test
+    void einAusgabeFehlerDerDarstellungBrichtAb() {
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat(new UUID(0, 9))));
+        OcrPort ocr = ocr(() -> {
+            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.EIN_AUSGABE, "Arbeitsverzeichnis");
+        });
+
+        assertThatThrownBy(() -> nachberechnen(daten, ocr).ausfuehren(new MandantCode("probe")))
+                .isInstanceOf(OcrFehlgeschlagen.class);
+    }
+
+    /** Review PR #1805, Soll 1: volle Platte oder Netzabbruch beim Kopieren ist kein defektes Dokument. */
+    @Test
+    void ioFehlerBeimKopierenBrichtAb() {
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat(new UUID(0, 10))));
+        AblagePort abbrechend = (AblagePort) Proxy.newProxyInstance(AblagePort.class.getClassLoader(),
+                new Class<?>[]{AblagePort.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("oeffnen")) {
+                        return new ch.urinet.archiv.ablage.domain.DateiStrom(new java.io.InputStream() {
+                            @Override
+                            public int read() throws IOException {
+                                throw new IOException("Netzabbruch");
+                            }
+                        }, PDFA.length);
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+        QrEmpfaengerNachberechnen nachberechnen = new QrEmpfaengerNachberechnen(daten, abbrechend,
+                ocr(() -> { }), gueltigerLeser(), 3, Duration.ofMinutes(1), 1_000_000, tmp.resolve("arbeit"));
+
+        assertThatThrownBy(() -> nachberechnen.ausfuehren(new MandantCode("probe"))).isInstanceOf(IOException.class);
+    }
+
+    private static final byte[] PDFA = "synthetische PDF/A".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+    private static Kandidat kandidat(UUID id) {
+        return new Kandidat(id, 2026, Ablageort.EINGANG, DateiSchluessel.pdfa(2026, id).pfad(Ablageort.EINGANG),
+                "version", hash(PDFA));
+    }
+
+    private QrEmpfaengerNachberechnen nachberechnen(DokumentQrEmpfaengerPort daten, OcrPort ocr) {
+        return new QrEmpfaengerNachberechnen(daten, ablage(PDFA), ocr, gueltigerLeser(), 3, Duration.ofMinutes(1),
+                1_000_000, tmp.resolve("arbeit"));
+    }
+
+    private static QrLeserPort gueltigerLeser() {
+        return (dokument, seiten, ende) -> Optional.of(new QrDaten("CH0000000000000000000", new BigDecimal("10.00"),
+                "CHF", "NON", null, "Synthetische Zahlung"));
+    }
+
+    /** {@code vorDemLesen} wirft, um eine scheiternde Darstellung zu simulieren. */
+    private OcrPort ocr(Runnable vorDemLesen) {
+        return new OcrPort() {
+            @Override
+            public <T> T verarbeiten(ch.urinet.archiv.verarbeitung.domain.OcrEingabe eingabe,
+                                     Verwertung<T> verwertung) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung)
+                    throws InterruptedException {
+                vorDemLesen.run();
+                try {
+                    return verwertung.verwerten(List.of(tmp.resolve("synthetische-seite.png")));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        };
+    }
+
+    private static final class MehrereQrDaten implements DokumentQrEmpfaengerPort {
+        private final List<Kandidat> kandidaten;
+        private final java.util.Map<UUID, SwissQrDaten> ergaenzt = new java.util.HashMap<>();
+
+        private MehrereQrDaten(List<Kandidat> kandidaten) {
+            this.kandidaten = kandidaten;
+        }
+
+        @Override
+        public List<Kandidat> kandidaten(UUID nachId, int limit) {
+            return kandidaten.stream().filter(k -> k.id().compareTo(nachId) > 0 && !ergaenzt.containsKey(k.id()))
+                    .limit(limit).toList();
+        }
+
+        @Override
+        public boolean qrDatenErgaenzen(Kandidat erwartet, SwissQrDaten ergaenzung) {
+            return kandidaten.contains(erwartet) && ergaenzt.putIfAbsent(erwartet.id(), ergaenzung) == null;
         }
     }
 

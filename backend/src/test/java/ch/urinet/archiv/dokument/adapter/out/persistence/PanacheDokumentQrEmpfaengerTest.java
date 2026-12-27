@@ -59,6 +59,12 @@ class PanacheDokumentQrEmpfaengerTest {
             loeschen.setArray(1, verbindung.createArrayOf("bigint", auftraege.toArray()));
             loeschen.executeUpdate();
         }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from m_urinet.klassifizierung_sperre where dokument_id = any (?)")) {
+            loeschen.setArray(1, verbindung.createArrayOf("uuid", urinet.toArray()));
+            loeschen.executeUpdate();
+        }
         Testdokumente.loeschen(datenbank.get(), "urinet", urinet);
         Testdokumente.loeschen(datenbank.get(), "vhf-gsk", fremd);
     }
@@ -139,6 +145,36 @@ class PanacheDokumentQrEmpfaengerTest {
         assertThat(imMandanten("urinet", () -> port.qrDatenErgaenzen(kandidat, QR))).isFalse();
     }
 
+    /** Review PR #1805, Soll 3: sonst scheitert das Zurückschreiben vom Mac an der Version (409). */
+    @Test
+    void offeneSperreSchliesstDasDokumentAusAbgelaufeneNicht() throws Exception {
+        bereit();
+        UUID gesperrt = einfuegen("urinet", "EINGANGSKORB", false, null, urinet);
+        UUID abgelaufen = einfuegen("urinet", "EINGANGSKORB", false, null, urinet);
+        Kandidat kandidat = kandidat("urinet", gesperrt).orElseThrow();
+        sperre(gesperrt, "interval '10 minutes'");
+        sperre(abgelaufen, "interval '-1 minute'");
+
+        assertThat(kandidat("urinet", gesperrt)).isEmpty();
+        assertThat(imMandanten("urinet", () -> port.qrDatenErgaenzen(kandidat, QR))).isFalse();
+        assertThat(kandidat("urinet", abgelaufen)).isPresent();
+    }
+
+    /** Review PR #1805, Soll 2: Ein unbekannter Präfix bricht die Seite nicht ab, der Lauf zählt ihn als nicht lesbar. */
+    @Test
+    void unbekannterSchluesselpraefixLiefertKandidatOhneAblageort() throws Exception {
+        bereit();
+        UUID id = einfuegen("urinet", "EINGANGSKORB", false, null, urinet);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement update = verbindung.prepareStatement(
+                     "update m_urinet.dokument set s3_pdfa = 'fremd/' || id::text where id = ?")) {
+            update.setObject(1, id);
+            update.executeUpdate();
+        }
+
+        assertThat(kandidat("urinet", id)).hasValueSatisfying(k -> assertThat(k.ort()).isNull());
+    }
+
     @Test
     void laeuftNurImSchemaDesMandanten() throws Exception {
         bereit();
@@ -209,6 +245,19 @@ class PanacheDokumentQrEmpfaengerTest {
                 zeile.next();
                 auftraege.add(zeile.getLong(1));
             }
+        }
+    }
+
+    private void sperre(UUID dokument, String ablaufIn) throws Exception {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("""
+                     insert into m_urinet.klassifizierung_sperre
+                         (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)
+                     values (?, ?, 'probe', 0, clock_timestamp() - interval '1 hour',
+                         clock_timestamp() + """ + ablaufIn + ", 'OFFEN')")) {
+            einfuegen.setObject(1, UUID.randomUUID());
+            einfuegen.setObject(2, dokument);
+            einfuegen.executeUpdate();
         }
     }
 

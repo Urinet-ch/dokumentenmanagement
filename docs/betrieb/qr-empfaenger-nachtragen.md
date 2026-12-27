@@ -1,7 +1,8 @@
 # QR-Zahlungsempfänger nachtragen
 Das Kommando `archiv qr-empfaenger nachtragen <mandant>` ergänzt bei bestehenden Dokumenten den fehlenden
 Zahlungsempfänger in `dokument.qr_daten` aus der gespeicherten PDF/A (Entscheid 27.12.2026, Spec 09 Folge 56.6).
-Es ruft kein Sprachmodell auf, ändert keine anderen Felder und ist wiederholbar: Ein zweiter Lauf ergänzt nichts mehr.
+Es ruft kein Sprachmodell auf und ist wiederholbar: Ein zweiter Lauf ergänzt nichts mehr. Neben `qr_daten` steigen
+bei jedem ergänzten Dokument `version` und `geaendert`, und es entsteht ein Eintrag in `webseite_aenderung`.
 
 ## Aufruf auf der VPS
 Wie die übrigen Betreiberkommandos ohne Eigentümerzugriff im kurzlebigen Dienst `api` (siehe
@@ -21,7 +22,8 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
 
 ## Was geprüft wird
 - Kandidaten: nicht verworfen, PDF/A vorhanden (`pdfa_fehlt` nicht gesetzt), Schlüssel, Version und SHA-256 der PDF/A
-  gespeichert, Zahlungsempfänger fehlt, kein offener oder laufender `KI_VORSCHLAG`-Auftrag.
+  gespeichert, Zahlungsempfänger fehlt, kein offener oder laufender `KI_VORSCHLAG`-Auftrag und keine offene, nicht
+  abgelaufene `klassifizierung_sperre` (sonst scheiterte das Zurückschreiben vom Mac).
 - Vor dem Lesen: Der Schlüssel muss zum Dokument passen, die SHA-256 der geladenen Datei muss stimmen.
 - Beim Speichern: Schlüssel, Version, SHA-256 und fehlender Empfänger werden erneut geprüft; ein inzwischen geändertes
   Dokument bleibt unverändert. Bestehende Schlüssel in `qr_daten` bleiben erhalten.
@@ -33,12 +35,15 @@ QR-Empfänger: <n> Dokumente geprüft, <m> ergänzt, <k> nicht lesbar.
 ```
 - `geprüft`: Kandidaten, deren PDF/A gelesen wurde. Ohne gültigen QR-Code mit Empfänger wird nichts ergänzt; solche
   Dokumente werden bei einem späteren Lauf erneut geprüft.
-- `nicht lesbar`: Schlüssel oder Prüfsumme weichen ab, die PDF/A fehlt im Objektspeicher oder lässt sich nicht
-  darstellen. Das Dokument wird übersprungen, der Lauf geht weiter.
+- `nicht lesbar`: Schlüssel unbekannt oder abweichend, Prüfsumme abweichend, PDF/A fehlt im Objektspeicher, oder die
+  Darstellung scheitert am Werkzeug, an der Zeitgrenze oder an einer Grenze (Seiten, Pixel, Ressourcen). Das Dokument
+  wird übersprungen, der Lauf geht weiter.
+- Abbruch statt «nicht lesbar»: volle Platte oder Netzabbruch beim Kopieren, Ein-/Ausgabe im Arbeitsverzeichnis,
+  Objektspeicher gestört, Werkzeugdienst nicht erreichbar. Die Fehlerzeile nennt nur den Klassennamen des Fehlers.
 
 | Exit | Bedeutung |
 | --- | --- |
 | 0 | Lauf vollständig, kein Dokument nicht lesbar |
-| 1 | Lauf vollständig, mindestens ein Dokument nicht lesbar: Ursache je Dokument separat klären (Prüflauf) |
+| 1 | Lauf vollständig, mindestens ein Dokument nicht lesbar: Ursache je Dokument separat klären (Prüflauf); oder Mandant nicht angelegt bzw. nicht aktiv |
 | 2 | Aufruf ungültig |
-| 3 | technischer Fehler (Arbeitsverzeichnis, Objektspeicher gestört, Unterbruch); Lauf später wiederholen |
+| 3 | technischer Fehler (Arbeitsverzeichnis, Platte, Netz, Objektspeicher, Werkzeugdienst, Unterbruch); Lauf später wiederholen |

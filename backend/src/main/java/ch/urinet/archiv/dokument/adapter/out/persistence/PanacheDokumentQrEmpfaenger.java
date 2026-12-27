@@ -14,7 +14,8 @@ import java.util.UUID;
 
 /**
  * Liest und ergänzt QR-Daten im Schema des aktuellen Mandanten. Dokumente mit offenem oder laufendem
- * {@code KI_VORSCHLAG}-Auftrag bleiben aussen vor, weil {@code version + 1} den laufenden Vorschlag sonst an seiner
+ * {@code KI_VORSCHLAG}-Auftrag oder mit offener, nicht abgelaufener {@code klassifizierung_sperre} bleiben aussen vor,
+ * weil {@code version + 1} den laufenden Vorschlag bzw. das Zurückschreiben vom Mac (409) sonst an seiner
  * Versionsprüfung scheitern liesse.
  */
 @ApplicationScoped
@@ -45,6 +46,9 @@ public class PanacheDokumentQrEmpfaenger implements DokumentQrEmpfaengerPort {
                                 where m.schema_name = current_schema()
                                     and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
                                     and a.nutzlast->>'dokumentId' = dokument.id::text)
+                            and not exists (select 1 from klassifizierung_sperre s
+                                where s.dokument_id = dokument.id and s.status = 'OFFEN'
+                                    and s.ablauf > clock_timestamp())
                         order by id limit :limit""")
                 .setParameter("nachId", nachId)
                 .setParameter("limit", limit)
@@ -70,7 +74,10 @@ public class PanacheDokumentQrEmpfaenger implements DokumentQrEmpfaengerPort {
                                 join public.mandant m on m.code = a.mandant
                                 where m.schema_name = current_schema()
                                     and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
-                                    and a.nutzlast->>'dokumentId' = dokument.id::text)""")
+                                    and a.nutzlast->>'dokumentId' = dokument.id::text)
+                            and not exists (select 1 from klassifizierung_sperre s
+                                where s.dokument_id = dokument.id and s.status = 'OFFEN'
+                                    and s.ablauf > clock_timestamp())""")
                 .setParameter("qrDaten", PanacheDokumentVerarbeitung.qrJson(qrDaten))
                 .setParameter("id", kandidat.id())
                 .setParameter("schluessel", kandidat.s3Schluessel())
@@ -87,7 +94,8 @@ public class PanacheDokumentQrEmpfaenger implements DokumentQrEmpfaengerPort {
         } else if (schluessel.startsWith("eingang/")) {
             ort = Ablageort.EINGANG;
         } else {
-            throw new IllegalStateException("PDF/A hat keinen bekannten Ablageort");
+            // unbekannter Präfix: Der Lauf zählt das Dokument als «nicht lesbar», statt an der ganzen Seite zu scheitern
+            ort = null;
         }
         return new Kandidat((UUID) zeile[0], ((Number) zeile[1]).intValue(), ort, schluessel,
                 (String) zeile[3], (String) zeile[4]);

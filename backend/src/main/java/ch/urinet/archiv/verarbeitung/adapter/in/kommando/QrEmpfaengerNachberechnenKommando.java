@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 
 import ch.urinet.archiv.mandant.application.MandantKontext;
+import ch.urinet.archiv.mandant.application.MandantVerweigert;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.QrEmpfaengerNachberechnen;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -48,25 +49,22 @@ public class QrEmpfaengerNachberechnenKommando {
             aus.printf("QR-Empfänger: %d Dokumente geprüft, %d ergänzt, %d nicht lesbar.%n",
                     ergebnis.geprueft(), ergebnis.ergaenzt(), ergebnis.nichtLesbar());
             return ergebnis.nichtLesbar() > 0 ? 1 : 0;
-        } catch (UncheckedIOException e) {
-            fehler.println("QR-Daten konnten nicht sicher nachberechnet werden.");
-            return 3;
-        } catch (Unterbrochen e) {
-            Thread.currentThread().interrupt();
-            fehler.println("QR-Daten konnten nicht sicher nachberechnet werden.");
-            return 3;
-        } catch (IOException e) {
-            fehler.println("QR-Daten konnten nicht sicher nachberechnet werden.");
-            return 3;
+        } catch (MandantVerweigert e) {
+            fehler.println("Mandant «" + gelesen.get().wert() + "» ist nicht angelegt oder nicht aktiv.");
+            return 1;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            fehler.println("QR-Daten konnten nicht sicher nachberechnet werden.");
-            return 3;
-        } catch (RuntimeException e) {
+            return technisch(fehler, e);
+        } catch (IOException | RuntimeException e) {
             // z.B. Objektspeicher gestört: Exit 3 statt eines unbehandelten Abbruchs, der wie «nicht lesbar» aussähe
-            fehler.println("QR-Daten konnten nicht sicher nachberechnet werden.");
-            return 3;
+            return technisch(fehler, e);
         }
+    }
+
+    /** Nur der Klassenname, keine Meldung: sie könnte Schlüssel oder Werte enthalten. */
+    private static int technisch(PrintStream fehler, Exception e) {
+        fehler.println("QR-Daten konnten nicht sicher nachberechnet werden: " + e.getClass().getSimpleName());
+        return 3;
     }
 
     private QrEmpfaengerNachberechnen.Ergebnis nachberechnenImKontext(MandantCode mandant)
@@ -82,7 +80,7 @@ public class QrEmpfaengerNachberechnenKommando {
                 }
             });
         } catch (UncheckedIOException e) {
-            throw e;
+            throw e.getCause();
         } catch (Unterbrochen e) {
             throw (InterruptedException) e.getCause();
         }

@@ -13,12 +13,13 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.application.QrLeserPort;
 import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import ch.urinet.archiv.verarbeitung.domain.WerkzeugNichtErreichbar;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -91,12 +92,16 @@ public class QrEmpfaengerNachberechnen {
     }
 
     /**
-     * Leer heisst «nicht lesbar»: Ein einzelnes defektes Dokument (falscher Schlüssel, abweichende SHA-256, nicht
-     * lesbare Datei oder Darstellung) darf den Lauf nicht abbrechen, sonst bliebe jeder weitere Lauf daran hängen.
-     * Fehler des Arbeitsverzeichnisses und Unterbrüche betreffen den ganzen Lauf und brechen ihn weiterhin ab.
+     * Leer heisst «nicht lesbar»: Ein einzelnes defektes Dokument (unbekannter oder falscher Schlüssel, abweichende
+     * SHA-256, PDF/A fehlt, Darstellung scheitert an Werkzeug, Zeit oder Grenzen) darf den Lauf nicht abbrechen, sonst
+     * bliebe jeder weitere Lauf daran hängen. Störungen der Instanz (Arbeitsverzeichnis, Platte, Netz, Objektspeicher,
+     * Werkzeugdienst nicht erreichbar) und Unterbrüche betreffen den ganzen Lauf und brechen ihn ab.
      */
     private Optional<Optional<SwissQrDaten>> qrDatenLesen(MandantCode mandant, Kandidat kandidat)
             throws IOException, InterruptedException {
+        if (kandidat.ort() == null) {
+            return Optional.empty();
+        }
         DateiSchluessel schluessel = DateiSchluessel.pdfa(kandidat.jahr(), kandidat.id());
         if (!schluessel.pfad(kandidat.ort()).equals(kandidat.s3Schluessel())) {
             return Optional.empty();
@@ -105,7 +110,12 @@ public class QrEmpfaengerNachberechnen {
         Path pdfa = verzeichnis.resolve("pdfa.pdf");
         try {
             return Optional.of(qrDatenAusPdfa(mandant, kandidat, schluessel, pdfa));
-        } catch (IOException | UncheckedIOException | IllegalStateException | IllegalArgumentException e) {
+        } catch (PruefsummeAbweichend | IllegalArgumentException e) {
+            return Optional.empty();
+        } catch (OcrFehlgeschlagen e) {
+            if (!dokumentDefekt(e)) {
+                throw e;
+            }
             return Optional.empty();
         } catch (FachFehler e) {
             if (e.code() != Fehlercode.NICHT_GEFUNDEN) {
@@ -146,7 +156,25 @@ public class QrEmpfaengerNachberechnen {
             inhalt.transferTo(ausgabe);
         }
         if (!kandidat.sha256().equals(HexFormat.of().formatHex(sha256.digest()))) {
-            throw new IllegalStateException("SHA-256 der gespeicherten PDF/A stimmt nicht überein");
+            throw new PruefsummeAbweichend();
+        }
+    }
+
+    /** Werkzeugfehler, Zeit und Grenzen liegen am Dokument; Ein-/Ausgabe und ein fehlender Werkzeugdienst nicht. */
+    private static boolean dokumentDefekt(OcrFehlgeschlagen e) {
+        if (e instanceof WerkzeugNichtErreichbar) {
+            return false;
+        }
+        return switch (e.art()) {
+            case ZEITUEBERSCHREITUNG, RESSOURCEN_GRENZE, PIXEL_GRENZE, SEITEN_GRENZE, TEXTERKENNUNG, WERKZEUG -> true;
+            case EIN_AUSGABE -> false;
+        };
+    }
+
+    /** Die geladene PDF/A weicht von der gespeicherten Prüfsumme ab: ein Fehler dieses Dokuments, kein Abbruchgrund. */
+    static final class PruefsummeAbweichend extends RuntimeException {
+        PruefsummeAbweichend() {
+            super("SHA-256 der gespeicherten PDF/A stimmt nicht überein");
         }
     }
 

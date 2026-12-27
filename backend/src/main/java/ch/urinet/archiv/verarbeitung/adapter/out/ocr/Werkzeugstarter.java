@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import ch.urinet.archiv.verarbeitung.domain.WerkzeugNichtErreichbar;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jboss.logging.Logger;
 
@@ -148,8 +149,7 @@ class Werkzeugstarter {
             }
             return lokal(befehl, laufverzeichnis, rest);
         } catch (IOException e) {
-            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
-                    "Werkzeugdienst nicht erreichbar oder Werkzeug nicht startbar", e);
+            throw new WerkzeugNichtErreichbar("Werkzeugdienst nicht erreichbar oder Werkzeug nicht startbar", e);
         }
     }
 

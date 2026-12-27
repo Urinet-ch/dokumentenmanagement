@@ -9,6 +9,7 @@ import java.util.UUID;
 /** Zugriff auf PDF/A-Dateien und QR-Daten für die idempotente Nachberechnung des Zahlungsempfängers. */
 public interface DokumentQrEmpfaengerPort {
 
+    /** {@code ort} ist {@code null}, wenn der gespeicherte Schlüssel keinen bekannten Ablageort hat. */
     record Kandidat(UUID id, int jahr, Ablageort ort, String s3Schluessel, String s3Version, String sha256) {
     }
 
