@@ -611,6 +611,20 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Und hat der öffentliche Chatbot in «urinet» weder Gespräche noch Nachrichten des internen Chats angelegt
 
   @req-6.5
+  Szenario: Frage und Gesprächsverlauf werden vor dem Modell bereinigt
+    Angenommen das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art  | inhalt       | argumente | tokens |
+      | 1       | text | Erste Antwort. |           | 5/2    |
+      | 2       | text | Zweite Antwort. |          | 5/2    |
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «carla» auf der Stufe «oeffentlich» fragt: «Frage zur Probe; Kontakt max.muster@example.invalid.»
+    Dann enthält eine Nachricht der Anfrage 1 den Text «Frage zur Probe; Kontakt [entfernt].»
+    Und enthält keine Nachricht der Anfrage 1 den Text «max.muster@example.invalid»
+    Wenn die Webseite im selben Gespräch fragt: «Noch eine neutrale Frage?»
+    Dann enthält eine Nachricht der Anfrage 2 den Text «Frage zur Probe; Kontakt [entfernt].»
+    Und enthält keine Nachricht der Anfrage 2 den Text «max.muster@example.invalid»
+    Und endet der Stream des Chatbots mit «quellen» und «fertig»
+
+  @req-6.5
   Szenario: Der Löschjob entfernt Fragen nach 90 Tagen und lässt jüngere stehen
     Angenommen in «urinet» liegt eine öffentliche Frage «alt» von vor 91 Tagen
     Und in «urinet» liegt eine öffentliche Frage «neu» von vor 89 Tagen

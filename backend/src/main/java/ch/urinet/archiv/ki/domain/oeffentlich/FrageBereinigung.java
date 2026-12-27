@@ -3,16 +3,16 @@ package ch.urinet.archiv.ki.domain.oeffentlich;
 import java.util.regex.Pattern;
 
 /**
- * Was von einer Frage des öffentlichen Chatbots gespeichert wird (Spec 03, Req 6.5: «keine Gesprächsinhalte mit
- * Personenbezug»). Eine Freitextfrage kann nie ganz frei von Personenangaben sein; dieser Schritt entfernt die, die sich
- * zuverlässig erkennen lassen: E-Mail-Adressen, Telefonnummern und lange Zifferfolgen (IBAN, AHV-Nummer, Kartennummer),
- * Web-Adressen und IP-Adressen. Namen erkennt er nicht; darum bleibt die Aufbewahrung auf 90 Tage begrenzt. Die Frage
- * an das Modell bleibt unverändert, nur die gespeicherte Fassung wird bereinigt.
+ * Bereinigt Fragen und Antworten öffentlicher Chats vor dem Modellaufruf und vor dem Speichern im Gesprächsverlauf
+ * (Spec 03, Req 6.5: «keine Gesprächsinhalte mit Personenbezug»). Eine Freitextfrage kann nie ganz frei von
+ * Personenangaben sein; dieser Schritt entfernt die, die sich zuverlässig erkennen lassen: E-Mail-Adressen,
+ * Telefonnummern und lange Zifferfolgen (IBAN, AHV-Nummer, Kartennummer), Web-Adressen und IP-Adressen. Namen erkennt
+ * er nicht; darum bleibt die Aufbewahrung auf 90 Tage begrenzt.
  */
 public final class FrageBereinigung {
 
     public static final String ERSETZT = "[entfernt]";
-    /** Gespeicherte Frage höchstens so lang (Codepoints), unabhängig von der Eingabegrenze. */
+    /** Bereinigter Text höchstens so lang (Codepoints), unabhängig von der Eingabegrenze. */
     public static final int MAX_ZEICHEN = 500;
 
     private static final Pattern EMAIL = Pattern.compile("[\\p{L}\\p{N}._%+'-]+@[\\p{L}\\p{N}.-]+\\.[\\p{L}]{2,}");
@@ -26,9 +26,9 @@ public final class FrageBereinigung {
     private FrageBereinigung() {
     }
 
-    /** Bereinigte Fassung zum Speichern, auf {@value #MAX_ZEICHEN} Zeichen gekürzt. */
-    public static String fuerSpeicher(String frage) {
-        String text = frage.replaceAll("[\\p{Cc}\\p{Cf}]", " ").replaceAll("\\s+", " ").strip();
+    /** Bereinigte Fassung, auf {@value #MAX_ZEICHEN} Zeichen gekürzt. */
+    public static String bereinigen(String text) {
+        text = text.replaceAll("[\\p{Cc}\\p{Cf}]", " ").replaceAll("\\s+", " ").strip();
         text = EMAIL.matcher(text).replaceAll(ERSETZT);
         text = URL.matcher(text).replaceAll(ERSETZT);
         text = IBAN.matcher(text).replaceAll(ERSETZT);

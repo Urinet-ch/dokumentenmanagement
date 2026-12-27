@@ -127,6 +127,45 @@ public class MandantEinstellungenSchritte {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
     }
 
+    @Dann("kann der zweite Inhaber die lokale Erstklassifizierung nur für seinen Mandanten ändern")
+    public void zweiterMandantErstklassifizierung() {
+        Response ersterVorher = export("inhaber-urinet");
+        Response zweiterVorher = export("inhaber-vhf-gsk");
+        assertThat(ersterVorher.statusCode()).isEqualTo(200);
+        assertThat(zweiterVorher.statusCode()).isEqualTo(200);
+        String token = Testanmeldung.token("inhaber-vhf-gsk");
+        Response katalog = given().auth().oauth2(token).get(PFAD);
+        assertThat(katalog.statusCode()).as(katalog.asString()).isEqualTo(200);
+        assertThat(katalog.jsonPath().getString(
+                "katalog.find { it.schluessel == 'erstklassifizierung.modus' }.aktuellerWert"))
+                .isEqualTo("online");
+        Response aenderung = given().auth().oauth2(token).header("If-Match", zweiterVorher.header("ETag"))
+                .contentType("application/merge-patch+json")
+                .body("{\"erstklassifizierung\":{\"modus\":\"lokal-zuerst\"}}").patch(PFAD);
+        assertThat(aenderung.statusCode()).as(aenderung.asString()).isEqualTo(200);
+        try {
+            Response zweiterNachher = export("inhaber-vhf-gsk");
+            assertThat(zweiterNachher.statusCode()).isEqualTo(200);
+            assertThat(zweiterNachher.jsonPath().getString("einstellungen.erstklassifizierung.modus"))
+                    .isEqualTo("lokal-zuerst");
+            Response ersterNachher = export("inhaber-urinet");
+            assertThat(ersterNachher.statusCode()).isEqualTo(200);
+            assertThat(ersterNachher.header("ETag")).isEqualTo(ersterVorher.header("ETag"));
+            assertThat(ersterNachher.asString()).isEqualTo(ersterVorher.asString());
+        } finally {
+            Response aktuell = export("inhaber-vhf-gsk");
+            Response zurueck = given().auth().oauth2(token).header("If-Match", aktuell.header("ETag"))
+                    .queryParam("bestaetigt", "geschaeftsjahrEnde,chat.aufbewahrungMonate,"
+                            + "webseitenChat.aufbewahrungTage,wissen.monatsbudgetTokens")
+                    .contentType("application/json")
+                    .body("{\"version\":" + zweiterVorher.jsonPath().getInt("basisVersion") + "}")
+                    .post(PFAD + "/zuruecksetzen");
+            assertThat(zurueck.statusCode()).as(zurueck.asString()).isEqualTo(200);
+            assertThat(export("inhaber-vhf-gsk").jsonPath().<String, Object>getMap("einstellungen"))
+                    .isEqualTo(zweiterVorher.jsonPath().getMap("einstellungen"));
+        }
+    }
+
     @Angenommen("das öffentliche Branding beider Mandanten ist gemerkt")
     public void oeffentlichesBrandingMerken() {
         brandingVorher = brandingLesen("urinet.test.invalid").asString();

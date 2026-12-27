@@ -13,3 +13,21 @@ Funktionalität: Herkunft lokal vorbereiteter Vorschläge im Eingangskorb
     Und zeigt der Eintrag «Lokaler Testbeleg» bei «Art» den Wert «Quittung» ohne «bitte prüfen»
     Und zeigt der Eintrag «Lokaler Testbeleg» bei «Betrag» den Wert «CHF 15.00» mit «bitte prüfen»
     Und ist die Herkunftskennzeichnung von «Lokaler Testbeleg» bei 375 und 1280 px in beiden Farbschemata barrierefrei
+
+  @req-18.9
+  Szenario: Ein bereitgestelltes Dokument wartet sichtbar auf lokale Klassifizierung
+    Angenommen der Eingangskorb enthält:
+      | titel                  | lokalBereitgestelltAm |
+      | Wartet auf Klassierung | 2026-11-07T23:30:00Z  |
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Dann zeigt der Eintrag «Wartet auf Klassierung» den Status «wartet auf lokalen Vorschlag» seit «08.11.2026 00:30»
+    Und ist die Wartekennzeichnung von «Wartet auf Klassierung» bei 375 und 1280 px in beiden Farbschemata barrierefrei
+
+  @req-18.14
+  Szenario: Der Online-Vorschlag zeigt statt der lokalen Herkunft «online»
+    Angenommen der Eingangskorb enthält:
+      | titel                | art      | lokalesModell            | herkunft |
+      | Online Testvorschlag | QUITTUNG | synthetisches-lokalmodell | ONLINE   |
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Dann zeigt der Eintrag «Online Testvorschlag» die Herkunft «online» statt «lokal vorbereitet»
+    Und ist die Herkunftskennzeichnung von «Online Testvorschlag» bei 375 und 1280 px in beiden Farbschemata barrierefrei

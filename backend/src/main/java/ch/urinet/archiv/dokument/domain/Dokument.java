@@ -22,7 +22,7 @@ public record Dokument(UUID id, String art, String titel, LocalDate datum, Insta
                        boolean pdfaFehlt, Integer seiten, UUID partnerId, String partnerName, String kiVorschlag,
                        String kiSicherheit, String projekt, String dateiname, DokumentFinanz finanz,
                        DokumentVertrag vertrag, UUID stapelId, Integer stapelVon, Integer stapelBis,
-                       String lokalesModell) {
+                       String lokalesModell, Instant lokalBereitgestelltAm) {
 
     public static final String PERSONAL = "PERSONAL";
 
@@ -36,7 +36,21 @@ public record Dokument(UUID id, String art, String titel, LocalDate datum, Insta
         this(id, art, titel, datum, eingang, quelle, tags, vertraulichkeit, personBenutzer, erstelltVon, status,
                 bestaetigt, geschaeftsjahr, aufbewahrenBis, sperreBis, fristAbgelaufen, zusatz, version, fehler,
                 pdfaFehlt, seiten, partnerId, partnerName, kiVorschlag, kiSicherheit, projekt, dateiname, finanz,
-                vertrag, stapelId, stapelVon, stapelBis, null);
+                vertrag, stapelId, stapelVon, stapelBis, null, null);
+    }
+
+    public Dokument(UUID id, String art, String titel, LocalDate datum, Instant eingang, String quelle,
+                    List<String> tags, String vertraulichkeit, String personBenutzer, String erstelltVon,
+                    DokumentStatus status, Instant bestaetigt, Integer geschaeftsjahr, LocalDate aufbewahrenBis,
+                    LocalDate sperreBis, boolean fristAbgelaufen, String zusatz, int version, String fehler,
+                    boolean pdfaFehlt, Integer seiten, UUID partnerId, String partnerName, String kiVorschlag,
+                    String kiSicherheit, String projekt, String dateiname, DokumentFinanz finanz,
+                    DokumentVertrag vertrag, UUID stapelId, Integer stapelVon, Integer stapelBis,
+                    String lokalesModell) {
+        this(id, art, titel, datum, eingang, quelle, tags, vertraulichkeit, personBenutzer, erstelltVon, status,
+                bestaetigt, geschaeftsjahr, aufbewahrenBis, sperreBis, fristAbgelaufen, zusatz, version, fehler,
+                pdfaFehlt, seiten, partnerId, partnerName, kiVorschlag, kiSicherheit, projekt, dateiname, finanz,
+                vertrag, stapelId, stapelVon, stapelBis, lokalesModell, null);
     }
 
     public Dokument {

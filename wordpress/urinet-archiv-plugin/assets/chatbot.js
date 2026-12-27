@@ -15,7 +15,13 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ frage: text })
 			}).then(function (response) {
-				if (!response.ok) throw new Error('chat');
+				if (!response.ok) {
+					return response.json().then(function (problem) {
+						throw new Error(problem && typeof problem.message === 'string' ? problem.message : 'chat');
+					}, function () {
+						throw new Error('chat');
+					});
+				}
 				return response.text();
 			}).then(function (stream) {
 				var quellen = [];

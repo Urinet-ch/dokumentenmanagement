@@ -741,6 +741,37 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
   });
 
+  it('zeigt den lokalen Wartezustand mit Bereitstellungszeit und Screenreader-Ansage', async () => {
+    await zeigen(dokument({ lokalBereitgestelltAm: '2026-11-07T23:30:00Z' }));
+
+    const kennzeichnung = element.querySelector('[data-test=wartet-lokaler-vorschlag]');
+    expect(kennzeichnung?.textContent?.trim()).toBe(
+      T.wartetAufLokalenVorschlag('08.11.2026 00:30'),
+    );
+    expect(kennzeichnung?.getAttribute('role')).toBe('status');
+    expect(kennzeichnung?.getAttribute('aria-live')).toBe('polite');
+    expect(kennzeichnung?.getAttribute('aria-label')).toBe(
+      T.wartetAufLokalenVorschlag('08.11.2026 00:30'),
+    );
+    expect(element.querySelector('[data-test=lokal-vorbereitet]')).toBeNull();
+    expect(element.querySelector('[data-test=online-vorschlag]')).toBeNull();
+  });
+
+  it('zeigt keinen Wartezustand, sobald ein lokaler Vorschlag vorliegt', async () => {
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        lokalesModell: 'synthetisches-lokalmodell',
+        lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+      }),
+    );
+
+    expect(element.querySelector('[data-test=wartet-lokaler-vorschlag]')).toBeNull();
+    expect(element.querySelector('[data-test=lokal-vorbereitet]')?.getAttribute('role')).toBe(
+      'status',
+    );
+  });
+
   it.each([undefined, null, {}])(
     'zeigt ohne Vorschlag trotz lokalem Modell keine lokale Herkunft (%s)',
     async (vorschlag) => {

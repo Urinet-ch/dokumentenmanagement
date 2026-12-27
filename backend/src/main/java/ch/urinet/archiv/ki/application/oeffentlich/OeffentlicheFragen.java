@@ -169,7 +169,7 @@ public class OeffentlicheFragen {
 
     private Annahme annehmen(MandantCode mandant, Lesezugriff zugriff, String frage, Optional<UUID> gespraechId,
                             boolean wissenschat) {
-        String text = frage(frage);
+        String text = FrageBereinigung.bereinigen(frage(frage));
         OeffentlicheGrenzen.Platz platz = grenzen.annehmen(mandant, zugriff);
         MandantBudget.Reservierung reservierung;
         try {
@@ -347,7 +347,7 @@ public class OeffentlicheFragen {
         int tokens = antwort.tokens().map(t -> (int) Math.min(Integer.MAX_VALUE, (long) t.tokensEin() + t.tokensAus()))
                 .orElse(0);
         try {
-            speicher.speichern(FrageBereinigung.fuerSpeicher(annahme.frage()), quellen, tokens, uhr.instant());
+            speicher.speichern(FrageBereinigung.bereinigen(annahme.frage()), quellen, tokens, uhr.instant());
         } catch (RuntimeException e) {
             // die Antwort ist fertig; das Protokoll der Fragen fehlt nur in diesem Fall (Log ohne Inhalt)
             LOG.errorf("Öffentliche Frage nicht gespeichert, ursache=%s", Ursachen.kette(e));
