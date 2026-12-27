@@ -71,6 +71,7 @@ import {
   LEERE_DOKUMENT_KLASSIFIKATIONEN,
 } from '../dokument/klassifikationen';
 import { Listenfeld } from '../dokument/listenfeld';
+import { zeitpunkt } from '../gemeinsam/format';
 import {
   AktionFehler,
   Entwurf,
@@ -318,6 +319,12 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   );
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
+  protected readonly wartetAufLokalenVorschlag = computed(
+    () =>
+      this.imKorb() &&
+      Boolean(this.dokument().lokalBereitgestelltAm) &&
+      !this.hatVorschlag(),
+  );
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
   protected readonly darfSteuerBestaetigen = computed(
     () => this.darfBestaetigen() && this.anmeldung.darf('A31') && this.anmeldung.darf('A32'),
@@ -458,6 +465,9 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   );
   protected readonly lokalerVorschlag = computed(
     () => Boolean(this.dokument().lokalesModell) && this.hatVorschlag() && !this.onlineVorschlag(),
+  );
+  protected readonly zeitpunktLokalBereitstellung = computed(() =>
+    zeitpunkt(this.dokument().lokalBereitgestelltAm),
   );
   protected readonly onlineVorschlag = computed(() => {
     const vorschlag = this.dokument().vorschlag;

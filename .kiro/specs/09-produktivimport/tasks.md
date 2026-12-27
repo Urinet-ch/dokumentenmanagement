@@ -509,7 +509,7 @@ nach 18.17.
     Drossel, ohne Freigabe 409, Mandant «online» mit Vorschlag nach Requirement 17.
   - _Anforderungen: 18.13, 18.14, 18.19_
   - _Abhängig von: 56.2; Spec 01: 55.1_
-- [ ] 56.5 Anzeige im Eingangskorb [Frontend] [QA]
+- [x] 56.5 Anzeige im Eingangskorb [Frontend] [QA]
   - «wartet auf lokalen Vorschlag» mit Zeitpunkt; Herkunft «lokal vorbereitet» bzw. «online» sichtbar und für
     Screenreader angesagt; Bedienung bei 375 px; Benutzeranleitung nachführen.
   - _Anforderungen: 18.9, 18.14_
