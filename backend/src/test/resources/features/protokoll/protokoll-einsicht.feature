@@ -79,6 +79,29 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
       | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
     Und das Protokoll von «urinet» enthält 2 Einsicht mit 2 Treffern und Filter «von»
 
+  @req-10.5
+  Szenario: Der Inhaber exportiert nur die Protokolleinträge der betroffenen Person
+    Angenommen Protokolleinträge von «betroffene-person» und «andere-person» sind angelegt
+    Und die Hashes der vorhandenen Protokollzeilen von «urinet» sind gemerkt
+    Wenn «inhaber-urinet» den Protokollexport für «betroffene-person» abruft
+    Dann enthält der Auskunftsexport für «betroffene-person» nur die passenden Einträge:
+      | rolle       | aktion        | ip         |
+      | MITARBEITER | ANZEIGEN      | 192.0.2.42 |
+      | MITARBEITER | HERUNTERLADEN | 192.0.2.42 |
+    Und die gespeicherten Zeilen des Zugriffsprotokolls von «urinet» behalten ihre Hashes
+    Und das Protokoll von «urinet» enthält 1 Einsicht mit 2 Treffern und Filter «benutzer»
+
+  @req-2.19
+  Szenario: Eine andere Rolle erhält keinen Protokollexport
+    Angenommen Protokolleinträge von «betroffene-person» und «andere-person» sind angelegt
+    Wenn «mitarbeiter-urinet» den Protokollexport für «betroffene-person» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 403
+
+  @req-2.19
+  Szenario: Ein Benutzer aus einem fremden Mandanten ergibt beim Protokollexport 404
+    Wenn «inhaber-urinet» den Protokollexport für «inhaber-vhf-gsk» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+
   @req-10.8
   Szenario: Eine Einsicht wird bei fehlgeschlagenem Protokolleintrag nicht ausgeliefert
     Angenommen im Schema von «urinet» scheitert jeder neue Eintrag ins Zugriffsprotokoll beim Festschreiben

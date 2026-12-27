@@ -196,6 +196,9 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - Vorhanden: Rechte-Markierung je Endpunkt (`EndpunktWaechterTest`), Drosselung in den Traefik-Labels,
   `X-Real-Ip` nur von vertrauten Netzen (`application.properties`), Upload-Grenzen (`archiv.upload.*`), CSP und
   Sicherheits-Header (`SicherheitsHeaderTest`), `ZugriffProtokollInterceptor`.
+- Protokollauskunft `POST /api/v1/protokoll/auskunft`: nur `inhaber` mit A13, genau eine Kennung im
+  tokenbestimmten Schema, protokolliert und mit `Cache-Control: no-store`; Rollen-, Mandanten- und Hashschutz sind
+  in `protokoll/protokoll-einsicht.feature` geprüft.
 
 ### G2 Internet → `archiv-keycloak`
 - **S** Durchprobieren von Passwort oder TOTP, weitergeleitete Einladung, Redirect-URI-Missbrauch (MF-06).

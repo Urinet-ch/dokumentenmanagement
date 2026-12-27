@@ -16,6 +16,7 @@ import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -23,10 +24,13 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -86,6 +90,12 @@ public class ProtokollResource {
                                     @Schema(required = true) int groesse) {
     }
 
+    @Schema(name = "ProtokollAuskunftAnfrage",
+            description = "Kennung der Person, deren Protokolleinträge exportiert werden.")
+    public record ProtokollAuskunftAnfrageDto(
+            @Schema(required = true, description = "Keycloak-Kennung der betroffenen Person") String benutzer) {
+    }
+
     @Schema(name = "VerzeichnisEintrag", description = "Zeile des Benutzerverzeichnisses (Req 10.10); gilt ab "
             + "gueltigVon bis gueltigBis oder bis zur nächsten Zeile derselben Kennung")
     public record VerzeichnisEintragDto(
@@ -143,6 +153,32 @@ public class ProtokollResource {
         aufloesung.pruefen();
         return einsicht.verzeichnis(identitaet.getPrincipal().getName(), rolle(), ip()).stream()
                 .map(ProtokollResource::dto).toList();
+    }
+
+    @POST
+    @Path("/auskunft")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @ErfordertAktion(Aktion.A13)
+    @RolesAllowed("inhaber")
+    @Operation(summary = "Personenbezogene Protokolleinträge exportieren",
+            description = "Liefert als JSON-Datei ausschliesslich Einträge der angegebenen Kennung, älteste zuerst. "
+                    + "Die Kennung wird im JSON-Body übermittelt, nicht in der URL. Unbekannte Kennungen im eigenen "
+                    + "Mandanten → 404.")
+    @APIResponse(responseCode = "200", description = "Auskunftsexport", content = @Content(
+            mediaType = MediaType.APPLICATION_JSON,
+            schema = @Schema(type = SchemaType.ARRAY, implementation = ProtokollEintragDto.class)))
+    @APIResponse(responseCode = "404", description = "Kennung im eigenen Mandanten unbekannt")
+    public Response auskunft(@RequestBody(description = "Kennung der Person, deren Protokolleinträge exportiert "
+            + "werden.") ProtokollAuskunftAnfrageDto anfrageDto) {
+        aufloesung.pruefen();
+        String benutzer = anfrageDto == null ? null : anfrageDto.benutzer();
+        List<ProtokollEintragDto> eintraege = einsicht.auskunft(benutzer, identitaet.getPrincipal().getName(),
+                        rolle(), ip()).stream()
+                .map(ProtokollResource::dto).toList();
+        return Response.ok(eintraege, MediaType.APPLICATION_JSON_TYPE)
+                .header("Content-Disposition", "attachment; filename=\"protokoll-auskunft.json\"")
+                .header("Cache-Control", "no-store")
+                .build();
     }
 
     @POST

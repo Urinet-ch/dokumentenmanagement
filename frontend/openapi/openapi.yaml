@@ -3615,6 +3615,15 @@ components:
       - SUCHEN
       - PROTOKOLL_EINSICHT
       - PRUEFSUMMEN_ABFRAGEN
+    ProtokollAuskunftAnfrage:
+      description: "Kennung der Person, deren Protokolleinträge exportiert werden."
+      type: object
+      required:
+      - benutzer
+      properties:
+        benutzer:
+          type: string
+          description: Keycloak-Kennung der betroffenen Person
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)
@@ -10043,6 +10052,41 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/protokoll/auskunft:
+    post:
+      summary: Personenbezogene Protokolleinträge exportieren
+      description: "Liefert als JSON-Datei ausschliesslich Einträge der angegebenen\
+        \ Kennung, älteste zuerst. Die Kennung wird im JSON-Body übermittelt, nicht\
+        \ in der URL. Unbekannte Kennungen im eigenen Mandanten → 404."
+      tags:
+      - Protokoll
+      requestBody:
+        description: "Kennung der Person, deren Protokolleinträge exportiert werden."
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProtokollAuskunftAnfrage"
+        required: true
+      responses:
+        "200":
+          description: Auskunftsexport
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProtokollEintrag"
+        "404":
+          description: Kennung im eigenen Mandanten unbekannt
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber

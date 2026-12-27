@@ -82,6 +82,35 @@ public class JdbcProtokollAbfrage implements ProtokollAbfrage {
         }
     }
 
+    @Override
+    public List<ProtokollZeile> auskunft(String benutzer) {
+        String schema = aufloesung.schema();
+        if (!SCHEMA.matcher(schema).matches()) {
+            throw new IllegalStateException("Zugriffsprotokoll ohne Mandanten-Schema");
+        }
+        String sql = "select z.id, z.zeit, z.benutzer, v.name, coalesce(z.rolle, v.rolle) as rolle, z.aktion, "
+                + "z.dokument_id, host(z.ip) as ip, z.details::text as details from " + schema + ".zugriff_protokoll z "
+                + "left join lateral (select k.name, k.rolle from ("
+                + "(select b.name, b.rolle, 0 as rang from " + schema + ".benutzer_verzeichnis b "
+                + "where b.benutzer = z.benutzer and b.zeit <= z.zeit order by b.id desc limit 1) union all "
+                + "(select b.name, b.rolle, 1 from " + schema + ".benutzer_verzeichnis b "
+                + "where b.benutzer = z.benutzer order by b.id limit 1)) k order by k.rang limit 1) v on true "
+                + "where z.benutzer = ? order by z.zeit, z.id";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, benutzer);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                List<ProtokollZeile> eintraege = new ArrayList<>();
+                while (zeile.next()) {
+                    eintraege.add(zeile(zeile));
+                }
+                return List.copyOf(eintraege);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Zugriffsprotokoll nicht lesbar", e);
+        }
+    }
+
     private static String bedingung(ProtokollFilter filter, List<Object> werte) {
         List<String> teile = new ArrayList<>();
         filter.von().ifPresent(von -> {
