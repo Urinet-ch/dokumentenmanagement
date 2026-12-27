@@ -1,5 +1,7 @@
 package ch.urinet.archiv.wissen;
 
+import ch.urinet.archiv.benutzer.adapter.out.persistence.JdbcVerwaltungGrenzen;
+import ch.urinet.archiv.benutzer.application.VerwaltungGrenzen;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -12,9 +14,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.After;
+import io.cucumber.java.Before;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
+import io.quarkus.arc.ClientProxy;
+import io.quarkus.test.junit.QuarkusMock;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
@@ -70,6 +75,9 @@ public class WissenFreischaltungSchritte {
     WissenLintStarten lint;
 
     @Inject
+    VerwaltungGrenzen verwaltungsGrenzen;
+
+    @Inject
     Instance<AgroalDataSource> datenbank;
 
     @Inject
@@ -89,6 +97,25 @@ public class WissenFreischaltungSchritte {
     /** Konfigurationsversion vor einer im Szenario gesetzten Wissenseinstellung; das {@code @After} stellt sie wieder her. */
     private Integer versionVorWissen;
     private String benutzerVorWissen;
+    private VerwaltungGrenzen urspruenglicheVerwaltungsGrenzen;
+
+    @Before("@infra-wissen-freischaltung-ohne-verwaltungslimit")
+    public void verwaltungsgrenzenIsolieren() {
+        urspruenglicheVerwaltungsGrenzen = ClientProxy.unwrap(verwaltungsGrenzen);
+        // This scenario verifies configuration visibility; rate limiting has its own scenarios.
+        QuarkusMock.installMockForType(new JdbcVerwaltungGrenzen(null, null, 1, 1, 1, 1) {
+            @Override
+            public void pruefen(String akteur, Art art, UUID ziel) { }
+        }, VerwaltungGrenzen.class);
+    }
+
+    @After(value = "@infra-wissen-freischaltung-ohne-verwaltungslimit", order = 0)
+    public void verwaltungsgrenzenWiederherstellen() {
+        if (urspruenglicheVerwaltungsGrenzen != null) {
+            QuarkusMock.installMockForType(urspruenglicheVerwaltungsGrenzen, VerwaltungGrenzen.class);
+            urspruenglicheVerwaltungsGrenzen = null;
+        }
+    }
 
     @After("@infra-wissen-freischaltung-testaufraeumen")
     public void standardWiederherstellen() {

@@ -2,8 +2,10 @@ package ch.urinet.archiv.benutzer;
 
 import ch.urinet.archiv.benutzer.adapter.out.stepup.StepUpMitAuthTime;
 import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
+import ch.urinet.archiv.benutzer.adapter.out.persistence.JdbcVerwaltungGrenzen;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.benutzer.application.StepUp;
+import ch.urinet.archiv.benutzer.application.VerwaltungGrenzen;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
@@ -62,6 +64,7 @@ abstract class VerwaltungIsolationIT {
     @Inject IdentitaetsDienst identitaet;
     @Inject AgroalDataSource datenbank;
     @Inject StepUp stepUp;
+    @Inject VerwaltungGrenzen verwaltungsGrenzen;
 
     private StepUp originalStepUp;
     private String urinetId;
@@ -209,6 +212,12 @@ abstract class VerwaltungIsolationIT {
         dienst.einladen("urinet", erster, Set.of(), Duration.ofHours(1));
         dienst.einladen("urinet", zweiter, Set.of(), Duration.ofHours(1));
         QuarkusMock.installMockForType(dienst, IdentitaetsDienst.class);
+        VerwaltungGrenzen urspruenglicheGrenzen = ClientProxy.unwrap(verwaltungsGrenzen);
+        // The property under test is the last-inhabitant transaction, not the shared audit-based action quota.
+        QuarkusMock.installMockForType(new JdbcVerwaltungGrenzen(null, null, 1, 1, 1, 1) {
+            @Override
+            public void pruefen(String akteur, Art art, UUID ziel) { }
+        }, VerwaltungGrenzen.class);
         try (var executor = Executors.newSingleThreadExecutor()) {
             String token = Testanmeldung.token("inhaber-urinet");
             String ersterPfad = BENUTZER + "/" + erster;
@@ -236,6 +245,7 @@ abstract class VerwaltungIsolationIT {
             assertThat(dienst.inhaberZaehlen("urinet")).isEqualTo(1);
         } finally {
             fortsetzen.countDown();
+            QuarkusMock.installMockForType(urspruenglicheGrenzen, VerwaltungGrenzen.class);
             QuarkusMock.installMockForType(original, IdentitaetsDienst.class);
         }
     }
