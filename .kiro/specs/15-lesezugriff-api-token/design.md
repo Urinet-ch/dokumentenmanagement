@@ -140,15 +140,29 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
   verwendet dieselbe Klasse wie die Webseiten (`WebseitenGrenzen`, `TokenBucket`) in einer eigenen Instanz
   mit eigenen Zählern. Einen eigenen Bucket nur für hybrid gibt es nicht: Die Webseiten-Suche, deren Werte
   übernommen sind, ist selbst hybrid, und die Suchgrenze gilt für beide Modi.
+- SR-B16-08: Protokollierte 403- und 404-Verweigerungen gültiger Lese-Tokens zählen danach in einem
+  unabhängigen Token-Bucket je Token; erfolgreiche Aufrufe und Inhaber-Sitzungen zählen nicht. Bei leerem
+  Bucket folgt 429 mit `grund=ANFRAGEN` und `Retry-After`; auch diese Verweigerung wurde zuvor protokolliert.
+  `archiv.api-token.lesen.verweigerungen-spitze` ist 10, `…verweigerungen-je-sekunde` 0.1: Zehn
+  versehentliche Fehlversuche sind möglich, danach wird nur alle zehn Sekunden eine weitere Marke frei.
+  Die Kennzahl `archiv_lese_token_verweigerungsgrenze_abgelehnt_total` hat keine Tags. Speichergrenze
+  und Auffüllung entsprechen den übrigen Token-Grenzen; nach Neustart sind die Buckets voll. Die Grenze
+  begrenzt die Antworten, nicht die Zahl der Protokolleinträge: Auch bei 429 wird jede Verweigerung erfasst.
 - Streams: `LeseTokenGrenzen` reserviert vor dem Öffnen der Datei einen Platz (je Token und für alle
   Lese-Tokens), sonst 429 `grund=LAEUFT` mit `Retry-After: 5`; der zuvor geschriebene Eintrag
   `HERUNTERLADEN` wird mit der Transaktion zurückgerollt. Gesendet wird mit dem `StreamLauf` der
   Webseiten-Schnittstelle in Blöcken von 64 KiB; Platz und Speicherverbindung werden nach dem Senden, beim
   Abbruch des Clients, nach Leerlauf oder Zeitlimit und bei gescheitertem Commit frei.
+- SR-B16-07: Widerruf und Ablauf beenden einen bereits laufenden Stream nicht sofort. Seine Gesamtdauer ab
+  Erstellung ist auf höchstens 60 Minuten begrenzt; `…stream-zeitlimit` darf höchstens 60 Minuten betragen,
+  ein höherer Wert verhindert den Start. Danach verwirft der Zeitgeber Speicher- und Client-Verbindung.
+  Bereits übertragene oder gepufferte Daten bleiben beim Empfänger. Neue Anfragen werden sofort abgewiesen.
+  Das Limit gilt ausschliesslich für Lese-Tokens, nicht für Downloads angemeldeter Benutzer. Es ist keine
+  harte Echtzeitgarantie: Ein blockierter oder verzögert ausgeführter Zeitgeber kann den Abbruch verzögern.
 - Konfiguration (Startwerte = Webseiten-Lese-Schlüssel, Spec 03 design.md «Grenzen» und «Dateiauslieferung
   und Stream»): `archiv.api-token.lesen.anfragen-je-sekunde` 20, `…anfragen-spitze` 100,
   `…suche-je-sekunde` 2, `…suche-spitze` 10, `…max-tokens` 1000, `…streams-je-token` 8, `…streams-gesamt`
-  8, `…stream-leerlauf` PT30S, `…stream-zeitlimit` PT15M. Kennzahlen `archiv_lese_token_grenze_abgelehnt_total`
+  8, `…stream-leerlauf` PT30S, `…stream-zeitlimit` PT60M. Kennzahlen `archiv_lese_token_grenze_abgelehnt_total`
   (Tag `grund`: `ANFRAGEN`, `SUCHE`, `LAEUFT`) und `archiv_lese_token_grenze_ausgefallen_total`; nie Token-ID
   oder Halter als Tag. Zähler im Speicher der Instanz.
 - Fehlversuche je Quelle (Req 7.4): die bestehende Prüfgrenze aller API-Tokens (`archiv.api-token.grenzen.*`,
