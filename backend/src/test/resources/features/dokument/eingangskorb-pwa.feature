@@ -167,10 +167,10 @@ Funktionalität: Eingangskorb in der PWA
       | Vorschlag fehlt | KI_VORSCHLAG_UNVOLLSTAENDIG |
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Eintrag «Vorschlag fehlt» den Hinweis «KI-Vorschlag unvollständig»
-    Und zeigt der Eintrag «Vorschlag fehlt» nur die Aktionen «Bestätigen, Angaben ändern, KI-Vorschlag neu anfordern, Verwerfen»
-    Wenn ich beim Eintrag «Vorschlag fehlt» auf «KI-Vorschlag neu anfordern» tippe
+    Und zeigt der Eintrag «Vorschlag fehlt» nur die Aktionen «Bestätigen, Angaben ändern, Online-Vorschlag anfordern, Verwerfen»
+    Wenn ich beim Eintrag «Vorschlag fehlt» auf «Online-Vorschlag anfordern» tippe
     Dann hat das Archiv «Vorschlag fehlt» neu angefordert
-    Und sehe ich die Meldung «Für «Vorschlag fehlt» wird ein neuer KI-Vorschlag angefordert.»
+    Und sehe ich die Meldung «Für «Vorschlag fehlt» wird ein Online-Vorschlag angefordert.»
 
   @req-8.10
   Szenario: Bei bekannter Belegnummer warnt der Eingangskorb und lässt das Bestätigen zu

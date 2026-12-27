@@ -247,6 +247,7 @@ class SteuerKiNachlaufHandlerTest {
             public List<SteuerKategorie> kategorien(MandantCode mandant) { return List.of(); }
             public List<ch.urinet.archiv.ki.domain.SteuerVorschlag> vorschlaegeSpeichern(UUID id,
                     List<ch.urinet.archiv.ki.domain.SteuerVorschlag> vorschlaege) { throw new AssertionError(); }
+            public int kiVorschlaegeVerwerfen(UUID id) { return 0; }
         };
     }
 

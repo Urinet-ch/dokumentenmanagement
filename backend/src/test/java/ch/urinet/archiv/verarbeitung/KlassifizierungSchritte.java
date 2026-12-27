@@ -78,6 +78,7 @@ public class KlassifizierungSchritte {
     private List<Map<String, Object>> letzteAbholung = List.of();
     private UUID menschlicherPartner;
     private UUID vorgeschlagenerPartner;
+    private UUID onlineDokument;
     private String vorgeschlagenerName;
 
     @Angenommen("es gibt {int} bereitgestellte Klassifizierungsdokumente")
@@ -193,6 +194,49 @@ public class KlassifizierungSchritte {
     @Wenn("das Klassifizierungstoken «{word}» nochmals abholt")
     public void nochmalsAbholen(String name) {
         dokumenteAbholen(name);
+    }
+
+    @Wenn("der Inhaber für das abgeholte Dokument einen Online-Vorschlag anfordert")
+    public void onlineVorschlagAnfordern() {
+        Map<String, Object> abholung = letzteAbholung.getFirst();
+        onlineDokument = UUID.fromString((String) abholung.get("dokumentId"));
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .header("If-Match", "\"" + abholung.get("dokumentVersion") + "\"")
+                .when().post("/api/v1/dokumente/" + abholung.get("dokumentId") + "/ki-vorschlag");
+    }
+
+    @Dann("ist die Online-Anforderung für das abgeholte Dokument angenommen")
+    public void onlineVorschlagAngenommen() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+    }
+
+    /** Req 18.14: Die Abholung schliesst ein Dokument mit offenem Online-Auftrag aus, auch ohne offene Sperre. */
+    @Dann("enthält die Abholung das Dokument mit offenem Online-Auftrag nicht")
+    public void onlineDokumentNichtAbgeholt() throws SQLException {
+        assertThat(onlineDokument).isNotNull();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("""
+                     select (select count(*) from public.auftrag a
+                                 where a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                                     and a.nutzlast->>'dokumentId' = ?
+                                     and a.nutzlast->>'onlineVorschlagAnfordern' = 'true'),
+                            (select count(*) from %s.klassifizierung_sperre s
+                                 where s.dokument_id = ? and s.status = 'OFFEN'),
+                            (select ki_vorschlag is null and lokaler_vorschlag is null
+                                 from %s.dokument where id = ?)
+                     """.formatted(SCHEMA, SCHEMA))) {
+            abfrage.setString(1, onlineDokument.toString());
+            abfrage.setObject(2, onlineDokument);
+            abfrage.setObject(3, onlineDokument);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getLong(1)).as("offener Online-Auftrag").isEqualTo(1);
+                assertThat(zeile.getLong(2)).as("offene Sperre").isZero();
+                assertThat(zeile.getBoolean(3)).as("ohne Vorschlag, sonst abholbar").isTrue();
+            }
+        }
+        assertThat(letzteAbholung).extracting(eintrag -> eintrag.get("dokumentId"))
+                .doesNotContain(onlineDokument.toString());
     }
 
     @Dann("ist die Abholung leer")

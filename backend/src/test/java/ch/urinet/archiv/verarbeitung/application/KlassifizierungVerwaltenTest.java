@@ -142,5 +142,10 @@ class KlassifizierungVerwaltenTest {
         public boolean freigeben(String tokenId, UUID sperreId) {
             return false;
         }
+
+        @Override
+        public void sperrenAufheben(UUID dokumentId) {
+            throw new UnsupportedOperationException();
+        }
     }
 }
