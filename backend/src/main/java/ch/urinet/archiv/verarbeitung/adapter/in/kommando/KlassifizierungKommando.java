@@ -160,7 +160,14 @@ public class KlassifizierungKommando {
     }
 
     static boolean profilErlaubt(List<String> profile) {
-        return profile.contains("lokal") && !profile.contains("prod") && LaunchMode.current() != LaunchMode.NORMAL;
+        return profilErlaubt(profile, LaunchMode.current());
+    }
+
+    static boolean profilErlaubt(List<String> profile, LaunchMode modus) {
+        if (profile.contains("werkzeug")) {
+            return profile.equals(List.of("werkzeug")) && modus == LaunchMode.NORMAL;
+        }
+        return profile.contains("lokal") && !profile.contains("prod") && modus != LaunchMode.NORMAL;
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
@@ -175,7 +182,7 @@ public class KlassifizierungKommando {
 
     int ausfuehren(Aufruf aufruf, List<String> profile, PrintStream aus, PrintStream fehler) {
         if (!profilErlaubt(profile)) {
-            fehler.println("Dieses Kommando gibt es nur im Profil «lokal».");
+            fehler.println("Dieses Kommando braucht Profil «lokal» im Dev-Modus oder «werkzeug» im gepackten JAR.");
             return 1;
         }
         if (!modellAdresseLokal(modellUrl)) {
@@ -258,6 +265,7 @@ public class KlassifizierungKommando {
                 KlassifizierungClient.Eingabe eingabe = eingaben.get(i);
                 boolean angenommen = false;
                 boolean sperreFreigegeben = false;
+                boolean ohneErgebnis = false;
                 Path verzeichnis = null;
                 try {
                     if (!versionenAktuell(eingabe)) {
@@ -281,6 +289,7 @@ public class KlassifizierungKommando {
                             () -> extraktion.rohvorschlag(modellEingabe));
                     if (antwort.status() == MetadatenExtraktion.LokaleAntwort.Status.OHNE_ERGEBNIS) {
                         fehler.println("Lokale Klassifizierung ohne Ergebnis; Dokument wird übersprungen.");
+                        ohneErgebnis = true;
                         continue;
                     }
                     if (antwort.status() != MetadatenExtraktion.LokaleAntwort.Status.GUELTIG) {
@@ -320,7 +329,7 @@ public class KlassifizierungKommando {
                         verzeichnisLoeschen(verzeichnis);
                     }
                     if (!angenommen && !sperreFreigegeben) {
-                        client.freigeben(eingabe.sperre());
+                        client.freigeben(eingabe.sperre(), ohneErgebnis);
                         erledigt.add(eingabe.sperre());
                     } else if (angenommen) {
                         erledigt.add(eingabe.sperre());

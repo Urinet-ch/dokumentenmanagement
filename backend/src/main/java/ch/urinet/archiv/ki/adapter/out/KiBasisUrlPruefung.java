@@ -20,7 +20,8 @@ import java.util.Set;
 
 /**
  * Startprüfung der KI-Endpunkte (Req 16.21, 16.22; design.md «KI», Profil {@code lokal}; ADR-012): zulässig ist nur
- * HTTPS auf {@code api.infomaniak.com}, im Profil {@code lokal} zusätzlich HTTP auf {@code localhost}/{@code 127.0.0.1},
+ * HTTPS auf {@code api.infomaniak.com}, im Profil {@code lokal} und im gepackten Profil {@code werkzeug} zusätzlich
+ * HTTP auf {@code localhost}/{@code 127.0.0.1},
  * im Profil {@code test} nur mit dem Port der WireMock-Testressource (nie 1234). Die Meldung nennt nur Host und Profil.
  * Geprüft werden die eigenen Schlüssel, der Standard-Client von Quarkus LangChain4j und jeder benannte Client
  * ({@code quarkus.langchain4j.openai.<name>.*}); ein benannter Client ohne {@code base-url} fiele auf den Standard von
@@ -156,12 +157,12 @@ public class KiBasisUrlPruefung {
         if (profile.contains("test")) {
             return port != LM_STUDIO_PORT && wiremockPort.isPresent() && wiremockPort.getAsInt() == port;
         }
-        return profile.contains("lokal");
+        return profile.contains("lokal") || profile.contains("werkzeug") && profile.contains("prod");
     }
 
     private static IllegalStateException abgelehnt(String host, List<String> profile) {
         return new IllegalStateException("KI-Endpunkt abgelehnt: Host " + host + ", Profil "
                 + String.join(",", profile) + ". Zulässig ist nur https://" + INFOMANIAK
-                + ", im Profil lokal auch localhost (Req 16.21, ADR-012).");
+                + ", im Profil lokal oder werkzeug auch localhost (Req 16.21, ADR-012).");
     }
 }

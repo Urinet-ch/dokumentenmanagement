@@ -156,6 +156,9 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 code.put("betrag", qr.qrCode().betrag().toPlainString());
             }
             code.put("waehrung", qr.qrCode().waehrung());
+            if (qr.qrCode().zahlungsempfaenger() != null) {
+                code.put("zahlungsempfaenger", qr.qrCode().zahlungsempfaenger());
+            }
             werte.put("qrCode", code);
         }
         return json(werte);

@@ -189,6 +189,23 @@ class KiBasisUrlPruefungTest {
     }
 
     @Test
+    void werkzeugProfilErlaubtLokalesModellNurImGepacktenArtefakt() {
+        SmallRyeConfig config = konfiguration("werkzeug", Map.of());
+        List<String> profile = KiBasisUrlPruefung.wirksameProfile(config.getProfiles(), LaunchMode.NORMAL);
+
+        assertThat(config.getProfiles()).containsExactly("werkzeug");
+        assertThat(config.getValue("archiv.ki.basis-url", String.class)).isEqualTo("http://localhost:1234/v1");
+        assertThat(config.getValue("archiv.db.url-pflicht", Boolean.class)).isTrue();
+        assertThat(config.getValue("archiv.ki.embedding-stub", Boolean.class)).isTrue();
+        assertThat(config.getValue("archiv.ki.reranker-stub", Boolean.class)).isTrue();
+        assertThat(config.getOptionalValue("archiv.ki.reranker-url", String.class)).isEmpty();
+        assertThat(profile).containsExactly("werkzeug", "prod");
+        assertThatCode(() -> KiBasisUrlPruefung.pruefe(profile, config)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> KiBasisUrlPruefung.pruefe(config.getProfiles(), "http://localhost:1234/v1",
+                false, OHNE_WIREMOCK)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void cephZusammenMitProdBrichtAb() {
         assertThatThrownBy(() -> KiBasisUrlPruefung.pruefeProfile(List.of("prod", "ceph")))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("ceph");

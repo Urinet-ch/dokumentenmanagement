@@ -123,7 +123,57 @@ angesprochen; konkrete Adressen und Mandantencodes gehören nicht in diese Anlei
    nach Zurückschreiben, Freigabe oder Fehler sofort entfernt. Beim Start entfernt das Werkzeug dort verbliebene
    `klassifizierung-*`-Verzeichnisse. Protokoll und Ausgabe nennen keine Inhalte, Dateinamen, Vorschlagswerte oder Token.
 5. Das Kommando kann von Hand laufen. Optional kann der Inhaber im eigenen macOS-Benutzerkonto einen LaunchAgent
-   einrichten, der dieselbe lokale Instanz startet. Die launchd-Konfiguration darf keine Token enthalten und wird
-   nicht mit dem Repository geteilt. Als Modelladresse werden nur `http://localhost` und `http://127.0.0.1`
-   unterstützt; `[::1]` wird nicht unterstützt. Echte Belege werden nur auf dem verschlüsselten Datenträger des
-   eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.
+   einrichten, der das gepackte Werkzeug startet. LaunchAgent und manueller Aufruf dürfen nicht gleichzeitig laufen:
+   pro Datenbank darf nur eine Werkzeug-Instanz aktiv sein.
+
+### Gepacktes Werkzeug und LaunchAgent
+
+Das Profil `werkzeug` ist ausschliesslich für das gepackte JAR bestimmt; es startet kein Dev-Modus und keine Dev Services.
+Die Datenbank muss bereits laufen und erreichbar sein. Ihre Adresse sowie App- und Liquibase-Zugangsdaten werden dem
+Prozess über eine geschützte SmallRye-Konfigurationsquelle bereitgestellt, nicht über Umgebungsvariablen oder die
+LaunchAgent-Datei. Die Quelle enthält `quarkus.datasource.jdbc.url`, `quarkus.datasource.username`,
+`quarkus.datasource.password`, `quarkus.liquibase.username` und `quarkus.liquibase.password`; den Pfad legt der
+Inhaber lokal fest und trägt ihn nur in seine private Agent-Konfiguration ein.
+
+Im Verzeichnis `backend` bauen:
+
+```sh
+mvn package
+```
+
+Das ausführbare Artefakt ist `target/quarkus-app/quarkus-run.jar`; die übrigen Dateien im Verzeichnis
+`target/quarkus-app/` müssen daneben erhalten bleiben. Das folgende plist ist ein Beispiel. Alle Platzhalter sind
+lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nicht ins Repository zurückgeschrieben.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>ch.urinet.archiv.klassifizierung</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>PFAD_ZUR_JAVA_LAUFZEIT</string>
+    <string>-Dquarkus.profile=werkzeug</string>
+    <string>-Dsmallrye.config.source.file.locations=GESCHUETZTER_KONFIGURATIONSPFAD</string>
+    <string>-jar</string>
+    <string>PFAD_ZUM_QUARKUS_APP/quarkus-run.jar</string>
+    <string>klassifizierung</string>
+    <string>lokal</string>
+    <string>MANDANT_CODE</string>
+    <string>--archiv</string>
+    <string>HTTPS_ARCHIV_ADRESSE</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+</dict>
+</plist>
+```
+
+Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio nur unter `localhost` oder
+`127.0.0.1` ab; `[::1]` wird nicht unterstützt. Vor der Inbetriebnahme den manuellen Lauf mit `--einmal` prüfen und
+danach beenden, bevor der LaunchAgent aktiviert wird. Echte Belege werden nur auf dem verschlüsselten Datenträger des
+eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.

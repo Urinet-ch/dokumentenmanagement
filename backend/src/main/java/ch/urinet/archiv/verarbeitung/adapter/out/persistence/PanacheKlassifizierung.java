@@ -55,7 +55,8 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                                 and not exists (select 1 from klassifizierung_sperre s
                                     where s.dokument_id = d.id and s.status = 'OFFEN')
                                 and (select count(*) from klassifizierung_sperre s
-                                    where s.dokument_id = d.id and s.status = 'ABGELAUFEN') < 3
+                                    where s.dokument_id = d.id
+                                        and s.status in ('ABGELAUFEN', 'OHNE_ERGEBNIS')) < 3
                             order by d.lokal_bereitgestellt_am, d.id
                             limit :anzahl
                             for update of d skip locked
@@ -96,7 +97,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                         where d.id in (:ids) and d.status = 'EINGANGSKORB'
                             and d.lokal_bereitgestellt_am is not null
                             and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
-                            and (s.status = 'ABGELAUFEN'
+                            and (s.status in ('ABGELAUFEN', 'OHNE_ERGEBNIS')
                                 or (s.status = 'OFFEN' and s.ablauf <= clock_timestamp()))
                         group by d.id
                         having count(*) >= 3
@@ -160,12 +161,13 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
     }
 
     @Override
-    public boolean freigeben(String tokenId, UUID sperre) {
+    public boolean freigeben(String tokenId, UUID sperre, boolean ohneErgebnis) {
         return em.get().createNativeQuery("""
-                        update klassifizierung_sperre set status = 'FREIGEGEBEN'
+                        update klassifizierung_sperre set status = :status
                         where id = :sperre and token_id = :tokenId and status = 'OFFEN'
                             and ablauf > clock_timestamp()
                         """)
+                .setParameter("status", ohneErgebnis ? "OHNE_ERGEBNIS" : "FREIGEGEBEN")
                 .setParameter("sperre", sperre)
                 .setParameter("tokenId", tokenId)
                 .executeUpdate() == 1;

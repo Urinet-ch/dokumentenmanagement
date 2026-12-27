@@ -16,7 +16,7 @@ public interface KlassifizierungPort {
 
     boolean vorschlagSichern(String tokenId, UUID sperre, int erwarteteVersion, String json, String modell);
 
-    boolean freigeben(String tokenId, UUID sperre);
+    boolean freigeben(String tokenId, UUID sperre, boolean ohneErgebnis);
 
     record Abholung(UUID sperre, UUID dokumentId, int dokumentVersion, Instant ablauf, String sha256,
                     String volltext, String qrDaten, int konfigurationVersion, String mime, Integer seiten) {

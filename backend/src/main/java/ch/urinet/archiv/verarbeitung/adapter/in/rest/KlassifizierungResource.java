@@ -24,6 +24,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -165,8 +166,9 @@ public class KlassifizierungResource {
     @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
     @APIResponse(responseCode = "403", description = "Scope passt nicht")
     @APIResponse(responseCode = "404", description = "Sperre fehlt, ist abgelaufen oder gehört einem anderen Token")
-    public Response freigeben(@PathParam("sperre") UUID sperre) {
-        klassifizierung.freigeben(tokenId(), sperre);
+    public Response freigeben(@PathParam("sperre") UUID sperre,
+                              @QueryParam("ohneErgebnis") boolean ohneErgebnis) {
+        klassifizierung.freigeben(tokenId(), sperre, ohneErgebnis);
         return Response.noContent().build();
     }
 
