@@ -6,12 +6,12 @@ import { BenutzerStatusAktion, BenutzerStatusdialog } from './benutzer-statusdia
 describe('Bestätigung von Benutzeraktionen', () => {
   const schliessen = vi.fn();
 
-  function starten(aktion: BenutzerStatusAktion) {
+  function starten(aktion: BenutzerStatusAktion, gesperrt = false) {
     schliessen.mockReset();
     TestBed.configureTestingModule({
       imports: [BenutzerStatusdialog],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { aktion, benutzername: 'alex' } },
+        { provide: MAT_DIALOG_DATA, useValue: { aktion, benutzername: 'alex', gesperrt } },
         { provide: MatDialogRef, useValue: { close: schliessen } },
       ],
     });
@@ -51,6 +51,22 @@ describe('Bestätigung von Benutzeraktionen', () => {
     expect(element.querySelector('input[name=passkeys]')).toBeNull();
     expect(element.textContent).toContain('Passwörter, Zwei-Faktor-Geräte, Passkeys');
     expect(element.textContent).toContain('angemeldete Sitzungen');
+  });
+
+  it('nennt beim gesperrten Konto Aufhebung, Empfängeradresse und gesichertes Postfach (Req 3.19)', () => {
+    const hinweis = (starten('zugangZuruecksetzen', true).nativeElement as HTMLElement)
+      .querySelector('[data-test=sperrhinweis]')?.textContent;
+    expect(hinweis).toContain('wird die Sperre aufgehoben');
+    expect(hinweis).toContain('hinterlegte E-Mail-Adresse');
+    expect(hinweis).toContain('Postfach muss vorher gesichert sein');
+  });
+
+  it('zeigt den Sperrhinweis nur beim Zurücksetzen eines gesperrten Kontos (Req 3.19)', () => {
+    for (const [aktion, gesperrt] of [['zugangZuruecksetzen', false], ['entsperren', true]] as const) {
+      TestBed.resetTestingModule();
+      const element = starten(aktion, gesperrt).nativeElement as HTMLElement;
+      expect(element.querySelector('[data-test=sperrhinweis]')).toBeNull();
+    }
   });
 
   it('zeigt die Option bei anderen Aktionen nie', () => {

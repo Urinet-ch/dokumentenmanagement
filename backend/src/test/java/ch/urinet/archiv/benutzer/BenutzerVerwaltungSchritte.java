@@ -116,6 +116,7 @@ public class BenutzerVerwaltungSchritte {
     private String altesToken;
     private String erneuerungsToken;
     private boolean startseitenProbe;
+    private final Map<String, String> inhaberTokens = new ConcurrentHashMap<>();
     private final Map<String, Rolle> gleichzeitigeRollen = new ConcurrentHashMap<>();
 
     @Before("@infra-benutzer-verwaltung-testdaten")
@@ -610,6 +611,162 @@ public class BenutzerVerwaltungSchritte {
                 assertThat(zeile.getString(1)).doesNotContain(name, "@example.invalid");
             }
         }
+    }
+
+    private void statusSetzen(String inhaberToken, String aktion) {
+        given().auth().oauth2(inhaberToken).contentType("application/json").body(Map.of("grund", "SICHERHEIT"))
+                .post(PFAD + "/" + eigeneId + "/" + aktion).then().statusCode(204);
+    }
+
+    private Response zugangZuruecksetzen(String inhaberToken, String id) {
+        return given().auth().oauth2(inhaberToken).contentType("application/json")
+                .post(PFAD + "/" + id + "/zugang-zuruecksetzen");
+    }
+
+    @Angenommen("im Mandanten «{word}» ist ein synthetischer Mitarbeiter mit {int} Passkeys gesperrt")
+    public void gesperrterMitarbeiterImMandanten(String mandant, int passkeys) {
+        eigeneId = anlegen(mandant, name);
+        stub().passkeysSetzen(mandant, eigeneId, passkeys);
+        identitaet.einladen(mandant, eigeneId, Set.of(), Duration.ofHours(1));
+        inhaberTokens.put(mandant, inhaberToken(mandant));
+        statusSetzen(inhaberTokens.get(mandant), "sperren");
+    }
+
+    private String inhaberToken(String mandant) {
+        String benutzername = "probe-3-19-" + UUID.randomUUID();
+        akteurAnlegen(mandant, benutzername);
+        return Testanmeldung.token(benutzername);
+    }
+
+    @Wenn("ein Inhaber von «{word}» und danach ein Inhaber von «{word}» den gesperrten Zugang zurücksetzt")
+    public void gesperrtenZugangFremdUndEigenZuruecksetzen(String fremd, String mandant) {
+        antworten.add(zugangZuruecksetzen(inhaberToken(fremd), eigeneId));
+        assertThat(identitaet.benutzerLesen(mandant, eigeneId).aktiv()).isFalse();
+        antworten.add(zugangZuruecksetzen(inhaberTokens.get(mandant), eigeneId));
+        antworten.add(given().auth().oauth2(inhaberTokens.get(mandant)).get(PFAD + "/" + eigeneId));
+    }
+
+    @Dann("ist nur der eigene Aufruf wirksam und der Mitarbeiter muss den Zugang neu einrichten")
+    public void gesperrterZugangZurueckgesetzt() {
+        assertThat(antworten).extracting(Response::statusCode).containsExactly(404, 204, 200);
+        assertThat(antworten.getLast().jsonPath().getString("status")).isEqualTo("EINGELADEN");
+        assertThat(antworten.getLast().jsonPath().getInt("passkeyAnzahl")).isZero();
+        assertThat(tokenWiderruf.widerrufen(eigeneId, Instant.EPOCH)).isTrue();
+    }
+
+    @Dann("das Protokoll von «{word}» zeigt die frühere Sperre ohne Personendaten")
+    public void protokollZeigtFruehereSperre(String mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select details::text, (select count(*) from " + new MandantCode(mandant).schema()
+                             + ".benutzer_status s where s.benutzer = p.details->>'ziel') from "
+                             + new MandantCode(mandant).schema() + ".zugriff_protokoll p "
+                             + "where details->>'ziel' = ? and details->>'phase' = 'ABGESCHLOSSEN' "
+                             + "and details->>'vorgang' = 'ZUGANG_ZURUECKSETZEN'")) {
+            abfrage.setString(1, eigeneId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString(1)).contains("\"vorherGesperrt\": true")
+                        .doesNotContain(name, "@example.invalid");
+                assertThat(zeile.getInt(2)).isZero();
+            }
+        }
+    }
+
+    @Angenommen("ein gesperrter synthetischer Mitarbeiter besteht")
+    public void gesperrterMitarbeiter() {
+        aktiverMitarbeiter();
+        statusSetzen(Testanmeldung.token(akteurName), "sperren");
+    }
+
+    @Angenommen("ein deaktivierter synthetischer Mitarbeiter besteht")
+    public void deaktivierterMitarbeiter() {
+        aktiverMitarbeiter();
+        statusSetzen(Testanmeldung.token(akteurName), "deaktivieren");
+    }
+
+    @Angenommen("der Versand des Einmal-Links schlägt fehl")
+    public void versandSchlaegtFehl() {
+        urspruenglicheIdentitaet = ClientProxy.unwrap(identitaet);
+        QuarkusMock.installMockForType(new IdentitaetsDienstStub() {
+            @Override
+            public synchronized void einladen(String mandant, String id, Set<ErforderlicheAktion> aktionen,
+                                              Duration gueltigkeit) {
+                if (!aktionen.isEmpty()) {
+                    throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+                }
+                super.einladen(mandant, id, aktionen, gueltigkeit);
+            }
+        }, IdentitaetsDienst.class);
+    }
+
+    @Wenn("der Inhaber den gesperrten Zugang zurücksetzt")
+    public void gesperrtenZugangZuruecksetzen() {
+        antworten.add(zugangZuruecksetzen(Testanmeldung.token(akteurName), eigeneId));
+    }
+
+    @Dann("wird der Fehler gemeldet und das Konto bleibt deaktiviert und gesperrt")
+    public void gesperrtNachFehler() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from public.verwaltung_vorgang where mandant = ? and phase = 'UNKLAR'")) {
+            loeschen.setString(1, MANDANT);
+            assertThat(loeschen.executeUpdate()).isEqualTo(1);
+        }
+        assertThat(ProblemDetails.pruefen(antworten.getLast(), 502)).isEqualTo("IDENTITAETSDIENST_FEHLER");
+        assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).aktiv()).isFalse();
+        statusBleibt("GESPERRT");
+        benutzer.remove(Map.entry(MANDANT, eigeneId));
+    }
+
+    @Dann("wird das Zurücksetzen mit {int} und «{word}» abgewiesen und der Status bleibt «{word}»")
+    public void zuruecksetzenAbgewiesen(int http, String fehlercode, String status) {
+        assertThat(antworten.getLast().statusCode()).isEqualTo(http);
+        assertThat(antworten.getLast().jsonPath().getString("fehlercode")).isEqualTo(fehlercode);
+        assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).aktiv()).isFalse();
+        statusBleibt(status);
+    }
+
+    private void statusBleibt(String status) {
+        anfrage().get(PFAD + "/" + eigeneId).then().statusCode(200)
+                .body("status", org.hamcrest.Matchers.is(status));
+    }
+
+    @Angenommen("der Identitätsdienst führt den angemeldeten Inhaber gesperrt und einen anderen als letzten aktiven Inhaber")
+    public void eigenerZugangUndLetzterInhaber() {
+        eigeneId = UUID.randomUUID().toString();
+        urspruenglicheIdentitaet = ClientProxy.unwrap(identitaet);
+        QuarkusMock.installMockForType(new IdentitaetsDienstStub() {
+            @Override
+            public synchronized Benutzer benutzerLesen(String mandant, String id) {
+                return new Benutzer(id, "probe", "probe@example.invalid", "Test", "Person", !id.equals(akteurId),
+                        Set.of(Rolle.INHABER), Set.of(), true, false);
+            }
+
+            @Override
+            public synchronized long inhaberZaehlen(String mandant) {
+                return 1;
+            }
+
+            @Override
+            public synchronized Zugangserneuerung zugangErneuern(String mandant, String id,
+                                                                Set<ErforderlicheAktion> aktionen, Duration gueltigkeit) {
+                throw new AssertionError("Unerwartete Zugangserneuerung");
+            }
+        }, IdentitaetsDienst.class);
+    }
+
+    @Wenn("der Inhaber den eigenen Zugang und den des letzten aktiven Inhabers zurücksetzt")
+    public void geschuetzteZugaengeZuruecksetzen() {
+        for (String id : List.of(akteurId, eigeneId)) {
+            antworten.add(zugangZuruecksetzen(Testanmeldung.token(akteurName), id));
+        }
+    }
+
+    @Dann("werden beide mit «{word}» und «{word}» ohne Änderung abgewiesen")
+    public void geschuetzteZugaengeAbgewiesen(String eigener, String letzter) {
+        assertThat(antworten).extracting(Response::statusCode).containsExactly(403, 409);
+        assertThat(antworten).extracting(a -> a.jsonPath().getString("fehlercode")).containsExactly(eigener, letzter);
     }
 
     @Angenommen("ein synthetischer Benutzer hat eine Google-Verknüpfung")

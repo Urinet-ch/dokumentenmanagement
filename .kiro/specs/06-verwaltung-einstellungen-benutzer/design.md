@@ -280,12 +280,12 @@ steht `EMAIL_AENDERN`. Das Protokoll nennt ausschliesslich die betroffenen Felde
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `EINGELADEN` | erneut senden | ja | – | ja | – | – | ja |
 | `AKTIV` | – | ja | – | ja | – | – | ja |
-| `GESPERRT` | – | – | ja | ja | – | – | – |
+| `GESPERRT` | – | – | ja | ja | – | – | ja (wird `EINGELADEN`, hebt die Sperre auf; 3.19) |
 | `DEAKTIVIERT` | – | – | – | – | ja (wird `EINGELADEN`) | ja, nach Frist | – |
 `AKTIV` entsteht nur, wenn der Benutzer den Ablauf der Einladung beendet hat (Keycloak: keine erforderlichen Aktionen mehr
 offen). Der Status ergibt sich aus Keycloak (`enabled`, erforderliche Aktionen, Zugangsdaten) und `benutzer_status`
 (Art der Sperre, Grund, seit). Eine Sperre durch fehlgeschlagene Anmeldungen (Keycloak, 5 Fehlversuche) zeigt die
-Verwaltung als «vorübergehend gesperrt»; «Entsperren» hebt sie auf (3.8).
+Verwaltung als «vorübergehend gesperrt»; «Entsperren» hebt sie auf (3.8), ebenso «Zugang zurücksetzen» bei `GESPERRT` (3.19).
 
 ### Token-Widerruf
 `public.token_widerruf(benutzer, ab)`: Das Archiv setzt `ab` = jetzt nach der Wirkung in Keycloak (Requirement 4.9).
@@ -1361,7 +1361,28 @@ Hilfsmittel für die Probe aus Req 10.7. Die Abnahme von 24.3 ist erfolgt (Fabia
 - **Oberfläche und Vertrag:** Der Dialog nennt die vollständige Entfernung; es gibt keine Passkey-Option. Der Endpunkt akzeptiert nur einen leeren JSON-Körper. Protokolliert wird weiterhin ausschliesslich die Zahl entfernter Passkeys.
 - **Nachweis:** `KeycloakAdminAdapterTest`, `RealmExportKeycloakTest`, `features/verwaltung/benutzer-verwalten.feature`, `features/verwaltung/benutzer-lesen-pwa.feature` und gezielte Frontend-Komponententests.
 
-**Bekannte Eigenschaft (Review-Rest SR-B2-02):** Scheitert ein Teilschritt von «Zugang zurücksetzen», bleibt das Konto gesperrt. Eine berechtigte Person muss es entsperren und unmittelbar danach «Zugang zurücksetzen» erneut ausführen. Das Vorgehen ist bis zum erfolgreichen Abschluss zu wiederholen; erst dann gilt der Zugang als erneuert. Bereits versandte, noch gültige Einladungslinks werden nicht widerrufen und bleiben bis zum Ablauf gültig. Offen ist die Frage, ob «Zugang zurücksetzen» künftig auch bei gesperrten Konten möglich sein soll; das bestehende Verhalten bleibt unverändert.
+**Bekannte Eigenschaft (Review-Rest SR-B2-02):** Scheitert ein Teilschritt von «Zugang zurücksetzen», bleibt das Konto gesperrt. Sobald der unklare Vorgang geklärt ist, führt eine berechtigte Person «Zugang zurücksetzen» direkt erneut aus, ohne vorher zu entsperren (3.19, seit 28.1). Das Vorgehen ist bis zum erfolgreichen Abschluss zu wiederholen; erst dann gilt der Zugang als erneuert. Bereits versandte, noch gültige Einladungslinks werden nicht widerrufen und bleiben bis zum Ablauf gültig. Die offene Frage, ob «Zugang zurücksetzen» auch bei gesperrten Konten möglich sein soll, hat Fabian am 27.12.2026 mit Ja entschieden (Aufgabe 28.1).
+
+## Umsetzung (Aufgabe 28.1, 27.12.2026)
+Entscheid Fabian 27.12.2026: «Zugang zurücksetzen» ist auch bei `GESPERRT` möglich (3.19). Vorher ergab es 409; man musste
+entsperren und liess damit für kurze Zeit die alten Zugangsdaten wieder gelten.
+- **Ablauf bei `GESPERRT`:** Token-Widerruf setzen, Konto in Keycloak (erneut) deaktivieren, Sperre durch Fehlversuche aufheben,
+  dann `zugangErneuern` wie bisher (Aktivierung erst nach dem Entfernen der alten Zugangsdaten). Der Sperrvermerk in
+  `benutzer_status` entfällt erst in der Abschlusstransaktion, zusammen mit Einladungsablauf und Protokoll.
+- **Fehler:** Die Kompensation widerruft die Tokens, deaktiviert das Konto und beendet die Sitzungen, auch wenn erst die
+  Abschlusstransaktion scheitert. Der Vermerk bleibt, der Vorgang ist `UNKLAR` (wie bisher, 27.1).
+- **Nur in Keycloak deaktiviert** (kein Vermerk, z. B. nach einem gescheiterten Zurücksetzen eines aktiven Kontos): Das Archiv
+  zeigt dies als `GESPERRT` und schreibt den Vermerk (Grund `SONSTIGES`) vor der ersten Aktivierung.
+- **Gleiche Regeln wie «Entsperren»:** A22 und Step-up; «Entsperren» kennt weder Grund noch Vier-Augen-Bestätigung.
+  Zusätzlich gelten beim Zurücksetzen das Verbot des Selbstzugriffs und die E-Mail-Grenze je Ziel. Ein gesperrter
+  Inhaber zählt nicht als aktiver Inhaber; die Prüfung 4.7 betrifft darum wie bei `SPERREN` nur aktive Konten.
+- **Vorübergehende Sperre bei `AKTIV`/`EINGELADEN`:** unverändert; Zurücksetzen war dort schon möglich und lässt die
+  Wartezeit von Keycloak ablaufen, «Entsperren» hebt sie sofort auf.
+- **Protokoll:** Feld `vorherGesperrt: true` im Eintrag `ABGESCHLOSSEN` von `ZUGANG_ZURUECKSETZEN` (JSON, kein Changeset).
+- **Oberfläche:** Knopf bei `GESPERRT`, Sperrhinweis im Dialog. Ändert sich die Sperre während des Dialogs oder des Step-up,
+  sendet die App nichts; die Fortsetzung merkt sich dafür nur den Code `GESPERRT`.
+- **Nachweis:** `BenutzerZugangZuruecksetzenTest`, `BenutzerStatusTest`, `ProtokollDetailsTest`,
+  `features/verwaltung/benutzer-verwalten.feature` (`@req-3.19`), `benutzer-statusaktionen.spec.ts`, `benutzer-statusdialog.spec.ts`.
 
 ## Umsetzung (Nachbesserung Review PR #1360)
 

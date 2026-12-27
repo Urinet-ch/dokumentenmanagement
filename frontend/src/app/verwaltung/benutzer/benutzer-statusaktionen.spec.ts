@@ -144,7 +144,7 @@ describe('Benutzerstatusaktionen', () => {
     const { fixture, element } = starten();
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
     expect(oeffnen).toHaveBeenLastCalledWith(expect.anything(),
-      expect.objectContaining({ data: { aktion: 'zugangZuruecksetzen', benutzername: 'alex' } }));
+      expect.objectContaining({ data: { aktion: 'zugangZuruecksetzen', benutzername: 'alex', gesperrt: false } }));
     geschlossen.next({});
     fixture.detectChanges();
     expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {});
@@ -165,6 +165,50 @@ describe('Benutzerstatusaktionen', () => {
     fixture.componentRef.setInput('fortsetzung', fortsetzung('zugangZuruecksetzen'));
     fixture.detectChanges();
     expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {});
+  });
+
+  it('setzt ein gesperrtes Konto direkt zurück und kündigt das Aufheben der Sperre an (Req 3.19)', () => {
+    const { element } = starten({ id: 'ziel', benutzername: 'alex', status: 'GESPERRT' });
+    klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
+    expect(oeffnen).toHaveBeenLastCalledWith(expect.anything(),
+      expect.objectContaining({ data: { aktion: 'zugangZuruecksetzen', benutzername: 'alex', gesperrt: true } }));
+    geschlossen.next({});
+    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {});
+  });
+
+  it('bietet das Zurücksetzen weder beim eigenen noch bei einem deaktivierten Konto an (Req 3.19)', () => {
+    for (const [id, status] of [['akteur', 'GESPERRT'], ['ziel', 'DEAKTIVIERT']]) {
+      const { element } = starten({ id, benutzername: 'alex', status });
+      expect(element.textContent).not.toContain(TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
+    }
+  });
+
+  it('hebt eine während des Dialogs gesetzte Sperre nicht ohne Hinweis auf (Req 3.19)', () => {
+    const { fixture, element } = starten();
+    klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
+    fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'GESPERRT' });
+    fixture.detectChanges();
+    geschlossen.next({});
+    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).not.toHaveBeenCalled();
+  });
+
+  it('setzt nach dem Step-up nur fort, wenn die Sperre im Dialog schon genannt war (Req 3.19)', () => {
+    api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockReturnValueOnce(throwError(stepUpFehler));
+    const { element } = starten({ id: 'ziel', benutzername: 'alex', status: 'GESPERRT' });
+    klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
+    geschlossen.next({});
+    expect(stepUp.starten).toHaveBeenCalledExactlyOnceWith(
+      { aktion: 'zugangZuruecksetzen', ziel: 'ziel', grund: 'GESPERRT' }, expect.any(Function));
+
+    for (const [grund, aufrufe] of [[undefined, 0], ['GESPERRT', 1]] as const) {
+      api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockClear();
+      const fixture = TestBed.createComponent(BenutzerStatusaktionen);
+      fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'GESPERRT' });
+      fixture.componentRef.setInput('akteurId', 'akteur');
+      fixture.componentRef.setInput('fortsetzung', fortsetzung('zugangZuruecksetzen', 'ziel', grund));
+      fixture.detectChanges();
+      expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledTimes(aufrufe);
+    }
   });
 
   it('zeigt BESTAETIGUNG_NOETIG als eigene Meldung ohne Wiederholung', () => {

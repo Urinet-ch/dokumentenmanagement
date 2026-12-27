@@ -376,3 +376,10 @@ auf Server oder Secrets aus der Sitzung.
     Anleitung, Spec-Kriterium und Tests.
   - ERGEBNIS: Umsetzung und Nachweise in PR #1364; siehe dortige CI-Prüfung.
   - _Anforderungen: 6.10_
+
+## Welle 28 — Zugang gesperrter Konten zurücksetzen (Entscheid Fabian 27.12.2026)
+- [x] 28.1 «Zugang zurücksetzen» auch bei `GESPERRT` [Backend] [Frontend]
+  - Sperre erst mit dem erfolgreichen Abschluss aufheben, bei jedem Fehler deaktiviert und `GESPERRT` lassen, frühere Sperre im
+    Protokoll zeigen, Knopf und Hinweis im Dialog.
+  - Nachweis: design.md, «Umsetzung (Aufgabe 28.1, 27.12.2026)».
+  - _Anforderungen: 3.13, 3.16, 3.19_

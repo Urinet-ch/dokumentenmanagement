@@ -59,6 +59,49 @@ Funktionalität: Benutzer des eigenen Mandanten verwalten
     Wenn der Inhaber den Zugang des Mitarbeiters zurücksetzt
     Dann sind Passwort und TOTP erneut einzurichten und der Vorgang ist protokolliert
 
+  @req-3.19 @req-3.16 @req-4.8 @req-6.2
+  Szenariogrundriss: Ein gesperrter Zugang wird direkt zurückgesetzt und die Sperre damit aufgehoben
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und im Mandanten «<mandant>» ist ein synthetischer Mitarbeiter mit 2 Passkeys gesperrt
+    Wenn ein Inhaber von «<fremd>» und danach ein Inhaber von «<mandant>» den gesperrten Zugang zurücksetzt
+    Dann ist nur der eigene Aufruf wirksam und der Mitarbeiter muss den Zugang neu einrichten
+    Und das Protokoll von «<mandant>» zeigt die frühere Sperre ohne Personendaten
+
+    Beispiele:
+      | mandant | fremd   |
+      | urinet  | vhf-gsk |
+      | vhf-gsk | urinet  |
+
+  @req-3.19
+  Szenario: Scheitert der Versand beim Zurücksetzen eines gesperrten Zugangs, bleibt die Sperre bestehen
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und der Versand des Einmal-Links schlägt fehl
+    Und ein gesperrter synthetischer Mitarbeiter besteht
+    Wenn der Inhaber den gesperrten Zugang zurücksetzt
+    Dann wird der Fehler gemeldet und das Konto bleibt deaktiviert und gesperrt
+
+  @req-3.19 @req-7.2
+  Szenario: Ohne frische Anmeldung wird ein gesperrter Zugang nicht zurückgesetzt
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und ein gesperrter synthetischer Mitarbeiter besteht
+    Und die Anmeldung für eine kritische Aktion ist nicht frisch
+    Wenn der Inhaber den gesperrten Zugang zurücksetzt
+    Dann wird das Zurücksetzen mit 401 und «STEP_UP_NOETIG» abgewiesen und der Status bleibt «GESPERRT»
+
+  @req-3.19 @req-3.16
+  Szenario: Ein deaktivierter Zugang wird nicht zurückgesetzt
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und ein deaktivierter synthetischer Mitarbeiter besteht
+    Wenn der Inhaber den gesperrten Zugang zurücksetzt
+    Dann wird das Zurücksetzen mit 409 und «STATUS_KONFLIKT» abgewiesen und der Status bleibt «DEAKTIVIERT»
+
+  @req-3.19 @req-4.6 @req-4.7
+  Szenario: Eigener Zugang und letzter aktiver Inhaber bleiben vom Zurücksetzen ausgenommen
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und der Identitätsdienst führt den angemeldeten Inhaber gesperrt und einen anderen als letzten aktiven Inhaber
+    Wenn der Inhaber den eigenen Zugang und den des letzten aktiven Inhabers zurücksetzt
+    Dann werden beide mit «ESKALATION_VERBOTEN» und «LETZTER_INHABER» ohne Änderung abgewiesen
+
   @req-10.5 @req-10.7
   Szenario: Beim Zurücksetzen des Zugangs werden alle bisherigen Anmeldemittel entfernt
     Angenommen die frische Anmeldung ist für den Test bestätigt

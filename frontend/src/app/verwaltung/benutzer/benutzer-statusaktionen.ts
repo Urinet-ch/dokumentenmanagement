@@ -66,11 +66,14 @@ export class BenutzerStatusaktionen {
     if (!selbst && (person.status === 'AKTIV' || person.status === 'GESPERRT'
         || person.status === 'EINGELADEN')) ergebnis.push('deaktivieren');
     if (person.status === 'DEAKTIVIERT') ergebnis.push('reaktivieren');
-    if (!selbst && (person.status === 'AKTIV' || person.status === 'EINGELADEN')) ergebnis.push('zugangZuruecksetzen');
+    if (!selbst && (person.status === 'AKTIV' || person.status === 'EINGELADEN'
+        || person.status === 'GESPERRT')) ergebnis.push('zugangZuruecksetzen');
     if (person.status === 'EINGELADEN') ergebnis.push('einladung');
     if (person.google) ergebnis.push('googleLoesen');
     return ergebnis;
   });
+
+  private readonly gesperrt = computed(() => this.person().status === 'GESPERRT');
 
   constructor() {
     this.zerstoert.onDestroy(() => this.geoeffnet?.close());
@@ -82,7 +85,10 @@ export class BenutzerStatusaktionen {
       this.fortsetzungVerbraucht = true;
       this.verbraucht.emit();
       const aktion = fortsetzung.aktion as BenutzerStatusAktion;
-      if (!id || !this.aktionen().includes(aktion)) {
+      // eine inzwischen gesetzte Sperre wird nicht ohne den Hinweis im Dialog aufgehoben
+      const sperreGeaendert = aktion === 'zugangZuruecksetzen'
+        && (fortsetzung.grund === SPERRE_BESTAETIGT) !== this.gesperrt();
+      if (!id || sperreGeaendert || !this.aktionen().includes(aktion)) {
         this.fehler.set(TEXTE.benutzerFortsetzung.nichtMehrMoeglich);
         return;
       }
@@ -95,16 +101,17 @@ export class BenutzerStatusaktionen {
     const { id, benutzername } = this.person();
     if (this.laufend() || !id || !benutzername || !this.aktionen().includes(aktion)) return;
     const akteurId = this.akteurId();
+    const gesperrt = this.gesperrt();
     this.fehler.set(null);
     this.laufend.set(true);
     this.geoeffnet = this.dialog.open(BenutzerStatusdialog, {
-      data: { aktion, benutzername },
+      data: { aktion, benutzername, gesperrt },
       panelClass: 'benutzer-status-dialog',
     });
     this.geoeffnet.afterClosed().pipe(takeUntilDestroyed(this.zerstoert)).subscribe((ergebnis) => {
       this.geoeffnet = undefined;
       if (!ergebnis || this.akteurId() !== akteurId || this.person().id !== id || this.person().benutzername !== benutzername
-          || !this.aktionen().includes(aktion)) {
+          || this.gesperrt() !== gesperrt || !this.aktionen().includes(aktion)) {
         this.laufend.set(false);
         return;
       }
@@ -115,6 +122,7 @@ export class BenutzerStatusaktionen {
   private ausfuehren(id: string, aktion: BenutzerStatusAktion, ergebnis: BenutzerStatusdialogErgebnis,
                      ausFortsetzung: boolean): void {
     let anfrage: Observable<unknown>;
+    const grund = aktion === 'zugangZuruecksetzen' && this.gesperrt() ? SPERRE_BESTAETIGT : ergebnis.grund;
     switch (aktion) {
       case 'sperren':
         anfrage = this.api.apiV1BenutzerBenutzerIdSperrenPost(id, { grund: ergebnis.grund });
@@ -149,7 +157,7 @@ export class BenutzerStatusaktionen {
           if (ausFortsetzung) {
             this.laufend.set(false);
             this.fehler.set(TEXTE.benutzerFortsetzung.wiederholtAbgelehnt);
-          } else if (!this.stepUp.starten({ aktion, ziel: id, grund: ergebnis.grund },
+          } else if (!this.stepUp.starten({ aktion, ziel: id, grund },
               () => this.stepUpFehlgeschlagen())) {
             this.laufend.set(false);
             this.fehler.set(TEXTE.benutzerAktionsfehler.erneuteAnmeldung);
@@ -162,6 +170,9 @@ export class BenutzerStatusaktionen {
     });
   }
 }
+
+/** Code der Fortsetzung: Der Dialog hat das Aufheben der Sperre genannt. */
+const SPERRE_BESTAETIGT = 'GESPERRT';
 
 const STATUS_AKTIONEN: ReadonlySet<string> = new Set(
   ['sperren', 'entsperren', 'deaktivieren', 'reaktivieren', 'zugangZuruecksetzen', 'einladung', 'googleLoesen']);

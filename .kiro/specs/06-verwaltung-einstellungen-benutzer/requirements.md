@@ -233,7 +233,7 @@ dass ein Passwort durch meine Hände oder durch das Archiv geht, damit ich Zugä
     28.11.2026; Spec 01, 2.27).
 16. Das Archiv SOLL nur diese Statusübergänge zulassen: `EINGELADEN` → `AKTIV` (durch den Benutzer, nicht das
     Archiv), `AKTIV` → `GESPERRT` → `AKTIV`, `AKTIV` oder `GESPERRT` oder `EINGELADEN` → `DEAKTIVIERT` → `EINGELADEN`,
-    `DEAKTIVIERT` → `GELOESCHT`; jeder andere Übergang ergibt HTTP 409 `STATUS_KONFLIKT`. Nachweis: JUnit
+    `GESPERRT` → `EINGELADEN` (nur durch 3.19, Entscheid Fabian 27.12.2026), `DEAKTIVIERT` → `GELOESCHT`; jeder andere Übergang ergibt HTTP 409 `STATUS_KONFLIKT`. Nachweis: JUnit
     (`BenutzerStatusTest`, alle Paare).
 17. Das Archiv SOLL Passwort, TOTP und Vorname und Nachname weiterhin jeden Benutzer selbst im Kontoportal von Keycloak
     pflegen lassen; E-Mail-Adresse, Benutzername und `mandant` SOLLEN nur über die Verwaltung bzw. den Betreiber
@@ -243,6 +243,16 @@ dass ein Passwort durch meine Hände oder durch das Archiv geht, damit ich Zugä
     das Archiv `If-Match` mit dem `ETag` des Benutzers verlangen (Hash über Status, Rolle, E-Mail, Vorname, Nachname und
     erforderliche Aktionen aus der letzten Abfrage): ohne Header HTTP 428 `VERSION_FEHLT`, bei abweichendem Stand HTTP 412
     `VERSION_KONFLIKT` (wie Spec 01, 10.4 und 10.6).
+19. WENN ein Benutzer mit Recht A22 den Zugang eines Benutzers im Status `GESPERRT` zurücksetzt (Step-up; z. B. verlorenes
+    Gerät; Entscheid Fabian 27.12.2026), DANN SOLL das Archiv den Ablauf nach 3.13 ohne vorheriges Entsperren ausführen und
+    damit auch die Sperre sowie eine Sperre durch fehlgeschlagene Anmeldungen aufheben; Status danach `EINGELADEN`. Das
+    Konto SOLL deaktiviert bleiben, bis alle alten Zugangsdaten entfernt und die erforderlichen Aktionen gesetzt sind.
+    FALLS ein Teilschritt fehlschlägt, SOLL das Archiv das Konto deaktiviert und als `GESPERRT` führen und den Fehler
+    melden; ein aktives Konto ohne Sperrvermerk SOLL vor dem erfolgreichen Abschluss nie bestehen. Für `DEAKTIVIERT` gilt
+    weiterhin HTTP 409 `STATUS_KONFLIKT` (dafür 3.10). Recht, Step-up, Verbot des Selbstzugriffs (4.6), letzter Inhaber
+    (4.7), Mandantentrennung (4.8) und Grenzen (6.6) gelten unverändert. Das Protokoll SOLL im Abschluss ohne
+    Personendaten zeigen, dass das Konto vorher gesperrt war. Der Bestätigungsdialog SOLL nennen, dass die Sperre
+    aufgehoben wird, der Link an die hinterlegte E-Mail-Adresse geht und dieses Postfach vorher gesichert sein muss.
 
 ### Requirement 4: Rollen und Rechte verteilen (ohne Konzept-ID)
 **User Story:** Als Inhaber möchte ich jeder Person eine Rolle geben und sehen, was sie damit darf, damit niemand mehr
