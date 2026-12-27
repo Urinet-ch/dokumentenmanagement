@@ -301,6 +301,7 @@ class LoeschschutzTriggerAbdeckungTest {
     }
 
     private static List<SchutzTrigger> katalog(Connection verbindung, String schema) throws SQLException {
+        // Erfasst werden nur Triggerfunktionen mit RAISE EXCEPTION; stilles Verwerfen fällt nicht in diese Abdeckung.
         String sql = """
                 select c.relname, t.tgname, p.proname,
                        concat_ws(',',
