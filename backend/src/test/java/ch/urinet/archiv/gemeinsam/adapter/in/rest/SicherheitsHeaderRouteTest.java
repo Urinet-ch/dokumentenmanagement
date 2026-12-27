@@ -103,8 +103,9 @@ class SicherheitsHeaderRouteTest {
                 .contains("img-src 'self' data: blob:;")
                 .contains("style-src 'self' 'unsafe-inline'")
                 .contains("connect-src 'self' https://auth.example.invalid")
-                .contains("frame-src 'self' https://auth.example.invalid")
+                .contains("frame-src 'none'")
                 .doesNotContain("realms/archiv")
+                .doesNotContain("frame-src 'self'")
                 .doesNotContain("'unsafe-eval'")
                 .doesNotContain("script-src 'unsafe-inline'")
                 .doesNotContain("*");
@@ -118,7 +119,7 @@ class SicherheitsHeaderRouteTest {
 
         assertThat(richtlinie)
                 .contains("connect-src 'self';")
-                .endsWith("frame-src 'self'")
+                .endsWith("frame-src 'none'")
                 .contains("script-src 'self';")
                 .doesNotContain("http");
     }
