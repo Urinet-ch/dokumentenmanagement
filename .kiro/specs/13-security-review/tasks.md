@@ -288,7 +288,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: 44.7_
 
 - [ ] 45.2 B7 öffentlicher Chat [Review]
-  - Erste Lesung 27.12.2026 (Claude); Zweitlesung und Entscheide offen.
+  - Erste Lesung 27.12.2026 (Claude); Zweitlesung 27.12.2026 (Claude, unabhängig); Abgleich erfolgt (27.12.2026).
+    Neu SR-B7-12, SR-B7-13 (`mittel`, Behebung beauftragt), SR-B7-14, SR-B7-Z10; SR-B7-10 auf `mittel`
+    (Behebung #1806). Entscheide teilweise offen.
   - _Anforderungen: 3.7, 3.16_
   - _Abhängig von: 43.7_
 
