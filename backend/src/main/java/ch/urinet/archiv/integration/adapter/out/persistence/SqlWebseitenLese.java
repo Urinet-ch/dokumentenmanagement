@@ -1,5 +1,6 @@
 package ch.urinet.archiv.integration.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.OeffentlicherSuchauszugSql;
 import ch.urinet.archiv.integration.application.webseite.FesterFilter;
 import ch.urinet.archiv.integration.application.webseite.WebseitenLesePort;
 import ch.urinet.archiv.integration.domain.webseite.ListenFilter;
@@ -41,18 +42,10 @@ import java.util.regex.Pattern;
 @Transactional
 public class SqlWebseitenLese implements WebseitenLesePort {
 
-    /** Wie die Volltextsuche: Steuerzeichen der Markierung, die der Text selbst nicht tragen darf. */
-    private static final String MARKEN = "chr(2) || chr(3) || chr(31)";
-    private static final String BLANK = "chr(12) || chr(13) || chr(10) || chr(9)";
-    private static final String ZEICHEN = "left(coalesce(d.volltext, ''), 20000)";
-    private static final String SAUBER = "translate(translate(" + ZEICHEN + ", " + MARKEN + ", ''), " + BLANK
-            + ", '    ')";
     /** Textstelle zum Suchbegriff, ohne Markierung (die Webseite hebt nicht hervor); aus dem Volltext allein. */
-    private static final String AUSZUG_SUCHE = "translate(ts_headline('german', " + SAUBER
-            + ", websearch_to_tsquery('german', :begriff), 'StartSel=' || chr(2) || ', StopSel=' || chr(3) "
-            + "|| ', MaxFragments=1, MaxWords=35, MinWords=15'), " + MARKEN + ", '')";
+    private static final String AUSZUG_SUCHE = OeffentlicherSuchauszugSql.suchauszug("d", 20_000, 1, 35, 15);
     /** Anfang des Textes für die Details. */
-    private static final String AUSZUG_ANFANG = "left(" + SAUBER + ", 600)";
+    private static final String AUSZUG_ANFANG = OeffentlicherSuchauszugSql.anfang("d", 20_000, 600);
     private static final String FELDER = "d.id, d.titel, d.art, a.name, d.zusatz ->> 'ausgabe', d.zusatz ->> 'jahr', "
             + "d.datum, d.zusatz ->> 'zugriff', d.seiten";
     private static final String VON = " from dokument d left join dokumentart a on a.code = d.art ";

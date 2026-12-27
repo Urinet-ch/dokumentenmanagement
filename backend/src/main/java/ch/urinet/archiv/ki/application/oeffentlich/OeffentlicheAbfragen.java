@@ -8,7 +8,6 @@ import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.suche.application.HybridSuche;
 import ch.urinet.archiv.suche.application.SuchePort;
-import ch.urinet.archiv.suche.domain.AuszugTeil;
 import ch.urinet.archiv.suche.domain.Fundstelle;
 import ch.urinet.archiv.suche.domain.Hybridergebnis;
 import ch.urinet.archiv.suche.domain.Hybridtreffer;
@@ -25,7 +24,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Die beiden Werkzeuge des öffentlichen Chatbots (Spec 03, Req 6.1; design.md «OeffentlicherChatAgent»):
@@ -140,12 +138,12 @@ public class OeffentlicheAbfragen {
             gesamt = treffer.size();
         }
         // zweite Schicht: jeder Treffer nochmals über den festen Filter, mit Titel, Reihe und Ausgabe
-        Map<UUID, OeffentlichesDokument> sichtbar = sichtbare(treffer.stream().map(Suchtreffer::id).toList(), zugriff);
+        Map<UUID, OeffentlichesDokument> sichtbar = treffer(treffer.stream().map(Suchtreffer::id).toList(),
+                zugriff, begriff);
         List<Treffer> ergebnisse = treffer.stream().filter(t -> sichtbar.containsKey(t.id())).map(t -> {
             OeffentlichesDokument d = sichtbar.get(t.id());
-            String auszug = t.auszug().stream().map(AuszugTeil::text).collect(Collectors.joining());
             return new Treffer(null, t.id().toString(), fremd(d.titel()), fremd(d.reiheName()), fremd(d.ausgabe()),
-                    d.jahr(), auszug.isEmpty() ? null : auszug, seiten(fundstellen.get(t.id()), d.seiten()));
+                    d.jahr(), d.auszug(), seiten(fundstellen.get(t.id()), d.seiten()));
         }).toList();
         long verworfen = treffer.size() - ergebnisse.size();
         return new Antwort(ergebnisse, Math.max(ergebnisse.size(), gesamt - verworfen),
@@ -201,6 +199,19 @@ public class OeffentlicheAbfragen {
         List<OeffentlichesDokument> liste = transaktion.neu(() -> {
             daten.nurLesend();
             return dokumente.sichtbare(ids, zugriff);
+        });
+        Map<UUID, OeffentlichesDokument> map = new LinkedHashMap<>();
+        liste.forEach(d -> map.put(d.id(), d));
+        return map;
+    }
+
+    private Map<UUID, OeffentlichesDokument> treffer(List<UUID> ids, Lesezugriff zugriff, String begriff) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<OeffentlichesDokument> liste = transaktion.neu(() -> {
+            daten.nurLesend();
+            return dokumente.treffer(ids, zugriff, begriff);
         });
         Map<UUID, OeffentlichesDokument> map = new LinkedHashMap<>();
         liste.forEach(d -> map.put(d.id(), d));
