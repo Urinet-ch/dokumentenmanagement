@@ -1,12 +1,16 @@
-# Aufgabenstand zum Go 31.8 (21.12.2026)
+# Aufgabenstand zum Go 31.8 (27.12.2026)
 
-**Abgleichbasis:** `origin/main` bei `1ef13fe77`. Der Dateiname bleibt für bestehende Links
-erhalten. Einschliesslich der nachträglich abgenommenen Aufgabe 47.11 enthalten die 13 Taskdateien
-der Specs 01–14 auf dieser Basis 316 erledigte und 106 offene Checkboxen; Spec 08 hat keine
-Taskdatei. Ein Repository-Test ersetzt keinen Betriebsnachweis und diese
-Übersicht keine Abnahme. Massgeblich bleiben die verlinkten Aufgaben und ihre Abhängigkeiten.
+**Abgleichbasis:** `origin/main` bei `687fb2b91923edd4cb6355fc121a1e89654887cd` (27.12.2026).
+Der Dateiname bleibt für bestehende Links erhalten. Die 15 Taskdateien der Specs 01–07 und 09–16
+enthalten 367 erledigte, 99 offene und 13 entfallene oder ersetzte Checkboxen; Spec 08 hat keine
+Taskdatei. Gezählt sind alle Aufgaben-Checkboxen einschliesslich optionaler Aufgaben: `[x]` ist
+erledigt, `[ ]` offen, ausser ausdrücklich entfallene oder ersetzte Aufgaben, die als entfallen
+gezählt sind. Rollenlabels wie `[Fabian]` sind keine Checkboxen. Ein Repository-Test ersetzt keinen
+Betriebsnachweis und diese Übersicht keine Abnahme. Massgeblich bleiben die verlinkten Aufgaben und
+ihre Abhängigkeiten.
 
 SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
+[Bericht](sicherheit/abschlussbericht-2026-12.md)
 
 Fabian hat das gesonderte Go für echte Belege (01, 31.8) am 21.12.2026 erteilt; damit beginnt Version 1.0.
 Das Go für Stufe B ohne echte Belege war bereits am 18.12. erteilt. Upload und Mail sind ab dem Go zulässig.
@@ -24,9 +28,21 @@ und Abhängigkeiten gelten weiter.
 | Aufgabe | Stand und Beleg |
 |---|---|
 | [14: 47.11](../.kiro/specs/14-qr-rechnung/tasks.md) | [Lauf](spikes/golden-ergebnis.md#lauf-4711-nach-qr-rechnung-18122026) erfüllt Req 0.3 und 0.9; abgenommen durch Fabian am 19.12.2026. |
-| [01: 31.8](../.kiro/specs/01-archiv-kern/tasks.md) | Go für echte Belege durch Fabian am 21.12.2026 erteilt; Upload und Mail zulässig, Scan nach 29.10 und 31.6. |
-| [09: 30.2a](../.kiro/specs/09-produktivimport/tasks.md) | Jahresregel durch Fabian am 21.12.2026 geprüft. |
-| [13: 44.5, 44.7](../.kiro/specs/13-security-review/tasks.md) | [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) am 21.12.2026 durch Fabian freigegeben; Security-Abnahme erteilt. |
+| [01: 31.8](../.kiro/specs/01-archiv-kern/tasks.md) | Go für echte Belege durch Fabian am 21.12.2026 erteilt; Upload und Mail zulässig, Scan nach 29.10 und 31.6. [Go/No-go](betrieb/go-no-go-18-12.md) |
+| [01: 31.5, 31.7](../.kiro/specs/01-archiv-kern/tasks.md) | Checkboxen erledigt. Alarmweg und Meldungen belegt; Testdaten bereinigt und Stufe B gestartet. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md), [Startcheckliste](betrieb/start-echtbelege.md) |
+| [09: 30.2a](../.kiro/specs/09-produktivimport/tasks.md) | Jahresregel durch Fabian am 21.12.2026 geprüft. [Abnahme](abnahme/09-jahresregel.md) |
+| [09: 56.1–56.6](../.kiro/specs/09-produktivimport/tasks.md) | Alle sechs Checkboxen erledigt; Entscheid, Modus, lokale Klassifizierung und Anzeige umgesetzt. #1758, #1768, #1769, #1796, #1807 |
+| [13: 42.5, 42.6](../.kiro/specs/13-security-review/tasks.md) | Automatische Analyse und erste Auswertung sind erledigt und im [Review-Bericht](sicherheit/review-2026-12.md) dokumentiert. |
+| [13: 44.2, 44.4–44.7](../.kiro/specs/13-security-review/tasks.md) | Testnachweise und Betriebsprüfung abgeschlossen; [Abschlussbericht](sicherheit/abschlussbericht-2026-12.md) am 21.12.2026 durch Fabian freigegeben, Security-Abnahme erteilt. #1575, #1651, #1652 |
+| [15: 49.1–50.5, 51.2, 55.3](../.kiro/specs/15-lesezugriff-api-token/tasks.md) | Diese zehn Checkboxen sind erledigt; Lesezugriff, Protokollierung, Grenzen, Mac-Skript und Kontakte-Endpunkt sind im Repo umgesetzt. #1663, #1664, #1681, #1683, #1685, #1739 |
+| [16: 52.1–52.3, 53.5, 54.1–54.5, 54.8](../.kiro/specs/16-zugangsbeschraenkung/tasks.md) | Diese zehn Checkboxen sind erledigt; Repo-Umsetzung, Angriffs-Tests und Betriebsdokumente sind gemergt. #1715, #1720–#1728, #1749, #1752 |
+
+| Kennung | Neutraler Titel | Stufe | Status |
+|---|---|---|---|
+| SR-B2-01 | Sitzung und Token-Widerruf | hoch | Nachgeprüft und ausgeliefert. [Bericht](sicherheit/abschlussbericht-2026-12.md) |
+| SR-B6-01 | Absenderprüfung des E-Mail-Eingangs | hoch | Nachgeprüft und ausgeliefert. [Bericht](sicherheit/abschlussbericht-2026-12.md) |
+| SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | Nachgeprüft am 19.12.2026, bestanden. [Bericht](sicherheit/abschlussbericht-2026-12.md) |
+| SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | Nachgeprüft, bestanden mit Rest; Restrisiko angenommen. [Bericht](sicherheit/abschlussbericht-2026-12.md) |
 
 ## b) Umsetzung vorhanden, Nachweis oder Abnahme offen
 
@@ -42,10 +58,10 @@ und Abhängigkeiten gelten weiter.
 | [06: 21.6, 26.5](../.kiro/specs/06-verwaltung-einstellungen-benutzer/tasks.md) | Abnahmen von [Verwaltung](abnahme/06-21.6-verwaltung.md) und [Mein Konto](abnahme/06-26.5-mein-konto.md) offen. |
 | [11: 35.3](../.kiro/specs/11-steuerunterlagen/tasks.md) | Umsetzung in Wellen 33–35 vorhanden; fachliche Abnahme und Freigabe offen. |
 | [12: 41.4](../.kiro/specs/12-startseite-personalisierung/tasks.md) | Geräteabnahme offen. |
-
-| Kennung | Neutraler Titel | Stufe | Status |
-|---|---|---|---|
-| 13-46.155 / SR-B13-04 | Konfiguration der Sicherungsüberwachung | mittel | Behoben, Restrisiko angenommen; Checkbox offen. [Bericht](sicherheit/abschlussbericht-2026-12.md) |
+| [13: 45.1, 45.2](../.kiro/specs/13-security-review/tasks.md) | B10 und B7 sind erstmals kurz geprüft und im Abgleich nachgeführt; die Aufgaben und die weitere Abnahme bleiben offen. #1798, #1810, #1812 |
+| [15: 51.1, 51.3–51.5](../.kiro/specs/15-lesezugriff-api-token/tasks.md) | Repo-Teile und erste Angriffstests sind vorhanden; Zugangsweg, vollständige Tests, Security Review B16 und Abnahme sind offen. #1687–#1689, #1701, #1710–#1714, #1719 |
+| [16: 53.1–53.4, 53.6–53.8, 54.6–54.7](../.kiro/specs/16-zugangsbeschraenkung/tasks.md) | Repo-Teile sind erledigt; Infrastruktur, Deploy-Prüfungen, Security Review B17 und Abnahme bleiben offen. #1723, #1726, #1728 |
+| [09: 56.7, 56.8](../.kiro/specs/09-produktivimport/tasks.md) | Kennzahlen, Sicherheitsprüfung und Einrichtung/Abnahme der lokalen Klassifizierung bleiben offen; B18 ist noch nicht abgenommen. #1758, #1769, #1796, #1811, #1813 |
 
 ## c) Go 31.8 erteilt: Nachweise und offene Folgearbeiten
 
@@ -57,27 +73,9 @@ Folgearbeiten offen bleiben. Ein Teilnachweis schliesst nicht zwingend die gesam
 | [01: 5.4, 5.5](../.kiro/specs/01-archiv-kern/tasks.md) | Sicherung und Restore-Probe für beide Mandanten bestanden; ergänzende Gate- und Betriebsaufgaben 31.11, 31.14 und 31.15 bleiben offen. [Startcheckliste](betrieb/start-echtbelege.md) |
 | [01: 5.6, 5.9](../.kiro/specs/01-archiv-kern/tasks.md) | Alarmweg und Zustellung vor dem Go belegt; nicht eigens ausgelöste Alarmfälle aus 31.5 sind bis 31.03.2027 als Restrisiko angenommen. [Überwachungsstatus](betrieb/ueberwachung-stufe-b.md) |
 | [01: 5.7, 5.10](../.kiro/specs/01-archiv-kern/tasks.md) | Aktuelle Verfahrensbeschreibung am 20.12.2026 durch Fabian freigegeben; Notfallunterlagen laut Fabian bereitgestellt, versiegelt und versorgt, ohne privaten Probe-Schlüssel, nicht durch Claude geprüft. Gegenlesen folgt nach dem Go bis 31.01.2027; Ablage als PDF/A offen. [Startcheckliste](betrieb/start-echtbelege.md) |
-| [01: 31.2](../.kiro/specs/01-archiv-kern/tasks.md) | Stufenwerte und lesende Prüfungen vor dem Go am 21.12.2026 ohne Abweichung; Aufgabe bleibt gemäss Spec offen. |
+| [01: 31.2](../.kiro/specs/01-archiv-kern/tasks.md) | Stufenwerte und lesende Prüfungen vor dem Go am 21.12.2026 ohne Abweichung; Aufgabe bleibt gemäss Spec offen. [Startcheckliste](betrieb/start-echtbelege.md) |
 | [01: 31.4](../.kiro/specs/01-archiv-kern/tasks.md) | Sicherung und Restore-Probe für beide Mandanten am 20.12.2026 bestanden; nicht ausgelöste Alarmfälle bis 31.03.2027 als Restrisiko angenommen. Ergänzende Aufgaben 31.11, 31.14 und 31.15 bleiben offen. [Laufprotokoll](betrieb/restore-probe-lauf-2026-12.md) |
-| [01: 31.5](../.kiro/specs/01-archiv-kern/tasks.md) | Alarmweg und Ausfall-, Neustart- und Restore-Meldungen zugestellt; nicht eigens ausgelöste Alarmfälle bis 31.03.2027 als Restrisiko angenommen. |
-| [01: 31.7](../.kiro/specs/01-archiv-kern/tasks.md) | Stufe-A-Test-Bucket am 18.12.2026 gelöscht; lesende Prüfungen vom 17. und 20.12. ersetzen `wechsel_pruefen.py`; je zwei Testbelege pro Mandant bleiben gekennzeichnet. |
-| [01: 31.8](../.kiro/specs/01-archiv-kern/tasks.md) | Go für echte Belege durch Fabian am 21.12.2026 erteilt. |
 | [01: 31.11, 31.14, 31.15](../.kiro/specs/01-archiv-kern/tasks.md) | Verbleibende technische Teilaufgaben sind in Spec 01 ausgewiesen. |
-| [09: 30.2a](../.kiro/specs/09-produktivimport/tasks.md) | Jahresregel am 21.12.2026 durch Fabian geprüft. |
-
-| Kennung | Neutraler Titel | Stufe | Status |
-|---|---|---|---|
-| 13-42.5 | Sicherheitsprüfung | – | Offen; Abhängigkeit von 42.6. |
-| 13-42.6 | Erste Auswertung | – | Offen; Abhängigkeit von 44.5. |
-| 13-44.2 | Testnachweise | – | [Abgleich](sicherheit/review-2026-12.md#liste-der-angriffs-tests) abgeschlossen: 46 von 46 nach dem Go-Massstab belegt; weitere Nachweise in 45.6. |
-| 13-44.4 | Betriebsprüfung | – | Prüfliste am 20.12.2026 durch Fabian abgenommen. |
-| 13-44.6 | Nachprüfung | – | Abgeschlossen; Nachweise in [Spec 13](../.kiro/specs/13-security-review/tasks.md). |
-| 13-46.44 / SR-B8-05 | Schlüsselwechsel des Datenschlüssels | tief | nachgeprüft am 19.12.2026 (Claude), bestanden. |
-| 13-46.60 / SR-B2-01 | Befund B2-01 | hoch | Nachprüfung bestanden; Gesamtaufgabe offen. |
-| 13-46.100 / SR-B6-01 | Befund B6-01 | hoch | Teilnachweise vorhanden; Betriebsprüfung offen. |
-
-Quelle für diese Aufgaben: [Spec 13](../.kiro/specs/13-security-review/tasks.md) und
-[Entscheidungsblatt](sicherheit/abnahme-44-7-entscheidungsblatt.md).
 
 ## d) Nach dem Start, optional oder noch ohne Termin
 
@@ -102,9 +100,8 @@ Quelle für diese Aufgaben: [Spec 13](../.kiro/specs/13-security-review/tasks.md
 | 13-45.4 | Externer Test | – | Nach dem Start bis Ende März 2027. |
 | 13-45.5 | Prüfung B15 | – | Offen; nach 45.3. |
 | 13-45.6 | Weitere Testnachweise | – | Nach dem Start bis 31.03.2027; nur Nachweise über den Go-Massstab hinaus. |
-| 13-46.124 / SR-B3-06 | Einheitliche Antworten bei ID-Abfragen | tief | Nachgeprüft am 19.12.2026 (Claude), bestanden. |
-| 13-46.150 / SR-B11-01 | Befund B11-01 | mittel | Beobachtung aktiv; Go währenddessen zulässig. |
-| 13-46.154 / SR-B13-03 | Befund B13-03 | mittel | Bis zur ersten Löschung echter Daten angenommen; Verfahren vorher erforderlich. |
+| SR-B11-01 | Netzwerkzugriff und Dienstgrenzen | mittel | Beobachtung aktiv; Go währenddessen zulässig. |
+| SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | Bis zum ersten Löschen angenommen; Verfahren vorher erforderlich. |
 
 ## e) Entfallen oder ersetzt
 
