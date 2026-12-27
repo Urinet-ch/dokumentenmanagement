@@ -488,19 +488,48 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Und beträgt der Verbrauch im Monatsbudget von «urinet» 1000 Tokens
 
   @req-6.4
+  Szenario: Das Tageskontingent wird am nächsten Zürcher Kalendertag erneuert
+    Angenommen das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art  | inhalt | argumente | tokens |
+      | 1       | text | Ja.    |           | 5/2    |
+    Und das Monatsbudget des Chatbots für «urinet» beträgt 300 Tokens und ist zu 0 Tokens verbraucht
+    Und das Tageskontingent des Chatbots für «urinet» ist ausgeschöpft
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Heute?»
+    Dann liefert der Chatbot Status 429 und Fehlercode «BUDGET»
+    Und hat das simulierte Sprachmodell keine Anfrage erhalten
+    Angenommen der Tag des Tageskontingents von «urinet» war gestern
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Morgen?»
+    Dann endet der Stream des Chatbots mit «quellen» und «fertig»
+    Und beträgt der Verbrauch im Monatsbudget von «urinet» 7 Tokens
+
+  @req-6.4
+  Szenario: Eine Monatsschwelle löst je Schwelle nur einen Alarm aus
+    Angenommen das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art  | inhalt | argumente | tokens |
+      | 1       | text | Ja.    |           | 10/1   |
+      | 2       | text | Ja.    |           | 10/1   |
+    Und das Monatsbudget des Chatbots für «urinet» beträgt 1000 Tokens und ist zu 490 Tokens verbraucht
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Eins?»
+    Dann endet der Stream des Chatbots mit «quellen» und «fertig»
+    Und ist die Chat-Monatsbudgetschwelle 50 Prozent für «urinet» einmal vorgemerkt
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Zwei?»
+    Dann endet der Stream des Chatbots mit «quellen» und «fertig»
+    Und ist die Chat-Monatsbudgetschwelle 50 Prozent für «urinet» einmal vorgemerkt
+
+  @req-6.4
   Szenario: Jede Frage verbraucht Tokens vom Budget des Mandanten, und eine Frage über dem Rest wird noch bedient, die nächste nicht
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art  | inhalt | argumente | tokens |
       | 1       | text | Ja.    |           | 100/20 |
-    Und das Monatsbudget des Chatbots für «urinet» beträgt 200 Tokens und ist zu 0 Tokens verbraucht
+    Und das Monatsbudget des Chatbots für «urinet» beträgt 10000 Tokens und ist zu 9900 Tokens verbraucht
     Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Eins?»
     Dann endet der Stream des Chatbots mit «quellen» und «fertig»
-    Und beträgt der Verbrauch im Monatsbudget von «urinet» 120 Tokens
+    Und beträgt der Verbrauch im Monatsbudget von «urinet» 10020 Tokens
     Und hat das Budget von «urinet» einen Eintrag im Verbrauch des Sprachmodells mit Zweck CHAT
     Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Zwei?»
     Und die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Drei?»
     Dann liefert der Chatbot Status 429 und Fehlercode «BUDGET»
-    Und beträgt der Verbrauch im Monatsbudget von «urinet» 240 Tokens
+    Und beträgt der Verbrauch im Monatsbudget von «urinet» 10020 Tokens
 
   @req-6.4
   Szenario: Gleichzeitige Fragen können das Monatsbudget nur einmal überschreiten

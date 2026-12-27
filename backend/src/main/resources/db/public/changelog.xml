@@ -34,4 +34,5 @@
     <include file="changesets/236-api-token-lesen.xml" relativeToChangelogFile="true"/>
     <include file="changesets/248-zugang-einstellung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/249-api-token-klassifizieren.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/250-chat-budget-tageskontingent.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

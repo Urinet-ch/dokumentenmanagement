@@ -63,7 +63,8 @@ public class OeffentlicherWissenschatResource {
     @WebseitenZugang(WebseitenZugang.Art.LESEN)
     @Operation(summary = "Frage an den öffentlichen Wissenschat",
             description = "Nur für den Mandanten aktivierte, ausdrücklich freigegebene Wissensseiten. "
-                    + "Ein Gespräch kann innerhalb der Speicherfrist fortgesetzt werden.")
+                    + "Ein Gespräch kann innerhalb der Speicherfrist fortgesetzt werden. Der öffentliche Chat "
+                    + "und Wissenschat teilen das Tages- und Monatsbudget des Mandanten.")
     @Parameter(name = "X-Archiv-Zugriff", in = ParameterIn.HEADER, required = false,
             schema = @Schema(type = SchemaType.STRING, enumeration = {"oeffentlich", "mitglieder", "vorstand"}))
     @Parameter(name = "X-Archiv-Client", in = ParameterIn.HEADER, required = false,

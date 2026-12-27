@@ -133,4 +133,5 @@
     <include file="changesets/251-lokale-klassifizierung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/252-lokale-qr-daten.xml" relativeToChangelogFile="true"/>
     <include file="changesets/253-lokale-klassifizierung-sperre.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/255-chat-budget-alarm-schluessel.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
