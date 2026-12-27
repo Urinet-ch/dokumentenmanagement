@@ -1,7 +1,7 @@
 # QA-Backlog
 
 Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestätigte CI-Flakes,
-abgeglichen mit `origin/main`. Stand: 23.12.2026.
+abgeglichen mit `origin/main`. Stand: 27.12.2026.
 
 Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 Die Ergebnisse der Nachprüfung J vom 26.12.2026 (Claude) sind nachgeführt.
@@ -64,11 +64,11 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z5 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z6 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z9 (`Hinweis`, ASVS V14): Öffentlicher Chat: Bereinigung der Frage. | Umgesetzt (#1801); Nachprüfung offen. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-10 (`mittel` nach Abgleich 45.2, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit und Budget gegenüber automatisierten Anfragen. | Budget-Alarm und Tageskontingent umgesetzt (#1806, Tagesalarm ergänzt in #1818); Client-Kennung hinter Proxy im Plugin umgesetzt (#1816); Rest gleichzeitige Fragen in SR-B7-13 bleibt offen; Nachprüfung offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-10 (`mittel` nach Abgleich 45.2, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit und Budget gegenüber automatisierten Anfragen. | Umgesetzt (#1806, #1818, #1821); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-11 (`tief`, ASVS V2.3): Öffentlicher Chat: Themenbindung der Antwort. | Angenommen von Fabian am 27.12.2026: keine eigene Ausgabegrenze. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z7 (`Hinweis`): Öffentlicher Chat: Zeitgrenzen Plugin und Archiv. | Umgesetzt (#1802); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z8 (`Hinweis`, ASVS V8): Öffentlicher Chat: Zugriffsstufe im Plugin. | Angenommen von Fabian am 27.12.2026: Chat bleibt öffentlich, kein Nonce. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-12 (`mittel`): Öffentlicher Chat: Felder im Suchauszug. | Umgesetzt (#1814); Nachprüfung offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-12 (`mittel`): Öffentlicher Chat: Inhalt des Suchauszugs für das Modell. | Umgesetzt (#1814, #1820); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-13 (`mittel`, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit bei gleichzeitigen Fragen je Mandant. | Behebung beauftragt; gleichzeitige Fragen je Mandant bleiben begrenzt (SR-B1-Z7). |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-14 (`tief`): Öffentlicher Chat: Kontaktangaben im Antworttext. | Restrisiko angenommen (Fabian, 27.12.2026). |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z10 (`Hinweis`, ASVS V14): Öffentlicher Chat: Restrisiko bei gespeicherten Fragen. | Restrisiko angenommen (Fabian, 27.12.2026); Kennzahl umgesetzt (#1818). |
