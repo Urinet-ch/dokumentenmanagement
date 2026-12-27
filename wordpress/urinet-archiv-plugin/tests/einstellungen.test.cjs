@@ -47,3 +47,36 @@ test('Einstellungsmeldung bleibt Text', async () => {
     assert.equal(await meldung.locator('b').count(), 0);
   });
 });
+
+async function chatMeldung(antwort) {
+  const browser = await chromium.launch();
+  try {
+    const seite = await browser.newPage();
+    await seite.setContent(`
+      <section data-urinet-chatbot>
+        <textarea data-urinet-chat-frage>Synthetische Frage</textarea>
+        <button type="button" data-urinet-chat-senden>Fragen</button>
+        <div data-urinet-chat-ausgabe></div>
+      </section>`);
+    await seite.evaluate((inhalt) => {
+      window.urinetArchivChatbot = { url: 'https://example.invalid/chat', dokumentUrl: 'https://example.invalid/' };
+      window.fetch = async () => ({ ok: false, status: 429, json: async () => JSON.parse(inhalt) });
+    }, antwort);
+    await seite.addScriptTag({ path: join(__dirname, '../assets/chatbot.js') });
+    await seite.getByRole('button', { name: 'Fragen' }).click();
+    const ausgabe = seite.locator('[data-urinet-chat-ausgabe]');
+    await seite.waitForFunction(() => !document.querySelector('[data-urinet-chat-ausgabe]').textContent.includes('gesucht'));
+    assert.equal(await ausgabe.locator('b').count(), 0);
+    return await ausgabe.textContent();
+  } finally {
+    await browser.close();
+  }
+}
+
+test('Chat zeigt die Meldung des Plugins als Text', async () => {
+  assert.equal(await chatMeldung('{"message":"<b>Der Chatbot ist ausgelastet</b>"}'), '<b>Der Chatbot ist ausgelastet</b>');
+});
+
+test('Chat zeigt ohne lesbare Meldung den festen Text', async () => {
+  assert.match(await chatMeldung('kein JSON'), /momentan nicht verfügbar/);
+});
