@@ -220,10 +220,10 @@ class LeseTokenGrenzenTest {
                 Duration.ZERO, Duration.ofMinutes(5)), steht(), kennzahl, waechter))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new LeseTokenGrenzen(new LeseTokenGrenzen.Einstellung(20, 100, 2, 10, 1000, 2, 3,
-                Duration.ofMinutes(1), Duration.ofMinutes(15).plusNanos(1)), steht(), kennzahl, waechter))
+                Duration.ofMinutes(1), Duration.ofMinutes(60).plusNanos(1)), steht(), kennzahl, waechter))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("stream-zeitlimit");
         assertThat(new LeseTokenGrenzen(new LeseTokenGrenzen.Einstellung(20, 100, 2, 10, 1000, 2, 3,
-                Duration.ofMinutes(1), Duration.ofMinutes(15)), steht(), kennzahl, waechter)).isNotNull();
+                Duration.ofMinutes(1), Duration.ofMinutes(60)), steht(), kennzahl, waechter)).isNotNull();
     }
 
     /** Erzeugter Strom ohne Datei im Speicher des Tests. */

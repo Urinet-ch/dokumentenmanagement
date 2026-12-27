@@ -146,7 +146,7 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
   Webseiten-Schnittstelle in Blöcken von 64 KiB; Platz und Speicherverbindung werden nach dem Senden, beim
   Abbruch des Clients, nach Leerlauf oder Zeitlimit und bei gescheitertem Commit frei.
 - SR-B16-07: Widerruf und Ablauf beenden einen bereits laufenden Stream nicht sofort. Seine Gesamtdauer ab
-  Erstellung ist auf höchstens 15 Minuten begrenzt; `…stream-zeitlimit` darf höchstens 15 Minuten betragen,
+  Erstellung ist auf höchstens 60 Minuten begrenzt; `…stream-zeitlimit` darf höchstens 60 Minuten betragen,
   ein höherer Wert verhindert den Start. Danach verwirft der Zeitgeber Speicher- und Client-Verbindung.
   Bereits übertragene oder gepufferte Daten bleiben beim Empfänger. Neue Anfragen werden sofort abgewiesen.
   Das Limit gilt ausschliesslich für Lese-Tokens, nicht für Downloads angemeldeter Benutzer. Es ist keine
@@ -154,7 +154,7 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
 - Konfiguration (Startwerte = Webseiten-Lese-Schlüssel, Spec 03 design.md «Grenzen» und «Dateiauslieferung
   und Stream»): `archiv.api-token.lesen.anfragen-je-sekunde` 20, `…anfragen-spitze` 100,
   `…suche-je-sekunde` 2, `…suche-spitze` 10, `…max-tokens` 1000, `…streams-je-token` 8, `…streams-gesamt`
-  8, `…stream-leerlauf` PT30S, `…stream-zeitlimit` PT15M. Kennzahlen `archiv_lese_token_grenze_abgelehnt_total`
+  8, `…stream-leerlauf` PT30S, `…stream-zeitlimit` PT60M. Kennzahlen `archiv_lese_token_grenze_abgelehnt_total`
   (Tag `grund`: `ANFRAGEN`, `SUCHE`, `LAEUFT`) und `archiv_lese_token_grenze_ausgefallen_total`; nie Token-ID
   oder Halter als Tag. Zähler im Speicher der Instanz.
 - Fehlversuche je Quelle (Req 7.4): die bestehende Prüfgrenze aller API-Tokens (`archiv.api-token.grenzen.*`,

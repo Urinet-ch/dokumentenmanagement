@@ -94,6 +94,7 @@ public class LesezugriffSchritte {
     MeterRegistry registry;
 
     private final List<RohClient> offeneStreams = new ArrayList<>();
+    private final Map<RohClient, Integer> streamBereitsGelesen = new HashMap<>();
     private RohClient.Kopf streamKopf;
     private String streamText;
     private Response ablehnung;
@@ -1140,7 +1141,9 @@ public class LesezugriffSchritte {
         offeneStreams.add(client);
         streamKopf = client.kopf();
         if (streamKopf.status() == 200) {
-            assertThat(client.koerper().readNBytes(1024)).hasSize(1024);
+            byte[] anfang = client.koerper().readNBytes(1024);
+            streamBereitsGelesen.put(client, anfang.length);
+            assertThat(anfang).hasSize(1024);
             streamText = null;
         } else {
             streamText = new String(client.koerper().readNBytes((int) streamKopf.laenge()), StandardCharsets.UTF_8);
@@ -1168,7 +1171,7 @@ public class LesezugriffSchritte {
     @Dann("ist der erste Stream des Lese-Tokens unvollständig beendet")
     public void ersterStreamUnvollstaendig() throws IOException {
         RohClient client = offeneStreams.getFirst();
-        long gelesen = 1024;
+        long gelesen = streamBereitsGelesen.getOrDefault(client, 0);
         byte[] puffer = new byte[65536];
         try {
             int n;
