@@ -44,10 +44,11 @@ public record Befund(Quelle quelle, String gegenstand, String status, Instant er
     public static final String DIENSTKONTO = "dienstkonto";
 
     private static final Pattern GEGENSTAND = Pattern.compile("[A-Za-z0-9-]{1,64}");
-    private static final Pattern STATUS = Pattern.compile("[A-Z_]{1,40}");
+    private static final Pattern STATUS = Pattern.compile("[A-Z0-9_]{1,40}");
 
     public enum Quelle {
-        DOKUMENT, MANIFEST, SICHERUNG, VERWALTUNG, ABGLEICH, VERWALTUNGSALARM, SCAN, PASSKEY, APITOKEN, ZUGANG;
+        DOKUMENT, MANIFEST, SICHERUNG, VERWALTUNG, ABGLEICH, VERWALTUNGSALARM, SCAN, PASSKEY, APITOKEN, ZUGANG,
+        CHAT_BUDGET;
 
         /** Präfix der Schlüssel dieser Quelle in der Tabelle {@code alarm}. */
         public String praefix() {
@@ -61,7 +62,7 @@ public record Befund(Quelle quelle, String gegenstand, String status, Instant er
             throw new IllegalArgumentException("Gegenstand eines Befunds nur aus Buchstaben, Ziffern und «-»");
         }
         if (status == null || !STATUS.matcher(status).matches()) {
-            throw new IllegalArgumentException("Status eines Befunds nur aus Grossbuchstaben und «_»");
+            throw new IllegalArgumentException("Status eines Befunds nur aus Grossbuchstaben, Ziffern und «_»");
         }
         if ((quelle == Quelle.APITOKEN) != (token != null)) {
             throw new IllegalArgumentException("Tokenangaben passen nicht zur Alarmquelle");

@@ -370,14 +370,17 @@ abweichend festlegen. Client-Hash, IP, Antwort und Gespräch werden nie
 gespeichert. Ein Gespräch lebt höchstens 30 Minuten im Speicher des Archivs. Der
 Datenschutzhinweis der Webseite muss das berücksichtigen.
 
-**Monatsbudget.** Der Betreiber begrenzt den Chat je Mandant und Monat nach
-Tokens. Ist das Budget aufgebraucht, antwortet der Chat mit `429 BUDGET`
-(siehe Abschnitt 5); Liste, Suche und Details bleiben nutzbar.
+**Tages- und Monatsbudget.** Der Betreiber begrenzt Chat und Wissenschat je
+Mandant nach Tokens. Das Tageskontingent ist standardmässig rund ein
+Dreissigstel des Monatsbudgets, damit die Nutzung über einen typischen Monat
+verteilt bleibt; das Monatsbudget bleibt die zusätzliche Obergrenze. Ist eine
+Grenze aufgebraucht, antwortet der Chat mit `429 BUDGET` (siehe Abschnitt 5);
+Liste, Suche und Details bleiben nutzbar.
 
 ### Öffentlichen Wissenschat abfragen
 
 `POST /public/v1/wissen/chat` verwendet denselben Lese-Schlüssel, dieselben
-Grenzen und dasselbe Monatsbudget. Der Betreiber aktiviert ihn je Mandant mit
+Grenzen und dasselbe Tages- und Monatsbudget wie der öffentliche Chat. Der Betreiber aktiviert ihn je Mandant mit
 `archiv.mandant.<code>.oeffentlich.wissenschat=true`; standardmässig ist er aus.
 Er berücksichtigt nur ausdrücklich freigegebene Seiten mit ausschliesslich
 öffentlichen Quellen der Vertraulichkeit NORMAL.
@@ -422,7 +425,7 @@ Anfragewerte oder internen Angaben.
 | 403 | `MANDANT_FEHLT` | Der Mandant des Schlüssels ist nicht nutzbar (zum Beispiel deaktiviert). Betreiber kontaktieren; nicht wiederholen. |
 | 404 | `NICHT_GEFUNDEN` | Dokument oder Zuordnung als nicht verfügbar behandeln, ohne Existenz eines geschützten Dokuments anzudeuten. |
 | 429 | `ZU_VIELE_ANFRAGEN` | `Retry-After` (Sekunden) abwarten. Bei lesenden Endpunkten bis dahin nur einen bewusst serverseitig zwischengespeicherten Inhalt derselben Stufe anzeigen. |
-| 429 | `BUDGET` | Gilt für den Chat und enthält kein `Retry-After`; zeige «Der Chatbot ist diesen Monat ausgelastet – die Suche funktioniert weiterhin.» |
+| 429 | `BUDGET` | Gilt für den Chat und enthält kein `Retry-After`; zeige «Der Chatbot ist ausgelastet – die Suche funktioniert weiterhin.» |
 | 503 | `UEBERLASTET` | `Retry-After` abwarten und dann erneut versuchen. |
 | 503 | `SPEICHER_NICHT_ERREICHBAR` | Betrifft Datei-Aufrufe. `Retry-After` abwarten. |
 | 503 | `SPEICHERPLATZ_FEHLT` | Upload wegen temporär fehlendem Speicherplatz abgelehnt. `Retry-After: 30` abwarten und dann erneut versuchen. |

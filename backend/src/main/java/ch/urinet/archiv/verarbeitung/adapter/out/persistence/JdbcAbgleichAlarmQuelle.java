@@ -35,7 +35,7 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
                 + ".api_token_alarm t on t.schluessel = a.schluessel "
                 + "where (starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?) "
                 + "or starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?) "
-                + "or starts_with(a.schluessel, ?)) "
+                + "or starts_with(a.schluessel, ?) or starts_with(a.schluessel, ?)) "
                 + "and (a.erledigt is null or " + zugangsalarmBleibtMeldbarNachRueckstellung()
                 + ") and a.gemeldet is null "
                 + "order by (starts_with(a.schluessel, 'apitoken:') and t.schluessel is null), "
@@ -52,6 +52,7 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
             abfrage.setString(3, Befund.Quelle.SCAN.praefix());
             abfrage.setString(4, Befund.Quelle.APITOKEN.praefix());
             abfrage.setString(5, Befund.Quelle.ZUGANG.praefix());
+            abfrage.setString(6, Befund.Quelle.CHAT_BUDGET.praefix());
             try (ResultSet zeilen = abfrage.executeQuery()) {
                 List<Befund> befunde = new ArrayList<>();
                 while (zeilen.next()) {
@@ -61,6 +62,7 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
                         case "scan" -> Befund.Quelle.SCAN;
                         case "apitoken" -> Befund.Quelle.APITOKEN;
                         case "zugang" -> Befund.Quelle.ZUGANG;
+                        case "chat_budget" -> Befund.Quelle.CHAT_BUDGET;
                         default -> throw new IllegalStateException("Unbekannte Quelle des Verwaltungsalarms");
                     };
                     if (quelle == Befund.Quelle.APITOKEN && zeilen.getString(5) == null) {

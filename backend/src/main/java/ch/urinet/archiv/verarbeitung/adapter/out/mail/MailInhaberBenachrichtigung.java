@@ -15,6 +15,8 @@ import org.jboss.logging.Logger;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Benachrichtigung per E-Mail an den Empfänger aus {@code archiv.benachrichtigung.empfaenger.<mandant>}. Ohne Empfänger
@@ -26,6 +28,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     static final String EMPFAENGER = "archiv.benachrichtigung.empfaenger.";
 
     private static final Logger LOG = Logger.getLogger(MailInhaberBenachrichtigung.class);
+    private static final Pattern CHAT_BUDGET_STATUS = Pattern.compile("CHAT_BUDGET_(50|80|100)_(\\d{4})(\\d{2})");
 
     private final Mailer mailer;
     private final Config config;
@@ -304,6 +307,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     : "UriNet Archiv: API-Token ausgestellt/geändert";
             case ZUGANG -> "UriNet Archiv: " + (Befund.ZUGANG_NOTFALL.equals(befund.status())
                     ? "Notfallzugang gesetzt" : "Zugangseinstellung geändert");
+            case CHAT_BUDGET -> "UriNet Archiv: Budget des öffentlichen Chats";
         };
     }
 
@@ -388,13 +392,26 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                         + "Falls dies nicht erwartet war, die Deploy-Konfiguration prüfen."
                     : "Die Zugangseinstellung wurde geändert. Falls dies nicht erwartet war, "
                         + "Zugangseinstellung und Zugriffsprotokoll prüfen.");
+            case CHAT_BUDGET -> chatBudgetText(befund);
         };
         return "Mandant: " + mandant.wert() + "\n" + was
                 + (Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
                 || Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
                 || befund.quelle() == Befund.Quelle.PASSKEY || befund.quelle() == Befund.Quelle.APITOKEN
-                || befund.quelle() == Befund.Quelle.ZUGANG ? "\n"
+                || befund.quelle() == Befund.Quelle.ZUGANG || befund.quelle() == Befund.Quelle.CHAT_BUDGET ? "\n"
                 : "\n\nZu diesem Befund kommt keine weitere Mail, bis er behoben ist.\n");
+    }
+
+    private static String chatBudgetText(Befund befund) {
+        Matcher treffer = CHAT_BUDGET_STATUS.matcher(befund.status());
+        if (!treffer.matches()) {
+            return "Das Monatsbudget des öffentlichen Chats hat eine Schwelle erreicht. "
+                        + "Bitte die Budgetentwicklung prüfen.";
+        }
+        String monat = treffer.group(3) + "." + treffer.group(2);
+        return "Das Monatsbudget des öffentlichen Chats für den Mandanten " + befund.gegenstand()
+                + " hat im Monat " + monat + " die Schwelle " + treffer.group(1)
+                + " % erreicht.\n\nBitte die Budgetentwicklung prüfen.";
     }
 
     private static String zuercherZeit(java.time.Instant zeit) {
