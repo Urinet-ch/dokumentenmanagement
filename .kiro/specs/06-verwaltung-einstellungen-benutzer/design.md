@@ -102,7 +102,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `archiv.steuer.nachlauf.monatsbudget-tokens` | Konfiguration | Instanzweite Budgetgrenze für den KI-Nachlauf je Mandant; Standard 0 sperrt den Nachlauf |
 | `archiv.steuer.mappe.*` | Konfiguration | Instanzweite Dokument-, Seiten- und Grössengrenzen der asynchronen Steuer-PDF-Mappe |
 | `archiv.tsa.*`, `archiv.manifest.*`, `archiv.prueflauf.*` | Konfiguration | Nachweis nach GeBüV, gemeinsame Dienste |
-| `archiv.worker.*`, `archiv.auftrag.*` (Zeitgrenzen), `archiv.stapel.trennung.*` (Zeitgrenzen der Trennung), `archiv.stapel.seitenanalyse.*` (Seiten- und Zeitgrenzen für Scan-Prüfung, Analyse und Vorschau), `archiv.ocr.*`, `archiv.arbeit.*`, `archiv.klassifizierung.*` (Abfrageintervall und temporärer Arbeitsbereich der lokalen Erstklassifizierung), `archiv.upload.*`, `archiv.import.*`, `archiv.restore.*`, `archiv.http.*`, `archiv.suche.*`, `archiv.export.*`, `archiv.abgleich.*`, `archiv.dokumentart.*` (Zeitgrenzen) | Konfiguration | Ressourcen und Schutz der Instanz (Speicherbudget, Zeitgrenzen); wirken auf alle Mandanten |
+| `archiv.worker.*`, `archiv.auftrag.*` (Zeitgrenzen), `archiv.stapel.trennung.*` (Zeitgrenzen der Trennung), `archiv.stapel.seitenanalyse.*` (Seiten- und Zeitgrenzen für Scan-Prüfung, Analyse und Vorschau), `archiv.ocr.*`, `archiv.arbeit.*`, `archiv.klassifizierung.*` (Abfrageintervall und temporärer Arbeitsbereich der lokalen Erstklassifizierung), `archiv.qr-empfaenger.*` (temporärer Arbeitsbereich des Kommandos `qr-empfaenger nachtragen`), `archiv.upload.*`, `archiv.import.*`, `archiv.restore.*`, `archiv.http.*`, `archiv.suche.*`, `archiv.export.*`, `archiv.abgleich.*`, `archiv.dokumentart.*` (Zeitgrenzen) | Konfiguration | Ressourcen und Schutz der Instanz (Speicherbudget, Zeitgrenzen); wirken auf alle Mandanten |
 | `archiv.upload.grenzen.*` | `application.properties` | Upload-Anfragen und Gesamtkörper je verifizierter Identität und Mandant begrenzen; instanzweit, nicht je Mandant änderbar. `anfragen-je-fenster`: 10, `import-anfragen-je-fenster`: 200 für Scope `import`; `bytes-je-fenster`: 1024 MB, `zeitfenster`: 1 Stunde. |
 | `archiv.qualitaet.*` | Konfiguration | Instanzweite Option und Schwellen der Scanqualität (Spec 09, Req 13) |
 | `archiv.api-token.*` (einschliesslich eigenem HMAC-Pepper aus `archiv_api_token_pepper`, Pflicht für API und Token-Kommandos, fail-closed beim Start), `archiv.kommando.api-token-aktiv` (Token-Nutzung in Kommandos), `archiv.webseite.*` (Grenzen je Schlüssel, Streams, Absender-Datei, Rotation) und `archiv.webseite.chat.*` (Raten, Plätze je Client, Mandant und insgesamt mit `gleichzeitig-je-client`, `gleichzeitig-je-mandant` und `gleichzeitig-gesamt`, Neuberechnung der Plätze mit `plaetze-takt`, Tokenbetrag je laufender Frage mit `reservierung-tokens`, Gespräche, Fenster) | Konfiguration und Betriebsdatei | Instanzweite Prüfung und Grenzen; ein Mandant darf seine eigene Grenze nicht anheben; Webseiten-Schlüssel legt und rotiert der Betreiber (Spec 03, 12.3). Für die Passkey-Anmeldung bei der Ausstellung gilt `archiv.api-token.passkey-gueltigkeit` (Standard fünf Minuten, höchstens 15 Minuten). Lese-Tokens verwenden für Prüfung und Fehlversuche je Quelle diese bestehenden Einstellungen; für ihre einjährige Höchstdauer gibt es keine zusätzliche Einstellung (Spec 15, 2.2). Ihre Grenzen je Token stehen unter eigenen Schlüsseln `archiv.api-token.lesen.*` (`anfragen-je-sekunde`, `anfragen-spitze`, `suche-je-sekunde`, `suche-spitze`, `max-tokens`, `streams-je-token`, `streams-gesamt`, `stream-leerlauf`, `stream-zeitlimit`; Startwerte wie die Webseiten-Lese-Schlüssel, Spec 15, Aufgabe 50.5, OD-12). |
@@ -280,12 +280,12 @@ steht `EMAIL_AENDERN`. Das Protokoll nennt ausschliesslich die betroffenen Felde
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `EINGELADEN` | erneut senden | ja | – | ja | – | – | ja |
 | `AKTIV` | – | ja | – | ja | – | – | ja |
-| `GESPERRT` | – | – | ja | ja | – | – | – |
+| `GESPERRT` | – | – | ja | ja | – | – | ja (wird `EINGELADEN`, hebt die Sperre auf; 3.19) |
 | `DEAKTIVIERT` | – | – | – | – | ja (wird `EINGELADEN`) | ja, nach Frist | – |
 `AKTIV` entsteht nur, wenn der Benutzer den Ablauf der Einladung beendet hat (Keycloak: keine erforderlichen Aktionen mehr
 offen). Der Status ergibt sich aus Keycloak (`enabled`, erforderliche Aktionen, Zugangsdaten) und `benutzer_status`
 (Art der Sperre, Grund, seit). Eine Sperre durch fehlgeschlagene Anmeldungen (Keycloak, 5 Fehlversuche) zeigt die
-Verwaltung als «vorübergehend gesperrt»; «Entsperren» hebt sie auf (3.8).
+Verwaltung als «vorübergehend gesperrt»; «Entsperren» hebt sie auf (3.8), ebenso «Zugang zurücksetzen» bei `GESPERRT` (3.19).
 
 ### Token-Widerruf
 `public.token_widerruf(benutzer, ab)`: Das Archiv setzt `ab` = jetzt nach der Wirkung in Keycloak (Requirement 4.9).
@@ -473,7 +473,7 @@ Alle Pfade unter `/api/v1`; JSON; Fehler als Problem Details; Mandant nur aus de
 | POST | `/benutzer/{id}/entsperren` | | A22 | ja |
 | POST | `/benutzer/{id}/deaktivieren` | `{grund}` | A22 | nein |
 | POST | `/benutzer/{id}/reaktivieren` | | A22 | ja |
-| POST | `/benutzer/{id}/zugang-zuruecksetzen` | | A22 | ja |
+| POST | `/benutzer/{id}/zugang-zuruecksetzen` | `If-Match` (3.19) | A22 | ja |
 | DELETE | `/benutzer/{id}/google-verknuepfung` | WO O.8 | A22 | ja |
 | GET | `/benutzer/{id}/loeschvorschau` | Zahl Protokolleinträge und Dokumente mit Verweis | A22 | nein |
 | POST | `/benutzer/{id}/loeschen` | `{grund}` | A22 | ja |
@@ -1361,7 +1361,37 @@ Hilfsmittel für die Probe aus Req 10.7. Die Abnahme von 24.3 ist erfolgt (Fabia
 - **Oberfläche und Vertrag:** Der Dialog nennt die vollständige Entfernung; es gibt keine Passkey-Option. Der Endpunkt akzeptiert nur einen leeren JSON-Körper. Protokolliert wird weiterhin ausschliesslich die Zahl entfernter Passkeys.
 - **Nachweis:** `KeycloakAdminAdapterTest`, `RealmExportKeycloakTest`, `features/verwaltung/benutzer-verwalten.feature`, `features/verwaltung/benutzer-lesen-pwa.feature` und gezielte Frontend-Komponententests.
 
-**Bekannte Eigenschaft (Review-Rest SR-B2-02):** Scheitert ein Teilschritt von «Zugang zurücksetzen», bleibt das Konto gesperrt. Eine berechtigte Person muss es entsperren und unmittelbar danach «Zugang zurücksetzen» erneut ausführen. Das Vorgehen ist bis zum erfolgreichen Abschluss zu wiederholen; erst dann gilt der Zugang als erneuert. Bereits versandte, noch gültige Einladungslinks werden nicht widerrufen und bleiben bis zum Ablauf gültig. Offen ist die Frage, ob «Zugang zurücksetzen» künftig auch bei gesperrten Konten möglich sein soll; das bestehende Verhalten bleibt unverändert.
+**Bekannte Eigenschaft (Review-Rest SR-B2-02):** Scheitert ein Teilschritt von «Zugang zurücksetzen», bleibt das Konto gesperrt. Sobald der unklare Vorgang geklärt ist, führt eine berechtigte Person «Zugang zurücksetzen» direkt erneut aus, ohne vorher zu entsperren (3.19, seit 28.1). Das Vorgehen ist bis zum erfolgreichen Abschluss zu wiederholen; erst dann gilt der Zugang als erneuert. Bereits versandte, noch gültige Einladungslinks werden nicht widerrufen und bleiben bis zum Ablauf gültig. Die offene Frage, ob «Zugang zurücksetzen» auch bei gesperrten Konten möglich sein soll, hat Fabian am 27.12.2026 mit Ja entschieden (Aufgabe 28.1).
+
+## Umsetzung (Aufgabe 28.1, 27.12.2026)
+Entscheid Fabian 27.12.2026: «Zugang zurücksetzen» ist auch bei `GESPERRT` möglich (3.19). Vorher ergab es 409; man musste
+entsperren und liess damit für kurze Zeit die alten Zugangsdaten wieder gelten.
+- **Ablauf bei `GESPERRT`:** Token-Widerruf setzen, Konto in Keycloak (erneut) deaktivieren, Sperre durch Fehlversuche aufheben,
+  dann `zugangErneuern` wie bisher (Aktivierung erst nach dem Entfernen der alten Zugangsdaten). Der Sperrvermerk in
+  `benutzer_status` entfällt erst in der Abschlusstransaktion, zusammen mit Einladungsablauf und Protokoll.
+- **Fehler:** Die Kompensation deaktiviert zuerst das Konto, beendet dann die Sitzungen und widerruft zuletzt die Tokens, auch
+  wenn erst die Abschlusstransaktion scheitert. Jeder Schritt läuft auch nach einem Fehler des vorherigen (z. B. Datenbank aus,
+  Keycloak erreichbar); der ursprüngliche Fehler bleibt, weitere hängen als `suppressed` daran. Ist auch Keycloak nicht
+  erreichbar, kann das Konto dort aktiv bleiben, aber ohne die alten Zugangsdaten und mit Sperrvermerk.
+  Der Vermerk bleibt, der Vorgang ist `UNKLAR` und sperrt wie bisher weitere Verwaltungsvorgänge des Mandanten; 27.1 klärt nur
+  Anlegen und Löschen, dieser Fall braucht eine manuelle Prüfung.
+- **Veraltete Ansicht:** Jedes Zurücksetzen verlangt `If-Match` mit dem `ETag` der Ansicht (Muster 3.18, der `ETag` enthält den
+  Status), geprüft unter der Vorgangssperre. Eine Sperre, die ein anderer Inhaber inzwischen gesetzt hat, ergibt darum 412 statt
+  einer stillen Aufhebung. Die Prüfung gilt für jeden Status, weil der Client eine neue Sperre nicht kennen kann. Eine noch
+  offene ältere App-Version ohne Header erhält 428 und muss neu geladen werden.
+- **Nur in Keycloak deaktiviert** (kein Vermerk, z. B. nach einem gescheiterten Zurücksetzen eines aktiven Kontos): Das Archiv
+  zeigt dies als `GESPERRT` und schreibt den Vermerk (Grund `SONSTIGES`) vor der ersten Aktivierung.
+- **Gleiche Regeln wie «Entsperren»:** A22 und Step-up; «Entsperren» kennt weder Grund noch Vier-Augen-Bestätigung.
+  Zusätzlich gelten beim Zurücksetzen das Verbot des Selbstzugriffs und die E-Mail-Grenze je Ziel. Ein gesperrter
+  Inhaber zählt nicht als aktiver Inhaber; die Prüfung 4.7 betrifft darum wie bei `SPERREN` nur aktive Konten.
+- **Vorübergehende Sperre bei `AKTIV`/`EINGELADEN`:** unverändert; Zurücksetzen war dort schon möglich und lässt die
+  Wartezeit von Keycloak ablaufen, «Entsperren» hebt sie sofort auf.
+- **Protokoll:** Feld `vorherGesperrt: true` im Eintrag `ABGESCHLOSSEN` von `ZUGANG_ZURUECKSETZEN` (JSON, kein Changeset).
+- **Oberfläche:** Knopf bei `GESPERRT`, Sperrhinweis im Dialog. Die App sendet den `ETag` des Stands, den
+  der Dialog gezeigt hat; bei 412 zeigt sie einen Hinweis und lädt die Angaben neu. Nach dem Step-up setzt sie nur fort, wenn der
+  gemerkte `ETag` noch stimmt.
+- **Nachweis:** `BenutzerZugangZuruecksetzenTest`, `BenutzerStatusTest`, `ProtokollDetailsTest`,
+  `features/verwaltung/benutzer-verwalten.feature` (`@req-3.19`), `benutzer-statusaktionen.spec.ts`, `benutzer-statusdialog.spec.ts`, `benutzer.spec.ts`.
 
 ## Umsetzung (Nachbesserung Review PR #1360)
 

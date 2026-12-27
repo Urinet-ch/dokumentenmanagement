@@ -83,6 +83,14 @@ Die Liste lädt ihre Reihen und öffentlich filterbaren Klassifikationen über
 freigegebenen Klassifikationen filtern, die Seitengrösse wählen und durch die
 Ergebnisse blättern; pro Seite sind höchstens 100 Einträge möglich.
 
+Die vorsignierte Download-URL wird standardmässig auf HTTPS, fehlende
+Zugangsdaten und fehlendes Fragment geprüft. Zusätzlich können Betreiber die
+Zielhosts optional mit der Konstante `URINET_ARCHIV_DOWNLOAD_ERLAUBTE_HOSTS`
+in `wp-config.php` oder über den Filter
+`urinet_archiv_download_erlaubte_hosts` einschränken. Die Liste enthält
+Hostnamen, die exakt verglichen werden; Platzhalter sind nicht zulässig. Ohne
+eine gesetzte Liste bleibt das bisherige Verhalten erhalten.
+
 Der Chat wird über `/wp-json/urinet-archiv/v1/chat` als Server-Sent Events
 weitergereicht. Der Schlüssel bleibt dabei auf dem Server. Die Seite muss
 `wp_enqueue_scripts` ausführen; das Plugin lädt `assets/chatbot.js` auf Seiten

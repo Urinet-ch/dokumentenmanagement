@@ -329,6 +329,9 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
             if (verwaltung.passkeys() != null) {
                 knoten.put("passkeys", verwaltung.passkeys());
             }
+            if (verwaltung.vorherGesperrt() != null) {
+                knoten.put("vorherGesperrt", verwaltung.vorherGesperrt());
+            }
             if (!verwaltung.felder().isEmpty()) {
                 ObjectNode felder = knoten.putObject("felder");
                 for (ProtokollDetails.Verwaltungsfeld feld : verwaltung.felder()) {

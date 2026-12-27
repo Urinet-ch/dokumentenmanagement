@@ -110,6 +110,9 @@ public class DokumentEintrag extends PanacheEntityBase {
     @Column(name = "lokal_bereitgestellt_am")
     public OffsetDateTime lokalBereitgestelltAm;
 
+    @Column(name = "lokaler_vorschlag_am")
+    public OffsetDateTime lokalerVorschlagAm;
+
     @Column(name = "pdfa_fehlt", nullable = false)
     public boolean pdfaFehlt;
 

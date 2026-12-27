@@ -206,7 +206,7 @@ class KlassifizierungVerwaltenTest {
         }
 
         @Override
-        public boolean freigeben(String tokenId, UUID sperreId) {
+        public boolean freigeben(String tokenId, UUID sperreId, boolean ohneErgebnis) {
             return false;
         }
 

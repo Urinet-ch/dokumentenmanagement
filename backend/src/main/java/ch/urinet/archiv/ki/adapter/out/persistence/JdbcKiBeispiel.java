@@ -72,8 +72,10 @@ public class JdbcKiBeispiel implements KiBeispielPort, KiBeispielZaehler {
 
     @Override
     public Optional<Lernstand> lernstand(UUID dokumentId) {
-        String sql = "select ki_vorschlag::text, volltext, ki_partner_id, lokales_modell is not null from "
-                + schema() + ".dokument where id = ?";
+        String sql = "select d.ki_vorschlag::text, d.volltext, d.ki_partner_id, "
+                + "(d.lokales_modell is not null and coalesce(d.ki_vorschlag->>'vorschlagHerkunft', "
+                + "d.ki_vorschlag->'herkunft'->>'vorschlag') is distinct from 'ONLINE') "
+                + "from " + schema() + ".dokument d where d.id = ?";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setObject(1, dokumentId);

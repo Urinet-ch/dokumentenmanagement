@@ -44,6 +44,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                         with kandidaten as (
                             select d.id, d.version
                             from dokument d
+                            left join klassifizierung_versuchsstand v on v.dokument_id = d.id
                             where d.status = 'EINGANGSKORB'
                                 and d.lokal_bereitgestellt_am is not null
                                 and d.bestaetigt is null
@@ -60,8 +61,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                                         and f.status = 'AKTIV' and f.sha256 is not null)
                                 and not exists (select 1 from klassifizierung_sperre s
                                     where s.dokument_id = d.id and s.status = 'OFFEN')
-                                and (select count(*) from klassifizierung_sperre s
-                                    where s.dokument_id = d.id and s.status = 'ABGELAUFEN') < 3
+                                and coalesce(v.gescheiterte_versuche, 0) < 3
                             order by d.lokal_bereitgestellt_am, d.id
                             limit :anzahl
                             for update of d skip locked
@@ -98,14 +98,11 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
         List<UUID> ids = em.get().createNativeQuery("""
                         select d.id
                         from dokument d
-                        join klassifizierung_sperre s on s.dokument_id = d.id
+                        join klassifizierung_versuchsstand v on v.dokument_id = d.id
                         where d.id in (:ids) and d.status = 'EINGANGSKORB'
                             and d.lokal_bereitgestellt_am is not null
                             and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
-                            and (s.status = 'ABGELAUFEN'
-                                or (s.status = 'OFFEN' and s.ablauf <= clock_timestamp()))
-                        group by d.id
-                        having count(*) >= 3
+                            and v.gescheiterte_versuche >= 3
                         order by d.id
                         """)
                 .setParameter("ids", dokumente)
@@ -149,7 +146,8 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
     @Override
     public boolean vorschlagSichern(String tokenId, UUID sperre, int erwarteteVersion, String json, String modell) {
         int dokumentAktualisiert = em.get().createNativeQuery("""
-                        update dokument d set lokaler_vorschlag = cast(:json as jsonb), lokales_modell = :modell
+                        update dokument d set lokaler_vorschlag = cast(:json as jsonb), lokales_modell = :modell,
+                            lokaler_vorschlag_am = clock_timestamp()
                         where d.id = (select s.dokument_id from klassifizierung_sperre s
                             where s.id = :sperre and s.token_id = :tokenId and s.status = 'OFFEN'
                                 and s.ablauf > clock_timestamp() and s.dokument_version = :version)
@@ -178,12 +176,13 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
     }
 
     @Override
-    public boolean freigeben(String tokenId, UUID sperre) {
+    public boolean freigeben(String tokenId, UUID sperre, boolean ohneErgebnis) {
         return em.get().createNativeQuery("""
-                        update klassifizierung_sperre set status = 'FREIGEGEBEN'
+                        update klassifizierung_sperre set status = :status
                         where id = :sperre and token_id = :tokenId and status = 'OFFEN'
                             and ablauf > clock_timestamp()
                         """)
+                .setParameter("status", ohneErgebnis ? "OHNE_ERGEBNIS" : "FREIGEGEBEN")
                 .setParameter("sperre", sperre)
                 .setParameter("tokenId", tokenId)
                 .executeUpdate() == 1;

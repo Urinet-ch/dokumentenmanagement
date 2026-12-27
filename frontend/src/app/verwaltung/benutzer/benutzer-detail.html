@@ -9,6 +9,9 @@
 @if (fortsetzungFehler(); as meldung) {
   <p class="hinweis gefahr" role="alert">{{ meldung }}</p>
 }
+@if (veraltet()) {
+  <p class="hinweis gefahr" role="alert" data-test="veraltet">{{ statusaktionenTexte.veraltet }}</p>
+}
 @if (fehler(); as meldung) {
   <div class="hinweis gefahr" role="alert">
     <p>{{ meldung }}</p>
@@ -57,6 +60,7 @@
       [person]="person"
       [akteurId]="aktuellerBenutzerId()"
       [fortsetzung]="fortsetzung()" (verbraucht)="fortsetzung.set(null)"
+      (veraltet)="ansichtVeraltet()"
       (abgeschlossen)="aktionAbgeschlossen()" />
 
     @if (person.id !== aktuellerBenutzerId() && person.status === 'DEAKTIVIERT') {

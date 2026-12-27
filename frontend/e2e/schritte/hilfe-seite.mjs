@@ -193,7 +193,12 @@ Then(
 
 Then(/^zeigt der Abschnitt «(.+)» seinen Text$/, async function (anker) {
   const teil = abschnitt(this.seite, anker);
-  await teil.locator('app-anleitung-text .text').waitFor();
-  assert.ok((await teil.locator('app-anleitung-text .text').innerText()).trim().length > 0);
+  // Der Abschnitt kann sichtbare Unterabschnitte enthalten: jeder Text muss geladen sein.
+  const texte = teil.locator('app-anleitung-text .text');
+  await texte.first().waitFor();
+  for (const text of await teil.locator('app-anleitung-text').all()) {
+    await text.locator('.text').waitFor();
+    assert.ok((await text.locator('.text').innerText()).trim().length > 0);
+  }
   assert.equal(await teil.locator('[data-test="anleitung-fehler"]').count(), 0);
 });

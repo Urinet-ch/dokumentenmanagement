@@ -119,8 +119,10 @@ public class Ueberwachung {
         offeneFreigabenNachholen();
         int gemeldet = 0;
         for (MandantCode mandant : mandanten) {
-            gemeldet += quelle(mandant, Befund.Quelle.DOKUMENT, () -> Optional.of(dokumente.laengerAls(mandant,
-                    grenze)));
+            gemeldet += quelle(mandant, Befund.Quelle.DOKUMENT,
+                    () -> Optional.of(dokumente.laengerAls(mandant, grenze)));
+            gemeldet += quelle(mandant, Befund.Quelle.LOKALE_KLASSIFIZIERUNG,
+                    () -> lokaleKlassifizierungsBefunde(mandant));
             gemeldet += quelle(mandant, Befund.Quelle.MANIFEST, () -> manifeste.befunde(mandant));
             gemeldet += quelle(mandant, Befund.Quelle.VERWALTUNG, () -> Optional.of(vorgaenge.ungeklaert(mandant)));
             gemeldet += abgleichMelden(mandant);
@@ -133,6 +135,17 @@ public class Ueberwachung {
                     + "kein Alarm zur Sicherung möglich", betrieb.wert());
         }
         return gemeldet;
+    }
+
+    private Optional<List<Befund>> lokaleKlassifizierungsBefunde(MandantCode mandant) {
+        try {
+            return Optional.of(dokumente.lokaleKlassifizierungAusfall(mandant)
+                    .map(List::of).orElseGet(List::of));
+        } catch (RuntimeException e) {
+            LOG.warnf("Überwachung von %s für Mandant %s fehlgeschlagen, ursache=%s",
+                    Befund.Quelle.LOKALE_KLASSIFIZIERUNG, mandant.wert(), Ursachen.kette(e));
+            return Optional.empty();
+        }
     }
 
     private int quelle(MandantCode mandant, Befund.Quelle quelle, Supplier<Optional<List<Befund>>> abfrage) {

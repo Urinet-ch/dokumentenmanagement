@@ -487,6 +487,7 @@ Then('wird der Zugang nach Step-up genau einmal vollständig zurückgesetzt', as
   assert.deepEqual(eigene.map((eintrag) => eintrag.status), [401, 204]);
   assert.deepEqual(eigene[0].body, {});
   assert.deepEqual(eigene[1].body, {});
+  assert.deepEqual(eigene.map((eintrag) => eintrag.ifMatch), Array(2).fill(`"${'a'.repeat(64)}"`));
   assert.equal(this.keycloak.pkce.length, 2);
   await pruefen(this, 'stepup-zugang');
 });

@@ -657,6 +657,10 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 	}
 
 	public function test_platz_wird_beim_skriptende_freigegeben(): void {
+		if ( ! function_exists( 'shell_exec' ) || ! defined( 'PHP_BINARY' ) || '' === PHP_BINARY ) {
+			$this->markTestSkipped( 'Skriptende-Test übersprungen: shell_exec() und PHP_BINARY werden für den isolierten PHP-Prozess benötigt.' );
+		}
+
 		// Eigener PHP-Prozess: Das Skript endet mit exit, ohne dass jemand den Platz freigibt.
 		$skript  = <<<'PHP'
 define( 'ABSPATH', '/' );
@@ -716,6 +720,64 @@ PHP;
 		$befehl  = array( PHP_BINARY, '-r', $skript, '--', dirname( __DIR__ ) . '/includes/class-client.php' );
 		$ausgabe = shell_exec( implode( ' ', array_map( 'escapeshellarg', $befehl ) ) . ' 2>&1' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- Fester Testbefehl.
 		$this->assertSame( 'belegt 2, danach fremde Lease', $ausgabe );
+	}
+
+	public function test_multisite_deinstallation_entfernt_zaehler_auf_allen_sites_und_belaesst_einstellungen(): void {
+		if ( ! function_exists( 'shell_exec' ) || ! defined( 'PHP_BINARY' ) || '' === PHP_BINARY ) {
+			$this->markTestSkipped( 'Multisite-Uninstall-Test übersprungen: shell_exec() und PHP_BINARY werden für den isolierten PHP-Prozess benötigt.' );
+		}
+
+		$skript  = <<<'PHP'
+define( 'WP_UNINSTALL_PLUGIN', 'urinet-archiv-plugin/urinet-archiv.php' );
+$GLOBALS['optionen'] = array(
+	'options_1' => array( 'ua_rate_1' => 'x', 'ua_request_1' => 'x', 'ua_download_1' => 'x', 'urinet_archiv_einstellungen' => 'behalten' ),
+	'options_2' => array( 'ua_rate_2' => 'x', 'ua_request_2' => 'x', 'ua_download_2' => 'x', 'urinet_archiv_einstellungen' => 'behalten' ),
+);
+function is_multisite() {
+	return true;
+}
+function get_sites( $argumente ) {
+	return array( 1, 2 );
+}
+function switch_to_blog( $site_id ) {
+	$GLOBALS['wpdb']->options = 'options_' . $site_id;
+	return true;
+}
+function restore_current_blog() {
+	$GLOBALS['wpdb']->options = 'options_1';
+	return true;
+}
+$GLOBALS['wpdb'] = new class() {
+	public $options = 'options_1';
+	private $praefix;
+	public function esc_like( $text ) {
+		return $text;
+	}
+	public function prepare( $sql, ...$argumente ) {
+		$this->praefix = $argumente[1];
+		return $sql;
+	}
+	public function query( $sql ) {
+		$entfernt = 0;
+		$praefix  = rtrim( $this->praefix, '%' );
+		foreach ( $GLOBALS['optionen'][ $this->options ] as $name => $wert ) {
+			if ( str_starts_with( $name, $praefix ) ) {
+				unset( $GLOBALS['optionen'][ $this->options ][ $name ] );
+				++$entfernt;
+			}
+		}
+		return $entfernt;
+	}
+};
+require $argv[1];
+echo json_encode( $GLOBALS['optionen'] );
+PHP;
+		$befehl  = array( PHP_BINARY, '-r', $skript, '--', dirname( __DIR__ ) . '/uninstall.php' );
+		$ausgabe = shell_exec( implode( ' ', array_map( 'escapeshellarg', $befehl ) ) . ' 2>&1' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- Fester Testbefehl.
+		$this->assertSame(
+			'{"options_1":{"urinet_archiv_einstellungen":"behalten"},"options_2":{"urinet_archiv_einstellungen":"behalten"}}',
+			$ausgabe
+		);
 	}
 
 	public function test_datenbankfehler_beim_zaehlen_lehnt_die_anfrage_ab(): void {
@@ -849,6 +911,28 @@ PHP;
 		} finally {
 			ob_end_clean();
 		}
+	}
+
+	public function test_download_url_prueft_erlaubte_hosts_exakt_und_bleibt_ohne_liste_unveraendert(): void {
+		$url_gueltig = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_url_gueltig' );
+		$url_gueltig->setAccessible( true );
+		$filter = static fn() => array( 'files.example.invalid' );
+		add_filter( 'urinet_archiv_download_erlaubte_hosts', $filter );
+		try {
+			$this->assertTrue( $url_gueltig->invoke( null, 'https://files.example.invalid/dokument?token=synthetisch' ) );
+			$this->assertFalse( $url_gueltig->invoke( null, 'https://other.example.invalid/dokument?token=synthetisch' ) );
+
+			remove_filter( 'urinet_archiv_download_erlaubte_hosts', $filter );
+			$wildcard = static fn() => array( '*.example.invalid' );
+			add_filter( 'urinet_archiv_download_erlaubte_hosts', $wildcard );
+			$this->assertFalse( $url_gueltig->invoke( null, 'https://files.example.invalid/dokument?token=synthetisch' ) );
+		} finally {
+			remove_filter( 'urinet_archiv_download_erlaubte_hosts', $filter );
+			if ( isset( $wildcard ) ) {
+				remove_filter( 'urinet_archiv_download_erlaubte_hosts', $wildcard );
+			}
+		}
+		$this->assertTrue( $url_gueltig->invoke( null, 'https://files.example.invalid/dokument?token=synthetisch' ) );
 	}
 
 	public function test_fehlantworten_nicht_gecacht_und_nicht_ausgegeben(): void {

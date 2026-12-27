@@ -80,6 +80,72 @@ class UeberwachungTest {
     }
 
     @Test
+    void lokaleKlassifizierungMeldetEinmalJeAusfallUndNachRueckstellungErneut() {
+        Befund ausfall = new Befund(Befund.Quelle.LOKALE_KLASSIFIZIERUNG, "lokale-klassifizierung",
+                Befund.LOKALER_VORSCHLAG_AUSSTEHEND);
+        boolean[] wartetSeit24Stunden = {true};
+        DokumentUeberwachung dokumente = new DokumentUeberwachung() {
+            @Override
+            public List<Befund> laengerAls(MandantCode mandant, Duration grenze) {
+                return List.of();
+            }
+
+            @Override
+            public Map<String, Long> anzahlJeStatus(MandantCode mandant) {
+                return Map.of();
+            }
+
+            @Override
+            public Optional<Befund> lokaleKlassifizierungAusfall(MandantCode mandant) {
+                return wartetSeit24Stunden[0] ? Optional.of(ausfall) : Optional.empty();
+            }
+        };
+        Ueberwachung ueberwachung = new Ueberwachung(register(List.of(URINET)), dokumente,
+                m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), speicher, post,
+                Duration.ofHours(1), "urinet");
+
+        assertThat(ueberwachung.pruefen()).isEqualTo(1);
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(post.versuche).containsExactly(ausfall);
+        assertThat(speicher.abgeglichen).contains(Befund.Quelle.LOKALE_KLASSIFIZIERUNG);
+
+        wartetSeit24Stunden[0] = false;
+        ueberwachung.pruefen();
+        wartetSeit24Stunden[0] = true;
+        assertThat(ueberwachung.pruefen()).isEqualTo(1);
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(post.versuche).containsExactly(ausfall, ausfall);
+    }
+
+    @Test
+    void fehlerDerLokalenKlassifizierungVerwirftBisherigeDokumentbefundeNicht() {
+        DokumentUeberwachung dokumente = new DokumentUeberwachung() {
+            @Override
+            public List<Befund> laengerAls(MandantCode mandant, Duration grenze) {
+                return List.of(HAENGT);
+            }
+
+            @Override
+            public Map<String, Long> anzahlJeStatus(MandantCode mandant) {
+                return Map.of();
+            }
+
+            @Override
+            public Optional<Befund> lokaleKlassifizierungAusfall(MandantCode mandant) {
+                throw new IllegalStateException("Klassifizierungsabfrage fehlgeschlagen");
+            }
+        };
+        Ueberwachung ueberwachung = new Ueberwachung(register(List.of(URINET)), dokumente,
+                m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), speicher, post,
+                Duration.ofHours(1), "urinet");
+
+        assertThat(ueberwachung.pruefen()).isEqualTo(1);
+        assertThat(post.zugestellt).containsEntry(HAENGT, URINET);
+        assertThat(speicher.abgeglichen).contains(Befund.Quelle.DOKUMENT)
+                .doesNotContain(Befund.Quelle.LOKALE_KLASSIFIZIERUNG);
+    }
+
+    @Test
     void sicherungNurBeimBetriebsMandanten() {
         Ueberwachung ueberwachung = ueberwachung(List.of(URINET, VHF), Optional.of(List.of(SICHERUNG)));
 
@@ -95,7 +161,8 @@ class UeberwachungTest {
 
         ueberwachung.pruefen();
 
-        assertThat(speicher.abgeglichen).containsOnly(Befund.Quelle.DOKUMENT, Befund.Quelle.VERWALTUNG);
+        assertThat(speicher.abgeglichen).containsOnly(Befund.Quelle.DOKUMENT,
+                Befund.Quelle.LOKALE_KLASSIFIZIERUNG, Befund.Quelle.VERWALTUNG);
     }
 
     @Test
@@ -363,15 +430,13 @@ class UeberwachungTest {
         @Override
         public void abgleichen(MandantCode mandant, Befund.Quelle quelle, Collection<Befund> befunde) {
             abgeglichen.add(quelle);
-            if (quelle == Befund.Quelle.PASSKEY) {
-                String prefix = mandant.wert() + "/" + quelle.praefix();
-                Set<String> aktuelle = befunde.stream().map(b -> mandant.wert() + "/" + b.schluessel())
-                        .collect(java.util.stream.Collectors.toSet());
-                offen.stream().filter(s -> s.startsWith(prefix) && !aktuelle.contains(s)).toList().forEach(s -> {
-                    offen.remove(s);
-                    gemeldet.remove(s);
-                });
-            }
+            String prefix = mandant.wert() + "/" + quelle.praefix();
+            Set<String> aktuelle = befunde.stream().map(b -> mandant.wert() + "/" + b.schluessel())
+                    .collect(java.util.stream.Collectors.toSet());
+            offen.stream().filter(s -> s.startsWith(prefix) && !aktuelle.contains(s)).toList().forEach(s -> {
+                offen.remove(s);
+                gemeldet.remove(s);
+            });
             befunde.forEach(b -> offen.add(mandant.wert() + "/" + b.schluessel()));
         }
 
