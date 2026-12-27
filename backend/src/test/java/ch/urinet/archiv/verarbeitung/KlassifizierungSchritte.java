@@ -70,12 +70,15 @@ public class KlassifizierungSchritte {
     private final Map<UUID, UUID> sperren = new HashMap<>();
     private final Map<UUID, String> hashes = new HashMap<>();
     private UUID fremdesDokument;
+    private String fremdesDokumentMandant;
     private UUID mandantenfremdeSperre;
     private String fremdeAbholungHash;
     private Response antwort;
+    private Response unbekannteDokumentAntwort;
     private List<Map<String, Object>> letzteAbholung = List.of();
     private UUID menschlicherPartner;
     private UUID vorgeschlagenerPartner;
+    private UUID onlineDokument;
     private String vorgeschlagenerName;
 
     @Angenommen("es gibt {int} bereitgestellte Klassifizierungsdokumente")
@@ -87,6 +90,7 @@ public class KlassifizierungSchritte {
 
     @Angenommen("ein Dokument liegt nur im Mandanten «{word}»")
     public void fremdesDokumentAnlegen(String mandant) throws SQLException {
+        fremdesDokumentMandant = mandant;
         fremdesDokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
                 mandant, null, "NORMAL", false, "probe-klassifizierung", null, "EINGANGSKORB"));
     }
@@ -119,6 +123,23 @@ public class KlassifizierungSchritte {
     public void fremdesDokumentNichtAuffindbar(String mandant) {
         assertThat(antwort.statusCode()).isEqualTo(404);
         assertThat(antwort.asString()).doesNotContain(fremdesDokument.toString());
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» die fremde Dokument-ID anfordert")
+    public void fremdeDokumentIdAnfordern(String name) {
+        antwort = tokenAnfrage(name).get("/api/v1/dokumente/" + fremdesDokument);
+        unbekannteDokumentAntwort = tokenAnfrage(name).get("/api/v1/dokumente/" + UUID.randomUUID());
+    }
+
+    @Dann("werden fremde und unbekannte Dokument-IDs gleich abgewiesen")
+    public void dokumentIdsGleichAbgewiesen() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
+        assertThat(unbekannteDokumentAntwort.statusCode()).as(unbekannteDokumentAntwort.asString()).isEqualTo(403);
+        for (String feld : List.of("type", "title", "detail", "fehlercode")) {
+            assertThat(antwort.jsonPath().getString(feld))
+                    .isEqualTo(unbekannteDokumentAntwort.jsonPath().getString(feld));
+        }
+        assertThat(antwort.asString()).doesNotContain(fremdesDokument.toString(), "probe-klassifizierung");
     }
 
     @Angenommen("das Klassifizierungstoken «{word}» ist im Mandanten «{word}» ausgestellt")
@@ -173,6 +194,49 @@ public class KlassifizierungSchritte {
     @Wenn("das Klassifizierungstoken «{word}» nochmals abholt")
     public void nochmalsAbholen(String name) {
         dokumenteAbholen(name);
+    }
+
+    @Wenn("der Inhaber für das abgeholte Dokument einen Online-Vorschlag anfordert")
+    public void onlineVorschlagAnfordern() {
+        Map<String, Object> abholung = letzteAbholung.getFirst();
+        onlineDokument = UUID.fromString((String) abholung.get("dokumentId"));
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .header("If-Match", "\"" + abholung.get("dokumentVersion") + "\"")
+                .when().post("/api/v1/dokumente/" + abholung.get("dokumentId") + "/ki-vorschlag");
+    }
+
+    @Dann("ist die Online-Anforderung für das abgeholte Dokument angenommen")
+    public void onlineVorschlagAngenommen() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+    }
+
+    /** Req 18.14: Die Abholung schliesst ein Dokument mit offenem Online-Auftrag aus, auch ohne offene Sperre. */
+    @Dann("enthält die Abholung das Dokument mit offenem Online-Auftrag nicht")
+    public void onlineDokumentNichtAbgeholt() throws SQLException {
+        assertThat(onlineDokument).isNotNull();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("""
+                     select (select count(*) from public.auftrag a
+                                 where a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                                     and a.nutzlast->>'dokumentId' = ?
+                                     and a.nutzlast->>'onlineVorschlagAnfordern' = 'true'),
+                            (select count(*) from %s.klassifizierung_sperre s
+                                 where s.dokument_id = ? and s.status = 'OFFEN'),
+                            (select ki_vorschlag is null and lokaler_vorschlag is null
+                                 from %s.dokument where id = ?)
+                     """.formatted(SCHEMA, SCHEMA))) {
+            abfrage.setString(1, onlineDokument.toString());
+            abfrage.setObject(2, onlineDokument);
+            abfrage.setObject(3, onlineDokument);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getLong(1)).as("offener Online-Auftrag").isEqualTo(1);
+                assertThat(zeile.getLong(2)).as("offene Sperre").isZero();
+                assertThat(zeile.getBoolean(3)).as("ohne Vorschlag, sonst abholbar").isTrue();
+            }
+        }
+        assertThat(letzteAbholung).extracting(eintrag -> eintrag.get("dokumentId"))
+                .doesNotContain(onlineDokument.toString());
     }
 
     @Dann("ist die Abholung leer")
@@ -492,16 +556,16 @@ public class KlassifizierungSchritte {
     @After("@infra-klassifizierung-testcleanup")
     public void aufraeumen() throws SQLException {
         if (fremdesDokument != null) {
-            String schema = new MandantCode("vhf-gsk").schema();
+            String schema = new MandantCode(fremdesDokumentMandant).schema();
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement sperreLoeschen = verbindung.prepareStatement(
                          "delete from " + schema + ".klassifizierung_sperre where dokument_id = ?")) {
                 sperreLoeschen.setObject(1, fremdesDokument);
                 sperreLoeschen.executeUpdate();
             }
-            Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(fremdesDokument));
+            Testdokumente.loeschen(datenbank.get(), fremdesDokumentMandant, List.of(fremdesDokument));
         }
-        if (!dokumente.isEmpty()) {
+        if (!dokumente.isEmpty() || !tokenIds.isEmpty()) {
             try (Connection verbindung = datenbank.get().getConnection()) {
                 verbindung.setAutoCommit(false);
                 try (PreparedStatement auftraege = verbindung.prepareStatement("delete from public.auftrag "
@@ -534,7 +598,9 @@ public class KlassifizierungSchritte {
                     verbindung.setAutoCommit(true);
                 }
             }
-            Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente);
+            if (!dokumente.isEmpty()) {
+                Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente);
+            }
         }
         for (UUID kontakt : java.util.Arrays.asList(menschlicherPartner, vorgeschlagenerPartner)) {
             if (kontakt != null) {

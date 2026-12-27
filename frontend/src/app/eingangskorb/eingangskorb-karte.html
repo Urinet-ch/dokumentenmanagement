@@ -38,9 +38,11 @@
       @if (probe()) {
         <span class="pille warnung" data-test="probe-marker">{{ texte.probe.marker }}</span>
       }
-      @if (d.lokalesModell && hatVorschlag()) {
+      @if (onlineVorschlag()) {
+        <span class="pille info" data-test="online-vorschlag">{{ texte.onlineVorschlag }}</span>
+      } @else if (lokalerVorschlag()) {
         <span class="pille info lokal-vorbereitet" data-test="lokal-vorbereitet">
-          {{ texte.lokalVorbereitet(d.lokalesModell) }}
+          {{ texte.lokalVorbereitet(d.lokalesModell ?? '') }}
         </span>
       }
     </p>
@@ -914,7 +916,7 @@
             <button
               mat-flat-button
               type="button"
-              data-test="ki-vorschlag-neu-anfordern"
+              data-test="online-vorschlag-anfordern"
               [disabled]="laeuft()"
               (click)="kiVorschlagNeuAnfordern()"
               [attr.aria-describedby]="'titel-' + d.id"
