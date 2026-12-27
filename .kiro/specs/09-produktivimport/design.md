@@ -1267,6 +1267,12 @@ mit mitgeliefertem Vorschlag bleiben unverändert. Der Worker liest in diesem Pf
 PDF/A und ohne Modellaufruf; die normalisierten Felder `qr` und `qrCode` werden im bestehenden Format in
 `dokument.qr_daten` (Changeset 252) gespeichert. So stehen sie für 18.3 bereit, ohne einen KI-Vorschlag vorzutäuschen.
 
+**Entscheid Fabian vom 27.12.2026 (Folge 56.6):** `dokument.qr_daten` mit Zahlungsempfänger bleibt gespeichert.
+Bestehende Dokumente, deren gespeicherte QR-Daten noch keinen Zahlungsempfänger enthalten, werden einmalig und
+wiederholbar aus ihrer gespeicherten PDF/A nachberechnet. Das Kommando `archiv qr-empfaenger nachtragen <mandant>`
+liest die PDF/A erneut, prüft ihre SHA-256-Prüfsumme und ergänzt die QR-Daten nur, wenn Version und fehlender
+Empfänger unverändert sind. Es ruft kein Sprachmodell auf; Ausgabe und Fehlertexte enthalten keine QR-Werte.
+
 **Zustände eines Dokuments im Eingangskorb (nur «lokal zuerst»):**
 
 | Zustand | Übergang |

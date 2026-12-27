@@ -206,6 +206,14 @@ class KiBasisUrlPruefungTest {
     }
 
     @Test
+    void prodVorWerkzeugMitAndererRolleErlaubtKeinLokalesModell() {
+        assertThatThrownBy(() -> KiBasisUrlPruefung.pruefe(List.of("prod", "werkzeug"),
+                "http://localhost:1234/v1", false, OHNE_WIREMOCK, "api,worker"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Profil prod,werkzeug.");
+    }
+
+    @Test
     void cephZusammenMitProdBrichtAb() {
         assertThatThrownBy(() -> KiBasisUrlPruefung.pruefeProfile(List.of("prod", "ceph")))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("ceph");

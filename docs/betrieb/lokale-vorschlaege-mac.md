@@ -129,11 +129,23 @@ angesprochen; konkrete Adressen und Mandantencodes gehören nicht in diese Anlei
 ### Gepacktes Werkzeug und LaunchAgent
 
 Das Profil `werkzeug` ist ausschliesslich für das gepackte JAR bestimmt; es startet kein Dev-Modus und keine Dev Services.
-Die Datenbank muss bereits laufen und erreichbar sein. Ihre Adresse sowie App- und Liquibase-Zugangsdaten werden dem
-Prozess über eine geschützte SmallRye-Konfigurationsquelle bereitgestellt, nicht über Umgebungsvariablen oder die
-LaunchAgent-Datei. Die Quelle enthält `quarkus.datasource.jdbc.url`, `quarkus.datasource.username`,
-`quarkus.datasource.password`, `quarkus.liquibase.username` und `quarkus.liquibase.password`; den Pfad legt der
-Inhaber lokal fest und trägt ihn nur in seine private Agent-Konfiguration ein.
+Für dieses Werkzeug eine **lokale PostgreSQL-Datenbank auf dem Mac** verwenden, niemals die Produktivdatenbank. Die
+lokale Instanz nur an `127.0.0.1` binden und mit einem lokalen Datenverzeichnis starten, zum Beispiel:
+
+```sh
+pg_ctl -D <LOKALES_PG_DATENVERZEICHNIS> -o "-h 127.0.0.1" start
+```
+
+Die `werkzeug`-Konfiguration deaktiviert Dev Services; die Anwendung verbindet sich über ihre geschützte Konfiguration
+mit dieser lokalen Datenbank. Die JDBC-Adresse muss `127.0.0.1` verwenden. App- und Liquibase-Zugangsdaten gehören nur
+zur lokalen Datenbank und dürfen nicht aus der Produktivkonfiguration übernommen werden.
+
+Die geschützte SmallRye-Konfigurationsquelle ist ein **Verzeichnis**, keine einzelne Datei. Darin liegt je
+Konfigurationsschlüssel eine Datei: Der Dateiname ist der Schlüssel, der Dateiinhalt sein Wert. Das Verzeichnis hat
+Rechte 700, jede Schlüsseldatei Rechte 600. Die Quelle enthält `quarkus.datasource.jdbc.url`,
+`quarkus.datasource.username`, `quarkus.datasource.password`, `quarkus.liquibase.username` und
+`quarkus.liquibase.password`; den Verzeichnispfad legt der Inhaber lokal fest und trägt ihn nur in seine private
+Agent-Konfiguration ein.
 
 Im Verzeichnis `backend` bauen:
 
@@ -141,6 +153,7 @@ Im Verzeichnis `backend` bauen:
 mvn package
 ```
 
+Quinoa baut dabei auch das Frontend. `-DskipTests` überspringt Java-Tests, nicht den Quinoa-Build.
 Das ausführbare Artefakt ist `target/quarkus-app/quarkus-run.jar`; die übrigen Dateien im Verzeichnis
 `target/quarkus-app/` müssen daneben erhalten bleiben. Das folgende plist ist ein Beispiel. Alle Platzhalter sind
 lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nicht ins Repository zurückgeschrieben.
@@ -156,7 +169,7 @@ lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nic
   <array>
     <string>PFAD_ZUR_JAVA_LAUFZEIT</string>
     <string>-Dquarkus.profile=werkzeug</string>
-    <string>-Dsmallrye.config.source.file.locations=GESCHUETZTER_KONFIGURATIONSPFAD</string>
+    <string>-Dsmallrye.config.source.file.locations=GESCHUETZTES_KONFIGURATIONSVERZEICHNIS</string>
     <string>-jar</string>
     <string>PFAD_ZUM_QUARKUS_APP/quarkus-run.jar</string>
     <string>klassifizierung</string>
@@ -168,12 +181,18 @@ lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nic
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
-  <true/>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>120</integer>
 </dict>
 </plist>
 ```
 
 Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio nur unter `localhost` oder
-`127.0.0.1` ab; `[::1]` wird nicht unterstützt. Vor der Inbetriebnahme den manuellen Lauf mit `--einmal` prüfen und
-danach beenden, bevor der LaunchAgent aktiviert wird. Echte Belege werden nur auf dem verschlüsselten Datenträger des
-eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.
+`127.0.0.1` ab; `[::1]` wird nicht unterstützt. Vor der Inbetriebnahme den manuellen Rauchtest mit
+`--einmal --trockenlauf` ausführen: Er prüft Archivzugriff und gibt Sperren frei, ruft kein Modell auf und schreibt
+keinen Vorschlag. Danach den Prozess beenden, bevor der LaunchAgent aktiviert wird. Echte Belege werden nur auf dem
+verschlüsselten Datenträger des eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.
