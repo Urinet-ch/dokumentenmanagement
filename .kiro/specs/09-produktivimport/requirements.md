@@ -347,9 +347,15 @@ alles im Eingangskorb bestätige.
    lokalen Klassifizierung bereitstellen. Werte aus Dateinamen-Regel (9.2) und Swiss QR Code (Spec 01, 7.11) setzt das
    Archiv wie bisher. Ein Upload mit mitgeliefertem Vorschlag (Requirement 17) und ein Generator-Dokument mit
    vollständigen Metadaten (Spec 01, 11.2) bleiben unverändert.
+**Entscheid Fabian am 26.12.2026:** Eine Benutzeränderung vor der ersten Abholung schliesst ein bereitgestelltes
+Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zurückgeschriebenen lokalen Vorschlags
+überschreibt nur Felder, die kein Mensch geändert hat.
+
 3. WENN das Werkzeug auf dem Mac Dokumente zur Klassifizierung abholt, DANN SOLL das Archiv nur Dokumente des Mandanten
    liefern, an den das Token gebunden ist, und nur solche im Status `EINGANGSKORB`, die bereitgestellt sind (18.2),
-   keinen Vorschlag haben, von keinem Benutzer geändert und nicht gesperrt sind (18.4). Zu jedem Dokument SOLL es die
+   keinen Vorschlag haben und nicht gesperrt sind (18.4), auch wenn ein Benutzer sie vor der ersten Abholung geändert
+   hat. Bei der Nachbearbeitung SOLL der lokale Vorschlag nur Felder überschreiben, die kein Mensch geändert hat. Zu
+   jedem Dokument SOLL es die
    Eingaben für den Prompt und die Kennung von Prompt-Version, Schemaversion und Konfigurationsstand liefern. Als
    Eingaben SOLL das Archiv nur den Volltext und die Werte des Swiss QR Code des Archivs liefern, Seitenbilder nur beim
    Bildweg und nie das Original (OD-L7). Das Werkzeug SOLL das Archiv im festen Intervall abfragen, standardmässig alle
@@ -395,7 +401,8 @@ alles im Eingangskorb bestätige.
     Agenten nicht lesbaren Benutzerkonto (17.11) halten und sofort nach dem Zurückschreiben oder Freigeben löschen,
     auch nach einem Fehler; das Protokoll SOLL keine Inhalte enthalten (OD-L8). Das Gerät darf ausserhalb der Schweiz
     sein, weil die Daten nur auf dem eigenen verschlüsselten Gerät verarbeitet werden und über das Tailnet gehen; die
-    Verfahrensbeschreibung SOLL das festhalten (OD-L9).
+    Verfahrensbeschreibung SOLL das festhalten (OD-L9). Nachweis: JUnit (`KlassifizierungKommandoTest`,
+    `KlassifizierungsTokenTest`).
 13. WO ein Dokument im Status `EINGANGSKORB` ohne Vorschlag, mit unvollständigem Vorschlag (Spec 01, 7.13) oder mit
     einem lokal vorbereiteten Vorschlag (Requirement 17 oder 18) liegt und der Mandant die KI freigegeben hat, SOLL der
     Eingangskorb Benutzern mit Recht A10 die Aktion «Online-Vorschlag anfordern» anbieten (Erweiterung von Spec 01, 8.15:
@@ -406,7 +413,9 @@ alles im Eingangskorb bestätige.
     bestätigt oder geändert hat; die Herkunft SOLL im Eingangskorb als «online» erscheinen. Eine bestehende Sperre nach
     18.4 SOLL mit der Anforderung aufgehoben werden, sodass ein späteres Zurückschreiben nach 18.6 abgelehnt wird. Der
     ersetzte lokale Rohvorschlag SOLL für die Auswertung nach 18.15 gespeichert bleiben, aber nicht mehr angezeigt und
-    nicht erneut angewendet werden.
+    nicht erneut angewendet werden. Ändert ein Benutzer das Dokument, während der Online-Auftrag wartet oder läuft, SOLL
+    das Archiv den Online-Vorschlag trotzdem mit der aktuellen Version speichern, solange das Dokument nicht bestätigt
+    ist; die geänderten Felder bleiben unverändert (Entscheid Fabian 27.12.2026).
 15. Das Archiv SOLL je Mandant ausweisen: Anzahl wartender Dokumente und älteste Wartezeit, Zeit von der Bereitstellung
     bis zum lokalen Vorschlag, Anteil der Dokumente mit Online-Vorschlag nach lokalem Vorschlag und die Korrekturquote je
     Herkunft («lokal», «online») sowie die geschätzten eingesparten Tokens (Tokens vergleichbarer Online-Aufrufe nach

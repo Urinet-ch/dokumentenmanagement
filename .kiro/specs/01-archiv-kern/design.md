@@ -290,7 +290,7 @@ erhält nach Entscheid Fabian vom 12.12.2026 1024 MiB / 0.5 CPU. Die Compose-Dat
     - Traefik wendet die vorhandene Middleware `archiv-drossel` als vorgelagerte Eingangsgrenze an; die Anwendung begrenzt fehlgeschlagene Prüfungen zusätzlich je Quellpräfix. Diese Grenzen werden unabhängig voneinander konfiguriert. Health- und OIDC-Aufrufe bleiben von der Token-Prüfung unabhängig.
     - Die Prüf- und Zählerzustände liegen im Prozessspeicher; eine spätere Mehrinstanz-Ausführung benötigt gemeinsame Zähler.
     - `ApiTokenAuthMechanism` (Priorität 2000, vor OIDC): ohne Bearer oder ohne Präfix `ua_` nicht zuständig (OIDC übernimmt); das Präfix gilt in jeder Schreibweise (`UA_`, `Ua_`), damit kein Geheimnis per Introspection an Keycloak geht; Präfix mit falschem Aufbau (auch `UA_…`) → 401 ohne Weitergabe an OIDC. `ApiTokenIdentityProvider` prüft blockierend über `ApiTokenPruefung` (application): unbekannte ID → Vergleich gegen einen Attrappen-Hash (gleiche Laufzeit, kein Orakel für gültige IDs); widerrufen oder falsches Geheimnis → 401. Die Identität trägt den Principal `token:<id>`, die Rolle `api-token:<scope>` und die Attribute `mandant` (für `MandantAufloesung`, ohne Umbau aus 1.4) und `api-token-scope`. `zuletzt` wird höchstens einmal pro Minute und Token nachgeführt; ein Fehler dabei bricht die Anmeldung nicht ab.
-    - Scope-Bindung zweifach: `@RolesAllowed` der Scope-Endpunkte nennt die Rolle `api-token:<scope>`, und `ZugangFilter` lässt eine Token-Identität nur an Methoden mit `@ErlaubtScope(<scope>)` durch, sonst 403 `NICHT_ERLAUBT` mit Protokolleintrag `VERWEIGERT` (Benutzer `token:<id>`, Rolle leer). `EndpunktWaechterTest` erzwingt: `@ErlaubtScope` nur an `POST` mit A1 auf dem Pfad des Scopes, und die Methode erlaubt genau die A1-Rollen plus die Scope-Rolle. Spec 09, 10.9 ergänzt (Aufgabe 27.6, ausdrücklich gelistete Ausnahmen `IMPORT_AUSNAHMEN` im Test): Scope `import` zusätzlich an `POST /dokumente/pruefsummen` (A1, ohne Eintrag `ERFASSEN`, weil nichts angelegt wird) sowie `POST /quellen/{code}/laeufe` und `POST /quellen/laeufe/{laufId}/abschliessen` (A28); die Rollen sind dort die der Aktion plus die Scope-Rolle.
+    - Scope-Bindung zweifach: `@RolesAllowed` der Scope-Endpunkte nennt die Rolle `api-token:<scope>`, und `ZugangFilter` lässt eine Token-Identität nur an Methoden mit `@ErlaubtScope(<scope>)` durch, sonst 403 `NICHT_ERLAUBT` mit Protokolleintrag `VERWEIGERT` (Benutzer `token:<id>`, Rolle leer). `EndpunktWaechterTest` erzwingt die Pfad- und Methodenbindung; für `generator` und `import` gelten A1 bzw. die ausdrücklich gelisteten Ausnahmen `IMPORT_AUSNAHMEN` (Spec 09, Req 10.9, Aufgabe 27.6). Scope `import` erreicht zusätzlich `POST /dokumente/pruefsummen` (A1, ohne Eintrag `ERFASSEN`, weil nichts angelegt wird) sowie `POST /quellen/{code}/laeufe` und `POST /quellen/laeufe/{laufId}/abschliessen` (A28); die Rollen sind dort die der Aktion plus die Scope-Rolle. Spec 09, Req 18.10 ergänzt die vier ausschliesslichen Endpunkte für `klassifizieren` unter `/klassifizierung/` (ohne Matrix-Aktion; siehe «Lokale Klassifizierung» weiter unten). `EndpunktWaechterTest` führt diese Methoden und Pfade ausdrücklich auf; sie erhalten keine weiteren Rechte.
     - Ein Token ohne `gueltig_bis` gilt bis zum Widerruf (`aktiv = false`, die Zeile bleibt für das Protokoll; entschieden von Fabian am 10.11.2026). Ungenutzte Tokens werden nach `zuletzt` angezeigt. Ein gesetztes Ablaufdatum wird bei jeder Anmeldung mit der injizierten UTC-Uhr geprüft; `gueltig_bis <= jetzt` gilt als abgelaufen und führt ohne Detailantwort zu 401 `NICHT_ANGEMELDET`. Ein deaktivierter Mandant sperrt seine Tokens sofort (403 `MANDANT_FEHLT` aus 1.4). Webseiten-Schlüssel behalten ihre Rotationsregeln aus Spec 03 (Req 12.4): Ende der Überlappung, höchstens 30 Tage; Ablauf wird nie verlängert. Für `generator` und `import` kann O.7 optional `gueltig_bis` setzen.
     - O.7 interpretiert das gewählte `LocalDate` einschliesslich dieses Tages in `Europe/Zurich`; gespeichert wird der Beginn des Folgetags als exklusiver Ablaufzeitpunkt. Heute ist zulässig, Daten in der Vergangenheit oder mehr als fünf Jahre ab heute werden mit `ANFRAGE_UNGUELTIG` abgelehnt. Die Grenze von fünf Jahren erlaubt übliche Schlüssel-Laufzeiten, begrenzt aber vergessene Dauerzugänge. Webseiten-Schlüssel sind davon nicht betroffen.
     - Ein abgelaufenes API-Token lässt sich weder durch Setzen eines neuen Ablaufdatums noch durch Entfernen des Ablaufdatums reaktivieren. Beide Änderungen antworten mit `API_TOKEN_ABGELAUFEN` (409); das Token muss widerrufen und neu ausgestellt werden.
@@ -362,6 +362,36 @@ Rollen nach Rechtematrix (Req 2.6); `inhaber` und `geschaeftsstelle` haben A1–
 | POST | `/protokoll/benutzer/{benutzer}/austritt` | Austritt einer Person → 204; 404 `NICHT_GEFUNDEN`, 409 `STATUS_KONFLIKT` (schon beendet oder API-Token) | A13 |
 | GET, POST, DELETE, PUT | `/api-tokens`, `/api-tokens/{tokenId}`, `/api-tokens/{tokenId}/gueltig-bis` | Tokens anlegen (Geheimnis nur einmal angezeigt), auflisten, widerrufen; Ablaufdatum setzen oder entfernen; `{tokenId}` statt `{id}`, weil `{id}` für Dokument-IDs reserviert ist (404 vor 403 im `ZugangFilter`) | A14 |
 | GET, PATCH | `/mandant/einstellungen` | Geschäftsjahresende, eigene Arten, Kennungen | wie A11 |
+
+#### Lokale Klassifizierung (Spec 09, Requirement 18)
+
+Der Scope `klassifizieren` ist kein zusätzlicher Matrix-Eintrag: Er bindet ein API-Token an genau einen Mandanten und
+genau die vier untenstehenden Operationen. Das Token erhält keine Leserechte ausserhalb dieses Eingabeflusses und kann
+keine Dokumentmetadaten setzen, bestätigen, archivieren oder verwerfen. A14-Ausstellung verlangt eine frische
+Passkey-Anmeldung, die ausdrückliche Umfangsbestätigung und ein Pflicht-Ablaufdatum von höchstens einem Jahr; die
+öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` lässt diese Pfade nur über das
+Tailnet weiter, andere Wege antworten 401. `ZugangFilter` bindet jede Operation an `@ErlaubtScope(KLASSIFIZIEREN)`;
+Lese-, Import- und andere Tokens antworten 403.
+
+| Methode | Pfad | Zweck und Antworten | Recht |
+| --- | --- | --- | --- |
+| POST | `/klassifizierung/abholen` | höchstens fünf bereitgestellte Dokumente sperren; 200 mit leerer Liste, wenn der aktuelle Mandantenmodus nicht `lokal-zuerst` ist oder nichts bereitsteht; sonst Volltext, Swiss-QR-Werte, Prüfsumme, Versionen und Konfigurationsstand. Kein Original; Seitenbilder nur beim Bildweg über den Seiten-Endpunkt. 401 ausserhalb Tailnet, 403 falscher Scope | Scope `klassifizieren` |
+| GET | `/klassifizierung/{sperre}/seiten/{nr}` | PNG einer gerenderten Seite, nur bei gültiger Sperre und Bildweg; 404 ausserhalb des Bildwegs oder bei unbekannter Seite, 409 bei ungültiger Sperre | Scope `klassifizieren` |
+| PUT | `/klassifizierung/{sperre}/vorschlag` | Vorschlag nach 17.1/17.2 prüfen und als Rohvorschlag speichern; 202 mit Folgeauftrag, 409 bei ungültiger Sperre, Dokumentänderung oder abweichender Prompt-/Schemaversion, 422 `VORSCHLAG_UNGUELTIG` | Scope `klassifizieren` |
+| DELETE | `/klassifizierung/{sperre}` | offene Sperre dieses Tokens freigeben, z. B. wenn das lokale Modell nicht erreichbar ist; 204, 404 bei unbekannter, abgelaufener oder fremder Sperre | Scope `klassifizieren` |
+
+Sperren laufen nach zehn Minuten ab und werden nie verlängert; jede Abholung liefert höchstens fünf Dokumente. Nach drei
+abgelaufenen Sperren wird das Dokument nicht mehr bereitgestellt und im Eingangskorb als «lokale Klassifizierung
+gescheitert» gekennzeichnet. Eine abweichende Konfigurationsversion wird angenommen; der Folgeauftrag bearbeitet den
+Vorschlag nach 17.2 mit der aktuellen Konfiguration. Abholen und Zurückschreiben erhalten je einen append-only
+Zugriffsprotokoll-Eintrag mit Token-ID und Dokument-ID, nie mit Text, QR-Werten oder Vorschlagsinhalt. Das Archiv ruft
+für die lokale Nachbearbeitung kein Sprachmodell auf.
+
+Umsetzung Aufgabe 56.3: Public Changeset 249 ergänzt den Scope und verlangt für solche Tokens `gueltig_bis`; Mandanten-
+Changeset 253 legt die Sperrtabelle an. Das OpenAPI-Verzeichnis `frontend/openapi/` beschreibt die vier Operationen
+und ihre Sicherheitsantworten. `EndpunktWaechterTest` erzwingt Scope-Bindung und führt das automatisch erzeugte
+`docs/sicherheit/endpunkt-inventar.md`; `ZugangFilterScopeTest`, `ZugangRouteFilterTest` und
+`PanacheKlassifizierungTest` belegen Scope, Tailnet, Mandantenisolation und Sperren.
 
 Spec 05 ergänzt diese Tabelle (Spec 05 design.md, «REST-Schnittstelle»): `POST`, `PATCH` und `DELETE` auf
 `/dokumentarten` nehmen die neuen Attribute der Art an und verlangen ab Spec 05 ebenso wie
@@ -2066,6 +2096,9 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 404 | `NICHT_GEFUNDEN` | fremder Mandant oder unsichtbar, vor 403 (Req 1.4, 2.3) |
 | 409 | `API_TOKEN_ABGELAUFEN` | Ablauf eines abgelaufenen API-Tokens setzen oder entfernen; ein neues Token muss ausgestellt werden (Req 2.5, Review PR #248) |
 | 409 | `ZUGANG_NICHT_TAILNET` | Einschalten des Modus «nur Tailnet» ausserhalb des bestätigten Zugangswegs (Spec 16, Req 6.5) |
+| 409 | `SPERRE_UNGUELTIG` | Klassifizierungssperre ist abgelaufen, freigegeben oder gehört einem anderen Token (Spec 09, Req 18.4–18.6) |
+| 409 | `DOKUMENT_GEAENDERT` | Dokument wurde seit der Abholung geändert, bestätigt oder mit einem Vorschlag versehen (Spec 09, Req 18.6) |
+| 409 | `VERSION_ABWEICHEND` | Prompt- oder Schemaversion der lokalen Klassifizierung weicht vom Archiv ab (Spec 09, Req 18.7) |
 | 409 | `STATUS_KONFLIKT` | Aktion im falschen Status (Req 6.7, 6.13, 8.8) |
 | 409 | `KI_NICHT_FREIGEGEBEN` | KI-Vorschlag neu anfordern, obwohl die KI-Texte des Mandanten nicht freigegeben sind (Req 8.15) |
 | 409 | `STAPEL_STATUS` | Stapelaktion ausserhalb des Status `ANGEHALTEN` oder wenn für den Stapel bereits ein Auftrag läuft (Spec 09, Req 3.9) |

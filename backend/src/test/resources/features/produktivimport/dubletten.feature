@@ -69,4 +69,14 @@ Funktionalität: Fachliche Dubletten und Hauptfassung
     Und der Generator von «urinet» hat ein API-Token
     Und der Dublettentest hat einen Alias zu einer synthetischen Rechnungsnummer
     Wenn der Mitarbeiter den Alias zu löschen versucht
-    Dann kann der Inhaber den unveränderten Alias löschen
+    Dann wird das Löschen des Alias mit 403 abgelehnt
+    Wenn der Inhaber den unveränderten Alias löscht
+    Dann ist der Alias gelöscht
+
+  @req-11.3 @alias-put-fremdmandant
+  Szenario: Schreibzugriffe auf Alias bleiben je Mandant getrennt
+    Angenommen der Generator ist bereit
+    Und der Generator von «urinet» hat ein API-Token
+    Und der Dublettentest hat einen Alias zu einer synthetischen Rechnungsnummer
+    Wenn der Inhaber des anderen Mandanten denselben Alias anders zuordnet
+    Dann bleibt die Alias-Zuordnung je Mandant getrennt

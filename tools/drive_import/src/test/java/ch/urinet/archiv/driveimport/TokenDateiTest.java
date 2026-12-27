@@ -1,5 +1,6 @@
 package ch.urinet.archiv.driveimport;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,6 +28,9 @@ class TokenDateiTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-44")
     void verweigertLockereRechteOhneDenInhaltZuNennen() throws Exception {
         for (String rechte : new String[] {"rw-r-----", "rw----r--", "rw-rw-rw-", "rw-----w-", "rwx------"}) {
             Path datei = datei(TOKEN, rechte);

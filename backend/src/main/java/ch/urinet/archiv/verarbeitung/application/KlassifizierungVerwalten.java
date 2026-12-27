@@ -1,0 +1,179 @@
+package ch.urinet.archiv.verarbeitung.application;
+
+import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.ki.application.VorschlagsdateiPort;
+import ch.urinet.archiv.ki.domain.ErfassungPrompt;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
+import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Abläufe für Abholen, Sperren, Zurückschreiben und Freigeben (Spec 09, Req 18.3–18.7). */
+@ApplicationScoped
+public class KlassifizierungVerwalten {
+
+    private static final int MAX_ABHOLUNG = 5;
+
+    private final KlassifizierungPort klassifizierung;
+    private final KonfigurationLesen konfiguration;
+    private final MandantAufloesung mandant;
+    private final AblagePort ablage;
+    private final VorschlagsdateiPort vorschlagsdatei;
+    private final AuftragService auftraege;
+    private final ZugriffProtokoll protokoll;
+
+    @Inject
+    public KlassifizierungVerwalten(KlassifizierungPort klassifizierung, KonfigurationLesen konfiguration,
+                                    MandantAufloesung mandant, AblagePort ablage,
+                                    VorschlagsdateiPort vorschlagsdatei, AuftragService auftraege,
+                                    ZugriffProtokoll protokoll) {
+        this.klassifizierung = klassifizierung;
+        this.konfiguration = konfiguration;
+        this.mandant = mandant;
+        this.ablage = ablage;
+        this.vorschlagsdatei = vorschlagsdatei;
+        this.auftraege = auftraege;
+        this.protokoll = protokoll;
+    }
+
+    @Transactional
+    public List<Abholung> abholen(String tokenId) {
+        mandant.pruefen();
+        if (!lokalZuerst()) {
+            return List.of();
+        }
+        List<Abholung> abholungen = klassifizierung.abholen(tokenId, MAX_ABHOLUNG);
+        abholungen.forEach(a -> protokoll(tokenId, a.dokumentId(), ProtokollAktion.ANZEIGEN));
+        return abholungen;
+    }
+
+    @Transactional
+    public List<UUID> gescheiterte(List<UUID> dokumente) {
+        mandant.pruefen();
+        return lokalZuerst() ? klassifizierung.gescheiterte(dokumente) : List.of();
+    }
+
+    @Transactional
+    public InputStream seiteLaden(String tokenId, UUID sperreId, int nummer) {
+        mandant.pruefen();
+        Sperre sperre = sperreLaden(tokenId, sperreId, false);
+        if (!sperre.gueltig() || !"OFFEN".equals(sperre.status())) {
+            throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
+        }
+        if (!istBildweg(sperre.mime()) || nummer < 1 || sperre.seiten() == null || nummer > sperre.seiten()) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+        InputStream bild = ablage.lesenVorschau(mandant.pruefen(), sperre.dokumentId(), nummer)
+                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        protokoll(tokenId, sperre.dokumentId(), ProtokollAktion.ANZEIGEN);
+        return bild;
+    }
+
+    @Transactional
+    public void vorschlagZurueckschreiben(String tokenId, UUID sperreId, String promptVersion,
+                                          String schemaVersion, Integer konfigurationVersion, byte[] rohdatei) {
+        mandant.pruefen();
+        if (konfigurationVersion == null) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        if (!ErfassungPrompt.VERSION.equals(promptVersion) || !Vorschlagsdatei.FORMAT.equals(schemaVersion)) {
+            throw new FachFehler(Fehlercode.VERSION_ABWEICHEND);
+        }
+        Sperre sperre = sperreLaden(tokenId, sperreId, true);
+        if (!sperre.gueltig() || !"OFFEN".equals(sperre.status())) {
+            throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
+        }
+        if (!dokumentUnveraendert(sperre)) {
+            throw new FachFehler(Fehlercode.DOKUMENT_GEAENDERT);
+        }
+
+        Vorschlagsdatei datei;
+        byte[] kanonisch;
+        try {
+            datei = vorschlagsdatei.lesen(rohdatei);
+            if (sperre.sha256() == null || !sperre.sha256().equals(datei.sha256())) {
+                throw new IllegalArgumentException("Prüfsumme abweichend");
+            }
+            kanonisch = vorschlagsdatei.schreiben(datei);
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.VORSCHLAG_UNGUELTIG);
+        }
+
+        String json = new String(kanonisch, StandardCharsets.UTF_8);
+        if (!klassifizierung.vorschlagSichern(tokenId, sperreId, sperre.dokumentVersion(), json, datei.modell())) {
+            Optional<Sperre> aktuell = klassifizierung.sperreLaden(tokenId, sperreId, false);
+            if (aktuell.filter(s -> s.gueltig() && "OFFEN".equals(s.status())).isEmpty()) {
+                throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
+            }
+            throw new FachFehler(Fehlercode.DOKUMENT_GEAENDERT);
+        }
+        // Ohne DOKUMENT_VERSION: Ändert ein Mensch das Dokument vor der Abarbeitung, entsteht der Vorschlag trotzdem.
+        // Grenze ist allein der Feldschutz der Nachbearbeitung (Req 18.3): vorschlagSpeichern schreibt nur
+        // ki_vorschlag und setzt den Partner nur über coalesce; ein bestätigtes Dokument oder eines mit Vorschlag
+        // lässt der Handler unverändert.
+        auftraege.einreihen(VerarbeitungSpeichern.KI_VORSCHLAG, new Nutzlast(Map.of(
+                VerarbeitenHandler.DOKUMENT_ID, sperre.dokumentId())));
+        protokoll(tokenId, sperre.dokumentId(), ProtokollAktion.AENDERN);
+    }
+
+    @Transactional
+    public void freigeben(String tokenId, UUID sperreId) {
+        mandant.pruefen();
+        Optional<Sperre> gesperrt = klassifizierung.sperreLaden(tokenId, sperreId, true);
+        if (gesperrt.isEmpty() || !gesperrt.get().gueltig() || !"OFFEN".equals(gesperrt.get().status())
+                || !klassifizierung.freigeben(tokenId, sperreId)) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+        protokoll(tokenId, gesperrt.get().dokumentId(), ProtokollAktion.AENDERN);
+    }
+
+    @Transactional
+    public void sperrenAufheben(UUID dokumentId) {
+        mandant.pruefen();
+        klassifizierung.sperrenAufheben(dokumentId);
+    }
+
+    private Sperre sperreLaden(String tokenId, UUID sperreId, boolean sperren) {
+        return klassifizierung.sperreLaden(tokenId, sperreId, sperren)
+                .orElseThrow(() -> new FachFehler(Fehlercode.SPERRE_UNGUELTIG));
+    }
+
+    private boolean lokalZuerst() {
+        return "lokal-zuerst".equals(konfiguration.aktuell().einstellungen().erstklassifizierung()
+                .wirksamerModus());
+    }
+
+    private static boolean dokumentUnveraendert(Sperre sperre) {
+        return sperre.dokumentVersion() == sperre.aktuelleVersion()
+                && "EINGANGSKORB".equals(sperre.dokumentStatus())
+                && !sperre.bestaetigt() && !sperre.vorschlagVorhanden();
+    }
+
+    public static boolean istBildweg(String mime) {
+        return Quelltyp.ausMedientyp(mime).map(Quelltyp::istBild).orElse(false);
+    }
+
+    private void protokoll(String tokenId, UUID dokumentId, ProtokollAktion aktion) {
+        protokoll.schreiben(new ZugriffEintrag(Optional.of("token:" + tokenId), Optional.empty(), aktion,
+                Optional.of(dokumentId), Optional.empty(), ProtokollDetails.KEINE));
+    }
+}

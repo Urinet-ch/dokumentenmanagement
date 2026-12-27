@@ -1242,6 +1242,14 @@ Online-Vorschlag. Neu ist er auch bei einem lokal vorbereiteten Vorschlag zuläs
 «Online-Vorschlag anfordern». Der Auftrag `KI_VORSCHLAG` ruft dann `KiPort` (Infomaniak) auf, auch in einem Mandanten
 mit «lokal zuerst», hebt eine offene Sperre auf und überschreibt nur Felder, die kein Benutzer bestätigt oder geändert
 hat. Die Herkunft wechselt auf «online»; der lokale Rohvorschlag bleibt für Auswertungen gespeichert.
+Anforderung und Aufhebung offener Klassifizierungssperren erfolgen in derselben Transaktion; solange der
+Online-Auftrag offen ist oder läuft, wird das Dokument nicht erneut zur lokalen Klassifizierung abgeholt.
+Eine Benutzeränderung, während der Online-Auftrag wartet oder läuft, verwirft den Online-Vorschlag nicht (18.14,
+Entscheid Fabian 27.12.2026): Der Auftrag trägt `dokumentVersion`, bindet sich aber nicht daran. Weicht die Version
+vor dem Aufruf ab, ruft `KiVorschlagHandler` Infomaniak trotzdem auf und speichert mit der geladenen Version; weicht
+sie erst beim Speichern ab, lädt er das Dokument neu und speichert einmal mit dessen Version, solange es nicht
+bestätigt ist. Der Feldschutz bleibt die Grenze, wie beim lokalen Vorschlag (18.3). Andere Aufträge mit
+`dokumentVersion` (Spec 01, 8.15) verwerfen den Vorschlag weiterhin.
 
 **Datenmodell (Changeset-Nummer bei Beginn der Umsetzung):** Am Dokument Zeitpunkt der Bereitstellung und
 Herkunft des aktuellen Vorschlags (`LOKAL`, `ONLINE`; Requirement 17 führt `LOKAL` bereits ein). Eine Tabelle für
@@ -1308,6 +1316,25 @@ versucht es beim nächsten Durchgang wieder.
 **Hinweis für Aufgabe 56.3:** Der Abhol-Endpunkt prüft den aktuellen Mandantenmodus bei jeder Abholung und liefert
 nichts, solange `erstklassifizierung.modus` nicht `lokal-zuerst` ist. QR-Werte kommen aus `dokument.qr_daten`; sie
 werden nicht aus einem KI-Vorschlag abgeleitet.
+
+Wird der Modus nach einer Abholung auf `online` umgestellt, bleiben bereits ausgestellte Sperren bis zum Ablauf oder
+bis zur Freigabe durch das Werkzeug gültig; ein Zurückschreiben wird für diese Sperren weiterhin angenommen. Es werden
+bei `online` keine weiteren Dokumente für die lokale Klassifizierung abgeholt.
+
+**Folge-Review PR #1769:**
+- *Benutzeränderung nach dem Zurückschreiben.* Der Auftrag `KI_VORSCHLAG` aus dem Zurückschreiben trägt keine
+  Dokumentversion. Ändert ein Mensch das Dokument, bevor der Worker den Auftrag abarbeitet, entsteht der Vorschlag
+  trotzdem. Die einzige Grenze ist der Feldschutz der Nachbearbeitung (18.3): Gespeichert wird nur `ki_vorschlag`,
+  der Partner nur, wenn noch keiner gesetzt ist, und ein bestätigtes Dokument oder eines mit Vorschlag bleibt
+  unverändert. Ändert sich die Version während der Nachbearbeitung, speichert der Handler den lokalen Vorschlag einmal
+  mit der neu geladenen Version. Ohne diese Regel hätte das Dokument einen lokalen Rohvorschlag, aber keinen
+  Vorschlag; es würde weder erneut abgeholt noch als «gescheitert» angezeigt.
+- *Gleichzeitige Abholungen.* Sperrt eine zweite Abholung dasselbe Dokument erst nach dem Schnappschuss der ersten,
+  überspringt die erste es (`on conflict do nothing` am Teilindex `klassifizierung_sperre_offen_ux`) und liefert die
+  übrigen oder eine leere Liste statt eines Fehlers.
+- *409 `DOKUMENT_GEAENDERT`.* Das Werkzeug (56.6) gibt die Sperre nach einer Antwort 409 mit `DELETE` frei. Sonst
+  läuft sie ab und zählt zur Grenze von drei abgelaufenen Sperren (OD-L5), obwohl LM Studio geantwortet hat. Das
+  Archiv selbst kann die Sperre beim 409 nicht freigeben, weil die Transaktion mit dem Fehler zurückgerollt wird.
 
 **Abgelehnte Alternativen:**
 - **Automatischer Online-Fallback nach einer Wartezeit:** von Fabian am 26.12.2026 ausgeschlossen; er hätte die

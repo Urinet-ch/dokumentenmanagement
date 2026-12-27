@@ -4,6 +4,7 @@ Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestä
 abgeglichen mit `origin/main`. Stand: 23.12.2026.
 
 Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
+Die Ergebnisse der Nachprüfung J vom 26.12.2026 (Claude) sind nachgeführt.
 
 SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 19.12.2026 (Claude), bestanden.
 
@@ -15,8 +16,8 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 15, 51.4 | Bericht B16 | SR-B16-08 (`Hinweis`): Begrenzung abgewiesener Anfragen. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-09 (`Hinweis`): Ablage des Tokens auf dem Mac. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-10 (`Hinweis`): Vollständigkeit der Proxy-Policy. | Offen. |
-| Spec 15, 51.4 | Bericht B16 | SR-B16-06 (`tief`): Benachrichtigung bei Ausstellung eines Lese-Tokens. | Umgesetzt; Nachprüfung offen. |
-| Spec 15, 51.4 | Bericht B16 | SR-B16-04 (`tief`): Zuordnung von Tailnet-Abrufen. | Repo-Teil umgesetzt; Infra-Anteil und Nachprüfung offen. |
+| Spec 15, 51.4 | Bericht B16 | SR-B16-06 (`tief`): Benachrichtigung bei Ausstellung eines Lese-Tokens. | Nachgeprüft, bestanden. |
+| Spec 15, 51.4 | Bericht B16 | SR-B16-04 (`tief`): Zuordnung von Tailnet-Abrufen. | Repo-Teil nachgeprüft, bestanden; Infra-Anteil offen. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
@@ -26,17 +27,17 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.11 | Bericht B12 | SR-B12-07 (`tief`, ASVS V15): Image: Bau- und Teststand. | Offen. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-08 (`tief`, ASVS V15): Agentenregeln im öffentlichen Repo. | Offen. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-09 (`Hinweis`, ASVS V15): Deploy-Nachweis: geforderte Jobs. | Offen. |
-| Spec 13, 43.11 | Bericht B12 | SR-B12-10 (`Hinweis`, ASVS V15): Dokumentation Branch-Schutz. | Umgesetzt, Nachprüfung offen. |
-| Spec 13, 43.11 | Bericht B12 | SR-B12-11 (`Hinweis`, ASVS V13): Rollback-Konzept. | Umgesetzt, Nachprüfung offen. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-10 (`Hinweis`, ASVS V15): Dokumentation Branch-Schutz. | Nachgeprüft, bestanden mit Rest: zwei Spec-Texte und ein Hook-Kommentar nennen noch die alte Annahme. |
+| Spec 13, 43.11 | Bericht B12 | SR-B12-11 (`Hinweis`, ASVS V13): Rollback-Konzept. | Rest behoben (Prüfliste, #1793). |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-12 (`Hinweis`, ASVS V15): Skill-Prüfung: Umfang. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-02 (`tief`): Protokoll fehlgeschlagener Schlüsselprüfungen. | Nachgeprüft, bestanden. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-03 (`tief`): Protokoll der Anfragegrenzen. | Teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164). |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-04 (`tief`): Protokoll bei Schreibfehler der Verweigerung. | Teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165). |
-| Spec 13, 43.13 | Bericht B14 | SR-B14-05 (`Hinweis`, ASVS V16): Protokollierung der Protokolleinsicht. | Umgesetzt, Nachprüfung offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-05 (`Hinweis`, ASVS V16): Protokollierung der Protokolleinsicht. | Nachgeprüft, bestanden. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-06 (`Hinweis`, ASVS V14): Löschweg und Auskunft für Personendaten im Protokoll. | Offen. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-07 (`Hinweis`, ASVS V16): Aufbewahrung der Container-Logs. | Offen. |
-| Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Umgesetzt, Nachprüfung offen. |
-| Spec 13, 43.13 | Bericht B14 | SR-B14-09 (`Hinweis`, ASVS V16): Konfigurationsänderungen im Protokoll. | Umgesetzt, Nachprüfung offen (PR #1703). |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Umgesetzt (#1790); Nachprüfung offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-09 (`Hinweis`, ASVS V16): Konfigurationsänderungen im Protokoll. | Nachgeprüft, bestanden. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-03 (`tief`): Erfassung: Ausgabegrenzen. | Teilweise nachgeprüft, bestanden mit Rest; nach dem Start, kein Gate für das Go. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z1 (`Hinweis`, ASVS V8): Chat-Kontext. | Nachgeprüft: #1243. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z2 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
@@ -44,6 +45,12 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z4 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z5 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z6 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z9 (`Hinweis`, ASVS V14): Öffentlicher Chat: Bereinigung der Frage. | Umgesetzt (#1801); Nachprüfung offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-10 (`tief`, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit und Budget gegenüber automatisierten Anfragen. | Offen (Security Review 2026-12). |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-11 (`tief`, ASVS V2.3): Öffentlicher Chat: Themenbindung der Antwort. | Angenommen von Fabian am 27.12.2026: keine eigene Ausgabegrenze. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z7 (`Hinweis`): Öffentlicher Chat: Zeitgrenzen Plugin und Archiv. | Offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z8 (`Hinweis`, ASVS V8): Öffentlicher Chat: Zugriffsstufe im Plugin. | Angenommen von Fabian am 27.12.2026: Chat bleibt öffentlich, kein Nonce. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z9 (`Hinweis`, ASVS V14): Öffentlicher Chat: Bereinigung der Frage. | Offen. |
 | Spec 13, 44.6 | Bericht | SR-B13-04 (`mittel`): Konfiguration der Sicherungsüberwachung. | Nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026). |
 | Spec 13, 44.6 | Bericht | SR-A426-01 (`mittel`): Robustheit des Mail-Abrufs. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |
 | Spec 13, 44.6 | Bericht | SR-A426-02 (`tief`): Robustheit des Wissenspaket-Imports. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |
@@ -61,39 +68,39 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-05, Schlüsselwechsel des Datenschlüssels, Stufe `tief` (B8, ASVS V11). | Nachgeprüft am 19.12.2026 (Claude), bestanden. |
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-06 (`Hinweis`, B8, ASVS V16): Zuordnung spät festgeschriebener Zeilen zum Manifest-Fenster. | Nachgeprüft (KBB506FIX): Abweichung im festgehaltenen Fenster und Gegenprobe ohne späte Zeile getestet; keine Aussage zu späteren Manifest-Fenstern. |
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-07 (`Hinweis`, B8, ASVS V13): Laufende Prüfung der Bucket-Konfiguration. | Offen (Security Review 2026-12). |
-| — | — | SR-B2-03: PWA-Client: Rücksprungadressen (`tief`). | Umgesetzt; Nachprüfung offen. |
+| — | — | SR-B2-03: PWA-Client: Rücksprungadressen (`tief`). | Nachgeprüft, bestanden mit Rest: Abgleich des bestehenden Realms betrieblich zu belegen. |
 | Spec 13, 43.2 | `docs/sicherheit/review-2026-12.md`, Abschnitt B2 | SR-B2-04 (`tief`, B2, ASVS V7): Sitzungsdauer und Leerlauf der Anmeldung. | Offen (Security Review 2026-12). |
 | Spec 13, 43.2 | `docs/sicherheit/review-2026-12.md`, Abschnitt B2 | SR-B2-05 (`tief`, B2, ASVS V6): Passwort-Richtlinie ohne Liste häufiger Passwörter. | Nachgeprüft, bestanden (24.12.2026). |
-| Spec 13, 43.2 | `docs/sicherheit/review-2026-12.md`, Abschnitt B2 | SR-B2-06 (`Hinweis`, B2, ASVS V6, V16): Ereignistypen des Realms für erfolgreiche Anmeldungen. | Umgesetzt; Nachprüfung offen. |
+| Spec 13, 43.2 | `docs/sicherheit/review-2026-12.md`, Abschnitt B2 | SR-B2-06 (`Hinweis`, B2, ASVS V6, V16): Ereignistypen des Realms für erfolgreiche Anmeldungen. | Nachgeprüft, bestanden mit Rest: Abgleich des bestehenden Realms betrieblich zu belegen. |
 | Spec 13, 43.2 | `docs/sicherheit/review-2026-12.md`, Abschnitt B2 | SR-B2-07 (`Hinweis`, B2, ASVS V13): Abgleich des laufenden Realms mit dem Export. | Offen (Security Review 2026-12). |
 | Spec 13, 43.2 | `docs/sicherheit/review-2026-12.md`, Abschnitt B2 | SR-B2-08 (`Hinweis`, B2, ASVS V9, V10): Abweichungen nur von ASVS Level 3. | Offen (Security Review 2026-12). |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-02 (`tief`): Quellangaben im Protokoll. | Nachgeprüft, bestanden. |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-03 (`tief`): Vertrauensnetz. | Restrisiko bis zur Umsetzung im nächsten Infra-Wartungsfenster angenommen (Fabian, 20.12.2026; 46.162 offen). |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-04 (`tief`): Schlüsselereignisse. | Teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen. |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-05 (`tief`, B4, ASVS V6): Absender-Einschränkung der Webseiten-Schlüssel; Stufe im Abgleich 43.14 angehoben (= SR-B1-Z1). | Offen; Entscheid zur zusätzlichen Herkunfts-/Origin-Einschränkung ausstehend. |
-| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-06: Spur der Prüfsummen-Abfrage des Import-Tokens. | Umgesetzt; Nachprüfung offen. |
+| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-06: Spur der Prüfsummen-Abfrage des Import-Tokens. | Nachgeprüft, bestanden. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-04 (`Hinweis`): Sichtregeln im Eingangskorb. | Nachgeprüft, bestanden. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-05 (`tief`): Rechteprüfung der Webseitenfreigabe. | Teilweise nachgeprüft, bestanden mit Rest. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-06 (`tief`, B3, ASVS V8): Einheitliche Antworten bei ID-Abfragen. | Nachgeprüft am 19.12.2026 (Claude), bestanden; Aufgabe 46.124. |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-07 (`tief`, B3, ASVS V16): Betroffene IDs im Protokoll des Steuer-Tabellenexports. | Angenommen von Fabian am 11.12.2026. |
-| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-08 (`tief`): Zuordnung der Laufzeittests. | Nicht bestanden; weitere Nachweise bis 31.03.2027 offen (Fabian, 20.12.2026; 46.161). |
-| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-09 (`Hinweis`, B3, ASVS V8): A8-Prüfung beim Bestätigen. | Umgesetzt; Nachprüfung offen. |
-| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-10 (`Hinweis`, B3, ASVS V8): Eigene Prüfung der Aktion A36 (Steuerkategorien). | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-08 (`tief`): Zuordnung der Laufzeittests. | Nachgeprüft, bestanden (26.12.2026, 211/211; 46.161). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-09 (`Hinweis`, B3, ASVS V8): A8-Prüfung beim Bestätigen. | Nachgeprüft, bestanden. |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-10 (`Hinweis`, B3, ASVS V8): Eigene Prüfung der Aktion A36 (Steuerkategorien). | Umgesetzt (#1788); Nachprüfung offen. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-Z2 (`tief`): Rechteprüfung von Importentwürfen. | Nachgeprüft, bestanden. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z3 (`tief`): Ressourcen bei Uploads. | Teilweise nachgeprüft, bestanden mit Rest. |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z7 (`Hinweis`, B5, ASVS V1): Gemeinsame Regel für Formelschutz in Exporten. | Umgesetzt, Nachprüfung offen. |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z7 (`Hinweis`, B5, ASVS V1): Gemeinsame Regel für Formelschutz in Exporten. | Nachgeprüft, bestanden mit Rest: drei getrennte Umsetzungen statt einer gemeinsamen Funktion, durch Tests abgesichert. |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-03 (`tief`): Zuordnung der Mail-Kanäle. | Teilweise nachgeprüft, bestanden mit Rest. |
-| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-04 (`tief`): Mengen und Vorrang der Eingangskanäle. | Umgesetzt; Nachprüfung offen. |
+| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-04 (`tief`): Mengen und Vorrang der Eingangskanäle. | Nachgeprüft, bestanden mit Rest: Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme. Rest angenommen (Fabian, 26.12.2026). |
 | Spec 13, 44.8 | Bericht B12 | MF-38: Umgebungsnachprüfung, Stufe nicht festgelegt. | Lesend nachgeprüft am 20.12.2026 (Claude), bestanden; Abgleich 44.2 abgeschlossen. |
-| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-05 (`Hinweis`, B6, ASVS V16): Verknüpfung von SFTP-Ereignis und Stapel. | Weitere Teilnachweise ergänzt (PR #1747); unabhängige Nachprüfung offen. |
+| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-05 (`Hinweis`, B6, ASVS V16): Verknüpfung von SFTP-Ereignis und Stapel. | Nachgeprüft, bestanden mit Rest: Aufbewahrung der SFTP-Protokolle betrieblich zu belegen. |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-06 (`Hinweis`, B6, ASVS V16): Quelle der Uploads mit Import-Token. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-07 (`Hinweis`, B6, ASVS V13): Netzanschluss des Dienstes `sftp`; ändert Spec 01, 16.28, Entscheid Fabian. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z2 (`tief`): Mandantenbezug beim Export. | Nachgeprüft, bestanden. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z3 (`tief`, B1, ASVS V8): Herkunft des Identitätsattributs Mandant. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z4 (`Hinweis`): Regeln für Datenbankzugriffe. | Teilweise nachgeprüft, bestanden mit Rest. |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z5 (`Hinweis`, B1, ASVS V8): Konfiguration des Second-Level-Cache. | Umgesetzt, Nachprüfung offen. |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z6 (`Hinweis`, B1, ASVS V8): Tests zur Mandantentrennung ergänzen. | Umgesetzt, Nachprüfung offen. |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z7 (`Hinweis`, B1, ASVS V2): Gesamtgrenze des öffentlichen Chats (Übergabe an B7). | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z5 (`Hinweis`, B1, ASVS V8): Konfiguration des Second-Level-Cache. | Nachgeprüft, bestanden. |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z6 (`Hinweis`, B1, ASVS V8): Tests zur Mandantentrennung ergänzen. | Rest behoben (Komponententest #1791). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z7 (`Hinweis`, B1, ASVS V2): Gesamtgrenze des öffentlichen Chats (Übergabe an B7). | Nachgeprüft 27.12.2026, bestanden mit Rest: Je Mandant eine gleichzeitige Frage verhindert Verdrängung, solange es weniger Mandanten als Plätze gibt; Bedingung nicht geprüft/dokumentiert. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z4 (`tief`, B8, ASVS V13): Rechte der Laufzeitrolle auf archivierte Dokumentzeilen. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z5 (`tief`): Tabellenregeln und Tests. | Nachgeprüft, bestanden. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | Offen (Security Review 2026-12). |
@@ -105,7 +112,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-05 (`Hinweis`, B9, ASVS V3): Ausnahme der Skript-Richtlinie nur für den Scanner-Worker. | Angenommen: Fabian, 08.12.2026; nötig für die Bilderkennung im Browser, Bedingung: bleibt auf den Worker beschränkt; Prüftermin 08.12.2027. |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-06 (`Hinweis`, B9, ASVS V3): Richtlinie für eingebettete Inhalte weiter als nötig. | Offen (Security Review 2026-12). |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-07 (`Hinweis`, B9, ASVS V14): Vorgehen bei verlorenem Gerät ohne Angaben zu Daten auf dem Gerät. | Offen (Security Review 2026-12). |
-| Spec 15, 51.4 | B16 | SR-B16-03 (`tief`): Herkunftsprüfung des Zugangsweg-Merkmals. | Repo-Teil umgesetzt; Infrastruktur und Nachprüfung offen. |
+| Spec 15, 51.4 | B16 | SR-B16-03 (`tief`): Herkunftsprüfung des Zugangsweg-Merkmals. | Repo-Teil nachgeprüft, bestanden; Infrastruktur offen. |
 | CI-Lauf 47779298586 | `backend/src/test/java/ch/urinet/archiv/suche/SucheLeistungTest.java` | Drei p95-Messungen lagen im ersten Versuch knapp über 1'000 ms (1'045–1'074 ms); der zweite Versuch desselben Heads war grün. | Erledigt: Zeitmessung beginnt im Worker direkt vor dem Anwendungsfall statt vor Übergabe und Scheduling; Grenzwert und Messumfang unverändert. 20 lokale Läufe grün. |
 | CI-Läufe 47711199138, 47675875962 (2) | `backend/src/test/java/ch/urinet/archiv/gemeinsam/adapter/in/kennzahlen/LastHistogrammeHttpTest.java` | Im Job Backend-Gruppe (gruppe-2) fehlte das erwartete `http_server_requests_seconds_bucket`-Histogramm nach fünf Sekunden Polling; beide zweiten Versuche desselben Heads waren grün. | Erledigt: Test in Gruppe 3 ausserhalb des vorangehenden Cucumber-Laufs isoliert; eine Suchanfrage und ein Scrape, ohne Polling oder Wiederholungen. 20 lokale Läufe grün. |
 | CI-Lauf 47664191167 | `features/chat/chat-auswertung.feature`, Szenario «Export mit genau 5000 Bewertungen bleibt innerhalb der Grenze» | Im Job Backend-Gruppe (gruppe-1) lief der Export-Aufruf im ersten Versuch in einen `Read timed out`; der zweite Versuch desselben Heads war grün. | Erledigt 08.12.2026: Das 5'000er-Fixture enthielt keine Benutzerfrage. Die korrelierte Exportabfrage suchte deshalb für jede Antwort rückwärts durch die vorherigen Nachrichten derselben Unterhaltung. Eine synthetische Frage vor den Antworten erhält die 5'000 Bewertungen und bildet den realen Datenfluss ab, ohne einen künstlichen quadratischen Suchpfad. |

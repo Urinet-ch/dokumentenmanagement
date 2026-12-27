@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.start;
 
+import ch.urinet.archiv.gemeinsam.domain.WertefreieMeldung;
 import io.quarkus.runtime.ExecutionMode;
 import io.smallrye.config.ConfigSourceInterceptor;
 import io.smallrye.config.ConfigSourceInterceptorContext;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * Fail closed für Secret-Dateien (tech.md Regel 7, design.md «Secrets und Konfiguration»), schon in der
@@ -45,6 +47,12 @@ public class SecretPruefung implements ConfigSourceInterceptor {
             "archiv.verwaltung.keycloak.client-secret", "keycloak_verwaltung_secret",
             "archiv.verwaltung.namenssperre-salz", "namenssperre_salz");
     private static final String DATEI_QUELLE = "FileSystemConfigSource[";
+    private static final String FEHLT = "Secret-Datei fehlt, ist leer oder wird übersteuert: ";
+    private static final String HINWEIS = ". Datei im Verzeichnis aus smallrye.config.source.file.locations ablegen,"
+            + " Umgebungsvariablen und Systemproperties für den Zugang entfernen und neu starten.";
+    /** SmallRye meldet die Ausnahme als {@code toString()}, also mit Klassennamen davor. */
+    private static final Pattern MELDUNG = Pattern.compile("(" + Pattern.quote(SecretFehlt.class.getName() + ": ")
+            + ")?" + Pattern.quote(FEHLT) + "[a-z0-9_]+(, [a-z0-9_]+)*" + Pattern.quote(HINWEIS));
 
     private final BooleanSupplier aktiv;
 
@@ -111,11 +119,27 @@ public class SecretPruefung implements ConfigSourceInterceptor {
             }
         });
         if (!fehlend.isEmpty()) {
-            ConfigValue ort = lesen.apply("smallrye.config.source.file.locations");
-            throw new IllegalStateException("Secret-Datei fehlt, ist leer oder wird übersteuert: "
-                    + String.join(", ", fehlend.stream().sorted().toList()) + ". Datei unter "
-                    + (ort == null ? "(kein Verzeichnis konfiguriert)" : ort.getValue())
-                    + " ablegen, Umgebungsvariablen und Systemproperties für den Zugang entfernen und neu starten.");
+            throw new SecretFehlt(fehlend.stream().sorted().toList());
+        }
+    }
+
+    /**
+     * {@code true}, wenn {@code meldung} die Form einer Meldung dieser Prüfung hat: fester Text und dazwischen nur
+     * Dateinamen aus Kleinbuchstaben, Ziffern und Unterstrich. SmallRye gibt Fehler der Konfigurationsphase nur als Text
+     * weiter; so erkennt {@code ArchivMain}, welcher davon auf stderr darf (SR-B14-08).
+     */
+    public static boolean eigeneMeldung(String meldung) {
+        return meldung != null && MELDUNG.matcher(meldung).matches();
+    }
+
+    /**
+     * Die Meldung nennt nur die Namen der Secret-Dateien, weder Werte noch das Verzeichnis, und geht so auch beim
+     * Startfehler auf stderr (SR-B14-08).
+     */
+    static final class SecretFehlt extends IllegalStateException implements WertefreieMeldung {
+
+        SecretFehlt(List<String> dateien) {
+            super(FEHLT + String.join(", ", dateien) + HINWEIS);
         }
     }
 

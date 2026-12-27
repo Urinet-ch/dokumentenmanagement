@@ -67,6 +67,18 @@ import java.util.concurrent.TimeoutException;
  * {@code pdfa_fehlt}-Dokument im Eingangskorb zwischen zwei Versuchen), und der Handler ruft das Modell nicht auf und
  * schreibt weder Vorschlag noch Partner (Review PR #93, Claude S2). Aufträge ohne den Schlüssel (vor dem Deploy
  * eingereiht) prüfen wie bisher die beim Laden gelesene {@code version}.
+ * <p>
+ * Aufträge aus dem Zurückschreiben eines lokalen Vorschlags (Spec 09, Req 18.3) tragen den Schlüssel nicht: Eine
+ * Benutzeränderung verhindert den Vorschlag nicht, der Feldschutz von {@link KiVorschlagSpeichern#vorschlagSpeichern}
+ * ist die einzige Grenze. Ändert sich die Version während der Nachbearbeitung, speichert der Handler den lokalen
+ * Vorschlag einmal mit der neu geladenen Version.
+ * <p>
+ * Online-Aufträge aus «Online-Vorschlag anfordern» ({@link VerarbeitungSpeichern#ONLINE_VORSCHLAG_ANFORDERN}, Spec 09,
+ * Req 18.14; Entscheid Fabian 27.12.2026) tragen den Schlüssel, er bindet sie aber nicht: Hat der Benutzer vor dem
+ * Aufruf ein Feld geändert, ruft der Handler das Modell trotzdem auf und speichert mit der geladenen Version; ändert er
+ * während des Aufrufs, speichert der Handler den Online-Vorschlag einmal mit der neu geladenen Version, solange das
+ * Dokument {@link #zuBearbeiten(KiStand, boolean) zu bearbeiten} ist. Der bezahlte Aufruf geht so nicht verloren; der
+ * Feldschutz bleibt die Grenze.
  */
 @ApplicationScoped
 public class KiVorschlagHandler implements AuftragHandler {
@@ -123,22 +135,28 @@ public class KiVorschlagHandler implements AuftragHandler {
         KiStand stand = speichern.laden(id)
                 .orElseThrow(() -> new IllegalStateException("Dokument fehlt im Mandanten: " + id));
         OptionalLong erwartet = auftrag.nutzlast().zahl(VerarbeitenHandler.DOKUMENT_VERSION);
+        boolean onlineAnfordern = auftrag.nutzlast()
+                .schalter(VerarbeitungSpeichern.ONLINE_VORSCHLAG_ANFORDERN).orElse(false);
         if (erwartet.isPresent() && stand.version() != erwartet.getAsLong()) {
-            LOG.infof("KI-Vorschlag für Dokument %s nicht erstellt: Dokument inzwischen geändert", id);
-            if (speichern.ohneVorschlagWeiter(auftrag, id)) {
-                LOG.infof("Dokument %s ohne KI-Vorschlag im Eingangskorb", id);
+            if (!onlineAnfordern) {
+                LOG.infof("KI-Vorschlag für Dokument %s nicht erstellt: Dokument inzwischen geändert", id);
+                if (speichern.ohneVorschlagWeiter(auftrag, id)) {
+                    LOG.infof("Dokument %s ohne KI-Vorschlag im Eingangskorb", id);
+                }
+                return;
             }
-            return;
+            // Req 18.14, Entscheid Fabian 27.12.2026: Der Online-Vorschlag gilt der aktuellen Version.
+            LOG.infof("Online-Vorschlag für Dokument %s mit der aktuellen Version: Dokument inzwischen geändert", id);
         }
-        if (!zuBearbeiten(stand)) {
+        if (!zuBearbeiten(stand, onlineAnfordern)) {
             LOG.infof("KI-Vorschlag übersprungen: Dokument %s ist %s (bestätigt %s, Vorschlag %s)", id, stand.status(),
                     stand.bestaetigt(), stand.vorschlagVorhanden());
             return;
         }
         Optional<UUID> probeLauf = auftrag.nutzlast().uuid(VerarbeitungSpeichern.PROBE_LAUF);
-        Optional<Vorschlagsdatei> lokal = probeLauf.isPresent()
+        Optional<Vorschlagsdatei> lokal = onlineAnfordern || probeLauf.isPresent()
                 ? Optional.empty() : speichern.lokalenVorschlagLaden(id);
-        int version = erwartet.isPresent() ? (int) erwartet.getAsLong() : stand.version();
+        int version = erwartet.isPresent() && !onlineAnfordern ? (int) erwartet.getAsLong() : stand.version();
         Optional<Vorschlag> vorschlag;
         try {
             vorschlag = vorschlagen(auftrag.mandant(), stand, lokal, probeLauf);
@@ -157,9 +175,33 @@ public class KiVorschlagHandler implements AuftragHandler {
             }
             return;
         }
-        boolean gespeichert = probeLauf.isPresent()
-                ? speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get(), probeLauf)
-                : speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get());
+        boolean gespeichert;
+        if (probeLauf.isPresent()) {
+            gespeichert = speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get(), probeLauf);
+        } else if (onlineAnfordern) {
+            gespeichert = speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get(), Optional.empty(),
+                    true);
+        } else {
+            gespeichert = speichern.vorschlagSpeichern(auftrag, stand, version, vorschlag.get());
+        }
+        if (!gespeichert && lokal.isPresent() && erwartet.isEmpty()) {
+            // Req 18.3: Ein Mensch hat das Dokument während der Nachbearbeitung geändert. Der lokale Vorschlag ändert
+            // keine Metadaten; er wird einmal mit der aktuellen Version gespeichert.
+            Optional<KiStand> aktuell = speichern.laden(id).filter(KiVorschlagHandler::zuBearbeiten);
+            if (aktuell.isPresent()) {
+                gespeichert = speichern.vorschlagSpeichern(auftrag, aktuell.get(), aktuell.get().version(),
+                        vorschlag.get());
+            }
+        }
+        if (!gespeichert && onlineAnfordern && probeLauf.isEmpty()) {
+            // Req 18.14, Entscheid Fabian 27.12.2026: Ein Mensch hat das Dokument während des Aufrufs geändert. Der
+            // bezahlte Online-Vorschlag wird einmal mit der aktuellen Version gespeichert; der Feldschutz bleibt.
+            Optional<KiStand> aktuell = speichern.laden(id).filter(s -> zuBearbeiten(s, true));
+            if (aktuell.isPresent()) {
+                gespeichert = speichern.vorschlagSpeichern(auftrag, aktuell.get(), aktuell.get().version(),
+                        vorschlag.get(), Optional.empty(), true);
+            }
+        }
         if (gespeichert) {
             LOG.infof("KI-Vorschlag für Dokument %s gespeichert", id);
         } else {
@@ -187,7 +229,11 @@ public class KiVorschlagHandler implements AuftragHandler {
     }
 
     static boolean zuBearbeiten(KiStand stand) {
-        if (stand.bestaetigt() || stand.vorschlagVorhanden()) {
+        return zuBearbeiten(stand, false);
+    }
+
+    static boolean zuBearbeiten(KiStand stand, boolean onlineAnfordern) {
+        if (stand.bestaetigt() || stand.vorschlagVorhanden() && !onlineAnfordern) {
             return false;
         }
         // EINGANGSKORB ist für die explizite Neuanforderung nötig; KiVorschlagNeuAnfordern prüft Freigabe und Status,

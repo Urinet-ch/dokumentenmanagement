@@ -490,7 +490,7 @@ nach 18.17.
     Modus; Upload mit mitgeliefertem Vorschlag unverändert.
   - _Anforderungen: 18.1, 18.2, 18.19_
   - _Abhängig von: 56.1 (OD-L1, erfüllt), 29.12_
-- [ ] 56.3 Abholen, Sperre und Zurückschreiben [Backend] [QA]
+- [x] 56.3 Abholen, Sperre und Zurückschreiben [Backend] [QA]
   - Scope nach OD-L2 (Spec 01, 2.5 und Rechtematrix-Nachtrag ADR-009), Zugangsweg nach OD-L3, Endpunkte nach design.md,
     Sperrtabelle (neues Changeset, höchste Nummer auf `main` prüfen), Prüfung nach 17.2, Anwendung über
     `VorschlagNachbearbeitung`, Versionsprüfung nach OD-L6, Zugriffsprotokoll; Fehlercodes in Spec 01, design.md.
@@ -500,7 +500,7 @@ nach 18.17.
     Protokoll ohne Inhalte, kein Modellaufruf im Archiv.
   - _Anforderungen: 18.3, 18.4, 18.5, 18.6, 18.7, 18.10, 18.11, 18.16_
   - _Abhängig von: 56.1 (OD-L2 bis OD-L7, erfüllt), 56.2_
-- [ ] 56.4 «Online-Vorschlag anfordern» auch bei lokalem Vorschlag [Backend] [Frontend] [QA]
+- [x] 56.4 «Online-Vorschlag anfordern» auch bei lokalem Vorschlag [Backend] [Frontend] [QA]
   - Erweiterung von Spec 01, 8.15 und Aufgabe 55.1: zulässig auch bei lokal vorbereitetem Vorschlag (Requirement 17
     und 18) und in «lokal zuerst»; Infomaniak über `KiPort`; ersetzt nicht bestätigte und nicht geänderte Felder,
     hebt Sperre auf, Herkunft «online», lokaler Rohvorschlag bleibt gespeichert; ohne KI-Freigabe 409
@@ -514,7 +514,7 @@ nach 18.17.
     Screenreader angesagt; Bedienung bei 375 px; Benutzeranleitung nachführen.
   - _Anforderungen: 18.9, 18.14_
   - _Abhängig von: 56.2, 56.4_
-- [ ] 56.6 Werkzeug auf dem Mac [Werkzeug] [QA]
+- [x] 56.6 Werkzeug auf dem Mac [Werkzeug] [QA]
   - Neue Betriebsart der lokalen Instanz aus 29.14: abholen, lokal klassifizieren, zurückschreiben, Sperre freigeben,
     wenn LM Studio nicht bereit ist; Start als Benutzerdienst; Token aus dem Schlüsselbund (Spec 15, 9.1); Löschen der
     Daten nach OD-L8; Anleitung `docs/betrieb/lokale-vorschlaege-mac.md` ergänzen.

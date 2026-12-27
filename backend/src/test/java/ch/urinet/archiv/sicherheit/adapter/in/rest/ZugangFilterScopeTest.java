@@ -19,6 +19,7 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerExportResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerMarkierungResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerUebersichtResource;
+import ch.urinet.archiv.verarbeitung.adapter.in.rest.KlassifizierungResource;
 import ch.urinet.archiv.wissen.adapter.in.rest.WissensquellenResource;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.AnfragelimitEreignisMelder;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
@@ -110,6 +111,20 @@ class ZugangFilterScopeTest {
                             v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
         }
         assertThat(verweigert).containsExactly(Optional.of(Aktion.A1), Optional.of(Aktion.A1));
+    }
+
+    @Test
+    void klassifizierungsEndpunktErlaubtNurDenEigenenScope() throws NoSuchMethodException {
+        Method abholen = KlassifizierungResource.class.getDeclaredMethod("abholen");
+        leseFilter(ApiTokenScope.KLASSIFIZIEREN).pruefen(ressource(abholen), anfrage("POST", null));
+
+        for (ApiTokenScope scope : List.of(ApiTokenScope.GENERATOR, ApiTokenScope.IMPORT, ApiTokenScope.LESEN,
+                ApiTokenScope.WEBSEITE_LESEN, ApiTokenScope.WEBSEITE_ERFASSUNG)) {
+            assertThatThrownBy(() -> leseFilter(scope).pruefen(ressource(abholen), anfrage("POST", null)))
+                    .as(scope.toString())
+                    .isInstanceOfSatisfying(Verweigerung.class,
+                            v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+        }
     }
 
     static class LeseEndpunkte {

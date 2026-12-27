@@ -544,6 +544,7 @@ public class SteuerUebersichtSchritte {
         String neueMarkierungId = angelegt.path("id");
         String etag = angelegt.getHeader("ETag");
         assertThat(neueMarkierungId).isNotBlank();
+        given().auth().oauth2(token).get(basis).then().statusCode(200);
         given().auth().oauth2(token).get(basis + "/" + neueMarkierungId)
                 .then().statusCode(200).body("status", equalTo("VORGESCHLAGEN"));
 
@@ -582,6 +583,8 @@ public class SteuerUebersichtSchritte {
         for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet",
                 "geschaeftsstelle-vhf-gsk", "ohne-rolle-urinet")) {
             String ohneRecht = Testanmeldung.token(benutzer);
+            given().auth().oauth2(ohneRecht).get(basis).then().statusCode(403);
+            given().auth().oauth2(ohneRecht).get(basis + "/" + markierungId + "/historie").then().statusCode(403);
             given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(angaben)
                     .post(basis).then().statusCode(403);
             given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(mehrfach)
@@ -593,10 +596,20 @@ public class SteuerUebersichtSchritte {
                 given().auth().oauth2(ohneRecht).header("If-Match", abgelehnt.getHeader("ETag"))
                         .post(basis + "/" + markierungId + "/" + aktion).then().statusCode(403);
             }
+
             given().auth().oauth2(ohneRecht).contentType(ContentType.JSON).body(auswahl)
                     .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(403);
         }
         assertThat(im(() -> markierungen.historie(markierungId))).isEqualTo(historie);
+    }
+
+    @Und("nur der Inhaber kann die Verfügbarkeit der Steuerfunktion abfragen")
+    public void steuerfunktionVerfuegbarkeit() {
+        String pfad = "/api/v1/steuer/uebersicht/verfuegbar";
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).get(pfad)
+                .then().statusCode(200).body("aktiv", equalTo(true));
+        given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet")).get(pfad)
+                .then().statusCode(403);
     }
 
     @Angenommen("ein unbestätigtes Dokument mit einem Steuervorschlag liegt vor")

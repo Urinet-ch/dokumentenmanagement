@@ -75,6 +75,27 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         return markierung;
     }
 
+    @Override
+    @Transactional
+    public int kiVorschlaegeVerwerfen(UUID dokumentId, String erzeuger) {
+        funktionPruefen();
+        dokumentLaden(dokumentId, true);
+        int verworfen = 0;
+        for (SteuerMarkierung bisher : markierungen.fuerDokument(dokumentId)) {
+            if (bisher.status() == SteuerMarkierungStatus.VORGESCHLAGEN
+                    && bisher.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG
+                    && erzeuger.equals(bisher.geaendertVon())) {
+                versionAnhaengen(bisher.statusSetzen(SteuerMarkierungStatus.ABGELEHNT, erzeuger, Instant.now()),
+                        bisher.version());
+                verworfen++;
+            }
+        }
+        if (verworfen > 0) {
+            LOG.infof("%d KI-Steuervorschläge für Dokument %s verworfen", verworfen, dokumentId);
+        }
+        return verworfen;
+    }
+
     @Transactional
     public List<SteuerMarkierung> fuerDokument(UUID dokumentId) {
         funktionPruefen();

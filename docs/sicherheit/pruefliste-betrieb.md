@@ -75,6 +75,7 @@ Ansicht und die passive Baseline nicht.
 | P-B11-07 | Deploy-Zugang | Teilweise automatisch, Rest von Hand |
 | P-B11-08 | Namens- und Zertifikatsverwaltung | Von Hand |
 | P-B11-09 | Speicherbelegung und Alarmweg | Von Hand |
+| P-B11-10 | Probe des geplanten Rückwegs | Von Hand |
 | B13-P1 | Zweitkopie-Zugang | Von Hand |
 | B13-P2 | Sicherungsskript | Von Hand |
 | B13-P3 | Artefakt- und Prüfsummenabgleich | Von Hand |
@@ -532,6 +533,10 @@ Keine Ereignisdaten oder Benutzerkennungen veröffentlichen.
   - **Ergebnis:** Geprüft 20.12.2026, ohne Abweichung: Namenszuordnung wie vorgesehen, Zertifikate gültig, Ablaufalarm eingerichtet.
 - [x] **P-B11-09:** Belegung der Volumes `arbeit`, `ocr_arbeit`, `eingang` und `daten` sowie des gemeinsamen Dateisystems beobachten; Alarm bei mehr als 80 % Belegung und den Alarmweg prüfen. Benannte lokale Volumes erhalten hier keine unbelegten Quoten. Die belegten Arbeitsgrenzen gelten je Vorgang, nicht als Volumenquote: Upload bis 500 MB je Anfrage/50 MB je Datei, Scan bis 200 MiB (`archiv.scan.max-groesse`), Werkzeugdatei bis 1 GiB und insgesamt bis 4 GiB je Auftrag. `daten` wächst mit dem Archivbestand; vor festen Grössenquoten sind Volumenverbrauch und verfügbares Dateisystem zu messen. Bei der Prüfung 35-MP- und 100-Seiten-Läufe berücksichtigen; keine Daten automatisch löschen. Protokolle (Docker-Logs) wachsen auf demselben Dateisystem; Log-Rotation und Schlüssel `ulimits` lässt die Infra-Compose-Policy derzeit nicht zu (Docker-Daemon-Standard der VPS gilt), Prozessgrenzen `pids_limit` setzt die App nur für db, sftp und werkzeuge, bis die Thread-Spitze von api und kc unter Scan-Last gemessen ist.
   - **Ergebnis:** Belegung geprüft 20.12.2026, deutlich unter 80 %; Alarmschwelle 80 % im Monitoring aktiv.
+- [ ] **P-B11-10:** Vor grösseren Releases mit Auswirkungen auf den Rückweg und mindestens halbjährlich den Rückweg auf einen geeigneten vorherigen Stand tatsächlich erproben. Die Prüfung folgt dem Abschnitt «Geplanter Rückweg auf einen früheren Stand» im [Rollback-Konzept](../betrieb/deploy-rollback.md) und erfolgt kontrolliert mit synthetischen Daten; der automatische Fehler-Rollback allein gilt nicht als Probe. Fehlen kompatible Stände, Voraussetzungen oder eine Freigabe, bleibt die Prüfung offen; keinen Rückweg improvisieren.
+  - **Zuständig:** Fabian führt die Prüfung durch und verantwortet sie; Infra unterstützt mit Sollstand und Betriebsansichten.
+  - **Erwartetes Ergebnis:** Der geplante Rückweg ist vollständig ausgeführt; die Zustands- und Funktionsprüfungen nach dem Rollback-Konzept sind erfolgreich. Abweichungen bleiben offen und werden als Befund behandelt.
+  - **Nachweis:** Geschütztes Protokoll mit Datum, geprüfter Standkombination, Ergebnis der Vorbedingungen und Nachprüfungen, Abweichungen und Verantwortung; hier nur Datum und Ergebnis, keine Betriebswerte.
 
 #### Sicherung und Wiederherstellung (B13)
 

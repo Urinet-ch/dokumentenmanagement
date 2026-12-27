@@ -9,6 +9,7 @@ import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungVerwalten;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
@@ -30,20 +31,23 @@ public class KiVorschlagNeuAnfordern {
     private final AuftragService auftraege;
     private final KonfigurationLesen konfiguration;
     private final DokumentEreignisse ereignisse;
+    private final KlassifizierungVerwalten klassifizierung;
 
     public KiVorschlagNeuAnfordern(DokumentRepository repository, DokumentStatusPort status,
                                    DokumentVerarbeitungPort verarbeitung, AuftragService auftraege,
-                                   KonfigurationLesen konfiguration, DokumentEreignisse ereignisse) {
+                                   KonfigurationLesen konfiguration, DokumentEreignisse ereignisse,
+                                   KlassifizierungVerwalten klassifizierung) {
         this.repository = repository;
         this.status = status;
         this.verarbeitung = verarbeitung;
         this.auftraege = auftraege;
         this.konfiguration = konfiguration;
         this.ereignisse = ereignisse;
+        this.klassifizierung = klassifizierung;
     }
 
     public void anfordern(Benutzer benutzer, UUID id, int erwarteteVersion) {
-        repository.finden(id, Sichtregel.fuer(benutzer))
+        var dokument = repository.finden(id, Sichtregel.fuer(benutzer))
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         ereignisse.vorAenderung();
         Stand stand = status.stand(id, true)
@@ -56,9 +60,10 @@ public class KiVorschlagNeuAnfordern {
         if (kiStand.version() != erwarteteVersion) {
             throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
         }
+        boolean lokalerVorschlag = dokument.lokalesModell() != null && !dokument.lokalesModell().isBlank()
+                && !kiStand.onlineVorschlag();
         if (stand.status() != DokumentStatus.EINGANGSKORB || kiStand.status() != DokumentStatus.EINGANGSKORB
-                || kiStand.bestaetigt()
-                || kiStand.vorschlagVorhanden()) {
+                || kiStand.bestaetigt() || kiStand.vorschlagVorhanden() && !lokalerVorschlag) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         if (!konfiguration.aktuell().kiTexte().kiFreigegeben()) {
@@ -69,9 +74,11 @@ public class KiVorschlagNeuAnfordern {
                         VerarbeitenHandler.DOKUMENT_ID, id)) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
+        klassifizierung.sperrenAufheben(id);
         auftraege.einreihen(VerarbeitungSpeichern.KI_VORSCHLAG,
                 new Nutzlast(Map.of(VerarbeitenHandler.DOKUMENT_ID, id,
-                        VerarbeitenHandler.DOKUMENT_VERSION, erwarteteVersion)));
+                        VerarbeitenHandler.DOKUMENT_VERSION, erwarteteVersion,
+                        VerarbeitungSpeichern.ONLINE_VORSCHLAG_ANFORDERN, true)));
     }
 
 }

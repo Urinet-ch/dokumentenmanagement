@@ -3,6 +3,7 @@ package ch.urinet.archiv.driveimport;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -66,6 +67,9 @@ class ArchivClientTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-44")
     void sendetNichtsAnEinArchivMitNichtVertrauenswuerdigemZertifikat() throws IOException, InterruptedException {
         WireMockServer tls = new WireMockServer(options().dynamicPort().dynamicHttpsPort());
         tls.start();
@@ -87,6 +91,9 @@ class ArchivClientTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-44")
     void folgtKeinerWeiterleitung() throws IOException, InterruptedException {
         archiv.stubFor(any(anyUrl()).willReturn(aResponse().withStatus(307)
                 .withHeader("Location", archiv.baseUrl() + "/umgeleitet")));

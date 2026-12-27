@@ -761,7 +761,7 @@ public class LesezugriffSchritte {
      * B16 «auch über HEAD oder OPTIONS»: jeder GET-Endpunkt des Inventars ausser den Lese-Endpunkten weist {@code HEAD}
      * mit 403 ab; {@code OPTIONS} beantwortet das Framework an jedem Endpunkt ohne Daten und gleich wie für den Inhaber.
      */
-    @Dann("erreicht das Lese-Token «{word}» auch mit HEAD und OPTIONS keinen anderen Endpunkt, mit Dokument «{word}»")
+    @Dann("prüft das Lese-Token «{word}» HEAD und OPTIONS ohne Ressourceninhalt, mit Dokument «{word}»")
     public void headUndOptions(String token, String name) {
         String inhaber = Testanmeldung.token("inhaber-" + tokens.mandant(token));
         List<String> falsch = new ArrayList<>();
@@ -780,7 +780,8 @@ public class LesezugriffSchritte {
                 }
             }
             Response mit = mitToken(token).redirects().follow(false).when().options(pfad);
-            Response benutzer = given().auth().oauth2(inhaber).redirects().follow(false).when().options(pfad);
+            Response benutzer = given().auth().oauth2(inhaber).header("X-Archiv-Zugangsweg", "tailnet")
+                    .redirects().follow(false).when().options(pfad);
             options++;
             if (mit.statusCode() != benutzer.statusCode() || !mit.asString().isEmpty()
                     || !java.util.Objects.equals(mit.header("Allow"), benutzer.header("Allow"))) {

@@ -345,7 +345,7 @@ class MeldungExportWaechterTest {
         }.scan(einheit, null);
     }
 
-    private static CompilationUnitTree parsen(String quelltext) {
+    static CompilationUnitTree parsen(String quelltext) {
         JavaFileObject quelle = new SimpleJavaFileObject(URI.create("string:///Quelle.java"), JavaFileObject.Kind.SOURCE) {
             @Override
             public CharSequence getCharContent(boolean ignoreEncodingErrors) {

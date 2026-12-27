@@ -175,6 +175,11 @@ class MandantenIsolationOpenApiTest {
                 "GET /api/v1/stapel/{id}/seiten/{nummer}/vorschau",
                 "POST /api/v1/stapel/{id}/neu-analysieren",
                 "POST /api/v1/stapel/{id}/als-ein-dokument");
+        belege(nachweise, "ch.urinet.archiv.verarbeitung.adapter.out.persistence.PanacheKlassifizierungTest",
+                "abholungIstMandantengebundenLiefertQrWerteUndNieDasOriginal",
+                "GET /api/v1/klassifizierung/{sperre}/seiten/{nr}",
+                "PUT /api/v1/klassifizierung/{sperre}/vorschlag",
+                "DELETE /api/v1/klassifizierung/{sperre}");
         belege(nachweise, "ch.urinet.archiv.ki.SteuerNachlaufIsolationTest",
                 "vorschlaegeUndNachlaufSindMandantengetrenntUndNurFuerBerechtigte",
                 "GET /api/v1/steuer-nachlaeufe/{auftragId}",

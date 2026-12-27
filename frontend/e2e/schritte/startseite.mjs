@@ -633,6 +633,15 @@ Then('bietet der Seitenkopf die Anpassung an', async function () {
 Then(
   'entfällt der Favoritenabschnitt und die Archivgruppe zeigt «Eingangskorb, Erfassen, Suche» in Katalogreihenfolge',
   async function () {
+    await this.seite.locator('app-startseite-bearbeiten').waitFor({ state: 'detached' });
+    await this.seite.waitForFunction(() => {
+      if (document.querySelector('#startseite-favoriten')) return false;
+      const archiv = document.querySelector('section[aria-labelledby="abschnitt-archiv"]');
+      const namen = [...(archiv?.querySelectorAll('li b') ?? [])]
+        .slice(0, 3)
+        .map((element) => element.textContent?.trim());
+      return namen.join(', ') === 'Eingangskorb, Erfassen, Suche';
+    });
     assert.equal(await this.seite.locator('#startseite-favoriten').count(), 0);
     const archiv = this.seite.locator('section[aria-labelledby="abschnitt-archiv"]');
     const namen = await archiv.locator('li b').allInnerTexts();
