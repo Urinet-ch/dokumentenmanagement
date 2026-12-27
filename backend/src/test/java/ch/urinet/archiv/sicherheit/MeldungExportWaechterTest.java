@@ -20,6 +20,7 @@ import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.net.URI;
@@ -345,21 +346,43 @@ class MeldungExportWaechterTest {
         }.scan(einheit, null);
     }
 
+    /**
+     * Ein Dateimanager für alle Parser-Läufe: Jeder {@code getTask} ohne eigenen Dateimanager legt einen neuen an, und
+     * jeder bleibt mit seinem Compiler-Kontext so lange erhalten wie die geparsten Bäume. Bei rund 1500 Quelldateien
+     * wuchs die Test-JVM so um rund 10 GB nativen Speicher, bis dem CI-Runner der Speicher ausging.
+     */
+    private static final StandardJavaFileManager DATEIMANAGER =
+            ToolProvider.getSystemJavaCompiler().getStandardFileManager(null, null, null);
+
     static CompilationUnitTree parsen(String quelltext) {
-        JavaFileObject quelle = new SimpleJavaFileObject(URI.create("string:///Quelle.java"), JavaFileObject.Kind.SOURCE) {
-            @Override
-            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-                return quelltext;
-            }
-        };
+        return parsenAlle(Map.of("Quelle.java", quelltext)).get("Quelle.java");
+    }
+
+    /** Parst alle Quelltexte (Name → Inhalt) in einem einzigen Compiler-Lauf; Ergebnis nach Namen. */
+    static Map<String, CompilationUnitTree> parsenAlle(Map<String, String> quelltexte) {
+        Map<URI, String> namen = new HashMap<>();
+        List<JavaFileObject> quellen = new ArrayList<>();
+        quelltexte.forEach((name, quelltext) -> {
+            URI adresse = URI.create("string:///" + name);
+            namen.put(adresse, name);
+            quellen.add(new SimpleJavaFileObject(adresse, JavaFileObject.Kind.SOURCE) {
+                @Override
+                public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+                    return quelltext;
+                }
+            });
+        });
         DiagnosticCollector<JavaFileObject> diagnosen = new DiagnosticCollector<>();
-        JavacTask aufgabe = (JavacTask) ToolProvider.getSystemJavaCompiler().getTask(null, null, diagnosen,
-                List.of("-proc:none"), null, List.of(quelle));
+        JavacTask aufgabe = (JavacTask) ToolProvider.getSystemJavaCompiler().getTask(null, DATEIMANAGER, diagnosen,
+                List.of("-proc:none"), null, quellen);
         try {
-            CompilationUnitTree einheit = aufgabe.parse().iterator().next();
+            Map<String, CompilationUnitTree> einheiten = new HashMap<>();
+            for (CompilationUnitTree einheit : aufgabe.parse()) {
+                einheiten.put(namen.get(einheit.getSourceFile().toUri()), einheit);
+            }
             assertThat(diagnosen.getDiagnostics().stream().filter(d -> d.getKind() == Diagnostic.Kind.ERROR).toList())
                     .as("Java-Quelltext muss lesbar sein").isEmpty();
-            return einheit;
+            return einheiten;
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

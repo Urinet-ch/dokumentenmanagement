@@ -66,13 +66,14 @@ class WertefreieMeldungWaechterTest {
 
     @Test
     void meldungenStammenNurAusFestenTexten() throws IOException {
-        Map<String, CompilationUnitTree> einheiten = new TreeMap<>();
+        Map<String, String> quelltexte = new TreeMap<>();
         try (var dateien = Files.walk(QUELLEN)) {
             for (Path datei : dateien.filter(p -> p.toString().endsWith(".java")).toList()) {
-                einheiten.put(QUELLEN.relativize(datei).toString().replace('\\', '/'),
-                        MeldungExportWaechterTest.parsen(Files.readString(datei)));
+                quelltexte.put(QUELLEN.relativize(datei).toString().replace('\\', '/'), Files.readString(datei));
             }
         }
+        // Ein Compiler-Lauf für alle Dateien statt je einer: hält nur einen Kontext im Speicher
+        Map<String, CompilationUnitTree> einheiten = new TreeMap<>(MeldungExportWaechterTest.parsenAlle(quelltexte));
         List<String> befunde = befunde(einheiten);
         Map<String, Integer> jeDatei = new TreeMap<>();
         befunde.forEach(befund -> jeDatei.merge(befund.substring(0, befund.indexOf(' ')), 1, Integer::sum));
