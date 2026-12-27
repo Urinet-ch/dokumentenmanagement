@@ -62,6 +62,9 @@ dadurch enden die laufenden Sitzungen. Die Sperre löscht **keine Daten auf dem 
 Aufnahmen der Handy-Erfassung und zwischengespeicherte Browserinhalte liegen. Für das Archiv sind nicht hochgeladene Aufnahmen
 verloren; sie lassen sich dort nicht wiederherstellen.
 
+Auch Abmelden löscht nicht automatisch alle Gerätedaten: Wartende Aufnahmen bleiben auf dem Gerät, wenn beim Abmelden
+«Behalten» gewählt wird. Zwischengespeicherte Browserinhalte können nach dem Abmelden weiterhin vorhanden sein.
+
 Für die Handy-Erfassung ist eine Gerätesperre (z. B. PIN, Passwort oder Biometrie) Voraussetzung. Erfassen Sie Dokumente nur
 auf Ihrem eigenen, gesperrten Gerät; bis zum Upload liegen Original und Arbeitsfassung darauf.
 
