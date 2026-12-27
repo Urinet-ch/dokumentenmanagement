@@ -66,6 +66,17 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Dann bleibt der menschlich geänderte Titel erhalten
     Und bleibt der vom Menschen gesetzte Partner erhalten
 
+  @req-18.3
+  Szenario: Ein importierter Partnername ohne Kontakt wird nicht durch einen Kontakttreffer ersetzt
+    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
+    Und ein Mensch vor der ersten Abholung nur einen Partnernamen ohne Kontakt setzt
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Und das Klassifizierungstoken «mac» den gültigen Vorschlag mit einem anderen Partner zurückschreibt
+    Und der Worker den lokalen Vorschlag verarbeitet
+    Dann bleibt der vom Menschen gesetzte Partner erhalten
+
   @req-18.3 @req-18.5
   Szenario: Eine Benutzeränderung zwischen Zurückschreiben und Nachbearbeitung verhindert den Vorschlag nicht
     Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
@@ -124,6 +135,12 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Wenn das Klassifizierungstoken «mac» versucht, die mandantenfremde Sperre für Seite, Vorschlag und Freigabe zu verwenden
     Dann werden fremde Seiten und Vorschläge abgewiesen und die mandantenfremde Sperre bleibt bestehen
 
+  @req-18.3 @req-18.5
+  Szenario: Abweichender erwarteter Mandant wird protokolliert und abgewiesen
+    Angenommen das Klassifizierungstoken «vhf» ist im Mandanten «vhf-gsk» ausgestellt
+    Wenn das Klassifizierungstoken «vhf» den Abgleich mit dem erwarteten Mandanten «urinet» aufruft
+    Dann wird der abweichende Mandant nur mit Kennungen im Zugriffsprotokoll erfasst
+
   @req-18.3
   Szenario: Ein gültiges Klassifizierungstoken ohne Tailnet-Zugangsweg erhält 401
     Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
@@ -143,3 +160,4 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Wenn die Klassifizierungssperre des Tokens «mac» abgelaufen ist
     Dann antwortet der Klassifizierungs-Endpunkt mit 409 «SPERRE_UNGUELTIG»
     Und ist kein lokaler Vorschlag gespeichert
+    Und ist die abgelaufene Sperre nur mit Kennungen protokolliert

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
 
+import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -62,7 +63,9 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                                 and not exists (select 1 from klassifizierung_sperre s
                                     where s.dokument_id = d.id and s.status = 'OFFEN')
                                 and coalesce(v.gescheiterte_versuche, 0) < 3
-                            order by d.lokal_bereitgestellt_am, d.id
+                            order by (select count(*) from klassifizierung_sperre bisher
+                                    where bisher.dokument_id = d.id),
+                                d.lokal_bereitgestellt_am, d.id
                             limit :anzahl
                             for update of d skip locked
                         ), neue_sperren as (
@@ -200,7 +203,8 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
 
     private static Abholung abholung(Object[] z) {
         return new Abholung((UUID) z[0], (UUID) z[1], ((Number) z[2]).intValue(), instant(z[3]),
-                (String) z[4], (String) z[5], (String) z[6], ((Number) z[7]).intValue(), (String) z[8],
+                (String) z[4], ErfassungPrompt.gekuerzt((String) z[5]), (String) z[6],
+                ((Number) z[7]).intValue(), (String) z[8],
                 z[9] == null ? null : ((Number) z[9]).intValue());
     }
 

@@ -1233,6 +1233,20 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
 | PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 409, 422 `VORSCHLAG_UNGUELTIG` |
 | DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 404 |
 
+**Nachtrag (B18, Entscheid Fabian am 27.12.2026):** Ein Zeitüberschreiten des lokalen Modells gibt die Sperre mit
+`ohneErgebnis=false` frei und zählt nicht zur Grenze von drei Fehlversuchen. Die Abholung sortiert nach der Anzahl
+früherer Sperren/Abholungen aufsteigend, bei Gleichstand nach Bereitstellungszeit; so kommen Dokumente mit weniger
+Bearbeitungsversuchen zuerst, ohne dass ein Zeitüberschreiten den Eingangskorb als gescheitert markiert. Das Werkzeug
+prüft die Ablaufzeit jeder einzelnen Abholung vor und nach dem Modellaufruf und fährt nach einer abgelaufenen oder vom
+Archiv als `SPERRE_UNGUELTIG` abgelehnten Sperre mit dem nächsten Dokument fort.
+
+Die Abholung verlangt `X-Archiv-Erwarteter-Mandant`. Das Archiv vergleicht diesen blossen Abgleichswert mit dem
+Mandanten aus dem verifizierten Token; er bestimmt nie den Mandanten. Bei Abweichung wird vor der Abholung mit 403
+abgebrochen und die Ablehnung getrennt von der Anfrage-Transaktion mit Tokenkennung und Fehlercode protokolliert.
+Abgewiesene Rückschreibungen sowie abgelaufene Sperren werden ebenso nur mit Kennungen und Fehlercode protokolliert.
+Die Antwort begrenzt den Volltext mit derselben `ErfassungPrompt.gekuerzt`-Funktion und damit derselben Grenze von
+12'000 Zeichen wie den Modellprompt. Der Pfadfilter lässt nur die definierten Klassifizierungsrouten durch.
+
 Neue Fehlercodes: 409 `SPERRE_UNGUELTIG` (abgelaufen, aufgehoben, fremdes Token), 409 `DOKUMENT_GEAENDERT` (Zustand
 nach 18.6), 409 `VERSION_ABWEICHEND` (abweichende Prompt- oder Schemaversion, OD-L6). Sie kommen mit Aufgabe 56.3
 in Spec 01, design.md, «Error Handling».

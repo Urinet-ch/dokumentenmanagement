@@ -367,6 +367,14 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
    «lokale Klassifizierung gescheitert» (OD-L5). **Entscheid Fabian am 27.12.2026:** Auch eine Freigabe nach
    `OHNE_ERGEBNIS` zählt als Versuch; nach insgesamt drei solchen Freigaben und/oder abgelaufenen Sperren wird das
    Dokument nicht mehr abgeholt.
+   **Entscheid Fabian am 27.12.2026 (Präzisierung zu Requirement 18.4):** Eine Freigabe wegen Zeitüberschreitung des
+   lokalen Modells zählt nicht als Versuch und wird nicht als `OHNE_ERGEBNIS` markiert. Damit ein wiederholt
+   zeitüberschreitendes Dokument die Warteschlange nicht blockiert, SOLL die Abholung Dokumente mit weniger früheren
+   Abholungen vor Dokumenten mit mehr früheren Abholungen liefern; innerhalb gleicher Anzahl gilt die bisherige
+   Reihenfolge. Die Zahl früherer Abholungen beeinflusst nur die Reihenfolge, nicht die Grenze von drei abgelaufenen
+   Sperren und/oder Freigaben nach `OHNE_ERGEBNIS`. Änderung gegenüber der bisherigen Auslegung: zuerst nur nach
+   Bereitstellungszeit, neu zuerst nach Zahl früherer Abholungen und danach unverändert nach Bereitstellungszeit.
+   Grund: wiederholt zeitüberschreitende Dokumente dürfen die übrige Warteschlange nicht blockieren.
 5. WENN das Werkzeug einen Vorschlag zurückschreibt, DANN SOLL das Archiv ihn im Format nach 17.1 annehmen, nach 17.2
    prüfen (Verstoss gegen das feste Format: HTTP 422 `VORSCHLAG_UNGUELTIG`, nichts geändert) und danach wie einen
    mitgelieferten Vorschlag behandeln: Nachbearbeitung mit der aktuellen Konfiguration ohne Aufruf des Sprachmodells

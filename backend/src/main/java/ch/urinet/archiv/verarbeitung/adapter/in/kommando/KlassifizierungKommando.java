@@ -34,6 +34,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -248,7 +249,7 @@ public class KlassifizierungKommando {
             fehler.println("Lokales Modell nicht bereit; es wurde nichts abgeholt.");
             return NOCHMALS_VERSUCHEN;
         }
-        List<KlassifizierungClient.Eingabe> eingaben = client.abholen();
+        List<KlassifizierungClient.Eingabe> eingaben = client.abholen(aufruf.mandant().wert());
         if (aufruf.trockenlauf()) {
             boolean freigegeben = sperrenFreigeben(client, eingaben, fehler);
             aus.printf("Trockenlauf: %d bereit; Sperren %s.%n", eingaben.size(),
@@ -268,6 +269,12 @@ public class KlassifizierungKommando {
                 boolean ohneErgebnis = false;
                 Path verzeichnis = null;
                 try {
+                    if (fristAbgelaufen(eingabe)) {
+                        fehler.println("Die Sperrfrist ist abgelaufen; das Dokument wird übersprungen.");
+                        sperreFreigegeben = true;
+                        erledigt.add(eingabe.sperre());
+                        continue;
+                    }
                     if (!versionenAktuell(eingabe)) {
                         client.freigeben(eingabe.sperre());
                         sperreFreigegeben = true;
@@ -287,6 +294,12 @@ public class KlassifizierungKommando {
                             bild, LocalDate.now(ZUERICH), Optional.empty());
                     MetadatenExtraktion.LokaleAntwort antwort = kontext.mit(aufruf.mandant(),
                             () -> extraktion.rohvorschlag(modellEingabe));
+                    if (fristAbgelaufen(eingabe)) {
+                        fehler.println("Die Sperrfrist ist abgelaufen; das Dokument wird übersprungen.");
+                        sperreFreigegeben = true;
+                        erledigt.add(eingabe.sperre());
+                        continue;
+                    }
                     if (antwort.status() == MetadatenExtraktion.LokaleAntwort.Status.OHNE_ERGEBNIS) {
                         fehler.println("Lokale Klassifizierung ohne Ergebnis; Dokument wird übersprungen.");
                         ohneErgebnis = true;
@@ -308,6 +321,11 @@ public class KlassifizierungKommando {
                         aus.printf("Nr. %d: Vorschlag zurückgeschrieben.%n", i + 1);
                     } else {
                         fehler.println("Archiv hat den Vorschlag abgelehnt (" + rueckmeldung.code() + ").");
+                        if ("SPERRE_UNGUELTIG".equals(rueckmeldung.code())) {
+                            sperreFreigegeben = true;
+                            erledigt.add(eingabe.sperre());
+                            continue;
+                        }
                         if ("VERSION_ABWEICHEND".equals(rueckmeldung.code())) {
                             fehleranzahl++;
                             abbruch = true;
@@ -320,16 +338,29 @@ public class KlassifizierungKommando {
                         }
                     }
                 } catch (KiAusfall e) {
-                    fehler.println("Lokales Modell nicht erreichbar; Sperren werden freigegeben.");
-                    fehleranzahl++;
+                    fehler.println("Lokales Modell ohne Antwort; diese Sperre wird freigegeben.");
                     modellNichtBereit = true;
-                    break;
+                } catch (KlassifizierungClient.ArchivFehler e) {
+                    if (e.status() == 409 && "SPERRE_UNGUELTIG".equals(e.code())) {
+                        fehler.println("Die Sperrfrist ist abgelaufen; das Dokument wird übersprungen.");
+                        sperreFreigegeben = true;
+                        erledigt.add(eingabe.sperre());
+                    } else {
+                        throw e;
+                    }
                 } finally {
                     if (verzeichnis != null) {
                         verzeichnisLoeschen(verzeichnis);
                     }
                     if (!angenommen && !sperreFreigegeben) {
-                        client.freigeben(eingabe.sperre(), ohneErgebnis);
+                        try {
+                            client.freigeben(eingabe.sperre(), ohneErgebnis);
+                        } catch (KlassifizierungClient.ArchivFehler e) {
+                            if (e.status() != 409 || !"SPERRE_UNGUELTIG".equals(e.code())) {
+                                throw e;
+                            }
+                            fehler.println("Die Sperrfrist ist abgelaufen; das Dokument wird übersprungen.");
+                        }
                         erledigt.add(eingabe.sperre());
                     } else if (angenommen) {
                         erledigt.add(eingabe.sperre());
@@ -352,11 +383,11 @@ public class KlassifizierungKommando {
         if (abbruch) {
             return 1;
         }
-        if (modellNichtBereit) {
-            return fehleranzahl == 1 ? NOCHMALS_VERSUCHEN : 1;
-        }
         if (fehleranzahl > 0) {
             return 1;
+        }
+        if (modellNichtBereit) {
+            return NOCHMALS_VERSUCHEN;
         }
         aus.printf("Abfrage abgeschlossen: %d Dokumente, %d Vorschläge zurückgeschrieben.%n",
                 eingaben.size(), angenommenAnzahl);
@@ -366,6 +397,10 @@ public class KlassifizierungKommando {
     private boolean versionenAktuell(KlassifizierungClient.Eingabe eingabe) {
         return ErfassungPrompt.VERSION.equals(eingabe.promptVersion())
                 && Vorschlagsdatei.FORMAT.equals(eingabe.schemaVersion());
+    }
+
+    private static boolean fristAbgelaufen(KlassifizierungClient.Eingabe eingabe) {
+        return eingabe.laeuftAb() == null || !Instant.now().isBefore(eingabe.laeuftAb());
     }
 
     private boolean modellBereit() throws InterruptedException {

@@ -5,6 +5,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
@@ -29,11 +30,14 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
+import jakarta.ws.rs.HeaderParam;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -48,6 +52,7 @@ import java.util.UUID;
 public class KlassifizierungResource {
 
     static final String PNG = "image/png";
+    static final String ERWARTETER_MANDANT = "X-Archiv-Erwarteter-Mandant";
 
     private final KlassifizierungVerwalten klassifizierung;
     private final SecurityIdentity identitaet;
@@ -99,8 +104,18 @@ public class KlassifizierungResource {
                     schema = @Schema(type = SchemaType.ARRAY, implementation = EingabeDto.class)))
     @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
     @APIResponse(responseCode = "403", description = "Scope passt nicht")
-    public List<EingabeDto> abholen() {
-        return klassifizierung.abholen(tokenId()).stream().map(this::dto).toList();
+    public List<EingabeDto> abholen(
+            @HeaderParam(ERWARTETER_MANDANT)
+            @Parameter(name = ERWARTETER_MANDANT, in = ParameterIn.HEADER, required = true,
+                    description = "Lokale Mandantenkennung als Abgleich; bestimmt nie den Mandanten")
+            String erwarteterMandant) {
+        MandantCode code;
+        try {
+            code = new MandantCode(erwarteterMandant);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        return klassifizierung.abholen(tokenId(), code).stream().map(this::dto).toList();
     }
 
     @GET

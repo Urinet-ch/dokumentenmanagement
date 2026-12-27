@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
@@ -57,8 +58,12 @@ public class KlassifizierungVerwalten {
     }
 
     @Transactional
-    public List<Abholung> abholen(String tokenId) {
-        mandant.pruefen();
+    public List<Abholung> abholen(String tokenId, MandantCode erwarteterMandant) {
+        MandantCode tokenMandant = mandant.pruefen();
+        if (!tokenMandant.equals(erwarteterMandant)) {
+            verweigert(tokenId, Optional.empty(), Fehlercode.NICHT_ERLAUBT);
+            throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
+        }
         if (!lokalZuerst()) {
             return List.of();
         }
@@ -77,9 +82,6 @@ public class KlassifizierungVerwalten {
     public InputStream seiteLaden(String tokenId, UUID sperreId, int nummer) {
         mandant.pruefen();
         Sperre sperre = sperreLaden(tokenId, sperreId, false);
-        if (!sperre.gueltig() || !"OFFEN".equals(sperre.status())) {
-            throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
-        }
         if (!istBildweg(sperre.mime()) || nummer < 1 || sperre.seiten() == null || nummer > sperre.seiten()) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
@@ -94,16 +96,16 @@ public class KlassifizierungVerwalten {
                                           String schemaVersion, Integer konfigurationVersion, byte[] rohdatei) {
         mandant.pruefen();
         if (konfigurationVersion == null) {
+            verweigert(tokenId, Optional.empty(), Fehlercode.ANFRAGE_UNGUELTIG);
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         if (!ErfassungPrompt.VERSION.equals(promptVersion) || !Vorschlagsdatei.FORMAT.equals(schemaVersion)) {
+            verweigert(tokenId, Optional.empty(), Fehlercode.VERSION_ABWEICHEND);
             throw new FachFehler(Fehlercode.VERSION_ABWEICHEND);
         }
         Sperre sperre = sperreLaden(tokenId, sperreId, true);
-        if (!sperre.gueltig() || !"OFFEN".equals(sperre.status())) {
-            throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
-        }
         if (!dokumentUnveraendert(sperre)) {
+            verweigert(tokenId, Optional.of(sperre.dokumentId()), Fehlercode.DOKUMENT_GEAENDERT);
             throw new FachFehler(Fehlercode.DOKUMENT_GEAENDERT);
         }
 
@@ -116,6 +118,7 @@ public class KlassifizierungVerwalten {
             }
             kanonisch = vorschlagsdatei.schreiben(datei);
         } catch (IllegalArgumentException e) {
+            verweigert(tokenId, Optional.of(sperre.dokumentId()), Fehlercode.VORSCHLAG_UNGUELTIG);
             throw new FachFehler(Fehlercode.VORSCHLAG_UNGUELTIG);
         }
 
@@ -123,8 +126,10 @@ public class KlassifizierungVerwalten {
         if (!klassifizierung.vorschlagSichern(tokenId, sperreId, sperre.dokumentVersion(), json, datei.modell())) {
             Optional<Sperre> aktuell = klassifizierung.sperreLaden(tokenId, sperreId, false);
             if (aktuell.filter(s -> s.gueltig() && "OFFEN".equals(s.status())).isEmpty()) {
+                verweigert(tokenId, Optional.of(sperre.dokumentId()), Fehlercode.SPERRE_UNGUELTIG);
                 throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
             }
+            verweigert(tokenId, Optional.of(sperre.dokumentId()), Fehlercode.DOKUMENT_GEAENDERT);
             throw new FachFehler(Fehlercode.DOKUMENT_GEAENDERT);
         }
         // Ohne DOKUMENT_VERSION: Ändert ein Mensch das Dokument vor der Abarbeitung, entsteht der Vorschlag trotzdem.
@@ -140,8 +145,12 @@ public class KlassifizierungVerwalten {
     public void freigeben(String tokenId, UUID sperreId, boolean ohneErgebnis) {
         mandant.pruefen();
         Optional<Sperre> gesperrt = klassifizierung.sperreLaden(tokenId, sperreId, true);
-        if (gesperrt.isEmpty() || !gesperrt.get().gueltig() || !"OFFEN".equals(gesperrt.get().status())
-                || !klassifizierung.freigeben(tokenId, sperreId, ohneErgebnis)) {
+        if (gesperrt.isEmpty() || !gesperrt.get().gueltig() || !"OFFEN".equals(gesperrt.get().status())) {
+            verweigert(tokenId, gesperrt.map(Sperre::dokumentId), Fehlercode.NICHT_GEFUNDEN);
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+        if (!klassifizierung.freigeben(tokenId, sperreId, ohneErgebnis)) {
+            verweigert(tokenId, Optional.of(gesperrt.get().dokumentId()), Fehlercode.NICHT_GEFUNDEN);
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         protokoll(tokenId, gesperrt.get().dokumentId(), ProtokollAktion.AENDERN);
@@ -158,8 +167,23 @@ public class KlassifizierungVerwalten {
     }
 
     private Sperre sperreLaden(String tokenId, UUID sperreId, boolean sperren) {
-        return klassifizierung.sperreLaden(tokenId, sperreId, sperren)
-                .orElseThrow(() -> new FachFehler(Fehlercode.SPERRE_UNGUELTIG));
+        Optional<Sperre> gefunden = klassifizierung.sperreLaden(tokenId, sperreId, sperren);
+        if (gefunden.isEmpty()) {
+            verweigert(tokenId, Optional.empty(), Fehlercode.SPERRE_UNGUELTIG);
+            throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
+        }
+        Sperre sperre = gefunden.get();
+        if (!sperre.gueltig() || !"OFFEN".equals(sperre.status())) {
+            verweigert(tokenId, Optional.of(sperre.dokumentId()), Fehlercode.SPERRE_UNGUELTIG);
+            throw new FachFehler(Fehlercode.SPERRE_UNGUELTIG);
+        }
+        return sperre;
+    }
+
+    private void verweigert(String tokenId, Optional<UUID> dokumentId, Fehlercode fehlercode) {
+        protokoll.schreibenVerweigerung(new ZugriffEintrag(Optional.of("token:" + tokenId), Optional.empty(),
+                ProtokollAktion.VERWEIGERT, dokumentId, Optional.empty(),
+                new ProtokollDetails("LOKALE_KLASSIFIZIERUNG", null, fehlercode.name())));
     }
 
     private boolean lokalZuerst() {

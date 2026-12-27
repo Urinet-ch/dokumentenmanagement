@@ -60,6 +60,46 @@ class KlassifizierungVerwaltenTest {
     }
 
     @Test
+    void abgelaufeneSperreWirdMitDokumentUndFehlercodeProtokolliert() {
+        Port port = new Port();
+        UUID dokumentId = UUID.randomUUID();
+        port.sperre = Optional.of(new Sperre(UUID.randomUUID(), dokumentId, "OFFEN", false, 4, 4,
+                "EINGANGSKORB", false, false, "a".repeat(64), "application/pdf", 1));
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(port, null, protokoll(eintraege)).vorschlagZurueckschreiben("token",
+                port.sperre.orElseThrow().id(), ErfassungPrompt.VERSION, Vorschlagsdatei.FORMAT, 1, new byte[0]))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.benutzer()).contains("token:token");
+            assertThat(eintrag.dokumentId()).contains(dokumentId);
+            assertThat(eintrag.details().grund()).isEqualTo("LOKALE_KLASSIFIZIERUNG");
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG.name());
+            assertThat(eintrag.ip()).isEmpty();
+        });
+    }
+
+    @Test
+    void erwarteterMandantMussMitMandantDesTokensUebereinstimmen() {
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(new Port(), null, protokoll(eintraege))
+                .abholen("token-id", new MandantCode("vhf-gsk")))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.benutzer()).contains("token:token-id");
+            assertThat(eintrag.dokumentId()).isEmpty();
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.NICHT_ERLAUBT.name());
+        });
+    }
+
+    @Test
     void zwischenzeitlichGeaendertesDokumentWirdNichtZurueckgeschrieben() {
         Port port = new Port();
         port.sperre = Optional.of(sperre(true, 4, 5, "EINGANGSKORB", false));
@@ -140,7 +180,7 @@ class KlassifizierungVerwaltenTest {
     }
 
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei) {
-        return verwalten(port, datei, null);
+        return verwalten(port, datei, protokoll(new ArrayList<>()));
     }
 
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,

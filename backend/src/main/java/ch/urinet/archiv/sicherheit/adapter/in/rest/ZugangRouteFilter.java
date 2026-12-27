@@ -28,6 +28,10 @@ public class ZugangRouteFilter {
     private static final String SWAGGER_UI = "/q/swagger-ui";
     private static final String VERWALTUNG = "/api/v1/verwaltung/zugang";
     private static final String KLASSIFIZIERUNG = "/api/v1/klassifizierung";
+    private static final Pattern KLASSIFIZIERUNGS_PFAD = Pattern.compile(
+            "^/api/v1/klassifizierung/(?:abholen|"
+                    + "[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
+                    + "(?:/seiten/[0-9]+|/vorschlag)?)$");
     private static final Pattern KODIERTER_TRENNER = Pattern.compile("%(?:25)*(?:2f|5c)", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_PUNKT = Pattern.compile("%(?:25)*2e", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_SEGMENTPARAMETER = Pattern.compile("%(?:25)*3b", Pattern.CASE_INSENSITIVE);
@@ -55,16 +59,21 @@ public class ZugangRouteFilter {
                 anfrage.response().headers().remove("Set-Cookie");
             });
         }
-        if (unter(pfad, KLASSIFIZIERUNG)) {
-            if (tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG))) {
+        String rohPfad = rohPfad(anfrage.uri());
+        if (klassifizierungspfad(pfad) || klassifizierungspfad(rohPfad)) {
+            boolean tailnet = tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG));
+            if (!tailnet) {
+                kennzahlen.verweigert();
+                verweigernOhneAnmeldung(kontext);
+                return;
+            }
+            if (pfad.equals(rohPfad) && KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
                 kontext.next();
                 return;
             }
-            kennzahlen.verweigert();
-            ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
+            ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
             kontext.response().setStatusCode(problem.status())
                     .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
-                    .putHeader("WWW-Authenticate", "Bearer")
                     .putHeader("Cache-Control", NO_STORE).end(problem.json());
             return;
         }
@@ -128,6 +137,24 @@ public class ZugangRouteFilter {
 
     private static boolean unter(String pfad, String praefix) {
         return pfad.equals(praefix) || pfad.startsWith(praefix + "/");
+    }
+
+    private static String rohPfad(String uri) {
+        int queryIndex = uri.indexOf('?');
+        return queryIndex < 0 ? uri : uri.substring(0, queryIndex);
+    }
+
+    private static boolean klassifizierungspfad(String pfad) {
+        return unter(pfad, KLASSIFIZIERUNG) || pfad.startsWith(KLASSIFIZIERUNG + ";")
+                || pfad.startsWith(KLASSIFIZIERUNG + "%");
+    }
+
+    private static void verweigernOhneAnmeldung(RoutingContext kontext) {
+        ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
+        kontext.response().setStatusCode(problem.status())
+                .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
+                .putHeader("WWW-Authenticate", "Bearer")
+                .putHeader("Cache-Control", NO_STORE).end(problem.json());
     }
 
     private static String peer(HttpServerRequest anfrage) {

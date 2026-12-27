@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -97,6 +98,42 @@ class PanacheKlassifizierungTest {
         assertThat(sperrRest("urinet", abgeholt.getFirst().sperre()))
                 .isBetween(Duration.ofMinutes(9), Duration.ofMinutes(10));
         assertThat(sperrStatus("urinet", abgelaufeneSperre)).isEqualTo("ABGELAUFEN");
+    }
+
+    @Test
+    void zuvorAbgeholteDokumenteKommenHinterDokumenteOhneAbholungen() throws Exception {
+        UUID zuvorAbgeholt = dokumentAnlegen("urinet", "application/pdf");
+        UUID neuEins = dokumentAnlegen("urinet", "application/pdf");
+        UUID neuZwei = dokumentAnlegen("urinet", "application/pdf");
+        sperreAnlegen("urinet", zuvorAbgeholt, "token-vorher", "FREIGEGEBEN", -20, -10);
+
+        List<Abholung> abgeholt = abholen("urinet", "token-neu");
+
+        assertThat(abgeholt).extracting(Abholung::dokumentId)
+                .containsExactly(neuEins, neuZwei, zuvorAbgeholt);
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(zuvorAbgeholt)))).isEmpty();
+    }
+
+    @Test
+    void abholungBegrenztVolltextMitDerselbenPromptKuerzung() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        String volltext = "Anfang ".repeat(2_000) + "Mitte " + "Ende ".repeat(2_000);
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + new MandantCode("urinet").schema()
+                             + ".dokument set volltext = ? where id = ?")) {
+            aendern.setString(1, volltext);
+            aendern.setObject(2, dokument);
+            aendern.executeUpdate();
+        }
+
+        List<Abholung> abgeholt = abholen("urinet", "token");
+
+        assertThat(abgeholt).singleElement().satisfies(eingabe -> {
+            assertThat(eingabe.dokumentId()).isEqualTo(dokument);
+            assertThat(eingabe.volltext()).isEqualTo(ErfassungPrompt.gekuerzt(volltext));
+            assertThat(eingabe.volltext()).doesNotContain("Mitte");
+        });
     }
 
     @Test

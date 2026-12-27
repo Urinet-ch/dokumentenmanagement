@@ -127,6 +127,22 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    void klassifizierungsEndpunkteLehnenKodierteOderNichtKanonischePfadeAb() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
+        List<String> pfade = List.of(
+                "/api/v1/klassifizierung%2Fabholen",
+                "/api/v1/klassifizierung/%2e%2e/klassifizierung/abholen",
+                "/api/v1/klassifizierung;segment/abholen",
+                "/api/v1/klassifizierung/00000000-0000-0000-0000-000000000000/vorschlag/extra");
+
+        for (String pfad : pfade) {
+            assertThat(abrufen(port, pfad, List.of(), null).statusCode()).isEqualTo(401);
+        }
+        assertThat(abrufen(port, "/api/v1/klassifizierung%2Fabholen", List.of("tailnet"), null).statusCode())
+                .isEqualTo(404);
+    }
+
+    @Test
     @Tag("req-4.1")
     @Tag("req-4.3")
     @Tag("req-5.3")
