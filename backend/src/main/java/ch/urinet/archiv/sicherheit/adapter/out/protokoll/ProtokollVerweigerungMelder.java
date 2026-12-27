@@ -86,7 +86,9 @@ public class ProtokollVerweigerungMelder implements VerweigerungMelder {
     }
 
     private Optional<HttpServerRequest> anfrage() {
-        return anfrage(Arc.container().requestContext().isActive(), anfrage);
+        // Ohne laufenden Arc-Container (Unit-Tests) gibt es keinen Request-Kontext.
+        var container = Arc.container();
+        return anfrage(container != null && container.requestContext().isActive(), anfrage);
     }
 
     static Optional<HttpServerRequest> anfrage(boolean kontextAktiv, Instance<HttpServerRequest> anfrage) {
