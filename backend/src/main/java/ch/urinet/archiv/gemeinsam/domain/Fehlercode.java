@@ -138,7 +138,7 @@ public enum Fehlercode {
             "Sie haben in kurzer Zeit zu viele Anfragen gestellt. Bitte warten Sie die angegebene Zeit "
                     + "(Retry-After) und versuchen Sie es dann erneut."),
     BUDGET(429, "Budget erschöpft",
-            "Das Monatsbudget dieser Funktion ist ausgeschöpft. Bitte versuchen Sie es im nächsten Monat erneut."),
+            "Das verfügbare Budget dieser Funktion ist ausgeschöpft. Bitte versuchen Sie es später erneut."),
     INTERNER_FEHLER(500, "Interner Fehler",
             "Im Archiv ist ein Fehler aufgetreten. Bitte versuchen Sie es später erneut und "
                     + "nennen Sie bei Rückfragen die Fehler-ID."),

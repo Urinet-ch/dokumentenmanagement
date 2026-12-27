@@ -54,7 +54,7 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
     private final Clock uhr;
     private final int runden;
     private final int fenster;
-    private final Duration zeitgrenze;
+    private final Duration durchgangszeitgrenze;
     private final Wissensfreischaltung freischaltung;
 
     public LangChain4jOeffentlicherChatAgent(OeffentlicherAgent agent, ChatModell modell, AgentLaeufe laeufe,
@@ -63,7 +63,8 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
                                              MeterRegistry registry,
                                              @ConfigProperty(name = "archiv.webseite.chat.runden") int runden,
                                              @ConfigProperty(name = "archiv.webseite.chat.fenster") int fenster,
-                                             @ConfigProperty(name = "archiv.ki.chat.zeitgrenze") Duration zeitgrenze,
+                                             @ConfigProperty(name = "archiv.webseite.chat.durchgang-zeitgrenze")
+                                             Duration durchgangszeitgrenze,
                          Wissensfreischaltung freischaltung) {
         if (runden < 1 || runden >= ArchivAgent.MAX_RUNDEN) {
             throw new IllegalArgumentException("archiv.webseite.chat.runden muss zwischen 1 und "
@@ -80,7 +81,7 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
         this.uhr = Clock.systemUTC();
         this.runden = runden;
         this.fenster = fenster;
-        this.zeitgrenze = zeitgrenze;
+        this.durchgangszeitgrenze = durchgangszeitgrenze;
         this.freischaltung = freischaltung;
     }
 
@@ -106,8 +107,7 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
         boolean unterbrochen = false;
         try {
             starten(lauf, anfrage);
-            // Obergrenze: jede Runde und die Schlussantwort je höchstens eine Zeitgrenze, dazu Reserve für Werkzeuge
-            lauf.warten(zeitgrenze.multipliedBy(runden + 1L).plusSeconds(30));
+            lauf.warten(durchgangszeitgrenze);
         } catch (InterruptedException e) {
             unterbrochen = true;
             lauf.ausfall(e.getClass().getSimpleName());

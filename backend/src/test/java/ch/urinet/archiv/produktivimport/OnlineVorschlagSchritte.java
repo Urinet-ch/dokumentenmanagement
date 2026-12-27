@@ -102,7 +102,8 @@ public class OnlineVorschlagSchritte {
     public void herkunft(String erwartet) throws Exception {
         Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id());
         JsonNode vorschlag = JSON.readTree((String) dokument.get("ki_vorschlag"));
-        assertThat(vorschlag.path("herkunft").path("vorschlag").asText()).isEqualTo(erwartet);
+        assertThat(vorschlag.path("vorschlagHerkunft").asText()).isEqualTo(erwartet);
+        assertThat(vorschlag.path("herkunft").has("vorschlag")).isFalse();
     }
 
     @Dann("der lokale Rohvorschlag bleibt gespeichert")

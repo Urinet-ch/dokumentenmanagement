@@ -106,7 +106,8 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
                     && !Befund.DIENSTKONTO.equals(befund.gegenstand())
                     || befund.quelle() == Befund.Quelle.SCAN
                     || befund.quelle() == Befund.Quelle.ZUGANG
-                    && Befund.ZUGANG_GEAENDERT.equals(befund.status()));
+                    && Befund.ZUGANG_GEAENDERT.equals(befund.status())
+                    || befund.quelle() == Befund.Quelle.CHAT_BUDGET);
             aendern.setString(2, befund.schluessel());
             aendern.setObject(3, anspruch.atOffset(ZoneOffset.UTC));
             if (aendern.executeUpdate() != 1) {
@@ -134,6 +135,7 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
     private static boolean verwaltungsalarm(Befund befund) {
         return befund.quelle() == Befund.Quelle.ABGLEICH || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
                 || befund.quelle() == Befund.Quelle.SCAN || befund.quelle() == Befund.Quelle.APITOKEN
+                || befund.quelle() == Befund.Quelle.CHAT_BUDGET
                 || befund.quelle() == Befund.Quelle.ZUGANG;
     }
 

@@ -388,7 +388,9 @@ public class DokumentResource {
             @Schema(required = true, description = "Scanqualitätsvermerke; nur im Eingangskorb")
             List<SeitenvermerkDto> seitenvermerke,
             @Schema(nullable = true, description = "Modell eines lokal vorbereiteten Vorschlags")
-            String lokalesModell) {
+            String lokalesModell,
+            @Schema(nullable = true, description = "Zeitpunkt der Bereitstellung für die lokale Klassifizierung")
+            Instant lokalBereitgestelltAm) {
     }
 
     @Schema(name = "DokumentSeitenvermerk")
@@ -976,7 +978,7 @@ public class DokumentResource {
                 fassungen.stream().map(VersionDto::aus).toList(), klassifikationen, klassifikationenUngueltig,
                 wissensseiten, d.stapelId(), d.stapelVon(), d.stapelBis(), seitenvermerke.stream()
                         .map(v -> new SeitenvermerkDto(v.seite(), v.grund().name(), v.wert())).toList(),
-                d.lokalesModell());
+                d.lokalesModell(), d.lokalBereitgestelltAm());
     }
 
     static Map<String, List<String>> klassifikationen(Map<String, List<String>> eingabe) {

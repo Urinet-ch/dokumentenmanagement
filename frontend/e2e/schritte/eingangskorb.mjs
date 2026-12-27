@@ -11,6 +11,52 @@ import { archivAttrappe, dokumentAus } from '../hilfen/archiv-attrappe.mjs';
 import { direktLesen, echteDokumente } from '../hilfen/echtes-backend.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
 
+async function statusKennzeichnungPruefen(kennzeichnung) {
+  assert.equal(await kennzeichnung.getAttribute('role'), 'status');
+  assert.equal(await kennzeichnung.getAttribute('aria-live'), 'polite');
+  assert.ok(await kennzeichnung.getAttribute('aria-label'));
+}
+
+async function kennzeichnungBarrierefreiPruefen(welt, kennzeichnung, dateiPraefix) {
+  const bildordner = process.env.EINGANGSKORB_BILDER;
+  if (bildordner) await mkdir(bildordner, { recursive: true });
+  await kennzeichnung.waitFor();
+  await statusKennzeichnungPruefen(kennzeichnung);
+
+  for (const breite of [375, 1280]) {
+    await welt.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+    await welt.seite.waitForFunction((viewport) => {
+      const navigation = document.querySelector('mat-sidenav');
+      return (
+        navigation &&
+        !navigation.classList.contains('mat-drawer-animating') &&
+        (viewport < 960 || navigation.classList.contains('mat-drawer-opened'))
+      );
+    }, breite);
+    for (const [schema, farbschema] of [
+      ['hell', 'light'],
+      ['dunkel', 'dark'],
+    ]) {
+      await farbschemaSetzen(welt.seite, farbschema);
+      const ueberlauf = await welt.seite.evaluate(() =>
+        [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+          (element) => element.scrollWidth > element.clientWidth,
+        ),
+      );
+      const befunde = await axeBefunde(welt.seite, null);
+      assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+      assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
+      if (bildordner) {
+        await welt.seite.screenshot({
+          path: join(bildordner, `${dateiPraefix}-${breite}-${schema}.png`),
+          fullPage: true,
+          animations: 'disabled',
+        });
+      }
+    }
+  }
+}
+
 Then(
   /^erklärt der Eingangskorb dem Treuhänder den leeren, gefilterten Zustand$/,
   async function () {
@@ -67,42 +113,10 @@ Then(
   /^ist die Herkunftskennzeichnung von «([^»]+)» bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
   { timeout: 120_000 },
   async function (titel) {
-    const bildordner = process.env.EINGANGSKORB_BILDER;
-    if (bildordner) await mkdir(bildordner, { recursive: true });
-    await eintrag(this, titel).locator('[data-test=lokal-vorbereitet]').waitFor();
-
-    for (const breite of [375, 1280]) {
-      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
-      await this.seite.waitForFunction((viewport) => {
-        const navigation = document.querySelector('mat-sidenav');
-        return (
-          navigation &&
-          !navigation.classList.contains('mat-drawer-animating') &&
-          (viewport < 960 || navigation.classList.contains('mat-drawer-opened'))
-        );
-      }, breite);
-      for (const [schema, farbschema] of [
-        ['hell', 'light'],
-        ['dunkel', 'dark'],
-      ]) {
-        await farbschemaSetzen(this.seite, farbschema);
-        const ueberlauf = await this.seite.evaluate(() =>
-          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
-            (element) => element.scrollWidth > element.clientWidth,
-          ),
-        );
-        const befunde = await axeBefunde(this.seite, null);
-        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
-        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
-        if (bildordner) {
-          await this.seite.screenshot({
-            path: join(bildordner, `eingangskorb-lokal-vorbereitet-${breite}-${schema}.png`),
-            fullPage: true,
-            animations: 'disabled',
-          });
-        }
-      }
-    }
+    const kennzeichnung = eintrag(this, titel).locator(
+      '[data-test=lokal-vorbereitet], [data-test=online-vorschlag]',
+    );
+    await kennzeichnungBarrierefreiPruefen(this, kennzeichnung, 'eingangskorb-herkunft');
   },
 );
 
@@ -135,6 +149,39 @@ Then(
     const kennzeichnung = eintrag(this, titel).locator('[data-test=lokal-vorbereitet]');
     await kennzeichnung.waitFor();
     assert.equal((await kennzeichnung.innerText()).trim(), `lokal vorbereitet · ${modell}`);
+  },
+);
+
+Then(
+  /^zeigt der Eintrag «([^»]+)» den Status «wartet auf lokalen Vorschlag» seit «([^»]+)»$/,
+  async function (titel, zeitpunkt) {
+    const kennzeichnung = eintrag(this, titel).locator('[data-test=wartet-lokaler-vorschlag]');
+    await kennzeichnung.waitFor();
+    assert.equal(
+      (await kennzeichnung.innerText()).trim(),
+      `wartet auf lokalen Vorschlag · bereitgestellt am ${zeitpunkt}`,
+    );
+  },
+);
+
+Then(
+  /^zeigt der Eintrag «([^»]+)» die Herkunft «online» statt «lokal vorbereitet»$/,
+  async function (titel) {
+    const karte = eintrag(this, titel);
+    const kennzeichnung = karte.locator('[data-test=online-vorschlag]');
+    await kennzeichnung.waitFor();
+    assert.equal((await kennzeichnung.innerText()).trim(), 'Online-Vorschlag');
+    assert.equal(await karte.locator('[data-test=lokal-vorbereitet]').count(), 0);
+    await statusKennzeichnungPruefen(kennzeichnung);
+  },
+);
+
+Then(
+  /^ist die Wartekennzeichnung von «([^»]+)» bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  { timeout: 120_000 },
+  async function (titel) {
+    const kennzeichnung = eintrag(this, titel).locator('[data-test=wartet-lokaler-vorschlag]');
+    await kennzeichnungBarrierefreiPruefen(this, kennzeichnung, 'eingangskorb-wartet-lokal');
   },
 );
 

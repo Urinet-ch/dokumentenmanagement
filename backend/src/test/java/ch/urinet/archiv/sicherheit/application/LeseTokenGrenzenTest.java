@@ -42,6 +42,11 @@ class LeseTokenGrenzenTest {
         }
 
         @Override
+        public void verweigerungAbgelehnt() {
+            throw new AssertionError("Andere Grenze");
+        }
+
+        @Override
         public void ausgefallen() {
             throw new AssertionError("Prüfung darf nicht ausfallen");
         }
@@ -219,6 +224,11 @@ class LeseTokenGrenzenTest {
         assertThatThrownBy(() -> new LeseTokenGrenzen(new LeseTokenGrenzen.Einstellung(20, 100, 2, 10, 1000, 2, 3,
                 Duration.ZERO, Duration.ofMinutes(5)), steht(), kennzahl, waechter))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LeseTokenGrenzen(new LeseTokenGrenzen.Einstellung(20, 100, 2, 10, 1000, 2, 3,
+                Duration.ofMinutes(1), Duration.ofMinutes(60).plusNanos(1)), steht(), kennzahl, waechter))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("stream-zeitlimit");
+        assertThat(new LeseTokenGrenzen(new LeseTokenGrenzen.Einstellung(20, 100, 2, 10, 1000, 2, 3,
+                Duration.ofMinutes(1), Duration.ofMinutes(60)), steht(), kennzahl, waechter)).isNotNull();
     }
 
     /** Erzeugter Strom ohne Datei im Speicher des Tests. */

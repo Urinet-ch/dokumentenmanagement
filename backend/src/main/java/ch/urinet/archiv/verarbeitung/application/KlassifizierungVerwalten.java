@@ -12,6 +12,7 @@ import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
@@ -147,9 +148,13 @@ public class KlassifizierungVerwalten {
     }
 
     @Transactional
-    public void sperrenAufheben(UUID dokumentId) {
+    public void sperrenAufheben(UUID dokumentId, Benutzer benutzer) {
         mandant.pruefen();
-        klassifizierung.sperrenAufheben(dokumentId);
+        if (klassifizierung.sperrenAufheben(dokumentId)) {
+            protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer.id()),
+                    Optional.of(benutzer.rolle().name()), ProtokollAktion.AENDERN, Optional.of(dokumentId),
+                    Optional.empty(), new ProtokollDetails("LOKALE_SPERRUNG_AUFGEHOBEN", null, null)));
+        }
     }
 
     private Sperre sperreLaden(String tokenId, UUID sperreId, boolean sperren) {

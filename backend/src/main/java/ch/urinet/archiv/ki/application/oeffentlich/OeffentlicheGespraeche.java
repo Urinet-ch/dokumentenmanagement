@@ -110,14 +110,15 @@ public class OeffentlicheGespraeche {
     public synchronized void merkenWissen(UUID id, MandantCode mandant, Lesezugriff zugriff, String frage,
                                            String antwort, List<OeffentlichesWissenPort.Stand> staende,
                                            List<OeffentlichesWissenPort.Seite> seiten) {
-        merken(id, mandant, zugriff, FrageBereinigung.fuerSpeicher(frage),
-                FrageBereinigung.fuerSpeicher(antwort), true, staende, seiten);
+        merken(id, mandant, zugriff, frage, antwort, true, staende, seiten);
     }
 
     private void merken(UUID id, MandantCode mandant, Lesezugriff zugriff, String frage, String antwort,
                         boolean wissen, List<OeffentlichesWissenPort.Stand> neueStaende,
                         List<OeffentlichesWissenPort.Seite> neueSeiten) {
         abgelaufeneEntfernen();
+        frage = FrageBereinigung.bereinigen(frage);
+        antwort = FrageBereinigung.bereinigen(antwort);
         String bindung = bindung(mandant, zugriff, wissen);
         Gespraech alt = gespraeche.get(id);
         List<VerlaufEintrag> verlauf = alt != null && alt.bindung().equals(bindung) ? new ArrayList<>(alt.verlauf())

@@ -191,13 +191,13 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
     }
 
     @Override
-    public void sperrenAufheben(UUID dokumentId) {
-        em.get().createNativeQuery("""
+    public boolean sperrenAufheben(UUID dokumentId) {
+        return em.get().createNativeQuery("""
                         update klassifizierung_sperre set status = 'FREIGEGEBEN'
                         where dokument_id = :dokumentId and status = 'OFFEN'
                         """)
                 .setParameter("dokumentId", dokumentId)
-                .executeUpdate();
+                .executeUpdate() > 0;
     }
 
     private static Abholung abholung(Object[] z) {

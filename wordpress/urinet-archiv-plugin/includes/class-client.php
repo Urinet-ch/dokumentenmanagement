@@ -27,8 +27,16 @@ final class Urinet_Archiv_Client {
 				'body'    => wp_json_encode( array( 'frage' => $frage ) ),
 			)
 		);
-		if ( is_wp_error( $antwort ) || 200 !== wp_remote_retrieve_response_code( $antwort ) ) {
+		if ( is_wp_error( $antwort ) ) {
 			return self::nicht_verfuegbar();
+		}
+		$status = wp_remote_retrieve_response_code( $antwort );
+		if ( 200 !== $status ) {
+			return new WP_Error(
+				'archiv_nicht_verfuegbar',
+				self::fehlermeldung( $status, wp_remote_retrieve_body( $antwort ) ),
+				array( 'status' => $status )
+			);
 		}
 		return wp_remote_retrieve_body( $antwort );
 	}
@@ -234,9 +242,18 @@ final class Urinet_Archiv_Client {
 	}
 
 	private static function client_hash(): string {
-		$benutzer = wp_get_current_user();
-		// The cookie is only hashed into an opaque client identifier and never used as a value.
 		$kennung = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) wp_unslash( $_SERVER['REMOTE_ADDR'] ) : 'anonym'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$gepackt = inet_pton( $kennung );
+		if ( false !== $gepackt && 16 === strlen( $gepackt ) ) {
+			if ( str_repeat( "\0", 10 ) . "\xff\xff" === substr( $gepackt, 0, 12 ) ) {
+				$kennung = inet_ntop( substr( $gepackt, 12 ) );
+			} else {
+				$netz = inet_ntop( substr( $gepackt, 0, 8 ) . str_repeat( "\0", 8 ) );
+				if ( false !== $netz ) {
+					$kennung = $netz;
+				}
+			}
+		}
 		return hash_hmac( 'sha256', $kennung, wp_salt( 'auth' ) . gmdate( 'Y-m-d' ) );
 	}
 
@@ -414,7 +431,7 @@ final class Urinet_Archiv_Client {
 		if ( 429 === $status ) {
 			$problem = json_decode( $body, true );
 			if ( is_array( $problem ) && 'BUDGET' === ( $problem['fehlercode'] ?? '' ) ) {
-				return 'Der Chatbot ist diesen Monat ausgelastet – die Suche funktioniert weiterhin.';
+				return 'Der Chatbot ist ausgelastet – die Suche funktioniert weiterhin.';
 			}
 			return 'Gerade sind viele Anfragen aktiv. Bitte versuchen Sie es später erneut.';
 		}

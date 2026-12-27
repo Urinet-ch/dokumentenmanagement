@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- SR-B7-10: Tagesverbrauch des öffentlichen Chat-Budgets je Mandant und Monatseintrag. -->
+    <changeSet id="250-chat-budget-tageskontingent" author="archiv">
+        <sql>
+            alter table public.mandant_budget
+                add column tagesdatum date,
+                add column tages_tokens_verbraucht bigint not null default 0;
+            alter table public.mandant_budget
+                add constraint mandant_budget_tages_tokens_ck check (tages_tokens_verbraucht &gt;= 0);
+        </sql>
+        <rollback>
+            <sql>
+                alter table public.mandant_budget drop constraint mandant_budget_tages_tokens_ck;
+                alter table public.mandant_budget
+                    drop column tages_tokens_verbraucht,
+                    drop column tagesdatum;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

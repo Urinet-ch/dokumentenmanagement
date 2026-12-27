@@ -18,6 +18,36 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_ipv6_client_hash_beruecksichtigt_nur_das_64_praefix(): void {
+		$client_hash = new ReflectionMethod( Urinet_Archiv_Client::class, 'client_hash' );
+		$client_hash->setAccessible( true );
+		$hatte_ip = array_key_exists( 'REMOTE_ADDR', $_SERVER );
+		$alte_ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : null;
+		try {
+			$_SERVER['REMOTE_ADDR'] = '2001:db8:1234:5678::1';
+			$erste                  = $client_hash->invoke( null );
+			$_SERVER['REMOTE_ADDR'] = '2001:db8:1234:5678:ffff:ffff:ffff:ffff';
+			$zweite                 = $client_hash->invoke( null );
+			$_SERVER['REMOTE_ADDR'] = '2001:db8:1234:5679::1';
+			$andere                 = $client_hash->invoke( null );
+
+			$this->assertSame( $erste, $zweite );
+			$this->assertNotSame( $erste, $andere );
+
+			$_SERVER['REMOTE_ADDR'] = '::ffff:192.0.2.1';
+			$ipv4_erste             = $client_hash->invoke( null );
+			$_SERVER['REMOTE_ADDR'] = '::ffff:192.0.2.2';
+			$ipv4_zweite            = $client_hash->invoke( null );
+			$this->assertNotSame( $ipv4_erste, $ipv4_zweite );
+		} finally {
+			if ( $hatte_ip ) {
+				$_SERVER['REMOTE_ADDR'] = $alte_ip;
+			} else {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			}
+		}
+	}
+
 	public function test_shortcodes_und_bloecke_sind_registriert(): void {
 		foreach ( array( 'urinet_archiv_liste', 'urinet_archiv_suche', 'urinet_chatbot' ) as $shortcode ) {
 			$this->assertTrue( shortcode_exists( $shortcode ), $shortcode );
@@ -356,7 +386,23 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$antwort = Urinet_Archiv_Client::lesen( 'suche' );
 		remove_filter( 'pre_http_request', $mock, 10 );
 		$this->assertWPError( $antwort );
-		$this->assertStringContainsString( 'diesen Monat ausgelastet', $antwort->get_error_message() );
+		$this->assertStringContainsString( 'Chatbot ist ausgelastet', $antwort->get_error_message() );
+		$this->assertStringNotContainsString( 'intern', $antwort->get_error_message() );
+	}
+
+	public function test_chat_zeigt_feste_budgetmeldung_aus_dem_problemcode(): void {
+		$mock = static function () {
+			return array(
+				'response' => array( 'code' => 429 ),
+				'body'     => '{"fehlercode":"BUDGET","detail":"intern"}',
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		$antwort = Urinet_Archiv_Client::chat( 'Synthetische Frage' );
+		remove_filter( 'pre_http_request', $mock, 10 );
+		$this->assertWPError( $antwort );
+		$this->assertStringContainsString( 'Der Chatbot ist ausgelastet', $antwort->get_error_message() );
 		$this->assertStringNotContainsString( 'intern', $antwort->get_error_message() );
 	}
 

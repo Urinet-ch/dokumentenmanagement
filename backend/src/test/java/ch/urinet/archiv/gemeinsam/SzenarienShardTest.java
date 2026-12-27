@@ -7,6 +7,7 @@ import ch.urinet.archiv.SzenarienRestTest;
 import ch.urinet.archiv.SzenarienShards;
 import ch.urinet.archiv.SzenarienTest;
 import ch.urinet.archiv.integration.WebseitenDateiMessfallTest;
+import ch.urinet.archiv.sicherheit.LeseStreamZeitlimitSzenarienTest;
 import ch.urinet.archiv.steuer.SteuerChatSzenarienTest;
 import ch.urinet.archiv.steuer.SteuerMarkierungenSzenarienTest;
 import io.cucumber.gherkin.GherkinParser;
@@ -29,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Vollständigkeit der Szenario-Aufteilung ({@link SzenarienShards}): Jedes Backend-Szenario (bei Szenariogrundrissen
- * jede Beispielzeile, wie Cucumber sie zählt) läuft in genau einem der vier Runner, auch ohne Spec-Tag. Ohne
+ * jede Beispielzeile, wie Cucumber sie zählt) läuft in genau einem Runner, auch ohne Spec-Tag. Ohne
  * Quarkus-Start, damit der Beweis auch im Job «Backend-Tests» ohne die Runner selbst steht.
  */
 class SzenarienShardTest {
@@ -46,6 +47,7 @@ class SzenarienShardTest {
         long shard2 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate).count();
         long shard3 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate).count();
         long shard4 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_4)::evaluate).count();
+        long shard5 = szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_5)::evaluate).count();
         Expression mandantenIsolation = TagExpressionParser.parse("@MandantenIsolationIT");
         long isolationTests = szenarien.stream().filter(mandantenIsolation::evaluate).count();
 
@@ -53,7 +55,8 @@ class SzenarienShardTest {
         assertThat(shard2).as("Szenarien in Shard 2 (SzenarienRestTest)").isPositive();
         assertThat(shard3).as("Szenarien im isolierten Messfall-Runner").isEqualTo(1);
         assertThat(shard4).as("Szenarien in Shard 4 (SzenarienRest2Test)").isPositive();
-        assertThat(shard1 + shard2 + shard3 + shard4)
+        assertThat(shard5).as("Szenarien im Lese-Stream-Zeitlimit-Runner").isEqualTo(2);
+        assertThat(shard1 + shard2 + shard3 + shard4 + shard5)
                 .as("Summe der Shards = Gesamtzahl der Backend-Szenarien (%s)", gesamt)
                 .isEqualTo(gesamt);
         assertThat(isolationTests).as("Szenarien im Tag-Verbund MandantenIsolationIT").isEqualTo(3);
@@ -61,7 +64,8 @@ class SzenarienShardTest {
                 .filter(tags -> TagExpressionParser.parse(SzenarienShards.SHARD_1).evaluate(tags)
                         || TagExpressionParser.parse(SzenarienShards.SHARD_2).evaluate(tags)
                         || TagExpressionParser.parse(SzenarienShards.SHARD_3).evaluate(tags)
-                        || TagExpressionParser.parse(SzenarienShards.SHARD_4).evaluate(tags)))
+                        || TagExpressionParser.parse(SzenarienShards.SHARD_4).evaluate(tags)
+                        || TagExpressionParser.parse(SzenarienShards.SHARD_5).evaluate(tags)))
                 .isEmpty();
         assertThat(szenarien.stream().filter(mandantenIsolation::evaluate)
                 .filter(TagExpressionParser.parse(
@@ -99,6 +103,8 @@ class SzenarienShardTest {
                 .isEqualTo("@google-oidc");
         assertThat(WebseitenDateiMessfallTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo(SzenarienShards.SHARD_3);
+        assertThat(LeseStreamZeitlimitSzenarienTest.class.getAnnotation(CucumberOptions.class).tags())
+                .isEqualTo(SzenarienShards.SHARD_5);
         assertThat(MandantenIsolationSammelpostfachTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo("@MandantenIsolationIT");
     }
@@ -141,6 +147,7 @@ class SzenarienShardTest {
                 List.of("@spec-04", "@wissen-sichtbarkeit"), // eigene Klasse
                 List.of("@spec-03", "@wordpress"),           // eigener Runner
                 List.of("@spec-03", "@webseiten-datei-messfall"), // eigener Runner
+                List.of("@spec-15", "@lese-stream-zeitlimit"), // eigener Runner
                 List.of("@spec-01", "@google-oidc"),          // eigener Runner
                 List.of("@spec-11", "@req-8.3"),             // Jahresfreigabe in Shard 2
                 List.of("@spec-09", "@req-1.1"),             // Shard 4
@@ -150,17 +157,20 @@ class SzenarienShardTest {
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(4);
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate)).hasSize(1);
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_4)::evaluate)).hasSize(2);
+        assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_5)::evaluate)).hasSize(1);
         // ein Szenario in beiden oder keinem Shard wird gemeldet: Ausdruck von Shard 1 ohne Komplement
         assertThat(fehler(szenarien, SzenarienShards.AUSGENOMMEN, SzenarienShards.SHARD_1,
-                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3)).hasSize(5);
+                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3,
+                SzenarienShards.SHARD_5)).hasSize(5);
         // ohne den vierten Runner fehlen dessen Szenarien
         assertThat(fehler(szenarien, SzenarienShards.AUSGENOMMEN, SzenarienShards.SHARD_1, SzenarienShards.SHARD_2,
-                SzenarienShards.SHARD_3)).hasSize(2);
+                SzenarienShards.SHARD_3, SzenarienShards.SHARD_5)).hasSize(2);
     }
 
     static List<String> fehler(List<List<String>> szenarien) {
         return fehler(szenarien, SzenarienShards.AUSGENOMMEN,
-                SzenarienShards.SHARD_1, SzenarienShards.SHARD_2, SzenarienShards.SHARD_3, SzenarienShards.SHARD_4);
+                SzenarienShards.SHARD_1, SzenarienShards.SHARD_2, SzenarienShards.SHARD_3, SzenarienShards.SHARD_4,
+                SzenarienShards.SHARD_5);
     }
 
     private static List<String> fehler(List<List<String>> szenarien, String basisAusdruck, String... ausdruecke) {

@@ -52,7 +52,7 @@ paths:
       summary: Frage an den öffentlichen Wissenschat
       description: |
         Nur für ausdrücklich freigegebene Wissensseiten, deren Quellen öffentlich und NORMAL sind. Der Betreiber
-        schaltet den Wissenschat je Mandant ein; standardmässig ist er aus. Gleiche Grenzen und dasselbe Monatsbudget
+        schaltet den Wissenschat je Mandant ein; standardmässig ist er aus. Gleiche Grenzen und dasselbe Tages- und Monatsbudget
         wie `/public/v1/chat`. Die Webseite zeigt vor dem Eingabefeld den Hinweis «Bitte geben Sie keine Personendaten
         ein.» an. Frage und Antwort werden nach Bereinigung ausschliesslich im Arbeitsspeicher für Folgefragen gehalten
         und spätestens 30 Minuten nach der letzten Frage gelöscht; sie werden nie auf Platte, in Logs oder in der
@@ -136,8 +136,8 @@ paths:
         - `fehler` `{meldung, gespraechId}`: fester Text, beendet den Stream ohne `fertig`.
 
         Grenzen: höchstens 20 Fragen je Client (`X-Archiv-Client`) und Stunde, dazu eine Grenze je Webseite und eine
-        laufende Frage je Client; ein Monatsbudget an Tokens je Mandant. Darüber 429 mit `ZU_VIELE_ANFRAGEN` bzw.
-        `BUDGET`.
+        laufende Frage je Client; gemeinsames Tages- und Monatsbudget an Tokens je Mandant für Chat und Wissenschat.
+        Darüber 429 mit `ZU_VIELE_ANFRAGEN` bzw. `BUDGET`.
       parameters:
         - name: X-Archiv-Zugriff
           in: header
@@ -2251,8 +2251,8 @@ components:
         Grenze überschritten. `ZU_VIELE_ANFRAGEN` mit `Retry-After` (Sekunden bis zum nächsten Versuch, höchstens 3600)
         und dem Feld `grund`; an den lesenden Endpunkten gilt eine Grenze je Schlüssel (Token-Bucket; die Suche hat eine
         strengere eigene; die Werte gehören dem Betreiber, nicht dem Vertrag), die Webseite wartet die genannte Zeit
-        ab und zeigt bis dahin ihren Zwischenspeicher; `BUDGET` (nur Chat): Token-Budget des Mandanten im Monat erschöpft, ohne `Retry-After`; die
-        Webseite zeigt dann «Der Chatbot ist diesen Monat ausgelastet – die Suche funktioniert weiterhin.».
+        ab und zeigt bis dahin ihren Zwischenspeicher; `BUDGET` (nur Chat): Tages- oder Monatsbudget des Mandanten
+        erschöpft, ohne `Retry-After`; die Webseite zeigt dann «Der Chatbot ist ausgelastet – die Suche funktioniert weiterhin.».
         Bei der Datei eines Dokuments (`/dokumente/{id}/datei`): die Höchstzahl gleichzeitiger Streams (gesamt oder je
         Schlüssel) läuft schon, `grund` `LAEUFT`, `Retry-After: 5`.
       headers:

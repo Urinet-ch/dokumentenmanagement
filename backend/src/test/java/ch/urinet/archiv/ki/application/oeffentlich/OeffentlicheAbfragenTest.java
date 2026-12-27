@@ -8,6 +8,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.suche.application.HybridSuche;
 import ch.urinet.archiv.suche.application.SuchePort;
+import ch.urinet.archiv.suche.domain.AuszugTeil;
 import ch.urinet.archiv.suche.domain.Hybridergebnis;
 import ch.urinet.archiv.suche.domain.Hybridtreffer;
 import ch.urinet.archiv.suche.domain.Suchanfrage;
@@ -71,6 +72,11 @@ class OeffentlicheAbfragenTest {
             }
 
             @Override
+            public List<OeffentlichesDokument> treffer(Collection<UUID> ids, Lesezugriff zugriff, String begriff) {
+                return sichtbare(ids, zugriff);
+            }
+
+            @Override
             public Optional<String> inhalt(UUID id, Lesezugriff zugriff, int zeichen) {
                 return Optional.empty();
             }
@@ -101,12 +107,68 @@ class OeffentlicheAbfragenTest {
         assertThat(abfragen.suchen(kontext, "Seilbahn", null, null).treffer()).isEmpty();
     }
 
+    @Test
+    void suchauszugKommtAusDemOeffentlichenVolltextNichtAusDemSuchtreffer() {
+        UUID id = UUID.randomUUID();
+        Suchtreffer suchtreffer = dokument(id, null, List.of(new AuszugTeil(
+                "SRB7PARTNER SRB7TAG SRB7KLASSE SRB7VERMERK", true)));
+        HybridSuche hybrid = new HybridSuche(null, null, null, null, null, null) {
+            @Override
+            public Hybridergebnis suchen(Suchanfrage anfrage, Sichtregel regel, boolean mitDateiname, int k) {
+                return new Hybridergebnis(List.of(new Hybridtreffer(suchtreffer, null, 0.9)), false);
+            }
+        };
+        OeffentlicheDokumente dokumente = new OeffentlicheDokumente() {
+            @Override
+            public List<OeffentlichesDokument> sichtbare(Collection<UUID> ids, Lesezugriff zugriff) {
+                return List.of();
+            }
+
+            @Override
+            public List<OeffentlichesDokument> treffer(Collection<UUID> ids, Lesezugriff zugriff, String begriff) {
+                return List.of(new OeffentlichesDokument(id, "Titel", "TEST", "Test", null, 2071, null,
+                        "Öffentlicher Volltext"));
+            }
+
+            @Override
+            public Optional<String> inhalt(UUID dokumentId, Lesezugriff zugriff, int zeichen) {
+                return Optional.empty();
+            }
+        };
+        WerkzeugDaten daten = (WerkzeugDaten) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{WerkzeugDaten.class}, (proxy, m, args) -> {
+                    if ("nurLesend".equals(m.getName())) {
+                        return null;
+                    }
+                    throw new UnsupportedOperationException(m.getName());
+                });
+        WerkzeugTransaktion direkt = new WerkzeugTransaktion() {
+            @Override
+            public <T> T neu(Supplier<T> arbeit) {
+                return arbeit.get();
+            }
+        };
+        OeffentlicheAbfragen abfragen = new OeffentlicheAbfragen(null, hybrid, dokumente, daten, direkt, 0.15);
+        OeffentlicherKontext kontext = new OeffentlicherKontext(new MandantCode("urinet"), new Lesezugriff("webseite",
+                Zugriffsstufe.OEFFENTLICH, Zugriffsstufe.OEFFENTLICH, Optional.empty()));
+
+        OeffentlicheAbfragen.Antwort antwort = abfragen.suchen(kontext, "SRB7PARTNER", null, null);
+
+        assertThat(antwort.treffer()).singleElement().satisfies(t ->
+                assertThat(t.auszug()).isEqualTo("Öffentlicher Volltext")
+                        .doesNotContain("SRB7PARTNER", "SRB7TAG", "SRB7KLASSE", "SRB7VERMERK"));
+    }
+
     private static Hybridtreffer treffer(String belegnummer, Double relevanz) {
         return new Hybridtreffer(dokument(belegnummer), null, relevanz);
     }
 
     private static Suchtreffer dokument(String belegnummer) {
-        return new Suchtreffer(UUID.randomUUID(), null, null, null, Instant.EPOCH, null,
-                null, List.of(), null, null, null, belegnummer, null, null, null, List.of(), null);
+        return dokument(UUID.randomUUID(), belegnummer, List.of());
+    }
+
+    private static Suchtreffer dokument(UUID id, String belegnummer, List<AuszugTeil> auszug) {
+        return new Suchtreffer(id, null, null, null, Instant.EPOCH, null,
+                null, List.of(), null, null, null, belegnummer, null, null, null, auszug, null);
     }
 }

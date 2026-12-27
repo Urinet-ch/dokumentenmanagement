@@ -25,6 +25,15 @@ updates:
       # Der Wechsel auf die nächste LTS (Java 29) ist ein eigener Entscheid.
       - dependency-name: eclipse-temurin
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: /spikes/golden-lauf/ocr
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
   # Basis-Images von PostgreSQL und Keycloak für den Deploy (Aufgabe 1.9), per Digest gepinnt. Dieselben Images nennt
   # application.properties für die Dev Services; DeployImagesTest bricht ab, bis der Dependabot-PR sie dort nachzieht.
   - package-ecosystem: docker
@@ -57,7 +66,9 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: npm
-    directory: /frontend
+    directories:
+      - /frontend
+      - /wordpress/urinet-archiv-plugin
     schedule:
       interval: weekly
     cooldown:
@@ -114,6 +125,10 @@ updates:
       # Dienst sftp (Spec 09, Aufgabe 27.3), eigenes Maven-Projekt; sshd.version im Backend nachziehen
       # (ScanEingangVersionTest)
       - /deploy/infomaniak/sftp
+      - /tools/wissen_paket
+      # Historische Maven-Projekte aus den Spikes
+      - /spikes/golden-lauf
+      - /spikes/infomaniak-ai
     schedule:
       interval: weekly
     cooldown:
