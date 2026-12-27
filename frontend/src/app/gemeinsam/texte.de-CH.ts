@@ -2935,6 +2935,7 @@ export const TEXTE = {
     abschnitte: {
       'erste-schritte': 'Erste Schritte',
       'erste-schritte-passkey': 'Mit Passkey anmelden',
+      'erste-schritte-geraet-verloren': 'Verlorenes oder gestohlenes Gerät',
       'erste-schritte-konto': 'Mein Konto',
       startseite: 'Startseite anpassen',
       // Aufgabe 22.5

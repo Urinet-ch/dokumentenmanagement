@@ -56,6 +56,20 @@ Sie vergeben **Rollen**, keine einzelnen Rechte. Unter «Rechte» sehen Sie je P
   Protokoll und Zuordnung der Kennung bleiben (Aufbewahrungspflicht). Vorschau und Eingabe des Benutzernamens vorher.
 - API-Tokens und Webseiten-Schlüssel bleiben gültig; prüfen Sie «API-Tokens» beim Austritt.
 
+## Verlorenes oder gestohlenes Gerät
+Mitarbeitende melden den Verlust sofort der Inhaberin oder dem Inhaber ihres Mandanten. Der Inhaber sperrt das Benutzerkonto;
+dadurch enden die laufenden Sitzungen. Die Sperre löscht **keine Daten auf dem Gerät**. Dort können noch nicht hochgeladene
+Aufnahmen der Handy-Erfassung und zwischengespeicherte Browserinhalte liegen. Für das Archiv sind nicht hochgeladene Aufnahmen
+verloren; sie lassen sich dort nicht wiederherstellen.
+
+Für die Handy-Erfassung ist eine Gerätesperre (z. B. PIN, Passwort oder Biometrie) Voraussetzung. Erfassen Sie Dokumente nur
+auf Ihrem eigenen, gesperrten Gerät; bis zum Upload liegen Original und Arbeitsfassung darauf.
+
+Die gewünschte Reihenfolge «Benutzer sperren, Zugang einschliesslich zweitem Faktor zurücksetzen, danach wieder freigeben»
+ist in der aktuellen Benutzerverwaltung nicht ausführbar: «Zugang zurücksetzen» ist nur bei einem aktiven oder eingeladenen
+Benutzer möglich, nicht bei einem gesperrten Konto. Die Oberfläche kann diesen Ablauf erst unterstützen, wenn das Zurücksetzen
+auch für gesperrte Konten möglich ist. Entsperren Sie ein verlorenes Gerät nicht bloss, um den Zugang zurückzusetzen.
+
 ## Einstellungen ändern
 «Einstellungen» zeigt Gruppen mit **Grenzen**, **Standardwert** und «wirksam ab». Mit «Änderungen prüfen» sehen Sie vor dem
 Speichern, was geschieht (z. B. «N Fragen werden gelöscht»). Riskante Änderungen (kürzere Aufbewahrung, Geschäftsjahr-Ende,
