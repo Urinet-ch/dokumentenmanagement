@@ -68,10 +68,17 @@ Auch Abmelden löscht nicht automatisch alle Gerätedaten: Wartende Aufnahmen bl
 Für die Handy-Erfassung ist eine Gerätesperre (z. B. PIN, Passwort oder Biometrie) Voraussetzung. Erfassen Sie Dokumente nur
 auf Ihrem eigenen, gesperrten Gerät; bis zum Upload liegen Original und Arbeitsfassung darauf.
 
-Die gewünschte Reihenfolge «Benutzer sperren, Zugang einschliesslich zweitem Faktor zurücksetzen, danach wieder freigeben»
-ist in der aktuellen Benutzerverwaltung nicht ausführbar: «Zugang zurücksetzen» ist nur bei einem aktiven oder eingeladenen
-Benutzer möglich, nicht bei einem gesperrten Konto. Die Oberfläche kann diesen Ablauf erst unterstützen, wenn das Zurücksetzen
-auch für gesperrte Konten möglich ist. Entsperren Sie ein verlorenes Gerät nicht bloss, um den Zugang zurückzusetzen.
+**So gehen Sie vor:**
+1. **Sofort «Sperren».** Damit kommt niemand mehr mit diesem Konto ins Archiv, auch nicht mit einem Passkey auf dem Gerät.
+2. **E-Mail sichern.** Der Link für den neuen Zugang geht an die E-Mail-Adresse der Person. War das Postfach auf dem Gerät
+   eingerichtet, sichert die Person zuerst ihr E-Mail-Konto (Passwort ändern, Gerät dort abmelden).
+3. **«Entsperren» und unmittelbar danach «Zugang zurücksetzen».** Beides nacheinander ohne Pause, denn ein gesperrtes Konto lässt
+   sich nicht zurücksetzen. Das Zurücksetzen beendet alle Sitzungen und entfernt Passkeys und eine verknüpfte Google-Anmeldung;
+   die Person richtet Passwort und TOTP über den neuen Link ein.
+4. **«API-Tokens» prüfen.** Tokens bleiben beim Sperren und Zurücksetzen gültig. Lag eines auf dem Gerät, widerrufen Sie es.
+
+Den **letzten aktiven Inhaber** kann die App nicht sperren, und niemand setzt den eigenen Zugang selbst zurück. Betrifft der Verlust
+diese Person, wenden Sie sich sofort an den Betreiber.
 
 ## Einstellungen ändern
 «Einstellungen» zeigt Gruppen mit **Grenzen**, **Standardwert** und «wirksam ab». Mit «Änderungen prüfen» sehen Sie vor dem

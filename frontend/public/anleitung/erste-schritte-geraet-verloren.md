@@ -6,4 +6,4 @@ Auch Abmelden löscht nicht automatisch alle Gerätedaten: Wartende Aufnahmen bl
 
 Für die Erfassung mit dem Handy ist eine Gerätesperre, zum Beispiel PIN, Passwort oder Biometrie, Voraussetzung. Erfassen Sie Dokumente nur auf Ihrem eigenen, gesperrten Gerät. Bis zum Upload liegen Original und Arbeitsfassung auf dem Gerät.
 
-> **Hinweis:** Die aktuelle Benutzerverwaltung kann den Zugang eines gesperrten Kontos nicht zurücksetzen. Die Inhaberin oder der Inhaber klärt das weitere Vorgehen; entsperren Sie Ihr Konto nicht selbst.
+Sichern Sie auch Ihr E-Mail-Konto, wenn es auf dem Gerät eingerichtet war: Passwort ändern und das Gerät dort abmelden. An diese Adresse geht der Link, mit dem Sie Passwort und TOTP neu einrichten. Danach gelten die alten Zugangsdaten und Passkeys nicht mehr.
