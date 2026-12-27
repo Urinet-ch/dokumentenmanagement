@@ -39,7 +39,7 @@ import java.util.concurrent.TimeoutException;
 public class MandantProvisionierungTestadapter extends MandantProvisionierung {
 
     /** Eine Provisionierung dauert in der CI Sekunden; danach gilt sie als Hänger und wird mit Befund abgebrochen. */
-    static final Duration HAENGER_FRIST = Duration.ofMinutes(3);
+    static final Duration HAENGER_FRIST = Duration.ofSeconds(Long.getLong("archiv.test.haenger-frist-s", 90));
 
     @Inject
     public MandantProvisionierungTestadapter(MandantRegister register, MandantDatenbank datenbank,
@@ -67,6 +67,17 @@ public class MandantProvisionierungTestadapter extends MandantProvisionierung {
     public static <T> T aufFrischemThread(Callable<T> aufgabe) {
         FutureTask<T> lauf = new FutureTask<>(aufgabe);
         Thread.ofPlatform().name("mandant-provisionierung-test").start(lauf);
+        // Unabhängig vom wartenden Test-Thread: Hängt die ganze Ausgabe, blockiert auch dessen Meldung
+        Thread.ofPlatform().daemon().name("mandant-provisionierung-waechter").start(() -> {
+            try {
+                lauf.get(HAENGER_FRIST.toMillis() + 15_000, TimeUnit.MILLISECONDS);
+            } catch (TimeoutException e) {
+                HaengerBefund.ausgeben("Wächter: Mandanten-Provisionierung nach " + HAENGER_FRIST);
+                Runtime.getRuntime().halt(97);
+            } catch (Exception e) {
+                // Ergebnis wertet der Test-Thread aus
+            }
+        });
         try {
             return lauf.get(HAENGER_FRIST.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
