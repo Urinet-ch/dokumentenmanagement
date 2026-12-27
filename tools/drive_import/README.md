@@ -220,6 +220,11 @@ werden aufgehende Zähler angegeben, zum Beispiel
 Ist der Abschluss bereits erfolgt, wird ein fehlender Zählerabgleich gemeldet (Exit-Code 1, sofern kein anderer
 Abbruch vorliegt).
 
+Die fortlaufende lokale Erstklassifizierung im laufenden Betrieb verwendet die lokale Instanz und die separaten
+Pull-Endpunkte mit Token-Scope `klassifizieren`. Einrichtung, Start, Trockenlauf, Sperren und optionale Einrichtung
+als macOS-Benutzerdienst sind in [Belege lokal auswerten](../../docs/betrieb/lokale-vorschlaege-mac.md#5-lokale-erstklassifizierung-im-laufenden-betrieb)
+beschrieben.
+
 ## Tests
 
 - Unit-Tests im Werkzeug: `mvn -B -ntp -f tools/drive_import/pom.xml verify`.
