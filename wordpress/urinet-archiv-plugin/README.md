@@ -1,6 +1,6 @@
 # UriNet Archiv: WordPress-Plugin
 
-Plugin für die serverseitige Webseiten-Schnittstelle. Für die verschlüsselte Speicherung der
+Plugin für die serverseitige Webseiten-Schnittstelle, ab WordPress 6.2 und PHP 8.2. Für die verschlüsselte Speicherung der
 Webseiten-Schlüssel muss die Betreiberin oder der Betreiber `URINET_ARCHIV_KEY` in der
 WordPress-Konfiguration als Base64-kodierten, zufällig erzeugten Schlüssel aus 32 Bytes setzen.
 Dieser Schlüssel und die Webseiten-Schlüssel gehören nicht ins Repository. Geht der
@@ -38,8 +38,8 @@ direkt entgegen und braucht sie nicht (Entscheid Fabian, 27.12.2026).
 ## Grenzen je Besucher
 
 Alle Besucher teilen den Lese-Schlüssel und damit dessen Grenzen im Archiv. Das Plugin begrenzt
-deshalb jede Besucherkennung auf zwei gleichzeitige Anfragen und je Minute auf 6 Suchen sowie
-60 übrige Lesezugriffe (Liste, Filter, Details, Dateien, Umleitungen). Eine Seite mit der Liste
+deshalb jede Besucherkennung auf zwei gleichzeitige Downloads, davon getrennt auf zwei
+gleichzeitige übrige Lesezugriffe, und je Minute auf 6 Suchen sowie 60 übrige Lesezugriffe (Liste, Filter, Details, Dateien, Umleitungen). Eine Seite mit der Liste
 braucht zwei Lesezugriffe; Antworten aus dem Zwischenspeicher zählen mit. Darüber antwortet das
 Plugin ohne Archivaufruf mit einer Meldung, auf eigenen Routen mit HTTP 429 und `Retry-After`.
 Besucher hinter demselben Anschluss teilen sich die Grenze. Der Filter
@@ -47,6 +47,9 @@ Besucher hinter demselben Anschluss teilen sich die Grenze. Der Filter
 `array( 'suche' => 10, 'lesen' => 60 )`; ungültige Werte fallen auf den Standard zurück. Die
 Werte sollen unter den Grenzen des Archivs je Schlüssel bleiben (Standard: 2 Suchen und
 20 Lesezugriffe pro Sekunde). Der Chat hat eigene Grenzen im Archiv.
+
+Ein Platz wird am Ende der Anfrage frei, auch wenn die Verbindung vorher abbricht. Beendet der
+Server den PHP-Prozess hart, läuft der Platz nach 20 Minuten ab.
 
 Die Zähler liegen in der Options-Tabelle unter einer täglich wechselnden, gehashten Kennung, nie
 mit der IP-Adresse. Neue Zähler räumen abgelaufene auf; die Deinstallation entfernt alle Zähler

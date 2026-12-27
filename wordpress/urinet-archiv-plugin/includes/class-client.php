@@ -127,7 +127,7 @@ final class Urinet_Archiv_Client {
 			status_header( 404 );
 			return;
 		}
-		$lock = self::anfrage_zulassen( 'lesen' );
+		$lock = self::anfrage_zulassen( 'lesen', 'datei' );
 		if ( null === $lock ) {
 			nocache_headers();
 			status_header( 429 );
@@ -210,12 +210,17 @@ final class Urinet_Archiv_Client {
 		);
 	}
 
-	private static function anfrage_zulassen( string $bereich ): ?array {
+	private static function anfrage_zulassen( string $bereich, string $pool = 'lesen' ): ?array {
 		$client = self::client_hash();
-		$slot   = self::request_slot_belegen( $client );
+		$slot   = self::request_slot_belegen( $client, $pool );
 		if ( null !== $slot && ! self::rate_zaehlen( $client, $bereich, time() ) ) {
 			self::request_slot_freigeben( $slot );
 			return null;
+		}
+		if ( null !== $slot ) {
+			// Bricht die Verbindung oder das Skript ab, laufen weder finally noch der Rest der Methode.
+			// Freigegeben wird nur die eigene Lease, ein zweites Freigeben bleibt deshalb wirkungslos.
+			register_shutdown_function( static fn() => self::request_slot_freigeben( $slot ) );
 		}
 		return $slot;
 	}
@@ -263,12 +268,16 @@ final class Urinet_Archiv_Client {
 		return 1 === $zeilen || 2 === $zeilen;
 	}
 
-	private static function request_slot_belegen( string $client ): ?array {
+	/**
+	 * Belegt einen von zwei Plätzen. Dateien («datei») und übrige Lesezugriffe («lesen») haben eigene
+	 * Plätze, damit lange Downloads Suche und Listen nicht sperren.
+	 */
+	private static function request_slot_belegen( string $client, string $pool ): ?array {
 		global $wpdb;
 
 		$jetzt = time();
 		foreach ( array( 1, 2 ) as $nummer ) {
-			$name  = 'ua_request_' . $client . '_' . $nummer;
+			$name  = 'ua_request_' . $pool . '_' . $client . '_' . $nummer;
 			$lease = array(
 				'kennung' => wp_generate_uuid4(),
 				'ablauf'  => $jetzt + self::REQUEST_SLOT_TTL,

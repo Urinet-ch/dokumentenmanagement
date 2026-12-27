@@ -466,7 +466,7 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_lese_und_download_verwenden_dieselben_besucher_slots(): void {
+	public function test_lesewege_teilen_besucher_slots_und_downloads_haben_eigene(): void {
 		$client_hash = new ReflectionMethod( Urinet_Archiv_Client::class, 'client_hash' );
 		$client_hash->setAccessible( true );
 		$hatte_peer             = array_key_exists( 'REMOTE_ADDR', $_SERVER );
@@ -486,16 +486,30 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		};
 		add_filter( 'pre_http_request', $mock, 10, 3 );
 		try {
-			$slots[]                = $belegen->invoke( null, $client );
-			$slots[]                = $belegen->invoke( null, $client );
+			$slots[]                = $belegen->invoke( null, $client, 'lesen' );
+			$slots[]                = $belegen->invoke( null, $client, 'lesen' );
 			$_SERVER['REMOTE_ADDR'] = '192.0.2.21';
-			$anderer_slot           = $belegen->invoke( null, $client_hash->invoke( null ) );
+			$anderer_slot           = $belegen->invoke( null, $client_hash->invoke( null ), 'lesen' );
 			$this->assertNotNull( $anderer_slot );
 			$_SERVER['REMOTE_ADDR'] = '192.0.2.20';
 			$this->assertWPError( Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch' ) ) );
 			$this->assertSame( 429, Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch' ) )->get_error_data()['status'] );
 			$this->assertSame( 429, Urinet_Archiv_Client::details( '11111111-2222-4333-8444-555555555555' )->get_error_data()['status'] );
 			$this->assertSame( 0, $aufrufe );
+
+			// Belegte Download-Plätze (hier: nicht freigegeben) sperren nur weitere Downloads.
+			$_SERVER['REMOTE_ADDR'] = '192.0.2.22';
+			$client                 = $client_hash->invoke( null );
+			$slots[]                = $belegen->invoke( null, $client, 'datei' );
+			$slots[]                = $belegen->invoke( null, $client, 'datei' );
+			$this->assertNotNull( $slots[3] );
+			$this->assertNull( $belegen->invoke( null, $client, 'datei' ) );
+			foreach ( array( 'suche', 'dokumente' ) as $pfad ) {
+				$antwort = Urinet_Archiv_Client::lesen( $pfad );
+				$this->assertWPError( $antwort );
+				$this->assertNotSame( 'archiv_beschaeftigt', $antwort->get_error_code() );
+			}
+			$this->assertSame( 2, $aufrufe );
 		} finally {
 			remove_filter( 'pre_http_request', $mock, 10 );
 			$freigeben = new ReflectionMethod( Urinet_Archiv_Client::class, 'request_slot_freigeben' );
@@ -626,6 +640,12 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * DONOTCACHEPAGE gilt prozessweit und darf andere Tests nicht beeinflussen.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	public function test_erhoehte_stufe_verhindert_die_ablage_im_seiten_cache(): void {
 		$this->assertFalse( defined( 'DONOTCACHEPAGE' ) );
 		wp_set_current_user( 0 );
@@ -634,6 +654,101 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		Urinet_Archiv_Frontend::suche();
 		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
+	}
+
+	public function test_platz_wird_beim_skriptende_freigegeben(): void {
+		// Eigener PHP-Prozess: Das Skript endet mit exit, ohne dass jemand den Platz freigibt.
+		$skript  = <<<'PHP'
+define( 'ABSPATH', '/' );
+define( 'MINUTE_IN_SECONDS', 60 );
+$GLOBALS['zeilen'] = array();
+function add_option( $name, $wert ) {
+	if ( isset( $GLOBALS['zeilen'][ $name ] ) ) {
+		return false;
+	}
+	$GLOBALS['zeilen'][ $name ] = serialize( $wert );
+	return true;
+}
+function wp_generate_uuid4() {
+	return bin2hex( random_bytes( 16 ) );
+}
+function maybe_serialize( $wert ) {
+	return serialize( $wert );
+}
+function wp_cache_delete() {}
+function wp_salt() {
+	return 'synthetisch';
+}
+function apply_filters( $name, $wert ) {
+	return $wert;
+}
+$GLOBALS['wpdb'] = new class() {
+	public $options = 'options';
+	public function prepare( $sql ) {
+		return $sql;
+	}
+	public function esc_like( $text ) {
+		return $text;
+	}
+	public function query() {
+		return 1;
+	}
+	public function delete( $tabelle, $wo ) {
+		if ( ( $GLOBALS['zeilen'][ $wo['option_name'] ] ?? null ) !== $wo['option_value'] ) {
+			return 0;
+		}
+		unset( $GLOBALS['zeilen'][ $wo['option_name'] ] );
+		return 1;
+	}
+};
+require $argv[1];
+$zulassen = new ReflectionMethod( 'Urinet_Archiv_Client', 'anfrage_zulassen' );
+$zulassen->setAccessible( true );
+$zulassen->invoke( null, 'lesen', 'datei' );
+$fremd = $zulassen->invoke( null, 'lesen' );
+$GLOBALS['zeilen'][ $fremd['name'] ] = 'fremde Lease';
+echo 'belegt ' . count( $GLOBALS['zeilen'] );
+register_shutdown_function( static function () {
+	echo ', danach ' . implode( ',', $GLOBALS['zeilen'] );
+} );
+exit;
+PHP;
+		$befehl  = array( PHP_BINARY, '-r', $skript, '--', dirname( __DIR__ ) . '/includes/class-client.php' );
+		$ausgabe = shell_exec( implode( ' ', array_map( 'escapeshellarg', $befehl ) ) . ' 2>&1' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- Fester Testbefehl.
+		$this->assertSame( 'belegt 2, danach fremde Lease', $ausgabe );
+	}
+
+	public function test_datenbankfehler_beim_zaehlen_lehnt_die_anfrage_ab(): void {
+		global $wpdb;
+
+		$zaehlen = new ReflectionMethod( Urinet_Archiv_Client::class, 'rate_zaehlen' );
+		$zaehlen->setAccessible( true );
+		$versuche = 0;
+		$defekt   = static function ( $sql ) use ( &$versuche ) {
+			if ( str_starts_with( $sql, 'INSERT INTO' ) && str_contains( $sql, 'ua_rate_' ) ) {
+				++$versuche;
+				return 'SYNTHETISCH UNGUELTIG';
+			}
+			return $sql;
+		};
+		$aufrufe  = 0;
+		$mock     = static function () use ( &$aufrufe ) {
+			++$aufrufe;
+			return new WP_Error( 'unerwartet', 'Keine externe Anfrage erwartet.' );
+		};
+		$fehler   = $wpdb->suppress_errors( true );
+		add_filter( 'query', $defekt );
+		add_filter( 'pre_http_request', $mock );
+		try {
+			$this->assertFalse( $zaehlen->invoke( null, str_repeat( 'd', 64 ), 'suche', time() ) );
+			$this->assertSame( 2, $versuche, 'Genau eine Wiederholung.' );
+			$this->assertSame( 429, Urinet_Archiv_Client::lesen( 'suche' )->get_error_data()['status'] );
+			$this->assertSame( 0, $aufrufe );
+		} finally {
+			remove_filter( 'query', $defekt );
+			remove_filter( 'pre_http_request', $mock );
+			$wpdb->suppress_errors( $fehler );
+		}
 	}
 
 	public function test_download_verwendet_nur_https(): void {
@@ -649,7 +764,7 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 	public function test_deinstallation_entfernt_zaehler_und_sperren(): void {
 		global $wpdb;
 
-		foreach ( array( 'ua_rate_1_suche_x', 'ua_request_x_1', 'ua_download_x_1', 'uaxrate_bleibt' ) as $name ) {
+		foreach ( array( 'ua_rate_1_suche_x', 'ua_request_x_1', 'ua_request_lesen_x_1', 'ua_request_datei_x_1', 'ua_download_x_1', 'uaxrate_bleibt' ) as $name ) {
 			add_option( $name, 'synthetisch', '', false );
 		}
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
@@ -1147,19 +1262,19 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$erste  = null;
 		$zweite = null;
 		try {
-			$erste  = $belegen->invoke( null, $client );
-			$zweite = $belegen->invoke( null, $client );
+			$erste  = $belegen->invoke( null, $client, 'datei' );
+			$zweite = $belegen->invoke( null, $client, 'datei' );
 			$this->assertNotNull( $erste );
 			$this->assertNotNull( $zweite );
 			$this->assertGreaterThan( time(), $erste['lease']['ablauf'] );
-			$this->assertNull( $belegen->invoke( null, $client ) );
+			$this->assertNull( $belegen->invoke( null, $client, 'datei' ) );
 
 			$abgelaufen = array(
 				'kennung' => 'abgelaufen',
 				'ablauf'  => time() - 1,
 			);
 			update_option( $erste['name'], $abgelaufen, false );
-			$erneuert = $belegen->invoke( null, $client );
+			$erneuert = $belegen->invoke( null, $client, 'datei' );
 			$this->assertSame( $erste['name'], $erneuert['name'] );
 			$this->assertNotSame( $abgelaufen['kennung'], $erneuert['lease']['kennung'] );
 
@@ -1172,11 +1287,11 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 			$this->assertSame( $ersetzt, get_option( $zweite['name'] ) );
 
 			update_option( $zweite['name'], time() - 1201, false );
-			$erneuert_alt = $belegen->invoke( null, $client );
+			$erneuert_alt = $belegen->invoke( null, $client, 'datei' );
 			$this->assertSame( $zweite['name'], $erneuert_alt['name'] );
 		} finally {
-			delete_option( 'ua_request_' . $client . '_1' );
-			delete_option( 'ua_request_' . $client . '_2' );
+			delete_option( 'ua_request_datei_' . $client . '_1' );
+			delete_option( 'ua_request_datei_' . $client . '_2' );
 		}
 	}
 
