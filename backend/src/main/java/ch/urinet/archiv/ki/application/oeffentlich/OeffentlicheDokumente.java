@@ -18,6 +18,9 @@ public interface OeffentlicheDokumente {
     /** Die Dokumente aus {@code ids}, die der Filter liefert; die Reihenfolge ist offen. */
     List<OeffentlichesDokument> sichtbare(Collection<UUID> ids, Lesezugriff zugriff);
 
+    /** Sichtbare Dokumente samt Suchauszug, der ausschliesslich aus dem Volltext gebildet wird. */
+    List<OeffentlichesDokument> treffer(Collection<UUID> ids, Lesezugriff zugriff, String begriff);
+
     /** Die ersten {@code zeichen} Zeichen des Volltexts; leer ohne sichtbares Dokument oder ohne Text. */
     Optional<String> inhalt(UUID id, Lesezugriff zugriff, int zeichen);
 }

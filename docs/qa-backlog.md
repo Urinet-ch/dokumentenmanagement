@@ -68,7 +68,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 45.2 | Bericht B7 | SR-B7-11 (`tief`, ASVS V2.3): Öffentlicher Chat: Themenbindung der Antwort. | Angenommen von Fabian am 27.12.2026: keine eigene Ausgabegrenze. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z7 (`Hinweis`): Öffentlicher Chat: Zeitgrenzen Plugin und Archiv. | Umgesetzt (#1802); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z8 (`Hinweis`, ASVS V8): Öffentlicher Chat: Zugriffsstufe im Plugin. | Angenommen von Fabian am 27.12.2026: Chat bleibt öffentlich, kein Nonce. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-12 (`mittel`, ASVS V14): Öffentlicher Chat: Inhalt des Suchauszugs für das Modell. | Behebung beauftragt. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-12 (`mittel`): Öffentlicher Chat: Felder im Suchauszug. | Umgesetzt (#1814); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-13 (`mittel`, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit bei gleichzeitigen Fragen je Mandant. | Behebung beauftragt; gleichzeitige Fragen je Mandant bleiben begrenzt (SR-B1-Z7). |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-14 (`tief`): Öffentlicher Chat: Kontaktangaben im Antworttext. | Offen; Entscheid Fabian offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z10 (`Hinweis`, ASVS V14): Öffentlicher Chat: Restrisiko bei gespeicherten Fragen. | Offen; Entscheid Fabian offen. |
