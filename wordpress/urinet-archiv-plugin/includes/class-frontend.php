@@ -383,6 +383,12 @@ final class Urinet_Archiv_Frontend {
 				wp_redirect( self::dokument_url( (string) $daten['dokumentId'] ), 301 ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Ziel wird aus der validierten Archivantwort gebildet.
 				exit;
 			}
+			if ( is_wp_error( $daten ) && 429 === (int) ( $daten->get_error_data()['status'] ?? 0 ) ) {
+				nocache_headers();
+				header( 'Retry-After: 60' );
+				status_header( 429 );
+				exit;
+			}
 			status_header( 404 );
 			exit;
 		}
@@ -414,7 +420,14 @@ final class Urinet_Archiv_Frontend {
 	}
 
 	private static function keine_seitenablage_fuer_erhoehte_stufe(): void {
-		if ( 'oeffentlich' !== Urinet_Archiv_Einstellungen::stufe() ) {
+		if ( 'oeffentlich' === Urinet_Archiv_Einstellungen::stufe() ) {
+			return;
+		}
+		// Shortcodes laufen meist erst nach dem Senden der Header; Seiten-Caches beachten dann die Konstante.
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Übliche Konstante der Cache-Plugins.
+		}
+		if ( ! headers_sent() ) {
 			nocache_headers();
 		}
 	}

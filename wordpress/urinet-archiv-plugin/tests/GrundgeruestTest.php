@@ -374,6 +374,7 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( $neuer_lese_schluessel, Urinet_Archiv_Einstellungen::entschluesseln( $neu_mit_beiden['lese_schluessel'] ) );
 		$this->assertSame( $neuer_erfassungsschluessel, Urinet_Archiv_Einstellungen::entschluesseln( $neu_mit_beiden['erfassung_schluessel'] ) );
+		$this->assertSame( 'editor', $neu_mit_beiden['rolle_geschaeftsstelle'] );
 	}
 
 	public function test_geaenderte_archiv_url_ohne_neuen_leseschluessel_bleibt_unveraendert(): void {
@@ -513,6 +514,151 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 				unset( $_SERVER['REMOTE_ADDR'] );
 			}
 		}
+	}
+
+	public function test_suchgrenze_je_besucher_gilt_im_zeitfenster(): void {
+		global $wpdb;
+
+		// Nicht über eine Minutengrenze hinweg prüfen.
+		$rest = 60 - time() % 60;
+		if ( $rest < 10 ) {
+			sleep( $rest );
+		}
+		$aufrufe = 0;
+		$mock    = static function () use ( &$aufrufe ) {
+			++$aufrufe;
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => '{"treffer":[],"degradiert":false}',
+				'headers'  => array(),
+			);
+		};
+		$grenzen = static fn() => array(
+			'suche' => 3,
+			'lesen' => 'ungültig',
+		);
+		$zaehler = static fn() => $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'ua\\_rate\\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$ip      = $_SERVER['REMOTE_ADDR'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Controlled synthetic test address.
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		add_filter( 'urinet_archiv_rategrenzen', $grenzen );
+		try {
+			$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+			for ( $i = 1; $i <= 3; ++$i ) {
+				$this->assertIsArray( Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch ' . $i ) ) );
+			}
+			$abgelehnt = Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch 4' ) );
+			$this->assertWPError( $abgelehnt );
+			$this->assertSame( 429, $abgelehnt->get_error_data()['status'] );
+			$this->assertSame( 3, $aufrufe );
+
+			$namen = $zaehler();
+			$this->assertCount( 1, $namen );
+			$this->assertMatchesRegularExpression( '/^ua_rate_\d+_suche_[a-f0-9]{64}$/', $namen[0] );
+			$this->assertSame( array(), $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE 'ua\\_request\\_%'" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+
+			// Ein anderer Besucher ist nicht betroffen.
+			$_SERVER['REMOTE_ADDR'] = '192.0.2.31';
+			$this->assertIsArray( Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch 5' ) ) );
+			$this->assertSame( 4, $aufrufe );
+
+			// Fenster ablaufen lassen: Die Zähler gehören nun zur vorletzten Minute.
+			$jetzt = intdiv( time(), 60 );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_name = REPLACE(option_name, %s, %s) WHERE option_name LIKE %s", 'ua_rate_' . $jetzt, 'ua_rate_' . ( $jetzt - 2 ), 'ua\\_rate\\_%' ) );
+			$_SERVER['REMOTE_ADDR'] = '192.0.2.30';
+			$this->assertIsArray( Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch 6' ) ) );
+			$this->assertSame( 5, $aufrufe );
+			$namen = $zaehler();
+			$this->assertCount( 1, $namen, 'Abgelaufene Zähler werden entfernt.' );
+			$this->assertStringNotContainsString( 'ua_rate_' . ( $jetzt - 2 ) . '_', $namen[0] );
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+			remove_filter( 'urinet_archiv_rategrenzen', $grenzen );
+			if ( null === $ip ) {
+				unset( $_SERVER['REMOTE_ADDR'] );
+			} else {
+				$_SERVER['REMOTE_ADDR'] = $ip;
+			}
+		}
+	}
+
+	public function test_lesegrenze_gilt_fuer_alle_lesewege_und_ist_von_der_suche_getrennt(): void {
+		$zaehlen = new ReflectionMethod( Urinet_Archiv_Client::class, 'rate_zaehlen' );
+		$zaehlen->setAccessible( true );
+		$client = str_repeat( 'b', 64 );
+		$jetzt  = 1800000000;
+		for ( $i = 0; $i < 60; ++$i ) {
+			$this->assertTrue( $zaehlen->invoke( null, $client, 'lesen', $jetzt + $i ) );
+		}
+		$this->assertFalse( $zaehlen->invoke( null, $client, 'lesen', $jetzt + 59 ) );
+		for ( $i = 0; $i < 6; ++$i ) {
+			$this->assertTrue( $zaehlen->invoke( null, $client, 'suche', $jetzt ) );
+		}
+		$this->assertFalse( $zaehlen->invoke( null, $client, 'suche', $jetzt ) );
+		$this->assertTrue( $zaehlen->invoke( null, $client, 'suche', $jetzt + 60 ) );
+
+		$rest = 60 - time() % 60;
+		if ( $rest < 10 ) {
+			sleep( $rest );
+		}
+		$aufrufe = 0;
+		$mock    = static function () use ( &$aufrufe ) {
+			++$aufrufe;
+			return new WP_Error( 'test', 'Synthetischer Ausfall' );
+		};
+		$grenzen = static fn() => array( 'lesen' => 1 );
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		add_filter( 'urinet_archiv_rategrenzen', $grenzen );
+		try {
+			$this->assertWPError( Urinet_Archiv_Client::umleitung( 'https://example.invalid/alt' ) );
+			$this->assertSame( 1, $aufrufe );
+			$id = '11111111-2222-4333-8444-555555555555';
+			$this->assertSame( 429, Urinet_Archiv_Client::umleitung( 'https://example.invalid/alt' )->get_error_data()['status'] );
+			$this->assertSame( 429, Urinet_Archiv_Client::details( $id )->get_error_data()['status'] );
+			$this->assertSame( 429, Urinet_Archiv_Client::lesen( 'dokumente' )->get_error_data()['status'] );
+			ob_start();
+			@Urinet_Archiv_Client::ausliefern( $id ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- PHPUnit hat die Header bereits gesendet.
+			$this->assertStringContainsString( 'Zu viele Anfragen', ob_get_clean() );
+			$this->assertSame( 1, $aufrufe );
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+			remove_filter( 'urinet_archiv_rategrenzen', $grenzen );
+		}
+	}
+
+	public function test_erhoehte_stufe_verhindert_die_ablage_im_seiten_cache(): void {
+		$this->assertFalse( defined( 'DONOTCACHEPAGE' ) );
+		wp_set_current_user( 0 );
+		Urinet_Archiv_Frontend::suche();
+		$this->assertFalse( defined( 'DONOTCACHEPAGE' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		Urinet_Archiv_Frontend::suche();
+		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
+	}
+
+	public function test_download_verwendet_nur_https(): void {
+		$optionen = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_curl_optionen' );
+		$optionen->setAccessible( true );
+		$stream = array();
+		$werte  = $optionen->invokeArgs( null, array( 'synthetisch', &$stream ) );
+		$this->assertSame( CURLPROTO_HTTPS, $werte[ CURLOPT_PROTOCOLS ] );
+		$this->assertSame( CURLPROTO_HTTPS, $werte[ CURLOPT_REDIR_PROTOCOLS ] );
+		$this->assertFalse( $werte[ CURLOPT_FOLLOWLOCATION ] );
+	}
+
+	public function test_deinstallation_entfernt_zaehler_und_sperren(): void {
+		global $wpdb;
+
+		foreach ( array( 'ua_rate_1_suche_x', 'ua_request_x_1', 'ua_download_x_1', 'uaxrate_bleibt' ) as $name ) {
+			add_option( $name, 'synthetisch', '', false );
+		}
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'urinet-archiv-plugin/urinet-archiv.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress-Konstante.
+		}
+		require dirname( __DIR__ ) . '/uninstall.php';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( array( 'uaxrate_bleibt' ), $wpdb->get_col( "SELECT option_name FROM {$wpdb->options} WHERE option_value = 'synthetisch'" ) );
+		$this->assertNotSame( '', Urinet_Archiv_Einstellungen::werte()['lese_schluessel'] );
 	}
 
 	public function test_dokument_ids_und_download_abruf_sind_strikt(): void {

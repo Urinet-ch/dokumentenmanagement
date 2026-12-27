@@ -6,6 +6,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Urinet_Archiv_Client {
 	private const REQUEST_SLOT_TTL = 1200;
+	private const RATE_FENSTER     = MINUTE_IN_SECONDS;
+	private const RATE_PRAEFIX     = 'ua_rate_';
+	// Anfragen je Client-Hash und Minute; das Archiv lässt je Schlüssel 2 Suchen/s (Spitze 10) und 20 Lesezugriffe/s (Spitze 100) zu.
+	private const RATE_GRENZEN = array(
+		'suche' => 6,
+		'lesen' => 60,
+	);
 
 	public static function chat( string $frage ) {
 		$token = self::token( 'lesen' );
@@ -50,7 +57,7 @@ final class Urinet_Archiv_Client {
 		if ( is_wp_error( $token ) ) {
 			return $token;
 		}
-		$slot = self::request_slot_belegen( self::client_hash() );
+		$slot = self::anfrage_zulassen( 'lesen' );
 		if ( null === $slot ) {
 			return self::grenze_erreicht();
 		}
@@ -95,8 +102,16 @@ final class Urinet_Archiv_Client {
 	}
 
 	public static function umleitung( string $url ) {
-		$antwort = self::anfrage( 'lesen', 'GET', 'umleitung', array( 'url' => $url ) );
-		return is_wp_error( $antwort ) ? $antwort : $antwort['daten'];
+		$slot = self::anfrage_zulassen( 'lesen' );
+		if ( null === $slot ) {
+			return self::grenze_erreicht();
+		}
+		try {
+			$antwort = self::anfrage( 'lesen', 'GET', 'umleitung', array( 'url' => $url ) );
+			return is_wp_error( $antwort ) ? $antwort : $antwort['daten'];
+		} finally {
+			self::request_slot_freigeben( $slot );
+		}
 	}
 
 	public static function ausliefern( string $id ): void {
@@ -112,12 +127,12 @@ final class Urinet_Archiv_Client {
 			status_header( 404 );
 			return;
 		}
-		$lock = self::request_slot_belegen( self::client_hash() );
+		$lock = self::anfrage_zulassen( 'lesen' );
 		if ( null === $lock ) {
 			nocache_headers();
 			status_header( 429 );
 			header( 'Retry-After: 60' );
-			echo 'Zu viele Downloads gleichzeitig. Bitte versuchen Sie es später erneut.'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Feste Fehlermeldung.
+			echo 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Feste Fehlermeldung.
 			return;
 		}
 		nocache_headers();
@@ -138,13 +153,7 @@ final class Urinet_Archiv_Client {
 		);
 		curl_setopt_array( // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt_array -- Streaming ohne temporäre Datei ist für diesen Download erforderlich.
 			$curl,
-			array(
-				CURLOPT_HTTPHEADER     => array( 'Authorization: Bearer ' . $token, 'X-Archiv-Zugriff: ' . Urinet_Archiv_Einstellungen::stufe() ),
-				CURLOPT_FOLLOWLOCATION => false,
-				CURLOPT_TIMEOUT        => 900,
-				CURLOPT_HEADERFUNCTION => self::download_header_callback( $stream ),
-				CURLOPT_WRITEFUNCTION  => self::download_write_callback( $stream ),
-			)
+			self::download_curl_optionen( $token, $stream )
 		);
 		$ok     = curl_exec( $curl ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_exec -- Streaming ohne temporäre Datei ist für diesen Download erforderlich.
 		$status = (int) curl_getinfo( $curl, CURLINFO_RESPONSE_CODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_getinfo -- Streaming ohne temporäre Datei ist für diesen Download erforderlich.
@@ -187,6 +196,71 @@ final class Urinet_Archiv_Client {
 			}
 		}
 		self::request_slot_freigeben( $lock );
+	}
+
+	private static function download_curl_optionen( string $token, array &$stream ): array {
+		return array(
+			CURLOPT_HTTPHEADER      => array( 'Authorization: Bearer ' . $token, 'X-Archiv-Zugriff: ' . Urinet_Archiv_Einstellungen::stufe() ),
+			CURLOPT_PROTOCOLS       => CURLPROTO_HTTPS,
+			CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+			CURLOPT_FOLLOWLOCATION  => false,
+			CURLOPT_TIMEOUT         => 900,
+			CURLOPT_HEADERFUNCTION  => self::download_header_callback( $stream ),
+			CURLOPT_WRITEFUNCTION   => self::download_write_callback( $stream ),
+		);
+	}
+
+	private static function anfrage_zulassen( string $bereich ): ?array {
+		$client = self::client_hash();
+		$slot   = self::request_slot_belegen( $client );
+		if ( null !== $slot && ! self::rate_zaehlen( $client, $bereich, time() ) ) {
+			self::request_slot_freigeben( $slot );
+			return null;
+		}
+		return $slot;
+	}
+
+	private static function rate_grenze( string $bereich ): int {
+		$grenzen = apply_filters( 'urinet_archiv_rategrenzen', self::RATE_GRENZEN );
+		$wert    = is_array( $grenzen ) ? ( $grenzen[ $bereich ] ?? null ) : null;
+		return is_int( $wert ) && $wert > 0 ? $wert : self::RATE_GRENZEN[ $bereich ];
+	}
+
+	/**
+	 * Zählt eine Anfrage im laufenden Zeitfenster. Prüfen und Erhöhen geschehen in einer einzigen
+	 * Datenbankanweisung, damit die Grenze auch bei parallelen Anfragen hält. Datenbankfehler sperren.
+	 */
+	private static function rate_zaehlen( string $client, string $bereich, int $jetzt ): bool {
+		global $wpdb;
+
+		$fenster = intdiv( $jetzt, self::RATE_FENSTER );
+		$zaehlen = $wpdb->prepare(
+			"INSERT INTO %i (option_name, option_value, autoload) VALUES (%s, '1', 'no') ON DUPLICATE KEY UPDATE option_value = IF(CAST(option_value AS UNSIGNED) < %d, CAST(option_value AS UNSIGNED) + 1, option_value)",
+			$wpdb->options,
+			self::RATE_PRAEFIX . $fenster . '_' . $bereich . '_' . $client,
+			self::rate_grenze( $bereich )
+		);
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Atomarer Zähler am Options-Cache vorbei; $zaehlen ist oben vorbereitet.
+		$zeilen = $wpdb->query( $zaehlen );
+		if ( false === $zeilen ) {
+			// Ein Deadlock zwischen parallelen Anfragen ist vorübergehend; einmal wiederholen.
+			$zeilen = $wpdb->query( $zaehlen );
+		}
+		if ( 1 === $zeilen ) {
+			// Jeder neue Zähler räumt alte Fenster auf; so bleibt die Zahl der Zeilen ohne Cron begrenzt.
+			// Das vorherige Fenster bleibt stehen, weil an der Minutengrenze noch Anfragen dafür laufen können.
+			$wpdb->query(
+				$wpdb->prepare(
+					'DELETE FROM %i WHERE option_name LIKE %s AND option_name < %s ORDER BY option_name LIMIT 100',
+					$wpdb->options,
+					$wpdb->esc_like( self::RATE_PRAEFIX ) . '%',
+					self::RATE_PRAEFIX . ( $fenster - 1 )
+				)
+			);
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		// MySQL meldet 1 für einen neuen, 2 für einen erhöhten und 0 für einen unveränderten (vollen) Zähler.
+		return 1 === $zeilen || 2 === $zeilen;
 	}
 
 	private static function request_slot_belegen( string $client ): ?array {
@@ -384,7 +458,7 @@ final class Urinet_Archiv_Client {
 		if ( is_wp_error( $token ) ) {
 			return $token;
 		}
-		$slot = self::request_slot_belegen( self::client_hash() );
+		$slot = self::anfrage_zulassen( 'suche' === $pfad ? 'suche' : 'lesen' );
 		if ( null === $slot ) {
 			return self::grenze_erreicht();
 		}

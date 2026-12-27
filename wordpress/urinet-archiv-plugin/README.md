@@ -28,9 +28,29 @@ Standardmässig verwendet das Plugin nur `REMOTE_ADDR`; Proxy-Header werden nich
 Falls das Hosting einen vertrauenswürdigen Reverse-Proxy verwendet, können die Betreiber die
 exakten Proxy-Adressen mit dem Filter `urinet_archiv_vertrauenswuerdige_proxies` und den Namen
 des vom Proxy gesetzten `HTTP_...`-Felds mit `urinet_archiv_client_ip_header` konfigurieren.
-Der Wert des Headers muss eine einzelne IP-Adresse sein; Ketten und ungültige Werte werden
-ignoriert. Der Proxy muss diesen Header selbst setzen und darf keinen Clientwert durchreichen.
-Ohne beide Einstellungen bleibt die direkte Verbindungsadresse massgeblich.
+Der Wert des Headers muss eine einzelne IP-Adresse sein. Mit Ketten, wie sie `X-Forwarded-For`
+enthalten kann, funktioniert die Liste nicht; Ketten und ungültige Werte werden ignoriert, und es
+zählt die Adresse des Proxys. Der Proxy muss diesen Header selbst setzen und darf keinen Clientwert durchreichen.
+Ohne beide Einstellungen bleibt die direkte Verbindungsadresse massgeblich. Die Liste ist
+standardmässig leer und opt-in; beim vorgesehenen Betrieb nimmt das Plugin Webseitenanfragen
+direkt entgegen und braucht sie nicht (Entscheid Fabian, 27.12.2026).
+
+## Grenzen je Besucher
+
+Alle Besucher teilen den Lese-Schlüssel und damit dessen Grenzen im Archiv. Das Plugin begrenzt
+deshalb jede Besucherkennung auf zwei gleichzeitige Anfragen und je Minute auf 6 Suchen sowie
+60 übrige Lesezugriffe (Liste, Filter, Details, Dateien, Umleitungen). Eine Seite mit der Liste
+braucht zwei Lesezugriffe; Antworten aus dem Zwischenspeicher zählen mit. Darüber antwortet das
+Plugin ohne Archivaufruf mit einer Meldung, auf eigenen Routen mit HTTP 429 und `Retry-After`.
+Besucher hinter demselben Anschluss teilen sich die Grenze. Der Filter
+`urinet_archiv_rategrenzen` passt die Werte an, zum Beispiel
+`array( 'suche' => 10, 'lesen' => 60 )`; ungültige Werte fallen auf den Standard zurück. Die
+Werte sollen unter den Grenzen des Archivs je Schlüssel bleiben (Standard: 2 Suchen und
+20 Lesezugriffe pro Sekunde). Der Chat hat eigene Grenzen im Archiv.
+
+Die Zähler liegen in der Options-Tabelle unter einer täglich wechselnden, gehashten Kennung, nie
+mit der IP-Adresse. Neue Zähler räumen abgelaufene auf; die Deinstallation entfernt alle Zähler
+und Sperren. Die Einstellungen bleiben dabei bestehen.
 
 ## Grenzen beim Hochladen
 
@@ -67,8 +87,9 @@ mit dem Chatbot-Shortcode oder -Block. Einen vom Archiv im Ereignis `fertig`
 gelieferten `hinweis` zeigt das Plugin nach der Antwort an; den Wortlaut
 bestimmt die API.
 
-Die Liste vertrauenswürdiger Proxys bleibt standardmässig leer: Das Plugin nimmt Webseitenanfragen direkt entgegen
-(Entscheid Fabian, 27.12.2026).
+Für Mitglieder- und Vorstandsstufe setzen Liste und Suche `DONOTCACHEPAGE` und, solange noch
+möglich, No-Cache-Header. Ein Seiten-Cache (Plugin, Webserver oder CDN) muss die Konstante beachten
+oder angemeldete Personen ganz ausnehmen; vor dem Einsatz auf der echten Installation prüfen.
 
 ## Pflicht vor dem Einsatz: Empfang begrenzen
 
