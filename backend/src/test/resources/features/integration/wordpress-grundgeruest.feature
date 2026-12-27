@@ -64,6 +64,12 @@ Funktionalität: WordPress-Grundgerüst
     Wenn Download-Sperren ausfallen und ein grosser Download gestreamt wird
     Dann prüft das Plugin ablaufende Sperren und die Länge eines Teil-Streams
 
+  @req-7.8
+  Szenario: Ein Besucher kann die gemeinsame Suchgrenze nicht aufbrauchen
+    Angenommen ein WordPress mit dem Archiv-Plugin
+    Wenn ein Besucher im selben Zeitfenster zu oft sucht
+    Dann lehnt das Plugin weitere Suchen ohne Archivaufruf ab, bis das Zeitfenster abgelaufen ist
+
   @req-7.10
   Szenario: Das Erfassungsformular folgt dem Art-Schema
     Angenommen ein WordPress mit dem Archiv-Plugin

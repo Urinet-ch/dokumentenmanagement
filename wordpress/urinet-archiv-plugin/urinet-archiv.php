@@ -3,6 +3,7 @@
  * Plugin Name: UriNet Archiv
  * Description: Server-seitige Anbindung an die Webseiten-Schnittstelle des Archivs.
  * Version: 0.1.0
+ * Requires at least: 6.2
  * Requires PHP: 8.2
  * Text Domain: urinet-archiv
  */

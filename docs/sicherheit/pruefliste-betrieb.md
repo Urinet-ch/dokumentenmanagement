@@ -86,6 +86,7 @@ Ansicht und die passive Baseline nicht.
 | B13-P8 | Löschungen und Aufbewahrung | Von Hand |
 | B13-P9 | Temporäre Sicherungsartefakte | Anzahl und Alter lesend, Bewertung von Hand |
 | S01 | Staging-Routen und passive Baseline | Routenlabels teilweise automatisch, Rest von Hand |
+| B10-Z5 | Schweizer Ausgangsadresse des Webseiten-Hostings (Geo-Sperre) | Von Hand |
 | E01 | Zulassungsliste | Von Hand |
 | E02 | DMARC-Kopf | Von Hand |
 | E03 | Anbieterformat und Quarantäne | Von Hand |
@@ -123,6 +124,17 @@ nicht Gegenstand dieser Liste.
    `docs/sicherheit/review-2026-12.md`, Abschnitt «Prüfung im Betrieb» und beim betroffenen
    Bereich, nur Kennung, neutralen Titel, Stufe und Status nach Requirement 7 eintragen.
    Fabian entscheidet über Annahme eines Restrisikos. Unbelegte Punkte bleiben offen.
+
+### Schweizer Ausgangsadresse des Webseiten-Hostings (B10-Z5)
+
+**Zuständig:** Fabian; der Hosting-Anbieter stellt die bestätigte ausgehende Adresse bereit.
+**Ansicht / Ablauf:** Von der tatsächlichen WordPress-Installation eine harmlose, lesende
+Plugin-Anfrage an das Archiv auslösen. Die vom Hosting-Anbieter bestätigte Ausgangsadresse
+mit der Geo-Sperre und der geschützten Archiv-Ansicht abgleichen. Keine Adresse oder
+Betriebswerte in dieses Repository übernehmen.
+**Erwartet:** Die tatsächliche Ausgangsadresse des Hostings ist als schweizerisch bestätigt
+und die Geo-Sperre lässt die Plugin-Anfrage zu. Fehlt einer der beiden Nachweise, bleibt
+B10-Z5 offen.
 
 ### Mail-Versand
 

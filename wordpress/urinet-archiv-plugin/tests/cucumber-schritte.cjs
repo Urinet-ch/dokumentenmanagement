@@ -40,6 +40,10 @@ When('Download-Sperren ausfallen und ein grosser Download gestreamt wird', funct
   this.test = 'test_download_(slots_laufen_ab_und_loeschen_keine_fremde_lease|stream_uebernimmt_content_length_und_gibt_bloecke_aus)';
 });
 
+When('ein Besucher im selben Zeitfenster zu oft sucht', function () {
+  this.test = 'test_suchgrenze_je_besucher_gilt_im_zeitfenster';
+});
+
 When('ein Dokument im Lese-Feed zurückgezogen wird oder der Feed ausfällt', function () {
   this.test = 'test_feed_(invalidiert_cache_vor_der_ausgabe_geaenderter_dokumente|ausfall_gibt_keinen_veralteten_cache_zurueck)';
 });
@@ -133,7 +137,7 @@ When('das Plugin mit der unterstützten PHP-Version und WordPress geprüft wird'
   this.codingStandards = true;
 });
 
-Then(/^(?:sind alle Archiv-Shortcodes und Gutenberg-Blöcke registriert|sind die Schlüssel verschlüsselt gespeichert und auf der Einstellungsseite nicht sichtbar|bleibt der Rollenname Text und der Schlüssel verborgen|prüft das Plugin den Nonce für das angeforderte Dokument|prüft das Plugin die Grösse und das feste Schema der Anfrage|meldet das Plugin die jeweilige höchste Stufe und trennt die Cache-Einträge|liefert das Plugin eine freundliche Meldung ohne technische Einzelheiten|gibt das Plugin keinen veralteten Cache aus und bricht bei Feed-Ausfall geschlossen ab|prüft das Plugin ablaufende Sperren und die Länge eines Teil-Streams|zeigt das Plugin Schema-Felder und sperrt die öffentliche Zugriffsstufe|bestehen die Plugin-Tests und die WordPress-Coding-Standards-Prüfung)$/, async function () {
+Then(/^(?:sind alle Archiv-Shortcodes und Gutenberg-Blöcke registriert|sind die Schlüssel verschlüsselt gespeichert und auf der Einstellungsseite nicht sichtbar|bleibt der Rollenname Text und der Schlüssel verborgen|prüft das Plugin den Nonce für das angeforderte Dokument|prüft das Plugin die Grösse und das feste Schema der Anfrage|meldet das Plugin die jeweilige höchste Stufe und trennt die Cache-Einträge|liefert das Plugin eine freundliche Meldung ohne technische Einzelheiten|gibt das Plugin keinen veralteten Cache aus und bricht bei Feed-Ausfall geschlossen ab|prüft das Plugin ablaufende Sperren und die Länge eines Teil-Streams|lehnt das Plugin weitere Suchen ohne Archivaufruf ab, bis das Zeitfenster abgelaufen ist|zeigt das Plugin Schema-Felder und sperrt die öffentliche Zugriffsstufe|bestehen die Plugin-Tests und die WordPress-Coding-Standards-Prüfung)$/, async function () {
   if (this.browserTest) {
     const art = this.page.locator('[data-urinet-art]');
     const merkblatt = this.page.locator('fieldset[data-urinet-zusatz-art="merkblatt"]');

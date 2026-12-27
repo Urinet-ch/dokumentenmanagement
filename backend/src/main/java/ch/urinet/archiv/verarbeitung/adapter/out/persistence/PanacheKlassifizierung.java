@@ -176,12 +176,13 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
     }
 
     @Override
-    public boolean freigeben(String tokenId, UUID sperre) {
+    public boolean freigeben(String tokenId, UUID sperre, boolean ohneErgebnis) {
         return em.get().createNativeQuery("""
-                        update klassifizierung_sperre set status = 'FREIGEGEBEN'
+                        update klassifizierung_sperre set status = :status
                         where id = :sperre and token_id = :tokenId and status = 'OFFEN'
                             and ablauf > clock_timestamp()
                         """)
+                .setParameter("status", ohneErgebnis ? "OHNE_ERGEBNIS" : "FREIGEGEBEN")
                 .setParameter("sperre", sperre)
                 .setParameter("tokenId", tokenId)
                 .executeUpdate() == 1;

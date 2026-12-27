@@ -9,12 +9,12 @@ gerenderten Seiten (Req 7.1, Bildweg `fotos`); die OCR läuft trotzdem für Voll
 
 ## Voraussetzungen
 
-- Docker. OCR-Image einmal bauen (OCRmyPDF 17.13.0 + Italienisch + poppler-utils, Container ohne Netzwerk):
+- Docker. OCR-Image einmal bauen (OCRmyPDF 17.15.1 + Italienisch + poppler-utils, Container ohne Netzwerk):
   ```sh
-  docker build -t golden-ocr:17.13.0 spikes/golden-lauf/ocr
+  docker build -t golden-ocr:17.15.1 spikes/golden-lauf/ocr
   ```
   `pdftotext` und `pdftoppm` laufen im Container, `brew install poppler` ist nicht nötig. HEIC wandelt macOS mit
-  `sips -s format jpeg` vor der OCR. Gepinnt ist nur der Basis-Tag `jbarlow83/ocrmypdf:v17.13.0`; die apt-Pakete
+  `sips -s format jpeg` vor der OCR. Gepinnt ist nur der Basis-Tag `jbarlow83/ocrmypdf:v17.15.1`; die apt-Pakete
   (`tesseract-ocr-ita`, `poppler-utils`) sind nicht versioniert und entsprechen dem Stand beim Bauen. Der Container
   läuft wie das Basis-Image als Benutzer `app` (uid 1000).
 - Token als Datei (Regel 7), nie als Umgebungsvariable: `-Darchiv.ki.token-datei=$HOME/.config/urinet-archiv/infomaniak_ai_token`.
@@ -136,7 +136,7 @@ Beträgen neu und nicht mehr derselbe wie bei v6 und v7.
 1. Im Repository auf dem für den Lauf freigegebenen, unveränderten Merge-Commit bauen und Generator einrichten:
 
    ```sh
-   docker build -t golden-ocr:17.13.0 spikes/golden-lauf/ocr
+   docker build -t golden-ocr:17.15.1 spikes/golden-lauf/ocr
    python3 -m venv tools/golden_synth/.venv
    tools/golden_synth/.venv/bin/pip install -r tools/golden_synth/requirements.txt
    cd spikes/golden-lauf

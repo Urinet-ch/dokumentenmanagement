@@ -1,13 +1,18 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import ch.urinet.archiv.verarbeitung.domain.WerkzeugNichtErreichbar;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Assumptions;
 
 import java.io.File;
+import java.net.ServerSocket;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -108,6 +113,38 @@ class WerkzeugstarterTest {
         try (var dateien = Files.list(lauf)) {
             assertThat(dateien.map(p -> p.getFileName().toString())).noneMatch(n -> n.startsWith("injiziert"));
         }
+    }
+
+    /** Review PR #1805, Muss 1: Ein nicht erreichbarer Werkzeugdienst ist eine Störung, kein defektes Dokument. */
+    @Test
+    void nichtErreichbarerWerkzeugdienstIstUnterscheidbar() throws Exception {
+        int port;
+        try (ServerSocket frei = new ServerSocket(0)) {
+            port = frei.getLocalPort();
+        }
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS,
+                Optional.of(URI.create("http://127.0.0.1:" + port)), "/usr/bin:/bin");
+
+        assertThatThrownBy(() -> new Werkzeugstarter(einstellungen, Clock.systemUTC())
+                .ausfuehren(Befehl.von("printf", "x"), lauf, Instant.now().plusSeconds(10)))
+                .isInstanceOf(WerkzeugNichtErreichbar.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG));
+    }
+
+    @Test
+    void nichtStartbaresWerkzeugIstUnterscheidbar() {
+        assertThatThrownBy(() -> direkt().ausfuehren(Befehl.von("gibt-es-nicht-1805"), lauf,
+                Instant.now().plusSeconds(10)))
+                .isInstanceOf(WerkzeugNichtErreichbar.class);
+    }
+
+    /** Unter Linux meldet der Vorschaltbefehl ein fehlendes Werkzeug nur über den Exit-Code. */
+    @ParameterizedTest
+    @ValueSource(ints = {126, 127})
+    void exitCodeFuerNichtStartbaresWerkzeugIstUnterscheidbar(int exitCode) {
+        assertThatThrownBy(() -> direkt().ausfuehren(Befehl.von("sh", "-c", "exit " + exitCode), lauf,
+                Instant.now().plusSeconds(10)))
+                .isInstanceOf(WerkzeugNichtErreichbar.class);
     }
 
     @Test

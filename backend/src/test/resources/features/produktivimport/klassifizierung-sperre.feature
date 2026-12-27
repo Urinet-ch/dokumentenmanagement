@@ -37,6 +37,13 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Dann ist die Abholung leer
     Und kennzeichnet der Eingangskorb das Dokument als lokal gescheitert
 
+  @req-18.4
+  Szenario: Drei Modellantworten ohne Ergebnis scheitern, das jüngere Dokument wird weiter abgeholt
+    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» das älteste Dokument dreimal ohne Ergebnis freigibt
+    Dann kommen nur neuere Dokumente dran und das ältere gilt als lokal gescheitert
+
   @req-18.5 @req-18.11 @req-18.16
   Szenario: Zurückschreiben protokolliert Kennungen und bestätigt das Dokument nicht
     Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
