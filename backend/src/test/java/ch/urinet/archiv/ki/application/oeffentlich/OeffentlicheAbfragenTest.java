@@ -15,6 +15,9 @@ import ch.urinet.archiv.suche.domain.Suchanfrage;
 import ch.urinet.archiv.suche.domain.Suchergebnis;
 import ch.urinet.archiv.suche.domain.Suchtreffer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Proxy;
 import java.time.Instant;
@@ -109,6 +112,21 @@ class OeffentlicheAbfragenTest {
 
     @Test
     void suchauszugKommtAusDemOeffentlichenVolltextNichtAusDemSuchtreffer() {
+        assertThat(suchenMitAuszug("Öffentlicher Volltext").treffer()).singleElement().satisfies(t ->
+                assertThat(t.auszug()).isEqualTo("Öffentlicher Volltext")
+                        .doesNotContain("SRB7PARTNER", "SRB7TAG", "SRB7KLASSE", "SRB7VERMERK"));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    void leererSuchauszugIstKeineAngabe(String leer) {
+        assertThat(suchenMitAuszug(leer).treffer()).singleElement().satisfies(t ->
+                assertThat(t.auszug()).isNull());
+    }
+
+    /** Der Suchtreffer trägt private Marker im Auszug; {@code auszug} liefert die zweite Schicht aus dem Volltext. */
+    private OeffentlicheAbfragen.Antwort suchenMitAuszug(String auszug) {
         UUID id = UUID.randomUUID();
         Suchtreffer suchtreffer = dokument(id, null, List.of(new AuszugTeil(
                 "SRB7PARTNER SRB7TAG SRB7KLASSE SRB7VERMERK", true)));
@@ -127,7 +145,7 @@ class OeffentlicheAbfragenTest {
             @Override
             public List<OeffentlichesDokument> treffer(Collection<UUID> ids, Lesezugriff zugriff, String begriff) {
                 return List.of(new OeffentlichesDokument(id, "Titel", "TEST", "Test", null, 2071, null,
-                        "Öffentlicher Volltext"));
+                        auszug));
             }
 
             @Override
@@ -152,11 +170,7 @@ class OeffentlicheAbfragenTest {
         OeffentlicherKontext kontext = new OeffentlicherKontext(new MandantCode("urinet"), new Lesezugriff("webseite",
                 Zugriffsstufe.OEFFENTLICH, Zugriffsstufe.OEFFENTLICH, Optional.empty()));
 
-        OeffentlicheAbfragen.Antwort antwort = abfragen.suchen(kontext, "SRB7PARTNER", null, null);
-
-        assertThat(antwort.treffer()).singleElement().satisfies(t ->
-                assertThat(t.auszug()).isEqualTo("Öffentlicher Volltext")
-                        .doesNotContain("SRB7PARTNER", "SRB7TAG", "SRB7KLASSE", "SRB7VERMERK"));
+        return abfragen.suchen(kontext, "SRB7PARTNER", null, null);
     }
 
     private static Hybridtreffer treffer(String belegnummer, Double relevanz) {
