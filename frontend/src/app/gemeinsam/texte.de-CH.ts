@@ -3096,6 +3096,8 @@ export const TEXTE = {
         titel: 'Zugang zurücksetzen',
         wirkung:
           'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine E-Mail und richtet den Zugang neu ein.',
+        gesperrt:
+          'Das Konto ist gesperrt. Mit dem Zurücksetzen wird die Sperre aufgehoben. Der Link für den neuen Zugang geht an die hinterlegte E-Mail-Adresse. Dieses Postfach muss vorher gesichert sein; sonst kann eine fremde Person den Zugang übernehmen.',
       },
       einladung: {
         titel: 'Einladung erneut senden',
@@ -3112,6 +3114,8 @@ export const TEXTE = {
   benutzerStatusaktionen: {
     titel: 'Zugang verwalten',
     laeuft: 'Die Aktion wird ausgeführt …',
+    veraltet:
+      'Die Angaben zu diesem Benutzer haben sich inzwischen geändert. Der Zugang wurde nicht zurückgesetzt. Bitte prüfen Sie den aktuellen Status und lösen Sie die Aktion bei Bedarf erneut aus.',
   },
   benutzerRollendialog: {
     titel: 'Rolle ändern',

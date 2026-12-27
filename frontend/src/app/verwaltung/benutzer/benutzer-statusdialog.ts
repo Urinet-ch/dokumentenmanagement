@@ -9,6 +9,7 @@ export type BenutzerStatusAktion = keyof typeof TEXTE.benutzerStatusdialog.aktio
 export interface BenutzerStatusdialogDaten {
   aktion: BenutzerStatusAktion;
   benutzername: string;
+  gesperrt?: boolean;
 }
 
 export interface BenutzerStatusdialogErgebnis {
@@ -23,6 +24,7 @@ export interface BenutzerStatusdialogErgebnis {
     <mat-dialog-content>
       <p><bdi>{{ daten.benutzername }}</bdi></p>
       <p>{{ aktion.wirkung }}</p>
+      @if (sperrhinweis) { <p class="hinweis" data-test="sperrhinweis">{{ sperrhinweis }}</p> }
       @if (brauchtGrund) {
         <label for="status-grund">{{ texte.grund }}</label>
         <select id="status-grund" [value]="grund()" (change)="grundWaehlen($event)">
@@ -44,6 +46,9 @@ export class BenutzerStatusdialog {
   protected readonly daten = inject<BenutzerStatusdialogDaten>(MAT_DIALOG_DATA);
   protected readonly texte = TEXTE.benutzerStatusdialog;
   protected readonly aktion = this.texte.aktionen[this.daten.aktion];
+  /** Zurücksetzen hebt bei einem gesperrten Konto die Sperre auf (Spec 06, Req 3.19). */
+  protected readonly sperrhinweis = this.daten.gesperrt && this.daten.aktion === 'zugangZuruecksetzen'
+    ? this.texte.aktionen.zugangZuruecksetzen.gesperrt : null;
   protected readonly brauchtGrund = this.daten.aktion === 'sperren' || this.daten.aktion === 'deaktivieren';
   protected readonly grundTexte = TEXTE.benutzerLoeschdialog.gruende;
   protected readonly gruende = Object.keys(this.grundTexte) as Verwaltungsgrund[];
