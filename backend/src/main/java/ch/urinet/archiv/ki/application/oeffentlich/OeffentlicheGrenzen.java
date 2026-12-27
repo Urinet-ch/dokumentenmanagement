@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li>gleichzeitig laufende Fragen: {@code …gleichzeitig-je-client} und {@code …gleichzeitig-gesamt} (eigene Zahl, damit
  *       der öffentliche Chat den internen nie verdrängt).</li>
  * </ul>
- * Eine abgelehnte Frage zählt in keiner Grenze. Der Hash steht nur hier im Speicher, nie in einer Tabelle.
+ * Abgelehnte Fragen zählen in keiner Grenze. Der Hash steht nur hier im Speicher.
  */
 @ApplicationScoped
 public class OeffentlicheGrenzen {

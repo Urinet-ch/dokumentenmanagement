@@ -16,7 +16,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Spec 03, Req 6.4, 15.1: 20 Fragen je Client und Stunde, Grenze je Webseite, Gleichzeitigkeit; abgelehnte zählen nie. */
+/** Spec 03, Req 6.4, 15.1: Stundenfenster und Gleichzeitigkeit. */
 class OeffentlicheGrenzenTest {
 
     private static final MandantCode URINET = new MandantCode("urinet");
@@ -122,7 +122,7 @@ class OeffentlicheGrenzenTest {
 
     @Test
     void jeClientEineLaufendeFrageUndGesamtHoechstensDieHoechstzahl() {
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(20, 600, 1, 2, new Uhr());
+        OeffentlicheGrenzen g = new OeffentlicheGrenzen(2, 4, 1, 2, new Uhr());
         OeffentlicheGrenzen.Platz erster = g.annehmen(URINET, zugriff("w", "a".repeat(64)));
         assertThatThrownBy(() -> g.annehmen(URINET, zugriff("w", "a".repeat(64)))).isInstanceOfSatisfying(
                 ZuVieleAnfragen.class, e -> {
@@ -137,18 +137,20 @@ class OeffentlicheGrenzenTest {
         assertThat(g.belegt()).isEqualTo(1);
         zweiter.freigeben();
         assertThat(g.belegt()).isZero();
+        frage(g, zugriff("w", "a".repeat(64)));
+        frage(g, zugriff("w", "c".repeat(64)));
     }
 
     @Test
-    void eineAbgelehnteFrageWegenLaufenderFrageZaehltNicht() {
+    void eineAbgelehnteFrageWegenLaufenderFrageZaehltNichtImStundenfenster() {
         OeffentlicheGrenzen g = new OeffentlicheGrenzen(2, 600, 1, 4, new Uhr());
         Lesezugriff z = zugriff("w", "a".repeat(64));
         OeffentlicheGrenzen.Platz platz = g.annehmen(URINET, z);
-        for (int i = 0; i < 5; i++) {
-            assertThatThrownBy(() -> g.annehmen(URINET, z)).isInstanceOf(ZuVieleAnfragen.class);
-        }
+        assertThatThrownBy(() -> g.annehmen(URINET, z)).isInstanceOfSatisfying(ZuVieleAnfragen.class,
+                e -> assertThat(e.grund()).isEqualTo(ZuVieleAnfragen.Grund.LAEUFT));
         platz.freigeben();
-        frage(g, z);
+        OeffentlicheGrenzen.Platz wiederFrei = g.annehmen(URINET, z);
+        wiederFrei.freigeben();
     }
 
     @Test

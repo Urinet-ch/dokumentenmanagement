@@ -151,8 +151,7 @@ public class OeffentlicheFragen {
 
     /**
      * Nimmt die Frage an: zuerst die Grenzen je Client und Webseite, dann die atomare Reservierung des Monatsbudgets.
-     * So berührt ein Client über seiner Grenze den einzigen Platz des Mandanten nie, und eine Frage, die an der
-     * Reservierung scheitert, zählt in keiner Grenze (Platz wird verworfen).
+     * So berührt ein Client über seiner Grenze den Platz des Mandanten nie. Abgewiesene Fragen zählen in keiner Grenze.
      */
     public Annahme annehmen(MandantCode mandant, Lesezugriff zugriff, String frage, Optional<UUID> gespraechId) {
         return annehmen(mandant, zugriff, frage, gespraechId, false);
