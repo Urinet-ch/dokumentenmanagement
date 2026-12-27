@@ -305,9 +305,36 @@ public class S3Ablage implements AblagePort {
         } catch (IOException e) {
             throw new UncheckedIOException("Datei konnte nicht gelesen werden: " + key, e);
         }
-        String versionId = hochladen(bucket(mandant), key, datei);
+        String bucket = bucket(mandant);
+        Optional<AbgelegteDatei> vorhanden = vorhandenesStapelEingang(bucket, key, sha256, groesse);
+        if (vorhanden.isPresent()) {
+            return vorhanden.get();
+        }
+        String versionId = hochladen(bucket, key, datei);
         LOG.debugf("Stapel-Original abgelegt: %s (Version %s)", key, versionId);
         return new AbgelegteDatei(key, versionId, sha256, groesse, Optional.empty());
+    }
+
+    private Optional<AbgelegteDatei> vorhandenesStapelEingang(String bucket, String key, String sha256,
+                                                              long groesse) {
+        HeadObjectResponse kopf;
+        try {
+            kopf = s3.headObject(b -> b.bucket(bucket).key(key));
+        } catch (S3Exception e) {
+            if ("NoSuchKey".equals(fehlercode(e))) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+        String versionId = kopf.versionId();
+        pruefeVersion(versionId, bucket);
+        Lesung vorhanden = lesen(bucket, key, versionId);
+        if (kopf.contentLength() == null || kopf.contentLength() != groesse
+                || vorhanden.groesse() != groesse || !vorhanden.sha256().equals(sha256)) {
+            throw new IllegalStateException("Vorhandenes Stapel-Original stimmt nicht mit dem Scan überein: " + key);
+        }
+        LOG.debugf("Stapel-Original bereits abgelegt: %s (Version %s)", key, versionId);
+        return Optional.of(new AbgelegteDatei(key, versionId, sha256, groesse, Optional.empty()));
     }
 
     @Override
