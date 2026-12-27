@@ -109,6 +109,16 @@ class MeldungExportWaechterTest {
         assertThat(ausnahmen).isEmpty();
     }
 
+    @Test
+    void parsenAlleLiefertEinErgebnisProQuelldatei() {
+        Map<String, String> quelltexte = Map.of(
+                "Erste.java", "class Erste {}",
+                "Zweite.java", "class Zweite {}");
+
+        assertThat(parsenAlle(quelltexte).keySet())
+                .containsExactlyInAnyOrderElementsOf(quelltexte.keySet());
+    }
+
     private static List<Path> javaDateien() throws IOException {
         assertThat(QUELLEN).isDirectory();
         try (var dateien = Files.walk(QUELLEN)) {
@@ -380,6 +390,11 @@ class MeldungExportWaechterTest {
             for (CompilationUnitTree einheit : aufgabe.parse()) {
                 einheiten.put(namen.get(einheit.getSourceFile().toUri()), einheit);
             }
+            Set<String> fehlendeNamen = new HashSet<>(quelltexte.keySet());
+            fehlendeNamen.removeAll(einheiten.keySet());
+            assertThat(einheiten.keySet())
+                    .as("Fehlende Quelltexte: %s", fehlendeNamen)
+                    .containsExactlyInAnyOrderElementsOf(quelltexte.keySet());
             assertThat(diagnosen.getDiagnostics().stream().filter(d -> d.getKind() == Diagnostic.Kind.ERROR).toList())
                     .as("Java-Quelltext muss lesbar sein").isEmpty();
             return einheiten;

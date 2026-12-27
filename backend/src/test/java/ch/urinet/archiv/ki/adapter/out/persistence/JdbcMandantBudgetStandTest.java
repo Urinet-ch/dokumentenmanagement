@@ -9,7 +9,6 @@ import ch.urinet.archiv.verarbeitung.adapter.out.persistence.JdbcAlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
-import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -26,7 +25,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.HashSet;
@@ -41,7 +39,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JdbcMandantBudgetStandTest {
     @Inject Instance<AgroalDataSource> datenquelle;
     @Inject MandantProvisionierung provisionierung;
-    @Inject MandantBudget mandantBudget;
     @Inject JdbcAlarmSpeicher originaleAlarme;
     @Inject Config config;
 
@@ -211,26 +208,26 @@ class JdbcMandantBudgetStandTest {
     void fehlgeschlageneAlarmvormerkungLaesstReservierungUndVerbrauchBestehen() throws Exception {
         sicherstellenMandanten();
         MandantCode urinet = new MandantCode("urinet");
-        LocalDate heute = LocalDate.now(ZoneId.of("Europe/Zurich"));
+        LocalDate heute = LocalDate.of(1901, 7, 2);
         LocalDate monat = heute.withDayOfMonth(1);
         FehlschlagendeAlarme alarme = new FehlschlagendeAlarme(datenquelle);
-        QuarkusMock.installMockForType(alarme, JdbcAlarmSpeicher.class);
+        JdbcMandantBudget budget = budget(100, config.getValue("archiv.webseite.chat.tagesbudget-anteil",
+                BigDecimal.class), Clock.fixed(Instant.parse("1901-07-02T12:00:00Z"), ZoneOffset.UTC), alarme);
 
         try {
             setzeBudget(monat, urinet, 50, heute);
-            var reservierung = mandantBudget.reservieren(urinet);
+            var reservierung = budget.reservieren(urinet);
             assertThat(reservierung.status()).isEqualTo(MandantBudget.ReservierungsStatus.RESERVIERT);
             assertThat(reservierungLaeuft(reservierung)).isTrue();
 
-            mandantBudget.freigeben(urinet, reservierung);
+            budget.freigeben(urinet, reservierung);
             assertThat(reservierungLaeuft(reservierung)).isFalse();
             setzeBudget(monat, urinet, 49, heute);
-            mandantBudget.verbrauchen(urinet, ohnePlatz(monat), 1);
-            assertThat(mandantBudget.stand(urinet).verbrauchteTokens()).isEqualTo(50);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 1);
+            assertThat(budget.stand(urinet).verbrauchteTokens()).isEqualTo(50);
             assertThat(alarme.vormerkungen.get()).isEqualTo(2);
             assertThat(alarme.constraintFehler.get()).isEqualTo(2);
         } finally {
-            QuarkusMock.installMockForType(originaleAlarme, JdbcAlarmSpeicher.class);
             loeschen(monat, urinet);
         }
     }
