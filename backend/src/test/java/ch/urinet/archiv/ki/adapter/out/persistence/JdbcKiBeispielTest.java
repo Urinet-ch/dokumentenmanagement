@@ -230,6 +230,27 @@ class JdbcKiBeispielTest {
                 .extracting(Beispiel::vertraulichkeit).containsExactly("INTERN");
     }
 
+    @Test
+    void onlineVorschlagNachLokalerKlassifizierungZaehltAlsOnline() throws SQLException {
+        UUID dokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben(URINET.wert(), null, "NORMAL", false, "probe", null, "EINGANGSKORB"));
+        dokumente.add(dokument);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aktualisieren = verbindung.prepareStatement("update " + URINET.schema()
+                     + ".dokument set lokaler_vorschlag = '{\"titel\":\"lokal\"}'::jsonb, "
+                     + "lokales_modell = 'synthetisches-modell', "
+                     + "ki_vorschlag = '{\"titel\":\"online\","
+                     + "\"herkunft\":{\"vorschlag\":\"ONLINE\"}}'::jsonb where id = ?")) {
+            aktualisieren.setObject(1, dokument);
+            assertThat(aktualisieren.executeUpdate()).isEqualTo(1);
+        }
+
+        KiBeispielPort.Lernstand stand = im(URINET, () -> beispiele.lernstand(dokument).orElseThrow());
+
+        assertThat(stand.vorschlag()).containsEntry(Feld.TITEL, "online");
+        assertThat(stand.lokal()).isFalse();
+    }
+
     private static String titel(Merkmale m, Merkmale iban, Merkmale uid) {
         return m == iban ? "iban" : m == uid ? "uid" : "muster";
     }

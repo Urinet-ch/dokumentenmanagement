@@ -6,7 +6,9 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungExportSpeicher;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.adapter.in.kennzahlen.MicrometerKennzahlen;
+import ch.urinet.archiv.verarbeitung.application.DokumentUeberwachung;
 import ch.urinet.archiv.verarbeitung.application.Ueberwachung;
+import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
@@ -63,6 +65,9 @@ public class UeberwachungSchritte {
     Ueberwachung ueberwachung;
 
     @Inject
+    DokumentUeberwachung dokumentUeberwachung;
+
+    @Inject
     MicrometerKennzahlen kennzahlen;
 
     @Inject
@@ -87,7 +92,11 @@ public class UeberwachungSchritte {
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
     private final List<Long> kiVerbrauchEintraege = new ArrayList<>();
     private String metriken;
-    private Map<String, Double> klassifizierungskennzahlenVorher = Map.of();
+    private Map<String, Map<String, Double>> klassifizierungskennzahlenVorher = Map.of();
+    private double gescheitertVorher;
+    private Double gescheitertNachher;
+    private Optional<Befund> alarmUrinet = Optional.empty();
+    private Optional<Befund> alarmVhf = Optional.empty();
     private List<String> aktiveVorher;
     private boolean sicherungsSzenarioVorbereitet;
 
@@ -100,6 +109,9 @@ public class UeberwachungSchritte {
         dokumente.values().forEach(ort ->
                 jeMandant.computeIfAbsent(ort.mandant(), m -> new ArrayList<>()).add(ort.id()));
         assertAll("Überwachung zurücksetzen",
+                () -> assertAll("Online-Aufträge entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
+                        ausfuehren("delete from public.auftrag where mandant = ? and nutzlast->>'dokumentId' = ?",
+                                ort.mandant(), ort.id().toString()))),
                 () -> assertAll("Dokumentalarme entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
                         ausfuehren("delete from " + schema(ort) + ".alarm where starts_with(schluessel, ?)",
                                 "dokument:" + ort.id() + ":"))),
@@ -166,17 +178,8 @@ public class UeberwachungSchritte {
         Response antwort = given().when().get("/q/metrics");
         assertThat(antwort.statusCode()).isEqualTo(200);
         metriken = antwort.asString();
-        klassifizierungskennzahlenVorher = Map.of(
-                "archiv_klassifizierung_lokal_vorschlaege",
-                Optional.ofNullable(wert("archiv_klassifizierung_lokal_vorschlaege", mandant, null)).orElse(0.0),
-                "archiv_klassifizierung_online_nach_lokal",
-                Optional.ofNullable(wert("archiv_klassifizierung_online_nach_lokal", mandant, null)).orElse(0.0),
-                "archiv_klassifizierung_online_vorschlaege",
-                Optional.ofNullable(wert("archiv_klassifizierung_online_vorschlaege", mandant, null)).orElse(0.0),
-                "archiv_klassifizierung_wartend",
-                Optional.ofNullable(wert("archiv_klassifizierung_wartend", mandant, null)).orElse(0.0),
-                "archiv_klassifizierung_gescheitert",
-                Optional.ofNullable(wert("archiv_klassifizierung_gescheitert", mandant, null)).orElse(0.0));
+        klassifizierungskennzahlenVorher = Map.of(mandant, klassifizierungskennzahlen(mandant),
+                "vhf-gsk", klassifizierungskennzahlen("vhf-gsk"));
 
         erstelleKlassifizierungsDokument(mandant, "lokal");
         erstelleKlassifizierungsDokument(mandant, "online");
@@ -202,6 +205,49 @@ public class UeberwachungSchritte {
             assertThat(ergebnis.next()).isTrue();
             kiVerbrauchEintraege.add(ergebnis.getLong(1));
         }
+    }
+
+    @Angenommen("synthetische lokale Alarmkandidaten sind vorbereitet")
+    public void lokaleAlarmkandidatenVorbereiten() throws SQLException {
+        kennzahlen.aktualisieren();
+        metriken = given().when().get("/q/metrics").asString();
+        gescheitertVorher = Optional.ofNullable(wert("archiv_klassifizierung_gescheitert", "urinet", null))
+                .orElse(0.0);
+
+        alarmDokument("alarm-kandidat", 48);
+        alarmDokument("alarm-unter-24-stunden", 23);
+        alarmDokument("alarm-vorschlag", 48);
+        alarmDokument("alarm-bestaetigt", 48);
+        alarmDokument("alarm-gescheitert", 48);
+        alarmDokument("alarm-online-angefordert", 48);
+
+        ausfuehren("update " + schema(ort("alarm-vorschlag"))
+                + ".dokument set lokaler_vorschlag = '{\"titel\":\"synthetisch\"}'::jsonb, "
+                + "lokales_modell = 'synthetisches-modell' where id = ?",
+                ort("alarm-vorschlag").id());
+        ausfuehren("update " + schema(ort("alarm-bestaetigt"))
+                + ".dokument set bestaetigt = clock_timestamp(), bestaetigt_von = 'probe' where id = ?",
+                ort("alarm-bestaetigt").id());
+        for (int versuch = 0; versuch < 3; versuch++) {
+            String status = versuch == 2 ? "OHNE_ERGEBNIS" : "ABGELAUFEN";
+            ausfuehren("insert into " + schema(ort("alarm-gescheitert"))
+                    + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
+                    + " values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
+                    + "clock_timestamp() - interval '1 hour', ?)",
+                    UUID.randomUUID(), ort("alarm-gescheitert").id(), status);
+        }
+        ausfuehren("insert into public.auftrag (mandant, typ, nutzlast) values (?, 'KI_VORSCHLAG', "
+                + "jsonb_build_object('dokumentId', ?, 'onlineVorschlagAnfordern', true))",
+                "urinet", ort("alarm-online-angefordert").id().toString());
+    }
+
+    @Wenn("der Datenbank-Ausfallalarm der lokalen Klassifizierung geprüft wird")
+    public void lokalenAusfallalarmPruefen() {
+        alarmUrinet = dokumentUeberwachung.lokaleKlassifizierungAusfall(new MandantCode("urinet"));
+        alarmVhf = dokumentUeberwachung.lokaleKlassifizierungAusfall(new MandantCode("vhf-gsk"));
+        kennzahlen.aktualisieren();
+        metriken = given().when().get("/q/metrics").asString();
+        gescheitertNachher = wert("archiv_klassifizierung_gescheitert", "urinet", null);
     }
 
     @Angenommen("die Sicherungsüberwachung ist aktiviert und es gibt keine Exporte für den Betriebsmandanten")
@@ -300,16 +346,29 @@ public class UeberwachungSchritte {
                 "archiv_klassifizierung_wartend", 1.0,
                 "archiv_klassifizierung_gescheitert", 1.0);
         erwartet.forEach((name, delta) -> assertThat(wert(name, mandant, null))
-                .as("Kennzahl %s", name).isEqualTo(klassifizierungskennzahlenVorher.get(name) + delta));
-        double lokalerNenner = klassifizierungskennzahlenVorher.get("archiv_klassifizierung_lokal_vorschlaege")
-                + 2.0;
-        double onlineNachLokal = klassifizierungskennzahlenVorher.get("archiv_klassifizierung_online_nach_lokal")
-                + 1.0;
+                .as("Kennzahl %s", name).isEqualTo(klassifizierungskennzahlenVorher.get(mandant).get(name) + delta));
+        double lokalerNenner = klassifizierungskennzahlenVorher.get(mandant)
+                .get("archiv_klassifizierung_lokal_vorschlaege") + 2.0;
+        double onlineNachLokal = klassifizierungskennzahlenVorher.get(mandant)
+                .get("archiv_klassifizierung_online_nach_lokal") + 1.0;
         assertThat(wert("archiv_klassifizierung_online_nach_lokal_anteil", mandant, null))
                 .isEqualTo(onlineNachLokal / lokalerNenner);
         assertThat(wert("archiv_klassifizierung_aelteste_wartezeit_sekunden", mandant, null)).isGreaterThan(0.0);
         assertThat(wert("archiv_klassifizierung_dauer_millisekunden", mandant, null)).isGreaterThan(0.0);
         assertThat(wert("archiv_klassifizierung_tokens_eingespart", mandant, null)).isGreaterThan(0.0);
+    }
+
+    @Dann("bleiben die Klassifizierungskennzahlen für «{word}» unverändert")
+    public void zweiterMandantUnveraendert(String mandant) {
+        klassifizierungskennzahlenVorher.get(mandant).forEach((name, anzahl) ->
+                assertThat(wert(name, mandant, null)).as("Kennzahl %s für %s", name, mandant).isEqualTo(anzahl));
+    }
+
+    @Dann("löst nur ein noch lokal klassifizierbares Dokument den Ausfallalarm aus")
+    public void nurKandidatLoestAlarmAus() {
+        assertThat(alarmUrinet).isPresent();
+        assertThat(alarmVhf).isEmpty();
+        assertThat(gescheitertNachher).isEqualTo(gescheitertVorher + 1);
     }
 
     @Dann("zählt der Eingangskorb von «{word}» mindestens {int} Dokument(e)")
@@ -431,6 +490,28 @@ public class UeberwachungSchritte {
         UUID id = Testdokumente.anlegen(datenbank.get(),
                 new Testdokumente.Angaben(mandant, null, "NORMAL", false, "synthetisch", null, "EINGANGSKORB"));
         dokumente.put(name, new Ort(mandant, id));
+    }
+
+    private void alarmDokument(String name, int stundenAlt) throws SQLException {
+        erstelleKlassifizierungsDokument("urinet", name);
+        Ort ort = ort(name);
+        ausfuehren("update " + schema(ort) + ".dokument set lokal_bereitgestellt_am = "
+                + "clock_timestamp() - ? * interval '1 hour' where id = ?", stundenAlt, ort.id());
+        String sha256 = UUID.randomUUID().toString().replace("-", "").repeat(2);
+        ausfuehren("insert into " + schema(ort)
+                + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, mime, groesse, status) "
+                + "values (?, 1, 'ORIGINAL', ?, ?, 'application/pdf', 1, 'AKTIV')",
+                ort.id(), sha256, "test/original/" + ort.id());
+    }
+
+    private Map<String, Double> klassifizierungskennzahlen(String mandant) {
+        Map<String, Double> werte = new LinkedHashMap<>();
+        for (String name : List.of("archiv_klassifizierung_lokal_vorschlaege",
+                "archiv_klassifizierung_online_nach_lokal", "archiv_klassifizierung_online_vorschlaege",
+                "archiv_klassifizierung_wartend", "archiv_klassifizierung_gescheitert")) {
+            werte.put(name, Optional.ofNullable(wert(name, mandant, null)).orElse(0.0));
+        }
+        return Map.copyOf(werte);
     }
 
     private void setzeKlassifizierungsstand(String name, boolean online, boolean lokal) throws SQLException {

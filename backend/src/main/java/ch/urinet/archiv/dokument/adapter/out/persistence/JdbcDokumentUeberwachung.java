@@ -113,9 +113,7 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
                         0.0) online_nach_lokal_anteil,
                     count(*) filter (where d.status = 'EINGANGSKORB' and d.lokal_bereitgestellt_am is not null
                         and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
-                        and (select count(*) from %s.klassifizierung_sperre s where s.dokument_id = d.id
-                            and (s.status = 'ABGELAUFEN'
-                                or (s.status = 'OFFEN' and s.ablauf <= clock_timestamp()))) >= 3) gescheitert,
+                        and coalesce(v.gescheiterte_versuche, 0) >= 3) gescheitert,
                     count(*) filter (where d.status = 'EINGANGSKORB' and d.lokal_bereitgestellt_am is not null
                         and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null) wartend,
                     coalesce(floor(extract(epoch from (clock_timestamp() - min(d.lokal_bereitgestellt_am)
@@ -133,7 +131,9 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
                             and d.ki_vorschlag->'herkunft'->>'vorschlag' is distinct from 'ONLINE')
                             * max(verbrauch.mittel)), 9223372036854775807)::bigint
                     end tokens_eingespart
-                from %s.dokument d cross join verbrauch
+                from %s.dokument d
+                left join %s.klassifizierung_versuchsstand v on v.dokument_id = d.id
+                cross join verbrauch
                 """.formatted(schema, schema, schema);
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
@@ -171,14 +171,29 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
                 select exists (
                     select 1
                     from %s.dokument d
+                    left join %s.klassifizierung_versuchsstand v on v.dokument_id = d.id
                     where d.status = 'EINGANGSKORB' and d.lokal_bereitgestellt_am is not null
                         and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
+                        and exists (select 1 from %s.dokument_datei f
+                            where f.dokument_id = d.id and f.rolle = 'ORIGINAL'
+                                and f.status = 'AKTIV' and f.sha256 is not null)
+                        and not exists (select 1 from %s.klassifizierung_sperre s
+                            where s.dokument_id = d.id and s.status = 'OFFEN'
+                                and s.ablauf > clock_timestamp())
+                        and coalesce(v.gescheiterte_versuche, 0) < 3
+                        and not exists (select 1 from public.auftrag a
+                            join public.mandant m on m.code = a.mandant
+                            where m.schema_name = ?
+                                and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                                and a.nutzlast->>'dokumentId' = d.id::text
+                                and a.nutzlast->>'onlineVorschlagAnfordern' = 'true')
                         and d.lokal_bereitgestellt_am < clock_timestamp() - interval '24 hours'
                 )
-                """.formatted(schema);
+                    """.formatted(schema, schema, schema, schema);
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setQueryTimeout(5);
+            abfrage.setString(1, schema);
             try (ResultSet zeile = abfrage.executeQuery()) {
                 if (!zeile.next()) {
                     throw new IllegalStateException("Klassifizierungsalarm ohne Ergebnis");

@@ -523,7 +523,7 @@ nach 18.17.
     Rückschreiben ergeben denselben `Rohvorschlag`.
   - _Anforderungen: 18.8, 18.12_
   - _Abhängig von: 56.3, 29.14_
-- [x] 56.7 Kennzahlen und Sicherheitsprüfung [Backend] [QA]
+- [ ] 56.7 Kennzahlen und Sicherheitsprüfung [Backend] [QA]
   - Kennzahlen nach 18.15 und OD-L10 samt geschätzten eingesparten Tokens und App-Alarm nach 24 Stunden; Prüfbereich in Spec 13 (18.18) mit Prüfbericht; Bedrohungsmodell nachführen.
   - _Anforderungen: 18.15, 18.18_
   - _Abhängig von: 56.3, 56.4_
