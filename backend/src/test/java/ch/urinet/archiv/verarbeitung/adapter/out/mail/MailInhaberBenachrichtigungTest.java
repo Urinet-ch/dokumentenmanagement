@@ -90,7 +90,7 @@ class MailInhaberBenachrichtigungTest {
 
     @Test
     void lokalerKlassifizierungsausfallAlarmEnthaeltKeineDokumentangaben() {
-        var befund = new Befund(Befund.Quelle.DOKUMENT, "lokale-klassifizierung",
+        var befund = new Befund(Befund.Quelle.LOKALE_KLASSIFIZIERUNG, "lokale-klassifizierung",
                 Befund.LOKALER_VORSCHLAG_AUSSTEHEND);
 
         assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund))

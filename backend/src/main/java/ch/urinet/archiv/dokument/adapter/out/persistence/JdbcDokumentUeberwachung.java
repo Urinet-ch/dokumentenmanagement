@@ -206,7 +206,7 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
                     throw new IllegalStateException("Klassifizierungsalarm ohne Ergebnis");
                 }
                 return zeile.getBoolean(1)
-                        ? Optional.of(new Befund(Befund.Quelle.DOKUMENT, "lokale-klassifizierung",
+                        ? Optional.of(new Befund(Befund.Quelle.LOKALE_KLASSIFIZIERUNG, "lokale-klassifizierung",
                                 Befund.LOKALER_VORSCHLAG_AUSSTEHEND))
                         : Optional.empty();
             }

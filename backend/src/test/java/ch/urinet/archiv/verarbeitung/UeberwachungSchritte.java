@@ -6,8 +6,12 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungExportSpeicher;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.adapter.in.kennzahlen.MicrometerKennzahlen;
+import ch.urinet.archiv.verarbeitung.adapter.out.persistence.JdbcAlarmSpeicher;
+import ch.urinet.archiv.verarbeitung.application.AbgleichAlarmQuelle;
 import ch.urinet.archiv.verarbeitung.application.DokumentUeberwachung;
+import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
 import ch.urinet.archiv.verarbeitung.application.Ueberwachung;
+import ch.urinet.archiv.verarbeitung.application.VorgangUeberwachung;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
@@ -30,6 +34,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -50,6 +55,9 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  */
 public class UeberwachungSchritte {
 
+    private static final Befund LOKALE_KLASSIFIZIERUNG_AUSFALL = new Befund(
+            Befund.Quelle.LOKALE_KLASSIFIZIERUNG, "lokale-klassifizierung",
+            Befund.LOKALER_VORSCHLAG_AUSSTEHEND);
     private static final Path COMPOSE = Path.of("..").toAbsolutePath().normalize()
             .resolve("deploy/infomaniak/compose.yml");
     /** Positive Pfad-Bedingung einer Traefik-Regel (nicht mit «!» verneint). */
@@ -66,6 +74,18 @@ public class UeberwachungSchritte {
 
     @Inject
     DokumentUeberwachung dokumentUeberwachung;
+
+    @Inject
+    JdbcAlarmSpeicher alarmSpeicher;
+
+    @Inject
+    InhaberBenachrichtigung inhaberBenachrichtigung;
+
+    @Inject
+    AbgleichAlarmQuelle abgleichAlarmQuelle;
+
+    @Inject
+    VorgangUeberwachung vorgangUeberwachung;
 
     @Inject
     MicrometerKennzahlen kennzahlen;
@@ -99,6 +119,14 @@ public class UeberwachungSchritte {
     private Optional<Befund> alarmVhf = Optional.empty();
     private List<String> aktiveVorher;
     private boolean sicherungsSzenarioVorbereitet;
+    private Ueberwachung lokaleAlarmUeberwachung;
+    private boolean lokaleAbfrageFehler;
+    private boolean lokaleAlarmSzenarioVorbereitet;
+    private int lokaleMailsVorher;
+    private int lokaleMailsNachher;
+
+    private record AlarmZustand(boolean gemeldet, boolean erledigt) {
+    }
 
     private record SicherungsMail(String betreff, String text) {
     }
@@ -115,6 +143,13 @@ public class UeberwachungSchritte {
                 () -> assertAll("Dokumentalarme entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
                         ausfuehren("delete from " + schema(ort) + ".alarm where starts_with(schluessel, ?)",
                                 "dokument:" + ort.id() + ":"))),
+                () -> {
+                    if (lokaleAlarmSzenarioVorbereitet) {
+                        ausfuehren("delete from " + new MandantCode("urinet").schema()
+                                        + ".alarm where schluessel = ?",
+                                LOKALE_KLASSIFIZIERUNG_AUSFALL.schluessel());
+                    }
+                },
                 () -> assertAll("Klassifizierungssperren entfernen", dokumente.values().stream().<Executable>map(ort ->
                         () -> ausfuehren("delete from " + schema(ort)
                                 + ".klassifizierung_sperre where dokument_id = ?", ort.id()))),
@@ -247,6 +282,8 @@ public class UeberwachungSchritte {
         alarmDokument("urinet", "negativ-lokaler-vorschlag", 48);
         alarmDokument("urinet", "negativ-online-vorschlag", 48);
         alarmDokument("urinet", "negativ-bestaetigt", 48);
+        alarmDokument("urinet", "negativ-gescheitert", 48);
+        alarmDokument("urinet", "negativ-online-angefordert", 48);
         alarmDokument("vhf-gsk", "negativ-anderer-mandant", 48);
 
         ausfuehren("update " + schema(ort("negativ-lokaler-vorschlag"))
@@ -256,8 +293,58 @@ public class UeberwachungSchritte {
                 + ".dokument set ki_vorschlag = '{\"vorschlagHerkunft\":\"ONLINE\"}'::jsonb where id = ?",
                 ort("negativ-online-vorschlag").id());
         ausfuehren("update " + schema(ort("negativ-bestaetigt"))
-                + ".dokument set status = 'ARCHIVIERT', bestaetigt = clock_timestamp(), "
-                + "bestaetigt_von = 'probe' where id = ?", ort("negativ-bestaetigt").id());
+                + ".dokument set bestaetigt = clock_timestamp(), bestaetigt_von = 'probe' where id = ?",
+                ort("negativ-bestaetigt").id());
+        for (int versuch = 0; versuch < 3; versuch++) {
+            String status = versuch == 2 ? "OHNE_ERGEBNIS" : "ABGELAUFEN";
+            ausfuehren("insert into " + schema(ort("negativ-gescheitert"))
+                    + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
+                    + " values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
+                    + "clock_timestamp() - interval '1 hour', ?)",
+                    UUID.randomUUID(), ort("negativ-gescheitert").id(), status);
+        }
+        ausfuehren("insert into public.auftrag (mandant, typ, nutzlast) values (?, 'KI_VORSCHLAG', "
+                + "jsonb_build_object('dokumentId', ?, 'onlineVorschlagAnfordern', true))",
+                "urinet", ort("negativ-online-angefordert").id().toString());
+    }
+
+    @Angenommen("synthetische lokale Alarmdaten für den Wiederholungsfall sind vorbereitet")
+    public void lokaleAlarmWiederholbarkeitVorbereiten() throws SQLException {
+        lokaleAlarmSzenarioVorbereitet = true;
+        lokaleAbfrageFehler = false;
+        lokaleMailsVorher = lokaleKlassifizierungsMails();
+        ausfuehren("delete from " + new MandantCode("urinet").schema()
+                + ".alarm where schluessel = ?", LOKALE_KLASSIFIZIERUNG_AUSFALL.schluessel());
+        alarmDokument("alarm-wiederholung", 48);
+        lokaleAlarmUeberwachung = ueberwachungMitFehlerbarerLokalerAbfrage();
+    }
+
+    @Wenn("die lokale Ausfallüberwachung mit einem Abfragefehler geprüft wird")
+    public void lokaleAusfallueberwachungMitAbfragefehler() throws SQLException {
+        lokaleAlarmUeberwachung.pruefen();
+        assertThat(lokaleKlassifizierungsMails()).isEqualTo(lokaleMailsVorher + 1);
+        assertThat(lokalerAlarmZustand()).isEqualTo(new AlarmZustand(true, false));
+
+        lokaleAbfrageFehler = true;
+        lokaleAlarmUeberwachung.pruefen();
+        assertThat(lokaleKlassifizierungsMails()).isEqualTo(lokaleMailsVorher + 1);
+        assertThat(lokalerAlarmZustand()).isEqualTo(new AlarmZustand(true, false));
+
+        lokaleAbfrageFehler = false;
+        lokaleAlarmUeberwachung.pruefen();
+        assertThat(lokaleKlassifizierungsMails()).isEqualTo(lokaleMailsVorher + 1);
+
+        setzeKlassifizierungsstand("alarm-wiederholung", false, true);
+        lokaleAlarmUeberwachung.pruefen();
+        assertThat(lokalerAlarmZustand()).isEqualTo(new AlarmZustand(true, true));
+
+        setzeKlassifizierungsstand("alarm-wiederholung", false, false);
+        lokaleAlarmUeberwachung.pruefen();
+        assertThat(lokaleKlassifizierungsMails()).isEqualTo(lokaleMailsVorher + 2);
+        assertThat(lokalerAlarmZustand()).isEqualTo(new AlarmZustand(true, false));
+
+        lokaleAlarmUeberwachung.pruefen();
+        lokaleMailsNachher = lokaleKlassifizierungsMails();
     }
 
     @Wenn("der Datenbank-Ausfallalarm der lokalen Klassifizierung geprüft wird")
@@ -399,7 +486,13 @@ public class UeberwachungSchritte {
     @Dann("ist der lokale Klassifizierungs-Ausfallbefund für «{word}» vorhanden")
     public void ausfallbefundVorhanden(String mandant) {
         Optional<Befund> befund = mandant.equals("urinet") ? alarmUrinet : alarmVhf;
-        assertThat(befund).isPresent();
+        assertThat(befund).hasValueSatisfying(aktuell ->
+                assertThat(aktuell.quelle()).isEqualTo(Befund.Quelle.LOKALE_KLASSIFIZIERUNG));
+    }
+
+    @Dann("bleibt der Alarm bei Abfragefehler offen und ein neuer Ausfall meldet genau einmal erneut")
+    public void alarmBleibtOffenUndMeldetNeuenAusfall() {
+        assertThat(lokaleMailsNachher).isEqualTo(lokaleMailsVorher + 2);
     }
 
     @Dann("zählt der Eingangskorb von «{word}» mindestens {int} Dokument(e)")
@@ -537,6 +630,54 @@ public class UeberwachungSchritte {
                 + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, mime, groesse, status) "
                 + "values (?, 1, 'ORIGINAL', ?, ?, 'application/pdf', 1, 'AKTIV')",
                 ort.id(), sha256, "test/original/" + ort.id());
+    }
+
+    private Ueberwachung ueberwachungMitFehlerbarerLokalerAbfrage() {
+        DokumentUeberwachung abfrage = new DokumentUeberwachung() {
+            @Override
+            public List<Befund> laengerAls(MandantCode mandant, Duration grenze) {
+                return dokumentUeberwachung.laengerAls(mandant, grenze);
+            }
+
+            @Override
+            public Map<String, Long> anzahlJeStatus(MandantCode mandant) {
+                return dokumentUeberwachung.anzahlJeStatus(mandant);
+            }
+
+            @Override
+            public Optional<Befund> lokaleKlassifizierungAusfall(MandantCode mandant) {
+                if (lokaleAbfrageFehler) {
+                    throw new IllegalStateException("Synthetischer Fehler der lokalen Klassifizierungsabfrage");
+                }
+                return dokumentUeberwachung.lokaleKlassifizierungAusfall(mandant);
+            }
+        };
+        return new Ueberwachung(mandanten, abfrage, mandant -> Optional.empty(), Optional::empty,
+                vorgangUeberwachung::ungeklaert, abgleichAlarmQuelle::offene, alarmSpeicher, inhaberBenachrichtigung,
+                Duration.ofMinutes(1), "urinet");
+    }
+
+    private AlarmZustand lokalerAlarmZustand() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select gemeldet is not null, erledigt is not null "
+                     + "from " + new MandantCode("urinet").schema() + ".alarm where schluessel = ?")) {
+            abfrage.setString(1, LOKALE_KLASSIFIZIERUNG_AUSFALL.schluessel());
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return new AlarmZustand(ergebnis.getBoolean(1), ergebnis.getBoolean(2));
+            }
+        }
+    }
+
+    private int lokaleKlassifizierungsMails() {
+        String mailpit = "http://localhost:" + mailpitPort.orElseThrow();
+        Response antwort = given().baseUri(mailpit)
+                .queryParam("query", "subject:\"UriNet Archiv: Lokale Klassifizierung seit 24 Stunden ohne Rückschreibung\"")
+                .when().get("/api/v1/search");
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        List<Map<String, Object>> nachrichten = antwort.jsonPath().getList("messages");
+        return (int) nachrichten.stream().filter(nachricht -> String.valueOf(nachricht.get("Subject"))
+                .equals("UriNet Archiv: Lokale Klassifizierung seit 24 Stunden ohne Rückschreibung")).count();
     }
 
     private Map<String, Double> klassifizierungskennzahlen(String mandant) {

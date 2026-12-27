@@ -81,7 +81,7 @@ class UeberwachungTest {
 
     @Test
     void lokaleKlassifizierungMeldetEinmalJeAusfallUndNachRueckstellungErneut() {
-        Befund ausfall = new Befund(Befund.Quelle.DOKUMENT, "lokale-klassifizierung",
+        Befund ausfall = new Befund(Befund.Quelle.LOKALE_KLASSIFIZIERUNG, "lokale-klassifizierung",
                 Befund.LOKALER_VORSCHLAG_AUSSTEHEND);
         boolean[] wartetSeit24Stunden = {true};
         DokumentUeberwachung dokumente = new DokumentUeberwachung() {
@@ -107,6 +107,7 @@ class UeberwachungTest {
         assertThat(ueberwachung.pruefen()).isEqualTo(1);
         assertThat(ueberwachung.pruefen()).isZero();
         assertThat(post.versuche).containsExactly(ausfall);
+        assertThat(speicher.abgeglichen).contains(Befund.Quelle.LOKALE_KLASSIFIZIERUNG);
 
         wartetSeit24Stunden[0] = false;
         ueberwachung.pruefen();
@@ -140,6 +141,8 @@ class UeberwachungTest {
 
         assertThat(ueberwachung.pruefen()).isEqualTo(1);
         assertThat(post.zugestellt).containsEntry(HAENGT, URINET);
+        assertThat(speicher.abgeglichen).contains(Befund.Quelle.DOKUMENT)
+                .doesNotContain(Befund.Quelle.LOKALE_KLASSIFIZIERUNG);
     }
 
     @Test
@@ -158,7 +161,8 @@ class UeberwachungTest {
 
         ueberwachung.pruefen();
 
-        assertThat(speicher.abgeglichen).containsOnly(Befund.Quelle.DOKUMENT, Befund.Quelle.VERWALTUNG);
+        assertThat(speicher.abgeglichen).containsOnly(Befund.Quelle.DOKUMENT,
+                Befund.Quelle.LOKALE_KLASSIFIZIERUNG, Befund.Quelle.VERWALTUNG);
     }
 
     @Test

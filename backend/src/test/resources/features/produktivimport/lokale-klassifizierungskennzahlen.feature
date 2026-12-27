@@ -26,3 +26,9 @@ Funktionalität: Kennzahlen der lokalen Klassifizierung
     Wenn der Datenbank-Ausfallalarm der lokalen Klassifizierung geprüft wird
     Dann ist der lokale Klassifizierungs-Ausfallbefund für «urinet» leer
     Und ist der lokale Klassifizierungs-Ausfallbefund für «vhf-gsk» vorhanden
+
+  @req-18.15
+  Szenario: Ein Abfragefehler lässt den offenen Ausfallalarm offen
+    Angenommen synthetische lokale Alarmdaten für den Wiederholungsfall sind vorbereitet
+    Wenn die lokale Ausfallüberwachung mit einem Abfragefehler geprüft wird
+    Dann bleibt der Alarm bei Abfragefehler offen und ein neuer Ausfall meldet genau einmal erneut

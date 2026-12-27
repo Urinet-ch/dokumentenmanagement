@@ -49,7 +49,7 @@ public record Befund(Quelle quelle, String gegenstand, String status, Instant er
 
     public enum Quelle {
         DOKUMENT, MANIFEST, SICHERUNG, VERWALTUNG, ABGLEICH, VERWALTUNGSALARM, SCAN, PASSKEY, APITOKEN, ZUGANG,
-        CHAT_BUDGET;
+        CHAT_BUDGET, LOKALE_KLASSIFIZIERUNG;
 
         /** Präfix der Schlüssel dieser Quelle in der Tabelle {@code alarm}. */
         public String praefix() {
