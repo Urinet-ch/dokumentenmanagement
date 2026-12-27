@@ -1242,6 +1242,8 @@ Online-Vorschlag. Neu ist er auch bei einem lokal vorbereiteten Vorschlag zuläs
 «Online-Vorschlag anfordern». Der Auftrag `KI_VORSCHLAG` ruft dann `KiPort` (Infomaniak) auf, auch in einem Mandanten
 mit «lokal zuerst», hebt eine offene Sperre auf und überschreibt nur Felder, die kein Benutzer bestätigt oder geändert
 hat. Die Herkunft wechselt auf «online»; der lokale Rohvorschlag bleibt für Auswertungen gespeichert.
+Die Gesamt-Herkunft liegt separat unter `vorschlagHerkunft`; Leser erkennen für bestehende Einträge weiterhin auch
+`herkunft.vorschlag`. Feldbezogene Herkünfte bleiben in `herkunft`.
 Anforderung und Aufhebung offener Klassifizierungssperren erfolgen in derselben Transaktion; solange der
 Online-Auftrag offen ist oder läuft, wird das Dokument nicht erneut zur lokalen Klassifizierung abgeholt.
 Eine Benutzeränderung, während der Online-Auftrag wartet oder läuft, verwirft den Online-Vorschlag nicht (18.14,

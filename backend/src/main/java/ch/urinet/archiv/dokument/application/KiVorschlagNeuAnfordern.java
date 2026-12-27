@@ -74,7 +74,7 @@ public class KiVorschlagNeuAnfordern {
                         VerarbeitenHandler.DOKUMENT_ID, id)) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
-        klassifizierung.sperrenAufheben(id);
+        klassifizierung.sperrenAufheben(id, benutzer);
         auftraege.einreihen(VerarbeitungSpeichern.KI_VORSCHLAG,
                 new Nutzlast(Map.of(VerarbeitenHandler.DOKUMENT_ID, id,
                         VerarbeitenHandler.DOKUMENT_VERSION, erwarteteVersion,

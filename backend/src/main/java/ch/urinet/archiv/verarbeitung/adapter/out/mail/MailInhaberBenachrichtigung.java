@@ -29,6 +29,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     private static final Logger LOG = Logger.getLogger(MailInhaberBenachrichtigung.class);
     private static final Pattern CHAT_BUDGET_STATUS = Pattern.compile("CHAT_BUDGET_(50|80|100)_(\\d{4})(\\d{2})");
+    private static final Pattern CHAT_TAGESBUDGET_STATUS = Pattern.compile("CHAT_BUDGET_TAG_(\\d{4})(\\d{2})(\\d{2})");
 
     private final Mailer mailer;
     private final Config config;
@@ -403,6 +404,12 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     }
 
     private static String chatBudgetText(Befund befund) {
+        Matcher tagesTreffer = CHAT_TAGESBUDGET_STATUS.matcher(befund.status());
+        if (tagesTreffer.matches()) {
+            return "Das Tageskontingent des öffentlichen Chats für den Mandanten " + befund.gegenstand()
+                    + " ist am " + tagesTreffer.group(3) + "." + tagesTreffer.group(2) + "."
+                    + tagesTreffer.group(1) + " erschöpft.\n\nBitte die Budgetentwicklung prüfen.";
+        }
         Matcher treffer = CHAT_BUDGET_STATUS.matcher(befund.status());
         if (!treffer.matches()) {
             return "Das Monatsbudget des öffentlichen Chats hat eine Schwelle erreicht. "

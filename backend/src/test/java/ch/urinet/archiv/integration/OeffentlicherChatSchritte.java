@@ -54,6 +54,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -140,6 +141,7 @@ public class OeffentlicherChatSchritte {
     private String originEigenschaft;
     private String eigenerLink;
     private String fremderLink;
+    private String markerKlassifikation;
 
     private record Dokument(String mandant, UUID id, String titel) {
     }
@@ -183,6 +185,11 @@ public class OeffentlicherChatSchritte {
                 },
                 () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
                         Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()))),
+                () -> {
+                    if (markerKlassifikation != null) {
+                        ausfuehren("delete from m_urinet.klassifikation where code = ?", markerKlassifikation);
+                    }
+                },
                 () -> assertAll("Reihen entfernen", reihen.entrySet().stream().<Executable>map(e -> () ->
                         assertAll("Mandant zurücksetzen", e.getValue().stream().<Executable>map(code -> () ->
                                 ausfuehren("delete from " + schema(e.getKey()) + ".dokumentart where code = ?", code))))),
@@ -216,6 +223,7 @@ public class OeffentlicherChatSchritte {
                     netzStrom = null;
                     netzStatus = 0;
                     paralleleAntworten = List.of();
+                    markerKlassifikation = null;
                 });
     }
 
@@ -395,6 +403,26 @@ public class OeffentlicherChatSchritte {
         }
     }
 
+    @Angenommen("das Chatbot-Dokument «{word}» trägt eindeutige private Suchmarker")
+    public void privateSuchmarker(String name) throws SQLException {
+        Dokument dokument = dokumente.get(name);
+        markerKlassifikation = "SRB7_" + lauf.toUpperCase(Locale.ROOT);
+        String schema = schema(dokument.mandant());
+        ausfuehren("insert into " + schema + ".klassifikation "
+                        + "(code, name, mehrfach, ki_vorschlag, suchfilter, oeffentlich_filter, aktiv) "
+                        + "values (?, 'Probe', false, false, false, false, true)",
+                markerKlassifikation);
+        ausfuehren("insert into " + schema + ".klassifikation_wert (klassifikation, code, name) "
+                        + "values (?, 'MARKER', 'SRB7KLASSE')",
+                markerKlassifikation);
+        ausfuehren("insert into " + schema + ".dokument_klassifikation (dokument_id, klassifikation, wert) "
+                        + "values (?, ?, 'MARKER')",
+                dokument.id(), markerKlassifikation);
+        ausfuehren("update " + schema + ".dokument set partner_name = ?, tags = array[?]::text[], hinweis = ? "
+                        + "where id = ?",
+                "SRB7PARTNER", "SRB7TAG", "SRB7VERMERK", dokument.id());
+    }
+
     /** Das Embedding-Modell (WireMock) bettet jede Frage als Einheitsvektor {@code e0} ein; die Abschnitte liegen nahe. */
     @Angenommen("das Embedding-Modell bettet jede Frage des öffentlichen Chatbots gleich ein")
     public void embeddingBereit() {
@@ -410,6 +438,11 @@ public class OeffentlicherChatSchritte {
     @Angenommen("der Reranker bewertet Treffer mit dem Score 0.1")
     public void rerankerBewertung() {
         KiWireMock.rerankerMitRelevanz(0.1);
+    }
+
+    @Angenommen("der Reranker bewertet Treffer mit dem Score 0.9")
+    public void rerankerBewertungHoch() {
+        KiWireMock.rerankerMitRelevanz(0.9);
     }
 
     @Dann("hat der öffentliche Reranker top_n {int} erhalten")
@@ -1058,6 +1091,22 @@ public class OeffentlicherChatSchritte {
             String id = dokumente.get(name.strip()).id().toString();
             assertThat(ergebnisse).noneMatch(e -> e.contains(id));
         }
+    }
+
+    @Dann("sind die privaten Suchmarker in Werkzeugergebnissen, Quellen und Antwort nicht enthalten")
+    public void privateSuchmarkerNichtEnthalten() throws IOException {
+        List<String> ergebnisse = new ArrayList<>();
+        for (String anfrage : KiWireMock.chatAnfragen()) {
+            JsonNode nachrichten = JSON.readTree(anfrage).path("messages");
+            nachrichten.forEach(n -> {
+                if ("tool".equals(n.path("role").asText())) {
+                    ergebnisse.add(n.path("content").asText());
+                }
+            });
+        }
+        assertThat(ergebnisse).isNotEmpty();
+        String ausgabe = ergebnisse + quellenKnoten().toString() + antwort.asString() + gestreamterText();
+        assertThat(ausgabe).doesNotContain("SRB7PARTNER", "SRB7TAG", "SRB7KLASSE", "SRB7VERMERK");
     }
 
     @Dann("meldet der Stream des Chatbots «fehler» «{}» und weder «quellen» noch «fertig»")

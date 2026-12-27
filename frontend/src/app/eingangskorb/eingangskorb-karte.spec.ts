@@ -722,7 +722,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(knoepfe()).toContain(T.kiVorschlagNeuAnfordern);
   });
 
-  it('zeigt die Online-Herkunft statt des ersetzten lokalen Vorschlags (Req 18.14)', async () => {
+  it('liest die bisherige Online-Herkunft aus der Herkunfts-Map (Req 18.14)', async () => {
     await zeigen(
       dokument({
         ...MIT_VORSCHLAG,
@@ -730,6 +730,26 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         vorschlag: {
           ...MIT_VORSCHLAG.vorschlag,
           herkunft: { vorschlag: 'ONLINE' },
+        },
+      }),
+    );
+
+    expect(element.querySelector('[data-test=online-vorschlag]')?.textContent).toContain(
+      T.onlineVorschlag,
+    );
+    expect(element.querySelector('[data-test=lokal-vorbereitet]')).toBeNull();
+    expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
+  });
+
+  it('zeigt die getrennte Online-Herkunft statt des ersetzten lokalen Vorschlags (Req 18.14)', async () => {
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        lokalesModell: 'synthetisches-lokalmodell',
+        vorschlag: {
+          ...MIT_VORSCHLAG.vorschlag,
+          herkunft: { betrag: 'QR' },
+          vorschlagHerkunft: 'ONLINE',
         },
       }),
     );
