@@ -117,6 +117,26 @@ class OeffentlicheGespraecheTest {
     }
 
     @Test
+    void archivchatUndWissenschatBereinigenFrageUndAntwortImVerlauf() {
+        OeffentlicheGespraeche g = new OeffentlicheGespraeche(
+                Duration.ofMinutes(30), Duration.ofSeconds(10), 10, 6, new Uhr());
+        Lesezugriff z = zugriff("w", "a".repeat(64));
+        UUID archivId = g.oeffnen(null, URINET, z).id();
+        UUID wissenId = g.oeffnenWissen(null, URINET, z).id();
+
+        g.merken(archivId, URINET, z, "Frage an max.muster@example.invalid",
+                "Antwort an max.muster@example.invalid");
+        g.merkenWissen(wissenId, URINET, z, "Frage an max.muster@example.invalid",
+                "Antwort an max.muster@example.invalid", java.util.List.of(), java.util.List.of());
+
+        for (var verlauf : java.util.List.of(g.oeffnen(archivId, URINET, z).verlauf(),
+                g.oeffnenWissen(wissenId, URINET, z).verlauf())) {
+            assertThat(verlauf).extracting(e -> e.inhalt())
+                    .containsExactly("Frage an [entfernt]", "Antwort an [entfernt]");
+        }
+    }
+
+    @Test
     void unbekannteIdBeginntStillEinNeuesGespraech() {
         OeffentlicheGespraeche g = new OeffentlicheGespraeche(
                 Duration.ofMinutes(30), Duration.ofSeconds(10), 10, 6, new Uhr());

@@ -500,7 +500,7 @@ nach 18.17.
     Protokoll ohne Inhalte, kein Modellaufruf im Archiv.
   - _Anforderungen: 18.3, 18.4, 18.5, 18.6, 18.7, 18.10, 18.11, 18.16_
   - _Abhängig von: 56.1 (OD-L2 bis OD-L7, erfüllt), 56.2_
-- [ ] 56.4 «Online-Vorschlag anfordern» auch bei lokalem Vorschlag [Backend] [Frontend] [QA]
+- [x] 56.4 «Online-Vorschlag anfordern» auch bei lokalem Vorschlag [Backend] [Frontend] [QA]
   - Erweiterung von Spec 01, 8.15 und Aufgabe 55.1: zulässig auch bei lokal vorbereitetem Vorschlag (Requirement 17
     und 18) und in «lokal zuerst»; Infomaniak über `KiPort`; ersetzt nicht bestätigte und nicht geänderte Felder,
     hebt Sperre auf, Herkunft «online», lokaler Rohvorschlag bleibt gespeichert; ohne KI-Freigabe 409
@@ -509,7 +509,7 @@ nach 18.17.
     Drossel, ohne Freigabe 409, Mandant «online» mit Vorschlag nach Requirement 17.
   - _Anforderungen: 18.13, 18.14, 18.19_
   - _Abhängig von: 56.2; Spec 01: 55.1_
-- [ ] 56.5 Anzeige im Eingangskorb [Frontend] [QA]
+- [x] 56.5 Anzeige im Eingangskorb [Frontend] [QA]
   - «wartet auf lokalen Vorschlag» mit Zeitpunkt; Herkunft «lokal vorbereitet» bzw. «online» sichtbar und für
     Screenreader angesagt; Bedienung bei 375 px; Benutzeranleitung nachführen.
   - _Anforderungen: 18.9, 18.14_

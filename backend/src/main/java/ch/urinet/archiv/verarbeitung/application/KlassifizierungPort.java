@@ -18,6 +18,8 @@ public interface KlassifizierungPort {
 
     boolean freigeben(String tokenId, UUID sperre);
 
+    void sperrenAufheben(UUID dokumentId);
+
     record Abholung(UUID sperre, UUID dokumentId, int dokumentVersion, Instant ablauf, String sha256,
                     String volltext, String qrDaten, int konfigurationVersion, String mime, Integer seiten) {
     }
