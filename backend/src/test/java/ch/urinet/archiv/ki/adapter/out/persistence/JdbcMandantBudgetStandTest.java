@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki.adapter.out.persistence;
 
 import ch.urinet.archiv.ki.application.oeffentlich.MandantBudget;
 import ch.urinet.archiv.ki.application.oeffentlich.MandantBudget.Stand;
+import ch.urinet.archiv.ki.domain.oeffentlich.ChatBudgetGrenzen;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.adapter.out.persistence.JdbcAlarmSpeicher;
@@ -12,6 +13,7 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -40,6 +42,7 @@ class JdbcMandantBudgetStandTest {
     @Inject MandantProvisionierung provisionierung;
     @Inject MandantBudget mandantBudget;
     @Inject JdbcAlarmSpeicher originaleAlarme;
+    @Inject Config config;
 
     @Test
     void liestDenLaufendenMonatGetrenntNachMandantOhneZeileAnzulegen() throws Exception {
@@ -130,9 +133,49 @@ class JdbcMandantBudgetStandTest {
             assertThat(alarme.schluessel).containsExactlyInAnyOrder(
                     "chat_budget:urinet:CHAT_BUDGET_50_190103",
                     "chat_budget:urinet:CHAT_BUDGET_80_190103",
-                    "chat_budget:urinet:CHAT_BUDGET_100_190103");
+                    "chat_budget:urinet:CHAT_BUDGET_100_190103",
+                    "chat_budget:urinet:CHAT_BUDGET_TAG_19010302");
         } finally {
             loeschen(monat, urinet);
+        }
+    }
+
+    @Test
+    void tageskontingentAlarmiertEinmalProMandantUndZuercherTag() throws Exception {
+        sicherstellenMandanten();
+        LocalDate tag = LocalDate.now(ZoneId.of("Europe/Zurich"));
+        LocalDate monat = tag.withDayOfMonth(1);
+        MandantCode urinet = new MandantCode("urinet");
+        MandantCode vhf = new MandantCode("vhf-gsk");
+        long tageskontingent = new ChatBudgetGrenzen(config.getValue(
+                "archiv.webseite.chat.tagesbudget-anteil", BigDecimal.class)).tageskontingent(100);
+        String urinetAlarm = "chat_budget:urinet:" + ChatBudgetGrenzen.tagesalarmStatus(tag);
+        String vhfAlarm = "chat_budget:vhf-gsk:" + ChatBudgetGrenzen.tagesalarmStatus(tag);
+
+        try {
+            alarmLoeschen(urinet, urinetAlarm);
+            alarmLoeschen(urinet, vhfAlarm);
+            setzeTagesbudget(monat, urinet, tag, tageskontingent - 1);
+            setzeTagesbudget(monat, vhf, tag, tageskontingent - 1);
+
+            mandantBudget.verbrauchen(urinet, monat, 1);
+            mandantBudget.verbrauchen(vhf, monat, 1);
+            assertThat(alarmAnzahl(urinet, urinetAlarm)).isEqualTo(1);
+            assertThat(alarmAnzahl(urinet, vhfAlarm)).isEqualTo(1);
+
+            assertThat(mandantBudget.reservieren(urinet).status())
+                    .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
+            assertThat(mandantBudget.reservieren(urinet).status())
+                    .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
+            assertThat(mandantBudget.reservieren(vhf).status())
+                    .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
+            assertThat(alarmAnzahl(urinet, urinetAlarm)).isEqualTo(1);
+            assertThat(alarmAnzahl(urinet, vhfAlarm)).isEqualTo(1);
+        } finally {
+            alarmLoeschen(urinet, urinetAlarm);
+            alarmLoeschen(urinet, vhfAlarm);
+            loeschen(monat, urinet);
+            loeschen(monat, vhf);
         }
     }
 
@@ -163,7 +206,7 @@ class JdbcMandantBudgetStandTest {
         }
     }
 
-    private JdbcMandantBudget budget(long maximum, BigDecimal anteil, Clock uhr, TestAlarme alarme) {
+    private JdbcMandantBudget budget(long maximum, BigDecimal anteil, Clock uhr, AlarmSpeicher alarme) {
         return new JdbcMandantBudget(datenquelle, maximum, anteil, uhr, Duration.ofMinutes(5),
                 new MandantBudgetAlarmVormerker(alarme),
                 new MandantCode("urinet"));
@@ -183,6 +226,24 @@ class JdbcMandantBudgetStandTest {
             befehl.setDate(2, Date.valueOf(monat));
             befehl.setLong(3, verbrauch);
             befehl.setDate(4, Date.valueOf(heute));
+            befehl.executeUpdate();
+        }
+    }
+
+    private void setzeTagesbudget(LocalDate monat, MandantCode mandant, LocalDate heute, long tagesverbrauch)
+            throws Exception {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "insert into public.mandant_budget (mandant, monat, tokens_max, tokens_verbraucht, "
+                             + "tagesdatum, tages_tokens_verbraucht, frage_laufend, laufend_seit) "
+                             + "values (?, ?, 100, 0, ?, ?, false, null) on conflict (mandant, monat) do update set "
+                             + "tokens_max = 100, tokens_verbraucht = 0, tagesdatum = excluded.tagesdatum, "
+                             + "tages_tokens_verbraucht = excluded.tages_tokens_verbraucht, "
+                             + "frage_laufend = false, laufend_seit = null")) {
+            befehl.setString(1, mandant.wert());
+            befehl.setDate(2, Date.valueOf(monat));
+            befehl.setDate(3, Date.valueOf(heute));
+            befehl.setLong(4, tagesverbrauch);
             befehl.executeUpdate();
         }
     }
@@ -222,6 +283,27 @@ class JdbcMandantBudgetStandTest {
                 assertThat(zeile.next()).isTrue();
                 return zeile.getLong(1);
             }
+        }
+    }
+
+    private long alarmAnzahl(MandantCode mandant, String schluessel) throws Exception {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + mandant.schema() + ".alarm where schluessel = ?")) {
+            abfrage.setString(1, schluessel);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                zeile.next();
+                return zeile.getLong(1);
+            }
+        }
+    }
+
+    private void alarmLoeschen(MandantCode mandant, String schluessel) throws Exception {
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "delete from " + mandant.schema() + ".alarm where schluessel = ?")) {
+            befehl.setString(1, schluessel);
+            befehl.executeUpdate();
         }
     }
 

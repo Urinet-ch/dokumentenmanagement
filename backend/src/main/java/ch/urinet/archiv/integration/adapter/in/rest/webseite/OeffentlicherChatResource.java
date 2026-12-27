@@ -59,14 +59,16 @@ public class OeffentlicherChatResource {
     private final MandantAufloesung aufloesung;
     private final LeseAnfrage anfrage;
     private final Config konfiguration;
+    private final OeffentlicheFragenKennzahl kennzahl;
 
     @Inject
     public OeffentlicherChatResource(OeffentlicheFragen fragen, MandantAufloesung aufloesung, LeseAnfrage anfrage,
-                                     Config konfiguration) {
+                                     Config konfiguration, OeffentlicheFragenKennzahl kennzahl) {
         this.fragen = fragen;
         this.aufloesung = aufloesung;
         this.anfrage = anfrage;
         this.konfiguration = konfiguration;
+        this.kennzahl = kennzahl;
     }
 
     @Schema(name = "ChatFrage")
@@ -118,13 +120,21 @@ public class OeffentlicherChatResource {
                 eingabe.gespraechId());
         String hinweis = hinweis(konfiguration, mandant);
         ChatAbbruch abbruch = new ChatAbbruch();
+        OeffentlicheFragenKennzahl.Messung messung = kennzahl.neueFrage();
         // sofort starten und puffern, bis Quarkus abonniert: der Platz wird auch frei, wenn nie jemand abonniert
         UnicastProcessor<OutboundSseEvent> strom = UnicastProcessor.create();
-        fragen.starten(annahme, ausgabe ->
+        fragen.starten(annahme, ausgabe -> {
+            if (ausgabe instanceof OeffentlicheAusgabe.Fehler) {
+                messung.gescheitert();
+            }
             strom.onNext(sse.newEventBuilder().name(ausgabe.name()).mediaType(MediaType.TEXT_PLAIN_TYPE)
-                    .data(String.class, daten(ausgabe, hinweis)).build()), abbruch, strom::onComplete);
+                    .data(String.class, daten(ausgabe, hinweis)).build());
+        }, abbruch, strom::onComplete);
         // Client hat den Stream geschlossen (Abmeldung des Abonnenten)
-        return strom.onCancellation().invoke(abbruch::setzen);
+        return strom.onCancellation().invoke(() -> {
+            messung.abgebrochen();
+            abbruch.setzen();
+        });
     }
 
     record Eingabe(String frage, Optional<UUID> gespraechId) {

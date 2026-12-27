@@ -39,6 +39,6 @@ class OeffentlicherWissenschatResourceTest {
             public MandantCode pruefen() { return new MandantCode(mandant.get()); }
         };
         return new OeffentlicherWissenschatResource(null, aufloesung, null, config,
-                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+                ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), null);
     }
 }
