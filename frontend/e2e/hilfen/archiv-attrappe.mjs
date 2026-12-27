@@ -298,6 +298,7 @@ export function dokumentAus(zeile, index) {
   if (zeile.partner) vorschlag.partnerName = zeile.partner;
   if (zeile.belegnummer) vorschlag.belegnummer = zeile.belegnummer;
   if (zeile.qrReferenz) vorschlag.qrReferenz = zeile.qrReferenz;
+  if (zeile.herkunft) vorschlag.herkunft = { vorschlag: zeile.herkunft };
   return {
     id: `d-${index + 1}`,
     titel: zeile.titel || null,
@@ -316,5 +317,6 @@ export function dokumentAus(zeile, index) {
     vorschlag: status === 'EINGANGSKORB' && Object.keys(vorschlag).length > 0 ? vorschlag : null,
     unsicher: zeile.unsicher ? zeile.unsicher.split(', ') : [],
     lokalesModell: zeile.lokalesModell || null,
+    lokalBereitgestelltAm: zeile.lokalBereitgestelltAm || null,
   };
 }

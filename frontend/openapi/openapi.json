@@ -1468,6 +1468,15 @@
           "lokalesModell" : {
             "type" : [ "string", "null" ],
             "description" : "Modell eines lokal vorbereiteten Vorschlags"
+          },
+          "lokalBereitgestelltAm" : {
+            "description" : "Zeitpunkt der Bereitstellung für die lokale Klassifizierung",
+            "type" : [ "string", "null" ],
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Instant"
+            }, {
+              "type" : "null"
+            } ]
           }
         }
       },

@@ -1138,6 +1138,8 @@ export const TEXTE = {
     eingang: (datum: string) => `Eingang ${datum}`,
     lokalVorbereitet: (modell: string) => `lokal vorbereitet · ${modell}`,
     onlineVorschlag: 'Online-Vorschlag',
+    wartetAufLokalenVorschlag: (zeitpunkt: string) =>
+      `wartet auf lokalen Vorschlag · bereitgestellt am ${zeitpunkt}`,
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',

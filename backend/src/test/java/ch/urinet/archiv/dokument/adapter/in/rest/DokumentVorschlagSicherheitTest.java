@@ -81,6 +81,22 @@ class DokumentVorschlagSicherheitTest {
     }
 
     @Test
+    @Tag("spec-09")
+    @Tag("req-18.9")
+    void lokalBereitstellungszeitpunktWirdImEingangskorbAusgegeben() {
+        Instant bereitgestelltAm = Instant.parse("2026-11-07T23:30:00Z");
+        Dokument dokument = new Dokument(UUID.randomUUID(), null, null, null, Instant.now(), "UPLOAD",
+                List.of(), "NORMAL", null, "probe", DokumentStatus.EINGANGSKORB, null, null, null, null,
+                false, null, 0, null, false, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, bereitgestelltAm);
+
+        var antwort = DokumentResource.dtoImEingangskorb(dokument, new Benutzer("probe", Rolle.INHABER), JSON,
+                List.of(), new BigDecimal("0.5"), Map.of(), List.of(), List.of());
+
+        assertThat(antwort.lokalBereitgestelltAm()).isEqualTo(bereitgestelltAm);
+    }
+
+    @Test
     void steuerVorschlaegeNurMitSteuerrechtInDokumentUndEingangskorb() {
         Dokument dokument = new Dokument(UUID.randomUUID(), null, null, null, Instant.now(), "UPLOAD",
                 List.of(), "NORMAL", null, "probe", DokumentStatus.EINGANGSKORB, null, null, null, null,
