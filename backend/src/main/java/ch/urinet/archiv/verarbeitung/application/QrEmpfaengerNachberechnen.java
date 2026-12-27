@@ -8,6 +8,8 @@ import ch.urinet.archiv.dokument.application.DokumentQrEmpfaengerPort;
 import ch.urinet.archiv.dokument.application.DokumentQrEmpfaengerPort.Kandidat;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.SwissQrCode;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.SwissQrDaten;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.application.QrLeserPort;
 import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -16,6 +18,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -53,9 +56,7 @@ public class QrEmpfaengerNachberechnen {
                                      @ConfigProperty(name = "archiv.ki.render-seiten-max") int renderSeitenMax,
                                      @ConfigProperty(name = "archiv.ki.render-zeitgrenze") Duration renderZeitgrenze,
                                      @ConfigProperty(name = "archiv.ki.render-pixel-max") long renderPixelMax,
-                                     @ConfigProperty(name = "archiv.klassifizierung.arbeitsverzeichnis",
-                                             defaultValue = "${user.home}/.cache/urinet-archiv/arbeit")
-                                     Path arbeit) {
+                                     @ConfigProperty(name = "archiv.qr-empfaenger.arbeitsverzeichnis") Path arbeit) {
         this.dokumente = dokumente;
         this.ablage = ablage;
         this.ocr = ocr;
@@ -70,49 +71,69 @@ public class QrEmpfaengerNachberechnen {
         UUID nachId = ERSTE_ID;
         int geprueft = 0;
         int ergaenzt = 0;
+        int nichtLesbar = 0;
         while (true) {
             List<Kandidat> kandidaten = dokumente.kandidaten(nachId, SEITENGROESSE);
             if (kandidaten.isEmpty()) {
-                return new Ergebnis(geprueft, ergaenzt);
+                return new Ergebnis(geprueft, ergaenzt, nichtLesbar);
             }
             for (Kandidat kandidat : kandidaten) {
                 nachId = kandidat.id();
                 geprueft++;
-                Optional<SwissQrDaten> qrDaten = qrDatenLesen(mandant, kandidat);
-                if (qrDaten.isPresent() && dokumente.qrDatenErgaenzen(kandidat, qrDaten.get())) {
+                Optional<Optional<SwissQrDaten>> gelesen = qrDatenLesen(mandant, kandidat);
+                if (gelesen.isEmpty()) {
+                    nichtLesbar++;
+                } else if (gelesen.get().isPresent() && dokumente.qrDatenErgaenzen(kandidat, gelesen.get().get())) {
                     ergaenzt++;
                 }
             }
         }
     }
 
-    private Optional<SwissQrDaten> qrDatenLesen(MandantCode mandant, Kandidat kandidat)
+    /**
+     * Leer heisst «nicht lesbar»: Ein einzelnes defektes Dokument (falscher Schlüssel, abweichende SHA-256, nicht
+     * lesbare Datei oder Darstellung) darf den Lauf nicht abbrechen, sonst bliebe jeder weitere Lauf daran hängen.
+     * Fehler des Arbeitsverzeichnisses und Unterbrüche betreffen den ganzen Lauf und brechen ihn weiterhin ab.
+     */
+    private Optional<Optional<SwissQrDaten>> qrDatenLesen(MandantCode mandant, Kandidat kandidat)
             throws IOException, InterruptedException {
         DateiSchluessel schluessel = DateiSchluessel.pdfa(kandidat.jahr(), kandidat.id());
         if (!schluessel.pfad(kandidat.ort()).equals(kandidat.s3Schluessel())) {
-            throw new IllegalStateException("PDF/A-Schlüssel stimmt nicht mit dem Dokument überein");
+            return Optional.empty();
         }
         Path verzeichnis = arbeitsverzeichnis();
         Path pdfa = verzeichnis.resolve("pdfa.pdf");
         try {
-            kopierenUndPruefen(mandant, kandidat, schluessel, pdfa);
-            Instant ende = Instant.now().plus(renderZeitgrenze);
-            Optional<QrDaten> qrDaten = ocr.seitenbilder(pdfa,
-                    new OcrPort.Render(renderSeitenMax, false, renderPixelMax, renderZeitgrenze),
-                    seiten -> qrLeser.lesen(kandidat.id(), seiten, ende));
-            if (qrDaten.isEmpty() || !qrDaten.get().gueltig()
-                    || qrDaten.get().zahlungsempfaenger() == null
-                    || qrDaten.get().zahlungsempfaenger().isBlank()) {
-                return Optional.empty();
+            return Optional.of(qrDatenAusPdfa(mandant, kandidat, schluessel, pdfa));
+        } catch (IOException | UncheckedIOException | IllegalStateException | IllegalArgumentException e) {
+            return Optional.empty();
+        } catch (FachFehler e) {
+            if (e.code() != Fehlercode.NICHT_GEFUNDEN) {
+                throw e;
             }
-            QrDaten qr = qrDaten.get();
-            return Optional.of(new SwissQrDaten(true, null, qr.anzahl(),
-                    new SwissQrCode(qr.iban(), qr.referenztyp(), qr.referenz(), qr.betrag(), qr.waehrung(),
-                            qr.zahlungsempfaenger())));
+            return Optional.empty();
         } finally {
             Files.deleteIfExists(pdfa);
             Files.deleteIfExists(verzeichnis);
         }
+    }
+
+    private Optional<SwissQrDaten> qrDatenAusPdfa(MandantCode mandant, Kandidat kandidat, DateiSchluessel schluessel,
+                                                  Path pdfa) throws IOException, InterruptedException {
+        kopierenUndPruefen(mandant, kandidat, schluessel, pdfa);
+        Instant ende = Instant.now().plus(renderZeitgrenze);
+        Optional<QrDaten> qrDaten = ocr.seitenbilder(pdfa,
+                new OcrPort.Render(renderSeitenMax, false, renderPixelMax, renderZeitgrenze),
+                seiten -> qrLeser.lesen(kandidat.id(), seiten, ende));
+        if (qrDaten.isEmpty() || !qrDaten.get().gueltig()
+                || qrDaten.get().zahlungsempfaenger() == null
+                || qrDaten.get().zahlungsempfaenger().isBlank()) {
+            return Optional.empty();
+        }
+        QrDaten qr = qrDaten.get();
+        return Optional.of(new SwissQrDaten(true, null, qr.anzahl(),
+                new SwissQrCode(qr.iban(), qr.referenztyp(), qr.referenz(), qr.betrag(), qr.waehrung(),
+                        qr.zahlungsempfaenger())));
     }
 
     private void kopierenUndPruefen(MandantCode mandant, Kandidat kandidat, DateiSchluessel schluessel, Path ziel)
@@ -152,6 +173,6 @@ public class QrEmpfaengerNachberechnen {
         }
     }
 
-    public record Ergebnis(int geprueft, int ergaenzt) {
+    public record Ergebnis(int geprueft, int ergaenzt, int nichtLesbar) {
     }
 }

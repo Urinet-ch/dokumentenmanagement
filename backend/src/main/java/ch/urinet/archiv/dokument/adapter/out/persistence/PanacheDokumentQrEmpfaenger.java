@@ -12,7 +12,11 @@ import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.UUID;
 
-/** Liest und ergänzt QR-Daten im Schema des aktuellen Mandanten. */
+/**
+ * Liest und ergänzt QR-Daten im Schema des aktuellen Mandanten. Dokumente mit offenem oder laufendem
+ * {@code KI_VORSCHLAG}-Auftrag bleiben aussen vor, weil {@code version + 1} den laufenden Vorschlag sonst an seiner
+ * Versionsprüfung scheitern liesse.
+ */
 @ApplicationScoped
 @Transactional(Transactional.TxType.REQUIRES_NEW)
 public class PanacheDokumentQrEmpfaenger implements DokumentQrEmpfaengerPort {
@@ -36,6 +40,11 @@ public class PanacheDokumentQrEmpfaenger implements DokumentQrEmpfaengerPort {
                         where id > :nachId and status <> 'VERWORFEN' and not pdfa_fehlt
                             and s3_pdfa is not null and s3_version_pdfa is not null and sha256_pdfa is not null
                             and nullif(btrim(qr_daten #>> '{qrCode,zahlungsempfaenger}'), '') is null
+                            and not exists (select 1 from public.auftrag a
+                                join public.mandant m on m.code = a.mandant
+                                where m.schema_name = current_schema()
+                                    and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                                    and a.nutzlast->>'dokumentId' = dokument.id::text)
                         order by id limit :limit""")
                 .setParameter("nachId", nachId)
                 .setParameter("limit", limit)
@@ -56,7 +65,12 @@ public class PanacheDokumentQrEmpfaenger implements DokumentQrEmpfaengerPort {
                             version = version + 1, geaendert = clock_timestamp()
                         where id = :id and s3_pdfa = :schluessel and s3_version_pdfa = :s3Version
                             and sha256_pdfa = :sha256 and status <> 'VERWORFEN'
-                            and nullif(btrim(qr_daten #>> '{qrCode,zahlungsempfaenger}'), '') is null""")
+                            and nullif(btrim(qr_daten #>> '{qrCode,zahlungsempfaenger}'), '') is null
+                            and not exists (select 1 from public.auftrag a
+                                join public.mandant m on m.code = a.mandant
+                                where m.schema_name = current_schema()
+                                    and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                                    and a.nutzlast->>'dokumentId' = dokument.id::text)""")
                 .setParameter("qrDaten", PanacheDokumentVerarbeitung.qrJson(qrDaten))
                 .setParameter("id", kandidat.id())
                 .setParameter("schluessel", kandidat.s3Schluessel())

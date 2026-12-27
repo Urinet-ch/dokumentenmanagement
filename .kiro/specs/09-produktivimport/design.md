@@ -1273,7 +1273,12 @@ PDF/A und ohne Modellaufruf; die normalisierten Felder `qr` und `qrCode` werden 
 Bestehende Dokumente, deren gespeicherte QR-Daten noch keinen Zahlungsempfänger enthalten, werden einmalig und
 wiederholbar aus ihrer gespeicherten PDF/A nachberechnet. Das Kommando `archiv qr-empfaenger nachtragen <mandant>`
 liest die PDF/A erneut, prüft ihre SHA-256-Prüfsumme und ergänzt die QR-Daten nur, wenn Version und fehlender
-Empfänger unverändert sind. Es ruft kein Sprachmodell auf; Ausgabe und Fehlertexte enthalten keine QR-Werte.
+Empfänger unverändert sind. Es ruft kein Sprachmodell auf; Ausgabe und Fehlertexte enthalten keine QR-Werte. Ein einzelnes
+defektes Dokument (Schlüssel oder Prüfsumme abweichend, PDF/A fehlt oder lässt sich nicht darstellen) wird
+übersprungen, als «nicht lesbar» gezählt und lässt den Lauf mit Exit 1 enden. Dokumente mit offenem oder laufendem
+`KI_VORSCHLAG`-Auftrag bleiben aussen vor. Das Arbeitsverzeichnis ist `archiv.qr-empfaenger.arbeitsverzeichnis`
+(Standard `${archiv.arbeit.verzeichnis}/qr-empfaenger`, im Container das Volume «arbeit»); Bedienung in
+[docs/betrieb/qr-empfaenger-nachtragen.md](../../../docs/betrieb/qr-empfaenger-nachtragen.md).
 
 **Zustände eines Dokuments im Eingangskorb (nur «lokal zuerst»):**
 

@@ -45,9 +45,9 @@ public class QrEmpfaengerNachberechnenKommando {
         }
         try {
             QrEmpfaengerNachberechnen.Ergebnis ergebnis = nachberechnenImKontext(gelesen.get());
-            aus.printf("QR-Empfänger: %d Dokumente geprüft, %d ergänzt.%n",
-                    ergebnis.geprueft(), ergebnis.ergaenzt());
-            return 0;
+            aus.printf("QR-Empfänger: %d Dokumente geprüft, %d ergänzt, %d nicht lesbar.%n",
+                    ergebnis.geprueft(), ergebnis.ergaenzt(), ergebnis.nichtLesbar());
+            return ergebnis.nichtLesbar() > 0 ? 1 : 0;
         } catch (UncheckedIOException e) {
             fehler.println("QR-Daten konnten nicht sicher nachberechnet werden.");
             return 3;
@@ -60,6 +60,10 @@ public class QrEmpfaengerNachberechnenKommando {
             return 3;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            fehler.println("QR-Daten konnten nicht sicher nachberechnet werden.");
+            return 3;
+        } catch (RuntimeException e) {
+            // z.B. Objektspeicher gestört: Exit 3 statt eines unbehandelten Abbruchs, der wie «nicht lesbar» aussähe
             fehler.println("QR-Daten konnten nicht sicher nachberechnet werden.");
             return 3;
         }

@@ -18,7 +18,36 @@ import static org.assertj.core.api.Assertions.assertThat;
 class QrEmpfaengerNachberechnenKommandoTest {
 
     @Test
-    void gibtNurAnzahlenUndKeineDokumentwerteAus() throws Exception {
+    void gibtNurAnzahlenUndKeineDokumentwerteAus() {
+        Lauf lauf = lauf(new QrEmpfaengerNachberechnen.Ergebnis(12, 4, 0));
+
+        assertThat(lauf.status()).isZero();
+        assertThat(lauf.ausgabe()).isEqualTo("QR-Empfänger: 12 Dokumente geprüft, 4 ergänzt, 0 nicht lesbar.%n"
+                .formatted());
+        assertThat(lauf.fehler()).isEmpty();
+    }
+
+    @Test
+    void nichtLesbareDokumenteEndenMitExitEins() {
+        Lauf lauf = lauf(new QrEmpfaengerNachberechnen.Ergebnis(12, 4, 2));
+
+        assertThat(lauf.status()).isEqualTo(1);
+        assertThat(lauf.ausgabe()).isEqualTo("QR-Empfänger: 12 Dokumente geprüft, 4 ergänzt, 2 nicht lesbar.%n"
+                .formatted());
+        assertThat(lauf.fehler()).isEmpty();
+    }
+
+    @Test
+    void gestoerterObjektspeicherEndetMitExitDreiOhneWerte() {
+        Lauf lauf = lauf(null);
+
+        assertThat(lauf.status()).isEqualTo(3);
+        assertThat(lauf.ausgabe()).isEmpty();
+        assertThat(lauf.fehler()).isEqualTo("QR-Daten konnten nicht sicher nachberechnet werden.%n".formatted());
+    }
+
+    /** {@code null} simuliert einen gestörten Objektspeicher. */
+    private static Lauf lauf(QrEmpfaengerNachberechnen.Ergebnis ergebnis) {
         MandantKontext kontext = new MandantKontext(null, null, null) {
             @Override
             public <T> T mit(MandantCode code, Supplier<T> arbeit) {
@@ -29,23 +58,24 @@ class QrEmpfaengerNachberechnenKommandoTest {
                 1, Duration.ofMinutes(1), 1, Path.of("target/qr-empfaenger-test")) {
             @Override
             public Ergebnis ausfuehren(MandantCode mandant) {
-                return new Ergebnis(12, 4);
+                if (ergebnis == null) {
+                    throw new ch.urinet.archiv.ablage.domain.AblageGestoert("probe", new RuntimeException("geheim"));
+                }
+                return ergebnis;
             }
         };
         QrEmpfaengerNachberechnenKommando kommando =
                 new QrEmpfaengerNachberechnenKommando(kontext, nachberechnen);
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
-
         int status;
         try (PrintStream aus = new PrintStream(ausgabe, true, StandardCharsets.UTF_8);
              PrintStream err = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
             status = kommando.ausfuehren(List.of("nachtragen", "probe"), aus, err);
         }
+        return new Lauf(status, ausgabe.toString(StandardCharsets.UTF_8), fehler.toString(StandardCharsets.UTF_8));
+    }
 
-        assertThat(status).isZero();
-        assertThat(ausgabe.toString(StandardCharsets.UTF_8))
-                .isEqualTo("QR-Empfänger: 12 Dokumente geprüft, 4 ergänzt.%n".formatted());
-        assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
+    private record Lauf(int status, String ausgabe, String fehler) {
     }
 }

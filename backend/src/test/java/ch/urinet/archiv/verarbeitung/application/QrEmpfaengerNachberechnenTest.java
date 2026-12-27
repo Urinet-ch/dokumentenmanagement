@@ -75,12 +75,34 @@ class QrEmpfaengerNachberechnenTest {
         QrEmpfaengerNachberechnen nachberechnen = new QrEmpfaengerNachberechnen(daten, ablage(pdfa), ocr, qrLeser,
                 3, Duration.ofMinutes(1), 1_000_000, tmp.resolve("arbeit"));
 
-        assertThat(nachberechnen.ausfuehren(mandant)).isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 1));
+        assertThat(nachberechnen.ausfuehren(mandant)).isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 1, 0));
         SwissQrDaten ersterStand = daten.qrDaten;
         assertThat(ersterStand.qrCode().zahlungsempfaenger()).isEqualTo("Synthetische Zahlung");
-        assertThat(nachberechnen.ausfuehren(mandant)).isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(0, 0));
+        assertThat(nachberechnen.ausfuehren(mandant)).isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(0, 0, 0));
         assertThat(daten.qrDaten).isSameAs(ersterStand);
         assertThat(qrLeseaufrufe).hasValue(1);
+        try (var dateien = Files.list(tmp.resolve("arbeit"))) {
+            assertThat(dateien.toList()).isEmpty();
+        }
+    }
+
+    @Test
+    void defektesDokumentWirdUebersprungenUndAlsNichtLesbarGezaehlt() throws Exception {
+        UUID id = new UUID(0, 2);
+        byte[] pdfa = "synthetische PDF/A".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        Kandidat kandidat = new Kandidat(id, 2026, Ablageort.EINGANG,
+                DateiSchluessel.pdfa(2026, id).pfad(Ablageort.EINGANG), "version",
+                hash("andere PDF/A".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        InMemoryQrDaten daten = new InMemoryQrDaten(kandidat);
+        QrLeserPort qrLeser = (dokument, seiten, ende) -> {
+            throw new AssertionError("Ein defektes Dokument darf nicht gerendert werden");
+        };
+        QrEmpfaengerNachberechnen nachberechnen = new QrEmpfaengerNachberechnen(daten, ablage(pdfa), null, qrLeser,
+                3, Duration.ofMinutes(1), 1_000_000, tmp.resolve("arbeit"));
+
+        assertThat(nachberechnen.ausfuehren(new MandantCode("probe")))
+                .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 0, 1));
+        assertThat(daten.qrDaten).isNull();
         try (var dateien = Files.list(tmp.resolve("arbeit"))) {
             assertThat(dateien.toList()).isEmpty();
         }
