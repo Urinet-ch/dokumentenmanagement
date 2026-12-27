@@ -8,7 +8,7 @@ Wie die übrigen Betreiberkommandos ohne Eigentümerzugriff im kurzlebigen Diens
 [Admin-Kommandos](../../README.md#admin-kommandos-auf-der-vps)); nie per `docker exec` im laufenden Container.
 Platzhalter vor dem Aufruf ersetzen:
 ```bash
-sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> -f <compose-run-datei> \
+sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei> -f /srv/etc/archiv-compose-run.yml \
   run --rm --no-deps -T -l traefik.enable=false api \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar qr-empfaenger nachtragen <mandant>'
 ```
