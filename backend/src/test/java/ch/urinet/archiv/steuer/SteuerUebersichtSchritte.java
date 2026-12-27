@@ -544,6 +544,7 @@ public class SteuerUebersichtSchritte {
         String neueMarkierungId = angelegt.path("id");
         String etag = angelegt.getHeader("ETag");
         assertThat(neueMarkierungId).isNotBlank();
+        given().auth().oauth2(token).get(basis).then().statusCode(200);
         given().auth().oauth2(token).get(basis + "/" + neueMarkierungId)
                 .then().statusCode(200).body("status", equalTo("VORGESCHLAGEN"));
 
