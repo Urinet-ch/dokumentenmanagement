@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 @Tag("start-4")
-@TestProfile(LangChain4jKiAdapterAusgabegrenzeTest.KonfigurierteAusgabegrenze.class)
+@TestProfile(LangChain4jKiAdapterAusgabegrenzeTest.GemeinsameGrenzen.class)
 @WithTestResource(value = KiWireMock.class, scope = TestResourceScope.GLOBAL)
 class LangChain4jKiAdapterAusgabegrenzeTest {
 
@@ -122,10 +122,10 @@ class LangChain4jKiAdapterAusgabegrenzeTest {
                 """.formatted(JSON.writeValueAsString(inhalt), JSON.writeValueAsString(finishReason));
     }
 
-    public static class KonfigurierteAusgabegrenze implements QuarkusTestProfile {
+    public static class GemeinsameGrenzen implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.ki.erfassung.max-tokens", "512");
+            return Map.of("archiv.ki.erfassung.max-tokens", "512", "archiv.ki.timeout", "PT1S");
         }
     }
 }
