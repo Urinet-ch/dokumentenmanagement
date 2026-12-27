@@ -142,6 +142,7 @@ public class OeffentlicherChatSchritte {
     private String eigenerLink;
     private String fremderLink;
     private String markerKlassifikation;
+    private String markerSchema;
 
     private record Dokument(String mandant, UUID id, String titel) {
     }
@@ -187,7 +188,8 @@ public class OeffentlicherChatSchritte {
                         Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()))),
                 () -> {
                     if (markerKlassifikation != null) {
-                        ausfuehren("delete from m_urinet.klassifikation where code = ?", markerKlassifikation);
+                        ausfuehren("delete from " + markerSchema + ".klassifikation where code = ?",
+                                markerKlassifikation);
                     }
                 },
                 () -> assertAll("Reihen entfernen", reihen.entrySet().stream().<Executable>map(e -> () ->
@@ -224,6 +226,7 @@ public class OeffentlicherChatSchritte {
                     netzStatus = 0;
                     paralleleAntworten = List.of();
                     markerKlassifikation = null;
+                    markerSchema = null;
                 });
     }
 
@@ -406,8 +409,9 @@ public class OeffentlicherChatSchritte {
     @Angenommen("das Chatbot-Dokument «{word}» trägt eindeutige private Suchmarker")
     public void privateSuchmarker(String name) throws SQLException {
         Dokument dokument = dokumente.get(name);
-        markerKlassifikation = "SRB7_" + lauf.toUpperCase(Locale.ROOT);
         String schema = schema(dokument.mandant());
+        markerSchema = schema;
+        markerKlassifikation = "SRB7_" + lauf.toUpperCase(Locale.ROOT);
         ausfuehren("insert into " + schema + ".klassifikation "
                         + "(code, name, mehrfach, ki_vorschlag, suchfilter, oeffentlich_filter, aktiv) "
                         + "values (?, 'Probe', false, false, false, false, true)",

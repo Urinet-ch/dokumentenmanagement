@@ -143,7 +143,7 @@ public class OeffentlicheAbfragen {
         List<Treffer> ergebnisse = treffer.stream().filter(t -> sichtbar.containsKey(t.id())).map(t -> {
             OeffentlichesDokument d = sichtbar.get(t.id());
             return new Treffer(null, t.id().toString(), fremd(d.titel()), fremd(d.reiheName()), fremd(d.ausgabe()),
-                    d.jahr(), d.auszug(), seiten(fundstellen.get(t.id()), d.seiten()));
+                    d.jahr(), auszug(d.auszug()), seiten(fundstellen.get(t.id()), d.seiten()));
         }).toList();
         long verworfen = treffer.size() - ergebnisse.size();
         return new Antwort(ergebnisse, Math.max(ergebnisse.size(), gesamt - verworfen),
@@ -192,19 +192,6 @@ public class OeffentlicheAbfragen {
                 gekuerzt ? DokumentZeigen.HINWEIS_GEKUERZT.formatted(INHALT_MAX) : null);
     }
 
-    private Map<UUID, OeffentlichesDokument> sichtbare(List<UUID> ids, Lesezugriff zugriff) {
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        List<OeffentlichesDokument> liste = transaktion.neu(() -> {
-            daten.nurLesend();
-            return dokumente.sichtbare(ids, zugriff);
-        });
-        Map<UUID, OeffentlichesDokument> map = new LinkedHashMap<>();
-        liste.forEach(d -> map.put(d.id(), d));
-        return map;
-    }
-
     private Map<UUID, OeffentlichesDokument> treffer(List<UUID> ids, Lesezugriff zugriff, String begriff) {
         if (ids.isEmpty()) {
             return Map.of();
@@ -230,6 +217,11 @@ public class OeffentlicheAbfragen {
     /** Seiten der Fundstelle nur, wenn sie im Dokument liegen (Req 5.7); sonst keine Angabe. */
     private static String seiten(Fundstelle f, Integer dokumentSeiten) {
         return f == null ? null : f.seitenText(dokumentSeiten);
+    }
+
+    /** Ein leerer Auszug (etwa ohne Volltext) ist keine Angabe. */
+    private static String auszug(String wert) {
+        return wert == null || wert.isBlank() ? null : wert;
     }
 
     /** Fremder Text für das Modell: einzeilig, ohne Rahmenmarker, gekürzt; leer bleibt {@code null}. */
