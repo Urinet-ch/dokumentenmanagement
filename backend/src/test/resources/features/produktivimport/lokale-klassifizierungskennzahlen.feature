@@ -19,3 +19,10 @@ Funktionalität: Kennzahlen der lokalen Klassifizierung
     Angenommen synthetische lokale Alarmkandidaten sind vorbereitet
     Wenn der Datenbank-Ausfallalarm der lokalen Klassifizierung geprüft wird
     Dann löst nur ein noch lokal klassifizierbares Dokument den Ausfallalarm aus
+
+  @req-18.15
+  Szenario: Negativfälle lösen im eigenen Mandanten keinen Ausfallbefund aus
+    Angenommen synthetische lokale Alarm-Negativfälle sind vorbereitet
+    Wenn der Datenbank-Ausfallalarm der lokalen Klassifizierung geprüft wird
+    Dann ist der lokale Klassifizierungs-Ausfallbefund für «urinet» leer
+    Und ist der lokale Klassifizierungs-Ausfallbefund für «vhf-gsk» vorhanden

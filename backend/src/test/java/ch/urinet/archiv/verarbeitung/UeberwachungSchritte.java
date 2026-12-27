@@ -187,7 +187,7 @@ public class UeberwachungSchritte {
         erstelleKlassifizierungsDokument(mandant, "wartend");
         setzeKlassifizierungsstand("lokal", false, true);
         setzeKlassifizierungsstand("online", true, false);
-        setzeKlassifizierungsstand("online-nach-lokal", true, true);
+        setzeKlassifizierungsstand("online-nach-lokal", true, true, true);
         setzeKlassifizierungsstand("wartend", false, false);
         for (int versuch = 0; versuch < 3; versuch++) {
             Ort ort = ort("wartend");
@@ -239,6 +239,25 @@ public class UeberwachungSchritte {
         ausfuehren("insert into public.auftrag (mandant, typ, nutzlast) values (?, 'KI_VORSCHLAG', "
                 + "jsonb_build_object('dokumentId', ?, 'onlineVorschlagAnfordern', true))",
                 "urinet", ort("alarm-online-angefordert").id().toString());
+    }
+
+    @Angenommen("synthetische lokale Alarm-Negativfälle sind vorbereitet")
+    public void lokaleAlarmNegativfaelleVorbereiten() throws SQLException {
+        alarmDokument("urinet", "negativ-unter-24-stunden", 23);
+        alarmDokument("urinet", "negativ-lokaler-vorschlag", 48);
+        alarmDokument("urinet", "negativ-online-vorschlag", 48);
+        alarmDokument("urinet", "negativ-bestaetigt", 48);
+        alarmDokument("vhf-gsk", "negativ-anderer-mandant", 48);
+
+        ausfuehren("update " + schema(ort("negativ-lokaler-vorschlag"))
+                + ".dokument set lokaler_vorschlag = '{\"titel\":\"synthetisch\"}'::jsonb, "
+                + "lokales_modell = 'synthetisches-modell' where id = ?", ort("negativ-lokaler-vorschlag").id());
+        ausfuehren("update " + schema(ort("negativ-online-vorschlag"))
+                + ".dokument set ki_vorschlag = '{\"vorschlagHerkunft\":\"ONLINE\"}'::jsonb where id = ?",
+                ort("negativ-online-vorschlag").id());
+        ausfuehren("update " + schema(ort("negativ-bestaetigt"))
+                + ".dokument set status = 'ARCHIVIERT', bestaetigt = clock_timestamp(), "
+                + "bestaetigt_von = 'probe' where id = ?", ort("negativ-bestaetigt").id());
     }
 
     @Wenn("der Datenbank-Ausfallalarm der lokalen Klassifizierung geprüft wird")
@@ -371,6 +390,18 @@ public class UeberwachungSchritte {
         assertThat(gescheitertNachher).isEqualTo(gescheitertVorher + 1);
     }
 
+    @Dann("ist der lokale Klassifizierungs-Ausfallbefund für «{word}» leer")
+    public void ausfallbefundLeer(String mandant) {
+        Optional<Befund> befund = mandant.equals("urinet") ? alarmUrinet : alarmVhf;
+        assertThat(befund).isEmpty();
+    }
+
+    @Dann("ist der lokale Klassifizierungs-Ausfallbefund für «{word}» vorhanden")
+    public void ausfallbefundVorhanden(String mandant) {
+        Optional<Befund> befund = mandant.equals("urinet") ? alarmUrinet : alarmVhf;
+        assertThat(befund).isPresent();
+    }
+
     @Dann("zählt der Eingangskorb von «{word}» mindestens {int} Dokument(e)")
     public void eingangskorb(String mandant, int mindestens) {
         assertThat(wert("archiv_eingangskorb", mandant, null)).isGreaterThanOrEqualTo(mindestens);
@@ -493,7 +524,11 @@ public class UeberwachungSchritte {
     }
 
     private void alarmDokument(String name, int stundenAlt) throws SQLException {
-        erstelleKlassifizierungsDokument("urinet", name);
+        alarmDokument("urinet", name, stundenAlt);
+    }
+
+    private void alarmDokument(String mandant, String name, int stundenAlt) throws SQLException {
+        erstelleKlassifizierungsDokument(mandant, name);
         Ort ort = ort(name);
         ausfuehren("update " + schema(ort) + ".dokument set lokal_bereitgestellt_am = "
                 + "clock_timestamp() - ? * interval '1 hour' where id = ?", stundenAlt, ort.id());
@@ -515,6 +550,11 @@ public class UeberwachungSchritte {
     }
 
     private void setzeKlassifizierungsstand(String name, boolean online, boolean lokal) throws SQLException {
+        setzeKlassifizierungsstand(name, online, lokal, false);
+    }
+
+    private void setzeKlassifizierungsstand(String name, boolean online, boolean lokal, boolean neuesFormat)
+            throws SQLException {
         Ort ort = ort(name);
         String sql = "update " + schema(ort) + ".dokument set lokal_bereitgestellt_am = "
                 + "clock_timestamp() - interval '48 hours', lokaler_vorschlag = ?, "
@@ -526,7 +566,9 @@ public class UeberwachungSchritte {
             aktualisieren.setString(1, lokal ? "synthetischer-vorschlag" : null);
             aktualisieren.setBoolean(2, lokal);
             aktualisieren.setBoolean(3, lokal);
-            aktualisieren.setString(4, online ? "{\"herkunft\":{\"vorschlag\":\"ONLINE\"}}" : null);
+            aktualisieren.setString(4, online
+                    ? neuesFormat ? "{\"vorschlagHerkunft\":\"ONLINE\"}"
+                    : "{\"herkunft\":{\"vorschlag\":\"ONLINE\"}}" : null);
             aktualisieren.setObject(5, ort.id());
             aktualisieren.executeUpdate();
         }

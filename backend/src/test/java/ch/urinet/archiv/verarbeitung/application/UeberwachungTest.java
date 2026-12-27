@@ -117,6 +117,32 @@ class UeberwachungTest {
     }
 
     @Test
+    void fehlerDerLokalenKlassifizierungVerwirftBisherigeDokumentbefundeNicht() {
+        DokumentUeberwachung dokumente = new DokumentUeberwachung() {
+            @Override
+            public List<Befund> laengerAls(MandantCode mandant, Duration grenze) {
+                return List.of(HAENGT);
+            }
+
+            @Override
+            public Map<String, Long> anzahlJeStatus(MandantCode mandant) {
+                return Map.of();
+            }
+
+            @Override
+            public Optional<Befund> lokaleKlassifizierungAusfall(MandantCode mandant) {
+                throw new IllegalStateException("Klassifizierungsabfrage fehlgeschlagen");
+            }
+        };
+        Ueberwachung ueberwachung = new Ueberwachung(register(List.of(URINET)), dokumente,
+                m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), speicher, post,
+                Duration.ofHours(1), "urinet");
+
+        assertThat(ueberwachung.pruefen()).isEqualTo(1);
+        assertThat(post.zugestellt).containsEntry(HAENGT, URINET);
+    }
+
+    @Test
     void sicherungNurBeimBetriebsMandanten() {
         Ueberwachung ueberwachung = ueberwachung(List.of(URINET, VHF), Optional.of(List.of(SICHERUNG)));
 

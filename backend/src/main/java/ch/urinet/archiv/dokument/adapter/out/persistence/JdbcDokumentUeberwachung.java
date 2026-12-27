@@ -1,7 +1,6 @@
 package ch.urinet.archiv.dokument.adapter.out.persistence;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.ki.application.KiVerbrauchPort;
 import ch.urinet.archiv.verarbeitung.application.DokumentUeberwachung;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import io.agroal.api.AgroalDataSource;
@@ -28,6 +27,8 @@ import java.util.OptionalLong;
  */
 @ApplicationScoped
 public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
+
+    private static final String ZWECK_ERFASSUNG = "ERFASSUNG";
 
     private final Instance<AgroalDataSource> datenquelle;
 
@@ -100,15 +101,21 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
                     select avg(tokens_ein::numeric + tokens_aus::numeric) mittel
                     from %s.ki_verbrauch
                     where zweck = ? and (tokens_ein > 0 or tokens_aus > 0)
+                ), bereitgestellt as (
+                    select d.*,
+                        coalesce(d.ki_vorschlag->>'vorschlagHerkunft',
+                            d.ki_vorschlag->'herkunft'->>'vorschlag') vorschlag_herkunft
+                    from %s.dokument d
+                    where d.lokal_bereitgestellt_am is not null
                 )
                 select
                     count(*) filter (where d.lokaler_vorschlag is not null) lokal,
-                    count(*) filter (where d.ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE') online,
+                    count(*) filter (where d.vorschlag_herkunft = 'ONLINE') online,
                     count(*) filter (where d.lokaler_vorschlag is not null
-                        and d.ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE') online_nach_lokal,
+                        and d.vorschlag_herkunft = 'ONLINE') online_nach_lokal,
                     coalesce(
                         count(*) filter (where d.lokaler_vorschlag is not null
-                            and d.ki_vorschlag->'herkunft'->>'vorschlag' = 'ONLINE')::double precision
+                            and d.vorschlag_herkunft = 'ONLINE')::double precision
                         / nullif(count(*) filter (where d.lokaler_vorschlag is not null), 0),
                         0.0) online_nach_lokal_anteil,
                     count(*) filter (where d.status = 'EINGANGSKORB' and d.lokal_bereitgestellt_am is not null
@@ -125,20 +132,20 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
                         dauer,
                     case
                         when count(*) filter (where d.lokaler_vorschlag is not null
-                            and d.ki_vorschlag->'herkunft'->>'vorschlag' is distinct from 'ONLINE') = 0 then 0::bigint
+                            and d.vorschlag_herkunft is distinct from 'ONLINE') = 0 then 0::bigint
                         when max(verbrauch.mittel) is null then null
                         else least(round(count(*) filter (where d.lokaler_vorschlag is not null
-                            and d.ki_vorschlag->'herkunft'->>'vorschlag' is distinct from 'ONLINE')
+                            and d.vorschlag_herkunft is distinct from 'ONLINE')
                             * max(verbrauch.mittel)), 9223372036854775807)::bigint
                     end tokens_eingespart
-                from %s.dokument d
+                from bereitgestellt d
                 left join %s.klassifizierung_versuchsstand v on v.dokument_id = d.id
                 cross join verbrauch
                 """.formatted(schema, schema, schema);
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setQueryTimeout(5);
-            abfrage.setString(1, KiVerbrauchPort.ERFASSUNG);
+            abfrage.setString(1, ZWECK_ERFASSUNG);
             try (ResultSet zeile = abfrage.executeQuery()) {
                 if (!zeile.next()) {
                     throw new IllegalStateException("Klassifizierungskennzahlen ohne Ergebnis");

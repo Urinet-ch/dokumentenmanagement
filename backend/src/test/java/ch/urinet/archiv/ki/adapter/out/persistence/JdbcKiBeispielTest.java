@@ -231,6 +231,19 @@ class JdbcKiBeispielTest {
     }
 
     @Test
+    void erkenntOnlineHerkunftImAltenUndNeuenFormat() throws SQLException {
+        UUID alt = speichern(URINET, "Online alt", "NORMAL", null, merkmale, true);
+        UUID neu = speichern(URINET, "Online neu", "NORMAL", null, merkmale, true);
+        setzeHerkunft(alt, "{\"herkunft\":{\"vorschlag\":\"ONLINE\"}}");
+        setzeHerkunft(neu, "{\"vorschlagHerkunft\":\"ONLINE\"}");
+
+        assertThat(im(URINET, () -> beispiele.lernstand(alt))).get()
+                .extracting(KiBeispielPort.Lernstand::lokal).isEqualTo(false);
+        assertThat(im(URINET, () -> beispiele.lernstand(neu))).get()
+                .extracting(KiBeispielPort.Lernstand::lokal).isEqualTo(false);
+    }
+
+    @Test
     void onlineVorschlagNachLokalerKlassifizierungZaehltAlsOnline() throws SQLException {
         UUID dokument = Testdokumente.anlegen(datenbank.get(),
                 new Testdokumente.Angaben(URINET.wert(), null, "NORMAL", false, "probe", null, "EINGANGSKORB"));
@@ -285,6 +298,20 @@ class JdbcKiBeispielTest {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement anweisung = verbindung.prepareStatement(sql)) {
             anweisung.executeUpdate();
+        }
+    }
+
+    private void setzeHerkunft(UUID dokumentId, String vorschlag) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aktualisieren = verbindung.prepareStatement(
+                     "update " + URINET.schema()
+                             + ".dokument set ki_vorschlag = cast(? as jsonb), "
+                             + "lokaler_vorschlag = '{\"titel\":\"lokal\"}'::jsonb, "
+                             + "lokales_modell = 'synthetisches-modell' "
+                             + "where id = ?")) {
+            aktualisieren.setString(1, vorschlag);
+            aktualisieren.setObject(2, dokumentId);
+            assertThat(aktualisieren.executeUpdate()).isEqualTo(1);
         }
     }
 

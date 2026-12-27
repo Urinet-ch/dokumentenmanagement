@@ -142,7 +142,7 @@ public class Ueberwachung {
         } catch (RuntimeException e) {
             LOG.warnf("Überwachung der lokalen Klassifizierung für Mandant %s fehlgeschlagen, ursache=%s",
                     mandant.wert(), Ursachen.kette(e));
-            return Optional.empty();
+            return Optional.of(befunde);
         }
         return Optional.of(befunde);
     }
