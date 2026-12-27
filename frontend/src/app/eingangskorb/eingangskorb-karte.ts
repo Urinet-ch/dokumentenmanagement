@@ -451,11 +451,21 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly darfKiVorschlagNeuAnfordern = computed(
     () =>
       this.imKorb() &&
-      !this.hatVorschlag() &&
+      (!this.hatVorschlag() || this.lokalerVorschlag()) &&
       this.kiFreigegeben() &&
       !this.kiVorschlagNeuanforderungErfolgreich() &&
       this.anmeldung.darf('A10'),
   );
+  protected readonly lokalerVorschlag = computed(
+    () => Boolean(this.dokument().lokalesModell) && this.hatVorschlag() && !this.onlineVorschlag(),
+  );
+  protected readonly onlineVorschlag = computed(() => {
+    const vorschlag = this.dokument().vorschlag;
+    if (!istObjekt(vorschlag) || !istObjekt(vorschlag['herkunft'])) {
+      return false;
+    }
+    return vorschlag['herkunft']['vorschlag'] === 'ONLINE';
+  });
   protected readonly ohneAktion = computed(
     () =>
       !this.darfBestaetigen() &&
