@@ -1,13 +1,13 @@
 package ch.urinet.archiv.ki.adapter.in.job;
 
 import ch.urinet.archiv.gemeinsam.adapter.in.job.VorMigrationUeberspringen;
+import ch.urinet.archiv.gemeinsam.application.SchemasBereit;
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheGrenzen;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheGrenzen.Lage;
 import ch.urinet.archiv.sicherheit.application.WebseitenMandanten;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.InjectableInstance;
-import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -20,7 +20,7 @@ import java.util.Arrays;
 
 /**
  * Teilt die Plätze des öffentlichen Chats auf die Mandanten mit Lese-Schlüssel auf ({@link OeffentlicheGrenzen#aufteilen},
- * SR-B1-Z7), beim Start und danach im Takt {@code archiv.webseite.chat.plaetze-takt}. Nur als API: Worker und Kommandos
+ * SR-B1-Z7), nach {@link SchemasBereit} und danach im Takt {@code archiv.webseite.chat.plaetze-takt}. Nur als API: Worker und Kommandos
  * beantworten keine öffentlichen Fragen. Bricht nie den Start ab, denn API und Worker teilen sich den Prozess: Zu viele
  * Mandanten kürzen die Zahl je Mandant, ein Lesefehler lässt die letzte Aufteilung stehen. Eine neue Lage steht einmal im
  * Log, ohne Werte und Mandanten; die Kennzahl zeigt sie dauernd.
@@ -44,7 +44,7 @@ public class OeffentlicheChatPlaetzeTakt {
         this.api = Arrays.stream(rolle.split(",")).map(String::strip).anyMatch("api"::equals);
     }
 
-    void beimStart(@Observes StartupEvent ereignis) {
+    void start(@Observes SchemasBereit ereignis) {
         aufteilen();
     }
 

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.in.job;
 
+import ch.urinet.archiv.gemeinsam.application.SchemasBereit;
 import ch.urinet.archiv.ki.adapter.out.kennzahlen.MicrometerOeffentlicheChatPlaetze;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheGrenzen;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheGrenzen.Lage;
@@ -8,7 +9,6 @@ import ch.urinet.archiv.sicherheit.application.WebseitenMandanten;
 import io.agroal.api.AgroalDataSource;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.arc.InjectableInstance;
-import io.quarkus.runtime.StartupEvent;
 import io.quarkus.test.TestTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
@@ -75,7 +75,7 @@ class OeffentlicheChatPlaetzeTaktTest {
         var grenzen = grenzen(3, 3 * (vorhanden + 1));
         var takt = new OeffentlicheChatPlaetzeTakt(grenzen, mandanten, datenquelle, "api,worker");
 
-        takt.beimStart(new StartupEvent());
+        takt.start(new SchemasBereit());
         assertThat(grenzen.lage()).isEqualTo(Lage.VOLL);
 
         mandant("probe-platz-a", true);
@@ -85,11 +85,11 @@ class OeffentlicheChatPlaetzeTaktTest {
 
         var zuKlein = grenzen(1, 1);
         assertThatCode(() -> new OeffentlicheChatPlaetzeTakt(zuKlein, mandanten, datenquelle, "api")
-                .beimStart(new StartupEvent())).doesNotThrowAnyException();
+                .start(new SchemasBereit())).doesNotThrowAnyException();
         assertThat(zuKlein.lage()).isEqualTo(Lage.ZU_VIELE_MANDANTEN);
 
         var worker = grenzen(1, 1);
-        new OeffentlicheChatPlaetzeTakt(worker, mandanten, datenquelle, "worker").beimStart(new StartupEvent());
+        new OeffentlicheChatPlaetzeTakt(worker, mandanten, datenquelle, "worker").start(new SchemasBereit());
         assertThat(worker.lage()).as("der Worker beantwortet keine öffentlichen Fragen").isEqualTo(Lage.VOLL);
     }
 
@@ -99,7 +99,7 @@ class OeffentlicheChatPlaetzeTaktTest {
         grenzen.aufteilen(codes(3));
 
         assertThatCode(() -> new OeffentlicheChatPlaetzeTakt(grenzen, null, datenquelle, "api")
-                .beimStart(new StartupEvent())).doesNotThrowAnyException();
+                .start(new SchemasBereit())).doesNotThrowAnyException();
 
         assertThat(grenzen.lage()).isEqualTo(Lage.GEKUERZT);
     }
