@@ -80,6 +80,15 @@ Funktionalität: Benutzer des eigenen Mandanten verwalten
     Wenn der Inhaber den gesperrten Zugang zurücksetzt
     Dann wird der Fehler gemeldet und das Konto bleibt deaktiviert und gesperrt
 
+  @req-3.19
+  Szenario: Eine inzwischen gesetzte Sperre wird mit einer veralteten Ansicht nicht aufgehoben
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und ein synthetischer aktiver Mitarbeiter besteht
+    Und der Inhaber hat die Angaben des Mitarbeiters geladen
+    Und der Mitarbeiter wird danach gesperrt
+    Wenn der Inhaber den Zugang ohne Version und mit der veralteten Version zurücksetzt
+    Dann werden beide Versuche mit 428 und 412 abgewiesen und die Sperre bleibt bestehen
+
   @req-3.19 @req-7.2
   Szenario: Ohne frische Anmeldung wird ein gesperrter Zugang nicht zurückgesetzt
     Angenommen die frische Anmeldung ist für den Test bestätigt

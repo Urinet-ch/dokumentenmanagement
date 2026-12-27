@@ -39,12 +39,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class BenutzerZugangZuruecksetzenTest {
     private static final MandantCode MANDANT = new MandantCode("urinet");
 
+    private static final BenutzerAktivitaet AKTIVITAET =
+            id -> new BenutzerAktivitaet.Angaben(null, null, null);
+
     private final List<String> aufrufe = new ArrayList<>();
     private final List<ProtokollDetails.Verwaltung> protokoll = new ArrayList<>();
     private final Map<String, BenutzerStatusSpeicher.Eintrag> vermerke = new HashMap<>();
     private boolean versandFehler;
     private boolean speicherFehler;
     private boolean stepUpFehlt;
+    private boolean widerrufFehlerNachVersand;
+    private boolean sitzungsFehlerNachVersand;
+    private String vorbereitungsFehler = "";
     private boolean aktivOhneVermerk;
     private String ziel;
     private IdentitaetsDienstStub identitaet;
@@ -55,6 +61,10 @@ class BenutzerZugangZuruecksetzenTest {
             @Override
             public synchronized void aktivieren(String mandant, String id, boolean aktiv) {
                 aufrufe.add("aktiv:" + aktiv);
+                if (!aktiv && vorbereitungsFehler.equals("deaktivieren")) {
+                    vorbereitungsFehler = "";
+                    throw new IllegalStateException("synthetischer Vorbereitungsfehler");
+                }
                 aktivOhneVermerk |= aktiv && !vermerke.containsKey(id);
                 super.aktivieren(mandant, id, aktiv);
             }
@@ -63,7 +73,21 @@ class BenutzerZugangZuruecksetzenTest {
             public synchronized void sperreAufheben(String mandant, String id) {
                 aufrufe.add("fehlversuche");
                 assertThat(benutzerLesen(mandant, id).aktiv()).isFalse();
+                if (vorbereitungsFehler.equals("fehlversuche")) {
+                    throw new IllegalStateException("synthetischer Vorbereitungsfehler");
+                }
                 super.sperreAufheben(mandant, id);
+            }
+
+            @Override
+            public synchronized void sitzungenBeenden(String mandant, String id) {
+                if (aufrufe.contains("versand")) {
+                    aufrufe.add("sitzungen");
+                    if (sitzungsFehlerNachVersand) {
+                        throw new IllegalStateException("synthetischer Sitzungsfehler");
+                    }
+                }
+                super.sitzungenBeenden(mandant, id);
             }
 
             @Override
@@ -125,8 +149,51 @@ class BenutzerZugangZuruecksetzenTest {
 
         assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Speicherfehler");
 
-        assertThat(aufrufe).endsWith("versand", "aktiv:false");
+        assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
         bleibtGesperrt();
+    }
+
+    @Test
+    void gescheiterterWiderrufVerhindertDasDeaktivierenNicht() {
+        sperren(ziel);
+        speicherFehler = true;
+        widerrufFehlerNachVersand = true;
+
+        assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Speicherfehler")
+                .satisfies(f -> assertThat(f.getSuppressed()).extracting(Throwable::getMessage)
+                        .containsExactly("synthetischer Widerrufsfehler"));
+
+        assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+        bleibtGesperrt();
+    }
+
+    @Test
+    void gescheitertesSitzungsendeVerhindertDenWiderrufNicht() {
+        sperren(ziel);
+        speicherFehler = true;
+        sitzungsFehlerNachVersand = true;
+
+        assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Speicherfehler")
+                .satisfies(f -> assertThat(f.getSuppressed()).extracting(Throwable::getMessage)
+                        .containsExactly("synthetischer Sitzungsfehler"));
+
+        assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+        bleibtGesperrt();
+    }
+
+    @Test
+    void fehlerBeimVorbereitenLaesstDasKontoGesperrtOhneVersand() {
+        for (String schritt : List.of("deaktivieren", "fehlversuche")) {
+            sperren(ziel);
+            vorbereitungsFehler = schritt;
+
+            assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Vorbereitungsfehler");
+
+            assertThat(aufrufe).doesNotContain("versand", "zugangsdaten", "aktiv:true");
+            assertThat(aufrufe.getLast()).isEqualTo("aktiv:false");
+            bleibtGesperrt();
+            vorbereitungsFehler = "";
+        }
     }
 
     @Test
@@ -142,6 +209,21 @@ class BenutzerZugangZuruecksetzenTest {
         zuruecksetzen(ziel);
         assertThat(status(ziel)).isEqualTo(BenutzerStatus.EINGELADEN);
         assertThat(aktivOhneVermerk).isFalse();
+    }
+
+    @Test
+    void nachDerAnsichtGesetzteSperreWirdNichtAufgehoben() {
+        String veraltet = version(ziel);
+        sperren(ziel);
+
+        assertThatThrownBy(() -> zuruecksetzen(ziel, veraltet)).isInstanceOfSatisfying(FachFehler.class,
+                f -> assertThat(f.code()).isEqualTo(Fehlercode.VERSION_KONFLIKT));
+        assertThatThrownBy(() -> zuruecksetzen(ziel, null)).isInstanceOfSatisfying(FachFehler.class,
+                f -> assertThat(f.code()).isEqualTo(Fehlercode.VERSION_FEHLT));
+
+        assertThat(aufrufe).isEmpty();
+        assertThat(protokoll).isEmpty();
+        assertThat(status(ziel)).isEqualTo(BenutzerStatus.GESPERRT);
     }
 
     @Test
@@ -164,7 +246,7 @@ class BenutzerZugangZuruecksetzenTest {
         String eigenes = konto("akteur", Rolle.INHABER);
         sperren(eigenes);
         assertThatThrownBy(() -> dienst().ausfuehren(MANDANT, new Benutzer(eigenes, Rolle.INHABER), eigenes,
-                Optional.empty())).isInstanceOfSatisfying(FachFehler.class,
+                version(eigenes), Optional.empty())).isInstanceOfSatisfying(FachFehler.class,
                         f -> assertThat(f.code()).isEqualTo(Fehlercode.ESKALATION_VERBOTEN));
         assertThat(status(eigenes)).isEqualTo(BenutzerStatus.GESPERRT);
         assertThat(aufrufe).isEmpty();
@@ -189,7 +271,7 @@ class BenutzerZugangZuruecksetzenTest {
         assertThatThrownBy(() -> zuruecksetzen(ziel)).isInstanceOf(StepUpNoetig.class);
         stepUpFehlt = false;
         assertThatThrownBy(() -> dienst().ausfuehren(MANDANT, new Benutzer("m", Rolle.MITARBEITER), ziel,
-                Optional.empty())).isInstanceOf(FachFehler.class);
+                version(ziel), Optional.empty())).isInstanceOf(FachFehler.class);
 
         assertThat(aufrufe).isEmpty();
         assertThat(status(ziel)).isEqualTo(BenutzerStatus.GESPERRT);
@@ -229,7 +311,17 @@ class BenutzerZugangZuruecksetzenTest {
     }
 
     private void zuruecksetzen(String id) {
-        dienst().ausfuehren(MANDANT, new Benutzer(UUID.randomUUID().toString(), Rolle.INHABER), id, Optional.empty());
+        zuruecksetzen(id, version(id));
+    }
+
+    private void zuruecksetzen(String id, String ifMatch) {
+        dienst().ausfuehren(MANDANT, new Benutzer(UUID.randomUUID().toString(), Rolle.INHABER), id, ifMatch,
+                Optional.empty());
+    }
+
+    private String version(String id) {
+        return "\"" + BenutzerLesen.etag(identitaet.benutzerLesen(MANDANT.wert(), id), status(id),
+                AKTIVITAET.lesen(id)) + "\"";
     }
 
     private BenutzerZugangZuruecksetzen dienst() {
@@ -263,11 +355,35 @@ class BenutzerZugangZuruecksetzenTest {
             if (speicherFehler) {
                 throw new IllegalStateException("synthetischer Speicherfehler");
             }
-        }, vorgang, transaktionen, new Berechtigung(null, (benutzer, rolle, aktion, dokument, grund) -> { }), () -> {
+        }, AKTIVITAET, vorgang, transaktionen, new Berechtigung(null, (benutzer, rolle, aktion, dokument, grund) -> { }), () -> {
             if (stepUpFehlt) {
                 throw new StepUpNoetig(300);
             }
-        }, ersatz(TokenWiderruf.class), Duration.ofHours(24));
+        }, widerruf(), Duration.ofHours(24));
+    }
+
+    private TokenWiderruf widerruf() {
+        return new TokenWiderruf() {
+            @Override
+            public boolean widerrufen(String benutzer, Instant ausgestellt) {
+                return false;
+            }
+
+            @Override
+            public void setzen(String benutzer, Instant ab) {
+                if (aufrufe.contains("versand")) {
+                    aufrufe.add("widerruf");
+                    if (widerrufFehlerNachVersand) {
+                        throw new IllegalStateException("synthetischer Widerrufsfehler");
+                    }
+                }
+            }
+
+            @Override
+            public int aufraeumen(Instant vor) {
+                return 0;
+            }
+        };
     }
 
     private BenutzerStatusSpeicher speicher() {

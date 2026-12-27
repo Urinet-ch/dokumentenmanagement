@@ -114,6 +114,7 @@ public class BenutzerVerwaltungSchritte {
     private CountDownLatch loeschungFortsetzen;
     private UUID loeschDokument;
     private String altesToken;
+    private String geladeneVersion;
     private String erneuerungsToken;
     private boolean startseitenProbe;
     private final Map<String, String> inhaberTokens = new ConcurrentHashMap<>();
@@ -474,7 +475,7 @@ public class BenutzerVerwaltungSchritte {
     public void zugangZuruecksetzen() {
         identitaet.einladen(MANDANT, eigeneId, Set.of(IdentitaetsDienst.ErforderlicheAktion.VERIFY_EMAIL),
                 Duration.ofHours(1));
-        antworten.add(anfrage().contentType("application/json").post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
+        gesperrtenZugangZuruecksetzen();
     }
 
     private String zweiteId;
@@ -500,8 +501,8 @@ public class BenutzerVerwaltungSchritte {
 
     @Wenn("der Inhaber den Zugang des Mitarbeiters zurücksetzt und alle Zugangsdaten entfernt")
     public void zugangMitPasskeysZuruecksetzen() {
-        antworten.add(anfrage().contentType("application/json").body(Map.of())
-                .post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
+        antworten.add(anfrage().contentType("application/json").header("If-Match", version(akteurName, eigeneId))
+                .body(Map.of()).post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
     }
 
     @Wenn("der Inhaber den Zugang des Mitarbeiters mit einem ungültigen Körper zurücksetzt")
@@ -618,8 +619,13 @@ public class BenutzerVerwaltungSchritte {
                 .post(PFAD + "/" + eigeneId + "/" + aktion).then().statusCode(204);
     }
 
-    private Response zugangZuruecksetzen(String inhaberToken, String id) {
-        return given().auth().oauth2(inhaberToken).contentType("application/json")
+    private String version(String inhaberName, String id) {
+        return given().auth().oauth2(Testanmeldung.token(inhaberName)).get(PFAD + "/" + id)
+                .then().statusCode(200).extract().header("ETag");
+    }
+
+    private Response zugangZuruecksetzen(String inhaberToken, String id, String version) {
+        return given().auth().oauth2(inhaberToken).contentType("application/json").header("If-Match", version)
                 .post(PFAD + "/" + id + "/zugang-zuruecksetzen");
     }
 
@@ -640,9 +646,11 @@ public class BenutzerVerwaltungSchritte {
 
     @Wenn("ein Inhaber von «{word}» und danach ein Inhaber von «{word}» den gesperrten Zugang zurücksetzt")
     public void gesperrtenZugangFremdUndEigenZuruecksetzen(String fremd, String mandant) {
-        antworten.add(zugangZuruecksetzen(inhaberToken(fremd), eigeneId));
+        String version = given().auth().oauth2(inhaberTokens.get(mandant)).get(PFAD + "/" + eigeneId)
+                .then().statusCode(200).extract().header("ETag");
+        antworten.add(zugangZuruecksetzen(inhaberToken(fremd), eigeneId, version));
         assertThat(identitaet.benutzerLesen(mandant, eigeneId).aktiv()).isFalse();
-        antworten.add(zugangZuruecksetzen(inhaberTokens.get(mandant), eigeneId));
+        antworten.add(zugangZuruecksetzen(inhaberTokens.get(mandant), eigeneId, version));
         antworten.add(given().auth().oauth2(inhaberTokens.get(mandant)).get(PFAD + "/" + eigeneId));
     }
 
@@ -702,7 +710,33 @@ public class BenutzerVerwaltungSchritte {
 
     @Wenn("der Inhaber den gesperrten Zugang zurücksetzt")
     public void gesperrtenZugangZuruecksetzen() {
-        antworten.add(zugangZuruecksetzen(Testanmeldung.token(akteurName), eigeneId));
+        antworten.add(zugangZuruecksetzen(Testanmeldung.token(akteurName), eigeneId,
+                version(akteurName, eigeneId)));
+    }
+
+    @Angenommen("der Inhaber hat die Angaben des Mitarbeiters geladen")
+    public void angabenGeladen() {
+        geladeneVersion = version(akteurName, eigeneId);
+    }
+
+    @Angenommen("der Mitarbeiter wird danach gesperrt")
+    public void danachGesperrt() {
+        statusSetzen(Testanmeldung.token(akteurName), "sperren");
+    }
+
+    @Wenn("der Inhaber den Zugang ohne Version und mit der veralteten Version zurücksetzt")
+    public void mitVeralteterVersionZuruecksetzen() {
+        antworten.add(anfrage().contentType("application/json").post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
+        antworten.add(zugangZuruecksetzen(Testanmeldung.token(akteurName), eigeneId, geladeneVersion));
+    }
+
+    @Dann("werden beide Versuche mit 428 und 412 abgewiesen und die Sperre bleibt bestehen")
+    public void veralteteVersionAbgewiesen() {
+        assertThat(antworten).extracting(Response::statusCode).containsExactly(428, 412);
+        assertThat(antworten).extracting(a -> a.jsonPath().getString("fehlercode"))
+                .containsExactly("VERSION_FEHLT", "VERSION_KONFLIKT");
+        assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).aktiv()).isFalse();
+        statusBleibt("GESPERRT");
     }
 
     @Dann("wird der Fehler gemeldet und das Konto bleibt deaktiviert und gesperrt")
@@ -744,6 +778,11 @@ public class BenutzerVerwaltungSchritte {
             }
 
             @Override
+            public synchronized boolean anmeldungGesperrt(String mandant, String id) {
+                return false;
+            }
+
+            @Override
             public synchronized long inhaberZaehlen(String mandant) {
                 return 1;
             }
@@ -759,7 +798,7 @@ public class BenutzerVerwaltungSchritte {
     @Wenn("der Inhaber den eigenen Zugang und den des letzten aktiven Inhabers zurücksetzt")
     public void geschuetzteZugaengeZuruecksetzen() {
         for (String id : List.of(akteurId, eigeneId)) {
-            antworten.add(zugangZuruecksetzen(Testanmeldung.token(akteurName), id));
+            antworten.add(zugangZuruecksetzen(Testanmeldung.token(akteurName), id, version(akteurName, id)));
         }
     }
 

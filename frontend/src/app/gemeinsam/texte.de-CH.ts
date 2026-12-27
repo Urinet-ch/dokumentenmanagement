@@ -3114,6 +3114,8 @@ export const TEXTE = {
   benutzerStatusaktionen: {
     titel: 'Zugang verwalten',
     laeuft: 'Die Aktion wird ausgeführt …',
+    veraltet:
+      'Die Angaben zu diesem Benutzer haben sich inzwischen geändert. Der Zugang wurde nicht zurückgesetzt. Bitte prüfen Sie den aktuellen Status und lösen Sie die Aktion bei Bedarf erneut aus.',
   },
   benutzerRollendialog: {
     titel: 'Rolle ändern',

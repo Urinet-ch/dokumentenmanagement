@@ -14,11 +14,12 @@ describe('Benutzerstatusaktionen', () => {
     apiV1BenutzerBenutzerIdEntsperrenPost: vi.fn(),
     apiV1BenutzerBenutzerIdZugangZuruecksetzenPost: vi.fn(),
   };
+  const etag = 'a'.repeat(64);
   const oeffnen = vi.fn();
   const stepUp = { starten: vi.fn() };
   const stepUpFehler = () => new HttpErrorResponse({ status: 401, error: { fehlercode: 'STEP_UP_NOETIG' } });
-  const fortsetzung = (aktion: BenutzerFortsetzung['aktion'], ziel = 'ziel', grund?: string): BenutzerFortsetzung => ({
-    id: 'f', benutzer: 'akteur', mandant: 'urinet', aktion, ziel, grund, erstellt: Date.now(),
+  const fortsetzung = (aktion: BenutzerFortsetzung['aktion'], ziel = 'ziel', grund?: string, stand?: string): BenutzerFortsetzung => ({
+    id: 'f', benutzer: 'akteur', mandant: 'urinet', aktion, ziel, grund, etag: stand, erstellt: Date.now(),
   });
   let geschlossen: Subject<BenutzerStatusdialogErgebnis | null>;
 
@@ -39,7 +40,7 @@ describe('Benutzerstatusaktionen', () => {
     });
   });
 
-  function starten(person = { id: 'ziel', benutzername: 'alex', status: 'AKTIV' }) {
+  function starten(person: { id: string; benutzername: string; status: string; etag?: string } = { id: 'ziel', benutzername: 'alex', status: 'AKTIV' }) {
     const fixture = TestBed.createComponent(BenutzerStatusaktionen);
     fixture.componentRef.setInput('person', person);
     fixture.componentRef.setInput('akteurId', 'akteur');
@@ -141,39 +142,39 @@ describe('Benutzerstatusaktionen', () => {
   });
 
   it('setzt beim Zugang zurücksetzen alle Anmeldemittel zurück und sendet einen leeren Körper (Req 10.5)', () => {
-    const { fixture, element } = starten();
+    const { fixture, element } = starten({ id: 'ziel', benutzername: 'alex', status: 'AKTIV', etag });
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
     expect(oeffnen).toHaveBeenLastCalledWith(expect.anything(),
       expect.objectContaining({ data: { aktion: 'zugangZuruecksetzen', benutzername: 'alex', gesperrt: false } }));
     geschlossen.next({});
     fixture.detectChanges();
-    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {});
+    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {}, `"${etag}"`);
   });
 
   it('setzt den Zugang nach STEP_UP_NOETIG genau einmal mit leerem Körper fort (Req 10.5)', () => {
     api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockReturnValueOnce(throwError(stepUpFehler));
-    const { element } = starten();
+    const { element } = starten({ id: 'ziel', benutzername: 'alex', status: 'AKTIV', etag });
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
     geschlossen.next({});
     expect(stepUp.starten).toHaveBeenCalledExactlyOnceWith(
-      { aktion: 'zugangZuruecksetzen', ziel: 'ziel', grund: undefined }, expect.any(Function));
+      { aktion: 'zugangZuruecksetzen', ziel: 'ziel', grund: undefined, etag }, expect.any(Function));
 
     api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockClear();
     const fixture = TestBed.createComponent(BenutzerStatusaktionen);
-    fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'AKTIV' });
+    fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'AKTIV', etag });
     fixture.componentRef.setInput('akteurId', 'akteur');
-    fixture.componentRef.setInput('fortsetzung', fortsetzung('zugangZuruecksetzen'));
+    fixture.componentRef.setInput('fortsetzung', fortsetzung('zugangZuruecksetzen', 'ziel', undefined, etag));
     fixture.detectChanges();
-    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {});
+    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {}, `"${etag}"`);
   });
 
   it('setzt ein gesperrtes Konto direkt zurück und kündigt das Aufheben der Sperre an (Req 3.19)', () => {
-    const { element } = starten({ id: 'ziel', benutzername: 'alex', status: 'GESPERRT' });
+    const { element } = starten({ id: 'ziel', benutzername: 'alex', status: 'GESPERRT', etag });
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
     expect(oeffnen).toHaveBeenLastCalledWith(expect.anything(),
       expect.objectContaining({ data: { aktion: 'zugangZuruecksetzen', benutzername: 'alex', gesperrt: true } }));
     geschlossen.next({});
-    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {});
+    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {}, `"${etag}"`);
   });
 
   it('bietet das Zurücksetzen weder beim eigenen noch bei einem deaktivierten Konto an (Req 3.19)', () => {
@@ -183,31 +184,36 @@ describe('Benutzerstatusaktionen', () => {
     }
   });
 
-  it('hebt eine während des Dialogs gesetzte Sperre nicht ohne Hinweis auf (Req 3.19)', () => {
-    const { fixture, element } = starten();
+  it('meldet eine veraltete Ansicht, statt eine neue Sperre aufzuheben (Req 3.19)', () => {
+    api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockReturnValue(throwError(() =>
+      new HttpErrorResponse({ status: 412, error: { fehlercode: 'VERSION_KONFLIKT' } })));
+    const { fixture, element } = starten({ id: 'ziel', benutzername: 'alex', status: 'AKTIV', etag });
+    const veraltet = vi.fn();
+    const abgeschlossen = vi.fn();
+    fixture.componentInstance.veraltet.subscribe(veraltet);
+    fixture.componentInstance.abgeschlossen.subscribe(abgeschlossen);
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
-    fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'GESPERRT' });
+    // zwischen Dialog und Bestätigung neu geladen: es zählt der Stand, den der Dialog gezeigt hat
+    fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'GESPERRT', etag: 'b'.repeat(64) });
     fixture.detectChanges();
     geschlossen.next({});
-    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).not.toHaveBeenCalled();
+    expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {}, `"${etag}"`);
+    expect(veraltet).toHaveBeenCalledOnce();
+    expect(abgeschlossen).not.toHaveBeenCalled();
   });
 
-  it('setzt nach dem Step-up nur fort, wenn die Sperre im Dialog schon genannt war (Req 3.19)', () => {
-    api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockReturnValueOnce(throwError(stepUpFehler));
-    const { element } = starten({ id: 'ziel', benutzername: 'alex', status: 'GESPERRT' });
-    klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
-    geschlossen.next({});
-    expect(stepUp.starten).toHaveBeenCalledExactlyOnceWith(
-      { aktion: 'zugangZuruecksetzen', ziel: 'ziel', grund: 'GESPERRT' }, expect.any(Function));
-
-    for (const [grund, aufrufe] of [[undefined, 0], ['GESPERRT', 1]] as const) {
+  it('setzt nach dem Step-up nur auf dem bestätigten Stand fort (Req 3.19)', () => {
+    for (const [stand, aufrufe] of [[undefined, 0], ['b'.repeat(64), 0], [etag, 1]] as const) {
       api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.mockClear();
       const fixture = TestBed.createComponent(BenutzerStatusaktionen);
-      fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'GESPERRT' });
+      fixture.componentRef.setInput('person', { id: 'ziel', benutzername: 'alex', status: 'GESPERRT', etag });
       fixture.componentRef.setInput('akteurId', 'akteur');
-      fixture.componentRef.setInput('fortsetzung', fortsetzung('zugangZuruecksetzen', 'ziel', grund));
+      fixture.componentRef.setInput('fortsetzung', fortsetzung('zugangZuruecksetzen', 'ziel', undefined, stand));
       fixture.detectChanges();
       expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledTimes(aufrufe);
+      const text = (fixture.nativeElement as HTMLElement).textContent;
+      if (aufrufe) expect(text).not.toContain(TEXTE.benutzerStatusaktionen.veraltet);
+      else expect(text).toContain(TEXTE.benutzerStatusaktionen.veraltet);
     }
   });
 

@@ -473,7 +473,7 @@ Alle Pfade unter `/api/v1`; JSON; Fehler als Problem Details; Mandant nur aus de
 | POST | `/benutzer/{id}/entsperren` | | A22 | ja |
 | POST | `/benutzer/{id}/deaktivieren` | `{grund}` | A22 | nein |
 | POST | `/benutzer/{id}/reaktivieren` | | A22 | ja |
-| POST | `/benutzer/{id}/zugang-zuruecksetzen` | | A22 | ja |
+| POST | `/benutzer/{id}/zugang-zuruecksetzen` | `If-Match` (3.19) | A22 | ja |
 | DELETE | `/benutzer/{id}/google-verknuepfung` | WO O.8 | A22 | ja |
 | GET | `/benutzer/{id}/loeschvorschau` | Zahl Protokolleinträge und Dokumente mit Verweis | A22 | nein |
 | POST | `/benutzer/{id}/loeschen` | `{grund}` | A22 | ja |
@@ -1369,8 +1369,16 @@ entsperren und liess damit für kurze Zeit die alten Zugangsdaten wieder gelten.
 - **Ablauf bei `GESPERRT`:** Token-Widerruf setzen, Konto in Keycloak (erneut) deaktivieren, Sperre durch Fehlversuche aufheben,
   dann `zugangErneuern` wie bisher (Aktivierung erst nach dem Entfernen der alten Zugangsdaten). Der Sperrvermerk in
   `benutzer_status` entfällt erst in der Abschlusstransaktion, zusammen mit Einladungsablauf und Protokoll.
-- **Fehler:** Die Kompensation widerruft die Tokens, deaktiviert das Konto und beendet die Sitzungen, auch wenn erst die
-  Abschlusstransaktion scheitert. Der Vermerk bleibt, der Vorgang ist `UNKLAR` (wie bisher, 27.1).
+- **Fehler:** Die Kompensation deaktiviert zuerst das Konto, beendet dann die Sitzungen und widerruft zuletzt die Tokens, auch
+  wenn erst die Abschlusstransaktion scheitert. Jeder Schritt läuft auch nach einem Fehler des vorherigen (z. B. Datenbank aus,
+  Keycloak erreichbar); der ursprüngliche Fehler bleibt, weitere hängen als `suppressed` daran. Ist auch Keycloak nicht
+  erreichbar, kann das Konto dort aktiv bleiben, aber ohne die alten Zugangsdaten und mit Sperrvermerk.
+  Der Vermerk bleibt, der Vorgang ist `UNKLAR` und sperrt wie bisher weitere Verwaltungsvorgänge des Mandanten; 27.1 klärt nur
+  Anlegen und Löschen, dieser Fall braucht eine manuelle Prüfung.
+- **Veraltete Ansicht:** Jedes Zurücksetzen verlangt `If-Match` mit dem `ETag` der Ansicht (Muster 3.18, der `ETag` enthält den
+  Status), geprüft unter der Vorgangssperre. Eine Sperre, die ein anderer Inhaber inzwischen gesetzt hat, ergibt darum 412 statt
+  einer stillen Aufhebung. Die Prüfung gilt für jeden Status, weil der Client eine neue Sperre nicht kennen kann. Eine noch
+  offene ältere App-Version ohne Header erhält 428 und muss neu geladen werden.
 - **Nur in Keycloak deaktiviert** (kein Vermerk, z. B. nach einem gescheiterten Zurücksetzen eines aktiven Kontos): Das Archiv
   zeigt dies als `GESPERRT` und schreibt den Vermerk (Grund `SONSTIGES`) vor der ersten Aktivierung.
 - **Gleiche Regeln wie «Entsperren»:** A22 und Step-up; «Entsperren» kennt weder Grund noch Vier-Augen-Bestätigung.
@@ -1379,10 +1387,11 @@ entsperren und liess damit für kurze Zeit die alten Zugangsdaten wieder gelten.
 - **Vorübergehende Sperre bei `AKTIV`/`EINGELADEN`:** unverändert; Zurücksetzen war dort schon möglich und lässt die
   Wartezeit von Keycloak ablaufen, «Entsperren» hebt sie sofort auf.
 - **Protokoll:** Feld `vorherGesperrt: true` im Eintrag `ABGESCHLOSSEN` von `ZUGANG_ZURUECKSETZEN` (JSON, kein Changeset).
-- **Oberfläche:** Knopf bei `GESPERRT`, Sperrhinweis im Dialog. Ändert sich die Sperre während des Dialogs oder des Step-up,
-  sendet die App nichts; die Fortsetzung merkt sich dafür nur den Code `GESPERRT`.
+- **Oberfläche:** Knopf bei `GESPERRT`, Sperrhinweis im Dialog. Die App sendet den `ETag` des Stands, den
+  der Dialog gezeigt hat; bei 412 zeigt sie einen Hinweis und lädt die Angaben neu. Nach dem Step-up setzt sie nur fort, wenn der
+  gemerkte `ETag` noch stimmt.
 - **Nachweis:** `BenutzerZugangZuruecksetzenTest`, `BenutzerStatusTest`, `ProtokollDetailsTest`,
-  `features/verwaltung/benutzer-verwalten.feature` (`@req-3.19`), `benutzer-statusaktionen.spec.ts`, `benutzer-statusdialog.spec.ts`.
+  `features/verwaltung/benutzer-verwalten.feature` (`@req-3.19`), `benutzer-statusaktionen.spec.ts`, `benutzer-statusdialog.spec.ts`, `benutzer.spec.ts`.
 
 ## Umsetzung (Nachbesserung Review PR #1360)
 

@@ -253,6 +253,9 @@ dass ein Passwort durch meine Hände oder durch das Archiv geht, damit ich Zugä
     (4.7), Mandantentrennung (4.8) und Grenzen (6.6) gelten unverändert. Das Protokoll SOLL im Abschluss ohne
     Personendaten zeigen, dass das Konto vorher gesperrt war. Der Bestätigungsdialog SOLL nennen, dass die Sperre
     aufgehoben wird, der Link an die hinterlegte E-Mail-Adresse geht und dieses Postfach vorher gesichert sein muss.
+    Damit eine inzwischen gesetzte Sperre nicht ohne diesen Hinweis fällt, SOLL jedes Zurücksetzen des Zugangs `If-Match`
+    mit dem `ETag` des Benutzers verlangen wie in 3.18: ohne Header HTTP 428 `VERSION_FEHLT`, bei abweichendem Stand
+    HTTP 412 `VERSION_KONFLIKT`, jeweils ohne Änderung; die App SOLL darauf hinweisen und die Angaben neu laden.
 
 ### Requirement 4: Rollen und Rechte verteilen (ohne Konzept-ID)
 **User Story:** Als Inhaber möchte ich jeder Person eine Rolle geben und sehen, was sie damit darf, damit niemand mehr

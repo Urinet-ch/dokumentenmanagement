@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -37,6 +38,8 @@ export class BenutzerStatusaktionen {
   readonly fortsetzung = input<BenutzerFortsetzung | null>(null);
   readonly verbraucht = output<void>();
   readonly abgeschlossen = output<{ id: string; aktion: BenutzerStatusAktion }>();
+  /** Die Ansicht beruht auf einem alten Stand; das Detail zeigt den Hinweis und lädt neu. */
+  readonly veraltet = output<void>();
 
   private readonly api = inject(BenutzerverwaltungService);
   private readonly dialog = inject(MatDialog);
@@ -73,56 +76,54 @@ export class BenutzerStatusaktionen {
     return ergebnis;
   });
 
-  private readonly gesperrt = computed(() => this.person().status === 'GESPERRT');
-
   constructor() {
     this.zerstoert.onDestroy(() => this.geoeffnet?.close());
     effect(() => {
       const fortsetzung = this.fortsetzung();
-      const { id } = this.person();
+      const { id, etag } = this.person();
       if (this.fortsetzungVerbraucht || !fortsetzung || fortsetzung.ziel !== id
           || !STATUS_AKTIONEN.has(fortsetzung.aktion)) return;
       this.fortsetzungVerbraucht = true;
       this.verbraucht.emit();
       const aktion = fortsetzung.aktion as BenutzerStatusAktion;
-      // eine inzwischen gesetzte Sperre wird nicht ohne den Hinweis im Dialog aufgehoben
-      const sperreGeaendert = aktion === 'zugangZuruecksetzen'
-        && (fortsetzung.grund === SPERRE_BESTAETIGT) !== this.gesperrt();
-      if (!id || sperreGeaendert || !this.aktionen().includes(aktion)) {
+      // die Bestätigung im Dialog gilt nur für den damals gezeigten Stand, z. B. ohne Sperre (Req 3.19)
+      if (aktion === 'zugangZuruecksetzen' && (!etag || etag !== fortsetzung.etag)) {
+        this.fehler.set(this.texte.veraltet);
+        return;
+      }
+      if (!id || !this.aktionen().includes(aktion)) {
         this.fehler.set(TEXTE.benutzerFortsetzung.nichtMehrMoeglich);
         return;
       }
       this.laufend.set(true);
-      this.ausfuehren(id, aktion, { grund: fortsetzung.grund as Verwaltungsgrund | undefined }, true);
+      this.ausfuehren(id, aktion, { grund: fortsetzung.grund as Verwaltungsgrund | undefined }, etag, true);
     });
   }
 
   protected oeffnen(aktion: BenutzerStatusAktion): void {
-    const { id, benutzername } = this.person();
+    const { id, benutzername, etag, status } = this.person();
     if (this.laufend() || !id || !benutzername || !this.aktionen().includes(aktion)) return;
     const akteurId = this.akteurId();
-    const gesperrt = this.gesperrt();
     this.fehler.set(null);
     this.laufend.set(true);
     this.geoeffnet = this.dialog.open(BenutzerStatusdialog, {
-      data: { aktion, benutzername, gesperrt },
+      data: { aktion, benutzername, gesperrt: status === 'GESPERRT' },
       panelClass: 'benutzer-status-dialog',
     });
     this.geoeffnet.afterClosed().pipe(takeUntilDestroyed(this.zerstoert)).subscribe((ergebnis) => {
       this.geoeffnet = undefined;
       if (!ergebnis || this.akteurId() !== akteurId || this.person().id !== id || this.person().benutzername !== benutzername
-          || this.gesperrt() !== gesperrt || !this.aktionen().includes(aktion)) {
+          || !this.aktionen().includes(aktion)) {
         this.laufend.set(false);
         return;
       }
-      this.ausfuehren(id, aktion, ergebnis, false);
+      this.ausfuehren(id, aktion, ergebnis, etag, false);
     });
   }
 
   private ausfuehren(id: string, aktion: BenutzerStatusAktion, ergebnis: BenutzerStatusdialogErgebnis,
-                     ausFortsetzung: boolean): void {
+                     etag: string | undefined, ausFortsetzung: boolean): void {
     let anfrage: Observable<unknown>;
-    const grund = aktion === 'zugangZuruecksetzen' && this.gesperrt() ? SPERRE_BESTAETIGT : ergebnis.grund;
     switch (aktion) {
       case 'sperren':
         anfrage = this.api.apiV1BenutzerBenutzerIdSperrenPost(id, { grund: ergebnis.grund });
@@ -137,7 +138,7 @@ export class BenutzerStatusaktionen {
         anfrage = this.api.apiV1BenutzerBenutzerIdReaktivierenPost(id, {});
         break;
       case 'zugangZuruecksetzen':
-        anfrage = this.api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(id, {});
+        anfrage = this.api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(id, {}, etag && `"${etag}"`);
         break;
       case 'einladung':
         anfrage = this.api.apiV1BenutzerBenutzerIdEinladungPost(id, {});
@@ -157,7 +158,8 @@ export class BenutzerStatusaktionen {
           if (ausFortsetzung) {
             this.laufend.set(false);
             this.fehler.set(TEXTE.benutzerFortsetzung.wiederholtAbgelehnt);
-          } else if (!this.stepUp.starten({ aktion, ziel: id, grund },
+          } else if (!this.stepUp.starten({ aktion, ziel: id, grund: ergebnis.grund,
+              ...(aktion === 'zugangZuruecksetzen' ? { etag } : {}) },
               () => this.stepUpFehlgeschlagen())) {
             this.laufend.set(false);
             this.fehler.set(TEXTE.benutzerAktionsfehler.erneuteAnmeldung);
@@ -165,14 +167,15 @@ export class BenutzerStatusaktionen {
           return;
         }
         this.laufend.set(false);
+        if (aktion === 'zugangZuruecksetzen' && fehler instanceof HttpErrorResponse && fehler.status === 412) {
+          this.veraltet.emit();
+          return;
+        }
         this.fehler.set(benutzerAktionsfehler(fehler));
       },
     });
   }
 }
-
-/** Code der Fortsetzung: Der Dialog hat das Aufheben der Sperre genannt. */
-const SPERRE_BESTAETIGT = 'GESPERRT';
 
 const STATUS_AKTIONEN: ReadonlySet<string> = new Set(
   ['sperren', 'entsperren', 'deaktivieren', 'reaktivieren', 'zugangZuruecksetzen', 'einladung', 'googleLoesen']);
