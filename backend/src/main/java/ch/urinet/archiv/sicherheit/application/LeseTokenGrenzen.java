@@ -40,6 +40,8 @@ import java.util.function.Supplier;
 @ApplicationScoped
 public class LeseTokenGrenzen {
 
+    private static final Duration MAX_STREAM_DAUER = Duration.ofMinutes(15);
+
     private final WebseitenGrenzen anfragen;
     private final DateiPlaetze plaetze;
     private final StreamWaechter waechter;
@@ -74,6 +76,9 @@ public class LeseTokenGrenzen {
         if (e.streamLeerlauf().isZero() || e.streamLeerlauf().isNegative() || e.streamZeitlimit().isZero()
                 || e.streamZeitlimit().isNegative()) {
             throw new IllegalArgumentException("archiv.api-token.lesen.stream-* müssen positiv sein");
+        }
+        if (e.streamZeitlimit().compareTo(MAX_STREAM_DAUER) > 0) {
+            throw new IllegalArgumentException("archiv.api-token.lesen.stream-zeitlimit darf höchstens 15 Minuten betragen");
         }
         try {
             // Erfassung, Uploads und Prüfdatei gibt es für Lese-Tokens nicht; die Werte sind nur gültige Platzhalter

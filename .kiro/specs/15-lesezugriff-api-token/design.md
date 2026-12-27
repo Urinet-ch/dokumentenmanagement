@@ -145,6 +145,11 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
   `HERUNTERLADEN` wird mit der Transaktion zurückgerollt. Gesendet wird mit dem `StreamLauf` der
   Webseiten-Schnittstelle in Blöcken von 64 KiB; Platz und Speicherverbindung werden nach dem Senden, beim
   Abbruch des Clients, nach Leerlauf oder Zeitlimit und bei gescheitertem Commit frei.
+- SR-B16-07: Widerruf und Ablauf beenden einen bereits laufenden Stream nicht sofort. Seine Gesamtdauer ab
+  Erstellung ist auf höchstens 15 Minuten begrenzt; `…stream-zeitlimit` darf höchstens 15 Minuten betragen,
+  ein höherer Wert verhindert den Start. Danach verwirft der Zeitgeber Speicher- und Client-Verbindung.
+  Bereits übertragene oder gepufferte Daten bleiben beim Empfänger. Neue Anfragen werden sofort abgewiesen.
+  Das Limit gilt ausschliesslich für Lese-Tokens, nicht für Downloads angemeldeter Benutzer.
 - Konfiguration (Startwerte = Webseiten-Lese-Schlüssel, Spec 03 design.md «Grenzen» und «Dateiauslieferung
   und Stream»): `archiv.api-token.lesen.anfragen-je-sekunde` 20, `…anfragen-spitze` 100,
   `…suche-je-sekunde` 2, `…suche-spitze` 10, `…max-tokens` 1000, `…streams-je-token` 8, `…streams-gesamt`

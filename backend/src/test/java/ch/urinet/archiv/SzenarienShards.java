@@ -2,11 +2,12 @@ package ch.urinet.archiv;
 
 /**
  * Aufteilung der Backend-Szenarien: {@link SzenarienTest} läuft die Szenarien mit {@link #ABGRENZUNG}; die übrigen
- * ausser dem isolierten Webseiten-Messfall teilen sich {@link SzenarienRest2Test} (mit {@link #ABGRENZUNG_REST},
+ * ausser den isolierten Stream-Szenarien teilen sich {@link SzenarienRest2Test} (mit {@link #ABGRENZUNG_REST},
  * {@link #SHARD_4}) und {@link SzenarienRestTest} (alles andere, auch neue Spec-Tags und Szenarien ohne Spec-Tag,
  * {@link #SHARD_2}). {@link #SHARD_3} läuft in
  * {@link ch.urinet.archiv.integration.WebseitenDateiMessfallTest}, damit dessen verlängertes Leerlauflimit die übrigen
- * Webseiten-Szenarien nicht beeinflusst. Die Browser-Szenarien sind für zwei isolierte CI-Jobs aufgeteilt;
+ * Webseiten-Szenarien nicht beeinflusst. {@link #SHARD_5} läuft mit verkürztem Lese-Stream-Zeitlimit.
+ * Die Browser-Szenarien sind für zwei isolierte CI-Jobs aufgeteilt;
  * {@code SzenarienShardTest} beweist für beide Aufteilungen, dass jedes Szenario genau einmal läuft.
  */
 public final class SzenarienShards {
@@ -29,7 +30,8 @@ public final class SzenarienShards {
      */
     public static final String ABGRENZUNG_REST = "@spec-03 or @spec-09 or @spec-14";
 
-    private static final String STANDARD = AUSGENOMMEN + " and not @webseiten-datei-messfall";
+    private static final String STANDARD = AUSGENOMMEN
+            + " and not @webseiten-datei-messfall and not @lese-stream-zeitlimit";
 
     public static final String SHARD_1 = STANDARD + " and (" + ABGRENZUNG + ")";
     public static final String SHARD_2 = STANDARD + " and not (" + ABGRENZUNG + ") and not (" + ABGRENZUNG_REST + ")";
@@ -38,6 +40,8 @@ public final class SzenarienShards {
 
     /** Zweite Hälfte der übrigen Szenarien ({@link SzenarienRest2Test}); Nummer 4, weil 3 der Messfall ist. */
     public static final String SHARD_4 = STANDARD + " and not (" + ABGRENZUNG + ") and (" + ABGRENZUNG_REST + ")";
+
+    public static final String SHARD_5 = "@lese-stream-zeitlimit";
 
     /** Synchron mit der Browser-Matrix im CI-Workflow. */
     public static final String BROWSER_BASIS = "@browser and not @flaky";
