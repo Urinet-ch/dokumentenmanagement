@@ -84,6 +84,7 @@ flowchart LR
   end
   subgraph vps["VPS (geteilt mit anderen Apps)"]
     traefik["Traefik"]
+    monitoring["VPS-Monitoring"]
     subgraph archiv["Projekt Archiv"]
       api["archiv-api<br/>API und Worker"]
       kc["archiv-keycloak"]
@@ -130,6 +131,7 @@ flowchart LR
   actions -- "G13 Deploy, Sicherung, Probe" --> api
   actions -- "G13 Chiffrat" --> zweit
   api -- "G15 Logs, Alarme" --> actions
+  monitoring -- "G15 Abruf /q/metrics" --> api
 ```
 
 | Nr. | Datenfluss | Daten | Grenzen |
@@ -155,6 +157,7 @@ flowchart LR
 | D19 | Archiv und CI → Logs, CI-Ausgaben, Issues (`ci-fehler.yml`), Alarm-Mails | IDs, Ereignisse | G15 |
 | D20 | Kurzlebiger Migrationsdienst → PostgreSQL | Datenbankänderungen mit Eigentümerrolle; Prüfung mit Laufzeitrolle | G16 |
 | D21 | Mac-Eingang (Scope `klassifizieren`) → Tailnet → `/api/v1/klassifizierung/` | Volltext, Werte des Swiss QR Code und beim Bildweg Seitenbilder; niemals das Original | G17 |
+| D22 | VPS-Monitoring → `archiv-api` (`/q/metrics`) | mandantenbezogene Zähler, Anteile, Korrekturquoten, Wartezeit, Dauer und Token-Schätzung; keine Dokumentdaten | G15 |
 
 ## 5 Vertrauensgrenzen
 Die Grenzen G1 bis G10 und G13, G14 entsprechen den Zeilen der Tabelle in design.md; G11, G12 und G15 sind aus
@@ -177,7 +180,7 @@ Zugänge haben.
 | G12 Archiv ↔ Nachbarn auf der VPS (ergänzt) | Netze `web-archiv` und `intern`, Docker-Host, Volumes | B6, B11 |
 | G13 GitHub Actions → VPS | Bundle, Secrets, Chiffrat | B12, B13 |
 | G14 Agenten, Entwickler, Dependabot, öffentliche Beiträge → Repo | Code, Merges, Texte | B12 |
-| G15 Archiv und CI → Logs, Issues, Alarme (ergänzt) | Text, der das Archiv verlässt | B14 |
+| G15 Archiv und CI → Logs, internes Monitoring, Issues, Alarme (ergänzt) | IDs, aggregierte Kennzahlen und neutrale Statusangaben | B14, B18 |
 | G16 Kurzlebiger Migrationsdienst → PostgreSQL | Eigentümerzugang nur während Migration, Mandantenanlage und Mandantenabbau | B8, B11 |
 | G17 Mac-Eingang → Tailnet → `archiv-api` | mandantengebundenes Token `klassifizieren`, Eingaben und lokaler Rohvorschlag | B1, B4, B6, B7, B15 |
 
@@ -360,9 +363,10 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **T** Log-Injektion über Dateinamen oder Fragen.
 - **R** Fehlender Alarm bei sicherheitsrelevantem Ereignis (MF-43).
 - **I** Inhalte, Beträge, Personendaten oder Fragen in Logs, CI-Ausgaben oder Issues; das Repo ist öffentlich (MF-43).
-- **D** Logflut.
+- **D** Logflut oder irreführende Kennzahlen verhindern die Erkennung eines lokalen Klassifizierungsausfalls (MF-48).
 - **E** –
-- Vorhanden: tech.md «Konventionen Backend» (nur IDs loggen), Regel 6 (CI-Logs nur IDs), `docs/alarme.md`.
+- Vorhanden: tech.md «Konventionen Backend» (nur IDs loggen), Regel 6 (CI-Logs nur IDs), internes `/q/metrics`,
+  mandantenbezogene App-Alarme und `docs/alarme.md`.
 
 ### G16 Kurzlebiger Migrationsdienst → PostgreSQL
 - **S** Ein falsches oder nicht freigegebenes Artefakt führt einen Migrationslauf aus.
@@ -426,6 +430,7 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-45 | Ungültiger Swiss QR Code als Quelle von Konto, Art oder Beträgen im KI-Vorschlag (Spec 14, Aufgabe 47.3) | A5 | G7, G8 | B7 | Test |
 | MF-46 | Lokal vorbereitete Vorschläge | A5 | G4, G8 | B7, B15 | Test |
 | MF-47 | Klassifizierungstoken gestohlen oder missbraucht: fremde Mandantendaten abholen, eine Sperre umgehen oder Vorschläge einschleusen | A3, A4, A5 | G17 | B1, B4, B6, B7 | Test |
+| MF-48 | Lokale Klassifizierungskennzahlen oder Ausfallalarm enthalten Dokumentdaten, vermischen Mandanten oder bleiben nach Behebung offen | A3, A7 | G9, G15, G17 | B1, B14, B18 | Test |
 
 ## 8 Nachführung (Requirement 1.4)
 Sobald nach der Abnahme (Requirement 8.2) eine Spec oder Aufgabe eine Vertrauensgrenze ändert, führt ihr PR dieses
@@ -446,3 +451,4 @@ zusätzlich in `.kiro/steering/tech.md`, «Definition of Done pro Aufgabe». Spe
 | --- | --- | --- |
 | 07.12.2026 | Erste Fassung (Aufgabe 42.2) | dieser PR |
 | 17.12.2026 | MF-45 ergänzt (Spec 14, Aufgabe 47.3) | dieser PR |
+| 27.12.2026 | Aggregierte Kennzahlen und Ausfallalarm in D22, G15 und MF-48 ergänzt (Aufgabe 56.7) | dieser PR |

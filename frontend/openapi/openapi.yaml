@@ -6141,6 +6141,10 @@ paths:
         required: true
         schema:
           type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
       - name: X-Real-Ip
         in: header
         schema:

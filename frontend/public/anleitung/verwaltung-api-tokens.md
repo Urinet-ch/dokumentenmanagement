@@ -22,7 +22,10 @@ Anzeigen und Widerrufen benötigen keinen Passkey.
 3. Den angezeigten Umfang prüfen und ausdrücklich bestätigen. Anschliessend «Lese-Token ausstellen» wählen.
 4. Das Geheimnis sicher aufbewahren. Es wird nur jetzt angezeigt; nach dem Schliessen kann es nicht erneut angezeigt werden.
 
-Der angemeldete Inhaber ist der Halter. Bis zur Freischaltung der Lese-Endpunkte kann das Lese-Token noch keine Dokumente lesen. Ausstellen, Verlängern und Widerrufen werden ohne Geheimnis protokolliert.
+Der angemeldete Inhaber ist der Halter. Im Tailnet kann ein Lese-Token Dokumente mit derselben Sicht wie der Inhaber
+lesen. Dazu gehören auch «Personal»-Dokumente und der Eingangskorb. Verworfene Dokumente gelten als nicht vorhanden.
+Das Token kann keine Änderungen vornehmen und keine Tokens verwalten. Für Kontakte gibt es nur eine eingeschränkte
+Suche nach aktiven Kontakten. Ausstellen, Verlängern und Widerrufen werden ohne Geheimnis protokolliert.
 
 ## Generator-Token ausstellen
 Ein Generator-Token braucht ein Programm, das fertige Dokumente mit Metadaten ins Archiv einliefert, zum Beispiel ein Rechnungsgenerator.
