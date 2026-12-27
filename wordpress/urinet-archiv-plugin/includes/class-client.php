@@ -27,8 +27,16 @@ final class Urinet_Archiv_Client {
 				'body'    => wp_json_encode( array( 'frage' => $frage ) ),
 			)
 		);
-		if ( is_wp_error( $antwort ) || 200 !== wp_remote_retrieve_response_code( $antwort ) ) {
+		if ( is_wp_error( $antwort ) ) {
 			return self::nicht_verfuegbar();
+		}
+		$status = wp_remote_retrieve_response_code( $antwort );
+		if ( 200 !== $status ) {
+			return new WP_Error(
+				'archiv_nicht_verfuegbar',
+				self::fehlermeldung( $status, wp_remote_retrieve_body( $antwort ) ),
+				array( 'status' => $status )
+			);
 		}
 		return wp_remote_retrieve_body( $antwort );
 	}

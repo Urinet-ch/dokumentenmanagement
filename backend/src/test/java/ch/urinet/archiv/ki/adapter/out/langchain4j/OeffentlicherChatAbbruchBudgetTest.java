@@ -166,7 +166,24 @@ class OeffentlicherChatAbbruchBudgetTest {
         assertThat(verbrauch).isEmpty();
     }
 
+    @Test
+    void gesamtfristBeendetDenOeffentlichenDurchgangVorDerModellzeitgrenze() {
+        var agent = agent(new StreamingChatModel() {
+            public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
+            }
+        }, Duration.ofMillis(20));
+        List<ChatEreignis> ereignisse = new ArrayList<>();
+
+        agent.beantworten(anfrage, ereignisse::add, abbruch);
+
+        assertThat(ereignisse).containsExactly(new ChatEreignis.Ausfall("Zeitueberschreitung"));
+    }
+
     private LangChain4jOeffentlicherChatAgent agent(StreamingChatModel modell) {
+        return agent(modell, Duration.ofSeconds(2));
+    }
+
+    private LangChain4jOeffentlicherChatAgent agent(StreamingChatModel modell, Duration durchgangszeitgrenze) {
         var entkoppelt = new EntkoppeltesModell(modell);
         OeffentlicherAgent chat = (id, prompt, frage) -> new TestStrom(entkoppelt,
                 ChatRequest.builder().messages(SystemMessage.from(prompt), UserMessage.from(frage)).build(),
@@ -182,7 +199,7 @@ class OeffentlicherChatAbbruchBudgetTest {
         KiVerbrauchPort port = (zweck, werte) -> verbrauch.add(werte);
         return new LangChain4jOeffentlicherChatAgent(chat, einstellungen, new AgentLaeufe(),
                 new OeffentlicherKontextRegister(), port, budget, kontext, new SimpleMeterRegistry(),
-                3, 6, Duration.ofSeconds(1), FesteWissensfreischaltung.ein());
+                3, 6, durchgangszeitgrenze, FesteWissensfreischaltung.ein());
     }
 
     private static ChatResponse antwort(int ein, int aus) {

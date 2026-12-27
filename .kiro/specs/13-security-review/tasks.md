@@ -337,6 +337,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 26.12.2026 (Teil 8): Getaggte JUnit-Tests ergänzen Teilnachweise zu MF-01, MF-04, MF-06, MF-25,
     MF-29 bis MF-31, MF-33, MF-37, MF-42 bis MF-44 und MF-46. Die Übersicht nennt Tests und Grenzen; die Aufgabe
     bleibt offen, da keine Zuordnung einen Fall vollständig belegt.
+  - Teilstand 27.12.2026 (Teil 9): REST-Tests mit Rollen beider Mandanten ergänzen Nachweise zu MF-02, MF-09 und MF-13;
+    ein Cucumber-Szenario prüft Klassifizierungstoken bei MF-47. Die Übersicht markiert MF-13 und MF-47 als vollständig,
+    nennt für MF-02 und MF-09 die verbleibenden Grenzen. 45.6 bleibt offen, bis alle Missbrauchsfälle belegt sind.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 

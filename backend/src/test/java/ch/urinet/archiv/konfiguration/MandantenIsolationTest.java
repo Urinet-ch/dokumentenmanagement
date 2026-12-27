@@ -245,6 +245,7 @@ abstract class MandantenIsolationIT {
     @Test
     @Tag("spec-13")
     @Tag("req-5.2")
+    @Tag("mf-02")
     @Tag("mf-04")
     void volltextsucheLiefertNurTrefferDesAngemeldetenMandanten() throws Exception {
         UUID urinetDokument = Testdokumente.anlegen(datenbank.get(),
@@ -265,15 +266,18 @@ abstract class MandantenIsolationIT {
                 }
             }
 
-            List<String> urinetTreffer = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                    .queryParam("q", suchbegriff).get("/api/v1/dokumente").then().statusCode(200)
-                    .extract().jsonPath().getList("treffer.id", String.class);
-            List<String> vhfTreffer = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
-                    .queryParam("q", suchbegriff).get("/api/v1/dokumente").then().statusCode(200)
-                    .extract().jsonPath().getList("treffer.id", String.class);
-
-            assertThat(urinetTreffer).contains(urinetDokument.toString()).doesNotContain(vhfDokument.toString());
-            assertThat(vhfTreffer).contains(vhfDokument.toString()).doesNotContain(urinetDokument.toString());
+            for (var fall : List.of(
+                    new DokumentFall("inhaber-urinet", urinetDokument, vhfDokument),
+                    new DokumentFall("mitarbeiter-urinet", urinetDokument, vhfDokument),
+                    new DokumentFall("treuhaender-urinet", urinetDokument, vhfDokument),
+                    new DokumentFall("inhaber-vhf-gsk", vhfDokument, urinetDokument),
+                    new DokumentFall("geschaeftsstelle-vhf-gsk", vhfDokument, urinetDokument))) {
+                List<String> treffer = given().auth().oauth2(Testanmeldung.token(fall.benutzer()))
+                        .queryParam("q", suchbegriff).get("/api/v1/dokumente").then().statusCode(200)
+                        .extract().jsonPath().getList("treffer.id", String.class);
+                assertThat(treffer).contains(fall.eigeneId().toString())
+                        .doesNotContain(fall.fremdeId().toString());
+            }
         } finally {
             Testdokumente.loeschen(datenbank.get(), "urinet", List.of(urinetDokument));
             Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhfDokument));
@@ -407,6 +411,150 @@ abstract class MandantenIsolationIT {
             if (fehler != null) {
                 if (testFehler != null) testFehler.addSuppressed(fehler);
                 else throw new IllegalStateException("Aufräumen fehlgeschlagen", fehler);
+            }
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-02")
+    void fremdeDokumentpfadeSindFuerJedeRolleWieUnbekannt() throws Exception {
+        UUID urinetDokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben("urinet", "PROJEKTDOKUMENT", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        UUID vhfDokument = null;
+        try {
+            vhfDokument = Testdokumente.anlegen(datenbank.get(),
+                    new Testdokumente.Angaben("vhf-gsk", "BULLETIN", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+            for (DokumentFall fall : List.of(
+                    new DokumentFall("inhaber-urinet", urinetDokument, vhfDokument),
+                    new DokumentFall("mitarbeiter-urinet", urinetDokument, vhfDokument),
+                    new DokumentFall("treuhaender-urinet", urinetDokument, vhfDokument),
+                    new DokumentFall("inhaber-vhf-gsk", vhfDokument, urinetDokument),
+                    new DokumentFall("geschaeftsstelle-vhf-gsk", vhfDokument, urinetDokument))) {
+                String token = Testanmeldung.token(fall.benutzer());
+                String fremderInhaber = fall.benutzer().endsWith("urinet") ? "inhaber-vhf-gsk" : "inhaber-urinet";
+                var vorher = given().auth().oauth2(Testanmeldung.token(fremderInhaber))
+                        .get("/api/v1/dokumente/" + fall.fremdeId()).then().statusCode(200).extract().response();
+                String fremdeEtag = vorher.header("ETag");
+                given().auth().oauth2(token).get("/api/v1/dokumente/" + fall.eigeneId()).then().statusCode(200);
+
+                for (String suffix : List.of("", "/datei", "/vorschau")) {
+                    assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), suffix, "GET", null, null))
+                            .isEqualTo(404);
+                }
+                dokumentIsolationPruefen(token, fall.fremdeId(), "", "PATCH",
+                        "{\"titel\":\"Fremder Schreibversuch\",\"grund\":\"Isolationsprobe\"}", fremdeEtag);
+                dokumentIsolationPruefen(token, fall.fremdeId(), "/bestaetigen", "POST",
+                        "{\"bestaetigung\":true}", fremdeEtag);
+                dokumentIsolationPruefen(token, fall.fremdeId(), "/verwerfen", "POST",
+                        "{\"grund\":\"Isolationsprobe\"}", fremdeEtag);
+                dokumentIsolationPruefen(token, fall.fremdeId(), "/wiederholen", "POST", null, fremdeEtag);
+                dokumentIsolationPruefen(token, fall.fremdeId(), "/ki-vorschlag", "POST", null, fremdeEtag);
+                dokumentIsolationPruefen(token, fall.fremdeId(), "/wissensquelle", "POST", null, null);
+                dokumentIsolationPruefen(token, fall.fremdeId(), "/wissensquelle", "DELETE", null, null);
+                dokumentIsolationPruefen(token, fall.fremdeId(), "/wissen-ingest", "POST", "{}", null);
+
+                var nachher = given().auth().oauth2(Testanmeldung.token(fremderInhaber))
+                        .get("/api/v1/dokumente/" + fall.fremdeId()).then().statusCode(200).extract().response();
+                assertThat(nachher.header("ETag")).isEqualTo(fremdeEtag);
+                assertThat(nachher.asString()).isEqualTo(vorher.asString());
+            }
+        } finally {
+            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(urinetDokument));
+            if (vhfDokument != null) {
+                Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhfDokument));
+            }
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-09")
+    void dokumentaenderungenPruefenRolleMandantUndAktuelleVersion() throws Exception {
+        UUID urinetDokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben("urinet", "PROJEKTDOKUMENT", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        UUID vhfDokument = null;
+        try {
+            vhfDokument = Testdokumente.anlegen(datenbank.get(),
+                    new Testdokumente.Angaben("vhf-gsk", "BULLETIN", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+            String tokenUrinet = Testanmeldung.token("inhaber-urinet");
+            String tokenVhf = Testanmeldung.token("geschaeftsstelle-vhf-gsk");
+            String etagUrinet = dokumentEtag(tokenUrinet, urinetDokument);
+            String etagVhf = dokumentEtag(tokenVhf, vhfDokument);
+
+            for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet")) {
+                var antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).header("If-Match", etagUrinet)
+                        .contentType("application/json")
+                        .body("{\"titel\":\"Nicht berechtigte Änderung\",\"grund\":\"Isolationsprobe\"}")
+                        .patch("/api/v1/dokumente/" + urinetDokument);
+                assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
+            }
+            assertThat(given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                    .header("If-Match", etagUrinet).contentType("application/json")
+                    .body("{\"titel\":\"Fremdmandantenänderung\",\"grund\":\"Isolationsprobe\"}")
+                    .patch("/api/v1/dokumente/" + urinetDokument).statusCode()).isEqualTo(404);
+            assertThat(given().auth().oauth2(tokenUrinet).header("If-Match", etagVhf)
+                    .contentType("application/json")
+                    .body("{\"titel\":\"Fremdmandantenänderung\",\"grund\":\"Isolationsprobe\"}")
+                    .patch("/api/v1/dokumente/" + vhfDokument).statusCode()).isEqualTo(404);
+
+            dokumentPatchVersionPruefen(tokenUrinet, urinetDokument, "Urinet geändert");
+            dokumentPatchVersionPruefen(tokenVhf, vhfDokument, "VHF geändert");
+        } finally {
+            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(urinetDokument));
+            if (vhfDokument != null) {
+                Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhfDokument));
+            }
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-13")
+    void tokenScopeUndWiderrufSindInBeidenMandantenGebunden() throws Exception {
+        List<String> tokenIds = new java.util.ArrayList<>();
+        try {
+            for (String mandant : List.of("urinet", "vhf-gsk")) {
+                var importToken = apiTokenVerwaltung.erstellen(mandant, "MF-13 Import", "import");
+                var generatorToken = apiTokenVerwaltung.erstellen(mandant, "MF-13 Generator", "generator");
+                tokenIds.add(importToken.client().id());
+                tokenIds.add(generatorToken.client().id());
+
+                String eigenerInhaber = "inhaber-" + mandant;
+                String andererInhaber = mandant.equals("urinet") ? "inhaber-vhf-gsk" : "inhaber-urinet";
+                assertThat(tokenScopeAnfrage(importToken.token().text(), "/api/v1/dokumente/generator")
+                        .statusCode()).isEqualTo(403);
+                assertThat(tokenScopeAnfrage(generatorToken.token().text(), "/api/v1/dokumente")
+                        .statusCode()).isEqualTo(403);
+                assertThat(given().auth().oauth2(importToken.token().text())
+                        .get("/api/v1/api-tokens").statusCode()).isEqualTo(403);
+
+                var fremderWiderruf = given().auth().oauth2(Testanmeldung.passkeyToken(andererInhaber))
+                        .delete("/api/v1/api-tokens/" + importToken.client().id());
+                assertThat(fremderWiderruf.statusCode()).as(fremderWiderruf.asString()).isEqualTo(404);
+                assertThat(tokenScopeAnfrage(importToken.token().text(), "/api/v1/dokumente/generator")
+                        .statusCode()).isEqualTo(403);
+
+                for (var token : List.of(importToken, generatorToken)) {
+                    var widerruf = given().auth().oauth2(Testanmeldung.passkeyToken(eigenerInhaber))
+                            .delete("/api/v1/api-tokens/" + token.client().id());
+                    assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
+                    String falscherScopePfad = token == importToken
+                            ? "/api/v1/dokumente/generator" : "/api/v1/dokumente";
+                    assertThat(tokenScopeAnfrage(token.token().text(), falscherScopePfad).statusCode())
+                            .isEqualTo(401);
+                }
+            }
+        } finally {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
+                for (String id : tokenIds) {
+                    loeschen.setString(1, id);
+                    loeschen.executeUpdate();
+                }
             }
         }
     }
@@ -668,6 +816,9 @@ abstract class MandantenIsolationIT {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-02")
     void angeforderteJahresexporteBleibenInBeidenMandanten() throws Exception {
         String tokenA = Testanmeldung.token("inhaber-urinet");
         String tokenB = Testanmeldung.token("inhaber-vhf-gsk");
@@ -717,6 +868,18 @@ abstract class MandantenIsolationIT {
                 String liste = given().auth().oauth2(token).get("/api/v1/exporte")
                         .then().statusCode(200).extract().asString();
                 assertThat(liste).contains(fall.eigeneId().toString()).doesNotContain(fall.fremdeId().toString());
+                for (String suffix : List.of("", "/datei")) {
+                    pruefeRessourcenIsolation(token, "GET", "/api/v1/exporte/" + fall.fremdeId() + suffix,
+                            "/api/v1/exporte/" + UUID.randomUUID() + suffix, null, null, fall.fremdeId().toString());
+                }
+            }
+            for (var fall : List.of(
+                    new DokumentFall("inhaber-urinet", exportA, exportB),
+                    new DokumentFall("mitarbeiter-urinet", exportA, exportB),
+                    new DokumentFall("treuhaender-urinet", exportA, exportB),
+                    new DokumentFall("inhaber-vhf-gsk", exportB, exportA),
+                    new DokumentFall("geschaeftsstelle-vhf-gsk", exportB, exportA))) {
+                String token = Testanmeldung.token(fall.benutzer());
                 for (String suffix : List.of("", "/datei")) {
                     pruefeRessourcenIsolation(token, "GET", "/api/v1/exporte/" + fall.fremdeId() + suffix,
                             "/api/v1/exporte/" + UUID.randomUUID() + suffix, null, null, fall.fremdeId().toString());
@@ -1110,9 +1273,50 @@ abstract class MandantenIsolationIT {
         return fremd.statusCode();
     }
 
+    private static io.restassured.response.Response tokenScopeAnfrage(String token, String pfad) {
+        var anfrage = given().auth().oauth2(token);
+        if (pfad.equals("/api/v1/dokumente")) {
+            return anfrage.multiPart("dateien", "probe.pdf", new byte[0], "application/pdf")
+                    .post(pfad);
+        }
+        if (pfad.equals("/api/v1/dokumente/generator")) {
+            return anfrage.multiPart("datei", "probe.pdf", new byte[0], "application/pdf")
+                    .multiPart("metadaten", "{\"art\":\"PROJEKTDOKUMENT\"}")
+                    .post(pfad);
+        }
+        throw new IllegalArgumentException("Unbekannter Token-Zielpfad");
+    }
+
     private String seitenEtag(String token, UUID id) {
         return given().auth().oauth2(token).get("/api/v1/wissensseiten/" + id)
                 .then().statusCode(200).extract().header("ETag");
+    }
+
+    private String dokumentEtag(String token, UUID id) {
+        return given().auth().oauth2(token).get("/api/v1/dokumente/" + id)
+                .then().statusCode(200).extract().header("ETag");
+    }
+
+    private void dokumentPatchVersionPruefen(String token, UUID id, String titel) {
+        String pfad = "/api/v1/dokumente/" + id;
+        String body = "{\"titel\":\"" + titel + "\",\"grund\":\"Isolationsprobe\"}";
+        var vorher = given().auth().oauth2(token).get(pfad).then().statusCode(200).extract().response();
+        String etag = vorher.header("ETag");
+        int version = Integer.parseInt(etag.replace("\"", ""));
+
+        var ohneIfMatch = given().auth().oauth2(token).contentType("application/json").body(body).patch(pfad);
+        assertThat(ohneIfMatch.statusCode()).as(ohneIfMatch.asString()).isEqualTo(428);
+        var veraltet = given().auth().oauth2(token).header("If-Match", "\"" + (version - 1) + "\"")
+                .contentType("application/json").body(body).patch(pfad);
+        assertThat(veraltet.statusCode()).as(veraltet.asString()).isEqualTo(412);
+
+        var nachFehlern = given().auth().oauth2(token).get(pfad).then().statusCode(200).extract().response();
+        assertThat(nachFehlern.header("ETag")).isEqualTo(etag);
+        assertThat(nachFehlern.asString()).isEqualTo(vorher.asString());
+        var gespeichert = given().auth().oauth2(token).header("If-Match", etag)
+                .contentType("application/json").body(body).patch(pfad);
+        assertThat(gespeichert.statusCode()).as(gespeichert.asString()).isEqualTo(200);
+        assertThat(gespeichert.jsonPath().getString("titel")).isEqualTo(titel);
     }
 
     private void wissensseitenLesewegePruefen(String token, UUID id) {

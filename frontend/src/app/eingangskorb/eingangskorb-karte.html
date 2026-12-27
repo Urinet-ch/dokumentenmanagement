@@ -35,12 +35,41 @@
         {{ texte.status[d.status] ?? d.status }}
       </span>
       <span class="pille"><app-symbol name="uhr" />{{ eingang() }}</span>
+      @if (wartetAufLokalenVorschlag()) {
+        <span
+          class="pille info wartet-lokal"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          [attr.aria-label]="texte.wartetAufLokalenVorschlag(zeitpunktLokalBereitstellung())"
+          data-test="wartet-lokaler-vorschlag"
+        >
+          {{ texte.wartetAufLokalenVorschlag(zeitpunktLokalBereitstellung()) }}
+        </span>
+      }
       @if (probe()) {
         <span class="pille warnung" data-test="probe-marker">{{ texte.probe.marker }}</span>
       }
-      @if (d.lokalesModell && hatVorschlag()) {
-        <span class="pille info lokal-vorbereitet" data-test="lokal-vorbereitet">
-          {{ texte.lokalVorbereitet(d.lokalesModell) }}
+      @if (onlineVorschlag()) {
+        <span
+          class="pille info"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          [attr.aria-label]="texte.onlineVorschlag"
+          data-test="online-vorschlag"
+          >{{ texte.onlineVorschlag }}</span
+        >
+      } @else if (lokalerVorschlag()) {
+        <span
+          class="pille info lokal-vorbereitet"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          [attr.aria-label]="texte.lokalVorbereitet(d.lokalesModell ?? '')"
+          data-test="lokal-vorbereitet"
+        >
+          {{ texte.lokalVorbereitet(d.lokalesModell ?? '') }}
         </span>
       }
     </p>
@@ -914,7 +943,7 @@
             <button
               mat-flat-button
               type="button"
-              data-test="ki-vorschlag-neu-anfordern"
+              data-test="online-vorschlag-anfordern"
               [disabled]="laeuft()"
               (click)="kiVorschlagNeuAnfordern()"
               [attr.aria-describedby]="'titel-' + d.id"

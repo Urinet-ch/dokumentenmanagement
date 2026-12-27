@@ -1319,6 +1319,14 @@ components:
           - string
           - "null"
           description: Modell eines lokal vorbereiteten Vorschlags
+        lokalBereitgestelltAm:
+          description: Zeitpunkt der Bereitstellung für die lokale Klassifizierung
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/Instant"
+          - type: "null"
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
@@ -7511,10 +7519,10 @@ paths:
         - api-token:lesen
   /api/v1/dokumente/{id}/ki-vorschlag:
     post:
-      summary: KI-Vorschlag neu anfordern
-      description: Nur ohne oder mit unvollständigem Vorschlag im Eingangskorb und
-        bei freigegebener KI (sonst 409); reiht einen Auftrag ein und ändert keine
-        Dokumentfelder.
+      summary: Online-Vorschlag anfordern
+      description: "Im Eingangskorb ohne, mit unvollständigem oder mit lokal vorbereitetem\
+        \ Vorschlag und bei freigegebener KI; reiht einen Auftrag für Infomaniak ein\
+        \ und ändert keine Dokumentfelder."
       tags:
       - Dokumente
       parameters:
@@ -7530,7 +7538,7 @@ paths:
           type: string
       responses:
         "202":
-          description: KI-Vorschlag eingereiht
+          description: Online-Vorschlag eingereiht
           headers:
             ETag:
               description: Unveränderte Version des Dokuments

@@ -64,6 +64,38 @@ class SteuerMarkierungenTest {
     }
 
     @Test
+    @Tag("req-18.14")
+    void verwirftNurUnbestaetigteKiMarkierungenUndBehaeltMenschlicheUndBestaetigte() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        SteuerMarkierungen.Angaben kiVorschlag = new SteuerMarkierungen.Angaben(2026, "P_A",
+                new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 6, 4), null, false);
+        SteuerMarkierung offen = daten.service.vorschlagen(DOKUMENT, kiVorschlag, "KI");
+        SteuerMarkierung vomMenschenGeaendert = daten.service.vorschlagen(DOKUMENT, kiVorschlag, "KI");
+        daten.repository.versionAnhaengen(vomMenschenGeaendert.gemeinsameFelderAendern(2025, PRIVAT,
+                "Jahr korrigiert", "inhaber", java.time.Instant.now()), 1);
+        SteuerMarkierung bestaetigt = daten.service.vorschlagen(DOKUMENT, kiVorschlag, "KI");
+        daten.repository.versionAnhaengen(bestaetigt.statusSetzen(SteuerMarkierungStatus.BESTAETIGT, "KI",
+                java.time.Instant.now()), 1);
+        SteuerMarkierung manuell = daten.service.anlegen(DOKUMENT, daten.manuell("P_A", 2026), "inhaber");
+
+        int verworfen = daten.service.kiVorschlaegeVerwerfen(DOKUMENT, "KI");
+
+        assertThat(verworfen).isEqualTo(1);
+        assertThat(daten.repository.aktuell.get(offen.id())).satisfies(m -> {
+            assertThat(m.status()).isEqualTo(SteuerMarkierungStatus.ABGELEHNT);
+            assertThat(m.statusVorher()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+            assertThat(m.version()).isEqualTo(2);
+        });
+        assertThat(daten.repository.aktuell.get(vomMenschenGeaendert.id()).status())
+                .isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        assertThat(daten.repository.aktuell.get(bestaetigt.id()).status())
+                .isEqualTo(SteuerMarkierungStatus.BESTAETIGT);
+        assertThat(daten.repository.aktuell.get(manuell.id())).isEqualTo(manuell);
+        assertThat(daten.service.kiVorschlaegeVerwerfen(DOKUMENT, "KI")).isZero();
+    }
+
+    @Test
     @Tag("req-2.6")
     void korrigiertUnvollstaendigenVorschlagImEingangskorbAlsManuellenVorschlag() {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();

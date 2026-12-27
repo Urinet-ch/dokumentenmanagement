@@ -146,6 +146,12 @@ public class KlassifizierungVerwalten {
         protokoll(tokenId, gesperrt.get().dokumentId(), ProtokollAktion.AENDERN);
     }
 
+    @Transactional
+    public void sperrenAufheben(UUID dokumentId) {
+        mandant.pruefen();
+        klassifizierung.sperrenAufheben(dokumentId);
+    }
+
     private Sperre sperreLaden(String tokenId, UUID sperreId, boolean sperren) {
         return klassifizierung.sperreLaden(tokenId, sperreId, sperren)
                 .orElseThrow(() -> new FachFehler(Fehlercode.SPERRE_UNGUELTIG));

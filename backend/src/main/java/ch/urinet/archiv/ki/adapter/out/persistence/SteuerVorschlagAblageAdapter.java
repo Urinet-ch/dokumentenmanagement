@@ -28,6 +28,9 @@ import java.util.UUID;
 @Typed(SteuerVorschlagAblage.class)
 public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
 
+    /** {@code geaendert_von} der von der KI angelegten Markierungen. */
+    static final String ERZEUGER = "KI";
+
     private final SteuerkategorienAbfrage kategorienAbfrage;
     private final SteuerDokumente dokumente;
     private final SteuerMarkierungVorschlag markierungen;
@@ -116,8 +119,17 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
                 continue;
             }
             markierungen.vorschlagen(dokumentId, new SteuerMarkierungen.Angaben(jahr, kategorie.get().code(),
-                    betrag, vorschlag.waehrung(), SteuerBetragQuelle.KI_VORSCHLAG, false, null), "KI");
+                    betrag, vorschlag.waehrung(), SteuerBetragQuelle.KI_VORSCHLAG, false, null), ERZEUGER);
         }
         return List.copyOf(unvollstaendig);
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public int kiVorschlaegeVerwerfen(UUID dokumentId) {
+        if (!steuerfunktionAktiv()) {
+            return 0;
+        }
+        return markierungen.kiVorschlaegeVerwerfen(dokumentId, ERZEUGER);
     }
 }
