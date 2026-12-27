@@ -540,9 +540,33 @@ final class Urinet_Archiv_Client {
 			&& is_array( $teile )
 			&& 'https' === ( $teile['scheme'] ?? '' )
 			&& ! empty( $teile['host'] )
+			&& is_string( $teile['host'] )
 			&& ! isset( $teile['user'] )
 			&& ! isset( $teile['pass'] )
-			&& ! isset( $teile['fragment'] );
+			&& ! isset( $teile['fragment'] )
+			&& self::download_host_erlaubt( $teile['host'] );
+	}
+
+	private static function download_host_erlaubt( string $host ): bool {
+		$erlaubte_hosts = defined( 'URINET_ARCHIV_DOWNLOAD_ERLAUBTE_HOSTS' )
+			? constant( 'URINET_ARCHIV_DOWNLOAD_ERLAUBTE_HOSTS' )
+			: null;
+		$erlaubte_hosts = apply_filters( 'urinet_archiv_download_erlaubte_hosts', $erlaubte_hosts );
+
+		if ( null === $erlaubte_hosts ) {
+			return true;
+		}
+		if ( ! is_array( $erlaubte_hosts ) ) {
+			return false;
+		}
+
+		$host = strtolower( $host );
+		foreach ( $erlaubte_hosts as $erlaubter_host ) {
+			if ( is_string( $erlaubter_host ) && ! str_contains( $erlaubter_host, '*' ) && strtolower( $erlaubter_host ) === $host ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static function erfassung( string $methode, string $pfad, array $parameter = array(), ?array $daten = null, ?string $etag = null, ?string $bearbeiter = null, ?array $datei = null ) {
