@@ -18,6 +18,16 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 15, 51.4 | Bericht B16 | SR-B16-10 (`Hinweis`): Vollständigkeit der Proxy-Policy. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-06 (`tief`): Benachrichtigung bei Ausstellung eines Lese-Tokens. | Nachgeprüft, bestanden. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-04 (`tief`): Zuordnung von Tailnet-Abrufen. | Repo-Teil nachgeprüft, bestanden; Infra-Anteil offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-01 (`mittel`): Betriebsart des Mac-Werkzeugs. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-02 (`mittel`): Absicherung des lokalen Modellendpunkts. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-07 (`Hinweis`): Reihenfolge von Sperre und Abholantwort. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-08 (`Hinweis`): Temporäre Daten auf dem Mac. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-09 (`Hinweis`): Prüfhinweise bei lokalen Vorschlägen. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-10 (`Hinweis`): Datenumfang im Bedrohungsmodell. | Offen. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
