@@ -101,7 +101,7 @@ Folgearbeiten offen bleiben. Ein Teilnachweis schliesst nicht zwingend die gesam
 | 13-45.5 | Prüfung B15 | – | Offen; nach 45.3. |
 | 13-45.6 | Weitere Testnachweise | – | Nach dem Start bis 31.03.2027; nur Nachweise über den Go-Massstab hinaus. |
 | SR-B11-01 | Netzwerkzugriff und Dienstgrenzen | mittel | Beobachtung aktiv; Go währenddessen zulässig. |
-| SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | Bis zum ersten Löschen angenommen; Verfahren vorher erforderlich. |
+| SR-B13-03 | Löschfolgen in Sicherungskopien | mittel | Bis zur ersten Löschung echter Daten angenommen; Verfahren vorher erforderlich. |
 
 ## e) Entfallen oder ersetzt
 
