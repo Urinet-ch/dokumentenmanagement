@@ -124,6 +124,10 @@ export interface Dokument {
      * Modell eines lokal vorbereiteten Vorschlags
      */
     lokalesModell?: string | null;
+    /**
+     * Zeitpunkt der Bereitstellung für die lokale Klassifizierung
+     */
+    lokalBereitgestelltAm?: string | null;
 }
 export namespace Dokument {
     export const QuelleEnum = {

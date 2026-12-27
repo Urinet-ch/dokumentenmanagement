@@ -66,6 +66,7 @@ class SteuerNachlaufSpeichernTest {
                 gespeichert.addAll(vorschlaege);
                 return List.of();
             }
+            public int kiVorschlaegeVerwerfen(UUID id) { return 0; }
         };
         AtomicBoolean fortschrittGesichert = new AtomicBoolean();
         SteuerNachlaufPort nachlauf = new SteuerNachlaufPort() {
@@ -120,6 +121,7 @@ class SteuerNachlaufSpeichernTest {
                 schritte.add("markierungen");
                 return vorschlaege;
             }
+            public int kiVorschlaegeVerwerfen(UUID id) { return 0; }
         };
         SteuerNachlaufPort nachlauf = new SteuerNachlaufPort() {
             public List<ArchivierterBeleg> archivierteDokumenteLaden(java.util.Set<UUID> ids) { return List.of(); }
@@ -156,6 +158,7 @@ class SteuerNachlaufSpeichernTest {
             public List<SteuerVorschlag> vorschlaegeSpeichern(UUID id, List<SteuerVorschlag> vorschlaege) {
                 throw new AssertionError();
             }
+            public int kiVorschlaegeVerwerfen(UUID id) { return 0; }
         };
         Auftrag auftrag = new Auftrag(1, new MandantCode("test"), SteuerKiNachlaufHandler.TYP,
                 new Nutzlast(Map.of("dokument1", dokumentId)), 1);

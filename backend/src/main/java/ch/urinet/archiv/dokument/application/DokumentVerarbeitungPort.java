@@ -77,6 +77,13 @@ public interface DokumentVerarbeitungPort {
     boolean vorschlagSpeichern(UUID id, int erwarteteVersion, Map<String, Object> vorschlag,
                                Map<String, BigDecimal> sicherheit, UUID partnerId, String partnerName);
 
+    /**
+     * Speichert einen ausdrücklich angeforderten Online-Vorschlag. Er darf einen lokalen Vorschlag ersetzen, aber
+     * weder einen Online-Vorschlag noch eine zwischenzeitliche Änderung.
+     */
+    boolean onlineVorschlagErsetzen(UUID id, int erwarteteVersion, Map<String, Object> vorschlag,
+                                    Map<String, BigDecimal> sicherheit, UUID partnerId, String partnerName);
+
     /** Markiert eine nach der Ausgabegrenzen-Wiederholung unvollständige Antwort und belässt das Dokument im Eingangskorb. */
     boolean kiVorschlagUnvollstaendig(UUID id, int erwarteteVersion);
 
@@ -94,12 +101,19 @@ public interface DokumentVerarbeitungPort {
      */
     record KiStand(UUID id, DokumentStatus status, boolean bestaetigt, int version, boolean pdfaFehlt,
                    boolean vorschlagVorhanden, String volltext, Instant eingang, Optional<Datei> pdfa, String mime,
-                   Optional<DateinamenTreffer> dateinameRegel) {
+                   Optional<DateinamenTreffer> dateinameRegel, boolean onlineVorschlag) {
         public KiStand(UUID id, DokumentStatus status, boolean bestaetigt, int version, boolean pdfaFehlt,
                        boolean vorschlagVorhanden, String volltext, Instant eingang, Optional<Datei> pdfa,
                        String mime) {
             this(id, status, bestaetigt, version, pdfaFehlt, vorschlagVorhanden, volltext, eingang, pdfa, mime,
-                    Optional.empty());
+                    Optional.empty(), false);
+        }
+
+        public KiStand(UUID id, DokumentStatus status, boolean bestaetigt, int version, boolean pdfaFehlt,
+                       boolean vorschlagVorhanden, String volltext, Instant eingang, Optional<Datei> pdfa,
+                       String mime, Optional<DateinamenTreffer> dateinameRegel) {
+            this(id, status, bestaetigt, version, pdfaFehlt, vorschlagVorhanden, volltext, eingang, pdfa, mime,
+                    dateinameRegel, false);
         }
 
         public KiStand {

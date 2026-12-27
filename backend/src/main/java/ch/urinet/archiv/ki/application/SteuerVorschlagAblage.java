@@ -16,4 +16,12 @@ public interface SteuerVorschlagAblage extends SteuerkategorienAbfrage {
     /** Speichert vollständige Vorschläge und gibt die nicht als Markierung gespeicherten Positionen zurück. */
     List<SteuerVorschlag> vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege);
 
+    /**
+     * Lehnt die noch unbestätigten, von der KI angelegten Markierungen des Dokuments ab, bevor ein Online-Vorschlag
+     * den lokalen ersetzt; bestätigte und von Menschen gesetzte oder geänderte Markierungen bleiben.
+     *
+     * @return Anzahl abgelehnter Markierungen
+     */
+    int kiVorschlaegeVerwerfen(UUID dokumentId);
+
 }

@@ -282,6 +282,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 ## Welle 45 — Priorität 2 und 3, externer Test
 - [ ] 45.1 B10 Webseiten-Schnittstelle und WordPress-Plugin [Review]
   - `docs/abnahme/owasp-api-top10.md` auf den Stand von `main` bringen; Plugin nach design.md «Prüfbereiche», B10.
+  - Erste Lesung 27.12.2026 (Claude), Quellstand `73dac18df`: SR-B10-01, SR-B10-02 (`tief`), SR-B10-Z1 bis -Z5;
+    `owasp-api-top10.md` nachgeführt. Zweitlesung und Entscheide offen.
   - _Anforderungen: 3.10, 3.16_
   - _Abhängig von: 44.7_
 
