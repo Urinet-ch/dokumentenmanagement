@@ -19,22 +19,29 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 
 /**
- * {@code public.mandant_budget} per JDBC (Spec 03, Req 6.4; Changesets {@code public/012} und {@code public/038}): eine
- * Zeile je Mandant und Monat
- * (erster Tag, Monat in {@code Europe/Zurich}). Verbrauchen ist ein einziger {@code insert … on conflict do update}, damit
- * gleichzeitige Fragen nichts verlieren. Eine bedingte Aktualisierung reserviert atomar den einzigen laufenden Platz des
- * Monats; jede Anweisung läuft in einer kurzen Transaktion. Die Reservierung ist ein Lease: {@code laufend_seit} hält den
- * Beginn, und eine Reservierung, die älter ist als {@code archiv.webseite.chat.reservierung-ablauf}, gilt als verwaist
- * (Absturz, Deploy oder gescheiterte Freigabe) und wird von der nächsten Frage übernommen. Ohne Zeile gilt der Standard
- * {@code archiv.webseite.chat.monatsbudget-tokens}; das Tageskontingent wird daraus mit
- * {@code archiv.webseite.chat.tagesbudget-anteil} berechnet.
+ * {@code public.mandant_budget} und {@code public.mandant_budget_reservierung} per JDBC (Spec 03, Req 6.4; Changesets
+ * {@code public/012}, {@code public/250} und {@code public/251}): eine Zeile je Mandant und Monat (erster Tag, Monat in
+ * {@code Europe/Zurich}) und eine Zeile je laufender Frage. Jede Methode läuft in einer kurzen Transaktion.
+ * <p>
+ * Reservieren und Verbrauchen sperren zuerst die Budgetzeile; dadurch entscheidet je Mandant und Monat immer nur eine
+ * Transaktion, auch bei mehreren Instanzen. Ohne laufende Frage genügt ein Rest im Budget; diese Frage hat Vorrang und darf
+ * ihn als einzige überschreiten. Jede weitere Frage braucht einen freien Platz und Deckung: Verbrauch, alle Reservierungen
+ * und die eigene passen in Monatsbudget und Tageskontingent.
+ * <p>
+ * Die Reservierung ist ein Lease: Ist sie älter als {@code archiv.webseite.chat.reservierung-ablauf}, gilt sie als verwaist
+ * (Absturz, Deploy oder gescheiterte Freigabe) und die nächste Frage entfernt sie. Freigabe und Verbrauch wirken nur auf die
+ * eigene Kennung. {@code frage_laufend} schreibt nur noch ein Vorgänger dieser Fassung; seine laufende Frage zählt hier als
+ * belegter Platz. Ohne Zeile gilt der Standard {@code archiv.webseite.chat.monatsbudget-tokens}; das Tageskontingent wird
+ * daraus mit {@code archiv.webseite.chat.tagesbudget-anteil} berechnet.
  */
 @ApplicationScoped
 public class JdbcMandantBudget implements MandantBudget {
@@ -47,6 +54,8 @@ public class JdbcMandantBudget implements MandantBudget {
     private final long standard;
     private final Clock uhr;
     private final Duration ablauf;
+    private final int plaetze;
+    private final long bedarf;
     private final ChatBudgetGrenzen grenzen;
     private final MandantBudgetAlarmVormerker alarmVormerker;
     private final MandantCode betreiber;
@@ -57,21 +66,31 @@ public class JdbcMandantBudget implements MandantBudget {
                              @ConfigProperty(name = "archiv.webseite.chat.tagesbudget-anteil") BigDecimal tagesanteil,
                              @ConfigProperty(name = "archiv.ueberwachung.betrieb-mandant") String betreiber,
                              MandantBudgetAlarmVormerker alarmVormerker,
-                             @ConfigProperty(name = "archiv.webseite.chat.reservierung-ablauf") Duration ablauf) {
-        this(datenquelle, standard, tagesanteil, Clock.systemUTC(), ablauf, alarmVormerker,
+                             @ConfigProperty(name = "archiv.webseite.chat.reservierung-ablauf") Duration ablauf,
+                             @ConfigProperty(name = "archiv.webseite.chat.gleichzeitig-je-mandant") int plaetze,
+                             @ConfigProperty(name = "archiv.webseite.chat.reservierung-tokens") long bedarf) {
+        this(datenquelle, standard, tagesanteil, Clock.systemUTC(), ablauf, plaetze, bedarf, alarmVormerker,
                 new MandantCode(betreiber));
     }
 
     JdbcMandantBudget(Instance<AgroalDataSource> datenquelle, long standard, BigDecimal tagesanteil, Clock uhr,
-                      Duration ablauf, MandantBudgetAlarmVormerker alarmVormerker, MandantCode betreiber) {
+                      Duration ablauf, int plaetze, long bedarf, MandantBudgetAlarmVormerker alarmVormerker, MandantCode betreiber) {
         if (standard < 0) {
             throw new IllegalArgumentException("archiv.webseite.chat.monatsbudget-tokens darf nicht negativ sein");
         }
         if (ablauf == null || ablauf.isZero() || ablauf.isNegative()) {
             throw new IllegalArgumentException("archiv.webseite.chat.reservierung-ablauf muss positiv sein");
         }
+        if (plaetze < 1) {
+            throw new IllegalArgumentException("archiv.webseite.chat.gleichzeitig-je-mandant muss mindestens 1 sein");
+        }
+        if (bedarf < 1) {
+            throw new IllegalArgumentException("archiv.webseite.chat.reservierung-tokens muss mindestens 1 sein");
+        }
         this.grenzen = new ChatBudgetGrenzen(tagesanteil);
         this.ablauf = ablauf;
+        this.plaetze = plaetze;
+        this.bedarf = bedarf;
         this.datenquelle = datenquelle;
         this.standard = standard;
         this.uhr = uhr;
@@ -124,67 +143,104 @@ public class JdbcMandantBudget implements MandantBudget {
                 tageswechsel.setQueryTimeout(ZEITGRENZE_S);
                 tageswechsel.executeUpdate();
             }
-            try (PreparedStatement reservieren = verbindung.prepareStatement(
-                    "update public.mandant_budget set frage_laufend = true, laufend_seit = ? where mandant = ? "
-                            + "and monat = ? and tokens_verbraucht < tokens_max "
-                            + "and tages_tokens_verbraucht < case when tokens_max = 0 then 0 "
-                            + "else greatest(1, floor(tokens_max * ?)::bigint) end "
-                            + "and (not frage_laufend or laufend_seit is null or laufend_seit < ?)");
-                 PreparedStatement abfrage = verbindung.prepareStatement(
-                         "select frage_laufend, tokens_verbraucht >= tokens_max, tokens_max > 0 "
-                                 + "and tages_tokens_verbraucht >= greatest(1, floor(tokens_max * ?)::bigint) "
-                                 + "from public.mandant_budget "
-                                 + "where mandant = ? and monat = ?")) {
-                for (int versuch = 0; versuch < 2; versuch++) {
-                    Instant jetzt = uhr.instant();
-                    reservieren.setQueryTimeout(ZEITGRENZE_S);
-                    reservieren.setTimestamp(1, Timestamp.from(jetzt));
-                    reservieren.setString(2, mandant.wert());
-                    reservieren.setDate(3, Date.valueOf(monat));
-                    reservieren.setBigDecimal(4, grenzen.tagesanteil());
-                    reservieren.setTimestamp(5, Timestamp.from(jetzt.minus(ablauf)));
-                    if (reservieren.executeUpdate() == 1) {
-                        return new Reservierung(ReservierungsStatus.RESERVIERT, monat);
-                    }
-                    abfrage.setQueryTimeout(ZEITGRENZE_S);
-                    abfrage.setBigDecimal(1, grenzen.tagesanteil());
-                    abfrage.setString(2, mandant.wert());
-                    abfrage.setDate(3, Date.valueOf(monat));
-                    try (ResultSet zeile = abfrage.executeQuery()) {
-                        if (!zeile.next()) {
-                            throw new IllegalStateException("Budget des Chatbots nicht vorhanden");
-                        }
-                        if (zeile.getBoolean(1)) {
-                            return new Reservierung(ReservierungsStatus.BEREITS_LAUFEND, monat);
-                        }
-                        boolean monatsbudgetErschoepft = zeile.getBoolean(2);
-                        boolean tagesbudgetErschoepft = zeile.getBoolean(3);
-                        if (monatsbudgetErschoepft || tagesbudgetErschoepft) {
-                            if (tagesbudgetErschoepft) {
-                                // je Mandant und Tag bleibt es bei einer Zeile (on conflict do nothing)
-                                meldeTagesalarm(mandant, heute);
-                            }
-                            return new Reservierung(ReservierungsStatus.BUDGET_ERSCHOEPFT, monat);
-                        }
-                    }
-                }
-            }
-            return new Reservierung(ReservierungsStatus.BEREITS_LAUFEND, monat);
+            return platzBelegen(verbindung, mandant, monat, heute);
         } catch (SQLException e) {
             throw new IllegalStateException("Budget des Chatbots nicht reserviert", e);
         }
     }
 
+    /** Entscheidet unter der Sperre der Budgetzeile; sie gilt bis zum Ende der Transaktion. */
+    private Reservierung platzBelegen(Connection verbindung, MandantCode mandant, LocalDate monat, LocalDate heute)
+            throws SQLException {
+        Instant jetzt = uhr.instant();
+        Timestamp ablaufgrenze = Timestamp.from(jetzt.minus(ablauf));
+        long maximum;
+        long verbrauch;
+        long tagesverbrauch;
+        boolean vorgaengerLaeuft;
+        try (PreparedStatement sperren = verbindung.prepareStatement(
+                "select tokens_max, tokens_verbraucht, tages_tokens_verbraucht, frage_laufend and laufend_seit >= ? "
+                        + "from public.mandant_budget where mandant = ? and monat = ? for update")) {
+            sperren.setQueryTimeout(ZEITGRENZE_S);
+            sperren.setTimestamp(1, ablaufgrenze);
+            sperren.setString(2, mandant.wert());
+            sperren.setDate(3, Date.valueOf(monat));
+            try (ResultSet zeile = sperren.executeQuery()) {
+                if (!zeile.next()) {
+                    throw new IllegalStateException("Budget des Chatbots nicht vorhanden");
+                }
+                maximum = zeile.getLong(1);
+                verbrauch = zeile.getLong(2);
+                tagesverbrauch = zeile.getLong(3);
+                vorgaengerLaeuft = zeile.getBoolean(4);
+            }
+        }
+        try (PreparedStatement verwaiste = verbindung.prepareStatement(
+                "delete from public.mandant_budget_reservierung where mandant = ? and laufend_seit < ?")) {
+            verwaiste.setQueryTimeout(ZEITGRENZE_S);
+            verwaiste.setString(1, mandant.wert());
+            verwaiste.setTimestamp(2, ablaufgrenze);
+            verwaiste.executeUpdate();
+        }
+        Laufende laufende = laufende(verbindung, mandant, null, ablaufgrenze, vorgaengerLaeuft);
+        boolean vorrang = laufende.anzahl() == 0;
+        if (vorrang && !grenzen.restVorhanden(maximum, verbrauch, tagesverbrauch)) {
+            if (maximum > 0 && tagesverbrauch >= grenzen.tageskontingent(maximum)) {
+                // je Mandant und Tag bleibt es bei einer Zeile (on conflict do nothing)
+                meldeTagesalarm(mandant, heute);
+            }
+            return Reservierung.abgelehnt(ReservierungsStatus.BUDGET_ERSCHOEPFT, monat);
+        }
+        if (!vorrang && (laufende.anzahl() >= plaetze
+                || !grenzen.gedeckt(maximum, verbrauch, tagesverbrauch, laufende.tokens(), bedarf))) {
+            return Reservierung.abgelehnt(ReservierungsStatus.BEREITS_LAUFEND, monat);
+        }
+        Reservierung reservierung = new Reservierung(ReservierungsStatus.RESERVIERT, UUID.randomUUID(), monat);
+        try (PreparedStatement einfuegen = verbindung.prepareStatement(
+                "insert into public.mandant_budget_reservierung (id, mandant, monat, tokens_reserviert, vorrang, "
+                        + "laufend_seit) values (?, ?, ?, ?, ?, ?)")) {
+            einfuegen.setQueryTimeout(ZEITGRENZE_S);
+            einfuegen.setObject(1, reservierung.id());
+            einfuegen.setString(2, mandant.wert());
+            einfuegen.setDate(3, Date.valueOf(monat));
+            einfuegen.setLong(4, bedarf);
+            einfuegen.setBoolean(5, vorrang);
+            einfuegen.setTimestamp(6, Timestamp.from(jetzt));
+            einfuegen.executeUpdate();
+        }
+        return reservierung;
+    }
+
+    /** Laufende Fragen eines Mandanten (alle Monate) und die Tokens, die sie noch belegen. */
+    private record Laufende(int anzahl, long tokens) {
+    }
+
+    private Laufende laufende(Connection verbindung, MandantCode mandant, UUID ausser, Timestamp ablaufgrenze,
+                              boolean vorgaengerLaeuft) throws SQLException {
+        try (PreparedStatement abfrage = verbindung.prepareStatement(
+                "select count(*), coalesce(sum(tokens_reserviert), 0) from public.mandant_budget_reservierung "
+                        + "where mandant = ? and laufend_seit >= ? and id is distinct from ?")) {
+            abfrage.setQueryTimeout(ZEITGRENZE_S);
+            abfrage.setString(1, mandant.wert());
+            abfrage.setTimestamp(2, ablaufgrenze);
+            abfrage.setObject(3, ausser, Types.OTHER);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                zeile.next();
+                return new Laufende(zeile.getInt(1) + (vorgaengerLaeuft ? 1 : 0),
+                        zeile.getLong(2) + (vorgaengerLaeuft ? bedarf : 0));
+            }
+        }
+    }
+
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void freigeben(MandantCode mandant, LocalDate monat) {
+    public void freigeben(MandantCode mandant, Reservierung reservierung) {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement befehl = verbindung.prepareStatement(
-                     "update public.mandant_budget set frage_laufend = false, laufend_seit = null "
-                             + "where mandant = ? and monat = ? and frage_laufend")) {
+                     "delete from public.mandant_budget_reservierung where id = ? and mandant = ?")) {
             befehl.setQueryTimeout(ZEITGRENZE_S);
-            befehl.setString(1, mandant.wert());
-            befehl.setDate(2, Date.valueOf(monat));
+            befehl.setObject(1, reservierung.id());
+            befehl.setString(2, mandant.wert());
             befehl.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Budget-Reservierung des Chatbots nicht freigegeben", e);
@@ -193,14 +249,16 @@ public class JdbcMandantBudget implements MandantBudget {
 
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void verbrauchen(MandantCode mandant, LocalDate monat, long tokens) {
+    public boolean verbrauchen(MandantCode mandant, Reservierung reservierung, long tokens) {
         if (tokens < 0) {
             throw new IllegalArgumentException("Tokens negativ");
         }
         if (tokens == 0) {
-            return;
+            return true;
         }
         LocalDate heute = heute();
+        LocalDate monat = reservierung.monat();
+        Timestamp ablaufgrenze = Timestamp.from(uhr.instant().minus(ablauf));
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement befehl = verbindung.prepareStatement(
                      "insert into public.mandant_budget (mandant, monat, tokens_max, tokens_verbraucht, "
@@ -210,7 +268,8 @@ public class JdbcMandantBudget implements MandantBudget {
                              + "tages_tokens_verbraucht = case when public.mandant_budget.tagesdatum = excluded.tagesdatum "
                              + "then public.mandant_budget.tages_tokens_verbraucht + excluded.tages_tokens_verbraucht "
                              + "else excluded.tages_tokens_verbraucht end, tagesdatum = excluded.tagesdatum "
-                             + "returning tokens_max, tokens_verbraucht, tages_tokens_verbraucht")) {
+                             + "returning tokens_max, tokens_verbraucht, tages_tokens_verbraucht, "
+                             + "frage_laufend and laufend_seit >= ?")) {
             befehl.setQueryTimeout(ZEITGRENZE_S);
             befehl.setString(1, mandant.wert());
             befehl.setDate(2, Date.valueOf(monat));
@@ -218,20 +277,72 @@ public class JdbcMandantBudget implements MandantBudget {
             befehl.setLong(4, tokens);
             befehl.setDate(5, Date.valueOf(heute));
             befehl.setLong(6, tokens);
+            befehl.setTimestamp(7, ablaufgrenze);
+            long maximum;
+            long verbrauch;
+            long tagesverbrauch;
+            boolean vorgaengerLaeuft;
             try (ResultSet zeile = befehl.executeQuery()) {
                 if (!zeile.next()) {
                     throw new IllegalStateException("Budget des Chatbots nicht geschrieben");
                 }
-                long maximum = zeile.getLong(1);
-                meldeSchwellen(mandant, monat, maximum, zeile.getLong(2));
-                // Budget 0 schaltet den Chat ab: kein Tagesalarm, wie bei den Monatsschwellen
-                if (maximum > 0 && zeile.getLong(3) >= grenzen.tageskontingent(maximum)) {
-                    meldeTagesalarm(mandant, heute);
-                }
+                maximum = zeile.getLong(1);
+                verbrauch = zeile.getLong(2);
+                tagesverbrauch = zeile.getLong(3);
+                vorgaengerLaeuft = zeile.getBoolean(4);
             }
+            boolean weiter = abziehen(verbindung, mandant, reservierung.id(), tokens, () -> grenzen.gedeckt(maximum,
+                    verbrauch, tagesverbrauch,
+                    laufende(verbindung, mandant, reservierung.id(), ablaufgrenze, vorgaengerLaeuft).tokens(), bedarf));
+            meldeSchwellen(mandant, monat, maximum, verbrauch);
+            // Budget 0 schaltet den Chat ab: kein Tagesalarm, wie bei den Monatsschwellen
+            if (maximum > 0 && tagesverbrauch >= grenzen.tageskontingent(maximum)) {
+                meldeTagesalarm(mandant, heute);
+            }
+            return weiter;
         } catch (SQLException e) {
             throw new IllegalStateException("Budget des Chatbots nicht geschrieben", e);
         }
+    }
+
+    private interface Deckung {
+        boolean gegeben() throws SQLException;
+    }
+
+    /**
+     * Zieht den Verbrauch vom eigenen Betrag ab und sagt, ob ein weiterer Modellaufruf erlaubt ist. Er kostet mindestens so
+     * viel wie der letzte (der Verlauf wächst); reicht der Betrag dafür nicht, wird er nur bei freiem Budget erneuert.
+     */
+    private boolean abziehen(Connection verbindung, MandantCode mandant, UUID id, long tokens, Deckung deckung)
+            throws SQLException {
+        try (PreparedStatement abziehen = verbindung.prepareStatement(
+                "update public.mandant_budget_reservierung set tokens_reserviert = greatest(0, tokens_reserviert - ?) "
+                        + "where id = ? and mandant = ? returning tokens_reserviert, vorrang")) {
+            abziehen.setQueryTimeout(ZEITGRENZE_S);
+            abziehen.setLong(1, tokens);
+            abziehen.setObject(2, id);
+            abziehen.setString(3, mandant.wert());
+            try (ResultSet zeile = abziehen.executeQuery()) {
+                if (!zeile.next()) {
+                    return false;
+                }
+                if (zeile.getBoolean(2) || zeile.getLong(1) >= tokens) {
+                    return true;
+                }
+            }
+        }
+        if (!deckung.gegeben()) {
+            return false;
+        }
+        try (PreparedStatement erneuern = verbindung.prepareStatement(
+                "update public.mandant_budget_reservierung set tokens_reserviert = ? where id = ? and mandant = ?")) {
+            erneuern.setQueryTimeout(ZEITGRENZE_S);
+            erneuern.setLong(1, bedarf);
+            erneuern.setObject(2, id);
+            erneuern.setString(3, mandant.wert());
+            erneuern.executeUpdate();
+        }
+        return true;
     }
 
     private void meldeSchwellen(Connection verbindung, MandantCode mandant, LocalDate monat) throws SQLException {

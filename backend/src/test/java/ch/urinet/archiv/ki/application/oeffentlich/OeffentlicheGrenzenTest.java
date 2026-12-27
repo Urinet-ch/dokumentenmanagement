@@ -12,6 +12,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -56,7 +58,7 @@ class OeffentlicheGrenzenTest {
     @Test
     void zwanzigFragenJeClientUndStundeDieEinundzwanzigsteWirdAbgelehnt() {
         Uhr uhr = new Uhr();
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(20, 600, 1, 4, uhr);
+        OeffentlicheGrenzen g = grenzen(20, 600, 1, 4, 4, uhr);
         Lesezugriff anna = zugriff("w", "a".repeat(64));
         for (int i = 0; i < 20; i++) {
             frage(g, anna);
@@ -76,7 +78,7 @@ class OeffentlicheGrenzenTest {
     @Test
     void nachEinerStundeIstDieGrenzeFrei() {
         Uhr uhr = new Uhr();
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(2, 600, 1, 4, uhr);
+        OeffentlicheGrenzen g = grenzen(2, 600, 1, 4, 4, uhr);
         Lesezugriff z = zugriff("w", "a".repeat(64));
         frage(g, z);
         frage(g, z);
@@ -88,7 +90,7 @@ class OeffentlicheGrenzenTest {
     @Test
     void einAbgelehnterVersuchVerlaengertDieSperreNicht() {
         Uhr uhr = new Uhr();
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(1, 600, 1, 4, uhr);
+        OeffentlicheGrenzen g = grenzen(1, 600, 1, 4, 4, uhr);
         Lesezugriff z = zugriff("w", "a".repeat(64));
         frage(g, z);
         for (int i = 0; i < 10; i++) {
@@ -101,7 +103,7 @@ class OeffentlicheGrenzenTest {
 
     @Test
     void einWechselDesHashsUmgehtDieGrenzeJeWebseiteNicht() {
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(20, 5, 1, 4, new Uhr());
+        OeffentlicheGrenzen g = grenzen(20, 5, 1, 4, 4, new Uhr());
         for (int i = 0; i < 5; i++) {
             frage(g, zugriff("w", String.format("%064x", i)));
         }
@@ -113,7 +115,7 @@ class OeffentlicheGrenzenTest {
 
     @Test
     void ohneHashZaehlenDieBesucherDerWebseiteZusammen() {
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(2, 600, 1, 4, new Uhr());
+        OeffentlicheGrenzen g = grenzen(2, 600, 1, 4, 4, new Uhr());
         frage(g, zugriff("w", null));
         frage(g, zugriff("w", null));
         assertThatThrownBy(() -> g.annehmen(URINET, zugriff("w", null))).isInstanceOf(ZuVieleAnfragen.class);
@@ -122,7 +124,7 @@ class OeffentlicheGrenzenTest {
 
     @Test
     void jeClientEineLaufendeFrageUndGesamtHoechstensDieHoechstzahl() {
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(2, 4, 1, 2, new Uhr());
+        OeffentlicheGrenzen g = grenzen(3, 4, 1, 2, 2, new Uhr());
         OeffentlicheGrenzen.Platz erster = g.annehmen(URINET, zugriff("w", "a".repeat(64)));
         assertThatThrownBy(() -> g.annehmen(URINET, zugriff("w", "a".repeat(64)))).isInstanceOfSatisfying(
                 ZuVieleAnfragen.class, e -> {
@@ -142,20 +144,115 @@ class OeffentlicheGrenzenTest {
     }
 
     @Test
-    void eineAbgelehnteFrageWegenLaufenderFrageZaehltNichtImStundenfenster() {
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(2, 600, 1, 4, new Uhr());
-        Lesezugriff z = zugriff("w", "a".repeat(64));
-        OeffentlicheGrenzen.Platz platz = g.annehmen(URINET, z);
-        assertThatThrownBy(() -> g.annehmen(URINET, z)).isInstanceOfSatisfying(ZuVieleAnfragen.class,
-                e -> assertThat(e.grund()).isEqualTo(ZuVieleAnfragen.Grund.LAEUFT));
+    void mitLaeuftAbgelehnteVersucheZaehlenImStundenfensterDesClients() {
+        Uhr uhr = new Uhr();
+        OeffentlicheGrenzen g = grenzen(5, 600, 1, 3, 8, uhr);
+        Lesezugriff anna = zugriff("w", "a".repeat(64));
+        OeffentlicheGrenzen.Platz platz = g.annehmen(URINET, anna);
+        for (int i = 0; i < 4; i++) {
+            abgelehnt(g, URINET, anna, ZuVieleAnfragen.Grund.LAEUFT);
+        }
+        int eintraege = g.fensterEintraege();
+        for (int i = 0; i < 50; i++) {
+            abgelehnt(g, URINET, anna, ZuVieleAnfragen.Grund.STUNDENLIMIT);
+        }
+        assertThat(g.fensterEintraege()).as("begrenzt: 5 Einträge des Clients, 1 der Webseite")
+                .isEqualTo(eintraege).isEqualTo(6);
         platz.freigeben();
-        OeffentlicheGrenzen.Platz wiederFrei = g.annehmen(URINET, z);
-        wiederFrei.freigeben();
+        abgelehnt(g, URINET, anna, ZuVieleAnfragen.Grund.STUNDENLIMIT);
+        // ein anderer Besucher derselben Webseite ist nicht betroffen
+        frage(g, zugriff("w", "b".repeat(64)));
+        uhr.vor(Duration.ofHours(1).plusSeconds(1));
+        frage(g, anna);
+    }
+
+    @Test
+    void ablehnungenAusDerReservierungZaehlenJeNachGrund() {
+        OeffentlicheGrenzen g = grenzen(2, 1, 1, 3, 8, new Uhr());
+        Lesezugriff anna = zugriff("w", "a".repeat(64));
+        g.annehmen(URINET, anna).verwerfen();
+        assertThat(g.fensterEintraege()).as("Budget erschöpft zählt nicht").isZero();
+        OeffentlicheGrenzen.Platz platz = g.annehmen(URINET, anna);
+        platz.verwerfenGezaehlt();
+        platz.verwerfen();
+        assertThat(g.belegt()).isZero();
+        assertThat(g.fensterEintraege()).as("LAEUFT zählt nur beim Client, nicht bei der Webseite").isEqualTo(1);
+        frage(g, anna);
+        abgelehnt(g, URINET, anna, ZuVieleAnfragen.Grund.STUNDENLIMIT);
+    }
+
+    @Test
+    void ablehnungenVielerClientsLassenDieZahlDerFensterNichtWachsen() {
+        OeffentlicheGrenzen g = new OeffentlicheGrenzen(20, 600, 1, 1, 1, new Uhr(), 10);
+        g.annehmen(URINET, zugriff("w", "a".repeat(64)));
+        for (int i = 0; i < 100; i++) {
+            abgelehnt(g, URINET, zugriff("w", String.format("%064x", i)), ZuVieleAnfragen.Grund.LAEUFT);
+        }
+        assertThat(g.fensterEintraege()).isEqualTo(11);
+    }
+
+    @Test
+    void einBesucherBelegtNieAllePlaetzeSeinesMandanten() {
+        OeffentlicheGrenzen g = grenzen(20, 600, 1, 3, 8, new Uhr());
+        g.annehmen(URINET, zugriff("w", "a".repeat(64)));
+        abgelehnt(g, URINET, zugriff("w", "a".repeat(64)), ZuVieleAnfragen.Grund.LAEUFT);
+        g.annehmen(URINET, zugriff("w", "b".repeat(64)));
+        g.annehmen(URINET, zugriff("w", "c".repeat(64)));
+        abgelehnt(g, URINET, zugriff("w", "d".repeat(64)), ZuVieleAnfragen.Grund.LAEUFT);
+        assertThat(g.belegt()).isEqualTo(3);
+    }
+
+    @Test
+    void einMandantVerdraengtEinenGesichertenMandantenNie() {
+        OeffentlicheGrenzen g = grenzen(20, 600, 1, 3, 8, new Uhr());
+        MandantCode vhf = new MandantCode("vhf-gsk");
+        g.sichern(Set.of(URINET, vhf));
+        // zwei erst im Betrieb dazugekommene Mandanten teilen sich den Rest über den gesicherten Plätzen
+        MandantCode neu = new MandantCode("probe-neu");
+        MandantCode weiterer = new MandantCode("probe-weiterer");
+        g.annehmen(neu, zugriff("w", "1".repeat(64)));
+        g.annehmen(neu, zugriff("w", "2".repeat(64)));
+        abgelehnt(g, neu, zugriff("w", "3".repeat(64)), ZuVieleAnfragen.Grund.LAEUFT);
+        abgelehnt(g, weiterer, zugriff("w", "4".repeat(64)), ZuVieleAnfragen.Grund.LAEUFT);
+        for (String client : new String[]{"a", "b", "c"}) {
+            g.annehmen(URINET, zugriff("w", client.repeat(64)));
+        }
+        abgelehnt(g, URINET, zugriff("w", "d".repeat(64)), ZuVieleAnfragen.Grund.LAEUFT);
+        for (String client : new String[]{"a", "b", "c"}) {
+            g.annehmen(vhf, zugriff("w", client.repeat(64)));
+        }
+        assertThat(g.belegt()).isEqualTo(8);
+    }
+
+    @Test
+    void summeDerMandantenplaetzeMussUnterDerGesamtgrenzeLiegen() {
+        MandantCode vhf = new MandantCode("vhf-gsk");
+        grenzen(20, 600, 1, 3, 7, new Uhr()).sichern(Set.of(URINET, vhf));
+        assertThatThrownBy(() -> grenzen(20, 600, 1, 3, 6, new Uhr()).sichern(Set.of(URINET, vhf)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("archiv.webseite.chat.gleichzeitig-gesamt")
+                .hasMessageContaining("archiv.webseite.chat.gleichzeitig-je-mandant")
+                .hasMessageNotContainingAny("urinet", "vhf-gsk", "3", "6");
+    }
+
+    @Test
+    void freigabeLaeuftGenauEinmalAuchWennDieBudgetfreigabeScheitert() {
+        OeffentlicheGrenzen g = grenzen(20, 600, 1, 3, 8, new Uhr());
+        OeffentlicheGrenzen.Platz platz = g.annehmen(URINET, zugriff("w", "a".repeat(64)));
+        AtomicInteger freigaben = new AtomicInteger();
+        assertThatThrownBy(() -> platz.freigebenNach(() -> {
+            freigaben.incrementAndGet();
+            throw new IllegalStateException("synthetisch");
+        })).isInstanceOf(IllegalStateException.class);
+        platz.freigebenNach(freigaben::incrementAndGet);
+        platz.freigeben();
+        assertThat(freigaben).hasValue(1);
+        assertThat(g.belegt()).isZero();
     }
 
     @Test
     void mandantenSindGetrennt() {
-        OeffentlicheGrenzen g = new OeffentlicheGrenzen(1, 600, 1, 4, new Uhr());
+        OeffentlicheGrenzen g = grenzen(1, 600, 1, 4, 4, new Uhr());
         Lesezugriff z = zugriff("w", "a".repeat(64));
         g.annehmen(URINET, z).freigeben();
         g.annehmen(new MandantCode("vhf-gsk"), z).freigeben();
@@ -163,9 +260,21 @@ class OeffentlicheGrenzenTest {
 
     @Test
     void ungueltigeGrenzenBrechenDenStartAb() {
-        assertThatThrownBy(() -> new OeffentlicheGrenzen(0, 1, 1, 1, new Uhr())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new OeffentlicheGrenzen(1, 0, 1, 1, new Uhr())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new OeffentlicheGrenzen(1, 1, 0, 1, new Uhr())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new OeffentlicheGrenzen(1, 1, 1, 0, new Uhr())).isInstanceOf(IllegalArgumentException.class);
+        for (int[] werte : new int[][]{{0, 1, 1, 1, 1}, {1, 0, 1, 1, 1}, {1, 1, 0, 1, 1}, {1, 1, 1, 0, 1}, {1, 1, 1, 1, 0},
+                {1, 1, 3, 3, 8}, {1, 1, 1, 9, 8}}) {
+            assertThatThrownBy(() -> grenzen(werte[0], werte[1], werte[2], werte[3], werte[4], new Uhr()))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    private static OeffentlicheGrenzen grenzen(int jeStunde, int jeStundeWebseite, int jeClient, int jeMandant,
+                                               int gesamt, Uhr uhr) {
+        return new OeffentlicheGrenzen(jeStunde, jeStundeWebseite, jeClient, jeMandant, gesamt, uhr, 10_000);
+    }
+
+    private static void abgelehnt(OeffentlicheGrenzen g, MandantCode mandant, Lesezugriff z,
+                                  ZuVieleAnfragen.Grund grund) {
+        assertThatThrownBy(() -> g.annehmen(mandant, z)).isInstanceOfSatisfying(ZuVieleAnfragen.class,
+                e -> assertThat(e.grund()).isEqualTo(grund));
     }
 }

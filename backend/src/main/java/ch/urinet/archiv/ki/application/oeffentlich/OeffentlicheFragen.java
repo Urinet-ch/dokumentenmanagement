@@ -45,7 +45,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 
 /**
@@ -94,8 +93,7 @@ public class OeffentlicheFragen {
     private final Config konfiguration;
     private final int maxFrage;
     private final Clock uhr = Clock.systemUTC();
-    private final ExecutorService ausfuehrung = Executors.newThreadPerTaskExecutor(
-            Thread.ofPlatform().name("oeffentlicher-chat-", 0).daemon().factory());
+    private final ExecutorService ausfuehrung;
 
     @Inject
     public OeffentlicheFragen(OeffentlicherChatAgentPort agent, OeffentlicheGrenzen grenzen, MandantBudget budget,
@@ -105,6 +103,18 @@ public class OeffentlicheFragen {
                               WerkzeugTransaktion transaktion, WerkzeugDaten daten,
                               MandantKontext kontext, MandantEinstellungen einstellungen, Config konfiguration,
                               @ConfigProperty(name = "archiv.webseite.chat.max-frage") int maxFrage) {
+        // je Frage ein Thread; die Zahl begrenzt OeffentlicheGrenzen (archiv.webseite.chat.gleichzeitig-gesamt)
+        this(agent, grenzen, budget, gespraeche, speicher, dokumente, wissen, huelle, wissenBudget, transaktion, daten,
+                kontext, einstellungen, konfiguration, maxFrage, Executors.newThreadPerTaskExecutor(
+                        Thread.ofPlatform().name("oeffentlicher-chat-", 0).daemon().factory()));
+    }
+
+    OeffentlicheFragen(OeffentlicherChatAgentPort agent, OeffentlicheGrenzen grenzen, MandantBudget budget,
+                       OeffentlicheGespraeche gespraeche, OeffentlicheFragenSpeicher speicher,
+                       OeffentlicheDokumente dokumente, OeffentlichesWissenPort wissen, WissenHuelleDienst huelle,
+                       WissenModellBudget wissenBudget, WerkzeugTransaktion transaktion, WerkzeugDaten daten,
+                       MandantKontext kontext, MandantEinstellungen einstellungen, Config konfiguration, int maxFrage,
+                       ExecutorService ausfuehrung) {
         if (maxFrage < 1) {
             throw new IllegalArgumentException("archiv.webseite.chat.max-frage muss mindestens 1 sein");
         }
@@ -123,6 +133,7 @@ public class OeffentlicheFragen {
         this.einstellungen = einstellungen;
         this.konfiguration = konfiguration;
         this.maxFrage = maxFrage;
+        this.ausfuehrung = ausfuehrung;
         if (konfiguration.getOptionalValue("archiv.webseite.chat.geschaeftsstelle", String.class).isPresent()) {
             LOG.warn("archiv.webseite.chat.geschaeftsstelle wird nicht mehr gelesen; den Kontakt je Mandant unter "
                     + "archiv.mandant.<code>.chat-geschaeftsstelle setzen");
@@ -151,7 +162,9 @@ public class OeffentlicheFragen {
 
     /**
      * Nimmt die Frage an: zuerst die Grenzen je Client und Webseite, dann die atomare Reservierung des Monatsbudgets.
-     * So berührt ein Client über seiner Grenze den Platz des Mandanten nie. Abgewiesene Fragen zählen in keiner Grenze.
+     * So berührt ein Client über seiner Grenze die Plätze des Mandanten nie. Mit {@code LAEUFT} abgewiesene Versuche zählen
+     * im Stundenfenster des Clients, andere Ablehnungen in keiner Grenze. Scheitert die Annahme, sind Platz und
+     * Reservierung wieder frei.
      */
     public Annahme annehmen(MandantCode mandant, Lesezugriff zugriff, String frage, Optional<UUID> gespraechId) {
         return annehmen(mandant, zugriff, frage, gespraechId, false);
@@ -170,7 +183,7 @@ public class OeffentlicheFragen {
                             boolean wissenschat) {
         String text = FrageBereinigung.bereinigen(frage(frage));
         OeffentlicheGrenzen.Platz platz = grenzen.annehmen(mandant, zugriff);
-        MandantBudget.Reservierung reservierung;
+        MandantBudget.Reservierung reservierung = null;
         try {
             reservierung = budget.reservieren(mandant);
             switch (reservierung.status()) {
@@ -179,41 +192,38 @@ public class OeffentlicheFragen {
                     throw new FachFehler(Fehlercode.BUDGET);
                 }
                 case BEREITS_LAUFEND -> {
-                    platz.verwerfen();
+                    platz.verwerfenGezaehlt();
                     throw new ZuVieleAnfragen(ZuVieleAnfragen.Grund.LAEUFT, MANDANT_LAEUFT_SEKUNDEN);
                 }
                 case RESERVIERT -> {
                     // Die Reservierung bleibt bis zum Ende des Durchgangs bestehen (oder bis ihr Lease verfällt).
                 }
             }
-        } catch (RuntimeException e) {
-            platz.verwerfen();
-            throw e;
-        }
-        if (wissenschat) {
-            try {
+            if (wissenschat) {
                 transaktion.neu(() -> {
                     wissenBudget.chatPruefen();
                     return null;
                 });
-            } catch (RuntimeException e) {
-                platz.verwerfen();
-                freigebenOhneFehler(mandant, reservierung.monat());
-                throw e;
             }
+        } catch (RuntimeException | Error e) {
+            if (reservierung != null && reservierung.id() != null) {
+                freigebenOhneFehler(mandant, reservierung);
+            }
+            platz.verwerfen();
+            throw e;
         }
+        MandantBudget.Reservierung eigene = reservierung;
         try {
             OeffentlicheGespraeche.Geoeffnet gespraech = wissenschat
                     ? gespraeche.oeffnenWissen(gespraechId.orElse(null), mandant, zugriff)
                     : gespraeche.oeffnen(gespraechId.orElse(null), mandant, zugriff);
-            OeffentlicheAnfrage anfrage = new OeffentlicheAnfrage(mandant, zugriff, reservierung.monat(),
+            OeffentlicheAnfrage anfrage = new OeffentlicheAnfrage(mandant, zugriff, eigene,
                     einstellungen.lesen(mandant).name(), text, gespraech.verlauf(),
                     wissenschat ? new OeffentlichesWissenDurchgang(gespraech.wissensStaende(),
                             gespraech.wissensSeiten()) : null);
             return new Annahme(gespraech.id(), anfrage, text, platz);
-        } catch (RuntimeException e) {
-            platz.freigeben();
-            freigebenOhneFehler(mandant, reservierung.monat());
+        } catch (RuntimeException | Error e) {
+            platz.freigebenNach(() -> freigebenOhneFehler(mandant, eigene));
             throw e;
         }
     }
@@ -226,9 +236,9 @@ public class OeffentlicheFragen {
     }
 
     /** Gibt die Reservierung frei; scheitert das, bleibt nur der Lease als Netz, und der Fehler geht nur ins Log. */
-    private void freigebenOhneFehler(MandantCode mandant, java.time.LocalDate monat) {
+    private void freigebenOhneFehler(MandantCode mandant, MandantBudget.Reservierung reservierung) {
         try {
-            budget.freigeben(mandant, monat);
+            budget.freigeben(mandant, reservierung);
         } catch (RuntimeException e) {
             LOG.errorf("Budget-Reservierung des öffentlichen Chats nicht freigegeben, ursache=%s", Ursachen.kette(e));
         }
@@ -260,7 +270,8 @@ public class OeffentlicheFragen {
                     }
                 }
             });
-        } catch (RejectedExecutionException e) {
+        } catch (RuntimeException | Error e) {
+            // Executor beendet oder kein Thread erzeugbar (OutOfMemoryError): der Durchgang läuft nie an
             try {
                 freigeben(annahme);
                 LOG.errorf("Öffentlicher Chat-Durchgang nicht gestartet, ursache=%s", Ursachen.kette(e));
@@ -271,12 +282,13 @@ public class OeffentlicheFragen {
         }
     }
 
-    private void freigeben(Annahme annahme) {
-        try {
-            freigebenOhneFehler(annahme.anfrage().mandant(), annahme.anfrage().budgetMonat());
-        } finally {
-            annahme.platz().freigeben();
-        }
+    /**
+     * Gibt Budget-Reservierung und Platz einer Annahme genau einmal frei. {@link #starten} ruft es auf jedem Weg selbst auf;
+     * der Transport ruft es nur, wenn zwischen {@link #annehmen} und {@link #starten} etwas scheitert.
+     */
+    public void freigeben(Annahme annahme) {
+        annahme.platz().freigebenNach(
+                () -> freigebenOhneFehler(annahme.anfrage().mandant(), annahme.anfrage().reservierung()));
     }
 
     private void durchgang(Annahme annahme, Consumer<OeffentlicheAusgabe> strom, ChatAbbruch abbruch) {
