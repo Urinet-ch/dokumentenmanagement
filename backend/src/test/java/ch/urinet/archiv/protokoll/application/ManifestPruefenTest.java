@@ -107,6 +107,9 @@ class ManifestPruefenTest {
     @Test
     @Tag("spec-01")
     @Tag("teilnachweis-15.12")
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-33")
     void eineUngueltigeSignaturIstEinFehlerUndBrichtDieErneuerung() {
         kette(2, BEIDE, Duration.ofMinutes(20));
         ersetzt.put(ManifestTeil.SIG.pfad(TAG1), ManifestSignatur.signieren(ed25519().getPrivate(),
@@ -214,6 +217,9 @@ class ManifestPruefenTest {
     @Test
     @Tag("spec-01")
     @Tag("teilnachweis-15.12")
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-33")
     void einZeitstempelMitFalschemImprintIstUngueltig() {
         kette(1, BEIDE, Duration.ofMinutes(20));
         ersetzt.put(ManifestTeil.tsr("haupt").pfad(TAG1), tsr(new byte[32], TAG1, Duration.ofMinutes(20)));

@@ -1,0 +1,118 @@
+package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributes;
+import java.nio.file.attribute.PosixFilePermission;
+import java.time.Duration;
+import java.util.EnumSet;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** Liest das Klassifizierungs-Token ausschliesslich aus dem Schlüsselbund oder einer geschützten Datei. */
+final class KlassifizierungsToken {
+
+    static final String DIENST = "urinet-archiv-klassifizieren";
+    private static final int MAX_GROESSE = 4096;
+    private static final Pattern FORMAT = Pattern.compile("ua_[a-z0-9]{12}_[A-Za-z0-9_-]{43}");
+    private static final Set<PosixFilePermission> DATEIRECHTE =
+            EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
+    private static final Duration SCHLUESSELBUND_FRIST = Duration.ofSeconds(5);
+
+    static final class Ungueltig extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        Ungueltig(String meldung) {
+            super(meldung);
+        }
+    }
+
+    private KlassifizierungsToken() {
+    }
+
+    static Path standardPfad() {
+        return Path.of(System.getProperty("user.home"), ".config", "urinet-archiv", "klassifizieren-token");
+    }
+
+    static String lesen(String mandant, Path datei) throws Ungueltig {
+        Optional<String> schluesselbund = ausSchluesselbund(mandant);
+        if (schluesselbund.isPresent()) {
+            return pruefen(schluesselbund.get(), "Schlüsselbund");
+        }
+        return ausDatei(datei == null ? standardPfad() : datei);
+    }
+
+    private static Optional<String> ausSchluesselbund(String mandant) throws Ungueltig {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac")) {
+            return Optional.empty();
+        }
+        Process prozess;
+        try {
+            prozess = new ProcessBuilder("security", "find-generic-password", "-s", DIENST, "-a", mandant, "-w")
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+        try (InputStream ausgabe = prozess.getInputStream()) {
+            if (!prozess.waitFor(SCHLUESSELBUND_FRIST.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                prozess.destroyForcibly();
+                return Optional.empty();
+            }
+            if (prozess.exitValue() != 0) {
+                return Optional.empty();
+            }
+            byte[] bytes = ausgabe.readNBytes(MAX_GROESSE + 1);
+            if (bytes.length > MAX_GROESSE) {
+                throw new Ungueltig("Schlüsselbund-Eintrag ist zu gross.");
+            }
+            return Optional.of(new String(bytes, StandardCharsets.UTF_8).strip());
+        } catch (IOException e) {
+            throw new Ungueltig("Schlüsselbund-Eintrag ist nicht lesbar.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Ungueltig("Lesen des Schlüsselbunds wurde unterbrochen.");
+        }
+    }
+
+    static String ausDatei(Path datei) throws Ungueltig {
+        PosixFileAttributes attribute;
+        try {
+            attribute = Files.readAttributes(datei, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        } catch (UnsupportedOperationException e) {
+            throw new Ungueltig("Dateirechte lassen sich auf diesem System nicht prüfen.");
+        } catch (IOException e) {
+            throw new Ungueltig("Token weder im Schlüsselbund noch in der Token-Datei gefunden.");
+        }
+        if (!attribute.isRegularFile()) {
+            throw new Ungueltig("Token-Datei ist keine gewöhnliche Datei.");
+        }
+        String benutzer = System.getProperty("user.name");
+        if (benutzer != null && !benutzer.equals(attribute.owner().getName())) {
+            throw new Ungueltig("Token-Datei gehört nicht dem angemeldeten Benutzer.");
+        }
+        if (!DATEIRECHTE.containsAll(attribute.permissions())) {
+            throw new Ungueltig("Token-Datei hat zu weite Rechte; erlaubt sind nur 600 oder 400.");
+        }
+        try (InputStream in = Files.newInputStream(datei, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = in.readNBytes(MAX_GROESSE + 1);
+            if (bytes.length > MAX_GROESSE) {
+                throw new Ungueltig("Token-Datei ist zu gross.");
+            }
+            return pruefen(new String(bytes, StandardCharsets.UTF_8).strip(), "Token-Datei");
+        } catch (IOException e) {
+            throw new Ungueltig("Token-Datei ist nicht lesbar.");
+        }
+    }
+
+    private static String pruefen(String token, String quelle) throws Ungueltig {
+        if (!FORMAT.matcher(token).matches()) {
+            throw new Ungueltig(quelle + " enthält kein gültiges API-Token.");
+        }
+        return token;
+    }
+}

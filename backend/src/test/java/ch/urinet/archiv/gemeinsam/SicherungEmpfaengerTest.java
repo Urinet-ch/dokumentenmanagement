@@ -15,6 +15,9 @@ class SicherungEmpfaengerTest {
     @Test
     @Tag("spec-01")
     @Tag("req-16.8")
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-42")
     void ohneSicherungsempfaengerBeginntDerExportNicht(@TempDir Path temp) throws Exception {
         Path compose = Files.createFile(temp.resolve("compose.yml"));
         Path ausgabe = temp.resolve("sicherung");
@@ -36,6 +39,9 @@ class SicherungEmpfaengerTest {
     @Test
     @Tag("spec-01")
     @Tag("req-16.8")
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-42")
     void mitUngueltigemEmpfaengerBeginntDerExportNicht(@TempDir Path temp) throws Exception {
         Path compose = Files.createFile(temp.resolve("compose.yml"));
         Path ausgabe = temp.resolve("sicherung");

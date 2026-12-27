@@ -41,6 +41,9 @@ class KiBasisUrlPruefungTest {
     // Req 16.21: abgelehnt, die Meldung nennt nur Host und Profil
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-29")
     void fremderHostBrichtAb() {
         assertAbgelehnt(PROD, "https://api.openai.com/v1", OHNE_WIREMOCK, "api.openai.com", "prod");
     }

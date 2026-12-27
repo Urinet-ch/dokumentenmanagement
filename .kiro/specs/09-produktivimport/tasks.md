@@ -514,7 +514,7 @@ nach 18.17.
     Screenreader angesagt; Bedienung bei 375 px; Benutzeranleitung nachführen.
   - _Anforderungen: 18.9, 18.14_
   - _Abhängig von: 56.2, 56.4_
-- [ ] 56.6 Werkzeug auf dem Mac [Werkzeug] [QA]
+- [x] 56.6 Werkzeug auf dem Mac [Werkzeug] [QA]
   - Neue Betriebsart der lokalen Instanz aus 29.14: abholen, lokal klassifizieren, zurückschreiben, Sperre freigeben,
     wenn LM Studio nicht bereit ist; Start als Benutzerdienst; Token aus dem Schlüsselbund (Spec 15, 9.1); Löschen der
     Daten nach OD-L8; Anleitung `docs/betrieb/lokale-vorschlaege-mac.md` ergänzen.

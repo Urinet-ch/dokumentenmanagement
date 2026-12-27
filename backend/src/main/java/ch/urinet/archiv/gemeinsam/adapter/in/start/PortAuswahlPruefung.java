@@ -1,6 +1,7 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.start;
 
 import ch.urinet.archiv.gemeinsam.domain.PortAuswahl;
+import ch.urinet.archiv.gemeinsam.domain.WertefreieMeldung;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.config.SmallRyeConfig;
@@ -34,7 +35,15 @@ public class PortAuswahlPruefung {
         PortAuswahl.Befund befund = pruefe(auswahl.stream().toList(), stufe);
         befund.warnungen().forEach(LOG::warn);
         if (!befund.abbrueche().isEmpty()) {
-            throw new IllegalStateException("Port-Auswahl in prod abgelehnt: " + String.join("; ", befund.abbrueche())
+            throw new PortAuswahlAbgelehnt(befund.abbrueche());
+        }
+    }
+
+    /** Die Meldung nennt nur Portnamen aus dem Code und geht so auch beim Startfehler auf stderr (SR-B14-08). */
+    static final class PortAuswahlAbgelehnt extends IllegalStateException implements WertefreieMeldung {
+
+        PortAuswahlAbgelehnt(List<String> abbrueche) {
+            super("Port-Auswahl in prod abgelehnt: " + String.join("; ", abbrueche)
                     + ". Stub-Schalter archiv.<port>.stub=false setzen (Req 16.13).");
         }
     }

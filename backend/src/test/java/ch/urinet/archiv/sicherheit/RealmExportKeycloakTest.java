@@ -253,6 +253,9 @@ class RealmExportKeycloakTest {
     @Test
     @Tag("spec-01")
     @Tag("teilnachweis-2.1")
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-06")
     void ungueltigeAnmeldungenZeigenDieselbeRueckmeldung() throws Exception {
         HttpResponse<String> bekannt = new PwaBrowser(pwaRueckruf())
                 .nurPasswort("mit-totp-2", "Falsches-Probe-Passwort");

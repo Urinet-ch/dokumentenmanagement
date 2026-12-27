@@ -235,7 +235,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | bestanden mit Rest |
     | SR-B3-04 | Sichtregeln im Eingangskorb | Hinweis | bestanden |
     | SR-B3-05 | Rechteprüfung der Webseitenfreigabe | tief | bestanden mit Rest |
-    | SR-B3-08 | Zuordnung der Laufzeittests | tief | nicht bestanden; weitere Nachweise bis 31.03.2027, Aufgabe 46.161 |
+    | SR-B3-08 | Zuordnung der Laufzeittests | tief | nachgeprüft, bestanden |
     | SR-B3-Z2 | Rechteprüfung von Importentwürfen | tief | bestanden |
     | SR-B4-02 | Quellangaben im Protokoll | tief | bestanden |
     | SR-B4-03 | Vertrauensnetz | tief | nicht bestanden; Restrisiko angenommen bis zum nächsten Infra-Wartungsfenster, Aufgabe 46.162 |
@@ -244,7 +244,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     | SR-B5-05 | Grenzen der Stapelvorschau | tief | nachgeprüft, bestanden |
     | SR-B5-Z3 | Ressourcen bei Uploads | tief | teilweise nachgeprüft, bestanden mit Rest |
     | SR-B6-03 | Zuordnung der Mail-Kanäle | tief | bestanden mit Rest |
-    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nachgeprüft 26.12.2026, bestanden mit Rest: Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme |
+    | SR-B6-04 | Mengen und Vorrang der Eingangskanäle | tief | nachgeprüft 26.12.2026, bestanden mit Rest: Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme. Rest angenommen (Fabian, 26.12.2026). |
     | SR-B7-03 | Erfassung: Ausgabegrenzen | tief | bestanden mit Rest |
     | SR-B8-Z5 | Tabellenregeln und Tests | tief | bestanden |
     | SR-B9-03 | Zuordnung von Aufnahmen | tief | bestanden |
@@ -286,6 +286,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: 44.7_
 
 - [ ] 45.2 B7 öffentlicher Chat [Review]
+  - Erste Lesung 27.12.2026 (Claude); Zweitlesung und Entscheide offen.
   - _Anforderungen: 3.7, 3.16_
   - _Abhängig von: 43.7_
 
@@ -333,6 +334,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     präzisiert. Der Hook-Test hat eine Zeitgrenze. Die Aufgabe bleibt offen.
   - Teilstand 26.12.2026 (Teil 7): Zusätzliche zugeordnete Tests prüfen den Mail-Eingang mit Anhang (MF-22) und die
     Nachbearbeitung eines ungültigen QR-Codes (MF-45), jeweils mit Positivfall. Weitere Nachweise bleiben offen.
+  - Teilstand 26.12.2026 (Teil 8): Getaggte JUnit-Tests ergänzen Teilnachweise zu MF-01, MF-04, MF-06, MF-25,
+    MF-29 bis MF-31, MF-33, MF-37, MF-42 bis MF-44 und MF-46. Die Übersicht nennt Tests und Grenzen; die Aufgabe
+    bleibt offen, da keine Zuordnung einen Fall vollständig belegt.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
@@ -559,7 +563,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     `docs/qa-backlog.md`, nach dem Start; kein Gate für das Go.
   - _Anforderungen: 7.3, 7.4, 7.5_
 
-- [ ] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]
+- [x] 46.161 SR-B3-08 Zuordnung der Laufzeittests (`tief`) [QA]
   - Entscheid Fabian 20.12.2026: weitere Nachweise bis 31.03.2027.
   - Nach #1751: 51 von 211 Endpunkten waren konkreten Laufzeitnachweisen zugeordnet (160 Lücken). Vor Teil 2 auf
     `origin/main` waren 52 zugeordnet (159 Lücken). Teil 2 ergänzt 54 Zuordnungen; neu sind 106 von 211 zugeordnet
@@ -577,7 +581,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Teil 6 ergänzt die sechs verbleibenden Zuordnungen, darunter einen Rollenfall zur Steuerverfügbarkeit.
     Damit sind 211 von 211 Endpunkten konkrete Laufzeitnachweise zugeordnet; dies ist kein vollständiger
     Nachweis aller Rechte und Vertraulichkeitsfälle.
-  - Teilstand: 211/211 zugeordnet, Korrektur nach Nachprüfung 26.12.; erneute Nachprüfung offen.
+  - Nachprüfung 26.12.2026 (Claude, unabhängig): bestanden, 211/211; Teil 6 mit #1778.
   - _Anforderungen: 2.1, 7.4_
   - _Abhängig von: 43.3_
 
@@ -587,7 +591,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.4_
 
 - [x] 46.163 SR-B6-04 Mengen und Vorrang der Eingangskanäle (`tief`) [Backend]
-  - Umgesetzt. Nachprüfung 26.12.2026 (Claude): bestanden mit Rest; Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme.
+  - Umgesetzt. Nachprüfung 26.12.2026 (Claude): bestanden mit Rest; Platzsperre greift bei der Übernahme, nicht schon bei der SFTP-Annahme. Rest angenommen (Fabian, 26.12.2026).
   - _Anforderungen: 7.4, 7.6_
   - _Abhängig von: 43.6_
 
