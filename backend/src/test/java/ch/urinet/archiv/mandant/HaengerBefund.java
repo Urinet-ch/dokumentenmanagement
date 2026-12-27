@@ -75,6 +75,14 @@ final class HaengerBefund {
                             .append(pool.getUsage().getCommitted() >> 20).append("MB");
                 }
             }
+            for (String ort : new String[] {"/", "/tmp", "/var/lib/docker", "/mnt", "."}) {
+                try {
+                    var speicher = Files.getFileStore(Path.of(ort));
+                    z.append(" frei[").append(ort).append("]=").append(speicher.getUsableSpace() >> 20).append("MB");
+                } catch (Exception e) {
+                    // Ort fehlt oder nicht lesbar
+                }
+            }
             var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
             z.append(" heap=").append(heap.getUsed() >> 20).append('/').append(heap.getCommitted() >> 20)
                     .append('/').append(heap.getMax() >> 20).append("MB");
