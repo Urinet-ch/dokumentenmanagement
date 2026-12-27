@@ -30,6 +30,7 @@ import org.junit.jupiter.api.function.Executable;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.SocketException;
 import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -93,6 +94,7 @@ public class LesezugriffSchritte {
     MeterRegistry registry;
 
     private final List<RohClient> offeneStreams = new ArrayList<>();
+    private final Map<RohClient, Integer> streamBereitsGelesen = new HashMap<>();
     private RohClient.Kopf streamKopf;
     private String streamText;
     private Response ablehnung;
@@ -1139,7 +1141,9 @@ public class LesezugriffSchritte {
         offeneStreams.add(client);
         streamKopf = client.kopf();
         if (streamKopf.status() == 200) {
-            assertThat(client.koerper().readNBytes(1024)).hasSize(1024);
+            byte[] anfang = client.koerper().readNBytes(1024);
+            streamBereitsGelesen.put(client, anfang.length);
+            assertThat(anfang).hasSize(1024);
             streamText = null;
         } else {
             streamText = new String(client.koerper().readNBytes((int) streamKopf.laenge()), StandardCharsets.UTF_8);
@@ -1162,6 +1166,22 @@ public class LesezugriffSchritte {
     @Wenn("der Client den ersten offenen Stream des Lese-Tokens schliesst")
     public void ersterStreamZu() {
         offeneStreams.getFirst().close();
+    }
+
+    @Dann("ist der erste Stream des Lese-Tokens unvollständig beendet")
+    public void ersterStreamUnvollstaendig() throws IOException {
+        RohClient client = offeneStreams.getFirst();
+        long gelesen = streamBereitsGelesen.getOrDefault(client, 0);
+        byte[] puffer = new byte[65536];
+        try {
+            int n;
+            while ((n = client.koerper().read(puffer)) != -1) {
+                gelesen += n;
+            }
+        } catch (SocketException e) {
+            // Ein Verbindungsabbruch kann je nach Betriebssystem als Reset statt EOF erscheinen.
+        }
+        assertThat(gelesen).isLessThan(client.kopf().laenge());
     }
 
     @Dann("belegen die Lese-Tokens nach höchstens {int} Sekunden noch {int} Plätze für Streams")
