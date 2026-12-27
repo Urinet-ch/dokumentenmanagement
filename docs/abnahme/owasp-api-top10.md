@@ -8,6 +8,33 @@ Ergänzung F1 am 17.11.2026 (Aufgabe 12.3 Teil 2, aufbauend auf #253 und #263; e
 
 «Lücke» bezeichnet hier eine fehlende Sicherheitsabdeckung oder eine nicht umgesetzte Funktion. Sie ist nicht gleichbedeutend mit einer bestätigten ausnutzbaren Schwachstelle. In den vorhandenen Lese-, Datei-, Feed- und Chat-Endpunkten wurde kein hoch oder kritisch eingestufter, bestätigter Befund festgestellt.
 
+## Nachtrag: Stand `main` und WordPress-Plugin (27.12.2026)
+
+Nachführung nach Spec 13, Aufgabe 45.1 (Prüfbereich B10), Quellstand `origin/main` `73dac18df`. Statische Prüfung
+und lokale Unit-Tests; weder Staging noch produktive Systeme noch ein echtes WordPress wurden angesprochen. Die
+Abschnitte API1 bis API10 unten bleiben als Stand 17.11.2026 stehen; wo sich etwas geändert hat, gilt diese Tabelle.
+Befundkennungen und Status stehen in `docs/sicherheit/review-2026-12.md`, Abschnitt B10.
+
+| Thema | Stand 27.12.2026 |
+|---|---|
+| Endpunkte | `docs/schnittstelle/public-v1.yaml` führt zusätzlich `/public/v1/wissen/chat` (öffentlicher Wissenschat, geprüft in B7, Aufgabe 45.2). `PublicVertragTest` und `EndpunktWaechterTest` gleichen Code, Vertrag und Zugangsannotationen weiterhin ab. |
+| API1, Mandant und Stufe | Unverändert: Mandant nur aus dem Schlüssel, gemeldete Stufe höchstens die des Schlüssels (`LeseZugriffFilter`), Lese-Feed mit der Stufe des Schlüssels (`FeedZugriff`). Das Plugin meldet die Stufe aus der WordPress-Rolle; nicht angemeldete Besucher und der Chat erhalten `oeffentlich`. |
+| API2, Schlüssel | Unverändert (B4). Im Plugin liegen beide Schlüssel mit libsodium verschlüsselt in den WordPress-Optionen; der Schlüssel dazu steht in `wp-config.php`. Die Bindung der gespeicherten Schlüssel an die Archiv-Adresse ist Befund SR-B10-02. |
+| API3, Felder | Unverändert. Das Plugin sendet nur die Felder der Allowlist; `zugriff` und `veroeffentlicht` sind aus den Zusatzfeldern ausgeschlossen. |
+| API4, Grenzen | Die Drosselung je Quell-IP für `/public/` ist in `deploy/infomaniak/compose.yml` aktiv: `archiv-public-drossel` (50/s, Spitze 200), für die Suche zusätzlich `archiv-public-suche-drossel` (5/s, Spitze 20), höchstens 24 gleichzeitige Anfragen je IP (`archiv-public-gleichzeitig`). Die Aussage «nicht ausgerollt» in API2 und API4 unten ist damit überholt. Alle Besucher einer Webseite teilen den Schlüssel; das Plugin begrenzt nur Downloads je Besucher (SR-B10-01). |
+| API5, Funktionen | Unverändert. Im Plugin: Einstellungen nur mit `manage_options` und Nonce; Erfassung nur für die eingestellte Geschäftsstellen-Rolle, mit Erfassungsschlüssel und Nonce je Aktion; die Datei-Ansicht der Erfassung verlangt einen Nonce je Dokument. |
+| API6, Abläufe | Chat und Budget: B7 öffentlicher Chat (SR-B7-10, SR-B7-11). Die Erfassung verlangt `If-Match` bei Bestätigen, Ändern, Veröffentlichen, Zurückziehen und Wiederholen; das Plugin reicht den ETag weiter und verwirft bei 412 den lokalen Entwurf. Bearbeiterkennung und Name meldet die Webseite selbst (SR-B10-Z4). |
+| API7, SSRF | Unverändert im Archiv: alte URLs werden nie abgerufen, die Erfassung nimmt nur Datei-Bytes. Im Plugin ist die Basis-URL auf `https` ohne Zugangsdaten, Query und Fragment beschränkt; Aufrufe gehen über `wp_safe_remote_*` ohne Weiterleitungen, der öffentliche Download über cURL (SR-B10-Z2). |
+| API8, Konfiguration | `/public/` liegt hinter `geo-ch@file` und HSTS; der Kopf `X-Archiv-Zugangsweg` wird geleert. `Cross-Origin-Resource-Policy` gilt bewusst nicht für `/public/` (`docs/abnahme/03-12.3-sicherheit.md`). `no-store` auf jeder Antwort und keine CORS-Freigabe bleiben. Im Plugin: Ausgaben mit WordPress-Escaping, Chat nur als Text, feste Fehlertexte; Härtung der öffentlichen Datei-Route und Seiten-Cache für höhere Stufen: SR-B10-Z1, SR-B10-Z3. |
+| API9, Inventar | Unverändert; das Plugin ruft nur feste Lese- und Erfassungspfade auf. |
+| API10, fremde APIs | Unverändert für das Archiv. Das Plugin prüft Form und Typen der Archivantworten (Liste, Suche, Filter, Feed) vor der Verwendung. |
+
+Lokal grün auf diesem Stand: `WebseitenRouteTest`, `ErfassungsMetadatenTest`, `WebseitenGrenzenTest`,
+`AenderungFeedLogikTest`, `FesterFilterTest`, `AlteUrlTest`, `ZugriffsstufeTest`, `FeedCursorTest`,
+`TokenBucketTest`, `LeseAenderungTest`, `WebseitenErfassungKnapperHeapTest` (70 Tests). Die PHPUnit- und
+Cucumber-Suiten des Plugins brauchen `wp-env` und wurden nicht ausgeführt. Der Einsatz des Plugins bleibt laut
+README bis zum Nachweis der Empfangsgrenzen auf einer echten WordPress-Seite gesperrt.
+
 ## Nachtrag: Import, QR-Rechnung und Korrekturquote (18.12.2026)
 
 Abgleich von Endpunktinventar, Code und vorhandenen Tests auf `origin/main` bei `0b40e7347`.
@@ -184,6 +211,7 @@ Belege, keine Aussage über einen erneuten Testlauf.
 **Restrisiko:** Die ursprüngliche Besucherfrage wird dem Modell unverändert übermittelt; nur die gespeicherte Fassung wird bereinigt (`OeffentlicheFragen.java:110-117,211-219`). Die Bereinigung erkennt Namen ausdrücklich nicht (`backend/src/main/java/ch/urinet/archiv/ki/domain/oeffentlich/FrageBereinigung.java:5-10,29-40`). Das ist ein Datenschutz- und Abdeckungsrisiko; eine Offenlegung durch den Anbieter oder ein unzulässiger Zugriff ist damit nicht belegt.
 
 ## Offene Nachweise
+- **Stand 27.12.2026 (45.1):** keine Befunde ab `mittel`; zwei `tief` und fünf Hinweise zum Plugin und Betrieb (SR-B10-01, SR-B10-02, SR-B10-Z1 bis Z5, siehe Bericht B10). Die Traefik-Drosselung für `/public/` ist inzwischen konfiguriert (Nachtrag oben).
 - **Hoch/kritisch:** keine bestätigten offenen Befunde in den geprüften, vorhandenen öffentlichen Endpunkten.
 - **Mittel:** Verteilte ungültige Schlüsselanfragen können weiterhin gemeinsame Prozessressourcen belasten (F2, trotz Betriebseinstellung; die zusätzliche Traefik-Drosselung ist nicht ausgerollt). Bei einem Fehler beim Schreiben der Chat-Nutzung ist die Monatsgrenze nicht garantiert (F3, bewusst fail-open mit Kennzahl und Alarmvorschlag). F1 ist durch die Erfassungsnachweise geschlossen.
 - **Tief:** Unveränderte Besucherfrage an das Modell. Der Limiter-Fehlerpfad (F4) ist mit Kennzahltest belegt.
