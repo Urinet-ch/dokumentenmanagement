@@ -4,6 +4,7 @@ import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.ki.application.MetadatenExtraktion;
 import ch.urinet.archiv.ki.application.VorschlagsdateiPort;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
+import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -159,7 +161,8 @@ class KlassifizierungKommandoTest {
         archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
                 .willReturn(okJson(JSON.writeValueAsString(List.of(
                         eingabe(ohneErgebnis, false, 0), eingabe(weiter, false, 0))))));
-        archiv.stubFor(delete(urlEqualTo(DATEN + "/" + ohneErgebnis)).willReturn(aResponse().withStatus(204)));
+        archiv.stubFor(delete(urlPathEqualTo(DATEN + "/" + ohneErgebnis))
+                .willReturn(aResponse().withStatus(204)));
         archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag"))
                 .willReturn(aResponse().withStatus(202)));
         modellAntwort("KI_PROBE");
@@ -174,7 +177,7 @@ class KlassifizierungKommandoTest {
         Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-ohne-ergebnis"), false);
 
         assertThat(ausgabe.code()).isZero();
-        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + ohneErgebnis)));
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + ohneErgebnis + "?ohneErgebnis=true")));
         archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag")));
         assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).hasSize(3);
     }
@@ -195,7 +198,9 @@ class KlassifizierungKommandoTest {
         assertThat(ausgabe.code()).isZero();
         assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD))))
                 .singleElement().satisfies(anfrage ->
-                        assertThat(anfrage.getBodyAsString()).contains("CH9300762011623852957"));
+                        assertThat(anfrage.getBodyAsString()).contains(ErfassungPrompt.qr(Optional.of(new QrDaten(
+                                "CH9300762011623852957", new BigDecimal("12.5"), "CHF", "NON",
+                                "synthetische-referenz", "Testfirma AG")))));
     }
 
     @Test
@@ -321,6 +326,22 @@ class KlassifizierungKommandoTest {
     }
 
     @Test
+    void profilWerkzeugNurImGepacktenJARZulaessig() {
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("werkzeug"), io.quarkus.runtime.LaunchMode.NORMAL))
+                .isTrue();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("werkzeug"), io.quarkus.runtime.LaunchMode.TEST))
+                .isFalse();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("werkzeug", "prod"),
+                io.quarkus.runtime.LaunchMode.NORMAL)).isFalse();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("lokal"), io.quarkus.runtime.LaunchMode.NORMAL))
+                .isFalse();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("lokal"), io.quarkus.runtime.LaunchMode.TEST))
+                .isTrue();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("dev"), io.quarkus.runtime.LaunchMode.TEST))
+                .isFalse();
+    }
+
+    @Test
     void fremdeModelladresseBrichtVorTokenzugriffUndAbholungAb() {
         var aufruf = new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()),
                 tmp.resolve("fehlendes-token"), true, false);
@@ -372,6 +393,9 @@ class KlassifizierungKommandoTest {
         Files.writeString(verwaist.resolve("seite-1.png"), "synthetisch");
         Path fremd = Files.createDirectories(arbeit.resolve("anderes-verzeichnis"));
         Files.writeString(fremd.resolve("behalten"), "synthetisch");
+        Path symlinkZiel = Files.createDirectories(tmp.resolve("klassifizierung-ziel"));
+        Files.writeString(symlinkZiel.resolve("behalten"), "synthetisch");
+        Path symlink = Files.createSymbolicLink(arbeit.resolve("klassifizierung-link"), symlinkZiel);
         archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen")).willReturn(okJson("[]")));
 
         Ausgabe ausgabe = lauf(archivBasis(), arbeit, false);
@@ -379,6 +403,8 @@ class KlassifizierungKommandoTest {
         assertThat(ausgabe.code()).isZero();
         assertThat(arbeit.resolve("klassifizierung-alt")).doesNotExist();
         assertThat(fremd.resolve("behalten")).exists();
+        assertThat(Files.isSymbolicLink(symlink)).isTrue();
+        assertThat(symlinkZiel.resolve("behalten")).exists();
     }
 
     private Ausgabe lauf(String basis, Path arbeit, boolean trockenlauf) {
@@ -480,6 +506,7 @@ class KlassifizierungKommandoTest {
         code.put("waehrung", "CHF");
         code.put("referenztyp", "NON");
         code.put("referenz", "synthetische-referenz");
+        code.put("zahlungsempfaenger", "Testfirma AG");
         return daten;
     }
 
