@@ -2,8 +2,8 @@
 
 Diese Seite erklärt, welche Alarm-Mails das Archiv an den Inhaber eines Mandanten schickt, welche Kennzahlen es
 bereitstellt und was man bei einem Alarm zuerst prüft. Sie beschreibt den Stand des Codes (`Ueberwachung`,
-`SpeicherUeberwachung`, `SicherungUeberwachungAdapter`, `ManifestBefunde`, `MicrometerKennzahlen`,
-`MicrometerZugangKennzahlen`); Betrieb und
+`SpeicherUeberwachung`, `SicherungUeberwachungAdapter`, `ManifestBefunde`, `JdbcDokumentUeberwachung`,
+`MicrometerKennzahlen`, `MicrometerZugangKennzahlen`); Betrieb und
 Einrichtung des Mailversands stehen im [README](../README.md#benachrichtigungen-per-mail-spec-01-aufgabe-56).
 
 ## Betriebsnachweis für Fabian (Aufgabe 5.6)
@@ -161,11 +161,22 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `mail_versand_anmeldung_ok` | Gauge | – | Binärwert | Letzter bekannter SMTP-Anmeldestatus: `1` bei Erfolg, `0` bei Anmeldefehler; ohne Passwort, vor dem ersten Versuch oder nach einem Verbindungsfehler des Anmeldetests fehlt die Reihe. Nicht-Auth-Fehler eines tatsächlichen Versands lassen den letzten Status unverändert |
 | `mail_versand_letzter_erfolg_sekunden` | Gauge | – | Sekunden | Unix-Zeit des letzten erfolgreichen SMTP-Versuchs seit Prozessstart; fehlt bis zum ersten Erfolg |
 | `archiv_jvm_speicher_prozent` | Gauge | `pool` (`Metaspace`, `Compressed Class Space`, `Heap`) | Prozent | Auslastung des Bereichs in Prozent des Maximums, gemessen im Takt der Speicherprüfung; ohne Maximum keine Reihe. Grundlage des Speicher-Alarms, siehe [speicherbudget.md](speicherbudget.md) |
-| `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Wie oft ein KI-Vorschlag für das Feld unverändert bestätigt bzw. korrigiert wurde; die Reihen aller Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
-| `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | korrigiert geteilt durch bestätigt seit dem Start des Prozesses (0 ohne Bestätigung); die Quote über einen längeren Zeitraum rechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
+| `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Bestehende Online-Korrekturzähler für rückwärtskompatible Auswertung; die Reihen aller Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
+| `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | Bestehende Online-Korrekturquote seit Prozessstart (0 ohne Bestätigung); längere Zeiträume berechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
+| `archiv_ki_online_feld_bestaetigt_total`, `archiv_ki_online_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Bestätigungen und Korrekturen von Online-Vorschlägen je Feld |
+| `archiv_ki_online_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | Online-Korrekturquote seit Prozessstart; längere Zeiträume aus den Zählern berechnen |
 | `archiv_ki_vorschlag_unvollstaendig_total` | Zähler | – | Anzahl | Erfassungsvorschläge, die auch nach einer Wiederholung an der Ausgabegrenze unvollständig bleiben; je Dokument einmal gezählt |
 | `archiv_ki_lokal_feld_bestaetigt_total`, `archiv_ki_lokal_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Bestätigungen und Korrekturen lokal vorbereiteter Vorschläge je Feld |
 | `archiv_ki_lokal_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | Korrekturquote lokal vorbereiteter Vorschläge seit Prozessstart; längere Zeiträume aus den Zählern berechnen |
+| `archiv_klassifizierung_lokal_vorschlaege` | Gauge | `mandant` | Anzahl | Lokal vorbereitete Vorschläge |
+| `archiv_klassifizierung_online_vorschlaege` | Gauge | `mandant` | Anzahl | Online-Vorschläge |
+| `archiv_klassifizierung_online_nach_lokal` | Gauge | `mandant` | Anzahl | Online-Vorschläge nach lokalem Vorschlag |
+| `archiv_klassifizierung_online_nach_lokal_anteil` | Gauge | `mandant` | Verhältnis | Anteil der lokal vorbereiteten Vorschläge, für die danach ein Online-Vorschlag vorliegt |
+| `archiv_klassifizierung_gescheitert` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente mit ausgeschöpften lokalen Versuchen |
+| `archiv_klassifizierung_wartend` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente ohne lokalen oder Online-Vorschlag und ohne Bestätigung |
+| `archiv_klassifizierung_aelteste_wartezeit_sekunden` | Gauge | `mandant` | Sekunden | Wartezeit des ältesten bereitgestellten Dokuments ohne Vorschlag oder Bestätigung |
+| `archiv_klassifizierung_dauer_millisekunden` | Gauge | `mandant` | Millisekunden | Durchschnittliche Zeit von Bereitstellung bis lokalem Vorschlag |
+| `archiv_klassifizierung_tokens_eingespart` | Gauge | `mandant` | Anzahl | Geschätzte eingesparte Tokens anhand des mittleren Verbrauchs vergleichbarer Online-Aufrufe; fehlt, wenn keine Vergleichsdaten vorliegen |
 | `archiv_ki_beispiele` | Gauge | `mandant` | Anzahl | Zeilen in `ki_beispiel` je aktivem Mandanten, erhoben im Takt von `archiv.kennzahlen.intervall`; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
 | `archiv_oeffentliche_fragen_ohne_beleg` | Gauge | `mandant` | Anzahl | Gespeicherte Zeilen in `oeffentliche_frage` mit leerem Quellenarray (`quellen = []`) je aktivem Mandanten; umfasst Archiv- und Wissenschat, liest keine Inhalte und folgt der Aufbewahrung; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
 | `archiv_ki_beispiel_kandidaten_seconds_count` | Timer | `mandant` | Anzahl | Anzahl gemessener Aufrufe von `JdbcKiBeispiel.kandidaten`; Messung nur, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |
