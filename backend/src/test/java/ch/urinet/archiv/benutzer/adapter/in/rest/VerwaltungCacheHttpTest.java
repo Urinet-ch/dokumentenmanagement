@@ -53,6 +53,8 @@ import static org.hamcrest.Matchers.not;
 @Tag("start-4")
 @TestProfile(VerwaltungCacheHttpTest.Isoliert.class)
 class VerwaltungCacheHttpTest {
+    private static final String FALSCHE_VERSION = "\"" + "0".repeat(64) + "\"";
+
 
     public static class Isoliert implements QuarkusTestProfile {
         private static final String SUFFIX = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
@@ -314,7 +316,7 @@ class VerwaltungCacheHttpTest {
         String pfad = "/api/v1/benutzer/";
         String token = Testanmeldung.token("inhaber-urinet");
         given().auth().oauth2(token).contentType("application/json")
-                .post(pfad + UUID.randomUUID() + "/zugang-zuruecksetzen")
+                .header("If-Match", FALSCHE_VERSION).post(pfad + UUID.randomUUID() + "/zugang-zuruecksetzen")
                 .then().statusCode(401).body("fehlercode", is("STEP_UP_NOETIG"));
 
         QuarkusMock.installMockForType(new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
@@ -360,11 +362,17 @@ class VerwaltungCacheHttpTest {
         QuarkusMock.installMockForType(dienst, IdentitaetsDienst.class);
 
         given().auth().oauth2(token).contentType("application/json")
-                .post(pfad + fremd + "/zugang-zuruecksetzen").then().statusCode(404);
+                .header("If-Match", FALSCHE_VERSION).post(pfad + fremd + "/zugang-zuruecksetzen").then().statusCode(404);
         given().auth().oauth2(token).contentType("application/json").body("{\"unerwartet\":true}")
                 .post(pfad + ziel + "/zugang-zuruecksetzen").then().statusCode(400);
-        assertThat(aufrufe).isEmpty();
         given().auth().oauth2(token).contentType("application/json")
+                .post(pfad + ziel + "/zugang-zuruecksetzen").then().statusCode(428)
+                .body("fehlercode", is("VERSION_FEHLT"));
+        given().auth().oauth2(token).contentType("application/json").header("If-Match", FALSCHE_VERSION)
+                .post(pfad + ziel + "/zugang-zuruecksetzen").then().statusCode(412)
+                .body("fehlercode", is("VERSION_KONFLIKT"));
+        assertThat(aufrufe).isEmpty();
+        given().auth().oauth2(token).contentType("application/json").header("If-Match", version(token, ziel))
                 .post(pfad + ziel + "/zugang-zuruecksetzen").then().statusCode(204);
         assertThat(aufrufe).containsExactly("sitzungen", "google", "otp", "aktionen", "einladung");
     }
@@ -382,7 +390,7 @@ class VerwaltungCacheHttpTest {
         QuarkusMock.installMockForType(dienst, IdentitaetsDienst.class);
 
         given().auth().oauth2(token).contentType("application/json").body("{}")
-                .post("/api/v1/benutzer/" + ziel + "/zugang-zuruecksetzen").then().statusCode(204);
+                .header("If-Match", version(token, ziel)).post("/api/v1/benutzer/" + ziel + "/zugang-zuruecksetzen").then().statusCode(204);
         assertThat(dienst.benutzerLesen("urinet", ziel).passkeys()).isZero();
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
@@ -686,6 +694,11 @@ class VerwaltungCacheHttpTest {
         }, StepUp.class);
         IdentitaetsDienstStub dienst = new TestIdentitaetsDienst(id, false) {
             @Override
+            public synchronized boolean anmeldungGesperrt(String mandant, String benutzerId) {
+                return false;
+            }
+
+            @Override
             public synchronized void aktionenHinzufuegen(String mandant, String benutzerId,
                                                           Set<ErforderlicheAktion> aktionen) {
                 aufrufe.add("aktionen");
@@ -729,9 +742,15 @@ class VerwaltungCacheHttpTest {
 
         unklareWirkungWiderruftToken(token, "urinet", () ->
                 given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType("application/json")
+                        .header("If-Match", version(Testanmeldung.token("inhaber-urinet"), id))
                         .post("/api/v1/benutzer/" + id + "/zugang-zuruecksetzen").then()
                         .statusCode(502).body("fehlercode", is("IDENTITAETSDIENST_FEHLER")));
         assertThat(aufrufe).containsExactly("sitzungen", "google", "otp", "aktionen", "einladung");
+    }
+
+    private static String version(String token, String id) {
+        return given().auth().oauth2(token).get("/api/v1/benutzer/" + id).then().statusCode(200)
+                .extract().header("ETag");
     }
 
     private void unklareWirkungWiderruftToken(String token, String mandant, Runnable aktion)
@@ -855,7 +874,7 @@ class VerwaltungCacheHttpTest {
         given().auth().oauth2(token).contentType("application/json").body("{\"grund\":\"KORREKTUR\"}")
                 .post(pfad + deaktivieren + "/deaktivieren").then().statusCode(204);
         given().auth().oauth2(token).contentType("application/json")
-                .post(pfad + zuruecksetzen + "/zugang-zuruecksetzen").then().statusCode(204);
+                .header("If-Match", version(token, zuruecksetzen)).post(pfad + zuruecksetzen + "/zugang-zuruecksetzen").then().statusCode(204);
         assertThat(dienst.benutzerLesen("urinet", deaktivieren).rollen()).isEmpty();
         assertThat(dienst.benutzerLesen("urinet", zuruecksetzen).rollen()).isEmpty();
     }

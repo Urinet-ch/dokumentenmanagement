@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 
 /**
@@ -51,7 +52,8 @@ public class Kennzahlen {
 
     /** Stand eines Mandanten; KI-Beispiel-Zähler ist bei isoliertem Zählfehler leer. */
     public record Stand(MandantCode mandant, Map<String, Long> auftraege, Map<String, Long> dokumente,
-                        long eingangskorb, OptionalLong kiBeispiele, OptionalLong oeffentlicheFragenOhneBeleg) {
+                        long eingangskorb, OptionalLong kiBeispiele, OptionalLong oeffentlicheFragenOhneBeleg,
+                        Optional<DokumentUeberwachung.KlassifizierungsKennzahlen> klassifizierung) {
     }
 
     /**
@@ -83,7 +85,16 @@ public class Kennzahlen {
                             mandant.code().wert(), Ursachen.kette(e));
                     fragenOhneBeleg = OptionalLong.empty();
                 }
-                stand.add(new Stand(mandant.code(), auftrag, dokument, korb, kiBeispielAnzahl, fragenOhneBeleg));
+                Optional<DokumentUeberwachung.KlassifizierungsKennzahlen> klassifizierung;
+                try {
+                    klassifizierung = dokumente.klassifizierungsKennzahlen(mandant.code());
+                } catch (RuntimeException e) {
+                    LOG.warnf("Kennzahlen der lokalen Klassifizierung für Mandant %s nicht erhoben, ursache=%s",
+                            mandant.code().wert(), Ursachen.kette(e));
+                    klassifizierung = Optional.empty();
+                }
+                stand.add(new Stand(mandant.code(), auftrag, dokument, korb, kiBeispielAnzahl, fragenOhneBeleg,
+                        klassifizierung));
             } catch (RuntimeException e) {
                 LOG.warnf("Kennzahlen für Mandant %s nicht erhoben, ursache=%s", mandant.code().wert(),
                         Ursachen.kette(e));

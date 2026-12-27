@@ -61,6 +61,14 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     gruppe: 'einstieg',
     eltern: 'erste-schritte',
   },
+  {
+    anker: 'erste-schritte-geraet-verloren',
+    titel: TEXTE.hilfe.abschnitte['erste-schritte-geraet-verloren'],
+    datei: '/anleitung/erste-schritte-geraet-verloren.md',
+    gruppe: 'einstieg',
+    eltern: 'erste-schritte',
+    abgemeldet: true,
+  },
   // Mein Konto (Spec 06, Req 11): alle angemeldeten Rollen, Seite /konto
   {
     anker: 'erste-schritte-konto',

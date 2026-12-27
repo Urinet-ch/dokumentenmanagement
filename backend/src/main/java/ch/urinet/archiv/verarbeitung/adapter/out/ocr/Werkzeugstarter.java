@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import ch.urinet.archiv.verarbeitung.domain.WerkzeugNichtErreichbar;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jboss.logging.Logger;
 
@@ -23,6 +24,9 @@ import java.util.concurrent.TimeUnit;
 
 /** Führt Werkzeugaufrufe lokal aus oder übergibt sie dem isolierten Werkzeug-Dienst. */
 class Werkzeugstarter {
+
+    private static final int NICHT_AUSFUEHRBAR = 126;
+    private static final int NICHT_GEFUNDEN = 127;
 
     private static final Logger LOG = Logger.getLogger(Werkzeugstarter.class);
     private static final Duration BEENDEN_FRIST = Duration.ofSeconds(10);
@@ -148,8 +152,7 @@ class Werkzeugstarter {
             }
             return lokal(befehl, laufverzeichnis, rest);
         } catch (IOException e) {
-            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
-                    "Werkzeugdienst nicht erreichbar oder Werkzeug nicht startbar", e);
+            throw new WerkzeugNichtErreichbar("Werkzeugdienst nicht erreichbar oder Werkzeug nicht startbar", e);
         }
     }
 
@@ -223,6 +226,10 @@ class Werkzeugstarter {
         if (!fertig) {
             beenden(prozess);
             throw zeitueberschreitung(befehl);
+        }
+        // Unter Linux startet prlimit das Werkzeug: Ein fehlendes oder nicht ausführbares Programm meldet es per Exit-Code
+        if (prozess.exitValue() == NICHT_GEFUNDEN || prozess.exitValue() == NICHT_AUSFUEHRBAR) {
+            throw new IOException("Werkzeug nicht startbar, Exit-Code " + prozess.exitValue());
         }
         long laenge = Files.size(ausgabe);
         try (var eingabe = Files.newInputStream(ausgabe)) {

@@ -169,12 +169,18 @@ final class Urinet_Archiv_Einstellungen {
 			$neu                  = $alt;
 			$neu['url']           = untrailingslashit( $url );
 			$neu['cache_minuten'] = $minuten;
+			$url_geaendert        = $neu['url'] !== $alt['url'];
+			$erfassung_aktiv      = '' !== $alt['erfassung_schluessel'];
 			foreach ( array( 'rolle_mitglieder', 'rolle_vorstand', 'rolle_geschaeftsstelle' ) as $feld ) {
 				$rolle = (string) ( $eingabe[ $feld ] ?? '' );
 				if ( '' !== $rolle && ! isset( wp_roles()->roles[ $rolle ] ) ) {
 					throw new InvalidArgumentException( 'Bitte wählen Sie eine vorhandene WordPress-Rolle.' );
 				}
 				$neu[ $feld ] = $rolle;
+			}
+			if ( $url_geaendert ) {
+				$neu['lese_schluessel']      = '';
+				$neu['erfassung_schluessel'] = '';
 			}
 			foreach ( array( 'lese_schluessel', 'erfassung_schluessel' ) as $feld ) {
 				$wert = (string) ( $eingabe[ $feld ] ?? '' );
@@ -188,6 +194,12 @@ final class Urinet_Archiv_Einstellungen {
 			if ( ! empty( $eingabe['erfassung_entfernen'] ) ) {
 				$neu['erfassung_schluessel']   = '';
 				$neu['rolle_geschaeftsstelle'] = '';
+			}
+			if ( $url_geaendert && '' === $neu['lese_schluessel'] ) {
+				throw new InvalidArgumentException( 'Nach Änderung der Archiv-URL müssen Sie den neuen Lese-Schlüssel eingeben.' );
+			}
+			if ( $url_geaendert && $erfassung_aktiv && empty( $eingabe['erfassung_entfernen'] ) && '' === $neu['erfassung_schluessel'] ) {
+				throw new InvalidArgumentException( 'Nach Änderung der Archiv-URL müssen Sie auch den neuen Erfassungs-Schlüssel eingeben oder die Erfassung entfernen.' );
 			}
 			if ( '' === $neu['erfassung_schluessel'] ) {
 				$neu['rolle_geschaeftsstelle'] = '';
@@ -227,12 +239,9 @@ final class Urinet_Archiv_Einstellungen {
 		echo '<form id="urinet-archiv-formular" action="' . esc_url( admin_url( 'admin-post.php?action=urinet_archiv_speichern' ) ) . '" method="post">';
 		wp_nonce_field( 'urinet_archiv_speichern' );
 		echo '<table class="form-table" role="presentation"><tbody>';
-		foreach ( array(
-			'url'           => 'Archiv-URL',
-			'cache_minuten' => 'Cache-Dauer in Minuten',
-		) as $feld => $label ) {
-			printf( '<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><input id="%1$s" name="%3$s[%1$s]" value="%4$s" type="%5$s" class="regular-text"></td></tr>', esc_attr( $feld ), esc_html( $label ), esc_attr( self::OPTION ), esc_attr( (string) $werte[ $feld ] ), 'url' === $feld ? 'url' : 'number' );
-		}
+		printf( '<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><input id="%1$s" name="%3$s[%1$s]" value="%4$s" type="%5$s" class="regular-text"></td></tr>', 'url', 'Archiv-URL', esc_attr( self::OPTION ), esc_attr( (string) $werte['url'] ), 'url' );
+		echo '<tr><td colspan="2"><p class="description">Bei Änderung der Archiv-URL werden beide gespeicherten Schlüssel verworfen. Bisher verwendete Schlüssel müssen für die neue Adresse erneut eingegeben werden; ein Erfassungs-Schlüssel bleibt optional.</p></td></tr>';
+		printf( '<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><input id="%1$s" name="%3$s[%1$s]" value="%4$s" type="%5$s" class="regular-text"></td></tr>', 'cache_minuten', 'Cache-Dauer in Minuten', esc_attr( self::OPTION ), esc_attr( (string) $werte['cache_minuten'] ), 'number' );
 		foreach ( array(
 			'lese_schluessel'      => 'Lese-Schlüssel',
 			'erfassung_schluessel' => 'Erfassungs-Schlüssel (optional)',

@@ -440,7 +440,7 @@ class NurSpecTest {
             Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/sperren"),
                     "`verwaltung/benutzer-verwalten.feature (@req-3.8)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/benutzer/{benutzerId}/zugang-zuruecksetzen"),
-                    "`verwaltung/benutzer-verwalten.feature (@req-3.13)`"),
+                    "`verwaltung/benutzer-verwalten.feature (@req-3.13, @req-3.19)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente"),
                     "`dokument/upload.feature (@req-3.1, @req-3.2)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/generator"),

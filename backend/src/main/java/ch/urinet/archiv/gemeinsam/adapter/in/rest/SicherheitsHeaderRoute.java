@@ -55,10 +55,11 @@ public class SicherheitsHeaderRoute {
         String oidcQuelle = oidcUrl.map(url -> " " + oidcUrsprung(url)).orElse("");
         // blob: für Bilder: Vorschauen (Eingangskorb, Stapel, Handy-Erfassung, Scanqualität, Dokumentansicht)
         // entstehen per URL.createObjectURL aus geladenen oder lokal aufgenommenen Bildern.
+        // Die PWA verwendet keine Frames: OIDC läuft über Redirects, PDFs öffnen als Top-Level-Link.
         return "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
                 + "form-action 'self'; script-src " + skriptQuellen + "; style-src 'self' 'unsafe-inline'; "
                 + "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'" + oidcQuelle
-                + "; frame-src 'self'" + oidcQuelle;
+                + "; frame-src 'none'";
     }
 
     private static String oidcUrsprung(String oidcUrl) {

@@ -13,7 +13,8 @@ class BenutzerStatusTest {
     private static final Map<BenutzerStatus, Set<BenutzerStatus>> UEBERGAENGE = Map.of(
             BenutzerStatus.EINGELADEN, EnumSet.of(BenutzerStatus.AKTIV, BenutzerStatus.DEAKTIVIERT),
             BenutzerStatus.AKTIV, EnumSet.of(BenutzerStatus.GESPERRT, BenutzerStatus.DEAKTIVIERT),
-            BenutzerStatus.GESPERRT, EnumSet.of(BenutzerStatus.AKTIV, BenutzerStatus.DEAKTIVIERT),
+            BenutzerStatus.GESPERRT, EnumSet.of(BenutzerStatus.AKTIV, BenutzerStatus.EINGELADEN,
+                    BenutzerStatus.DEAKTIVIERT),
             BenutzerStatus.DEAKTIVIERT, EnumSet.of(BenutzerStatus.EINGELADEN, BenutzerStatus.GELOESCHT),
             BenutzerStatus.GELOESCHT, EnumSet.noneOf(BenutzerStatus.class));
 

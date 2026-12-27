@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="254-klassifizierung-ohne-ergebnis" author="copilot">
+        <sql>
+            alter table klassifizierung_sperre drop constraint klassifizierung_sperre_status_ck;
+            alter table klassifizierung_sperre
+                add constraint klassifizierung_sperre_status_ck
+                    check (status in ('OFFEN', 'ABGELAUFEN', 'FREIGEGEBEN', 'ZURUECKGESCHRIEBEN',
+                        'OHNE_ERGEBNIS'));
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from klassifizierung_sperre where status = 'OHNE_ERGEBNIS') then
+                        raise exception 'Rollback 254 nicht möglich: OHNE_ERGEBNIS-Sperren enthalten Zustandsdaten.';
+                    end if;
+                end;
+                $$;
+            ]]></sql>
+            <sql>
+                alter table klassifizierung_sperre drop constraint klassifizierung_sperre_status_ck;
+                alter table klassifizierung_sperre
+                    add constraint klassifizierung_sperre_status_ck
+                        check (status in ('OFFEN', 'ABGELAUFEN', 'FREIGEGEBEN', 'ZURUECKGESCHRIEBEN'));
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -107,7 +107,12 @@ final class KlassifizierungClient {
     }
 
     void freigeben(UUID sperre) throws ArchivFehler, InterruptedException {
-        HttpResponse<byte[]> antwort = senden(anfrage(PFAD + "/" + sperre).DELETE().build());
+        freigeben(sperre, false);
+    }
+
+    void freigeben(UUID sperre, boolean ohneErgebnis) throws ArchivFehler, InterruptedException {
+        String pfad = PFAD + "/" + sperre + (ohneErgebnis ? "?ohneErgebnis=true" : "");
+        HttpResponse<byte[]> antwort = senden(anfrage(pfad).DELETE().build());
         if (antwort.statusCode() != 204 && antwort.statusCode() != 404) {
             throw fehler(antwort);
         }

@@ -45,6 +45,12 @@ const SOLL: readonly Soll[] = [
   },
   // Aufgabe 24.3 (Spec 06, Req 10): für alle angemeldeten Rollen, ohne Pfad
   { anker: 'erste-schritte-passkey', titel: 'Mit Passkey anmelden', eltern: 'erste-schritte' },
+  {
+    anker: 'erste-schritte-geraet-verloren',
+    titel: 'Verlorenes oder gestohlenes Gerät',
+    eltern: 'erste-schritte',
+    abgemeldet: true,
+  },
   // Aufgabe 26.4 (Spec 06, Req 11): für alle angemeldeten Rollen, Seite /konto
   {
     anker: 'erste-schritte-konto',
@@ -226,7 +232,16 @@ const SOLL: readonly Soll[] = [
 ];
 
 const GRUPPEN_SOLL: readonly [HilfeGruppe, readonly string[]][] = [
-  ['einstieg', ['erste-schritte', 'erste-schritte-passkey', 'erste-schritte-konto', 'startseite']],
+  [
+    'einstieg',
+    [
+      'erste-schritte',
+      'erste-schritte-passkey',
+      'erste-schritte-geraet-verloren',
+      'erste-schritte-konto',
+      'startseite',
+    ],
+  ],
   [
     'erfassen',
     [
@@ -453,6 +468,12 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(lesen('public/anleitung/eingangskorb.md')).toContain('«aus QR-Rechnung» gekennzeichnet');
     expect(lesen('public/anleitung/steuer.md')).toContain('mit einer «Begründung» ändern');
     expect(lesen('public/anleitung/stapel.md')).toContain('höchstens 24 MiB');
+
+    const apiTokens = lesen('public/anleitung/verwaltung-api-tokens.md');
+    expect(apiTokens).toContain('Im Tailnet kann ein Lese-Token Dokumente');
+    expect(apiTokens).toContain('Suche nach aktiven Kontakten');
+    expect(apiTokens).toContain('«Personal»-Dokumente und der Eingangskorb');
+    expect(apiTokens).not.toContain('Bis zur Freischaltung der Lese-Endpunkte');
   });
 
   it('beschreibt die Einschränkungen von Steuerbewertung und Scan-Eingang', () => {

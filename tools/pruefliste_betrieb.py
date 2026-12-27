@@ -18,7 +18,7 @@ MANUELLE_PUNKTE = (
     "A10", "A11", "A12", "A13", "A14", "A15",
     *(f"P-B11-{nummer:02}" for nummer in range(1, 11)),
     *(f"B13-P{nummer}" for nummer in range(1, 10)),
-    "S01", "E01", "E02", "E03", "E04",
+    "S01", "B10-Z5", "E01", "E02", "E03", "E04",
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,6 +137,7 @@ def main() -> int:
             "P-B11-07": "Deploy-Zugang und Protokollumfang.",
             "B13-P9": "Laufstatus, Aufbewahrungsfrist und weitere Artefakte.",
             "S01": "Geschützte Traefik-Ansicht und passive Baseline.",
+            "B10-Z5": "Bestätigte Schweizer Ausgangsadresse und Abgleich mit der Geo-Sperre.",
         }.get(kennung, "Geschützte Ansicht oder Nachweis erforderlich.")
         print(f"{kennung} VON HAND – {rest}")
 

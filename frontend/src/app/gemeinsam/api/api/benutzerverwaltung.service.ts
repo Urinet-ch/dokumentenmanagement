@@ -1217,15 +1217,16 @@ export class BenutzerverwaltungService extends BaseService {
      * @endpoint post /api/v1/benutzer/{benutzerId}/zugang-zuruecksetzen
      * @param benutzerId 
      * @param body 
+     * @param ifMatch 
      * @param xRealIp 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(benutzerId: string, body: object, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(benutzerId: string, body: object, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(benutzerId: string, body: object, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(benutzerId: string, body: object, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(benutzerId: string, body: object, ifMatch?: string, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(benutzerId: string, body: object, ifMatch?: string, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(benutzerId: string, body: object, ifMatch?: string, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1BenutzerBenutzerIdZugangZuruecksetzenPost(benutzerId: string, body: object, ifMatch?: string, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (benutzerId === null || benutzerId === undefined) {
             throw new Error('Required parameter benutzerId was null or undefined when calling apiV1BenutzerBenutzerIdZugangZuruecksetzenPost.');
         }
@@ -1234,6 +1235,9 @@ export class BenutzerverwaltungService extends BaseService {
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
         if (xRealIp !== undefined && xRealIp !== null) {
             localVarHeaders = localVarHeaders.set('X-Real-Ip', String(xRealIp));
         }

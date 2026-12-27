@@ -446,7 +446,7 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
     public record Verwaltung(UUID vorgangId, Verwaltungsphase phase, UUID ziel, Verwaltungsvorgang vorgang,
                              Verwaltungsrolle rolleAlt, Verwaltungsrolle rolleNeu, List<Verwaltungsfeld> felder,
                              Verwaltungsgrund grund, Verwaltungsabweichung abweichung, Verwaltungsanlass anlass,
-                             Integer passkeys) {
+                             Integer passkeys, Boolean vorherGesperrt) {
         public Verwaltung {
             Objects.requireNonNull(vorgangId);
             Objects.requireNonNull(phase);
@@ -460,9 +460,20 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
             if (passkeys != null && (vorgang != Verwaltungsvorgang.ZUGANG_ZURUECKSETZEN || passkeys < 0)) {
                 throw new IllegalArgumentException("Zahl der Passkeys nur beim Zurücksetzen des Zugangs");
             }
+            if (vorherGesperrt != null && vorgang != Verwaltungsvorgang.ZUGANG_ZURUECKSETZEN) {
+                throw new IllegalArgumentException("Angabe zur Sperre nur beim Zurücksetzen des Zugangs");
+            }
             if (passkeys != null) {
                 passkeys = Math.min(passkeys, 100);
             }
+        }
+
+        public Verwaltung(UUID vorgangId, Verwaltungsphase phase, UUID ziel, Verwaltungsvorgang vorgang,
+                          Verwaltungsrolle rolleAlt, Verwaltungsrolle rolleNeu, List<Verwaltungsfeld> felder,
+                          Verwaltungsgrund grund, Verwaltungsabweichung abweichung, Verwaltungsanlass anlass,
+                          Integer passkeys) {
+            this(vorgangId, phase, ziel, vorgang, rolleAlt, rolleNeu, felder, grund, abweichung, anlass, passkeys,
+                    null);
         }
 
         /** Nur die Zahl der gelöschten Passkeys, nie Bezeichnungen, Kennungen oder Gerätedaten (Requirement 10.7). */

@@ -12,7 +12,11 @@ class BefundTest {
     void schluesselAusQuelleGegenstandUndStatus() {
         assertThat(new Befund(Befund.Quelle.MANIFEST, "2026-11-08", "FEHLT").schluessel())
                 .isEqualTo("manifest:2026-11-08:FEHLT")
-                .matches("^[a-z]+:[A-Za-z0-9-]+:[A-Z_]+$");
+                .matches("^[a-z_]+:[A-Za-z0-9-]+:[A-Z0-9_]+$");
+        assertThat(new Befund(Befund.Quelle.LOKALE_KLASSIFIZIERUNG, "lokale-klassifizierung",
+                Befund.LOKALER_VORSCHLAG_AUSSTEHEND).schluessel())
+                .isEqualTo("lokale_klassifizierung:lokale-klassifizierung:LOKALER_VORSCHLAG_AUSSTEHEND")
+                .matches("^[a-z_]+:[A-Za-z0-9-]+:[A-Z0-9_]+$");
     }
 
     @Test
