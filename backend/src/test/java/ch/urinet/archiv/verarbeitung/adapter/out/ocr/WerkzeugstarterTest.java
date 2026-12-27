@@ -6,6 +6,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Assumptions;
 
 import java.io.File;
@@ -132,6 +134,15 @@ class WerkzeugstarterTest {
     @Test
     void nichtStartbaresWerkzeugIstUnterscheidbar() {
         assertThatThrownBy(() -> direkt().ausfuehren(Befehl.von("gibt-es-nicht-1805"), lauf,
+                Instant.now().plusSeconds(10)))
+                .isInstanceOf(WerkzeugNichtErreichbar.class);
+    }
+
+    /** Unter Linux meldet der Vorschaltbefehl ein fehlendes Werkzeug nur über den Exit-Code. */
+    @ParameterizedTest
+    @ValueSource(ints = {126, 127})
+    void exitCodeFuerNichtStartbaresWerkzeugIstUnterscheidbar(int exitCode) {
+        assertThatThrownBy(() -> direkt().ausfuehren(Befehl.von("sh", "-c", "exit " + exitCode), lauf,
                 Instant.now().plusSeconds(10)))
                 .isInstanceOf(WerkzeugNichtErreichbar.class);
     }
