@@ -96,7 +96,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B1-Z4 | Regeln für Datenbankzugriffe | Hinweis | teilweise nachgeprüft, bestanden mit Rest |
 | SR-B1-Z5 | Cache-Konfiguration | Hinweis | umgesetzt, Nachprüfung offen |
 | SR-B1-Z6 | Tests zur Mandantentrennung | Hinweis | umgesetzt, Nachprüfung offen |
-| SR-B1-Z7 | Begrenzung des öffentlichen Chats | Hinweis | offen |
+| SR-B1-Z7 | Begrenzung des öffentlichen Chats | Hinweis | geschlossen; nachgeprüft 27.12.2026, bestanden mit Rest (verknüpft mit SR-B7-13) |
 | SR-B2-01 | Sitzung und Token-Widerruf | hoch | nachgeprüft und ausgeliefert |
 | SR-B2-02 | Verwaltung von Zugangsdaten | mittel | nachgeprüft |
 | SR-B2-03 | An- und Abmeldeziele | tief | offen |

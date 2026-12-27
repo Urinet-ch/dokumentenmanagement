@@ -141,14 +141,38 @@ class JdbcMandantBudgetStandTest {
     }
 
     @Test
+    void budgetNullLoestKeinenAlarmAus() throws Exception {
+        sicherstellenMandanten();
+        LocalDate monat = LocalDate.of(1901, 6, 1);
+        MandantCode urinet = new MandantCode("urinet");
+        TestAlarme alarme = new TestAlarme();
+        JdbcMandantBudget budget = budget(0, BigDecimal.ONE,
+                Clock.fixed(Instant.parse("1901-06-02T12:00:00Z"), ZoneOffset.UTC), alarme);
+
+        try {
+            assertThat(budget.reservieren(urinet).status())
+                    .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
+            budget.verbrauchen(urinet, monat, 1);
+            assertThat(budget.reservieren(urinet).status())
+                    .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
+
+            assertThat(alarme.schluessel).isEmpty();
+        } finally {
+            loeschen(monat, urinet);
+        }
+    }
+
+    @Test
     void tageskontingentAlarmiertEinmalProMandantUndZuercherTag() throws Exception {
         sicherstellenMandanten();
-        LocalDate tag = LocalDate.now(ZoneId.of("Europe/Zurich"));
+        LocalDate tag = LocalDate.of(1901, 5, 2);
         LocalDate monat = tag.withDayOfMonth(1);
         MandantCode urinet = new MandantCode("urinet");
         MandantCode vhf = new MandantCode("vhf-gsk");
-        long tageskontingent = new ChatBudgetGrenzen(config.getValue(
-                "archiv.webseite.chat.tagesbudget-anteil", BigDecimal.class)).tageskontingent(100);
+        BigDecimal anteil = config.getValue("archiv.webseite.chat.tagesbudget-anteil", BigDecimal.class);
+        long tageskontingent = new ChatBudgetGrenzen(anteil).tageskontingent(100);
+        JdbcMandantBudget budget = budget(100, anteil,
+                Clock.fixed(Instant.parse("1901-05-02T12:00:00Z"), ZoneOffset.UTC), originaleAlarme);
         String urinetAlarm = "chat_budget:urinet:" + ChatBudgetGrenzen.tagesalarmStatus(tag);
         String vhfAlarm = "chat_budget:vhf-gsk:" + ChatBudgetGrenzen.tagesalarmStatus(tag);
 
@@ -158,16 +182,19 @@ class JdbcMandantBudgetStandTest {
             setzeTagesbudget(monat, urinet, tag, tageskontingent - 1);
             setzeTagesbudget(monat, vhf, tag, tageskontingent - 1);
 
-            mandantBudget.verbrauchen(urinet, monat, 1);
-            mandantBudget.verbrauchen(vhf, monat, 1);
+            budget.verbrauchen(urinet, monat, 1);
+            budget.verbrauchen(vhf, monat, 1);
             assertThat(alarmAnzahl(urinet, urinetAlarm)).isEqualTo(1);
             assertThat(alarmAnzahl(urinet, vhfAlarm)).isEqualTo(1);
 
-            assertThat(mandantBudget.reservieren(urinet).status())
+            // ab hier belegen die Zeilen den Weg über die Reservierung
+            alarmLoeschen(urinet, urinetAlarm);
+            alarmLoeschen(urinet, vhfAlarm);
+            assertThat(budget.reservieren(urinet).status())
                     .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
-            assertThat(mandantBudget.reservieren(urinet).status())
+            assertThat(budget.reservieren(urinet).status())
                     .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
-            assertThat(mandantBudget.reservieren(vhf).status())
+            assertThat(budget.reservieren(vhf).status())
                     .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
             assertThat(alarmAnzahl(urinet, urinetAlarm)).isEqualTo(1);
             assertThat(alarmAnzahl(urinet, vhfAlarm)).isEqualTo(1);
