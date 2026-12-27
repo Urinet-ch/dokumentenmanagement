@@ -15,8 +15,8 @@
   },
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",
-    "@wordpress/env": "12.2.0",
+    "@wordpress/env": "12.4.1",
     "axe-core": "4.14.1",
-    "playwright": "^1.65.1"
+    "playwright": "^1.66.1"
   }
 }
