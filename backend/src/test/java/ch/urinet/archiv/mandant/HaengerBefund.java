@@ -22,7 +22,7 @@ import java.util.Properties;
  * {@code target/surefire-reports} (die CI lädt {@code TEST-*.xml} hoch), dann direkt auf die Ausgabe des
  * Maven-Prozesses (vorbei am Surefire-Kanal, falls dieser blockiert) und auf {@code System.out}.
  */
-final class HaengerBefund {
+public final class HaengerBefund {
 
     private static final Path DATEI = Path.of("target", "surefire-reports", "TEST-HaengerBefund.xml");
 
@@ -111,26 +111,7 @@ final class HaengerBefund {
                 if (fertig.isDone() && ende == Long.MAX_VALUE) {
                     ende = System.nanoTime() + 2_000_000_000L;
                 }
-                StringBuilder z = new StringBuilder("=== TAST ");
-                try {
-                    for (String zeile : Files.readAllLines(Path.of("/proc/meminfo"))) {
-                        if (zeile.startsWith("MemAvailable") || zeile.startsWith("SwapFree")
-                                || zeile.startsWith("Dirty")) {
-                            z.append(zeile.replaceAll("\\s+", "")).append(' ');
-                        }
-                    }
-                    z.append("load=").append(Files.readString(Path.of("/proc/loadavg")).trim());
-                    Process ps = new ProcessBuilder("ps", "-eo", "pid,rss,pcpu,nlwp,comm", "--sort=-rss", "--no-headers")
-                            .redirectErrorStream(true).start();
-                    String[] zeilen = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8).split("\n");
-                    z.append(" prozesse=").append(zeilen.length).append(" top:");
-                    for (int i = 0; i < Math.min(6, zeilen.length); i++) {
-                        z.append(" [").append(zeilen[i].trim().replaceAll("\\s+", " ")).append(']');
-                    }
-                } catch (Exception e) {
-                    z.append(" Fehler ").append(e);
-                }
-                System.out.println(z);
+                System.out.println(tastZeile("=== TAST "));
                 try {
                     Thread.sleep(500);
                 } catch (InterruptedException e) {
@@ -138,6 +119,29 @@ final class HaengerBefund {
                 }
             }
         });
+    }
+
+    public static String tastZeile(String kopf) {
+        StringBuilder z = new StringBuilder(kopf);
+        try {
+            for (String zeile : Files.readAllLines(Path.of("/proc/meminfo"))) {
+                if (zeile.startsWith("MemAvailable") || zeile.startsWith("SwapFree")
+                        || zeile.startsWith("Dirty")) {
+                    z.append(zeile.replaceAll("\\s+", "")).append(' ');
+                }
+            }
+            z.append("load=").append(Files.readString(Path.of("/proc/loadavg")).trim());
+            Process ps = new ProcessBuilder("ps", "-eo", "pid,rss,pcpu,nlwp,comm", "--sort=-rss", "--no-headers")
+                    .redirectErrorStream(true).start();
+            String[] zeilen = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8).split("\n");
+            z.append(" prozesse=").append(zeilen.length).append(" top:");
+            for (int i = 0; i < Math.min(6, zeilen.length); i++) {
+                z.append(" [").append(zeilen[i].trim().replaceAll("\\s+", " ")).append(']');
+            }
+        } catch (Exception e) {
+            z.append(" Fehler ").append(e);
+        }
+        return z.toString();
     }
 
     private static void threads(StringBuilder text) {
