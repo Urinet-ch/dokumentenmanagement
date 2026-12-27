@@ -51,6 +51,47 @@ final class HaengerBefund {
         });
     }
 
+    /** Eine Zeile Speicherstand (Linux): Rechner, Test-JVM, Heap, Metaspace, Docker-Container. */
+    static void speicherZeile(String anlass) {
+        if (!System.getProperty("os.name", "").startsWith("Linux")) {
+            return;
+        }
+        StringBuilder z = new StringBuilder("=== SPEICHER ").append(anlass).append(':');
+        try {
+            for (String zeile : Files.readAllLines(Path.of("/proc/meminfo"))) {
+                if (zeile.startsWith("MemTotal") || zeile.startsWith("MemAvailable") || zeile.startsWith("SwapTotal")
+                        || zeile.startsWith("SwapFree")) {
+                    z.append(' ').append(zeile.replaceAll("\\s+", ""));
+                }
+            }
+            for (String zeile : Files.readAllLines(Path.of("/proc/self/status"))) {
+                if (zeile.startsWith("VmRSS") || zeile.startsWith("VmHWM") || zeile.startsWith("Threads")) {
+                    z.append(" jvm.").append(zeile.replaceAll("\\s+", ""));
+                }
+            }
+            for (var pool : ManagementFactory.getMemoryPoolMXBeans()) {
+                if (pool.getName().contains("Metaspace") || pool.getName().contains("Class")) {
+                    z.append(' ').append(pool.getName().replace(' ', '_')).append('=')
+                            .append(pool.getUsage().getCommitted() >> 20).append("MB");
+                }
+            }
+            var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
+            z.append(" heap=").append(heap.getUsed() >> 20).append('/').append(heap.getCommitted() >> 20)
+                    .append('/').append(heap.getMax() >> 20).append("MB");
+            Process docker = new ProcessBuilder("docker", "stats", "--no-stream", "--format", "{{.Name}}={{.MemUsage}}")
+                    .redirectErrorStream(true).start();
+            if (docker.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)) {
+                z.append(" docker[").append(new String(docker.getInputStream().readAllBytes(), StandardCharsets.UTF_8)
+                        .replaceAll("\\s*/\\s*[0-9.]+[A-Za-z]+", "").replace('\n', ' ').trim()).append(']');
+            } else {
+                docker.destroyForcibly();
+            }
+        } catch (Exception e) {
+            z.append(" Fehler ").append(e);
+        }
+        System.out.println(z);
+    }
+
     private static void threads(StringBuilder text) {
         for (ThreadInfo info : ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) {
             text.append('"').append(info.getThreadName()).append("\" ").append(info.getThreadState());
