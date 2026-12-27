@@ -14,9 +14,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.Statement;
-import java.util.List;
 import java.util.Properties;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Befund bei einem hängenden Test: Thread-Stacks dieser JVM und des Maven-Prozesses, Prozessliste sowie Sitzungen und
@@ -36,13 +34,6 @@ final class HaengerBefund {
         threads(text);
         schreiben(text);
         long maven = ProcessHandle.current().parent().map(ProcessHandle::pid).orElse(-1L);
-        befehl(text, List.of("ps", "-eo", "pid,ppid,stat,wchan:32,etime,time,args", "--forest"));
-        if (maven > 0) {
-            befehl(text, List.of("jstack", Long.toString(maven)));
-            // Fallback: Maven schreibt den Thread-Dump selbst in seine Ausgabe (CI-Log)
-            befehl(text, List.of("kill", "-3", Long.toString(maven)));
-        }
-        schreiben(text);
         datenbank(text);
         schreiben(text);
         nebenbei(() -> {
@@ -76,15 +67,37 @@ final class HaengerBefund {
         }
     }
 
-    private static void befehl(StringBuilder text, List<String> befehl) {
-        text.append("--- ").append(String.join(" ", befehl)).append('\n');
+    /**
+     * Startet einen Wächter ausserhalb dieser JVM: Steht sie selbst still (kein Java-Thread läuft mehr), hält er nach
+     * {@code sekunden} die Kernel-Wartestellen aller Threads von Test-JVM und Maven sowie {@code jstack} fest, schreibt
+     * das nach {@code TEST-HaengerExtern.xml} und beendet die Test-JVM. Existiert {@code fertig}, endet er still.
+     */
+    static void externerWaechter(Path fertig, long sekunden) {
+        if (!System.getProperty("os.name", "").startsWith("Linux")) {
+            return;
+        }
+        long fork = ProcessHandle.current().pid();
+        long maven = ProcessHandle.current().parent().map(ProcessHandle::pid).orElse(-1L);
+        String skript = """
+                sleep "$4"; [ -e "$2" ] && exit 0; kill -0 "$1" 2>/dev/null || exit 0
+                d=target/surefire-reports/TEST-HaengerExtern.xml
+                { echo '<?xml version="1.0" encoding="UTF-8"?><testsuite name="HaengerExtern" tests="0"><system-out><![CDATA['
+                  date -u; for p in "$1" "$3"; do echo "--- Threads $p"; ps -L -o pid,tid,stat,wchan:40,time,comm -p "$p"
+                  for t in /proc/"$p"/task/*; do echo "$t $(cat "$t"/comm) $(cat "$t"/wchan) $(cut -d' ' -f3 "$t"/stat)"; done
+                  echo "--- fd $p"; ls -l /proc/"$p"/fd 2>&1 | head -40; done
+                  echo '--- Prozesse'; ps -eo pid,ppid,stat,wchan:40,etime,time,args --forest
+                  echo '--- jstack Test-JVM'; timeout 40 jstack -l "$1"
+                  echo '--- jstack Maven'; timeout 40 jstack "$3"
+                  echo ']]></system-out></testsuite>'; } > "$d" 2>&1
+                timeout 5 sh -c "echo '=== HAENGER-EXTERN: Befund in '$d; head -c 20000 '$d'" > /proc/"$3"/fd/1 2>/dev/null
+                kill -9 "$1"
+                """;
         try {
-            Process prozess = new ProcessBuilder(befehl).redirectErrorStream(true).start();
-            byte[] ausgabe = prozess.getInputStream().readAllBytes();
-            prozess.waitFor(30, TimeUnit.SECONDS);
-            text.append(new String(ausgabe, StandardCharsets.UTF_8)).append('\n');
+            new ProcessBuilder("sh", "-c", skript, "haenger", Long.toString(fork), fertig.toString(),
+                    Long.toString(maven), Long.toString(sekunden))
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         } catch (Exception e) {
-            text.append("nicht ausführbar: ").append(e).append('\n');
+            // ohne externen Wächter bleibt der Java-Wächter
         }
     }
 

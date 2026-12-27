@@ -18,6 +18,9 @@ import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Callable;
@@ -65,7 +68,20 @@ public class MandantProvisionierungTestadapter extends MandantProvisionierung {
 
     /** Führt {@code aufgabe} auf einem frischen Plattform-Thread aus und gibt Fehler unverändert weiter. */
     public static <T> T aufFrischemThread(Callable<T> aufgabe) {
-        FutureTask<T> lauf = new FutureTask<>(aufgabe);
+        Path fertig = Path.of("target", "haenger-" + System.nanoTime() + ".fertig").toAbsolutePath();
+        HaengerBefund.externerWaechter(fertig, HAENGER_FRIST.toSeconds() + 30);
+        FutureTask<T> lauf = new FutureTask<>(() -> {
+            try {
+                return aufgabe.call();
+            } finally {
+                try {
+                    Files.createDirectories(fertig.getParent());
+                    Files.createFile(fertig);
+                } catch (IOException e) {
+                    // Wächter bricht dann die JVM ab; der Befund zeigt den Lauf
+                }
+            }
+        });
         Thread.ofPlatform().name("mandant-provisionierung-test").start(lauf);
         // Unabhängig vom wartenden Test-Thread: Hängt die ganze Ausgabe, blockiert auch dessen Meldung
         Thread.ofPlatform().daemon().name("mandant-provisionierung-waechter").start(() -> {
