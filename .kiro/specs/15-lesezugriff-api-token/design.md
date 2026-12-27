@@ -140,6 +140,14 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
   verwendet dieselbe Klasse wie die Webseiten (`WebseitenGrenzen`, `TokenBucket`) in einer eigenen Instanz
   mit eigenen Zählern. Einen eigenen Bucket nur für hybrid gibt es nicht: Die Webseiten-Suche, deren Werte
   übernommen sind, ist selbst hybrid, und die Suchgrenze gilt für beide Modi.
+- SR-B16-08: Protokollierte 403- und 404-Verweigerungen gültiger Lese-Tokens zählen danach in einem
+  unabhängigen Token-Bucket je Token; erfolgreiche Aufrufe und Inhaber-Sitzungen zählen nicht. Bei leerem
+  Bucket folgt 429 mit `grund=ANFRAGEN` und `Retry-After`; auch diese Verweigerung wurde zuvor protokolliert.
+  `archiv.api-token.lesen.verweigerungen-spitze` ist 10, `…verweigerungen-je-sekunde` 0.1: Zehn
+  versehentliche Fehlversuche sind möglich, danach wird nur alle zehn Sekunden eine weitere Marke frei.
+  Die Kennzahl `archiv_lese_token_verweigerungsgrenze_abgelehnt_total` hat keine Tags. Speichergrenze
+  und Auffüllung entsprechen den übrigen Token-Grenzen; nach Neustart sind die Buckets voll. Die Grenze
+  begrenzt die Antworten, nicht die Zahl der Protokolleinträge: Auch bei 429 wird jede Verweigerung erfasst.
 - Streams: `LeseTokenGrenzen` reserviert vor dem Öffnen der Datei einen Platz (je Token und für alle
   Lese-Tokens), sonst 429 `grund=LAEUFT` mit `Retry-After: 5`; der zuvor geschriebene Eintrag
   `HERUNTERLADEN` wird mit der Transaktion zurückgerollt. Gesendet wird mit dem `StreamLauf` der

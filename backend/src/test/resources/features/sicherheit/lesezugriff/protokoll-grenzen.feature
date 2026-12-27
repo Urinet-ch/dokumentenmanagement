@@ -96,6 +96,22 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4, 50.5 und
     Wenn «inhaber-urinet» die Dokumente 10 Mal sucht
 
   @req-7.1
+  Szenario: Verweigerungen haben eine eigene Grenze je Lese-Token
+    Angenommen für «urinet» gibt es das Lese-Token «zweites»
+    Wenn das Lese-Token «mac» die Metadaten von «P_NORMAL» 12 Mal erfolgreich liest
+    Wenn das Lese-Token «mac» zehnmal abgewiesen wird und eine weitere Verweigerung auslöst
+    Dann ist die Ablehnung 429 «ZU_VIELE_ANFRAGEN» mit «Retry-After» und dem Grund «ANFRAGEN», ohne das Token zu nennen
+    Wenn das Lese-Token «mac» erneut einen nicht erlaubten Endpunkt liest
+    Dann ist die Ablehnung 429 «ZU_VIELE_ANFRAGEN» mit «Retry-After» und dem Grund «ANFRAGEN», ohne das Token zu nennen
+    Und sind für das Lese-Token «mac» in «urinet» 12 Verweigerungen protokolliert
+    Und zählt die Kennzahl der Verweigerungsgrenze mindestens 1 ohne Tags
+    Wenn das Lese-Token «mac» die Metadaten von «P_NORMAL» liest
+    Dann antwortet das Archiv dem Lese-Token mit Status 200
+    Wenn das Lese-Token «zweites» einen nicht erlaubten Endpunkt liest
+    Dann antwortet das Archiv dem Lese-Token mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Und erhält «inhaber-urinet» für 12 unbekannte Dokumente weiterhin 404
+
+  @req-7.1
   Szenario: Alle Anfragen eines Lese-Tokens sind wie die Lese-Anfragen eines Webseiten-Schlüssels begrenzt
     Angenommen für «urinet» gibt es das Lese-Token «zweites»
     Wenn das Lese-Token «mac» die Metadaten von «P_NORMAL» liest, bis eine Anfrage abgelehnt wird

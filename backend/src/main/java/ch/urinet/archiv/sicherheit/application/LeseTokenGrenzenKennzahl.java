@@ -10,6 +10,8 @@ public interface LeseTokenGrenzenKennzahl {
 
     void abgelehnt(ZuVieleAnfragen.Grund grund);
 
+    void verweigerungAbgelehnt();
+
     /** Die Prüfung selbst ist ausgefallen; die Anfrage wurde durchgelassen. */
     void ausgefallen();
 }

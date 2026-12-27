@@ -42,6 +42,11 @@ class LeseTokenGrenzenTest {
         }
 
         @Override
+        public void verweigerungAbgelehnt() {
+            throw new AssertionError("Andere Grenze");
+        }
+
+        @Override
         public void ausgefallen() {
             throw new AssertionError("Prüfung darf nicht ausfallen");
         }
