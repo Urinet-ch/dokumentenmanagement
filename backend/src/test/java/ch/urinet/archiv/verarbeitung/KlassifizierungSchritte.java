@@ -70,9 +70,11 @@ public class KlassifizierungSchritte {
     private final Map<UUID, UUID> sperren = new HashMap<>();
     private final Map<UUID, String> hashes = new HashMap<>();
     private UUID fremdesDokument;
+    private String fremdesDokumentMandant;
     private UUID mandantenfremdeSperre;
     private String fremdeAbholungHash;
     private Response antwort;
+    private Response unbekannteDokumentAntwort;
     private List<Map<String, Object>> letzteAbholung = List.of();
     private UUID menschlicherPartner;
     private UUID vorgeschlagenerPartner;
@@ -87,6 +89,7 @@ public class KlassifizierungSchritte {
 
     @Angenommen("ein Dokument liegt nur im Mandanten «{word}»")
     public void fremdesDokumentAnlegen(String mandant) throws SQLException {
+        fremdesDokumentMandant = mandant;
         fremdesDokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
                 mandant, null, "NORMAL", false, "probe-klassifizierung", null, "EINGANGSKORB"));
     }
@@ -119,6 +122,23 @@ public class KlassifizierungSchritte {
     public void fremdesDokumentNichtAuffindbar(String mandant) {
         assertThat(antwort.statusCode()).isEqualTo(404);
         assertThat(antwort.asString()).doesNotContain(fremdesDokument.toString());
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» die fremde Dokument-ID anfordert")
+    public void fremdeDokumentIdAnfordern(String name) {
+        antwort = tokenAnfrage(name).get("/api/v1/dokumente/" + fremdesDokument);
+        unbekannteDokumentAntwort = tokenAnfrage(name).get("/api/v1/dokumente/" + UUID.randomUUID());
+    }
+
+    @Dann("werden fremde und unbekannte Dokument-IDs gleich abgewiesen")
+    public void dokumentIdsGleichAbgewiesen() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
+        assertThat(unbekannteDokumentAntwort.statusCode()).as(unbekannteDokumentAntwort.asString()).isEqualTo(403);
+        for (String feld : List.of("type", "title", "detail", "fehlercode")) {
+            assertThat(antwort.jsonPath().getString(feld))
+                    .isEqualTo(unbekannteDokumentAntwort.jsonPath().getString(feld));
+        }
+        assertThat(antwort.asString()).doesNotContain(fremdesDokument.toString(), "probe-klassifizierung");
     }
 
     @Angenommen("das Klassifizierungstoken «{word}» ist im Mandanten «{word}» ausgestellt")
@@ -492,16 +512,16 @@ public class KlassifizierungSchritte {
     @After("@infra-klassifizierung-testcleanup")
     public void aufraeumen() throws SQLException {
         if (fremdesDokument != null) {
-            String schema = new MandantCode("vhf-gsk").schema();
+            String schema = new MandantCode(fremdesDokumentMandant).schema();
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement sperreLoeschen = verbindung.prepareStatement(
                          "delete from " + schema + ".klassifizierung_sperre where dokument_id = ?")) {
                 sperreLoeschen.setObject(1, fremdesDokument);
                 sperreLoeschen.executeUpdate();
             }
-            Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(fremdesDokument));
+            Testdokumente.loeschen(datenbank.get(), fremdesDokumentMandant, List.of(fremdesDokument));
         }
-        if (!dokumente.isEmpty()) {
+        if (!dokumente.isEmpty() || !tokenIds.isEmpty()) {
             try (Connection verbindung = datenbank.get().getConnection()) {
                 verbindung.setAutoCommit(false);
                 try (PreparedStatement auftraege = verbindung.prepareStatement("delete from public.auftrag "
@@ -534,7 +554,9 @@ public class KlassifizierungSchritte {
                     verbindung.setAutoCommit(true);
                 }
             }
-            Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente);
+            if (!dokumente.isEmpty()) {
+                Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente);
+            }
         }
         for (UUID kontakt : java.util.Arrays.asList(menschlicherPartner, vorgeschlagenerPartner)) {
             if (kontakt != null) {
