@@ -72,6 +72,37 @@ Then('der Exportdialog hat keinen Sichtbefund', async function () {
   assert.deepEqual(await axeBefunde(this.seite), []);
 });
 
+Then('bleibt die Tastatur im Exportdialog und Escape gibt den Fokus zurück', async function () {
+  const ausloeser = this.seite.getByRole('button', { name: 'Export vorbereiten', exact: true });
+  const dialog = this.seite.getByRole('dialog', {
+    name: 'Chat-Bewertungen exportieren',
+    exact: true,
+  });
+  await dialog.waitFor();
+  await this.seite.waitForFunction(
+    (element) => element.contains(document.activeElement),
+    await dialog.elementHandle(),
+  );
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  const ueberlauf = await this.seite.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  assert.equal(ueberlauf, false, 'horizontaler Überlauf bei 375 px');
+  for (let i = 0; i < 8; i++) {
+    await this.seite.keyboard.press('Tab');
+    assert.equal(
+      await dialog.evaluate((element) => element.contains(document.activeElement)),
+      true,
+    );
+  }
+  await this.seite.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await this.seite.waitForFunction(
+    (element) => document.activeElement === element,
+    await ausloeser.elementHandle(),
+  );
+});
+
 Then('wird ein geschwärztes ZIP mit den gewählten Filtern heruntergeladen', async function () {
   assert.equal(this.chatDownload.suggestedFilename(), 'chat-bewertungen.zip');
   assert.deepEqual(this.chat.exporte.at(-1), {

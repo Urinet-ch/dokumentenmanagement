@@ -27,6 +27,17 @@ class KlassifizierungsTokenTest {
     }
 
     @Test
+    void erkenntProduktiveTokensUndakzeptiertNurExpliziteDevOderTestkennungen() throws Exception {
+        Path dev = datei("dev-lokaler-test", "rw-------");
+        Path test = datei("test-lokaler-test", "rw-------");
+
+        assertThat(KlassifizierungsToken.istProduktivesToken(TOKEN)).isTrue();
+        assertThat(KlassifizierungsToken.istProduktivesToken("test-lokaler-test")).isFalse();
+        assertThat(KlassifizierungsToken.ausDatei(dev)).isEqualTo("dev-lokaler-test");
+        assertThat(KlassifizierungsToken.ausDatei(test)).isEqualTo("test-lokaler-test");
+    }
+
+    @Test
     void lehntZuWeiteRechteLinksUndUngueltigeTokensAbOhneWerteZuNennen() throws Exception {
         Path zuWeit = datei(TOKEN, "rw-r-----");
         Path falsch = datei("synthetisch-geheim", "rw-------");

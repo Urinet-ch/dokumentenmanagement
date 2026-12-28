@@ -282,8 +282,8 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
     }
 
     /**
-     * Der Online-Vorschlag ersetzt den Partner nur, wenn er aus dem KI-Vorschlag stammt oder noch leer ist; ein
-     * Partnername aus Import oder Anlegen ohne Kontakt ({@code ki_partner_id} und {@code partner_id} leer) bleibt.
+     * Ein Vorschlag ersetzt den Partner nur, wenn er aus dem KI-Vorschlag stammt oder noch leer ist; ein Partnername
+     * aus Import oder Anlegen ohne Kontakt ({@code ki_partner_id} und {@code partner_id} leer) bleibt.
      */
     private static final String PARTNER_AUS_KI = "(ki_partner_id is not null and partner_id = ki_partner_id "
             + "or ki_partner_id is null and partner_id is null and partner_name is null)";
@@ -300,8 +300,9 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                         ? ", partner_id = case when " + PARTNER_AUS_KI + " then :partner else partner_id end, "
                                 + "partner_name = case when " + PARTNER_AUS_KI + " then :partnerName "
                                 + "else partner_name end, ki_partner_id = :partner"
-                        : partnerId == null ? "" : ", partner_name = case when partner_id is null then :partnerName "
-                                + "else partner_name end, partner_id = coalesce(partner_id, :partner), "
+                        : partnerId == null ? "" : ", partner_name = case when " + PARTNER_AUS_KI
+                                + " then :partnerName else partner_name end, partner_id = case when "
+                                + PARTNER_AUS_KI + " then :partner else partner_id end, "
                                 + "ki_partner_id = :partner")
                 + " where id = :id and status in ('VERARBEITUNG', 'EINGANGSKORB') and bestaetigt is null "
                 + (onlineErsetzen

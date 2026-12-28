@@ -19,20 +19,31 @@ async function installieren(welt, url) {
   welt.keycloak = undefined;
   await archivAttrappe(welt, welt.kontext);
   await welt.seite.goto(url);
-  await welt.seite.waitForFunction(async () => {
-    const registrierung = await navigator.serviceWorker.getRegistration();
-    if (!registrierung?.active) return false;
-    const manifest = await (await fetch('/ngsw.json')).json();
-    const gruppen = manifest.assetGroups.filter((gruppe) => ['app', 'anleitung'].includes(gruppe.name));
-    if (gruppen.length !== 2 || gruppen.some((gruppe) => gruppe.urls.length === 0)) return false;
-    for (const gruppe of gruppen) {
-      const name = (await caches.keys()).find((n) => n.endsWith(`:assets:${gruppe.name}:cache`));
-      if (!name) return false;
-      const geladen = (await (await caches.open(name)).keys()).map((anfrage) => new URL(anfrage.url).pathname);
-      if (!gruppe.urls.every((url) => geladen.includes(url))) return false;
-    }
-    return true;
-  }, undefined, { timeout: 110_000, polling: 500 });
+  const frist = Date.now() + 110_000;
+  let installiert = false;
+  while (Date.now() < frist) {
+    installiert = await welt.seite.evaluate(async () => {
+      const registrierung = await navigator.serviceWorker.getRegistration();
+      if (!registrierung?.active) return false;
+      const manifest = await (await fetch('/ngsw.json')).json();
+      const gruppen = manifest.assetGroups.filter((gruppe) => ['app', 'anleitung'].includes(gruppe.name));
+      if (gruppen.length !== 2 || gruppen.some((gruppe) => gruppe.urls.length === 0)) return false;
+      for (const gruppe of gruppen) {
+        const name = (await caches.keys()).find((n) => n.endsWith(`:assets:${gruppe.name}:cache`));
+        if (!name) return false;
+        const geladen = (await (await caches.open(name)).keys()).map((anfrage) => new URL(anfrage.url).pathname);
+        if (!gruppe.urls.every((url) => geladen.includes(url))) return false;
+      }
+      return true;
+    });
+    if (installiert) break;
+    await welt.seite.waitForTimeout(Math.max(0, Math.min(500, frist - Date.now())));
+  }
+  if (!installiert) {
+    throw new Error(
+      'PWA nicht installiert: Service Worker und App-/Anleitungsdateien waren nach 110 s nicht vollständig',
+    );
+  }
   const dateien = readdirSync('public/anleitung').map((name) => `/anleitung/${name}`).sort();
   const manifestDateien = await welt.seite.evaluate(async () =>
     (await (await fetch('/ngsw.json')).json()).assetGroups.find((gruppe) => gruppe.name === 'anleitung').urls.sort(),

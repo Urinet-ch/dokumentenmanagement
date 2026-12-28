@@ -47,6 +47,7 @@ final class KlassifizierungClient {
 
     private static final Duration ANFRAGE_FRIST = Duration.ofSeconds(30);
     private static final String PFAD = "/api/v1/klassifizierung";
+    private static final String ERWARTETER_MANDANT = "X-Archiv-Erwarteter-Mandant";
 
     private final URI archiv;
     private final String token;
@@ -61,9 +62,9 @@ final class KlassifizierungClient {
                 .followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
-    List<Eingabe> abholen() throws ArchivFehler, InterruptedException {
+    List<Eingabe> abholen(String erwarteterMandant) throws ArchivFehler, InterruptedException {
         HttpResponse<byte[]> antwort = senden(anfrage(PFAD + "/abholen").POST(HttpRequest.BodyPublishers.noBody())
-                .header("Content-Type", "application/json").build());
+                .header("Content-Type", "application/json").header(ERWARTETER_MANDANT, erwarteterMandant).build());
         if (antwort.statusCode() != 200) {
             throw fehler(antwort);
         }

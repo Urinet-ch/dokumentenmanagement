@@ -36,6 +36,7 @@ import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { SucheZustand } from './suche-zustand';
 import { Suchanfrage, SuchePort } from './suche-port';
+import { HttpSucheService } from './http-suche.service';
 import { Filterwerte, GROESSE, HYBRID_MAX, LEERE_FILTER, Pruefung, SEITE_MAX, aktiveFilter, imModus, pruefen, wirksamerModus } from './suchfilter';
 
 const STATI = [
@@ -55,6 +56,7 @@ const STATI = [
  */
 @Component({
   selector: 'app-suche',
+  providers: [{ provide: SuchePort, useClass: HttpSucheService }],
   imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, Symbol, TitelAnzeige],
   templateUrl: './suche.html',
   styleUrl: './suche.scss',

@@ -16,7 +16,7 @@ import java.util.UUID;
 /**
  * Meldet einen fertigen Jahresexport an den Empfänger der Benachrichtigungen des Mandanten
  * ({@code archiv.benachrichtigung.empfaenger.<mandant>}, wie die übrigen Benachrichtigungen an den Inhaber). Die Mail
- * nennt nur den Link auf die Seite «Export» der PWA ({@code archiv.adresse}) und die Export-ID (Req 7.6, 16.7): nie
+ * nennt nur den Link auf die Seite «Jahresexport» der PWA ({@code archiv.adresse}) und die Export-ID (Req 7.6, 16.7): nie
  * die vorsignierte Adresse, weil sie 24 Stunden lang ohne Anmeldung das ganze Jahr öffnet. Ohne Empfänger (in
  * Produktion bis zur Einrichtung) oder bei einem Fehler beim Versand bleibt ein Log-Eintrag mit der Export-ID.
  */
@@ -59,7 +59,7 @@ public class MailExportBenachrichtigung implements ExportBenachrichtigung {
 
     static String text(String adresse, UUID exportId) {
         return "Der Jahresexport " + exportId + " ist bereit.\n\n"
-                + "Herunterladen nach der Anmeldung: " + adresse + "/export\n\n"
-                + "Der Download-Link gilt 24 Stunden ab Fertigstellung.\n";
+                + "Melden Sie sich an und öffnen Sie die Seite «Jahresexport»: " + adresse + "/export\n\n"
+                + "Der Export steht 24 Stunden ab Fertigstellung zum Download bereit.\n";
     }
 }

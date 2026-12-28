@@ -36,6 +36,7 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
   let element: HTMLElement;
 
   async function oeffnen(url = '/kontakte', mobil = true) {
+    TestBed.overrideComponent(Kontakte, { set: { providers: [] } });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([

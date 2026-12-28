@@ -24,7 +24,8 @@ class MailSpeicherAlarmTest {
         assertThat(MailSpeicherAlarm.betreff("API", Stufe.WARNUNG, MESSUNG))
                 .isEqualTo("UriNet Archiv: Speicher der API knapp (Metaspace 86 %)");
         assertThat(MailSpeicherAlarm.text("API", Stufe.WARNUNG, MESSUNG))
-                .startsWith("Speicher der API knapp: Metaspace bei 86 % (167 von 192 MiB).");
+                .startsWith("Speicher der API knapp: Metaspace bei 86 % (167 von 192 MiB).")
+                .contains("Prüfen Sie das Limit der betroffenen JVM-Einstellung und erhöhen Sie es bei Bedarf;");
         assertThat(MailSpeicherAlarm.betreff("API", Stufe.KRITISCH, MESSUNG)).contains("kritisch");
     }
 

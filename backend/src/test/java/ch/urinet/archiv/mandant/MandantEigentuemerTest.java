@@ -53,9 +53,10 @@ class MandantEigentuemerTest {
     private static final List<String> NUR_EINFUEGEN_MANDANT = List.of("zugriff_protokoll", "dokument_version",
             "benutzer_verzeichnis", "manifest", "manifest_zeitstempel", "protokoll_blatt",
             "konfiguration_version", "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
-            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme");
+            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme",
+            "prueflauf_abweichung");
     private static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
-            "steuer_markierung_version");
+            "steuer_markierung_version", "prueflauf");
 
     public static class ProdRollen implements QuarkusTestProfile {
         @Override
@@ -206,6 +207,8 @@ class MandantEigentuemerTest {
                 assertThat(wahr(befehl, "has_table_privilege('public.mandant_budget', '" + recht + "')"))
                         .as("public.mandant_budget " + recht)
                         .isEqualTo(List.of("SELECT", "INSERT", "UPDATE").contains(recht));
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant_budget_reservierung', '" + recht + "')"))
+                        .as("public.mandant_budget_reservierung " + recht).isTrue();
                 assertThat(wahr(befehl, "has_table_privilege('public.sicherung_export', '" + recht + "')"))
                         .as("public.sicherung_export " + recht).isEqualTo(List.of("SELECT", "INSERT").contains(recht));
                 assertThat(wahr(befehl, "has_table_privilege('public.token_widerruf', '" + recht + "')"))
@@ -751,7 +754,8 @@ class MandantEigentuemerTest {
                     assertThatThrownBy(() -> befehl.execute("truncate " + schema + "." + tabelle + " cascade"))
                             .as(tabelle).isInstanceOf(SQLException.class)
                             .hasMessageContaining(tabelle.startsWith("steuer_markierung")
-                                    ? "append-only" : "nur Einfügen erlaubt");
+                                    ? "append-only" : tabelle.equals("prueflauf")
+                                            ? "Ergebnisse dürfen nicht gelöscht" : "nur Einfügen erlaubt");
                 }
             }
         }
@@ -889,6 +893,7 @@ class MandantEigentuemerTest {
         geschuetzteMandantTabellen().forEach(tabelle -> tabellen.add(schema + "." + tabelle));
         try {
             produktionsliste("NUR_EINFUEGEN_PUBLIC").forEach(tabelle -> tabellen.add("public." + tabelle));
+            tabellen.add("public.mandant");
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -897,7 +902,7 @@ class MandantEigentuemerTest {
 
     private static List<String> geschuetzteMandantTabellen() {
         List<String> tabellen = new ArrayList<>(NUR_EINFUEGEN_MANDANT);
-        tabellen.addAll(List.of("steuer_markierung", "steuer_markierung_version", "steuer_jahresfreigabe"));
+        tabellen.addAll(KEIN_DELETE_TRUNCATE);
         return tabellen;
     }
 

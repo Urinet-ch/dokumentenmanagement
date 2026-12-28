@@ -48,9 +48,8 @@ public class VorMigrationBeobachter {
         vorMigration = true;
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             Thread.sleep(dauer.get().toMillis());
-            // bei test-port=0 trägt Quarkus den gebundenen Port nach dem Öffnen des Sockets ein
             readinessVorMigration = readiness(ConfigProvider.getConfig()
-                    .getOptionalValue("quarkus.http.test-port", Integer.class).orElse(8081));
+                    .getValue("quarkus.http.test-port", Integer.class));
             for (LogRecord eintrag : log.eintraege()) {
                 if (eintrag.getLevel().intValue() >= Level.WARNING.intValue()
                         && eintrag.getLoggerName().startsWith("ch.urinet.archiv")) {
