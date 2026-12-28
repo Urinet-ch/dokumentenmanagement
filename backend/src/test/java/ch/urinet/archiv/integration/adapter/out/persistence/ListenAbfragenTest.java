@@ -31,14 +31,10 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.jboss.logging.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Isolated;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -60,15 +56,15 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import io.restassured.response.Response;
+
 import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @QuarkusTest
-@Isolated
 class ListenAbfragenTest {
 
     private static final Logger LOG = Logger.getLogger(ListenAbfragenTest.class);
@@ -79,6 +75,9 @@ class ListenAbfragenTest {
     private record Messung<T>(T ergebnis, long abfragen) {
     }
 
+    private record Antwort<T>(T ergebnis, long abfragen) {
+    }
+
     @Inject
     Instance<AgroalDataSource> datenbank;
 
@@ -87,9 +86,6 @@ class ListenAbfragenTest {
 
     @Inject
     MandantKontext kontext;
-
-    @Inject
-    EntityManager em;
 
     @Inject
     KontaktVerwaltung kontaktVerwaltung;
@@ -112,7 +108,6 @@ class ListenAbfragenTest {
     private final String benutzer = "listenprobe-" + lauf;
     private final int steuerjahr = 7000 + Math.floorMod(lauf.hashCode(), 2000);
     private SqlAbfragenZaehler sqlZaehler;
-    private Statistics statistik;
     private String inhaberToken;
 
     @BeforeEach
@@ -136,18 +131,10 @@ class ListenAbfragenTest {
         kontakteAnlegen();
         protokollDatenAnlegen();
         steuerMarkierungenAnlegen();
-        statistik = em.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
-        statistik.setStatisticsEnabled(true);
     }
 
     @AfterEach
     void datenBereinigen() throws SQLException {
-        if (sqlZaehler != null) {
-            sqlZaehler.deaktivieren();
-        }
-        if (statistik != null) {
-            statistik.clear();
-        }
         if (!kontaktIds.isEmpty()) {
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement loeschen = verbindung.prepareStatement(
@@ -173,10 +160,10 @@ class ListenAbfragenTest {
 
     @Test
     void dokumentlisteHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        messenRessource(() -> dokumenteSuchen(null, 50));
-        messenRessource(() -> dokumenteSuchen(null, 5));
-        Messung<Integer> fuenf = messenRessource(() -> dokumenteSuchen(null, 5));
-        Messung<Integer> fuenfzig = messenRessource(() -> dokumenteSuchen(null, 50));
+        messenRessource(id -> dokumenteSuchen(id, null, 50));
+        messenRessource(id -> dokumenteSuchen(id, null, 5));
+        Messung<Integer> fuenf = messenRessource(id -> dokumenteSuchen(id, null, 5));
+        Messung<Integer> fuenfzig = messenRessource(id -> dokumenteSuchen(id, null, 50));
 
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
@@ -185,10 +172,10 @@ class ListenAbfragenTest {
 
     @Test
     void sucheHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        messenRessource(() -> dokumenteSuchen(wort, 50));
-        messenRessource(() -> dokumenteSuchen(wort, 5));
-        Messung<Integer> fuenf = messenRessource(() -> dokumenteSuchen(wort, 5));
-        Messung<Integer> fuenfzig = messenRessource(() -> dokumenteSuchen(wort, 50));
+        messenRessource(id -> dokumenteSuchen(id, wort, 50));
+        messenRessource(id -> dokumenteSuchen(id, wort, 5));
+        Messung<Integer> fuenf = messenRessource(id -> dokumenteSuchen(id, wort, 5));
+        Messung<Integer> fuenfzig = messenRessource(id -> dokumenteSuchen(id, wort, 50));
 
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
@@ -197,15 +184,15 @@ class ListenAbfragenTest {
 
     @Test
     void eingangskorbHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        messenRessource(() -> eingangskorbAbfragen(50));
-        messenRessource(() -> eingangskorbAbfragen(5));
-        Messung<Integer> ohneArtFuenf = messenRessource(() -> eingangskorbAbfragen(5));
-        Messung<Integer> ohneArtFuenfzig = messenRessource(() -> eingangskorbAbfragen(50));
+        messenRessource(id -> eingangskorbAbfragen(id, 50));
+        messenRessource(id -> eingangskorbAbfragen(id, 5));
+        Messung<Integer> ohneArtFuenf = messenRessource(id -> eingangskorbAbfragen(id, 5));
+        Messung<Integer> ohneArtFuenfzig = messenRessource(id -> eingangskorbAbfragen(id, 50));
         eingangskorbArtSetzen("PROJEKTDOKUMENT");
-        messenRessource(() -> eingangskorbAbfragen(50));
-        messenRessource(() -> eingangskorbAbfragen(5));
-        Messung<Integer> mitArtFuenf = messenRessource(() -> eingangskorbAbfragen(5));
-        Messung<Integer> mitArtFuenfzig = messenRessource(() -> eingangskorbAbfragen(50));
+        messenRessource(id -> eingangskorbAbfragen(id, 50));
+        messenRessource(id -> eingangskorbAbfragen(id, 5));
+        Messung<Integer> mitArtFuenf = messenRessource(id -> eingangskorbAbfragen(id, 5));
+        Messung<Integer> mitArtFuenfzig = messenRessource(id -> eingangskorbAbfragen(id, 50));
 
         assertThat(ohneArtFuenf.ergebnis()).isEqualTo(5);
         assertThat(ohneArtFuenfzig.ergebnis()).isEqualTo(50);
@@ -217,10 +204,10 @@ class ListenAbfragenTest {
 
     @Test
     void kontaktlisteHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        messenRessource(() -> kontakteSuchen(50));
-        messenRessource(() -> kontakteSuchen(5));
-        Messung<Integer> fuenf = messenRessource(() -> kontakteSuchen(5));
-        Messung<Integer> fuenfzig = messenRessource(() -> kontakteSuchen(50));
+        messenRessource(id -> kontakteSuchen(id, 50));
+        messenRessource(id -> kontakteSuchen(id, 5));
+        Messung<Integer> fuenf = messenRessource(id -> kontakteSuchen(id, 5));
+        Messung<Integer> fuenfzig = messenRessource(id -> kontakteSuchen(id, 50));
 
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
@@ -229,10 +216,10 @@ class ListenAbfragenTest {
 
     @Test
     void protokollListeHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        messenRessource(() -> protokollSuchen(50));
-        messenRessource(() -> protokollSuchen(5));
-        Messung<Integer> fuenf = messenRessource(() -> protokollSuchen(5));
-        Messung<Integer> fuenfzig = messenRessource(() -> protokollSuchen(50));
+        messenRessource(id -> protokollSuchen(id, 50));
+        messenRessource(id -> protokollSuchen(id, 5));
+        Messung<Integer> fuenf = messenRessource(id -> protokollSuchen(id, 5));
+        Messung<Integer> fuenfzig = messenRessource(id -> protokollSuchen(id, 50));
 
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
@@ -376,36 +363,48 @@ class ListenAbfragenTest {
                 akteur(), erstellt.plusSeconds(1)), 1);
     }
 
-    private int eingangskorbAbfragen(int groesse) {
-        return given().auth().oauth2(inhaberToken).queryParam("seite", 0).queryParam("groesse", groesse)
-                .when().get("/api/v1/eingangskorb").then().statusCode(200)
-                .extract().jsonPath().getList("eintraege").size();
+    private Antwort<Integer> eingangskorbAbfragen(String messungId, int groesse) {
+        Response antwort = given().header(ListenAbfragenMessFilter.ANFRAGE_HEADER, messungId)
+                .auth().oauth2(inhaberToken).queryParam("seite", 0).queryParam("groesse", groesse)
+                .when().get("/api/v1/eingangskorb");
+        antwort.then().statusCode(200);
+        return new Antwort<>(antwort.jsonPath().getList("eintraege").size(), abfragen(antwort));
     }
 
-    private int dokumenteSuchen(String q, int groesse) {
+    private Antwort<Integer> dokumenteSuchen(String messungId, String q, int groesse) {
         var anfrage = given().auth().oauth2(inhaberToken)
+                .header(ListenAbfragenMessFilter.ANFRAGE_HEADER, messungId)
                 .queryParam("status", "ARCHIVIERT")
                 .queryParam("geschaeftsjahr", steuerjahr)
                 .queryParam("groesse", groesse);
         if (q != null) {
             anfrage.queryParam("q", q);
         }
-        return anfrage.when().get("/api/v1/dokumente").then().statusCode(200)
-                .extract().jsonPath().getList("treffer").size();
+        Response antwort = anfrage.when().get("/api/v1/dokumente");
+        antwort.then().statusCode(200);
+        return new Antwort<>(antwort.jsonPath().getList("treffer").size(), abfragen(antwort));
     }
 
-    private int kontakteSuchen(int groesse) {
-        return given().auth().oauth2(inhaberToken).queryParam("q", wort).queryParam("status", "AKTIV")
+    private Antwort<Integer> kontakteSuchen(String messungId, int groesse) {
+        Response antwort = given().header(ListenAbfragenMessFilter.ANFRAGE_HEADER, messungId)
+                .auth().oauth2(inhaberToken).queryParam("q", wort).queryParam("status", "AKTIV")
                 .queryParam("seite", 0).queryParam("groesse", groesse)
-                .when().get("/api/v1/kontakte/liste").then().statusCode(200)
-                .extract().jsonPath().getList("eintraege").size();
+                .when().get("/api/v1/kontakte/liste");
+        antwort.then().statusCode(200);
+        return new Antwort<>(antwort.jsonPath().getList("eintraege").size(), abfragen(antwort));
     }
 
-    private int protokollSuchen(int groesse) {
-        return given().auth().oauth2(inhaberToken).queryParam("benutzer", benutzer)
+    private Antwort<Integer> protokollSuchen(String messungId, int groesse) {
+        Response antwort = given().header(ListenAbfragenMessFilter.ANFRAGE_HEADER, messungId)
+                .auth().oauth2(inhaberToken).queryParam("benutzer", benutzer)
                 .queryParam("seite", 0).queryParam("groesse", groesse)
-                .when().get("/api/v1/protokoll").then().statusCode(200)
-                .extract().jsonPath().getList("eintraege").size();
+                .when().get("/api/v1/protokoll");
+        antwort.then().statusCode(200);
+        return new Antwort<>(antwort.jsonPath().getList("eintraege").size(), abfragen(antwort));
+    }
+
+    private long abfragen(Response antwort) {
+        return Long.parseLong(antwort.getHeader(ListenAbfragenMessFilter.ANZAHL_HEADER));
     }
 
     private void eingangskorbArtSetzen(String art) throws SQLException {
@@ -447,28 +446,20 @@ class ListenAbfragenTest {
 
     private <T> Messung<T> messen(Supplier<T> abfrage) throws Exception {
         return worker.submit(() -> {
-            statistik.clear();
-            sqlZaehler.starten();
+            ListenAbfragenMessung.direkteAbfrageStarten();
             try {
                 T ergebnis = kontext.mit(MANDANT, () -> QuarkusTransaction.requiringNew().call(abfrage::get));
-                return new Messung<>(ergebnis, statistik.getPrepareStatementCount() + sqlZaehler.stoppen());
+                return new Messung<>(ergebnis, ListenAbfragenMessung.direkteAbfrageAnzahl());
             } finally {
-                sqlZaehler.deaktivieren();
+                ListenAbfragenMessung.direkteAbfrageBeenden();
             }
         }).get(60, TimeUnit.SECONDS);
     }
 
-    private <T> Messung<T> messenRessource(Supplier<T> anfrage) throws Exception {
-        return worker.submit(() -> {
-            statistik.clear();
-            sqlZaehler.starten();
-            try {
-                T ergebnis = anfrage.get();
-                return new Messung<>(ergebnis, statistik.getPrepareStatementCount() + sqlZaehler.stoppen());
-            } finally {
-                sqlZaehler.deaktivieren();
-            }
-        }).get(60, TimeUnit.SECONDS);
+    private <T> Messung<T> messenRessource(Function<String, Antwort<T>> anfrage) throws Exception {
+        String id = UUID.randomUUID().toString();
+        Antwort<T> antwort = worker.submit(() -> anfrage.apply(id)).get(60, TimeUnit.SECONDS);
+        return new Messung<>(antwort.ergebnis(), antwort.abfragen());
     }
 
     private void im(Runnable arbeit) {
@@ -508,8 +499,6 @@ class ListenAbfragenTest {
     }
 
     private static final class SqlAbfragenZaehler {
-        private final AtomicLong anzahl = new AtomicLong();
-        private final AtomicBoolean aktiv = new AtomicBoolean();
         private final AgroalDataSource datenquelle;
 
         SqlAbfragenZaehler(AgroalDataSource original) {
@@ -525,37 +514,19 @@ class ListenAbfragenTest {
                     new Class<?>[]{AgroalDataSource.class}, (proxy, method, args) -> {
                         Object ergebnis = aufrufen(original, method, args);
                         return ergebnis instanceof Connection verbindung
-                                ? verbindungBeobachten(verbindung, anzahl) : ergebnis;
+                                ? verbindungBeobachten(verbindung) : ergebnis;
                     });
         }
 
-        private Connection verbindungBeobachten(Connection original, AtomicLong anzahl) {
+        private Connection verbindungBeobachten(Connection original) {
             return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class}, (proxy, method, args) -> {
-                        // Der Token-Widerruf ist Authentisierung, nicht Listenlogik, und hängt vom Cache-Zustand ab.
-                        boolean tokenWiderruf = args != null && args.length > 0
-                                && args[0] instanceof String sql && sql.contains("token_widerruf");
-                        if (aktiv.get() && !tokenWiderruf
-                                && Set.of("prepareStatement", "prepareCall", "createStatement")
-                                .contains(method.getName())) {
-                            anzahl.incrementAndGet();
+                        if (Set.of("prepareStatement", "prepareCall", "createStatement").contains(method.getName())) {
+                            String sql = args != null && args.length > 0 && args[0] instanceof String text ? text : "";
+                            ListenAbfragenMessung.zaehlenInAktiverAnfrage(sql);
                         }
                         return aufrufen(original, method, args);
                     });
-        }
-
-        void starten() {
-            anzahl.set(0);
-            aktiv.set(true);
-        }
-
-        long stoppen() {
-            aktiv.set(false);
-            return anzahl.get();
-        }
-
-        void deaktivieren() {
-            aktiv.set(false);
         }
 
         private static Object aufrufen(Object ziel, java.lang.reflect.Method methode, Object[] args) throws Throwable {
