@@ -102,10 +102,9 @@ export class BenutzerStatusaktionen {
 
   protected oeffnen(aktion: BenutzerStatusAktion): void {
     const { id, benutzername, etag, status } = this.person();
-    if (this.laufend() || !id || !benutzername || !this.aktionen().includes(aktion)) return;
+    if (this.laufend() || this.geoeffnet || !id || !benutzername || !this.aktionen().includes(aktion)) return;
     const akteurId = this.akteurId();
     this.fehler.set(null);
-    this.laufend.set(true);
     this.geoeffnet = this.dialog.open(BenutzerStatusdialog, {
       data: { aktion, benutzername, gesperrt: status === 'GESPERRT' },
       panelClass: 'benutzer-status-dialog',
@@ -117,6 +116,7 @@ export class BenutzerStatusaktionen {
         this.laufend.set(false);
         return;
       }
+      this.laufend.set(true);
       this.ausfuehren(id, aktion, ergebnis, etag, false);
     });
   }

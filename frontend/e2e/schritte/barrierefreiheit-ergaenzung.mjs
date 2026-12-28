@@ -108,6 +108,16 @@ Then('ist die aktuelle Ansicht ohne Überlauf und axe-Befund', async function ()
   await ohneUeberlaufUndAxe(this, 'ansicht', '');
 });
 
+Then('sehe ich das Impressum', async function () {
+  await this.seite.getByRole('heading', { name: 'Impressum', level: 1, exact: true }).waitFor();
+});
+
+Then('lässt sich der sichtbare Seiteninhalt mit der Tastatur bedienen', async function () {
+  const link = this.seite.locator('main a').first();
+  await link.waitFor();
+  await perTabErreichen(this.seite, link);
+});
+
 Then(/^ist das Farbschema der aktuellen Ansicht «(hell|dunkel)»$/, async function (schema) {
   await farbschemaSetzen(this.seite, schema === 'hell' ? 'light' : 'dark');
 });

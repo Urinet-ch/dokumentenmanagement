@@ -172,17 +172,25 @@ When('ich den Vornamen auf «Neuername» ändere und speichere', async function 
 When('ich das Profil, den Rollendialog und den Löschdialog prüfe', async function () {
   await this.seite.getByRole('heading', { name: 'Benutzerangaben ändern' }).waitFor();
   await pruefen(this, 'profil');
-  await this.seite.getByRole('button', { name: 'Rolle ändern', exact: true }).click();
-  await this.seite.getByRole('dialog').getByText('Rollenänderung bestätigen').waitFor();
+  const rollenKnopf = this.seite.getByRole('button', { name: 'Rolle ändern', exact: true });
+  await rollenKnopf.click();
+  const rollenDialog = this.seite.getByRole('dialog');
+  await rollenDialog.getByText('Rollenänderung bestätigen').waitFor();
   await this.seite.locator('#neue-rolle').selectOption('inhaber');
-  await this.seite.getByRole('dialog').getByRole('heading', { name: 'Neue Rechte' }).waitFor();
+  await rollenDialog.getByRole('heading', { name: 'Neue Rechte' }).waitFor();
   await pruefen(this, 'rollendialog');
-  await this.seite.getByRole('button', { name: 'Abbrechen' }).click();
-  await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
-  await this.seite.getByRole('button', { name: 'Benutzer löschen', exact: true }).click();
-  await this.seite.getByRole('dialog').getByText('Dokumente mit Bezug zum Benutzer').waitFor();
+  await rollenDialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await rollenDialog.waitFor({ state: 'detached' });
+  assert.equal(await rollenKnopf.evaluate((element) => document.activeElement === element), true);
+
+  const loeschenKnopf = this.seite.getByRole('button', { name: 'Benutzer löschen', exact: true });
+  await loeschenKnopf.click();
+  const loeschDialog = this.seite.getByRole('dialog');
+  await loeschDialog.getByText('Dokumente mit Bezug zum Benutzer').waitFor();
   await pruefen(this, 'loeschdialog');
-  await this.seite.getByRole('button', { name: 'Abbrechen' }).click();
+  await loeschDialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await loeschDialog.waitFor({ state: 'detached' });
+  assert.equal(await loeschenKnopf.evaluate((element) => document.activeElement === element), true);
 });
 
 Then('sind Profil, Rollendialog und Löschdialog ohne Überlauf und Sichtbefund bedienbar', async function () {

@@ -44,7 +44,7 @@ describe('Löschvorschau und Löschauftrag', () => {
     fixture.detectChanges();
     expect(service.apiV1BenutzerBenutzerIdLoeschvorschauGet).toHaveBeenCalledWith('probe');
     expect(oeffnen.mock.lastCall![1].data).toEqual({ benutzername: 'alex', dokumente: 3, protokolleintraege: 12 });
-    expect(element.querySelector('button')!.disabled).toBe(true);
+    expect(element.querySelector('button')!.disabled).toBe(false);
     expect(service.apiV1BenutzerBenutzerIdLoeschenPost).not.toHaveBeenCalled();
     geschlossen.next('AUSTRITT');
     expect(service.apiV1BenutzerBenutzerIdLoeschenPost).toHaveBeenCalledWith(
