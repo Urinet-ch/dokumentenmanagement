@@ -154,7 +154,7 @@ public class ManifestWiederherstellen {
             }
             Map<String, Anzahl> tabellen = new LinkedHashMap<>();
             Map<String, List<Blatt>> gesicherteBlaetter = new LinkedHashMap<>();
-            for (String tabelle : ManifestSpeichern.PROTOKOLLE) {
+            for (String tabelle : inhalt.protokolle().keySet().stream().sorted().toList()) {
                 ProtokollHash soll = inhalt.protokolle().get(tabelle);
                 ProtokollHash ist = aktuell.get(tabelle);
                 long sollAnzahl = soll == null ? 0 : soll.anzahl();

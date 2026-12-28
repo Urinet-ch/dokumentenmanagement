@@ -361,11 +361,16 @@ public class ManifestErzeugen implements AuftragHandler, ManifestSchliessen {
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException("Manifest " + datum + ": abgelegtes Manifest ungültig", e);
         }
+        boolean protokolleGleich = frueher.protokolle().entrySet().stream()
+                .allMatch(e -> e.getValue().equals(neu.protokolle().get(e.getKey())))
+                && neu.protokolle().entrySet().stream()
+                .filter(e -> !frueher.protokolle().containsKey(e.getKey()))
+                .allMatch(e -> e.getValue().anzahl() == 0);
         boolean gleich = frueher.mandant().equals(neu.mandant()) && frueher.datum().equals(neu.datum())
                 && java.util.Objects.equals(frueher.von(), neu.von()) && frueher.bis().equals(neu.bis())
                 && java.util.Objects.equals(frueher.vorherSha256(), neu.vorherSha256())
                 && java.util.Objects.equals(frueher.vorher(), neu.vorher())
-                && frueher.eintraege().equals(neu.eintraege()) && frueher.protokolle().equals(neu.protokolle());
+                && frueher.eintraege().equals(neu.eintraege()) && protokolleGleich;
         if (!gleich) {
             throw new IllegalStateException("Manifest " + datum + ": das abgelegte Manifest weicht von den gesammelten "
                     + "Einträgen oder Protokoll-Hashes ab (verspätet festgeschriebene Zeile?)");
@@ -440,16 +445,12 @@ public class ManifestErzeugen implements AuftragHandler, ManifestSchliessen {
     }
 
     /**
-     * Hashes unter {@code protokolle}: {@link ManifestSpeichern#PROTOKOLLE_IMMER} immer, die übrigen Tabellen nur mit
-     * Zeilen im Fenster (design.md «Manifest»). Die Blätter in {@code protokoll_blatt} entstehen für alle Tabellen.
+     * Jede direkt manifestierte Tabelle erhält eine Wurzel, auch wenn sie im Fenster leer ist. Die Blätter in
+     * {@code protokoll_blatt} entstehen für alle Tabellen.
      */
     static TreeMap<String, ProtokollHash> protokolle(Map<String, List<Blatt>> blaetter) {
         TreeMap<String, ProtokollHash> protokolle = new TreeMap<>();
-        blaetter.forEach((tabelle, liste) -> {
-            if (!liste.isEmpty() || ManifestSpeichern.PROTOKOLLE_IMMER.contains(tabelle)) {
-                protokolle.put(tabelle, ProtokollHash.aus(bytes(liste)));
-            }
-        });
+        blaetter.forEach((tabelle, liste) -> protokolle.put(tabelle, ProtokollHash.aus(bytes(liste))));
         return protokolle;
     }
 

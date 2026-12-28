@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="262-manifest-append-only" author="copilot">
+        <sql>
+            alter table wissensseite_version_dokument
+                add column manifest_zeile_id bigint generated always as identity;
+            alter table steuer_nachlauf_vorschlag
+                add column manifest_zeile_id bigint generated always as identity;
+            alter table steuer_nachlauf_korrektur
+                add column manifest_zeile_id bigint generated always as identity;
+            alter table steuer_nachlauf_korrektur
+                add column manifest_zeitpunkt timestamptz not null default clock_timestamp();
+            alter table dokument_beziehung
+                add column manifest_zeile_id bigint generated always as identity;
+            alter table protokoll_blatt drop constraint protokoll_blatt_tabelle_ck;
+            alter table protokoll_blatt add constraint protokoll_blatt_tabelle_ck check (tabelle in (
+                'zugriff_protokoll', 'dokument_version', 'wissensseite_version', 'wissens_log',
+                'benutzer_verzeichnis', 'konfiguration_version', 'wissensseite_version_dokument',
+                'steuer_nachlauf_vorschlag', 'steuer_nachlauf_korrektur', 'dokument_beziehung',
+                'ki_probelauf_annahme'));
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from protokoll_blatt where tabelle not in
+                        ('zugriff_protokoll', 'dokument_version', 'wissensseite_version', 'wissens_log'))
+                    or exists (select 1 from manifest where protokolle ?| array[
+                        'benutzer_verzeichnis', 'konfiguration_version', 'wissensseite_version_dokument',
+                        'steuer_nachlauf_vorschlag', 'steuer_nachlauf_korrektur', 'dokument_beziehung',
+                        'ki_probelauf_annahme']) then
+                        raise exception 'Rollback 262-manifest-append-only würde Manifestnachweise verlieren';
+                    end if;
+                end;
+                $$;
+            ]]></sql>
+            <sql>
+                alter table protokoll_blatt drop constraint protokoll_blatt_tabelle_ck;
+                alter table protokoll_blatt add constraint protokoll_blatt_tabelle_ck
+                    check (tabelle in ('zugriff_protokoll', 'dokument_version', 'wissensseite_version', 'wissens_log'));
+                alter table wissensseite_version_dokument drop column manifest_zeile_id;
+                alter table steuer_nachlauf_vorschlag drop column manifest_zeile_id;
+                alter table steuer_nachlauf_korrektur drop column manifest_zeile_id;
+                alter table steuer_nachlauf_korrektur drop column manifest_zeitpunkt;
+                alter table dokument_beziehung drop column manifest_zeile_id;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /** Gemeinsame Spaltenauswahl und kanonische Darstellung von Protokollzeilen für Export und Manifestblätter. */
 public final class ProtokollZeilenSerialisierung {
@@ -22,8 +23,11 @@ public final class ProtokollZeilenSerialisierung {
     public record Spalte(String name, String ausdruck, Wertart wertart) {
     }
 
-    private static final Map<String, List<Spalte>> SPALTEN = Map.of(
-            ProtokollHash.ZUGRIFF_PROTOKOLL, List.of(
+    private record Tabelle(List<Spalte> spalten, String quelle, String zeit, String id) {
+    }
+
+    private static final Map<String, Tabelle> TABELLEN = Map.ofEntries(
+            Map.entry(ProtokollHash.ZUGRIFF_PROTOKOLL, tabelle(List.of(
                     spalte("id", "id", Wertart.GANZZAHL),
                     spalte("zeit", "zeit", Wertart.ZEIT),
                     spalte("benutzer", "benutzer", Wertart.TEXT),
@@ -31,16 +35,16 @@ public final class ProtokollZeilenSerialisierung {
                     spalte("aktion", "aktion", Wertart.TEXT),
                     spalte("dokument_id", "dokument_id::text as dokument_id", Wertart.TEXT),
                     spalte("ip", "ip::text as ip", Wertart.TEXT),
-                    spalte("details", "details::text as details", Wertart.JSON)),
-            ProtokollHash.DOKUMENT_VERSION, List.of(
+                    spalte("details", "details::text as details", Wertart.JSON)))),
+            Map.entry(ProtokollHash.DOKUMENT_VERSION, tabelle(List.of(
                     spalte("id", "id", Wertart.GANZZAHL),
                     spalte("zeit", "zeit", Wertart.ZEIT),
                     spalte("dokument_id", "dokument_id::text as dokument_id", Wertart.TEXT),
                     spalte("version", "version", Wertart.GANZZAHL),
                     spalte("daten", "daten::text as daten", Wertart.JSON),
                     spalte("geaendert_von", "geaendert_von", Wertart.TEXT),
-                    spalte("grund", "grund", Wertart.TEXT)),
-            ProtokollHash.WISSENSSEITE_VERSION, List.of(
+                    spalte("grund", "grund", Wertart.TEXT)))),
+            Map.entry(ProtokollHash.WISSENSSEITE_VERSION, tabelle(List.of(
                     spalte("id", "id", Wertart.GANZZAHL),
                     spalte("seite_id", "seite_id::text as seite_id", Wertart.TEXT),
                     spalte("version", "version", Wertart.GANZZAHL),
@@ -51,8 +55,8 @@ public final class ProtokollZeilenSerialisierung {
                     spalte("zeit", "zeit", Wertart.ZEIT),
                     spalte("grund", "grund", Wertart.TEXT),
                     spalte("entwurf_id", "entwurf_id::text as entwurf_id", Wertart.TEXT),
-                    spalte("aenderung_id", "aenderung_id", Wertart.TEXT)),
-            ProtokollHash.WISSENS_LOG, List.of(
+                    spalte("aenderung_id", "aenderung_id", Wertart.TEXT)))),
+            Map.entry(ProtokollHash.WISSENS_LOG, tabelle(List.of(
                     spalte("id", "id", Wertart.GANZZAHL),
                     spalte("zeit", "zeit", Wertart.ZEIT),
                     spalte("aktion", "aktion", Wertart.TEXT),
@@ -60,25 +64,110 @@ public final class ProtokollZeilenSerialisierung {
                     spalte("seiten", "seiten::text as seiten", Wertart.TEXT),
                     spalte("dokument_id", "dokument_id::text as dokument_id", Wertart.TEXT),
                     spalte("entwurf_id", "entwurf_id::text as entwurf_id", Wertart.TEXT),
-                    spalte("angaben", "angaben::text as angaben", Wertart.JSON)));
+                    spalte("angaben", "angaben::text as angaben", Wertart.JSON)))),
+            Map.entry(ProtokollHash.BENUTZER_VERZEICHNIS, tabelle(List.of(
+                    spalte("id", "id", Wertart.GANZZAHL),
+                    spalte("zeit", "zeit", Wertart.ZEIT),
+                    spalte("benutzer", "benutzer", Wertart.TEXT),
+                    spalte("name", "name", Wertart.TEXT),
+                    spalte("rolle", "rolle", Wertart.TEXT),
+                    spalte("gueltig_von", "gueltig_von", Wertart.ZEIT),
+                    spalte("gueltig_bis", "gueltig_bis", Wertart.ZEIT),
+                    spalte("anlass", "anlass", Wertart.TEXT),
+                    spalte("erfasst_von", "erfasst_von", Wertart.TEXT)))),
+            Map.entry(ProtokollHash.KONFIGURATION_VERSION, tabelle(List.of(
+                    spalte("id", "version as id", Wertart.GANZZAHL),
+                    spalte("zeit", "zeit", Wertart.ZEIT),
+                    spalte("version", "version", Wertart.GANZZAHL),
+                    spalte("wer", "wer", Wertart.TEXT),
+                    spalte("grund", "grund", Wertart.TEXT),
+                    spalte("quelle", "quelle", Wertart.TEXT),
+                    spalte("inhalt", "inhalt::text as inhalt", Wertart.JSON),
+                    spalte("sha256", "sha256", Wertart.TEXT)))),
+            Map.entry(ProtokollHash.WISSENSSEITE_VERSION_DOKUMENT, tabelle(List.of(
+                    spalte("id", "vd.manifest_zeile_id as id", Wertart.GANZZAHL),
+                    spalte("seite_id", "vd.seite_id::text as seite_id", Wertart.TEXT),
+                    spalte("version", "vd.version", Wertart.GANZZAHL),
+                    spalte("dokument_id", "vd.dokument_id::text as dokument_id", Wertart.TEXT),
+                    spalte("zeit", "v.zeit", Wertart.ZEIT)),
+                    "wissensseite_version_dokument vd join wissensseite_version v "
+                            + "on v.seite_id = vd.seite_id and v.version = vd.version",
+                    "v.zeit", "vd.manifest_zeile_id")),
+            Map.entry(ProtokollHash.STEUER_NACHLAUF_VORSCHLAG, tabelle(List.of(
+                    spalte("id", "manifest_zeile_id as id", Wertart.GANZZAHL),
+                    spalte("zeit", "erstellt_am as zeit", Wertart.ZEIT),
+                    spalte("auftrag_id", "auftrag_id", Wertart.GANZZAHL),
+                    spalte("dokument_id", "dokument_id::text as dokument_id", Wertart.TEXT),
+                    spalte("vorschlaege", "vorschlaege::text as vorschlaege", Wertart.JSON)),
+                    "steuer_nachlauf_vorschlag", "erstellt_am", "manifest_zeile_id")),
+            Map.entry(ProtokollHash.STEUER_NACHLAUF_KORREKTUR, tabelle(List.of(
+                    spalte("id", "k.manifest_zeile_id as id", Wertart.GANZZAHL),
+                    spalte("zeit", "k.manifest_zeitpunkt as zeit", Wertart.ZEIT),
+                    spalte("auftrag_id", "k.auftrag_id", Wertart.GANZZAHL),
+                    spalte("dokument_id", "k.dokument_id::text as dokument_id", Wertart.TEXT),
+                    spalte("position", "k.position", Wertart.GANZZAHL),
+                    spalte("markierung_id", "k.markierung_id::text as markierung_id", Wertart.TEXT)),
+                    "steuer_nachlauf_korrektur k",
+                    "k.manifest_zeitpunkt", "k.manifest_zeile_id")),
+            Map.entry(ProtokollHash.DOKUMENT_BEZIEHUNG, tabelle(List.of(
+                    spalte("id", "manifest_zeile_id as id", Wertart.GANZZAHL),
+                    spalte("zeit", "zeit", Wertart.ZEIT),
+                    spalte("beziehung_id", "id::text as beziehung_id", Wertart.TEXT),
+                    spalte("von_id", "von_id::text as von_id", Wertart.TEXT),
+                    spalte("zu_id", "zu_id::text as zu_id", Wertart.TEXT),
+                    spalte("typ", "typ", Wertart.TEXT),
+                    spalte("erstellt_von", "erstellt_von", Wertart.TEXT)))),
+            Map.entry(ProtokollHash.KI_PROBELAUF_ANNAHME, tabelle(List.of(
+                    spalte("id", "id", Wertart.GANZZAHL),
+                    spalte("zeit", "zeit", Wertart.ZEIT),
+                    spalte("lauf_id", "lauf_id::text as lauf_id", Wertart.TEXT),
+                    spalte("wer", "wer", Wertart.TEXT),
+                    spalte("felder", "felder::text as felder", Wertart.JSON)))));
+
+    private static final Map<String, String> NICHT_DIREKT_IM_MANIFEST = Map.of(
+            "manifest", "Der signierte Manifestinhalt ist der Nachweis; eine Selbstreferenz wäre zyklisch.",
+            "manifest_zeitstempel", "Zeitstempel und Prüfdaten werden gegen ihre RFC-3161-Artefakte geprüft.",
+            "protokoll_blatt", "Blätter werden gegen die im signierten Manifest verankerten Wurzeln geprüft.");
+    private static final Set<String> GLOBALE_TABELLEN_AUSSERHALB = Set.of(
+            "benutzername_sperre", "sicherung_export", "zugang_einstellung_verlauf");
 
     private ProtokollZeilenSerialisierung() {
     }
 
     public static List<Spalte> spalten(String tabelle) {
-        List<Spalte> spalten = SPALTEN.get(tabelle);
-        if (spalten == null) {
-            throw new IllegalArgumentException("Unbekannte Protokolltabelle");
-        }
-        return spalten;
+        return tabelle(tabelle).spalten();
     }
 
     public static Set<String> tabellen() {
-        return SPALTEN.keySet();
+        return Collections.unmodifiableSet(new TreeSet<>(TABELLEN.keySet()));
     }
 
     public static String auswahl(String tabelle) {
         return spalten(tabelle).stream().map(Spalte::ausdruck).collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    public static String quelle(String schema, String tabelle) {
+        String quelle = tabelle(tabelle).quelle();
+        if (quelle == null) {
+            quelle = tabelle;
+        }
+        return schema + "." + quelle.replace(" join ", " join " + schema + ".");
+    }
+
+    public static String zeit(String tabelle) {
+        return tabelle(tabelle).zeit();
+    }
+
+    public static String id(String tabelle) {
+        return tabelle(tabelle).id();
+    }
+
+    public static Map<String, String> nichtDirektImManifest() {
+        return NICHT_DIREKT_IM_MANIFEST;
+    }
+
+    public static Set<String> globaleTabellenAusserhalb() {
+        return GLOBALE_TABELLEN_AUSSERHALB;
     }
 
     public static String json(String tabelle, Map<String, ?> rohwerte) {
@@ -115,6 +204,24 @@ public final class ProtokollZeilenSerialisierung {
 
     private static Spalte spalte(String name, String ausdruck, Wertart wertart) {
         return new Spalte(name, ausdruck, wertart);
+    }
+
+    private static Tabelle tabelle(List<Spalte> spalten) {
+        return new Tabelle(spalten, null, "zeit", "id");
+    }
+
+    private static Tabelle tabelle(List<Spalte> spalten, String quelle, String zeit, String id) {
+        return new Tabelle(spalten, quelle, zeit, id);
+    }
+
+    private static Tabelle tabelle(String name) {
+        Tabelle tabelle = TABELLEN.get(name);
+        if (tabelle == null) {
+            throw new IllegalArgumentException("Unbekannte Protokolltabelle");
+        }
+        return tabelle.quelle() == null
+                ? new Tabelle(tabelle.spalten(), name, tabelle.zeit(), tabelle.id())
+                : tabelle;
     }
 
     private static String zeit(Object wert) {

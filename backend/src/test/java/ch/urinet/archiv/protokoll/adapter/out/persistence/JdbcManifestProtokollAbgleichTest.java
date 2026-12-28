@@ -4,6 +4,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Blatt;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
 import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Art;
@@ -34,6 +35,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -138,6 +140,43 @@ class JdbcManifestProtokollAbgleichTest {
 
     @Test
     @Tag("req-15.5")
+    void altesManifestOhneNeueTabellenwurzelnBleibtPruefbar() {
+        List<Abweichung> abweichungen = zurueckgerollt(() -> {
+            benutzerverzeichniszeile(VON.plusSeconds(60));
+            Map<String, ProtokollHash> alteWurzeln = wurzelnImFenster(
+                    List.of(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.DOKUMENT_VERSION));
+            manifestFesthalten(alteWurzeln);
+            ManifestVergleich.Fenster fenster = daten.naechstes(Optional.empty()).orElseThrow();
+            return daten.pruefen(fenster, manifestWurzeln(alteWurzeln));
+        });
+
+        assertThat(abweichungen).isEmpty();
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void neueNurEinfuegenTabellenWerdenImManifestGeprueft() {
+        List<Abweichung> abweichungen = zurueckgerollt(() -> {
+            benutzerverzeichniszeile(VON.plusSeconds(60));
+            UUID dokument = dokumentzeile();
+            steuerNachlaufVorschlag(1, dokument, VON.plusSeconds(60));
+            Map<String, ProtokollHash> wurzeln = wurzelnImFenster(
+                    List.copyOf(ProtokollZeilenSerialisierung.tabellen()));
+            manifestFesthalten(wurzeln);
+            ManifestVergleich.Fenster fenster = daten.naechstes(Optional.empty()).orElseThrow();
+            assertThat(daten.pruefen(fenster, manifestWurzeln(wurzeln))).isEmpty();
+
+            benutzerverzeichniszeile(VON.plusSeconds(120));
+            steuerNachlaufVorschlag(2, dokument, VON.plusSeconds(120));
+            return daten.pruefen(fenster, manifestWurzeln(wurzeln));
+        });
+
+        assertThat(abweichungen).extracting(Abweichung::schluessel)
+                .contains("protokoll/benutzer_verzeichnis", "protokoll/steuer_nachlauf_vorschlag");
+    }
+
+    @Test
+    @Tag("req-15.5")
     void manifestketteVergleichtFensterUndHashverweis() {
         List<List<Abweichung>> ergebnisse = zurueckgerollt(() -> {
             LocalDate erstesDatum = LocalDate.of(2040, 6, 1);
@@ -174,8 +213,12 @@ class JdbcManifestProtokollAbgleichTest {
     }
 
     private Map<String, ProtokollHash> wurzelnImFenster() {
+        return wurzelnImFenster(TABELLEN);
+    }
+
+    private Map<String, ProtokollHash> wurzelnImFenster(List<String> tabellen) {
         Map<String, ProtokollHash> ergebnis = new LinkedHashMap<>();
-        for (String tabelle : TABELLEN) {
+        for (String tabelle : tabellen) {
             List<Blatt> blaetter = daten.blaetter(tabelle, VON, BIS);
             byte[] verbunden = new byte[blaetter.size() * 32];
             for (int i = 0; i < blaetter.size(); i++) {
@@ -185,6 +228,46 @@ class JdbcManifestProtokollAbgleichTest {
             ergebnis.put(tabelle, ProtokollHash.aus(verbunden));
         }
         return Map.copyOf(ergebnis);
+    }
+
+    private void benutzerverzeichniszeile(Instant zeit) {
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("insert into " + SCHEMA
+                     + ".benutzer_verzeichnis (zeit, benutzer, rolle, gueltig_von, anlass) "
+                     + "values (?, 'historischer-manifest-test', 'INHABER', ?, 'AKTION')")) {
+            p.setObject(1, OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(2, OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Synthetischer Verzeichniseintrag nicht angelegt", e);
+        }
+    }
+
+    private UUID dokumentzeile() {
+        UUID id = UUID.randomUUID();
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("insert into " + SCHEMA
+                     + ".dokument (id, quelle, erstellt_von, status) values (?, 'UPLOAD', 'synthetisch', 'NEU')")) {
+            p.setObject(1, id);
+            p.executeUpdate();
+            return id;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Synthetisches Testdokument nicht angelegt", e);
+        }
+    }
+
+    private void steuerNachlaufVorschlag(long auftragId, UUID dokument, Instant zeit) {
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("insert into " + SCHEMA
+                     + ".steuer_nachlauf_vorschlag (auftrag_id, dokument_id, vorschlaege, erstellt_am) "
+                     + "values (?, ?, '[]'::jsonb, ?)")) {
+            p.setLong(1, auftragId);
+            p.setObject(2, dokument);
+            p.setObject(3, OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Synthetischer Nachlaufvorschlag nicht angelegt", e);
+        }
     }
 
     private Map<String, ManifestVergleich.ProtokollWurzel> manifestWurzeln(Map<String, ProtokollHash> wurzeln) {
@@ -217,7 +300,7 @@ class JdbcManifestProtokollAbgleichTest {
             p.setString(8, SHA);
         });
 
-        for (String tabelle : TABELLEN) {
+        for (String tabelle : wurzeln.keySet()) {
             for (Blatt blatt : daten.blaetter(tabelle, VON, BIS)) {
                 ausfuehren("insert into " + SCHEMA
                         + ".protokoll_blatt (tabelle, zeile_id, manifest_datum, sha256) values (?, ?, ?, ?)", p -> {

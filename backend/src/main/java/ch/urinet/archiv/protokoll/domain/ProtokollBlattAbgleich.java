@@ -24,10 +24,11 @@ public final class ProtokollBlattAbgleich {
         Objects.requireNonNull(neuBerechnet, "neuBerechnet");
         Objects.requireNonNull(geloeschtMitVermerk, "geloeschtMitVermerk");
         List<Abweichung> abweichungen = new ArrayList<>();
-        List<String> tabellen = List.of(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.DOKUMENT_VERSION,
-                ProtokollHash.WISSENSSEITE_VERSION, ProtokollHash.WISSENS_LOG);
-
-        for (String tabelle : tabellen) {
+        for (String tabelle : wurzeln.keySet().stream().sorted().toList()) {
+            if (!ProtokollHash.TABELLEN.contains(tabelle)) {
+                abweichungen.add(new Abweichung(Art.WURZEL_ABWEICHEND, tabelle, null));
+                continue;
+            }
             Map<Long, String> gespeichert = festgehalten.getOrDefault(tabelle, Map.of());
             Map<Long, String> aktuell = neuBerechnet.getOrDefault(tabelle, Map.of());
             TreeMap<Long, String> wurzelblaetter = new TreeMap<>();
@@ -58,9 +59,11 @@ public final class ProtokollBlattAbgleich {
                 if (!erwartet.equals(berechnet)) {
                     abweichungen.add(new Abweichung(Art.WURZEL_ABWEICHEND, tabelle, null));
                 }
-            } else if (tabelle.equals(ProtokollHash.ZUGRIFF_PROTOKOLL)
-                    || tabelle.equals(ProtokollHash.DOKUMENT_VERSION)) {
-                abweichungen.add(new Abweichung(Art.WURZEL_ABWEICHEND, tabelle, null));
+            }
+        }
+        for (String erforderlich : List.of(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.DOKUMENT_VERSION)) {
+            if (!wurzeln.containsKey(erforderlich)) {
+                abweichungen.add(new Abweichung(Art.WURZEL_ABWEICHEND, erforderlich, null));
             }
         }
         return List.copyOf(abweichungen);

@@ -1,6 +1,7 @@
 package ch.urinet.archiv.protokoll.domain;
 
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Hash der Protokollzeilen einer Tabelle im Fenster (Req 15.1; design.md «Manifest», Wahl «SHA-256 je Zeile»): Jede
@@ -15,6 +16,17 @@ public record ProtokollHash(long anzahl, String sha256) {
     public static final String DOKUMENT_VERSION = "dokument_version";
     public static final String WISSENSSEITE_VERSION = "wissensseite_version";
     public static final String WISSENS_LOG = "wissens_log";
+    public static final String BENUTZER_VERZEICHNIS = "benutzer_verzeichnis";
+    public static final String KONFIGURATION_VERSION = "konfiguration_version";
+    public static final String WISSENSSEITE_VERSION_DOKUMENT = "wissensseite_version_dokument";
+    public static final String STEUER_NACHLAUF_VORSCHLAG = "steuer_nachlauf_vorschlag";
+    public static final String STEUER_NACHLAUF_KORREKTUR = "steuer_nachlauf_korrektur";
+    public static final String DOKUMENT_BEZIEHUNG = "dokument_beziehung";
+    public static final String KI_PROBELAUF_ANNAHME = "ki_probelauf_annahme";
+
+    public static final Set<String> TABELLEN = Set.of(ZUGRIFF_PROTOKOLL, DOKUMENT_VERSION, WISSENSSEITE_VERSION,
+            WISSENS_LOG, BENUTZER_VERZEICHNIS, KONFIGURATION_VERSION, WISSENSSEITE_VERSION_DOKUMENT,
+            STEUER_NACHLAUF_VORSCHLAG, STEUER_NACHLAUF_KORREKTUR, DOKUMENT_BEZIEHUNG, KI_PROBELAUF_ANNAHME);
 
     public ProtokollHash {
         if (anzahl < 0) {

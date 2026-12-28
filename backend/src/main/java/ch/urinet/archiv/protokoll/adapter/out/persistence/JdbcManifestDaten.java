@@ -58,8 +58,6 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final String ZEITGRENZE = "select set_config('statement_timeout', '60s', true)";
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<Map<String, Object>> BAUM = new TypeReference<>() {
-    };
     private static final TypeReference<List<Map<String, String>>> PRUEFDATEN = new TypeReference<>() {
     };
 
@@ -278,9 +276,10 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
 
     private List<Blatt> blaetter(String tabelle, Instant von, Instant bis, boolean ohneJit) {
         List<Spalte> spalten = ProtokollZeilenSerialisierung.spalten(tabelle);
-        String sql = "select " + ProtokollZeilenSerialisierung.auswahl(tabelle) + " from " + schema() + "." + tabelle
-                + " where " + fenster("zeit")
-                + " order by id";
+        String zeit = ProtokollZeilenSerialisierung.zeit(tabelle);
+        String sql = "select " + ProtokollZeilenSerialisierung.auswahl(tabelle) + " from "
+                + ProtokollZeilenSerialisierung.quelle(schema(), tabelle) + " where " + fenster(zeit)
+                + " order by " + ProtokollZeilenSerialisierung.id(tabelle);
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             if (ohneJit) {
                 KurzeAbfrage.ohneJit(v);
@@ -394,7 +393,10 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                 wurzeln.put(tabelle, new ProtokollHash(wurzel.anzahl(), wurzel.sha256())));
         Map<String, Map<Long, String>> festgehalten = new LinkedHashMap<>();
         Map<String, Map<Long, String>> neuBerechnet = new LinkedHashMap<>();
-        for (String tabelle : ProtokollZeilenSerialisierung.tabellen()) {
+        for (String tabelle : erwarteteWurzeln.keySet().stream().sorted().toList()) {
+            if (!ProtokollZeilenSerialisierung.tabellen().contains(tabelle)) {
+                continue;
+            }
             festgehalten.put(tabelle, blattHashwerte(festgehalteneBlaetter(s, fenster.datum(), tabelle)));
             neuBerechnet.put(tabelle,
                     blattHashwerte(blaetter(tabelle, fenster.von().orElse(null), fenster.bis(), true)));
@@ -502,7 +504,7 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
         }
         String text = r.getString(i);
         if (text != null && spalte.wertart() == Wertart.JSON) {
-            return JSON.readValue(text, BAUM);
+            return JSON.readValue(text, Object.class);
         }
         return text;
     }
