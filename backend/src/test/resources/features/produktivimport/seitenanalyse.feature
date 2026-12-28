@@ -21,7 +21,7 @@ Funktionalität: Seitenanalyse im Stapel
     Wenn die Leerseitenanalyse mit der Schwelle "0.005" ausgeführt wird
     Dann wird die Seite trotz eines Tintenanteils unter der Schwelle als Inhalt behandelt
 
-  @req-4.2
+  @req-4.2 @infra-konfigurationsgrenzen-testsetup
   Szenario: Die Leerschwelle lässt sich je Mandant einstellen
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Angenommen die Leerschwellen beider Mandanten sind gemerkt

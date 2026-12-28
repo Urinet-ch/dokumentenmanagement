@@ -10925,6 +10925,15 @@
         "summary" : "Bereitgestellte Dokumente abholen",
         "description" : "Sperrt bis zu fünf bereitgestellte Dokumente je zehn Minuten. Liefert nur Volltext, Swiss-QR-Werte, Versionskennungen und Seitenhinweise; Originale werden nie geliefert.",
         "tags" : [ "Klassifizierung" ],
+        "parameters" : [ {
+          "description" : "Lokale Mandantenkennung als Abgleich; bestimmt nie den Mandanten",
+          "in" : "header",
+          "name" : "X-Archiv-Erwarteter-Mandant",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "Abgeholte Dokumente; leere Liste, wenn nichts bereitsteht",
@@ -10938,6 +10947,9 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "Mandantenkennung ungültig"
           },
           "401" : {
             "description" : "Nicht über das Tailnet"

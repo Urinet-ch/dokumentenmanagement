@@ -22,19 +22,19 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 09, 18.18 | Bericht B18 | SR-B18-02 (`mittel`): Absicherung des lokalen Modellendpunkts. | Umgesetzt (#1876); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Umgesetzt (#1876); Nachprüfung offen. |
 | Spec 09, 29.14 | Bericht B18 | Auswertung im lokalen Werkzeug. | Gepacktes JAR und gemeinsame Start-/Modellport-Prüfungen umgesetzt; unabhängige Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Behebung beauftragt. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Teilweise umgesetzt (#1854); Eintrag im Zugriffsprotokoll offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-07 (`Hinweis`): Reihenfolge von Sperre und Abholantwort. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-08 (`Hinweis`): Temporäre Daten auf dem Mac. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-09 (`Hinweis`): Prüfhinweise bei lokalen Vorschlägen. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-10 (`Hinweis`): Datenumfang im Bedrohungsmodell. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-12 (`tief`): Sperrfrist je Dokument im Mac-Werkzeug. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-13 (`mittel`): Feldschutz des Partners beim lokalen Vorschlag. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-14 (`tief`): Protokollierung abgelehnter Rückschreibungen und abgelaufener Sperren. | Behebung beauftragt. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Behebung mit PR #1854 eingereicht. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-12 (`tief`): Sperrfrist je Dokument im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-13 (`mittel`): Feldschutz des Partners beim lokalen Vorschlag. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-14 (`tief`): Protokollierung abgelehnter Rückschreibungen und abgelaufener Sperren. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-15 (`tief`): Schutzwirkung des Schlüsselbunds im Werkzeugkonto. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Behebung beauftragt. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Behebung mit PR #1854 eingereicht. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-17 (`Hinweis`): Zeichensatz der Modellangabe. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-18 (`Hinweis`): Prüfung der Archivadresse im Mac-Werkzeug. | Offen. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |

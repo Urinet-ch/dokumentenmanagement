@@ -35,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -57,6 +58,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @QuarkusTest
@@ -126,7 +128,8 @@ class KlassifizierungKommandoTest {
         assertThat(ausgabe.code()).isZero();
         assertThat(ausgabe.aus()).doesNotContain("synthetischer Belegtext", "KI_PROBE", "datei.pdf");
         archiv.verify(1, postRequestedFor(urlPathEqualTo(DATEN + "/abholen"))
-                .withHeader("Authorization", equalTo("Bearer " + TOKEN)));
+                .withHeader("Authorization", equalTo("Bearer " + TOKEN))
+                .withHeader("X-Archiv-Erwarteter-Mandant", equalTo(MANDANT.wert())));
         archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag"))
                 .withHeader("Authorization", equalTo("Bearer " + TOKEN)));
         JsonNode body = JSON.readTree(archiv.getAllServeEvents().stream()
@@ -182,6 +185,110 @@ class KlassifizierungKommandoTest {
         archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + ohneErgebnis + "?ohneErgebnis=true")));
         archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag")));
         assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).hasSize(3);
+    }
+
+    @Test
+    void abgelaufeneSperreGibtAlleUebrigenSperrenFrei() throws Exception {
+        UUID abgelaufen = UUID.randomUUID();
+        UUID weiter = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(
+                        eingabe(abgelaufen, false, 0, "2020-01-01T00:00:00Z"),
+                        eingabe(weiter, false, 0))))));
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-frist-je-dokument"), false);
+
+        assertThat(ausgabe.code()).isZero();
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + abgelaufen)));
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + weiter)));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).isEmpty();
+    }
+
+    @Test
+    void zuKurzeRestfristGibtUebrigeSperrenFreiOhneSieZuVerarbeiten() throws Exception {
+        UUID verarbeitet = UUID.randomUUID();
+        UUID zuWenigZeit = UUID.randomUUID();
+        UUID uebrig = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(
+                        eingabe(verarbeitet, false, 0),
+                        eingabe(zuWenigZeit, false, 0, Instant.now().plus(Duration.ofMinutes(3)).toString()),
+                        eingabe(uebrig, false, 0))))));
+        archiv.stubFor(delete(urlEqualTo(DATEN + "/" + zuWenigZeit)).willReturn(aResponse().withStatus(204)));
+        archiv.stubFor(delete(urlEqualTo(DATEN + "/" + uebrig)).willReturn(aResponse().withStatus(204)));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + verarbeitet + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        modellAntwort("KI_PROBE");
+
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-zu-kurze-restfrist"), false);
+
+        assertThat(ausgabe.code()).isZero();
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + zuWenigZeit)));
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + uebrig)));
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + verarbeitet + "/vorschlag")));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).hasSize(1);
+    }
+
+    @Test
+    void ungueltigeSperreEinesDokumentsBeendetDieAbholungNicht() throws Exception {
+        UUID abgelaufen = UUID.randomUUID();
+        UUID weiter = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(
+                        eingabe(abgelaufen, false, 0), eingabe(weiter, false, 0))))));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + abgelaufen + "/vorschlag"))
+                .willReturn(problem(409, "SPERRE_UNGUELTIG")));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        modellAntwort("KI_PROBE");
+
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-sperre-ungueltig"), false);
+
+        assertThat(ausgabe.code()).isZero();
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + abgelaufen + "/vorschlag")));
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag")));
+        archiv.verify(0, deleteRequestedFor(urlPathEqualTo(DATEN + "/" + abgelaufen)));
+    }
+
+    @Test
+    void zeitueberschreitungEinesDokumentsBlockiertDieWeiterenNicht() throws Exception {
+        UUID zeitueberschritten = UUID.randomUUID();
+        UUID weiter = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(
+                        eingabe(zeitueberschritten, false, 0), eingabe(weiter, false, 0))))));
+        archiv.stubFor(delete(urlPathEqualTo(DATEN + "/" + zeitueberschritten))
+                .willReturn(problem(404, "NICHT_GEFUNDEN")));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        String antwort = modellAntwort("KI_PROBE");
+        String szenario = "Modell ohne Antwort";
+        KiWireMock.client().register(post(urlPathEqualTo(MODELL_PFAD)).inScenario(szenario)
+                .whenScenarioStateIs(Scenario.STARTED).willSetStateTo("Antwortet")
+                .atPriority(1).willReturn(aResponse().withStatus(503)));
+        KiWireMock.client().register(post(urlPathEqualTo(MODELL_PFAD)).inScenario(szenario)
+                .whenScenarioStateIs("Antwortet").atPriority(1).willReturn(okJson(antwort)));
+
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-zeitueberschreitung"), false);
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + zeitueberschritten)));
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag")));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).hasSize(2);
+    }
+
+    @Test
+    void mandantenabweichungBrichtVorModellaufrufAb() {
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(problem(403, "NICHT_ERLAUBT")));
+
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-mandant-abweichung"), false);
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        assertThat(ausgabe.fehler()).contains("Archivzugriff abgelehnt")
+                .doesNotContain("synthetischer Belegtext", "datei.pdf");
+        archiv.verify(1, postRequestedFor(urlPathEqualTo(DATEN + "/abholen"))
+                .withHeader("X-Archiv-Erwarteter-Mandant", equalTo(MANDANT.wert())));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).isEmpty();
     }
 
     @Test
@@ -269,7 +376,7 @@ class KlassifizierungKommandoTest {
         Ausgabe ausgabe = lauf(archivBasis(), arbeit, false);
 
         assertThat(ausgabe.code()).isEqualTo(1);
-        assertThat(ausgabe.fehler()).contains("Lokales Modell nicht erreichbar")
+        assertThat(ausgabe.fehler()).contains("Lokales Modell ohne Antwort")
                 .doesNotContain("synthetischer Belegtext", "datei.pdf", "KI_PROBE");
         archiv.verify(1, getRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/seiten/1")));
         archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + sperre)));
@@ -443,7 +550,8 @@ class KlassifizierungKommandoTest {
                 tmp.resolve("fehlendes-token"), true, false);
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
-                modellBasis(), false, Duration.ofMinutes(2), tmp.resolve("arbeit-debugger"), JSON,
+                modellBasis(), Duration.ofSeconds(60), Duration.ofSeconds(45), false, Duration.ofMinutes(2),
+                tmp.resolve("arbeit-debugger"), JSON,
                 new ModellPortPruefungAttrappe());
 
         int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(aufruf, List.of("lokal"),
@@ -540,7 +648,8 @@ class KlassifizierungKommandoTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
-                modellUrl, kiStub, Duration.ofMinutes(2), arbeit, JSON, pruefung);
+                modellUrl, Duration.ofSeconds(60), Duration.ofSeconds(45), kiStub, Duration.ofMinutes(2), arbeit,
+                JSON, pruefung);
         int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(
                 aufruf, List.of("lokal"),
                 new PrintStream(out, true, StandardCharsets.UTF_8),
@@ -569,11 +678,15 @@ class KlassifizierungKommandoTest {
     }
 
     private static ObjectNode eingabe(UUID sperre, boolean bildweg, int seiten) {
+        return eingabe(sperre, bildweg, seiten, "2099-12-26T22:00:00Z");
+    }
+
+    private static ObjectNode eingabe(UUID sperre, boolean bildweg, int seiten, String laeuftAb) {
         ObjectNode dto = JSON.createObjectNode();
         dto.put("sperre", sperre.toString());
         dto.put("dokumentId", UUID.randomUUID().toString());
         dto.put("dokumentVersion", 4);
-        dto.put("laeuftAb", "2026-12-26T22:00:00Z");
+        dto.put("laeuftAb", laeuftAb);
         dto.put("sha256", "a".repeat(64));
         dto.put("volltext", "synthetischer Belegtext datei.pdf");
         dto.putNull("qrDaten");
@@ -589,7 +702,7 @@ class KlassifizierungKommandoTest {
         return dto;
     }
 
-    private void modellAntwort(String art) throws Exception {
+    private String modellAntwort(String art) throws Exception {
         ObjectNode vorschlag = JSON.createObjectNode();
         vorschlag.put("art", art);
         vorschlag.put("titel", "Synthetischer Beleg");
@@ -605,6 +718,7 @@ class KlassifizierungKommandoTest {
         }
         String antwortJson = modellAntwortJson(JSON.writeValueAsString(vorschlag));
         KiWireMock.client().register(post(urlPathEqualTo(MODELL_PFAD)).willReturn(okJson(antwortJson)));
+        return antwortJson;
     }
 
     private static String modellAntwortJson(String inhalt) throws Exception {

@@ -1233,8 +1233,9 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
 5. Das Werkzeug schreibt den Rohvorschlag im Format `urinet-vorschlag-v1` (Abschnitt «Lokal vorbereitete Vorschläge»)
    mit Sperrkennung zurück und löscht die abgeholten Daten sofort, auch nach einem Fehler (OD-L8).
 6. Das Archiv prüft Sperre, Zustand und Format, speichert den Rohvorschlag am Dokument und reiht einen Auftrag ein,
-   der ihn wie bei Requirement 17 über `VorschlagNachbearbeitung` anwendet. Danach zeigt der Eingangskorb den
-   Vorschlag mit Herkunft «lokal vorbereitet».
+   der ihn wie bei Requirement 17 über `VorschlagNachbearbeitung` anwendet. Kontakt-ID und Partnername werden dabei
+   nur gemeinsam ersetzt, wenn der bisherige Kontakt aus einem KI-Vorschlag stammt oder beide Felder noch leer sind.
+   Danach zeigt der Eingangskorb den Vorschlag mit Herkunft «lokal vorbereitet».
 7. Ein Mensch bestätigt, korrigiert oder fordert mit «Online-Vorschlag anfordern» einen Vorschlag der KI des Archivs
    an.
 
@@ -1242,7 +1243,7 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
 
 | Methode | Pfad | Zweck | Antworten |
 | --- | --- | --- | --- |
-| POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 401, 403 |
+| POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 400, 401, 403 |
 | GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 404, 409 |
 | PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 409, 422 `VORSCHLAG_UNGUELTIG` |
 | DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 404 |
@@ -1259,6 +1260,24 @@ Zurücksetzen ist nur für ein Dokument mit mindestens drei abgelaufenen oder er
 diese Sperren zurück, damit es erneut abgeholt werden kann. Das Dokument muss im aktuellen Mandanten und weiterhin im
 Eingangskorb liegen; sonst antwortet das Archiv mit 404. Die Aktion verlangt A10, prüft zuerst die Sichtbarkeit und
 protokolliert nur Kennung und Dokument-ID.
+
+**Nachtrag (B18, Entscheid Fabian am 27.12.2026):** Ein Zeitüberschreiten des lokalen Modells gibt die Sperre mit
+`ohneErgebnis=false` frei und zählt nicht zur Grenze von drei Fehlversuchen. Auch eine nicht mehr rechtzeitig
+freigegebene und deshalb abgelaufene Sperre zählt nicht; nur eine ausdrückliche Freigabe mit `OHNE_ERGEBNIS` wird
+gezählt. Vor jeder Klassifizierung prüft das Werkzeug, ob die verbleibende Zeit für die konfigurierte Modell- und
+Renderfrist ausreicht; andernfalls gibt es diese und alle übrigen Sperren frei, ohne das Modell aufzurufen. Die Abholung
+sortiert nach der Anzahl früherer Sperren/Abholungen aufsteigend, bei Gleichstand nach Bereitstellungszeit. Nach einem
+Ablauf oder einer vom Archiv als `SPERRE_UNGUELTIG` abgelehnten Sperre fährt das Werkzeug mit dem nächsten Dokument
+fort.
+
+Die Abholung verlangt `X-Archiv-Erwarteter-Mandant`. Das Archiv vergleicht diesen blossen Abgleichswert mit dem
+Mandanten aus dem verifizierten Token; er bestimmt nie den Mandanten. Bei Abweichung wird vor der Abholung mit 403
+abgebrochen und die Ablehnung getrennt von der Anfrage-Transaktion mit Tokenkennung und Fehlercode protokolliert.
+Abgewiesene Rückschreibungen sowie abgelaufene Sperren werden ebenso nur mit Kennungen und Fehlercode protokolliert.
+Der Tailnet-Routenfilter protokolliert verweigerte Zugriffe mit festen Ereignis- und Grundkennungen, ohne Pfad,
+Anfrage-Header oder Inhalte.
+Die Antwort begrenzt den Volltext mit derselben `ErfassungPrompt.gekuerzt`-Funktion und damit derselben Grenze von
+12'000 Zeichen wie den Modellprompt. Der Pfadfilter lässt nur die definierten Klassifizierungsrouten durch.
 
 Neue Fehlercodes: 409 `SPERRE_UNGUELTIG` (abgelaufen, aufgehoben, fremdes Token), 409 `DOKUMENT_GEAENDERT` (Zustand
 nach 18.6), 409 `VERSION_ABWEICHEND` (abweichende Prompt- oder Schemaversion, OD-L6). Sie kommen mit Aufgabe 56.3
@@ -1408,7 +1427,7 @@ bei `online` keine weiteren Dokumente für die lokale Klassifizierung abgeholt.
 | OD-L2 | Token und Scope für Abholen und Zurückschreiben | Neuer Scope `klassifizieren`, gebunden an einen Mandanten, nur die Endpunkte unter `/api/v1/klassifizierung/`, Ablaufdatum Pflicht (höchstens ein Jahr), Ausstellung nur durch `inhaber` mit Passkey-Step-up wie Spec 15. Lese-Token und `import` reichen nicht bzw. wären zu breit. |
 | OD-L3 | Zugangsweg | Nur über das Tailnet wie Spec 15, 8.1; öffentlich 401. |
 | OD-L4 | Wie erfährt der Mac von neuen Dokumenten? | Abfrage im festen Intervall (Standard 2 Minuten, konfigurierbar), weil sie ohne eingehende Verbindung und ohne neuen Dienst auskommt; Ereignisse (z. B. Long-Polling) erst, wenn die Wartezeit stört. |
-| OD-L5 | Sperre gegen doppelte Bearbeitung | Sperre je Dokument 10 Minuten, höchstens 5 Dokumente je Abholung, keine Verlängerung; nach Ablauf wieder bereitgestellt; höchstens 3 abgelaufene Sperren oder Freigaben nach `OHNE_ERGEBNIS` je Dokument, danach bleibt es «wartet» mit Hinweis «lokale Klassifizierung gescheitert» (erweitert mit Entscheid Fabian am 27.12.2026). |
+| OD-L5 | Sperre gegen doppelte Bearbeitung | Sperre je Dokument 10 Minuten, höchstens 5 Dokumente je Abholung, keine Verlängerung; nach Ablauf wieder bereitgestellt; nur drei ausdrückliche Freigaben nach `OHNE_ERGEBNIS` zählen als gescheitert. Reiner Zeitablauf zählt nicht, danach bleibt es «wartet» mit Hinweis «lokale Klassifizierung gescheitert» (Entscheid Fabian am 27.12.2026). |
 | OD-L6 | Prompt-/Schemaversion oder Konfigurationsstand ungleich | Abweichende Prompt- oder Schemaversion (Code) ablehnen mit 409 `VERSION_ABWEICHEND`, damit das Werkzeug aktualisiert wird; abweichender Konfigurationsstand annehmen und mit dem aktuellen Stand nachbearbeiten wie 17.2. |
 | OD-L7 | Was holt der Mac ab? | Volltext und Werte des Swiss QR Code des Archivs, Seitenbilder nur beim Bildweg, nie das Original; so sieht das lokale Modell dieselbe Eingabe wie das Online-Modell und es liegt weniger auf dem Mac. |
 | OD-L8 | Datenhaltung auf dem Mac | Abgeholte Daten nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechten 700 im verschlüsselten, für Agenten nicht lesbaren Benutzerkonto (17.11), sofort nach dem Zurückschreiben oder Freigeben gelöscht, auch nach einem Fehler; Protokoll ohne Inhalte. |

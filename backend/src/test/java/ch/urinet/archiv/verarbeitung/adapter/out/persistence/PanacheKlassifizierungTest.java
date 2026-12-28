@@ -1,9 +1,11 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import io.agroal.api.AgroalDataSource;
@@ -101,22 +103,60 @@ class PanacheKlassifizierungTest {
     }
 
     @Test
+    void zuvorAbgeholteDokumenteKommenHinterDokumenteOhneAbholungen() throws Exception {
+        UUID zuvorAbgeholt = dokumentAnlegen("urinet", "application/pdf");
+        UUID neuEins = dokumentAnlegen("urinet", "application/pdf");
+        UUID neuZwei = dokumentAnlegen("urinet", "application/pdf");
+        sperreAnlegen("urinet", zuvorAbgeholt, "token-vorher", "FREIGEGEBEN", -20, -10);
+
+        List<Abholung> abgeholt = abholen("urinet", "token-neu");
+
+        assertThat(abgeholt).extracting(Abholung::dokumentId)
+                .containsExactly(neuEins, neuZwei, zuvorAbgeholt);
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(zuvorAbgeholt)))).isEmpty();
+    }
+
+    @Test
+    void abholungBegrenztVolltextMitDerselbenPromptKuerzung() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        String volltext = "Anfang ".repeat(2_000) + "Mitte " + "Ende ".repeat(2_000);
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + new MandantCode("urinet").schema()
+                             + ".dokument set volltext = ? where id = ?")) {
+            aendern.setString(1, volltext);
+            aendern.setObject(2, dokument);
+            aendern.executeUpdate();
+        }
+
+        List<Abholung> abgeholt = abholen("urinet", "token");
+
+        assertThat(abgeholt).singleElement().satisfies(eingabe -> {
+            assertThat(eingabe.dokumentId()).isEqualTo(dokument);
+            assertThat(eingabe.volltext()).isEqualTo(ErfassungPrompt.gekuerzt(volltext));
+            assertThat(eingabe.volltext()).doesNotContain("Mitte");
+        });
+    }
+
+    @Test
     void dritteAbgelaufeneSperreEntferntDokumentAusDerAbholung() throws Exception {
         UUID dokument = dokumentAnlegen("urinet", "application/pdf");
         for (int i = 0; i < 3; i++) {
             sperreAnlegen("urinet", dokument, "alt-" + i, "ABGELAUFEN", -20, -10);
         }
 
-        assertThat(abholen("urinet", "token")).isEmpty();
+        assertThat(abholen("urinet", "token")).extracting(Abholung::dokumentId).containsExactly(dokument);
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument)))).isEmpty();
     }
 
     @Test
-    void dritterAblaufZeigtDenHinweisAuchVorDerNaechstenAbholung() throws Exception {
+    void dreiExpliziteFreigabenOhneErgebnisEntfernenDokumentAusDerAbholung() throws Exception {
         UUID dokument = dokumentAnlegen("urinet", "application/pdf");
-        sperreAnlegen("urinet", dokument, "alt-eins", "ABGELAUFEN", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-zwei", "ABGELAUFEN", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-drei", "OFFEN", -20, -10);
+        for (int i = 0; i < 3; i++) {
+            sperreAnlegen("urinet", dokument, "ohne-ergebnis-" + i, "OHNE_ERGEBNIS", -20, -10);
+        }
 
+        assertThat(abholen("urinet", "token")).isEmpty();
         assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument))))
                 .containsExactly(dokument);
     }
@@ -124,9 +164,9 @@ class PanacheKlassifizierungTest {
     @Test
     void onlineFreigabeErhaeltVersuchsstandBisZumAusdruecklichenZuruecksetzen() throws Exception {
         UUID dokument = dokumentAnlegen("urinet", "application/pdf");
-        sperreAnlegen("urinet", dokument, "alt-eins", "ABGELAUFEN", -20, -10);
+        sperreAnlegen("urinet", dokument, "alt-eins", "OHNE_ERGEBNIS", -20, -10);
         sperreAnlegen("urinet", dokument, "alt-zwei", "OHNE_ERGEBNIS", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-drei", "ABGELAUFEN", -20, -10);
+        sperreAnlegen("urinet", dokument, "alt-drei", "OHNE_ERGEBNIS", -20, -10);
 
         assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument))))
                 .containsExactly(dokument);
@@ -150,6 +190,21 @@ class PanacheKlassifizierungTest {
         var gedrosselt = imMandant("urinet", () -> klassifizierung.abholen("drossel-token", 5, 2));
         assertThat(gedrosselt.abholungen()).isEmpty();
         assertThat(gedrosselt.grenze()).contains(Grenze.DROSSEL);
+    }
+
+    @Test
+    void abgelaufeneSperrenWerdenNurImAktuellenMandantenZurueckgegeben() throws Exception {
+        UUID urinet = dokumentAnlegen("urinet", "application/pdf");
+        UUID vhf = dokumentAnlegen("vhf-gsk", "application/pdf");
+        UUID urinetSperre = sperreAnlegen("urinet", urinet, "urinet-token", "OFFEN", -20, -10);
+        UUID vhfSperre = sperreAnlegen("vhf-gsk", vhf, "vhf-token", "OFFEN", -20, -10);
+
+        var abgelaufen = imMandant("urinet", klassifizierung::abgelaufeneSperrenAktualisieren);
+        assertThat(abgelaufen).containsExactly(new KlassifizierungPort.AbgelaufeneSperre("urinet-token", urinet));
+        assertThat(sperrStatus("urinet", urinetSperre)).isEqualTo("ABGELAUFEN");
+        assertThat(sperrStatus("vhf-gsk", vhfSperre)).isEqualTo("OFFEN");
+        assertThat(imMandant("vhf-gsk", klassifizierung::abgelaufeneSperrenAktualisieren))
+                .containsExactly(new KlassifizierungPort.AbgelaufeneSperre("vhf-token", vhf));
     }
 
     @Test
@@ -324,7 +379,10 @@ class PanacheKlassifizierungTest {
     }
 
     private List<Abholung> abholen(String mandant, String tokenId, int maxAbholungenProMinute) {
-        return imMandant(mandant, () -> klassifizierung.abholen(tokenId, 5, maxAbholungenProMinute)).abholungen();
+        return imMandant(mandant, () -> {
+            klassifizierung.abgelaufeneSperrenAktualisieren();
+            return klassifizierung.abholen(tokenId, 5, maxAbholungenProMinute);
+        }).abholungen();
     }
 
     private <T> T imMandant(String mandant, java.util.concurrent.Callable<T> arbeit) {
