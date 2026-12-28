@@ -1,10 +1,12 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import ch.urinet.archiv.sicherheit.application.QuellAdresse;
+import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort;
 import ch.urinet.archiv.sicherheit.application.ZugangEinstellungPort.Aenderung;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
+import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.vertx.core.Vertx;
 import io.vertx.ext.web.Router;
@@ -16,6 +18,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +34,7 @@ class ZugangRouteFilterTest {
     private Vertx vertx;
     private ZugangZustandCache cache;
     private int kennzahl;
+    private String weitergereichterZugangsweg;
 
     @AfterEach
     void schliessen() throws Exception {
@@ -110,12 +114,30 @@ class ZugangRouteFilterTest {
     }
 
     @Test
-    void klassifizierungsZugriffeWerdenZurAuthentisierungWeitergereicht() throws Exception {
+    void klassifizierungIstImmerTailnetGeschuetztUndAntwortetOeffentlichMit401() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
+        String token = ApiToken.neu(new SecureRandom()).text();
 
-        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null).statusCode()).isEqualTo(200);
-        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null).statusCode())
+        HttpResponse<String> oeffentlich = abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null);
+        assertThat(oeffentlich.statusCode()).isEqualTo(401);
+        assertThat(oeffentlich.headers().firstValue("Content-Type")).contains("application/problem+json");
+        assertThat(oeffentlich.headers().firstValue("WWW-Authenticate")).contains("Bearer");
+        assertThat(oeffentlich.body()).contains("\"fehlercode\":\"NICHT_ANGEMELDET\"");
+        assertThat(abrufenMitToken(port, "/api/v1/klassifizierung/abholen", List.of(), token).statusCode())
                 .isEqualTo(200);
+        assertThat(abrufenMitToken(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), token).statusCode())
+                .isEqualTo(200);
+        assertThat(kennzahl).isEqualTo(2);
+    }
+
+    @Test
+    void nichtVertrauenswuerdigerPeerKannTailnetNichtVortaeuschen() throws Exception {
+        int port = starten(List.of("192.0.2.1/32"), Optional.of(einstellung(false, false)));
+        String token = ApiToken.neu(new SecureRandom()).text();
+
+        assertThat(abrufenMitToken(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), token).statusCode())
+                .isEqualTo(200);
+        assertThat(weitergereichterZugangsweg).isNull();
         assertThat(kennzahl).isEqualTo(1);
     }
 
@@ -140,7 +162,7 @@ class ZugangRouteFilterTest {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
 
         assertThat(abrufen(port, "/api/v1/klassifizierung/abholen?token=synthetisch-geheim",
-                List.of("synthetischer-header"), "203.0.113.17").statusCode()).isEqualTo(200);
+                List.of("synthetischer-header"), "203.0.113.17").statusCode()).isEqualTo(401);
         assertThat(abrufen(port, "/api/v1/dokumentarten?token=synthetisch-geheim",
                 List.of(), "203.0.113.17").statusCode()).isEqualTo(403);
 
@@ -230,7 +252,10 @@ class ZugangRouteFilterTest {
         stand.ifPresent(cache::veroeffentlichen);
         Router router = Router.router(vertx);
         new ZugangRouteFilter(cache, new TailnetWeg(new QuellAdresse(proxyNetze)), () -> kennzahl++).einrichten(router);
-        router.route().handler(kontext -> kontext.response().setStatusCode(200).end("ok"));
+        router.route().handler(kontext -> {
+            weitergereichterZugangsweg = kontext.request().headers().get(TailnetIdentitaet.ZUGANGSWEG);
+            kontext.response().setStatusCode(200).end("ok");
+        });
         return vertx.createHttpServer().requestHandler(router).listen(0, "127.0.0.1")
                 .toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS).actualPort();
     }
@@ -242,6 +267,16 @@ class ZugangRouteFilterTest {
 
     private HttpResponse<String> abrufen(int port, String pfad, List<String> merkmale, String realIp,
                                           String forwardedFor) throws Exception {
+        return abrufen(port, pfad, merkmale, realIp, forwardedFor, null);
+    }
+
+    private HttpResponse<String> abrufenMitToken(int port, String pfad, List<String> merkmale, String token)
+            throws Exception {
+        return abrufen(port, pfad, merkmale, null, null, token);
+    }
+
+    private HttpResponse<String> abrufen(int port, String pfad, List<String> merkmale, String realIp,
+                                          String forwardedFor, String token) throws Exception {
         HttpRequest.Builder anfrage = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + pfad));
         merkmale.forEach(merkmal -> anfrage.header("X-Archiv-Zugangsweg", merkmal));
         if (realIp != null) {
@@ -249,6 +284,9 @@ class ZugangRouteFilterTest {
         }
         if (forwardedFor != null) {
             anfrage.header("X-Forwarded-For", forwardedFor);
+        }
+        if (token != null) {
+            anfrage.header("Authorization", "Bearer " + token);
         }
         return client.send(anfrage.GET().build(), HttpResponse.BodyHandlers.ofString());
     }

@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
@@ -11,10 +12,12 @@ import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.SocketAddress;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
+import io.vertx.core.http.HttpHeaders;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -78,6 +81,16 @@ public class ZugangRouteFilter {
             }
             if (!tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG))) {
                 kennzahlen.verweigert();
+                if (apiToken(anfrage).isEmpty()) {
+                    ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
+                    kontext.response().setStatusCode(problem.status())
+                            .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
+                            .putHeader("Cache-Control", NO_STORE)
+                            .putHeader("WWW-Authenticate", "Bearer")
+                            .end(problem.json());
+                    return;
+                }
+                anfrage.headers().remove(ZUGANGSWEG);
             }
             kontext.next();
             return;
@@ -167,6 +180,15 @@ public class ZugangRouteFilter {
     static String rohPfad(String uri) {
         int queryIndex = uri.indexOf('?');
         return queryIndex < 0 ? uri : uri.substring(0, queryIndex);
+    }
+
+    private static Optional<ApiToken> apiToken(HttpServerRequest anfrage) {
+        String authorization = anfrage.headers().get(HttpHeaders.AUTHORIZATION);
+        if (authorization == null || authorization.length() <= 7
+                || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            return Optional.empty();
+        }
+        return ApiToken.lesen(authorization.substring(7).strip());
     }
 
     static boolean klassifizierungspfad(String pfad) {
