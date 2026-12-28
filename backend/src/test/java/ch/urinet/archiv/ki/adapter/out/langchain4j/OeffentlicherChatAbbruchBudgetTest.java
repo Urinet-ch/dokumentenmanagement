@@ -12,6 +12,7 @@ import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.wissen.FesteWissensfreischaltung;
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -29,33 +30,42 @@ import dev.langchain4j.service.tool.ToolExecution;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class OeffentlicherChatAbbruchBudgetTest {
     private static final MandantCode MANDANT = new MandantCode("urinet");
     private static final LocalDate MONAT = LocalDate.of(2026, 12, 1);
+    private static final MandantBudget.Reservierung RESERVIERUNG = new MandantBudget.Reservierung(
+            MandantBudget.ReservierungsStatus.RESERVIERT, UUID.randomUUID(), MONAT);
     private final List<KiPort.Verbrauch> verbrauch = new ArrayList<>();
     private final Budget budget = new Budget();
+    private final AtomicInteger aufrufe = new AtomicInteger();
     private final ChatAbbruch abbruch = new ChatAbbruch();
     private final AtomicReference<StreamingChatResponseHandler> spaeter = new AtomicReference<>();
     private final CountDownLatch abschlussBearbeitet = new CountDownLatch(1);
     private final OeffentlicheAnfrage anfrage = new OeffentlicheAnfrage(MANDANT,
             new Lesezugriff("probe", Zugriffsstufe.OEFFENTLICH, Zugriffsstufe.OEFFENTLICH, Optional.empty()),
-            MONAT, "Probe", "Eine synthetische Frage", List.of());
+            RESERVIERUNG, "Probe", "Eine synthetische Frage", List.of());
 
     @Test
     void clientAbbruchNachTeilantwortZaehltAuchOhneAbschlussUndNichtDoppelt() throws Exception {
@@ -174,9 +184,60 @@ class OeffentlicherChatAbbruchBudgetTest {
         }, Duration.ofMillis(20));
         List<ChatEreignis> ereignisse = new ArrayList<>();
 
+        long beginn = System.nanoTime();
         agent.beantworten(anfrage, ereignisse::add, abbruch);
 
         assertThat(ereignisse).containsExactly(new ChatEreignis.Ausfall("Zeitueberschreitung"));
+        assertThat(Duration.ofNanos(System.nanoTime() - beginn)).as("nur die Gesamtfrist, keine Reserve je Runde")
+                .isLessThan(Duration.ofSeconds(10));
+    }
+
+    /** SR-B7-Z7: Der Durchgang endet vor dem HTTP-Timeout des Plugins, damit die Webseite noch eine Antwort erhält. */
+    @Test
+    void gesamtfristLiegtUnterDerWartezeitDesPlugins() throws IOException {
+        var einstellungen = new Properties();
+        try (var quelle = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            einstellungen.load(quelle);
+        }
+        String client = Files.readString(Path.of("../wordpress/urinet-archiv-plugin/includes/class-client.php"));
+        var timeout = Pattern.compile("function chat\\(.*?'timeout'\\s*=>\\s*(\\d+)", Pattern.DOTALL).matcher(client);
+
+        assertThat(timeout.find()).isTrue();
+        assertThat(Duration.parse(einstellungen.getProperty("archiv.webseite.chat.durchgang-zeitgrenze")))
+                .isPositive().isLessThan(Duration.ofSeconds(Long.parseLong(timeout.group(1))));
+    }
+
+    @Test
+    void ohneDeckungEndetDerDurchgangVorDemNaechstenModellaufruf() {
+        budget.weiter = false;
+        List<ChatEreignis> ereignisse = new ArrayList<>();
+
+        agent(zweiRunden()).beantworten(anfrage, ereignisse::add, abbruch);
+
+        assertThat(ereignisse).containsExactly(
+                new ChatEreignis.Ausfall(LangChain4jOeffentlicherChatAgent.BUDGET_BELEGT));
+        assertThat(aufrufe).as("nur der bereits gedeckte Modellaufruf").hasValue(1);
+        assertThat(budget.tokens).isEqualTo(15);
+    }
+
+    @Test
+    void mitDeckungFolgtDieNaechsteRunde() {
+        List<ChatEreignis> ereignisse = new ArrayList<>();
+
+        agent(zweiRunden()).beantworten(anfrage, ereignisse::add, abbruch);
+
+        assertThat(aufrufe).hasValue(2);
+        assertThat(ereignisse).last().isInstanceOf(ChatEreignis.Ende.class);
+    }
+
+    private StreamingChatModel zweiRunden() {
+        return new StreamingChatModel() {
+            public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
+                handler.onCompleteResponse(aufrufe.incrementAndGet() > 1 ? antwort(30, 10)
+                        : ChatResponse.builder().aiMessage(AiMessage.from(ToolExecutionRequest.builder().id("1")
+                        .name("dokumente_suchen").arguments("{}").build())).tokenUsage(new TokenUsage(10, 5)).build());
+            }
+        };
     }
 
     private LangChain4jOeffentlicherChatAgent agent(StreamingChatModel modell) {
@@ -212,6 +273,7 @@ class OeffentlicherChatAbbruchBudgetTest {
         private final CountDownLatch abschlussBearbeitet;
         private BiConsumer<PartialResponse, PartialResponseContext> teil;
         private Consumer<ChatResponse> fertig;
+        private Consumer<ChatResponse> zwischen;
         private Consumer<Throwable> fehler;
 
         TestStrom(StreamingChatModel modell, ChatRequest anfrage, CountDownLatch abschlussBearbeitet) {
@@ -225,7 +287,7 @@ class OeffentlicherChatAbbruchBudgetTest {
             teil = callback;
             return this;
         }
-        public TokenStream onIntermediateResponse(Consumer<ChatResponse> callback) { return this; }
+        public TokenStream onIntermediateResponse(Consumer<ChatResponse> callback) { zwischen = callback; return this; }
         public TokenStream onRetrieved(Consumer<List<Content>> callback) { return this; }
         public TokenStream onToolExecuted(Consumer<ToolExecution> callback) { return this; }
         public TokenStream onCompleteResponse(Consumer<ChatResponse> callback) { fertig = callback; return this; }
@@ -241,6 +303,12 @@ class OeffentlicherChatAbbruchBudgetTest {
                     teil.accept(new PartialResponse(text), new PartialResponseContext(handle));
                 }
                 public void onCompleteResponse(ChatResponse antwort) {
+                    if (antwort.aiMessage().hasToolExecutionRequests()) {
+                        // wie die Bibliothek: Zwischenantwort melden, danach die nächste Runde
+                        zwischen.accept(antwort);
+                        start();
+                        return;
+                    }
                     try {
                         fertig.accept(antwort);
                     } finally {
@@ -254,16 +322,17 @@ class OeffentlicherChatAbbruchBudgetTest {
 
     private static class Budget implements MandantBudget {
         long tokens;
+        boolean weiter = true;
         public Stand stand(MandantCode mandant) { return new Stand(MONAT, 100, tokens); }
         public Reservierung reservieren(MandantCode mandant) {
-            return new Reservierung(tokens >= 100 ? ReservierungsStatus.BUDGET_ERSCHOEPFT
-                    : ReservierungsStatus.RESERVIERT, MONAT);
+            return tokens >= 100 ? Reservierung.abgelehnt(ReservierungsStatus.BUDGET_ERSCHOEPFT, MONAT) : RESERVIERUNG;
         }
-        public void freigeben(MandantCode mandant, LocalDate monat) { }
-        public void verbrauchen(MandantCode mandant, LocalDate monat, long tokens) {
+        public void freigeben(MandantCode mandant, Reservierung reservierung) { }
+        public boolean verbrauchen(MandantCode mandant, Reservierung reservierung, long tokens) {
             assertThat(mandant).isEqualTo(MANDANT);
-            assertThat(monat).isEqualTo(MONAT);
+            assertThat(reservierung).isEqualTo(RESERVIERUNG);
             this.tokens += tokens;
+            return weiter;
         }
     }
 }
