@@ -104,8 +104,13 @@ public class WissenEinstellungenResource {
     @APIResponse(responseCode = "200", description = "Einstellungen gespeichert",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = WerteDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "409", description = "BESTAETIGUNG_NOETIG")
+    @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
     @APIResponse(responseCode = "422", description = "Budget oder Zeitplan ungültig")
-    public Response speichern(@Parameter(description = "Version der Konfiguration")
+    @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    public Response speichern(@Parameter(required = true, description = "Version der Konfiguration")
                               @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
                               @Parameter(description = "Bestätigte riskante Einstellungen")
                               @QueryParam("bestaetigt") String bestaetigt, InputStream body) throws IOException {

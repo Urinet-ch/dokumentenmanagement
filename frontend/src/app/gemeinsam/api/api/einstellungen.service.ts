@@ -296,17 +296,20 @@ export class EinstellungenService extends BaseService {
     /**
      * Einstellungen ändern
      * @endpoint patch /api/v1/mandant/einstellungen
+     * @param ifMatch Version des aktuellen Stands
      * @param einstellungen 
      * @param bestaetigt 
-     * @param ifMatch 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1MandantEinstellungenPatch(einstellungen: Einstellungen, bestaetigt?: string, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<EinstellungenErgebnis>;
-    public apiV1MandantEinstellungenPatch(einstellungen: Einstellungen, bestaetigt?: string, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<EinstellungenErgebnis>>;
-    public apiV1MandantEinstellungenPatch(einstellungen: Einstellungen, bestaetigt?: string, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<EinstellungenErgebnis>>;
-    public apiV1MandantEinstellungenPatch(einstellungen: Einstellungen, bestaetigt?: string, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1MandantEinstellungenPatch(ifMatch: string, einstellungen: Einstellungen, bestaetigt?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<EinstellungenErgebnis>;
+    public apiV1MandantEinstellungenPatch(ifMatch: string, einstellungen: Einstellungen, bestaetigt?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<EinstellungenErgebnis>>;
+    public apiV1MandantEinstellungenPatch(ifMatch: string, einstellungen: Einstellungen, bestaetigt?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<EinstellungenErgebnis>>;
+    public apiV1MandantEinstellungenPatch(ifMatch: string, einstellungen: Einstellungen, bestaetigt?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (ifMatch === null || ifMatch === undefined) {
+            throw new Error('Required parameter ifMatch was null or undefined when calling apiV1MandantEinstellungenPatch.');
+        }
         if (einstellungen === null || einstellungen === undefined) {
             throw new Error('Required parameter einstellungen was null or undefined when calling apiV1MandantEinstellungenPatch.');
         }
@@ -383,16 +386,19 @@ export class EinstellungenService extends BaseService {
     /**
      * Änderung der Einstellungen vorschauen
      * @endpoint post /api/v1/mandant/einstellungen/vorschau
+     * @param ifMatch Version des aktuellen Stands
      * @param einstellungen 
-     * @param ifMatch 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1MandantEinstellungenVorschauPost(einstellungen: Einstellungen, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<EinstellungenVorschau>;
-    public apiV1MandantEinstellungenVorschauPost(einstellungen: Einstellungen, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<EinstellungenVorschau>>;
-    public apiV1MandantEinstellungenVorschauPost(einstellungen: Einstellungen, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<EinstellungenVorschau>>;
-    public apiV1MandantEinstellungenVorschauPost(einstellungen: Einstellungen, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1MandantEinstellungenVorschauPost(ifMatch: string, einstellungen: Einstellungen, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<EinstellungenVorschau>;
+    public apiV1MandantEinstellungenVorschauPost(ifMatch: string, einstellungen: Einstellungen, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<EinstellungenVorschau>>;
+    public apiV1MandantEinstellungenVorschauPost(ifMatch: string, einstellungen: Einstellungen, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<EinstellungenVorschau>>;
+    public apiV1MandantEinstellungenVorschauPost(ifMatch: string, einstellungen: Einstellungen, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (ifMatch === null || ifMatch === undefined) {
+            throw new Error('Required parameter ifMatch was null or undefined when calling apiV1MandantEinstellungenVorschauPost.');
+        }
         if (einstellungen === null || einstellungen === undefined) {
             throw new Error('Required parameter einstellungen was null or undefined when calling apiV1MandantEinstellungenVorschauPost.');
         }
@@ -457,17 +463,20 @@ export class EinstellungenService extends BaseService {
     /**
      * Einstellungen einer Gruppe oder Version zurücksetzen
      * @endpoint post /api/v1/mandant/einstellungen/zuruecksetzen
+     * @param ifMatch Version des aktuellen Stands
      * @param einstellungenZuruecksetzen 
      * @param bestaetigt 
-     * @param ifMatch 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1MandantEinstellungenZuruecksetzenPost(einstellungenZuruecksetzen: EinstellungenZuruecksetzen, bestaetigt?: string, ifMatch?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<EinstellungenErgebnis>;
-    public apiV1MandantEinstellungenZuruecksetzenPost(einstellungenZuruecksetzen: EinstellungenZuruecksetzen, bestaetigt?: string, ifMatch?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<EinstellungenErgebnis>>;
-    public apiV1MandantEinstellungenZuruecksetzenPost(einstellungenZuruecksetzen: EinstellungenZuruecksetzen, bestaetigt?: string, ifMatch?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<EinstellungenErgebnis>>;
-    public apiV1MandantEinstellungenZuruecksetzenPost(einstellungenZuruecksetzen: EinstellungenZuruecksetzen, bestaetigt?: string, ifMatch?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1MandantEinstellungenZuruecksetzenPost(ifMatch: string, einstellungenZuruecksetzen: EinstellungenZuruecksetzen, bestaetigt?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<EinstellungenErgebnis>;
+    public apiV1MandantEinstellungenZuruecksetzenPost(ifMatch: string, einstellungenZuruecksetzen: EinstellungenZuruecksetzen, bestaetigt?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<EinstellungenErgebnis>>;
+    public apiV1MandantEinstellungenZuruecksetzenPost(ifMatch: string, einstellungenZuruecksetzen: EinstellungenZuruecksetzen, bestaetigt?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<EinstellungenErgebnis>>;
+    public apiV1MandantEinstellungenZuruecksetzenPost(ifMatch: string, einstellungenZuruecksetzen: EinstellungenZuruecksetzen, bestaetigt?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (ifMatch === null || ifMatch === undefined) {
+            throw new Error('Required parameter ifMatch was null or undefined when calling apiV1MandantEinstellungenZuruecksetzenPost.');
+        }
         if (einstellungenZuruecksetzen === null || einstellungenZuruecksetzen === undefined) {
             throw new Error('Required parameter einstellungenZuruecksetzen was null or undefined when calling apiV1MandantEinstellungenZuruecksetzenPost.');
         }

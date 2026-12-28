@@ -418,6 +418,8 @@ public class DokumentResource {
             headers = @Header(name = "ETag", description = "Version des Dokuments für If-Match"),
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = DokumentDto.class)))
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Grenze des Lese-Tokens erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response dokument(@PathParam("id") UUID id) {
         aufloesung.pruefen();
         Benutzer benutzer = leseBenutzer();
@@ -564,6 +566,7 @@ public class DokumentResource {
             description = "Nur aus EINGANGSKORB und FEHLER (sonst 409 STATUS_KONFLIKT, nichts wird gelöscht). Löscht "
                     + "alle Dateien unter eingang/ und protokolliert je Datei SHA-256 und Grund (Req 6.6, 6.7).")
     @APIResponse(responseCode = "204", description = "Verworfen")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht verworfen werden")
     @APIResponse(responseCode = "412", description = "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)")
     @APIResponse(responseCode = "428", description = "If-Match fehlt (VERSION_FEHLT)")
     public Response verwerfen(@PathParam("id") UUID id,
@@ -585,6 +588,7 @@ public class DokumentResource {
                     + "Metadaten unverändert); sonst 409 STATUS_KONFLIKT (Req 6.8, 6.13).")
     @APIResponse(responseCode = "202", description = "Neuer Auftrag eingereiht",
             headers = @Header(name = "ETag", description = "Neue Version des Dokuments"))
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht wiederholt werden")
     @APIResponse(responseCode = "412", description = "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)")
     @APIResponse(responseCode = "428", description = "If-Match fehlt (VERSION_FEHLT)")
     public Response wiederholen(@PathParam("id") UUID id,
@@ -655,6 +659,9 @@ public class DokumentResource {
                     @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM), @Content(mediaType = MediaType.WILDCARD)})
     @APIResponse(responseCode = "302", description = "Weiterleitung auf die vorsignierte URL",
             headers = @Header(name = "Location", description = "vorsignierte URL, nur für GET"))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Variante, Ansicht oder Dateinummer ungültig")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Anfrage- oder Streamgrenze des Lese-Tokens erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response datei(@PathParam("id") UUID id, @Context HttpHeaders kopf,
                           @QueryParam("variante") @Parameter(schema = @Schema(type = SchemaType.STRING,
                                   enumeration = {"pdfa", "original", "arbeitsfassung"}, defaultValue = "pdfa"))

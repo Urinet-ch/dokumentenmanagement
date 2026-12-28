@@ -61,6 +61,8 @@ public class DokumentVorschauResource {
                     + "Seitenzahl oder noch ohne Vorschau → 404 NICHT_GEFUNDEN; Seite unter 1 oder keine Zahl → 400.")
     @APIResponse(responseCode = "200", description = "Vorschaubild",
             content = @Content(mediaType = PNG, schema = @Schema(type = SchemaType.STRING, format = "binary")))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Seitenzahl ungültig")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN: Dokument oder Vorschauseite nicht vorhanden")
     public Response vorschau(@PathParam("id") UUID id,
                              @QueryParam("seite") @DefaultValue("1")
                              @Parameter(schema = @Schema(type = SchemaType.INTEGER, format = "int32",

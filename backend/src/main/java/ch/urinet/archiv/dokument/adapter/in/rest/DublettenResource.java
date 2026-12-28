@@ -81,6 +81,7 @@ public class DublettenResource {
     @Operation(summary = "Offene Dubletten eines sichtbaren Dokuments lesen",
             description = "Unsichtbare Gegenstücke werden ohne ID als allgemeiner Hinweis gemeldet (Spec 09, Req 11.4).")
     @APIResponse(responseCode = "200", description = "Sichtbare Dublettentreffer")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Dokument-ID fehlt")
     public List<DubletteDto> offene(@QueryParam("dokumentId") UUID dokumentId) {
         mandant.pruefen();
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
@@ -98,6 +99,7 @@ public class DublettenResource {
     @AlleArchivRollen
     @Operation(summary = "Sichtbare Fassungen und Anhänge eines Dokuments lesen")
     @APIResponse(responseCode = "200", description = "Sichtbare Dokumentbeziehungen")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Dokument-ID fehlt")
     public List<DublettenRepository.Beziehung> beziehungen(@QueryParam("dokumentId") UUID dokumentId) {
         mandant.pruefen();
         if (dokumentId == null) {
@@ -138,6 +140,8 @@ public class DublettenResource {
             description = "A7 für Verknüpfung, Wechsel oder «kein Duplikat»; A9 für Verwerfen. Verknüpfungen "
                     + "erzeugen eine append-only Dokumentbeziehung und Metadatenversion (Spec 09, Req 11.6, 11.7).")
     @APIResponse(responseCode = "204", description = "Entscheid gespeichert")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "409", description = "Dublette bereits entschieden")
     public Response entscheiden(@PathParam("id") UUID id, EntscheidDto angaben) {
         mandant.pruefen();

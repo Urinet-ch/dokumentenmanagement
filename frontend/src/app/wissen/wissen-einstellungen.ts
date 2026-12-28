@@ -96,7 +96,7 @@ export class WissenEinstellungenSeite {
     this.erneuteAnmeldung.set(false);
     this.gespeichert.set(false);
     this.speichert.set(true);
-    this.api.apiV1WissensbasisEinstellungenPut(eingabe, bestaetigt ? 'true' : undefined, this.etag, 'response')
+    this.api.apiV1WissensbasisEinstellungenPut(this.etag, eingabe, bestaetigt ? 'true' : undefined, 'response')
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (antwort) => {
         const uebernommen = this.antwortUebernehmen(antwort);

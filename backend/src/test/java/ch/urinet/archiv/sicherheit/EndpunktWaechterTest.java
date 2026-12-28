@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit;
 
+import ch.urinet.archiv.benutzer.adapter.in.rest.BenutzerResource;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
@@ -345,6 +346,45 @@ public class EndpunktWaechterTest {
         List<String> abweichungen = new ArrayList<>();
         openApiOperationen.forEach((schluessel, operation) -> {
             Method methode = codeOperationen.get(schluessel);
+            String ohneApiPraefix = schluessel.substring(schluessel.indexOf(' ') + 1)
+                    .replaceFirst("^/api/v1", "");
+            String endpunktOhneApiPraefix = schluessel.substring(0, schluessel.indexOf(' ') + 1)
+                    + ohneApiPraefix;
+            ErlaubtScope erlaubterScope = methode.getAnnotation(ErlaubtScope.class);
+            boolean tokenGrenze = methode.isAnnotationPresent(ErlaubtLesen.class)
+                    || erlaubterScope != null && erlaubterScope.value() != ApiTokenScope.KLASSIFIZIEREN;
+            if (tokenGrenze) {
+                JsonNode antwort429 = operation.path("responses").path("429");
+                if (antwort429.isMissingNode()) {
+                    abweichungen.add(schluessel + ": 429-Antwort für API-Token-Grenze fehlt");
+                } else if (!antwort429.path("headers").has("Retry-After")) {
+                    abweichungen.add(schluessel + ": Retry-After für API-Token-Grenze fehlt");
+                }
+            }
+            boolean erwartetVersionsantworten = Arrays.stream(methode.getParameters())
+                    .map(parameter -> parameter.getAnnotation(HeaderParam.class))
+                    .filter(Objects::nonNull)
+                    .anyMatch(header -> "If-Match".equalsIgnoreCase(header.value()));
+            if (erwartetVersionsantworten && !KLASSIFIZIEREN_ENDPUNKTE.contains(endpunktOhneApiPraefix)) {
+                if (!operation.path("responses").has("412")) {
+                    abweichungen.add(schluessel + ": 412-Antwort für VERSION_KONFLIKT fehlt");
+                }
+                if (!operation.path("responses").has("428")) {
+                    abweichungen.add(schluessel + ": 428-Antwort für VERSION_FEHLT fehlt");
+                }
+            }
+            ErfordertAktion aktion = methode.getAnnotation(ErfordertAktion.class);
+            boolean verwaltungsAenderung = methode.getDeclaringClass() == BenutzerResource.class
+                    && aktion != null && (aktion.value() == Aktion.A22 || aktion.value() == Aktion.A23)
+                    && !schluessel.startsWith("get ");
+            if (verwaltungsAenderung) {
+                JsonNode antwort429 = operation.path("responses").path("429");
+                if (antwort429.isMissingNode()) {
+                    abweichungen.add(schluessel + ": 429-Antwort für Verwaltungsgrenze fehlt");
+                } else if (!antwort429.path("headers").has("Retry-After")) {
+                    abweichungen.add(schluessel + ": Retry-After für Verwaltungsgrenze fehlt");
+                }
+            }
             Set<String> rollenImCode = methode.isAnnotationPresent(RolesAllowed.class)
                     ? Set.of(methode.getAnnotation(RolesAllowed.class).value()) : Set.of();
             Set<String> rollenImVertrag = rollenImVertrag(operation.path("security"), schluessel);

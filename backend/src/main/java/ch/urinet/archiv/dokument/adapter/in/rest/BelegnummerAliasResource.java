@@ -73,6 +73,7 @@ public class BelegnummerAliasResource {
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Belegnummer-Alias anlegen oder ändern")
     @APIResponse(responseCode = "204", description = "Alias gespeichert")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     public Response setzen(AliasDto alias) {
         mandant.pruefen();
         if (alias == null) {
@@ -96,6 +97,7 @@ public class BelegnummerAliasResource {
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Belegnummer-Alias entfernen")
     @APIResponse(responseCode = "204", description = "Alias entfernt")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "404", description = "Alias nicht gefunden")
     public Response entfernen(@PathParam("art") String art, @PathParam("alias") String alias) {
         mandant.pruefen();

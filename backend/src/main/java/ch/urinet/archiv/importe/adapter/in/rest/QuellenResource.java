@@ -244,6 +244,8 @@ public class QuellenResource {
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "409", description = "QUELLE_LAEUFT: ein Trocken- oder echter Lauf läuft schon")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response laufStarten(@PathParam("code") String code, StartDto start) {
         QuellLauf lauf = gmailQuelllauf.starten(code, start == null ? null : start.art(), benutzer());
         return Response.status(Response.Status.CREATED).entity(LaufDto.aus(lauf)).build();
@@ -264,6 +266,8 @@ public class QuellenResource {
             + "zur Art des Laufs")
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Lauf schon beendet")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public LaufDto laufAbschliessen(@PathParam("laufId") String laufId, AbschlussDto abschluss) {
         AbschlussDto a = abschluss == null ? new AbschlussDto(null, null, null, null) : abschluss;
         Optional<Zaehler> zaehler;
