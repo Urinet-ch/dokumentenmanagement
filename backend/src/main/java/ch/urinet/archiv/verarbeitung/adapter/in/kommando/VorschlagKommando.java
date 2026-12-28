@@ -83,7 +83,7 @@ public class VorschlagKommando {
                 || cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE);
     }
 
-    /** Nur das Profil {@code lokal}, nie zusammen mit {@code prod}. */
+    /** Nur das Profil {@code lokal} im Dev-Modus oder {@code werkzeug} im gepackten JAR. */
     static boolean profilErlaubt(List<String> profile) {
         return profilErlaubt(profile, LaunchMode.current());
     }
@@ -109,18 +109,22 @@ public class VorschlagKommando {
         }
         List<String> profile = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class).getProfiles();
         return ausfuehren(aufruf.get(), profile, LaunchMode.current(),
-                ManagementFactory.getRuntimeMXBean().getInputArguments(), aus, fehler);
+                laufzeitArgumente(), aus, fehler);
     }
 
     int ausfuehren(Aufruf aufruf, List<String> profile, PrintStream aus, PrintStream fehler) {
         return ausfuehren(aufruf, profile, LaunchMode.current(),
-                ManagementFactory.getRuntimeMXBean().getInputArguments(), aus, fehler);
+                laufzeitArgumente(), aus, fehler);
+    }
+
+    List<String> laufzeitArgumente() {
+        return ManagementFactory.getRuntimeMXBean().getInputArguments();
     }
 
     int ausfuehren(Aufruf aufruf, List<String> profile, LaunchMode modus, List<String> jvmArgumente,
                    PrintStream aus, PrintStream fehler) {
-        if (KlassifizierungKommando.debugAgentAktiv(jvmArgumente)) {
-            fehler.println("Die lokale Auswertung ist mit aktivem JVM-Agenten gesperrt.");
+        if (KlassifizierungKommando.fremdeJVMSteuerungAktiv(jvmArgumente)) {
+            fehler.println("Die lokale Auswertung ist mit externen JVM-Steueroptionen gesperrt.");
             return 1;
         }
         if (!startErlaubt(profile, modus, datenbestand)) {
@@ -151,7 +155,14 @@ public class VorschlagKommando {
             LokaleVorschlagAuswertung.Ergebnis ergebnis = kontext.mit(mandant, () -> {
                 try {
                     return auswertung.auswerten(mandant, aufruf.ordner(), aufruf.modell(),
-                            (nummer, status) -> aus.printf("Nr. %d: %s%n", nummer, status.text()));
+                            (nummer, status) -> aus.printf("Nr. %d: %s%n", nummer, status.text()), () -> {
+                                if (modellPortPruefung.gehoertDemBenutzer(basisUrl)) {
+                                    return true;
+                                }
+                                fehler.println("Modellport gehört nicht zum eigenen Benutzerkonto; "
+                                        + "die Auswertung wird beendet.");
+                                return false;
+                            });
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 } catch (InterruptedException e) {

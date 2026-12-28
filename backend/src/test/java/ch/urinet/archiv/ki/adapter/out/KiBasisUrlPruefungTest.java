@@ -74,7 +74,12 @@ class KiBasisUrlPruefungTest {
 
     @Test
     void benutzerangabeAuchImProfilLokalAbgelehnt() {
-        assertAbgelehnt(LOKAL, "http://geheim@localhost:1234/v1", OHNE_WIREMOCK, "localhost", "lokal,dev");
+        assertAbgelehnt(LOKAL, "http://geheim@127.0.0.1:1234/v1", OHNE_WIREMOCK, "127.0.0.1", "lokal,dev");
+    }
+
+    @Test
+    void localhostImProfilLokalBrichtAb() {
+        assertAbgelehnt(LOKAL, "http://localhost:1234/v1", OHNE_WIREMOCK, "localhost", "lokal,dev");
     }
 
     @ParameterizedTest
@@ -86,14 +91,13 @@ class KiBasisUrlPruefungTest {
 
     @Test
     void nichtLoopbackAdresseMitPort1234ImProfilTestBrichtAb() {
-        assertAbgelehnt(TEST, "http://localhost:1234/v1", WIREMOCK, "localhost", "test");
-        assertAbgelehnt(TEST, "http://127.0.0.1:1234/v1", OptionalInt.of(1234), "127.0.0.1", "test");
+        assertAbgelehnt(TEST, "http://127.0.0.1:1234/v1", WIREMOCK, "127.0.0.1", "test");
     }
 
     @Test
     void loopbackImProfilTestNurMitDemWireMockPort() {
-        assertAbgelehnt(TEST, "http://localhost:8089/v1", OHNE_WIREMOCK, "localhost", "test");
-        assertAbgelehnt(TEST, "http://localhost:9999/v1", WIREMOCK, "localhost", "test");
+        assertAbgelehnt(TEST, "http://127.0.0.1:8089/v1", OHNE_WIREMOCK, "127.0.0.1", "test");
+        assertAbgelehnt(TEST, "http://127.0.0.1:9999/v1", WIREMOCK, "127.0.0.1", "test");
     }
 
     @Test
@@ -199,16 +203,18 @@ class KiBasisUrlPruefungTest {
         assertThat(config.getValue("archiv.ki.embedding-stub", Boolean.class)).isTrue();
         assertThat(config.getValue("archiv.ki.reranker-stub", Boolean.class)).isTrue();
         assertThat(config.getOptionalValue("archiv.ki.reranker-url", String.class)).isEmpty();
+        assertThat(config.getValue("archiv.ocr.pfad", String.class))
+                .isEqualTo("/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin");
         assertThat(profile).containsExactly("werkzeug", "prod");
         assertThatCode(() -> KiBasisUrlPruefung.pruefe(profile, config)).doesNotThrowAnyException();
-        assertThatThrownBy(() -> KiBasisUrlPruefung.pruefe(config.getProfiles(), "http://localhost:1234/v1",
+        assertThatThrownBy(() -> KiBasisUrlPruefung.pruefe(config.getProfiles(), "http://127.0.0.1:1234/v1",
                 false, OHNE_WIREMOCK)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void werkzeugVorProdMitAndererRolleErlaubtKeinLokalesModell() {
         assertThatThrownBy(() -> KiBasisUrlPruefung.pruefe(List.of("werkzeug", "prod"),
-                "http://localhost:1234/v1", false, OHNE_WIREMOCK, "api,worker"))
+                "http://127.0.0.1:1234/v1", false, OHNE_WIREMOCK, "api,worker"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Profil werkzeug,prod.");
     }
@@ -216,7 +222,7 @@ class KiBasisUrlPruefungTest {
     @Test
     void prodVorWerkzeugMitAndererRolleErlaubtKeinLokalesModell() {
         assertThatThrownBy(() -> KiBasisUrlPruefung.pruefe(List.of("prod", "werkzeug"),
-                "http://localhost:1234/v1", false, OHNE_WIREMOCK, "api,worker"))
+                "http://127.0.0.1:1234/v1", false, OHNE_WIREMOCK, "api,worker"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Profil prod,werkzeug.");
     }
@@ -249,8 +255,6 @@ class KiBasisUrlPruefungTest {
     void loopbackMitWireMockPortImProfilTestGelingt() {
         assertThatCode(() -> KiBasisUrlPruefung.pruefe(TEST, "http://127.0.0.1:8089/v1", false, WIREMOCK))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> KiBasisUrlPruefung.pruefe(TEST, "http://127.0.0.1:8089/v1", false, WIREMOCK))
-                .doesNotThrowAnyException();
     }
 
     @Test
@@ -281,7 +285,7 @@ class KiBasisUrlPruefungTest {
         assertThat(config.getValue("archiv.ki.erfassung-modell", String.class)).isEqualTo("archiv-lokal");
         assertThat(config.getValue("archiv.ki.stub", Boolean.class)).isFalse();
         assertThat(config.getValue("archiv.ocr.stub", Boolean.class)).isFalse();
-        assertThat(config.getValue("archiv.ablage.stub", Boolean.class)).isTrue();
+        assertThat(config.getValue("archiv.ablage.stub", Boolean.class)).isFalse();
         assertThat(config.getValue("archiv.integration.stub", Boolean.class)).isTrue();
     }
 

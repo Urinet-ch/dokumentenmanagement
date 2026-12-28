@@ -30,7 +30,9 @@ festen Runner-Optionen diese Filter; für einen vollständigen Shard dort den je
 
 Das Profil `lokal` (ADR-012, Req 16.20–16.22, design.md «KI», Abschnitt «Profil `lokal`») ist **nur für den
 Entwicklerrechner**: Das Sprachmodell läuft in LM Studio auf `127.0.0.1`, Dev Services, Ablage und OCR ebenfalls
-lokal. Echte Belege dürfen so verarbeitet werden, weil sie den Rechner nicht verlassen.
+lokal. Für `vorschlag auswerten` gilt der Entscheid vom 28.12.2026: echte Belege verarbeitet ausschliesslich das
+gepackte JAR im Profil `werkzeug`; die Vorbereitung in `lokal` verwendet nur einen synthetischen Mandanten und liest
+keine Belege. Diese Festlegung ist keine allgemeine Änderung der Regeln für das Profil `lokal` (ADR-012).
 
 > **Kein Nachweis.** Ergebnisse des lokalen Modells gelten nicht als Nachweis für Infomaniak – weder für Spike 0.3
 > noch für Gate 0, den Golden-Lauf oder Abnahmen (ADR-012, Entscheid 8). Prompt-Änderungen aus der lokalen
@@ -40,7 +42,8 @@ lokal. Echte Belege dürfen so verarbeitet werden, weil sie den Rechner nicht ve
 > direkt in LM Studio.
 
 ### Was das Profil setzt
-`lokal` erbt von `dev` (Dev Services, Stubs für Ablage und Integration) und ändert nur die KI und die OCR
+`lokal` erbt von `dev` (Dev Services für PostgreSQL, Keycloak und MinIO; Integrationen als Stub) und aktiviert den
+MinIO-Dev-Service statt des Dateisystem-Stubs für die Ablage. Das Profil ändert ausserdem KI und OCR
 (`src/main/resources/application.properties`):
 
 | Schlüssel | Wert im Profil `lokal` |
@@ -50,6 +53,7 @@ lokal. Echte Belege dürfen so verarbeitet werden, weil sie den Rechner nicht ve
 | `archiv.ki.chat-modell`, `archiv.ki.erfassung-modell` | `archiv-lokal` (Name aus `--identifier`) |
 | `archiv.ki.embedding-stub`, `archiv.ki.reranker-stub` | `true` – Stub ohne Vektoren (Ports folgen mit Spec 02) |
 | `archiv.ki.product-id`, `archiv.ki.reranker-url` | leer – kein Infomaniak-Token, keine Produkt-ID |
+| `archiv.ablage.stub` | `false` – lokaler MinIO-Dev-Service |
 | `archiv.ocr.stub` | `false` – echter OCR-Adapter (Aufgabe 2.6) |
 | `archiv.ocr.pfad` | lokaler Suchpfad für OCR-Werkzeuge |
 | `archiv.arbeit.verzeichnis` | `~/.cache/urinet-archiv/arbeit` – Uploads (`upload/`), OCR (`ocr/`), Zwischenkopien der Ablage (`ablage/`) |
@@ -59,8 +63,11 @@ Port meldet aber, dass noch kein Adapter besteht.
 
 **OCR-Werkzeuge lokal:** Das Profil `lokal` startet Werkzeuge direkt aus `archiv.ocr.pfad` auf dem Entwicklerrechner.
 OCRmyPDF, Tesseract (deu, eng, osd), img2pdf, libheif und Poppler müssen dort installiert sein. Die Anwendung
-installiert oder startet keine Container und benötigt keinen Docker-Zugang. Im Produktionsbetrieb übernimmt der
-separate, abgeschottete Dienst `werkzeuge` dieselben fest freigegebenen Umwandlungen.
+führt die OCR-Befehle direkt lokal aus, nicht in einem Werkzeug-Container. PostgreSQL- und MinIO-Dev-Services für das
+Profil `lokal` benötigen Docker. Im Produktionsbetrieb übernimmt der separate, abgeschottete Dienst `werkzeuge`
+dieselben fest freigegebenen Umwandlungen.
+Das Profil `werkzeug` setzt denselben Homebrew-Suchpfad wie `lokal`, damit das gepackte Werkzeug die lokalen OCR-
+Programme findet.
 Das Dienst-Image aus dem Repository-Hauptverzeichnis bauen, und nach Änderungen an `Dockerfile.jvm` oder
 `werkzeug-dienst.py` erneut:
 ```bash

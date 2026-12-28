@@ -177,7 +177,10 @@ Fabian hat am 28.12.2026 entschieden, dass `vorschlag auswerten` echte Belege nu
 `werkzeug` verarbeitet. Dev- und Teststarts dürfen nur einen ausdrücklich als synthetisch markierten Bestand
 verarbeiten; ohne Kennzeichnung wird abgebrochen. Die Adresse des lokalen Modells ist ausschliesslich
 `http://127.0.0.1:<port>/v1`. Die Start- und Modellport-Prüfungen werden mit dem Klassifizierungswerkzeug geteilt;
-ein JVM-Agent sperrt beide Betriebsarten.
+externe JVM-Steueroptionen sperren beide Betriebsarten. Dieser Entscheid betrifft nur `vorschlag auswerten`, nicht
+allgemein die Entwicklungs- und Prompt-Vorarbeit im Profil `lokal`. Für die Vorbereitungsdatenbank dieses Kommandos werden ein
+synthetischer Mandant und dessen Seed-Konfiguration im Profil `lokal` mit lokalen Dev Services angelegt; keine
+Dokumente oder Produktivkonfiguration werden eingelesen. Das gepackte JAR führt danach nur die Auswertung aus.
 
 ## Verweise
 - Req 0.2, 0.3, 0.8, 7.3, 16.7, 16.14, 16.20–16.22; P19

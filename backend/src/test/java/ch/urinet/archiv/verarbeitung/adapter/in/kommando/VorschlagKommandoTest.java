@@ -40,6 +40,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -289,7 +290,7 @@ class VorschlagKommandoTest {
                 new PrintStream(new ByteArrayOutputStream()), new PrintStream(fehler)));
 
         assertThat(exit).isEqualTo(1);
-        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("JVM-Agent");
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("JVM-Steueroptionen");
         assertThat(modellPortPruefung.pruefungen()).isZero();
         assertThat(Files.readAllBytes(original)).isEqualTo(PDF);
     }
@@ -308,6 +309,42 @@ class VorschlagKommandoTest {
         assertThat(modell.find(postRequestedFor(urlPathEqualTo(PFAD)))).isEmpty();
         assertThat(Files.readAllBytes(original)).isEqualTo(PDF);
         assertThat(ordner.resolve("beleg-h.pdf.vorschlag.json")).doesNotExist();
+    }
+
+    @Test
+    void modellportWirdVorJederDateiGeprueftUndEinPortwechselStopptDenLauf() throws Exception {
+        modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(vorschlag("KI_PROBE")))));
+        modellPortPruefung.zuruecksetzen(true, true, false);
+        Path erstes = Files.write(ordner.resolve("a.pdf"), PDF);
+        Path zweites = Files.write(ordner.resolve("b.pdf"), PDF);
+
+        Lauf lauf = lauf(kommando("http://127.0.0.1:1234/v1"));
+
+        assertThat(lauf.exit()).isEqualTo(1);
+        assertThat(lauf.aus()).contains("Nr. 1: geschrieben", "Nr. 2: Fehler (kein Zugang)")
+                .contains("Modellport gehört nicht zum eigenen Benutzerkonto");
+        assertThat(modellPortPruefung.pruefungen()).isEqualTo(3);
+        assertThat(modell.find(postRequestedFor(urlPathEqualTo(PFAD)))).hasSize(1);
+        assertThat(Files.readAllBytes(erstes)).isEqualTo(PDF);
+        assertThat(Files.readAllBytes(zweites)).isEqualTo(PDF);
+        assertThat(ordner.resolve("a.pdf.vorschlag.json")).exists();
+        assertThat(ordner.resolve("b.pdf.vorschlag.json")).doesNotExist();
+    }
+
+    @Test
+    void ausfuehrenVerwendetDieJVMArgumenteDerLaufzeit() throws Exception {
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        Process probe = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-XX:+EnableDynamicAgentLoading", "-cp", classpath,
+                VorschlagKommandoArgumenteProbe.class.getName()).redirectErrorStream(true).start();
+
+        if (!probe.waitFor(10, TimeUnit.SECONDS)) {
+            probe.destroyForcibly();
+            throw new AssertionError("JVM-Argumente-Probe hat nicht beendet.");
+        }
+        String ausgabe = new String(probe.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(probe.exitValue()).isZero();
+        assertThat(ausgabe).contains("JVM-Steueroptionen", "Exit: 1");
     }
 
     @Test

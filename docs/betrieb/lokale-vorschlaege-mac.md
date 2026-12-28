@@ -1,10 +1,12 @@
 # Anleitung: Belege lokal auswerten (Mac)
 
 Gilt für Spec 09, Requirement 17.8 bis 17.11 (Aufgabe 29.14). Die Auswertung läuft nur auf dem eigenen Rechner mit
-einem lokalen Sprachmodell. Echte Belege verarbeitet sie ausschliesslich mit dem gepackten JAR im Profil `werkzeug`;
-Dev- und Teststarts sind auf synthetisch gekennzeichnete Bestände beschränkt (Entscheid Fabian vom 28.12.2026). Sie
+einem lokalen Sprachmodell. Das Kommando `vorschlag auswerten` verarbeitet echte Belege ausschliesslich mit dem
+gepackten JAR im Profil `werkzeug`; Dev- und Teststarts sind auf synthetisch gekennzeichnete Bestände beschränkt
+(Entscheid Fabian vom 28.12.2026). Für diese Auswertung wird ein synthetischer Mandant in einer lokalen Wegwerf-
+Datenbank vorbereitet; es werden dabei keine Belege gelesen und keine Produktivkonfiguration importiert. Das Kommando
 legt keine Dokumente, Aufträge oder Verbrauchseinträge an, setzt die KI-Freigabe des Mandanten nie und ändert die
-Originale nicht. Das Archiv in der Cloud wird in diesem Schritt nicht angesprochen.
+Originale nicht. Das produktive Archiv wird in diesem Schritt nicht angesprochen.
 
 ## 1. Vorbereitung
 
@@ -16,30 +18,25 @@ Originale nicht. Das Archiv in der Cloud wird in diesem Schritt nicht angesproch
 3. **Lokales Modell.** Das Sprachmodell gemäss `backend/README.md`, Abschnitt «Lokales Modell (LM Studio)», einrichten.
 4. **Werkzeuge.** Java, Maven, Docker und die OCR-Werkzeuge gemäss `README.md` und `backend/README.md` installieren.
    Das Repository im eigenen Benutzerkonto auschecken.
-5. **Konfiguration.** Die Konfiguration des Mandanten exportieren und geschützt auf den eigenen Rechner übertragen.
-   Für das lokale Einspielen einer exportierten Konfiguration ist der Teil aus #1503 erforderlich.
-6. **Datenbank beibehalten.** Das gepackte JAR verwendet eine eigene lokale PostgreSQL-Datenbank auf dem Mac, nie die
-   Produktivdatenbank. Einrichtung, Bindung an `127.0.0.1` und geschützte Konfigurationsquelle folgen Abschnitt 5
-   «Gepacktes Werkzeug und LaunchAgent». Für Abschnitt 2 und 3 dieselbe Datenbank und Konfigurationsquelle verwenden.
+5. **Lokale Dienste.** Die Vorbereitung nutzt die Dev Services für PostgreSQL und MinIO im Profil `lokal`. Sie laufen
+   nur auf dem Entwicklerrechner; keine Zugangsdaten, Konfigurationen oder Speicherorte des Produktivbetriebs
+   verwenden. Den Dienst während der Auswertung aktiv lassen.
 
 ## 2. Mandant vorbereiten
 
-Im Verzeichnis `backend` das gepackte JAR bauen, den Mandanten in der lokalen Datenbank anlegen und die exportierte
-Konfiguration einspielen:
+Die Vorbereitung läuft im Profil `lokal`, nicht im gepackten JAR. Im Verzeichnis `backend` einen synthetischen
+Mandanten anlegen; dessen Konfiguration wird aus dem lokalen Seed erstellt. Keine Produktivkonfiguration importieren
+und keine Dokumente in diese Datenbank laden:
 
 ```
 cd backend
 mvn package
-java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUETZTES_KONFIGURATIONSVERZEICHNIS> \
-  -jar target/quarkus-app/quarkus-run.jar mandant anlegen <mandant>
-java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUETZTES_KONFIGURATIONSVERZEICHNIS> \
-  -jar target/quarkus-app/quarkus-run.jar mandant konfiguration einspielen <mandant> <konfigurationsdatei> \
-  --wer lokal --grund vorbereitung
+mvn quarkus:dev -Dquarkus.profile=lokal \
+  -Dquarkus.args="mandant anlegen <synthetischer-code> --name Lokale Vorbereitung"
 ```
 
-Jeden Schritt auf Erfolg prüfen. Falls das Einspielen eine Bestätigung
-verlangt, die angezeigten Änderungen prüfen und das Kommando mit den angezeigten Bestätigungsschlüsseln wiederholen.
-Die lokale KI-Freigabe bleibt unverändert.
+Das Kommando legt Schema, Seed-Konfiguration und lokalen Bucket im Dev-Service an. Es liest keine Belege. Die
+Dev-Services mit dieser Datenbank und dem lokalen Speicher müssen für den Aufruf des JARs weiterlaufen.
 
 ## 3. Auswerten
 
@@ -57,6 +54,10 @@ java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUE
   (`archiv.vorschlag.datenbestand=synthetisch`); ohne diese Kennzeichnung bricht das Kommando vor der Auswertung ab.
   Sie ist im Testprofil gesetzt, in Dev standardmässig nicht. Echte Belege gehören ausschliesslich in den JAR-Aufruf
   mit Profil `werkzeug`.
+- Das JAR verwendet ausschliesslich die lokale Wegwerf-Datenbank und den lokalen MinIO-Dev-Service aus der
+  Vorbereitung. Die geschützte Konfigurationsquelle enthält nur die lokalen Verbindungswerte dieser Dev Services,
+  insbesondere PostgreSQL-URL und -Zugang sowie MinIO-Endpunkt und -Zugang, nie Zugangsdaten oder Konfigurationen aus
+  dem Produktivbetrieb. Das JAR startet keine Dev Services und führt nur `vorschlag auswerten` aus.
 - `<ordner>` enthält die Originale (PDF, JPEG, PNG, TIFF, HEIC). Unterordner werden nicht durchsucht.
 - `<modellname>` bezeichnet das tatsächlich geladene Modell, nicht nur den Alias des Modelldienstes; dieser Name wird
   in die Vorschlagsdatei geschrieben. Pfade und Modellname dürfen für die obigen Aufrufe keine Leerzeichen enthalten.
@@ -84,8 +85,8 @@ java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUE
    entfernt:
    - Ordner mit Originalen und `*.vorschlag.json` löschen und den Papierkorb leeren.
    - Temporäre Dateien der lokalen Instanz und `~/.cache/urinet-archiv/arbeit` löschen.
-   - Das Datenbankverzeichnis `~/.local/share/urinet-archiv-db` und die exportierte Konfiguration entfernen, sobald
-     sie nicht mehr benötigt werden.
+   - Die lokale Wegwerf-Datenbank und die geschützte Dev-Service-Konfiguration entfernen, sobald sie nicht mehr
+     benötigt werden.
    - Die Modellumgebung beenden (LM Studio schliessen).
 3. Das Original im Archiv ist die einzige Fassung; die lokale Kopie dient nur der Vorbereitung.
 
@@ -110,7 +111,8 @@ in diese Anleitung oder ins Repository.
    prüft das Werkzeug den Listener am Modellport mit `lsof`; es fährt nur fort, wenn der Listener dem eigenen Konto
    gehört. Ein fehlender oder fremder Listener verhindert die Abholung. Die Prüfung verwendet feste Prozessargumente,
    keine Shell-Auswertung.
-3. Die lokale Datenbank und Mandantenkonfiguration aus der Vorbereitung verwenden. Das gepackte JAR mit dem Profil
+3. Für diese Betriebsart eine separate, dauerhafte lokale Datenbank und Mandantenkonfiguration verwenden; nicht die
+   Wegwerf-Datenbank aus Abschnitt 1 bis 4. Das gepackte JAR mit dem Profil
    `werkzeug`, der geschützten Konfigurationsquelle und dem laufenden LM Studio starten:
    ```sh
    java -Dquarkus.profile=werkzeug \
@@ -151,8 +153,9 @@ in diese Anleitung oder ins Repository.
 ### Gepacktes Werkzeug und LaunchAgent
 
 Das Profil `werkzeug` ist ausschliesslich für das gepackte JAR bestimmt; es startet kein Dev-Modus und keine Dev Services.
-Für dieses Werkzeug eine **lokale PostgreSQL-Datenbank auf dem Mac** verwenden, niemals die Produktivdatenbank. Die
-lokale Instanz nur an `127.0.0.1` binden und mit einem lokalen Datenverzeichnis starten, zum Beispiel:
+Für die Erstklassifizierung eine **separate, dauerhafte lokale PostgreSQL-Datenbank auf dem Mac** verwenden, niemals
+die Produktivdatenbank und nicht die Wegwerf-Datenbank aus Abschnitt 1 bis 4. Die lokale Instanz nur an `127.0.0.1`
+binden und mit einem lokalen Datenverzeichnis starten, zum Beispiel:
 
 ```sh
 pg_ctl -D <LOKALES_PG_DATENVERZEICHNIS> -o "-h 127.0.0.1" start

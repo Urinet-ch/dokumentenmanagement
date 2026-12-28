@@ -1045,9 +1045,20 @@ und ohne Dev Services. Im Dev- und Testmodus lässt sie nur Bestände mit der au
 `archiv.vorschlag.datenbestand=synthetisch` zu; der Standard ist nicht gekennzeichnet und wird vor dem Zugriff auf
 Dokumente abgelehnt. Die Entscheidung folgt dem Betriebsweg der lokalen Erstklassifizierung; das lokale Modell wird
 für beide Werkzeuge ausschliesslich unter `127.0.0.1` angesprochen. Die Start- und Modellport-Prüfungen werden gemeinsam
-genutzt. Der Modellport muss dem ausführenden Benutzer gehören; ein JVM-Agent blockiert beide Werkzeuge, unabhängig
-davon, ob er als Agent-Bibliothek, Java-Agent oder Debug-Option geladen wurde. Golden-Lauf und Prompttexte bleiben
-unverändert.
+genutzt. Der Modellport muss dem ausführenden Benutzer gehören; externe JVM-Steueroptionen blockieren beide Werkzeuge,
+darunter Agenten, Debugging, Fehleraktionen, Attach/JMX und Klassenpfad- oder Modul-Patching. Golden-Lauf und Prompttexte
+bleiben unverändert.
+
+**Nachtrag Review #1881:** Die Vorbereitung ist kein gepackter Lauf: Im Profil `lokal` werden mit Dev Services für
+PostgreSQL und MinIO ein synthetischer Mandant und dessen Seed-Konfiguration in einer lokalen Wegwerf-Datenbank
+angelegt. Dabei werden keine Dokumente gelesen und keine Produktivkonfiguration importiert. Die Dev Services bleiben
+während der späteren Auswertung aktiv; eine geschützte lokale Konfigurationsquelle für das JAR enthält ausschliesslich
+ihre Verbindungswerte. Das gepackte JAR im Profil `werkzeug` führt nur `vorschlag auswerten` aus. Diese Festlegung
+begrenzt den Entscheid vom 28.12.2026 auf dieses Kommando und ändert weder Requirements noch die übrige Nutzung des
+Profils `lokal`. `VorschlagKommando` prüft den Modellport vor jeder Datei erneut und beendet den Lauf beim
+Eigentümerwechsel, bevor eine weitere Datei an das Modell geht. Die gemeinsame JVM-Prüfung umfasst Agenten,
+Debugging, externe JVM-Fehleraktionen, Attach/JMX sowie Klassenpfad- und Modul-Patching. Das Profil `werkzeug` setzt
+für OCR den lokalen Homebrew-Suchpfad.
 
 **Upload-Kontingent (Entscheid Fabian 17.12.2026):** Für geprüfte Tokens mit Scope `import` gelten
 standardmässig 200 Upload-Anfragen je Stunde statt 10. Das Bytekontingent von 1024 MB je Stunde,

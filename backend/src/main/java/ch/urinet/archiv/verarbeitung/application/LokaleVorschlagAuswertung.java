@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
@@ -120,6 +121,11 @@ public class LokaleVorschlagAuswertung {
      */
     public Ergebnis auswerten(MandantCode mandant, Path ordner, String modell, StatusMeldung meldung) throws IOException,
             InterruptedException {
+        return auswerten(mandant, ordner, modell, meldung, () -> true);
+    }
+
+    public Ergebnis auswerten(MandantCode mandant, Path ordner, String modell, StatusMeldung meldung,
+                              BooleanSupplier modellPortZulaessig) throws IOException, InterruptedException {
         List<Path> kandidaten;
         try (Stream<Path> inhalt = Files.list(ordner)) {
             kandidaten = inhalt.filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
@@ -130,6 +136,12 @@ public class LokaleVorschlagAuswertung {
         int nummer = 0;
         int nichtUnterstuetzt = 0;
         for (Path original : kandidaten) {
+            if (!modellPortZulaessig.getAsBoolean()) {
+                Status status = Status.FEHLER_KEIN_ZUGANG;
+                zaehler.merge(status, 1, Integer::sum);
+                meldung.melden(++nummer, status);
+                break;
+            }
             Status status;
             try {
                 Optional<Quelltyp> typ = typ(original);

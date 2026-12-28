@@ -371,12 +371,14 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
   - _Abhängig von: 29.12_
 - [x] 29.14 Lokal auswerten und hochladen [Backend, QA]
   - Kommando der lokalen Instanz für die Vorschlagsdateien (echte Belege nur im gepackten JAR mit Profil `werkzeug`;
-    Dev und Test nur mit ausdrücklich synthetischer Kennzeichnung), Einspielen der Konfiguration bei abweichender
-    KI-Freigabe oder Basisversion nur im Profil `lokal`, Abbildung der Modellantwort,
+    Dev und Test nur mit ausdrücklich synthetischer Kennzeichnung). Die Vorbereitung erfolgt separat im Profil `lokal`
+    mit synthetischem Mandanten, Seed-Konfiguration und lokalen Dev Services; sie liest keine Belege und importiert
+    keine Produktivkonfiguration. Das gepackte JAR führt nur die Auswertung aus. Abbildung der Modellantwort,
     neue Betriebsart des Import-Werkzeugs und Anleitung für den Mac.
   - Tests: Trockenlauf ohne Upload, Wiederholung nach Abbruch, Quelllauf mit aufgehenden Zählern, Token-Datei mit
-    falschen Rechten, Ausgaben ohne Dateinamen und Werte, fremde Modelladresse und fremder Modellport, JVM-Agent über
-    Bibliothekspfad, synthetische Kennzeichnung in Dev/Test und Ablehnung ohne Markierung, gepacktes JAR darf
+    falschen Rechten, Ausgaben ohne Dateinamen und Werte, fremde Modelladresse und fremder Modellport samt
+    Eigentümerwechsel ab dem zweiten Dokument, JVM-Agent und weitere externe JVM-Steueroptionen über die Laufzeit-
+    Argumentprüfung, synthetische Kennzeichnung in Dev/Test und Ablehnung ohne Markierung, gepacktes JAR darf
     unmarkierten Bestand auswerten, Originale und Vorschlagsdateien bleiben, temporäre Dateien verschwinden auch nach
     einem Fehler, Einspielen mit abweichender
     Freigabe oder Basisversion ausserhalb von `lokal` weiterhin abgelehnt, Datei und Modellantwort ergeben denselben
