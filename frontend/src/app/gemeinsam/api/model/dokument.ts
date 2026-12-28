@@ -13,6 +13,7 @@ import { DokumentVertrag } from './dokument-vertrag';
 import { DokumentSeitenvermerk } from './dokument-seitenvermerk';
 import { DokumentVersion } from './dokument-version';
 import { DokumentWissensseitenVerweis } from './dokument-wissensseiten-verweis';
+import { Klassifizierungszustand } from './klassifizierungszustand';
 
 
 /**
@@ -128,6 +129,10 @@ export interface Dokument {
      * Zeitpunkt der Bereitstellung für die lokale Klassifizierung
      */
     lokalBereitgestelltAm?: string | null;
+    /**
+     * Zustand der lokalen Klassifizierung; nur im Eingangskorb
+     */
+    lokalerKlassifizierungszustand?: Klassifizierungszustand;
 }
 export namespace Dokument {
     export const QuelleEnum = {

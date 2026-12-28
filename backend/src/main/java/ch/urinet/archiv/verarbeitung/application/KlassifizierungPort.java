@@ -1,7 +1,10 @@
 package ch.urinet.archiv.verarbeitung.application;
 
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
+
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,7 +14,9 @@ public interface KlassifizierungPort {
 
     AbholErgebnis abholen(String tokenId, int anzahl, int maxAbholungenProMinute);
 
-    List<UUID> gescheiterte(List<UUID> dokumente);
+    List<AbgelaufeneSperre> abgelaufeneSperrenAktualisieren();
+
+    Map<UUID, Klassifizierungszustand> zustaende(List<UUID> dokumente);
 
     Optional<Sperre> sperreLaden(String tokenId, UUID sperre, boolean sperren);
 
@@ -37,6 +42,9 @@ public interface KlassifizierungPort {
 
     record Abholung(UUID sperre, UUID dokumentId, int dokumentVersion, Instant ablauf, String sha256,
                     String volltext, String qrDaten, int konfigurationVersion, String mime, Integer seiten) {
+    }
+
+    record AbgelaufeneSperre(String tokenId, UUID dokumentId) {
     }
 
     record Sperre(UUID id, UUID dokumentId, String status, boolean gueltig, int dokumentVersion,

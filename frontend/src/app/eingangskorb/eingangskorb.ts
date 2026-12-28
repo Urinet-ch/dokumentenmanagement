@@ -57,7 +57,6 @@ export class Eingangskorb implements OnInit {
   protected readonly darfStapelSehen = computed(() => this.anmeldung.darf('A25'));
   protected readonly eintraege = signal<readonly Dokument[]>([]);
   protected readonly kiFreigegeben = signal(false);
-  protected readonly lokalGescheitert = signal<ReadonlySet<string>>(new Set());
   protected readonly gesamt = signal(0);
   protected readonly laedt = signal(true);
   protected readonly fehlerLaden = signal<string | null>(null);
@@ -102,7 +101,7 @@ export class Eingangskorb implements OnInit {
       });
   }
 
-  protected laden(weitere = false, aktualisiertId?: string): void {
+  protected laden(weitere = false, aktualisiertId?: string, aktionsMeldung?: string): void {
     const seite = weitere ? this.seite + 1 : 0;
     this.laedt.set(true);
     this.fehlerLaden.set(null);
@@ -114,21 +113,24 @@ export class Eingangskorb implements OnInit {
         next: (antwort) => {
           this.seite = seite;
           this.kiFreigegeben.set(antwort.kiFreigegeben);
-          const gescheitert = new Set(antwort.lokaleKlassifizierungGescheitert ?? []);
-          this.lokalGescheitert.update((bisher) =>
-            weitere ? new Set([...bisher, ...gescheitert]) : gescheitert,
-          );
-          // Ändert sich die Liste zwischen zwei Seiten, liefert der Offset Dokumente doppelt (NG0955).
-          this.eintraege.update((alt) => {
-            if (!weitere) {
-              // Bearbeitete Karten behalten auch ihre alte Version für die Konfliktprüfung beim Speichern.
-              const geschuetzt = new Set(
+          const bisherigeEintraege = this.eintraege();
+          const geschuetzt = !weitere
+            ? new Set(
                 this.karten()
                   .filter(
                     (karte) => karte.dokument().id !== aktualisiertId && karte.schuetztEntwurf(),
                   )
                   .map((karte) => karte.dokument().id),
-              );
+              )
+            : new Set<string>();
+          const ansage = !weitere
+            ? this.lokalerZustandswechsel(antwort.eintraege, bisherigeEintraege, geschuetzt)
+            : null;
+          if (ansage) this.meldung.set([aktionsMeldung, ansage].filter(Boolean).join(' '));
+          // Ändert sich die Liste zwischen zwei Seiten, liefert der Offset Dokumente doppelt (NG0955).
+          this.eintraege.update((alt) => {
+            if (!weitere) {
+              // Bearbeitete Karten behalten auch ihre alte Version für die Konfliktprüfung beim Speichern.
               const bisher = new Map(alt.filter((d) => geschuetzt.has(d.id)).map((d) => [d.id, d]));
               const neu = antwort.eintraege.map((d) => bisher.get(d.id) ?? d);
               const vorhanden = new Set(neu.map((d) => d.id));
@@ -148,10 +150,42 @@ export class Eingangskorb implements OnInit {
       });
   }
 
+  private lokalerZustandswechsel(
+    neueEintraege: readonly Dokument[],
+    bisherigeEintraege: readonly Dokument[],
+    geschuetzt: ReadonlySet<string>,
+  ): string | null {
+    const bisherigeZustaende = new Map(
+      bisherigeEintraege.map(
+        (dokument) => [dokument.id, dokument.lokalerKlassifizierungszustand] as const,
+      ),
+    );
+    const meldungen = neueEintraege.flatMap((dokument) => {
+      const bisherigerZustand = bisherigeZustaende.get(dokument.id);
+      if (
+        geschuetzt.has(dokument.id) ||
+        !bisherigeZustaende.has(dokument.id) ||
+        bisherigerZustand === dokument.lokalerKlassifizierungszustand
+      ) {
+        return [];
+      }
+
+      const titel = dokument.titel?.trim() || dokument.dateiname || this.texte.ohneTitel;
+      if (!dokument.lokalerKlassifizierungszustand && bisherigerZustand === 'ONLINE_ANGEFORDERT') {
+        return [this.texte.onlineVorschlagEingetroffen(titel)];
+      }
+      const zustand = dokument.lokalerKlassifizierungszustand
+        ? this.texte.lokaleZustaende[dokument.lokalerKlassifizierungszustand]
+        : this.texte.lokalerZustandNichtVerfuegbar;
+      return [this.texte.lokalerZustandGeaendert(titel, zustand)];
+    });
+    return meldungen.length > 0 ? meldungen.join(' ') : null;
+  }
+
   protected neuLaden(meldung: string, dokumentId?: string): void {
     this.meldung.set(meldung);
     this.zaehler.auffrischen();
-    this.laden(false, dokumentId);
+    this.laden(false, dokumentId, meldung);
     afterNextRender(() => this.ueberschrift().nativeElement.focus(), { injector: this.injector });
   }
 }

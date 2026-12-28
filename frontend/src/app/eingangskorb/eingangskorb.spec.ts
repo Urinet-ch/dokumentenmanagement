@@ -97,7 +97,6 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     eintraege: Dokument[],
     gesamt: number,
     kiFreigegeben = true,
-    lokalGescheitert: string[] = [],
   ) {
     http.expectOne(`/api/v1/eingangskorb?groesse=20&seite=${seite}`).flush({
       eintraege,
@@ -105,7 +104,6 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
       seite,
       groesse: 20,
       kiFreigegeben,
-      lokaleKlassifizierungGescheitert: lokalGescheitert,
     });
     await fixture.whenStable();
   }
@@ -125,13 +123,6 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     expect(
       [...element.querySelectorAll('button')].some((b) => b.textContent?.trim() === T.mehr),
     ).toBe(false);
-  });
-
-  it('übergibt den Hinweis auf gescheiterte lokale Klassifizierung an die Karte', async () => {
-    await seite(0, [dokument('d1', 'Testbeleg')], 1, true, ['d1']);
-    expect(
-      element.querySelector('[data-test=lokale-klassifizierung-gescheitert]')?.textContent,
-    ).toContain(T.lokaleKlassifizierungGescheitert);
   });
 
   it('verbirgt die KI-Neuanforderung, wenn der Mandant die KI-Texte nicht freigegeben hat', async () => {
@@ -193,6 +184,70 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     );
     expect(zaehler.aufgefrischt).toBe(1);
     expect(document.activeElement?.tagName).toBe('H1');
+  });
+
+  it('kündigt den Wechsel des lokalen Zustands zentral an', async () => {
+    const ohneErgebnis = {
+      ...dokument('a', 'Statusbeleg'),
+      lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' as const,
+    };
+    await seite(0, [ohneErgebnis], 1);
+
+    element.querySelector<HTMLButtonElement>('[data-test=online-vorschlag-anfordern]')!.click();
+    await fixture.whenStable();
+    const anforderung = http.expectOne('/api/v1/dokumente/a/ki-vorschlag');
+    expect(anforderung.request.headers.get('If-Match')).toBe('"1"');
+    anforderung.flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    await seite(0, [{ ...ohneErgebnis, lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT' }], 1);
+
+    const meldung = element.querySelector('[data-test=meldung]');
+    expect(meldung?.getAttribute('role')).toBe('status');
+    expect(meldung?.textContent?.trim()).toBe(
+      `${T.erfolgKiVorschlagNeuAnfordern('Statusbeleg')} ${T.lokalerZustandGeaendert(
+        'Statusbeleg',
+        T.lokaleZustaende.ONLINE_ANGEFORDERT,
+      )}`,
+    );
+    const kennzeichnung = element.querySelector('[data-test=online-vorschlag-angefordert]');
+    expect(kennzeichnung?.getAttribute('role')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-live')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-label')).toBeNull();
+  });
+
+  it('sagt eingetroffene Vorschläge und mehrere Statuswechsel an, ohne die Aktionsmeldung zu verlieren', async () => {
+    const onlineAngefordert = {
+      ...dokument('a', 'Onlinebeleg'),
+      lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT' as const,
+    };
+    const wartet = {
+      ...dokument('b', 'Wartebeleg'),
+      lokalerKlassifizierungszustand: 'WARTET' as const,
+    };
+    const aktion = dokument('c', 'Aktionsbeleg');
+    await seite(0, [onlineAngefordert, wartet, aktion], 3);
+
+    const aktionKarte = element.querySelectorAll<HTMLElement>('[data-test=eintrag]')[2];
+    [...aktionKarte.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === T.bestaetigen)!
+      .click();
+    await fixture.whenStable();
+    http
+      .expectOne('/api/v1/dokumente/c/bestaetigen')
+      .flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    await seite(0, [
+      dokument('a', 'Onlinebeleg'),
+      { ...wartet, lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' },
+    ], 2);
+
+    expect(element.querySelector('[data-test=meldung]')?.textContent?.trim()).toBe(
+      [
+        T.erfolgBestaetigt('Aktionsbeleg'),
+        T.onlineVorschlagEingetroffen('Onlinebeleg'),
+        T.lokalerZustandGeaendert('Wartebeleg', T.lokaleZustaende.OHNE_ERGEBNIS),
+      ].join(' '),
+    );
   });
 
   it.each([true, false])(

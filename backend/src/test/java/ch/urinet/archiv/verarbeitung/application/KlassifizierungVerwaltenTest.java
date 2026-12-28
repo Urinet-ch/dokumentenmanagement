@@ -17,12 +17,15 @@ import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbgelaufeneSperre;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbholErgebnis;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -61,6 +64,61 @@ class KlassifizierungVerwaltenTest {
                 UUID.randomUUID(), ErfassungPrompt.VERSION, Vorschlagsdatei.FORMAT, 1, new byte[0]))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG));
+    }
+
+    @Test
+    void abgelaufeneSperreWirdMitDokumentUndFehlercodeProtokolliert() {
+        Port port = new Port();
+        UUID dokumentId = UUID.randomUUID();
+        port.sperre = Optional.of(new Sperre(UUID.randomUUID(), dokumentId, "OFFEN", false, 4, 4,
+                "EINGANGSKORB", false, false, "a".repeat(64), "application/pdf", 1));
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(port, null, protokoll(eintraege)).vorschlagZurueckschreiben("token",
+                port.sperre.orElseThrow().id(), ErfassungPrompt.VERSION, Vorschlagsdatei.FORMAT, 1, new byte[0]))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.benutzer()).contains("token:token");
+            assertThat(eintrag.dokumentId()).contains(dokumentId);
+            assertThat(eintrag.details().grund()).isEqualTo("LOKALE_KLASSIFIZIERUNG");
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG.name());
+            assertThat(eintrag.ip()).isEmpty();
+        });
+    }
+
+    @Test
+    void erwarteterMandantMussMitMandantDesTokensUebereinstimmen() {
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(new Port(), null, protokoll(eintraege))
+                .abholen("token-id", "vhf-gsk"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.benutzer()).contains("token:token-id");
+            assertThat(eintrag.dokumentId()).isEmpty();
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.NICHT_ERLAUBT.name());
+        });
+    }
+
+    @Test
+    void ungueltigerErwarteterMandantWirdAlsAnfragefehlerAbgewiesen() {
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(new Port(), null, protokoll(eintraege))
+                .abholen("token-id", "ungültig!"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG.name());
+        });
     }
 
     @Test
@@ -162,7 +220,7 @@ class KlassifizierungVerwaltenTest {
                         zaehler.add(erreichteGrenze);
                     }, 6);
 
-            assertThat(verwalten.abholen("test-token")).isEmpty();
+            assertThat(verwalten.abholen("test-token", "urinet")).isEmpty();
 
             assertThat(zaehler).containsExactly(grenze);
             assertThat(eintraege).singleElement().satisfies(eintrag -> {
@@ -178,7 +236,7 @@ class KlassifizierungVerwaltenTest {
     }
 
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei) {
-        return verwalten(port, datei, null);
+        return verwalten(port, datei, protokoll(new ArrayList<>()));
     }
 
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,
@@ -229,8 +287,13 @@ class KlassifizierungVerwaltenTest {
         }
 
         @Override
-        public List<UUID> gescheiterte(List<UUID> dokumente) {
+        public List<AbgelaufeneSperre> abgelaufeneSperrenAktualisieren() {
             return List.of();
+        }
+
+        @Override
+        public Map<UUID, Klassifizierungszustand> zustaende(List<UUID> dokumente) {
+            return Map.of();
         }
 
         @Override

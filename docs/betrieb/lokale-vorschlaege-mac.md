@@ -124,12 +124,16 @@ in diese Anleitung oder ins Repository.
    schreibt keinen Vorschlag zurück und gibt jede Sperre wieder frei. Mit aktivem `archiv.ki.stub` bricht das Werkzeug
    vor Tokenzugriff und Abholung ab.
 4. Ist das Archiv nicht erreichbar, versucht es nach dem Intervall erneut. Ist LM Studio nach erfolgreicher
-   Bereitschaftsprobe während der Klassifizierung nicht mehr erreichbar, gibt es die abgeholten Sperren frei und
-   versucht es im nächsten Durchgang erneut. Gibt das Modell für ein Dokument kein Ergebnis zurück, wird dessen
-   Sperre freigegeben und das nächste Dokument bearbeitet. `KEIN_ZUGANG` und `KEINE_ART` beenden den Durchgang.
-   Bei HTTP 409 `DOKUMENT_GEAENDERT` wird die Sperre ausdrücklich freigegeben und mit dem nächsten Dokument
-   fortgefahren. Bei `VERSION_ABWEICHEND` werden die Sperren freigegeben und das Werkzeug beendet; die lokale Instanz
-   muss mit dem aktuellen Prompt- und Schema-Code aktualisiert werden.
+   Bereitschaftsprobe während der Klassifizierung nicht mehr erreichbar, wird die aktuelle Sperre freigegeben.
+   Antwortet nur ein Aufruf nicht, folgt das nächste Dokument; ist der Modellport geschlossen, gibt das Werkzeug auch die
+   übrigen Sperren frei. In beiden Fällen versucht es nach dem Intervall erneut. Ein Modellresultat
+   ohne Ergebnis gibt ebenfalls nur die aktuelle Sperre frei; danach wird das nächste Dokument bearbeitet.
+   `KEIN_ZUGANG` und `KEINE_ART` beenden den Durchgang. Bei HTTP 409 `DOKUMENT_GEAENDERT` oder
+   `SPERRE_UNGUELTIG` wird die aktuelle Sperre übersprungen und das nächste Dokument bearbeitet. Reicht die
+   verbleibende Sperrzeit für ein weiteres Dokument nicht mehr, gibt das Werkzeug dessen Sperre und alle übrigen noch
+   nicht bearbeiteten Sperren frei, ohne das Modell aufzurufen. Bei `VERSION_ABWEICHEND` werden die Sperren
+   freigegeben und das Werkzeug beendet; die lokale Instanz muss mit dem aktuellen Prompt- und Schema-Code
+   aktualisiert werden.
 5. Volltext, QR-Werte und gegebenenfalls gerenderte Seiten bleiben nur im Arbeitsspeicher oder im temporären
    Arbeitsverzeichnis mit Rechten 700 unter `~/.cache/urinet-archiv/arbeit`. Seitenbilder haben Rechte 600 und werden
    nach Zurückschreiben, Freigabe oder Fehler sofort entfernt. Beim Start entfernt das Werkzeug dort verbliebene
@@ -147,6 +151,10 @@ lokale Instanz nur an `127.0.0.1` binden und mit einem lokalen Datenverzeichnis 
 ```sh
 pg_ctl -D <LOKALES_PG_DATENVERZEICHNIS> -o "-h 127.0.0.1" start
 ```
+
+Bei einer Aktualisierung Archiv und Werkzeug-JAR aus demselben freigegebenen Stand zusammen aktualisieren. Den
+LaunchAgent vor dem Update anhalten und nach dem Update den manuellen Rauchtest mit `--einmal --trockenlauf`
+ausführen, bevor der LaunchAgent wieder startet.
 
 Die `werkzeug`-Konfiguration deaktiviert Dev Services; die Anwendung verbindet sich über ihre geschützte Konfiguration
 mit dieser lokalen Datenbank. Die JDBC-Adresse muss `127.0.0.1` verwenden. App- und Liquibase-Zugangsdaten gehören nur

@@ -72,6 +72,7 @@ public class KlassifizierungSchritte {
     private final List<UUID> dokumente = new ArrayList<>();
     private final Map<String, String> tokenTexte = new HashMap<>();
     private final Map<String, String> tokenIds = new HashMap<>();
+    private final Map<String, String> tokenMandanten = new HashMap<>();
     private final Map<UUID, UUID> sperren = new HashMap<>();
     private final Map<UUID, String> hashes = new HashMap<>();
     private UUID fremdesDokument;
@@ -81,9 +82,10 @@ public class KlassifizierungSchritte {
     private Response antwort;
     private Response unbekannteDokumentAntwort;
     private List<Map<String, Object>> letzteAbholung = List.of();
-    private UUID lokalGescheitert;
+    private UUID dokumentOhneErgebnis;
     private UUID neuerBereitgestellt;
     private UUID menschlicherPartner;
+    private String menschlicherPartnerName;
     private UUID vorgeschlagenerPartner;
     private UUID onlineDokument;
     private String vorgeschlagenerName;
@@ -139,6 +141,7 @@ public class KlassifizierungSchritte {
             einfuegen.setObject(4, fremdesDokument);
             einfuegen.executeUpdate();
         }
+
     }
 
     @Wenn("der Inhaber des Mandanten «{word}» dieses fremde Dokument abruft")
@@ -176,6 +179,34 @@ public class KlassifizierungSchritte {
                 Optional.of(LocalDate.now(uhr.withZone(ZEITZONE)).plusDays(1)));
         tokenTexte.put(name, erstellt.token().text());
         tokenIds.put(name, erstellt.token().id());
+        tokenMandanten.put(name, mandant);
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» den Abgleich mit dem erwarteten Mandanten «{word}» aufruft")
+    public void erwartetenMandantenAbgleichen(String name, String erwarteterMandant) {
+        antwort = given().auth().oauth2(tokenTexte.get(name)).header("X-Archiv-Zugangsweg", "tailnet")
+                .header("X-Archiv-Erwarteter-Mandant", erwarteterMandant).contentType("application/json")
+                .body("{}").when().post(ABHOLEN);
+    }
+
+    @Dann("wird der abweichende Mandant nur mit Kennungen im Zugriffsprotokoll erfasst")
+    public void mandantenabweichungProtokolliert() throws SQLException {
+        String mandant = tokenMandanten.get("vhf");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
+        assertThat(mandant).isNotNull();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select aktion, dokument_id, details::text "
+                     + "from " + new MandantCode(mandant).schema()
+                     + ".zugriff_protokoll where benutzer = ? order by id desc limit 1")) {
+            abfrage.setString(1, ApiToken.principal(tokenIds.get("vhf")));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString("aktion")).isEqualTo("VERWEIGERT");
+                assertThat(zeile.getObject("dokument_id")).isNull();
+                assertThat(zeile.getString("details")).contains("LOKALE_KLASSIFIZIERUNG", "NICHT_ERLAUBT")
+                        .doesNotContain("synthetischer", "Belegtext", "pdf");
+            }
+        }
     }
 
     @Angenommen("das Klassifizierungstoken «{word}» ist ausgestellt")
@@ -184,6 +215,7 @@ public class KlassifizierungSchritte {
                 Optional.of(LocalDate.now(uhr.withZone(ZEITZONE)).plusDays(1)));
         tokenTexte.put(name, erstellt.token().text());
         tokenIds.put(name, erstellt.token().id());
+        tokenMandanten.put(name, MANDANT);
     }
 
     @Angenommen("das Klassifizierungstoken «{word}» hat sechs Abholungen im letzten Zeitfenster")
@@ -219,15 +251,15 @@ public class KlassifizierungSchritte {
     @Wenn("das Klassifizierungstoken «{word}» das älteste Dokument dreimal ohne Ergebnis freigibt")
     public void aeltestesOhneErgebnis(String name) throws SQLException {
         dokumenteBereitstellen(2);
-        lokalGescheitert = dokumente.get(dokumente.size() - 2);
+        dokumentOhneErgebnis = dokumente.get(dokumente.size() - 2);
         neuerBereitgestellt = dokumente.getLast();
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement aendern = verbindung.prepareStatement("update " + SCHEMA
                      + ".dokument set lokal_bereitgestellt_am = case when id = ? "
                      + "then clock_timestamp() - interval '2 minutes' else clock_timestamp() - interval '1 minute' "
                      + "end where id in (?, ?)")) {
-            aendern.setObject(1, lokalGescheitert);
-            aendern.setObject(2, lokalGescheitert);
+            aendern.setObject(1, dokumentOhneErgebnis);
+            aendern.setObject(2, dokumentOhneErgebnis);
             aendern.setObject(3, neuerBereitgestellt);
             aendern.executeUpdate();
         }
@@ -246,7 +278,7 @@ public class KlassifizierungSchritte {
                 UUID dokument = UUID.fromString((String) eintrag.get("dokumentId"));
                 UUID sperre = UUID.fromString((String) eintrag.get("sperre"));
                 var freigabe = tokenAnfrage(name);
-                if (dokument.equals(lokalGescheitert)) {
+                if (dokument.equals(dokumentOhneErgebnis)) {
                     freigabe.queryParam("ohneErgebnis", true);
                 }
                 assertThat(freigabe.when().delete("/api/v1/klassifizierung/" + sperre).statusCode()).isEqualTo(204);
@@ -256,7 +288,7 @@ public class KlassifizierungSchritte {
         dokumenteAbholen(name + "-nach-fehler");
     }
 
-    @Dann("kommen nur neuere Dokumente dran und das ältere gilt als lokal gescheitert")
+    @Dann("kommen nur neuere Dokumente dran und das ältere gilt als lokal ohne Ergebnis")
     public void nurNeuereUndGescheitert() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(letzteAbholung).extracting(eintrag -> eintrag.get("dokumentId"))
@@ -264,9 +296,8 @@ public class KlassifizierungSchritte {
         Response eingangskorb = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get("/api/v1/eingangskorb");
         assertThat(eingangskorb.statusCode()).as(eingangskorb.asString()).isEqualTo(200);
-        assertThat(eingangskorb.<List<String>>path("lokaleKlassifizierungGescheitert"))
-                .contains(lokalGescheitert.toString())
-                .doesNotContain(neuerBereitgestellt.toString());
+        assertThat(lokalerZustand(eingangskorb, dokumentOhneErgebnis)).isEqualTo("OHNE_ERGEBNIS");
+        assertThat(lokalerZustand(eingangskorb, neuerBereitgestellt)).isEqualTo("WARTET");
     }
 
     @Dann("enthält die Abholung höchstens fünf Dokumente mit nur Text- und QR-Eingaben")
@@ -351,6 +382,24 @@ public class KlassifizierungSchritte {
         }
     }
 
+    @Dann("ist die abgelaufene Sperre nur mit Kennungen protokolliert")
+    public void abgelaufeneSperreProtokolliert() throws SQLException {
+        UUID dokument = UUID.fromString((String) letzteAbholung.getFirst().get("dokumentId"));
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select aktion, details::text from "
+                     + SCHEMA + ".zugriff_protokoll where benutzer = ? and dokument_id = ? "
+                     + "order by id desc limit 1")) {
+            abfrage.setString(1, ApiToken.principal(tokenIds.get("mac")));
+            abfrage.setObject(2, dokument);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString("aktion")).isEqualTo("VERWEIGERT");
+                assertThat(zeile.getString("details")).contains("LOKALE_KLASSIFIZIERUNG", "SPERRE_UNGUELTIG")
+                        .doesNotContain("synthetischer", "Volltext", "pdf");
+            }
+        }
+    }
+
     @Dann("werden die abgelaufenen Dokumente mit neuen Zehn-Minuten-Sperren abgeholt")
     public void abgelaufeneNeuAbholen() throws SQLException {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
@@ -365,15 +414,15 @@ public class KlassifizierungSchritte {
 
     @Angenommen("ein bereitgestelltes Dokument hat drei abgelaufene Klassifizierungssperren")
     public void dritterAblauf() throws SQLException {
-        dritterAblauf(null);
+        dritterAblauf(null, false);
     }
 
-    @Angenommen("ein bereitgestelltes Dokument des Mitarbeiters hat drei abgelaufene Klassifizierungssperren")
+    @Angenommen("ein bereitgestelltes Dokument des Mitarbeiters hat drei ausdrückliche Freigaben ohne Ergebnis")
     public void dritterAblaufMitarbeiter() throws SQLException {
-        dritterAblauf(Testanmeldung.sub("mitarbeiter-urinet"));
+        dritterAblauf(Testanmeldung.sub("mitarbeiter-urinet"), true);
     }
 
-    private void dritterAblauf(String erstelltVon) throws SQLException {
+    private void dritterAblauf(String erstelltVon, boolean ohneErgebnis) throws SQLException {
         dokumenteBereitstellen(1);
         UUID dokument = dokumente.getLast();
         try (Connection verbindung = datenbank.get().getConnection();
@@ -382,7 +431,7 @@ public class KlassifizierungSchritte {
              PreparedStatement befehl = verbindung.prepareStatement("insert into " + SCHEMA
                      + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
                      + " values (?, ?, ?, 0, clock_timestamp() - interval '20 minutes', "
-                     + "clock_timestamp() - interval '10 minutes', 'ABGELAUFEN')")) {
+                     + "clock_timestamp() - interval '10 minutes', ?)")) {
             if (erstelltVon != null) {
                 dokumentAnpassen.setString(1, erstelltVon);
                 dokumentAnpassen.setObject(2, dokument);
@@ -391,29 +440,79 @@ public class KlassifizierungSchritte {
             for (int i = 0; i < 3; i++) {
                 befehl.setObject(1, UUID.randomUUID());
                 befehl.setObject(2, dokument);
-                befehl.setString(3, "abgelaufen-" + i);
+                befehl.setString(3, tokenIds.getOrDefault("mac", "ablauf-" + i));
+                befehl.setString(4, ohneErgebnis ? "OHNE_ERGEBNIS" : i == 0 ? "OFFEN" : "ABGELAUFEN");
                 befehl.executeUpdate();
             }
         }
     }
 
-    @Dann("kennzeichnet der Eingangskorb das Dokument als lokal gescheitert")
+    @Angenommen("ein bereitgestelltes Dokument hat drei ausdrückliche Freigaben ohne Ergebnis")
+    public void dreiFreigabenOhneErgebnis() throws SQLException {
+        dokumenteBereitstellen(1);
+        UUID dokument = dokumente.getLast();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("insert into " + SCHEMA
+                     + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
+                     + " values (?, ?, ?, 0, clock_timestamp() - interval '20 minutes', "
+                     + "clock_timestamp() - interval '10 minutes', 'OHNE_ERGEBNIS')")) {
+            for (int i = 0; i < 3; i++) {
+                befehl.setObject(1, UUID.randomUUID());
+                befehl.setObject(2, dokument);
+                befehl.setString(3, "ohne-ergebnis-" + i);
+                befehl.executeUpdate();
+            }
+        }
+    }
+
+    @Dann("wird das Dokument trotz der abgelaufenen Sperren weiter abgeholt")
+    public void abgelaufenesDokumentWirdWeiterAbgeholt() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(letzteAbholung).extracting(eintrag -> eintrag.get("dokumentId"))
+                .contains(dokumente.getLast().toString());
+    }
+
+    @Dann("kennzeichnet der Eingangskorb das Dokument nicht als OHNE_ERGEBNIS")
+    public void ohneErgebnisNichtVorhandenPruefen() {
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/eingangskorb");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(lokalerZustand(antwort, dokumente.getLast())).isEqualTo("WARTET");
+    }
+
+    @Dann("sind abgelaufene Sperren mit Kennungen protokolliert")
+    public void abgelaufeneSperrenProtokolliert() throws SQLException {
+        UUID dokument = dokumente.getLast();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select details::text from " + SCHEMA
+                     + ".zugriff_protokoll where benutzer = ? and dokument_id = ? and aktion = 'AENDERN' "
+                     + "and details::text like '%SPERRE_ABGELAUFEN%'")) {
+            abfrage.setString(1, ApiToken.principal(tokenIds.get("mac")));
+            abfrage.setObject(2, dokument);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString(1)).contains("LOKALE_KLASSIFIZIERUNG", "SPERRE_ABGELAUFEN")
+                        .doesNotContain("synthetischer", "Volltext", "pdf");
+            }
+        }
+    }
+
+    @Dann("kennzeichnet der Eingangskorb das Dokument als lokal ohne Ergebnis")
     public void hinweisPruefen() {
         antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get("/api/v1/eingangskorb");
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
-        assertThat(antwort.<List<String>>path("lokaleKlassifizierungGescheitert"))
-                .contains(dokumente.getLast().toString());
+        assertThat(lokalerZustand(antwort, dokumente.getLast())).isEqualTo("OHNE_ERGEBNIS");
     }
 
-    @Wenn("der Mitarbeiter die gescheiterte lokale Klassifizierung zurücksetzt")
+    @Wenn("der Mitarbeiter die lokale Klassifizierung zurücksetzt")
     public void mitarbeiterZuruecksetzen() {
         antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
                 .when().post("/api/v1/eingangskorb/" + dokumente.getLast()
                         + "/lokale-klassifizierung-zuruecksetzen");
     }
 
-    @Wenn("der Inhaber die gescheiterte lokale Klassifizierung zurücksetzt")
+    @Wenn("der Inhaber die lokale Klassifizierung zurücksetzt")
     public void inhaberZuruecksetzen() {
         antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().post("/api/v1/eingangskorb/" + dokumente.getLast()
@@ -427,14 +526,13 @@ public class KlassifizierungSchritte {
                         + "/lokale-klassifizierung-zuruecksetzen");
     }
 
-    @Dann("wird die lokale Klassifizierung zurückgesetzt und der Fehlerhinweis entfernt")
+    @Dann("wird die lokale Klassifizierung zurückgesetzt und der Eingangskorb zeigt wieder «wartet»")
     public void zuruecksetzenPruefen() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
         Response eingangskorb = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get("/api/v1/eingangskorb");
         assertThat(eingangskorb.statusCode()).as(eingangskorb.asString()).isEqualTo(200);
-        assertThat(eingangskorb.<List<String>>path("lokaleKlassifizierungGescheitert"))
-                .doesNotContain(dokumente.getLast().toString());
+        assertThat(lokalerZustand(eingangskorb, dokumente.getLast())).isEqualTo("WARTET");
     }
 
     @Dann("ist die lokale Klassifizierung mit 403 abgewiesen")
@@ -445,6 +543,15 @@ public class KlassifizierungSchritte {
     @Dann("ist die fremde lokale Klassifizierung mit 404 abgewiesen")
     public void fremdesZuruecksetzenNichtGefunden() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(404);
+    }
+
+    private static Object lokalerZustand(Response eingangskorb, UUID dokumentId) {
+        List<Map<String, Object>> eintraege = eingangskorb.jsonPath().getList("eintraege");
+        return eintraege.stream()
+                .filter(eintrag -> dokumentId.toString().equals(eintrag.get("id")))
+                .map(eintrag -> eintrag.get("lokalerKlassifizierungszustand"))
+                .findFirst()
+                .orElse(null);
     }
 
     @Wenn("das Klassifizierungstoken «{word}» den gültigen Vorschlag zurückschreibt")
@@ -463,6 +570,53 @@ public class KlassifizierungSchritte {
         }
     }
 
+    @Wenn("ein Mensch vor der ersten Abholung nur einen Partnernamen ohne Kontakt setzt")
+    public void partnerNameOhneKontaktSetzen() throws SQLException {
+        menschlicherPartner = null;
+        menschlicherPartnerName = "Importierter Partner " + UUID.randomUUID().toString().substring(0, 8);
+        vorgeschlagenerName = "Lieferant Vorschlagsprobe " + UUID.randomUUID().toString().substring(0, 8);
+        vorgeschlagenerPartner = hilfe.kontaktAnlegen(MANDANT, vorgeschlagenerName, null);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + SCHEMA
+                     + ".dokument set partner_id = null, partner_name = ?, version = version + 1, "
+                     + "geaendert = clock_timestamp() where id = ?")) {
+            aendern.setString(1, menschlicherPartnerName);
+            aendern.setObject(2, dokumente.getFirst());
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("das bereitgestellte Dokument hat Kontakt A als bisherigen KI-Partner")
+    public void kontaktAAlsBisherigenKiPartnerSetzen() throws SQLException {
+        String kontaktA = "Kontakt A " + UUID.randomUUID().toString().substring(0, 8);
+        vorgeschlagenerName = "Kontakt B " + UUID.randomUUID().toString().substring(0, 8);
+        menschlicherPartner = hilfe.kontaktAnlegen(MANDANT, kontaktA, null);
+        vorgeschlagenerPartner = hilfe.kontaktAnlegen(MANDANT, vorgeschlagenerName, null);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + SCHEMA
+                     + ".dokument set partner_id = ?, partner_name = ?, ki_partner_id = ? where id = ?")) {
+            aendern.setObject(1, menschlicherPartner);
+            aendern.setString(2, kontaktA);
+            aendern.setObject(3, menschlicherPartner);
+            aendern.setObject(4, dokumente.getFirst());
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Dann("werden Kontakt und Name gemeinsam durch den Vorschlag ersetzt")
+    public void partnerKontaktUndNameGemeinsamErsetzt() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select partner_id, partner_name from "
+                     + SCHEMA + ".dokument where id = ?")) {
+            abfrage.setObject(1, dokumente.getFirst());
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getObject("partner_id")).isEqualTo(vorgeschlagenerPartner);
+                assertThat(zeile.getString("partner_name")).isEqualTo(vorgeschlagenerName);
+            }
+        }
+    }
+
     @Wenn("ein Mensch den Titel nach dem Zurückschreiben ändert")
     public void titelNachZurueckschreibenAendern() throws SQLException {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
@@ -472,6 +626,7 @@ public class KlassifizierungSchritte {
     @Wenn("ein Mensch vor der ersten Abholung einen Partner setzt")
     public void partnerVorAbholungSetzen() throws SQLException {
         String menschName = "Treuhand Menschenwahl " + UUID.randomUUID().toString().substring(0, 8);
+        menschlicherPartnerName = menschName;
         menschlicherPartner = hilfe.kontaktAnlegen(MANDANT, menschName, null);
         vorgeschlagenerName = "Lieferant Vorschlagsprobe " + UUID.randomUUID().toString().substring(0, 8);
         vorgeschlagenerPartner = hilfe.kontaktAnlegen(MANDANT, vorgeschlagenerName, null);
@@ -505,12 +660,13 @@ public class KlassifizierungSchritte {
     @Dann("bleibt der vom Menschen gesetzte Partner erhalten")
     public void menschlicherPartnerBleibt() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement abfrage = verbindung.prepareStatement("select partner_id, ki_partner_id from "
+             PreparedStatement abfrage = verbindung.prepareStatement("select partner_id, partner_name, ki_partner_id from "
                      + SCHEMA + ".dokument where id = ?")) {
             abfrage.setObject(1, dokumente.getFirst());
             try (ResultSet zeile = abfrage.executeQuery()) {
                 assertThat(zeile.next()).isTrue();
                 assertThat(zeile.getObject("partner_id")).isEqualTo(menschlicherPartner);
+                assertThat(zeile.getString("partner_name")).isEqualTo(menschlicherPartnerName);
                 assertThat(zeile.getObject("ki_partner_id")).isEqualTo(vorgeschlagenerPartner);
             }
         }
@@ -731,6 +887,8 @@ public class KlassifizierungSchritte {
                              + ".zugriff_protokoll where dokument_id = any (?)");
                      PreparedStatement abholungen = verbindung.prepareStatement("delete from " + SCHEMA
                              + ".klassifizierung_abholung where token_id = any (?)");
+                     PreparedStatement tokenProtokoll = verbindung.prepareStatement("delete from " + SCHEMA
+                             + ".zugriff_protokoll where benutzer = any (?)");
                      PreparedStatement tokensLoeschen = verbindung.prepareStatement(
                              "delete from public.api_client where id = any (?)")) {
                     verbindung.createStatement().execute("set local session_replication_role = replica");
@@ -747,7 +905,26 @@ public class KlassifizierungSchritte {
                         java.sql.Array tokenIdArray = verbindung.createArrayOf("text", tokenIds.values().toArray());
                         abholungen.setArray(1, tokenIdArray);
                         abholungen.executeUpdate();
-                        tokensLoeschen.setArray(1, tokenIdArray);
+                        tokenProtokoll.setArray(1, verbindung.createArrayOf("text", tokenIds.values().stream()
+                                .map(ApiToken::principal).toArray()));
+                        tokenProtokoll.executeUpdate();
+                        tokenMandanten.entrySet().stream()
+                                .collect(java.util.stream.Collectors.groupingBy(Map.Entry::getValue))
+                                .forEach((mandant, eintraege) -> {
+                                    if (!MANDANT.equals(mandant)) {
+                                        try (PreparedStatement fremdesProtokoll = verbindung.prepareStatement(
+                                                "delete from " + new MandantCode(mandant).schema()
+                                                        + ".zugriff_protokoll where benutzer = any (?)")) {
+                                            fremdesProtokoll.setArray(1, verbindung.createArrayOf("text",
+                                                    eintraege.stream().map(Map.Entry::getKey)
+                                                            .map(tokenIds::get).map(ApiToken::principal).toArray()));
+                                            fremdesProtokoll.executeUpdate();
+                                        } catch (SQLException e) {
+                                            throw new IllegalStateException(e);
+                                        }
+                                    }
+                                });
+                        tokensLoeschen.setArray(1, verbindung.createArrayOf("text", tokenIds.values().toArray()));
                         tokensLoeschen.executeUpdate();
                     }
                     verbindung.commit();
@@ -821,7 +998,8 @@ public class KlassifizierungSchritte {
     }
 
     private io.restassured.specification.RequestSpecification tokenAnfrage(String name) {
-        return given().auth().oauth2(tokenTexte.get(name)).header("X-Archiv-Zugangsweg", "tailnet");
+        return given().auth().oauth2(tokenTexte.get(name)).header("X-Archiv-Zugangsweg", "tailnet")
+                .header("X-Archiv-Erwarteter-Mandant", tokenMandanten.getOrDefault(name, MANDANT));
     }
 
     private Duration sperrRest(UUID sperre) {

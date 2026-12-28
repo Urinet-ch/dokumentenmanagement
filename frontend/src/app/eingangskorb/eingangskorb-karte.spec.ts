@@ -189,7 +189,6 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     arten: Dokumentart[] = ARTEN,
     klassifikationen: Record<string, DokumentKlassifikationen | null> = {},
     kiFreigegeben = true,
-    lokalGescheitert = false,
   ) {
     benutzer = signal<Benutzer | null>({ id: 'u-1', name: 'Test', mandant: 'urinet', rolle });
     zustand = signal<Sitzungszustand>('angemeldet');
@@ -228,20 +227,18 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    await montieren(d, arten, kiFreigegeben, lokalGescheitert);
+    await montieren(d, arten, kiFreigegeben);
   }
 
   async function montieren(
     d: Dokument,
     arten: Dokumentart[] = ARTEN,
     kiFreigegeben = true,
-    lokalGescheitert = false,
   ) {
     fixture = TestBed.createComponent(EingangskorbKarte);
     fixture.componentRef.setInput('dokument', d);
     fixture.componentRef.setInput('arten', new Map(arten.map((a) => [a.code, a])));
     fixture.componentRef.setInput('kiFreigegeben', kiFreigegeben);
-    fixture.componentRef.setInput('lokalGescheitert', lokalGescheitert);
     erledigt = [];
     veraltet = [];
     fixture.componentInstance.erledigt.subscribe((m) => erledigt.push(m));
@@ -310,11 +307,11 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     unsicher: ['betrag'],
   });
 
-  it('bietet bei gescheiterter lokaler Klassifizierung das Zurücksetzen nur mit A10 an', async () => {
-    await zeigen(dokument({ vertraulichkeit: 'NORMAL' }), 'inhaber', ARTEN, {}, true, true);
-    expect(
-      element.querySelector('[data-test=lokale-klassifizierung-gescheitert]')?.textContent,
-    ).toContain(T.lokaleKlassifizierungGescheitert);
+  it('bietet bei OHNE_ERGEBNIS das Zurücksetzen mit A10 an', async () => {
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'inhaber',
+    );
     expect(knoepfe()).toContain(T.lokaleKlassifizierungZuruecksetzen);
 
     await klicken(T.lokaleKlassifizierungZuruecksetzen);
@@ -327,8 +324,31 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(erledigt).toEqual([T.lokaleKlassifizierungZurueckgesetzt(T.ohneTitel)]);
   });
 
+  it('bietet das Zurücksetzen der Geschäftsstelle mit A10 an', async () => {
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'geschaeftsstelle',
+    );
+    expect(knoepfe()).toContain(T.lokaleKlassifizierungZuruecksetzen);
+  });
+
   it('bietet das Zurücksetzen einem Treuhänder nicht an', async () => {
-    await zeigen(dokument({ vertraulichkeit: 'NORMAL' }), 'treuhaender', ARTEN, {}, true, true);
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'treuhaender',
+    );
+    expect(knoepfe()).not.toContain(T.lokaleKlassifizierungZuruecksetzen);
+  });
+
+  it('bietet das Zurücksetzen während einer Online-Anforderung nicht an', async () => {
+    await zeigen(
+      dokument({
+        vertraulichkeit: 'NORMAL',
+        lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT',
+      }),
+      'inhaber',
+    );
+
     expect(knoepfe()).not.toContain(T.lokaleKlassifizierungZuruecksetzen);
   });
 
@@ -790,20 +810,70 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
   });
 
-  it('zeigt den lokalen Wartezustand mit Bereitstellungszeit und Screenreader-Ansage', async () => {
-    await zeigen(dokument({ lokalBereitgestelltAm: '2026-11-07T23:30:00Z' }));
+  it('behält den angeforderten Zustand nach dem Neuladen mit nachbearbeitetem lokalem Vorschlag', async () => {
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        lokalesModell: 'synthetisches-lokalmodell',
+        lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT',
+      }),
+    );
+
+    expect(element.querySelector('[data-test=online-vorschlag-angefordert]')?.textContent).toContain(
+      T.lokaleZustaende.ONLINE_ANGEFORDERT,
+    );
+    expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
+  });
+
+  it('zeigt den lokalen Wartezustand nur für WARTET und ohne eigene Live-Region', async () => {
+    await zeigen(
+      dokument({
+        lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+        lokalerKlassifizierungszustand: 'WARTET',
+      }),
+    );
 
     const kennzeichnung = element.querySelector('[data-test=wartet-lokaler-vorschlag]');
     expect(kennzeichnung?.textContent?.trim()).toBe(
       T.wartetAufLokalenVorschlag('08.11.2026 00:30'),
     );
-    expect(kennzeichnung?.getAttribute('role')).toBe('status');
-    expect(kennzeichnung?.getAttribute('aria-live')).toBe('polite');
-    expect(kennzeichnung?.getAttribute('aria-label')).toBe(
-      T.wartetAufLokalenVorschlag('08.11.2026 00:30'),
-    );
+    expect(kennzeichnung?.getAttribute('role')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-live')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-label')).toBeNull();
     expect(element.querySelector('[data-test=lokal-vorbereitet]')).toBeNull();
     expect(element.querySelector('[data-test=online-vorschlag]')).toBeNull();
+  });
+
+  it('zeigt «lokal ohne Ergebnis» und hebt den Online-Vorschlag hervor', async () => {
+    await zeigen(
+      dokument({
+        lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+        lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS',
+      }),
+    );
+
+    const kennzeichnung = element.querySelector('[data-test=lokal-ohne-ergebnis]');
+    expect(kennzeichnung?.textContent?.trim()).toBe(T.lokaleZustaende.OHNE_ERGEBNIS);
+    expect(kennzeichnung?.getAttribute('aria-live')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-label')).toBeNull();
+    const anfordern = element.querySelector<HTMLButtonElement>(
+      '[data-test=online-vorschlag-anfordern]',
+    );
+    expect(anfordern?.textContent).toContain(T.kiVorschlagNeuAnfordern);
+    expect(anfordern?.classList.contains('online-vorschlag-fallback')).toBe(true);
+    expect(element.querySelector('[data-test=wartet-lokaler-vorschlag]')).toBeNull();
+  });
+
+  it('zeigt keinen lokalen Wartezustand ausserhalb des Eingangskorbs', async () => {
+    await zeigen(
+      dokument({
+        status: 'FEHLER',
+        lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+        lokalerKlassifizierungszustand: 'WARTET',
+      }),
+    );
+
+    expect(element.querySelector('[data-test=wartet-lokaler-vorschlag]')).toBeNull();
   });
 
   it('zeigt keinen Wartezustand, sobald ein lokaler Vorschlag vorliegt', async () => {
@@ -812,13 +882,17 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         ...MIT_VORSCHLAG,
         lokalesModell: 'synthetisches-lokalmodell',
         lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+        lokalerKlassifizierungszustand: 'LOKAL_VORBEREITET',
       }),
     );
 
     expect(element.querySelector('[data-test=wartet-lokaler-vorschlag]')).toBeNull();
-    expect(element.querySelector('[data-test=lokal-vorbereitet]')?.getAttribute('role')).toBe(
-      'status',
-    );
+    expect(
+      element.querySelector('[data-test=lokal-vorbereitet]')?.getAttribute('aria-live'),
+    ).toBeNull();
+    expect(
+      element.querySelector('[data-test=lokal-vorbereitet]')?.getAttribute('aria-label'),
+    ).toBeNull();
   });
 
   it.each([undefined, null, {}])(
