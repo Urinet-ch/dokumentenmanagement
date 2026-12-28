@@ -126,7 +126,7 @@ class MigrationProbeTest {
             String bericht = "MIGRATION_PROBE_CHANGESET|" + schema + "|" + teile[0] + "|"
                     + teile[1] + "|" + dauer + "|" + sperren.samples() + "|"
                     + sperren.maxGranted() + "|" + sperren.maxWaiting() + "|"
-                    + sperren.maxRelations();
+                    + sperren.maxRelations() + "|" + sperren.strongestLockMode();
             System.out.println(bericht);
             gelaufen.add(bericht);
         }
@@ -162,6 +162,8 @@ class MigrationProbeTest {
         private final AtomicInteger waiting = new AtomicInteger();
         private final AtomicInteger relations = new AtomicInteger();
         private final AtomicReference<RuntimeException> failure = new AtomicReference<>();
+        private final AtomicReference<String> strongestLockMode =
+                new AtomicReference<>("nicht erfasst");
 
         void start() {
             scheduler.scheduleAtFixedRate(this::probe, 0, 20, TimeUnit.MILLISECONDS);
@@ -176,14 +178,42 @@ class MigrationProbeTest {
                     join pg_stat_activity a using (pid)
                     where a.application_name = 'archiv-migration-probe'
                     """;
+            String staerksteSperre = """
+                    select l.mode
+                    from pg_locks l
+                    join pg_stat_activity a using (pid)
+                    where a.application_name = 'archiv-migration-probe'
+                      and l.locktype = 'relation'
+                      and l.granted
+                    order by case l.mode
+                        when 'AccessShareLock' then 1
+                        when 'RowShareLock' then 2
+                        when 'RowExclusiveLock' then 3
+                        when 'ShareUpdateExclusiveLock' then 4
+                        when 'ShareLock' then 5
+                        when 'ShareRowExclusiveLock' then 6
+                        when 'ExclusiveLock' then 7
+                        when 'AccessExclusiveLock' then 8
+                        else 0
+                    end desc
+                    limit 1
+                    """;
             try (Connection connection = verbindung(PROBE_URL);
-                 Statement statement = connection.createStatement();
-                 ResultSet row = statement.executeQuery(query)) {
-                if (row.next()) {
-                    samples.incrementAndGet();
-                    granted.accumulateAndGet(row.getInt(1), Math::max);
-                    waiting.accumulateAndGet(row.getInt(2), Math::max);
-                    relations.accumulateAndGet(row.getInt(3), Math::max);
+                 Statement statement = connection.createStatement()) {
+                try (ResultSet row = statement.executeQuery(query)) {
+                    if (row.next()) {
+                        samples.incrementAndGet();
+                        granted.accumulateAndGet(row.getInt(1), Math::max);
+                        waiting.accumulateAndGet(row.getInt(2), Math::max);
+                        relations.accumulateAndGet(row.getInt(3), Math::max);
+                    }
+                }
+                try (ResultSet row = statement.executeQuery(staerksteSperre)) {
+                    if (row.next()) {
+                        String mode = row.getString(1);
+                        strongestLockMode.updateAndGet(current ->
+                                sperrstufe(mode) > sperrstufe(current) ? mode : current);
+                    }
                 }
             } catch (SQLException e) {
                 failure.compareAndSet(null,
@@ -192,11 +222,30 @@ class MigrationProbeTest {
         }
 
         void stop() throws InterruptedException {
-            scheduler.shutdownNow();
-            scheduler.awaitTermination(2, TimeUnit.SECONDS);
+            scheduler.shutdown();
+            if (!scheduler.awaitTermination(2, TimeUnit.SECONDS)) {
+                scheduler.shutdownNow();
+                if (!scheduler.awaitTermination(2, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Die Sperrenmessung wurde nicht beendet.");
+                }
+            }
             if (failure.get() != null) {
                 throw failure.get();
             }
+        }
+
+        private static int sperrstufe(String mode) {
+            return switch (mode) {
+                case "AccessShareLock" -> 1;
+                case "RowShareLock" -> 2;
+                case "RowExclusiveLock" -> 3;
+                case "ShareUpdateExclusiveLock" -> 4;
+                case "ShareLock" -> 5;
+                case "ShareRowExclusiveLock" -> 6;
+                case "ExclusiveLock" -> 7;
+                case "AccessExclusiveLock" -> 8;
+                default -> 0;
+            };
         }
 
         int samples() {
@@ -213,6 +262,10 @@ class MigrationProbeTest {
 
         int maxRelations() {
             return relations.get();
+        }
+
+        String strongestLockMode() {
+            return strongestLockMode.get();
         }
     }
 }
