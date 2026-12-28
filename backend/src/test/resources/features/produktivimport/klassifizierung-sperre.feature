@@ -27,8 +27,17 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Und enthält die Abholung das Dokument mit offenem Online-Auftrag nicht
 
   @req-18.4
-  Szenario: Nach drei abgelaufenen Sperren zeigt der Eingangskorb den Fehlerhinweis
+  Szenario: Abgelaufene Sperren zählen nicht als fehlgeschlagene Versuche
+    Und das Klassifizierungstoken «mac» ist ausgestellt
     Angenommen ein bereitgestelltes Dokument hat drei abgelaufene Klassifizierungssperren
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Dann wird das Dokument trotz der abgelaufenen Sperren weiter abgeholt
+    Und kennzeichnet der Eingangskorb das Dokument nicht als lokal gescheitert
+    Und sind abgelaufene Sperren mit Kennungen protokolliert
+
+  @req-18.4
+  Szenario: Drei ausdrückliche Freigaben ohne Ergebnis zeigen den Fehlerhinweis
+    Angenommen ein bereitgestelltes Dokument hat drei ausdrückliche Freigaben ohne Ergebnis
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
     Dann ist die Abholung leer
@@ -53,7 +62,7 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
 
   @req-18.20
   Szenario: Inhaber kann eine gescheiterte lokale Klassifizierung zurücksetzen
-    Angenommen ein bereitgestelltes Dokument des Mitarbeiters hat drei abgelaufene Klassifizierungssperren
+    Angenommen ein bereitgestelltes Dokument des Mitarbeiters hat drei ausdrückliche Freigaben ohne Ergebnis
     Wenn der Mitarbeiter die gescheiterte lokale Klassifizierung zurücksetzt
     Dann ist die lokale Klassifizierung mit 403 abgewiesen
     Wenn der Inhaber die gescheiterte lokale Klassifizierung zurücksetzt
@@ -90,6 +99,26 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Und der Worker den lokalen Vorschlag verarbeitet
     Dann bleibt der menschlich geänderte Titel erhalten
     Und bleibt der vom Menschen gesetzte Partner erhalten
+
+  @req-18.3
+  Szenario: Ein neuer Partnername bleibt nie beim alten Kontakt
+    Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
+    Und das bereitgestellte Dokument hat Kontakt A als bisherigen KI-Partner
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Und das Klassifizierungstoken «mac» den gültigen Vorschlag mit einem anderen Partner zurückschreibt
+    Und der Worker den lokalen Vorschlag verarbeitet
+    Dann werden Kontakt und Name gemeinsam durch den Vorschlag ersetzt
+
+  @req-18.3
+  Szenario: Ein importierter Partnername ohne Kontakt wird nicht durch einen Kontakttreffer ersetzt
+    Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
+    Und ein Mensch vor der ersten Abholung nur einen Partnernamen ohne Kontakt setzt
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Und das Klassifizierungstoken «mac» den gültigen Vorschlag mit einem anderen Partner zurückschreibt
+    Und der Worker den lokalen Vorschlag verarbeitet
+    Dann bleibt der vom Menschen gesetzte Partner erhalten
 
   @req-18.3 @req-18.5
   Szenario: Eine Benutzeränderung zwischen Zurückschreiben und Nachbearbeitung verhindert den Vorschlag nicht
@@ -145,6 +174,12 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Wenn das Klassifizierungstoken «mac» versucht, die mandantenfremde Sperre für Seite, Vorschlag und Freigabe zu verwenden
     Dann werden fremde Seiten und Vorschläge abgewiesen und die mandantenfremde Sperre bleibt bestehen
 
+  @req-18.3 @req-18.5
+  Szenario: Abweichender erwarteter Mandant wird protokolliert und abgewiesen
+    Angenommen das Klassifizierungstoken «vhf» ist im Mandanten «vhf-gsk» ausgestellt
+    Wenn das Klassifizierungstoken «vhf» den Abgleich mit dem erwarteten Mandanten «urinet» aufruft
+    Dann wird der abweichende Mandant nur mit Kennungen im Zugriffsprotokoll erfasst
+
   @req-18.3
   Szenario: Ein gültiges Klassifizierungstoken ohne Tailnet-Zugangsweg erhält 401
     Und das Klassifizierungstoken «mac» ist ausgestellt
@@ -162,3 +197,4 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Wenn die Klassifizierungssperre des Tokens «mac» abgelaufen ist
     Dann antwortet der Klassifizierungs-Endpunkt mit 409 «SPERRE_UNGUELTIG»
     Und ist kein lokaler Vorschlag gespeichert
+    Und ist die abgelaufene Sperre nur mit Kennungen protokolliert

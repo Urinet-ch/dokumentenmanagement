@@ -11,6 +11,8 @@ public interface KlassifizierungPort {
 
     AbholErgebnis abholen(String tokenId, int anzahl, int maxAbholungenProMinute);
 
+    List<AbgelaufeneSperre> abgelaufeneSperrenAktualisieren();
+
     List<UUID> gescheiterte(List<UUID> dokumente);
 
     Optional<Sperre> sperreLaden(String tokenId, UUID sperre, boolean sperren);
@@ -37,6 +39,9 @@ public interface KlassifizierungPort {
 
     record Abholung(UUID sperre, UUID dokumentId, int dokumentVersion, Instant ablauf, String sha256,
                     String volltext, String qrDaten, int konfigurationVersion, String mime, Integer seiten) {
+    }
+
+    record AbgelaufeneSperre(String tokenId, UUID dokumentId) {
     }
 
     record Sperre(UUID id, UUID dokumentId, String status, boolean gueltig, int dokumentVersion,

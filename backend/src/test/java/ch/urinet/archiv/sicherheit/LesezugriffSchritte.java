@@ -1331,8 +1331,9 @@ public class LesezugriffSchritte {
         StringBuilder pfad = new StringBuilder();
         while (m.find()) {
             String name = m.group(1);
-            String wert = m.group(2) != null ? "1" : name.equalsIgnoreCase("id") || name.endsWith("Id")
-                    ? dokument.toString() : "probe";
+            String wert = m.group(2) != null || name.equalsIgnoreCase("nr") ? "1"
+                    : name.equalsIgnoreCase("id") || name.endsWith("Id") || name.equalsIgnoreCase("sperre")
+                            ? dokument.toString() : "probe";
             m.appendReplacement(pfad, Matcher.quoteReplacement(wert));
         }
         m.appendTail(pfad);
