@@ -137,6 +137,20 @@ class OeffentlicheGespraecheTest {
     }
 
     @Test
+    void langeAntwortBleibtBisZurAntwortgrenzeImVerlauf() {
+        OeffentlicheGespraeche g = new OeffentlicheGespraeche(
+                Duration.ofMinutes(30), Duration.ofSeconds(10), 10, 6, new Uhr());
+        Lesezugriff z = zugriff("w", "a".repeat(64));
+        UUID id = g.oeffnen(null, URINET, z).id();
+        String lang = "\uD83D\uDE00".repeat(OeffentlicheGespraeche.ANTWORT_MAX + 10);
+
+        g.merken(id, URINET, z, "Frage", lang);
+
+        assertThat(g.oeffnen(id, URINET, z).verlauf().getLast().inhalt())
+                .isEqualTo("\uD83D\uDE00".repeat(OeffentlicheGespraeche.ANTWORT_MAX));
+    }
+
+    @Test
     void unbekannteIdBeginntStillEinNeuesGespraech() {
         OeffentlicheGespraeche g = new OeffentlicheGespraeche(
                 Duration.ofMinutes(30), Duration.ofSeconds(10), 10, 6, new Uhr());

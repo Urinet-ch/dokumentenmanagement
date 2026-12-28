@@ -18,6 +18,17 @@ public final class FrageBereinigung {
     private static final Pattern EMAIL = Pattern.compile("[\\p{L}\\p{N}._%+'-]+@[\\p{L}\\p{N}.-]+\\.[\\p{L}]{2,}");
     private static final Pattern URL = Pattern.compile("(?i)\\b(?:https?://|www\\.)\\S+");
     private static final Pattern IPV4 = Pattern.compile("\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b");
+    private static final Pattern IPV6 = Pattern.compile("(?i)(?<![\\p{L}\\p{N}:])(?:"
+            + "(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}"
+            + "|(?:[0-9a-f]{1,4}:){1,7}:"
+            + "|(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{1,4}"
+            + "|(?:[0-9a-f]{1,4}:){1,5}(?::[0-9a-f]{1,4}){1,2}"
+            + "|(?:[0-9a-f]{1,4}:){1,4}(?::[0-9a-f]{1,4}){1,3}"
+            + "|(?:[0-9a-f]{1,4}:){1,3}(?::[0-9a-f]{1,4}){1,4}"
+            + "|(?:[0-9a-f]{1,4}:){1,2}(?::[0-9a-f]{1,4}){1,5}"
+            + "|[0-9a-f]{1,4}:(?::[0-9a-f]{1,4}){1,6}"
+            + "|:(?::[0-9a-f]{1,4}){1,7}"
+            + "|::)(?![\\p{L}\\p{N}:])");
     /** IBAN: Länderkürzel, zwei Prüfziffern, dann Gruppen (auch mit Leerzeichen). */
     private static final Pattern IBAN = Pattern.compile("(?i)\\b[A-Z]{2}\\d{2}(?:[ ]?[A-Z0-9]{2,4}){3,8}\\b");
     /** Sieben oder mehr Ziffern, auch durch Leerzeichen, Punkte, Bindestriche oder Schrägstriche getrennt, mit führendem Plus. */
@@ -28,14 +39,23 @@ public final class FrageBereinigung {
 
     /** Bereinigte Fassung, auf {@value #MAX_ZEICHEN} Zeichen gekürzt. */
     public static String bereinigen(String text) {
+        return bereinigen(text, MAX_ZEICHEN);
+    }
+
+    /** Bereinigte Fassung, auf die angegebene Anzahl Codepoints gekürzt. */
+    public static String bereinigen(String text, int maxZeichen) {
+        if (maxZeichen < 0) {
+            throw new IllegalArgumentException("maxZeichen darf nicht negativ sein");
+        }
         text = text.replaceAll("[\\p{Cc}\\p{Cf}]", " ").replaceAll("\\s+", " ").strip();
         text = EMAIL.matcher(text).replaceAll(ERSETZT);
         text = URL.matcher(text).replaceAll(ERSETZT);
         text = IBAN.matcher(text).replaceAll(ERSETZT);
         text = IPV4.matcher(text).replaceAll(ERSETZT);
+        text = IPV6.matcher(text).replaceAll(ERSETZT);
         text = ZIFFERN.matcher(text).replaceAll(ERSETZT);
-        if (text.codePointCount(0, text.length()) > MAX_ZEICHEN) {
-            text = text.substring(0, text.offsetByCodePoints(0, MAX_ZEICHEN));
+        if (text.codePointCount(0, text.length()) > maxZeichen) {
+            text = text.substring(0, text.offsetByCodePoints(0, maxZeichen));
         }
         return text;
     }
