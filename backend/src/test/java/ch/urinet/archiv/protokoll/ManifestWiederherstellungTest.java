@@ -364,6 +364,39 @@ class ManifestWiederherstellungTest {
     }
 
     @Test
+    void einmaligerTsaAusfallWirdMitFolgeauftragOhneDoppeldateienErholt() throws Exception {
+        LocalDate ersterTag = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(1000);
+        LocalDate folgetag = ersterTag.plusDays(1);
+        LocalDate dritterTag = folgetag.plusDays(1);
+        MandantCode mandant = mandant("mf-restore-a", ersterTag);
+        manifestieren(mandant, ersterTag);
+        protokollzeile(mandant, folgetag);
+
+        TsaTestRessource.zweitDienstEinmalStoeren();
+        long auftragFolgetag;
+        try {
+            auftragFolgetag = manifestAuftrag(mandant, folgetag);
+        } finally {
+            TsaTestRessource.zweitDienstEinmalWiederherstellen();
+        }
+
+        assertThat(auftraege.zeile(auftragFolgetag).status()).as(auftraege.zeile(auftragFolgetag).fehler())
+                .isEqualTo("FERTIG");
+        assertThat(auftraege.zeile(auftragFolgetag).versuche()).isEqualTo(1);
+        assertThat(manifestdaten(mandant)).containsExactly(ersterTag, folgetag);
+        assertThat(manifestZeitstempel(mandant, folgetag)).isEqualTo(2);
+
+        protokollzeile(mandant, dritterTag);
+        long auftragDritterTag = manifestAuftrag(mandant, dritterTag);
+        assertThat(auftraege.zeile(auftragDritterTag).status()).isEqualTo("FERTIG");
+        assertThat(manifestdaten(mandant)).containsExactly(ersterTag, folgetag, dritterTag);
+        assertThat(manifestZeitstempel(mandant, dritterTag)).isEqualTo(2);
+        List<String> objektpfade = TestAblage.versionen(mandant.wert(), "manifest/").stream()
+                .map(version -> version.substring(0, version.lastIndexOf('@'))).toList();
+        assertThat(objektpfade).isNotEmpty().doesNotHaveDuplicates();
+    }
+
+    @Test
     void restoreVorErstemManifestUndFortsetzungMitGleichemStand() throws Exception {
         LocalDate ersterTag = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(14);
         LocalDate stand = ersterTag.minusDays(1);
@@ -1053,6 +1086,17 @@ class ManifestWiederherstellungTest {
                 daten.add(ergebnis.getObject(1, LocalDate.class));
             }
             return daten;
+        }
+    }
+
+    private int manifestZeitstempel(MandantCode mandant, LocalDate datum) throws Exception {
+        try (Connection verbindung = datenbank.getConnection(); PreparedStatement p = verbindung.prepareStatement(
+                "select count(*) from " + mandant.schema() + ".manifest_zeitstempel where datum = ?")) {
+            p.setObject(1, datum);
+            try (ResultSet ergebnis = p.executeQuery()) {
+                ergebnis.next();
+                return ergebnis.getInt(1);
+            }
         }
     }
 
