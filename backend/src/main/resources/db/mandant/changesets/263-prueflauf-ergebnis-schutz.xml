@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="263-prueflauf-ergebnis-schutz" author="copilot">
+        <sql splitStatements="false">
+            create function prueflauf_ergebnis_schuetzen() returns trigger language plpgsql as $$
+            begin
+                if tg_op = 'UPDATE' and old.phase &lt;&gt; 'ABGESCHLOSSEN' then
+                    return new;
+                end if;
+                raise exception 'prueflauf: Ergebnisse dürfen nicht gelöscht oder nach Abschluss geändert werden'
+                    using errcode = 'insufficient_privilege';
+            end
+            $$
+        </sql>
+        <sql splitStatements="false">
+            create function prueflauf_abweichung_nur_einfuegen() returns trigger language plpgsql as $$
+            begin
+                raise exception 'prueflauf_abweichung: nur Einfügen erlaubt (% verweigert)', tg_op
+                    using errcode = 'insufficient_privilege';
+            end
+            $$
+        </sql>
+        <sql>
+            create trigger prueflauf_ergebnis_schuetzen
+                before update or delete on prueflauf
+                for each row execute function prueflauf_ergebnis_schuetzen();
+            create trigger prueflauf_kein_truncate
+                before truncate on prueflauf
+                for each statement execute function prueflauf_ergebnis_schuetzen();
+            create trigger prueflauf_abweichung_nur_einfuegen
+                before update or delete on prueflauf_abweichung
+                for each row execute function prueflauf_abweichung_nur_einfuegen();
+            create trigger prueflauf_abweichung_kein_truncate
+                before truncate on prueflauf_abweichung
+                for each statement execute function prueflauf_abweichung_nur_einfuegen();
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+                do $$
+                begin
+                    if exists (select 1 from prueflauf) or exists (select 1 from prueflauf_abweichung) then
+                        raise exception 'Rollback 263 nur ohne gespeicherte Prüflaufergebnisse erlaubt';
+                    end if;
+                end
+                $$
+            </sql>
+            <sql>
+                drop trigger if exists prueflauf_abweichung_kein_truncate on prueflauf_abweichung;
+                drop trigger if exists prueflauf_abweichung_nur_einfuegen on prueflauf_abweichung;
+                drop trigger if exists prueflauf_kein_truncate on prueflauf;
+                drop trigger if exists prueflauf_ergebnis_schuetzen on prueflauf;
+                drop function if exists prueflauf_abweichung_nur_einfuegen();
+                drop function if exists prueflauf_ergebnis_schuetzen();
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

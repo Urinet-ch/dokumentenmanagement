@@ -43,14 +43,14 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
      * Tabellen, in die die App-Rolle nur einfügt und aus denen sie nur liest (Req 10.3, 10.10). Zusätzlich verhindert je
      * ein Trigger UPDATE, DELETE und TRUNCATE, auch für den Eigentümer.
      */
-    // Triggergeschützte Steuer-Tabellen mit Sperren bleiben ausserhalb dieser ACL-Liste, damit UPDATE verfügbar ist.
+    // Triggergeschützte Steuer- und Prüflauf-Tabellen mit Sperren bleiben ausserhalb dieser ACL-Liste.
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
             "wissensseite_version_dokument", "wissens_log", "steuer_nachlauf_vorschlag",
-            "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme");
+            "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme", "prueflauf_abweichung");
     /** Steuer-Tabellen mit Sperren behalten UPDATE, erlauben der App-Rolle aber weder DELETE noch TRUNCATE. */
     static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
-            "steuer_markierung_version");
+            "steuer_markierung_version", "prueflauf");
     static final List<String> NUR_EINFUEGEN_PUBLIC = List.of("benutzername_sperre", "sicherung_export",
             "zugang_einstellung_verlauf");
     /** Spalten von {@code public.mandant}, die die App-Rolle ändern darf (Changeset 047): nur Einstellungen. */

@@ -39,6 +39,18 @@ class OeffentlicheFragenBudgetLeaseTest {
     private final OeffentlicheGrenzen grenzen = new OeffentlicheGrenzen(10, 10, 1, 3, 8, Clock.systemUTC(), 100);
 
     @Test
+    void bereinigteLeerfrageBelegtWederGrenzeNochBudget() {
+        var dienst = dienst(null, Executors.newCachedThreadPool());
+
+        assertThatThrownBy(() -> dienst.annehmen(MANDANT, zugriff("a"), "\u200B", Optional.empty()))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+
+        assertThat(grenzen.belegt()).isZero();
+        assertThat(budget.reservierungen.get()).isZero();
+    }
+
+    @Test
     void gesamtzeitgrenzenAbbruchGibtNurDieEigeneReservierungFrei() throws Exception {
         var andere = budget.reservieren(MANDANT);
         var annahme = annahme("a");
@@ -179,6 +191,7 @@ class OeffentlicheFragenBudgetLeaseTest {
 
     private static final class Budget implements MandantBudget {
         private final List<UUID> freigegeben = new CopyOnWriteArrayList<>();
+        private final AtomicInteger reservierungen = new AtomicInteger();
         private ReservierungsStatus ablehnung;
 
         @Override
@@ -188,6 +201,7 @@ class OeffentlicheFragenBudgetLeaseTest {
 
         @Override
         public Reservierung reservieren(MandantCode mandant) {
+            reservierungen.incrementAndGet();
             return ablehnung != null ? Reservierung.abgelehnt(ablehnung, MONAT)
                     : new Reservierung(ReservierungsStatus.RESERVIERT, UUID.randomUUID(), MONAT);
         }

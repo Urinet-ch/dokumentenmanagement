@@ -107,6 +107,16 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Und hat das simulierte Sprachmodell keine Anfrage erhalten
 
   @req-6.1
+  Szenario: Eine nach der Bereinigung leere Frage wird vor den Grenzen abgelehnt
+    Angenommen das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art  | inhalt | argumente | tokens |
+      | 1       | text | Hallo. |           | 5/2    |
+    # U+200B ZERO WIDTH SPACE wird vor dem Modellaufruf entfernt.
+    Wenn die Webseite mit dem Schlüssel «oeffentlich» für den Client «anna» auf der Stufe «oeffentlich» fragt: «​»
+    Dann liefert der Chatbot Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+    Und hat das simulierte Sprachmodell keine Anfrage erhalten
+
+  @req-6.1
   Szenario: Anmeldung: ohne Schlüssel 401, mit einem Erfassungs-Schlüssel 403
     Angenommen der Erfassungs-Schlüssel «erfassung» der Webseite «probe-chat» im Mandanten «urinet» ist für den Chatbot angelegt
     Wenn die Webseite ohne Schlüssel fragt: «Hallo?»

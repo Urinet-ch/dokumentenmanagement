@@ -36,4 +36,5 @@
     <include file="changesets/249-api-token-klassifizieren.xml" relativeToChangelogFile="true"/>
     <include file="changesets/250-chat-budget-tageskontingent.xml" relativeToChangelogFile="true"/>
     <include file="changesets/251-chat-budget-plaetze.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/253-mandant-abbau-schutz.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
