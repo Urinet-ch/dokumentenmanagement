@@ -4,7 +4,10 @@ import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.kontakt.application.KontaktVerwaltung;
 import ch.urinet.archiv.kontakt.domain.KontaktAngaben;
 import ch.urinet.archiv.kontakt.domain.KontaktTyp;
+import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.konfiguration.application.RegelPruefung;
+import ch.urinet.archiv.konfiguration.domain.Klassifikation;
+import ch.urinet.archiv.konfiguration.domain.KlassifikationWert;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -101,6 +104,9 @@ class ListenAbfragenTest {
     RegelPruefung regelPruefung;
 
     @Inject
+    KlassifikationVerwaltung klassifikationen;
+
+    @Inject
     JdbcSteuerMarkierungRepository steuerMarkierungen;
 
     @Inject
@@ -116,6 +122,8 @@ class ListenAbfragenTest {
     private final String wort = "listenprobe" + lauf;
     private final String benutzer = "listenprobe-" + lauf;
     private final int steuerjahr = 7000 + Math.floorMod(lauf.hashCode(), 2000);
+    private final String klassifikationCode = "lp_" + lauf;
+    private final List<String> weitereKlassifikationen = new ArrayList<>();
     private SqlAbfragenZaehler sqlZaehler;
     private String inhaberToken;
 
@@ -138,8 +146,9 @@ class ListenAbfragenTest {
                     MANDANT.wert(), null, "NORMAL", false, benutzer, null, "EINGANGSKORB")));
         }
         eingangDokumenteSortieren();
-        archivDatenAktualisieren();
         kontakteAnlegen();
+        klassifikationAnlegen();
+        archivDatenAktualisieren();
         protokollDatenAnlegen();
         steuerMarkierungenAnlegen();
     }
@@ -154,6 +163,11 @@ class ListenAbfragenTest {
             Testdokumente.loeschen(datenbank.get(), dokumente.getKey(), dokumente.getValue());
         }
         regelTestDokumente.clear();
+        if (!weitereKlassifikationen.isEmpty()) {
+            im(() -> weitereKlassifikationen.forEach(code ->
+                    klassifikationen.loeschen(code, klassifikationen.aktuelleVersion(), akteur(), null)));
+            weitereKlassifikationen.clear();
+        }
         if (!kontaktIds.isEmpty()) {
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement loeschen = verbindung.prepareStatement(
@@ -164,6 +178,7 @@ class ListenAbfragenTest {
         }
         Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), archivDokumente);
         Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), eingangDokumente);
+        klassifikationEntfernen();
         protokollDatenLoeschen();
         worker.shutdown();
         try {
@@ -187,6 +202,50 @@ class ListenAbfragenTest {
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
         pruefeAbfragen("Dokumentliste", fuenf, fuenfzig);
+        Response antwort = dokumenteAntwort();
+        pruefeDokumentverknuepfungen(antwort, "treffer");
+        assertThat(antwort.jsonPath().<Map<String, Object>>getList("facetten"))
+                .anySatisfy(facette -> assertThat(facette.get("code")).isEqualTo(klassifikationCode));
+    }
+
+    @Test
+    void klassifikationslisteHatBeiFuenfUndFuenfzigEintraegenGleichVieleAbfragen() throws Exception {
+        klassifikationenErgaenzen(4);
+        messenRessource(this::klassifikationenSuchen);
+        Messung<Integer> fuenf = messenRessource(this::klassifikationenSuchen);
+
+        klassifikationenErgaenzen(45);
+        messenRessource(this::klassifikationenSuchen);
+        Messung<Integer> fuenfzig = messenRessource(this::klassifikationenSuchen);
+
+        assertThat(fuenf.ergebnis()).isEqualTo(5);
+        assertThat(fuenfzig.ergebnis()).isEqualTo(50);
+        pruefeAbfragen("Klassifikationen", fuenf, fuenfzig);
+
+        List<Map<String, Object>> inhaberListe = klassifikationenAntwort(inhaberToken);
+        List<Map<String, Object>> mitarbeiterListe =
+                klassifikationenAntwort(Testanmeldung.token("mitarbeiter-urinet"));
+        List<String> erwarteteCodes = new ArrayList<>(weitereKlassifikationen);
+        erwarteteCodes.add(klassifikationCode);
+        erwarteteCodes.sort(String::compareTo);
+        assertThat(inhaberListe).extracting(eintrag -> eintrag.get("code"))
+                .containsExactlyElementsOf(erwarteteCodes);
+        assertThat(mitarbeiterListe).extracting(eintrag -> eintrag.get("code"))
+                .containsExactlyElementsOf(inhaberListe.stream().map(eintrag -> eintrag.get("code")).toList());
+        assertThat(inhaberListe).allSatisfy(eintrag -> {
+            List<?> werte = (List<?>) eintrag.get("werte");
+            assertThat(werte).hasSize(1);
+            assertThat(((Map<?, ?>) werte.getFirst()).get("code")).isEqualTo("wert");
+        });
+
+        if (!mandantVorhanden(MANDANT_ZWEI.wert())) {
+            provisionierung.anlegen(MANDANT_ZWEI.wert(), null, null);
+        }
+        List<Map<String, Object>> andereMandantListe =
+                klassifikationenAntwort(Testanmeldung.token("geschaeftsstelle-vhf-gsk"));
+        assertThat(andereMandantListe).extracting(eintrag -> eintrag.get("code"))
+                .doesNotContain(klassifikationCode)
+                .doesNotContainAnyElementsOf(weitereKlassifikationen);
     }
 
     @Test
@@ -240,6 +299,7 @@ class ListenAbfragenTest {
         Response antwort = given().auth().oauth2(inhaberToken).queryParam("seite", 0).queryParam("groesse", 100)
                 .when().get("/api/v1/eingangskorb");
         antwort.then().statusCode(200);
+        pruefeDokumentverknuepfungen(antwort, "eintraege");
         assertThat(warnungscodes(antwort, eingangDokumente.getFirst()))
                 .contains(regelCode);
     }
@@ -372,19 +432,111 @@ class ListenAbfragenTest {
 
     private void archivDatenAktualisieren() throws SQLException {
         String sql = "update " + MANDANT.schema()
-                + ".dokument set titel = ?, datum = ?, geschaeftsjahr = ?, volltext = ? where id = ?";
+                + ".dokument set titel = ?, datum = ?, geschaeftsjahr = ?, volltext = ?, "
+                + "partner_id = ?, partner_name = ? where id = ?";
+        String finanzSql = "insert into " + MANDANT.schema()
+                + ".dokument_finanz (dokument_id, belegnummer, richtung, betrag, waehrung) "
+                + "values (?, ?, 'EINNAHME', ?, 'CHF')";
+        String klassifikationSql = "insert into " + MANDANT.schema()
+                + ".dokument_klassifikation (dokument_id, klassifikation, wert) values (?, ?, 'wert')";
         try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement aendern = verbindung.prepareStatement(sql)) {
-            for (int i = 0; i < archivDokumente.size(); i++) {
-                aendern.setString(1, "Synthetische Listenprobe " + wort + " " + i);
-                aendern.setObject(2, LocalDate.of(steuerjahr, 1, 1).plusDays(i), Types.DATE);
-                aendern.setInt(3, steuerjahr);
-                aendern.setString(4, "Synthetischer Volltext " + wort + " " + i);
-                aendern.setObject(5, archivDokumente.get(i));
-                aendern.addBatch();
+             PreparedStatement aendern = verbindung.prepareStatement(sql);
+             PreparedStatement finanz = verbindung.prepareStatement(finanzSql);
+             PreparedStatement klassifikationsWert = verbindung.prepareStatement(klassifikationSql)) {
+            for (List<UUID> dokumente : List.of(archivDokumente, eingangDokumente)) {
+                for (int i = 0; i < dokumente.size(); i++) {
+                    UUID dokument = dokumente.get(i);
+                    int kontaktIndex = i % kontaktIds.size();
+                    aendern.setString(1, "Synthetische Listenprobe " + wort + " " + i);
+                    aendern.setObject(2, LocalDate.of(steuerjahr, 1, 1).plusDays(i), Types.DATE);
+                    aendern.setInt(3, steuerjahr);
+                    aendern.setString(4, "Synthetischer Volltext " + wort + " " + i);
+                    aendern.setObject(5, kontaktIds.get(kontaktIndex));
+                    aendern.setString(6, "Synthetische Organisation " + wort + " " + kontaktIndex);
+                    aendern.setObject(7, dokument);
+                    aendern.addBatch();
+
+                    finanz.setObject(1, dokument);
+                    finanz.setString(2, "LP-" + lauf + "-" + dokument);
+                    finanz.setBigDecimal(3, new BigDecimal("123.45"));
+                    finanz.addBatch();
+
+                    klassifikationsWert.setObject(1, dokument);
+                    klassifikationsWert.setString(2, klassifikationCode);
+                    klassifikationsWert.addBatch();
+                }
             }
             aendern.executeBatch();
+            finanz.executeBatch();
+            klassifikationsWert.executeBatch();
         }
+    }
+
+    private void klassifikationAnlegen() throws SQLException {
+        Response stand = given().auth().oauth2(inhaberToken).get("/api/v1/klassifikationen");
+        stand.then().statusCode(200);
+        Response erstellt = given().auth().oauth2(inhaberToken).header("If-Match", stand.getHeader("ETag"))
+                .contentType("application/json")
+                .body(Map.of("code", klassifikationCode, "name", "Listenprobe",
+                        "werte", List.of(Map.of("code", "wert", "name", "Listenwert")),
+                        "mehrfach", false, "kiVorschlag", false, "suchfilter", true,
+                        "oeffentlichFilter", false, "aktiv", true))
+                .post("/api/v1/klassifikationen");
+        erstellt.then().statusCode(201);
+
+        Response artStand = given().auth().oauth2(inhaberToken)
+                .get("/api/v1/dokumentarten/PROJEKTDOKUMENT/klassifikationen");
+        artStand.then().statusCode(200);
+        given().auth().oauth2(inhaberToken).header("If-Match", artStand.getHeader("ETag"))
+                .contentType("application/json")
+                .body(Map.of("klassifikation", klassifikationCode, "pflicht", false))
+                .post("/api/v1/dokumentarten/PROJEKTDOKUMENT/klassifikationen").then().statusCode(201);
+    }
+
+    private void klassifikationEntfernen() throws SQLException {
+        Response artStand = given().auth().oauth2(inhaberToken)
+                .get("/api/v1/dokumentarten/PROJEKTDOKUMENT/klassifikationen");
+        artStand.then().statusCode(200);
+        given().auth().oauth2(inhaberToken).header("If-Match", artStand.getHeader("ETag"))
+                .delete("/api/v1/dokumentarten/PROJEKTDOKUMENT/klassifikationen/" + klassifikationCode)
+                .then().statusCode(204);
+
+        Response stand = given().auth().oauth2(inhaberToken).get("/api/v1/klassifikationen");
+        stand.then().statusCode(200);
+        given().auth().oauth2(inhaberToken).header("If-Match", stand.getHeader("ETag"))
+                .delete("/api/v1/klassifikationen/" + klassifikationCode).then().statusCode(204);
+    }
+
+    private void klassifikationenErgaenzen(int anzahl) {
+        im(() -> {
+            for (int i = 0; i < anzahl; i++) {
+                String code = "lp" + lauf + "_" + weitereKlassifikationen.size();
+                var wert = new KlassifikationWert("wert", "Listenwert", null, 0, true);
+                var klassifikation = new Klassifikation(code, "Listenprobe", null, List.of(wert),
+                        false, false, true, false, true);
+                klassifikationen.anlegen(klassifikation, klassifikationen.aktuelleVersion(), akteur(), null);
+                weitereKlassifikationen.add(code);
+            }
+        });
+    }
+
+    private Antwort<Integer> klassifikationenSuchen(String messungId) {
+        Response antwort = given().header(ListenAbfragenMessFilter.ANFRAGE_HEADER, messungId)
+                .auth().oauth2(inhaberToken).when().get("/api/v1/klassifikationen");
+        antwort.then().statusCode(200);
+        List<Map<String, Object>> eintraege = antwort.jsonPath().getList("$");
+        assertThat(eintraege).allSatisfy(eintrag -> {
+            List<?> werte = (List<?>) eintrag.get("werte");
+            assertThat(werte).hasSize(1);
+            assertThat(((Map<?, ?>) werte.getFirst()).get("code")).isEqualTo("wert");
+        });
+        return new Antwort<>(eintraege.size(), abfragen(antwort));
+    }
+
+    private List<Map<String, Object>> klassifikationenAntwort(String token) {
+        Response antwort = given().auth().oauth2(token).when().get("/api/v1/klassifikationen");
+        antwort.then().statusCode(200);
+        return antwort.jsonPath().getList("$");
     }
 
     private void kontakteAnlegen() {
@@ -482,6 +634,29 @@ class ListenAbfragenTest {
         Response antwort = anfrage.when().get("/api/v1/dokumente");
         antwort.then().statusCode(200);
         return new Antwort<>(antwort.jsonPath().getList("treffer").size(), abfragen(antwort));
+    }
+
+    private Response dokumenteAntwort() {
+        Response antwort = given().auth().oauth2(inhaberToken).queryParam("status", "ARCHIVIERT")
+                .queryParam("geschaeftsjahr", steuerjahr).queryParam("groesse", 5)
+                .when().get("/api/v1/dokumente");
+        antwort.then().statusCode(200);
+        return antwort;
+    }
+
+    private void pruefeDokumentverknuepfungen(Response antwort, String feld) {
+        List<?> eintraege = antwort.jsonPath().getList(feld);
+        assertThat(eintraege).isNotEmpty();
+        Map<?, ?> dokument = (Map<?, ?>) eintraege.getFirst();
+        assertThat(dokument.get("partnerId")).isNotNull();
+        assertThat(dokument.get("partnerName")).as("Kontaktname").isNotNull();
+        Map<?, ?> finanz = "eintraege".equals(feld) ? (Map<?, ?>) dokument.get("finanz") : dokument;
+        assertThat(finanz.get("betrag")).as("Finanzwert").isNotNull();
+        assertThat(finanz.get("waehrung")).isEqualTo("CHF");
+        if ("eintraege".equals(feld)) {
+            assertThat(((Map<?, ?>) dokument.get("klassifikationen")).get(klassifikationCode))
+                    .isEqualTo(List.of("wert"));
+        }
     }
 
     private Antwort<Integer> kontakteSuchen(String messungId, int groesse) {
