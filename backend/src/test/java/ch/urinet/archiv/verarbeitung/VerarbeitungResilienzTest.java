@@ -68,7 +68,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Fehlerpfade von VERARBEITEN mit synthetischen Dokumenten (Req 5.4, 5.6 und 5.7). */
 @QuarkusTest
-@Tag("start-4")
+@Tag("start-5")
 @WithTestResource(value = WerkzeugImageTestRessource.class, scope = TestResourceScope.MATCHING_RESOURCES)
 class VerarbeitungResilienzTest {
 
