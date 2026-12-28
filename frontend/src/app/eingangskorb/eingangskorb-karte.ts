@@ -199,7 +199,6 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   readonly dokument = input.required<Dokument>();
   readonly arten = input<ReadonlyMap<string, Dokumentart>>(new Map());
   readonly kiFreigegeben = input(false);
-  readonly lokalGescheitert = input(false);
   /** Aktion gelungen; die Seite zeigt die Meldung und lädt neu. */
   readonly erledigt = output<string>();
   readonly dublettenEntschieden = output<string>();
@@ -320,8 +319,17 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   );
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
+  protected readonly lokalerKlassifizierungszustand = computed(
+    () => this.dokument().lokalerKlassifizierungszustand,
+  );
+  protected readonly ohneLokalesErgebnis = computed(
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'OHNE_ERGEBNIS',
+  );
+  protected readonly onlineVorschlagAngefordert = computed(
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'ONLINE_ANGEFORDERT',
+  );
   protected readonly wartetAufLokalenVorschlag = computed(
-    () => this.imKorb() && Boolean(this.dokument().lokalBereitgestelltAm) && !this.hatVorschlag(),
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'WARTET',
   );
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
   protected readonly darfSteuerBestaetigen = computed(
@@ -455,12 +463,16 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       this.anmeldung.darf('A10'),
   );
   protected readonly darfLokalZuruecksetzen = computed(
-    () => this.lokalGescheitert() && this.anmeldung.darf('A10'),
+    () =>
+      this.ohneLokalesErgebnis() &&
+      this.anmeldung.darf('A10') &&
+      !this.onlineVorschlagAngefordert(),
   );
   protected readonly darfKiVorschlagNeuAnfordern = computed(
     () =>
       this.imKorb() &&
       (!this.hatVorschlag() || this.lokalerVorschlag()) &&
+      !this.onlineVorschlagAngefordert() &&
       this.kiFreigegeben() &&
       !this.kiVorschlagNeuanforderungErfolgreich() &&
       this.anmeldung.darf('A10'),

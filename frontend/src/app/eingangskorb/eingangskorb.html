@@ -62,7 +62,6 @@
           [dokument]="dokument"
           [arten]="arten()"
           [kiFreigegeben]="kiFreigegeben()"
-          [lokalGescheitert]="lokalGescheitert().has(dokument.id)"
           (erledigt)="neuLaden($event, dokument.id)"
           (dublettenEntschieden)="neuLaden($event)"
           (veraltet)="neuLaden($event, dokument.id)"

@@ -174,7 +174,7 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_klassifizierung_online_vorschlaege` | Gauge | `mandant` | Anzahl | Bereits vorliegende Online-Vorschläge; bloss angeforderte oder laufende Online-Aufträge zählen nicht |
 | `archiv_klassifizierung_online_nach_lokal` | Gauge | `mandant` | Anzahl | Online-Vorschläge nach lokalem Vorschlag |
 | `archiv_klassifizierung_online_nach_lokal_anteil` | Gauge | `mandant` | Verhältnis | Anteil der lokal vorbereiteten Vorschläge, für die danach ein Online-Vorschlag vorliegt |
-| `archiv_klassifizierung_gescheitert` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente mit mindestens drei abgelaufenen oder ergebnislosen lokalen Versuchen |
+| `archiv_klassifizierung_gescheitert` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente mit mindestens drei ausdrücklichen Freigaben nach `OHNE_ERGEBNIS` |
 | `archiv_klassifizierung_wartend` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente ohne lokalen oder Online-Vorschlag und ohne Bestätigung |
 | `archiv_klassifizierung_aelteste_wartezeit_sekunden` | Gauge | `mandant` | Sekunden | Wartezeit des ältesten bereitgestellten Dokuments ohne Vorschlag oder Bestätigung |
 | `archiv_klassifizierung_dauer_millisekunden` | Gauge | `mandant` | Millisekunden | Durchschnittliche Zeit von Bereitstellung bis lokalem Vorschlag |

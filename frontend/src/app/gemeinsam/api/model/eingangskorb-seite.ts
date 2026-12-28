@@ -22,9 +22,5 @@ export interface EingangskorbSeite {
      * KI-Texte des Mandanten sind freigegeben
      */
     kiFreigegeben: boolean;
-    /**
-     * Dokument-IDs mit dem Hinweis «lokale Klassifizierung gescheitert»
-     */
-    lokaleKlassifizierungGescheitert: Array<string>;
 }
 

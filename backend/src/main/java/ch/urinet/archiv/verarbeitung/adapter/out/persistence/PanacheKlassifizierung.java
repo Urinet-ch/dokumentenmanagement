@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbgelaufeneSperre;
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
@@ -11,7 +12,9 @@ import jakarta.transaction.Transactional;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,6 +27,33 @@ import static ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Gren
 public class PanacheKlassifizierung implements KlassifizierungPort {
 
     private static final int MAX_OFFENE_SPERREN_PRO_TOKEN = 5;
+
+    private static final String BEREITSTELLBEDINGUNG = """
+            d.status = 'EINGANGSKORB'
+                and d.lokal_bereitgestellt_am is not null
+                and d.bestaetigt is null
+                and d.ki_vorschlag is null
+                and d.lokaler_vorschlag is null
+                and not exists (select 1 from public.auftrag a
+                    join public.mandant m on m.code = a.mandant
+                    where m.schema_name = current_schema()
+                        and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                        and a.nutzlast->>'dokumentId' = d.id::text
+                        and a.nutzlast->>'onlineVorschlagAnfordern' = 'true')
+                and exists (select 1 from dokument_datei f
+                    where f.dokument_id = d.id and f.rolle = 'ORIGINAL'
+                        and f.status = 'AKTIV' and f.sha256 is not null)
+            """;
+
+    private static final String ABHOLBEDINGUNG = BEREITSTELLBEDINGUNG + """
+                and not exists (select 1 from klassifizierung_sperre s
+                    where s.dokument_id = d.id and s.status = 'OFFEN')
+                and coalesce(v.gescheiterte_versuche, 0) < 3
+            """;
+
+    private static final String WARTENBEDINGUNG = BEREITSTELLBEDINGUNG + """
+                and coalesce(v.gescheiterte_versuche, 0) < 3
+            """;
 
     private final Instance<EntityManager> em;
 
@@ -80,23 +110,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                             select d.id, d.version
                             from dokument d
                             left join klassifizierung_versuchsstand v on v.dokument_id = d.id
-                            where d.status = 'EINGANGSKORB'
-                                and d.lokal_bereitgestellt_am is not null
-                                and d.bestaetigt is null
-                                and d.ki_vorschlag is null
-                                and d.lokaler_vorschlag is null
-                                and not exists (select 1 from public.auftrag a
-                                    join public.mandant m on m.code = a.mandant
-                                    where m.schema_name = current_schema()
-                                        and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
-                                        and a.nutzlast->>'dokumentId' = d.id::text
-                                        and a.nutzlast->>'onlineVorschlagAnfordern' = 'true')
-                                and exists (select 1 from dokument_datei f
-                                    where f.dokument_id = d.id and f.rolle = 'ORIGINAL'
-                                        and f.status = 'AKTIV' and f.sha256 is not null)
-                                and not exists (select 1 from klassifizierung_sperre s
-                                    where s.dokument_id = d.id and s.status = 'OFFEN')
-                                and coalesce(v.gescheiterte_versuche, 0) < 3
+                            where %s
                             order by (select count(*) from klassifizierung_sperre bisher
                                     where bisher.dokument_id = d.id),
                                 d.lokal_bereitgestellt_am, d.id
@@ -119,7 +133,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                             where dokument_id = d.id and rolle = 'ORIGINAL' and status = 'AKTIV'
                             order by nr limit 1) f on true
                         order by s.erstellt, s.dokument_id
-                        """)
+                        """.formatted(ABHOLBEDINGUNG))
                 .setParameter("anzahl", lieferlimit)
                 .setParameter("tokenId", tokenId)
                 .getResultList();
@@ -141,24 +155,45 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
     }
 
     @Override
-    public List<UUID> gescheiterte(List<UUID> dokumente) {
+    public Map<UUID, Klassifizierungszustand> zustaende(List<UUID> dokumente) {
         if (dokumente.isEmpty()) {
-            return List.of();
+            return Map.of();
         }
         @SuppressWarnings("unchecked")
-        List<UUID> ids = em.get().createNativeQuery("""
-                        select d.id
+        List<Object[]> zeilen = em.get().createNativeQuery("""
+                        select d.id, case
+                            when exists (select 1 from public.auftrag a
+                                join public.mandant m on m.code = a.mandant
+                                where m.schema_name = current_schema()
+                                    and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                                    and a.nutzlast->>'dokumentId' = d.id::text
+                                    and a.nutzlast->>'onlineVorschlagAnfordern' = 'true')
+                                then 'ONLINE_ANGEFORDERT'
+                            when d.lokaler_vorschlag is not null
+                                and d.ki_vorschlag->>'vorschlagHerkunft' is distinct from 'ONLINE'
+                                and d.ki_vorschlag->'herkunft'->>'vorschlag' is distinct from 'ONLINE'
+                                then 'LOKAL_VORBEREITET'
+                            when coalesce(v.gescheiterte_versuche, 0) >= 3 and d.ki_vorschlag is null
+                                then 'OHNE_ERGEBNIS'
+                            when %s then 'WARTET'
+                            else null
+                        end
                         from dokument d
-                        join klassifizierung_versuchsstand v on v.dokument_id = d.id
-                        where d.id in (:ids) and d.status = 'EINGANGSKORB'
+                        left join klassifizierung_versuchsstand v on v.dokument_id = d.id
+                        where d.id in (:ids)
+                            and d.status = 'EINGANGSKORB'
                             and d.lokal_bereitgestellt_am is not null
-                            and d.bestaetigt is null and d.ki_vorschlag is null and d.lokaler_vorschlag is null
-                            and v.gescheiterte_versuche >= 3
-                        order by d.id
-                        """)
+                            and d.bestaetigt is null
+                        """.formatted(WARTENBEDINGUNG))
                 .setParameter("ids", dokumente)
                 .getResultList();
-        return ids;
+        Map<UUID, Klassifizierungszustand> ergebnis = new HashMap<>();
+        for (Object[] zeile : zeilen) {
+            if (zeile[1] != null) {
+                ergebnis.put((UUID) zeile[0], Klassifizierungszustand.valueOf((String) zeile[1]));
+            }
+        }
+        return Map.copyOf(ergebnis);
     }
 
     @Override
@@ -280,6 +315,12 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                             and d.ki_vorschlag is null
                             and d.lokaler_vorschlag is null
                             and v.gescheiterte_versuche >= 3
+                            and not exists (select 1 from public.auftrag a
+                                join public.mandant m on m.code = a.mandant
+                                where m.schema_name = current_schema()
+                                    and a.typ = 'KI_VORSCHLAG' and a.status in ('OFFEN', 'LAEUFT')
+                                    and a.nutzlast->>'dokumentId' = d.id::text
+                                    and a.nutzlast->>'onlineVorschlagAnfordern' = 'true')
                         for update of d
                         """)
                 .setParameter("dokumentId", dokumentId)

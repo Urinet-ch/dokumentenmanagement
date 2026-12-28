@@ -32,16 +32,16 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Angenommen ein bereitgestelltes Dokument hat drei abgelaufene Klassifizierungssperren
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
     Dann wird das Dokument trotz der abgelaufenen Sperren weiter abgeholt
-    Und kennzeichnet der Eingangskorb das Dokument nicht als lokal gescheitert
+    Und kennzeichnet der Eingangskorb das Dokument nicht als OHNE_ERGEBNIS
     Und sind abgelaufene Sperren mit Kennungen protokolliert
 
   @req-18.4
-  Szenario: Drei ausdrückliche Freigaben ohne Ergebnis zeigen den Fehlerhinweis
+  Szenario: Drei ausdrückliche Freigaben ohne Ergebnis zeigen «lokal ohne Ergebnis»
     Angenommen ein bereitgestelltes Dokument hat drei ausdrückliche Freigaben ohne Ergebnis
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
     Dann ist die Abholung leer
-    Und kennzeichnet der Eingangskorb das Dokument als lokal gescheitert
+    Und kennzeichnet der Eingangskorb das Dokument als lokal ohne Ergebnis
 
   @req-18.20
   Szenario: Höchstens fünf offene Sperren je Token auch über mehrere Abholungen
@@ -61,12 +61,12 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Dann ist die Abholung leer
 
   @req-18.20
-  Szenario: Inhaber kann eine gescheiterte lokale Klassifizierung zurücksetzen
+  Szenario: Inhaber kann den Zustand «lokal ohne Ergebnis» zurücksetzen
     Angenommen ein bereitgestelltes Dokument des Mitarbeiters hat drei ausdrückliche Freigaben ohne Ergebnis
-    Wenn der Mitarbeiter die gescheiterte lokale Klassifizierung zurücksetzt
+    Wenn der Mitarbeiter die lokale Klassifizierung zurücksetzt
     Dann ist die lokale Klassifizierung mit 403 abgewiesen
-    Wenn der Inhaber die gescheiterte lokale Klassifizierung zurücksetzt
-    Dann wird die lokale Klassifizierung zurückgesetzt und der Fehlerhinweis entfernt
+    Wenn der Inhaber die lokale Klassifizierung zurücksetzt
+    Dann wird die lokale Klassifizierung zurückgesetzt und der Eingangskorb zeigt wieder «wartet»
 
   @req-18.20
   Szenario: Ein Inhaber kann eine mandantenfremde lokale Klassifizierung nicht zurücksetzen
@@ -78,7 +78,7 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
   Szenario: Drei Modellantworten ohne Ergebnis scheitern, das jüngere Dokument wird weiter abgeholt
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» das älteste Dokument dreimal ohne Ergebnis freigibt
-    Dann kommen nur neuere Dokumente dran und das ältere gilt als lokal gescheitert
+    Dann kommen nur neuere Dokumente dran und das ältere gilt als lokal ohne Ergebnis
 
   @req-18.5 @req-18.11 @req-18.16
   Szenario: Zurückschreiben protokolliert Kennungen und bestätigt das Dokument nicht

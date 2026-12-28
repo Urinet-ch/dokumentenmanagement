@@ -18,6 +18,7 @@ import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbgelaufeneSperre;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -101,9 +102,9 @@ public class KlassifizierungVerwalten {
     }
 
     @Transactional
-    public List<UUID> gescheiterte(List<UUID> dokumente) {
+    public Map<UUID, Klassifizierungszustand> zustaende(List<UUID> dokumente) {
         mandant.pruefen();
-        return lokalZuerst() ? klassifizierung.gescheiterte(dokumente) : List.of();
+        return lokalZuerst() ? klassifizierung.zustaende(dokumente) : Map.of();
     }
 
     @Transactional

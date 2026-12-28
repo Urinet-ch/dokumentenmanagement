@@ -1477,6 +1477,12 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "lokalerKlassifizierungszustand" : {
+            "description" : "Zustand der lokalen Klassifizierung; nur im Eingangskorb",
+            "type" : "string",
+            "enum" : [ "WARTET", "OHNE_ERGEBNIS", "ONLINE_ANGEFORDERT", "LOKAL_VORBEREITET" ],
+            "$ref" : "#/components/schemas/Klassifizierungszustand"
           }
         }
       },
@@ -2054,7 +2060,7 @@
       },
       "EingangskorbSeite" : {
         "type" : "object",
-        "required" : [ "eintraege", "gesamt", "seite", "groesse", "kiFreigegeben", "lokaleKlassifizierungGescheitert" ],
+        "required" : [ "eintraege", "gesamt", "seite", "groesse", "kiFreigegeben" ],
         "properties" : {
           "eintraege" : {
             "type" : "array",
@@ -2078,15 +2084,6 @@
           "kiFreigegeben" : {
             "type" : "boolean",
             "description" : "KI-Texte des Mandanten sind freigegeben"
-          },
-          "lokaleKlassifizierungGescheitert" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "format" : "uuid",
-              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
-            },
-            "description" : "Dokument-IDs mit dem Hinweis «lokale Klassifizierung gescheitert»"
           }
         }
       },
@@ -3202,6 +3199,10 @@
             "description" : "Anzahl sichtbarer Dokumente; im Modus hybrid nur unter den gelieferten Treffern"
           }
         }
+      },
+      "Klassifizierungszustand" : {
+        "type" : "string",
+        "enum" : [ "WARTET", "OHNE_ERGEBNIS", "ONLINE_ANGEFORDERT", "LOKAL_VORBEREITET" ]
       },
       "KonfigurationKiTexte" : {
         "type" : "object",
@@ -9873,8 +9874,8 @@
     },
     "/api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen" : {
       "post" : {
-        "summary" : "Gescheiterte lokale Klassifizierung zurücksetzen",
-        "description" : "Ermöglicht eine neue lokale Klassifizierung für ein Dokument mit drei fehlgeschlagenen oder abgelaufenen Sperren.",
+        "summary" : "Lokale Klassifizierung zurücksetzen",
+        "description" : "Ermöglicht mit Recht A10 einen neuen lokalen Versuch bei OHNE_ERGEBNIS, sofern kein Online-Vorschlag angefordert wird.",
         "tags" : [ "Dokumente" ],
         "parameters" : [ {
           "name" : "id",
@@ -9892,7 +9893,7 @@
             "description" : "Aktion nicht erlaubt"
           },
           "404" : {
-            "description" : "Dokument fehlt oder ist nicht lokal gescheitert"
+            "description" : "Dokument fehlt oder hat nicht den Zustand OHNE_ERGEBNIS"
           },
           "401" : {
             "description" : "Not Authorized"

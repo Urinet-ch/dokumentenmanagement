@@ -82,7 +82,7 @@ public class KlassifizierungSchritte {
     private Response antwort;
     private Response unbekannteDokumentAntwort;
     private List<Map<String, Object>> letzteAbholung = List.of();
-    private UUID lokalGescheitert;
+    private UUID dokumentOhneErgebnis;
     private UUID neuerBereitgestellt;
     private UUID menschlicherPartner;
     private String menschlicherPartnerName;
@@ -251,15 +251,15 @@ public class KlassifizierungSchritte {
     @Wenn("das Klassifizierungstoken «{word}» das älteste Dokument dreimal ohne Ergebnis freigibt")
     public void aeltestesOhneErgebnis(String name) throws SQLException {
         dokumenteBereitstellen(2);
-        lokalGescheitert = dokumente.get(dokumente.size() - 2);
+        dokumentOhneErgebnis = dokumente.get(dokumente.size() - 2);
         neuerBereitgestellt = dokumente.getLast();
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement aendern = verbindung.prepareStatement("update " + SCHEMA
                      + ".dokument set lokal_bereitgestellt_am = case when id = ? "
                      + "then clock_timestamp() - interval '2 minutes' else clock_timestamp() - interval '1 minute' "
                      + "end where id in (?, ?)")) {
-            aendern.setObject(1, lokalGescheitert);
-            aendern.setObject(2, lokalGescheitert);
+            aendern.setObject(1, dokumentOhneErgebnis);
+            aendern.setObject(2, dokumentOhneErgebnis);
             aendern.setObject(3, neuerBereitgestellt);
             aendern.executeUpdate();
         }
@@ -278,7 +278,7 @@ public class KlassifizierungSchritte {
                 UUID dokument = UUID.fromString((String) eintrag.get("dokumentId"));
                 UUID sperre = UUID.fromString((String) eintrag.get("sperre"));
                 var freigabe = tokenAnfrage(name);
-                if (dokument.equals(lokalGescheitert)) {
+                if (dokument.equals(dokumentOhneErgebnis)) {
                     freigabe.queryParam("ohneErgebnis", true);
                 }
                 assertThat(freigabe.when().delete("/api/v1/klassifizierung/" + sperre).statusCode()).isEqualTo(204);
@@ -288,7 +288,7 @@ public class KlassifizierungSchritte {
         dokumenteAbholen(name + "-nach-fehler");
     }
 
-    @Dann("kommen nur neuere Dokumente dran und das ältere gilt als lokal gescheitert")
+    @Dann("kommen nur neuere Dokumente dran und das ältere gilt als lokal ohne Ergebnis")
     public void nurNeuereUndGescheitert() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(letzteAbholung).extracting(eintrag -> eintrag.get("dokumentId"))
@@ -296,9 +296,8 @@ public class KlassifizierungSchritte {
         Response eingangskorb = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get("/api/v1/eingangskorb");
         assertThat(eingangskorb.statusCode()).as(eingangskorb.asString()).isEqualTo(200);
-        assertThat(eingangskorb.<List<String>>path("lokaleKlassifizierungGescheitert"))
-                .contains(lokalGescheitert.toString())
-                .doesNotContain(neuerBereitgestellt.toString());
+        assertThat(lokalerZustand(eingangskorb, dokumentOhneErgebnis)).isEqualTo("OHNE_ERGEBNIS");
+        assertThat(lokalerZustand(eingangskorb, neuerBereitgestellt)).isEqualTo("WARTET");
     }
 
     @Dann("enthält die Abholung höchstens fünf Dokumente mit nur Text- und QR-Eingaben")
@@ -473,13 +472,12 @@ public class KlassifizierungSchritte {
                 .contains(dokumente.getLast().toString());
     }
 
-    @Dann("kennzeichnet der Eingangskorb das Dokument nicht als lokal gescheitert")
-    public void hinweisNichtVorhandenPruefen() {
+    @Dann("kennzeichnet der Eingangskorb das Dokument nicht als OHNE_ERGEBNIS")
+    public void ohneErgebnisNichtVorhandenPruefen() {
         antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get("/api/v1/eingangskorb");
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
-        assertThat(antwort.<List<String>>path("lokaleKlassifizierungGescheitert"))
-                .doesNotContain(dokumente.getLast().toString());
+        assertThat(lokalerZustand(antwort, dokumente.getLast())).isEqualTo("WARTET");
     }
 
     @Dann("sind abgelaufene Sperren mit Kennungen protokolliert")
@@ -499,23 +497,22 @@ public class KlassifizierungSchritte {
         }
     }
 
-    @Dann("kennzeichnet der Eingangskorb das Dokument als lokal gescheitert")
+    @Dann("kennzeichnet der Eingangskorb das Dokument als lokal ohne Ergebnis")
     public void hinweisPruefen() {
         antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get("/api/v1/eingangskorb");
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
-        assertThat(antwort.<List<String>>path("lokaleKlassifizierungGescheitert"))
-                .contains(dokumente.getLast().toString());
+        assertThat(lokalerZustand(antwort, dokumente.getLast())).isEqualTo("OHNE_ERGEBNIS");
     }
 
-    @Wenn("der Mitarbeiter die gescheiterte lokale Klassifizierung zurücksetzt")
+    @Wenn("der Mitarbeiter die lokale Klassifizierung zurücksetzt")
     public void mitarbeiterZuruecksetzen() {
         antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
                 .when().post("/api/v1/eingangskorb/" + dokumente.getLast()
                         + "/lokale-klassifizierung-zuruecksetzen");
     }
 
-    @Wenn("der Inhaber die gescheiterte lokale Klassifizierung zurücksetzt")
+    @Wenn("der Inhaber die lokale Klassifizierung zurücksetzt")
     public void inhaberZuruecksetzen() {
         antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().post("/api/v1/eingangskorb/" + dokumente.getLast()
@@ -529,14 +526,13 @@ public class KlassifizierungSchritte {
                         + "/lokale-klassifizierung-zuruecksetzen");
     }
 
-    @Dann("wird die lokale Klassifizierung zurückgesetzt und der Fehlerhinweis entfernt")
+    @Dann("wird die lokale Klassifizierung zurückgesetzt und der Eingangskorb zeigt wieder «wartet»")
     public void zuruecksetzenPruefen() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
         Response eingangskorb = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get("/api/v1/eingangskorb");
         assertThat(eingangskorb.statusCode()).as(eingangskorb.asString()).isEqualTo(200);
-        assertThat(eingangskorb.<List<String>>path("lokaleKlassifizierungGescheitert"))
-                .doesNotContain(dokumente.getLast().toString());
+        assertThat(lokalerZustand(eingangskorb, dokumente.getLast())).isEqualTo("WARTET");
     }
 
     @Dann("ist die lokale Klassifizierung mit 403 abgewiesen")
@@ -547,6 +543,15 @@ public class KlassifizierungSchritte {
     @Dann("ist die fremde lokale Klassifizierung mit 404 abgewiesen")
     public void fremdesZuruecksetzenNichtGefunden() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(404);
+    }
+
+    private static Object lokalerZustand(Response eingangskorb, UUID dokumentId) {
+        List<Map<String, Object>> eintraege = eingangskorb.jsonPath().getList("eintraege");
+        return eintraege.stream()
+                .filter(eintrag -> dokumentId.toString().equals(eintrag.get("id")))
+                .map(eintrag -> eintrag.get("lokalerKlassifizierungszustand"))
+                .findFirst()
+                .orElse(null);
     }
 
     @Wenn("das Klassifizierungstoken «{word}» den gültigen Vorschlag zurückschreibt")
