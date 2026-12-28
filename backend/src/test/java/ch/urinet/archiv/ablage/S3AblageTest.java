@@ -40,6 +40,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import software.amazon.awssdk.core.SdkResponse;
 import software.amazon.awssdk.core.interceptor.Context;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
@@ -98,6 +99,9 @@ class S3AblageTest {
     private S3Client verwaltung;
     private MandantCode mandant;
     private String bucket;
+
+    @TempDir
+    Path tempDir;
 
     @BeforeEach
     void bucketAnlegen() {
@@ -168,6 +172,33 @@ class S3AblageTest {
         assertThat(datei.sha256()).isEqualTo(Pruefsumme.von(daten));
         assertThat(datei.sperreBis()).isEmpty();
         assertThat(retention(datei.schluessel(), datei.versionId())).isEmpty();
+    }
+
+    @Test
+    void neuesStapelOriginalWirdBeiFehlendemObjektAbgelegt() throws IOException {
+        UUID stapelId = UUID.randomUUID();
+        Path datei = Files.writeString(tempDir.resolve("stapel.pdf"), "Stapelinhalt");
+
+        AbgelegteDatei abgelegt = ablage().ablegenStapelEingang(mandant, stapelId, datei);
+
+        assertThat(abgelegt.versionId()).isNotBlank();
+        assertThat(abgelegt.sha256()).isEqualTo(Pruefsumme.von(Files.readAllBytes(datei)));
+        assertThat(verwaltung.headObject(b -> b.bucket(bucket).key(abgelegt.schluessel())).versionId())
+                .isEqualTo(abgelegt.versionId());
+    }
+
+    @Test
+    void fehlenderBucketBleibtEinFehlerBeimStapelOriginal() throws IOException {
+        MandantCode unbekannt = new MandantCode("t" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+        Path datei = Files.writeString(tempDir.resolve("stapel-ohne-bucket.pdf"), "Stapelinhalt");
+
+        assertThatThrownBy(() -> ablage().ablegenStapelEingang(unbekannt, UUID.randomUUID(), datei))
+                .isInstanceOf(S3Exception.class);
+    }
+
+    @Test
+    void fehlenderExportWirdAlsNichtVorhandenErkannt() {
+        assertThat(ablage().exportVorhanden(mandant, "exporte/fehlend.zip", "version", 1)).isFalse();
     }
 
     /** Die Zwischenkopie liegt im Arbeitsverzeichnis, nie in /tmp, und ist danach gelöscht, auch im Fehlerfall. */
