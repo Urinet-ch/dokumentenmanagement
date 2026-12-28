@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +43,7 @@ class KlassifizierungsTokenTest {
     void verwendetEineAngegebeneDateiOhneDenSchluesselbundAbzufragen() throws Exception {
         Path datei = datei("test-datei-token", "rw-------");
         AtomicInteger aufrufe = new AtomicInteger();
-        Function<String, Optional<String>> schluesselbund = mandant -> {
+        KlassifizierungsToken.SchluesselbundLesen schluesselbund = mandant -> {
             aufrufe.incrementAndGet();
             return Optional.of("test-schluesselbund-token");
         };
@@ -57,7 +56,7 @@ class KlassifizierungsTokenTest {
     @Test
     void eineAngegebeneFehlendeDateiUeberspringtDenSchluesselbund() {
         AtomicInteger aufrufe = new AtomicInteger();
-        Function<String, Optional<String>> schluesselbund = mandant -> {
+        KlassifizierungsToken.SchluesselbundLesen schluesselbund = mandant -> {
             aufrufe.incrementAndGet();
             return Optional.of("test-schluesselbund-token");
         };
@@ -73,7 +72,7 @@ class KlassifizierungsTokenTest {
     void eineAngegebeneUngueltigeDateiUeberspringtDenSchluesselbund() throws Exception {
         Path datei = datei("ungueltig-test-token", "rw-------");
         AtomicInteger aufrufe = new AtomicInteger();
-        Function<String, Optional<String>> schluesselbund = mandant -> {
+        KlassifizierungsToken.SchluesselbundLesen schluesselbund = mandant -> {
             aufrufe.incrementAndGet();
             return Optional.of("test-schluesselbund-token");
         };
@@ -89,7 +88,7 @@ class KlassifizierungsTokenTest {
     void ohneDateiangabeVerwendetZuerstDenSchluesselbundUndDannDieStandarddatei() throws Exception {
         Path standard = datei("test-standard-token", "rw-------");
         AtomicInteger aufrufe = new AtomicInteger();
-        Function<String, Optional<String>> schluesselbund = mandant -> {
+        KlassifizierungsToken.SchluesselbundLesen schluesselbund = mandant -> {
             aufrufe.incrementAndGet();
             return Optional.empty();
         };
@@ -99,7 +98,8 @@ class KlassifizierungsTokenTest {
         assertThat(aufrufe).hasValue(1);
 
         assertThat(KlassifizierungsToken.lesen("beispiel", null,
-                mandant -> Optional.of("test-schluesselbund-token"), standard))
+                mandant -> Optional.of("test-schluesselbund-token"),
+                standard))
                 .isEqualTo("test-schluesselbund-token");
     }
 

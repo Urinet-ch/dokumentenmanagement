@@ -11,6 +11,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
 | Auftrag b18-werkzeugstart | `backend/src/main/resources/application.properties`; `docs/betrieb/lokale-vorschlaege-mac.md` | Gepacktes Mac-Werkzeug: Startkonfiguration und lokale Schnittstellen. | Umgesetzt; Nachprüfung offen. |
+| Auftrag b18-probelauf | `docs/betrieb/lokale-vorschlaege-mac.md` | Start des gepackten Mac-Werkzeugs mit synthetischen Belegen und lokaler Listener-Bindung. | Am 28.12.2026 mit synthetischen Belegen nachgewiesen; einziger Listener auf `127.0.0.1`. Test mit zwei macOS-Konten offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-01 (`tief`): Einheitliche Antwort des öffentlichen Zugangswegs. | Antwortgleichheit umgesetzt; Restpunkt der Empfehlung von Fabian am 24.12.2026 angenommen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-05 (`Hinweis`): Nachweis Zugangsweg im Betrieb. | Offen (51.5). |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-07 (`Hinweis`): Laufende Übertragung nach Widerruf. | Umgesetzt (#1803); Nachprüfung offen. |
