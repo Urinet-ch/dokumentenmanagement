@@ -8,9 +8,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -158,5 +160,56 @@ public class RegelPruefung {
     }
 
     public record Warnung(String code, String meldung) {
+    }
+
+    public record DokumentWerte(UUID dokumentId, String art, Map<String, Object> werte) {
+    }
+
+    /**
+     * Warnungen für eine Listenseite. EINDEUTIG wird je Regel für alle passenden Dokumente gemeinsam abgefragt;
+     * Schreibpfade und Einzelabrufe verwenden weiterhin {@link #pruefen} beziehungsweise {@link #warnungen}.
+     */
+    public Map<UUID, List<Warnung>> warnungenJeSeite(List<Regel> regeln, List<DokumentWerte> dokumente) {
+        if (dokumente.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<Warnung>> ergebnis = new LinkedHashMap<>();
+        dokumente.forEach(d -> ergebnis.put(d.dokumentId(), new ArrayList<>()));
+        for (Regel regel : regeln) {
+            if (!regel.aktiv()) {
+                continue;
+            }
+            Regel.Parameter parameter = regel.typisierteParameter();
+            if (parameter instanceof Regel.Eindeutig eindeutig) {
+                Map<UUID, List<Object>> werteJeDokument = new LinkedHashMap<>();
+                for (DokumentWerte dokument : dokumente) {
+                    if (dokument.art() == null || regel.art() != null && !regel.art().equals(dokument.art())) {
+                        continue;
+                    }
+                    List<Object> werte = eindeutig.felder().stream()
+                            .map(feld -> normalisiert(feld, dokument.werte().get(feld))).toList();
+                    if (werte.stream().noneMatch(wert -> !vorhanden(wert))) {
+                        werteJeDokument.put(dokument.dokumentId(), werte);
+                    }
+                }
+                if (!werteJeDokument.isEmpty()) {
+                    Set<UUID> doppelteIds = daten.dublettenVorhanden(regel.art(),
+                            regel.art() == null || eindeutig.ueberAlleArten(), eindeutig.felder(), werteJeDokument);
+                    for (UUID id : doppelteIds) {
+                        ergebnis.get(id).add(new Warnung(regel.code(), regel.meldung()));
+                    }
+                }
+            } else {
+                for (DokumentWerte dokument : dokumente) {
+                    if (dokument.art() != null && (regel.art() == null || regel.art().equals(dokument.art()))) {
+                        ergebnis.get(dokument.dokumentId()).addAll(
+                                warnungen(List.of(regel), dokument.art(), dokument.werte(), dokument.dokumentId()));
+                    }
+                }
+            }
+        }
+        Map<UUID, List<Warnung>> unveraenderlich = new LinkedHashMap<>();
+        ergebnis.forEach((id, warnungen) -> unveraenderlich.put(id, List.copyOf(warnungen)));
+        return Map.copyOf(unveraenderlich);
     }
 }

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -129,6 +130,62 @@ class RegelPruefungTest {
         // U+1F600 (Surrogatpaar) liegt nach Codepoint hinter U+FF5E, in UTF-16-Einheiten davor
         assertThat(RegelPruefung.normalisiert("tags", List.of("\uFF5E", "\uD83D\uDE00", "a")))
                 .isEqualTo(List.of("a", "\uFF5E", "\uD83D\uDE00"));
+    }
+
+    @Test
+    void seitenspruefungBuendeltMehrereEindeutigRegelnUndIgnoriertLeereFelder() {
+        UUID erstes = UUID.randomUUID();
+        UUID zweites = UUID.randomUUID();
+        UUID leer = UUID.randomUUID();
+        Regel titelEindeutig = new Regel("titel_eindeutig", null, "EINDEUTIG",
+                Map.of("felder", List.of("titel")), "FEHLER", "Titel ist bereits erfasst.", true);
+        Regel pflicht = new Regel("datum_pflicht", "ART_A", "PFLICHT_WENN",
+                Map.of("wenn", Map.of("feld", "titel", "gleich", "Duplikat"), "dann", List.of("datum")),
+                "FEHLER", "Datum fehlt.", true);
+        Regel tagsEindeutig = new Regel("tags_eindeutig", "ART_A", "EINDEUTIG",
+                Map.of("felder", List.of("tags")), "WARNUNG", "Tags sind bereits erfasst.", true);
+        Regel inaktiv = new Regel("inaktiv", null, "EINDEUTIG",
+                Map.of("felder", List.of("titel")), "WARNUNG", "Nicht anzeigen.", false);
+        List<Map<String, Object>> abfragen = new ArrayList<>();
+        RegelDatenPort daten = new RegelDatenPort() {
+            @Override
+            public boolean dubletteVorhanden(String art, boolean alle, List<String> felder, List<Object> werte,
+                                             UUID dokumentId, boolean sperren) {
+                throw new AssertionError("Die Listenseite muss die gebündelte Schnittstelle verwenden");
+            }
+
+            @Override
+            public Set<UUID> dublettenVorhanden(String art, boolean alle, List<String> felder,
+                                                Map<UUID, List<Object>> werteJeDokument) {
+                abfragen.add(Map.of("art", art == null ? "" : art, "alle", alle, "felder", felder,
+                        "werte", werteJeDokument));
+                return Set.of(erstes);
+            }
+        };
+        RegelPruefung pruefung = pruefung(List.of(), daten);
+        List<RegelPruefung.DokumentWerte> dokumente = List.of(
+                new RegelPruefung.DokumentWerte(erstes, "ART_A",
+                        Map.of("titel", "Duplikat", "tags", List.of("x", "x"))),
+                new RegelPruefung.DokumentWerte(zweites, "ART_B",
+                        Map.of("titel", "Duplikat", "tags", List.of("x"))),
+                new RegelPruefung.DokumentWerte(leer, "ART_A", Map.of("titel", " ", "tags", List.of())));
+
+        Map<UUID, List<RegelPruefung.Warnung>> warnungen =
+                pruefung.warnungenJeSeite(List.of(titelEindeutig, pflicht, tagsEindeutig, inaktiv), dokumente);
+
+        assertThat(abfragen).hasSize(2);
+        assertThat(abfragen.get(0)).containsEntry("alle", true)
+                .containsEntry("felder", List.of("titel"))
+                .containsEntry("werte", Map.of(erstes, List.of("Duplikat"), zweites, List.of("Duplikat")));
+        assertThat(abfragen.get(1)).containsEntry("art", "ART_A")
+                .containsEntry("felder", List.of("tags"))
+                .containsEntry("werte", Map.of(erstes, List.of(List.of("x"))));
+        assertThat(warnungen.get(erstes)).containsExactly(
+                new RegelPruefung.Warnung("titel_eindeutig", "Titel ist bereits erfasst."),
+                new RegelPruefung.Warnung("datum_pflicht", "Datum fehlt."),
+                new RegelPruefung.Warnung("tags_eindeutig", "Tags sind bereits erfasst."));
+        assertThat(warnungen.get(zweites)).isEmpty();
+        assertThat(warnungen.get(leer)).isEmpty();
     }
 
     private static RegelPruefung pruefung(List<Regel> regeln, RegelDatenPort daten) {
