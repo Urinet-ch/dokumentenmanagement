@@ -317,13 +317,22 @@ def checksum_tables(
     for schema, tables in columns_by_schema.items():
         selects: list[str] = []
         for table, columns in tables.items():
-            fields = ", ".join(
-                f"{sql_literal(column)}, t.{sql_identifier(column)}"
-                for column in columns
+            chunks = [
+                columns[start:start + 50]
+                for start in range(0, len(columns), 50)
+            ]
+            row_value = " || ".join(
+                "jsonb_build_object("
+                + ", ".join(
+                    f"{sql_literal(column)}, t.{sql_identifier(column)}"
+                    for column in chunk
+                )
+                + ")"
+                for chunk in chunks
             )
             selects.append(
                 f"select {sql_literal(table)}::text as table_name, "
-                f"jsonb_build_object({fields}) as row_value "
+                f"{row_value} as row_value "
                 f"from {sql_identifier(schema)}.{sql_identifier(table)} t"
             )
             checksums[f"{schema}.{table}"] = hashlib.sha256().hexdigest()
