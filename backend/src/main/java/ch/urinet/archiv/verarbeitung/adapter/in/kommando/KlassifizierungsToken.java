@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /** Liest das Klassifizierungs-Token ausschliesslich aus dem Schlüsselbund oder einer geschützten Datei. */
@@ -41,11 +42,19 @@ final class KlassifizierungsToken {
     }
 
     static String lesen(String mandant, Path datei) throws Ungueltig {
-        Optional<String> schluesselbund = ausSchluesselbund(mandant);
+        return lesen(mandant, datei, KlassifizierungsToken::ausSchluesselbund, standardPfad());
+    }
+
+    static String lesen(String mandant, Path datei, Function<String, Optional<String>> schluesselbundLesen,
+                        Path standardDatei) throws Ungueltig {
+        if (datei != null) {
+            return ausDatei(datei);
+        }
+        Optional<String> schluesselbund = schluesselbundLesen.apply(mandant);
         if (schluesselbund.isPresent()) {
             return pruefen(schluesselbund.get(), "Schlüsselbund");
         }
-        return ausDatei(datei == null ? standardPfad() : datei);
+        return ausDatei(standardDatei);
     }
 
     private static Optional<String> ausSchluesselbund(String mandant) throws Ungueltig {
