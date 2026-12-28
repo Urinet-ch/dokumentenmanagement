@@ -406,8 +406,8 @@ public class DriveImportSchritte {
         assertThat(server.find()).as(ausgabe).isTrue();
         assertThat(Integer.parseInt(server.group(1))).isEqualTo(Integer.parseInt(bericht.group(1)));
         assertThat(Integer.parseInt(server.group(2))).isEqualTo(Integer.parseInt(bericht.group(2)));
-        assertThat(Integer.parseInt(server.group(3))).isEqualTo(Integer.parseInt(bericht.group(3)));
-        assertThat(Integer.parseInt(server.group(4))).isEqualTo(Integer.parseInt(bericht.group(4)));
+        assertThat(Integer.parseInt(server.group(3)) + Integer.parseInt(server.group(4)))
+                .isEqualTo(Integer.parseInt(bericht.group(3)) + Integer.parseInt(bericht.group(4)));
         assertThat(Integer.parseInt(server.group(5))).isEqualTo(Integer.parseInt(bericht.group(5)));
     }
 
@@ -427,8 +427,8 @@ public class DriveImportSchritte {
         assertThat(Integer.parseInt(bericht.group(5))).isEqualTo(1);
         assertThat(Integer.parseInt(server.group(1))).isEqualTo(299);
         assertThat(Integer.parseInt(server.group(2))).isEqualTo(Integer.parseInt(bericht.group(2)));
-        assertThat(Integer.parseInt(server.group(3))).isEqualTo(Integer.parseInt(bericht.group(3)));
-        assertThat(Integer.parseInt(server.group(4))).isEqualTo(Integer.parseInt(bericht.group(4)));
+        assertThat(Integer.parseInt(server.group(3)) + Integer.parseInt(server.group(4)))
+                .isEqualTo(Integer.parseInt(bericht.group(3)) + Integer.parseInt(bericht.group(4)));
         assertThat(Integer.parseInt(server.group(5))).isZero();
     }
 

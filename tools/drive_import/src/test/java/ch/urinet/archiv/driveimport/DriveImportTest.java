@@ -54,6 +54,11 @@ class DriveImportTest {
     private int dublette;
     private int abgelehnt;
     private boolean quelllaufOffen;
+    private int pruefsummenAnfragen;
+    private int pruefsummenFehlerBei = -1;
+    private int pruefsummenFehlerStatus;
+    private Path dateiNachErsterPruefsummenabfrage;
+    private String neuerDateiinhalt;
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String LAUF_ID = "865335ab-8ea9-4c50-a1dd-ff7c2748e3ee";
 
@@ -91,6 +96,14 @@ class DriveImportTest {
         String inhalt = new String(koerper, StandardCharsets.UTF_8);
         if (pfad.equals("/api/v1/dokumente/pruefsummen")) {
             quellenanfragen.add(pfad + "|" + inhalt);
+            int nummer = ++pruefsummenAnfragen;
+            if (nummer == pruefsummenFehlerBei) {
+                antwort(tausch, pruefsummenFehlerStatus,
+                        "{\"status\":" + pruefsummenFehlerStatus + ",\"fehlercode\":\"ARCHIV_NICHT_BEREIT\","
+                                + "\"detail\":\"Synthetische Prüfsummenabfrage fehlgeschlagen\"}",
+                        "application/problem+json");
+                return;
+            }
             JsonNode hashes = JSON.readTree(inhalt).path("sha256");
             List<String> vorhanden = new ArrayList<>();
             hashes.forEach(hash -> {
@@ -100,6 +113,9 @@ class DriveImportTest {
             });
             antwort(tausch, 200, "{\"vorhanden\":" + JSON.writeValueAsString(vorhanden) + "}",
                     "application/json");
+            if (nummer == 1 && dateiNachErsterPruefsummenabfrage != null) {
+                Files.writeString(dateiNachErsterPruefsummenabfrage, neuerDateiinhalt);
+            }
         } else if (pfad.matches("/api/v1/quellen/[^/]+/laeufe")) {
             quellenanfragen.add(pfad + "|" + inhalt);
             if (!pfad.equals("/api/v1/quellen/drive/laeufe")) {
@@ -488,6 +504,62 @@ class DriveImportTest {
     }
 
     @Test
+    void vorabBekanntePruefsummenZaehlenAlsSchonVorhandenUndWerdenImQuelllaufUebersprungen()
+            throws IOException {
+        datei("a.pdf", "%PDF-existing");
+        vorhandenePruefsummen.add(ArchivClient.sha256(tmp.resolve("UriNet/a.pdf")));
+
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+
+        assertThat(anfragen).isEmpty();
+        assertThat(aus.toString()).contains("schon vorhanden:  UriNet/a.pdf",
+                "Schon vorhanden: 1", "Übersprungen:    0",
+                "Vor dem Upload erkannte Prüfsummen zählen hier als «schon vorhanden»",
+                "Archiv-Quelllauf",
+                "Serverzähler: gefunden 1, neu 0, Dublette nach Prüfsumme 0, übersprungen 1, Fehler 0");
+        assertThat(quellenanfragen.getLast()).contains("\"uebersprungen\":1");
+    }
+
+    @Test
+    void pruefsummenabfrageBrichtBei401Und403VorDemErstenUploadAb() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        for (int status : List.of(401, 403)) {
+            anfragen.clear();
+            quellenanfragen.clear();
+            aus.getBuffer().setLength(0);
+            fehler.getBuffer().setLength(0);
+            pruefsummenAnfragen = 0;
+            pruefsummenFehlerBei = 1;
+            pruefsummenFehlerStatus = status;
+
+            assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+
+            assertThat(anfragen).isEmpty();
+            assertThat(quellenanfragen).hasSize(1);
+            assertThat(fehler.toString()).contains(Integer.toString(status));
+        }
+    }
+
+    @Test
+    void voruebergehenderFehlerBeiNeuerPruefsummeLehntNurDieseDateiAb() throws IOException {
+        datei("a.pdf", "%PDF-before");
+        datei("b.pdf", "%PDF-b");
+        dateiNachErsterPruefsummenabfrage = tmp.resolve("UriNet/a.pdf");
+        neuerDateiinhalt = "%PDF-changed";
+        pruefsummenFehlerBei = 2;
+        pruefsummenFehlerStatus = 503;
+
+        assertThat(lauf()).isEqualTo(DriveImport.ABGELEHNT);
+
+        assertThat(anfragen).hasSize(1);
+        assertThat(anfragen.getFirst()).contains("filename=\"b.pdf\"");
+        assertThat(aus.toString()).contains("UriNet/a.pdf – Synthetische Prüfsummenabfrage fehlgeschlagen (503",
+                "übertragen:       UriNet/b.pdf", "Kontrolle: 2 = 1 + 0 + 0 + 1 (geht auf)")
+                .doesNotContain("UriNet/b.pdf – Lauf abgebrochen");
+        assertThat(pruefsummenAnfragen).isEqualTo(2);
+    }
+
+    @Test
     void echterLaufOrdnetUploadZuUndMeldetUebersprungeneDateien() throws IOException {
         datei("a.pdf", "%PDF-a");
         datei("x.gsheet", "{}");
@@ -523,7 +595,7 @@ class DriveImportTest {
         assertThat(anfragen).hasSize(3);
         assertThat(anfragen.stream().filter(anfrage -> anfrage.contains("filename=\"a.pdf\""))).hasSize(1);
         assertThat(anfragen.stream().filter(anfrage -> anfrage.contains("filename=\"b.pdf\""))).hasSize(2);
-        assertThat(aus.toString()).contains("übersprungen:     UriNet/a.pdf – Schon im Archiv",
+        assertThat(aus.toString()).contains("schon vorhanden:  UriNet/a.pdf",
                 "Serverzähler: gefunden 3, neu 2, Dublette nach Prüfsumme 0, übersprungen 1, Fehler 0");
 
         vorhandenePruefsummen.remove(hashA);

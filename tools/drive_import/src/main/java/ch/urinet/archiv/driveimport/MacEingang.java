@@ -2,6 +2,9 @@ package ch.urinet.archiv.driveimport;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileVisitResult;
@@ -55,6 +58,7 @@ final class MacEingang {
     private static final String FEHLER = "fehler";
     private static final String ARBEITSORDNER = ".arbeitskopien";
     private static final String STATUSORDNER = ".mac-eingang-status";
+    private static final String LAEUFT = "laeuft";
     private static final String PAUSIERT = "angehalten";
     private static final long STANDARD_STABILITAET = 30;
     private static final Duration TAKT = Duration.ofSeconds(5);
@@ -77,6 +81,9 @@ final class MacEingang {
     private record Beobachtung(long groesse, FileTime geaendert, Instant seit) {
     }
 
+    private record UploadAngenommen(String sha256, int fehlgeschlageneVerschiebungen, Instant wiederaufnahme) {
+    }
+
     @FunctionalInterface
     interface DateiKopierer {
         void kopieren(Path quelle, Path ziel) throws IOException;
@@ -92,6 +99,7 @@ final class MacEingang {
     private final PrintWriter fehler;
     private final Map<Path, Beobachtung> beobachtet = new HashMap<>();
     private final Map<Path, Instant> kontingentWiederaufnahme = new HashMap<>();
+    private final Map<Path, UploadAngenommen> uploadAngenommen = new HashMap<>();
     private String letzteWiederholung;
 
     MacEingang(Path wurzel, Einstellungen einstellungen, ArchivClient client, Clock uhr,
@@ -155,6 +163,14 @@ final class MacEingang {
                            Path java, Path jar, Path tokenDatei, String archiv) throws IOException {
         Files.createDirectories(wurzel.resolve(HOCHGELADEN));
         Files.createDirectories(wurzel.resolve(FEHLER));
+        Path statusordner = wurzel.resolve(STATUSORDNER);
+        Files.createDirectories(statusordner);
+        Path laufstatus = statusordner.resolve(LAEUFT);
+        if (!Files.exists(laufstatus, LinkOption.NOFOLLOW_LINKS)) {
+            Files.createFile(laufstatus);
+        } else if (!Files.isRegularFile(laufstatus, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Der Laufstatus ist keine gewöhnliche Datei.");
+        }
         Files.createDirectories(konfiguration.toAbsolutePath().normalize().getParent());
         if (!Files.exists(konfiguration, LinkOption.NOFOLLOW_LINKS)) {
             Files.writeString(konfiguration, STANDARD_PROPERTIES, StandardCharsets.UTF_8,
@@ -178,11 +194,13 @@ final class MacEingang {
         boolean eingangVorhanden = Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS);
         boolean konfigurationVorhanden = Files.isRegularFile(konfiguration, LinkOption.NOFOLLOW_LINKS);
         Integer zugangsfehler = zugangsfehlerLesen(wurzel, aus);
-        aus.println("Mac-Eingang: " + (zugangsfehler != null ? "angehalten"
+        boolean laeuft = dienstLaeuft(wurzel, aus);
+        aus.println("Mac-Eingang: " + (laeuft ? "läuft"
                 : installiert && eingangVorhanden ? "eingerichtet" : "nicht eingerichtet"));
         if (zugangsfehler != null) {
-            aus.println("Grund: Das Archiv hat den Zugang abgelehnt (HTTP " + zugangsfehler
-                    + "). Token und Scope «import» prüfen; danach den Dienst neu laden.");
+            aus.println("Mac-Eingang: angehalten (HTTP " + zugangsfehler + ")");
+            aus.println("Grund: Das Archiv hat den Zugang abgelehnt. Token und Scope «import» prüfen; der Dienst "
+                    + "versucht es automatisch erneut.");
         }
         aus.println("Eingangsordner: " + (eingangVorhanden ? "vorhanden" : "fehlt"));
         aus.println("Zuordnung: " + (konfigurationVorhanden ? "vorhanden" : "fehlt"));
@@ -211,13 +229,45 @@ final class MacEingang {
         if (!Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Der Eingangsordner fehlt. Bitte zuerst «eingang einrichten» ausführen.");
         }
-        aus.println("Mac-Eingang gestartet.");
-        while (!Thread.currentThread().isInterrupted()) {
+        Path laufstatus = wurzel.resolve(STATUSORDNER).resolve(LAEUFT);
+        Files.createDirectories(laufstatus.getParent());
+        try (FileChannel kanal = FileChannel.open(laufstatus, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                LinkOption.NOFOLLOW_LINKS)) {
+            FileLock sperre;
             try {
-                scannen(uhr.instant());
-                warten.warten(TAKT);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+                sperre = kanal.tryLock();
+            } catch (OverlappingFileLockException e) {
+                throw new IOException("Der Mac-Eingang läuft bereits.", e);
+            }
+            if (sperre == null) {
+                throw new IOException("Der Mac-Eingang läuft bereits.");
+            }
+            try (sperre) {
+                aus.println("Mac-Eingang gestartet.");
+                Duration zugangWartezeit = Duration.ofMinutes(1);
+                while (!Thread.currentThread().isInterrupted()) {
+                    try {
+                        scannen(uhr.instant());
+                        zugangWartezeit = Duration.ofMinutes(1);
+                        warten.warten(TAKT);
+                    } catch (TokenAbgelehntException e) {
+                        zugangsfehlerSchreiben(e.status());
+                        fehler.println("Mac-Eingang: Zugang abgelehnt (HTTP " + e.status()
+                                + "); Token und Scope «import» prüfen; nächster Prüfversuch in "
+                                + zugangWartezeit.toMinutes() + " Minute(n).");
+                        try {
+                            warten.warten(zugangWartezeit);
+                        } catch (InterruptedException unterbrechung) {
+                            Thread.currentThread().interrupt();
+                        }
+                        zugangWartezeit = zugangWartezeit.multipliedBy(2);
+                        if (zugangWartezeit.compareTo(Duration.ofHours(1)) > 0) {
+                            zugangWartezeit = Duration.ofHours(1);
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
             }
         }
     }
@@ -228,6 +278,7 @@ final class MacEingang {
         dateien.forEach(datei -> aktuell.add(datei.pfad()));
         beobachtet.keySet().retainAll(aktuell);
         kontingentWiederaufnahme.keySet().retainAll(aktuell);
+        uploadAngenommen.keySet().retainAll(aktuell);
         statusBereinigen(aktuell);
         for (Datei datei : dateien) {
             Beobachtung alte = beobachtet.get(datei.pfad());
@@ -310,6 +361,27 @@ final class MacEingang {
     }
 
     private void uebernehmen(Datei datei, Instant jetzt) throws IOException, InterruptedException {
+        UploadAngenommen angenommen = uploadAngenommen.get(datei.pfad());
+        if (angenommen != null) {
+            String sha256;
+            try {
+                sha256 = ArchivClient.sha256(datei.pfad());
+            } catch (ArchivClient.ArchivFehler e) {
+                voruebergehendFehlgeschlagen(datei, "DATEIFEHLER",
+                        "Mac-Eingang: Eine Datei konnte nicht geprüft werden; sie bleibt liegen und wird später "
+                                + "erneut geprüft.");
+                return;
+            }
+            if (!angenommen.sha256().equals(sha256)) {
+                uploadAngenommen.remove(datei.pfad());
+            } else {
+                if (jetzt.isBefore(angenommen.wiederaufnahme())) {
+                    return;
+                }
+                verschiebenNachUpload(datei, sha256, jetzt);
+                return;
+            }
+        }
         Path arbeitsordner = wurzel.resolve(ARBEITSORDNER);
         try {
             Files.createDirectory(arbeitsordner);
@@ -330,13 +402,14 @@ final class MacEingang {
                 geaendert(datei.pfad());
                 return;
             }
-            uebernehmenKopie(datei, kopie, jetzt);
+            uebernehmenKopie(datei, kopie, jetzt, ArchivClient.sha256(kopie));
         } finally {
             Files.deleteIfExists(kopie);
         }
     }
 
-    private void uebernehmenKopie(Datei datei, Path kopie, Instant jetzt) throws IOException, InterruptedException {
+    private void uebernehmenKopie(Datei datei, Path kopie, Instant jetzt, String sha256)
+            throws IOException, InterruptedException {
         Path relativ = wurzel.relativize(datei.pfad());
         String ordner = relativ.getNameCount() > 1 ? relativ.getName(0).toString() : "";
         String quelle = einstellungen.quellen().getOrDefault(ordner, STANDARD_QUELLE);
@@ -355,14 +428,7 @@ final class MacEingang {
             return;
         }
         switch (ergebnis.status()) {
-            case UEBERTRAGEN, SCHON_VORHANDEN -> {
-                verschieben(datei.pfad(), wurzel.resolve(HOCHGELADEN).resolve(YearMonth.now(uhr).format(MONAT)));
-                statusEntfernen(datei.pfad());
-                kontingentWiederaufnahme.remove(datei.pfad());
-                aus.println("Mac-Eingang: Datei übernommen oder bereits vorhanden.");
-                letzteWiederholung = null;
-                beobachtet.remove(datei.pfad());
-            }
+            case UEBERTRAGEN, SCHON_VORHANDEN -> verschiebenNachUpload(datei, sha256, jetzt);
             case ABGELEHNT -> {
                 nachFehlerVerschieben(datei.pfad(), ergebnis.grund());
                 statusEntfernen(datei.pfad());
@@ -399,6 +465,35 @@ final class MacEingang {
                     "Mac-Eingang: Archiv nicht erreichbar oder Antwort nicht bestätigt; "
                             + "Dateien bleiben liegen und werden erneut versucht.");
         }
+    }
+
+    private void verschiebenNachUpload(Datei datei, String sha256, Instant jetzt) throws IOException {
+        UploadAngenommen bisher = uploadAngenommen.get(datei.pfad());
+        int fehlgeschlagen = bisher != null && bisher.sha256().equals(sha256)
+                ? bisher.fehlgeschlageneVerschiebungen() : 0;
+        try {
+            verschieben(datei.pfad(), wurzel.resolve(HOCHGELADEN).resolve(YearMonth.now(uhr).format(MONAT)));
+        } catch (IOException e) {
+            int versuche = fehlgeschlagen + 1;
+            long sekunden = Math.min(3600, 5L << Math.min(versuche, 10));
+            Instant wiederaufnahme;
+            try {
+                wiederaufnahme = jetzt.plusSeconds(sekunden);
+            } catch (DateTimeException | ArithmeticException fehlerBeimPlanen) {
+                wiederaufnahme = Instant.MAX;
+            }
+            uploadAngenommen.put(datei.pfad(), new UploadAngenommen(sha256, versuche, wiederaufnahme));
+            voruebergehendFehlgeschlagen(datei, "VERSCHIEBEN",
+                    "Mac-Eingang: Der Upload wurde angenommen, aber die Datei konnte nicht verschoben werden; "
+                            + "sie bleibt liegen und wird mit wachsendem Abstand erneut verschoben.");
+            return;
+        }
+        uploadAngenommen.remove(datei.pfad());
+        statusEntfernen(datei.pfad());
+        kontingentWiederaufnahme.remove(datei.pfad());
+        aus.println("Mac-Eingang: Datei übernommen oder bereits vorhanden.");
+        letzteWiederholung = null;
+        beobachtet.remove(datei.pfad());
     }
 
     private void voruebergehendFehlgeschlagen(Datei datei, String grund, String meldung) throws IOException {
@@ -455,6 +550,24 @@ final class MacEingang {
         } catch (IOException e) {
             aus.println("Angehaltene Meldung nicht lesbar.");
             return null;
+        }
+    }
+
+    private static boolean dienstLaeuft(Path wurzel, PrintWriter aus) {
+        Path status = wurzel.resolve(STATUSORDNER).resolve(LAEUFT);
+        if (!Files.isRegularFile(status, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        try (FileChannel kanal = FileChannel.open(status, StandardOpenOption.READ, StandardOpenOption.WRITE,
+                LinkOption.NOFOLLOW_LINKS)) {
+            try (FileLock sperre = kanal.tryLock()) {
+                return sperre == null;
+            } catch (OverlappingFileLockException e) {
+                return true;
+            }
+        } catch (IOException e) {
+            aus.println("Laufstatus nicht lesbar.");
+            return false;
         }
     }
 
@@ -588,10 +701,9 @@ final class MacEingang {
                   <key>RunAtLoad</key>
                   <true/>
                   <key>KeepAlive</key>
-                  <dict>
-                    <key>SuccessfulExit</key>
-                    <true/>
-                  </dict>
+                  <true/>
+                  <key>ThrottleInterval</key>
+                  <integer>30</integer>
                   <key>StandardOutPath</key>
                 """);
         xml.append("  <string>").append(xml(protokollOrdner.resolve("urinet-archiv-eingang.log").toString()))

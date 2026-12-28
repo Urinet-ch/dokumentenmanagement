@@ -42,8 +42,7 @@ import java.util.regex.Pattern;
         exitCodeListHeading = "%nExit-Codes:%n",
         exitCodeList = {"0:alles übertragen oder schon vorhanden", "1:mindestens eine Datei abgelehnt",
                 "2:Aufruf oder Token-Datei ungültig", "3:Lauf abgebrochen (Token abgelehnt)",
-                "4:Upload-Kontingent ausserhalb der Warteobergrenze",
-                "6:Mac-Eingang angehalten (Token abgelehnt)"})
+                "4:Upload-Kontingent ausserhalb der Warteobergrenze"})
 public final class DriveImport implements Callable<Integer> {
 
     interface ShutdownHooks {
@@ -75,7 +74,6 @@ public final class DriveImport implements Callable<Integer> {
     public static final int ABGEBROCHEN = 3;
     public static final int KONTINGENT_ERREICHT = 4;
     public static final int VORSCHLAG_NICHT_BESTAETIGT = 5;
-    public static final int TOKEN_ABGELEHNT = 6;
     static final String STANDARD_ARCHIV = "https://archiv.apps.urinet.ch";
     private static final Set<String> LOKAL = Set.of("localhost", "127.0.0.1", "[::1]");
     private static final Pattern ART_CODE = Pattern.compile("^[A-Z][A-Z0-9_]{1,39}$");
@@ -296,7 +294,7 @@ public final class DriveImport implements Callable<Integer> {
                     vorhanden.addAll(client.pruefsummenAbfragen(List.copyOf(batch)));
                 } catch (ArchivClient.ArchivFehler e) {
                     fehler.println(e.getMessage());
-                    return ABGELEHNT;
+                    return zugangAbgelehnt(e) ? ABGEBROCHEN : ABGELEHNT;
                 }
                 batch.clear();
             }
@@ -306,7 +304,7 @@ public final class DriveImport implements Callable<Integer> {
                 vorhanden.addAll(client.pruefsummenAbfragen(List.copyOf(batch)));
             } catch (ArchivClient.ArchivFehler e) {
                 fehler.println(e.getMessage());
-                return ABGELEHNT;
+                return zugangAbgelehnt(e) ? ABGEBROCHEN : ABGELEHNT;
             }
         }
         String quelllauf;
@@ -411,16 +409,18 @@ public final class DriveImport implements Callable<Integer> {
                                             vorhanden.add(sha256);
                                         }
                                     } catch (ArchivClient.ArchivFehler e) {
-                                        abbruch = e.getMessage();
-                                        abbruchCode = ABGELEHNT;
-                                        bericht.abgelehnt(pfad, abbruch);
-                                        aus.println("abgelehnt:        " + pfad + " – " + abbruch);
+                                        bericht.abgelehnt(pfad, e.getMessage());
+                                        aus.println("abgelehnt:        " + pfad + " – " + e.getMessage());
+                                        if (zugangAbgelehnt(e)) {
+                                            abbruch = e.getMessage();
+                                            abbruchCode = ABGEBROCHEN;
+                                        }
                                         continue;
                                     }
                                 }
                                 if (vorhanden.contains(sha256) || lokalePruefsummen.contains(sha256)) {
-                                    bericht.uebersprungen(pfad, "Schon im Archiv");
-                                    aus.println("übersprungen:     " + pfad + " – Schon im Archiv");
+                                    bericht.vorabSchonVorhanden();
+                                    aus.println("schon vorhanden:  " + pfad);
                                     continue;
                                 }
                                 String name = OrdnerHinweis.sauber(fund.pfad().getFileName().toString());
@@ -492,6 +492,10 @@ public final class DriveImport implements Callable<Integer> {
             return abbruchCode;
         }
         return bericht.abgelehnt() > 0 ? ABGELEHNT : OK;
+    }
+
+    private static boolean zugangAbgelehnt(ArchivClient.ArchivFehler fehler) {
+        return fehler.httpStatus() == 401 || fehler.httpStatus() == 403;
     }
 
     private static final class LaufAbschluss {

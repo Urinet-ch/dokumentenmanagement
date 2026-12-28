@@ -545,7 +545,9 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   selben Upload: neu, Dublette nach Prüfsumme, abgelehnt als Fehler; neue Dokumente erhalten `quelle_lauf_id` und bei
   `MAC_EINGANG` und `ORDNER` die Quelle `ORDNER`, bei `GMAIL_LABEL` `GMAIL`.
 - Abschluss: Beim Trockenlauf meldet das Werkzeug alle Zähler (sie müssen aufgehen, ohne fachliche Dubletten), beim
-  echten Lauf zählt der Server und das Werkzeug ergänzt nur übersprungene Dateien und Meldungen.
+  echten Lauf zählt der Server; das Werkzeug berücksichtigt vorab als vorhanden erkannte Prüfsummen zusätzlich in
+  der Abschlussmeldung des Quelllaufs. Im lokalen Schlussbericht zählen sie als «schon vorhanden», getrennt von
+  übersprungenen Dateien.
 - Prüfsummen-Abfrage: A1 und Scope `import`, höchstens 1'000, nur nicht verworfene Originale nicht verworfener
   Dokumente und nicht verworfene Stapel-Originale, Antwort nur `vorhanden` ohne IDs. Ein Benutzer erfährt nur von
   Dokumenten, die er sieht (dasselbe Prädikat `SichtregelSql` wie Suche und Listen, also auch `PERSONAL` und
