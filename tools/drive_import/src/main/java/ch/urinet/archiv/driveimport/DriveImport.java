@@ -469,14 +469,14 @@ public final class DriveImport implements Callable<Integer> {
         }
 
         void abschliessen(boolean abgebrochen) {
-            if (abgeschlossen) {
-                return;
-            }
-            abgeschlossen = true;
-            boolean unterbrochen = Thread.interrupted();
             synchronized (steuerung) {
+                if (abgeschlossen) {
+                    return;
+                }
+                abgeschlossen = true;
                 abschlussLaeuft = true;
             }
+            boolean unterbrochen = Thread.interrupted();
             while (bericht.anzahlUebertragen() + bericht.anzahlSchonVorhanden()
                     + bericht.uebersprungen() + bericht.abgelehnt() < bericht.gefunden()) {
                 bericht.uebersprungen("-", "ABGEBROCHEN");
