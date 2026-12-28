@@ -1253,7 +1253,14 @@ public class KiVorschlagSchritte {
     @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit Adresstyp K")
     public void qrPdfMitAdresstypK(String text, String betrag) throws Exception {
         String[] zeilen = spc(betrag).split("\n", -1);
-        zeilen[4] = "K";
+        // Aufbau nach Adresstyp K: zwei Adresszeilen, Postleitzahl und Ort leer (Zahlungsempfänger und Zahlungspflichtiger).
+        for (int typ : new int[]{4, 20}) {
+            zeilen[typ] = "K";
+            zeilen[typ + 2] = zeilen[typ + 2] + " " + zeilen[typ + 3];
+            zeilen[typ + 3] = zeilen[typ + 4] + " " + zeilen[typ + 5];
+            zeilen[typ + 4] = "";
+            zeilen[typ + 5] = "";
+        }
         qrPdfMit(text, String.join("\n", zeilen));
     }
 
@@ -1536,6 +1543,13 @@ public class KiVorschlagSchritte {
             assertThat(d.getString("regel")).isEqualTo("QR_KONTO_REFERENZ");
             assertThat(d.getString("stufe")).isEqualTo("SICHER");
         });
+    }
+
+    @Dann("bleiben beide Belege im Eingangskorb")
+    public void beideBelegeImEingangskorb() throws Exception {
+        for (UUID beleg : List.of(dublettenErster, dublettenZweiter)) {
+            assertThat(hilfe.kiVorschlag(MANDANT, beleg)).containsEntry("status", "EINGANGSKORB");
+        }
     }
 
     @Dann("derselbe QR-Code im anderen Mandanten erzeugt keine mandantenübergreifende Dublette")
@@ -1883,9 +1897,10 @@ public class KiVorschlagSchritte {
 
     @Dann("der Aufruf enthält den vollständigen Inhalt des Swiss QR Codes")
     public void vollstaendigerQrImAufruf() {
+        String[] zeilen = spc("250.50").split("\n", -1);
         assertThat(anfragen().getFirst().getBodyAsString())
-                .contains("CH4431999123000889012", "250.50", "CHF", "210000000003139471430009017",
-                        "Zahlungsempfänger Lieferant GmbH");
+                .contains("IBAN " + zeilen[3] + ", Betrag 250.50, Währung CHF, Referenz " + zeilen[28]
+                        + ", Zahlungsempfänger " + zeilen[5]);
     }
 
     @Dann("der zweite Aufruf nennt den Fehlerhinweis «{}»")
