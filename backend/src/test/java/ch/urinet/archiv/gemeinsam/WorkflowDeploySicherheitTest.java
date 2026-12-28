@@ -140,6 +140,38 @@ class WorkflowDeploySicherheitTest {
         }
     }
 
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-39")
+    void lokaleCompositeActionsVerlangenGepinnteAbhaengigkeiten(@TempDir Path verzeichnis) throws Exception {
+        Path actionOrdner = Files.createDirectories(verzeichnis.resolve("actions/probe"));
+        Path action = actionOrdner.resolve("action.yml");
+        String sha = "a".repeat(40);
+        Files.writeString(action, """
+                name: probe
+                runs:
+                  using: composite
+                  steps:
+                    - uses: beispiel/action@%s
+                    - uses: ./lokale-action
+                """.formatted(sha));
+
+        assertThatCode(() -> pruefeLokaleActionReferenzen(verzeichnis)).doesNotThrowAnyException();
+        assertThatCode(() -> pruefeLokaleActionReferenzen(GemeinsamSchritte.REPO.resolve(".github")))
+                .doesNotThrowAnyException();
+
+        Files.writeString(action, """
+                name: probe
+                runs:
+                  using: composite
+                  steps:
+                    - uses: beispiel/action@v1
+                """);
+        assertThatThrownBy(() -> pruefeLokaleActionReferenzen(verzeichnis))
+                .isInstanceOf(AssertionError.class);
+    }
+
     /** Spec 13, 42.6 (W1): Die Betriebswerte kommen nie aus GitHub-Variablen. Variablen sind nur Schalter und
      *  Zuordnungen ohne Adressen, darunter die Zugangsvarianten aus Spec 16 (10.1, 7.2); deren Quellbereiche bleiben
      *  ein Geheimnis. */
@@ -275,6 +307,32 @@ class WorkflowDeploySicherheitTest {
                         if (daten.containsKey("uses")) {
                             pruefeActionReferenz(daten.get("uses"), datei);
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void pruefeLokaleActionReferenzen(Path verzeichnis) throws Exception {
+        if (!Files.isDirectory(verzeichnis)) {
+            return;
+        }
+        try (var dateien = Files.walk(verzeichnis)) {
+            for (Path datei : dateien.filter(Files::isRegularFile)
+                    .filter(p -> p.getFileName().toString().equals("action.yml")
+                            || p.getFileName().toString().equals("action.yaml"))
+                    .sorted().toList()) {
+                Map<?, ?> metadata = workflow(datei);
+                if (!(metadata.get("runs") instanceof Map<?, ?> runs)
+                        || !"composite".equals(runs.get("using"))) {
+                    continue;
+                }
+                assertThat(runs.get("steps")).as(datei.toString()).isInstanceOf(List.class);
+                for (Object schritt : (List<?>) runs.get("steps")) {
+                    assertThat(schritt).as(datei.toString()).isInstanceOf(Map.class);
+                    Map<?, ?> daten = (Map<?, ?>) schritt;
+                    if (daten.containsKey("uses")) {
+                        pruefeActionReferenz(daten.get("uses"), datei);
                     }
                 }
             }

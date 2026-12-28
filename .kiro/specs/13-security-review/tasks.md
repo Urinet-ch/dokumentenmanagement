@@ -350,6 +350,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     ohne diese Schlüssel, neue Tabellenschlüssel» mit Wiederherstellung gegen PostgreSQL; stellt sicher, dass keine
     Protokollblattzeilen fehlen oder doppelt vorliegen. Der Test ist kein vollständiger Nachweis eines Missbrauchsfalls;
     Aufgabe 45.6 bleibt offen.
+  - Teilstand 28.12.2026 (Teil 11): weitere Regressionstests mit `@req-5.2` und Fall-Tags ergänzen Teilnachweise
+    für MF-09, MF-30, MF-39 und MF-42. Gegenproben mit vorübergehend gelockerten Schutzprüfungen liefen rot;
+    die Schutzprüfungen wurden wiederhergestellt. Die Grenzen stehen im Review-Bericht; 45.6 bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 
