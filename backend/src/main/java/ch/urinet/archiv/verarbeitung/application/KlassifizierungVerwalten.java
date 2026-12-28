@@ -14,12 +14,14 @@ import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -41,12 +43,19 @@ public class KlassifizierungVerwalten {
     private final VorschlagsdateiPort vorschlagsdatei;
     private final AuftragService auftraege;
     private final ZugriffProtokoll protokoll;
+    private final KlassifizierungGrenzeKennzahl grenzKennzahl;
+    private final int maxAbholungenProMinute;
 
     @Inject
     public KlassifizierungVerwalten(KlassifizierungPort klassifizierung, KonfigurationLesen konfiguration,
                                     MandantAufloesung mandant, AblagePort ablage,
                                     VorschlagsdateiPort vorschlagsdatei, AuftragService auftraege,
-                                    ZugriffProtokoll protokoll) {
+                                    ZugriffProtokoll protokoll, KlassifizierungGrenzeKennzahl grenzKennzahl,
+                                    @ConfigProperty(name = "archiv.klassifizierung.abholungen-pro-minute",
+                                            defaultValue = "6") int maxAbholungenProMinute) {
+        if (maxAbholungenProMinute < 1) {
+            throw new IllegalArgumentException("Abholungslimit muss positiv sein");
+        }
         this.klassifizierung = klassifizierung;
         this.konfiguration = konfiguration;
         this.mandant = mandant;
@@ -54,6 +63,8 @@ public class KlassifizierungVerwalten {
         this.vorschlagsdatei = vorschlagsdatei;
         this.auftraege = auftraege;
         this.protokoll = protokoll;
+        this.grenzKennzahl = grenzKennzahl;
+        this.maxAbholungenProMinute = maxAbholungenProMinute;
     }
 
     @Transactional
@@ -62,7 +73,9 @@ public class KlassifizierungVerwalten {
         if (!lokalZuerst()) {
             return List.of();
         }
-        List<Abholung> abholungen = klassifizierung.abholen(tokenId, MAX_ABHOLUNG);
+        var ergebnis = klassifizierung.abholen(tokenId, MAX_ABHOLUNG, maxAbholungenProMinute);
+        ergebnis.grenze().ifPresent(grenze -> grenzeErreicht(tokenId, grenze));
+        List<Abholung> abholungen = ergebnis.abholungen();
         abholungen.forEach(a -> protokoll(tokenId, a.dokumentId(), ProtokollAktion.ANZEIGEN));
         return abholungen;
     }
@@ -139,7 +152,7 @@ public class KlassifizierungVerwalten {
     @Transactional
     public void freigeben(String tokenId, UUID sperreId, boolean ohneErgebnis) {
         mandant.pruefen();
-        Optional<Sperre> gesperrt = klassifizierung.sperreLaden(tokenId, sperreId, true);
+        Optional<Sperre> gesperrt = klassifizierung.sperreLaden(tokenId, sperreId, false);
         if (gesperrt.isEmpty() || !gesperrt.get().gueltig() || !"OFFEN".equals(gesperrt.get().status())
                 || !klassifizierung.freigeben(tokenId, sperreId, ohneErgebnis)) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
@@ -154,6 +167,14 @@ public class KlassifizierungVerwalten {
             protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer.id()),
                     Optional.of(benutzer.rolle().name()), ProtokollAktion.AENDERN, Optional.of(dokumentId),
                     Optional.empty(), new ProtokollDetails("LOKALE_SPERRUNG_AUFGEHOBEN", null, null)));
+        }
+    }
+
+    @Transactional
+    public void gescheiterteZuruecksetzen(UUID dokumentId) {
+        mandant.pruefen();
+        if (!lokalZuerst() || !klassifizierung.gescheiterteZuruecksetzen(dokumentId)) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
     }
 
@@ -180,5 +201,13 @@ public class KlassifizierungVerwalten {
     private void protokoll(String tokenId, UUID dokumentId, ProtokollAktion aktion) {
         protokoll.schreiben(new ZugriffEintrag(Optional.of("token:" + tokenId), Optional.empty(), aktion,
                 Optional.of(dokumentId), Optional.empty(), ProtokollDetails.KEINE));
+    }
+
+    private void grenzeErreicht(String tokenId, Grenze grenze) {
+        String grund = "KLASSIFIZIERUNG_" + grenze.name();
+        protokoll.schreiben(new ZugriffEintrag(Optional.of("token:" + tokenId), Optional.empty(),
+                ProtokollAktion.ANZEIGEN, Optional.empty(), Optional.empty(),
+                new ProtokollDetails(grund, null, null)));
+        grenzKennzahl.erreicht(mandant.pruefen(), grenze);
     }
 }

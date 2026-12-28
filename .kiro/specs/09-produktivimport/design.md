@@ -1236,6 +1236,19 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
 | GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 404, 409 |
 | PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 409, 422 `VORSCHLAG_UNGUELTIG` |
 | DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 404 |
+| POST | `/api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen` | gescheiterte lokale Klassifizierung mit A10 zurücksetzen; protokolliert als `WIEDERHOLEN` | 204, 403, 404 |
+
+Je Klassifizierungstoken gelten gleichzeitig höchstens fünf offene Sperren, auch über mehrere Abholungen hinweg.
+Abholungen werden pro Token auf sechs je Minute begrenzt; das Limit zählt auch leere Antworten. Der Standard liegt über
+dem üblichen Takt von einer Abholung alle zwei Minuten und erlaubt einzelne Wiederholungen, begrenzt aber schnelle
+Serien. Der konfigurierte Instanzwert `archiv.klassifizierung.abholungen-pro-minute` darf nicht kleiner als 1 sein.
+Das Archiv speichert nur Zeitpunkte der letzten Minute zur Durchsetzung; die Tabellenzeilen enthalten keine
+Dokumentdaten. Wird die Grenze erreicht, antwortet der Abhol-Endpunkt mit einer leeren Liste.
+
+Zurücksetzen ist nur für ein Dokument mit mindestens drei abgelaufenen oder erfolglosen Sperren zulässig und setzt
+diese Sperren zurück, damit es erneut abgeholt werden kann. Das Dokument muss im aktuellen Mandanten und weiterhin im
+Eingangskorb liegen; sonst antwortet das Archiv mit 404. Die Aktion verlangt A10, prüft zuerst die Sichtbarkeit und
+protokolliert nur Kennung und Dokument-ID.
 
 Neue Fehlercodes: 409 `SPERRE_UNGUELTIG` (abgelaufen, aufgehoben, fremdes Token), 409 `DOKUMENT_GEAENDERT` (Zustand
 nach 18.6), 409 `VERSION_ABWEICHEND` (abweichende Prompt- oder Schemaversion, OD-L6). Sie kommen mit Aufgabe 56.3
@@ -1296,13 +1309,17 @@ Dokumente mit offenem oder laufendem `KI_VORSCHLAG`-Auftrag oder offener `klassi
 
 Eine Sperre wird nicht verlängert. Nach insgesamt drei abgelaufenen Sperren und/oder Freigaben nach `OHNE_ERGEBNIS`
 stellt das Archiv das Dokument nicht mehr bereit; es bleibt «wartet» mit dem Hinweis «lokale Klassifizierung
-gescheitert», und «Online-Vorschlag anfordern», Bestätigen und Verwerfen bleiben möglich (OD-L5; Entscheid Fabian am
-27.12.2026).
+gescheitert», und «Online-Vorschlag anfordern», Bestätigen und Verwerfen bleiben möglich. Der Inhaber kann die
+gescheiterte lokale Klassifizierung im Eingangskorb mit A10 zurücksetzen; für andere Rollen ist die Aktion verboten
+(OD-L5; Entscheid Fabian am 27.12.2026).
 
 Das gepackte Werkzeug läuft im eigenen Profil `werkzeug` und nur in `LaunchMode.NORMAL`; Dev-Modus und alle anderen
 Profile bleiben für die lokale Klassifizierung gesperrt. Der Prozess läuft als `archiv`-Kommando ohne HTTP-Server,
 OIDC oder Scheduler. Datenbankadresse und Zugangsdaten kommen aus einer geschützten externen Konfigurationsquelle;
-LM Studio bleibt auf `localhost`.
+LM Studio bleibt auf `localhost`. In `DEVELOPMENT` und `TEST` wird ein produktives Token oder eine nichtlokale
+Archivadresse abgewiesen. Vor jeder Abholung prüft das Werkzeug mit `lsof`, dass der Listener am Modellport dem
+angemeldeten Benutzerkonto gehört; bei fehlender oder fremder Zuordnung fragt es nichts ab und meldet nur den Fehler,
+ohne Adressen oder andere Werte auszugeben.
 
 **Sicherheitsfolgen:**
 - **Neuer Datenabfluss.** Bisher verliessen Dokumentdaten das Archiv nur zu Infomaniak (Schweiz) und als verschlüsselte

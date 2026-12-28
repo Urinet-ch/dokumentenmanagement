@@ -59,6 +59,13 @@ class LiquibaseChangelogIndexTest {
     }
 
     @Test
+    void klassifizierungsRollbackBlockiertNurAktuelleAbholungen() throws IOException {
+        String inhalt = Files.readString(DB.resolve("mandant/changesets/260-klassifizierung-abholungsgrenze.xml"));
+        assertThat(inhalt).containsPattern("(?is)if exists \\(select 1 from klassifizierung_abholung\\s+"
+                + "where abgeholt_am > clock_timestamp\\(\\) - interval '1 minute'\\)");
+    }
+
+    @Test
     void protokollBearbeiterIndexIstEinTeilindexMitRollback() throws IOException {
         String inhalt = Files.readString(DB.resolve("mandant/changesets/258-protokoll-bearbeiter-index.xml"));
         assertThat(inhalt).containsPattern("(?is)<sql>\\s*create index zugriff_protokoll_bearbeiter_ix "

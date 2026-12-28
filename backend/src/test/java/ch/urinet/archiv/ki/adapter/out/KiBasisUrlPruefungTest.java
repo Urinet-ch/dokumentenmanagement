@@ -194,7 +194,7 @@ class KiBasisUrlPruefungTest {
         List<String> profile = KiBasisUrlPruefung.wirksameProfile(config.getProfiles(), LaunchMode.NORMAL);
 
         assertThat(config.getProfiles()).containsExactly("werkzeug");
-        assertThat(config.getValue("archiv.ki.basis-url", String.class)).isEqualTo("http://localhost:1234/v1");
+        assertThat(config.getValue("archiv.ki.basis-url", String.class)).isEqualTo("http://127.0.0.1:1234/v1");
         assertThat(config.getValue("archiv.db.url-pflicht", Boolean.class)).isTrue();
         assertThat(config.getValue("archiv.ki.embedding-stub", Boolean.class)).isTrue();
         assertThat(config.getValue("archiv.ki.reranker-stub", Boolean.class)).isTrue();
@@ -275,9 +275,9 @@ class KiBasisUrlPruefungTest {
     void profilLokalErbtVonDevUndZeigtAufLmStudio() {
         SmallRyeConfig config = konfiguration("lokal", Map.of());
         assertThat(config.getProfiles()).containsExactly("lokal", "dev");
-        assertThat(config.getValue("archiv.ki.basis-url", String.class)).isEqualTo("http://localhost:1234/v1");
+        assertThat(config.getValue("archiv.ki.basis-url", String.class)).isEqualTo("http://127.0.0.1:1234/v1");
         assertThat(config.getValue("quarkus.langchain4j.openai.base-url", String.class))
-                .isEqualTo("http://localhost:1234/v1");
+                .isEqualTo("http://127.0.0.1:1234/v1");
         assertThat(config.getValue("archiv.ki.chat-modell", String.class)).isEqualTo("archiv-lokal");
         assertThat(config.getValue("archiv.ki.erfassung-modell", String.class)).isEqualTo("archiv-lokal");
         assertThat(config.getValue("archiv.ki.stub", Boolean.class)).isFalse();

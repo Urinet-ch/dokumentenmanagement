@@ -47,6 +47,11 @@
           {{ texte.wartetAufLokalenVorschlag(zeitpunktLokalBereitstellung()) }}
         </span>
       }
+      @if (lokalGescheitert()) {
+        <span class="pille warnung" role="status" data-test="lokale-klassifizierung-gescheitert">
+          {{ texte.lokaleKlassifizierungGescheitert }}
+        </span>
+      }
       @if (probe()) {
         <span class="pille warnung" data-test="probe-marker">{{ texte.probe.marker }}</span>
       }
@@ -937,6 +942,18 @@
                   ? texte.archivierungWiederholen
                   : texte.erneutVerarbeiten
               }}
+            </button>
+          }
+          @if (darfLokalZuruecksetzen()) {
+            <button
+              mat-stroked-button
+              type="button"
+              data-test="lokale-klassifizierung-zuruecksetzen"
+              [disabled]="laeuft()"
+              (click)="lokaleKlassifizierungZuruecksetzen()"
+              [attr.aria-describedby]="'titel-' + d.id"
+            >
+              {{ texte.lokaleKlassifizierungZuruecksetzen }}
             </button>
           }
           @if (darfKiVorschlagNeuAnfordern()) {

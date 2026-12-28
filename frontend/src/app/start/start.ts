@@ -14,7 +14,7 @@ import {
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, CanDeactivateFn, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { BrandingService } from '../gemeinsam/branding.service';
@@ -770,9 +770,6 @@ export class Start {
     void this.anmeldung.anmelden(this.ziel() ?? ziel);
   }
 }
-
-export const startseiteAenderungGuard: CanDeactivateFn<Start> = (komponente) =>
-  komponente.darfVerlassen();
 
 function normalisierePositionen(elemente: StartseiteElement[]): StartseiteElement[] {
   const favoriten = elemente

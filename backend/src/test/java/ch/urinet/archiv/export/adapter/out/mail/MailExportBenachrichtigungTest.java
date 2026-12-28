@@ -53,9 +53,9 @@ class MailExportBenachrichtigungTest {
             assertThat(mail.getText()).isEqualTo("""
                     Der Jahresexport %s ist bereit.
 
-                    Herunterladen nach der Anmeldung: https://archiv.example.invalid/export
+                    Melden Sie sich an und öffnen Sie die Seite «Jahresexport»: https://archiv.example.invalid/export
 
-                    Der Download-Link gilt 24 Stunden ab Fertigstellung.
+                    Der Export steht 24 Stunden ab Fertigstellung zum Download bereit.
                     """.formatted(EXPORT_ID));
             assertThat(mail.getText()).contains(EXPORT_ID.toString(), "https://archiv.example.invalid/export")
                     .doesNotContain("//export", "dateiname.zip", "https://download.example.invalid");

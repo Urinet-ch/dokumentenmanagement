@@ -18,6 +18,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import io.smallrye.config.SmallRyeConfig;
 
+import java.lang.management.ManagementFactory;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.math.BigDecimal;
@@ -68,6 +69,7 @@ public class KlassifizierungKommando {
     private final Path arbeit;
     private final ObjectMapper json;
     private final HttpClient modellHttp;
+    private final ModellPortPruefung modellPortPruefung;
 
     public KlassifizierungKommando(MetadatenExtraktion extraktion,
                                   LokaleVorschlagAuswertung vorschlagAuswertung,
@@ -78,7 +80,7 @@ public class KlassifizierungKommando {
                                           defaultValue = "PT2M") Duration intervall,
                                   @ConfigProperty(name = "archiv.klassifizierung.arbeitsverzeichnis",
                                           defaultValue = "${user.home}/.cache/urinet-archiv/arbeit") Path arbeit,
-                                  ObjectMapper json) {
+                                  ObjectMapper json, ModellPortPruefung modellPortPruefung) {
         this.extraktion = extraktion;
         this.vorschlagAuswertung = vorschlagAuswertung;
         this.kontext = kontext;
@@ -87,6 +89,7 @@ public class KlassifizierungKommando {
         this.intervall = intervall;
         this.arbeit = arbeit;
         this.json = json;
+        this.modellPortPruefung = modellPortPruefung;
         this.modellHttp = HttpClient.newBuilder().connectTimeout(BEREITSCHAFTS_FRIST)
                 .followRedirects(HttpClient.Redirect.NEVER).build();
     }
@@ -152,11 +155,17 @@ public class KlassifizierungKommando {
     static boolean modellAdresseLokal(String adresse) {
         try {
             URI uri = URI.create(adresse == null ? "" : adresse.strip());
-            return "http".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null && uri.getHost() != null
-                    && LOKALE_HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT));
+            return "http".equalsIgnoreCase(uri.getScheme()) && "127.0.0.1".equals(uri.getHost())
+                    && uri.getUserInfo() == null && uri.getPort() > 0 && uri.getPort() <= 65535
+                    && uri.getQuery() == null && uri.getFragment() == null;
         } catch (IllegalArgumentException | NullPointerException e) {
             return false;
         }
+    }
+
+    static boolean debugAgentAktiv(List<String> argumente) {
+        return argumente.stream().anyMatch(a -> a.startsWith("-agentlib:jdwp")
+                || a.startsWith("-Xrunjdwp:"));
     }
 
     static boolean profilErlaubt(List<String> profile) {
@@ -170,6 +179,28 @@ public class KlassifizierungKommando {
         return profile.contains("lokal") && !profile.contains("prod") && modus != LaunchMode.NORMAL;
     }
 
+    static boolean startErlaubt(Aufruf aufruf, String token, List<String> profile, LaunchMode modus) {
+        if (!startUmgebungErlaubt(aufruf, profile, modus)) {
+            return false;
+        }
+        boolean testlauf = modus == LaunchMode.DEVELOPMENT || modus == LaunchMode.TEST;
+        if (testlauf) {
+            return !KlassifizierungsToken.istProduktivesToken(token);
+        }
+        return modus == LaunchMode.NORMAL && KlassifizierungsToken.istProduktivesToken(token);
+    }
+
+    static boolean startUmgebungErlaubt(Aufruf aufruf, List<String> profile, LaunchMode modus) {
+        if (!profilErlaubt(profile, modus)) {
+            return false;
+        }
+        boolean testlauf = modus == LaunchMode.DEVELOPMENT || modus == LaunchMode.TEST;
+        if (testlauf) {
+            return LOKALE_HOSTS.contains(aufruf.archiv().getHost().toLowerCase(Locale.ROOT));
+        }
+        return modus == LaunchMode.NORMAL && profile.equals(List.of("werkzeug"));
+    }
+
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
         Optional<Aufruf> aufruf = lesen(argumente);
         if (aufruf.isEmpty()) {
@@ -181,12 +212,26 @@ public class KlassifizierungKommando {
     }
 
     int ausfuehren(Aufruf aufruf, List<String> profile, PrintStream aus, PrintStream fehler) {
+        return ausfuehren(aufruf, profile, ManagementFactory.getRuntimeMXBean().getInputArguments(), aus, fehler);
+    }
+
+    int ausfuehren(Aufruf aufruf, List<String> profile, List<String> jvmArgumente,
+                   PrintStream aus, PrintStream fehler) {
+        if (debugAgentAktiv(jvmArgumente)) {
+            fehler.println("Lokale Klassifizierung ist mit aktivem JVM-Debugger gesperrt.");
+            return 1;
+        }
         if (!profilErlaubt(profile)) {
             fehler.println("Dieses Kommando braucht Profil «lokal» im Dev-Modus oder «werkzeug» im gepackten JAR.");
             return 1;
         }
+        LaunchMode modus = LaunchMode.current();
+        if (!startUmgebungErlaubt(aufruf, profile, modus)) {
+            fehler.println("Im Dev-/Test-Modus ist nur eine lokale Archivadresse erlaubt; für Echtbetrieb das gepackte JAR verwenden.");
+            return 1;
+        }
         if (!modellAdresseLokal(modellUrl)) {
-            fehler.println("Die Modelladresse zeigt nicht auf «localhost» oder «127.0.0.1».");
+            fehler.println("Die Modelladresse muss «127.0.0.1» mit einem festgelegten Port verwenden.");
             return 1;
         }
         if (kiStub) {
@@ -197,17 +242,21 @@ public class KlassifizierungKommando {
             fehler.println("Das Abfrageintervall muss grösser als null sein.");
             return 1;
         }
-        try {
-            bereinigeVerwaisteArbeitsverzeichnisse();
-        } catch (IOException e) {
-            fehler.println("Temporäre Arbeitsdaten konnten nicht sicher angelegt oder entfernt werden.");
-            return 1;
-        }
         String token;
         try {
             token = KlassifizierungsToken.lesen(aufruf.mandant().wert(), aufruf.tokenDatei());
         } catch (KlassifizierungsToken.Ungueltig e) {
             fehler.println(e.getMessage());
+            return 1;
+        }
+        if (!startErlaubt(aufruf, token, profile, modus)) {
+            fehler.println("Im Dev-/Test-Modus sind nur eine lokale Archivadresse und eine Testkennung erlaubt; für Echtbetrieb das gepackte JAR verwenden.");
+            return 1;
+        }
+        try {
+            bereinigeVerwaisteArbeitsverzeichnisse();
+        } catch (IOException e) {
+            fehler.println("Temporäre Arbeitsdaten konnten nicht sicher angelegt oder entfernt werden.");
             return 1;
         }
         KlassifizierungClient client = new KlassifizierungClient(aufruf.archiv(), token, json);
@@ -244,6 +293,10 @@ public class KlassifizierungKommando {
 
     private int zyklus(Aufruf aufruf, KlassifizierungClient client, PrintStream aus, PrintStream fehler)
             throws KlassifizierungClient.ArchivFehler, InterruptedException, IOException {
+        if (!modellPortPruefung.gehoertDemBenutzer(modellUrl)) {
+            fehler.println("Modellport gehört nicht zum eigenen Benutzerkonto; es wurde nichts abgeholt.");
+            return NOCHMALS_VERSUCHEN;
+        }
         if (!aufruf.trockenlauf() && !modellBereit()) {
             fehler.println("Lokales Modell nicht bereit; es wurde nichts abgeholt.");
             return NOCHMALS_VERSUCHEN;
@@ -268,6 +321,12 @@ public class KlassifizierungKommando {
                 boolean ohneErgebnis = false;
                 Path verzeichnis = null;
                 try {
+                    if (!modellPortPruefung.gehoertDemBenutzer(modellUrl)) {
+                        fehler.println("Modellport gehört nicht zum eigenen Benutzerkonto; Dokument wird übersprungen.");
+                        fehleranzahl++;
+                        abbruch = true;
+                        break;
+                    }
                     if (!versionenAktuell(eingabe)) {
                         client.freigeben(eingabe.sperre());
                         sperreFreigegeben = true;

@@ -185,8 +185,8 @@ export const TEXTE = {
     ueberspringen: 'Überspringen',
     anleitung: 'In der Anleitung lesen',
     erneut: 'Einführung erneut zeigen',
-    abgeschlossen: 'Einführung abgeschlossen. Sie finden sie jederzeit unter ‹Hilfe›.',
-    uebersprungen: 'Einführung übersprungen. Sie finden sie jederzeit unter ‹Hilfe›.',
+    abgeschlossen: 'Einführung abgeschlossen. Sie finden sie jederzeit unter «Hilfe».',
+    uebersprungen: 'Einführung übersprungen. Sie finden sie jederzeit unter «Hilfe».',
     willkommen: (name: string) => `Willkommen im ${name}`,
     rolle: (rolle: string) =>
       `Hier legen Sie Dokumente einmal ab und finden sie danach in Sekunden wieder, immer mit Quelle. Sie sind als «${rolle}» angemeldet; die App zeigt Ihnen nur die Bereiche, die Ihre Rolle nutzen darf.`,
@@ -1140,6 +1140,10 @@ export const TEXTE = {
     onlineVorschlag: 'Online-Vorschlag',
     wartetAufLokalenVorschlag: (zeitpunkt: string) =>
       `wartet auf lokalen Vorschlag · bereitgestellt am ${zeitpunkt}`,
+    lokaleKlassifizierungGescheitert: 'Lokale Klassifizierung ist gescheitert.',
+    lokaleKlassifizierungZuruecksetzen: 'Lokale Klassifizierung zurücksetzen',
+    lokaleKlassifizierungZurueckgesetzt: (titel: string) =>
+      `Lokale Klassifizierung für «${titel}» zurückgesetzt.`,
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',
@@ -2681,7 +2685,7 @@ export const TEXTE = {
     unvollstaendig: 'Diese Antwort wurde nicht fertig.',
     neuBeginnen: 'Die nächste Frage beginnt ein neues Gespräch ohne den Verlauf oben.',
     zuViele: (uhrzeit: string) =>
-      `Du hast in dieser Stunde 100 Fragen gestellt. Ab ${uhrzeit} geht es weiter.`,
+      `Sie haben in dieser Stunde 100 Fragen gestellt. Ab ${uhrzeit} geht es weiter.`,
     laufend:
       'Es läuft noch eine andere Frage. Bitte warten Sie, bis sie beantwortet ist, und senden Sie dann erneut.',
     fehler: {
@@ -3004,7 +3008,7 @@ export const TEXTE = {
     inhalt: 'Inhalt der Anleitung',
     verzeichnis: 'Abschnitte',
     rolle: (rolle: string) =>
-      `Sie sind als ‹${rolle}› angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.`,
+      `Sie sind als «${rolle}» angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.`,
     abgemeldet: 'Nach der Anmeldung sehen Sie die Anleitung für alle Bereiche Ihrer Rolle.',
   },
   chatModus: {

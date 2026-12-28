@@ -1,17 +1,15 @@
 # language: de
-@spec-09 @infra-konfigurationsgrenzen-testsetup @infra-einstellungen-rest-testaufraeumen
-@infra-klassifizierung-testcleanup
+@spec-09 @infra-klassifizierung-testcleanup
 Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
   Das Archiv übermittelt nur notwendige Klassifizierungseingaben und behandelt ein zurückgeschriebenes Ergebnis
   weiterhin als unbestätigten Vorschlag. Die Dokumente sind synthetisch.
 
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
-    Und die Ausgangsstände der Einstellungen sind gemerkt
+    Und die lokale Erstklassifizierung ist aktiviert
 
   @req-18.3 @req-18.4 @req-18.13 @req-18.14
   Szenario: Abholung ist begrenzt und eine abgelaufene Sperre wird neu erteilt
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
     Angenommen es gibt 5 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
@@ -30,23 +28,51 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
 
   @req-18.4
   Szenario: Nach drei abgelaufenen Sperren zeigt der Eingangskorb den Fehlerhinweis
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen ein bereitgestelltes Dokument hat drei abgelaufene Klassifizierungssperren
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
     Dann ist die Abholung leer
     Und kennzeichnet der Eingangskorb das Dokument als lokal gescheitert
 
+  @req-18.20
+  Szenario: Höchstens fünf offene Sperren je Token auch über mehrere Abholungen
+    Angenommen es gibt 6 bereitgestellte Klassifizierungsdokumente
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Dann enthält die Abholung höchstens fünf Dokumente mit nur Text- und QR-Eingaben
+    Wenn das Klassifizierungstoken «mac» nochmals abholt
+    Dann ist die Abholung leer
+
+  @req-18.20
+  Szenario: Abholungsdrossel liefert nach ausgeschöpftem Zeitfenster eine leere Antwort
+    Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Und das Klassifizierungstoken «mac» hat sechs Abholungen im letzten Zeitfenster
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Dann ist die Abholung leer
+
+  @req-18.20
+  Szenario: Inhaber kann eine gescheiterte lokale Klassifizierung zurücksetzen
+    Angenommen ein bereitgestelltes Dokument des Mitarbeiters hat drei abgelaufene Klassifizierungssperren
+    Wenn der Mitarbeiter die gescheiterte lokale Klassifizierung zurücksetzt
+    Dann ist die lokale Klassifizierung mit 403 abgewiesen
+    Wenn der Inhaber die gescheiterte lokale Klassifizierung zurücksetzt
+    Dann wird die lokale Klassifizierung zurückgesetzt und der Fehlerhinweis entfernt
+
+  @req-18.20
+  Szenario: Ein Inhaber kann eine mandantenfremde lokale Klassifizierung nicht zurücksetzen
+    Angenommen ein Dokument liegt nur im Mandanten «vhf-gsk»
+    Wenn der Inhaber die fremde lokale Klassifizierung zurücksetzt
+    Dann ist die fremde lokale Klassifizierung mit 404 abgewiesen
+
   @req-18.4
   Szenario: Drei Modellantworten ohne Ergebnis scheitern, das jüngere Dokument wird weiter abgeholt
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» das älteste Dokument dreimal ohne Ergebnis freigibt
     Dann kommen nur neuere Dokumente dran und das ältere gilt als lokal gescheitert
 
   @req-18.5 @req-18.11 @req-18.16
   Szenario: Zurückschreiben protokolliert Kennungen und bestätigt das Dokument nicht
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
@@ -55,7 +81,6 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
 
   @req-18.3
   Szenario: Ein Mensch kann vor der ersten Abholung ändern, ohne dass der Vorschlag seine Werte überschreibt
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
     Und ein Mensch den Titel vor der ersten Abholung ändert
     Und ein Mensch vor der ersten Abholung einen Partner setzt
@@ -68,7 +93,6 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
 
   @req-18.3 @req-18.5
   Szenario: Eine Benutzeränderung zwischen Zurückschreiben und Nachbearbeitung verhindert den Vorschlag nicht
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
@@ -79,7 +103,6 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
 
   @req-18.3 @req-18.6 @req-18.7
   Szenario: Ein fremdes Klassifizierungstoken kann eine fremde Sperre nicht verwenden
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Und das Klassifizierungstoken «anderes» ist ausgestellt
@@ -89,7 +112,6 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
 
   @req-18.3 @req-18.6 @req-18.7
   Szenario: Zurückschreiben nach Freigabe oder ein zweites Mal wird abgewiesen
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen es gibt 2 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
@@ -103,7 +125,6 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
 
   @req-18.3
   Szenario: Ein Klassifizierungstoken liest weder Dokumentmetadaten noch Originale
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die Dokumentmetadaten und das Original anfordert
@@ -126,14 +147,12 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
 
   @req-18.3
   Szenario: Ein gültiges Klassifizierungstoken ohne Tailnet-Zugangsweg erhält 401
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» ohne Tailnet-Zugangsweg abholt
     Dann antwortet die öffentliche Klassifizierung mit 401 als Problem-Details
 
   @req-18.6 @req-18.7
   Szenario: Versionen und Sperre werden vor dem Zurückschreiben geprüft
-    Wenn der Inhaber die Erstklassifizierung auf «lokal-zuerst» setzt
     Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
