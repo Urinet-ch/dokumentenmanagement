@@ -16,6 +16,11 @@ import java.util.TreeSet;
 /** Gemeinsame Spaltenauswahl und kanonische Darstellung von Protokollzeilen für Export und Manifestblätter. */
 public final class ProtokollZeilenSerialisierung {
 
+    /** Untere Grenze für eine Tabellenwurzel, auch nach zwischenzeitlich älteren Manifestformaten. */
+    public static Instant manifestVon(String tabelle, Instant von, Map<String, Instant> manifestiertBis) {
+        return altbestandTabellen().contains(tabelle) ? manifestiertBis.get(tabelle) : von;
+    }
+
     public enum Wertart {
         ZEIT, GANZZAHL, TEXT, JSON
     }

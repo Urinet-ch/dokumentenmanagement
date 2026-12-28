@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Driven Port: Daten des Tages-Manifests im Schema des Mandanten aus dem Kontext (Aufgabe 5.2, design.md «Manifest»).
@@ -50,11 +49,8 @@ public interface ManifestDaten {
     /** Blätter der Zeilen von {@code tabelle} mit {@code zeit} in {@code [von, bis)}, nach {@code id}. */
     List<Blatt> blaetter(String tabelle, Instant von, Instant bis);
 
-    /** Blätter aller Zeilen von {@code tabelle} bis {@code bis}, für die einmalige Verankerung des Altbestands. */
-    List<Blatt> blaetterBis(String tabelle, Instant bis);
-
-    /** Tabellenwurzeln des letzten festgehaltenen Manifests vor {@code datum}. */
-    Set<String> manifestierteTabellenBis(LocalDate datum);
+    /** Je Tabelle das Ende des jüngsten festgehaltenen Manifests mit ihrer Wurzel vor {@code datum}. */
+    Map<String, Instant> manifestierteTabellenBis(LocalDate datum);
 
     /** SHA-256 der globalen und mandanteneigenen Sicherungsexporte im Manifest-Fenster, sortiert und ohne Duplikate. */
     List<String> sicherungen(MandantCode mandant, Instant von, Instant bis);

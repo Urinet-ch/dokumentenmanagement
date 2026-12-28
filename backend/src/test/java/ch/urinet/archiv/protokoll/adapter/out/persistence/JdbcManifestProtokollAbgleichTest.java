@@ -5,7 +5,9 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.mandant.application.MandantVollexportRepository;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Blatt;
+import ch.urinet.archiv.protokoll.application.ManifestSpeichern;
 import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
+import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Art;
@@ -194,6 +196,105 @@ class JdbcManifestProtokollAbgleichTest {
 
         assertThat(abweichungen).extracting(Abweichung::schluessel)
                 .contains("protokoll/benutzer_verzeichnis", "protokoll/steuer_nachlauf_vorschlag");
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void uebergangUeberstehtImageRollbackUndFenstergrenze() {
+        zurueckgerollt(() -> {
+            ManifestSpeichern speichern = new ManifestSpeichern(daten, null, null);
+            List<String> alt = List.copyOf(ProtokollHash.BESTEHENDE_TABELLEN);
+            Instant erstesBis = ManifestFenster.bis(DATUM);
+            Instant zweitesBis = erstesBis.plusSeconds(86_400);
+            Instant drittesBis = zweitesBis.plusSeconds(86_400);
+            Instant viertesBis = drittesBis.plusSeconds(86_400);
+            benutzerverzeichniszeile(VON.minusSeconds(60));
+            benutzerverzeichniszeile(zweitesBis);
+            Map<String, ProtokollHash> erstes = manifestAusSammlung(speichern, DATUM, null, erstesBis, alt);
+            Map<String, ProtokollHash> zweites = manifestAusSammlung(speichern, DATUM.plusDays(1), erstesBis,
+                    zweitesBis, List.copyOf(ProtokollZeilenSerialisierung.tabellen()));
+            assertThat(zweites.get("benutzer_verzeichnis").anzahl()).isEqualTo(1);
+            benutzerverzeichniszeile(zweitesBis.plusSeconds(60));
+            Map<String, ProtokollHash> drittes = manifestAusSammlung(speichern, DATUM.plusDays(2), zweitesBis,
+                    drittesBis, alt);
+            Map<String, ProtokollHash> viertes = manifestAusSammlung(speichern, DATUM.plusDays(3), drittesBis,
+                    viertesBis, List.copyOf(ProtokollZeilenSerialisierung.tabellen()));
+            assertThat(viertes.get("benutzer_verzeichnis").anzahl()).isEqualTo(2);
+            List<Map<String, ProtokollHash>> wurzeln = List.of(erstes, zweites, drittes, viertes);
+            for (int i = 0; i < wurzeln.size(); i++) {
+                var fenster = daten.fenster(DATUM.plusDays(i)).orElseThrow();
+                assertThat(daten.pruefen(fenster, manifestWurzeln(wurzeln.get(i)))).isEmpty();
+            }
+            benutzerverzeichniszeile(zweitesBis.plusSeconds(120));
+            assertThat(daten.pruefen(daten.fenster(DATUM.plusDays(3)).orElseThrow(),
+                    manifestWurzeln(viertes))).extracting(Abweichung::schluessel)
+                    .contains("protokoll/benutzer_verzeichnis");
+            return null;
+        });
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void untereGrenzeWirdFuerJedeTabelleGetrenntBestimmt() {
+        zurueckgerollt(() -> {
+            ManifestSpeichern speichern = new ManifestSpeichern(daten, null, null);
+            Instant erstesBis = ManifestFenster.bis(DATUM);
+            Instant zweitesBis = ManifestFenster.bis(DATUM.plusDays(1));
+            manifestAusSammlung(speichern, DATUM, null, erstesBis, List.of("benutzer_verzeichnis"));
+            manifestAusSammlung(speichern, DATUM.plusDays(1), erstesBis, zweitesBis,
+                    List.of("konfiguration_version"));
+            assertThat(daten.manifestierteTabellenBis(DATUM.plusDays(2)))
+                    .containsEntry("benutzer_verzeichnis", erstesBis)
+                    .containsEntry("konfiguration_version", zweitesBis);
+            return null;
+        });
+    }
+
+    private Map<String, ProtokollHash> manifestAusSammlung(ManifestSpeichern speichern, LocalDate datum,
+            Instant von, Instant bis, List<String> tabellen) {
+        var sammlung = speichern.sammeln(MANDANT, new ManifestFenster(datum, von, bis));
+        Map<String, ProtokollHash> wurzeln = new LinkedHashMap<>();
+        Map<String, Map<String, Object>> jsonWurzeln = new LinkedHashMap<>();
+        for (String tabelle : tabellen) {
+            List<Blatt> blaetter = sammlung.blaetter().get(tabelle);
+            byte[] verbunden = new byte[blaetter.size() * 32];
+            for (int i = 0; i < blaetter.size(); i++) {
+                System.arraycopy(HexFormat.of().parseHex(blaetter.get(i).sha256()), 0, verbunden, i * 32, 32);
+            }
+            ProtokollHash wurzel = ProtokollHash.aus(verbunden);
+            wurzeln.put(tabelle, wurzel);
+            jsonWurzeln.put(tabelle, Map.of("anzahl", wurzel.anzahl(), "sha256", wurzel.sha256()));
+        }
+        String protokolle;
+        try {
+            protokolle = json.writeValueAsString(jsonWurzeln);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        ausfuehren("insert into " + SCHEMA + ".manifest (datum, von, bis, sha256, vorher_sha256, anzahl, "
+                + "protokolle, s3_schluessel, s3_version, sig_sha256, sig_s3_version) "
+                + "values (?, ?, ?, ?, ?, 0, cast(? as jsonb), ?, 'v1', ?, 's1')", p -> {
+            p.setObject(1, datum);
+            p.setObject(2, von == null ? null : von.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(3, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(4, SHA);
+            p.setString(5, von == null ? null : SHA);
+            p.setString(6, protokolle);
+            p.setString(7, "manifest/" + datum + ".json");
+            p.setString(8, SHA);
+        });
+        for (String tabelle : tabellen) {
+            for (Blatt blatt : sammlung.blaetter().get(tabelle)) {
+                ausfuehren("insert into " + SCHEMA
+                        + ".protokoll_blatt (tabelle, zeile_id, manifest_datum, sha256) values (?, ?, ?, ?)", p -> {
+                    p.setString(1, tabelle);
+                    p.setLong(2, blatt.zeileId());
+                    p.setObject(3, datum);
+                    p.setString(4, blatt.sha256());
+                });
+            }
+        }
+        return Map.copyOf(wurzeln);
     }
 
     @Test

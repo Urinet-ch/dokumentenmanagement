@@ -275,31 +275,18 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
         return blaetter(tabelle, von, bis, false);
     }
 
-    @Override
-    public List<Blatt> blaetterBis(String tabelle, Instant bis) {
-        return blaetter(tabelle, null, bis, false, true);
-    }
-
     private List<Blatt> blaetter(String tabelle, Instant von, Instant bis, boolean ohneJit) {
-        return blaetter(tabelle, von, bis, ohneJit, false);
-    }
-
-    private List<Blatt> blaetter(String tabelle, Instant von, Instant bis, boolean ohneJit, boolean nurBis) {
         List<Spalte> spalten = ProtokollZeilenSerialisierung.spalten(tabelle);
         String zeit = ProtokollZeilenSerialisierung.zeit(tabelle);
         String sql = "select " + ProtokollZeilenSerialisierung.auswahl(tabelle) + " from "
                 + ProtokollZeilenSerialisierung.quelle(schema(), tabelle) + " where "
-                + (nurBis ? zeit + " <= ?" : fenster(zeit))
+                + fenster(zeit)
                 + " order by " + ProtokollZeilenSerialisierung.id(tabelle);
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             if (ohneJit) {
                 KurzeAbfrage.ohneJit(v);
             }
-            if (nurBis) {
-                p.setObject(1, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
-            } else {
-                fensterSetzen(p, 1, von, bis);
-            }
+            fensterSetzen(p, 1, von, bis);
             List<Blatt> liste = new ArrayList<>();
             try (ResultSet r = p.executeQuery()) {
                 while (r.next()) {
@@ -319,17 +306,22 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
     }
 
     @Override
-    public Set<String> manifestierteTabellenBis(LocalDate datum) {
+    public Map<String, Instant> manifestierteTabellenBis(LocalDate datum) {
         String s = schema();
-        String sql = "select protokolle::text from " + s
-                + ".manifest where datum < ? order by datum desc limit 1";
+        String sql = "select distinct on (schluessel) schluessel, bis from " + s
+                + ".manifest cross join lateral jsonb_object_keys(protokolle) as schluessel "
+                + "where datum < ? order by schluessel, datum desc";
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             KurzeAbfrage.ohneJit(v);
             p.setObject(1, datum);
             try (ResultSet r = p.executeQuery()) {
-                return r.next() ? wurzeln(r.getString(1)).keySet() : Set.of();
+                Map<String, Instant> ergebnis = new LinkedHashMap<>();
+                while (r.next()) {
+                    ergebnis.put(r.getString(1), r.getObject(2, OffsetDateTime.class).toInstant());
+                }
+                return Map.copyOf(ergebnis);
             }
-        } catch (SQLException | JsonProcessingException e) {
+        } catch (SQLException e) {
             throw new IllegalStateException("Manifestierte Protokolltabellen nicht gelesen", e);
         }
     }
@@ -427,16 +419,16 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
         Map<String, Map<Long, String>> neuBerechnet = new LinkedHashMap<>();
         Set<String> tabellen = new java.util.TreeSet<>(erwarteteWurzeln.keySet());
         tabellen.addAll(ProtokollHash.BESTEHENDE_TABELLEN);
-        Set<String> vorherManifestiert = manifestierteTabellenBis(fenster.datum());
+        Map<String, Instant> vorherManifestiert = manifestierteTabellenBis(fenster.datum());
         for (String tabelle : tabellen) {
             if (!ProtokollZeilenSerialisierung.tabellen().contains(tabelle)) {
                 continue;
             }
             festgehalten.put(tabelle, blattHashwerte(festgehalteneBlaetter(s, fenster.datum(), tabelle)));
-            List<Blatt> neu = ProtokollZeilenSerialisierung.altbestandTabellen().contains(tabelle)
-                    && erwarteteWurzeln.containsKey(tabelle) && !vorherManifestiert.contains(tabelle)
-                    ? blaetter(tabelle, null, fenster.bis(), true, true)
-                    : blaetter(tabelle, fenster.von().orElse(null), fenster.bis(), true);
+            Instant von = erwarteteWurzeln.containsKey(tabelle)
+                    ? ProtokollZeilenSerialisierung.manifestVon(tabelle, fenster.von().orElse(null), vorherManifestiert)
+                    : fenster.von().orElse(null);
+            List<Blatt> neu = blaetter(tabelle, von, fenster.bis(), true);
             neuBerechnet.put(tabelle, blattHashwerte(neu));
         }
         List<ProtokollBlattVergleich.Abweichung> ergebnis = new ArrayList<>();

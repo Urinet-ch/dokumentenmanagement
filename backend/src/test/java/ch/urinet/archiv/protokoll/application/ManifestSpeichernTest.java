@@ -12,8 +12,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,19 +23,22 @@ class ManifestSpeichernTest {
     @Test
     @Tag("req-15.5")
     void altbestandAusAltenManifestenWirdImErstenNeuenManifestEinmaligVerankert() {
-        Set<String> bisherAbgedeckt = ProtokollHash.BESTEHENDE_TABELLEN;
+        Instant bis = Instant.parse("2026-01-02T12:00:00Z");
+        Instant von = bis.minusSeconds(86_400);
+        Map<String, Instant> bisherAbgedeckt = ProtokollHash.BESTEHENDE_TABELLEN.stream()
+                .collect(java.util.stream.Collectors.toMap(tabelle -> tabelle, tabelle -> von));
         List<String> vollbestandGelesen = new ArrayList<>();
         List<String> fensterGelesen = new ArrayList<>();
         ManifestDaten daten = (ManifestDaten) Proxy.newProxyInstance(ManifestDaten.class.getClassLoader(),
                 new Class<?>[]{ManifestDaten.class}, (proxy, methode, argumente) -> switch (methode.getName()) {
                     case "manifestierteTabellenBis" -> bisherAbgedeckt;
-                    case "blaetterBis" -> {
-                        String tabelle = (String) argumente[0];
-                        vollbestandGelesen.add(tabelle);
-                        yield List.of(new Blatt(1, "a".repeat(64)));
-                    }
                     case "blaetter" -> {
-                        fensterGelesen.add((String) argumente[0]);
+                        String tabelle = (String) argumente[0];
+                        if (argumente[1] == null) {
+                            vollbestandGelesen.add(tabelle);
+                            yield List.of(new Blatt(1, "a".repeat(64)));
+                        }
+                        fensterGelesen.add(tabelle);
                         yield List.of();
                     }
                     case "eintraege", "sicherungen" -> List.of();
@@ -43,9 +46,8 @@ class ManifestSpeichernTest {
                     default -> throw new UnsupportedOperationException(methode.getName());
                 });
         ManifestSpeichern speichern = new ManifestSpeichern(daten, null, null);
-        Instant bis = Instant.parse("2026-01-02T12:00:00Z");
         ManifestFenster erstesNeuesFenster = new ManifestFenster(LocalDate.of(2026, 1, 2),
-                bis.minusSeconds(86_400), bis);
+                von, bis);
 
         ManifestSpeichern.Sammlung ersterVersuch = speichern.sammeln(
                 new MandantCode("urinet"), erstesNeuesFenster);
@@ -62,7 +64,8 @@ class ManifestSpeichernTest {
                         .containsExactly(new Blatt(1, "a".repeat(64))));
 
         speichern.sammeln(new MandantCode("urinet"), erstesNeuesFenster,
-                ProtokollZeilenSerialisierung.tabellen());
+                ProtokollZeilenSerialisierung.tabellen().stream()
+                        .collect(java.util.stream.Collectors.toMap(tabelle -> tabelle, tabelle -> von)));
 
         List<String> erwarteteFensterabfragen = java.util.stream.Stream.concat(
                 ProtokollHash.BESTEHENDE_TABELLEN.stream()

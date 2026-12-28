@@ -132,7 +132,7 @@ public class ManifestWiederherstellen {
             throw new Abgelehnt("Der Bereich enthält noch nicht fällige Manifeste");
         }
         letzter.ifPresent(letzterStand -> vorgaengerPruefen(mandant, letzterStand));
-        Set<String> bereitsManifestiert = new HashSet<>(speichern.manifestierteTabellenBis(von));
+        Map<String, Instant> bereitsManifestiert = new LinkedHashMap<>(speichern.manifestierteTabellenBis(von));
         Pruefbericht bericht = pruefen.pruefen(mandant, von, bis, false);
         if (!bericht.ok() || bericht.anzahlGeprueft() != bis.toEpochDay() - von.toEpochDay() + 1) {
             String details = bericht.fehler().isEmpty() ? "" : ": " + String.join("; ", bericht.fehler());
@@ -147,13 +147,8 @@ public class ManifestWiederherstellen {
             AbgelegtesManifest abgelegt = manifest(mandant, datum);
             NeuesManifest manifest = abgelegt.manifest();
             ManifestInhalt inhalt = manifest.inhalt();
-            Set<String> abgedecktBeimSammeln = new HashSet<>(bereitsManifestiert);
-            if (java.util.Collections.disjoint(inhalt.protokolle().keySet(),
-                    ProtokollZeilenSerialisierung.altbestandTabellen())) {
-                abgedecktBeimSammeln.addAll(ProtokollZeilenSerialisierung.altbestandTabellen());
-            }
             ManifestSpeichern.Sammlung sammlung = speichern.sammeln(mandant,
-                    new ManifestFenster(datum, inhalt.von(), inhalt.bis()), abgedecktBeimSammeln);
+                    new ManifestFenster(datum, inhalt.von(), inhalt.bis()), bereitsManifestiert);
             Map<String, ProtokollHash> aktuell = ManifestErzeugen.protokolle(sammlung.blaetter());
             if (!ManifestSpeichern.PROTOKOLLE.containsAll(inhalt.protokolle().keySet())) {
                 throw new Abgelehnt("Unbekannte Protokolltabelle im Manifest " + datum);
@@ -166,7 +161,7 @@ public class ManifestWiederherstellen {
                     gesicherteBlaetter.put(tabelle, sammlung.blaetter().get(tabelle));
                 }
             }
-            bereitsManifestiert.addAll(inhalt.protokolle().keySet());
+            inhalt.protokolle().keySet().forEach(tabelle -> bereitsManifestiert.put(tabelle, inhalt.bis()));
             Set<DateiIdentitaet> bestand = sammlung.eintraege().stream()
                     .map(DateiIdentitaet::aus).collect(Collectors.toSet());
             Set<DateiIdentitaet> manifestBestand = inhalt.eintraege().stream()

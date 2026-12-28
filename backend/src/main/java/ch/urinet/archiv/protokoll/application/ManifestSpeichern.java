@@ -24,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Kurze Transaktionen von {@link ManifestErzeugen} (design.md «Pflichten der Handler», (2)): Lesen ohne, Schreiben mit
@@ -56,7 +55,7 @@ public class ManifestSpeichern {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public Set<String> manifestierteTabellenBis(LocalDate datum) {
+    public Map<String, Instant> manifestierteTabellenBis(LocalDate datum) {
         return daten.manifestierteTabellenBis(datum);
     }
 
@@ -88,13 +87,11 @@ public class ManifestSpeichern {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public Sammlung sammeln(MandantCode mandant, ManifestFenster fenster, Set<String> bereitsManifestiert) {
+    public Sammlung sammeln(MandantCode mandant, ManifestFenster fenster, Map<String, Instant> bereitsManifestiert) {
         Map<String, List<Blatt>> blaetter = new LinkedHashMap<>();
         for (String tabelle : PROTOKOLLE) {
-            List<Blatt> zeilen = ProtokollZeilenSerialisierung.altbestandTabellen().contains(tabelle)
-                    && !bereitsManifestiert.contains(tabelle)
-                    ? daten.blaetterBis(tabelle, fenster.bis())
-                    : daten.blaetter(tabelle, fenster.von(), fenster.bis());
+            Instant von = ProtokollZeilenSerialisierung.manifestVon(tabelle, fenster.von(), bereitsManifestiert);
+            List<Blatt> zeilen = daten.blaetter(tabelle, von, fenster.bis());
             blaetter.put(tabelle, zeilen);
         }
         return new Sammlung(daten.eintraege(fenster.von(), fenster.bis()), daten.fristen(fenster.von(), fenster.bis()),
