@@ -346,6 +346,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
     nennt für MF-02 und MF-09 die verbleibenden Grenzen. 45.6 bleibt offen, bis alle Missbrauchsfälle belegt sind.
   - Teilstand 28.12.2026 (Teil 10): weitere getaggte JUnit-Regressionstests ergänzen Teilnachweise zu MF-19, MF-25,
     MF-30, MF-37, MF-43 und MF-46. Grenzen stehen in `docs/sicherheit/review-2026-12.md`; Aufgabe 45.6 bleibt offen.
+  - Teilstand 28.12.2026 (Manifest-Restore): Integrationstest für die Folge «neue Tabellenschlüssel, Altformat
+    ohne diese Schlüssel, neue Tabellenschlüssel» mit Wiederherstellung gegen PostgreSQL; stellt sicher, dass keine
+    Protokollblattzeilen fehlen oder doppelt vorliegen. Der Test ist kein vollständiger Nachweis eines Missbrauchsfalls;
+    Aufgabe 45.6 bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 

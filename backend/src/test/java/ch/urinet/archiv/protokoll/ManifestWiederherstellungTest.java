@@ -2,28 +2,42 @@ package ch.urinet.archiv.protokoll;
 
 import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
+import ch.urinet.archiv.ablage.domain.ManifestDatei;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
+import ch.urinet.archiv.mandant.MandantProvisionierungTestadapter;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
-import ch.urinet.archiv.mandant.MandantProvisionierungTestadapter;
+import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
 import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestWiederherstellenKommando;
+import ch.urinet.archiv.protokoll.application.JsonLeser;
+import ch.urinet.archiv.protokoll.application.ManifestDaten;
 import ch.urinet.archiv.protokoll.application.ManifestErzeugen;
+import ch.urinet.archiv.protokoll.application.ManifestPruefen;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.protokoll.application.ManifestSpeichern;
+import ch.urinet.archiv.protokoll.application.ManifestWiederherstellen;
+import ch.urinet.archiv.protokoll.application.ProtokollAbfrage;
+import ch.urinet.archiv.protokoll.application.ZeitstempelPort;
+import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
-import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.protokoll.domain.Jcs;
+import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
+import ch.urinet.archiv.protokoll.domain.Pruefdaten;
+import ch.urinet.archiv.protokoll.domain.Sha256;
+import ch.urinet.archiv.protokoll.domain.Stempel;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufStarten;
 import ch.urinet.archiv.verarbeitung.application.Ueberwachung;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
@@ -31,15 +45,19 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -101,6 +119,18 @@ class ManifestWiederherstellungTest {
 
     @Inject
     ManifestSpeichern speichern;
+
+    @Inject
+    ManifestDaten manifestDaten;
+
+    @Inject
+    MandantRegister register;
+
+    @Inject
+    JsonLeser leser;
+
+    @Inject
+    ProtokollAbfrage protokoll;
 
     @Inject
     MandantKontext kontext;
@@ -645,6 +675,213 @@ class ManifestWiederherstellungTest {
         Pruefung pruefung = manifestWiederherstellen(mandant, uebernehmen, uebernehmen, stand, true);
         assertThat(pruefung.exitCode()).as(pruefung.stderr()).isEqualTo(1);
         assertThat(pruefung.stderr()).contains("Folgemanifest", "ungültig");
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void wiederherstellungUeberAltformatTageErgaenztNeueTabellenblaetterNurEinmal() throws Exception {
+        LocalDate ersterTag = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(6);
+        LocalDate letzterTag = ersterTag.plusDays(2);
+        MandantCode mandant = mandant("mf-restore-a", ersterTag);
+        UUID fehlendesDokument = archiviertesDokument(mandant, ersterTag);
+        long ersteZeile = benutzerVerzeichniszeile(mandant, ersterTag);
+        long letzteZeile = benutzerVerzeichniszeile(mandant, letzterTag);
+
+        ManifestSpeichern.Sammlung ersteSammlung = sammeln(mandant, ManifestFenster.fuer(ersterTag, null), Map.of());
+        Map<String, ProtokollHash> ersteWurzeln = wurzeln(ersteSammlung.blaetter());
+        ManifestSpeichern.Sammlung altformatSammlung = sammeln(mandant,
+                ManifestFenster.fuer(ersterTag.plusDays(1), ManifestFenster.bis(ersterTag)),
+                manifestierteBis(ManifestFenster.bis(ersterTag)));
+        Map<String, ProtokollHash> altformatWurzeln = nurBestehendeWurzeln(wurzeln(altformatSammlung.blaetter()));
+        ManifestSpeichern.Sammlung letzteSammlung = sammeln(mandant,
+                ManifestFenster.fuer(letzterTag, ManifestFenster.bis(ersterTag.plusDays(1))),
+                manifestierteBis(ManifestFenster.bis(ersterTag.plusDays(1)),
+                        ProtokollHash.BENUTZER_VERZEICHNIS, ManifestFenster.bis(ersterTag)));
+
+        TestManifest ersterManifest = testManifest(mandant, ManifestFenster.fuer(ersterTag, null), null,
+                ersteSammlung.eintraege(), ersteWurzeln);
+        TestManifest altformatManifest = testManifest(mandant,
+                ManifestFenster.fuer(ersterTag.plusDays(1), ManifestFenster.bis(ersterTag)), ersterManifest,
+                altformatSammlung.eintraege(), altformatWurzeln);
+        TestManifest letzterManifest = testManifest(mandant,
+                ManifestFenster.fuer(letzterTag, ManifestFenster.bis(ersterTag.plusDays(1))), altformatManifest,
+                letzteSammlung.eintraege(), wurzeln(letzteSammlung.blaetter()));
+        Map<ManifestDateiSchluessel, ManifestDatei> manifeste = new LinkedHashMap<>();
+        ersterManifest.dateien().forEach(manifeste::put);
+        altformatManifest.dateien().forEach(manifeste::put);
+        letzterManifest.dateien().forEach(manifeste::put);
+
+        dokumentEntfernen(mandant, fehlendesDokument);
+        ManifestWiederherstellen wiederherstellen = wiederhersteller(manifeste);
+        ManifestWiederherstellen.Ergebnis ergebnis = MandantProvisionierungTestadapter.aufFrischemThread(
+                () -> wiederherstellen.ausfuehren(mandant, ersterTag, letzterTag,
+                        ersterTag.minusDays(1), "Probe", false, true));
+
+        assertThat(ergebnis.tage()).hasSize(3);
+        assertThat(ergebnis.tage().getFirst().fehlendeDateien()).isEqualTo(1);
+        assertThat(manifestdaten(mandant)).containsExactly(ersterTag, ersterTag.plusDays(1), letzterTag);
+        assertThat(protokollBlattZeilen(mandant, ersteZeile, letzteZeile))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(ersteZeile, 1, letzteZeile, 1));
+    }
+
+    private ManifestSpeichern.Sammlung sammeln(MandantCode mandant, ManifestFenster fenster,
+                                               Map<String, Instant> bereitsManifestiert) {
+        return MandantProvisionierungTestadapter.aufFrischemThread(
+                () -> kontext.mit(mandant, () -> speichern.sammeln(mandant, fenster, bereitsManifestiert)));
+    }
+
+    private static Map<String, Instant> manifestierteBis(Instant bis) {
+        Map<String, Instant> manifestierte = new LinkedHashMap<>();
+        ProtokollHash.BESTEHENDE_TABELLEN.forEach(tabelle -> manifestierte.put(tabelle, bis));
+        return manifestierte;
+    }
+
+    private static Map<String, Instant> manifestierteBis(Instant bis, String tabelle, Instant tabellenBis) {
+        Map<String, Instant> manifestierte = manifestierteBis(bis);
+        manifestierte.put(tabelle, tabellenBis);
+        return manifestierte;
+    }
+
+    private static Map<String, ProtokollHash> nurBestehendeWurzeln(Map<String, ProtokollHash> wurzeln) {
+        Map<String, ProtokollHash> ergebnis = new TreeMap<>();
+        ProtokollHash.BESTEHENDE_TABELLEN.forEach(tabelle -> ergebnis.put(tabelle, wurzeln.get(tabelle)));
+        return ergebnis;
+    }
+
+    private static Map<String, ProtokollHash> wurzeln(Map<String, List<ManifestDaten.Blatt>> blaetter) {
+        Map<String, ProtokollHash> wurzeln = new TreeMap<>();
+        blaetter.forEach((tabelle, zeilen) -> {
+            byte[] gehaengt = new byte[zeilen.size() * 32];
+            for (int i = 0; i < zeilen.size(); i++) {
+                System.arraycopy(HexFormat.of().parseHex(zeilen.get(i).sha256()), 0, gehaengt, i * 32, 32);
+            }
+            wurzeln.put(tabelle, ProtokollHash.aus(gehaengt));
+        });
+        return wurzeln;
+    }
+
+    private TestManifest testManifest(MandantCode mandant, ManifestFenster fenster, TestManifest vorgaenger,
+                                      List<ManifestEintrag> eintraege, Map<String, ProtokollHash> wurzeln) {
+        ManifestDateiSchluessel jsonSchluessel = new ManifestDateiSchluessel(fenster.datum(), ManifestTeil.JSON);
+        ManifestDateiSchluessel sigSchluessel = new ManifestDateiSchluessel(fenster.datum(), ManifestTeil.SIG);
+        byte[] tsrInhalt = ("tsr-" + fenster.datum()).getBytes(StandardCharsets.UTF_8);
+        byte[] ketteInhalt = ("kette-" + fenster.datum()).getBytes(StandardCharsets.UTF_8);
+        byte[] crlInhalt = ("crl-" + fenster.datum()).getBytes(StandardCharsets.UTF_8);
+        ManifestTeil tsrTeil = ManifestTeil.tsr("haupt");
+        ManifestTeil ketteTeil = ManifestTeil.kette("haupt");
+        ManifestTeil crlTeil = ManifestTeil.crl("haupt");
+        AbgelegteDatei tsr = abgelegteDatei(fenster.datum(), tsrTeil, tsrInhalt);
+        AbgelegteDatei kette = abgelegteDatei(fenster.datum(), ketteTeil, ketteInhalt);
+        AbgelegteDatei crl = abgelegteDatei(fenster.datum(), crlTeil, crlInhalt);
+        ManifestDaten.Zeitstempel zeitstempel = new ManifestDaten.Zeitstempel("haupt", Instant.now(), tsr,
+                List.of(new ManifestDaten.Pruefdatei("kette", kette.sha256(), kette.versionId()),
+                        new ManifestDaten.Pruefdatei("crl", crl.sha256(), crl.versionId())));
+        String vorherSha256 = vorgaenger == null ? null : vorgaenger.json().sha256();
+        var vorher = vorgaenger == null ? null
+                : ManifestErzeugen.verweis(vorgaenger.sig().sha256(), List.of(vorgaenger.zeitstempel()));
+        ManifestInhalt inhalt = new ManifestInhalt(mandant.wert(), fenster.datum(), fenster.von(), fenster.bis(),
+                vorherSha256, vorher, eintraege, new TreeMap<>(wurzeln), List.of());
+        byte[] jsonInhalt = inhalt.kanonisch();
+        byte[] sigInhalt = ManifestSignatur.signieren(schluessel.privat(), jsonInhalt);
+        AbgelegteDatei json = abgelegteDatei(fenster.datum(), ManifestTeil.JSON, jsonInhalt);
+        AbgelegteDatei sig = abgelegteDatei(fenster.datum(), ManifestTeil.SIG, sigInhalt);
+        Map<ManifestDateiSchluessel, ManifestDatei> dateien = new LinkedHashMap<>();
+        dateien.put(jsonSchluessel, new ManifestDatei(jsonInhalt, json));
+        dateien.put(sigSchluessel, new ManifestDatei(sigInhalt, sig));
+        dateien.put(new ManifestDateiSchluessel(fenster.datum(), tsrTeil),
+                new ManifestDatei(tsrInhalt, tsr));
+        dateien.put(new ManifestDateiSchluessel(fenster.datum(), ketteTeil),
+                new ManifestDatei(ketteInhalt, kette));
+        dateien.put(new ManifestDateiSchluessel(fenster.datum(), crlTeil),
+                new ManifestDatei(crlInhalt, crl));
+        return new TestManifest(json, sig, zeitstempel, dateien);
+    }
+
+    private static AbgelegteDatei abgelegteDatei(LocalDate datum, ManifestTeil teil, byte[] inhalt) {
+        return new AbgelegteDatei(teil.pfad(datum), "test-" + datum + "-" + teil.endung(),
+                Sha256.hexVon(inhalt), inhalt.length,
+                Optional.of(Instant.now().plus(Duration.ofDays(30))));
+    }
+
+    private ManifestWiederherstellen wiederhersteller(Map<ManifestDateiSchluessel, ManifestDatei> dateien) {
+        AblagePort fakeAblage = (AblagePort) Proxy.newProxyInstance(AblagePort.class.getClassLoader(),
+                new Class<?>[]{AblagePort.class}, (proxy, methode, argumente) -> {
+                    if (methode.getName().equals("lesenManifest")) {
+                        return Optional.ofNullable(dateien.get(new ManifestDateiSchluessel(
+                                (LocalDate) argumente[1], (ManifestTeil) argumente[2])));
+                    }
+                    throw new UnsupportedOperationException(methode.getName());
+                });
+        ZeitstempelPort fakeZeitstempel = new ZeitstempelPort() {
+            @Override
+            public List<String> dienste() {
+                return List.of("haupt");
+            }
+
+            @Override
+            public Stempel stempeln(String dienst, byte[] imprint) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Stempel pruefen(String dienst, byte[] tsr, byte[] imprint) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Pruefdaten pruefdaten(String dienst, Stempel stempel) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Instant pruefenAbgelegt(String dienst, byte[] tsr, byte[] imprint, String kettePem,
+                                           Pruefdaten pruefdaten) {
+                return Instant.now();
+            }
+        };
+        ManifestPruefen pruefen = new ManifestPruefen(fakeAblage, leser, schluessel, fakeZeitstempel, null,
+                Duration.ofDays(1));
+        return new ManifestWiederherstellen(manifestDaten, speichern, pruefen, fakeAblage, fakeZeitstempel, leser,
+                schluessel, register, kontext, protokoll);
+    }
+
+    private long benutzerVerzeichniszeile(MandantCode mandant, LocalDate datum) throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+                PreparedStatement p = verbindung.prepareStatement("insert into " + mandant.schema()
+                        + ".benutzer_verzeichnis (zeit, benutzer, rolle, gueltig_von, anlass) "
+                        + "values (?, 'synthetisch', 'INHABER', ?, 'AKTION') returning id")) {
+            Timestamp zeit = Timestamp.from(datum.atTime(12, 0).atZone(ZoneId.of("Europe/Zurich")).toInstant());
+            p.setTimestamp(1, zeit);
+            p.setTimestamp(2, zeit);
+            try (ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                return r.getLong(1);
+            }
+        }
+    }
+
+    private Map<Long, Integer> protokollBlattZeilen(MandantCode mandant, long... zeilen) throws Exception {
+        Map<Long, Integer> anzahl = new LinkedHashMap<>();
+        try (Connection verbindung = datenbank.getConnection();
+                PreparedStatement p = verbindung.prepareStatement("select zeile_id, count(*) from " + mandant.schema()
+                        + ".protokoll_blatt where tabelle = 'benutzer_verzeichnis' and zeile_id in (?, ?) "
+                        + "group by zeile_id")) {
+            p.setLong(1, zeilen[0]);
+            p.setLong(2, zeilen[1]);
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    anzahl.put(r.getLong(1), r.getInt(2));
+                }
+            }
+        }
+        return anzahl;
+    }
+
+    private record ManifestDateiSchluessel(LocalDate datum, ManifestTeil teil) {
+    }
+
+    private record TestManifest(AbgelegteDatei json, AbgelegteDatei sig, ManifestDaten.Zeitstempel zeitstempel,
+                                Map<ManifestDateiSchluessel, ManifestDatei> dateien) {
     }
 
     private MandantCode mandant(String code, LocalDate tagN) throws Exception {
