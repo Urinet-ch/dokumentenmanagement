@@ -126,6 +126,24 @@ class JdbcPrueflaufRegisterTest {
     }
 
     @Test
+    void speichertNachLaufabschlussKeineWeiterenAbweichungen() throws SQLException {
+        if (!vorhanden(URINET)) {
+            provisionierung.anlegen(URINET.wert(), null, null);
+        }
+        UUID id = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
+        Abweichung erste = new Abweichung(Art.PRUEFSUMME, Optional.empty(), SCHLUESSEL, Optional.empty());
+        Abweichung nachAbschluss = new Abweichung(Art.VERSION_FEHLT, Optional.empty(), SCHLUESSEL,
+                Optional.empty());
+
+        assertThat(im(URINET, () -> register.fortschreiben(id, 1, Fortsetzung.beginn(Phase.ABGESCHLOSSEN),
+                new Zaehler(0, 0, 0, 0, 0, 1), List.of(erste)))).isTrue();
+        assertThat(im(URINET, () -> register.fortschreiben(id, 2, Fortsetzung.beginn(Phase.ABGESCHLOSSEN),
+                new Zaehler(0, 0, 0, 0, 0, 1), List.of(nachAbschluss)))).isFalse();
+        assertThat(im(URINET, () -> register.laden(id)).orElseThrow().zaehler().abweichungen()).isEqualTo(1);
+        assertThat(im(URINET, () -> register.abweichungen(id, 10))).containsExactly(erste);
+    }
+
+    @Test
     void manuellerLaufAendertDenZweitenMandantenNicht() throws Exception {
         for (MandantCode code : List.of(URINET, ZWEITER)) {
             if (!vorhanden(code)) {
