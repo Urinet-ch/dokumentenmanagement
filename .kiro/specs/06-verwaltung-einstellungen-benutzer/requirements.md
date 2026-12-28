@@ -329,7 +329,6 @@ Rechte hat als nötig und ich keine Rechtetabelle pflegen muss.
 12. WENN ein Benutzer mit Recht A21 die Rechte-Übersicht eines Benutzers (oder einer Rolle) abruft, DANN SOLL das Archiv
     für jede Aktion der Rechtematrix (A1 bis A23) das Ergebnis der Rolle liefern (erlaubt, 403, 404, nur eigene, nur
     lesend, nur selbst erfasste), mit den Fussnoten, direkt aus der Domain-Regel `Rechtematrix` und ohne eigene Kopie.
-    Nachweis: JUnit (`RechteUebersichtTest` vergleicht jede Zelle mit `Rechtematrix`).
 13. Das Archiv SOLL API-Tokens und Webseiten-Schlüssel nicht über die Benutzerverwaltung anzeigen oder ändern; sie
     bleiben bei A14 (Seite `/verwaltung/api-tokens`). Die Benutzerseite SOLL darauf verweisen und beim Sperren oder
     Deaktivieren darauf hinweisen, dass Tokens gültig bleiben.
@@ -382,7 +381,6 @@ und nur im Mandanten des Inhabers anfasst, damit ein Fehler oder ein Einbruch in
    internen Detail-Health. Nachweis: JUnit (`IdentitaetsdienstHealthCheckTest`).
 9. Das Archiv SOLL bei jeder Keycloak-Antwort mit Benutzern nur solche weiterverarbeiten, deren Attribut `mandant` genau
    ein Wert ist und dem Mandanten des Akteurs entspricht (Prüfung im Archiv, nicht nur über die Suchanfrage).
-   Nachweis: JUnit (`KeycloakAdminAdapterTest`).
 10. Das Archiv SOLL das Speicherbudget der Stufe A einhalten: Die Anbindung nutzt den JDK-HTTP-Client und Jackson ohne
     Keycloak-Admin-Bibliothek, Antworten sind auf höchstens 50 Benutzer je Aufruf und 1 MiB begrenzt, der Heap der
     API wächst dadurch um höchstens 4 MiB. Nachweis: manuell [Fabian] (Messung wie Spec 01, Aufgabe 1.10, mit
