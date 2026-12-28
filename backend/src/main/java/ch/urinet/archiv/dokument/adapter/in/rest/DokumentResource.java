@@ -53,6 +53,8 @@ import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.wissen.application.WissenLesen;
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -390,7 +392,12 @@ public class DokumentResource {
             @Schema(nullable = true, description = "Modell eines lokal vorbereiteten Vorschlags")
             String lokalesModell,
             @Schema(nullable = true, description = "Zeitpunkt der Bereitstellung für die lokale Klassifizierung")
-            Instant lokalBereitgestelltAm) {
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            Instant lokalBereitgestelltAm,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Schema(enumeration = {"WARTET", "OHNE_ERGEBNIS", "ONLINE_ANGEFORDERT", "LOKAL_VORBEREITET"},
+                    description = "Zustand der lokalen Klassifizierung; nur im Eingangskorb")
+            Klassifizierungszustand lokalerKlassifizierungszustand) {
     }
 
     @Schema(name = "DokumentSeitenvermerk")
@@ -949,14 +956,32 @@ public class DokumentResource {
                                          Map<String, List<String>> klassifikationen,
                                          List<String> klassifikationenUngueltig,
                                          List<Scanqualitaet.Vermerk> seitenvermerke, List<String> probeFelder) {
+        return dtoImEingangskorb(d, benutzer, json, warnungen, schwelle, klassifikationen,
+                klassifikationenUngueltig, seitenvermerke, probeFelder, null);
+    }
+
+    static DokumentDto dtoImEingangskorb(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen,
+                                         BigDecimal schwelle, Map<String, List<String>> klassifikationen,
+                                         List<String> klassifikationenUngueltig,
+                                         List<Scanqualitaet.Vermerk> seitenvermerke, List<String> probeFelder,
+                                         Klassifizierungszustand lokalerKlassifizierungszustand) {
         return dto(d, benutzer, json, warnungen, schwelle, List.of(), klassifikationen, klassifikationenUngueltig,
-                null, seitenvermerke, probeFelder);
+                null, seitenvermerke, probeFelder, lokalerKlassifizierungszustand, true);
     }
 
     private static DokumentDto dto(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
                            List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
                            List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten,
                            List<Scanqualitaet.Vermerk> seitenvermerke, List<String> probeFelder) {
+        return dto(d, benutzer, json, warnungen, schwelle, fassungen, klassifikationen, klassifikationenUngueltig,
+                wissensseiten, seitenvermerke, probeFelder, null, false);
+    }
+
+    private static DokumentDto dto(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
+                           List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
+                           List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten,
+                           List<Scanqualitaet.Vermerk> seitenvermerke, List<String> probeFelder,
+                           Klassifizierungszustand lokalerKlassifizierungszustand, boolean eingangskorbAntwort) {
         boolean eingangskorb = DokumentStatus.EINGANGSKORB_STATUS.contains(d.status());
         JsonNode vorschlag = eingangskorb
                 ? VorschlagAntwortFilter.ohneQrCode(lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json)) : null;
@@ -978,7 +1003,8 @@ public class DokumentResource {
                 fassungen.stream().map(VersionDto::aus).toList(), klassifikationen, klassifikationenUngueltig,
                 wissensseiten, d.stapelId(), d.stapelVon(), d.stapelBis(), seitenvermerke.stream()
                         .map(v -> new SeitenvermerkDto(v.seite(), v.grund().name(), v.wert())).toList(),
-                d.lokalesModell(), d.lokalBereitgestelltAm());
+                d.lokalesModell(), eingangskorbAntwort ? d.lokalBereitgestelltAm() : null,
+                lokalerKlassifizierungszustand);
     }
 
     static Map<String, List<String>> klassifikationen(Map<String, List<String>> eingabe) {

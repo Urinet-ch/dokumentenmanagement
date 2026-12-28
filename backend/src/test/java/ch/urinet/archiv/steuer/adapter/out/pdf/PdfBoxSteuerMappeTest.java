@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -223,6 +224,43 @@ class PdfBoxSteuerMappeTest {
         }
     }
 
+    @Test
+    void gleicheKategorieUndGleichesDatumWerdenNachDokumentIdSortiert(@TempDir Path arbeit) throws Exception {
+        UUID kleinereId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID groessereId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        UUID spaeteresDatum = UUID.fromString("00000000-0000-0000-0000-000000000003");
+        // Unterschiedliche Seitenbreiten machen die angehängten Dokumente unterscheidbar.
+        Path dateiKleinereId = pdf(arbeit.resolve("kleinere-id.pdf"), 301);
+        Path dateiGroessereId = pdf(arbeit.resolve("groessere-id.pdf"), 302);
+        Path dateiSpaeter = pdf(arbeit.resolve("spaeteres-datum.pdf"), 303);
+        LocalDate datum = LocalDate.of(2026, 3, 1);
+        SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
+                new SteuerMappeInhalt.Beleg(groessereId, datum, "Dokument ID 2", 1,
+                        "archiv/synthetisch/" + groessereId + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie A", "A-2", "2.00"))),
+                new SteuerMappeInhalt.Beleg(spaeteresDatum, datum.plusDays(1), "Späteres Datum", 1,
+                        "archiv/synthetisch/" + spaeteresDatum + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie A", "A-3", "3.00"))),
+                new SteuerMappeInhalt.Beleg(kleinereId, datum, "Dokument ID 1", 1,
+                        "archiv/synthetisch/" + kleinereId + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie A", "A-1", "1.00")))));
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+
+        new PdfBoxSteuerMappe().erstellen(2026, inhalt,
+                Map.of(kleinereId, dateiKleinereId, groessereId, dateiGroessereId, spaeteresDatum, dateiSpaeter),
+                ausgabe, arbeit, SteuerMappeGrenzen.STANDARD);
+
+        try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
+            String text = new PDFTextStripper().getText(dokument);
+            assertThat(text).containsSubsequence("Partner: Dokument ID 1", "Partner: Dokument ID 2",
+                    "Partner: Späteres Datum");
+            int seiten = dokument.getNumberOfPages();
+            assertThat(IntStream.range(seiten - 3, seiten)
+                    .mapToObj(i -> Math.round(dokument.getPage(i).getMediaBox().getWidth())))
+                    .containsExactly(301, 302, 303);
+        }
+    }
+
     private static List<String> kategorieZeilen(String text) {
         return text.lines().filter(zeile -> zeile.startsWith("Kategorie: ")).toList();
     }
@@ -234,8 +272,13 @@ class PdfBoxSteuerMappeTest {
     }
 
     private static Path pdf(Path pfad) throws Exception {
+        return pdf(pfad, 612);
+    }
+
+    private static Path pdf(Path pfad, float breite) throws Exception {
         try (var dokument = new org.apache.pdfbox.pdmodel.PDDocument()) {
-            dokument.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            dokument.addPage(new org.apache.pdfbox.pdmodel.PDPage(
+                    new org.apache.pdfbox.pdmodel.common.PDRectangle(breite, 792)));
             dokument.save(pfad.toFile());
         }
         return pfad;

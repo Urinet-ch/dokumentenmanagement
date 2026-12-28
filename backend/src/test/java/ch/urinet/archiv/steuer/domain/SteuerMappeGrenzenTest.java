@@ -32,10 +32,15 @@ class SteuerMappeGrenzenTest {
     @Test
     void jedeBetriebsgrenzeIstInklusivUndUeberschreitungHatEinenKontrolliertenFehler() {
         var grenzen = SteuerMappeGrenzen.STANDARD;
+        assertThatCode(() -> grenzen.dokumente(199)).doesNotThrowAnyException();
         assertThatCode(() -> grenzen.dokumente(200)).doesNotThrowAnyException();
+        assertThatCode(() -> grenzen.seiten(1_999)).doesNotThrowAnyException();
         assertThatCode(() -> grenzen.seiten(2_000)).doesNotThrowAnyException();
+        assertThatCode(() -> grenzen.eingabedatei(100L * 1024 * 1024 - 1)).doesNotThrowAnyException();
         assertThatCode(() -> grenzen.eingabedatei(100L * 1024 * 1024)).doesNotThrowAnyException();
+        assertThatCode(() -> grenzen.eingaben(500L * 1024 * 1024 - 1)).doesNotThrowAnyException();
         assertThatCode(() -> grenzen.eingaben(500L * 1024 * 1024)).doesNotThrowAnyException();
+        assertThatCode(() -> grenzen.ausgabe(500L * 1024 * 1024 - 1)).doesNotThrowAnyException();
         assertThatCode(() -> grenzen.ausgabe(500L * 1024 * 1024)).doesNotThrowAnyException();
 
         assertThatThrownBy(() -> grenzen.dokumente(201))

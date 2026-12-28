@@ -364,11 +364,12 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
    bearbeitet wird, und es nach Ablauf der Sperre wieder bereitstellen. Die Sperre SOLL 10 Minuten je Dokument gelten
    und nicht verlängert werden; je Abholung SOLL das Archiv höchstens 5 Dokumente liefern. Nach drei ausdrücklichen
    Freigaben mit `OHNE_ERGEBNIS` SOLL das Archiv das Dokument nicht mehr bereitstellen; es bleibt «wartet» mit dem
-   Hinweis «lokale Klassifizierung gescheitert» (OD-L5). **Entscheid Fabian am 27.12.2026:** Eine Sperre, die nur
-   abläuft, zählt nicht als Versuch; nach insgesamt drei Freigaben mit `OHNE_ERGEBNIS` wird das Dokument nicht mehr
-   abgeholt. Auch wenn das Werkzeug eine Sperre wegen Zeitüberschreitung nicht mehr freigeben kann, darf das Archiv
-   den Ablauf nicht als gescheiterten Versuch werten. Das Werkzeug SOLL Dokumente überspringen und ihre Sperren
-   freigeben, wenn die verbleibende Zeit nicht für die Bearbeitung des nächsten Dokuments reicht.
+   Hinweis «lokal ohne Ergebnis – Online-Vorschlag möglich» (OD-L5). Abgelaufene Sperren zählen nicht. **Entscheid
+   Fabian am 27.12.2026:** Eine Sperre, die nur abläuft, zählt nicht als Versuch; nach insgesamt drei Freigaben mit
+   `OHNE_ERGEBNIS` wird das Dokument nicht mehr abgeholt. Auch wenn das Werkzeug eine Sperre wegen Zeitüberschreitung
+   nicht mehr freigeben kann, darf der Ablauf nicht als gescheiterter Versuch gewertet werden. Das Werkzeug SOLL
+   Dokumente überspringen und ihre Sperren freigeben, wenn die verbleibende Zeit nicht für die Bearbeitung des nächsten
+   Dokuments reicht.
    **Entscheid Fabian am 27.12.2026 (Präzisierung zu Requirement 18.4):** Eine Freigabe wegen Zeitüberschreitung des
    lokalen Modells zählt nicht als Versuch und wird nicht als `OHNE_ERGEBNIS` markiert. Damit ein wiederholt
    zeitüberschreitendes Dokument die Warteschlange nicht blockiert, SOLL die Abholung Dokumente mit weniger früheren
@@ -448,9 +449,9 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
     standardmässig gelten sechs Abfragen je Minute, einschliesslich leerer Antworten. Der Standard liegt über dem
     üblichen Takt von einer Abfrage alle zwei Minuten und erlaubt einzelne Wiederholungen, begrenzt aber schnelle
     Serien. Das Archiv SOLL in diesem Zusammenhang nur Zeitpunkte und Token-Kennungen speichern und keine Werte in
-    Protokoll oder Meldung ausgeben. Ein Benutzer mit Aktion A10 SOLL eine als lokal gescheitert markierte
-    Klassifizierung zurücksetzen können; die Aktion SOLL nur im richtigen Mandanten und für weiterhin gescheiterte
-    Dokumente wirken, protokolliert werden und keine Vorschlagswerte verändern. Andere Rollen erhalten HTTP 403,
+    Protokoll oder Meldung ausgeben. Ein Benutzer mit Aktion A10 SOLL eine Klassifizierung im Zustand
+    `OHNE_ERGEBNIS` zurücksetzen können; die Aktion SOLL nur im richtigen Mandanten und solange kein Online-Auftrag
+    offen oder laufend ist wirken, protokolliert werden und keine Vorschlagswerte verändern. Andere Rollen erhalten HTTP 403,
     mandantenfremde Dokumente HTTP 404. **Entscheid Fabian am 27.12.2026.**
 
 ---

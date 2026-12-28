@@ -1250,6 +1250,20 @@ public class KiVorschlagSchritte {
         qrPdfMit(text, spc(betrag));
     }
 
+    @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit Adresstyp K")
+    public void qrPdfMitAdresstypK(String text, String betrag) throws Exception {
+        String[] zeilen = spc(betrag).split("\n", -1);
+        // Aufbau nach Adresstyp K: zwei Adresszeilen, Postleitzahl und Ort leer (Zahlungsempfänger und Zahlungspflichtiger).
+        for (int typ : new int[]{4, 20}) {
+            zeilen[typ] = "K";
+            zeilen[typ + 2] = zeilen[typ + 2] + " " + zeilen[typ + 3];
+            zeilen[typ + 3] = zeilen[typ + 4] + " " + zeilen[typ + 5];
+            zeilen[typ + 4] = "";
+            zeilen[typ + 5] = "";
+        }
+        qrPdfMit(text, String.join("\n", zeilen));
+    }
+
     @Angenommen("ein Beleg als gescanntes PDF mit synthetischen Rechnungsinformationen S1")
     public void qrPdfMitS1() throws Exception {
         qrPdfMit("Lieferant 2026-123 01.11.2026",
@@ -1529,6 +1543,13 @@ public class KiVorschlagSchritte {
             assertThat(d.getString("regel")).isEqualTo("QR_KONTO_REFERENZ");
             assertThat(d.getString("stufe")).isEqualTo("SICHER");
         });
+    }
+
+    @Dann("bleiben beide Belege im Eingangskorb")
+    public void beideBelegeImEingangskorb() throws Exception {
+        for (UUID beleg : List.of(dublettenErster, dublettenZweiter)) {
+            assertThat(hilfe.kiVorschlag(MANDANT, beleg)).containsEntry("status", "EINGANGSKORB");
+        }
     }
 
     @Dann("derselbe QR-Code im anderen Mandanten erzeugt keine mandantenübergreifende Dublette")
@@ -1874,6 +1895,14 @@ public class KiVorschlagSchritte {
         assertThat(anfragen().getFirst().getBodyAsString()).contains(iban);
     }
 
+    @Dann("der Aufruf enthält den vollständigen Inhalt des Swiss QR Codes")
+    public void vollstaendigerQrImAufruf() {
+        String[] zeilen = spc("250.50").split("\n", -1);
+        assertThat(anfragen().getFirst().getBodyAsString())
+                .contains("IBAN " + zeilen[3] + ", Betrag 250.50, Währung CHF, Referenz " + zeilen[28]
+                        + ", Zahlungsempfänger " + zeilen[5]);
+    }
+
     @Dann("der zweite Aufruf nennt den Fehlerhinweis «{}»")
     public void nachfrageText(String grund) {
         assertThat(anfragen().get(0).getBodyAsString()).doesNotContain(grund);
@@ -1948,6 +1977,12 @@ public class KiVorschlagSchritte {
 
     @Dann("der synthetische Kontakt ist über seine UID verknüpft")
     public void kontaktUeberS1Uid() throws Exception {
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
+    }
+
+    @Dann("der Zahlungspflichtige ist nicht der Partner")
+    public void zahlungspflichtigerNichtPartner() throws Exception {
+        assertThat(vorschlag().path("partnerName").asText()).isNotEqualTo("Testfirma AG");
         assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
     }
 

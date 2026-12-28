@@ -1578,8 +1578,8 @@ export class DokumenteService extends BaseService {
     }
 
     /**
-     * Gescheiterte lokale Klassifizierung zurücksetzen
-     * Ermöglicht eine neue lokale Klassifizierung für ein Dokument mit drei fehlgeschlagenen oder abgelaufenen Sperren.
+     * Lokale Klassifizierung zurücksetzen
+     * Ermöglicht mit Recht A10 einen neuen lokalen Versuch bei OHNE_ERGEBNIS, sofern kein Online-Vorschlag angefordert wird.
      * @endpoint post /api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen
      * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

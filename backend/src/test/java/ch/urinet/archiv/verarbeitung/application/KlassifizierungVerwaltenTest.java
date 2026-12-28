@@ -17,6 +17,7 @@ import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbgelaufeneSperre;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbholErgebnis;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -290,8 +292,8 @@ class KlassifizierungVerwaltenTest {
         }
 
         @Override
-        public List<UUID> gescheiterte(List<UUID> dokumente) {
-            return List.of();
+        public Map<UUID, Klassifizierungszustand> zustaende(List<UUID> dokumente) {
+            return Map.of();
         }
 
         @Override
