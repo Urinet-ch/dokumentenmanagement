@@ -43,6 +43,9 @@ Given(/^ein bekannter Benutzer «(.+)» im Mandanten «(.+)» ist angemeldet$/, 
   const kc = await keycloakAttrappe(this);
   kc.benutzer = benutzer(rolle, mandant);
   const k = createHash('sha256').update(`${mandant}:${kc.benutzer.id}`).digest('hex');
+  const startseiteGeladen = this.seite.waitForResponse(
+    (antwort) => new URL(antwort.url()).pathname === '/api/v1/ich/startseite',
+  );
   await this.seite.goto(basisUrl);
   await this.seite.evaluate((kennung) => {
     localStorage.setItem('archiv.einfuehrung', JSON.stringify({
@@ -51,7 +54,11 @@ Given(/^ein bekannter Benutzer «(.+)» im Mandanten «(.+)» ist angemeldet$/, 
     }));
   }, k);
   await this.seite.getByRole('button', { name: 'Anmelden', exact: true }).click();
-  await this.seite.getByRole('link', { name: /^Mein Konto/ }).waitFor();
+  await Promise.all([
+    this.seite.getByRole('link', { name: /^Mein Konto/ }).waitFor(),
+    startseiteGeladen,
+  ]);
+  await this.seite.locator('app-start [aria-live="polite"]').waitFor({ state: 'detached' });
 });
 
 Then(/^sehe ich die Einführung mit meiner Rolle «(.+)» über den Kacheln$/, async function (rolle) {
@@ -87,7 +94,6 @@ Then(/^bleiben die Einführungstexte für «(.+)» bei den Brandings «(.+)» un
 
 Then('sehe ich die Startseite ohne Einführung', async function () {
   await this.seite.locator('app-start .seitenkopf').waitFor();
-  await this.seite.waitForTimeout(500);
   assert.equal(await this.seite.locator('app-start .einfuehrung').count(), 0);
 });
 

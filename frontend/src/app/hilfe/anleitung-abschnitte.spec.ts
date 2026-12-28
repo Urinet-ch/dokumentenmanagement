@@ -525,6 +525,26 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     }
   });
 
+  it('verwendet Schweizer Rechtschreibung und die formelle Anrede', () => {
+    const dateien = [
+      'src/app/gemeinsam/texte.de-CH.ts',
+      ...fs
+        .readdirSync('public/anleitung')
+        .filter((datei) => datei.endsWith('.md'))
+        .map((datei) => `public/anleitung/${datei}`),
+    ];
+    const text = dateien.map((datei) => lesen(datei)).join('\n');
+
+    expect(text).not.toContain('ß');
+    expect(text).not.toMatch(/\b(?:du|dir|dich|dein(?:e|en|em|er|es)?|euch|euer(?:e|en|em|er|es)?)\b/i);
+  });
+
+  it('hält die Protokollmeldung in der Anleitung mit der App synchron', () => {
+    const meldung = TEXTE.protokoll.vonNachBis.replace('«Von»', '‹Von›').replace('«Bis»', '‹Bis›');
+
+    expect(lesen('public/anleitung/verwaltung-protokoll.md')).toContain(`«${meldung}»`);
+  });
+
   it('beschreibt Wissen in Suche und Chat nur in eigenen Abschnitten mit Bedingung A15 (Spec 04, Req 22.5)', () => {
     for (const anker of ['suche', 'chat']) {
       expect(lesen(`public/anleitung/${anker}.md`), anker).not.toMatch(

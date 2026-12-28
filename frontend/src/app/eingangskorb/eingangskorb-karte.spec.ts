@@ -230,7 +230,11 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await montieren(d, arten, kiFreigegeben);
   }
 
-  async function montieren(d: Dokument, arten: Dokumentart[] = ARTEN, kiFreigegeben = true) {
+  async function montieren(
+    d: Dokument,
+    arten: Dokumentart[] = ARTEN,
+    kiFreigegeben = true,
+  ) {
     fixture = TestBed.createComponent(EingangskorbKarte);
     fixture.componentRef.setInput('dokument', d);
     fixture.componentRef.setInput('arten', new Map(arten.map((a) => [a.code, a])));
@@ -301,6 +305,51 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       vertraulichkeit: null,
     },
     unsicher: ['betrag'],
+  });
+
+  it('bietet bei OHNE_ERGEBNIS das Zurücksetzen mit A10 an', async () => {
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'inhaber',
+    );
+    expect(knoepfe()).toContain(T.lokaleKlassifizierungZuruecksetzen);
+
+    await klicken(T.lokaleKlassifizierungZuruecksetzen);
+    const anfrage = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/eingangskorb/d1/lokale-klassifizierung-zuruecksetzen',
+    });
+    anfrage.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    expect(erledigt).toEqual([T.lokaleKlassifizierungZurueckgesetzt(T.ohneTitel)]);
+  });
+
+  it('bietet das Zurücksetzen der Geschäftsstelle mit A10 an', async () => {
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'geschaeftsstelle',
+    );
+    expect(knoepfe()).toContain(T.lokaleKlassifizierungZuruecksetzen);
+  });
+
+  it('bietet das Zurücksetzen einem Treuhänder nicht an', async () => {
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'treuhaender',
+    );
+    expect(knoepfe()).not.toContain(T.lokaleKlassifizierungZuruecksetzen);
+  });
+
+  it('bietet das Zurücksetzen während einer Online-Anforderung nicht an', async () => {
+    await zeigen(
+      dokument({
+        vertraulichkeit: 'NORMAL',
+        lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT',
+      }),
+      'inhaber',
+    );
+
+    expect(knoepfe()).not.toContain(T.lokaleKlassifizierungZuruecksetzen);
   });
 
   it('zeigt einen sichtbaren Dublettentreffer direkt auf der Eingangskorbkarte', async () => {
@@ -949,10 +998,15 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         vorschlag: {
           probe: true,
           probeLauf: 'lauf-1',
-          steuerVorschlaege: [{
-            steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
-            bittePruefen: true, waehrung: 'CHF',
-          }],
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2025',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              bittePruefen: true,
+              waehrung: 'CHF',
+            },
+          ],
         },
       }),
     );
@@ -966,34 +1020,54 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await fixture.whenStable();
     expect(eingaben[0].value).toBe('2024');
 
-    fixture.componentRef.setInput('dokument', dokument({
-      vorschlag: {
-        probe: true,
-        probeLauf: 'lauf-1',
-        steuerVorschlaege: [{
-          steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
-          bittePruefen: true, waehrung: 'CHF',
-        }],
-      },
-    }));
+    fixture.componentRef.setInput(
+      'dokument',
+      dokument({
+        vorschlag: {
+          probe: true,
+          probeLauf: 'lauf-1',
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2025',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              bittePruefen: true,
+              waehrung: 'CHF',
+            },
+          ],
+        },
+      }),
+    );
     await fixture.whenStable();
-    expect(element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!.value).toBe('2024');
+    expect(
+      element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!.value,
+    ).toBe('2024');
 
-    fixture.componentRef.setInput('dokument', dokument({
-      id: 'd2',
-      vorschlag: {
-        probe: true,
-        probeLauf: 'lauf-2',
-        steuerVorschlaege: [{
-          steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
-          bittePruefen: true, waehrung: 'CHF',
-        }],
-      },
-    }));
+    fixture.componentRef.setInput(
+      'dokument',
+      dokument({
+        id: 'd2',
+        vorschlag: {
+          probe: true,
+          probeLauf: 'lauf-2',
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2025',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              bittePruefen: true,
+              waehrung: 'CHF',
+            },
+          ],
+        },
+      }),
+    );
     await fixture.whenStable();
     http.expectOne('/api/v1/dokumente/d2/steuer-markierungen').flush([]);
     await fixture.whenStable();
-    const neueEingaben = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-korrektur-0] input');
+    const neueEingaben = element.querySelectorAll<HTMLInputElement>(
+      '[data-test=steuer-korrektur-0] input',
+    );
     expect(Array.from(neueEingaben, (eingabe) => eingabe.value)).toEqual(['', '', '', '', '']);
   });
 

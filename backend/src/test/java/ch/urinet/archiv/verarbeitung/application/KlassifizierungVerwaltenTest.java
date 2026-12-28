@@ -2,6 +2,8 @@ package ch.urinet.archiv.verarbeitung.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.ki.application.VorschlagsdateiPort;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
@@ -16,6 +18,9 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
 import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbgelaufeneSperre;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbholErgebnis;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -59,6 +64,61 @@ class KlassifizierungVerwaltenTest {
                 UUID.randomUUID(), ErfassungPrompt.VERSION, Vorschlagsdatei.FORMAT, 1, new byte[0]))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG));
+    }
+
+    @Test
+    void abgelaufeneSperreWirdMitDokumentUndFehlercodeProtokolliert() {
+        Port port = new Port();
+        UUID dokumentId = UUID.randomUUID();
+        port.sperre = Optional.of(new Sperre(UUID.randomUUID(), dokumentId, "OFFEN", false, 4, 4,
+                "EINGANGSKORB", false, false, "a".repeat(64), "application/pdf", 1));
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(port, null, protokoll(eintraege)).vorschlagZurueckschreiben("token",
+                port.sperre.orElseThrow().id(), ErfassungPrompt.VERSION, Vorschlagsdatei.FORMAT, 1, new byte[0]))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.benutzer()).contains("token:token");
+            assertThat(eintrag.dokumentId()).contains(dokumentId);
+            assertThat(eintrag.details().grund()).isEqualTo("LOKALE_KLASSIFIZIERUNG");
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG.name());
+            assertThat(eintrag.ip()).isEmpty();
+        });
+    }
+
+    @Test
+    void erwarteterMandantMussMitMandantDesTokensUebereinstimmen() {
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(new Port(), null, protokoll(eintraege))
+                .abholen("token-id", "vhf-gsk"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.benutzer()).contains("token:token-id");
+            assertThat(eintrag.dokumentId()).isEmpty();
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.NICHT_ERLAUBT.name());
+        });
+    }
+
+    @Test
+    void ungueltigerErwarteterMandantWirdAlsAnfragefehlerAbgewiesen() {
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(new Port(), null, protokoll(eintraege))
+                .abholen("token-id", "ungültig!"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG.name());
+        });
     }
 
     @Test
@@ -141,8 +201,42 @@ class KlassifizierungVerwaltenTest {
         assertThat(eintraege).isEmpty();
     }
 
+    @Test
+    void erreichteDrosselWirdMitNurKennungenProtokolliertUndGemaessen() {
+        MandantCode code = new MandantCode("urinet");
+        MandantAufloesung mandant = new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(code), c -> Optional.of(c.schema()));
+        KonfigurationLesen konfiguration = () -> new Konfiguration(1,
+                new Konfiguration.Einstellungen("12-31", null, null, null, null, null, null,
+                        new Konfiguration.ErstklassifizierungEinstellungen("lokal-zuerst")), List.of());
+        for (Grenze grenze : List.of(Grenze.DROSSEL, Grenze.SPERRGRENZE)) {
+            Port port = new Port();
+            port.abholErgebnis = new AbholErgebnis(List.of(), Optional.of(grenze));
+            List<ZugriffEintrag> eintraege = new ArrayList<>();
+            List<Grenze> zaehler = new ArrayList<>();
+            KlassifizierungVerwalten verwalten = new KlassifizierungVerwalten(port, konfiguration, mandant,
+                    null, null, null, protokoll(eintraege), (gebundenerMandant, erreichteGrenze) -> {
+                        assertThat(gebundenerMandant).isEqualTo(code);
+                        zaehler.add(erreichteGrenze);
+                    }, 6);
+
+            assertThat(verwalten.abholen("test-token", "urinet")).isEmpty();
+
+            assertThat(zaehler).containsExactly(grenze);
+            assertThat(eintraege).singleElement().satisfies(eintrag -> {
+                assertThat(eintrag.benutzer()).contains("token:test-token");
+                assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.ANZEIGEN);
+                assertThat(eintrag.dokumentId()).isEmpty();
+                assertThat(eintrag.ip()).isEmpty();
+                assertThat(eintrag.details().grund()).isEqualTo("KLASSIFIZIERUNG_" + grenze.name());
+                assertThat(eintrag.details().sha256()).isNull();
+                assertThat(eintrag.details().fehlercode()).isNull();
+            });
+        }
+    }
+
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei) {
-        return verwalten(port, datei, null);
+        return verwalten(port, datei, protokoll(new ArrayList<>()));
     }
 
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,
@@ -150,7 +244,8 @@ class KlassifizierungVerwaltenTest {
         MandantCode code = new MandantCode("urinet");
         MandantAufloesung mandant = new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(code), c -> Optional.of(c.schema()));
-        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, protokoll);
+        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, protokoll,
+                (mandantCode, grenze) -> { }, 6);
     }
 
     private static ZugriffProtokoll protokoll(List<ZugriffEintrag> eintraege) {
@@ -184,14 +279,15 @@ class KlassifizierungVerwaltenTest {
         private int sperrenAbfragen;
         private boolean vorschlaegeGespeichert;
         private boolean sperreAufgehoben;
+        private AbholErgebnis abholErgebnis = new AbholErgebnis(List.of(), Optional.empty());
 
         @Override
-        public List<Abholung> abholen(String tokenId, int anzahl) {
-            return List.of();
+        public AbholErgebnis abholen(String tokenId, int anzahl, int maxAbholungenProMinute) {
+            return abholErgebnis;
         }
 
         @Override
-        public List<UUID> gescheiterte(List<UUID> dokumente) {
+        public List<AbgelaufeneSperre> abgelaufeneSperrenAktualisieren() {
             return List.of();
         }
 
@@ -220,6 +316,11 @@ class KlassifizierungVerwaltenTest {
         @Override
         public boolean sperrenAufheben(UUID dokumentId) {
             return sperreAufgehoben;
+        }
+
+        @Override
+        public boolean gescheiterteZuruecksetzen(UUID dokumentId) {
+            return false;
         }
     }
 }

@@ -392,11 +392,12 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected steuerKorrektur(index: number): SteuerKorrektur {
     return (
       this.steuerKorrekturen()[index] ?? {
-        steuerjahr:
-          this.probe() ? '' : this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
-        kategorieCode: this.probe() ? '' : this.steuerVorschlaege()[index]?.kategorieCode ?? '',
-        betrag: this.probe() ? '' : this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
-        waehrung: this.probe() ? '' : this.steuerVorschlaege()[index]?.waehrung ?? '',
+        steuerjahr: this.probe()
+          ? ''
+          : this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
+        kategorieCode: this.probe() ? '' : (this.steuerVorschlaege()[index]?.kategorieCode ?? ''),
+        betrag: this.probe() ? '' : (this.steuerVorschlaege()[index]?.betrag?.toString() ?? ''),
+        waehrung: this.probe() ? '' : (this.steuerVorschlaege()[index]?.waehrung ?? ''),
         begruendung: '',
       }
     );
@@ -461,6 +462,12 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       (this.status() === 'FEHLER' || this.status() === 'ARCHIVIERUNG_FEHLER') &&
       this.anmeldung.darf('A10'),
   );
+  protected readonly darfLokalZuruecksetzen = computed(
+    () =>
+      this.ohneLokalesErgebnis() &&
+      this.anmeldung.darf('A10') &&
+      !this.onlineVorschlagAngefordert(),
+  );
   protected readonly darfKiVorschlagNeuAnfordern = computed(
     () =>
       this.imKorb() &&
@@ -491,6 +498,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       !this.darfBestaetigen() &&
       !this.darfVerwerfen() &&
       !this.darfWiederholen() &&
+      !this.darfLokalZuruecksetzen() &&
       !this.kiVorschlagNeuanforderungErfolgreich() &&
       !this.darfKiVorschlagNeuAnfordern(),
   );
@@ -1303,6 +1311,13 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
         ? this.texte.erfolgArchivierung(this.titel())
         : this.texte.erfolgWiederholt(this.titel());
     this.ausfuehren(this.api.apiV1DokumenteIdWiederholenPost(this.id(), this.etag()), meldung);
+  }
+
+  protected lokaleKlassifizierungZuruecksetzen(): void {
+    this.ausfuehren(
+      this.api.apiV1EingangskorbIdLokaleKlassifizierungZuruecksetzenPost(this.id()),
+      this.texte.lokaleKlassifizierungZurueckgesetzt(this.titel()),
+    );
   }
 
   protected kiVorschlagNeuAnfordern(): void {

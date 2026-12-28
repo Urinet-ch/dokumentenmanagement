@@ -1902,7 +1902,6 @@ components:
       - seite
       - groesse
       - kiFreigegeben
-      - lokaleKlassifizierungGescheitert
       properties:
         eintraege:
           type: array
@@ -1921,13 +1920,6 @@ components:
         kiFreigegeben:
           type: boolean
           description: KI-Texte des Mandanten sind freigegeben
-        lokaleKlassifizierungGescheitert:
-          type: array
-          items:
-            type: string
-            format: uuid
-            pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
-          description: Dokument-IDs mit dem Hinweis «lokale Klassifizierung gescheitert»
     Einstellungen:
       type: object
       properties:
@@ -8303,6 +8295,34 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen:
+    post:
+      summary: Lokale Klassifizierung zurücksetzen
+      description: "Ermöglicht mit Recht A10 einen neuen lokalen Versuch bei OHNE_ERGEBNIS,\
+        \ sofern kein Online-Vorschlag angefordert wird."
+      tags:
+      - Dokumente
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "204":
+          description: Lokale Klassifizierung zurückgesetzt
+        "403":
+          description: Aktion nicht erlaubt
+        "404":
+          description: Dokument fehlt oder hat nicht den Zustand OHNE_ERGEBNIS
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/einstellungen/mail-absender:
     get:
       summary: Zugelassene Absender lesen
@@ -9092,6 +9112,13 @@ paths:
         \ Originale werden nie geliefert."
       tags:
       - Klassifizierung
+      parameters:
+      - description: Lokale Mandantenkennung als Abgleich; bestimmt nie den Mandanten
+        in: header
+        name: X-Archiv-Erwarteter-Mandant
+        required: true
+        schema:
+          type: string
       responses:
         "200":
           description: "Abgeholte Dokumente; leere Liste, wenn nichts bereitsteht"
@@ -9101,6 +9128,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LokaleKlassifizierungEingabe"
+        "400":
+          description: Mandantenkennung ungültig
         "401":
           description: Nicht über das Tailnet
         "403":

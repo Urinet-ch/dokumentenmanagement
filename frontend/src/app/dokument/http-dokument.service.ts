@@ -1,15 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map, of, switchMap } from 'rxjs';
-import {
-  DokumentartenService,
-  DokumenteService,
-  Dokument,
-  DokumentAenderung,
-  Dokumentart,
-  Kontakt,
-  KontakteService,
-} from '../gemeinsam/api';
+import { DokumentartenService } from '../gemeinsam/api/api/dokumentarten.service';
+import { DokumenteService } from '../gemeinsam/api/api/dokumente.service';
+import { KontakteService } from '../gemeinsam/api/api/kontakte.service';
+import type { Dokument, DokumentAenderung, Dokumentart, Kontakt } from '../gemeinsam/api/model/models';
 import { DokumentDownloadAdresse, DokumentPort, Variante, Ansicht } from './dokument-port';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 

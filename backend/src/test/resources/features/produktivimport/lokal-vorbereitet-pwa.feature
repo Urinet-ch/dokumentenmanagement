@@ -24,7 +24,7 @@ Funktionalität: Herkunft lokal vorbereiteter Vorschläge im Eingangskorb
     Und ist die Wartekennzeichnung von «Wartet auf Klassierung» bei 375 und 1280 px in beiden Farbschemata barrierefrei
 
   @req-18.9
-  Szenario: Drei erfolglose lokale Versuche bieten den Online-Vorschlag an
+  Szenario: Drei ausdrückliche Freigaben ohne Ergebnis bieten den Online-Vorschlag an
     Angenommen der Eingangskorb enthält:
       | titel                   | lokalBereitgestelltAm | lokalerKlassifizierungszustand |
       | Ohne lokale Klassierung | 2026-11-07T23:30:00Z  | OHNE_ERGEBNIS                  |

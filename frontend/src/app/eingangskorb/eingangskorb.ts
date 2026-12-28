@@ -15,7 +15,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { Dokument, Dokumentart, DokumentartenService, DokumenteService, StapelService } from '../gemeinsam/api';
+import {
+  Dokument,
+  Dokumentart,
+  DokumentartenService,
+  DokumenteService,
+  StapelService,
+} from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { EingangskorbZaehler } from '../gemeinsam/eingangskorb-zaehler';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
@@ -45,7 +51,9 @@ export class Eingangskorb implements OnInit {
   private readonly karten = viewChildren(EingangskorbKarte);
 
   protected readonly texte = TEXTE.eingangskorb;
-  protected readonly treuhaender = computed(() => this.anmeldung.benutzer()?.rolle === 'treuhaender');
+  protected readonly treuhaender = computed(
+    () => this.anmeldung.benutzer()?.rolle === 'treuhaender',
+  );
   protected readonly darfStapelSehen = computed(() => this.anmeldung.darf('A25'));
   protected readonly eintraege = signal<readonly Dokument[]>([]);
   protected readonly kiFreigegeben = signal(false);

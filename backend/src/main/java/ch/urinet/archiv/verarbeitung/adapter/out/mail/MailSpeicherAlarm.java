@@ -99,7 +99,7 @@ public class MailSpeicherAlarm implements SpeicherAlarm {
                 + messung.pool() + " bei " + (int) messung.prozent() + " % (" + Math.round(messung.benutzt() / MIB)
                 + " von " + Math.round(messung.maximum() / MIB) + " MiB).\n\n"
                 + "Läuft ein Bereich voll, beendet sich die Anwendung mit OutOfMemoryError und startet neu. "
-                + "Das Limit der betroffenen Einstellung der JVM prüfen und bei Bedarf erhöhen; "
+                + "Prüfen Sie das Limit der betroffenen JVM-Einstellung und erhöhen Sie es bei Bedarf; "
                 + "diese Meldung kommt je Bereich und Stufe einmal, bis der Wert wieder unter die Schwelle fällt.\n";
     }
 }

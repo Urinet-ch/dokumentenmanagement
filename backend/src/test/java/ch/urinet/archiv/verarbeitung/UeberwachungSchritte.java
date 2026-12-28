@@ -229,7 +229,7 @@ public class UeberwachungSchritte {
             ausfuehren("insert into " + schema(ort) + ".klassifizierung_sperre "
                     + "(id, dokument_id, token_id, dokument_version, erstellt, ablauf, status) "
                     + "values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
-                    + "clock_timestamp() - interval '1 hour', 'ABGELAUFEN')", UUID.randomUUID(), ort.id());
+                    + "clock_timestamp() - interval '1 hour', 'OHNE_ERGEBNIS')", UUID.randomUUID(), ort.id());
         }
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(
@@ -264,12 +264,11 @@ public class UeberwachungSchritte {
                 + ".dokument set bestaetigt = clock_timestamp(), bestaetigt_von = 'probe' where id = ?",
                 ort("alarm-bestaetigt").id());
         for (int versuch = 0; versuch < 3; versuch++) {
-            String status = versuch == 2 ? "OHNE_ERGEBNIS" : "ABGELAUFEN";
             ausfuehren("insert into " + schema(ort("alarm-gescheitert"))
                     + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
                     + " values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
-                    + "clock_timestamp() - interval '1 hour', ?)",
-                    UUID.randomUUID(), ort("alarm-gescheitert").id(), status);
+                    + "clock_timestamp() - interval '1 hour', 'OHNE_ERGEBNIS')",
+                    UUID.randomUUID(), ort("alarm-gescheitert").id());
         }
         ausfuehren("insert into public.auftrag (mandant, typ, nutzlast) values (?, 'KI_VORSCHLAG', "
                 + "jsonb_build_object('dokumentId', ?, 'onlineVorschlagAnfordern', true))",
@@ -296,12 +295,11 @@ public class UeberwachungSchritte {
                 + ".dokument set bestaetigt = clock_timestamp(), bestaetigt_von = 'probe' where id = ?",
                 ort("negativ-bestaetigt").id());
         for (int versuch = 0; versuch < 3; versuch++) {
-            String status = versuch == 2 ? "OHNE_ERGEBNIS" : "ABGELAUFEN";
             ausfuehren("insert into " + schema(ort("negativ-gescheitert"))
                     + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
                     + " values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
-                    + "clock_timestamp() - interval '1 hour', ?)",
-                    UUID.randomUUID(), ort("negativ-gescheitert").id(), status);
+                    + "clock_timestamp() - interval '1 hour', 'OHNE_ERGEBNIS')",
+                    UUID.randomUUID(), ort("negativ-gescheitert").id());
         }
         ausfuehren("insert into public.auftrag (mandant, typ, nutzlast) values (?, 'KI_VORSCHLAG', "
                 + "jsonb_build_object('dokumentId', ?, 'onlineVorschlagAnfordern', true))",

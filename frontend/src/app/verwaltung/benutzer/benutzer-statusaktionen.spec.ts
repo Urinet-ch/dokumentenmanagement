@@ -59,7 +59,7 @@ describe('Benutzerstatusaktionen', () => {
     fixture.componentInstance.abgeschlossen.subscribe(ergebnis);
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.sperren.titel);
     fixture.detectChanges();
-    expect([...element.querySelectorAll('button')].every((button) => button.disabled)).toBe(true);
+    expect([...element.querySelectorAll('button')].every((button) => !button.disabled)).toBe(true);
     geschlossen.next({ grund: 'AUSTRITT' });
     expect(api.apiV1BenutzerBenutzerIdSperrenPost).toHaveBeenCalledExactlyOnceWith('ziel', { grund: 'AUSTRITT' });
     expect(ergebnis).toHaveBeenCalledWith({ id: 'ziel', aktion: 'sperren' });

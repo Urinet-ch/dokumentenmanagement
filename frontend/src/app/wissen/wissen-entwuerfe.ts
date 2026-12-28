@@ -126,6 +126,7 @@ export class WissenEntwuerfe {
         this.aktionen.unsubscribe();
         this.aktionen = new Subscription();
         this.bestaetigung?.close(false);
+        this.bestaetigung = undefined;
         this.sendet.set(false);
         this.prueft.set(false);
         this.pruefFehler.set(null);
@@ -191,7 +192,7 @@ export class WissenEntwuerfe {
   }
 
   protected bestaetigen(aenderung: Aenderung, aktion: Aktion): void {
-    if (this.sendet()) return;
+    if (this.sendet() || this.bestaetigung) return;
     this.aktionsFehler.set(null);
     this.aktionsBefunde.set([]);
     if (aktion === 'verwerfen' && !this.grund.trim()) {
@@ -221,9 +222,10 @@ export class WissenEntwuerfe {
     const referenz = this.dialog.open(WissenEntscheidBestaetigung,
       { data: { pfad: aenderung.pfad, aktion: this.aktionsTitel(aktion) }, maxWidth: '95vw' });
     this.bestaetigung = referenz;
-    this.sendet.set(true);
     this.aktionen.add(referenz.afterClosed().pipe(takeUntilDestroyed(this.destroy)).subscribe((ja: boolean) => {
+      this.bestaetigung = undefined;
       if (!ja) { this.sendet.set(false); return; }
+      this.sendet.set(true);
       this.aktionen.add(this.http.post(`/api/v1/wissensentwuerfe/${encodeURIComponent(id)}/aenderungen/${aenderung.nr}/${aktion}`,
         aktion === 'neu-erzeugen' ? null : angaben, { headers: { 'If-Match': `"${aenderung.etag}"` } })
         .pipe(takeUntilDestroyed(this.destroy)).subscribe({

@@ -115,7 +115,7 @@ class ZugangFilterScopeTest {
 
     @Test
     void klassifizierungsEndpunktErlaubtNurDenEigenenScope() throws NoSuchMethodException {
-        Method abholen = KlassifizierungResource.class.getDeclaredMethod("abholen");
+        Method abholen = KlassifizierungResource.class.getDeclaredMethod("abholen", String.class);
         leseFilter(ApiTokenScope.KLASSIFIZIEREN).pruefen(ressource(abholen), anfrage("POST", null));
 
         for (ApiTokenScope scope : List.of(ApiTokenScope.GENERATOR, ApiTokenScope.IMPORT, ApiTokenScope.LESEN,

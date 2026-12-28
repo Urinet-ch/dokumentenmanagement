@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { axeBefunde } from './gemeinsam.mjs';
+import { axeBefunde, darstellungAbwarten } from './gemeinsam.mjs';
 import { DOKUMENTE, sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 
@@ -208,7 +208,7 @@ async function pruefenAnsichten(seite, axePruefen = true, bildname = null) {
           await seite.getByRole('button', { name: 'Menü öffnen', exact: true }).waitFor({ state: 'detached' });
         }
       }
-      await seite.waitForTimeout(400);
+      await darstellungAbwarten(seite);
       if (axePruefen) {
         await pruefen(seite);
       } else {
