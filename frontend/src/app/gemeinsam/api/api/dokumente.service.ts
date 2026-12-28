@@ -570,7 +570,7 @@ export class DokumenteService extends BaseService {
      * Dokument bestätigen und archivieren
      * Nur aus EINGANGSKORB (sonst 409 STATUS_KONFLIKT). Pflichtfelder der Art fehlen → 422 PFLICHTFELD_FEHLT mit felder; Partner unbekannt → 422 PARTNER_UNBEKANNT; Belegnummer einer eigenen Art schon vergeben → 409 BELEGNUMMER_VERGEBEN; Aufbewahrungsfrist abgelaufen ohne fristAbgelaufenAkzeptiert → 409 FRIST_ABGELAUFEN. Ein Feld dateiname → 400 ANFRAGE_UNGUELTIG (Req 3.14). Danach ARCHIVIERUNG und Auftrag ARCHIVIEREN.
      * @endpoint post /api/v1/dokumente/{id}/bestaetigen
-     * @param id
+     * @param id 
      * @param ifMatch 
      * @param bestaetigung 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -1581,7 +1581,7 @@ export class DokumenteService extends BaseService {
      * Gescheiterte lokale Klassifizierung zurücksetzen
      * Ermöglicht eine neue lokale Klassifizierung für ein Dokument mit drei fehlgeschlagenen oder abgelaufenen Sperren.
      * @endpoint post /api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen
-     * @param id
+     * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
