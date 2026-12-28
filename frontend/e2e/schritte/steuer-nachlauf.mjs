@@ -2,7 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { axeBefunde } from './gemeinsam.mjs';
+import { axeBefunde, darstellungAbwarten } from './gemeinsam.mjs';
 import { sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
 
 const ID = '0b6f1d3e-0000-4000-8000-000000000001';
@@ -70,9 +70,10 @@ Then('ist der Nachlaufvorschlag bei 375 und 1280 px in beiden Farbschemata sicht
         return navigation && !navigation.classList.contains('mat-drawer-animating') &&
           (viewport < 960 || navigation.classList.contains('mat-drawer-opened'));
       }, breite);
-      await this.seite.waitForTimeout(500);
+      await darstellungAbwarten(this.seite);
       for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
         await this.seite.emulateMedia({ colorScheme: farbschema });
+        await darstellungAbwarten(this.seite);
         const ueberlauf = await this.seite.evaluate(() =>
           document.documentElement.scrollWidth > document.documentElement.clientWidth,
         );

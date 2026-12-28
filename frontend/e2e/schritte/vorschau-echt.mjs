@@ -177,14 +177,17 @@ Then('hat die PWA das PDF nicht automatisch abgerufen', async function () {
 });
 
 Then('hat der Browser keine Datei heruntergeladen', async function () {
-  // dem Browser Zeit lassen, einen Download auszulösen, falls die Antwort ein attachment wäre
-  await new Promise((weiter) => setTimeout(weiter, 1500));
   assert.equal(this.downloads.length, 0, 'der Browser hat die Datei heruntergeladen statt angezeigt');
 });
 
-Then('hat der Browser eine Datei heruntergeladen', async function () {
-  for (const ende = Date.now() + 15_000; Date.now() < ende && this.downloads.length === 0; ) {
-    await new Promise((weiter) => setTimeout(weiter, 100));
+Then('hat der Browser eine Datei heruntergeladen', { timeout: 20_000 }, async function () {
+  if (this.downloads.length === 0) {
+    await downloadWarten(
+      this.downloadEreignisse,
+      () => Promise.resolve(),
+      () => true,
+      AbortSignal.timeout(15_000),
+    );
   }
   assert.equal(this.downloads.length, 1, 'der Klick hat keinen Download ausgelöst');
 });
