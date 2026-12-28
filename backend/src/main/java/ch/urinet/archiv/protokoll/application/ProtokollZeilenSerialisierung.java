@@ -83,7 +83,8 @@ public final class ProtokollZeilenSerialisierung {
                     spalte("grund", "grund", Wertart.TEXT),
                     spalte("quelle", "quelle", Wertart.TEXT),
                     spalte("inhalt", "inhalt::text as inhalt", Wertart.JSON),
-                    spalte("sha256", "sha256", Wertart.TEXT)))),
+                    spalte("sha256", "sha256", Wertart.TEXT)),
+                    "konfiguration_version", "zeit", "version")),
             Map.entry(ProtokollHash.WISSENSSEITE_VERSION_DOKUMENT, tabelle(List.of(
                     spalte("id", "vd.manifest_zeile_id as id", Wertart.GANZZAHL),
                     spalte("seite_id", "vd.seite_id::text as seite_id", Wertart.TEXT),
@@ -116,13 +117,30 @@ public final class ProtokollZeilenSerialisierung {
                     spalte("von_id", "von_id::text as von_id", Wertart.TEXT),
                     spalte("zu_id", "zu_id::text as zu_id", Wertart.TEXT),
                     spalte("typ", "typ", Wertart.TEXT),
-                    spalte("erstellt_von", "erstellt_von", Wertart.TEXT)))),
+                    spalte("erstellt_von", "erstellt_von", Wertart.TEXT)),
+                    "dokument_beziehung", "zeit", "manifest_zeile_id")),
             Map.entry(ProtokollHash.KI_PROBELAUF_ANNAHME, tabelle(List.of(
                     spalte("id", "id", Wertart.GANZZAHL),
                     spalte("zeit", "zeit", Wertart.ZEIT),
                     spalte("lauf_id", "lauf_id::text as lauf_id", Wertart.TEXT),
                     spalte("wer", "wer", Wertart.TEXT),
-                    spalte("felder", "felder::text as felder", Wertart.JSON)))));
+                    spalte("felder", "felder::text as felder", Wertart.JSON)))),
+            Map.entry(ProtokollHash.PRUEFLAUF_ABWEICHUNG, tabelle(List.of(
+                    spalte("id", "id", Wertart.GANZZAHL),
+                    spalte("zeit", "festgestellt as zeit", Wertart.ZEIT),
+                    spalte("lauf_id", "lauf_id::text as lauf_id", Wertart.TEXT),
+                    spalte("art", "art", Wertart.TEXT),
+                    spalte("dokument_id", "dokument_id::text as dokument_id", Wertart.TEXT),
+                    spalte("s3_schluessel", "s3_schluessel", Wertart.TEXT),
+                    spalte("s3_version", "s3_version", Wertart.TEXT)),
+                    "prueflauf_abweichung", "festgestellt", "id")));
+    private static final Set<String> ALT_BESTAND_TABELLEN;
+
+    static {
+        Set<String> altbestand = new TreeSet<>(TABELLEN.keySet());
+        altbestand.removeAll(ProtokollHash.BESTEHENDE_TABELLEN);
+        ALT_BESTAND_TABELLEN = Collections.unmodifiableSet(altbestand);
+    }
 
     private static final Map<String, String> NICHT_DIREKT_IM_MANIFEST = Map.of(
             "manifest", "Der signierte Manifestinhalt ist der Nachweis; eine Selbstreferenz wäre zyklisch.",
@@ -140,6 +158,10 @@ public final class ProtokollZeilenSerialisierung {
 
     public static Set<String> tabellen() {
         return Collections.unmodifiableSet(new TreeSet<>(TABELLEN.keySet()));
+    }
+
+    public static Set<String> altbestandTabellen() {
+        return ALT_BESTAND_TABELLEN;
     }
 
     public static String auswahl(String tabelle) {

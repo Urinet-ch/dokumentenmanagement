@@ -132,6 +132,7 @@ public class ManifestWiederherstellen {
             throw new Abgelehnt("Der Bereich enthält noch nicht fällige Manifeste");
         }
         letzter.ifPresent(letzterStand -> vorgaengerPruefen(mandant, letzterStand));
+        Set<String> bereitsManifestiert = new HashSet<>(speichern.manifestierteTabellenBis(von));
         Pruefbericht bericht = pruefen.pruefen(mandant, von, bis, false);
         if (!bericht.ok() || bericht.anzahlGeprueft() != bis.toEpochDay() - von.toEpochDay() + 1) {
             String details = bericht.fehler().isEmpty() ? "" : ": " + String.join("; ", bericht.fehler());
@@ -146,29 +147,26 @@ public class ManifestWiederherstellen {
             AbgelegtesManifest abgelegt = manifest(mandant, datum);
             NeuesManifest manifest = abgelegt.manifest();
             ManifestInhalt inhalt = manifest.inhalt();
+            Set<String> abgedecktBeimSammeln = new HashSet<>(bereitsManifestiert);
+            if (java.util.Collections.disjoint(inhalt.protokolle().keySet(),
+                    ProtokollZeilenSerialisierung.altbestandTabellen())) {
+                abgedecktBeimSammeln.addAll(ProtokollZeilenSerialisierung.altbestandTabellen());
+            }
             ManifestSpeichern.Sammlung sammlung = speichern.sammeln(mandant,
-                    new ManifestFenster(datum, inhalt.von(), inhalt.bis()));
+                    new ManifestFenster(datum, inhalt.von(), inhalt.bis()), abgedecktBeimSammeln);
             Map<String, ProtokollHash> aktuell = ManifestErzeugen.protokolle(sammlung.blaetter());
             if (!ManifestSpeichern.PROTOKOLLE.containsAll(inhalt.protokolle().keySet())) {
                 throw new Abgelehnt("Unbekannte Protokolltabelle im Manifest " + datum);
             }
             Map<String, Anzahl> tabellen = new LinkedHashMap<>();
             Map<String, List<Blatt>> gesicherteBlaetter = new LinkedHashMap<>();
-            for (String tabelle : inhalt.protokolle().keySet().stream().sorted().toList()) {
-                ProtokollHash soll = inhalt.protokolle().get(tabelle);
-                ProtokollHash ist = aktuell.get(tabelle);
-                long sollAnzahl = soll == null ? 0 : soll.anzahl();
-                long istAnzahl = ist == null ? 0 : ist.anzahl();
-                boolean gleich = java.util.Objects.equals(soll, ist);
-                if (!gleich && istAnzahl >= sollAnzahl) {
-                    throw new Abgelehnt(datum + ": " + tabelle + " weicht ab (Soll " + sollAnzahl
-                            + ", Ist " + istAnzahl + "); manuelle Klärung erforderlich");
-                }
-                tabellen.put(tabelle, new Anzahl(sollAnzahl, istAnzahl, gleich));
-                if (gleich) {
+            tabellen.putAll(tabellenAbgleichen(datum, inhalt.protokolle(), aktuell));
+            for (String tabelle : tabellen.keySet()) {
+                if (tabellen.get(tabelle).gleich()) {
                     gesicherteBlaetter.put(tabelle, sammlung.blaetter().get(tabelle));
                 }
             }
+            bereitsManifestiert.addAll(inhalt.protokolle().keySet());
             Set<DateiIdentitaet> bestand = sammlung.eintraege().stream()
                     .map(DateiIdentitaet::aus).collect(Collectors.toSet());
             Set<DateiIdentitaet> manifestBestand = inhalt.eintraege().stream()
@@ -187,6 +185,27 @@ public class ManifestWiederherstellen {
                     manifest.zeitstempel(), gesicherteBlaetter), tag));
         }
         return new Planung(List.copyOf(manifeste), fruehereUebernahme);
+    }
+
+    static Map<String, Anzahl> tabellenAbgleichen(LocalDate datum, Map<String, ProtokollHash> erwartet,
+                                                   Map<String, ProtokollHash> aktuell) {
+        Set<String> tabellenZuPruefen = new java.util.TreeSet<>(erwartet.keySet());
+        tabellenZuPruefen.addAll(ProtokollHash.BESTEHENDE_TABELLEN);
+        ProtokollHash leereWurzel = ProtokollHash.aus(new byte[0]);
+        Map<String, Anzahl> ergebnis = new LinkedHashMap<>();
+        for (String tabelle : tabellenZuPruefen) {
+            ProtokollHash soll = erwartet.getOrDefault(tabelle, leereWurzel);
+            ProtokollHash ist = aktuell.getOrDefault(tabelle, leereWurzel);
+            long sollAnzahl = soll.anzahl();
+            long istAnzahl = ist.anzahl();
+            boolean gleich = soll.equals(ist);
+            if (!gleich && istAnzahl >= sollAnzahl) {
+                throw new Abgelehnt(datum + ": " + tabelle + " weicht ab (Soll " + sollAnzahl
+                        + ", Ist " + istAnzahl + "); manuelle Klärung erforderlich");
+            }
+            ergebnis.put(tabelle, new Anzahl(sollAnzahl, istAnzahl, gleich));
+        }
+        return ergebnis;
     }
 
     private boolean standPruefen(MandantCode mandant, LocalDate stand, Optional<ManifestStand> letzter,

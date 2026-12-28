@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Kurze Transaktionen von {@link ManifestErzeugen} (design.md «Pflichten der Handler», (2)): Lesen ohne, Schreiben mit
@@ -55,6 +56,11 @@ public class ManifestSpeichern {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Set<String> manifestierteTabellenBis(LocalDate datum) {
+        return daten.manifestierteTabellenBis(datum);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
     public List<ManifestDaten.Zustaendig> prueflaufFenster(Optional<LocalDate> nach, int anzahl) {
         return daten.prueflaufFenster(nach, anzahl);
     }
@@ -78,9 +84,18 @@ public class ManifestSpeichern {
     /** Einträge, Fristen, Blätter und Sicherungsnachweise des Fensters. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Sammlung sammeln(MandantCode mandant, ManifestFenster fenster) {
+        return sammeln(mandant, fenster, daten.manifestierteTabellenBis(fenster.datum()));
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Sammlung sammeln(MandantCode mandant, ManifestFenster fenster, Set<String> bereitsManifestiert) {
         Map<String, List<Blatt>> blaetter = new LinkedHashMap<>();
         for (String tabelle : PROTOKOLLE) {
-            blaetter.put(tabelle, daten.blaetter(tabelle, fenster.von(), fenster.bis()));
+            List<Blatt> zeilen = ProtokollZeilenSerialisierung.altbestandTabellen().contains(tabelle)
+                    && !bereitsManifestiert.contains(tabelle)
+                    ? daten.blaetterBis(tabelle, fenster.bis())
+                    : daten.blaetter(tabelle, fenster.von(), fenster.bis());
+            blaetter.put(tabelle, zeilen);
         }
         return new Sammlung(daten.eintraege(fenster.von(), fenster.bis()), daten.fristen(fenster.von(), fenster.bis()),
                 blaetter, daten.sicherungen(mandant, fenster.von(), fenster.bis()));

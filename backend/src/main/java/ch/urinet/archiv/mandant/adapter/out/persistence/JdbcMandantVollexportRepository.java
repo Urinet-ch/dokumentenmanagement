@@ -107,10 +107,13 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
     public boolean protokollzeilenManifestiertBis(Instant bis) {
         String s = schema();
         List<String> tabellen = List.copyOf(ProtokollZeilenSerialisierung.tabellen());
-        String luecken = tabellen.stream().map(tabelle -> "select 1 from " + s + "." + tabelle
-                + " z where z.zeit <= ? and not exists (select 1 from " + s + ".protokoll_blatt p join " + s
+        String luecken = tabellen.stream().map(tabelle -> "select 1 from "
+                + ProtokollZeilenSerialisierung.quelle(s, tabelle) + " where "
+                + ProtokollZeilenSerialisierung.zeit(tabelle) + " <= ? and not exists (select 1 from " + s
+                + ".protokoll_blatt p join " + s
                 + ".manifest m on m.datum = p.manifest_datum where p.tabelle = '" + tabelle
-                + "' and p.zeile_id = z.id)").collect(java.util.stream.Collectors.joining(" union all "));
+                + "' and p.zeile_id = " + ProtokollZeilenSerialisierung.id(tabelle) + ")")
+                .collect(java.util.stream.Collectors.joining(" union all "));
         String sql = "select not exists (" + luecken + ")";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {

@@ -23,10 +23,15 @@ public record ProtokollHash(long anzahl, String sha256) {
     public static final String STEUER_NACHLAUF_KORREKTUR = "steuer_nachlauf_korrektur";
     public static final String DOKUMENT_BEZIEHUNG = "dokument_beziehung";
     public static final String KI_PROBELAUF_ANNAHME = "ki_probelauf_annahme";
+    public static final String PRUEFLAUF_ABWEICHUNG = "prueflauf_abweichung";
+
+    public static final Set<String> BESTEHENDE_TABELLEN = Set.of(
+            ZUGRIFF_PROTOKOLL, DOKUMENT_VERSION, WISSENSSEITE_VERSION, WISSENS_LOG);
 
     public static final Set<String> TABELLEN = Set.of(ZUGRIFF_PROTOKOLL, DOKUMENT_VERSION, WISSENSSEITE_VERSION,
             WISSENS_LOG, BENUTZER_VERZEICHNIS, KONFIGURATION_VERSION, WISSENSSEITE_VERSION_DOKUMENT,
-            STEUER_NACHLAUF_VORSCHLAG, STEUER_NACHLAUF_KORREKTUR, DOKUMENT_BEZIEHUNG, KI_PROBELAUF_ANNAHME);
+            STEUER_NACHLAUF_VORSCHLAG, STEUER_NACHLAUF_KORREKTUR, DOKUMENT_BEZIEHUNG, KI_PROBELAUF_ANNAHME,
+            PRUEFLAUF_ABWEICHUNG);
 
     public ProtokollHash {
         if (anzahl < 0) {

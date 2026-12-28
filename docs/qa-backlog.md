@@ -1,7 +1,7 @@
 # QA-Backlog
 
 Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestätigte CI-Flakes,
-abgeglichen mit `origin/main`. Stand: 27.12.2026.
+abgeglichen mit `origin/main`. Stand: 28.12.2026.
 
 Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 Die Ergebnisse der Nachprüfung J vom 26.12.2026 (Claude) sind nachgeführt.
@@ -131,7 +131,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z7 (`Hinweis`, B1, ASVS V2): Gesamtgrenze des öffentlichen Chats (Übergabe an B7). | Nachgeprüft 27.12.2026, bestanden mit Rest: Je Mandant eine gleichzeitige Frage verhindert Verdrängung, solange es weniger Mandanten als Plätze gibt; Bedingung nicht geprüft/dokumentiert. Nach Abgleich 45.2 verknüpft mit SR-B7-13: Seit #1815 begrenzt eine Zahl je Mandant die gleichzeitigen Fragen; das Archiv kürzt sie beim Start und jede Minute, damit die Summe unter der Gesamtgrenze bleibt, und meldet das in Log und Kennzahl; Nachprüfung zusammen mit SR-B7-13. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z4 (`tief`, B8, ASVS V13): Rechte der Laufzeitrolle auf archivierte Dokumentzeilen. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z5 (`tief`): Tabellenregeln und Tests. | Nachgeprüft, bestanden. |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | Umsetzung in diesem PR; unabhängige Nachprüfung offen. |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | Umgesetzt (#1866); unabhängige Nachprüfung offen. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z8 (`tief`, B8, ASVS V16): Schutz der Ergebnisse von Prüflauf und Abbau-Angaben. | Umgesetzt; Nachprüfung offen. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z11 (`Hinweis`, B8, ASVS V16): Manifest-Prüfung ausserhalb des Servers. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z14 (`Hinweis`, B8, ASVS V16): Testabdeckung des Löschschutzes. | Umgesetzt (#1842); Nachprüfung offen. |

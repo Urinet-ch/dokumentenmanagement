@@ -20,7 +20,7 @@
                 'zugriff_protokoll', 'dokument_version', 'wissensseite_version', 'wissens_log',
                 'benutzer_verzeichnis', 'konfiguration_version', 'wissensseite_version_dokument',
                 'steuer_nachlauf_vorschlag', 'steuer_nachlauf_korrektur', 'dokument_beziehung',
-                'ki_probelauf_annahme'));
+                'ki_probelauf_annahme', 'prueflauf_abweichung'));
         </sql>
         <rollback>
             <sql splitStatements="false"><![CDATA[
@@ -31,7 +31,7 @@
                     or exists (select 1 from manifest where protokolle ?| array[
                         'benutzer_verzeichnis', 'konfiguration_version', 'wissensseite_version_dokument',
                         'steuer_nachlauf_vorschlag', 'steuer_nachlauf_korrektur', 'dokument_beziehung',
-                        'ki_probelauf_annahme']) then
+                        'ki_probelauf_annahme', 'prueflauf_abweichung']) then
                         raise exception 'Rollback 262-manifest-append-only würde Manifestnachweise verlieren';
                     end if;
                 end;

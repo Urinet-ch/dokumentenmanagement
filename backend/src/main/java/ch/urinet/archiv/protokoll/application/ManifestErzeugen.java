@@ -47,6 +47,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -274,6 +275,7 @@ public class ManifestErzeugen implements AuftragHandler, ManifestSchliessen {
         MandantCode mandant = auftrag.mandant();
         LocalDate datum = fenster.datum();
         ManifestSpeichern.Sammlung sammlung = speichern.sammeln(mandant, fenster);
+        Map<String, List<Blatt>> festzuhaltendeBlaetter = sammlung.blaetter();
         ManifestInhalt inhalt = new ManifestInhalt(mandant.wert(), datum, fenster.von(), fenster.bis(),
                 vorgaenger.map(ManifestStand::sha256).orElse(null), vorgaenger.map(ManifestStand::verweis).orElse(null),
                 sammlung.eintraege(), protokolle(sammlung.blaetter()), sammlung.sicherungen());
@@ -285,6 +287,10 @@ public class ManifestErzeugen implements AuftragHandler, ManifestSchliessen {
         if (abgelegt.isPresent()) {
             json = abgelegt.get().inhalt();
             inhalt = wiederverwenden(leser, datum, json, inhalt);
+            Set<String> festgehalteneTabellen = inhalt.protokolle().keySet();
+            festzuhaltendeBlaetter = sammlung.blaetter().entrySet().stream()
+                    .filter(e -> festgehalteneTabellen.contains(e.getKey()))
+                    .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
         }
         AbgelegteDatei jsonAblage = ablage.ablegenManifest(mandant, datum, ManifestTeil.JSON, json, sperre);
         byte[] sig = ManifestSignatur.signieren(schluessel.privat(), json);
@@ -338,7 +344,7 @@ public class ManifestErzeugen implements AuftragHandler, ManifestSchliessen {
         }
 
         speichern.festhalten(auftrag, new NeuesManifest(inhalt, jsonAblage, sigAblage,
-                List.copyOf(gestempelt.values()), sammlung.blaetter()));
+                List.copyOf(gestempelt.values()), festzuhaltendeBlaetter));
         LOG.infof("Manifest %s festgehalten (%d Einträge, %d Zeitstempel)", datum, inhalt.eintraege().size(),
                 gestempelt.size());
         return new Erzeugt(new ManifestStand(datum, fenster.bis(), jsonAblage.sha256(),
@@ -361,11 +367,18 @@ public class ManifestErzeugen implements AuftragHandler, ManifestSchliessen {
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException("Manifest " + datum + ": abgelegtes Manifest ungültig", e);
         }
-        boolean protokolleGleich = frueher.protokolle().entrySet().stream()
-                .allMatch(e -> e.getValue().equals(neu.protokolle().get(e.getKey())))
-                && neu.protokolle().entrySet().stream()
+        boolean altformat = !frueher.protokolle().keySet()
+                .containsAll(ProtokollZeilenSerialisierung.altbestandTabellen());
+        ProtokollHash leereWurzel = ProtokollHash.aus(new byte[0]);
+        boolean bisherigeWurzelnGleich = frueher.protokolle().entrySet().stream()
+                .allMatch(e -> e.getValue().equals(neu.protokolle().get(e.getKey())));
+        boolean fehlendeBisherigeLeer = ProtokollHash.BESTEHENDE_TABELLEN.stream()
+                .filter(tabelle -> !frueher.protokolle().containsKey(tabelle))
+                .allMatch(tabelle -> leereWurzel.equals(neu.protokolle().getOrDefault(tabelle, leereWurzel)));
+        boolean neueWurzelnGleich = altformat || neu.protokolle().entrySet().stream()
                 .filter(e -> !frueher.protokolle().containsKey(e.getKey()))
                 .allMatch(e -> e.getValue().anzahl() == 0);
+        boolean protokolleGleich = bisherigeWurzelnGleich && fehlendeBisherigeLeer && neueWurzelnGleich;
         boolean gleich = frueher.mandant().equals(neu.mandant()) && frueher.datum().equals(neu.datum())
                 && java.util.Objects.equals(frueher.von(), neu.von()) && frueher.bis().equals(neu.bis())
                 && java.util.Objects.equals(frueher.vorherSha256(), neu.vorherSha256())
