@@ -463,10 +463,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       this.anmeldung.darf('A10'),
   );
   protected readonly darfLokalZuruecksetzen = computed(
-    () =>
-      this.ohneLokalesErgebnis() &&
-      this.anmeldung.darf('A10') &&
-      !this.onlineVorschlagAngefordert(),
+    () => this.ohneLokalesErgebnis() && this.anmeldung.darf('A10'),
   );
   protected readonly darfKiVorschlagNeuAnfordern = computed(
     () =>

@@ -117,6 +117,8 @@ class PanacheKlassifizierungTest {
 
         assertThat(abgeholt).extracting(Abholung::dokumentId)
                 .containsExactly(neuEins, neuZwei, zuvorAbgeholt);
+        assertThat(zustaende("urinet", List.of(zuvorAbgeholt)))
+                .containsExactly(Map.entry(zuvorAbgeholt, Klassifizierungszustand.WARTET));
     }
 
     @Test
@@ -172,7 +174,11 @@ class PanacheKlassifizierungTest {
         sperreAnlegen("urinet", dokument, "alt-zwei", "OHNE_ERGEBNIS", -20, -10);
         sperreAnlegen("urinet", dokument, "alt-drei", "OHNE_ERGEBNIS", -20, -10);
 
+        assertThat(zustaende("urinet", List.of(dokument)))
+                .containsExactly(Map.entry(dokument, Klassifizierungszustand.OHNE_ERGEBNIS));
         assertThat(imMandant("urinet", () -> klassifizierung.sperrenAufheben(dokument))).isFalse();
+        assertThat(zustaende("urinet", List.of(dokument)))
+                .containsExactly(Map.entry(dokument, Klassifizierungszustand.OHNE_ERGEBNIS));
 
         assertThat(imMandant("urinet", () -> klassifizierung.gescheiterteZuruecksetzen(dokument))).isTrue();
         assertThat(zustaende("urinet", List.of(dokument)))
@@ -188,6 +194,8 @@ class PanacheKlassifizierungTest {
         }
         onlineAnfordern("urinet", dokument);
 
+        assertThat(zustaende("urinet", List.of(dokument)))
+                .containsExactly(Map.entry(dokument, Klassifizierungszustand.ONLINE_ANGEFORDERT));
         assertThat(imMandant("urinet", () -> klassifizierung.gescheiterteZuruecksetzen(dokument))).isFalse();
     }
 
