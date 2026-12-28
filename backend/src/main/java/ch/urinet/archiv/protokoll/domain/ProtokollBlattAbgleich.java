@@ -23,11 +23,15 @@ public final class ProtokollBlattAbgleich {
         Objects.requireNonNull(festgehalten, "festgehalten");
         Objects.requireNonNull(neuBerechnet, "neuBerechnet");
         Objects.requireNonNull(geloeschtMitVermerk, "geloeschtMitVermerk");
+        Map<String, ProtokollHash> zuPruefen = new TreeMap<>(wurzeln);
+        ProtokollHash leereWurzel = wurzel(Map.of());
+        ProtokollHash.BESTEHENDE_TABELLEN.forEach(tabelle -> zuPruefen.putIfAbsent(tabelle, leereWurzel));
         List<Abweichung> abweichungen = new ArrayList<>();
-        List<String> tabellen = List.of(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.DOKUMENT_VERSION,
-                ProtokollHash.WISSENSSEITE_VERSION, ProtokollHash.WISSENS_LOG);
-
-        for (String tabelle : tabellen) {
+        for (String tabelle : zuPruefen.keySet()) {
+            if (!ProtokollHash.TABELLEN.contains(tabelle)) {
+                abweichungen.add(new Abweichung(Art.WURZEL_ABWEICHEND, tabelle, null));
+                continue;
+            }
             Map<Long, String> gespeichert = festgehalten.getOrDefault(tabelle, Map.of());
             Map<Long, String> aktuell = neuBerechnet.getOrDefault(tabelle, Map.of());
             TreeMap<Long, String> wurzelblaetter = new TreeMap<>();
@@ -52,15 +56,12 @@ public final class ProtokollBlattAbgleich {
                 }
             });
 
-            ProtokollHash erwartet = wurzeln.get(tabelle);
+            ProtokollHash erwartet = zuPruefen.get(tabelle);
             if (erwartet != null) {
                 ProtokollHash berechnet = wurzel(wurzelblaetter);
                 if (!erwartet.equals(berechnet)) {
                     abweichungen.add(new Abweichung(Art.WURZEL_ABWEICHEND, tabelle, null));
                 }
-            } else if (tabelle.equals(ProtokollHash.ZUGRIFF_PROTOKOLL)
-                    || tabelle.equals(ProtokollHash.DOKUMENT_VERSION)) {
-                abweichungen.add(new Abweichung(Art.WURZEL_ABWEICHEND, tabelle, null));
             }
         }
         return List.copyOf(abweichungen);

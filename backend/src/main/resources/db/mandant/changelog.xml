@@ -139,5 +139,6 @@
     <include file="changesets/258-protokoll-bearbeiter-index.xml" relativeToChangelogFile="true"/>
     <include file="changesets/259-klassifizierung-zeitablauf-zaehlt-nicht.xml" relativeToChangelogFile="true"/>
     <include file="changesets/260-klassifizierung-abholungsgrenze.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/262-manifest-append-only.xml" relativeToChangelogFile="true"/>
     <include file="changesets/263-prueflauf-ergebnis-schutz.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
