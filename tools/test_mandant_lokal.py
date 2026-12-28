@@ -2,7 +2,6 @@
 
 import importlib.util
 import os
-import shlex
 import subprocess
 import unittest
 from contextlib import redirect_stderr
@@ -15,6 +14,26 @@ SPEZ = importlib.util.spec_from_file_location("mandant_lokal", PFAD)
 assert SPEZ is not None and SPEZ.loader is not None
 mandant_lokal = importlib.util.module_from_spec(SPEZ)
 SPEZ.loader.exec_module(mandant_lokal)
+
+
+def zerlegen(zeile):
+    """Zerlegt wie Quarkus: beide Anführungszeichen gruppieren, ein Rückstrich ist ein gewöhnliches Zeichen."""
+    teile, aktuell, offen, angefangen = [], "", None, False
+    for zeichen in zeile:
+        if offen:
+            if zeichen == offen:
+                offen = None
+            else:
+                aktuell += zeichen
+        elif zeichen in "'\"":
+            offen, angefangen = zeichen, True
+        elif zeichen == " ":
+            if aktuell or angefangen:
+                teile.append(aktuell)
+            aktuell, angefangen = "", False
+        else:
+            aktuell += zeichen
+    return teile + [aktuell] if aktuell or angefangen else teile
 
 
 class MandantLokalTest(unittest.TestCase):
@@ -35,7 +54,11 @@ class MandantLokalTest(unittest.TestCase):
             zeile for zeile in ergebnis.stdout.splitlines()
             if "ARGUMENT-PROPERTY:" in zeile
         )
-        self.assertEqual(argumente, shlex.split(zeile.split("ARGUMENT-PROPERTY:", 1)[1]))
+        self.assertEqual(argumente, zerlegen(zeile.split("ARGUMENT-PROPERTY:", 1)[1]))
+
+    def test_lehnt_beide_anfuehrungszeichen_im_selben_wert_ab(self):
+        with self.assertRaises(SystemExit):
+            mandant_lokal.quarkus_argument("O'Brian \"eins\"")
 
     def test_bildet_anlegen_argumente_mit_namen_mit_leerzeichen_und_umlaut(self):
         aufruf = mandant_lokal.parser_erstellen().parse_args([
@@ -52,14 +75,14 @@ class MandantLokalTest(unittest.TestCase):
         export = Path("konfiguration.json")
         aufruf = mandant_lokal.parser_erstellen().parse_args([
             "einspielen", "probe", str(export),
-            "--wer", "Fabian Beispiel", "--bestaetigt", "archiv.ki.freigabe,archiv.art",
+            "--wer", "Test Person", "--bestaetigt", "archiv.ki.freigabe,archiv.art",
             "--datenbank-konfiguration", "datenbank",
         ])
 
         self.assertEqual(
             [
                 "mandant", "konfiguration", "einspielen", "probe", str(export.resolve()),
-                "--wer", "Fabian Beispiel", "--grund", "Prompt-Vorbereitung",
+                "--wer", "Test Person", "--grund", "Prompt-Vorbereitung",
                 "--bestaetigt", "archiv.ki.freigabe,archiv.art",
             ],
             mandant_lokal.quarkus_argumente(aufruf),

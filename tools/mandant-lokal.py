@@ -8,7 +8,12 @@ from pathlib import Path
 
 
 def quarkus_argument(wert: str) -> str:
-    return "'" + wert.replace("'", "'\\''") + "'"
+    # Quarkus kennt nur Anführungszeichen, kein Maskieren mit Rückstrich.
+    if "'" not in wert:
+        return "'" + wert + "'"
+    if '"' not in wert:
+        return '"' + wert + '"'
+    raise SystemExit("Argumente mit Apostroph und doppeltem Anführungszeichen zugleich sind nicht möglich.")
 
 
 def jdk_java_options(argumente: list[str]) -> str:
