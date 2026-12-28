@@ -41,6 +41,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -58,8 +59,6 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final String ZEITGRENZE = "select set_config('statement_timeout', '60s', true)";
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<Map<String, Object>> BAUM = new TypeReference<>() {
-    };
     private static final TypeReference<List<Map<String, String>>> PRUEFDATEN = new TypeReference<>() {
     };
 
@@ -278,9 +277,11 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
 
     private List<Blatt> blaetter(String tabelle, Instant von, Instant bis, boolean ohneJit) {
         List<Spalte> spalten = ProtokollZeilenSerialisierung.spalten(tabelle);
-        String sql = "select " + ProtokollZeilenSerialisierung.auswahl(tabelle) + " from " + schema() + "." + tabelle
-                + " where " + fenster("zeit")
-                + " order by id";
+        String zeit = ProtokollZeilenSerialisierung.zeit(tabelle);
+        String sql = "select " + ProtokollZeilenSerialisierung.auswahl(tabelle) + " from "
+                + ProtokollZeilenSerialisierung.quelle(schema(), tabelle) + " where "
+                + fenster(zeit)
+                + " order by " + ProtokollZeilenSerialisierung.id(tabelle);
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             if (ohneJit) {
                 KurzeAbfrage.ohneJit(v);
@@ -297,9 +298,31 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                     liste.add(new Blatt(r.getLong("id"), ProtokollZeilenSerialisierung.sha256(tabelle, zeile)));
                 }
             }
+
             return liste;
         } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("Protokollzeilen nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public Map<String, Instant> manifestierteTabellenBis(LocalDate datum) {
+        String s = schema();
+        String sql = "select distinct on (schluessel) schluessel, bis from " + s
+                + ".manifest cross join lateral jsonb_object_keys(protokolle) as schluessel "
+                + "where datum < ? order by schluessel, datum desc";
+        try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
+            KurzeAbfrage.ohneJit(v);
+            p.setObject(1, datum);
+            try (ResultSet r = p.executeQuery()) {
+                Map<String, Instant> ergebnis = new LinkedHashMap<>();
+                while (r.next()) {
+                    ergebnis.put(r.getString(1), r.getObject(2, OffsetDateTime.class).toInstant());
+                }
+                return Map.copyOf(ergebnis);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Manifestierte Protokolltabellen nicht gelesen", e);
         }
     }
 
@@ -394,10 +417,19 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                 wurzeln.put(tabelle, new ProtokollHash(wurzel.anzahl(), wurzel.sha256())));
         Map<String, Map<Long, String>> festgehalten = new LinkedHashMap<>();
         Map<String, Map<Long, String>> neuBerechnet = new LinkedHashMap<>();
-        for (String tabelle : ProtokollZeilenSerialisierung.tabellen()) {
+        Set<String> tabellen = new java.util.TreeSet<>(erwarteteWurzeln.keySet());
+        tabellen.addAll(ProtokollHash.BESTEHENDE_TABELLEN);
+        Map<String, Instant> vorherManifestiert = manifestierteTabellenBis(fenster.datum());
+        for (String tabelle : tabellen) {
+            if (!ProtokollZeilenSerialisierung.tabellen().contains(tabelle)) {
+                continue;
+            }
             festgehalten.put(tabelle, blattHashwerte(festgehalteneBlaetter(s, fenster.datum(), tabelle)));
-            neuBerechnet.put(tabelle,
-                    blattHashwerte(blaetter(tabelle, fenster.von().orElse(null), fenster.bis(), true)));
+            Instant von = erwarteteWurzeln.containsKey(tabelle)
+                    ? ProtokollZeilenSerialisierung.manifestVon(tabelle, fenster.von().orElse(null), vorherManifestiert)
+                    : fenster.von().orElse(null);
+            List<Blatt> neu = blaetter(tabelle, von, fenster.bis(), true);
+            neuBerechnet.put(tabelle, blattHashwerte(neu));
         }
         List<ProtokollBlattVergleich.Abweichung> ergebnis = new ArrayList<>();
         // Req 9.9 ist noch nicht umgesetzt: Bis die Löschfunktion explizite Vermerke liefert, wird keine Löschung erlaubt.
@@ -436,22 +468,26 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                 if (!r.next()) {
                     throw new IllegalStateException("Festgehaltenes Protokollmanifest fehlt");
                 }
-                Map<String, Map<String, Object>> gespeicherte = JSON.readValue(r.getString(1),
-                        new TypeReference<Map<String, Map<String, Object>>>() { });
-                Map<String, ProtokollHash> wurzeln = new LinkedHashMap<>();
-                gespeicherte.forEach((tabelle, wert) -> {
-                    Object anzahl = wert.get("anzahl");
-                    Object sha256 = wert.get("sha256");
-                    if (!(anzahl instanceof Number n) || !(sha256 instanceof String hash)) {
-                        throw new IllegalStateException("Protokollwurzel ungültig");
-                    }
-                    wurzeln.put(tabelle, new ProtokollHash(n.longValue(), hash));
-                });
-                return Map.copyOf(wurzeln);
+                return wurzeln(r.getString(1));
             }
         } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("Protokollwurzeln nicht gelesen", e);
         }
+    }
+
+    private static Map<String, ProtokollHash> wurzeln(String text) throws JsonProcessingException {
+        Map<String, Map<String, Object>> gespeicherte = JSON.readValue(text,
+                new TypeReference<Map<String, Map<String, Object>>>() { });
+        Map<String, ProtokollHash> wurzeln = new LinkedHashMap<>();
+        gespeicherte.forEach((tabelle, wert) -> {
+            Object anzahl = wert.get("anzahl");
+            Object sha256 = wert.get("sha256");
+            if (!(anzahl instanceof Number n) || !(sha256 instanceof String hash)) {
+                throw new IllegalStateException("Protokollwurzel ungültig");
+            }
+            wurzeln.put(tabelle, new ProtokollHash(n.longValue(), hash));
+        });
+        return Map.copyOf(wurzeln);
     }
 
     private List<Blatt> festgehalteneBlaetter(String s, LocalDate datum, String tabelle) {
@@ -502,7 +538,7 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
         }
         String text = r.getString(i);
         if (text != null && spalte.wertart() == Wertart.JSON) {
-            return JSON.readValue(text, BAUM);
+            return JSON.readValue(text, Object.class);
         }
         return text;
     }
