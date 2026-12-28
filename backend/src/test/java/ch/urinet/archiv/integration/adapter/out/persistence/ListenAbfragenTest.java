@@ -1,22 +1,14 @@
 package ch.urinet.archiv.integration.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
-import ch.urinet.archiv.dokument.application.DokumentKlassifikationenPort;
-import ch.urinet.archiv.dokument.application.DokumentLesen;
-import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.kontakt.application.KontaktVerwaltung;
 import ch.urinet.archiv.kontakt.domain.KontaktAngaben;
 import ch.urinet.archiv.kontakt.domain.KontaktTyp;
-import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.protokoll.application.ProtokollAbfrage;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
-import ch.urinet.archiv.protokoll.domain.ProtokollFilter;
-import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
-import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerUebersichtResource;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepository;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
@@ -29,9 +21,8 @@ import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
-import ch.urinet.archiv.suche.application.DokumentSuche;
-import ch.urinet.archiv.suche.application.SuchfacettenPort;
-import ch.urinet.archiv.suche.domain.Suchanfrage;
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -68,10 +59,12 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static io.restassured.RestAssured.given;
 
 @QuarkusTest
 class ListenAbfragenTest {
@@ -97,22 +90,7 @@ class ListenAbfragenTest {
     EntityManager em;
 
     @Inject
-    DokumentSuche dokumentSuche;
-
-    @Inject
-    SuchfacettenPort facetten;
-
-    @Inject
-    DokumentLesen dokumentLesen;
-
-    @Inject
-    DokumentKlassifikationenPort klassifikationen;
-
-    @Inject
     KontaktVerwaltung kontaktVerwaltung;
-
-    @Inject
-    ProtokollAbfrage protokollAbfrage;
 
     @Inject
     ZugriffProtokoll zugriffProtokoll;
@@ -133,12 +111,14 @@ class ListenAbfragenTest {
     private final int steuerjahr = 7000 + Math.floorMod(lauf.hashCode(), 2000);
     private SqlAbfragenZaehler sqlZaehler;
     private Statistics statistik;
+    private String inhaberToken;
 
     @BeforeEach
     void datenAnlegen() throws Exception {
         AgroalDataSource original = ClientProxy.unwrap(datenbank.get());
         sqlZaehler = new SqlAbfragenZaehler(original);
         QuarkusMock.installMockForType(sqlZaehler.datenquelle(), AgroalDataSource.class);
+        inhaberToken = Testanmeldung.token("inhaber-urinet");
 
         if (!mandantVorhanden()) {
             provisionierung.anlegen(MANDANT.wert(), null, null);
@@ -190,11 +170,10 @@ class ListenAbfragenTest {
 
     @Test
     void dokumentlisteHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        var benutzer = new Benutzer(benutzer(), Rolle.INHABER);
-        Messung<Integer> fuenf = messen(() -> dokumentSuche.suchen(benutzer,
-                suchanfrage(null, 5)).treffer().size());
-        Messung<Integer> fuenfzig = messen(() -> dokumentSuche.suchen(benutzer,
-                suchanfrage(null, 50)).treffer().size());
+        messenRessource(() -> dokumenteSuchen(null, 50));
+        messenRessource(() -> dokumenteSuchen(null, 5));
+        Messung<Integer> fuenf = messenRessource(() -> dokumenteSuchen(null, 5));
+        Messung<Integer> fuenfzig = messenRessource(() -> dokumenteSuchen(null, 50));
 
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
@@ -203,19 +182,10 @@ class ListenAbfragenTest {
 
     @Test
     void sucheHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        var benutzer = new Benutzer(benutzer(), Rolle.INHABER);
-        Messung<Integer> fuenf = messen(() -> {
-            var anfrage = suchanfrage(wort, 5);
-            var ergebnis = dokumentSuche.suchen(benutzer, anfrage);
-            facetten.facetten(anfrage, Sichtregel.fuer(benutzer), true);
-            return ergebnis.treffer().size();
-        });
-        Messung<Integer> fuenfzig = messen(() -> {
-            var anfrage = suchanfrage(wort, 50);
-            var ergebnis = dokumentSuche.suchen(benutzer, anfrage);
-            facetten.facetten(anfrage, Sichtregel.fuer(benutzer), true);
-            return ergebnis.treffer().size();
-        });
+        messenRessource(() -> dokumenteSuchen(wort, 50));
+        messenRessource(() -> dokumenteSuchen(wort, 5));
+        Messung<Integer> fuenf = messenRessource(() -> dokumenteSuchen(wort, 5));
+        Messung<Integer> fuenfzig = messenRessource(() -> dokumenteSuchen(wort, 50));
 
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
@@ -224,22 +194,30 @@ class ListenAbfragenTest {
 
     @Test
     void eingangskorbHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        Messung<Integer> fuenf = messen(() -> eingangskorbAbfragen(5));
-        Messung<Integer> fuenfzig = messen(() -> eingangskorbAbfragen(50));
+        messenRessource(() -> eingangskorbAbfragen(50));
+        messenRessource(() -> eingangskorbAbfragen(5));
+        Messung<Integer> ohneArtFuenf = messenRessource(() -> eingangskorbAbfragen(5));
+        Messung<Integer> ohneArtFuenfzig = messenRessource(() -> eingangskorbAbfragen(50));
+        eingangskorbArtSetzen("PROJEKTDOKUMENT");
+        messenRessource(() -> eingangskorbAbfragen(50));
+        messenRessource(() -> eingangskorbAbfragen(5));
+        Messung<Integer> mitArtFuenf = messenRessource(() -> eingangskorbAbfragen(5));
+        Messung<Integer> mitArtFuenfzig = messenRessource(() -> eingangskorbAbfragen(50));
 
-        assertThat(fuenf.ergebnis()).isEqualTo(5);
-        assertThat(fuenfzig.ergebnis()).isEqualTo(50);
-        pruefeAbfragen("Eingangskorb", fuenf, fuenfzig);
+        assertThat(ohneArtFuenf.ergebnis()).isEqualTo(5);
+        assertThat(ohneArtFuenfzig.ergebnis()).isEqualTo(50);
+        assertThat(mitArtFuenf.ergebnis()).isEqualTo(5);
+        assertThat(mitArtFuenfzig.ergebnis()).isEqualTo(50);
+        pruefeAbfragen("Eingangskorb ohne Art", ohneArtFuenf, ohneArtFuenfzig);
+        pruefeAbfragen("Eingangskorb mit Art", mitArtFuenf, mitArtFuenfzig);
     }
 
     @Test
     void kontaktlisteHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        Messung<Integer> fuenf = messen(() -> kontaktVerwaltung.liste(wort,
-                ch.urinet.archiv.kontakt.application.KontaktSuche.Status.AKTIV, null, null, 0, 5)
-                .eintraege().size());
-        Messung<Integer> fuenfzig = messen(() -> kontaktVerwaltung.liste(wort,
-                ch.urinet.archiv.kontakt.application.KontaktSuche.Status.AKTIV, null, null, 0, 50)
-                .eintraege().size());
+        messenRessource(() -> kontakteSuchen(50));
+        messenRessource(() -> kontakteSuchen(5));
+        Messung<Integer> fuenf = messenRessource(() -> kontakteSuchen(5));
+        Messung<Integer> fuenfzig = messenRessource(() -> kontakteSuchen(50));
 
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
@@ -248,8 +226,10 @@ class ListenAbfragenTest {
 
     @Test
     void protokollListeHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
-        Messung<Integer> fuenf = messen(() -> protokollAbfrage.suchen(protokollFilter(5)).eintraege().size());
-        Messung<Integer> fuenfzig = messen(() -> protokollAbfrage.suchen(protokollFilter(50)).eintraege().size());
+        messenRessource(() -> protokollSuchen(50));
+        messenRessource(() -> protokollSuchen(5));
+        Messung<Integer> fuenf = messenRessource(() -> protokollSuchen(5));
+        Messung<Integer> fuenfzig = messenRessource(() -> protokollSuchen(50));
 
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
@@ -394,10 +374,45 @@ class ListenAbfragenTest {
     }
 
     private int eingangskorbAbfragen(int groesse) {
-        Benutzer sichtbenutzer = new Benutzer(benutzer, Rolle.MITARBEITER);
-        var treffer = dokumentLesen.eingangskorb(sichtbenutzer, 0, groesse).eintraege();
-        klassifikationen.laden(treffer.stream().map(dokument -> dokument.id()).toList());
-        return treffer.size();
+        return given().auth().oauth2(inhaberToken).queryParam("seite", 0).queryParam("groesse", groesse)
+                .when().get("/api/v1/eingangskorb").then().statusCode(200)
+                .extract().jsonPath().getList("eintraege").size();
+    }
+
+    private int dokumenteSuchen(String q, int groesse) {
+        var anfrage = given().auth().oauth2(inhaberToken)
+                .queryParam("status", "ARCHIVIERT")
+                .queryParam("geschaeftsjahr", steuerjahr)
+                .queryParam("groesse", groesse);
+        if (q != null) {
+            anfrage.queryParam("q", q);
+        }
+        return anfrage.when().get("/api/v1/dokumente").then().statusCode(200)
+                .extract().jsonPath().getList("treffer").size();
+    }
+
+    private int kontakteSuchen(int groesse) {
+        return given().auth().oauth2(inhaberToken).queryParam("q", wort).queryParam("status", "AKTIV")
+                .queryParam("seite", 0).queryParam("groesse", groesse)
+                .when().get("/api/v1/kontakte/liste").then().statusCode(200)
+                .extract().jsonPath().getList("eintraege").size();
+    }
+
+    private int protokollSuchen(int groesse) {
+        return given().auth().oauth2(inhaberToken).queryParam("benutzer", benutzer)
+                .queryParam("seite", 0).queryParam("groesse", groesse)
+                .when().get("/api/v1/protokoll").then().statusCode(200)
+                .extract().jsonPath().getList("eintraege").size();
+    }
+
+    private void eingangskorbArtSetzen(String art) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + MANDANT.schema() + ".dokument set art = ? where id = any (?)")) {
+            aendern.setString(1, art);
+            aendern.setArray(2, verbindung.createArrayOf("uuid", eingangDokumente.toArray()));
+            aendern.executeUpdate();
+        }
     }
 
     private void pruefeAbfragen(String liste, Messung<?> fuenf, Messung<?> fuenfzig) {
@@ -430,6 +445,19 @@ class ListenAbfragenTest {
         }).get(60, TimeUnit.SECONDS);
     }
 
+    private <T> Messung<T> messenRessource(Supplier<T> anfrage) throws Exception {
+        return worker.submit(() -> {
+            statistik.clear();
+            sqlZaehler.starten();
+            try {
+                T ergebnis = anfrage.get();
+                return new Messung<>(ergebnis, statistik.getPrepareStatementCount() + sqlZaehler.stoppen());
+            } finally {
+                sqlZaehler.deaktivieren();
+            }
+        }).get(60, TimeUnit.SECONDS);
+    }
+
     private void im(Runnable arbeit) {
         try {
             worker.submit(() -> kontext.mit(MANDANT,
@@ -437,16 +465,6 @@ class ListenAbfragenTest {
         } catch (Exception e) {
             throw new IllegalStateException("Synthetische Testdaten konnten nicht eingerichtet werden", e);
         }
-    }
-
-    private Suchanfrage suchanfrage(String begriff, int groesse) {
-        return new Suchanfrage(begriff, null, null, null, null, null, null, null, List.of(),
-                DokumentStatus.ARCHIVIERT.name(), steuerjahr, null, null, 0, groesse);
-    }
-
-    private ProtokollFilter protokollFilter(int groesse) {
-        return new ProtokollFilter(Optional.empty(), Optional.empty(), Optional.of(benutzer), Optional.empty(),
-                Optional.empty(), 0, groesse);
     }
 
     private MandantAufloesung mandantAufloesung() {
@@ -459,17 +477,17 @@ class ListenAbfragenTest {
     }
 
     private SecurityIdentity identitaet(Rolle rolle) {
+        return identitaet(akteur(), rolle);
+    }
+
+    private SecurityIdentity identitaet(String benutzerId, Rolle rolle) {
         return (SecurityIdentity) Proxy.newProxyInstance(
                 getClass().getClassLoader(), new Class<?>[]{SecurityIdentity.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getPrincipal" -> (Principal) this::akteur;
+                    case "getPrincipal" -> (Principal) () -> benutzerId;
                     case "getRoles" -> Set.of(rolle.name().toLowerCase(java.util.Locale.ROOT));
                     default -> null;
                 });
-    }
-
-    private String benutzer() {
-        return benutzer;
     }
 
     private String akteur() {
@@ -477,8 +495,8 @@ class ListenAbfragenTest {
     }
 
     private static final class SqlAbfragenZaehler {
-        private static final ThreadLocal<Boolean> AKTIV = ThreadLocal.withInitial(() -> false);
         private final AtomicLong anzahl = new AtomicLong();
+        private final AtomicBoolean aktiv = new AtomicBoolean();
         private final AgroalDataSource datenquelle;
 
         SqlAbfragenZaehler(AgroalDataSource original) {
@@ -501,7 +519,11 @@ class ListenAbfragenTest {
         private Connection verbindungBeobachten(Connection original, AtomicLong anzahl) {
             return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(),
                     new Class<?>[]{Connection.class}, (proxy, method, args) -> {
-                        if (AKTIV.get() && Set.of("prepareStatement", "prepareCall", "createStatement")
+                        // Der Token-Widerruf ist Authentisierung, nicht Listenlogik, und hängt vom Cache-Zustand ab.
+                        boolean tokenWiderruf = args != null && args.length > 0
+                                && args[0] instanceof String sql && sql.contains("token_widerruf");
+                        if (aktiv.get() && !tokenWiderruf
+                                && Set.of("prepareStatement", "prepareCall", "createStatement")
                                 .contains(method.getName())) {
                             anzahl.incrementAndGet();
                         }
@@ -511,16 +533,16 @@ class ListenAbfragenTest {
 
         void starten() {
             anzahl.set(0);
-            AKTIV.set(true);
+            aktiv.set(true);
         }
 
         long stoppen() {
-            AKTIV.set(false);
+            aktiv.set(false);
             return anzahl.get();
         }
 
         void deaktivieren() {
-            AKTIV.set(false);
+            aktiv.set(false);
         }
 
         private static Object aufrufen(Object ziel, java.lang.reflect.Method methode, Object[] args) throws Throwable {
