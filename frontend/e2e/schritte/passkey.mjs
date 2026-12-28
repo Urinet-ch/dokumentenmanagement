@@ -347,7 +347,10 @@ When(
   { timeout: 90_000 },
   async function () {
     this.passkey.vorher = this.passkey.claims.auth_time;
-    await new Promise((weiter) => setTimeout(weiter, 2100));
+    await this.seite.waitForFunction(
+      (authTime) => Math.floor(Date.now() / 1000) > authTime,
+      this.passkey.vorher,
+    );
     await this.seite.goto(anmeldeUrl(this, this.seite, { prompt: 'login', max_age: '0' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
     await callbackWarten(this);
@@ -360,7 +363,11 @@ When(
   { timeout: 90_000 },
   async function () {
     // Wie die PWA: bestehende Sitzung (Passwort und TOTP), nur acr_values; Keycloak verlangt allein den Passkey.
-    await new Promise((weiter) => setTimeout(weiter, 1100));
+    const authSekunde = Math.floor(Date.now() / 1000);
+    await this.seite.waitForFunction(
+      (sekunde) => Math.floor(Date.now() / 1000) > sekunde,
+      authSekunde,
+    );
     await this.seite.goto(anmeldeUrl(this, this.seite, { acr_values: '2' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
     await callbackWarten(this);

@@ -112,8 +112,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
         StringBuilder text = new StringBuilder("Der Prüflauf ").append(laufId)
                 .append(" hat Abweichungen festgestellt.\n\n");
         zaehlerUndAbweichungen(text, laufId, zaehler, erste);
-        return text.append("\nDie betroffenen Dateien nicht ändern oder löschen und die Abweichungen klären; "
-                + "Details im Log unter der Lauf-ID.\n").toString();
+        return text.append("\nÄndern oder löschen Sie die betroffenen Dateien nicht, und klären Sie die Abweichungen. "
+                + "Details finden Sie im Log unter der Lauf-ID.\n").toString();
     }
 
     private static void zaehlerUndAbweichungen(StringBuilder text, UUID laufId, PrueflaufRegister.Zaehler zaehler,
@@ -152,11 +152,11 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                 .append("\n\nBis zum Abbruch festgehalten:\n");
         zaehlerUndAbweichungen(text, laufId, bisher, erste);
         if (bisher.abweichungen() > 0) {
-            text.append("\nDie betroffenen Dateien nicht ändern oder löschen und die Abweichungen klären.\n\n");
+            text.append("\nÄndern oder löschen Sie die betroffenen Dateien nicht, und klären Sie die Abweichungen.\n\n");
         }
         return text.append(nichtGeprueft(stand.phase())).append('\n')
-                .append("Den Object Storage prüfen und im Log nach der Fehler-ID ").append(fehlerId)
-                .append(" und der Lauf-ID suchen.\n").toString();
+                .append("Prüfen Sie den Object Storage und suchen Sie im Log nach der Fehler-ID ").append(fehlerId)
+                .append(" und der Lauf-ID.\n").toString();
     }
 
     /** Was der abgebrochene Lauf je Phase nicht mehr geprüft hat (Reihenfolge der Phasen wie im Prüflauf). */
@@ -226,8 +226,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     @Override
     public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
-        return mailStoerung(mandant, "Mail-Eingang für " + mandant.wert() + ": Nachrichtenverarbeitung gestört",
-                "Im Mail-Eingang des Mandanten " + mandant.wert() + " konnten Nachrichten wiederholt "
+        return mailStoerung(mandant, "E-Mail-Eingang für " + mandant.wert() + ": Nachrichtenverarbeitung gestört",
+                "Im E-Mail-Eingang des Mandanten " + mandant.wert() + " konnten Nachrichten wiederholt "
                         + "nicht verarbeitet werden. Nicht verarbeitete Nachrichten bleiben im Postfach.\n",
                 mandant.wert());
     }
@@ -236,7 +236,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     public boolean mailQuarantaeneRate(MandantCode mandant, int quarantaene, int verarbeitet, int schwelleProzent) {
         return mailStoerung(mandant, "Quarantäne-Rate erreicht",
                 "Mandant: " + mandant.wert() + "\n"
-                        + "Im letzten Mail-Abruf wurden " + quarantaene + " von " + verarbeitet
+                        + "Im letzten E-Mail-Abruf wurden " + quarantaene + " von " + verarbeitet
                         + " Nachrichten in die Quarantäne gestellt.\n"
                         + "Schwelle: " + schwelleProzent + " %.\n",
                 mandant.wert());
@@ -274,13 +274,13 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     }
 
     static String mailAbrufBetreff(MandantCode mandant) {
-        return "UriNet Archiv: Mail-Eingang für " + mandant.wert() + " gestört";
+        return "UriNet Archiv: E-Mail-Eingang für " + mandant.wert() + " gestört";
     }
 
     static String mailAbrufText(MandantCode mandant, int fehlschlaege) {
-        return "Das Archiv konnte das Postfach des Mail-Eingangs für den Mandanten " + mandant.wert() + " "
-                + fehlschlaege + "-mal in Folge nicht abrufen. Es versucht es weiter alle 10 Minuten; neue Mails "
-                + "bleiben bis dahin im Postfach.\n\nZugang und Erreichbarkeit des Postfachs prüfen; das Log nennt "
+        return "Das Archiv konnte das Postfach des E-Mail-Eingangs für den Mandanten " + mandant.wert() + " "
+                + fehlschlaege + "-mal in Folge nicht abrufen. Es versucht es weiter alle 10 Minuten; neue E-Mails "
+                + "bleiben bis dahin im Postfach.\n\nPrüfen Sie Zugang und Erreichbarkeit des Postfachs; das Log nennt "
                 + "die Ursache unter «Mail-Eingang».\n";
     }
 
@@ -324,41 +324,41 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     ? letzteRunde
                         ? "Die Dublettenprüfung für Dokument " + befund.gegenstand() + " ist fehlgeschlagen. "
                             + "Die letzte automatische Runde wurde eingereiht. Schlägt sie fehl, bleibt das Dokument "
-                            + "gesperrt; Betreiber benachrichtigen."
+                            + "gesperrt. Benachrichtigen Sie den Betreiber."
                         : "Die Dublettenprüfung für Dokument " + befund.gegenstand() + " ist fehlgeschlagen und wird "
                             + "erneut eingereiht. Bis zur erfolgreichen Prüfung ist die Bestätigung gesperrt."
                     : Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
                     ? "Der Entscheid für den abgeschlossenen Stapel " + befund.gegenstand()
                         + " ist unerwartet. Die Stapelsperre wurde nicht nachgeführt. "
-                        + "Im Log nach der Stapel-ID suchen und Betreiber benachrichtigen."
+                        + "Suchen Sie im Log nach der Stapel-ID und benachrichtigen Sie den Betreiber."
                     : Befund.STAPEL_ABSCHLUSS_OFFEN.equals(befund.status())
                     ? "Alle Dokumente des Stapels " + befund.gegenstand() + " sind entschieden, aber das Stapel-Original "
                         + "ist länger als die eingestellte Grenze (archiv.ueberwachung.grenze) nicht abgeschlossen. Es "
-                        + "liegt ungesperrt unter eingang/.\n\nIm Stapelprotokoll und im Log nach der Stapel-ID suchen "
-                        + "(Auftrag STAPEL_ABSCHLUSS) und Betreiber benachrichtigen."
+                        + "liegt ungesperrt unter eingang/.\n\nSuchen Sie im Stapelprotokoll und im Log nach der Stapel-ID "
+                        + "(Auftrag STAPEL_ABSCHLUSS) und benachrichtigen Sie den Betreiber."
                     : "Das Dokument " + befund.gegenstand() + " steht länger als die eingestellte Grenze (archiv.ueberwachung.grenze) im "
-                        + "Status " + befund.status() + ".\n\nIm Eingangskorb prüfen und «Wiederholen» wählen; steht es in "
-                        + "VERARBEITUNG, im Log nach der Dokument-ID suchen.";
+                        + "Status " + befund.status() + ".\n\nPrüfen Sie den Eingangskorb und wählen Sie «Wiederholen». "
+                        + "Steht das Dokument in VERARBEITUNG, suchen Sie im Log nach der Dokument-ID.";
             case LOKALE_KLASSIFIZIERUNG ->
                     "Seit mindestens 24 Stunden wurde kein lokaler Klassifizierungsvorschlag zurückgeschrieben, "
-                            + "obwohl bereitgestellte Dokumente warten.\n\nDie lokale Klassifizierung am Mac und die "
-                            + "Verbindung zum Archiv prüfen.";
+                            + "obwohl bereitgestellte Dokumente warten.\n\nPrüfen Sie die lokale Klassifizierung am Mac "
+                            + "und die Verbindung zum Archiv.";
             case MANIFEST -> "Das Tages-Manifest vom " + befund.gegenstand() + " fehlt (Befund " + befund.status()
                     + "). Bis es nachgeholt ist, fehlt der Nachweis für diesen und alle folgenden Tage.\n\n"
-                    + "Erreichbarkeit der Zeitstempeldienste und des Object Storage prüfen, im Log nach dem Datum "
-                    + "suchen und den Auftrag MANIFEST prüfen. Der nächste tägliche Lauf holt fehlende Tage nach.";
+                    + "Prüfen Sie die Erreichbarkeit der Zeitstempeldienste und des Object Storage sowie den Auftrag "
+                    + "MANIFEST. Suchen Sie im Log nach dem Datum. Der nächste tägliche Lauf holt fehlende Tage nach.";
             case SICHERUNG -> "Die Sicherung " + befund.gegenstand() + " hat den Befund " + befund.status()
-                    + ".\n\nDen Sicherungs-Export auf dem Server und den Sicherungs-Workflow prüfen.";
+                    + ".\n\nPrüfen Sie den Sicherungs-Export auf dem Server und den Sicherungs-Workflow.";
             case VERWALTUNG -> "Der Verwaltungsvorgang " + befund.gegenstand() + " ist ungeklärt. Weitere "
-                    + "Verwaltungsvorgänge sind gesperrt.\n\nDen Betreiber zur Klärung benachrichtigen.";
+                    + "Verwaltungsvorgänge sind gesperrt.\n\nBenachrichtigen Sie den Betreiber zur Klärung.";
             case ABGLEICH -> "Aktion: BENUTZER_ABWEICHUNG\nAnzahl: 1\nZeit: "
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Abgleichbefunds fehlt")
                     + "\nKennung: " + befund.gegenstand() + "\nAbweichung: " + befund.status()
                     + ("VORGANG_OFFEN".equals(befund.status())
-                    ? "\n\nUnklaren Vorgang prüfen: archiv verwaltung vorgang pruefen --mandant <code>. "
-                        + "Nach der Prüfung mit archiv verwaltung vorgang klaeren --mandant <code> "
-                        + "--vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie> klären."
-                    : "\n\nDen Betreiber zur Klärung benachrichtigen.");
+                    ? "\n\nPrüfen Sie den unklaren Vorgang: archiv verwaltung vorgang pruefen --mandant <code>. "
+                        + "Klären Sie ihn danach mit archiv verwaltung vorgang klaeren --mandant <code> "
+                        + "--vorgang-id <id> --entscheid <abgeschlossen|verworfen> --grund <Kategorie>."
+                    : "\n\nBenachrichtigen Sie den Betreiber zur Klärung.");
             case VERWALTUNGSALARM -> "Aktion: " + befund.status() + "\nAnzahl: " + switch (befund.status()) {
                 case "VERWALTUNG_AKTIONEN" -> 10;
                 case "VERWALTUNG_VERWEIGERUNGEN" -> 5;
@@ -366,13 +366,13 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             } + "\nZeit: "
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Verwaltungsalarms fehlt")
                     + "\nVorgang: " + befund.gegenstand()
-                    + "\n\nDen Betreiber zur Klärung benachrichtigen.";
+                    + "\n\nBenachrichtigen Sie den Betreiber zur Klärung.";
             case PASSKEY -> "Aktion: " + befund.status() + "\nBenutzer: " + benutzerKennung(befund.gegenstand())
                     + "\nPasskey: " + befund.gegenstand() + "\nEingerichtet: "
                     + (befund.erstmals() == null ? "unbekannt" : befund.erstmals().toString())
-                    + "\n\nEin Benutzer dieses Mandanten hat einen neuen Passkey eingerichtet. Ist das nicht "
-                    + "erwartet, in der Verwaltung beim Benutzer die Passkeys entfernen oder den Zugang zurücksetzen "
-                    + "und den Betreiber benachrichtigen.";
+                    + "\n\nEin Benutzer dieses Mandanten hat einen neuen Passkey eingerichtet. Falls Sie dies nicht "
+                    + "erwartet haben, entfernen Sie in der Verwaltung beim Benutzer die Passkeys oder setzen Sie "
+                    + "den Zugang zurück und benachrichtigen Sie den Betreiber.";
             case APITOKEN -> Befund.LESEABRUF_SCHWELLE_ERREICHT.equals(befund.status())
                     ? "Token-ID: " + befund.token().id()
                     + "\nZeitpunkt: " + zuercherZeit(java.util.Objects.requireNonNull(befund.erstmals()))
@@ -383,22 +383,22 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + "\nAblauf: " + befund.token().ablauf().map(MailInhaberBenachrichtigung::zuercherZeit).orElse("ohne")
                     + "\nZeitpunkt: " + zuercherZeit(java.util.Objects.requireNonNull(befund.erstmals()))
                     + "\nAusstellende Benutzer-ID: " + befund.token().benutzer()
-                    + "\n\nFalls du dies nicht veranlasst hast, widerrufe das Token in der Verwaltung "
-                    + "und benachrichtige den Betreiber.";
+                    + "\n\nFalls Sie dies nicht veranlasst haben, widerrufen Sie das Token in der Verwaltung "
+                    + "und benachrichtigen Sie den Betreiber.";
             case SCAN -> Befund.SFTP_SITZUNGSKONTINGENT_ERREICHT.equals(befund.status())
-                    ? "Das SFTP-Sitzungskontingent wurde erreicht. Bitte den vorgesehenen Zugriff für den "
-                        + "Scan-Eingang prüfen."
+                    ? "Das SFTP-Sitzungskontingent wurde erreicht. Bitte prüfen Sie den vorgesehenen Zugriff für den "
+                        + "Scan-Eingang."
                     : "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
-                        + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
+                        + befund.status() + "). Prüfen Sie die Datei im Fehlerverzeichnis und scannen Sie sie erneut.";
             case ZUGANG -> "Aktion: " + befund.status() + "\nZeitpunkt: "
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Zugangalarms fehlt")
                     + "\n\n" + (Befund.ZUGANG_NOTFALL.equals(befund.status())
                     ? ("landsperre".equals(befund.gegenstand())
                         ? "Die Länder-Sperre ist beim Start ausgeschaltet. "
                         : "Der Notfallschalter ist beim Start aktiv; der Zugangsschalter ist übersteuert. ")
-                        + "Falls dies nicht erwartet war, die Deploy-Konfiguration prüfen."
-                    : "Die Zugangseinstellung wurde geändert. Falls dies nicht erwartet war, "
-                        + "Zugangseinstellung und Zugriffsprotokoll prüfen.");
+                            + "Falls Sie dies nicht erwartet haben, prüfen Sie die Deploy-Konfiguration."
+                        : "Die Zugangseinstellung wurde geändert. Falls Sie dies nicht erwartet haben, "
+                        + "prüfen Sie die Zugangseinstellung und das Zugriffsprotokoll.");
             case CHAT_BUDGET -> chatBudgetText(befund);
         };
         return "Mandant: " + mandant.wert() + "\n" + was
@@ -414,17 +414,17 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
         if (tagesTreffer.matches()) {
             return "Das Tageskontingent des öffentlichen Chats für den Mandanten " + befund.gegenstand()
                     + " ist am " + tagesTreffer.group(3) + "." + tagesTreffer.group(2) + "."
-                    + tagesTreffer.group(1) + " erschöpft.\n\nBitte die Budgetentwicklung prüfen.";
+                    + tagesTreffer.group(1) + " erschöpft.\n\nBitte prüfen Sie die Budgetentwicklung.";
         }
         Matcher treffer = CHAT_BUDGET_STATUS.matcher(befund.status());
         if (!treffer.matches()) {
             return "Das Monatsbudget des öffentlichen Chats hat eine Schwelle erreicht. "
-                        + "Bitte die Budgetentwicklung prüfen.";
+                        + "Bitte prüfen Sie die Budgetentwicklung.";
         }
         String monat = treffer.group(3) + "." + treffer.group(2);
         return "Das Monatsbudget des öffentlichen Chats für den Mandanten " + befund.gegenstand()
                 + " hat im Monat " + monat + " die Schwelle " + treffer.group(1)
-                + " % erreicht.\n\nBitte die Budgetentwicklung prüfen.";
+                + " % erreicht.\n\nBitte prüfen Sie die Budgetentwicklung.";
     }
 
     private static String zuercherZeit(java.time.Instant zeit) {
@@ -445,7 +445,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     static String text(UUID dokumentId, UUID fehlerId) {
         return "Die Archivierung des Dokuments " + dokumentId + " ist gescheitert. Das Dokument steht im Eingangskorb "
                 + "mit Status ARCHIVIERUNG_FEHLER; die bestätigten Metadaten sind erhalten.\n\n"
-                + "Im Eingangskorb «Wiederholen» wählen. Bleibt der Fehler, im Log nach der Fehler-ID " + fehlerId
-                + " suchen.\n";
+                + "Wählen Sie dort «Wiederholen». Bleibt der Fehler bestehen, suchen Sie im Log nach der Fehler-ID "
+                + fehlerId
+                + ".\n";
     }
 }

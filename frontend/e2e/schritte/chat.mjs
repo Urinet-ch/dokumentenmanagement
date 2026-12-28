@@ -281,13 +281,13 @@ Then('sehe ich die Meldung, dass es in 20 Minuten weitergeht', async function ()
   const vorher = uhr(Date.now() + 1200 * 1000);
   const meldung = this.seite
     .getByRole('alert')
-    .filter({ hasText: 'Du hast in dieser Stunde 100 Fragen gestellt.' });
+    .filter({ hasText: 'Sie haben in dieser Stunde 100 Fragen gestellt.' });
   await meldung.waitFor();
   const nachher = uhr(Date.now() + 1200 * 1000);
   const text = await meldung.innerText();
   assert.ok(
     [vorher, nachher].some(
-      (zeit) => text === `Du hast in dieser Stunde 100 Fragen gestellt. Ab ${zeit} geht es weiter.`,
+      (zeit) => text === `Sie haben in dieser Stunde 100 Fragen gestellt. Ab ${zeit} geht es weiter.`,
     ),
     text,
   );

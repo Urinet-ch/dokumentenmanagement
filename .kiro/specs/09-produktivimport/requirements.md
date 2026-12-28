@@ -442,6 +442,16 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
     Datenabfluss zum Mac und die Löschung auf dem Mac prüft. Nachweis: Dokument (Prüfbericht).
 19. Das Archiv SOLL in einem Mandanten mit «online» (18.1) das bisherige Verhalten beibehalten; dort gilt für die
     Aktion nach 18.13 nur die Erweiterung auf lokal vorbereitete Vorschläge nach Requirement 17.
+20. WENN ein Klassifizierungstoken Dokumente abholt, DANN SOLL das Archiv höchstens fünf offene Sperren je Token
+    zulassen, auch über mehrere Abholungen hinweg, und bei Erreichen dieser Grenze weniger oder keine Dokumente
+    liefern. Abholungen SOLLEN je Token über `archiv.klassifizierung.abholungen-pro-minute` begrenzt werden;
+    standardmässig gelten sechs Abfragen je Minute, einschliesslich leerer Antworten. Der Standard liegt über dem
+    üblichen Takt von einer Abfrage alle zwei Minuten und erlaubt einzelne Wiederholungen, begrenzt aber schnelle
+    Serien. Das Archiv SOLL in diesem Zusammenhang nur Zeitpunkte und Token-Kennungen speichern und keine Werte in
+    Protokoll oder Meldung ausgeben. Ein Benutzer mit Aktion A10 SOLL eine als lokal gescheitert markierte
+    Klassifizierung zurücksetzen können; die Aktion SOLL nur im richtigen Mandanten und für weiterhin gescheiterte
+    Dokumente wirken, protokolliert werden und keine Vorschlagswerte verändern. Andere Rollen erhalten HTTP 403,
+    mandantenfremde Dokumente HTTP 404. **Entscheid Fabian am 27.12.2026.**
 
 ---
 

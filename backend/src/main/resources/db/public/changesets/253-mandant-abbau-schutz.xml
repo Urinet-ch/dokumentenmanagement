@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="253-mandant-abbau-schutz" author="copilot">
+        <sql splitStatements="false">
+            create function public.mandant_abbau_angaben_schuetzen() returns trigger language plpgsql as $$
+            begin
+                if tg_op = 'TRUNCATE' then
+                    if exists (select 1 from public.mandant
+                               where deaktiviert_am is not null or vollexport_bestaetigt is not null
+                                  or abbau_wer is not null or abbau_grund is not null or abbau_abgeschlossen) then
+                        raise exception 'mandant: Angaben eines abgebauten Mandanten dürfen nicht entfernt werden'
+                            using errcode = 'insufficient_privilege';
+                    end if;
+                    return null;
+                end if;
+                if tg_op = 'DELETE' then
+                    if old.deaktiviert_am is not null or old.vollexport_bestaetigt is not null
+                            or old.abbau_wer is not null or old.abbau_grund is not null
+                            or old.abbau_abgeschlossen then
+                        raise exception 'mandant: Angaben eines abgebauten Mandanten dürfen nicht entfernt werden'
+                            using errcode = 'insufficient_privilege';
+                    end if;
+                    return old;
+                end if;
+                if old.deaktiviert_am is not null and (
+                        old.deaktiviert_am is distinct from new.deaktiviert_am
+                        or old.vollexport_bestaetigt is distinct from new.vollexport_bestaetigt
+                        or old.abbau_wer is distinct from new.abbau_wer
+                        or old.abbau_grund is distinct from new.abbau_grund) then
+                    raise exception 'mandant: Abbau-Angaben dürfen nicht geändert werden'
+                        using errcode = 'insufficient_privilege';
+                end if;
+                if old.abbau_abgeschlossen and not new.abbau_abgeschlossen then
+                    raise exception 'mandant: abgeschlossener Abbau darf nicht zurückgesetzt werden'
+                        using errcode = 'insufficient_privilege';
+                end if;
+                return new;
+            end
+            $$
+        </sql>
+        <sql>
+            create trigger mandant_abbau_angaben_schuetzen
+                before update or delete on public.mandant
+                for each row execute function public.mandant_abbau_angaben_schuetzen();
+            create trigger mandant_abbau_angaben_kein_truncate
+                before truncate on public.mandant
+                for each statement execute function public.mandant_abbau_angaben_schuetzen();
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+                do $$
+                begin
+                    if exists (select 1 from public.mandant
+                               where deaktiviert_am is not null or vollexport_bestaetigt is not null
+                                  or abbau_wer is not null or abbau_grund is not null or abbau_abgeschlossen) then
+                        raise exception 'Rollback 253 nur ohne gespeicherte Abbau-Angaben erlaubt';
+                    end if;
+                end
+                $$
+            </sql>
+            <sql>
+                drop trigger if exists mandant_abbau_angaben_kein_truncate on public.mandant;
+                drop trigger if exists mandant_abbau_angaben_schuetzen on public.mandant;
+                drop function if exists public.mandant_abbau_angaben_schuetzen();
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -8287,6 +8287,34 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen:
+    post:
+      summary: Gescheiterte lokale Klassifizierung zurücksetzen
+      description: Ermöglicht eine neue lokale Klassifizierung für ein Dokument mit
+        drei fehlgeschlagenen oder abgelaufenen Sperren.
+      tags:
+      - Dokumente
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "204":
+          description: Lokale Klassifizierung zurückgesetzt
+        "403":
+          description: Aktion nicht erlaubt
+        "404":
+          description: Dokument fehlt oder ist nicht lokal gescheitert
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/einstellungen/mail-absender:
     get:
       summary: Zugelassene Absender lesen

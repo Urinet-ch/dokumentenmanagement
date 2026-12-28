@@ -180,6 +180,9 @@ class MandantenIsolationOpenApiTest {
                 "GET /api/v1/klassifizierung/{sperre}/seiten/{nr}",
                 "PUT /api/v1/klassifizierung/{sperre}/vorschlag",
                 "DELETE /api/v1/klassifizierung/{sperre}");
+        belege(nachweise, "ch.urinet.archiv.verarbeitung.KlassifizierungSchritte",
+                "fremdesZuruecksetzenNichtGefunden",
+                "POST /api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen");
         belege(nachweise, "ch.urinet.archiv.ki.SteuerNachlaufIsolationTest",
                 "vorschlaegeUndNachlaufSindMandantengetrenntUndNurFuerBerechtigte",
                 "GET /api/v1/steuer-nachlaeufe/{auftragId}",

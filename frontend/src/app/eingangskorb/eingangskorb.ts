@@ -15,7 +15,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { Dokument, Dokumentart, DokumentartenService, DokumenteService, StapelService } from '../gemeinsam/api';
+import {
+  Dokument,
+  Dokumentart,
+  DokumentartenService,
+  DokumenteService,
+  StapelService,
+} from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { EingangskorbZaehler } from '../gemeinsam/eingangskorb-zaehler';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
@@ -45,10 +51,13 @@ export class Eingangskorb implements OnInit {
   private readonly karten = viewChildren(EingangskorbKarte);
 
   protected readonly texte = TEXTE.eingangskorb;
-  protected readonly treuhaender = computed(() => this.anmeldung.benutzer()?.rolle === 'treuhaender');
+  protected readonly treuhaender = computed(
+    () => this.anmeldung.benutzer()?.rolle === 'treuhaender',
+  );
   protected readonly darfStapelSehen = computed(() => this.anmeldung.darf('A25'));
   protected readonly eintraege = signal<readonly Dokument[]>([]);
   protected readonly kiFreigegeben = signal(false);
+  protected readonly lokalGescheitert = signal<ReadonlySet<string>>(new Set());
   protected readonly gesamt = signal(0);
   protected readonly laedt = signal(true);
   protected readonly fehlerLaden = signal<string | null>(null);
@@ -105,13 +114,19 @@ export class Eingangskorb implements OnInit {
         next: (antwort) => {
           this.seite = seite;
           this.kiFreigegeben.set(antwort.kiFreigegeben);
+          const gescheitert = new Set(antwort.lokaleKlassifizierungGescheitert ?? []);
+          this.lokalGescheitert.update((bisher) =>
+            weitere ? new Set([...bisher, ...gescheitert]) : gescheitert,
+          );
           // Ändert sich die Liste zwischen zwei Seiten, liefert der Offset Dokumente doppelt (NG0955).
           this.eintraege.update((alt) => {
             if (!weitere) {
               // Bearbeitete Karten behalten auch ihre alte Version für die Konfliktprüfung beim Speichern.
               const geschuetzt = new Set(
                 this.karten()
-                  .filter((karte) => karte.dokument().id !== aktualisiertId && karte.schuetztEntwurf())
+                  .filter(
+                    (karte) => karte.dokument().id !== aktualisiertId && karte.schuetztEntwurf(),
+                  )
                   .map((karte) => karte.dokument().id),
               );
               const bisher = new Map(alt.filter((d) => geschuetzt.has(d.id)).map((d) => [d.id, d]));

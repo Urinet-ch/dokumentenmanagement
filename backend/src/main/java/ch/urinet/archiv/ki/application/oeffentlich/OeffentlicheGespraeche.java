@@ -30,7 +30,7 @@ import java.util.UUID;
 @ApplicationScoped
 public class OeffentlicheGespraeche {
 
-    /** Höchste Länge einer gemerkten Antwort in Zeichen (die Antwort selbst ist durch max-tokens begrenzt). */
+    /** Höchste Länge einer gemerkten Antwort in Codepoints (die Antwort selbst ist durch max-tokens begrenzt). */
     static final int ANTWORT_MAX = 4_000;
 
     private record Gespraech(String bindung, List<VerlaufEintrag> verlauf, Instant geaendert,
@@ -118,15 +118,14 @@ public class OeffentlicheGespraeche {
                         List<OeffentlichesWissenPort.Seite> neueSeiten) {
         abgelaufeneEntfernen();
         frage = FrageBereinigung.bereinigen(frage);
-        antwort = FrageBereinigung.bereinigen(antwort);
+        antwort = FrageBereinigung.bereinigen(antwort, ANTWORT_MAX);
         String bindung = bindung(mandant, zugriff, wissen);
         Gespraech alt = gespraeche.get(id);
         List<VerlaufEintrag> verlauf = alt != null && alt.bindung().equals(bindung) ? new ArrayList<>(alt.verlauf())
                 : new ArrayList<>();
         verlauf.add(new VerlaufEintrag(ChatRolle.BENUTZER, frage));
         if (!antwort.isBlank()) {
-            verlauf.add(new VerlaufEintrag(ChatRolle.ASSISTENT,
-                    antwort.length() > ANTWORT_MAX ? antwort.substring(0, ANTWORT_MAX) : antwort));
+            verlauf.add(new VerlaufEintrag(ChatRolle.ASSISTENT, antwort));
         }
         if (verlauf.size() > fenster) {
             verlauf = new ArrayList<>(verlauf.subList(verlauf.size() - fenster, verlauf.size()));

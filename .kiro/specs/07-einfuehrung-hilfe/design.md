@@ -553,8 +553,8 @@ ist nur, was die Seiten auf `main` zeigen (Requirement 6.4), mit den Namen aus `
   (Spec 04, 6.9), Lint starten und «Quelle prüfen» bestätigen (Spec 04, 15.2), Löschen der Gespräche nach 12 Monaten.
 - **Verweise** nur auf Anker, die der Katalog auf `main` schon kennt (`#suche`, `#chat`, `#wissen`); einen Verweis auf
   `#dokument` kann 22.5 oder ein späterer PR ergänzen.
-- **Befund:** Die Meldung `TEXTE.chat.zuViele` duzt («Du hast in dieser Stunde …»), die übrige App siezt
-  (Requirement 9.3). Die Anleitung umschreibt die Meldung, statt sie zu zitieren; die Meldung selbst ändert 22.6 nicht.
+- **Befund (mit PR #1875 behoben):** Die Meldung `TEXTE.chat.zuViele` duzte («Du hast in dieser Stunde …»), während die
+  übrige App siezt (Requirement 9.3). Der Wortlaut wurde auf die Sie-Anrede geändert.
 - **Nachweis:** `hilfe-katalog.spec.ts` (Reihenfolge, Bedingungen und Eltern; Sichtbarkeit je Rolle nach Requirement 2.2
   und Spec 04, 12.1; Zuordnung der Wissenspfade), `anleitung-inhalt.spec.ts` für die neuen Dateien und
   `features/hilfe/anleitung-suche-wissen.feature` (`@req-6.1`: jede Datei kommt mit dem Prod-Build, wie 22.5); 6.4 und

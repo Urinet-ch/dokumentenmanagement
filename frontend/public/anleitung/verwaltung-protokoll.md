@@ -25,7 +25,7 @@ Verlässt eine Person das Archiv, halten Sie das fest:
 Die Zuordnung der Kennung bleibt erhalten. Meldet sich die Person wieder an, beginnt eine neue Zeile. Bei API-Tokens gibt es keinen Austritt; ein Token beenden Sie mit dem Widerruf unter [API-Tokens](/verwaltung/api-tokens).
 
 ## Häufige Meldungen
-- «‹Von› liegt nach ‹Bis›.»: Wählen Sie einen gültigen Zeitraum.
+- «‹Von› liegt nach ‹Bis›. Bitte wählen Sie einen gültigen Zeitraum.»
 - «Die Dokument-ID ist ungültig.»: Kopieren Sie die ID aus der Adresse der Dokumentansicht.
 - «Keine Einträge für diese Filter.»: Erweitern Sie den Zeitraum oder setzen Sie die Filter zurück.
 - «Der Austritt ist schon erfasst.»: Die Seite zeigt jetzt den aktuellen Stand.
