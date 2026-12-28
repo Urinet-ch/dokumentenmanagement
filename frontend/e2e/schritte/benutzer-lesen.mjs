@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { axeBefunde } from './gemeinsam.mjs';
+import { axeBefunde, darstellungAbwarten } from './gemeinsam.mjs';
 
 const PERSON = {
   id: 'probe', etag: 'a'.repeat(64), benutzername: 'a.beispiel', vorname: 'Alex', nachname: 'Beispiel',
@@ -329,7 +329,7 @@ Then('wird die Sperrung erst nach der Bestätigung einmal gesendet', async funct
 });
 
 async function pruefen(welt, name) {
-  await welt.seite.waitForTimeout(250);
+  await darstellungAbwarten(welt.seite);
   const ueberlauf = await welt.seite.evaluate(() =>
     [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
