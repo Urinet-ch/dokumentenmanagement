@@ -338,7 +338,8 @@ class LiquibaseRollbackMatrixTest {
                         and c.relname not in ('databasechangelog', 'databasechangeloglock')
                     union all
                     select 'column', c.relname || '.' || a.attname,
-                        a.attnum::text || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull::text || ':'
+                        row_number() over (partition by a.attrelid order by a.attnum)::text || ':'
+                        || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull::text || ':'
                         || coalesce(pg_get_expr(d.adbin, d.adrelid), '') || ':' || a.attgenerated::text
                         || ':' || a.attidentity::text || ':' || a.attcollation::regcollation::text
                     from pg_attribute a join pg_class c on c.oid = a.attrelid
