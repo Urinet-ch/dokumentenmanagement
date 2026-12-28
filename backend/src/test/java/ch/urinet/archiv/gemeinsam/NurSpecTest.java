@@ -381,7 +381,7 @@ class NurSpecTest {
                     "`sicherheit/api-tokens.feature (@req-2.5)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/klassifizierung/abholen"),
                     "`ZugangFilterScopeTest.klassifizierungsEndpunktErlaubtNurDenEigenenScope`, "
-                            + "`ZugangRouteFilterTest.klassifizierungIstImmerTailnetGeschuetztUndAntwortetOeffentlichMit401`"),
+                            + "`ZugangRouteFilterTest.schalterPrueftDieKlassifizierungstabelleVorDerWeiterleitung`"),
             Map.entry(new Endpunkt("POST", "/api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen"),
                     "`produktivimport/klassifizierung-sperre.feature (@req-18.20)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/klassifizierung/{sperre}/seiten/{nr}"),
