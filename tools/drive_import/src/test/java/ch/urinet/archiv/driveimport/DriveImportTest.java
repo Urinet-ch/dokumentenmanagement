@@ -523,7 +523,8 @@ class DriveImportTest {
         assertThat(anfragen).hasSize(3);
         assertThat(anfragen.stream().filter(anfrage -> anfrage.contains("filename=\"a.pdf\""))).hasSize(1);
         assertThat(anfragen.stream().filter(anfrage -> anfrage.contains("filename=\"b.pdf\""))).hasSize(2);
-        assertThat(aus.toString()).contains("schon vorhanden:  UriNet/a.pdf");
+        assertThat(aus.toString()).contains("übersprungen:     UriNet/a.pdf – Schon im Archiv",
+                "Serverzähler: gefunden 3, neu 2, Dublette nach Prüfsumme 0, übersprungen 1, Fehler 0");
 
         vorhandenePruefsummen.remove(hashA);
         aus.getBuffer().setLength(0);

@@ -419,8 +419,8 @@ public final class DriveImport implements Callable<Integer> {
                                     }
                                 }
                                 if (vorhanden.contains(sha256) || lokalePruefsummen.contains(sha256)) {
-                                    bericht.schonVorhandenOhneUpload();
-                                    aus.println("schon vorhanden:  " + pfad);
+                                    bericht.uebersprungen(pfad, "Schon im Archiv");
+                                    aus.println("übersprungen:     " + pfad + " – Schon im Archiv");
                                     continue;
                                 }
                                 String name = OrdnerHinweis.sauber(fund.pfad().getFileName().toString());

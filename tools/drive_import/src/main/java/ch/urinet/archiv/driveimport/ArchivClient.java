@@ -308,7 +308,7 @@ final class ArchivClient {
                     "uebersprungen", bericht.uebersprungen(),
                     "fehler", bericht.abgelehnt()));
         } else {
-            inhalt = Map.of("uebersprungen", bericht.quelllaufUebersprungen(),
+            inhalt = Map.of("uebersprungen", bericht.uebersprungen(),
                     "meldungen", List.of(), "abgebrochen", abgebrochen);
         }
         JsonNode antwort = postJson(QUELLEN_PFAD + "/laeufe/" + laufId + "/abschliessen", inhalt, 200,

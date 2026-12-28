@@ -153,7 +153,9 @@ gestartet werden. Überschreitet die
 gemeldete Wartezeit `--max-wartezeit` oder fehlt sie, hält das Werkzeug mit Exit-Code 4 an, ohne die Datei als
 abgelehnt zu zählen. Erhöhe bei Bedarf die Obergrenze, z. B. `--max-wartezeit PT2H`, und starte den Import erneut.
 Bei 5xx und Netzwerkfehlern bleiben es höchstens fünf Versuche. Ein zweiter Lauf über denselben Ordner ist
-unschädlich: Dateien, die schon im Archiv liegen, zählen als «schon vorhanden» (Req 12.4).
+unschädlich: Das Werkzeug fragt vorhandene Prüfsummen zuerst ab und überspringt Dateien, die bereits im Archiv liegen,
+ohne sie erneut hochzuladen (Req 12.4). Im echten Quelllauf erscheinen diese Dateien unter «übersprungen»; im
+Trockenlauf unter «schon vorhanden».
 
 Wurde der Prozess hart beendet (z. B. Stromausfall oder `SIGKILL`), kann er den Quelllauf nicht selbst abschliessen.
 Mit einer berechtigten Archiv-Rolle die letzten Läufe der Quelle lesen und einen noch laufenden Lauf anhand seiner ID
