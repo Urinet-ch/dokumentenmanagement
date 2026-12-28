@@ -82,6 +82,7 @@ public class DublettenResource {
             description = "Unsichtbare Gegenstücke werden ohne ID als allgemeiner Hinweis gemeldet (Spec 09, Req 11.4).")
     @APIResponse(responseCode = "200", description = "Sichtbare Dublettentreffer")
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Dokument-ID fehlt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public List<DubletteDto> offene(@QueryParam("dokumentId") UUID dokumentId) {
         mandant.pruefen();
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
@@ -100,6 +101,7 @@ public class DublettenResource {
     @Operation(summary = "Sichtbare Fassungen und Anhänge eines Dokuments lesen")
     @APIResponse(responseCode = "200", description = "Sichtbare Dokumentbeziehungen")
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Dokument-ID fehlt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public List<DublettenRepository.Beziehung> beziehungen(@QueryParam("dokumentId") UUID dokumentId) {
         mandant.pruefen();
         if (dokumentId == null) {

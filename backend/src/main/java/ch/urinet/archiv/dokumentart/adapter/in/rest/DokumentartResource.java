@@ -188,6 +188,7 @@ public class DokumentartResource {
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "409", description = "DOKUMENTART_EXISTIERT")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "422", description = "ZUSATZ_UNGUELTIG oder KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
     public Response anlegen(@HeaderParam(HttpHeaders.IF_MATCH) @Parameter(required = true) String ifMatch,
                             String body) {
@@ -215,7 +216,9 @@ public class DokumentartResource {
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = DokumentartDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "422", description = "ZUSATZ_UNGUELTIG oder KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
     public Response aendern(@PathParam("code") String code,
                             @HeaderParam(HttpHeaders.IF_MATCH) @Parameter(required = true) String ifMatch,
@@ -237,6 +240,7 @@ public class DokumentartResource {
     @APIResponse(responseCode = "204", description = "Gelöscht",
             headers = @org.eclipse.microprofile.openapi.annotations.headers.Header(
                     name = "ETag", description = "Neue Konfigurationsversion"))
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "409", description = "DOKUMENTART_IN_GEBRAUCH")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")

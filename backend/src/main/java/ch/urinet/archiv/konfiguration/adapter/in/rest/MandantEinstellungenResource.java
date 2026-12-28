@@ -142,10 +142,12 @@ public class MandantEinstellungenResource {
             content = @Content(schema = @Schema(implementation = ErgebnisDto.class)))
     @APIResponse(responseCode = "409", description = "BESTAETIGUNG_NOETIG")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
-    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            headers = @org.eclipse.microprofile.openapi.annotations.headers.Header(
+                    name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response aendern(@Parameter(required = true, description = "Version des aktuellen Stands")
                             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
                             @QueryParam("bestaetigt") String bestaetigt, InputStream body) throws IOException {
@@ -168,7 +170,6 @@ public class MandantEinstellungenResource {
             @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = Einstellungen.class))})
     @APIResponse(responseCode = "200", description = "Auswirkungen ohne Änderung",
             content = @Content(schema = @Schema(implementation = VorschauDto.class)))
-    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
@@ -192,12 +193,15 @@ public class MandantEinstellungenResource {
             schema = @Schema(implementation = ZuruecksetzenDto.class)))
     @APIResponse(responseCode = "200", description = "Zurückgesetzt oder unveränderter Stand",
             content = @Content(schema = @Schema(implementation = ErgebnisDto.class)))
-    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "409", description = "BESTAETIGUNG_NOETIG")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            headers = @org.eclipse.microprofile.openapi.annotations.headers.Header(
+                    name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response zuruecksetzen(@Parameter(required = true, description = "Version des aktuellen Stands")
                                   @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
                                   @QueryParam("bestaetigt") String bestaetigt, InputStream body) throws IOException {
