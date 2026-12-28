@@ -6,10 +6,10 @@ import sys
 from pathlib import Path
 
 if __package__:
-    from .pruefe_betriebsverweise import AUSGESCHLOSSENE_DOKUMENTE, pruefe_verweise
+    from .pruefe_betriebsverweise import pruefe_verweise
     from .pruefe_dokumentverweise import INLINE_CODE, LINK_DEFINITION, _fehler
 else:
-    from pruefe_betriebsverweise import AUSGESCHLOSSENE_DOKUMENTE, pruefe_verweise
+    from pruefe_betriebsverweise import pruefe_verweise
     from pruefe_dokumentverweise import INLINE_CODE, LINK_DEFINITION, _fehler
 
 REPO = Path(__file__).resolve().parents[1]
@@ -29,7 +29,6 @@ def dokumente(root):
         pfad.relative_to(root).as_posix()
         for ordner in ("docs/betrieb", "docs/abnahme")
         for pfad in (root / ordner).glob("*.md")
-        if pfad.relative_to(root).as_posix() not in AUSGESCHLOSSENE_DOKUMENTE
     ]
     dateien.extend(("docs/anleitung-verwaltung.md", "docs/alarme.md"))
     return tuple(sorted(dateien))

@@ -83,13 +83,6 @@ class BetriebsdokuTest(unittest.TestCase):
             self.assertEqual(0, pruefung.main())
         self.assertIn("docs/alarme.md:3 | Hinweis: Beispiel", ausgabe.getvalue())
 
-    def test_ausgeschlossenes_dokument_wird_nicht_geprueft(self):
-        self.schreiben("docs/betrieb/lokale-vorschlaege-mac.md",
-                       "`archiv unbekanntes kommando` [fehlt](nicht-da.md)\n")
-        with patch.object(pruefung, "kommandos", return_value=set()):
-            fehler, _ = pruefung.pruefen(self.root)
-        self.assertEqual([], fehler)
-
 
 if __name__ == "__main__":
     unittest.main()

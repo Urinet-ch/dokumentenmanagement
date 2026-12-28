@@ -11,7 +11,6 @@ from urllib.parse import unquote, urlsplit
 REPO = Path(__file__).resolve().parents[1]
 DOKUMENTENORDNER = ("docs/betrieb", "docs/abnahme", "docs/sicherheit")
 ZUSATZDOKUMENTE = ("deploy/backup/README.md", "docs/wiederherstellung.md")
-AUSGESCHLOSSENE_DOKUMENTE = {"docs/betrieb/lokale-vorschlaege-mac.md"}
 APPLICATION_PROPERTIES = "backend/src/main/resources/application.properties"
 JAVA_CONFIG = "backend/src/main/java"
 
@@ -21,7 +20,6 @@ def _dokumente(root):
         pfad.relative_to(root).as_posix()
         for ordner in DOKUMENTENORDNER
         for pfad in (root / ordner).rglob("*.md")
-        if pfad.relative_to(root).as_posix() not in AUSGESCHLOSSENE_DOKUMENTE
     }
     dokumente.update(
         pfad for pfad in ZUSATZDOKUMENTE if (root / pfad).is_file()
@@ -44,8 +42,6 @@ def pruefe_konfigurationsschluessel(root=REPO):
     befunde = set()
     for dokument in sorted((root / "docs/betrieb").rglob("*.md")):
         relativ = dokument.relative_to(root).as_posix()
-        if relativ in AUSGESCHLOSSENE_DOKUMENTE:
-            continue
         for nummer, zeile in enumerate(dokument.read_text(encoding="utf-8").splitlines(), 1):
             for code in re.findall(r"`([^`]+)`", zeile):
                 if not code.startswith("archiv."):
@@ -72,7 +68,7 @@ def pruefe_konfigurationsschluessel(root=REPO):
 
 DOKUMENTE = _dokumente(REPO)
 # Externe Artefakte und Interpreter-Module sind ausserhalb dieses Repositorys
-# nicht prüfbar. Ausgenommen von den Markdown-Dateien ist nur AUSGESCHLOSSENE_DOKUMENTE.
+# nicht prüfbar. Alle Markdown-Dateien in DOKUMENTENORDNER bleiben eingeschlossen.
 AUSNAHMEN = {
     "pfade": {
         "tests/probe-gate-test.sh": "Test liegt im separaten Wartungs-Repository.",
@@ -373,7 +369,7 @@ def main():
         for befund in rollen_befunde:
             print(f"docs/wiederherstellung.md: {befund}")
         return 1
-    print("Alle einbezogenen Betriebsverweise, Einstellungsschlüssel, Skriptoptionen, "
+    print("Alle Betriebsverweise, Einstellungsschlüssel, Skriptoptionen, "
           "Markdown-Anker und Restore-Rollen sind geprüft.")
     return 0
 
