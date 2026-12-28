@@ -1544,6 +1544,11 @@ Abgleich der Teilanforderungen von Requirement 21.6 mit dem aktuellen Code und d
   (`JdbcWissenIngest`) enthält `WISSEN_CHAT` (Requirement 13.6: Zweck `WISSEN_*`); vor jeder Frage in einem Gespräch im Modus `WISSEN` prüft
   `WissenModellBudget.chatPruefen` das Monatsbudget und antwortet bei Überschreitung mit 429 `BUDGET`, ohne Modellaufruf. Das Monatsbudget wird nicht reserviert; eine Frage
   kann es um ihre eigenen Tokens überschreiten wie ein Embedding-Batch (Requirement 13.6 verlangt nur, bei erschöpftem Budget keinen Aufruf auszuführen).
+  Der öffentliche Wissenschat wird ebenfalls als `WISSEN_CHAT` auf dieses Budget gebucht. Da die Vorprüfung keine laufenden Fragen reserviert, können bei drei öffentlichen
+  Plätzen die zwei zusätzlichen gleichzeitigen Fragen im ungünstigsten Fall rund 370'000 gebuchte Tokens zusätzlich verursachen (37 % des Standard-Monatsbudgets von
+  1'000'000); mit der schon vorher möglichen einen Frage beträgt die mögliche Summe rund 555'000 Tokens (rund 55 %). Fabian hat diese Wirkung am 27.12.2026 angenommen;
+  es wird keine Reservierung ergänzt. Nachrechnung am Code mit drei Antworten zu je 4'000 Zeichen im öffentlichen Verlauf und fünf vollen Werkzeugergebnissen
+  (Einzelheiten sowie die getrennte Wirkung auf das öffentliche Chat-Monatsbudget: Spec 03, design.md, «Chat-Budget-Reservierung»).
   Frage, Antwort, Rate-Limit je Stunde und Gleichzeitigkeit gelten unverändert und gemeinsam für beide Modi.
 - **Ausblick bei Umsetzung 18.1:** Feld `modus` im Bewertungsexport (`chat-bewertungen/v1`), Auswahl und Kennzeichen in der Oberfläche (18.2) sowie
   öffentlicher Wissenschat und `fuer_webseite` (18.3). **Nachtrag 28.11.2026:** 18.2 ist umgesetzt; der aktuelle Abgleich für 18.3 steht im Abschnitt
