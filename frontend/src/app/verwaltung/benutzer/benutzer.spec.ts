@@ -397,6 +397,11 @@ describe('Benutzerdetail (Spec 06, Req 8.7)', () => {
     expect(service.apiV1BenutzerBenutzerIdGet).toHaveBeenCalledTimes(abfragen + 1);
     expect(fixture.nativeElement.querySelector('[data-test=veraltet]')?.textContent)
       .toContain(TEXTE.benutzerStatusaktionen.veraltet);
+
+    fixture.debugElement.query(By.directive(BenutzerStatusaktionen))
+      .componentInstance.veraltetZuruecksetzen.emit();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-test=veraltet]')).toBeNull();
   });
 
   it('fragt bei Rollenkonflikt keine falschen Rechte ab', async () => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prüft Pfade, Skriptoptionen und Markdown-Anker in Betriebsdokumenten."""
+"""Prüft Verweise, Konfigurationsschlüssel und Skriptoptionen in Betriebsdokumenten."""
 
 import html
 import re
@@ -11,6 +11,8 @@ from urllib.parse import unquote, urlsplit
 REPO = Path(__file__).resolve().parents[1]
 DOKUMENTENORDNER = ("docs/betrieb", "docs/abnahme", "docs/sicherheit")
 ZUSATZDOKUMENTE = ("deploy/backup/README.md", "docs/wiederherstellung.md")
+APPLICATION_PROPERTIES = "backend/src/main/resources/application.properties"
+JAVA_CONFIG = "backend/src/main/java"
 
 
 def _dokumente(root):
@@ -23,6 +25,45 @@ def _dokumente(root):
         pfad for pfad in ZUSATZDOKUMENTE if (root / pfad).is_file()
     )
     return tuple(sorted(dokumente))
+
+
+def pruefe_konfigurationsschluessel(root=REPO):
+    root = Path(root).resolve()
+    properties = (root / APPLICATION_PROPERTIES).read_text(encoding="utf-8")
+    bekannte = set(re.findall(
+        r"(?m)^\s*(?:%[\w,.-]+\.)?(archiv\.[\w.-]+)\s*=", properties
+    ))
+    for pfad in (root / JAVA_CONFIG).rglob("*.java"):
+        inhalt = pfad.read_text(encoding="utf-8")
+        bekannte.update(re.findall(
+            r'@ConfigProperty\s*\(\s*name\s*=\s*"(archiv\.[\w.-]+)"', inhalt
+        ))
+
+    befunde = set()
+    for dokument in sorted((root / "docs/betrieb").rglob("*.md")):
+        relativ = dokument.relative_to(root).as_posix()
+        for nummer, zeile in enumerate(dokument.read_text(encoding="utf-8").splitlines(), 1):
+            for code in re.findall(r"`([^`]+)`", zeile):
+                if not code.startswith("archiv."):
+                    continue
+                schluessel = code.split("=", 1)[0].rstrip()
+                if schluessel in bekannte:
+                    continue
+                if schluessel.endswith(".*"):
+                    praefix = schluessel[:-1]
+                elif schluessel.endswith("-*"):
+                    praefix = schluessel[:-1]
+                else:
+                    praefix = None
+                if praefix and any(name.startswith(praefix) for name in bekannte):
+                    continue
+                if schluessel.count(".") < 2:
+                    continue
+                befunde.add((
+                    relativ, nummer, schluessel,
+                    "Einstellung nicht in application.properties oder als ConfigProperty gefunden.",
+                ))
+    return sorted(befunde)
 
 
 DOKUMENTE = _dokumente(REPO)
@@ -312,7 +353,12 @@ def pruefe_geo_ch_deploy_voraussetzung(root=REPO):
 
 def main():
     try:
-        befunde = pruefe_verweise() + pruefe_wegwerf_container() + pruefe_geo_ch_deploy_voraussetzung()
+        befunde = (
+            pruefe_verweise()
+            + pruefe_wegwerf_container()
+            + pruefe_geo_ch_deploy_voraussetzung()
+            + pruefe_konfigurationsschluessel()
+        )
         rollen_befunde = pruefe_restore_rollen()
     except (OSError, UnicodeError) as fehler:
         print(f"Betriebsverweise konnten nicht geprüft werden: {fehler}", file=sys.stderr)
@@ -323,7 +369,8 @@ def main():
         for befund in rollen_befunde:
             print(f"docs/wiederherstellung.md: {befund}")
         return 1
-    print("Alle Betriebsverweise, Skriptoptionen, Markdown-Anker und Restore-Rollen sind geprüft.")
+    print("Alle Betriebsverweise, Einstellungsschlüssel, Skriptoptionen, "
+          "Markdown-Anker und Restore-Rollen sind geprüft.")
     return 0
 
 
