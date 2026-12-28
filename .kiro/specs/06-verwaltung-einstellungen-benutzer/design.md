@@ -1370,9 +1370,11 @@ entsperren und liess damit für kurze Zeit die alten Zugangsdaten wieder gelten.
   dann `zugangErneuern` wie bisher (Aktivierung erst nach dem Entfernen der alten Zugangsdaten). Der Sperrvermerk in
   `benutzer_status` entfällt erst in der Abschlusstransaktion, zusammen mit Einladungsablauf und Protokoll.
 - **Fehler:** Die Kompensation deaktiviert zuerst das Konto, beendet dann die Sitzungen und widerruft zuletzt die Tokens, auch
-  wenn erst die Abschlusstransaktion scheitert. Jeder Schritt läuft auch nach einem Fehler des vorherigen (z. B. Datenbank aus,
-  Keycloak erreichbar); der ursprüngliche Fehler bleibt, weitere hängen als `suppressed` daran. Ist auch Keycloak nicht
-  erreichbar, kann das Konto dort aktiv bleiben, aber ohne die alten Zugangsdaten und mit Sperrvermerk.
+  wenn erst die Abschlusstransaktion scheitert und auch das Konto vorher aktiv war. Jeder Schritt läuft auch nach einem Fehler
+  des vorherigen (z. B. Datenbank aus, Keycloak erreichbar); der ursprüngliche Fehler bleibt. Jeder Kompensationsfehler wird
+  zusätzlich ohne Personendaten als eigene Logzeile mit Vorgang, Schritt und Fehlerklasse festgehalten. Wo der ursprüngliche
+  Fehler `suppressed` unterstützt, werden Folgefehler auch dort angehängt; bei `FachFehler` ist das deaktiviert. Ist auch
+  Keycloak nicht erreichbar, kann das Konto dort aktiv bleiben, aber ohne die alten Zugangsdaten und mit Sperrvermerk.
   Der Vermerk bleibt, der Vorgang ist `UNKLAR` und sperrt wie bisher weitere Verwaltungsvorgänge des Mandanten; 27.1 klärt nur
   Anlegen und Löschen, dieser Fall braucht eine manuelle Prüfung.
 - **Veraltete Ansicht:** Jedes Zurücksetzen verlangt `If-Match` mit dem `ETag` der Ansicht (Muster 3.18, der `ETag` enthält den
