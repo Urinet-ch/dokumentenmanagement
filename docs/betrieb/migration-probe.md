@@ -26,11 +26,6 @@ Protokolleinträge und Sperren anpassen; mindestens 10'000 Dokumente je Mandant 
 Manifesttabellen erhalten jeweils 100'000 Zeilen, soweit die vorhandenen Fremdschlüssel dies zulassen; die Probe
 bricht ab, wenn diese Menge nicht erreicht wird.
 
-Vor der Vorwärtsmigration setzt die Probe die synthetischen Mandantenschemas für Changeset 250 auf den Zustand
-unmittelbar davor zurück: Sie entfernt die nur synthetische, leere Spalte und ihren Changelog-Eintrag. So wird
-auch `250-stapel-dateiname` in beiden Mandanten gemessen, obwohl der Basis-Ref es bereits enthält. Es werden keine
-Changeset-Dateien verändert.
-
 Klassifizierungssperren werden nach der Baseline-Migration eingefügt, wenn Changeset 253 die Tabelle bereits
 angelegt hat. Fehlt die Tabelle noch, fügt die Probe sie nach der Vorwärtsmigration ein. So wird nur in bereits
 vorhandenen Tabellen vor der Migration ein Bestand simuliert.

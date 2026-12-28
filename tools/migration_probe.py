@@ -378,32 +378,6 @@ def seed_manifest_tables(container: str) -> dict[str, dict[str, int]]:
     return result
 
 
-def rewind_stapel_dateiname(container: str) -> None:
-    for _code, schema in TENANTS:
-        has_values = psql(
-            container,
-            f"select exists (select 1 from {schema}.stapel where dateiname is not null);",
-        ).strip()
-        changelog_rows = psql(
-            container,
-            f"""
-                select count(*) from {schema}.databasechangelog
-                where id = '250-stapel-dateiname' and author = 'copilot';
-            """,
-        ).strip()
-        if has_values != "f" or changelog_rows != "1":
-            raise RuntimeError(f"Changeset 250 lässt sich im synthetischen Bestand {schema} nicht sicher simulieren.")
-        psql(
-            container,
-            f"""
-                alter table {schema}.stapel drop constraint stapel_dateiname_ck;
-                alter table {schema}.stapel drop column dateiname;
-                delete from {schema}.databasechangelog
-                where id = '250-stapel-dateiname' and author = 'copilot';
-            """,
-        )
-
-
 def relation_exists(
     container: str, schema: str, table: str, database: str = "archiv"
 ) -> bool:
@@ -661,7 +635,6 @@ def main() -> int:
                 for schema in tabellen_mit_sperren
             ):
                 raise RuntimeError("Die erwartete Anzahl Klassifizierungssperren fehlt.")
-            rewind_stapel_dateiname(container)
             before = counts(container)
             schemas_to_check = ("public", *(schema for _code, schema in TENANTS))
             inventory_before = {

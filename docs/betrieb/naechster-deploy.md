@@ -38,8 +38,7 @@ jeweiligen Datenbedingung zulässig; ein Datenbank-Restore ist ein separates Ver
 eingefügte Protokollzeilen je Mandant (zuzüglich je zwei bereits vorhandene Zeilen), fünf offene
 Klassifizierungssperren je Mandant und 100'000 Zeilen je Tabelle in
 `wissensseite_version_dokument`, `steuer_nachlauf_vorschlag`, `steuer_nachlauf_korrektur` und
-`dokument_beziehung`. Changeset 250 wird für beide Mandantenschemas im synthetischen Bestand erneut
-ausgeführt. Die Dauer umfasst den einzelnen Liquibase-Update-Aufruf; der daneben ausgewiesene
+`dokument_beziehung`. Die Dauer umfasst den einzelnen Liquibase-Update-Aufruf; der daneben ausgewiesene
 Leerlaufwert ist ein gleichartiger Aufruf ohne ausstehendes Changeset und wird nicht abgezogen. Für
 `ALTER TABLE` wird `AccessExclusiveLock` aus dem SQL abgeleitet; andere Sperren sind Stichproben
 und können die stärkste Sperre verfehlen. Prüfsummen für die gemeinsamen Spalten der Tabellen in
@@ -52,7 +51,6 @@ Zusage oder Laufzeitprognose für den Betrieb; Hardware, Datenverteilung und Las
 | public | `250-chat-budget-tageskontingent` | 528 | 85 | `AccessExclusiveLock` | SQL |
 | public | `251-chat-budget-plaetze` | 115 | 85 | `RowExclusiveLock` | Stichprobe |
 | public | `253-mandant-abbau-schutz` | 91 | 85 | `AccessShareLock` | Stichprobe |
-| `m_probe_a` | `250-stapel-dateiname` | 231 | 151 | `AccessExclusiveLock` | SQL |
 | `m_probe_a` | `254-klassifizierung-ohne-ergebnis` | 197 | 151 | `AccessExclusiveLock` | SQL |
 | `m_probe_a` | `255-chat-budget-alarm-schluessel` | 179 | 151 | `AccessExclusiveLock` | SQL |
 | `m_probe_a` | `256-lokaler-vorschlag-zeit` | 208 | 151 | `AccessExclusiveLock` | SQL |
@@ -61,7 +59,6 @@ Zusage oder Laufzeitprognose für den Betrieb; Hardware, Datenverteilung und Las
 | `m_probe_a` | `260-klassifizierung-abholungsgrenze` | 159 | 151 | `AccessShareLock` | Stichprobe |
 | `m_probe_a` | `262-manifest-append-only` | 470 | 151 | `AccessExclusiveLock` | SQL |
 | `m_probe_a` | `263-prueflauf-ergebnis-schutz` | 178 | 151 | `AccessShareLock` | Stichprobe |
-| `m_probe_b` | `250-stapel-dateiname` | 160 | 145 | `AccessExclusiveLock` | SQL |
 | `m_probe_b` | `254-klassifizierung-ohne-ergebnis` | 157 | 145 | `AccessExclusiveLock` | SQL |
 | `m_probe_b` | `255-chat-budget-alarm-schluessel` | 152 | 145 | `AccessExclusiveLock` | SQL |
 | `m_probe_b` | `256-lokaler-vorschlag-zeit` | 159 | 145 | `AccessExclusiveLock` | SQL |
