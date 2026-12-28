@@ -27,7 +27,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.YearMonth;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -74,23 +73,9 @@ class JdbcPrueflaufRegisterTest {
     Instance<AgroalDataSource> datenbank;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final List<UUID> laeufe = new ArrayList<>();
-
     @AfterEach
-    void aufraeumen() throws SQLException {
+    void workerSchliessen() {
         worker.shutdown();
-        try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement abweichungen = verbindung.prepareStatement("delete from " + URINET.schema()
-                     + ".prueflauf_abweichung where lauf_id = ?");
-             PreparedStatement loeschen = verbindung.prepareStatement("delete from " + URINET.schema()
-                     + ".prueflauf where id = ?")) {
-            for (UUID lauf : laeufe) {
-                abweichungen.setObject(1, lauf);
-                abweichungen.executeUpdate();
-                loeschen.setObject(1, lauf);
-                loeschen.executeUpdate();
-            }
-        }
     }
 
     @Test
@@ -101,7 +86,6 @@ class JdbcPrueflaufRegisterTest {
             }
         }
         UUID id = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
-        laeufe.add(id);
 
         Versionsseite.Marke ohne = new Versionsseite.Marke(SCHLUESSEL, Optional.empty());
         assertThat(im(URINET, () -> register.fortschreiben(id, 1, new Fortsetzung(Phase.ARCHIV_VERSIONEN,
@@ -123,7 +107,6 @@ class JdbcPrueflaufRegisterTest {
             provisionierung.anlegen(URINET.wert(), null, null);
         }
         UUID id = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
-        laeufe.add(id);
         List<Abweichung> abweichungen = List.of(
                 new Abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND, Optional.empty(),
                         "manifest/2001-01-01", Optional.empty()),
@@ -151,7 +134,6 @@ class JdbcPrueflaufRegisterTest {
         }
         String vorher = prueflaufStand(ZWEITER);
         var ergebnis = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
-        laeufe.add(ergebnis.laufId());
 
         assertThat(im(URINET, () -> register.laden(ergebnis.laufId())))
                 .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
@@ -163,17 +145,14 @@ class JdbcPrueflaufRegisterTest {
     void liegengebliebenerHandlaufBlockiertWederHandlaufNochGeplantenLauf() throws Exception {
         hilfe.vorbereiten();
         UUID alt = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
-        laeufe.add(alt);
         Lauf stand = im(URINET, () -> register.laden(alt)).orElseThrow();
 
         var manuellesErgebnis = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
-        laeufe.add(manuellesErgebnis.laufId());
         assertThat(im(URINET, () -> register.laden(manuellesErgebnis.laufId())))
                 .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
 
         UUID geplant = worker.submit(() -> starten.starten(URINET, Optional.of(YearMonth.of(2098, 1))))
                 .get(1, TimeUnit.MINUTES).orElseThrow();
-        laeufe.add(geplant);
         try {
             hilfe.abarbeiten();
             assertThat(im(URINET, () -> register.laden(geplant)))
