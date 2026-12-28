@@ -381,6 +381,10 @@ class KlassifizierungKommandoTest {
                 .isTrue();
         assertThat(KlassifizierungKommando.profilErlaubt(List.of("dev"), io.quarkus.runtime.LaunchMode.TEST))
                 .isFalse();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("test"), io.quarkus.runtime.LaunchMode.TEST))
+                .isTrue();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("test"), io.quarkus.runtime.LaunchMode.DEVELOPMENT))
+                .isFalse();
     }
 
     @Test
@@ -391,6 +395,8 @@ class KlassifizierungKommandoTest {
                 tokenDatei, true, false);
 
         assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("lokal"),
+                io.quarkus.runtime.LaunchMode.TEST)).isTrue();
+        assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("test"),
                 io.quarkus.runtime.LaunchMode.TEST)).isTrue();
         assertThat(KlassifizierungKommando.startErlaubt(local, PRODUKTIVES_TOKEN, List.of("lokal"),
                 io.quarkus.runtime.LaunchMode.DEVELOPMENT)).isFalse();
@@ -448,6 +454,9 @@ class KlassifizierungKommandoTest {
         assertThat(err.toString(StandardCharsets.UTF_8)).contains("JVM-Debugger")
                 .doesNotContain("Token weder im Schlüsselbund");
         assertThat(KlassifizierungKommando.debugAgentAktiv(List.of("-Xrunjdwp:transport=dt_socket"))).isTrue();
+        assertThat(KlassifizierungKommando.debugAgentAktiv(
+                List.of("-agentpath:/System/Library/libjdwp.dylib=transport=dt_socket"))).isTrue();
+        assertThat(KlassifizierungKommando.debugAgentAktiv(List.of("-javaagent:/tmp/agent.jar"))).isTrue();
         assertThat(KlassifizierungKommando.debugAgentAktiv(List.of("-Dbeispiel=wert"))).isFalse();
         assertThat(archiv.getAllServeEvents()).isEmpty();
     }

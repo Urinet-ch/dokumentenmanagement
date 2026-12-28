@@ -164,8 +164,9 @@ public class KlassifizierungKommando {
     }
 
     static boolean debugAgentAktiv(List<String> argumente) {
-        return argumente.stream().anyMatch(a -> a.startsWith("-agentlib:jdwp")
-                || a.startsWith("-Xrunjdwp:"));
+        return argumente.stream().anyMatch(a -> a.startsWith("-agentlib:")
+                || a.startsWith("-agentpath:") || a.startsWith("-javaagent:")
+                || a.startsWith("-Xrunjdwp:") || a.equals("-Xdebug"));
     }
 
     static boolean profilErlaubt(List<String> profile) {
@@ -175,6 +176,9 @@ public class KlassifizierungKommando {
     static boolean profilErlaubt(List<String> profile, LaunchMode modus) {
         if (profile.contains("werkzeug")) {
             return profile.equals(List.of("werkzeug")) && modus == LaunchMode.NORMAL;
+        }
+        if (profile.equals(List.of("test"))) {
+            return modus == LaunchMode.TEST;
         }
         return profile.contains("lokal") && !profile.contains("prod") && modus != LaunchMode.NORMAL;
     }

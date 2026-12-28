@@ -1039,6 +1039,16 @@ Requirement 17.
 Echte Belege gehen auch auf diesem Weg erst nach dem Gate 30.1 ins Archiv. Entwicklung und Tests verwenden
 synthetische Belege und warten nicht darauf.
 
+**Entscheid Fabian, 28.12.2026 (Aufgabe 29.14):** Die lokale Vorschlagsauswertung verarbeitet echte Belege nur mit dem
+gepackten Quarkus-Artefakt (`LaunchMode.NORMAL`, Profil `werkzeug`), mit verpflichtender externer Datenbankkonfiguration
+und ohne Dev Services. Im Dev- und Testmodus lässt sie nur Bestände mit der ausdrücklichen Kennzeichnung
+`archiv.vorschlag.datenbestand=synthetisch` zu; der Standard ist nicht gekennzeichnet und wird vor dem Zugriff auf
+Dokumente abgelehnt. Die Entscheidung folgt dem Betriebsweg der lokalen Erstklassifizierung; das lokale Modell wird
+für beide Werkzeuge ausschliesslich unter `127.0.0.1` angesprochen. Die Start- und Modellport-Prüfungen werden gemeinsam
+genutzt. Der Modellport muss dem ausführenden Benutzer gehören; ein JVM-Agent blockiert beide Werkzeuge, unabhängig
+davon, ob er als Agent-Bibliothek, Java-Agent oder Debug-Option geladen wurde. Golden-Lauf und Prompttexte bleiben
+unverändert.
+
 **Upload-Kontingent (Entscheid Fabian 17.12.2026):** Für geprüfte Tokens mit Scope `import` gelten
 standardmässig 200 Upload-Anfragen je Stunde statt 10. Das Bytekontingent von 1024 MB je Stunde,
 die Mandantentrennung und die Webseiten-Sonderregel bleiben unverändert.
@@ -1219,7 +1229,7 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
    Seitenbilder nur beim Bildweg und nie das Original (OD-L7), sowie die Kennung von Prompt-Version, Schemaversion und
    Konfigurationsstand.
 4. Die lokale Instanz (Profil `lokal`, ADR-012) baut daraus mit denselben Klassen wie das Archiv Prompt und
-   Antwortschema (wie 17.8) und ruft LM Studio unter `localhost` auf.
+   Antwortschema (wie 17.8) und ruft LM Studio unter `127.0.0.1` auf.
 5. Das Werkzeug schreibt den Rohvorschlag im Format `urinet-vorschlag-v1` (Abschnitt «Lokal vorbereitete Vorschläge»)
    mit Sperrkennung zurück und löscht die abgeholten Daten sofort, auch nach einem Fehler (OD-L8).
 6. Das Archiv prüft Sperre, Zustand und Format, speichert den Rohvorschlag am Dokument und reiht einen Auftrag ein,
@@ -1316,7 +1326,7 @@ gescheiterte lokale Klassifizierung im Eingangskorb mit A10 zurücksetzen; für 
 Das gepackte Werkzeug läuft im eigenen Profil `werkzeug` und nur in `LaunchMode.NORMAL`; Dev-Modus und alle anderen
 Profile bleiben für die lokale Klassifizierung gesperrt. Der Prozess läuft als `archiv`-Kommando ohne HTTP-Server,
 OIDC oder Scheduler. Datenbankadresse und Zugangsdaten kommen aus einer geschützten externen Konfigurationsquelle;
-LM Studio bleibt auf `localhost`. In `DEVELOPMENT` und `TEST` wird ein produktives Token oder eine nichtlokale
+LM Studio bleibt auf `127.0.0.1`. In `DEVELOPMENT` und `TEST` wird ein produktives Token oder eine nichtlokale
 Archivadresse abgewiesen. Vor jeder Abholung prüft das Werkzeug mit `lsof`, dass der Listener am Modellport dem
 angemeldeten Benutzerkonto gehört; bei fehlender oder fremder Zuordnung fragt es nichts ab und meldet nur den Fehler,
 ohne Adressen oder andere Werte auszugeben.
@@ -1351,7 +1361,7 @@ trotzdem an und bearbeitet ihn mit dem aktuellen Stand nach wie 17.2; weicht die
 antwortet es mit 409 `VERSION_ABWEICHEND`, und das Werkzeug muss aktualisiert werden (OD-L6). Abgeholte Daten hält das
 Werkzeug nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechten 700 im verschlüsselten, für Agenten
 nicht lesbaren Benutzerkonto (17.11) und löscht sie sofort nach dem Zurückschreiben oder Freigeben, auch nach einem
-Fehler; das Protokoll enthält keine Inhalte (OD-L8). LM Studio wird nur unter `localhost` angesprochen. Ist LM Studio nicht bereit, gibt das Werkzeug die Sperren frei und
+Fehler; das Protokoll enthält keine Inhalte (OD-L8). LM Studio wird nur unter `127.0.0.1` angesprochen. Ist LM Studio nicht bereit, gibt das Werkzeug die Sperren frei und
 versucht es beim nächsten Durchgang wieder.
 
 **Hinweis für Aufgabe 56.3:** Der Abhol-Endpunkt prüft den aktuellen Mandantenmodus bei jeder Abholung und liefert

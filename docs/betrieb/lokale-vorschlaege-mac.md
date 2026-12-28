@@ -17,40 +17,45 @@ wird in diesem Schritt nicht angesprochen.
    Das Repository im eigenen Benutzerkonto auschecken.
 5. **Konfiguration.** Die Konfiguration des Mandanten exportieren und geschützt auf den eigenen Rechner übertragen.
    Für das lokale Einspielen einer exportierten Konfiguration ist der Teil aus #1503 erforderlich.
-6. **Datenbank beibehalten.** Ein eigenes geschütztes Verzeichnis für die lokale PostgreSQL-Datenbank anlegen und
-   bei jedem der folgenden Kommandos denselben Pfad einhängen:
-
-   ```bash
-   mkdir -p "$HOME/.local/share/urinet-archiv-db"
-   chmod 700 "$HOME/.local/share/urinet-archiv-db"
-   DB_OPTION="-Dquarkus.datasource.devservices.volumes.\"$HOME/.local/share/urinet-archiv-db\"=/var/lib/postgresql/data"
-   ```
-
-   Alle Kommandos im selben Terminal, mit demselben Benutzerkonto und derselben Docker-Umgebung ausführen. Die Datenbank
-   bleibt im Verzeichnis bestehen, auch wenn der Dev Service zwischen den Kommandos endet.
+6. **Datenbank beibehalten.** Das gepackte JAR verwendet eine eigene lokale PostgreSQL-Datenbank auf dem Mac, nie die
+   Produktivdatenbank. Einrichtung, Bindung an `127.0.0.1` und geschützte Konfigurationsquelle folgen Abschnitt 5
+   «Gepacktes Werkzeug und LaunchAgent». Für Abschnitt 2 und 3 dieselbe Datenbank und Konfigurationsquelle verwenden.
 
 ## 2. Mandant vorbereiten
 
-Im Verzeichnis `backend` den Mandanten anlegen und die exportierte Konfiguration einspielen:
+Im Verzeichnis `backend` das gepackte JAR bauen, den Mandanten in der lokalen Datenbank anlegen und die exportierte
+Konfiguration einspielen:
 
 ```
 cd backend
-mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="mandant anlegen <mandant>"
-mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="mandant konfiguration einspielen <mandant> <konfigurationsdatei> --wer lokal --grund vorbereitung"
+mvn package
+java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUETZTES_KONFIGURATIONSVERZEICHNIS> \
+  -jar target/quarkus-app/quarkus-run.jar mandant anlegen <mandant>
+java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUETZTES_KONFIGURATIONSVERZEICHNIS> \
+  -jar target/quarkus-app/quarkus-run.jar mandant konfiguration einspielen <mandant> <konfigurationsdatei> \
+  --wer lokal --grund vorbereitung
 ```
 
-Jeden Schritt auf Erfolg prüfen und danach den Dev-Modus mit Ctrl+C beenden. Falls das Einspielen eine Bestätigung
+Jeden Schritt auf Erfolg prüfen. Falls das Einspielen eine Bestätigung
 verlangt, die angezeigten Änderungen prüfen und das Kommando mit den angezeigten Bestätigungsschlüsseln wiederholen.
 Die lokale KI-Freigabe bleibt unverändert.
 
 ## 3. Auswerten
 
-Die lokale Instanz wird im Dev-Modus mit dem Profil `lokal` gestartet, das Kommando als Argument übergeben:
+**Entscheid Fabian vom 28.12.2026:** Auch für echte Belege läuft die Auswertung ausschliesslich mit dem gepackten JAR,
+nicht mit `mvn quarkus:dev`. Im Verzeichnis `backend` ausführen:
 
 ```
-mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="vorschlag auswerten <mandant> <ordner> --modell <modellname>"
+mvn package
+java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUETZTES_KONFIGURATIONSVERZEICHNIS> \
+  -jar target/quarkus-app/quarkus-run.jar \
+  vorschlag auswerten <mandant> <ordner> --modell <modellname>
 ```
 
+- Dev- und Teststarts sind nur für einen ausdrücklich synthetisch gekennzeichneten Bestand erlaubt
+  (`archiv.vorschlag.datenbestand=synthetisch`); ohne diese Kennzeichnung bricht das Kommando vor der Auswertung ab.
+  Sie ist im Testprofil gesetzt, in Dev standardmässig nicht. Echte Belege gehören ausschliesslich in den JAR-Aufruf
+  mit Profil `werkzeug`.
 - `<ordner>` enthält die Originale (PDF, JPEG, PNG, TIFF, HEIC). Unterordner werden nicht durchsucht.
 - `<modellname>` bezeichnet das tatsächlich geladene Modell, nicht nur den Alias des Modelldienstes; dieser Name wird
   in die Vorschlagsdatei geschrieben. Pfade und Modellname dürfen für die obigen Aufrufe keine Leerzeichen enthalten.
@@ -88,7 +93,7 @@ mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="vorschlag a
 Diese Betriebsart holt bereitgestellte Dokumente aus dem Archiv ab, verwendet die exportierte Mandantenkonfiguration
 der lokalen Instanz und denselben Prompt- und Schema-Code wie 29.14. Echte Belege dürfen dafür ausschliesslich mit dem
 gepackten JAR in `LaunchMode.NORMAL` verarbeitet werden; `quarkus:dev` sowie Teststarts sind nur für synthetische
-Daten zulässig. Das Werkzeug ruft LM Studio ausschliesslich unter `localhost` oder `127.0.0.1` auf. Das Archiv wird
+Daten zulässig. Das Werkzeug ruft LM Studio ausschliesslich unter `127.0.0.1` auf. Das Archiv wird
 nur über die im eigenen Tailnet konfigurierte Adresse angesprochen; konkrete Adressen und Mandantencodes gehören nicht
 in diese Anleitung oder ins Repository.
 
@@ -203,8 +208,8 @@ lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nic
 </plist>
 ```
 
-Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio nur unter `localhost` oder
-`127.0.0.1` ab; `[::1]` wird nicht unterstützt. Vor der Inbetriebnahme den manuellen Rauchtest mit
+Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio nur unter `127.0.0.1` ab;
+andere Hosts und `[::1]` werden nicht unterstützt. Vor der Inbetriebnahme den manuellen Rauchtest mit
 `--einmal --trockenlauf` ausführen: Er prüft Archivzugriff und gibt Sperren frei, ruft kein Modell auf und schreibt
 keinen Vorschlag. Danach den Prozess beenden, bevor der LaunchAgent aktiviert wird. Echte Belege werden nur auf dem
 verschlüsselten Datenträger des eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.

@@ -85,13 +85,13 @@ class KiBasisUrlPruefungTest {
     }
 
     @Test
-    void localhostMitPort1234ImProfilTestBrichtAb() {
+    void nichtLoopbackAdresseMitPort1234ImProfilTestBrichtAb() {
         assertAbgelehnt(TEST, "http://localhost:1234/v1", WIREMOCK, "localhost", "test");
-        assertAbgelehnt(TEST, "http://localhost:1234/v1", OptionalInt.of(1234), "localhost", "test");
+        assertAbgelehnt(TEST, "http://127.0.0.1:1234/v1", OptionalInt.of(1234), "127.0.0.1", "test");
     }
 
     @Test
-    void localhostImProfilTestNurMitDemWireMockPort() {
+    void loopbackImProfilTestNurMitDemWireMockPort() {
         assertAbgelehnt(TEST, "http://localhost:8089/v1", OHNE_WIREMOCK, "localhost", "test");
         assertAbgelehnt(TEST, "http://localhost:9999/v1", WIREMOCK, "localhost", "test");
     }
@@ -240,15 +240,14 @@ class KiBasisUrlPruefungTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"http://localhost:1234/v1", "http://127.0.0.1:1234/v1", "http://LOCALHOST:4321/v1",
-            "hTTp://localhost:1234/v1"})
-    void localhostImProfilLokalGelingt(String url) {
+    @ValueSource(strings = {"http://127.0.0.1:1234/v1", "hTTp://127.0.0.1:1234/v1"})
+    void loopbackImProfilLokalGelingt(String url) {
         assertThatCode(() -> KiBasisUrlPruefung.pruefe(LOKAL, url, false, OHNE_WIREMOCK)).doesNotThrowAnyException();
     }
 
     @Test
-    void localhostMitWireMockPortImProfilTestGelingt() {
-        assertThatCode(() -> KiBasisUrlPruefung.pruefe(TEST, "http://localhost:8089/v1", false, WIREMOCK))
+    void loopbackMitWireMockPortImProfilTestGelingt() {
+        assertThatCode(() -> KiBasisUrlPruefung.pruefe(TEST, "http://127.0.0.1:8089/v1", false, WIREMOCK))
                 .doesNotThrowAnyException();
         assertThatCode(() -> KiBasisUrlPruefung.pruefe(TEST, "http://127.0.0.1:8089/v1", false, WIREMOCK))
                 .doesNotThrowAnyException();

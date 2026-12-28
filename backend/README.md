@@ -46,7 +46,7 @@ lokal. Echte Belege dürfen so verarbeitet werden, weil sie den Rechner nicht ve
 | Schlüssel | Wert im Profil `lokal` |
 | --- | --- |
 | `archiv.ki.stub` | `false` – Sprachmodell über LM Studio |
-| `archiv.ki.basis-url` | `http://localhost:1234/v1` |
+| `archiv.ki.basis-url` | `http://127.0.0.1:1234/v1` |
 | `archiv.ki.chat-modell`, `archiv.ki.erfassung-modell` | `archiv-lokal` (Name aus `--identifier`) |
 | `archiv.ki.embedding-stub`, `archiv.ki.reranker-stub` | `true` – Stub ohne Vektoren (Ports folgen mit Spec 02) |
 | `archiv.ki.product-id`, `archiv.ki.reranker-url` | leer – kein Infomaniak-Token, keine Produkt-ID |
@@ -71,7 +71,7 @@ Das Arbeitsverzeichnis liegt unter `$HOME`. Die Integrationstests starten den Di
 ausschliesslich das temporäre OCR-Arbeitsverzeichnis.
 
 Die Startprüfung `KiBasisUrlPruefung` bricht den Start ab, wenn eine KI-URL weder per HTTPS auf `api.infomaniak.com`
-noch – nur in `lokal` – per HTTP auf `localhost` bzw. `127.0.0.1` zeigt, oder wenn `lokal` zusammen mit `prod`
+noch – nur in `lokal` – per HTTP auf `127.0.0.1` zeigt, oder wenn `lokal` zusammen mit `prod`
 aktiv ist (auch in einem gepackten Artefakt). Die CI aktiviert `lokal` nie; KI-Aufrufe in Tests bleiben Stub bzw.
 WireMock.
 

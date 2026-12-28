@@ -28,11 +28,11 @@
 
 ## Entscheid
 1. **Profil `lokal`:** Ein eigenes Quarkus-Profil `%lokal` (erbt von `dev`) setzt
-   `archiv.ki.basis-url=http://localhost:1234/v1` (gleichwertig `http://127.0.0.1:1234/v1`). Der
+   `archiv.ki.basis-url=http://127.0.0.1:1234/v1`. Der
    KI-Adapter hinter `KiPort` bleibt derselbe; es wechseln nur Basis-URL und Modellname. Port 1234
    wird beim Start ausdrücklich gesetzt (`lms server start --port 1234`), weil der Server ohne
    `--port` den zuletzt benutzten Port nimmt.
-2. **Nur Entwicklerrechner, nur `localhost`:** LM Studio läuft nur auf dem Entwicklerrechner und
+2. **Nur Entwicklerrechner, nur `127.0.0.1`:** LM Studio läuft nur auf dem Entwicklerrechner und
    hört nur auf `127.0.0.1`. Verboten sind `--bind 0.0.0.0`, `LMS_SERVER_HOST`, «Serve on Local
    Network» und `--cors`; in LM Studio werden keine Cloud-Modelle und keine Websuche genutzt, weil
    diese Funktionen Daten an Anbieter senden.
@@ -49,9 +49,9 @@
    - CI: KI-Aufrufe bleiben WireMock (tech.md, Tests und Qualität).
    - Stufe A, Stufe B und Produktion: nur Infomaniak; `lokal` zusammen mit `prod` bricht ab (Req 16.22).
    - Jeder andere Endpunkt: `archiv.ki.basis-url` und `archiv.ki.reranker-url` zeigen per HTTPS auf
-     `api.infomaniak.com` oder, nur in den Profilen `lokal` und `test`, auf `localhost` bzw.
-     `127.0.0.1`. Sonst bricht das Archiv beim Start ab (Req 16.21). In `test` ist `localhost` nur
-     für WireMock zulässig (Port der WireMock-Testressource), nie für LM Studio (Port 1234).
+     `api.infomaniak.com` oder, nur in den Profilen `lokal` und `test`, auf `127.0.0.1`. Sonst bricht
+     das Archiv beim Start ab (Req 16.21). In `test` ist `127.0.0.1` nur für WireMock zulässig (Port
+     der WireMock-Testressource), nie für LM Studio (Port 1234).
 5. **Modellwahl nach Belegen:**
    - **Mistral Small 4 lokal: nicht gewählt.** Der LM-Studio-Katalog verlangt mindestens 65 GB RAM
      ([Katalog](https://lmstudio.ai/models/mistralai/mistral-small-4)); jede Q4-Variante ist grösser
@@ -99,7 +99,7 @@
 - **Andere lokale Modelle:** Gemma 3 27B nicht gewählt (Gemma-Lizenz, gesperrtes Repo, andere
   Modellfamilie); Qwen2.5-VL 32B nicht gewählt (Deutsch in der Modellkarte nicht belegt, 32k Kontext).
 - **LM Studio im lokalen Netz oder auf einem anderen Rechner:** Abgelehnt. Jede Bindung ausser
-  `127.0.0.1` macht den Server über `localhost` hinaus erreichbar
+  `127.0.0.1` macht den Server über den eigenen Rechner hinaus erreichbar
   ([Doku](https://lmstudio.ai/docs/developer/core/server/serve-on-network)), und echte Belege
   verliessen den Rechner.
 - **Lokales Embedding-Modell (z. B. EmbeddingGemma):** Nicht gewählt. Die Vektoren wären nicht mit
@@ -113,12 +113,12 @@
   Basis-URL wechselt.
 - **Negativ:** Das lokale Modell ist nicht das Produktivmodell. Trefferquoten und Antwortverhalten
   sind nicht übertragbar, die Messung gegen Infomaniak bleibt Pflicht. Die Regel «nur an
-  `localhost`» prüft das Archiv nur auf seiner Seite (Basis-URL), die Bindung von LM Studio liegt
+  `127.0.0.1`» prüft das Archiv nur auf seiner Seite (Basis-URL), die Bindung von LM Studio liegt
   in der Verantwortung des Entwicklers.
 - **Umsetzung:** Aufgabe 0.5 (Hostprüfung `GoldenLauf`/`GoldenDatensatzIT`), Aufgabe 1.11 (Profil `lokal`, Startprüfung `KiBasisUrlPruefung`, Konfigurationstest,
   Anleitung im `backend/README.md`).
 - **Tests:** Konfigurationstest als reiner Unit-Test (JUnit, Profilnamen und URI als Eingabe, ohne
-  Quarkus-Start): fremder Host, `localhost` im Profil `prod`, `localhost:1234` im Profil `test` und
+  Quarkus-Start): fremder Host, `127.0.0.1` im Profil `prod`, `127.0.0.1:1234` im Profil `test` und
   `lokal` zusammen mit `prod` werden abgelehnt. Die CI aktiviert das Profil `lokal` nie. Die
   Hostprüfung des Golden-Laufs testet Aufgabe 0.5.
 - **Bilder:** Laut Doku des Python-SDK unterstützt der Server JPEG, PNG und WebP
@@ -170,6 +170,14 @@ Das Archiv ruft kein Modell ausserhalb von Infomaniak auf und baut keine Verbind
 sind auf Volltext, Swiss-QR-Werte und Seitenbilder beim Bildweg begrenzt; das Original wird nie abgeholt. Das Gerät darf
 ausserhalb der Schweiz sein, sofern es dem Inhaber gehört und verschlüsselt ist. Diese Ausnahme wird mit Spec 09,
 Aufgaben 56.2 bis 56.6 umgesetzt.
+
+## Nachtrag 28.12.2026 (lokale Auswertung nur als gepacktes JAR)
+
+Fabian hat am 28.12.2026 entschieden, dass `vorschlag auswerten` echte Belege nur als gepacktes JAR im Profil
+`werkzeug` verarbeitet. Dev- und Teststarts dürfen nur einen ausdrücklich als synthetisch markierten Bestand
+verarbeiten; ohne Kennzeichnung wird abgebrochen. Die Adresse des lokalen Modells ist ausschliesslich
+`http://127.0.0.1:<port>/v1`. Die Start- und Modellport-Prüfungen werden mit dem Klassifizierungswerkzeug geteilt;
+ein JVM-Agent sperrt beide Betriebsarten.
 
 ## Verweise
 - Req 0.2, 0.3, 0.8, 7.3, 16.7, 16.14, 16.20–16.22; P19
