@@ -299,14 +299,38 @@ class PanacheKlassifizierungTest {
             dokumentAnlegen("urinet", "application/pdf");
         }
 
-        var erste = CompletableFuture.supplyAsync(() -> abholen("urinet", "token-eins"));
-        var zweite = CompletableFuture.supplyAsync(() -> abholen("urinet", "token-zwei"));
-        List<Abholung> alle = new ArrayList<>(erste.get(30, TimeUnit.SECONDS));
-        alle.addAll(zweite.get(30, TimeUnit.SECONDS));
+        List<UUID> erwarteteDokumente = List.copyOf(urinetDokumente);
+        for (int lauf = 0; lauf < 200; lauf++) {
+            String erstesToken = "gleichzeitig-eins-" + lauf;
+            String zweitesToken = "gleichzeitig-zwei-" + lauf;
+            String folgeToken = "gleichzeitig-folge-" + lauf;
+            var erste = CompletableFuture.supplyAsync(() -> abholen("urinet", erstesToken));
+            var zweite = CompletableFuture.supplyAsync(() -> abholen("urinet", zweitesToken));
+            List<Abholung> ersteAbholung = erste.get(30, TimeUnit.SECONDS);
+            List<Abholung> zweiteAbholung = zweite.get(30, TimeUnit.SECONDS);
 
-        assertThat(alle).hasSize(8);
-        assertThat(alle).extracting(Abholung::dokumentId).doesNotHaveDuplicates();
-        assertThat(alle).extracting(Abholung::dokumentId).containsExactlyInAnyOrderElementsOf(urinetDokumente);
+            assertThat(ersteAbholung).hasSizeLessThanOrEqualTo(5);
+            assertThat(zweiteAbholung).hasSizeLessThanOrEqualTo(5);
+            List<UUID> gleichzeitigVergebene = new ArrayList<>(
+                    ersteAbholung.stream().map(Abholung::dokumentId).toList());
+            gleichzeitigVergebene.addAll(zweiteAbholung.stream().map(Abholung::dokumentId).toList());
+            assertThat(gleichzeitigVergebene).doesNotHaveDuplicates().allMatch(erwarteteDokumente::contains);
+
+            List<UUID> nochBereit = erwarteteDokumente.stream()
+                    .filter(dokument -> !gleichzeitigVergebene.contains(dokument))
+                    .toList();
+            assertThat(nochBereit).as("Der Folgeabruf muss den Rest in einem Lauf erhalten").hasSizeLessThanOrEqualTo(5);
+            List<Abholung> folgeAbholung = abholen("urinet", folgeToken);
+            assertThat(folgeAbholung).extracting(Abholung::dokumentId)
+                    .containsExactlyInAnyOrderElementsOf(nochBereit);
+
+            gleichzeitigVergebene.addAll(folgeAbholung.stream().map(Abholung::dokumentId).toList());
+            assertThat(gleichzeitigVergebene)
+                    .containsExactlyInAnyOrderElementsOf(erwarteteDokumente)
+                    .doesNotHaveDuplicates();
+            sperrenLoeschen("urinet", urinetDokumente);
+            abholungenLoeschen("urinet", List.of(erstesToken, zweitesToken, folgeToken));
+        }
     }
 
     @Test
@@ -501,6 +525,16 @@ class PanacheKlassifizierungTest {
                      + new MandantCode(mandant).schema()
                      + ".klassifizierung_sperre where dokument_id = any (?)")) {
             loeschen.setArray(1, verbindung.createArrayOf("uuid", dokumente.toArray()));
+            loeschen.executeUpdate();
+        }
+    }
+
+    private void abholungenLoeschen(String mandant, List<String> tokens) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement("delete from "
+                     + new MandantCode(mandant).schema()
+                     + ".klassifizierung_abholung where token_id = any (?)")) {
+            loeschen.setArray(1, verbindung.createArrayOf("text", tokens.toArray()));
             loeschen.executeUpdate();
         }
     }
