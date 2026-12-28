@@ -126,12 +126,14 @@ final class EingangBefehl implements Runnable {
             }
             try {
                 Path tokenPfad = eingang.tokenDatei(tokenDatei);
-                String token = TokenDatei.lesen(tokenPfad);
                 MacEingang.Einstellungen einstellungen = MacEingang.einstellungenLesen(eingang.konfiguration());
-                ArchivClient client = new ArchivClient(ziel, token, werkzeug.warten(),
-                        werkzeug.fehlerausgabe(), werkzeug.maxWartezeit());
-                MacEingang dienst = new MacEingang(eingang.wurzel(ordner), einstellungen, client, Clock.systemDefaultZone(),
-                        werkzeug.warten(), werkzeug.ausgabe(), werkzeug.fehlerausgabe());
+                MacEingang.ClientErsteller clientErsteller = () -> new ArchivClient(ziel,
+                        TokenDatei.lesen(tokenPfad), werkzeug.warten(), werkzeug.fehlerausgabe(),
+                        werkzeug.maxWartezeit());
+                ArchivClient client = clientErsteller.erstellen();
+                MacEingang dienst = new MacEingang(eingang.wurzel(ordner), einstellungen, client,
+                        Clock.systemDefaultZone(), werkzeug.warten(), werkzeug.ausgabe(),
+                        werkzeug.fehlerausgabe(), clientErsteller);
                 dienst.starten();
                 return DriveImport.OK;
             } catch (TokenDatei.Ungueltig | IOException | IllegalArgumentException e) {

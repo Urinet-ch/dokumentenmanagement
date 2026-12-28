@@ -84,12 +84,13 @@ der Dienst versucht sie weiter. Versteckte Dateien, `hochgeladen/`,
 `fehler/` sowie Dateien mit den Endungen `.download`, `.crdownload` und `.part` werden ignoriert. Der Dienst löscht
 keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle. Bei HTTP 401 oder 403
 hält der Mac-Eingang die Dateiübertragung an; die Dateien bleiben im Eingangsordner und werden nicht nach `fehler/`
-verschoben. `eingang status` zeigt «läuft» und «angehalten» mit HTTP-Status und dem Hinweis, Token und Scope `import`
-zu prüfen; Zugangsdaten werden nie ausgegeben. Der laufende Dienst prüft den Zugang automatisch erneut, anfangs nach
-einer Minute, danach mit wachsendem Abstand bis höchstens einer Stunde. Ein abgelehntes Token erzeugt deshalb keine
-launchd-Neustartschleife und braucht nach der Korrektur keine neue Anmeldung. Unerwartet beendete Prozesse startet
-launchd automatisch neu und drosselt schnelle Neustarts. `eingang status` unterscheidet einen eingerichteten von
-einem laufenden Dienst.
+verschoben. `eingang status` zeigt «läuft» und zusätzlich «angehalten» mit HTTP-Status; der Hinweis fordert dazu auf,
+Token-Datei und Scope `import` zu prüfen. Vor jedem neuen Zugangsversuch liest der laufende Dienst die Token-Datei
+erneut. Fehlt sie, ist sie leer oder ungültig, meldet der Dienst das klar und wartet weiter, anfangs eine Minute,
+danach mit wachsendem Abstand bis höchstens einer Stunde. Nach dem Ersetzen durch ein gültiges Token ist kein
+Neustart nötig; Zugangsdaten werden nie ausgegeben. Ein abgelehntes Token erzeugt keine launchd-Neustartschleife.
+Unerwartet beendete Prozesse startet launchd automatisch neu und drosselt schnelle Neustarts.
+`eingang status` unterscheidet einen eingerichteten von einem laufenden Dienst.
 
 ### Bestehende Installation aktualisieren
 
@@ -108,8 +109,8 @@ launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/ch.urinet.archiv-
 java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang status
 ```
 
-Ein abgelehnter Zugang bleibt als angehaltener Zustand sichtbar, bis ein neuer Lauf eine gültige Archivantwort erhält.
-Nach dem Beheben des Tokens den Dienst wie oben neu laden.
+Ein abgelehnter Zugang bleibt als angehaltener Zustand sichtbar, bis der laufende Dienst nach dem erneuten Lesen der
+Token-Datei eine gültige Archivantwort erhält. Nach dem Ersetzen der Datei ist kein Neuladen des Dienstes nötig.
 
 ## Aufruf
 
