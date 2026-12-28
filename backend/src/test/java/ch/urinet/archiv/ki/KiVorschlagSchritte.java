@@ -1696,6 +1696,17 @@ public class KiVorschlagSchritte {
                 .willReturn(okJson(antwort(modellVorschlag(art, "2026-124", "INTERN")))));
     }
 
+    @Angenommen("das Sprachmodell antwortet einmal mit HTTP {int} und danach mit «{word}»")
+    public void einmalFehlerDannErfolg(int status, String art) throws Exception {
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("kurzer-ausfall").whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(status).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":{\"message\":\"synthetischer Ausfall\"}}"))
+                .willSetStateTo("wiederhergestellt"));
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("kurzer-ausfall")
+                .whenScenarioStateIs("wiederhergestellt")
+                .willReturn(okJson(antwort(modellVorschlag(art, "2026-197", "INTERN")))));
+    }
+
     @Angenommen("das Sprachmodell antwortet immer ausserhalb des Schemas")
     public void immerFalsch() throws Exception {
         modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort("kein JSON"))));
