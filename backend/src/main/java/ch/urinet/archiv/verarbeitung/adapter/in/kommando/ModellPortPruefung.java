@@ -39,18 +39,19 @@ public class ModellPortPruefung {
         } catch (IllegalArgumentException | NullPointerException e) {
             return false;
         }
-        if (!"http".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                || !KlassifizierungKommando.LOKALE_HOSTS.contains(uri.getHost().toLowerCase(java.util.Locale.ROOT))) {
+        if (!"http".equalsIgnoreCase(uri.getScheme()) || !"127.0.0.1".equals(uri.getHost())
+                || uri.getUserInfo() != null || uri.getPort() < 1) {
             return false;
         }
-        int port = uri.getPort() < 0 ? 80 : uri.getPort();
-        if (port < 1 || port > 65535) {
+        int port = uri.getPort();
+        if (port > 65535) {
             return false;
         }
 
         Process prozess;
         try {
-            prozess = prozessStarter.starten(List.of("lsof", "-nP", "-iTCP:" + port, "-sTCP:LISTEN", "-F", "L"));
+            prozess = prozessStarter.starten(
+                    List.of("lsof", "-nP", "-iTCP:" + port, "-sTCP:LISTEN", "-F", "nL"));
         } catch (IOException e) {
             return false;
         }
@@ -73,13 +74,20 @@ public class ModellPortPruefung {
             if (benutzer == null || benutzer.isBlank()) {
                 return false;
             }
-            List<String> eigentuemer = new ArrayList<>();
+            boolean gefunden = false;
+            String eigentuemer = null;
+            String erwarteterEndpunkt = "127.0.0.1:" + port;
             for (String zeile : new String(daten, StandardCharsets.UTF_8).split("\\R")) {
-                if (zeile.startsWith("L") && zeile.length() > 1) {
-                    eigentuemer.add(zeile.substring(1));
+                if (zeile.startsWith("L")) {
+                    eigentuemer = zeile.substring(1);
+                } else if (zeile.startsWith("n")) {
+                    if (!benutzer.equals(eigentuemer) || !erwarteterEndpunkt.equals(zeile.substring(1))) {
+                        return false;
+                    }
+                    gefunden = true;
                 }
             }
-            return !eigentuemer.isEmpty() && eigentuemer.stream().allMatch(benutzer::equals);
+            return gefunden;
         } catch (IOException e) {
             prozess.destroyForcibly();
             return false;

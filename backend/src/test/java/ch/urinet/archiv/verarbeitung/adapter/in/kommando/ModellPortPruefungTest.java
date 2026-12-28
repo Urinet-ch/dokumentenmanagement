@@ -19,15 +19,26 @@ class ModellPortPruefungTest {
         List<String> eigeneArgumente = new java.util.ArrayList<>();
         var eigenerListener = new ModellPortPruefung(argumente -> {
             eigeneArgumente.addAll(argumente);
-            return new ProzessAttrappe("L" + System.getProperty("user.name") + "\n", 0);
+            return new ProzessAttrappe("L" + System.getProperty("user.name")
+                    + "\nf3\nn127.0.0.1:1234\n", 0);
         });
 
-        assertThat(eigenerListener.gehoertDemBenutzer("http://localhost:1234/v1")).isTrue();
-        assertThat(eigeneArgumente).containsExactly("lsof", "-nP", "-iTCP:1234", "-sTCP:LISTEN", "-F", "L");
+        assertThat(eigenerListener.gehoertDemBenutzer("http://127.0.0.1:1234/v1")).isTrue();
+        assertThat(eigeneArgumente).containsExactly(
+                "lsof", "-nP", "-iTCP:1234", "-sTCP:LISTEN", "-F", "nL");
 
         var fremderListener = new ModellPortPruefung(
-                argumente -> new ProzessAttrappe("Landeres-konto\n", 0));
+                argumente -> new ProzessAttrappe("Landeres-konto\nf3\nn127.0.0.1:1234\n", 0));
         assertThat(fremderListener.gehoertDemBenutzer("http://127.0.0.1:1234/v1")).isFalse();
+
+        var mehrereListener = new ModellPortPruefung(argumente ->
+                new ProzessAttrappe("L" + System.getProperty("user.name") + "\nf3\nn127.0.0.1:1234\n"
+                        + "Landere-person\nf4\nn127.0.0.1:1234\n", 0));
+        assertThat(mehrereListener.gehoertDemBenutzer("http://127.0.0.1:1234/v1")).isFalse();
+
+        var falscheBindung = new ModellPortPruefung(argumente ->
+                new ProzessAttrappe("L" + System.getProperty("user.name") + "\nf3\nn*:1234\n", 0));
+        assertThat(falscheBindung.gehoertDemBenutzer("http://127.0.0.1:1234/v1")).isFalse();
     }
 
     @Test
@@ -40,7 +51,10 @@ class ModellPortPruefungTest {
 
         assertThat(pruefung.gehoertDemBenutzer("https://archiv.example.invalid")).isFalse();
         assertThat(starts[0]).isZero();
+        assertThat(pruefung.gehoertDemBenutzer("http://127.0.0.1:1234/v1")).isFalse();
+        assertThat(starts[0]).isEqualTo(1);
         assertThat(pruefung.gehoertDemBenutzer("http://localhost:1234/v1")).isFalse();
+        assertThat(pruefung.gehoertDemBenutzer("http://127.0.0.1/v1")).isFalse();
         assertThat(starts[0]).isEqualTo(1);
     }
 

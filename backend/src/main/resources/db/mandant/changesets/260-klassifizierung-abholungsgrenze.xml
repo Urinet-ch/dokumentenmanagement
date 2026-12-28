@@ -26,7 +26,8 @@
             <sql splitStatements="false"><![CDATA[
                 do $$
                 begin
-                    if exists (select 1 from klassifizierung_abholung) then
+                    if exists (select 1 from klassifizierung_abholung
+                            where abgeholt_am > clock_timestamp() - interval '1 minute') then
                         raise exception 'Rollback 260 nicht möglich: Abholungsereignisse sind noch nicht abgelaufen.';
                     end if;
                 end;

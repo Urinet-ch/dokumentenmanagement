@@ -252,7 +252,8 @@ public class KlassifizierungSchritte {
                 assertThat(freigabe.when().delete("/api/v1/klassifizierung/" + sperre).statusCode()).isEqualTo(204);
             }
         }
-        dokumenteAbholen(name);
+        tokenAusstellen(name + "-nach-fehler");
+        dokumenteAbholen(name + "-nach-fehler");
     }
 
     @Dann("kommen nur neuere Dokumente dran und das ältere gilt als lokal gescheitert")

@@ -18,6 +18,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import io.smallrye.config.SmallRyeConfig;
 
+import java.lang.management.ManagementFactory;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.math.BigDecimal;
@@ -154,11 +155,17 @@ public class KlassifizierungKommando {
     static boolean modellAdresseLokal(String adresse) {
         try {
             URI uri = URI.create(adresse == null ? "" : adresse.strip());
-            return "http".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null && uri.getHost() != null
-                    && LOKALE_HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT));
+            return "http".equalsIgnoreCase(uri.getScheme()) && "127.0.0.1".equals(uri.getHost())
+                    && uri.getUserInfo() == null && uri.getPort() > 0 && uri.getPort() <= 65535
+                    && uri.getQuery() == null && uri.getFragment() == null;
         } catch (IllegalArgumentException | NullPointerException e) {
             return false;
         }
+    }
+
+    static boolean debugAgentAktiv(List<String> argumente) {
+        return argumente.stream().anyMatch(a -> a.startsWith("-agentlib:jdwp")
+                || a.startsWith("-Xrunjdwp:"));
     }
 
     static boolean profilErlaubt(List<String> profile) {
@@ -173,15 +180,25 @@ public class KlassifizierungKommando {
     }
 
     static boolean startErlaubt(Aufruf aufruf, String token, List<String> profile, LaunchMode modus) {
+        if (!startUmgebungErlaubt(aufruf, profile, modus)) {
+            return false;
+        }
+        boolean testlauf = modus == LaunchMode.DEVELOPMENT || modus == LaunchMode.TEST;
+        if (testlauf) {
+            return !KlassifizierungsToken.istProduktivesToken(token);
+        }
+        return modus == LaunchMode.NORMAL && KlassifizierungsToken.istProduktivesToken(token);
+    }
+
+    static boolean startUmgebungErlaubt(Aufruf aufruf, List<String> profile, LaunchMode modus) {
         if (!profilErlaubt(profile, modus)) {
             return false;
         }
         boolean testlauf = modus == LaunchMode.DEVELOPMENT || modus == LaunchMode.TEST;
         if (testlauf) {
-            return !KlassifizierungsToken.istProduktivesToken(token)
-                    && LOKALE_HOSTS.contains(aufruf.archiv().getHost().toLowerCase(Locale.ROOT));
+            return LOKALE_HOSTS.contains(aufruf.archiv().getHost().toLowerCase(Locale.ROOT));
         }
-        return modus == LaunchMode.NORMAL && KlassifizierungsToken.istProduktivesToken(token);
+        return modus == LaunchMode.NORMAL && profile.equals(List.of("werkzeug"));
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
@@ -195,18 +212,26 @@ public class KlassifizierungKommando {
     }
 
     int ausfuehren(Aufruf aufruf, List<String> profile, PrintStream aus, PrintStream fehler) {
+        return ausfuehren(aufruf, profile, ManagementFactory.getRuntimeMXBean().getInputArguments(), aus, fehler);
+    }
+
+    int ausfuehren(Aufruf aufruf, List<String> profile, List<String> jvmArgumente,
+                   PrintStream aus, PrintStream fehler) {
+        if (debugAgentAktiv(jvmArgumente)) {
+            fehler.println("Lokale Klassifizierung ist mit aktivem JVM-Debugger gesperrt.");
+            return 1;
+        }
         if (!profilErlaubt(profile)) {
             fehler.println("Dieses Kommando braucht Profil «lokal» im Dev-Modus oder «werkzeug» im gepackten JAR.");
             return 1;
         }
         LaunchMode modus = LaunchMode.current();
-        if ((modus == LaunchMode.DEVELOPMENT || modus == LaunchMode.TEST)
-                && !LOKALE_HOSTS.contains(aufruf.archiv().getHost().toLowerCase(Locale.ROOT))) {
+        if (!startUmgebungErlaubt(aufruf, profile, modus)) {
             fehler.println("Im Dev-/Test-Modus ist nur eine lokale Archivadresse erlaubt; für Echtbetrieb das gepackte JAR verwenden.");
             return 1;
         }
         if (!modellAdresseLokal(modellUrl)) {
-            fehler.println("Die Modelladresse zeigt nicht auf «localhost» oder «127.0.0.1».");
+            fehler.println("Die Modelladresse muss «127.0.0.1» mit einem festgelegten Port verwenden.");
             return 1;
         }
         if (kiStub) {
@@ -296,6 +321,12 @@ public class KlassifizierungKommando {
                 boolean ohneErgebnis = false;
                 Path verzeichnis = null;
                 try {
+                    if (!modellPortPruefung.gehoertDemBenutzer(modellUrl)) {
+                        fehler.println("Modellport gehört nicht zum eigenen Benutzerkonto; Dokument wird übersprungen.");
+                        fehleranzahl++;
+                        abbruch = true;
+                        break;
+                    }
                     if (!versionenAktuell(eingabe)) {
                         client.freigeben(eingabe.sperre());
                         sperreFreigegeben = true;

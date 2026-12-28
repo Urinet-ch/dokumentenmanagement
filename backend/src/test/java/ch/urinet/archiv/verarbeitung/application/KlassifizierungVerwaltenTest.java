@@ -2,6 +2,8 @@ package ch.urinet.archiv.verarbeitung.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.ki.application.VorschlagsdateiPort;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
@@ -15,6 +17,8 @@ import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbholErgebnis;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -139,6 +143,40 @@ class KlassifizierungVerwaltenTest {
         assertThat(eintraege).isEmpty();
     }
 
+    @Test
+    void erreichteDrosselWirdMitNurKennungenProtokolliertUndGemaessen() {
+        MandantCode code = new MandantCode("urinet");
+        MandantAufloesung mandant = new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(code), c -> Optional.of(c.schema()));
+        KonfigurationLesen konfiguration = () -> new Konfiguration(1,
+                new Konfiguration.Einstellungen("12-31", null, null, null, null, null, null,
+                        new Konfiguration.ErstklassifizierungEinstellungen("lokal-zuerst")), List.of());
+        for (Grenze grenze : List.of(Grenze.DROSSEL, Grenze.SPERRGRENZE)) {
+            Port port = new Port();
+            port.abholErgebnis = new AbholErgebnis(List.of(), Optional.of(grenze));
+            List<ZugriffEintrag> eintraege = new ArrayList<>();
+            List<Grenze> zaehler = new ArrayList<>();
+            KlassifizierungVerwalten verwalten = new KlassifizierungVerwalten(port, konfiguration, mandant,
+                    null, null, null, protokoll(eintraege), (gebundenerMandant, erreichteGrenze) -> {
+                        assertThat(gebundenerMandant).isEqualTo(code);
+                        zaehler.add(erreichteGrenze);
+                    }, 6);
+
+            assertThat(verwalten.abholen("test-token")).isEmpty();
+
+            assertThat(zaehler).containsExactly(grenze);
+            assertThat(eintraege).singleElement().satisfies(eintrag -> {
+                assertThat(eintrag.benutzer()).contains("token:test-token");
+                assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.ANZEIGEN);
+                assertThat(eintrag.dokumentId()).isEmpty();
+                assertThat(eintrag.ip()).isEmpty();
+                assertThat(eintrag.details().grund()).isEqualTo("KLASSIFIZIERUNG_" + grenze.name());
+                assertThat(eintrag.details().sha256()).isNull();
+                assertThat(eintrag.details().fehlercode()).isNull();
+            });
+        }
+    }
+
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei) {
         return verwalten(port, datei, null);
     }
@@ -148,7 +186,8 @@ class KlassifizierungVerwaltenTest {
         MandantCode code = new MandantCode("urinet");
         MandantAufloesung mandant = new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(code), c -> Optional.of(c.schema()));
-        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, protokoll, 6);
+        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, protokoll,
+                (mandantCode, grenze) -> { }, 6);
     }
 
     private static ZugriffProtokoll protokoll(List<ZugriffEintrag> eintraege) {
@@ -182,10 +221,11 @@ class KlassifizierungVerwaltenTest {
         private int sperrenAbfragen;
         private boolean vorschlaegeGespeichert;
         private boolean sperreAufgehoben;
+        private AbholErgebnis abholErgebnis = new AbholErgebnis(List.of(), Optional.empty());
 
         @Override
-        public List<Abholung> abholen(String tokenId, int anzahl, int maxAbholungenProMinute) {
-            return List.of();
+        public AbholErgebnis abholen(String tokenId, int anzahl, int maxAbholungenProMinute) {
+            return abholErgebnis;
         }
 
         @Override

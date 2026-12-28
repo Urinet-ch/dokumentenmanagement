@@ -5,7 +5,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
-import org.hibernate.query.NativeQuery;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -13,6 +12,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import static ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze.DROSSEL;
+import static ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze.SPERRGRENZE;
 
 /** Mandantenschema für lokale Klassifizierungssperren (Changeset 253). */
 @ApplicationScoped
@@ -33,7 +35,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
      * {@code klassifizierung_sperre_offen_ux}; geliefert werden nur die übrigen, im Grenzfall keines.
      */
     @Override
-    public List<Abholung> abholen(String tokenId, int anzahl, int maxAbholungenProMinute) {
+    public AbholErgebnis abholen(String tokenId, int anzahl, int maxAbholungenProMinute) {
         if (anzahl < 1 || anzahl > MAX_OFFENE_SPERREN_PRO_TOKEN || maxAbholungenProMinute < 1) {
             throw new IllegalArgumentException("Abholungsgrenze ausserhalb 1 bis 5");
         }
@@ -52,7 +54,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                 .setParameter("tokenId", tokenId)
                 .getSingleResult();
         if (abholungenImZeitfenster.intValue() >= maxAbholungenProMinute) {
-            return List.of();
+            return new AbholErgebnis(List.of(), Optional.of(DROSSEL));
         }
         em.get().createNativeQuery("""
                         insert into klassifizierung_abholung (token_id) values (:tokenId)
@@ -71,7 +73,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                 .getSingleResult();
         int verbleibend = MAX_OFFENE_SPERREN_PRO_TOKEN - offeneSperren.intValue();
         if (verbleibend <= 0) {
-            return List.of();
+            return new AbholErgebnis(List.of(), Optional.of(SPERRGRENZE));
         }
         int lieferlimit = Math.min(anzahl, verbleibend);
         @SuppressWarnings("unchecked")
@@ -121,7 +123,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                 .setParameter("anzahl", lieferlimit)
                 .setParameter("tokenId", tokenId)
                 .getResultList();
-        return zeilen.stream().map(PanacheKlassifizierung::abholung).toList();
+        return new AbholErgebnis(zeilen.stream().map(PanacheKlassifizierung::abholung).toList(), Optional.empty());
     }
 
     @Override
@@ -212,7 +214,16 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
 
     @Override
     public boolean freigeben(String tokenId, UUID sperre, boolean ohneErgebnis) {
-        return em.get().createNativeQuery("""
+        if (ohneErgebnis) {
+            em.get().createNativeQuery("select pg_advisory_xact_lock(hashtextextended(:tokenId, 0))")
+                    .setParameter("tokenId", tokenId)
+                    .getSingleResult();
+            em.get().createNativeQuery("""
+                            delete from klassifizierung_abholung
+                            where abgeholt_am <= clock_timestamp() - interval '1 minute'
+                            """).executeUpdate();
+        }
+        boolean freigegeben = em.get().createNativeQuery("""
                         update klassifizierung_sperre set status = :status
                         where id = :sperre and token_id = :tokenId and status = 'OFFEN'
                             and ablauf > clock_timestamp()
@@ -221,6 +232,14 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                 .setParameter("sperre", sperre)
                 .setParameter("tokenId", tokenId)
                 .executeUpdate() == 1;
+        if (freigegeben && ohneErgebnis) {
+            em.get().createNativeQuery("""
+                            insert into klassifizierung_abholung (token_id) values (:tokenId)
+                            """)
+                    .setParameter("tokenId", tokenId)
+                    .executeUpdate();
+        }
+        return freigegeben;
     }
 
     @Override
@@ -228,7 +247,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
         return em.get().createNativeQuery("""
                         update klassifizierung_sperre set status = 'FREIGEGEBEN'
                         where dokument_id = :dokumentId
-                            and status in ('OFFEN', 'ABGELAUFEN', 'OHNE_ERGEBNIS')
+                            and status = 'OFFEN'
                         """)
                 .setParameter("dokumentId", dokumentId)
                 .executeUpdate() > 0;

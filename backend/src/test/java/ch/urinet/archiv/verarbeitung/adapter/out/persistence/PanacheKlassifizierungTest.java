@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -121,6 +122,37 @@ class PanacheKlassifizierungTest {
     }
 
     @Test
+    void onlineFreigabeErhaeltVersuchsstandBisZumAusdruecklichenZuruecksetzen() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        sperreAnlegen("urinet", dokument, "alt-eins", "ABGELAUFEN", -20, -10);
+        sperreAnlegen("urinet", dokument, "alt-zwei", "OHNE_ERGEBNIS", -20, -10);
+        sperreAnlegen("urinet", dokument, "alt-drei", "ABGELAUFEN", -20, -10);
+
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument))))
+                .containsExactly(dokument);
+        assertThat(imMandant("urinet", () -> klassifizierung.sperrenAufheben(dokument))).isFalse();
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument))))
+                .containsExactly(dokument);
+
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterteZuruecksetzen(dokument))).isTrue();
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument)))).isEmpty();
+        assertThat(abholen("urinet", "nach-reset")).extracting(Abholung::dokumentId).containsExactly(dokument);
+    }
+
+    @Test
+    void freigabeOhneErgebnisZaehltZurAbholungsdrossel() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        List<Abholung> abholungen = abholen("urinet", "drossel-token", 2);
+
+        assertThat(abholungen).extracting(Abholung::dokumentId).containsExactly(dokument);
+        assertThat(imMandant("urinet", () -> klassifizierung.freigeben("drossel-token",
+                abholungen.getFirst().sperre(), true))).isTrue();
+        var gedrosselt = imMandant("urinet", () -> klassifizierung.abholen("drossel-token", 5, 2));
+        assertThat(gedrosselt.abholungen()).isEmpty();
+        assertThat(gedrosselt.grenze()).contains(Grenze.DROSSEL);
+    }
+
+    @Test
     void gleichzeitigeAbholungenErhaltenVerschiedeneDokumenteUndMaximalFuenfJeLauf() throws Exception {
         for (int i = 0; i < 8; i++) {
             dokumentAnlegen("urinet", "application/pdf");
@@ -166,7 +198,9 @@ class PanacheKlassifizierungTest {
         }
 
         assertThat(abholen("urinet", "ein-token")).hasSize(5);
-        assertThat(abholen("urinet", "ein-token")).isEmpty();
+        var begrenzt = imMandant("urinet", () -> klassifizierung.abholen("ein-token", 5, 6));
+        assertThat(begrenzt.abholungen()).isEmpty();
+        assertThat(begrenzt.grenze()).contains(Grenze.SPERRGRENZE);
         assertThat(abholen("urinet", "anderes-token")).hasSize(3);
     }
 
@@ -290,7 +324,7 @@ class PanacheKlassifizierungTest {
     }
 
     private List<Abholung> abholen(String mandant, String tokenId, int maxAbholungenProMinute) {
-        return imMandant(mandant, () -> klassifizierung.abholen(tokenId, 5, maxAbholungenProMinute));
+        return imMandant(mandant, () -> klassifizierung.abholen(tokenId, 5, maxAbholungenProMinute)).abholungen();
     }
 
     private <T> T imMandant(String mandant, java.util.concurrent.Callable<T> arbeit) {
