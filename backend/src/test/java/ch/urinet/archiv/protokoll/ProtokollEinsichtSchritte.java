@@ -102,8 +102,8 @@ public class ProtokollEinsichtSchritte {
 
     @Angenommen("Webseiten-Erfassungseinträge für «{word}» und «{word}» sind angelegt")
     public void webseitenAuskunftEintraege(String betroffenePerson, String anderePerson) throws SQLException {
-        String person = "synthetische-webseite/" + UUID.randomUUID();
-        String andere = "synthetische-webseite/" + UUID.randomUUID();
+        String person = UUID.randomUUID().toString();
+        String andere = UUID.randomUUID().toString();
         String token = "token:" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         auskunftKennungen.put(betroffenePerson, person);
         auskunftKennungen.put(anderePerson, andere);
