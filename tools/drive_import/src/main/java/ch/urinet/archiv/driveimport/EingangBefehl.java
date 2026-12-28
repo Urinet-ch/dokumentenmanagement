@@ -134,6 +134,10 @@ final class EingangBefehl implements Runnable {
                         werkzeug.warten(), werkzeug.ausgabe(), werkzeug.fehlerausgabe());
                 dienst.starten();
                 return DriveImport.OK;
+            } catch (MacEingang.TokenAbgelehntException e) {
+                werkzeug.fehlerausgabe().println("Mac-Eingang angehalten: Das Archiv hat das API-Token abgelehnt "
+                        + "(HTTP " + e.status() + "). Token und Scope «import» prüfen; Quelldateien bleiben liegen.");
+                return DriveImport.TOKEN_ABGELEHNT;
             } catch (TokenDatei.Ungueltig | IOException | IllegalArgumentException e) {
                 werkzeug.fehlerausgabe().println("Mac-Eingang konnte nicht gestartet werden: " + e.getMessage());
                 return DriveImport.UNGUELTIG;

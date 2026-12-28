@@ -48,6 +48,7 @@ class DriveImportTest {
     private int neu;
     private int dublette;
     private int abgelehnt;
+    private boolean quelllaufOffen;
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String LAUF_ID = "865335ab-8ea9-4c50-a1dd-ff7c2748e3ee";
 
@@ -101,9 +102,16 @@ class DriveImportTest {
                         + "\"detail\":\"Quelle nicht gefunden\"}", "application/problem+json");
                 return;
             }
+            if (quelllaufOffen) {
+                antwort(tausch, 409, "{\"status\":409,\"fehlercode\":\"QUELLE_LAEUFT\"}",
+                        "application/problem+json");
+                return;
+            }
+            quelllaufOffen = true;
             antwort(tausch, 201, "{\"id\":\"" + LAUF_ID + "\"}", "application/json");
         } else if (pfad.endsWith("/abschliessen")) {
             quellenanfragen.add(pfad + "|" + inhalt);
+            quelllaufOffen = false;
             JsonNode koerperJson = JSON.readTree(inhalt);
             JsonNode zaehler = koerperJson.path("zaehler");
             if (!zaehler.isObject()) {
@@ -154,11 +162,15 @@ class DriveImportTest {
     }
 
     private int lauf(String... zusatz) {
+        return lauf(gewartet::add, zusatz);
+    }
+
+    private int lauf(DriveImport.Warten warte, String... zusatz) {
         List<String> args = new ArrayList<>(List.of("--archiv", "http://127.0.0.1:" + server.getAddress().getPort(),
                 "--token-datei", tokenDatei.toString()));
         args.addAll(List.of(zusatz));
         args.add(tmp.resolve("UriNet").toString());
-        return DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(), gewartet::add,
+        return DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(), warte,
                 args.toArray(String[]::new));
     }
 
@@ -361,6 +373,31 @@ class DriveImportTest {
         assertThat(aus.toString()).contains("übertragen:       UriNet/a.pdf");
         assertThat(fehler.toString()).contains("Upload-Kontingent erreicht", "Wartezeit abgelaufen")
                 .doesNotContain("a.pdf");
+    }
+
+    @Test
+    void unterbrechungWaehrenKontingentwartensSchliesstLaufUndErlaubtNeustart() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(429, "application/problem+json",
+                "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "30"));
+
+        assertThat(lauf(dauer -> {
+            throw new InterruptedException("synthetische Unterbrechung");
+        })).isEqualTo(DriveImport.ABGEBROCHEN);
+
+        assertThat(quelllaufOffen).isFalse();
+        assertThat(aus.toString()).contains("Quelllauf: " + LAUF_ID);
+        assertThat(quellenanfragen.stream().anyMatch(anfrage ->
+                anfrage.contains("/abschliessen|") && anfrage.contains("\"abgebrochen\":true"))).isTrue();
+
+        Thread.interrupted();
+        assertThat(lauf()).as("%s%s", aus, fehler).isEqualTo(DriveImport.OK);
+
+        assertThat(quelllaufOffen).isFalse();
+        assertThat(quellenanfragen.stream()
+                .filter(anfrage -> anfrage.startsWith("/api/v1/quellen/drive/laeufe|")).count()).isEqualTo(2);
+        assertThat(quellenanfragen).noneMatch(anfrage -> anfrage.contains("QUELLE_LAEUFT"));
+        assertThat(anfragen).hasSize(2);
     }
 
     @Test

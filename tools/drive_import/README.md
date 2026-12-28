@@ -35,7 +35,11 @@ symbolischer Link ist, andere Rechte als 600 oder 400 hat (auch Ausführen) oder
 Der Unterbefehl `eingang` beobachtet standardmässig `~/UriNet-Archiv-Eingang`. Eine Datei wird erst übertragen,
 wenn Grösse und Änderungszeit mindestens 30 Sekunden unverändert sind. Danach wird sie in `.arbeitskopien/`
 kopiert; Hash und Upload laufen von dieser Kopie. Ändert sich das Original während der Kopie, wird die Kopie
-verworfen und die Wartezeit beginnt neu. Das Original wird erst nach erfolgreichem Upload verschoben. Der Name des
+verworfen und die Wartezeit beginnt neu. Bei 429 bleibt die Datei bis zum Ablauf von `Retry-After` liegen; der
+Hintergrunddienst plant den nächsten Versuch ohne den Prozess zu blockieren, auch wenn die Frist länger als eine
+Stunde ist. Fehlt ein gültiger Header, wartet er mindestens eine Stunde. Danach prüft der nächste Scan die aktuelle
+Fassung erneut und erstellt eine neue Arbeitskopie. Das Original wird erst nach
+erfolgreichem Upload verschoben. Der Name des
 Unterordners ist der Hinweis; der Dateiname wird separat als Multipart-Dateiname gesendet. Unterordner werden über
 `~/.config/urinet-archiv/eingang.properties` einer Quelle zugeordnet; nicht aufgeführte Ordner verwenden
 `mac-ordner`.
@@ -69,15 +73,17 @@ Unterordners ist der Hinweis; der Dateiname wird separat als Multipart-Dateiname
 `eingang einrichten` erstellt zusätzlich `hochgeladen/`, `fehler/` und die Standard-Konfiguration, überschreibt eine
 bereits vorhandene Zuordnung aber nicht. Angenommene Dateien und Dubletten landen unter
 `hochgeladen/JJJJ-MM/`. Ablehnungen kommen mit einer Datei `<name>.grund.txt` nach `fehler/`. Ein HTTP 429 mit
-gültigem `Retry-After` wird abgewartet und sofort mit derselben Datei fortgesetzt. Fehlt die Wartezeit oder ist sie
-länger als die Obergrenze, bleibt die Datei unverändert im Eingangsordner. Bei 5xx, Netzfehlern oder unbestätigten
-Antworten bleibt sie ebenfalls liegen und wird später erneut versucht.
+gültigem `Retry-After` wird abgewartet und danach mit der aktuellen Fassung fortgesetzt; auch eine Frist über einer
+Stunde wird eingehalten, ohne den Hintergrunddienst zu blockieren. Fehlt die Wartezeit, bleibt die Datei mindestens
+eine Stunde unverändert im Eingangsordner. Bei 5xx, Netzfehlern oder unbestätigten Antworten bleibt sie ebenfalls
+liegen und wird später erneut versucht.
 Nach fünf fehlgeschlagenen Versuchen zeigt `eingang status` die Anzahl vorübergehend fehlgeschlagener Dateien;
 der Dienst versucht sie weiter. Versteckte Dateien, `hochgeladen/`,
 `fehler/` sowie Dateien mit den Endungen `.download`, `.crdownload` und `.part` werden ignoriert. Der Dienst löscht
-keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle.
-Bei HTTP 401 oder 403 wird die betroffene Datei auch ohne Fehlercode in der Antwort nach `fehler/` verschoben;
-die Grunddatei nennt den Status und weist auf das zu prüfende Token hin.
+keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle. Bei HTTP 401 oder 403
+hält der Mac-Eingang den ganzen Lauf an; die Dateien bleiben im Eingangsordner und werden nicht nach `fehler/`
+verschoben. Die Meldung nennt den HTTP-Status und den Exit-Code 6, aber keine Tokenwerte. Token und Scope `import`
+prüfen, danach den Dienst neu starten.
 
 ## Aufruf
 
@@ -109,19 +115,39 @@ java -jar tools/drive_import/target/drive-import-1.0.0.jar --altbestand \
 
 `--max-wartezeit` verwendet ISO-8601-Dauern, zum Beispiel `PT30M` oder `PT2H`. Der Standard von einer Stunde
 entspricht dem rollenden Stundenfenster des Upload-Kontingents und erlaubt das vom Archiv gemeldete `Retry-After`
-bis zum Fensterende. Bei 200 Uploads pro Stunde sind für 1'000 Dateien rund vier bis fünf Stunden reine
-Kontingentzeit einzuplanen; Upload- und Verarbeitungszeit kommen hinzu.
+bis zum Fensterende. Die Obergrenze gilt je Antwort, nicht für die Gesamtdauer; wiederholte Drosselungen können den
+Lauf daher länger anhalten. Für 1'000 Dateien mit durchschnittlich 5 MiB sind wegen des Limits von 200 Uploads und
+1024 MiB je Stunde mindestens rund fünf Stunden reine Kontingentzeit einzuplanen. Bei grösseren Dateien bestimmt
+das Bytekontingent die Dauer; Upload- und Verarbeitungszeit kommen hinzu.
 
 Exit-Codes: `0` alles übertragen oder schon vorhanden, `1` mindestens eine Datei abgelehnt, `2` Aufruf oder
 Token-Datei ungültig, `3` Lauf abgebrochen (Token abgelehnt, 401/403, auch ohne Fehlercode), `4` eine gültige
-Kontingentwartezeit fehlt oder überschreitet die eingestellte Obergrenze.
+Kontingentwartezeit fehlt oder überschreitet die eingestellte Obergrenze. Der Unterbefehl `eingang starten` verwendet
+bei HTTP 401 oder 403 den eigenen Exit-Code `6`.
 
 Bei HTTP 429 zeigt das Werkzeug eine Fortschrittsmeldung ohne Dateinamen, wartet nach `Retry-After` und fährt mit
-derselben Datei fort. Eine Unterbrechung mit Ctrl+C lässt die Quelldateien unverändert liegen. Überschreitet die
+derselben Datei fort. Eine Unterbrechung mit Ctrl+C oder SIGTERM schliesst den Quelllauf als abgebrochen ab; die
+Quelllauf-ID steht bereits in der Startausgabe. Die Quelldateien bleiben unverändert und derselbe Import kann neu
+gestartet werden. Überschreitet die
 gemeldete Wartezeit `--max-wartezeit` oder fehlt sie, hält das Werkzeug mit Exit-Code 4 an, ohne die Datei als
 abgelehnt zu zählen. Erhöhe bei Bedarf die Obergrenze, z. B. `--max-wartezeit PT2H`, und starte den Import erneut.
 Bei 5xx und Netzwerkfehlern bleiben es höchstens fünf Versuche. Ein zweiter Lauf über denselben Ordner ist
 unschädlich: Dateien, die schon im Archiv liegen, zählen als «schon vorhanden» (Req 12.4).
+
+Wurde der Prozess hart beendet (z. B. Stromausfall oder `SIGKILL`), kann er den Quelllauf nicht selbst abschliessen.
+Mit einer berechtigten Archiv-Rolle die letzten Läufe der Quelle lesen und einen noch laufenden Lauf anhand seiner ID
+finden:
+
+```text
+GET /api/v1/quellen/<quellcode>/laeufe
+```
+
+Den Lauf mit Scope `import` als abgebrochen schliessen, bevor derselbe Import erneut gestartet wird:
+
+```text
+POST /api/v1/quellen/laeufe/<lauf-id>/abschliessen
+{"abgebrochen":true}
+```
 
 ## Hinweis aus dem Ordnerpfad (Req 12.2)
 
@@ -206,6 +232,9 @@ das Werkzeug Grösse, `format`, Hülle (`sha256`, `modell`, `felder`) und SHA-25
   nichts hoch. Auch der echte Lauf fragt vor dem Upload die Prüfsummen ab.
 - Quelllauf: Die Zähler des Archivs werden mit den lokalen verglichen (`gefunden = übertragen + schon vorhanden
   + übersprungen + abgelehnt`).
+- Bei einer verlorenen Upload-Antwort kann eine Wiederholung im Archiv zusätzlich gezählt werden. Dann weichen die
+  Server- und Lokalzähler ab; der Lauf meldet «Die Zähler des Archivs weichen von den lokalen Zählern ab» und endet
+  mit Exit-Code 1, auch wenn keine Datei doppelt gespeichert wurde.
 - Wiederholbar: Dubletten gelten als `SCHON_VORHANDEN`; ein erneuter Lauf nach Abbruch überträgt nur den Rest.
 - Bereits vorhandene Prüfsummen zählen im echten Quelllauf als übersprungen. Antwort 422
   (z. B. `VORSCHLAG_UNGUELTIG`): Eintrag abgelehnt, Lauf geht weiter. Bei 429 wartet das Werkzeug wie beim

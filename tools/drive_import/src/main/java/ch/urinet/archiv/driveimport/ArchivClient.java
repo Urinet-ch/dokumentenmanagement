@@ -122,6 +122,10 @@ final class ArchivClient {
                 .build();
     }
 
+    Duration maxWartezeit() {
+        return maxWartezeit;
+    }
+
     Ergebnis senden(Path datei, String dateiname, String hinweis) throws InterruptedException {
         return senden(datei, dateiname, hinweis, null, Map.of(), null, null, null);
     }
@@ -140,6 +144,11 @@ final class ArchivClient {
         return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle, null);
     }
 
+    Ergebnis sendenMitQuelleOhneKontingentwarten(Path datei, String dateiname, String hinweis, String quelle)
+            throws InterruptedException {
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle, null, false);
+    }
+
     /** Sendet Original und Vorschlagsdatei (Formularteil {@code vorschlag}) in einer Anfrage (Spec 09, 17.1). */
     Ergebnis sendenMitVorschlag(Path datei, String dateiname, String hinweis, String quelllauf, byte[] vorschlag)
             throws InterruptedException {
@@ -149,6 +158,13 @@ final class ArchivClient {
     private Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                             Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
                             byte[] vorschlag)
+            throws InterruptedException {
+        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle, vorschlag, true);
+    }
+
+    private Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
+                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
+                            byte[] vorschlag, boolean kontingentWarten)
             throws InterruptedException {
         if (dateiname.codePoints().anyMatch(c -> Character.getType(c) == Character.CONTROL)) {
             return lokalerFehler(quelle, "Dateiname enthält Steuerzeichen, bitte umbenennen", "DATEINAME_UNGUELTIG");
@@ -178,6 +194,10 @@ final class ArchivClient {
             int status = antwort.statusCode();
             if (status == 429) {
                 Duration retry = retryAfter(antwort, uhr);
+                if (!kontingentWarten) {
+                    return new Ergebnis(Status.ABBRUCH, "Upload-Kontingent erreicht; Datei bleibt liegen.",
+                            "HTTP_429", retry);
+                }
                 if (retry == null) {
                     return new Ergebnis(Status.ABBRUCH,
                             "Upload-Kontingent erreicht, aber keine Wartezeit angegeben oder gültigen Retry-After erhalten",
@@ -557,7 +577,7 @@ final class ArchivClient {
                             java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
                     Duration dauer = Duration.between(uhr.instant(), zeitpunkt);
                     if (dauer.isNegative() || dauer.isZero()) {
-                        return Duration.ZERO;
+                        return Duration.ofSeconds(1);
                     }
                     return dauer;
                 } catch (java.time.format.DateTimeParseException ungueltig) {

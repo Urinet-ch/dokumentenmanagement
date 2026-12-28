@@ -624,6 +624,8 @@ class VorschlaegeBefehlTest {
                 zaehler.path("neu").asInt(-1) + zaehler.path("dublettePruefsumme").asInt(-1)
                         + zaehler.path("uebersprungen").asInt(-1) + zaehler.path("fehler").asInt(-1));
         assertThat(zaehler.path("dubletteFachlich").asInt(-1)).isZero();
+        assertThat(text).contains("Bei einer verlorenen Upload-Antwort",
+                "Die Zähler des Archivs weichen von den lokalen Zählern ab");
     }
 
     @Test
