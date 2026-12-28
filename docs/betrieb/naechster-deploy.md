@@ -4,26 +4,28 @@
 
 Letzter erfolgreicher Lauf «Infomaniak Deploy»: 27.12.2026, Lauf
 [52082334731](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52082334731),
-Commit `0e64706c35a4e9a4baf91e311390420de8e00fe8`. Verglichen wird dieser Commit mit
-`origin/main` auf `e151ddc477d088048aaadd5f8c5994707a652888` (28.12.2026). Es wurde
-weder ein Deploy noch eine Verbindung zum Zielsystem ausgeführt.
+Commit `0e64706c35a4e9a4baf91e311390420de8e00fe8`. Die lokale Migrationsprobe vergleicht diesen
+Commit mit dem Probe-Ziel `02de2ea61d0436b6d0976602a7c30375b360434e` (ausgehend von `origin/main`
+`c58958d35`). Es wurde weder ein Deploy noch eine Verbindung zum Zielsystem ausgeführt.
 
 ## Datenbankänderungen
 
-Die folgenden neun Liquibase-Changesets kommen seit dem Vergleichsstand hinzu. Public-Changesets
+Die folgenden elf Liquibase-Changesets kommen seit dem Vergleichsstand hinzu. Public-Changesets
 werden einmal, Mandanten-Changesets je Mandantenschema angewendet.
 
 | Schema / Changeset | Änderung | Rückweg und Datenbedingung | Sperrhinweis |
 |---|---|---|---|
-| public `250-chat-budget-tageskontingent` | Tagesdatum und Tagesverbrauch im Budgetregister | Spalten und Check-Constraint werden entfernt; gespeicherte Tageswerte gehen verloren. | DDL und Constraint auf `public.mandant_budget`; Dauer nicht gemessen. |
-| public `251-chat-budget-plaetze` | Tabelle für laufende Fragen und Budgetreservierungen | Tabelle und Reservierungen werden entfernt. Keine laufenden Fragen zurücklassen. | Neue Tabelle und Index; keine Bestandsdaten zu scannen. Dauer nicht gemessen. |
-| public `253-mandant-abbau-schutz` | Schützt Abbauangaben im Mandantenregister vor Änderung oder Löschung | Nur möglich, wenn keine Abbau-, Deaktivierungs- oder Exportbestätigungsangaben gespeichert sind. | Trigger-DDL auf `public.mandant`; Dauer nicht gemessen. |
-| Mandant `254-klassifizierung-ohne-ergebnis` | Erlaubt `OHNE_ERGEBNIS` als Status einer Klassifizierungssperre | Wird verweigert, solange dieser Status gespeichert ist. | Check-Constraint auf `klassifizierung_sperre`; Bestandsprüfung, Dauer nicht gemessen. |
-| Mandant `255-chat-budget-alarm-schluessel` | Erweitert das Muster zulässiger Alarmschlüssel | Löscht zuerst `chat_budget:`-Alarme und stellt danach das engere Muster wieder her. | Check-Constraint auf `alarm`; Bestandsprüfung, Dauer nicht gemessen. |
-| Mandant `256-lokaler-vorschlag-zeit` | Zeitstempel des lokalen Vorschlags und View für Klassifizierungsversuche | Wird verweigert, solange ein Zeitstempel eines lokalen Vorschlags gespeichert ist. | Check-Constraint auf `dokument`; Bestandsprüfung, Dauer nicht gemessen. |
-| Mandant `258-protokoll-bearbeiter-index` | Partieller Index auf Bearbeiter und Zeit im Zugriffsprotokoll | Index wird entfernt. | Nicht-«concurrent»-Indexbau auf `zugriff_protokoll`; Schreibblockade während des Indexbaus, Dauer nicht gemessen. |
-| Mandant `260-klassifizierung-abholungsgrenze` | Ereignistabelle und Indizes für die Abholungsdrossel | Wird verweigert, solange Abholereignisse der letzten Minute vorliegen; danach Tabelle und Ereignisse entfernt. | Neue Tabelle und Indizes ohne Bestandsdaten; Dauer nicht gemessen. |
-| Mandant `263-prueflauf-ergebnis-schutz` | Schützt abgeschlossene Prüfläufe und macht Abweichungen append-only | Wird verweigert, solange Prüfläufe oder Abweichungen gespeichert sind. | Trigger-DDL auf `prueflauf` und `prueflauf_abweichung`; Dauer nicht gemessen. |
+| public `250-chat-budget-tageskontingent` | Tagesdatum und Tagesverbrauch im Budgetregister | Spalten und Check-Constraint werden entfernt; gespeicherte Tageswerte gehen verloren. | DDL und Constraint auf `public.mandant_budget`; Dauer siehe lokale Messung. |
+| public `251-chat-budget-plaetze` | Tabelle für laufende Fragen und Budgetreservierungen | Tabelle und Reservierungen werden entfernt. Keine laufenden Fragen zurücklassen. | Neue Tabelle und Index; keine Bestandsdaten zu scannen; Dauer siehe lokale Messung. |
+| public `253-mandant-abbau-schutz` | Schützt Abbauangaben im Mandantenregister vor Änderung oder Löschung | Nur möglich, wenn keine Abbau-, Deaktivierungs- oder Exportbestätigungsangaben gespeichert sind. | Trigger-DDL auf `public.mandant`; Dauer siehe lokale Messung. |
+| Mandant `254-klassifizierung-ohne-ergebnis` | Erlaubt `OHNE_ERGEBNIS` als Status einer Klassifizierungssperre | Wird verweigert, solange dieser Status gespeichert ist. | Check-Constraint auf `klassifizierung_sperre`; Bestandsprüfung, Dauer siehe lokale Messung. |
+| Mandant `255-chat-budget-alarm-schluessel` | Erweitert das Muster zulässiger Alarmschlüssel | Löscht zuerst `chat_budget:`-Alarme und stellt danach das engere Muster wieder her. | Check-Constraint auf `alarm`; Bestandsprüfung, Dauer siehe lokale Messung. |
+| Mandant `256-lokaler-vorschlag-zeit` | Zeitstempel des lokalen Vorschlags und View für Klassifizierungsversuche | Wird verweigert, solange ein Zeitstempel eines lokalen Vorschlags gespeichert ist. | Check-Constraint auf `dokument`; Bestandsprüfung, Dauer siehe lokale Messung. |
+| Mandant `258-protokoll-bearbeiter-index` | Partieller Index auf Bearbeiter und Zeit im Zugriffsprotokoll | Index wird entfernt. | Nicht-«concurrent»-Indexbau auf `zugriff_protokoll`; Schreibblockade während des Indexbaus, Dauer siehe lokale Messung. |
+| Mandant `259-klassifizierung-zeitablauf-zaehlt-nicht` | Ändert die View für fehlgeschlagene Klassifizierungsversuche: abgelaufene Sperren zählen nicht mehr. | Stellt die frühere View-Abfrage wieder her. | View-DDL; keine Tabellenbestandsprüfung. |
+| Mandant `260-klassifizierung-abholungsgrenze` | Ereignistabelle und Indizes für die Abholungsdrossel | Wird verweigert, solange Abholereignisse der letzten Minute vorliegen; danach Tabelle und Ereignisse entfernt. | Neue Tabelle und Indizes ohne Bestandsdaten; Dauer siehe lokale Messung. |
+| Mandant `262-manifest-append-only` | Ergänzt stabile Zeilen-IDs und Zeitstempel für Manifestbeweise und erweitert die Zuordnung append-only geführter Tabellen. | Verweigert, wenn ein Manifest oder Blatt die neuen Tabellen bereits belegt; entfernt andernfalls neue Spalten und stellt die engere Zuordnung wieder her. | Identitätsspalten und Check-Constraint; Dauer siehe lokale Messung. |
+| Mandant `263-prueflauf-ergebnis-schutz` | Schützt abgeschlossene Prüfläufe und macht Abweichungen append-only | Wird verweigert, solange Prüfläufe oder Abweichungen gespeichert sind. | Trigger-DDL auf `prueflauf` und `prueflauf_abweichung`; Dauer siehe lokale Messung. |
 
 Die einzelnen Rollback-SQLs stehen in
 [`db/public/changesets`](../../backend/src/main/resources/db/public/changesets/) und
@@ -32,12 +34,39 @@ Ein Image-Rollback führt keinen Liquibase-Rollback aus und setzt weder Schema n
 (siehe [Deploy und Rollback](./deploy-rollback.md)). Ein Schema-Rückbau ist nur nach Prüfung der
 jeweiligen Datenbedingung zulässig; ein Datenbank-Restore ist ein separates Verfahren.
 
-**Sperrdauer:** Die Changesets geben keine Dauer an; es gibt dafür keine Messung am tatsächlichen
-Bestand. Liquibase hält während der Ausführung den Changelog-Lock; die DDL benötigt zusätzlich
-Sperren auf den genannten Tabellen. Besonders `254`–`256` prüfen vorhandene Zeilen und `258` baut
-einen Index auf dem bestehenden Zugriffsprotokoll. Deren Laufzeit und mögliche Schreibblockade
-hängen unter anderem von Tabellenumfang und Last ab. Ein Zeitfenster und eine Laufzeitprognose
-bleiben offen, bis diese Schritte mit repräsentativer Datenmenge gemessen sind.
+**Sperrdauer:** Lokale Messung mit synthetischen Testdaten: 50'000 Dokumente und 500'000 neu
+eingefügte Protokollzeilen je Mandant (zuzüglich je zwei bereits vorhandene Zeilen), fünf offene
+Klassifizierungssperren je Mandant und 100'000 Zeilen je Tabelle in
+`wissensseite_version_dokument`, `steuer_nachlauf_vorschlag`, `steuer_nachlauf_korrektur` und
+`dokument_beziehung`. Die Dauer umfasst den einzelnen Liquibase-Update-Aufruf; der daneben ausgewiesene
+Leerlaufwert ist ein gleichartiger Aufruf ohne ausstehendes Changeset und wird nicht abgezogen. Für
+`ALTER TABLE` wird `AccessExclusiveLock` aus dem SQL abgeleitet; andere Sperren sind Stichproben
+und können die stärkste Sperre verfehlen. Prüfsummen für die gemeinsamen Spalten der Tabellen in
+`public` und beiden Mandantenschemas blieben bei Vorwärtsmigration, Rückweg und Wiederholung
+unverändert; Liquibase-Metadatentabellen sind ausgenommen. Das ist eine lokale Messung, keine
+Zusage oder Laufzeitprognose für den Betrieb; Hardware, Datenverteilung und Last unterscheiden sich.
+
+| Schema | Changeset | Dauer (ms) | Leerlauf (ms) | Sperre | Ermittlung |
+|---|---|---:|---:|---|---|
+| public | `250-chat-budget-tageskontingent` | 528 | 85 | `AccessExclusiveLock` | SQL |
+| public | `251-chat-budget-plaetze` | 115 | 85 | `RowExclusiveLock` | Stichprobe |
+| public | `253-mandant-abbau-schutz` | 91 | 85 | `AccessShareLock` | Stichprobe |
+| `m_probe_a` | `254-klassifizierung-ohne-ergebnis` | 197 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `255-chat-budget-alarm-schluessel` | 179 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `256-lokaler-vorschlag-zeit` | 208 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `258-protokoll-bearbeiter-index` | 247 | 151 | `AccessExclusiveLock` | Stichprobe |
+| `m_probe_a` | `259-klassifizierung-zeitablauf-zaehlt-nicht` | 167 | 151 | `AccessShareLock` | Stichprobe |
+| `m_probe_a` | `260-klassifizierung-abholungsgrenze` | 159 | 151 | `AccessShareLock` | Stichprobe |
+| `m_probe_a` | `262-manifest-append-only` | 470 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `263-prueflauf-ergebnis-schutz` | 178 | 151 | `AccessShareLock` | Stichprobe |
+| `m_probe_b` | `254-klassifizierung-ohne-ergebnis` | 157 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `255-chat-budget-alarm-schluessel` | 152 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `256-lokaler-vorschlag-zeit` | 159 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `258-protokoll-bearbeiter-index` | 229 | 145 | `AccessExclusiveLock` | Stichprobe |
+| `m_probe_b` | `259-klassifizierung-zeitablauf-zaehlt-nicht` | 156 | 145 | `AccessShareLock` | Stichprobe |
+| `m_probe_b` | `260-klassifizierung-abholungsgrenze` | 147 | 145 | `RowExclusiveLock` | Stichprobe |
+| `m_probe_b` | `262-manifest-append-only` | 449 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `263-prueflauf-ergebnis-schutz` | 163 | 145 | `AccessShareLock` | Stichprobe |
 
 ## Einstellungen, Secrets und Images
 
@@ -92,10 +121,12 @@ wechselt von `3.5.4` auf `3.6.0`.
   standardmässig rund ein Dreissigstel des Monatsbudgets; je laufender Frage werden 15'000 Tokens
   reserviert. Bei Platzmangel oder Budgetgrenzen können Fragen abgewiesen werden. Die Aufteilung
   kann gekürzt werden, wenn die Mandanten nicht in die Gesamtgrenze passen.
+- Sobald mindestens drei Mandanten öffentlichen Chat nutzen, prüfen, dass
+  `archiv.webseite.chat.gleichzeitig-gesamt` mindestens 10 beträgt.
 - Lese-Token: Verweigerungen werden je Token mit 0.1/s und einer Spitze von 10 gedrosselt; die
   streambezogene Zeitgrenze steigt auf 60 Minuten.
 - Lokale Klassifizierung: höchstens 6 Abholungen pro Minute je Token; höchstens fünf offene
-  Klassifizierungssperren gleichzeitig, je höchstens zehn Minuten.
+  Klassifizierungssperren je Token gleichzeitig, je höchstens zehn Minuten.
 - Neue Kennzahlen umfassen `archiv_oeffentlicher_chat_plaetze_lage`,
   `archiv_oeffentliche_fragen_abgebrochen_oder_gescheitert_total`,
   `archiv_lese_token_grenze_abgelehnt_total`,
@@ -131,9 +162,10 @@ wechselt von `3.5.4` auf `3.6.0`.
    oben mit dem aktuellen Changeset-Stand abgleichen.
 2. Keine manuelle SQL-Änderung und keine Secret-Rotation ist aus dem Repo-Diff erforderlich.
    Änderungen laufen über die normale Liquibase-Migration vor dem Start der neuen API.
-3. Vor dem Wartungsfenster die offene Sperrdauerfrage klären: insbesondere Indexbau `258` und
-   Constraint-Prüfungen `254`–`256` mit repräsentativem Umfang vorproben. Laufzeiten hier nicht
-   schätzen.
+3. Die Mailfilter gegen die aktuellen Betreffe der Alarm-Mails prüfen. Filter auf frühere
+   Betreffe wie `Mail-Eingang für … gestört` oder
+   `Mail-Eingang für …: Nachrichtenverarbeitung gestört` greifen nach der Änderung aus #1875
+   nicht mehr.
 4. Falls das Mac-Werkzeug eingesetzt werden soll: Token-Scope `klassifizieren` je Mandant
    vorbereiten und sicherstellen, dass dessen Konfiguration eine lokale Datenbank, ein lokales
    Arbeitsverzeichnis und LM Studio auf dem eigenen Gerät verwendet. Keine Verbindung zur
@@ -144,12 +176,14 @@ wechselt von `3.5.4` auf `3.6.0`.
 1. Den Erfolg des Migration-Dienstes und den API-Start prüfen; bei einem Fehler die
    Migrationsdiagnose nach [Deploy und Rollback](./deploy-rollback.md) sichern, bevor ein weiterer
    Lauf sie überschreibt.
-2. Readiness und die fachlich betroffenen Funktionen prüfen: Eingangskorb, lokale
+2. Nach dem ersten Manifestlauf prüfen, dass das Manifest den Altbestand der durch Changeset 262
+   neu geschützten Tabellen einmalig enthält (#1866).
+3. Readiness und die fachlich betroffenen Funktionen prüfen: Eingangskorb, lokale
    Klassifizierung/Online-Vorschlag, öffentlicher Chat sowie Benutzerzugang zurücksetzen. Die
    Detailkennzahlen bleiben über den internen Monitoring-Zugang zu prüfen.
-3. Falls erforderlich, QR-Nachtrag nur je betroffenem Mandanten in einer ruhigen Zeit ausführen;
+4. Falls erforderlich, QR-Nachtrag nur je betroffenem Mandanten in einer ruhigen Zeit ausführen;
    nicht während Import, Sicherung oder OCR.
-4. Erst nach erfolgreichem Archiv-Deploy und Funktionsprüfung das Mac-Werkzeug aktualisieren:
+5. Erst nach erfolgreichem Archiv-Deploy und Funktionsprüfung das Mac-Werkzeug aktualisieren:
    LaunchAgent stoppen, den **gleichen Quellcommit wie das Archiv** auf dem Mac bauen (`mvn
    package` im Verzeichnis `backend`) und das gesamte Verzeichnis `target/quarkus-app/` ersetzen,
    nicht nur `quarkus-run.jar`. Danach lokal mit `--einmal` prüfen und den LaunchAgent erst dann
@@ -158,8 +192,7 @@ wechselt von `3.5.4` auf `3.6.0`.
 
 ## Offen
 
-- Die erwartete Sperr- und Laufzeit der Datenbankmigrationen ist nicht gemessen; für `254`–`256`
-  und besonders den Indexbau `258` braucht es einen repräsentativen Vorlauf, bevor ein Zeitfenster
-  zugesagt werden kann.
+- Die lokale Migrationsprobe ist keine Produktionsmessung oder Laufzeitgarantie. Vor einer
+  verbindlichen Zusage zum Zeitfenster sind repräsentative Datenverteilung und Last zu berücksichtigen.
 - Ob der optionale QR-Nachtrag produktiv nötig ist, ist aus dem Repo nicht ersichtlich; vor einem
   Aufruf muss der Nachtragsbedarf je Mandant betrieblich festgestellt werden.
