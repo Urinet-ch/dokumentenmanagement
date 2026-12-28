@@ -33,6 +33,7 @@ final class Bericht {
     private final int gefunden;
     private int uebertragen;
     private int schonVorhanden;
+    private int quelllaufUebersprungen;
     private int uebersprungen;
     private int abgelehnt;
     private final List<String> pdfExport = new ArrayList<>();
@@ -68,6 +69,11 @@ final class Bericht {
         schonVorhanden++;
     }
 
+    void schonVorhandenOhneUpload() {
+        schonVorhanden++;
+        quelllaufUebersprungen++;
+    }
+
     void googleFormat(String pfad) {
         uebersprungen++;
         pdfExport.add(pfad);
@@ -97,6 +103,10 @@ final class Bericht {
 
     int uebersprungen() {
         return uebersprungen;
+    }
+
+    int quelllaufUebersprungen() {
+        return uebersprungen + quelllaufUebersprungen;
     }
 
     int abgelehnt() {

@@ -55,6 +55,7 @@ final class MacEingang {
     private static final String FEHLER = "fehler";
     private static final String ARBEITSORDNER = ".arbeitskopien";
     private static final String STATUSORDNER = ".mac-eingang-status";
+    private static final String PAUSIERT = "angehalten";
     private static final long STANDARD_STABILITAET = 30;
     private static final Duration TAKT = Duration.ofSeconds(5);
     private static final Pattern QUELLENCODE = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
@@ -176,7 +177,13 @@ final class MacEingang {
         boolean installiert = Files.isRegularFile(launchAgent, LinkOption.NOFOLLOW_LINKS);
         boolean eingangVorhanden = Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS);
         boolean konfigurationVorhanden = Files.isRegularFile(konfiguration, LinkOption.NOFOLLOW_LINKS);
-        aus.println("Mac-Eingang: " + (installiert && eingangVorhanden ? "eingerichtet" : "nicht eingerichtet"));
+        Integer zugangsfehler = zugangsfehlerLesen(wurzel, aus);
+        aus.println("Mac-Eingang: " + (zugangsfehler != null ? "angehalten"
+                : installiert && eingangVorhanden ? "eingerichtet" : "nicht eingerichtet"));
+        if (zugangsfehler != null) {
+            aus.println("Grund: Das Archiv hat den Zugang abgelehnt (HTTP " + zugangsfehler
+                    + "). Token und Scope «import» prüfen; danach den Dienst neu laden.");
+        }
         aus.println("Eingangsordner: " + (eingangVorhanden ? "vorhanden" : "fehlt"));
         aus.println("Zuordnung: " + (konfigurationVorhanden ? "vorhanden" : "fehlt"));
         aus.println("LaunchAgent: " + (installiert ? "vorhanden" : "fehlt"));
@@ -187,7 +194,8 @@ final class MacEingang {
                     throw new IOException("Kein gewöhnlicher Ordner");
                 }
                 try (var eintraege = Files.list(statusordner)) {
-                    long anzahl = eintraege.count();
+                    long anzahl = eintraege.map(path -> path.getFileName().toString())
+                            .filter(name -> name.matches("[0-9a-f]{64}")).count();
                     aus.println("Vorübergehend fehlgeschlagen: " + anzahl
                             + " Datei(en); sie bleiben liegen und werden erneut versucht.");
                 }
@@ -239,7 +247,20 @@ final class MacEingang {
                     .compareTo(Duration.ofSeconds(einstellungen.stabilitaetSekunden())) < 0) {
                 continue;
             }
-            uebernehmen(datei, jetzt);
+            try {
+                uebernehmen(datei, jetzt);
+            } catch (TokenAbgelehntException e) {
+                zugangsfehlerSchreiben(e.status());
+                throw e;
+            } catch (IOException e) {
+                try {
+                    voruebergehendFehlgeschlagen(datei, "DATEIFEHLER",
+                            "Mac-Eingang: Eine Datei konnte nicht verarbeitet werden; sie bleibt liegen und "
+                                    + "wird später erneut geprüft.");
+                } catch (IOException statusFehler) {
+                    fehler.println("Mac-Eingang: Eine Datei konnte nicht verarbeitet werden; sie bleibt liegen.");
+                }
+            }
         }
     }
 
@@ -326,6 +347,9 @@ final class MacEingang {
                 && ("HTTP_401".equals(ergebnis.fehlercode()) || "HTTP_403".equals(ergebnis.fehlercode()))) {
             throw new TokenAbgelehntException("HTTP_401".equals(ergebnis.fehlercode()) ? 401 : 403);
         }
+        if (ergebnis.status() != ArchivClient.Status.WIEDERHOLEN) {
+            zugangsfehlerEntfernen();
+        }
         if (!gleicheFassung(datei, kopie)) {
             geaendert(datei.pfad());
             return;
@@ -398,6 +422,40 @@ final class MacEingang {
             }
         }
         return ordner;
+    }
+
+    private void zugangsfehlerSchreiben(int status) {
+        try {
+            Files.writeString(statusordner().resolve(PAUSIERT), Integer.toString(status), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+        } catch (IOException e) {
+            fehler.println("Mac-Eingang: Der angehaltene Zustand konnte nicht gespeichert werden.");
+        }
+    }
+
+    private void zugangsfehlerEntfernen() throws IOException {
+        Path zustand = wurzel.resolve(STATUSORDNER).resolve(PAUSIERT);
+        if (Files.exists(zustand, LinkOption.NOFOLLOW_LINKS)) {
+            Files.delete(zustand);
+        }
+    }
+
+    private static Integer zugangsfehlerLesen(Path wurzel, PrintWriter aus) {
+        Path zustand = wurzel.resolve(STATUSORDNER).resolve(PAUSIERT);
+        if (!Files.isRegularFile(zustand, LinkOption.NOFOLLOW_LINKS)) {
+            return null;
+        }
+        try {
+            return switch (Files.readString(zustand, StandardCharsets.UTF_8).strip()) {
+                case "401" -> 401;
+                case "403" -> 403;
+                default -> null;
+            };
+        } catch (IOException e) {
+            aus.println("Angehaltene Meldung nicht lesbar.");
+            return null;
+        }
     }
 
     private void statusEntfernen(Path datei) throws IOException {

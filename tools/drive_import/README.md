@@ -76,14 +76,35 @@ bereits vorhandene Zuordnung aber nicht. Angenommene Dateien und Dubletten lande
 gültigem `Retry-After` wird abgewartet und danach mit der aktuellen Fassung fortgesetzt; auch eine Frist über einer
 Stunde wird eingehalten, ohne den Hintergrunddienst zu blockieren. Fehlt die Wartezeit, bleibt die Datei mindestens
 eine Stunde unverändert im Eingangsordner. Bei 5xx, Netzfehlern oder unbestätigten Antworten bleibt sie ebenfalls
-liegen und wird später erneut versucht.
-Nach fünf fehlgeschlagenen Versuchen zeigt `eingang status` die Anzahl vorübergehend fehlgeschlagener Dateien;
+liegen und wird später erneut versucht. Ein lokaler Dateifehler hält nur diese Datei zurück; die übrigen werden weiter
+verarbeitet. Nach fünf fehlgeschlagenen Versuchen zeigt `eingang status` die Anzahl vorübergehend fehlgeschlagener Dateien;
 der Dienst versucht sie weiter. Versteckte Dateien, `hochgeladen/`,
 `fehler/` sowie Dateien mit den Endungen `.download`, `.crdownload` und `.part` werden ignoriert. Der Dienst löscht
 keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle. Bei HTTP 401 oder 403
 hält der Mac-Eingang den ganzen Lauf an; die Dateien bleiben im Eingangsordner und werden nicht nach `fehler/`
-verschoben. Die Meldung nennt den HTTP-Status und den Exit-Code 6, aber keine Tokenwerte. Token und Scope `import`
-prüfen, danach den Dienst neu starten.
+verschoben. `eingang status` zeigt «angehalten» mit HTTP-Status und dem Hinweis, Token und Scope `import` zu prüfen;
+Zugangsdaten werden nie ausgegeben. Der Prozess endet mit Exit-Code 6. Die launchd-Regel startet nur nach einem
+erfolgreichen Prozessende erneut, darum wird ein abgelehntes Token nicht in einer Schleife erneut versucht.
+
+### Bestehende Installation aktualisieren
+
+Nach einem neuen Build denselben Einrichtungsbefehl erneut ausführen. Die vorhandene `eingang.properties` bleibt dabei
+erhalten:
+
+```sh
+java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang einrichten
+```
+
+Danach den geladenen Dienst entladen und mit der neu geschriebenen Plist wieder laden:
+
+```sh
+launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/ch.urinet.archiv-eingang.plist"
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/ch.urinet.archiv-eingang.plist"
+java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang status
+```
+
+Ein abgelehnter Zugang bleibt als angehaltener Zustand sichtbar, bis ein neuer Lauf eine gültige Archivantwort erhält.
+Nach dem Beheben des Tokens den Dienst wie oben neu laden.
 
 ## Aufruf
 

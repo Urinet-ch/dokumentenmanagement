@@ -46,6 +46,24 @@ import java.util.regex.Pattern;
                 "6:Mac-Eingang angehalten (Token abgelehnt)"})
 public final class DriveImport implements Callable<Integer> {
 
+    interface ShutdownHooks {
+        void hinzufuegen(Thread hook);
+
+        void entfernen(Thread hook);
+    }
+
+    private static final ShutdownHooks JVM_SHUTDOWN_HOOKS = new ShutdownHooks() {
+        @Override
+        public void hinzufuegen(Thread hook) {
+            Runtime.getRuntime().addShutdownHook(hook);
+        }
+
+        @Override
+        public void entfernen(Thread hook) {
+            Runtime.getRuntime().removeShutdownHook(hook);
+        }
+    };
+
     @FunctionalInterface
     public interface Warten {
         void warten(Duration dauer) throws InterruptedException;
@@ -109,14 +127,20 @@ public final class DriveImport implements Callable<Integer> {
 
     private final Map<String, String> umgebung;
     private final Warten warten;
+    private final ShutdownHooks shutdownHooks;
     private PrintWriter aus;
     private PrintWriter fehler;
     @Spec
     private CommandSpec spec;
 
     DriveImport(Map<String, String> umgebung, Warten warten) {
+        this(umgebung, warten, JVM_SHUTDOWN_HOOKS);
+    }
+
+    DriveImport(Map<String, String> umgebung, Warten warten, ShutdownHooks shutdownHooks) {
         this.umgebung = umgebung;
         this.warten = warten;
+        this.shutdownHooks = shutdownHooks;
     }
 
     public static void main(String[] args) {
@@ -132,7 +156,12 @@ public final class DriveImport implements Callable<Integer> {
 
     public static int ausfuehren(PrintWriter aus, PrintWriter fehler, Map<String, String> umgebung,
                                  Warten warten, String... args) {
-        DriveImport werkzeug = new DriveImport(umgebung, warten);
+        return ausfuehren(aus, fehler, umgebung, warten, JVM_SHUTDOWN_HOOKS, args);
+    }
+
+    static int ausfuehren(PrintWriter aus, PrintWriter fehler, Map<String, String> umgebung,
+                          Warten warten, ShutdownHooks shutdownHooks, String... args) {
+        DriveImport werkzeug = new DriveImport(umgebung, warten, shutdownHooks);
         werkzeug.aus = aus;
         werkzeug.fehler = fehler;
         CommandLine befehl = new CommandLine(werkzeug);
@@ -249,38 +278,35 @@ public final class DriveImport implements Callable<Integer> {
         Map<Path, String> dateiPruefsummen = new LinkedHashMap<>();
         Map<Path, String> prueffehler = new LinkedHashMap<>();
         Set<String> vorhanden = new HashSet<>();
-        if (trockenlauf) {
-            List<String> batch = new ArrayList<>(1000);
-            for (Fund fund : funde) {
-                if (!kannGesendetWerden(fund, altbestandErkennungen)) {
-                    continue;
-                }
-                try {
-                    String sha256 = ArchivClient.sha256(fund.pfad());
-                    dateiPruefsummen.put(fund.pfad(), sha256);
-                } catch (ArchivClient.ArchivFehler e) {
-                    prueffehler.put(fund.pfad(), e.getMessage());
-                }
+        for (Fund fund : funde) {
+            if (!kannGesendetWerden(fund, altbestandErkennungen)) {
+                continue;
             }
-            for (String sha256 : dateiPruefsummen.values()) {
-                batch.add(sha256);
-                if (batch.size() == 1000) {
-                    try {
-                        vorhanden.addAll(client.pruefsummenAbfragen(List.copyOf(batch)));
-                    } catch (ArchivClient.ArchivFehler e) {
-                        fehler.println(e.getMessage());
-                        return ABGELEHNT;
-                    }
-                    batch.clear();
-                }
+            try {
+                dateiPruefsummen.put(fund.pfad(), ArchivClient.sha256(fund.pfad()));
+            } catch (ArchivClient.ArchivFehler e) {
+                prueffehler.put(fund.pfad(), ArchivClient.NICHT_LESBAR);
             }
-            if (!batch.isEmpty()) {
+        }
+        List<String> batch = new ArrayList<>(1000);
+        for (String sha256 : dateiPruefsummen.values()) {
+            batch.add(sha256);
+            if (batch.size() == 1000) {
                 try {
                     vorhanden.addAll(client.pruefsummenAbfragen(List.copyOf(batch)));
                 } catch (ArchivClient.ArchivFehler e) {
                     fehler.println(e.getMessage());
                     return ABGELEHNT;
                 }
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            try {
+                vorhanden.addAll(client.pruefsummenAbfragen(List.copyOf(batch)));
+            } catch (ArchivClient.ArchivFehler e) {
+                fehler.println(e.getMessage());
+                return ABGELEHNT;
             }
         }
         String quelllauf;
@@ -299,7 +325,7 @@ public final class DriveImport implements Callable<Integer> {
         Set<String> lokalePruefsummen = new HashSet<>();
         LaufAbschluss laufAbschluss = new LaufAbschluss(client, quelllauf, bericht, trockenlauf, this);
         Thread shutdown = new Thread(laufAbschluss::beiBeenden, "drive-import-abschluss");
-        Runtime.getRuntime().addShutdownHook(shutdown);
+        shutdownHooks.hinzufuegen(shutdown);
         boolean unterbrochen = false;
         try {
             for (Fund fund : funde) {
@@ -365,16 +391,50 @@ public final class DriveImport implements Callable<Integer> {
                                     }
                                 }
                             } else {
+                                String pruefGrund = prueffehler.get(fund.pfad());
+                                if (pruefGrund != null) {
+                                    bericht.abgelehnt(pfad, pruefGrund);
+                                    aus.println("abgelehnt:        " + pfad + " – " + pruefGrund);
+                                    continue;
+                                }
+                                String sha256;
+                                try {
+                                    sha256 = ArchivClient.sha256(fund.pfad());
+                                } catch (ArchivClient.ArchivFehler e) {
+                                    bericht.abgelehnt(pfad, ArchivClient.NICHT_LESBAR);
+                                    aus.println("abgelehnt:        " + pfad + " – " + ArchivClient.NICHT_LESBAR);
+                                    continue;
+                                }
+                                if (!sha256.equals(dateiPruefsummen.get(fund.pfad()))) {
+                                    try {
+                                        if (client.pruefsummenAbfragen(List.of(sha256)).contains(sha256)) {
+                                            vorhanden.add(sha256);
+                                        }
+                                    } catch (ArchivClient.ArchivFehler e) {
+                                        abbruch = e.getMessage();
+                                        abbruchCode = ABGELEHNT;
+                                        bericht.abgelehnt(pfad, abbruch);
+                                        aus.println("abgelehnt:        " + pfad + " – " + abbruch);
+                                        continue;
+                                    }
+                                }
+                                if (vorhanden.contains(sha256) || lokalePruefsummen.contains(sha256)) {
+                                    bericht.schonVorhandenOhneUpload();
+                                    aus.println("schon vorhanden:  " + pfad);
+                                    continue;
+                                }
                                 String name = OrdnerHinweis.sauber(fund.pfad().getFileName().toString());
                                 ArchivClient.Ergebnis ergebnis = client.senden(fund.pfad(), name, hinweis, artFuerDatei,
                                         klassifikationen, quelllauf);
                                 switch (ergebnis.status()) {
                                     case UEBERTRAGEN -> {
                                         bericht.uebertragen();
+                                        lokalePruefsummen.add(sha256);
                                         aus.println("übertragen:       " + pfad);
                                     }
                                     case SCHON_VORHANDEN -> {
                                         bericht.schonVorhanden();
+                                        lokalePruefsummen.add(sha256);
                                         aus.println("schon vorhanden:  " + pfad);
                                     }
                                     case ABGELEHNT, WIEDERHOLEN -> {
@@ -410,7 +470,7 @@ public final class DriveImport implements Callable<Integer> {
                 laufAbschluss.abschliessen(abbruch != null || unterbrochen || laufAbschluss.beenden);
             }
             try {
-                Runtime.getRuntime().removeShutdownHook(shutdown);
+                shutdownHooks.entfernen(shutdown);
             } catch (IllegalStateException e) {
                 // Die JVM wird bereits beendet.
             }

@@ -210,7 +210,55 @@ class MacEingangTest {
             assertThat(wurzel.resolve("Rechnungen/fehler")).doesNotExist();
             archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
             assertThat(aus.toString() + fehler).doesNotContain(AUTH);
+            StringWriter statusAusgabe = new StringWriter();
+            MacEingang.status(wurzel, temporaer.resolve("config"), temporaer.resolve("agent"),
+                    new PrintWriter(statusAusgabe, true));
+            assertThat(statusAusgabe.toString()).contains("Mac-Eingang: angehalten", "HTTP " + status)
+                    .doesNotContain(AUTH);
         }
+    }
+
+    @Test
+    void verarbeitetWeitereDateienTrotzEinesLokalenDateifehlers() throws Exception {
+        Path erste = datei("Rechnungen", "A-Fehler.pdf");
+        Path zweite = datei("Rechnungen", "B-Funktioniert.pdf");
+        antwort(202, "[{\"datei\":\"B-Funktioniert.pdf\",\"status\":\"NEU\"}]");
+        MacEingang.DateiKopierer kopierer = (quelle, ziel) -> {
+            if (quelle.getFileName().toString().equals("A-Fehler.pdf")) {
+                throw new IOException("synthetischer Dateifehler");
+            }
+            Files.copy(quelle, ziel, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        };
+        MacEingang dienst = dienst(wurzel, 1, Map.of(), kopierer);
+
+        dienst.scannen(START);
+        dienst.scannen(START.plusSeconds(1));
+
+        assertThat(erste).exists();
+        assertThat(wurzel.resolve("hochgeladen/2026-11/B-Funktioniert.pdf")).exists();
+        archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+        assertThat(fehler.toString()).contains("Eine Datei konnte nicht verarbeitet werden")
+                .doesNotContain("synthetischer Dateifehler", AUTH);
+    }
+
+    @Test
+    void loeschtAngehaltenenZustandNachErfolgreichemZugang() throws Exception {
+        Path datei = datei("Rechnungen", "Zugang.pdf");
+        antwort(401, "");
+        MacEingang dienst = dienst(1, Map.of());
+        dienst.scannen(START);
+        assertThatCode(() -> dienst.scannen(START.plusSeconds(60))).isInstanceOf(IOException.class);
+
+        archiv.resetAll();
+        antwort(202, "[{\"datei\":\"Zugang.pdf\",\"status\":\"NEU\"}]");
+        dienst.scannen(START.plusSeconds(120));
+
+        assertThat(datei).doesNotExist();
+        StringWriter statusAusgabe = new StringWriter();
+        MacEingang.status(wurzel, temporaer.resolve("config"), temporaer.resolve("agent"),
+                new PrintWriter(statusAusgabe, true));
+        assertThat(statusAusgabe.toString()).doesNotContain("Mac-Eingang: angehalten", "HTTP 401");
     }
 
     @Test
@@ -575,7 +623,7 @@ class MacEingangTest {
 
         String inhalt = Files.readString(plist);
         assertThat(inhalt).contains("<key>RunAtLoad</key>", "<true/>", "<key>KeepAlive</key>",
-                "<key>SuccessfulExit</key>", "eingang", "starten", tokenDatei.toString(),
+                "<key>SuccessfulExit</key>\n    <true/>", "eingang", "starten", tokenDatei.toString(),
                 "StandardOutPath", "StandardErrorPath")
                 .doesNotContain(AUTH);
         assertThat(Files.readString(konfiguration)).contains("stabilitaet-sekunden=30");
