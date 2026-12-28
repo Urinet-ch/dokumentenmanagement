@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
@@ -33,6 +34,11 @@ final class KlassifizierungsToken {
         }
     }
 
+    @FunctionalInterface
+    interface SchluesselbundLesen {
+        Optional<String> lesen(String mandant) throws Ungueltig;
+    }
+
     private KlassifizierungsToken() {
     }
 
@@ -41,11 +47,19 @@ final class KlassifizierungsToken {
     }
 
     static String lesen(String mandant, Path datei) throws Ungueltig {
-        Optional<String> schluesselbund = ausSchluesselbund(mandant);
+        return lesen(mandant, datei, KlassifizierungsToken::ausSchluesselbund, standardPfad());
+    }
+
+    static String lesen(String mandant, Path datei, SchluesselbundLesen schluesselbundLesen,
+                        Path standardDatei) throws Ungueltig {
+        if (datei != null) {
+            return ausDatei(datei);
+        }
+        Optional<String> schluesselbund = schluesselbundLesen.lesen(mandant);
         if (schluesselbund.isPresent()) {
             return pruefen(schluesselbund.get(), "Schlüsselbund");
         }
-        return ausDatei(datei == null ? standardPfad() : datei);
+        return ausDatei(standardDatei);
     }
 
     private static Optional<String> ausSchluesselbund(String mandant) throws Ungueltig {
@@ -86,8 +100,10 @@ final class KlassifizierungsToken {
             attribute = Files.readAttributes(datei, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         } catch (UnsupportedOperationException e) {
             throw new Ungueltig("Dateirechte lassen sich auf diesem System nicht prüfen.");
+        } catch (NoSuchFileException e) {
+            throw new Ungueltig("Token-Datei fehlt.");
         } catch (IOException e) {
-            throw new Ungueltig("Token weder im Schlüsselbund noch in der Token-Datei gefunden.");
+            throw new Ungueltig("Token-Datei ist nicht lesbar.");
         }
         if (!attribute.isRegularFile()) {
             throw new Ungueltig("Token-Datei ist keine gewöhnliche Datei.");

@@ -75,17 +75,20 @@ nicht. Das produktive Archiv wird von `vorschlag auswerten` nicht angesprochen.
 
 ## 2. Mandant vorbereiten
 
-Die lokale Vorbereitung läuft im Profil `lokal`, nicht im gepackten JAR. Im Verzeichnis `backend` den Mandanten mit
-demselben Code und **demselben Namen wie im Archiv** in der dauerhaften PostgreSQL-Datenbank anlegen. Der Name steht
-im Prompt, und die exportierte Konfiguration ersetzt ihn nicht; ein anderer Name ergäbe einen anderen Prompt als im
-Archiv. Ein zweiter Aufruf mit einem anderen Namen wird abgelehnt. Die Dev Services für MinIO
-werden dabei im Profil `lokal` verwendet; die Datenbankverbindung kommt aus der geschützten Konfiguration:
+Die lokale Vorbereitung läuft im Profil `lokal`, nicht im gepackten JAR. Nur Mandantencodes mit einer
+Startkonfiguration unter `backend/src/main/resources/seed/<code>/` sind zulässig; fehlt sie, bricht das Kommando mit
+`SEED_FEHLT` ab. Pro Datenbank und Mandant gelingt `mandant anlegen` nur einmal: auch ein erneuter Aufruf mit
+demselben Namen wird mit `MANDANT_EXISTIERT` abgelehnt. Den Mandanten mit demselben Code und **demselben Namen wie im
+Archiv** in der dauerhaften PostgreSQL-Datenbank anlegen. Der Name steht im Prompt, und die exportierte Konfiguration
+ersetzt ihn nicht; ein anderer Name ergäbe einen anderen Prompt als im Archiv.
+
+Quarkus/Maven zerlegt Argumente mit Leerzeichen trotz Shell-Anführungszeichen. Deshalb die Hilfsbefehle aus `tools/`
+verwenden. Im Repository-Wurzelverzeichnis ausführen; sie quotieren die Argumente für Quarkus. `JDK_JAVA_OPTIONS`
+gilt dabei nur für den gestarteten Maven-Prozess und wird nicht in der aufrufenden Shell gesetzt:
 
 ```
-cd backend
-mvn quarkus:dev -Dquarkus.profile=lokal \
-  -Dsmallrye.config.source.file.locations="$HOME/.config/urinet-archiv/datenbank" \
-  -Dquarkus.args='mandant anlegen "<mandant-code>" --name "<mandant-name>"'
+python3 tools/mandant-lokal.py anlegen "<mandant-code>" "<mandant-name>" \
+  --datenbank-konfiguration "$HOME/.config/urinet-archiv/datenbank"
 ```
 
 Den Erfolg in der Ausgabe prüfen und den Dev-Modus mit Ctrl+C beenden, bevor das nächste Kommando startet.
@@ -93,17 +96,26 @@ Den Erfolg in der Ausgabe prüfen und den Dev-Modus mit Ctrl+C beenden, bevor da
 Danach die exportierte Konfiguration (Pfad absolut angeben) in denselben lokalen Mandanten und dieselbe dauerhafte Datenbank einspielen:
 
 ```
-mvn quarkus:dev -Dquarkus.profile=lokal \
-  -Dsmallrye.config.source.file.locations="$HOME/.config/urinet-archiv/datenbank" \
-  -Dquarkus.args='mandant konfiguration einspielen "<mandant-code>" "<export-datei>" --wer "<name>" --grund "Prompt-Vorbereitung"'
+python3 tools/mandant-lokal.py einspielen "<mandant-code>" "<export-datei>" \
+  --wer "<einspielende-person>" \
+  --datenbank-konfiguration "$HOME/.config/urinet-archiv/datenbank"
 ```
 
-Auch danach den Erfolg prüfen und mit Ctrl+C beenden. `einspielen` wird hier ausschliesslich im Profil `lokal` verwendet; eine abweichende KI-Freigabe aus der Datei wird
+Auch danach den Erfolg prüfen und mit Ctrl+C beenden. `--wer` bezeichnet die einspielende Person, nicht den Mandanten.
+`einspielen` wird hier ausschliesslich im Profil `lokal` verwendet; eine abweichende KI-Freigabe aus der Datei wird
 nicht übernommen. Falls das Kommando ausdrücklich zu bestätigende Einstellungen meldet, zuerst den Befund prüfen
-und nur die darin genannten Schlüssel mit `--bestaetigt <schluessel,…>` freigeben. Die Einrichtung erzeugt ein
-lokales Mandantenschema und einen lokalen Bucket; die exportierte Konfiguration ersetzt den Seed des neu angelegten
-Mandanten. Es werden keine Belege eingelesen. PostgreSQL und die geschützte Konfiguration bleiben für alle späteren
-Aufrufe im Profil `werkzeug` verfügbar; es gibt keine Wegwerf-Datenbank und keinen zweiten Provisionierungsweg.
+und nur die darin genannten Schlüssel mit `--bestaetigt <schluessel,…>` freigeben:
+
+```
+python3 tools/mandant-lokal.py einspielen "<mandant-code>" "<export-datei>" \
+  --wer "<einspielende-person>" --bestaetigt "<schluessel,…>" \
+  --datenbank-konfiguration "$HOME/.config/urinet-archiv/datenbank"
+```
+
+Die Einrichtung erzeugt ein lokales Mandantenschema und einen lokalen Bucket; die exportierte Konfiguration ersetzt
+den Seed des neu angelegten Mandanten. Es werden keine Belege eingelesen. PostgreSQL und die geschützte Konfiguration
+bleiben für alle späteren Aufrufe im Profil `werkzeug` verfügbar; es gibt keine Wegwerf-Datenbank und keinen zweiten
+Provisionierungsweg.
 
 ## 3. Auswerten
 
@@ -175,8 +187,11 @@ in diese Anleitung oder ins Repository.
    ```sh
    security add-generic-password -U -s urinet-archiv-klassifizieren -a <mandant> -w
    ```
-   Ohne Schlüsselbund ist eine eigene Token-Datei mit Rechten 600 zulässig. Der Befehl liest sie über `--token-datei`;
-   das Token darf nie als Argument oder Umgebungsvariable übergeben werden.
+   Eine eigene Token-Datei mit Rechten 600 ist ebenfalls zulässig. Wird `--token-datei` angegeben, wird
+   ausschliesslich diese Datei gelesen; fehlt sie, ist sie unlesbar oder ungültig, bricht das Werkzeug mit einer
+   Meldung ab und fragt den Schlüsselbund nicht ab. Ohne `--token-datei` liest das Werkzeug zuerst den Schlüsselbund
+   und danach die Standarddatei `~/.config/urinet-archiv/klassifizieren-token`. Das Token darf nie als Argument oder
+   Umgebungsvariable übergeben werden.
 2. LM Studio muss unter demselben macOS-Benutzerkonto laufen wie das Klassifizierungswerkzeug. Vor jeder Abholung
    prüft das Werkzeug den Listener am Modellport mit `lsof`; es fährt nur fort, wenn der Listener dem eigenen Konto
    gehört. Ein fehlender oder fremder Listener verhindert die Abholung. Die Prüfung verwendet feste Prozessargumente,

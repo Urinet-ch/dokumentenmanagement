@@ -2,6 +2,8 @@
 
 | Pfad | Zweck |
 | --- | --- |
+| `mandant-lokal.py` | Hilfsskript zum Anlegen eines synthetischen Mandanten und Einspielen eines Konfigurationsexports im Profil `lokal` |
+| `test_mandant_lokal.py` | Tests zum Hilfsskript: `python3 -m unittest tools/test_mandant_lokal.py` |
 | `archiv_client.py` | Client für Generator-Uploads und Quellimporte (Spec 01, Req 11.4, 11.5, 11.9, 11.13; Spec 09, Req 10.7) |
 | `test_archiv_client.py` | Tests zum Client: `python3 -m unittest tools/test_archiv_client.py` |
 | `archiv_lesen.py` | Abfrage-Skript für den Lesezugriff per Lese-Token vom Mac: suchen, zeigen, holen (Spec 15, Req 9); Anleitung unten, «Lesezugriff vom Mac» |
