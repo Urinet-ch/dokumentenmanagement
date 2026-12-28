@@ -5479,12 +5479,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiTokenErstellt"
+        "400":
+          description: ANFRAGE_UNGUELTIG oder PFLICHTFELD_FEHLT
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -5504,6 +5504,8 @@ paths:
       responses:
         "204":
           description: Widerrufen
+        "404":
+          description: NICHT_GEFUNDEN
         "401":
           description: Not Authorized
         "403":
@@ -5533,6 +5535,10 @@ paths:
       responses:
         "204":
           description: Ablaufdatum gesetzt
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: API_TOKEN_ABGELAUFEN
         "401":
           description: Not Authorized
         "403":
@@ -5556,6 +5562,10 @@ paths:
       responses:
         "204":
           description: Ablaufdatum entfernt
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: API_TOKEN_ABGELAUFEN
         "401":
           description: Not Authorized
         "403":
@@ -5595,13 +5605,15 @@ paths:
           default: 0
       responses:
         "200":
-          description: OK
+          description: Benutzer des Mandanten
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/BenutzerAnsicht"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Suchfilter oder Pagingwert ungültig"
         "401":
           description: Not Authorized
         "403":
@@ -5631,12 +5643,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BenutzerAnlageErgebnis"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "409":
+          description: BENUTZER_EXISTIERT oder STATUS_KONFLIKT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -5684,11 +5703,19 @@ paths:
               format: binary
         required: true
       responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Verwaltungsantrag abgelehnt
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: "STATUS_KONFLIKT: Antrag bereits entschieden"
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -5719,11 +5746,19 @@ paths:
               format: binary
         required: true
       responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Verwaltungsantrag bestätigt
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: "STATUS_KONFLIKT: Antrag bereits entschieden"
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -5754,11 +5789,19 @@ paths:
               format: binary
         required: true
       responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: {}
+        "204":
+          description: Verwaltungsantrag zurückgezogen
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: "STATUS_KONFLIKT: Antrag nicht mehr offen"
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -5784,6 +5827,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BenutzerAnsicht"
+        "404":
+          description: NICHT_GEFUNDEN
         "401":
           description: Not Authorized
         "403":
@@ -5818,6 +5863,21 @@ paths:
       responses:
         "204":
           description: Benutzerdaten geändert
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -5849,12 +5909,21 @@ paths:
       responses:
         "204":
           description: Benutzer deaktiviert
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT oder LETZTER_INHABER
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -5882,12 +5951,21 @@ paths:
       responses:
         "204":
           description: Einladung gesendet
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -5915,12 +5993,21 @@ paths:
       responses:
         "204":
           description: Benutzer entsperrt
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -5948,6 +6035,17 @@ paths:
       responses:
         "204":
           description: Google-Verknüpfung gelöst
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -5985,12 +6083,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Ergebnis2"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT oder LETZTER_INHABER
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -6043,12 +6150,21 @@ paths:
       responses:
         "204":
           description: Benutzer reaktiviert
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -6070,6 +6186,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VerwaltungRolle"
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: "STATUS_KONFLIKT: Benutzer hat nicht genau eine Rolle"
         "401":
           description: Not Authorized
         "403":
@@ -6111,12 +6231,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Ergebnis1"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT oder LETZTER_INHABER
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -6144,12 +6277,21 @@ paths:
       responses:
         "204":
           description: Benutzer gesperrt
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -6181,12 +6323,25 @@ paths:
       responses:
         "204":
           description: Zugang zurückgesetzt und Einladung gesendet
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: STATUS_KONFLIKT
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+        "429":
+          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -6315,6 +6470,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatAuswertung"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Datum ungültig oder Zeitraum unzulässig"
         "401":
           description: Not Authorized
         "403":
@@ -6625,6 +6782,11 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Dokumentart"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Grenze des Lese-Tokens erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -6665,6 +6827,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Dokumentart"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "409":
+          description: DOKUMENTART_EXISTIERT
         "412":
           description: VERSION_KONFLIKT
         "428":
@@ -6673,8 +6839,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -6728,6 +6892,8 @@ paths:
       responses:
         "201":
           description: Zugeordnet
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -6806,6 +6972,8 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -6843,6 +7011,8 @@ paths:
           headers:
             ETag:
               description: Neue Konfigurationsversion
+        "409":
+          description: DOKUMENTART_IN_GEBRAUCH
         "412":
           description: VERSION_KONFLIKT
         "428":
@@ -6888,6 +7058,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Dokumentart"
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "412":
           description: VERSION_KONFLIKT
         "428":
@@ -7120,11 +7292,18 @@ paths:
             type: string
       responses:
         "200":
-          description: OK
+          description: Suchergebnis
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Suchergebnis"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Suchfilter oder Pagingwert ungültig"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Grenze des Lese-Tokens erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -7150,12 +7329,12 @@ paths:
       responses:
         "204":
           description: Alias gespeichert
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -7203,6 +7382,8 @@ paths:
       responses:
         "204":
           description: Alias entfernt
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "404":
           description: Alias nicht gefunden
         "401":
@@ -7264,6 +7445,12 @@ paths:
         "409":
           description: "BELEGNUMMER_VERGEBEN (Req 11.3) oder FRIST_ABGELAUFEN (Req\
             \ 9.8); nichts angelegt, nicht erneut senden (Req 11.9)"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Grenze fehlgeschlagener API-Token-Prüfungen\
+            \ erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "413":
           description: Datei über 50 MB oder Metadaten über 4 KB
         "415":
@@ -7308,6 +7495,11 @@ paths:
                 $ref: "#/components/schemas/PruefsummenAntwort"
         "400":
           description: "ANFRAGE_UNGUELTIG: mehr als 1'000 oder keine gültige SHA-256"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -7342,6 +7534,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Dokument"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Grenze des Lese-Tokens erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -7533,6 +7730,15 @@ paths:
           headers:
             Location:
               description: "vorsignierte URL, nur für GET"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Variante, Ansicht oder Dateinummer ungü\
+            ltig"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Anfrage- oder Streamgrenze des Lese-Tokens\
+            \ erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -7956,6 +8162,9 @@ paths:
       responses:
         "204":
           description: Verworfen
+        "409":
+          description: "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht verworfen\
+            \ werden"
         "412":
           description: If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)
         "428":
@@ -8000,6 +8209,10 @@ paths:
               schema:
                 format: binary
                 type: string
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Seitenzahl ungültig"
+        "404":
+          description: "NICHT_GEFUNDEN: Dokument oder Vorschauseite nicht vorhanden"
         "401":
           description: Not Authorized
         "403":
@@ -8035,6 +8248,9 @@ paths:
           headers:
             ETag:
               description: Neue Version des Dokuments
+        "409":
+          description: "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht wiederholt\
+            \ werden"
         "412":
           description: If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)
         "428":
@@ -8181,6 +8397,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DubletteAntwort"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Dokument-ID fehlt"
         "401":
           description: Not Authorized
         "403":
@@ -8210,6 +8428,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Beziehung"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Dokument-ID fehlt"
         "401":
           description: Not Authorized
         "403":
@@ -8243,14 +8463,16 @@ paths:
       responses:
         "204":
           description: Entscheid gespeichert
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
         "409":
           description: Dublette bereits entschieden
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -8280,11 +8502,13 @@ paths:
           default: 0
       responses:
         "200":
-          description: OK
+          description: Eingangskorb
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/EingangskorbSeite"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Seite oder Seitengrösse ungültig"
         "401":
           description: Not Authorized
         "403":
@@ -8437,12 +8661,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Export"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "409":
+          description: "STATUS_KONFLIKT: Export läuft bereits"
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -8638,6 +8864,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ImportLaeufe"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Seite oder Seitengrösse ungültig"
         "401":
           description: Not Authorized
         "403":
@@ -8685,6 +8913,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ImportHochgeladen"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Importart, Vollexport oder Datei ungültig"
         "413":
           description: "DATEI_ZU_GROSS: Datei über archiv.import.max-groesse (5 MiB)"
         "422":
@@ -8707,6 +8937,8 @@ paths:
         schema:
           type: string
       responses:
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Importart ungültig"
         "404":
           description: Keine Zuordnung gespeichert
         "401":
@@ -8740,6 +8972,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ImportLauf"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Importart, Lauf-ID oder Zuordnung ungü\
+            ltig"
         "409":
           description: "STATUS_KONFLIKT: Lauf nicht mehr zuzuordnen oder gesperrt,\
             \ weil seine Übernahme gerade läuft"
@@ -8749,8 +8984,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -8900,6 +9133,8 @@ paths:
       responses:
         "201":
           description: Angelegt
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -8973,6 +9208,8 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -9010,6 +9247,8 @@ paths:
       responses:
         "201":
           description: Angelegt
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -9091,6 +9330,8 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -9282,6 +9523,8 @@ paths:
           content:
             application/json:
               schema: {}
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "409":
           description: KONFIGURATION_VERALTET
         "413":
@@ -9921,7 +10164,9 @@ paths:
         in: query
         schema:
           type: string
-      - name: If-Match
+      - description: Version des aktuellen Stands
+        required: true
+        name: If-Match
         in: header
         schema:
           type: string
@@ -9945,6 +10190,8 @@ paths:
           description: BESTAETIGUNG_NOETIG
         "412":
           description: VERSION_KONFLIKT
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "413":
           description: DATEI_ZU_GROSS
         "422":
@@ -9964,7 +10211,9 @@ paths:
       tags:
       - Einstellungen
       parameters:
-      - name: If-Match
+      - description: Version des aktuellen Stands
+        required: true
+        name: If-Match
         in: header
         schema:
           type: string
@@ -9984,12 +10233,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EinstellungenVorschau"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "412":
+          description: VERSION_KONFLIKT
+        "413":
+          description: DATEI_ZU_GROSS
+        "422":
+          description: KONFIGURATION_UNGUELTIG
+        "428":
+          description: VERSION_FEHLT
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -10003,7 +10260,9 @@ paths:
         in: query
         schema:
           type: string
-      - name: If-Match
+      - description: Version des aktuellen Stands
+        required: true
+        name: If-Match
         in: header
         schema:
           type: string
@@ -10020,12 +10279,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EinstellungenErgebnis"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "409":
+          description: BESTAETIGUNG_NOETIG
+        "412":
+          description: VERSION_KONFLIKT
+        "413":
+          description: DATEI_ZU_GROSS
+        "422":
+          description: KONFIGURATION_UNGUELTIG
+        "428":
+          description: VERSION_FEHLT
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -10102,11 +10371,13 @@ paths:
         in: query
       responses:
         "200":
-          description: OK
+          description: Zugriffsprotokollseite
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProtokollSeite"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Filter oder Pagingwert ungültig"
         "401":
           description: Not Authorized
         "403":
@@ -10140,14 +10411,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ProtokollEintrag"
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "404":
           description: Kennung im eigenen Mandanten unbekannt
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -10191,6 +10462,10 @@ paths:
       responses:
         "204":
           description: Austritt erfasst
+        "404":
+          description: NICHT_GEFUNDEN
+        "409":
+          description: "STATUS_KONFLIKT: Austritt bereits erfasst"
         "401":
           description: Not Authorized
         "403":
@@ -10287,6 +10562,11 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: "STATUS_KONFLIKT: Lauf schon beendet"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -10412,6 +10692,11 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: "QUELLE_LAEUFT: ein Trocken- oder echter Lauf läuft schon"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -11158,6 +11443,8 @@ paths:
           description: Direkter CSV-Download
           content:
             text/csv: {}
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Steuerjahr oder Kategorie ungültig"
         "403":
           description: Steuerzugriff nicht erlaubt
         "413":
@@ -11196,6 +11483,8 @@ paths:
           description: Direkter XLSX-Download
           content:
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        "400":
+          description: "ANFRAGE_UNGUELTIG: Steuerjahr oder Kategorie ungültig"
         "403":
           description: Steuerzugriff nicht erlaubt
         "413":
@@ -11548,6 +11837,7 @@ paths:
         schema:
           type: string
       - description: Version der Konfiguration
+        required: true
         name: If-Match
         in: header
         schema:
@@ -11565,14 +11855,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WissenEinstellungen"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "409":
+          description: BESTAETIGUNG_NOETIG
+        "412":
+          description: VERSION_KONFLIKT
+        "413":
+          description: DATEI_ZU_GROSS
         "422":
           description: Budget oder Zeitplan ungültig
+        "428":
+          description: VERSION_FEHLT
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber

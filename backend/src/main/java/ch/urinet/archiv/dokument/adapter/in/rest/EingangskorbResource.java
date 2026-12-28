@@ -30,8 +30,10 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.util.List;
@@ -91,6 +93,10 @@ public class EingangskorbResource {
     @Operation(summary = "Eingangskorb lesen",
             description = "Dokumente in EINGANGSKORB, FEHLER und ARCHIVIERUNG_FEHLER, neueste zuerst; mitarbeiter "
                     + "sehen nur selbst erfasste (A5, Req 2.24). seite ab 0, groesse 1–100.")
+    @APIResponse(responseCode = "200", description = "Eingangskorb",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = EingangskorbDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Seite oder Seitengrösse ungültig")
     public EingangskorbDto eingangskorb(@QueryParam("seite") @DefaultValue("0") int seite,
                                         @QueryParam("groesse") @DefaultValue("50") int groesse) {
         var mandant = aufloesung.pruefen();

@@ -43,6 +43,7 @@ import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
@@ -103,6 +104,10 @@ public class BenutzerResource {
     @ErfordertAktion(Aktion.A21)
     @RolesAllowed("inhaber")
     @Operation(summary = "Benutzer des Mandanten auflisten")
+    @APIResponse(responseCode = "200", description = "Benutzer des Mandanten",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(type = SchemaType.ARRAY, implementation = BenutzerLesen.BenutzerAnsicht.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Suchfilter oder Pagingwert ungültig")
     public List<BenutzerLesen.BenutzerAnsicht> suchen(@QueryParam("q") String suche,
                                               @QueryParam("seite") @DefaultValue("0") int seite,
                                               @QueryParam("groesse") @DefaultValue("50") int groesse,
@@ -120,6 +125,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "200", description = "Benutzer des Mandanten",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = BenutzerLesen.BenutzerAnsicht.class)))
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public Response lesen(@PathParam("benutzerId") String benutzerId) {
         BenutzerLesen.BenutzerAnsicht ansicht = lesen.lesen(benutzerId);
         return Response.ok(ansicht).tag(ansicht.etag()).build();
@@ -131,6 +137,8 @@ public class BenutzerResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "Rechte eines Benutzers anzeigen")
     @APIResponse(responseCode = "200", description = "Rolle und Rechte des Benutzers")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Benutzer hat nicht genau eine Rolle")
     public RollenResource.RolleDto rechte(@PathParam("benutzerId") String benutzerId) {
         var rollen = lesen.lesen(benutzerId).rollen();
         if (rollen.size() != 1) {
@@ -154,6 +162,13 @@ public class BenutzerResource {
     @APIResponse(responseCode = "202", description = "Vier-Augen-Antrag angelegt",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = BenutzerRolleAendern.Ergebnis.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT oder LETZTER_INHABER")
+    @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response rolleAendern(@PathParam("benutzerId") String id, @HeaderParam("If-Match") String ifMatch,
                                  @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
@@ -193,6 +208,12 @@ public class BenutzerResource {
     @ErfordertAktion(Aktion.A23)
     @RolesAllowed("inhaber")
     @Operation(summary = "Verwaltungsantrag bestätigen")
+    @APIResponse(responseCode = "204", description = "Verwaltungsantrag bestätigt")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Antrag bereits entschieden")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response antragBestaetigen(@PathParam("antragId") String id, @HeaderParam("X-Real-Ip") String ip,
                                       @HeaderParam("Content-Type") String contentType, InputStream body)
             throws IOException {
@@ -205,6 +226,12 @@ public class BenutzerResource {
     @ErfordertAktion(Aktion.A23)
     @RolesAllowed("inhaber")
     @Operation(summary = "Verwaltungsantrag ablehnen")
+    @APIResponse(responseCode = "204", description = "Verwaltungsantrag abgelehnt")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Antrag bereits entschieden")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response antragAblehnen(@PathParam("antragId") String id, @HeaderParam("X-Real-Ip") String ip,
                                    @HeaderParam("Content-Type") String contentType, InputStream body)
             throws IOException {
@@ -217,6 +244,12 @@ public class BenutzerResource {
     @ErfordertAktion(Aktion.A23)
     @RolesAllowed("inhaber")
     @Operation(summary = "Eigenen Verwaltungsantrag zurückziehen")
+    @APIResponse(responseCode = "204", description = "Verwaltungsantrag zurückgezogen")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Antrag nicht mehr offen")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response antragZurueckziehen(@PathParam("antragId") String id, @HeaderParam("X-Real-Ip") String ip,
                                         @HeaderParam("Content-Type") String contentType, InputStream body)
             throws IOException {
@@ -255,6 +288,10 @@ public class BenutzerResource {
     @APIResponse(responseCode = "201", description = "Benutzer angelegt",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = BenutzerAnlegen.BenutzerAnlageErgebnis.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "409", description = "BENUTZER_EXISTIERT oder STATUS_KONFLIKT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response anlegen(@HeaderParam("X-Real-Ip") String ip,
                             @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         var code = mandant.pruefen();
@@ -281,6 +318,11 @@ public class BenutzerResource {
     @Operation(summary = "Einladung erneut senden")
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = SchemaType.OBJECT)))
     @APIResponse(responseCode = "204", description = "Einladung gesendet")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response einladung(@PathParam("benutzerId") String benutzerId, @HeaderParam("X-Real-Ip") String ip,
                               @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         leerenKoerperPruefen(contentType, body);
@@ -312,6 +354,13 @@ public class BenutzerResource {
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(type = SchemaType.OBJECT)))
     @APIResponse(responseCode = "204", description = "Zugang zurückgesetzt und Einladung gesendet")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
+    @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response zugangZuruecksetzen(@PathParam("benutzerId") String benutzerId,
                                        @HeaderParam("If-Match") String ifMatch,
                                        @HeaderParam("X-Real-Ip") String ip,
@@ -334,6 +383,11 @@ public class BenutzerResource {
     @Operation(summary = "Google-Verknüpfung lösen")
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = SchemaType.OBJECT)))
     @APIResponse(responseCode = "204", description = "Google-Verknüpfung gelöst")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response googleLoesen(@PathParam("benutzerId") String benutzerId, @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         var code = mandant.pruefen();
@@ -361,6 +415,13 @@ public class BenutzerResource {
     @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = BenutzerAenderung.class)))
     @APIResponse(responseCode = "204", description = "Benutzerdaten geändert")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
+    @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response benutzerAendern(@PathParam("benutzerId") String benutzerId, @HeaderParam("If-Match") String ifMatch,
                                  @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
@@ -411,6 +472,11 @@ public class BenutzerResource {
     @APIResponse(responseCode = "204", description = "Benutzer gelöscht")
     @APIResponse(responseCode = "202", description = "Vier-Augen-Antrag angelegt",
             content = @Content(schema = @Schema(implementation = BenutzerLoeschen.Ergebnis.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT oder LETZTER_INHABER")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response loeschen(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                              @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         var code = mandant.pruefen();
@@ -438,6 +504,11 @@ public class BenutzerResource {
     @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = Grund.class)))
     @APIResponse(responseCode = "204", description = "Benutzer gesperrt")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response sperren(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                             @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         return statusAendern(id, ip, contentType, body, BenutzerStatusAendern.Vorgang.SPERREN);
@@ -451,6 +522,11 @@ public class BenutzerResource {
     @Operation(summary = "Benutzer entsperren")
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = SchemaType.OBJECT)))
     @APIResponse(responseCode = "204", description = "Benutzer entsperrt")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response entsperren(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                                @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         return statusAendern(id, ip, contentType, body, BenutzerStatusAendern.Vorgang.ENTSPERREN);
@@ -465,6 +541,11 @@ public class BenutzerResource {
     @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = Grund.class)))
     @APIResponse(responseCode = "204", description = "Benutzer deaktiviert")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT oder LETZTER_INHABER")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response deaktivieren(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         return statusAendern(id, ip, contentType, body, BenutzerStatusAendern.Vorgang.DEAKTIVIEREN);
@@ -478,6 +559,11 @@ public class BenutzerResource {
     @Operation(summary = "Benutzer reaktivieren")
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(type = SchemaType.OBJECT)))
     @APIResponse(responseCode = "204", description = "Benutzer reaktiviert")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
+    @APIResponse(responseCode = "429", description = "VERWALTUNG: Aktionsgrenze erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response reaktivieren(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         return statusAendern(id, ip, contentType, body, BenutzerStatusAendern.Vorgang.REAKTIVIEREN);

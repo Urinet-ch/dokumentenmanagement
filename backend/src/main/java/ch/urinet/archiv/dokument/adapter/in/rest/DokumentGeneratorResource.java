@@ -221,6 +221,8 @@ public class DokumentGeneratorResource {
     @APIResponse(responseCode = "403", description = "Kein API-Token vom Scope generator")
     @APIResponse(responseCode = "409", description = "BELEGNUMMER_VERGEBEN (Req 11.3) oder FRIST_ABGELAUFEN "
             + "(Req 9.8); nichts angelegt, nicht erneut senden (Req 11.9)")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Grenze fehlgeschlagener API-Token-Prüfungen erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "413", description = "Datei über 50 MB oder Metadaten über 4 KB")
     @APIResponse(responseCode = "415", description = "Keine PDF")
     @APIResponse(responseCode = "422", description = "PFLICHTFELD_FEHLT mit Liste (Req 11.6, 11.10), "

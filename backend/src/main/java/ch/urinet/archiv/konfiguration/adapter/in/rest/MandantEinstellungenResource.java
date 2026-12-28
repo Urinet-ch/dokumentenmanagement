@@ -40,6 +40,7 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -141,10 +142,12 @@ public class MandantEinstellungenResource {
             content = @Content(schema = @Schema(implementation = ErgebnisDto.class)))
     @APIResponse(responseCode = "409", description = "BESTAETIGUNG_NOETIG")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
-    public Response aendern(@HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
+    public Response aendern(@Parameter(required = true, description = "Version des aktuellen Stands")
+                            @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
                             @QueryParam("bestaetigt") String bestaetigt, InputStream body) throws IOException {
         aufloesung.pruefen();
         Anfrage anfrage = lesen(body);
@@ -165,7 +168,13 @@ public class MandantEinstellungenResource {
             @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = Einstellungen.class))})
     @APIResponse(responseCode = "200", description = "Auswirkungen ohne Änderung",
             content = @Content(schema = @Schema(implementation = VorschauDto.class)))
-    public Response vorschau(@HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, InputStream body) throws IOException {
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
+    @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
+    @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    public Response vorschau(@Parameter(required = true, description = "Version des aktuellen Stands")
+                             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, InputStream body) throws IOException {
         aufloesung.pruefen();
         Anfrage anfrage = lesen(body);
         wissenPruefen(anfrage);
@@ -183,7 +192,14 @@ public class MandantEinstellungenResource {
             schema = @Schema(implementation = ZuruecksetzenDto.class)))
     @APIResponse(responseCode = "200", description = "Zurückgesetzt oder unveränderter Stand",
             content = @Content(schema = @Schema(implementation = ErgebnisDto.class)))
-    public Response zuruecksetzen(@HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "409", description = "BESTAETIGUNG_NOETIG")
+    @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
+    @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
+    @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    public Response zuruecksetzen(@Parameter(required = true, description = "Version des aktuellen Stands")
+                                  @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
                                   @QueryParam("bestaetigt") String bestaetigt, InputStream body) throws IOException {
         aufloesung.pruefen();
         Anfrage anfrage = lesen(body);
