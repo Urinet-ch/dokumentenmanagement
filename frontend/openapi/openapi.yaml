@@ -5480,7 +5480,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiTokenErstellt"
         "400":
-          description: ANFRAGE_UNGUELTIG oder PFLICHTFELD_FEHLT
+          description: ANFRAGE_UNGUELTIG
+        "422":
+          description: PFLICHTFELD_FEHLT
         "401":
           description: Not Authorized
         "403":
@@ -5539,6 +5541,8 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: API_TOKEN_ABGELAUFEN
+        "422":
+          description: PFLICHTFELD_FEHLT
         "401":
           description: Not Authorized
         "403":
@@ -5614,6 +5618,10 @@ paths:
                   $ref: "#/components/schemas/BenutzerAnsicht"
         "400":
           description: "ANFRAGE_UNGUELTIG: Suchfilter oder Pagingwert ungültig"
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5647,11 +5655,21 @@ paths:
           description: ANFRAGE_UNGUELTIG
         "409":
           description: BENUTZER_EXISTIERT oder STATUS_KONFLIKT
+        "422":
+          description: KONFIGURATION_UNGUELTIG
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5711,11 +5729,19 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: "STATUS_KONFLIKT: Antrag bereits entschieden"
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5754,11 +5780,19 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: "STATUS_KONFLIKT: Antrag bereits entschieden"
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5797,11 +5831,19 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: "STATUS_KONFLIKT: Antrag nicht mehr offen"
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5829,6 +5871,10 @@ paths:
                 $ref: "#/components/schemas/BenutzerAnsicht"
         "404":
           description: NICHT_GEFUNDEN
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5868,16 +5914,26 @@ paths:
         "404":
           description: NICHT_GEFUNDEN
         "409":
-          description: STATUS_KONFLIKT
+          description: STATUS_KONFLIKT oder BENUTZER_EXISTIERT
         "412":
           description: VERSION_KONFLIKT
+        "422":
+          description: KONFIGURATION_UNGUELTIG
         "428":
           description: VERSION_FEHLT
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5915,11 +5971,21 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: STATUS_KONFLIKT oder LETZTER_INHABER
+        "422":
+          description: KONFIGURATION_UNGUELTIG
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5957,11 +6023,19 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: STATUS_KONFLIKT
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -5999,11 +6073,19 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: STATUS_KONFLIKT
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6041,11 +6123,19 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: STATUS_KONFLIKT
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6089,11 +6179,21 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: STATUS_KONFLIKT oder LETZTER_INHABER
+        "422":
+          description: KONFIGURATION_UNGUELTIG
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6119,6 +6219,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Loeschvorschau"
+        "404":
+          description: NICHT_GEFUNDEN
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6156,11 +6262,19 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: STATUS_KONFLIKT
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6190,6 +6304,10 @@ paths:
           description: NICHT_GEFUNDEN
         "409":
           description: "STATUS_KONFLIKT: Benutzer hat nicht genau eine Rolle"
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6239,13 +6357,23 @@ paths:
           description: STATUS_KONFLIKT oder LETZTER_INHABER
         "412":
           description: VERSION_KONFLIKT
+        "422":
+          description: KONFIGURATION_UNGUELTIG
         "428":
           description: VERSION_FEHLT
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6282,12 +6410,22 @@ paths:
         "404":
           description: NICHT_GEFUNDEN
         "409":
-          description: STATUS_KONFLIKT
+          description: STATUS_KONFLIKT oder LETZTER_INHABER
+        "422":
+          description: KONFIGURATION_UNGUELTIG
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6328,16 +6466,24 @@ paths:
         "404":
           description: NICHT_GEFUNDEN
         "409":
-          description: STATUS_KONFLIKT
+          description: STATUS_KONFLIKT oder LETZTER_INHABER
         "412":
           description: VERSION_KONFLIKT
         "428":
           description: VERSION_FEHLT
+        "413":
+          description: DATEI_ZU_GROSS
+        "415":
+          description: MEDIENTYP_FALSCH
         "429":
-          description: "VERWALTUNG: Aktionsgrenze erreicht"
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
+        "502":
+          description: IDENTITAETSDIENST_FEHLER
+        "503":
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
         "401":
           description: Not Authorized
         "403":
@@ -6833,6 +6979,8 @@ paths:
           description: DOKUMENTART_EXISTIERT
         "412":
           description: VERSION_KONFLIKT
+        "422":
+          description: ZUSATZ_UNGUELTIG oder KONFIGURATION_UNGUELTIG
         "428":
           description: VERSION_FEHLT
         "401":
@@ -6859,6 +7007,8 @@ paths:
           content:
             application/json:
               schema: {}
+        "404":
+          description: NICHT_GEFUNDEN
         "401":
           description: Not Authorized
         "403":
@@ -6894,6 +7044,8 @@ paths:
           description: Zugeordnet
         "400":
           description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -6930,6 +7082,8 @@ paths:
       responses:
         "204":
           description: Entfernt
+        "404":
+          description: NICHT_GEFUNDEN
         "412":
           description: VERSION_KONFLIKT
         "428":
@@ -6974,6 +7128,8 @@ paths:
               schema: {}
         "400":
           description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -7011,6 +7167,8 @@ paths:
           headers:
             ETag:
               description: Neue Konfigurationsversion
+        "404":
+          description: NICHT_GEFUNDEN
         "409":
           description: DOKUMENTART_IN_GEBRAUCH
         "412":
@@ -7060,8 +7218,12 @@ paths:
                 $ref: "#/components/schemas/Dokumentart"
         "400":
           description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
         "412":
           description: VERSION_KONFLIKT
+        "422":
+          description: ZUSATZ_UNGUELTIG oder KONFIGURATION_UNGUELTIG
         "428":
           description: VERSION_FEHLT
         "401":
@@ -8399,6 +8561,8 @@ paths:
                   $ref: "#/components/schemas/DubletteAntwort"
         "400":
           description: "ANFRAGE_UNGUELTIG: Dokument-ID fehlt"
+        "404":
+          description: NICHT_GEFUNDEN
         "401":
           description: Not Authorized
         "403":
@@ -8430,6 +8594,8 @@ paths:
                   $ref: "#/components/schemas/Beziehung"
         "400":
           description: "ANFRAGE_UNGUELTIG: Dokument-ID fehlt"
+        "404":
+          description: NICHT_GEFUNDEN
         "401":
           description: Not Authorized
         "403":
@@ -9167,6 +9333,8 @@ paths:
       responses:
         "204":
           description: Gelöscht
+        "404":
+          description: NICHT_GEFUNDEN
         "409":
           description: KONFIGURATION_IN_GEBRAUCH
         "412":
@@ -9210,6 +9378,8 @@ paths:
               schema: {}
         "400":
           description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -9249,6 +9419,8 @@ paths:
           description: Angelegt
         "400":
           description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -9286,6 +9458,8 @@ paths:
       responses:
         "204":
           description: Gelöscht
+        "404":
+          description: NICHT_GEFUNDEN
         "409":
           description: KONFIGURATION_IN_GEBRAUCH
         "412":
@@ -9332,6 +9506,8 @@ paths:
               schema: {}
         "400":
           description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
         "422":
           description: KONFIGURATION_UNGUELTIG
         "412":
@@ -9531,6 +9707,11 @@ paths:
           description: DATEI_ZU_GROSS
         "422":
           description: KONFIGURATION_UNGUELTIG
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -10190,14 +10371,17 @@ paths:
           description: BESTAETIGUNG_NOETIG
         "412":
           description: VERSION_KONFLIKT
-        "400":
-          description: ANFRAGE_UNGUELTIG
         "413":
           description: DATEI_ZU_GROSS
         "422":
           description: KONFIGURATION_UNGUELTIG
         "428":
           description: VERSION_FEHLT
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -10233,8 +10417,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EinstellungenVorschau"
-        "400":
-          description: ANFRAGE_UNGUELTIG
         "412":
           description: VERSION_KONFLIKT
         "413":
@@ -10247,6 +10429,8 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
+        "400":
+          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -10279,8 +10463,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EinstellungenErgebnis"
-        "400":
-          description: ANFRAGE_UNGUELTIG
+        "404":
+          description: NICHT_GEFUNDEN
         "409":
           description: BESTAETIGUNG_NOETIG
         "412":
@@ -10291,10 +10475,17 @@ paths:
           description: KONFIGURATION_UNGUELTIG
         "428":
           description: VERSION_FEHLT
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
+        "400":
+          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -11855,8 +12046,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WissenEinstellungen"
-        "400":
-          description: ANFRAGE_UNGUELTIG
         "409":
           description: BESTAETIGUNG_NOETIG
         "412":
@@ -11867,10 +12056,17 @@ paths:
           description: Budget oder Zeitplan ungültig
         "428":
           description: VERSION_FEHLT
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
+        "400":
+          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber

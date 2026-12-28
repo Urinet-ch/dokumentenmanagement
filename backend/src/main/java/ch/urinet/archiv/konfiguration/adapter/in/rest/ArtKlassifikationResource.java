@@ -27,6 +27,7 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -67,6 +68,9 @@ public class ArtKlassifikationResource {
     @AlleArchivRollen
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "Klassifikationen einer Dokumentart auflisten")
+    @APIResponse(responseCode = "200", description = "OK",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema))
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public Response liste(@PathParam("art") String art) {
         aufloesung.pruefen();
         return Response.ok(verwaltung.artKlassifikationen(art).stream().map(ZuordnungDto::aus).toList())
@@ -80,6 +84,7 @@ public class ArtKlassifikationResource {
     @Operation(summary = "Klassifikation einer Dokumentart zuordnen")
     @APIResponse(responseCode = "201", description = "Zugeordnet")
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
@@ -103,6 +108,7 @@ public class ArtKlassifikationResource {
     @Operation(summary = "Zuordnung ändern")
     @APIResponse(responseCode = "200", description = "Geändert")
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
@@ -127,6 +133,7 @@ public class ArtKlassifikationResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "Klassifikation einer Dokumentart entfernen")
     @APIResponse(responseCode = "204", description = "Entfernt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
     public Response loeschen(@PathParam("art") String art, @PathParam("code") String code,
