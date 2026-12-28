@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.ZugangKennzahlen;
@@ -12,7 +13,6 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import org.jboss.logging.Logger;
 
 import java.util.Arrays;
 import java.util.regex.Pattern;
@@ -20,7 +20,6 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class ZugangRouteFilter {
 
-    private static final Logger LOG = Logger.getLogger(ZugangRouteFilter.class);
     private static final String ZUGANGSWEG = TailnetIdentitaet.ZUGANGSWEG;
     private static final String NO_STORE = "no-store";
     private static final String LIVE = "/q/health/live";
@@ -30,7 +29,13 @@ public class ZugangRouteFilter {
     private static final String SWAGGER_UI = "/q/swagger-ui";
     private static final String VERWALTUNG = "/api/v1/verwaltung/zugang";
     private static final String KLASSIFIZIERUNG = "/api/v1/klassifizierung";
-    private static final Pattern KLASSIFIZIERUNGS_PFAD = Pattern.compile(
+    private static final Pattern KLASSIFIZIERUNGS_SEITE = Pattern.compile(
+            "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}/seiten/[0-9]+$");
+    private static final Pattern KLASSIFIZIERUNGS_VORSCHLAG = Pattern.compile(
+            "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}/vorschlag$");
+    private static final Pattern KLASSIFIZIERUNGS_FREIGABE = Pattern.compile(
+            "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}$");
+    static final Pattern KLASSIFIZIERUNGS_PFAD = Pattern.compile(
             "^/api/v1/klassifizierung/(?:abholen|"
                     + "[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
                     + "(?:/seiten/[0-9]+|/vorschlag)?)$");
@@ -63,22 +68,18 @@ public class ZugangRouteFilter {
         }
         String rohPfad = rohPfad(anfrage.uri());
         if (klassifizierungspfad(pfad) || klassifizierungspfad(rohPfad)) {
-            boolean tailnet = tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG));
-            if (!tailnet) {
+            if (!pfad.equals(rohPfad) || !KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
                 kennzahlen.verweigert();
-                verweigerungProtokollieren("KLASSIFIZIERUNG", "TAILNET");
-                verweigernOhneAnmeldung(kontext);
+                ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
+                kontext.response().setStatusCode(problem.status())
+                        .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
+                        .putHeader("Cache-Control", NO_STORE).end(problem.json());
                 return;
             }
-            if (pfad.equals(rohPfad) && KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
-                kontext.next();
-                return;
+            if (!tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG))) {
+                kennzahlen.verweigert();
             }
-            verweigerungProtokollieren("KLASSIFIZIERUNG", "PFAD");
-            ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
-            kontext.response().setStatusCode(problem.status())
-                    .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
-                    .putHeader("Cache-Control", NO_STORE).end(problem.json());
+            kontext.next();
             return;
         }
         if (istBetriebspfad(pfad, anfrage.uri())) {
@@ -101,13 +102,28 @@ public class ZugangRouteFilter {
             return;
         }
         kennzahlen.verweigert();
-        verweigerungProtokollieren("ANWENDUNG", "TAILNET");
         kontext.response().setStatusCode(403).putHeader("Content-Type", "text/plain")
                 .putHeader("Cache-Control", NO_STORE).end("Forbidden");
     }
 
-    private static void verweigerungProtokollieren(String bereich, String grund) {
-        LOG.warnf("Zugang verweigert: ereignis=ZUGANG_VERWEIGERT, bereich=%s, grund=%s", bereich, grund);
+    static Pfadklasse pfadklasse(String pfad) {
+        int klassifizierungsPfad = pfad.indexOf("/klassifizierung");
+        if (klassifizierungsPfad >= 0 && !pfad.startsWith(KLASSIFIZIERUNG)) {
+            pfad = KLASSIFIZIERUNG + pfad.substring(klassifizierungsPfad + "/klassifizierung".length());
+        }
+        if (pfad.equals(KLASSIFIZIERUNG + "/abholen")) {
+            return Pfadklasse.ABHOLEN;
+        }
+        if (KLASSIFIZIERUNGS_SEITE.matcher(pfad).matches()) {
+            return Pfadklasse.SEITE;
+        }
+        if (KLASSIFIZIERUNGS_VORSCHLAG.matcher(pfad).matches()) {
+            return Pfadklasse.VORSCHLAG;
+        }
+        if (KLASSIFIZIERUNGS_FREIGABE.matcher(pfad).matches()) {
+            return Pfadklasse.FREIGEBEN;
+        }
+        return Pfadklasse.ANDERER_PFAD;
     }
 
     private static boolean istZugangspfad(String pfad) {
@@ -148,25 +164,17 @@ public class ZugangRouteFilter {
         return pfad.equals(praefix) || pfad.startsWith(praefix + "/");
     }
 
-    private static String rohPfad(String uri) {
+    static String rohPfad(String uri) {
         int queryIndex = uri.indexOf('?');
         return queryIndex < 0 ? uri : uri.substring(0, queryIndex);
     }
 
-    private static boolean klassifizierungspfad(String pfad) {
+    static boolean klassifizierungspfad(String pfad) {
         return unter(pfad, KLASSIFIZIERUNG) || pfad.startsWith(KLASSIFIZIERUNG + ";")
                 || pfad.startsWith(KLASSIFIZIERUNG + "%");
     }
 
-    private static void verweigernOhneAnmeldung(RoutingContext kontext) {
-        ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
-        kontext.response().setStatusCode(problem.status())
-                .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
-                .putHeader("WWW-Authenticate", "Bearer")
-                .putHeader("Cache-Control", NO_STORE).end(problem.json());
-    }
-
-    private static String peer(HttpServerRequest anfrage) {
+    static String peer(HttpServerRequest anfrage) {
         SocketAddress adresse = anfrage.connection().remoteAddress();
         return adresse == null ? null : adresse.hostAddress();
     }

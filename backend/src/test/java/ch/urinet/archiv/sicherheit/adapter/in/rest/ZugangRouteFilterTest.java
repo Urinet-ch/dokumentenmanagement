@@ -17,15 +17,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,6 +30,7 @@ class ZugangRouteFilterTest {
     private final HttpClient client = HttpClient.newHttpClient();
     private Vertx vertx;
     private ZugangZustandCache cache;
+    private int kennzahl;
 
     @AfterEach
     void schliessen() throws Exception {
@@ -114,25 +110,17 @@ class ZugangRouteFilterTest {
     }
 
     @Test
-    void klassifizierungIstImmerTailnetGeschuetztUndAntwortetOeffentlichMit401() throws Exception {
+    void klassifizierungsZugriffeWerdenZurAuthentisierungWeitergereicht() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
 
-        HttpResponse<String> oeffentlich = abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null);
-        assertThat(oeffentlich.statusCode()).isEqualTo(401);
-        assertThat(oeffentlich.headers().firstValue("Content-Type"))
-                .contains("application/problem+json");
-        assertThat(oeffentlich.headers().firstValue("WWW-Authenticate")).contains("Bearer");
-        assertThat(oeffentlich.body()).contains("\"fehlercode\":\"NICHT_ANGEMELDET\"");
+        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null).statusCode()).isEqualTo(200);
         assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null).statusCode())
                 .isEqualTo(200);
-
-        int nichtVertrauenswuerdig = starten(List.of("192.0.2.1/32"), Optional.empty());
-        assertThat(abrufen(nichtVertrauenswuerdig, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null)
-                .statusCode()).isEqualTo(401);
+        assertThat(kennzahl).isEqualTo(1);
     }
 
     @Test
-    void klassifizierungsEndpunkteLehnenKodierteOderNichtKanonischePfadeAb() throws Exception {
+    void klassifizierungsPfadeWerdenZurAuthentisierungWeitergereicht() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
         List<String> pfade = List.of(
                 "/api/v1/klassifizierung%2Fabholen",
@@ -141,53 +129,22 @@ class ZugangRouteFilterTest {
                 "/api/v1/klassifizierung/00000000-0000-0000-0000-000000000000/vorschlag/extra");
 
         for (String pfad : pfade) {
-            assertThat(abrufen(port, pfad, List.of(), null).statusCode()).isEqualTo(401);
+            assertThat(abrufen(port, pfad, List.of(), null).statusCode()).isEqualTo(404);
         }
         assertThat(abrufen(port, "/api/v1/klassifizierung%2Fabholen", List.of("tailnet"), null).statusCode())
                 .isEqualTo(404);
     }
 
     @Test
-    void verweigerteZugriffeWerdenNurMitKennungenProtokolliert() throws Exception {
-        Logger logger = Logger.getLogger(ZugangRouteFilter.class.getName());
-        List<LogRecord> meldungen = new ArrayList<>();
-        Handler handler = new Handler() {
-            @Override
-            public void publish(LogRecord record) {
-                meldungen.add(record);
-            }
+    void abweisungenWerdenNurAlsKennzahlErfasstBisDieAuthentisierungEinTokenZuordnenKann() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
 
-            @Override
-            public void flush() {
-            }
+        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen?token=synthetisch-geheim",
+                List.of("synthetischer-header"), "203.0.113.17").statusCode()).isEqualTo(200);
+        assertThat(abrufen(port, "/api/v1/dokumentarten?token=synthetisch-geheim",
+                List.of(), "203.0.113.17").statusCode()).isEqualTo(403);
 
-            @Override
-            public void close() {
-            }
-        };
-        Level vorher = logger.getLevel();
-        logger.setLevel(Level.ALL);
-        logger.addHandler(handler);
-        try {
-            int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
-
-            assertThat(abrufen(port, "/api/v1/klassifizierung/abholen?token=synthetisch-geheim",
-                    List.of("synthetischer-header"), "203.0.113.17").statusCode()).isEqualTo(401);
-            assertThat(abrufen(port, "/api/v1/dokumentarten?token=synthetisch-geheim",
-                    List.of(), "203.0.113.17").statusCode()).isEqualTo(403);
-        } finally {
-            logger.removeHandler(handler);
-            logger.setLevel(vorher);
-        }
-
-        assertThat(meldungen).hasSize(2).extracting(LogRecord::getMessage)
-                .containsExactly(
-                        "Zugang verweigert: ereignis=ZUGANG_VERWEIGERT, bereich=KLASSIFIZIERUNG, grund=TAILNET",
-                        "Zugang verweigert: ereignis=ZUGANG_VERWEIGERT, bereich=ANWENDUNG, grund=TAILNET");
-        assertThat(meldungen).extracting(LogRecord::getMessage)
-                .allSatisfy(meldung -> assertThat(meldung)
-                        .doesNotContain("synthetisch-geheim", "synthetischer-header", "203.0.113.17",
-                                "/api/v1/"));
+        assertThat(kennzahl).isEqualTo(2);
     }
 
     @Test
@@ -272,7 +229,7 @@ class ZugangRouteFilterTest {
         cache = new ZugangZustandCache(port, notaus);
         stand.ifPresent(cache::veroeffentlichen);
         Router router = Router.router(vertx);
-        new ZugangRouteFilter(cache, new TailnetWeg(new QuellAdresse(proxyNetze)), () -> { }).einrichten(router);
+        new ZugangRouteFilter(cache, new TailnetWeg(new QuellAdresse(proxyNetze)), () -> kennzahl++).einrichten(router);
         router.route().handler(kontext -> kontext.response().setStatusCode(200).end("ok"));
         return vertx.createHttpServer().requestHandler(router).listen(0, "127.0.0.1")
                 .toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS).actualPort();

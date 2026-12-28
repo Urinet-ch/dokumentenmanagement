@@ -6,6 +6,9 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
+import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung;
+import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Grund;
+import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
@@ -25,6 +28,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.wissen.application.Wissenspfade;
 import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -50,9 +54,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code EndpunktWaechterTest} verlangt die Erklärung schon im Build. Ohne gültigen Mandanten antwortet er 403
  * {@code MANDANT_FEHLT}; jede Verweigerung meldet {@link Berechtigung} (Zugriffsprotokoll, Req 10.7).
  * <p>
- * Ein API-Token (Attribut {@link TokenIdentitaet#SCOPE}, Req 2.5) hat keine Archiv-Rolle: Nach der Mandantenprüfung
- * zählt nur, ob die Methode mit {@link ErlaubtScope} genau seinen Scope erlaubt; Webseiten-Schlüssel verwenden
- * {@link WebseitenZugang}; sonst 403 {@code NICHT_ERLAUBT}.
+ * Ein API-Token (Attribut {@link TokenIdentitaet#SCOPE}, Req 2.5) hat keine Archiv-Rolle. Klassifizierungstokens
+ * verlangen vorgängig den Tailnet-Zugangsweg; danach zählt nur, ob die Methode mit {@link ErlaubtScope} genau ihren
+ * Scope erlaubt. Webseiten-Schlüssel verwenden {@link WebseitenZugang}; sonst 403 {@code NICHT_ERLAUBT}.
  * <p>
  * Lese-Token (Scope {@code lesen}, Spec 15, Req 1.2–1.5, 4.1–4.4): nur an Methoden mit {@link ErlaubtLesen} und nur mit
  * {@code GET} (auch {@code HEAD} → 403); {@link ErlaubtScope} gilt für diesen Scope nie. Bei einer dokumentbezogenen
@@ -75,16 +79,20 @@ public class ZugangFilter {
     private final TokenWiderruf tokenWiderruf;
     private final Wissensfreischaltung wissen;
     private final LeseTokenSicht leseSicht;
+    private final KlassifizierungsZugangsverweigerung klassifizierungsProtokoll;
     private static final Map<Method, Boolean> WISSENSPFAD = new ConcurrentHashMap<>();
 
+    @Inject
     public ZugangFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung, Berechtigung berechtigung,
-                        TokenWiderruf tokenWiderruf, Wissensfreischaltung wissen, LeseTokenSicht leseSicht) {
+                        TokenWiderruf tokenWiderruf, Wissensfreischaltung wissen, LeseTokenSicht leseSicht,
+                        KlassifizierungsZugangsverweigerung klassifizierungsProtokoll) {
         this.identitaet = identitaet;
         this.aufloesung = aufloesung;
         this.berechtigung = berechtigung;
         this.tokenWiderruf = tokenWiderruf;
         this.wissen = wissen;
         this.leseSicht = leseSicht;
+        this.klassifizierungsProtokoll = klassifizierungsProtokoll;
     }
 
     @ServerRequestFilter
@@ -99,8 +107,12 @@ public class ZugangFilter {
         ErfordertAktion erklaerung = methode.getAnnotation(ErfordertAktion.class);
         Optional<Aktion> aktion = Optional.ofNullable(erklaerung).map(ErfordertAktion::value);
         Object scope = identitaet.getAttribute(TokenIdentitaet.SCOPE);
-        if (LeseToken.ist(scope) || scope == ApiTokenScope.KLASSIFIZIEREN) {
+        if (LeseToken.ist(scope)) {
             zugangswegPruefen(anfrage.getHeaders().get(ZUGANGSWEG_HEADER), benutzerId, aktion, berechtigung);
+        } else if (scope == ApiTokenScope.KLASSIFIZIEREN
+                && !hatZugangsweg(anfrage.getHeaders().get(ZUGANGSWEG_HEADER))) {
+            klassifizierungsProtokoll.verweigert(benutzerId, pfadklasse(anfrage), Grund.TAILNET);
+            throw new FachFehler(Fehlercode.NICHT_ANGEMELDET);
         }
         MandantCode mandant = null;
         try {
@@ -160,9 +172,18 @@ public class ZugangFilter {
 
     static void zugangswegPruefen(List<String> werte, Optional<String> benutzerId, Optional<Aktion> aktion,
                                  Berechtigung berechtigung) {
-        if (werte == null || werte.size() != 1 || !"tailnet".equals(werte.getFirst())) {
+        if (!hatZugangsweg(werte)) {
             berechtigung.apiTokenZugangswegVerweigert(benutzerId, aktion);
         }
+    }
+
+    private static boolean hatZugangsweg(List<String> werte) {
+        return werte != null && werte.size() == 1 && "tailnet".equals(werte.getFirst());
+    }
+
+    private static Pfadklasse pfadklasse(ContainerRequestContext anfrage) {
+        String pfad = anfrage.getUriInfo().getPath();
+        return ZugangRouteFilter.pfadklasse(pfad.startsWith("/") ? pfad : "/" + pfad);
     }
 
     /**
