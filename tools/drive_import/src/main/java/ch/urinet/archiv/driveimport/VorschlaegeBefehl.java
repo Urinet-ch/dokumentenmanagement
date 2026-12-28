@@ -152,6 +152,9 @@ final class VorschlaegeBefehl implements Callable<Integer> {
             fehler.println("Optionen und Ordner bitte nach «vorschlaege» angeben.");
             return DriveImport.UNGUELTIG;
         }
+        if (!werkzeug.maxWartezeitGueltig()) {
+            return DriveImport.UNGUELTIG;
+        }
         URI ziel = DriveImport.archivAdresse(archiv, fehler);
         if (ziel == null) {
             return DriveImport.UNGUELTIG;
@@ -175,7 +178,7 @@ final class VorschlaegeBefehl implements Callable<Integer> {
         ArchivClient client;
         try {
             client = new ArchivClient(ziel, TokenDatei.lesen(TokenDatei.pfad(tokenDatei, werkzeug.umgebung(), home)),
-                    werkzeug.warten());
+                    werkzeug.warten(), fehler, werkzeug.maxWartezeit());
         } catch (TokenDatei.Ungueltig e) {
             fehler.println(e.getMessage());
             return DriveImport.UNGUELTIG;
@@ -310,10 +313,7 @@ final class VorschlaegeBefehl implements Callable<Integer> {
                                     bericht.uebersprungen(nummer(eintrag), abbruch);
                                     if ("HTTP_429".equals(code)) {
                                         exitCode = DriveImport.KONTINGENT_ERREICHT;
-                                        fehler.println(ergebnis.retryAfter() == null
-                                                ? "Upload-Grenze erreicht. Das Archiv hat keine Wartezeit angegeben."
-                                                : "Upload-Grenze erreicht. Bitte mindestens "
-                                                        + ergebnis.retryAfter().toSeconds() + " Sekunden warten.");
+                                        fehler.println(ergebnis.grund());
                                     }
                                 }
                             }

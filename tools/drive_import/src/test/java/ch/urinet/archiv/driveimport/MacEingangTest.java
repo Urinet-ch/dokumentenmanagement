@@ -225,13 +225,14 @@ class MacEingangTest {
 
             assertThat(datei).exists();
             assertThat(basis.resolve("Rechnungen/fehler")).doesNotExist();
-            archiv.verify(5, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            int versucheJeLauf = status == 429 ? 1 : ArchivClient.MAX_VERSUCHE;
+            archiv.verify(versucheJeLauf, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
             StringWriter statusAusgabe = new StringWriter();
             MacEingang.status(basis, temporaer.resolve("config"), temporaer.resolve("agent"),
                     new PrintWriter(statusAusgabe, true));
             assertThat(statusAusgabe.toString()).contains("Vorübergehend fehlgeschlagen: 1 Datei(en)");
             dienst.scannen(START.plusSeconds(2));
-            archiv.verify(2 * ArchivClient.MAX_VERSUCHE, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            archiv.verify(2 * versucheJeLauf, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
             assertThat(datei).exists();
         }
         assertThat(aus.toString() + fehler).doesNotContain(AUTH);

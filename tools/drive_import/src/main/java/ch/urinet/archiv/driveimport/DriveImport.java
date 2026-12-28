@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -32,7 +33,7 @@ import java.util.regex.Pattern;
  * (Google Drive für Desktop) rekursiv, ohne symbolischen Links zu folgen, und lädt jede Datei mit ihrem Ordnerpfad als
  * {@code hinweis} über {@code POST /api/v1/dokumente} hoch. Das Archiv behandelt sie wie jeden Upload: Eingangskorb,
  * nie direkt archiviert (Req 12.8). Exit-Codes: 0 alles übertragen oder schon vorhanden, 1 mindestens eine Datei
- * abgelehnt, 2 Aufruf oder Token-Datei ungültig, 3 Lauf abgebrochen (Token abgelehnt).
+ * abgelehnt, 2 Aufruf oder Token-Datei ungültig, 3 Lauf abgebrochen, 4 Upload-Kontingent ausserhalb der Warteobergrenze.
  */
 @Command(name = "drive-import", version = "drive-import 1.0.0", sortOptions = false, synopsisHeading = "Aufruf: ",
         subcommands = {EingangBefehl.class, VorschlaegeBefehl.class},
@@ -40,8 +41,14 @@ import java.util.regex.Pattern;
                 "Jede Datei kommt mit ihrem Ordnerpfad als Hinweis in den Eingangskorb."},
         exitCodeListHeading = "%nExit-Codes:%n",
         exitCodeList = {"0:alles übertragen oder schon vorhanden", "1:mindestens eine Datei abgelehnt",
-                "2:Aufruf oder Token-Datei ungültig", "3:Lauf abgebrochen (Token abgelehnt)"})
+                "2:Aufruf oder Token-Datei ungültig", "3:Lauf abgebrochen (Token abgelehnt)",
+                "4:Upload-Kontingent ausserhalb der Warteobergrenze"})
 public final class DriveImport implements Callable<Integer> {
+
+    @FunctionalInterface
+    public interface Warten {
+        void warten(Duration dauer) throws InterruptedException;
+    }
 
     public static final int OK = 0;
     public static final int ABGELEHNT = 1;
@@ -88,6 +95,10 @@ public final class DriveImport implements Callable<Integer> {
             description = "Klassifikationswert nach Code; wiederholbar, zusammen mit --art")
     List<String> klassifikationsangaben = new ArrayList<>();
 
+    @Option(names = "--max-wartezeit", paramLabel = "DAUER", defaultValue = "PT1H",
+            description = "Maximale Wartezeit je Upload-Kontingentantwort (Standard: PT1H)")
+    Duration maxWartezeit = ArchivClient.STANDARD_MAX_WARTEN;
+
     @Option(names = {"-h", "--hilfe", "--help"}, usageHelp = true, description = "Diese Hilfe anzeigen")
     boolean hilfe;
 
@@ -95,13 +106,13 @@ public final class DriveImport implements Callable<Integer> {
     boolean version;
 
     private final Map<String, String> umgebung;
-    private final ArchivClient.Warten warten;
+    private final Warten warten;
     private PrintWriter aus;
     private PrintWriter fehler;
     @Spec
     private CommandSpec spec;
 
-    DriveImport(Map<String, String> umgebung, ArchivClient.Warten warten) {
+    DriveImport(Map<String, String> umgebung, Warten warten) {
         this.umgebung = umgebung;
         this.warten = warten;
     }
@@ -117,8 +128,8 @@ public final class DriveImport implements Callable<Integer> {
         return ausfuehren(aus, fehler, umgebung, d -> Thread.sleep(d.toMillis()), args);
     }
 
-    static int ausfuehren(PrintWriter aus, PrintWriter fehler, Map<String, String> umgebung,
-                          ArchivClient.Warten warten, String... args) {
+    public static int ausfuehren(PrintWriter aus, PrintWriter fehler, Map<String, String> umgebung,
+                                 Warten warten, String... args) {
         DriveImport werkzeug = new DriveImport(umgebung, warten);
         werkzeug.aus = aus;
         werkzeug.fehler = fehler;
@@ -147,7 +158,7 @@ public final class DriveImport implements Callable<Integer> {
         return umgebung;
     }
 
-    ArchivClient.Warten warten() {
+    Warten warten() {
         return warten;
     }
 
@@ -161,13 +172,29 @@ public final class DriveImport implements Callable<Integer> {
 
     boolean hatHauptoptionen() {
         return ordner != null || spec.commandLine().getParseResult().matchedOptions().stream()
-                .anyMatch(option -> !option.usageHelp() && !option.versionHelp());
+                .anyMatch(option -> !option.usageHelp() && !option.versionHelp()
+                        && !option.longestName().equals("--max-wartezeit"));
+    }
+
+    Duration maxWartezeit() {
+        return maxWartezeit;
+    }
+
+    boolean maxWartezeitGueltig() {
+        if (maxWartezeit != null && !maxWartezeit.isNegative() && !maxWartezeit.isZero()) {
+            return true;
+        }
+        fehler.println("--max-wartezeit muss grösser als 0 sein.");
+        return false;
     }
 
     @Override
     public Integer call() throws InterruptedException {
         if (ordner == null) {
             fehler.println("Startordner fehlt.");
+            return UNGUELTIG;
+        }
+        if (!maxWartezeitGueltig()) {
             return UNGUELTIG;
         }
         URI ziel = archivAdresse();
@@ -196,7 +223,7 @@ public final class DriveImport implements Callable<Integer> {
         ArchivClient client;
         try {
             Path datei = TokenDatei.pfad(tokenDatei, umgebung, System.getProperty("user.home"));
-            client = new ArchivClient(ziel, TokenDatei.lesen(datei), warten);
+            client = new ArchivClient(ziel, TokenDatei.lesen(datei), warten, fehler, maxWartezeit);
         } catch (TokenDatei.Ungueltig e) {
             fehler.println(e.getMessage());
             return UNGUELTIG;
@@ -264,6 +291,7 @@ public final class DriveImport implements Callable<Integer> {
         aus.println((trockenlauf ? "Trockenlauf" : "Import nach " + ziel) + ": " + funde.size() + " Dateien in "
                 + anzeige(wurzel, wurzel) + " (Quelle: " + quelle + ")");
         String abbruch = null;
+        int abbruchCode = ABGEBROCHEN;
         Set<String> lokalePruefsummen = new HashSet<>();
         for (Fund fund : funde) {
             String pfad = anzeige(wurzel, fund.pfad());
@@ -342,9 +370,16 @@ public final class DriveImport implements Callable<Integer> {
                             }
                             case ABBRUCH -> {
                                 abbruch = ergebnis.grund();
-                                bericht.abgelehnt(pfad, ergebnis.grund());
-                                aus.println("abgelehnt:        " + pfad + " – " + ergebnis.grund());
-                                fehler.println("Lauf abgebrochen: " + ergebnis.grund());
+                                if ("HTTP_429".equals(ergebnis.fehlercode())) {
+                                    bericht.uebersprungen(pfad, "Upload-Kontingent erreicht");
+                                    aus.println("übersprungen:     " + pfad + " – Upload-Kontingent erreicht");
+                                    fehler.println(ergebnis.grund());
+                                    abbruchCode = KONTINGENT_ERREICHT;
+                                } else {
+                                    bericht.abgelehnt(pfad, ergebnis.grund());
+                                    aus.println("abgelehnt:        " + pfad + " – " + ergebnis.grund());
+                                    fehler.println("Lauf abgebrochen: " + ergebnis.grund());
+                                }
                             }
                         }
                     }
@@ -362,7 +397,7 @@ public final class DriveImport implements Callable<Integer> {
         bericht.ausgeben(aus);
         bericht.ausgebenQuelllauf(aus, quelllauf, quelllaufZaehler);
         if (abbruch != null) {
-            return ABGEBROCHEN;
+            return abbruchCode;
         }
         return bericht.abgelehnt() > 0 ? ABGELEHNT : OK;
     }

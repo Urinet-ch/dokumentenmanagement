@@ -121,11 +121,15 @@ final class EingangBefehl implements Runnable {
             if (ziel == null) {
                 return DriveImport.UNGUELTIG;
             }
+            if (!werkzeug.maxWartezeitGueltig()) {
+                return DriveImport.UNGUELTIG;
+            }
             try {
                 Path tokenPfad = eingang.tokenDatei(tokenDatei);
                 String token = TokenDatei.lesen(tokenPfad);
                 MacEingang.Einstellungen einstellungen = MacEingang.einstellungenLesen(eingang.konfiguration());
-                ArchivClient client = new ArchivClient(ziel, token, werkzeug.warten());
+                ArchivClient client = new ArchivClient(ziel, token, werkzeug.warten(),
+                        werkzeug.fehlerausgabe(), werkzeug.maxWartezeit());
                 MacEingang dienst = new MacEingang(eingang.wurzel(ordner), einstellungen, client, Clock.systemDefaultZone(),
                         werkzeug.warten(), werkzeug.ausgabe(), werkzeug.fehlerausgabe());
                 dienst.starten();

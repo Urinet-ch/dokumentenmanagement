@@ -348,6 +348,37 @@ class DriveImportTest {
     }
 
     @Test
+    void wartetBeiUploadKontingentUndSetztImportFort() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(429, "application/problem+json",
+                "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "7"));
+        antworten.add(neu());
+
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+
+        assertThat(gewartet).containsExactly(Duration.ofSeconds(7));
+        assertThat(anfragen).hasSize(2);
+        assertThat(aus.toString()).contains("übertragen:       UriNet/a.pdf");
+        assertThat(fehler.toString()).contains("Upload-Kontingent erreicht", "Wartezeit abgelaufen")
+                .doesNotContain("a.pdf");
+    }
+
+    @Test
+    void stopptBeiRetryAfterUeberObergrenzeOhneDateiAbzulehnen() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(429, "application/problem+json",
+                "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "3600"));
+
+        assertThat(lauf("--max-wartezeit", "PT1M")).isEqualTo(DriveImport.KONTINGENT_ERREICHT);
+
+        assertThat(gewartet).isEmpty();
+        assertThat(Files.exists(tmp.resolve("UriNet/a.pdf"))).isTrue();
+        assertThat(aus.toString()).contains("übersprungen:").doesNotContain("abgelehnt:");
+        assertThat(fehler.toString()).contains("überschreitet die eingestellte Obergrenze",
+                "Quelldateien bleiben erhalten");
+    }
+
+    @Test
     void trockenlaufBrauchtTokenUndUebertraegtNichts() throws IOException {
         datei("Buchhaltung 2026/a.pdf", "%PDF-a");
         datei("x.gsheet", "{}");

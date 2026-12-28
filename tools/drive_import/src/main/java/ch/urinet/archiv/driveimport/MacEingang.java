@@ -72,7 +72,7 @@ final class MacEingang {
     private final Einstellungen einstellungen;
     private final ArchivClient client;
     private final Clock uhr;
-    private final ArchivClient.Warten warten;
+    private final DriveImport.Warten warten;
     private final DateiKopierer kopierer;
     private final PrintWriter aus;
     private final PrintWriter fehler;
@@ -80,14 +80,14 @@ final class MacEingang {
     private String letzteWiederholung;
 
     MacEingang(Path wurzel, Einstellungen einstellungen, ArchivClient client, Clock uhr,
-               ArchivClient.Warten warten, PrintWriter aus, PrintWriter fehler) {
+               DriveImport.Warten warten, PrintWriter aus, PrintWriter fehler) {
         this(wurzel, einstellungen, client, uhr, warten, aus, fehler,
                 (quelle, ziel) -> Files.copy(quelle, ziel, StandardCopyOption.REPLACE_EXISTING,
                         LinkOption.NOFOLLOW_LINKS));
     }
 
     MacEingang(Path wurzel, Einstellungen einstellungen, ArchivClient client, Clock uhr,
-               ArchivClient.Warten warten, PrintWriter aus, PrintWriter fehler, DateiKopierer kopierer) {
+               DriveImport.Warten warten, PrintWriter aus, PrintWriter fehler, DateiKopierer kopierer) {
         this.wurzel = wurzel.toAbsolutePath().normalize();
         this.einstellungen = einstellungen;
         this.client = client;
@@ -312,24 +312,40 @@ final class MacEingang {
                 letzteWiederholung = null;
                 beobachtet.remove(datei.pfad());
             }
-            case ABGELEHNT, ABBRUCH -> {
+            case ABGELEHNT -> {
                 nachFehlerVerschieben(datei.pfad(), ergebnis.grund());
                 statusEntfernen(datei.pfad());
                 aus.println("Mac-Eingang: Datei abgelehnt und nach «fehler» verschoben.");
                 letzteWiederholung = null;
                 beobachtet.remove(datei.pfad());
             }
-            case WIEDERHOLEN -> {
-                Path status = statusordner();
-                Files.writeString(status.resolve(statusName(datei.pfad())), "", StandardCharsets.UTF_8,
-                        StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
-                        StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
-                if (!ergebnis.grund().equals(letzteWiederholung)) {
-                    fehler.println("Mac-Eingang: Archiv nicht erreichbar oder Antwort nicht bestätigt; "
-                            + "Dateien bleiben liegen und werden erneut versucht.");
-                    letzteWiederholung = ergebnis.grund();
+            case ABBRUCH -> {
+                if ("HTTP_429".equals(ergebnis.fehlercode())) {
+                    voruebergehendFehlgeschlagen(datei, ergebnis.grund(),
+                            "Mac-Eingang: Upload-Kontingent noch nicht freigegeben; Dateien bleiben liegen und werden "
+                                    + "später erneut versucht.");
+                } else {
+                    nachFehlerVerschieben(datei.pfad(), ergebnis.grund());
+                    statusEntfernen(datei.pfad());
+                    aus.println("Mac-Eingang: Datei abgelehnt und nach «fehler» verschoben.");
+                    letzteWiederholung = null;
+                    beobachtet.remove(datei.pfad());
                 }
             }
+            case WIEDERHOLEN -> voruebergehendFehlgeschlagen(datei, ergebnis.grund(),
+                    "Mac-Eingang: Archiv nicht erreichbar oder Antwort nicht bestätigt; "
+                            + "Dateien bleiben liegen und werden erneut versucht.");
+        }
+    }
+
+    private void voruebergehendFehlgeschlagen(Datei datei, String grund, String meldung) throws IOException {
+        Path status = statusordner();
+        Files.writeString(status.resolve(statusName(datei.pfad())), "", StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+        if (!grund.equals(letzteWiederholung)) {
+            fehler.println(meldung);
+            letzteWiederholung = grund;
         }
     }
 
