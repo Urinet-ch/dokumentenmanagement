@@ -24,6 +24,7 @@ import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -139,7 +140,7 @@ public class MacEingangSchritte {
     public void zuVieleAnfragen() {
         archiv.stubFor(post(urlPathEqualTo(ArchivClient.PFAD))
                 .willReturn(aResponse().withStatus(429).withHeader("Content-Type", "application/problem+json")
-                        .withHeader("Retry-After", "0")
+                        .withHeader("Retry-After", "7200")
                         .withBody("{\"status\":429,\"fehlercode\":\"ARCHIV_NICHT_BEREIT\","
                                 + "\"detail\":\"Bitte später erneut versuchen\"}")));
     }
@@ -189,13 +190,18 @@ public class MacEingangSchritte {
 
     @Wenn("das Archiv wieder verfügbar ist")
     public void archivWiederVerfuegbar() {
+        archiv.verify(1, postRequestedFor(urlPathEqualTo(ArchivClient.PFAD)));
         archiv.resetAll();
         neuAnnehmen();
     }
 
     @Wenn("der Mac-Eingang später erneut scannt")
     public void spaeterScannen() throws IOException, InterruptedException {
-        dienst.scannen(START.plusSeconds(2));
+        dienst.scannen(START.plusSeconds(3601));
+        assertThat(original).hasContent(PDF);
+        archiv.verify(0, postRequestedFor(urlPathEqualTo(ArchivClient.PFAD)));
+        dienst.scannen(START.plusSeconds(7201));
+        archiv.verify(1, postRequestedFor(urlPathEqualTo(ArchivClient.PFAD)));
     }
 
     private static String feld(String anfrage, String name) {

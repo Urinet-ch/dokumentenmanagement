@@ -121,15 +121,23 @@ final class EingangBefehl implements Runnable {
             if (ziel == null) {
                 return DriveImport.UNGUELTIG;
             }
+            if (!werkzeug.maxWartezeitGueltig()) {
+                return DriveImport.UNGUELTIG;
+            }
             try {
                 Path tokenPfad = eingang.tokenDatei(tokenDatei);
                 String token = TokenDatei.lesen(tokenPfad);
                 MacEingang.Einstellungen einstellungen = MacEingang.einstellungenLesen(eingang.konfiguration());
-                ArchivClient client = new ArchivClient(ziel, token, werkzeug.warten());
+                ArchivClient client = new ArchivClient(ziel, token, werkzeug.warten(),
+                        werkzeug.fehlerausgabe(), werkzeug.maxWartezeit());
                 MacEingang dienst = new MacEingang(eingang.wurzel(ordner), einstellungen, client, Clock.systemDefaultZone(),
                         werkzeug.warten(), werkzeug.ausgabe(), werkzeug.fehlerausgabe());
                 dienst.starten();
                 return DriveImport.OK;
+            } catch (MacEingang.TokenAbgelehntException e) {
+                werkzeug.fehlerausgabe().println("Mac-Eingang angehalten: Das Archiv hat das API-Token abgelehnt "
+                        + "(HTTP " + e.status() + "). Token und Scope «import» prüfen; Quelldateien bleiben liegen.");
+                return DriveImport.TOKEN_ABGELEHNT;
             } catch (TokenDatei.Ungueltig | IOException | IllegalArgumentException e) {
                 werkzeug.fehlerausgabe().println("Mac-Eingang konnte nicht gestartet werden: " + e.getMessage());
                 return DriveImport.UNGUELTIG;

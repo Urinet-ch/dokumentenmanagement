@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.Writer;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -18,19 +20,20 @@ import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * Sendet eine Datei an {@code POST /api/v1/dokumente} (Req 12.1, 12.8): eine Datei je Anfrage, Multipart mit den
  * Teilen {@code hinweis} und {@code dateien}, immer mit {@code Content-Length} (design.md «Umsetzung 2.4»). Das
  * Archiv behandelt sie wie jeden Upload: neues Dokument im Eingangskorb, Dublette oder Ablehnung mit Grund.
- * 5xx und 429 wiederholt der Client nach {@code Retry-After}, Netzfehler nach kurzer Pause; 401 und 403 brechen den
- * Lauf ab. Das Token steht nur im Header {@code Authorization}, nie in einer Meldung; Weiterleitungen folgt der
- * Client nicht.
+ * 429 wird nach {@code Retry-After} wiederholt, 5xx und Netzfehler höchstens fünfmal. 401 und 403 brechen den Lauf ab.
+ * Das Token steht nur im Header {@code Authorization}, nie in einer Meldung; Weiterleitungen folgt der Client nicht.
  */
 final class ArchivClient {
 
@@ -59,7 +62,9 @@ final class ArchivClient {
     private static final String PRUEFSUMMEN_PFAD = "/api/v1/dokumente/pruefsummen";
     static final int MAX_VERSUCHE = 5;
     static final Duration MAX_WARTEN = Duration.ofSeconds(60);
+    static final Duration STANDARD_MAX_WARTEN = Duration.ofHours(1);
     static final Duration NETZ_PAUSE = Duration.ofSeconds(5);
+    private static final Duration KONTINGENT_MELDEABSTAND = Duration.ofMinutes(5);
     static final String NICHT_LESBAR = "Datei nicht lesbar, bitte Leserechte prüfen (bei Google Drive für Desktop "
             + "die Datei offline verfügbar machen)";
 
@@ -79,29 +84,46 @@ final class ArchivClient {
     record QuelllaufZaehler(int gefunden, int neu, int dublettePruefsumme, int uebersprungen, int fehler) {
     }
 
-    /** Wartet vor einer Wiederholung; in Tests ersetzbar. */
-    @FunctionalInterface
-    interface Warten {
-        void warten(Duration dauer) throws InterruptedException;
-    }
-
     private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final SecureRandom ZUFALL = new SecureRandom();
 
     private final URI ziel;
     private final String token;
     private final HttpClient http;
-    private final Warten warten;
+    private final DriveImport.Warten warten;
+    private final PrintWriter fortschritt;
+    private final Duration maxWartezeit;
+    private final Clock uhr;
 
-    ArchivClient(URI archiv, String token, Warten warten) {
+    ArchivClient(URI archiv, String token, DriveImport.Warten warten) {
+        this(archiv, token, warten, new PrintWriter(Writer.nullWriter()), STANDARD_MAX_WARTEN,
+                Clock.systemUTC());
+    }
+
+    ArchivClient(URI archiv, String token, DriveImport.Warten warten, PrintWriter fortschritt, Duration maxWartezeit) {
+        this(archiv, token, warten, fortschritt, maxWartezeit, Clock.systemUTC());
+    }
+
+    ArchivClient(URI archiv, String token, DriveImport.Warten warten, PrintWriter fortschritt, Duration maxWartezeit,
+                 Clock uhr) {
+        if (maxWartezeit == null || maxWartezeit.isNegative() || maxWartezeit.isZero()) {
+            throw new IllegalArgumentException("--max-wartezeit muss grösser als 0 sein");
+        }
         this.ziel = archiv.resolve(PFAD);
-        this.token = token;
-        this.warten = warten;
+        this.token = Objects.requireNonNull(token);
+        this.warten = Objects.requireNonNull(warten);
+        this.fortschritt = Objects.requireNonNull(fortschritt);
+        this.maxWartezeit = maxWartezeit;
+        this.uhr = Objects.requireNonNull(uhr);
         this.http = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(30))
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
+    }
+
+    Duration maxWartezeit() {
+        return maxWartezeit;
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis) throws InterruptedException {
@@ -122,6 +144,11 @@ final class ArchivClient {
         return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle, null);
     }
 
+    Ergebnis sendenMitQuelleOhneKontingentwarten(Path datei, String dateiname, String hinweis, String quelle)
+            throws InterruptedException {
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle, null, false);
+    }
+
     /** Sendet Original und Vorschlagsdatei (Formularteil {@code vorschlag}) in einer Anfrage (Spec 09, 17.1). */
     Ergebnis sendenMitVorschlag(Path datei, String dateiname, String hinweis, String quelllauf, byte[] vorschlag)
             throws InterruptedException {
@@ -132,6 +159,13 @@ final class ArchivClient {
                             Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
                             byte[] vorschlag)
             throws InterruptedException {
+        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle, vorschlag, true);
+    }
+
+    private Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
+                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
+                            byte[] vorschlag, boolean kontingentWarten)
+            throws InterruptedException {
         if (dateiname.codePoints().anyMatch(c -> Character.getType(c) == Character.CONTROL)) {
             return lokalerFehler(quelle, "Dateiname enthält Steuerzeichen, bitte umbenennen", "DATEINAME_UNGUELTIG");
         }
@@ -140,7 +174,8 @@ final class ArchivClient {
         }
         String grund = null;
         String code = null;
-        for (int versuch = 1; versuch <= MAX_VERSUCHE; versuch++) {
+        int versucheOhneKontingent = 0;
+        while (true) {
             HttpResponse<String> antwort;
             try {
                 antwort = http.send(anfrage(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle, vorschlag),
@@ -150,22 +185,39 @@ final class ArchivClient {
             } catch (IOException e) {
                 grund = "Archiv nicht erreichbar (" + e.getClass().getSimpleName() + "), bitte später erneut starten";
                 code = "NETZFEHLER";
-                if (versuch < MAX_VERSUCHE) {
-                    warten.warten(NETZ_PAUSE);
+                if (++versucheOhneKontingent >= MAX_VERSUCHE) {
+                    return new Ergebnis(Status.WIEDERHOLEN, grund, code);
                 }
+                warten.warten(NETZ_PAUSE);
                 continue;
             }
             int status = antwort.statusCode();
-            if (vorschlag != null && status == 429) {
-                return new Ergebnis(Status.ABBRUCH, "Upload-Grenze erreicht", "HTTP_429",
-                        retryAfter(antwort));
+            if (status == 429) {
+                Duration retry = retryAfter(antwort, uhr);
+                if (!kontingentWarten) {
+                    return new Ergebnis(Status.ABBRUCH, "Upload-Kontingent erreicht; Datei bleibt liegen.",
+                            "HTTP_429", retry);
+                }
+                if (retry == null) {
+                    return new Ergebnis(Status.ABBRUCH,
+                            "Upload-Kontingent erreicht, aber keine Wartezeit angegeben oder gültigen Retry-After erhalten",
+                            "HTTP_429");
+                }
+                if (retry.compareTo(maxWartezeit) > 0) {
+                    return new Ergebnis(Status.ABBRUCH, "Upload-Kontingent erreicht; Retry-After ("
+                            + retry.toSeconds() + " Sekunden) überschreitet die eingestellte Obergrenze "
+                            + maxWartezeit + ". Quelldateien bleiben erhalten.", "HTTP_429", retry);
+                }
+                kontingentWarten(retry);
+                continue;
             }
-            if (status == 429 || status >= 500) {
+            if (status >= 500) {
                 grund = beschreiben(antwort) + ", bitte später erneut starten";
                 code = "HTTP_" + status;
-                if (versuch < MAX_VERSUCHE) {
-                    warten.warten(wartezeit(antwort));
+                if (++versucheOhneKontingent >= MAX_VERSUCHE) {
+                    return new Ergebnis(Status.WIEDERHOLEN, grund, code);
                 }
+                warten.warten(wartezeit(antwort));
                 continue;
             }
             if (vorschlag != null && status >= 400 && status < 500 && status != 422) {
@@ -186,11 +238,28 @@ final class ArchivClient {
             }
             grund = ergebnis.grund();
             code = ergebnis.fehlercode();
-            if (versuch < MAX_VERSUCHE) {
-                warten.warten(NETZ_PAUSE);
+            if (++versucheOhneKontingent >= MAX_VERSUCHE) {
+                return new Ergebnis(Status.WIEDERHOLEN, grund, code);
+            }
+            warten.warten(NETZ_PAUSE);
+        }
+    }
+
+    private void kontingentWarten(Duration dauer) throws InterruptedException {
+        fortschritt.println("Upload-Kontingent erreicht; warte " + dauer.toSeconds()
+                + " Sekunden. Mit Ctrl+C abbrechen; Quelldateien bleiben erhalten.");
+        Duration verbleibend = dauer;
+        while (!verbleibend.isZero()) {
+            Duration abschnitt = verbleibend.compareTo(KONTINGENT_MELDEABSTAND) > 0
+                    ? KONTINGENT_MELDEABSTAND : verbleibend;
+            warten.warten(abschnitt);
+            verbleibend = verbleibend.minus(abschnitt);
+            if (!verbleibend.isZero()) {
+                fortschritt.println("Upload-Kontingent: Wartezeit läuft (noch " + verbleibend.toSeconds()
+                        + " Sekunden).");
             }
         }
-        return new Ergebnis(Status.WIEDERHOLEN, grund, code);
+        fortschritt.println("Upload-Kontingent: Wartezeit abgelaufen; Import wird fortgesetzt.");
     }
 
     String quelllaufStarten(String quelle, boolean trockenlauf) {
@@ -497,17 +566,20 @@ final class ArchivClient {
         return dauer.compareTo(MAX_WARTEN) > 0 ? MAX_WARTEN : dauer;
     }
 
-    private static Duration retryAfter(HttpResponse<String> antwort) {
+    private static Duration retryAfter(HttpResponse<String> antwort, Clock uhr) {
         return antwort.headers().firstValue("Retry-After").map(wert -> {
             try {
                 long sekunden = Long.parseLong(wert.strip());
-                return sekunden < 0 ? null : Duration.ofSeconds(sekunden);
+                return sekunden < 0 ? null : Duration.ofSeconds(Math.max(1, sekunden));
             } catch (NumberFormatException e) {
                 try {
                     var zeitpunkt = java.time.ZonedDateTime.parse(wert.strip(),
                             java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
-                    Duration dauer = Duration.between(java.time.Instant.now(), zeitpunkt);
-                    return dauer.isNegative() ? Duration.ZERO : dauer.plusNanos(999_999_999);
+                    Duration dauer = Duration.between(uhr.instant(), zeitpunkt);
+                    if (dauer.isNegative() || dauer.isZero()) {
+                        return Duration.ofSeconds(1);
+                    }
+                    return dauer;
                 } catch (java.time.format.DateTimeParseException ungueltig) {
                     return null;
                 }
