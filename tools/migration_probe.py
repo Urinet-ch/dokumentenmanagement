@@ -14,12 +14,21 @@ import tarfile
 import tempfile
 import time
 import uuid
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
 POSTGRES_IMAGE = "pgvector/pgvector:0.8.7-pg17-trixie"
 TENANTS = (("probe-a", "m_probe_a"), ("probe-b", "m_probe_b"))
 METRIC_PREFIX = "MIGRATION_PROBE_CHANGESET|"
+NOOP_PREFIX = "MIGRATION_PROBE_NOOP|"
+MANIFEST_TABLES = (
+    "wissensseite_version_dokument",
+    "steuer_nachlauf_vorschlag",
+    "steuer_nachlauf_korrektur",
+    "dokument_beziehung",
+)
+MANIFEST_ROWS_PER_TABLE = 100_000
 
 
 def repo_root() -> Path:
@@ -60,9 +69,65 @@ def parse_metrics(report_text: str) -> list[dict[str, object]]:
                 "max_sperren_wartend": int(waiting),
                 "max_relationen_gesperrt": int(relations),
                 "staerkste_sperre": strongest_lock,
+                "sperre_herleitung": "Stichprobe",
             }
         )
     return metrics
+
+
+def parse_noop_metrics(report_text: str) -> dict[str, int]:
+    result: dict[str, int] = {}
+    for line in report_text.splitlines():
+        marker = line.find(NOOP_PREFIX)
+        if marker < 0:
+            continue
+        fields = line[marker:].split("|")
+        if len(fields) != 3:
+            raise RuntimeError("Die Leerlauf-Messzeile im Testbericht ist unvollständig.")
+        _, schema, duration = fields
+        result[schema] = int(duration)
+    return result
+
+
+def sql_lock_mode(sql: str) -> str | None:
+    if re.search(r"\balter\s+table\b", sql, re.IGNORECASE):
+        return "AccessExclusiveLock"
+    return None
+
+
+def changelog_lock_mode(source: Path, filename: str, changeset: str) -> str | None:
+    changelog = source / "backend/src/main/resources" / filename
+    root = ET.parse(changelog).getroot()
+    changeset_node = next(
+        (
+            element for element in root
+            if element.tag.rsplit("}", 1)[-1] == "changeSet"
+            and element.attrib.get("id") == changeset
+        ),
+        None,
+    )
+    if changeset_node is None:
+        raise RuntimeError(f"Changeset {changeset} fehlt in {filename}.")
+    sql_parts: list[str] = []
+    for element in changeset_node:
+        element_name = element.tag.rsplit("}", 1)[-1]
+        if element_name == "rollback":
+            break
+        if element_name == "sql":
+            sql_parts.append(element.text or "")
+    return sql_lock_mode("\n".join(sql_parts))
+
+
+def apply_sql_lock_modes(source: Path, metrics: list[dict[str, object]]) -> None:
+    for metric in metrics:
+        lock_mode = changelog_lock_mode(
+            source,
+            str(metric["datei"]),
+            str(metric["changeset"]),
+        )
+        if lock_mode is not None:
+            metric["staerkste_sperre"] = lock_mode
+            metric["sperre_herleitung"] = "SQL"
 
 
 def extract_ref(repository: Path, ref: str, destination: Path, probe_test: Path) -> None:
@@ -133,7 +198,7 @@ def psql(container: str, sql: str, database: str = "archiv") -> str:
 
 def run_liquibase_probe(
     source: Path, scope: str, jdbc_url: str, *, show_metrics: bool = False
-) -> list[dict[str, object]]:
+) -> tuple[list[dict[str, object]], dict[str, int]]:
     command = [
         "mvn", "-B", "-ntp", "-Dtest=MigrationProbeTest",
         f"-Darchiv.migration.probe.scope={scope}",
@@ -155,12 +220,21 @@ def run_liquibase_probe(
         )
     messzeilen = "\n".join(
         line for line in result.stdout.splitlines()
-        if METRIC_PREFIX in line or "MIGRATION_PROBE_COUNT|" in line
+        if METRIC_PREFIX in line or NOOP_PREFIX in line or "MIGRATION_PROBE_COUNT|" in line
     )
+    metrics = parse_metrics(messzeilen)
+    apply_sql_lock_modes(source, metrics)
+    noop_metrics = parse_noop_metrics(messzeilen)
     if show_metrics:
-        for line in messzeilen.splitlines():
-            print(line, flush=True)
-    return parse_metrics(messzeilen)
+        for metric in metrics:
+            print(
+                f"Changeset {metric['schema']} {metric['changeset']}: "
+                f"{metric['staerkste_sperre']} ({metric['sperre_herleitung']})",
+                flush=True,
+            )
+        for schema, duration in noop_metrics.items():
+            print(f"Liquibase-Leerlauf {schema}: {duration} ms", flush=True)
+    return metrics, noop_metrics
 
 
 def prepare_database(container: str) -> None:
@@ -209,6 +283,125 @@ def seed_database(
         "stapel": 200,
         "ki_verbrauch": 500,
     }
+
+
+def seed_manifest_tables(container: str) -> dict[str, dict[str, int]]:
+    result: dict[str, dict[str, int]] = {}
+    page_id = "00000000-0000-4000-8000-000000000001"
+    markierung_id = "00000000-0000-4000-8000-000000000002"
+    auftrag_start = 8_100_000
+    for _code, schema in TENANTS:
+        document_count = int(
+            psql(container, f"select count(*) from {schema}.dokument;").strip()
+        )
+        if document_count < 2:
+            raise RuntimeError(f"Für die Migrationsprobe fehlen Dokumente in {schema}.")
+        versions_per_document = (
+            MANIFEST_ROWS_PER_TABLE + document_count - 1
+        ) // document_count
+        jobs_per_document = versions_per_document
+
+        psql(
+            container,
+            f"""
+                insert into {schema}.wissensseite
+                    (id, pfad, typ, titel, beschreibung, vertraulichkeit, inhalt, version,
+                     erzeugt_von, erzeugt_am, freigegeben_von, freigegeben_am)
+                values
+                    ('{page_id}', 'migration-probe/manifest', 'Synthese',
+                     'Synthetische Migrationsprobe', 'Synthetische Wissensseite',
+                     'NORMAL', 'Synthetischer Inhalt', {versions_per_document},
+                     'migration-probe', clock_timestamp(), 'migration-probe', clock_timestamp());
+                insert into {schema}.wissensseite_version
+                    (seite_id, version, daten, inhalt, erzeugt_von, freigegeben_von, zeit)
+                select '{page_id}', version, '{{}}'::jsonb, 'Synthetischer Inhalt',
+                       'migration-probe', 'migration-probe', clock_timestamp()
+                from generate_series(1, {versions_per_document}) version;
+                with dokumente as (
+                    select id, row_number() over (order by id) as nummer
+                    from {schema}.dokument
+                )
+                insert into {schema}.wissensseite_version_dokument
+                    (seite_id, version, dokument_id)
+                select '{page_id}', version, dokumente.id
+                from dokumente
+                cross join generate_series(1, {versions_per_document}) version
+                order by dokumente.nummer, version
+                limit {MANIFEST_ROWS_PER_TABLE};
+
+                insert into {schema}.steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)
+                values (
+                    '{markierung_id}',
+                    (select id from {schema}.dokument order by id limit 1),
+                    'migration-probe', clock_timestamp()
+                );
+                with dokumente as (
+                    select id, row_number() over (order by id) as nummer
+                    from {schema}.dokument
+                )
+                insert into {schema}.steuer_nachlauf_vorschlag
+                    (auftrag_id, dokument_id, vorschlaege)
+                select {auftrag_start} + job, dokumente.id, '[]'::jsonb
+                from dokumente
+                cross join generate_series(1, {jobs_per_document}) job
+                order by dokumente.nummer, job
+                limit {MANIFEST_ROWS_PER_TABLE};
+                insert into {schema}.steuer_nachlauf_korrektur
+                    (auftrag_id, dokument_id, position, markierung_id)
+                select auftrag_id, dokument_id, 0, '{markierung_id}'
+                from {schema}.steuer_nachlauf_vorschlag
+                order by auftrag_id, dokument_id
+                limit {MANIFEST_ROWS_PER_TABLE};
+
+                with dokumente as (
+                    select id, row_number() over (order by id) as nummer
+                    from {schema}.dokument
+                )
+                insert into {schema}.dokument_beziehung
+                    (id, von_id, zu_id, typ, erstellt_von)
+                select gen_random_uuid(), quelle.id, ziel.id, 'ANHANG', 'migration-probe'
+                from dokumente quelle
+                cross join generate_series(1, {jobs_per_document}) versatz
+                join dokumente ziel
+                  on ziel.nummer = ((quelle.nummer - 1 + versatz) % {document_count}) + 1
+                order by quelle.nummer, versatz
+                limit {MANIFEST_ROWS_PER_TABLE};
+            """,
+        )
+        tenant_counts = {
+            table: int(psql(container, f"select count(*) from {schema}.{table};").strip())
+            for table in MANIFEST_TABLES
+        }
+        if any(count != MANIFEST_ROWS_PER_TABLE for count in tenant_counts.values()):
+            raise RuntimeError(f"Die vier Manifesttabellen in {schema} sind nicht vollständig befüllt.")
+        result[schema] = tenant_counts
+    return result
+
+
+def rewind_stapel_dateiname(container: str) -> None:
+    for _code, schema in TENANTS:
+        has_values = psql(
+            container,
+            f"select exists (select 1 from {schema}.stapel where dateiname is not null);",
+        ).strip()
+        changelog_rows = psql(
+            container,
+            f"""
+                select count(*) from {schema}.databasechangelog
+                where id = '250-stapel-dateiname' and author = 'copilot';
+            """,
+        ).strip()
+        if has_values != "f" or changelog_rows != "1":
+            raise RuntimeError(f"Changeset 250 lässt sich im synthetischen Bestand {schema} nicht sicher simulieren.")
+        psql(
+            container,
+            f"""
+                alter table {schema}.stapel drop constraint stapel_dateiname_ck;
+                alter table {schema}.stapel drop column dateiname;
+                delete from {schema}.databasechangelog
+                where id = '250-stapel-dateiname' and author = 'copilot';
+            """,
+        )
 
 
 def relation_exists(
@@ -384,7 +577,8 @@ def counts(container: str, database: str = "archiv") -> dict[str, int]:
     result: dict[str, int] = {}
     for _code, schema in TENANTS:
         for table in (
-            "dokument", "zugriff_protokoll", "stapel", "ki_verbrauch", "klassifizierung_sperre"
+            "dokument", "zugriff_protokoll", "stapel", "ki_verbrauch", "klassifizierung_sperre",
+            *MANIFEST_TABLES,
         ):
             if table == "klassifizierung_sperre" and psql(
                 container, f"select to_regclass('{schema}.{table}') is not null;", database
@@ -429,7 +623,11 @@ def main() -> int:
     probe_test = repository / "tools/migration_probe/MigrationProbeTest.java"
     container = f"archiv-migrationsprobe-{uuid.uuid4().hex[:12]}"
 
-    with tempfile.TemporaryDirectory(prefix="archiv-migration-probe-") as temporary:
+    temporary_parent = repository / "backend/target"
+    temporary_parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        prefix="archiv-migration-probe-", dir=temporary_parent
+    ) as temporary:
         temporary_root = Path(temporary)
         baseline = temporary_root / "baseline"
         target = temporary_root / "target"
@@ -448,6 +646,7 @@ def main() -> int:
             prepared = seed_database(
                 container, args.dokumente_je_mandant, args.protokollzeilen_je_mandant
             )
+            manifest_rows = seed_manifest_tables(container)
             tabellen_mit_sperren = {
                 schema
                 for _code, schema in TENANTS
@@ -462,6 +661,7 @@ def main() -> int:
                 for schema in tabellen_mit_sperren
             ):
                 raise RuntimeError("Die erwartete Anzahl Klassifizierungssperren fehlt.")
+            rewind_stapel_dateiname(container)
             before = counts(container)
             schemas_to_check = ("public", *(schema for _code, schema in TENANTS))
             inventory_before = {
@@ -473,7 +673,7 @@ def main() -> int:
             target_jdbc_url = jdbc_url.replace("/archiv?", f"/{target_database}?")
 
             print("Migriere den gefüllten Bestand Changeset für Changeset.", flush=True)
-            measured = run_liquibase_probe(
+            measured, noop_durations = run_liquibase_probe(
                 target, "alle", target_jdbc_url, show_metrics=True
             )
             if not measured:
@@ -500,14 +700,14 @@ def main() -> int:
             after_migration = counts(container, target_database)
 
             print("Prüfe Rückweg mit dem Deploy-Stand und wiederhole die Migration.", flush=True)
-            old_metrics = run_liquibase_probe(baseline, "alle", target_jdbc_url)
+            old_metrics, _ = run_liquibase_probe(baseline, "alle", target_jdbc_url)
             checksums_after_old = checksum_tables(container, common_columns, target_database)
             if (
                 old_metrics or counts(container, target_database) != after_migration
                 or checksums_after_old != checksums_after
             ):
                 raise RuntimeError("Der Rückweg war nicht datenverlustfrei oder der alte Stand nicht kompatibel.")
-            repeated = run_liquibase_probe(target, "alle", target_jdbc_url)
+            repeated, _ = run_liquibase_probe(target, "alle", target_jdbc_url)
             checksums_repeated = checksum_tables(container, common_columns, target_database)
             if (
                 repeated or counts(container, target_database) != after_migration
@@ -522,6 +722,7 @@ def main() -> int:
                 "bestand_vor_migration": prepared,
                 "zeilen_vor_migration": before,
                 "klassifizierungssperren_je_mandant": sperren,
+                "262_tabellenzeilen_je_mandant": manifest_rows,
                 "zeilen_nach_migration_und_rueckweg": after_migration,
                 "tabellen_mit_pruefsummen_gemeinsamer_spalten": len(checksums_after),
                 "pruefsummen_vergleich": (
@@ -529,6 +730,7 @@ def main() -> int:
                     "Vorwärtsmigration, Rückweg und Wiederholung unverändert."
                 ),
                 "changesets_gemessen": measured,
+                "liquibase_leerlauf_ms_je_schema": noop_durations,
                 "rueckweg": "Älterer Changelog auf dem vorwärts migrierten Schema ohne Änderungen ausgeführt.",
                 "erneute_migration": "keine ausstehenden Changesets; Bestand unverändert.",
                 "einschraenkung": (

@@ -5,7 +5,7 @@
 Letzter erfolgreicher Lauf «Infomaniak Deploy»: 27.12.2026, Lauf
 [52082334731](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52082334731),
 Commit `0e64706c35a4e9a4baf91e311390420de8e00fe8`. Die lokale Migrationsprobe vergleicht diesen
-Commit mit dem Probe-Ziel `33136454b49f1c204948069a2282b6d9b9954a2f` (ausgehend von `origin/main`
+Commit mit dem Probe-Ziel `02de2ea61d0436b6d0976602a7c30375b360434e` (ausgehend von `origin/main`
 `c58958d35`). Es wurde weder ein Deploy noch eine Verbindung zum Zielsystem ausgeführt.
 
 ## Datenbankänderungen
@@ -35,37 +35,41 @@ Ein Image-Rollback führt keinen Liquibase-Rollback aus und setzt weder Schema n
 jeweiligen Datenbedingung zulässig; ein Datenbank-Restore ist ein separates Verfahren.
 
 **Sperrdauer:** Lokale Messung mit synthetischen Testdaten: 50'000 Dokumente und 500'000 neu
-eingefügte Protokollzeilen je Mandant (der Ausgangsbestand enthielt je zwei zusätzliche Zeilen)
-sowie fünf offene Klassifizierungssperren je Mandant. Tatsächlich enthielt das Protokoll je
-Mandant 500'002 Zeilen (zwei bereits vorhandene Zeilen zusätzlich). Die Tabelle enthält die Dauer
-und die stärkste in der laufenden Sperren-Stichprobe beobachtete Sperre je Changeset-Ausführung.
-Prüfsummen für die gemeinsamen Spalten von 208 Tabellen in `public` und beiden Mandantenschemas
-stimmten vor und nach Vorwärtsmigration, Rückweg und Wiederholung überein; Liquibase-
-Metadatentabellen sind ausgenommen. Das ist eine lokale Messung, keine Zusage oder Laufzeitprognose
-für den Betrieb; Hardware, Datenverteilung und Last unterscheiden sich. «Nicht erfasst» bedeutet,
-dass innerhalb des Changesets keine Stichprobe eine relationale Sperre beobachtet hat.
+eingefügte Protokollzeilen je Mandant (zuzüglich je zwei bereits vorhandene Zeilen), fünf offene
+Klassifizierungssperren je Mandant und 100'000 Zeilen je Tabelle in
+`wissensseite_version_dokument`, `steuer_nachlauf_vorschlag`, `steuer_nachlauf_korrektur` und
+`dokument_beziehung`. Changeset 250 wird für beide Mandantenschemas im synthetischen Bestand erneut
+ausgeführt. Die Dauer umfasst den einzelnen Liquibase-Update-Aufruf; der daneben ausgewiesene
+Leerlaufwert ist ein gleichartiger Aufruf ohne ausstehendes Changeset und wird nicht abgezogen. Für
+`ALTER TABLE` wird `AccessExclusiveLock` aus dem SQL abgeleitet; andere Sperren sind Stichproben
+und können die stärkste Sperre verfehlen. Prüfsummen für die gemeinsamen Spalten der Tabellen in
+`public` und beiden Mandantenschemas blieben bei Vorwärtsmigration, Rückweg und Wiederholung
+unverändert; Liquibase-Metadatentabellen sind ausgenommen. Das ist eine lokale Messung, keine
+Zusage oder Laufzeitprognose für den Betrieb; Hardware, Datenverteilung und Last unterscheiden sich.
 
-| Schema | Changeset | Dauer (ms) | Stärkste beobachtete Sperre |
-|---|---|---:|---|
-| public | `250-chat-budget-tageskontingent` | 603 | `AccessShareLock` |
-| public | `251-chat-budget-plaetze` | 146 | `AccessShareLock` |
-| public | `253-mandant-abbau-schutz` | 214 | `ShareRowExclusiveLock` |
-| `m_probe_a` | `254-klassifizierung-ohne-ergebnis` | 259 | `AccessShareLock` |
-| `m_probe_a` | `255-chat-budget-alarm-schluessel` | 245 | `AccessShareLock` |
-| `m_probe_a` | `256-lokaler-vorschlag-zeit` | 224 | `AccessExclusiveLock` |
-| `m_probe_a` | `258-protokoll-bearbeiter-index` | 339 | `AccessExclusiveLock` |
-| `m_probe_a` | `259-klassifizierung-zeitablauf-zaehlt-nicht` | 233 | `AccessShareLock` |
-| `m_probe_a` | `260-klassifizierung-abholungsgrenze` | 207 | `AccessExclusiveLock` |
-| `m_probe_a` | `262-manifest-append-only` | 211 | `AccessShareLock` |
-| `m_probe_a` | `263-prueflauf-ergebnis-schutz` | 190 | `AccessShareLock` |
-| `m_probe_b` | `254-klassifizierung-ohne-ergebnis` | 201 | `AccessShareLock` |
-| `m_probe_b` | `255-chat-budget-alarm-schluessel` | 171 | `AccessShareLock` |
-| `m_probe_b` | `256-lokaler-vorschlag-zeit` | 196 | `AccessShareLock` |
-| `m_probe_b` | `258-protokoll-bearbeiter-index` | 272 | `AccessExclusiveLock` |
-| `m_probe_b` | `259-klassifizierung-zeitablauf-zaehlt-nicht` | 168 | `AccessShareLock` |
-| `m_probe_b` | `260-klassifizierung-abholungsgrenze` | 186 | `AccessShareLock` |
-| `m_probe_b` | `262-manifest-append-only` | 195 | `AccessShareLock` |
-| `m_probe_b` | `263-prueflauf-ergebnis-schutz` | 194 | `ShareRowExclusiveLock` |
+| Schema | Changeset | Dauer (ms) | Leerlauf (ms) | Sperre | Ermittlung |
+|---|---|---:|---:|---|---|
+| public | `250-chat-budget-tageskontingent` | 528 | 85 | `AccessExclusiveLock` | SQL |
+| public | `251-chat-budget-plaetze` | 115 | 85 | `RowExclusiveLock` | Stichprobe |
+| public | `253-mandant-abbau-schutz` | 91 | 85 | `AccessShareLock` | Stichprobe |
+| `m_probe_a` | `250-stapel-dateiname` | 231 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `254-klassifizierung-ohne-ergebnis` | 197 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `255-chat-budget-alarm-schluessel` | 179 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `256-lokaler-vorschlag-zeit` | 208 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `258-protokoll-bearbeiter-index` | 247 | 151 | `AccessExclusiveLock` | Stichprobe |
+| `m_probe_a` | `259-klassifizierung-zeitablauf-zaehlt-nicht` | 167 | 151 | `AccessShareLock` | Stichprobe |
+| `m_probe_a` | `260-klassifizierung-abholungsgrenze` | 159 | 151 | `AccessShareLock` | Stichprobe |
+| `m_probe_a` | `262-manifest-append-only` | 470 | 151 | `AccessExclusiveLock` | SQL |
+| `m_probe_a` | `263-prueflauf-ergebnis-schutz` | 178 | 151 | `AccessShareLock` | Stichprobe |
+| `m_probe_b` | `250-stapel-dateiname` | 160 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `254-klassifizierung-ohne-ergebnis` | 157 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `255-chat-budget-alarm-schluessel` | 152 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `256-lokaler-vorschlag-zeit` | 159 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `258-protokoll-bearbeiter-index` | 229 | 145 | `AccessExclusiveLock` | Stichprobe |
+| `m_probe_b` | `259-klassifizierung-zeitablauf-zaehlt-nicht` | 156 | 145 | `AccessShareLock` | Stichprobe |
+| `m_probe_b` | `260-klassifizierung-abholungsgrenze` | 147 | 145 | `RowExclusiveLock` | Stichprobe |
+| `m_probe_b` | `262-manifest-append-only` | 449 | 145 | `AccessExclusiveLock` | SQL |
+| `m_probe_b` | `263-prueflauf-ergebnis-schutz` | 163 | 145 | `AccessShareLock` | Stichprobe |
 
 ## Einstellungen, Secrets und Images
 
@@ -161,13 +165,11 @@ wechselt von `3.5.4` auf `3.6.0`.
    oben mit dem aktuellen Changeset-Stand abgleichen.
 2. Keine manuelle SQL-Änderung und keine Secret-Rotation ist aus dem Repo-Diff erforderlich.
    Änderungen laufen über die normale Liquibase-Migration vor dem Start der neuen API.
-3. Bei mindestens drei Mandanten mit öffentlichem Chat prüfen, dass
-   `archiv.webseite.chat.gleichzeitig-gesamt` mindestens 10 beträgt.
-4. Die Mailfilter gegen die aktuellen Betreffe der Alarm-Mails prüfen. Filter auf frühere
+3. Die Mailfilter gegen die aktuellen Betreffe der Alarm-Mails prüfen. Filter auf frühere
    Betreffe wie `Mail-Eingang für … gestört` oder
    `Mail-Eingang für …: Nachrichtenverarbeitung gestört` greifen nach der Änderung aus #1875
    nicht mehr.
-5. Falls das Mac-Werkzeug eingesetzt werden soll: Token-Scope `klassifizieren` je Mandant
+4. Falls das Mac-Werkzeug eingesetzt werden soll: Token-Scope `klassifizieren` je Mandant
    vorbereiten und sicherstellen, dass dessen Konfiguration eine lokale Datenbank, ein lokales
    Arbeitsverzeichnis und LM Studio auf dem eigenen Gerät verwendet. Keine Verbindung zur
    Produktivdatenbank konfigurieren.
@@ -177,12 +179,14 @@ wechselt von `3.5.4` auf `3.6.0`.
 1. Den Erfolg des Migration-Dienstes und den API-Start prüfen; bei einem Fehler die
    Migrationsdiagnose nach [Deploy und Rollback](./deploy-rollback.md) sichern, bevor ein weiterer
    Lauf sie überschreibt.
-2. Readiness und die fachlich betroffenen Funktionen prüfen: Eingangskorb, lokale
+2. Nach dem ersten Manifestlauf prüfen, dass das Manifest den Altbestand der durch Changeset 262
+   neu geschützten Tabellen einmalig enthält (#1866).
+3. Readiness und die fachlich betroffenen Funktionen prüfen: Eingangskorb, lokale
    Klassifizierung/Online-Vorschlag, öffentlicher Chat sowie Benutzerzugang zurücksetzen. Die
    Detailkennzahlen bleiben über den internen Monitoring-Zugang zu prüfen.
-3. Falls erforderlich, QR-Nachtrag nur je betroffenem Mandanten in einer ruhigen Zeit ausführen;
+4. Falls erforderlich, QR-Nachtrag nur je betroffenem Mandanten in einer ruhigen Zeit ausführen;
    nicht während Import, Sicherung oder OCR.
-4. Erst nach erfolgreichem Archiv-Deploy und Funktionsprüfung das Mac-Werkzeug aktualisieren:
+5. Erst nach erfolgreichem Archiv-Deploy und Funktionsprüfung das Mac-Werkzeug aktualisieren:
    LaunchAgent stoppen, den **gleichen Quellcommit wie das Archiv** auf dem Mac bauen (`mvn
    package` im Verzeichnis `backend`) und das gesamte Verzeichnis `target/quarkus-app/` ersetzen,
    nicht nur `quarkus-run.jar`. Danach lokal mit `--einmal` prüfen und den LaunchAgent erst dann
@@ -191,8 +195,7 @@ wechselt von `3.5.4` auf `3.6.0`.
 
 ## Offen
 
-- Die erwartete Sperr- und Laufzeit der Datenbankmigrationen ist nicht gemessen; für `254`–`256`
-  und besonders den Indexbau `258` braucht es einen repräsentativen Vorlauf, bevor ein Zeitfenster
-  zugesagt werden kann.
+- Die lokale Migrationsprobe ist keine Produktionsmessung oder Laufzeitgarantie. Vor einer
+  verbindlichen Zusage zum Zeitfenster sind repräsentative Datenverteilung und Last zu berücksichtigen.
 - Ob der optionale QR-Nachtrag produktiv nötig ist, ist aus dem Repo nicht ersichtlich; vor einem
   Aufruf muss der Nachtragsbedarf je Mandant betrieblich festgestellt werden.

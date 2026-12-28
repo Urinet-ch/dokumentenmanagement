@@ -117,6 +117,7 @@ class MigrationProbeTest {
             Set<String> nachher = ausgefuehrte(schema);
             nachher.removeAll(vorher);
             if (nachher.isEmpty()) {
+                System.out.println("MIGRATION_PROBE_NOOP|" + schema + "|" + dauer);
                 break;
             }
             assertThat(nachher).as("Pro Update genau ein Changeset in %s", schema).hasSize(1);
