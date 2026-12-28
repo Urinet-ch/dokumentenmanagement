@@ -182,7 +182,7 @@ Funktionalität: KI-Vorschlag der Metadaten (KI_VORSCHLAG)
     Und ist der Auftrag «KI_VORSCHLAG» nach 3 Versuchen «FEHLER»
     Und das Dokument ist «EINGANGSKORB» ohne Vorschlag und in der Version nach der Verarbeitung
 
-  @req-7.3 @req-5.4 @req-5.9
+  @req-5.4
   Szenario: Ein kurzfristiger KI-Ausfall wird beim nächsten Versuch ohne Doppeleffekt behoben
     Angenommen ein Beleg als verschlüsseltes PDF
     Und das Sprachmodell antwortet einmal mit HTTP 503 und danach mit «LIEFERANTENBELEG»
@@ -192,6 +192,7 @@ Funktionalität: KI-Vorschlag der Metadaten (KI_VORSCHLAG)
     Dann wurde das Sprachmodell 2-mal aufgerufen
     Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
     Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FERTIG»
+    Und für den Beleg gibt es genau einen Auftrag «KI_VORSCHLAG»
 
   @req-7.1 @req-7.4
   Szenario: Ein schon verknüpfter Partner wird vom Abgleich nicht überschrieben
