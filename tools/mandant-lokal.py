@@ -8,12 +8,16 @@ from pathlib import Path
 
 
 def quarkus_argument(wert: str) -> str:
-    return "'" + wert.replace("\\", "\\\\").replace("'", "'\\''") + "'"
+    return "'" + wert.replace("'", "'\\''") + "'"
 
 
 def jdk_java_options(argumente: list[str]) -> str:
     wert = "-Dquarkus.args=" + " ".join(quarkus_argument(argument) for argument in argumente)
-    return '"' + wert.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    # JDK_JAVA_OPTIONS strips quote delimiters, so switch delimiters to preserve literal quotes.
+    return "".join(
+        "'\"'" if zeichen == '"' else '"' + zeichen + '"'
+        for zeichen in wert
+    )
 
 
 def parser_erstellen() -> argparse.ArgumentParser:
@@ -29,26 +33,33 @@ def parser_erstellen() -> argparse.ArgumentParser:
 
     einspielen = unterbefehle.add_parser("einspielen")
     einspielen.add_argument("code")
-    einspielen.add_argument("name")
     einspielen.add_argument("export_datei", type=Path)
     einspielen.add_argument("--datenbank-konfiguration", required=True, type=Path)
+    einspielen.add_argument("--wer", required=True)
+    einspielen.add_argument("--bestaetigt")
     return parser
+
+
+def quarkus_argumente(aufruf: argparse.Namespace) -> list[str]:
+    if aufruf.befehl == "anlegen":
+        return ["mandant", "anlegen", aufruf.code, "--name", aufruf.name]
+
+    argumente = [
+        "mandant", "konfiguration", "einspielen", aufruf.code,
+        str(aufruf.export_datei.expanduser().resolve()),
+        "--wer", aufruf.wer, "--grund", "Prompt-Vorbereitung",
+    ]
+    if aufruf.bestaetigt is not None:
+        argumente.extend(["--bestaetigt", aufruf.bestaetigt])
+    return argumente
 
 
 def main() -> int:
     aufruf = parser_erstellen().parse_args()
-    if aufruf.befehl == "anlegen":
-        argumente = ["mandant", "anlegen", aufruf.code, "--name", aufruf.name]
-    else:
-        argumente = [
-            "mandant", "konfiguration", "einspielen", aufruf.code,
-            str(aufruf.export_datei.expanduser().resolve()),
-            "--wer", aufruf.name, "--grund", "Prompt-Vorbereitung",
-        ]
 
     umgebung = os.environ.copy()
     umgebung.pop("JDK_JAVA_OPTIONS", None)
-    umgebung["JDK_JAVA_OPTIONS"] = jdk_java_options(argumente)
+    umgebung["JDK_JAVA_OPTIONS"] = jdk_java_options(quarkus_argumente(aufruf))
     backend = Path(__file__).resolve().parent.parent / "backend"
     return subprocess.run(
         [

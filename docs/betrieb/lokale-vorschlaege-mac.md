@@ -96,16 +96,26 @@ Den Erfolg in der Ausgabe prüfen und den Dev-Modus mit Ctrl+C beenden, bevor da
 Danach die exportierte Konfiguration (Pfad absolut angeben) in denselben lokalen Mandanten und dieselbe dauerhafte Datenbank einspielen:
 
 ```
-python3 tools/mandant-lokal.py einspielen "<mandant-code>" "<mandant-name>" "<export-datei>" \
+python3 tools/mandant-lokal.py einspielen "<mandant-code>" "<export-datei>" \
+  --wer "<einspielende-person>" \
   --datenbank-konfiguration "$HOME/.config/urinet-archiv/datenbank"
 ```
 
-Auch danach den Erfolg prüfen und mit Ctrl+C beenden. `einspielen` wird hier ausschliesslich im Profil `lokal` verwendet; eine abweichende KI-Freigabe aus der Datei wird
+Auch danach den Erfolg prüfen und mit Ctrl+C beenden. `--wer` bezeichnet die einspielende Person, nicht den Mandanten.
+`einspielen` wird hier ausschliesslich im Profil `lokal` verwendet; eine abweichende KI-Freigabe aus der Datei wird
 nicht übernommen. Falls das Kommando ausdrücklich zu bestätigende Einstellungen meldet, zuerst den Befund prüfen
-und nur die darin genannten Schlüssel mit `--bestaetigt <schluessel,…>` freigeben. Die Einrichtung erzeugt ein
-lokales Mandantenschema und einen lokalen Bucket; die exportierte Konfiguration ersetzt den Seed des neu angelegten
-Mandanten. Es werden keine Belege eingelesen. PostgreSQL und die geschützte Konfiguration bleiben für alle späteren
-Aufrufe im Profil `werkzeug` verfügbar; es gibt keine Wegwerf-Datenbank und keinen zweiten Provisionierungsweg.
+und nur die darin genannten Schlüssel mit `--bestaetigt <schluessel,…>` freigeben:
+
+```
+python3 tools/mandant-lokal.py einspielen "<mandant-code>" "<export-datei>" \
+  --wer "<einspielende-person>" --bestaetigt "<schluessel,…>" \
+  --datenbank-konfiguration "$HOME/.config/urinet-archiv/datenbank"
+```
+
+Die Einrichtung erzeugt ein lokales Mandantenschema und einen lokalen Bucket; die exportierte Konfiguration ersetzt
+den Seed des neu angelegten Mandanten. Es werden keine Belege eingelesen. PostgreSQL und die geschützte Konfiguration
+bleiben für alle späteren Aufrufe im Profil `werkzeug` verfügbar; es gibt keine Wegwerf-Datenbank und keinen zweiten
+Provisionierungsweg.
 
 ## 3. Auswerten
 
