@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { EinstellungenService } from '../../gemeinsam/api';
 import { AnmeldungService, FENSTER } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
@@ -337,6 +337,42 @@ describe('Einstellungskatalog', () => {
     erneut.detectChanges();
     expect((erneut.nativeElement as HTMLElement).textContent).toContain(TEXTE.einstellungen.erneuteAnmeldungFehler);
     expect(anmeldung.anmelden).toHaveBeenCalledOnce();
+    http.verify();
+  });
+
+  it('lässt den Speichern-Auslöser während der Bestätigung fokussierbar', () => {
+    const geschlossen = new Subject<boolean>();
+    dialog.open.mockReturnValue({ afterClosed: () => geschlossen });
+    service.apiV1MandantEinstellungenGet.mockReturnValue(of(antwort([
+      { gruppe: 'CHAT', schluessel: 'chat.aufbewahrungMonate', name: 'Chat', typ: 'GANZZAHL', aktuellerWert: 12 },
+    ])));
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/konfiguration/versionen').flush([]);
+    const input = element.querySelector<HTMLInputElement>('[id="eingabe-chat.aufbewahrungMonate"]')!;
+    input.value = '6';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.einstellungen.vorschau)!.click();
+    http.expectOne('/api/v1/mandant/einstellungen/vorschau').flush({
+      auswirkungen: [{ schluessel: 'chat.aufbewahrungMonate', text: 'Weniger Aufbewahrung' }],
+    });
+    fixture.detectChanges();
+    const speichern = [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.einstellungen.speichern)!;
+    speichern.click();
+    speichern.click();
+
+    expect(speichern.disabled).toBe(false);
+    expect(dialog.open).toHaveBeenCalledOnce();
+    speichern.focus();
+    expect(document.activeElement).toBe(speichern);
+    geschlossen.next(false);
+    geschlossen.complete();
+    fixture.detectChanges();
+    expect(speichern.disabled).toBe(false);
     http.verify();
   });
 });

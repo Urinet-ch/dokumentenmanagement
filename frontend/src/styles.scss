@@ -39,15 +39,6 @@
   --radius: 16px;
   --radius-klein: 10px;
   --schrift-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  // Frühere Namen, jetzt je Farbschema (von den Seiten verwendet)
-  --urinet-dunkel: var(--flaeche);
-  --urinet-karte: var(--karte);
-  --urinet-hell: var(--text);
-  --urinet-gedaempft: var(--text-gedaempft);
-  --urinet-linie: var(--linie);
-  --urinet-fehler: var(--gefahr);
-  --urinet-erfolg: var(--ok);
 }
 
 html {
