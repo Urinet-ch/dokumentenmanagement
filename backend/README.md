@@ -30,10 +30,12 @@ festen Runner-Optionen diese Filter; für einen vollständigen Shard dort den je
 
 Das Profil `lokal` (ADR-012, Req 16.20–16.22, design.md «KI», Abschnitt «Profil `lokal`») ist **nur für den
 Entwicklerrechner**: Das Sprachmodell läuft in LM Studio auf `127.0.0.1`, Dev Services, Ablage und OCR ebenfalls
-lokal. Für `vorschlag auswerten` gilt der Entscheid vom 28.12.2026 ausschliesslich für dieses Kommando: echte Belege
-verarbeitet nur das gepackte JAR im Profil `werkzeug`; die Vorbereitungsdatenbank in `lokal` enthält die exportierte
-Mandantenkonfiguration, aber keine Belege oder Produktivzugänge. Diese Festlegung ändert die sonstigen Regeln für das
-Profil `lokal` nicht (ADR-012).
+lokal. Im Profil `lokal` dürfen nur synthetische Daten verarbeitet werden. Echte Belege werden lokal ausschliesslich
+mit den gepackten Werkzeugen `vorschlag auswerten` und `klassifizierung lokal` im Profil `werkzeug` verarbeitet
+(`LaunchMode.NORMAL`). Beide Profile verwenden für die lokale Vorbereitung und den Betrieb der Werkzeuge dieselbe
+dauerhafte lokale PostgreSQL-Datenbank mit der exportierten Mandantenkonfiguration; Zugangsdaten kommen aus einer
+geschützten SmallRye-Konfigurationsquelle. Das Profil `werkzeug` ist kein Dev- oder Testprofil und startet keine Dev
+Services (Entscheid Fabian vom 28.12.2026; ADR-012).
 
 > **Kein Nachweis.** Ergebnisse des lokalen Modells gelten nicht als Nachweis für Infomaniak – weder für Spike 0.3
 > noch für Gate 0, den Golden-Lauf oder Abnahmen (ADR-012, Entscheid 8). Prompt-Änderungen aus der lokalen
@@ -79,9 +81,10 @@ Das Arbeitsverzeichnis liegt unter `$HOME`. Die Integrationstests starten den Di
 ausschliesslich das temporäre OCR-Arbeitsverzeichnis.
 
 Die Startprüfung `KiBasisUrlPruefung` bricht den Start ab, wenn eine KI-URL weder per HTTPS auf `api.infomaniak.com`
-noch – nur in `lokal` – per HTTP auf `127.0.0.1` zeigt, oder wenn `lokal` zusammen mit `prod`
-aktiv ist (auch in einem gepackten Artefakt). Die CI aktiviert `lokal` nie; KI-Aufrufe in Tests bleiben Stub bzw.
-WireMock.
+noch – nur in `lokal` oder im gepackten Profil `werkzeug` – per HTTP auf `127.0.0.1` zeigt, oder wenn `lokal`
+zusammen mit `prod` aktiv ist (auch in einem gepackten Artefakt). Im Profil `test` ist `127.0.0.1` nur mit dem Port
+der WireMock-Testressource zulässig, nie mit Port 1234. Die CI aktiviert `lokal` nie; KI-Aufrufe in Tests bleiben Stub
+bzw. WireMock.
 
 ### Einrichten
 1. CLI installieren (einmalig):

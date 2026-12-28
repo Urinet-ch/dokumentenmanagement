@@ -14,8 +14,8 @@
   gegen echte Modelle». Req 16.7 erlaubt die Verarbeitung echter Daten nur in Schweizer
   Rechenzentren, mit einer einzigen Ausnahme (Sicherung, 16.8).
 - Für die Entwicklung (Adapter, Fehlerpfade, Prompt-Vorarbeit) will Fabian zusätzlich ein Modell
-  auf dem eigenen Entwicklerrechner nutzen, einem Mac mit 64 GB RAM, auch mit echten,
-  ungeschwärzten Belegen. Daten, die den Rechner nicht verlassen, gehen an keinen Dritten.
+  auf dem eigenen Entwicklerrechner nutzen, einem Mac mit 64 GB RAM. Das Profil `lokal` verarbeitet
+  ausschliesslich synthetische Daten; echte Belege sind dort unzulässig (Entscheid Fabian vom 28.12.2026).
 - LM Studio bietet `/v1/chat/completions`, `/v1/embeddings` und `/v1/models` OpenAI-kompatibel an;
   bestehende Clients funktionieren nach Umstellen der Basis-URL
   ([Doku](https://lmstudio.ai/docs/developer/openai-compat)). `lms server start` bindet
@@ -36,11 +36,11 @@
    hört nur auf `127.0.0.1`. Verboten sind `--bind 0.0.0.0`, `LMS_SERVER_HOST`, «Serve on Local
    Network» und `--cors`; in LM Studio werden keine Cloud-Modelle und keine Websuche genutzt, weil
    diese Funktionen Daten an Anbieter senden.
-3. **Erlaubt:** Entwicklung, Prompt-Vorarbeit und Arbeit mit echten, ungeschwärzten Belegen, die
-   den Rechner nicht verlassen. Im Profil `lokal` speichert und verarbeitet das Archiv diese Daten
-   auf dem Entwicklerrechner (Dev Services, Ablage, OCR, Sprachmodell in LM Studio) (Ausnahme zu
-   Req 16.7, Req 16.20). Der OCR-Adapter ist im Profil `lokal` echt (OCRmyPDF als lokales
-   Docker-Image), damit das Sprachmodell den echten Volltext erhält.
+3. **Erlaubt:** Entwicklung und Prompt-Vorarbeit mit synthetischen Daten im Profil `lokal`. Echte
+   Belege dürfen lokal ausschliesslich mit den gepackten Werkzeugen im Profil `werkzeug` verarbeitet
+   werden (Entscheid Fabian vom 28.12.2026; Spec 09, Requirements 17 und 18). Der OCR-Adapter ist
+   im Profil `lokal` echt (OCRmyPDF als lokales Docker-Image); im Profil `werkzeug` nutzt das
+   gepackte Werkzeug denselben lokalen OCR-Pfad.
 4. **Nicht erlaubt:**
    - Gate 0, Golden-Lauf (Aufgabe 0.5, `GoldenLauf`, `GoldenDatensatzIT`) und Abnahmen: gemessen
      wird nur gegen Infomaniak (Req 16.22); die Hostprüfung des Golden-Laufs entsteht in Aufgabe 0.5.
@@ -84,8 +84,8 @@
    wurde auf Hugging Face weder als GGUF noch als MLX gefunden; die Konvertierung scheitert in llama.cpp
    ([#10215](https://github.com/ggml-org/llama.cpp/issues/10215)); LM Studio hat keinen
    Rerank-Endpunkt ([#470](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/470)).
-   Infomaniak-Embeddings im Profil `lokal` scheiden aus, weil echte Belege den Rechner sonst
-   verlassen würden. Vektoren aus einem anderen Modell kommen nie in eine Datenbank, die mit
+   Infomaniak-Embeddings im Profil `lokal` scheiden aus; Embeddings und Reranker bleiben dort
+   Stubs. Vektoren aus einem anderen Modell kommen nie in eine Datenbank, die mit
    Infomaniak-Vektoren arbeitet.
 8. **Kein Nachweis:** Erkenntnisse aus dem lokalen Modell gelten nicht als Nachweis für
    Infomaniak (weder Spike AI Services (Aufgabe 0.3) noch Gate 0 noch Abnahmen). Prompt-Änderungen aus der lokalen
@@ -150,22 +150,24 @@ OKF-Export in Form eines Wissenspakets ins produktive Archiv importiert werden, 
 - Ein lokales Modell darf dabei Quellen jeder Stufe ausser `PERSONAL` und ausser Personendaten sehen (Spec 04, 19.24).
 
 ## Nachtrag 17.12.2026 (lokal erzeugter Vorschlag darf ins produktive Archiv)
-Spec 09, Requirement 17 (entschieden von Fabian am 17.12.2026): Ein im Profil `lokal` erzeugter Vorschlag für die Metadaten
-eines Belegs darf zusammen mit dem Original ins produktive Archiv hochgeladen werden. Er erscheint nur als Vorschlag im
-Eingangskorb; archiviert wird erst nach der Bestätigung durch einen Menschen.
+Spec 09, Requirement 17 (entschieden von Fabian am 17.12.2026): Ein lokal erzeugter Vorschlag für die Metadaten eines
+Belegs darf zusammen mit dem Original ins produktive Archiv hochgeladen werden. Seit dem Entscheid vom 28.12.2026 gilt:
+Echte Belege werden dafür ausschliesslich mit dem gepackten JAR im Profil `werkzeug` verarbeitet, nicht im Profil
+`lokal`. Der Vorschlag erscheint nur im Eingangskorb; archiviert wird erst nach der Bestätigung durch einen Menschen.
 - Punkt 4 («Nicht erlaubt») gilt weiter: Stufe A, Stufe B und Produktion rufen nur Infomaniak auf, `lokal` zusammen mit `prod`
   bricht ab, und Abnahmen messen nur gegen Infomaniak.
 - Punkt 8 («Kein Nachweis») gilt weiter: Die Abnahme der Erfassung gilt nicht für das lokale Modell. Vor dem ersten Einsatz
   mit echten Belegen werden beide Modelle mit synthetischen Belegen verglichen (Spec 09, Aufgabe 29.15).
-- Echte Belege bleiben bei der Auswertung auf dem eigenen Rechner und gehen danach nur an das eigene Archiv. Punkt 3
-  («den Rechner nicht verlassen») gilt damit mit dieser einen Ausnahme; Spec 01, 16.7 und 16.20 sowie tech.md, Regel 6,
-  sind nachgeführt.
+- Echte Belege bleiben bei der Auswertung auf dem eigenen Rechner und gehen danach nur an das eigene Archiv. Profil
+  `lokal` bleibt auf synthetische Daten beschränkt; Spec 01, 16.7 und 16.20 sowie tech.md, Regel 6, sind mit dem
+  Entscheid vom 28.12.2026 nachgeführt.
 - Die Auswertung läuft auch für Mandanten ohne KI-Freigabe und setzt nie eine Freigabe oder Abnahme (Spec 09, 17.8).
 
 ## Nachtrag 26.12.2026 (Erstklassifizierung lokal zuerst)
 Der Mandantenmodus `lokal-zuerst` (Spec 09, Requirement 18, Entscheid Fabian 26.12.2026) ist vom Quarkus-Profil `lokal`
-getrennt. Er erlaubt dem Werkzeug auf dem Gerät des Inhabers, Dokumenteingaben aus dem eigenen Archiv abzuholen, das
-Modell ausschliesslich lokal anzusprechen und einen unbestätigten Vorschlag an dasselbe Archiv zurückzuschreiben.
+getrennt. Er erlaubt dem gepackten Werkzeug im Profil `werkzeug` auf dem Gerät des Inhabers, Dokumenteingaben aus dem
+eigenen Archiv abzuholen, das Modell ausschliesslich über `127.0.0.1` anzusprechen und einen unbestätigten Vorschlag an
+dasselbe Archiv zurückzuschreiben.
 Das Archiv ruft kein Modell ausserhalb von Infomaniak auf und baut keine Verbindung zum Mac auf. Die übermittelten Daten
 sind auf Volltext, Swiss-QR-Werte und Seitenbilder beim Bildweg begrenzt; das Original wird nie abgeholt. Das Gerät darf
 ausserhalb der Schweiz sein, sofern es dem Inhaber gehört und verschlüsselt ist. Diese Ausnahme wird mit Spec 09,
@@ -173,14 +175,14 @@ Aufgaben 56.2 bis 56.6 umgesetzt.
 
 ## Nachtrag 28.12.2026 (lokale Auswertung nur als gepacktes JAR)
 
-Fabian hat am 28.12.2026 entschieden, dass `vorschlag auswerten` echte Belege nur als gepacktes JAR im Profil
-`werkzeug` verarbeitet. Dev- und Teststarts dürfen nur einen ausdrücklich als synthetisch markierten Bestand
-verarbeiten; ohne Kennzeichnung wird abgebrochen. Die Adresse des lokalen Modells ist ausschliesslich
-`http://127.0.0.1:<port>/v1`. Die Start- und Modellport-Prüfungen werden mit dem Klassifizierungswerkzeug geteilt;
-externe JVM-Steueroptionen sperren beide Betriebsarten. Dieser Entscheid betrifft nur `vorschlag auswerten`, nicht
-allgemein die Entwicklungs- und Prompt-Vorarbeit im Profil `lokal`. Für die Vorbereitungsdatenbank dieses Kommandos werden ein
-synthetischer Mandant und dessen Seed-Konfiguration im Profil `lokal` mit lokalen Dev Services angelegt; keine
-Dokumente oder Produktivkonfiguration werden eingelesen. Das gepackte JAR führt danach nur die Auswertung aus.
+Fabian hat am 28.12.2026 entschieden, dass echte Belege lokal ausschliesslich mit den gepackten Werkzeugen im Profil
+`werkzeug` verarbeitet werden; Profil `lokal` und Dev-/Teststarts bleiben auf synthetische Daten beschränkt. Für die
+Modelladresse ist ausschliesslich `http://127.0.0.1:<port>/v1` zulässig. Die Start- und Modellport-Prüfungen werden von
+`vorschlag auswerten` und der lokalen Erstklassifizierung gemeinsam genutzt; externe JVM-Steueroptionen sperren beide
+Betriebsarten. Zur Vorbereitung wird im Profil `lokal` eine dauerhafte lokale PostgreSQL-Datenbank verwendet: Nach dem
+Anlegen des Mandanten wird dessen exportierte Konfiguration eingespielt. Dieselbe Datenbank und Konfiguration verwenden
+die gepackten Werkzeuge im Profil `werkzeug`; es gibt keine Wegwerf-Datenbank, keinen zweiten Provisionierungsweg und
+keinen Import von Belegen in die lokale Vorbereitung. Das gepackte JAR führt danach das jeweilige Werkzeug aus.
 
 ## Verweise
 - Req 0.2, 0.3, 0.8, 7.3, 16.7, 16.14, 16.20–16.22; P19

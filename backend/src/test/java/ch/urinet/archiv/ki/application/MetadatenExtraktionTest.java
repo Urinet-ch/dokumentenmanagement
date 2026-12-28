@@ -636,6 +636,26 @@ class MetadatenExtraktionTest {
     }
 
     @Test
+    void lokalerRohvorschlagPrueftDenModellportVorWiederholungNachAbgeschnittenerAntwort() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        List<KiPort.Antwort> antworten = new java.util.ArrayList<>(List.of(
+                new KiPort.AusgabeAbgeschnitten(new KiPort.Verbrauch("test", 1, 1)),
+                new KiPort.Gueltig(vorschlag("PROTOKOLL", Map.of(), Map.of()),
+                        new KiPort.Verbrauch("test", 1, 1))));
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), List.of(), new java.util.ArrayList<>(),
+                new AtomicBoolean(true), false, "", antworten);
+        var pruefungen = new AtomicInteger();
+
+        MetadatenExtraktion.LokaleAntwort antwort = extraktion.rohvorschlag(eingabe(),
+                () -> pruefungen.incrementAndGet() == 1);
+
+        assertThat(antwort.status()).isEqualTo(MetadatenExtraktion.LokaleAntwort.Status.KEIN_ZUGANG);
+        assertThat(pruefungen).hasValue(2);
+        assertThat(gesendet).hasSize(1);
+    }
+
+    @Test
     void lokalerRohvorschlagPrueftDenModellportVorDerNachfrageErneut() {
         List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
         List<KiPort.Antwort> antworten = new java.util.ArrayList<>(List.of(

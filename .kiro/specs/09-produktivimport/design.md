@@ -1049,16 +1049,16 @@ genutzt. Der Modellport muss dem ausführenden Benutzer gehören; externe JVM-St
 darunter Agenten, Debugging, Fehleraktionen, Attach/JMX und Klassenpfad- oder Modul-Patching. Golden-Lauf und Prompttexte
 bleiben unverändert.
 
-**Nachtrag Review #1881:** Die Vorbereitung ist kein gepackter Lauf: Im Profil `lokal` werden mit Dev Services für
-PostgreSQL und MinIO ein synthetischer Mandant und dessen Seed-Konfiguration in einer lokalen Wegwerf-Datenbank
-angelegt. Dabei werden keine Dokumente gelesen und keine Produktivkonfiguration importiert. Die Dev Services bleiben
-während der späteren Auswertung aktiv; eine geschützte lokale Konfigurationsquelle für das JAR enthält ausschliesslich
-ihre Verbindungswerte. Das gepackte JAR im Profil `werkzeug` führt nur `vorschlag auswerten` aus. Diese Festlegung
-begrenzt den Entscheid vom 28.12.2026 auf dieses Kommando und ändert weder Requirements noch die übrige Nutzung des
-Profils `lokal`. `VorschlagKommando` prüft den Modellport vor jeder Datei erneut und beendet den Lauf beim
-Eigentümerwechsel, bevor eine weitere Datei an das Modell geht. Die gemeinsame JVM-Prüfung umfasst Agenten,
-Debugging, externe JVM-Fehleraktionen, Attach/JMX sowie Klassenpfad- und Modul-Patching. Das Profil `werkzeug` setzt
-für OCR den lokalen Homebrew-Suchpfad.
+**Nachtrag Review #1881 (geändert 28.12.2026, entschieden von Fabian):** Die Vorbereitung ist kein gepackter Lauf:
+Profil `lokal` richtet eine dauerhafte lokale PostgreSQL-Datenbank ein und legt darin den Mandanten an. Danach wird
+die exportierte Konfiguration dieses Mandanten eingespielt; Belege werden nicht in die Vorbereitung übernommen.
+Dieselbe Datenbank und Konfiguration verwenden die gepackten Werkzeuge im Profil `werkzeug` zum Auswerten und
+Klassifizieren. PostgreSQL-Dev-Service wird durch die explizite JDBC-Adresse nicht gestartet; MinIO-Dev-Service wird
+für die Mandantenanlage verwendet. Die geschützte lokale SmallRye-Konfigurationsquelle enthält die Zugangsdaten der
+lokalen Datenbank. Es gibt keine Wegwerf-Datenbank und keinen zweiten Provisionierungsweg. `VorschlagKommando` prüft
+den Modellport vor jeder Datei erneut und beendet den Lauf beim Eigentümerwechsel, bevor eine weitere Datei an das
+Modell geht. Die gemeinsame JVM-Prüfung umfasst Agenten, Debugging, externe JVM-Fehleraktionen, Attach/JMX sowie
+Klassenpfad- und Modul-Patching. Das Profil `werkzeug` setzt für OCR den lokalen Homebrew-Suchpfad.
 
 **Upload-Kontingent (Entscheid Fabian 17.12.2026):** Für geprüfte Tokens mit Scope `import` gelten
 standardmässig 200 Upload-Anfragen je Stunde statt 10. Das Bytekontingent von 1024 MB je Stunde,
@@ -1073,8 +1073,9 @@ Nachfrage. Ohne KI-Freigabe des Mandanten reiht
 **Ablauf:**
 1. Der Inhaber exportiert die Konfigurationsdatei seines Mandanten und spielt sie in die lokale Instanz ein (siehe
    «Lokale Instanz»).
-2. Ein Kommando der lokalen Instanz (Profil `lokal`, ADR-012) liest den Ordner mit OCR und LM Studio aus, mit denselben
-   Klassen für Text, Swiss QR Code, Prompt und Antwortschema wie im Betrieb. Ein eigener Extraktor wird nicht gebaut.
+2. Das gepackte JAR im Profil `werkzeug` liest den Ordner mit OCR und LM Studio aus, mit denselben Klassen für Text,
+   Swiss QR Code, Prompt und Antwortschema wie im Betrieb. Echte Belege sind nur in diesem gepackten Profil zulässig;
+   Profil `lokal` und Dev-/Teststarts bleiben synthetischen Daten vorbehalten. Ein eigener Extraktor wird nicht gebaut.
    Das Kommando legt lokal keine Dokumente an.
 3. Es schreibt je Original eine Vorschlagsdatei daneben. Sie enthält den **Rohvorschlag**, also die Antwort des Modells
    nach der Schemaprüfung und vor der Nachbearbeitung, im Format unten.
@@ -1089,10 +1090,11 @@ Beides trifft auf einen neu angelegten lokalen Mandanten zu. Im Profil `lokal`, 
 eine Datei mit beliebiger Basisversion an, lässt die Freigabe der Instanz unverändert und nennt beides in der Ausgabe;
 eine neue lokale Version entsteht nur, wenn sich der Inhalt ändert (Rundlauf nach Spec 05, 6.5). Alle übrigen Prüfungen
 bleiben. Die API und alle
-anderen Profile lehnen wie bisher ab. Das Auswertungskommando gibt es nur im Profil `lokal`; es läuft für freigegebene und nicht freigegebene
-Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis darauf entsteht dabei nie, und
-`ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht exportiert; die lokale
-Auswertung läuft ohne sie.
+anderen Profile lehnen wie bisher ab. `konfiguration einspielen` läuft nur im Profil `lokal`; `vorschlag auswerten`
+läuft dagegen ausschliesslich im gepackten JAR mit Profil `werkzeug` und `LaunchMode.NORMAL`. Es läuft für
+freigegebene und nicht freigegebene Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis
+darauf entsteht dabei nie, und `ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht
+exportiert; die lokale Auswertung läuft ohne sie. Profil `lokal` verarbeitet ausschliesslich synthetische Daten.
 
 **Format:** Formularteil `vorschlag` (JSON, höchstens 64 KiB) mit `format` = `urinet-vorschlag-v1`, `sha256`, `modell`
 (nur Anzeige, begrenzte Länge) und `felder` als Zuordnung Feldname zu `wert` und `sicherheit`. Die Prüfung hat
