@@ -5,6 +5,7 @@ import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -143,18 +144,35 @@ class PanacheKlassifizierungTest {
             sperreAnlegen("urinet", dokument, "alt-" + i, "ABGELAUFEN", -20, -10);
         }
 
-        assertThat(abholen("urinet", "token")).isEmpty();
+        assertThat(abholen("urinet", "token")).extracting(Abholung::dokumentId).containsExactly(dokument);
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument)))).isEmpty();
     }
 
     @Test
-    void dritterAblaufZeigtDenHinweisAuchVorDerNaechstenAbholung() throws Exception {
+    void dreiExpliziteFreigabenOhneErgebnisEntfernenDokumentAusDerAbholung() throws Exception {
         UUID dokument = dokumentAnlegen("urinet", "application/pdf");
-        sperreAnlegen("urinet", dokument, "alt-eins", "ABGELAUFEN", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-zwei", "ABGELAUFEN", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-drei", "OFFEN", -20, -10);
+        for (int i = 0; i < 3; i++) {
+            sperreAnlegen("urinet", dokument, "ohne-ergebnis-" + i, "OHNE_ERGEBNIS", -20, -10);
+        }
 
+        assertThat(abholen("urinet", "token")).isEmpty();
         assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument))))
                 .containsExactly(dokument);
+    }
+
+    @Test
+    void abgelaufeneSperrenWerdenNurImAktuellenMandantenZurueckgegeben() throws Exception {
+        UUID urinet = dokumentAnlegen("urinet", "application/pdf");
+        UUID vhf = dokumentAnlegen("vhf-gsk", "application/pdf");
+        UUID urinetSperre = sperreAnlegen("urinet", urinet, "urinet-token", "OFFEN", -20, -10);
+        UUID vhfSperre = sperreAnlegen("vhf-gsk", vhf, "vhf-token", "OFFEN", -20, -10);
+
+        var abgelaufen = imMandant("urinet", klassifizierung::abgelaufeneSperrenAktualisieren);
+        assertThat(abgelaufen).containsExactly(new KlassifizierungPort.AbgelaufeneSperre("urinet-token", urinet));
+        assertThat(sperrStatus("urinet", urinetSperre)).isEqualTo("ABGELAUFEN");
+        assertThat(sperrStatus("vhf-gsk", vhfSperre)).isEqualTo("OFFEN");
+        assertThat(imMandant("vhf-gsk", klassifizierung::abgelaufeneSperrenAktualisieren))
+                .containsExactly(new KlassifizierungPort.AbgelaufeneSperre("vhf-token", vhf));
     }
 
     @Test
@@ -284,7 +302,10 @@ class PanacheKlassifizierungTest {
     }
 
     private List<Abholung> abholen(String mandant, String tokenId) {
-        return imMandant(mandant, () -> klassifizierung.abholen(tokenId, 5));
+        return imMandant(mandant, () -> {
+            klassifizierung.abgelaufeneSperrenAktualisieren();
+            return klassifizierung.abholen(tokenId, 5);
+        });
     }
 
     private <T> T imMandant(String mandant, java.util.concurrent.Callable<T> arbeit) {

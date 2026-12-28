@@ -2,6 +2,7 @@ package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
 
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbgelaufeneSperre;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
@@ -36,10 +37,6 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
         if (anzahl < 1 || anzahl > 5) {
             throw new IllegalArgumentException("Abholungsgrenze ausserhalb 1 bis 5");
         }
-        em.get().createNativeQuery("""
-                        update klassifizierung_sperre set status = 'ABGELAUFEN'
-                        where status = 'OFFEN' and ablauf <= clock_timestamp()
-                        """).executeUpdate();
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = em.get().createNativeQuery("""
                         with kandidaten as (
@@ -90,6 +87,20 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                 .setParameter("tokenId", tokenId)
                 .getResultList();
         return zeilen.stream().map(PanacheKlassifizierung::abholung).toList();
+    }
+
+    @Override
+    public List<AbgelaufeneSperre> abgelaufeneSperrenAktualisieren() {
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = em.get().createNativeQuery("""
+                        with abgelaufene as (
+                            update klassifizierung_sperre set status = 'ABGELAUFEN'
+                            where status = 'OFFEN' and ablauf <= clock_timestamp()
+                            returning token_id, dokument_id
+                        )
+                        select token_id, dokument_id from abgelaufene
+                        """).getResultList();
+        return zeilen.stream().map(z -> new AbgelaufeneSperre((String) z[0], (UUID) z[1])).toList();
     }
 
     @Override

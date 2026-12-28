@@ -35,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -184,22 +185,43 @@ class KlassifizierungKommandoTest {
     }
 
     @Test
-    void abgelaufeneSperreEinesDokumentsVerhindertAndereDokumenteNicht() throws Exception {
+    void abgelaufeneSperreGibtAlleUebrigenSperrenFrei() throws Exception {
         UUID abgelaufen = UUID.randomUUID();
         UUID weiter = UUID.randomUUID();
         archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
                 .willReturn(okJson(JSON.writeValueAsString(List.of(
                         eingabe(abgelaufen, false, 0, "2020-01-01T00:00:00Z"),
                         eingabe(weiter, false, 0))))));
-        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag"))
-                .willReturn(aResponse().withStatus(202)));
-        modellAntwort("KI_PROBE");
-
         Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-frist-je-dokument"), false);
 
         assertThat(ausgabe.code()).isZero();
-        archiv.verify(0, putRequestedFor(urlPathEqualTo(DATEN + "/" + abgelaufen + "/vorschlag")));
-        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag")));
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + abgelaufen)));
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + weiter)));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).isEmpty();
+    }
+
+    @Test
+    void zuKurzeRestfristGibtUebrigeSperrenFreiOhneSieZuVerarbeiten() throws Exception {
+        UUID verarbeitet = UUID.randomUUID();
+        UUID zuWenigZeit = UUID.randomUUID();
+        UUID uebrig = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(
+                        eingabe(verarbeitet, false, 0),
+                        eingabe(zuWenigZeit, false, 0, Instant.now().plus(Duration.ofMinutes(3)).toString()),
+                        eingabe(uebrig, false, 0))))));
+        archiv.stubFor(delete(urlEqualTo(DATEN + "/" + zuWenigZeit)).willReturn(aResponse().withStatus(204)));
+        archiv.stubFor(delete(urlEqualTo(DATEN + "/" + uebrig)).willReturn(aResponse().withStatus(204)));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + verarbeitet + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        modellAntwort("KI_PROBE");
+
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-zu-kurze-restfrist"), false);
+
+        assertThat(ausgabe.code()).isZero();
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + zuWenigZeit)));
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + uebrig)));
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + verarbeitet + "/vorschlag")));
         assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).hasSize(1);
     }
 
@@ -232,7 +254,7 @@ class KlassifizierungKommandoTest {
                 .willReturn(okJson(JSON.writeValueAsString(List.of(
                         eingabe(zeitueberschritten, false, 0), eingabe(weiter, false, 0))))));
         archiv.stubFor(delete(urlPathEqualTo(DATEN + "/" + zeitueberschritten))
-                .willReturn(problem(409, "SPERRE_UNGUELTIG")));
+                .willReturn(problem(404, "NICHT_GEFUNDEN")));
         archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + weiter + "/vorschlag"))
                 .willReturn(aResponse().withStatus(202)));
         String antwort = modellAntwort("KI_PROBE");
@@ -501,7 +523,8 @@ class KlassifizierungKommandoTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
-                modellUrl, kiStub, Duration.ofMinutes(2), arbeit, JSON);
+                modellUrl, Duration.ofSeconds(60), Duration.ofSeconds(45), kiStub, Duration.ofMinutes(2), arbeit,
+                JSON);
         int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(
                 aufruf, List.of("lokal"),
                 new PrintStream(out, true, StandardCharsets.UTF_8),

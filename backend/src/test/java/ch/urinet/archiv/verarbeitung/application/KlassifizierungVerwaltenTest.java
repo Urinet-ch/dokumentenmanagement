@@ -15,6 +15,7 @@ import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Sperre;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbgelaufeneSperre;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -87,7 +88,7 @@ class KlassifizierungVerwaltenTest {
         List<ZugriffEintrag> eintraege = new ArrayList<>();
 
         assertThatThrownBy(() -> verwalten(new Port(), null, protokoll(eintraege))
-                .abholen("token-id", new MandantCode("vhf-gsk")))
+                .abholen("token-id", "vhf-gsk"))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
 
@@ -96,6 +97,21 @@ class KlassifizierungVerwaltenTest {
             assertThat(eintrag.benutzer()).contains("token:token-id");
             assertThat(eintrag.dokumentId()).isEmpty();
             assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.NICHT_ERLAUBT.name());
+        });
+    }
+
+    @Test
+    void ungueltigerErwarteterMandantWirdAlsAnfragefehlerAbgewiesen() {
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+
+        assertThatThrownBy(() -> verwalten(new Port(), null, protokoll(eintraege))
+                .abholen("token-id", "ungültig!"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.aktion()).isEqualTo(ProtokollAktion.VERWEIGERT);
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG.name());
         });
     }
 
@@ -225,6 +241,11 @@ class KlassifizierungVerwaltenTest {
 
         @Override
         public List<Abholung> abholen(String tokenId, int anzahl) {
+            return List.of();
+        }
+
+        @Override
+        public List<AbgelaufeneSperre> abgelaufeneSperrenAktualisieren() {
             return List.of();
         }
 

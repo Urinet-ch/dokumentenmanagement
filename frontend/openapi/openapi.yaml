@@ -9092,6 +9092,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LokaleKlassifizierungEingabe"
+        "400":
+          description: Mandantenkennung ungültig
         "401":
           description: Nicht über das Tailnet
         "403":

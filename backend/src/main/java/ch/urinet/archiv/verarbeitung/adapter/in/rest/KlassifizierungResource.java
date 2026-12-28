@@ -5,7 +5,6 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
-import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
@@ -102,6 +101,7 @@ public class KlassifizierungResource {
     @APIResponse(responseCode = "200", description = "Abgeholte Dokumente; leere Liste, wenn nichts bereitsteht",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(type = SchemaType.ARRAY, implementation = EingabeDto.class)))
+    @APIResponse(responseCode = "400", description = "Mandantenkennung ungültig")
     @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
     @APIResponse(responseCode = "403", description = "Scope passt nicht")
     public List<EingabeDto> abholen(
@@ -109,13 +109,7 @@ public class KlassifizierungResource {
             @Parameter(name = ERWARTETER_MANDANT, in = ParameterIn.HEADER, required = true,
                     description = "Lokale Mandantenkennung als Abgleich; bestimmt nie den Mandanten")
             String erwarteterMandant) {
-        MandantCode code;
-        try {
-            code = new MandantCode(erwarteterMandant);
-        } catch (IllegalArgumentException | NullPointerException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
-        return klassifizierung.abholen(tokenId(), code).stream().map(this::dto).toList();
+        return klassifizierung.abholen(tokenId(), erwarteterMandant).stream().map(this::dto).toList();
     }
 
     @GET

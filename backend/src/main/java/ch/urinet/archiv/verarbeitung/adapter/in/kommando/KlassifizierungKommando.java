@@ -55,6 +55,7 @@ public class KlassifizierungKommando {
     static final Set<String> LOKALE_HOSTS = Set.of("localhost", "127.0.0.1");
     static final Duration STANDARD_INTERVALL = Duration.ofMinutes(2);
     private static final Duration BEREITSCHAFTS_FRIST = Duration.ofSeconds(5);
+    private static final int MAX_MODELLAUFRUFE_JE_DOKUMENT = 3;
     private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
 
     record Aufruf(MandantCode mandant, URI archiv, Path tokenDatei, boolean einmal, boolean trockenlauf) {
@@ -64,6 +65,8 @@ public class KlassifizierungKommando {
     private final LokaleVorschlagAuswertung vorschlagAuswertung;
     private final MandantKontext kontext;
     private final String modellUrl;
+    private final Duration modellZeitgrenze;
+    private final Duration renderZeitgrenze;
     private final boolean kiStub;
     private final Duration intervall;
     private final Path arbeit;
@@ -74,6 +77,8 @@ public class KlassifizierungKommando {
                                   LokaleVorschlagAuswertung vorschlagAuswertung,
                                   MandantKontext kontext,
                                   @ConfigProperty(name = "archiv.ki.basis-url") String modellUrl,
+                                  @ConfigProperty(name = "archiv.ki.timeout") Duration modellZeitgrenze,
+                                  @ConfigProperty(name = "archiv.ki.render-zeitgrenze") Duration renderZeitgrenze,
                                   @ConfigProperty(name = "archiv.ki.stub") boolean kiStub,
                                   @ConfigProperty(name = "archiv.klassifizierung.intervall",
                                           defaultValue = "PT2M") Duration intervall,
@@ -84,6 +89,8 @@ public class KlassifizierungKommando {
         this.vorschlagAuswertung = vorschlagAuswertung;
         this.kontext = kontext;
         this.modellUrl = modellUrl;
+        this.modellZeitgrenze = modellZeitgrenze;
+        this.renderZeitgrenze = renderZeitgrenze;
         this.kiStub = kiStub;
         this.intervall = intervall;
         this.arbeit = arbeit;
@@ -269,11 +276,9 @@ public class KlassifizierungKommando {
                 boolean ohneErgebnis = false;
                 Path verzeichnis = null;
                 try {
-                    if (fristAbgelaufen(eingabe)) {
-                        fehler.println("Die Sperrfrist ist abgelaufen; das Dokument wird übersprungen.");
-                        sperreFreigegeben = true;
-                        erledigt.add(eingabe.sperre());
-                        continue;
+                    if (!fristReicht(eingabe)) {
+                        fehler.println("Die Sperrfrist reicht für das nächste Dokument nicht; es wird übersprungen.");
+                        break;
                     }
                     if (!versionenAktuell(eingabe)) {
                         client.freigeben(eingabe.sperre());
@@ -397,6 +402,15 @@ public class KlassifizierungKommando {
     private boolean versionenAktuell(KlassifizierungClient.Eingabe eingabe) {
         return ErfassungPrompt.VERSION.equals(eingabe.promptVersion())
                 && Vorschlagsdatei.FORMAT.equals(eingabe.schemaVersion());
+    }
+
+    private boolean fristReicht(KlassifizierungClient.Eingabe eingabe) {
+        if (eingabe.laeuftAb() == null) {
+            return false;
+        }
+        Duration benoetigt = modellZeitgrenze.multipliedBy(MAX_MODELLAUFRUFE_JE_DOKUMENT)
+                .plus(renderZeitgrenze).plus(BEREITSCHAFTS_FRIST);
+        return Duration.between(Instant.now(), eingabe.laeuftAb()).compareTo(benoetigt) >= 0;
     }
 
     private static boolean fristAbgelaufen(KlassifizierungClient.Eingabe eingabe) {

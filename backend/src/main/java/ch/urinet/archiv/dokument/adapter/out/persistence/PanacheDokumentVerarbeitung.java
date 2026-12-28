@@ -302,7 +302,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                                 + "else partner_name end, ki_partner_id = :partner"
                         : partnerId == null ? "" : ", partner_name = case when " + PARTNER_AUS_KI
                                 + " then :partnerName else partner_name end, partner_id = case when "
-                                + PARTNER_AUS_KI + " then coalesce(partner_id, :partner) else partner_id end, "
+                                + PARTNER_AUS_KI + " then :partner else partner_id end, "
                                 + "ki_partner_id = :partner")
                 + " where id = :id and status in ('VERARBEITUNG', 'EINGANGSKORB') and bestaetigt is null "
                 + (onlineErsetzen

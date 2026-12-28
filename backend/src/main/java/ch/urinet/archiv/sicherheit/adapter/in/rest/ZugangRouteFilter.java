@@ -12,6 +12,7 @@ import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import org.jboss.logging.Logger;
 
 import java.util.Arrays;
 import java.util.regex.Pattern;
@@ -19,6 +20,7 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class ZugangRouteFilter {
 
+    private static final Logger LOG = Logger.getLogger(ZugangRouteFilter.class);
     private static final String ZUGANGSWEG = TailnetIdentitaet.ZUGANGSWEG;
     private static final String NO_STORE = "no-store";
     private static final String LIVE = "/q/health/live";
@@ -64,6 +66,7 @@ public class ZugangRouteFilter {
             boolean tailnet = tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG));
             if (!tailnet) {
                 kennzahlen.verweigert();
+                verweigerungProtokollieren("KLASSIFIZIERUNG", "TAILNET");
                 verweigernOhneAnmeldung(kontext);
                 return;
             }
@@ -71,6 +74,7 @@ public class ZugangRouteFilter {
                 kontext.next();
                 return;
             }
+            verweigerungProtokollieren("KLASSIFIZIERUNG", "PFAD");
             ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
             kontext.response().setStatusCode(problem.status())
                     .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
@@ -97,8 +101,13 @@ public class ZugangRouteFilter {
             return;
         }
         kennzahlen.verweigert();
+        verweigerungProtokollieren("ANWENDUNG", "TAILNET");
         kontext.response().setStatusCode(403).putHeader("Content-Type", "text/plain")
                 .putHeader("Cache-Control", NO_STORE).end("Forbidden");
+    }
+
+    private static void verweigerungProtokollieren(String bereich, String grund) {
+        LOG.warnf("Zugang verweigert: ereignis=ZUGANG_VERWEIGERT, bereich=%s, grund=%s", bereich, grund);
     }
 
     private static boolean istZugangspfad(String pfad) {

@@ -10916,6 +10916,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "Mandantenkennung ungültig"
+          },
           "401" : {
             "description" : "Nicht über das Tailnet"
           },
