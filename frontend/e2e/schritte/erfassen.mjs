@@ -234,27 +234,19 @@ Given(
         };
       });
     try {
-      await this.seite.waitForFunction(
-        async () => {
-          const registrierung = await navigator.serviceWorker.getRegistration();
-          if (!registrierung?.active) {
-            return false;
-          }
-          const manifest = await (await fetch('/ngsw.json')).json();
-          const app = manifest.assetGroups.find((gruppe) => gruppe.name === 'app');
-          for (const name of (await caches.keys()).filter((n) => n.endsWith(':assets:app:cache'))) {
-            const geladen = (await (await caches.open(name)).keys()).map(
-              (anfrage) => new URL(anfrage.url).pathname,
-            );
-            if (app.urls.every((url) => geladen.includes(url))) {
-              return true;
-            }
-          }
-          return false;
-        },
-        undefined,
-        { timeout: 110_000, polling: 500 },
-      );
+      const frist = Date.now() + 110_000;
+      let installiert = false;
+      while (Date.now() < frist) {
+        const stand = await zustand();
+        if (stand.aktiv && stand.fehlend.length === 0) {
+          installiert = true;
+          break;
+        }
+        await this.seite.waitForTimeout(Math.max(0, Math.min(500, frist - Date.now())));
+      }
+      if (!installiert) {
+        throw new Error('110 s Frist abgelaufen');
+      }
     } catch (fehler) {
       const stand = await zustand().catch((e) => ({ diagnoseFehler: String(e) }));
       throw new Error(`PWA nicht installiert: ${JSON.stringify(stand)}; ${fehler.message}`);
@@ -589,6 +581,8 @@ Then(
         { cause: fehler },
       );
     }
+    // Ein verspäteter zusätzlicher Upload muss auch nach der ersten Antwort noch auffallen.
+    await this.seite.waitForTimeout(500);
     await darstellungAbwarten(this.seite);
     assert.equal(this.handy.anfragen.length, erwartet);
   },

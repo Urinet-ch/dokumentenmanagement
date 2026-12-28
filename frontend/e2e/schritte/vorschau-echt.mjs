@@ -177,6 +177,8 @@ Then('hat die PWA das PDF nicht automatisch abgerufen', async function () {
 });
 
 Then('hat der Browser keine Datei heruntergeladen', async function () {
+  // Das Ausbleiben eines Download-Ereignisses lässt sich erst nach einem Beobachtungsfenster feststellen.
+  await this.seite.waitForTimeout(1_500);
   assert.equal(this.downloads.length, 0, 'der Browser hat die Datei heruntergeladen statt angezeigt');
 });
 
