@@ -142,14 +142,16 @@ class ManifestErzeugenTest {
     }
 
     @Test
-    void wissenstabellenStehenNurMitZeilenUnterProtokollen() {
+    void alleManifesttabellenStehenAuchOhneZeilenUnterProtokollen() {
         Map<String, List<ManifestDaten.Blatt>> ohneWissen = blaetter(List.of());
         Map<String, List<ManifestDaten.Blatt>> mitWissen = blaetter(List.of(new ManifestDaten.Blatt(1, "d".repeat(64))));
 
         assertThat(ManifestErzeugen.protokolle(ohneWissen))
-                .containsOnlyKeys(ProtokollHash.DOKUMENT_VERSION, ProtokollHash.ZUGRIFF_PROTOKOLL);
-        assertThat(ManifestErzeugen.protokolle(mitWissen)).containsOnlyKeys(ProtokollHash.DOKUMENT_VERSION,
-                ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.WISSENSSEITE_VERSION);
+                .containsOnlyKeys(ManifestSpeichern.PROTOKOLLE.toArray(String[]::new));
+        assertThat(ManifestErzeugen.protokolle(mitWissen))
+                .containsOnlyKeys(ManifestSpeichern.PROTOKOLLE.toArray(String[]::new));
+        assertThat(ManifestErzeugen.protokolle(ohneWissen).values())
+                .allSatisfy(wurzel -> assertThat(wurzel.anzahl()).isZero());
         assertThat(ManifestErzeugen.protokolle(mitWissen).get(ProtokollHash.WISSENSSEITE_VERSION).anzahl()).isOne();
     }
 
@@ -166,6 +168,52 @@ class ManifestErzeugenTest {
                 .isEqualTo(abgelegt);
         assertThatThrownBy(() -> ManifestErzeugen.wiederverwenden(leser, DATUM, abgelegt, inhalt(List.of(eintrag("a")),
                 ManifestErzeugen.protokolle(blaetter(List.of(new ManifestDaten.Blatt(1, "d".repeat(64))))))))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("verspätet festgeschriebene Zeile");
+    }
+
+    @Test
+    void altesAbgelegtesManifestBlockiertDieErstverankerungDesAltbestandsNicht() {
+        TreeMap<String, ProtokollHash> vorgaenger = new TreeMap<>(Map.of(
+                ProtokollHash.DOKUMENT_VERSION, ProtokollHash.aus(new byte[0]),
+                ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.aus(new byte[0])));
+        byte[] abgelegt = inhalt(List.of(eintrag("a")), vorgaenger).kanonisch();
+        JsonLeser leser = new JacksonJsonLeser();
+        Map<String, List<ManifestDaten.Blatt>> blaetter = blaetter(List.of());
+        blaetter.put(ProtokollHash.BENUTZER_VERZEICHNIS, List.of(new ManifestDaten.Blatt(1, "d".repeat(64))));
+
+        assertThat(ManifestErzeugen.wiederverwenden(leser, DATUM, abgelegt,
+                inhalt(List.of(eintrag("a")), ManifestErzeugen.protokolle(blaetter))).kanonisch())
+                .isEqualTo(abgelegt);
+    }
+
+    @Test
+    void vorPrueflaufZuordnungAbgelegtesManifestBlockiertKeineNeuenPrueflaufzeilen() {
+        TreeMap<String, ProtokollHash> alteWurzeln = new TreeMap<>();
+        ProtokollZeilenSerialisierung.tabellen().stream()
+                .filter(tabelle -> !tabelle.equals(ProtokollHash.PRUEFLAUF_ABWEICHUNG))
+                .forEach(tabelle -> alteWurzeln.put(tabelle, ProtokollHash.aus(new byte[0])));
+        Map<String, List<ManifestDaten.Blatt>> blaetter = blaetter(List.of());
+        blaetter.put(ProtokollHash.PRUEFLAUF_ABWEICHUNG,
+                List.of(new ManifestDaten.Blatt(1, "d".repeat(64))));
+
+        byte[] abgelegt = inhalt(List.of(eintrag("a")), alteWurzeln).kanonisch();
+
+        assertThat(ManifestErzeugen.wiederverwenden(new JacksonJsonLeser(), DATUM, abgelegt,
+                inhalt(List.of(eintrag("a")), ManifestErzeugen.protokolle(blaetter))).kanonisch())
+                .isEqualTo(abgelegt);
+    }
+
+    @Test
+    void fehlendeWissenswurzelnImAltmanifestBeweisenLeereFenster() {
+        TreeMap<String, ProtokollHash> alt = new TreeMap<>(Map.of(
+                ProtokollHash.DOKUMENT_VERSION, ProtokollHash.aus(new byte[0]),
+                ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.aus(new byte[0])));
+        Map<String, List<ManifestDaten.Blatt>> blaetter = blaetter(List.of());
+        blaetter.put(ProtokollHash.WISSENS_LOG, List.of(new ManifestDaten.Blatt(1, "d".repeat(64))));
+
+        assertThatThrownBy(() -> ManifestErzeugen.wiederverwenden(new JacksonJsonLeser(), DATUM,
+                inhalt(List.of(eintrag("a")), alt).kanonisch(),
+                inhalt(List.of(eintrag("a")), ManifestErzeugen.protokolle(blaetter))))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("verspätet festgeschriebene Zeile");
     }
 
