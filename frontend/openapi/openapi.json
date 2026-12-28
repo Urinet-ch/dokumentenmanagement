@@ -4010,6 +4010,17 @@
         "type" : "string",
         "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "BENUTZER_VORGANG_GEKLAERT", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN", "SCHLUESSEL_ANLEGEN", "SCHLUESSEL_AENDERN", "SCHLUESSEL_WIDERRUF", "SCHLUESSEL_ROTATION", "SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN", "ZUGANG_GEAENDERT", "ZUGANG_NOTFALL", "WIEDERHERSTELLUNG", "SUCHEN", "PROTOKOLL_EINSICHT", "PRUEFSUMMEN_ABFRAGEN" ]
       },
+      "ProtokollAuskunftAnfrage" : {
+        "description" : "Kennung der Person, deren Protokolleinträge als benutzer oder bearbeiter exportiert werden.",
+        "type" : "object",
+        "required" : [ "benutzer" ],
+        "properties" : {
+          "benutzer" : {
+            "type" : "string",
+            "description" : "Archiv-Kennung: Keycloak-sub, token:<id> oder <webseite>/<bearbeiter>"
+          }
+        }
+      },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
         "type" : "object",
@@ -4026,6 +4037,10 @@
           "benutzer" : {
             "type" : [ "string", "null" ],
             "description" : "Keycloak-Kennung (sub) oder token:<id>; leer bei Systemaktionen"
+          },
+          "bearbeiter" : {
+            "type" : [ "string", "null" ],
+            "description" : "Webseiten-Bearbeiterkennung <webseite>/<bearbeiter>"
           },
           "name" : {
             "type" : [ "string", "null" ]
@@ -12259,6 +12274,54 @@
           },
           "403" : {
             "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/protokoll/auskunft" : {
+      "post" : {
+        "summary" : "Personenbezogene Protokolleinträge exportieren",
+        "description" : "Liefert als JSON-Datei ausschliesslich Einträge der angegebenen Kennung, älteste zuerst. Die Kennung wird im JSON-Body übermittelt, nicht in der URL; `benutzer` und `bearbeiter` werden exakt verglichen. Unbekannte Kennungen im eigenen Mandanten → 404.",
+        "tags" : [ "Protokoll" ],
+        "requestBody" : {
+          "description" : "Kennung der Person, deren Protokolleinträge als benutzer oder Webseiten-Bearbeiter exportiert werden.",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProtokollAuskunftAnfrage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Auskunftsexport",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProtokollEintrag"
+                  }
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Kennung im eigenen Mandanten unbekannt"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
           }
         },
         "security" : [ {

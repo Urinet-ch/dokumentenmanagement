@@ -49,7 +49,7 @@ class SuchenProtokollTest {
         var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(details));
         assertThat(json.size()).isEqualTo(1);
         var filter = json.path("protokollEinsicht");
-        assertThat(filter.size()).isEqualTo(7);
+        assertThat(filter.size()).isEqualTo(8);
         assertThat(filter.path("von").asBoolean()).isTrue();
         assertThat(filter.path("bis").asBoolean()).isFalse();
         assertThat(filter.path("benutzer").asBoolean()).isTrue();
@@ -57,11 +57,20 @@ class SuchenProtokollTest {
         assertThat(filter.path("aktion").asBoolean()).isFalse();
         assertThat(filter.path("seite").asInt()).isEqualTo(2);
         assertThat(filter.path("treffer").asLong()).isEqualTo(17);
+        assertThat(filter.path("export").asBoolean()).isFalse();
         assertThat(details.mitKanal(ProtokollDetails.KANAL_CHAT).protokollEinsicht()).isEqualTo(einsicht);
         assertThatThrownBy(() -> new ProtokollDetails.ProtokollEinsicht(false, false, false, false, false, -1, 0))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ProtokollDetails.ProtokollEinsicht(false, false, false, false, false, 0, -1))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void auskunftIstImProtokollOhneKennungMarkiert() throws Exception {
+        var einsicht = new ProtokollDetails.ProtokollEinsicht(false, false, true, false, false, 0, 3, true);
+        var json = new ObjectMapper().readTree(JdbcZugriffProtokoll.json(ProtokollDetails.protokollEinsicht(einsicht)));
+        assertThat(json.path("protokollEinsicht").path("export").asBoolean()).isTrue();
+        assertThat(json.toString()).doesNotContain("personenkennung");
     }
 
     @Test

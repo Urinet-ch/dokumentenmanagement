@@ -89,6 +89,19 @@ class BypassVerbotTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-30")
+    void bypassHeaderAufKopierauftragWirdVorNetzaufrufAbgelehnt() {
+        try (S3Client s3 = client(true)) {
+            assertThatThrownBy(() -> s3.copyObject(b -> b.copySource("b/k").destinationBucket("b")
+                    .destinationKey("k")
+                    .overrideConfiguration(c -> c.putHeader(BypassVerbot.HEADER, "false"))))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining(BypassVerbot.HEADER);
+        }
+    }
+
+    @Test
     void derHeaderTextStehtInSrcMainNurImVerbot() throws IOException {
         Path wurzel = Path.of("src/main");
         assertThat(wurzel).isDirectory();

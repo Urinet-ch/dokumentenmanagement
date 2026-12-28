@@ -144,6 +144,7 @@ export * from './mehrfach-dto';
 export * from './oeffentliches-chat-budget';
 export * from './paket-kopf';
 export * from './protokoll-aktion';
+export * from './protokoll-auskunft-anfrage';
 export * from './protokoll-eintrag';
 export * from './protokoll-seite';
 export * from './pruefsummen-anfrage';

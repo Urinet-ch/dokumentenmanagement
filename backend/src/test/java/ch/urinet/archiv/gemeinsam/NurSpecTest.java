@@ -115,6 +115,8 @@ class NurSpecTest {
             Map.entry(new Endpunkt("GET", "/api/v1/protokoll/benutzer"),
                     "`protokoll/protokoll-einsicht.feature (@req-2.19); "
                             + "protokoll/protokoll-einsicht.feature (@req-10.10)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/protokoll/auskunft"),
+                    "`protokoll/protokoll-einsicht.feature (@req-2.19, @req-10.5)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/protokoll/benutzer/{benutzer}/austritt"),
                     "`protokoll/protokoll-einsicht.feature (@req-2.19); "
                             + "protokoll/protokoll-einsicht.feature (@req-10.10)`"),
