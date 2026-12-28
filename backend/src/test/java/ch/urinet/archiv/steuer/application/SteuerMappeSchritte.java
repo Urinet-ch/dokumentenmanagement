@@ -601,7 +601,8 @@ public class SteuerMappeSchritte {
         assertThat(mail.jsonPath().getString("Subject"))
                 .isEqualTo("UriNet Archiv: Steuer-Mappe " + mappeId + " bereit");
         String text = mail.jsonPath().getString("Text");
-        assertThat(text).isEqualToNormalizingNewlines("Export-ID: " + mappeId + "\nLink: "
+        assertThat(text).isEqualToNormalizingNewlines("Die Steuer-Mappe " + mappeId + " ist bereit.\n\n"
+                + "Melden Sie sich im UriNet Archiv an und öffnen Sie die Steuerübersicht:\n"
                 + "http://localhost:8080/steuer?mappe=" + mappeId + "\n");
         assertThat(text).doesNotContain("Synthetischer Partner", "Kategorie", "Betrag", "PDF");
         assertThat(mail.jsonPath().getList("Attachments")).isEmpty();
