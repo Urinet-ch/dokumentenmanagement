@@ -1,5 +1,6 @@
 """Lesende Teilprüfungen der freigegebenen Compose-Dienste."""
 
+import ipaddress
 import json
 import os
 import re
@@ -95,7 +96,7 @@ def compose_lesen(pfad: Path) -> dict:
                     dienste[dienst][feld].append(match.group(1))
                 elif tiefe == 8 and netz:
                     key, trenn, wert = text.partition(":")
-                    if not trenn or key not in {"aliases", "gw_priority"}:
+                    if not trenn or key not in {"aliases", "gw_priority", "ipv4_address"}:
                         raise NichtPruefbar("Unbekannte Netzoption.")
                     if key in netzoptionen:
                         raise NichtPruefbar("Netzoption mehrfach angegeben.")
@@ -104,6 +105,12 @@ def compose_lesen(pfad: Path) -> dict:
                     if key == "gw_priority":
                         if not re.fullmatch(r"[+-]?[0-9]+", wert):
                             raise NichtPruefbar("Ungültige Netzoption.")
+                    elif key == "ipv4_address":
+                        try:
+                            adresse = ipaddress.IPv4Address(wert.strip("\"'"))
+                        except ipaddress.AddressValueError as exc:
+                            raise NichtPruefbar("Ungültige IPv4-Netzoption.") from exc
+                        dienste[dienst].setdefault("network_ipv4", {})[netz] = str(adresse)
                     elif not wert:
                         alias_liste = True
                         alias_block = True
@@ -143,9 +150,15 @@ def compose_lesen(pfad: Path) -> dict:
         raise NichtPruefbar
     for soll in dienste.values():
         try:
-            soll["networks"] = {
-                netze[n]["name"] or (n if netze[n]["external"] else f"archiv_{n}")
+            namen = {
+                n: netze[n]["name"] or (n if netze[n]["external"] else f"archiv_{n}")
                 for n in soll.get("networks", [])
+            }
+            soll["networks"] = {
+                namen[n] for n in soll.get("networks", [])
+            }
+            soll["network_ipv4"] = {
+                namen[n]: adresse for n, adresse in soll.get("network_ipv4", {}).items()
             }
         except KeyError as exc:
             raise NichtPruefbar from exc
@@ -202,9 +215,13 @@ def pruefe_felder(soll: dict, ist: dict) -> dict:
                     ("pids_limit" not in soll or ist["pids"] == int(soll["pids_limit"])))
         socket = any(m.get("Source", "").endswith("/docker.sock") or
                      m.get("Destination", "").endswith("/docker.sock") for m in ist["mounts"])
+        netze_ok = set(ist["networks"]) == soll["networks"]
+        for netz, adresse in soll.get("network_ipv4", {}).items():
+            netzwerk_ist = ist["networks"].get(netz)
+            netze_ok &= isinstance(netzwerk_ist, dict) and netzwerk_ist.get("IPAddress") == adresse
         return {
-            "A02-NETZE": set(ist["networks"]) == soll["networks"],
-            "P-B11-04-NETZE": set(ist["networks"]) == soll["networks"],
+            "A02-NETZE": netze_ok,
+            "P-B11-04-NETZE": netze_ok,
             "A02-PORTS": (not ist["ports"] and not ist["publish_all"] and
                           not any((ist["published"] or {}).values()) and not soll.get("ports")),
             "A04": haertung,

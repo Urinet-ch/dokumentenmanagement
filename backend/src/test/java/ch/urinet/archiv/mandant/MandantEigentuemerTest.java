@@ -207,6 +207,8 @@ class MandantEigentuemerTest {
                 assertThat(wahr(befehl, "has_table_privilege('public.mandant_budget', '" + recht + "')"))
                         .as("public.mandant_budget " + recht)
                         .isEqualTo(List.of("SELECT", "INSERT", "UPDATE").contains(recht));
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant_budget_reservierung', '" + recht + "')"))
+                        .as("public.mandant_budget_reservierung " + recht).isTrue();
                 assertThat(wahr(befehl, "has_table_privilege('public.sicherung_export', '" + recht + "')"))
                         .as("public.sicherung_export " + recht).isEqualTo(List.of("SELECT", "INSERT").contains(recht));
                 assertThat(wahr(befehl, "has_table_privilege('public.token_widerruf', '" + recht + "')"))

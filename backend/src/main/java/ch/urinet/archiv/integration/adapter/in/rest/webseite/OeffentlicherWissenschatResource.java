@@ -89,11 +89,11 @@ public class OeffentlicherWissenschatResource {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
         var eingabe = OeffentlicherChatResource.eingabe(body);
-        var annahme = fragen.wissenAnnehmen(mandant, anfrage.zugriff(), eingabe.frage(), eingabe.gespraechId());
         String hinweis = OeffentlicherChatResource.hinweis(konfiguration, mandant);
         ChatAbbruch abbruch = new ChatAbbruch();
-        OeffentlicheFragenKennzahl.Messung messung = kennzahl.neueFrage();
         UnicastProcessor<OutboundSseEvent> strom = UnicastProcessor.create();
+        var annahme = fragen.wissenAnnehmen(mandant, anfrage.zugriff(), eingabe.frage(), eingabe.gespraechId());
+        OeffentlicheFragenKennzahl.Messung messung = OeffentlicherChatResource.messung(kennzahl, fragen, annahme);
         fragen.starten(annahme, ausgabe -> {
             if (ausgabe instanceof OeffentlicheAusgabe.Fehler) {
                 messung.gescheitert();

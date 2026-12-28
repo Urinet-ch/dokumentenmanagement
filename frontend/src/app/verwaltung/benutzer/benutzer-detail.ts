@@ -138,6 +138,10 @@ export class BenutzerDetail {
     this.laden();
   }
 
+  protected veraltetZuruecksetzen(): void {
+    this.veraltet.set(false);
+  }
+
   protected loeschenAbgeschlossen(ergebnis: { id: string; antrag: boolean }): void {
     if (ergebnis.antrag) {
       this.aktionAbgeschlossen(true);

@@ -321,7 +321,7 @@ public class S3Ablage implements AblagePort {
         try {
             kopf = s3.headObject(b -> b.bucket(bucket).key(key));
         } catch (S3Exception e) {
-            if ("NoSuchKey".equals(fehlercode(e))) {
+            if (objektFehlt(e)) {
                 return Optional.empty();
             }
             throw e;
@@ -720,6 +720,11 @@ public class S3Ablage implements AblagePort {
 
     private static String fehlercode(S3Exception e) {
         return e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
+    }
+
+    static boolean objektFehlt(S3Exception e) {
+        String code = fehlercode(e);
+        return !"NoSuchBucket".equals(code) && (e.statusCode() == 404 || "NoSuchKey".equals(code));
     }
 
     /** Versionen genau dieses Schlüssels, die neueste zuerst. */
@@ -1170,7 +1175,7 @@ public class S3Ablage implements AblagePort {
             return versionId.equals(kopf.versionId()) && kopf.contentLength() != null
                     && kopf.contentLength() == groesse;
         } catch (S3Exception e) {
-            if (e.statusCode() == 404 || "NoSuchKey".equals(fehlercode(e)) || "NoSuchBucket".equals(fehlercode(e))) {
+            if (objektFehlt(e)) {
                 return false;
             }
             throw e;
