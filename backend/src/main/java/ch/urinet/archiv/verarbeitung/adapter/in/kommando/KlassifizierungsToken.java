@@ -20,6 +20,7 @@ final class KlassifizierungsToken {
     static final String DIENST = "urinet-archiv-klassifizieren";
     private static final int MAX_GROESSE = 4096;
     private static final Pattern FORMAT = Pattern.compile("ua_[a-z0-9]{12}_[A-Za-z0-9_-]{43}");
+    private static final Pattern TESTKENNUNG = Pattern.compile("(?:dev|test)-[A-Za-z0-9_-]{1,64}");
     private static final Set<PosixFilePermission> DATEIRECHTE =
             EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
     private static final Duration SCHLUESSELBUND_FRIST = Duration.ofSeconds(5);
@@ -110,9 +111,13 @@ final class KlassifizierungsToken {
     }
 
     private static String pruefen(String token, String quelle) throws Ungueltig {
-        if (!FORMAT.matcher(token).matches()) {
+        if (!istProduktivesToken(token) && !TESTKENNUNG.matcher(token).matches()) {
             throw new Ungueltig(quelle + " enthält kein gültiges API-Token.");
         }
         return token;
+    }
+
+    static boolean istProduktivesToken(String token) {
+        return token != null && FORMAT.matcher(token).matches();
     }
 }

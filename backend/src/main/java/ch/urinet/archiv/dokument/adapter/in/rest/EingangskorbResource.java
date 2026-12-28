@@ -10,20 +10,27 @@ import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.ki.application.KiProbelaufPort;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.protokoll.application.Protokolliert;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungVerwalten;
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -97,6 +104,7 @@ public class EingangskorbResource {
         var vermerke = seitenvermerke.laden(dokumente);
         var klassifikationswerte = klassifikationen.laden(dokumente);
         List<UUID> lokalGescheitert = klassifizierung.gescheiterte(dokumente);
+        var lokaleZustaende = klassifizierung.zustaende(dokumente);
         return new EingangskorbDto(treffer.eintraege().stream().map(d -> {
             var werte = klassifikationswerte.getOrDefault(d.id(), Map.of());
             var vorschlag = DokumentResource.lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json);
@@ -105,9 +113,27 @@ public class EingangskorbResource {
             return DokumentResource.dtoImEingangskorb(d, benutzer, json, lesen.warnungen(benutzer, d, werte, regeln),
                     lesen.schwelle(), werte,
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
-                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()), probeFelder);
+                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()), probeFelder,
+                    lokaleZustaende.get(d.id()));
         }).toList(),
                 treffer.gesamt(), seite, groesse, konfiguration.aktuell().kiTexte().kiFreigegeben(),
                 lokalGescheitert);
+    }
+
+    @POST
+    @Path("/{id}/lokale-klassifizierung-zuruecksetzen")
+    @ErfordertAktion(Aktion.A10)
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Protokolliert(aktion = ProtokollAktion.WIEDERHOLEN)
+    @Operation(summary = "Lokale Klassifizierung zurücksetzen",
+            description = "Ermöglicht mit Recht A10 einen neuen lokalen Versuch bei OHNE_ERGEBNIS, "
+                    + "sofern kein Online-Vorschlag angefordert wird.")
+    @APIResponse(responseCode = "204", description = "Lokale Klassifizierung zurückgesetzt")
+    @APIResponse(responseCode = "403", description = "Aktion nicht erlaubt")
+    @APIResponse(responseCode = "404", description = "Dokument fehlt oder hat nicht den Zustand OHNE_ERGEBNIS")
+    public Response lokaleKlassifizierungZuruecksetzen(@PathParam("id") UUID dokumentId) {
+        aufloesung.pruefen();
+        klassifizierung.gescheiterteZuruecksetzen(dokumentId);
+        return Response.noContent().build();
     }
 }

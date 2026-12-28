@@ -42,6 +42,8 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
 
     private static final Logger LOG = Logger.getLogger(LangChain4jOeffentlicherChatAgent.class);
     private static final int MAX_WERKZEUGAUFRUFE = 5;
+    /** Ausfallgrund: Der eigene Betrag ist verbraucht und das übrige Budget für andere laufende Fragen belegt. */
+    static final String BUDGET_BELEGT = "BudgetBelegt";
 
     private final OeffentlicherAgent agent;
     private final ChatModell modell;
@@ -143,7 +145,9 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
                 })
                 .onIntermediateResponse(antwort -> {
                     lauf.rundeBeginnt();
-                    modellaufruf(lauf, anfrage, antwort, false);
+                    if (!modellaufruf(lauf, anfrage, antwort, false)) {
+                        lauf.ausfall(BUDGET_BELEGT);
+                    }
                     if (!lauf.werkzeugAnfragenZulassen(antwort.aiMessage().toolExecutionRequests().size(),
                             MAX_WERKZEUGAUFRUFE)) {
                         lauf.ausfall(WERKZEUGGRENZE);
@@ -162,11 +166,13 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
      * Tokens eines Modellaufrufs zählen, als Zeile {@code ki_verbrauch} und im Monatsbudget festhalten (nie Inhalte).
      * Die Schlussantwort trägt die Summe aller Runden; abgezogen werden nur die zuvor gemeldeten Tokens, nicht die
      * Schätzungen für Runden ohne Verbrauchsangaben.
+     *
+     * @return ob das Budget einen weiteren Modellaufruf dieser Frage zulässt ({@link MandantBudget#verbrauchen})
      */
-    void modellaufruf(AgentLauf lauf, OeffentlicheAnfrage anfrage, ChatResponse antwort, boolean schluss) {
+    boolean modellaufruf(AgentLauf lauf, OeffentlicheAnfrage anfrage, ChatResponse antwort, boolean schluss) {
         synchronized (lauf) {
             if (lauf.beendet()) {
-                return;
+                return false;
             }
             TokenUsage nutzung = antwort == null ? null : antwort.tokenUsage();
             long ein = nutzung == null || nutzung.inputTokenCount() == null
@@ -181,12 +187,13 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
                 lauf.gemeldeteTokens(nutzung.inputTokenCount() == null ? 0 : nutzung.inputTokenCount(),
                         nutzung.outputTokenCount() == null ? 0 : nutzung.outputTokenCount());
             }
-            abrechnen(lauf, anfrage, ein, aus);
+            boolean weiter = abrechnen(lauf, anfrage, ein, aus);
             lauf.modellAbgerechnet();
+            return weiter;
         }
     }
 
-    private void abrechnen(AgentLauf lauf, OeffentlicheAnfrage anfrage, long ein, long aus) {
+    private boolean abrechnen(AgentLauf lauf, OeffentlicheAnfrage anfrage, long ein, long aus) {
         lauf.tokens(ein, aus);
         long eigeneEin = ein;
         long eigeneAus = aus;
@@ -199,10 +206,12 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
             LOG.errorf("Verbrauch des öffentlichen Chats nicht geschrieben: %s", e.getClass().getSimpleName());
         }
         try {
-            budget.verbrauchen(lauf.mandant(), anfrage.budgetMonat(), eigeneEin + eigeneAus);
+            return budget.verbrauchen(lauf.mandant(), anfrage.reservierung(), eigeneEin + eigeneAus);
         } catch (RuntimeException e) {
+            // bewusst fail-open (design.md «Chat-Budget-Reservierung»): die Antwort kann schon unterwegs sein
             nutzungSchreibfehler.increment();
             LOG.errorf("Budget des öffentlichen Chats nicht geschrieben: %s", e.getClass().getSimpleName());
+            return true;
         }
     }
 }

@@ -143,6 +143,7 @@ model/klassifikation-wert.ts
 model/klassifikation.ts
 model/klassifikationsfacette.ts
 model/klassifikationswert-facette.ts
+model/klassifizierungszustand.ts
 model/konfiguration-ki-texte.ts
 model/konfigurations-version-detail.ts
 model/konfigurations-version.ts
@@ -176,6 +177,7 @@ model/models.ts
 model/oeffentliches-chat-budget.ts
 model/paket-kopf.ts
 model/protokoll-aktion.ts
+model/protokoll-auskunft-anfrage.ts
 model/protokoll-eintrag.ts
 model/protokoll-seite.ts
 model/pruefsummen-anfrage.ts

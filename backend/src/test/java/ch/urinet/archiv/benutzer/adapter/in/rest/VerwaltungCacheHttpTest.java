@@ -694,6 +694,11 @@ class VerwaltungCacheHttpTest {
         }, StepUp.class);
         IdentitaetsDienstStub dienst = new TestIdentitaetsDienst(id, false) {
             @Override
+            public synchronized void aktivieren(String mandant, String benutzerId, boolean aktiv) {
+                aufrufe.add("aktiv:" + aktiv);
+            }
+
+            @Override
             public synchronized boolean anmeldungGesperrt(String mandant, String benutzerId) {
                 return false;
             }
@@ -745,7 +750,8 @@ class VerwaltungCacheHttpTest {
                         .header("If-Match", version(Testanmeldung.token("inhaber-urinet"), id))
                         .post("/api/v1/benutzer/" + id + "/zugang-zuruecksetzen").then()
                         .statusCode(502).body("fehlercode", is("IDENTITAETSDIENST_FEHLER")));
-        assertThat(aufrufe).containsExactly("sitzungen", "google", "otp", "aktionen", "einladung");
+        assertThat(aufrufe).containsExactly("sitzungen", "google", "otp", "aktionen", "einladung",
+                "aktiv:false", "sitzungen");
     }
 
     private static String version(String token, String id) {

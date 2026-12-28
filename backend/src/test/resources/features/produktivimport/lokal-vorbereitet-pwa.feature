@@ -17,11 +17,20 @@ Funktionalität: Herkunft lokal vorbereiteter Vorschläge im Eingangskorb
   @req-18.9
   Szenario: Ein bereitgestelltes Dokument wartet sichtbar auf lokale Klassifizierung
     Angenommen der Eingangskorb enthält:
-      | titel                  | lokalBereitgestelltAm |
-      | Wartet auf Klassierung | 2026-11-07T23:30:00Z  |
+      | titel                  | lokalBereitgestelltAm | lokalerKlassifizierungszustand |
+      | Wartet auf Klassierung | 2026-11-07T23:30:00Z  | WARTET                         |
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Eintrag «Wartet auf Klassierung» den Status «wartet auf lokalen Vorschlag» seit «08.11.2026 00:30»
     Und ist die Wartekennzeichnung von «Wartet auf Klassierung» bei 375 und 1280 px in beiden Farbschemata barrierefrei
+
+  @req-18.9
+  Szenario: Drei ausdrückliche Freigaben ohne Ergebnis bieten den Online-Vorschlag an
+    Angenommen der Eingangskorb enthält:
+      | titel                   | lokalBereitgestelltAm | lokalerKlassifizierungszustand |
+      | Ohne lokale Klassierung | 2026-11-07T23:30:00Z  | OHNE_ERGEBNIS                  |
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Dann zeigt der Eintrag «Ohne lokale Klassierung» «lokal ohne Ergebnis – Online-Vorschlag möglich» und bietet den Online-Vorschlag an
+    Und ist die Kennzeichnung «lokal ohne Ergebnis» von «Ohne lokale Klassierung» bei 375 und 1280 px in beiden Farbschemata barrierefrei
 
   @req-18.14
   Szenario: Der Online-Vorschlag zeigt statt der lokalen Herkunft «online»

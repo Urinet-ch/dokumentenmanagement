@@ -32,11 +32,26 @@ export async function axeBefunde(seite, tags = WCAG_21_A_AA) {
   return befunde;
 }
 
+export async function darstellungAbwarten(seite) {
+  await seite.evaluate(async () => {
+    await document.fonts.ready;
+    const animationen = document
+      .getAnimations({ subtree: true })
+      .filter(
+        (animation) =>
+          animation.playState === 'running' &&
+          animation.effect?.getComputedTiming().iterations !== Infinity,
+      );
+    await Promise.allSettled(animationen.map((animation) => animation.finished));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
 export async function farbschemaSetzen(seite, farbschema) {
   await seite.evaluate((wert) => {
     document.documentElement.dataset.farbschema = wert;
   }, farbschema === 'light' ? 'hell' : 'dunkel');
-  await seite.waitForTimeout(250);
+  await darstellungAbwarten(seite);
 }
 
 export async function mobilesMenue(seite, breite) {

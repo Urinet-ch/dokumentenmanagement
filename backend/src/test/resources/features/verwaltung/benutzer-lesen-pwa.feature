@@ -127,6 +127,25 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
       | 1280   | hell   |
       | 1280   | dunkel |
 
+  @req-8.4
+  Szenariogrundriss: Escape gibt den Fokus zum Statusdialog-Auslöser zurück
+    Angenommen die Benutzerverwaltung liefert synthetische Daten
+    Und das Browserfenster ist <breite> Pixel breit
+    Und das Farbschema ist «<schema>»
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Benutzer» wähle
+    Und ich den synthetischen Benutzer öffne
+    Und ich den Dialog zum Sperren mit der Tastatur öffne
+    Und ich den Statusdialog mit Escape schliesse
+    Dann kehrt der Fokus zum Statusdialog-Auslöser zurück und es wurde nichts gesendet
+
+    Beispiele:
+      | breite | schema |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
+
   @req-8.4 @req-8.6
   Szenariogrundriss: Die Einladung nennt die E-Mail, aber zeigt kein Passwort oder Link
     Angenommen die Benutzerverwaltung liefert synthetische Daten

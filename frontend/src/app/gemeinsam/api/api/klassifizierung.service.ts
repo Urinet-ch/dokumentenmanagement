@@ -41,16 +41,23 @@ export class KlassifizierungService extends BaseService {
      * Bereitgestellte Dokumente abholen
      * Sperrt bis zu fünf bereitgestellte Dokumente je zehn Minuten. Liefert nur Volltext, Swiss-QR-Werte, Versionskennungen und Seitenhinweise; Originale werden nie geliefert.
      * @endpoint post /api/v1/klassifizierung/abholen
+     * @param xArchivErwarteterMandant Lokale Mandantenkennung als Abgleich; bestimmt nie den Mandanten
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1KlassifizierungAbholenPost(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<LokaleKlassifizierungEingabe>>;
-    public apiV1KlassifizierungAbholenPost(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<LokaleKlassifizierungEingabe>>>;
-    public apiV1KlassifizierungAbholenPost(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<LokaleKlassifizierungEingabe>>>;
-    public apiV1KlassifizierungAbholenPost(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1KlassifizierungAbholenPost(xArchivErwarteterMandant: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<LokaleKlassifizierungEingabe>>;
+    public apiV1KlassifizierungAbholenPost(xArchivErwarteterMandant: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<LokaleKlassifizierungEingabe>>>;
+    public apiV1KlassifizierungAbholenPost(xArchivErwarteterMandant: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<LokaleKlassifizierungEingabe>>>;
+    public apiV1KlassifizierungAbholenPost(xArchivErwarteterMandant: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (xArchivErwarteterMandant === null || xArchivErwarteterMandant === undefined) {
+            throw new Error('Required parameter xArchivErwarteterMandant was null or undefined when calling apiV1KlassifizierungAbholenPost.');
+        }
 
         let localVarHeaders = this.defaultHeaders;
+        if (xArchivErwarteterMandant !== undefined && xArchivErwarteterMandant !== null) {
+            localVarHeaders = localVarHeaders.set('X-Archiv-Erwarteter-Mandant', String(xArchivErwarteterMandant));
+        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');

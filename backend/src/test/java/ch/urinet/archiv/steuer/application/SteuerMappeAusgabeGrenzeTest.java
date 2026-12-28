@@ -10,7 +10,8 @@ class SteuerMappeAusgabeGrenzeTest {
     @Test
     void brichtVorDemErstenByteUeberDerGrenzeKontrolliertAb() throws Exception {
         var ziel = new SteuerMappeHandler.AusgabeBegrenzer(java.io.OutputStream.nullOutputStream(), 3);
-        ziel.write(new byte[]{1, 2, 3});
+        ziel.write(new byte[]{1, 2});
+        ziel.write(3);
 
         assertThatThrownBy(() -> ziel.write(4))
                 .isInstanceOfSatisfying(SteuerMappeGrenzen.Ueberschritten.class,

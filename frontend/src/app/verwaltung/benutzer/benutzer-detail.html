@@ -61,6 +61,7 @@
       [akteurId]="aktuellerBenutzerId()"
       [fortsetzung]="fortsetzung()" (verbraucht)="fortsetzung.set(null)"
       (veraltet)="ansichtVeraltet()"
+      (veraltetZuruecksetzen)="veraltetZuruecksetzen()"
       (abgeschlossen)="aktionAbgeschlossen()" />
 
     @if (person.id !== aktuellerBenutzerId() && person.status === 'DEAKTIVIERT') {
