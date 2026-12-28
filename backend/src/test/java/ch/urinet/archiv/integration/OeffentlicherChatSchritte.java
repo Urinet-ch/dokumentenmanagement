@@ -695,6 +695,30 @@ public class OeffentlicherChatSchritte {
         paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
     }
 
+    @Wenn("die Webseite mit dem Schlüssel «{word}» während {int} Runden zwei gleichzeitige Fragen «{}» und «{}» stellt")
+    public void gleichzeitigeFragenWiederholt(String name, int wiederholungen, String frageEins, String frageZwei)
+            throws Exception {
+        letzterSchluessel = name;
+        letzteStufe = "oeffentlich";
+        for (int i = 0; i < wiederholungen; i++) {
+            CountDownLatch bereit = new CountDownLatch(2);
+            CountDownLatch start = new CountDownLatch(1);
+            CompletableFuture<Response> eins = paralleleFrage(name, "parallel-" + i + "-eins",
+                    frageEins, bereit, start);
+            CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-" + i + "-zwei",
+                    frageZwei, bereit, start);
+            assertThat(bereit.await(10, TimeUnit.SECONDS)).as("Runde " + (i + 1) + ": beide Fragen warten").isTrue();
+            start.countDown();
+            paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+            assertThat(paralleleAntworten).as("Runde " + (i + 1)).hasSize(2).allSatisfy(r -> {
+                assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+                assertThat(r.asString()).contains("fertig").doesNotContain("fehler");
+            });
+        }
+        assertThat(KiWireMock.chatAnfragen()).as("Modell-Aufrufe über alle Runden")
+                .hasSize(wiederholungen * 2);
+    }
+
     private CompletableFuture<Response> paralleleFrage(String name, String client, String frage,
                                                        CountDownLatch bereit, CountDownLatch start) {
         return CompletableFuture.supplyAsync(() -> {
