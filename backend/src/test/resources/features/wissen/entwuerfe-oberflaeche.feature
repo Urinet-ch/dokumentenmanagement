@@ -20,6 +20,23 @@ Funktionalität: Wissensentwürfe einzeln prüfen und entscheiden
       | 1024   |
       | 1280   |
 
+  @req-6.4
+  Szenariogrundriss: Escape aus der Einzelentscheid-Bestätigung gibt den Fokus zurück
+    Angenommen synthetische Wissensentwürfe sind für die Oberfläche verfügbar
+    Und das Farbschema ist «<schema>»
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich einen Wissensentwurf auf <breite> Pixeln öffne
+    Und ich die Bestätigung für den Einzelentscheid mit der Tastatur öffne
+    Und ich die Entscheidbestätigung mit Escape schliesse
+    Dann kehrt der Fokus zum Einzelentscheid-Auslöser zurück und es wurde nichts gesendet
+
+    Beispiele:
+      | breite | schema |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
+
   @req-19.4
   Szenariogrundriss: Abschnittsfehler wird bei <breite> px in <schema> wiederholbar und barrierefrei
     Angenommen synthetische Wissensentwürfe sind für die Oberfläche verfügbar

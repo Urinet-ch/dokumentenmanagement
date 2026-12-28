@@ -35,3 +35,18 @@ Funktionalität: Chat-Auswertung in der PWA
     Dann wird eine frische Anmeldung für den Export verlangt
     Wenn ich mich für den Chat-Auswertungs-Export erneut anmelde
     Dann hat Keycloak eine frische Anmeldung verlangt und wurden keine Filter im Browser gespeichert
+
+  Szenariogrundriss: Der Exportdialog hält den Tastaturfokus und gibt ihn beim Schliessen zurück (<schema>)
+    Angenommen die Chat-Schnittstelle ist eine Attrappe
+    Und das Browserfenster ist 375 Pixel breit
+    Und das Farbschema ist «<schema>»
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich die Seite «/chat/auswertung» öffne
+    Und ich mich anmelde
+    Und ich den Chat-Auswertungs-Export vorbereite
+    Dann bleibt die Tastatur im Exportdialog und Escape gibt den Fokus zurück
+
+    Beispiele:
+      | schema |
+      | hell   |
+      | dunkel |
