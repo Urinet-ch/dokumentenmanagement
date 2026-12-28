@@ -192,6 +192,7 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_lese_token_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Lese-Token ist fehlgeschlagen; die Anfrage wurde wie bei den Webseiten-Grenzen durchgelassen |
 | `archiv_lese_token_verweigerungsgrenze_abgelehnt_total` | Zähler | – | Anzahl | Von der Verweigerungsgrenze abgelehnte Lese-Token-Anfragen; beim Start mit 0 angelegt |
 | `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben; beim Start mit 0 angelegt |
+| `archiv_oeffentlicher_chat_plaetze_lage` | Gauge | – | Stufe | Gleichzeitige Fragen je Mandant im öffentlichen Chat: `0` eingestellte Zahl, `1` gekürzt, damit die Summe unter der Gesamtgrenze bleibt, `2` mindestens so viele Mandanten mit Lese-Schlüssel wie Plätze insgesamt; nur in der API berechnet, beim Start und je Minute |
 | `archiv_oeffentliche_fragen_abgebrochen_oder_gescheitert_total` | Zähler | – | Anzahl | Öffentliche Chat- und Wissenschat-Fragen, die mit einem Fehlerereignis enden oder deren Stream abgebrochen wird; Ablehnungen vor dem Start (429, auch bei erschöpftem Budget) zählen nicht mit; beim Start mit 0 angelegt, ohne Mandant, Client, Frage oder sonstige Tags |
 
 `UEBERLASTET` umfasst die Auslastung der Schlüsselprüfung und die Auslastung der Keycloak-Verwaltung.
@@ -220,6 +221,14 @@ Vorschlag für das externe Monitoring: Alarm, wenn
 `increase(archiv_oeffentlicher_chat_nutzung_schreibfehler_total[5m]) > 0`. Die Antwort bleibt bei einem Schreibfehler
 fail-open, da sie bereits gestreamt sein kann; in diesem Fall ist die monatliche Budgetobergrenze nicht nachgewiesen.
 Bei einem Alarm den Fehlergrund im Log prüfen und die Nutzungsbuchung wiederherstellen.
+
+### Alarmvorschlag: Plätze des öffentlichen Chats gekürzt
+
+Vorschlag für das externe Monitoring: Alarm, wenn `archiv_oeffentlicher_chat_plaetze_lage > 0`. Beim Wechsel steht
+zusätzlich ein Fehler im Log. Bei `1` läuft der Chat weiter, je Mandant aber mit weniger gleichzeitigen Fragen; bei `2`
+können Mandanten einander Plätze wegnehmen. `archiv.webseite.chat.gleichzeitig-gesamt` so erhöhen, dass es grösser ist
+als die Zahl der Mandanten mit Lese-Schlüssel mal `archiv.webseite.chat.gleichzeitig-je-mandant`, oder die Zahl je
+Mandant senken. Das Archiv startet in jedem Fall und versendet dafür keine Alarm-Mail.
 
 ### Alarmvorschlag: Anfragen wegen einer Grenze abgewiesen
 

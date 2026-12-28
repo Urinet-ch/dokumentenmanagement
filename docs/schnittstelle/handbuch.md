@@ -456,7 +456,7 @@ mit `Retry-After` immer behandeln.
 | Suche | 2 Anfragen je Sekunde und Lese-Schlüssel, Spitze 10 (Token-Bucket) | `SUCHE` |
 | Chat je Besucher | 20 Fragen je Stunde und `X-Archiv-Client` | `STUNDENLIMIT` |
 | Chat je Webseite | 600 Fragen je Stunde und Webseite | `STUNDENLIMIT` |
-| Chat gleichzeitig | eine laufende Frage je Client | `LAEUFT` |
+| Chat gleichzeitig | eine laufende Frage je Client, höchstens drei je Mandant (Chat und Wissenschat zusammen); ein so abgelehnter Versuch zählt zu den 20 Fragen je Stunde des Besuchers | `LAEUFT` |
 | Datei-Streams | höchstens 8 gleichzeitig (insgesamt und je Lese-Schlüssel) | kein `grund` |
 | Uploads | je Erfassungs-Schlüssel 120 Uploads je Stunde; Token-Bucket mit Spitze 120, gleichmässig aufgefüllt | `UPLOADS` |
 | Upload-Daten | je Erfassungs-Schlüssel 1 GiB je gleitender Stunde; der gesamte Anfragekörper zählt, nicht nur die Datei | `UPLOADS` |
