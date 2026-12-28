@@ -161,7 +161,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B8-Z4 | Berechtigungen im Laufzeitbetrieb | tief | offen |
 | SR-B8-Z5 | Tabellenregeln und Tests | tief | nachgeprüft, bestanden |
 | SR-B8-Z6 | Tabellenregeln im Manifest | tief | Umsetzung in diesem PR; unabhängige Nachprüfung offen |
-| SR-B8-Z8 | Schutz von Prüfergebnissen | tief | offen |
+| SR-B8-Z8 | Schutz von Prüfergebnissen | tief | Umgesetzt (#1870); Nachprüfung offen |
 | SR-B8-Z11 | Unabhängige Manifest-Prüfung | Hinweis | offen |
 | SR-B8-Z14 | Testabdeckung des Löschschutzes | Hinweis | offen |
 | SR-B9-01 | Zwischenspeicherung im Browser | mittel | nachgeprüft |
