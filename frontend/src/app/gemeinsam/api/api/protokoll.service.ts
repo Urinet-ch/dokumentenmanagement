@@ -19,6 +19,10 @@ import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 // @ts-ignore
 import { ProtokollAktion } from '../model/protokoll-aktion';
 // @ts-ignore
+import { ProtokollAuskunftAnfrage } from '../model/protokoll-auskunft-anfrage';
+// @ts-ignore
+import { ProtokollEintrag } from '../model/protokoll-eintrag';
+// @ts-ignore
 import { ProtokollSeite } from '../model/protokoll-seite';
 // @ts-ignore
 import { VerzeichnisEintrag } from '../model/verzeichnis-eintrag';
@@ -37,6 +41,76 @@ export class ProtokollService extends BaseService {
 
     constructor(protected httpClient: HttpClient, @Optional() @Inject(BASE_PATH) basePath: string|string[], @Optional() configuration?: Configuration) {
         super(basePath, configuration);
+    }
+
+    /**
+     * Personenbezogene Protokolleinträge exportieren
+     * Liefert als JSON-Datei ausschliesslich Einträge der angegebenen Kennung, älteste zuerst. Die Kennung wird im JSON-Body übermittelt, nicht in der URL; &#x60;benutzer&#x60; und &#x60;bearbeiter&#x60; werden exakt verglichen. Unbekannte Kennungen im eigenen Mandanten → 404.
+     * @endpoint post /api/v1/protokoll/auskunft
+     * @param protokollAuskunftAnfrage Kennung der Person, deren Protokolleinträge als benutzer oder Webseiten-Bearbeiter exportiert werden.
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1ProtokollAuskunftPost(protokollAuskunftAnfrage: ProtokollAuskunftAnfrage, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<ProtokollEintrag>>;
+    public apiV1ProtokollAuskunftPost(protokollAuskunftAnfrage: ProtokollAuskunftAnfrage, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<ProtokollEintrag>>>;
+    public apiV1ProtokollAuskunftPost(protokollAuskunftAnfrage: ProtokollAuskunftAnfrage, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<ProtokollEintrag>>>;
+    public apiV1ProtokollAuskunftPost(protokollAuskunftAnfrage: ProtokollAuskunftAnfrage, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (protokollAuskunftAnfrage === null || protokollAuskunftAnfrage === undefined) {
+            throw new Error('Required parameter protokollAuskunftAnfrage was null or undefined when calling apiV1ProtokollAuskunftPost.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/protokoll/auskunft`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<ProtokollEintrag>>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: protokollAuskunftAnfrage,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
     }
 
     /**

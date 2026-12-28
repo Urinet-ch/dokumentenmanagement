@@ -52,9 +52,9 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.13 | Bericht B14 | SR-B14-03 (`tief`): Protokoll der Anfragegrenzen. | Teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.164). |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-04 (`tief`): Protokoll bei Schreibfehler der Verweigerung. | Teilweise nachgeprüft; Teil im Archiv bestanden, Überwachung nach dem Start offen (46.165). |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-05 (`Hinweis`, ASVS V16): Protokollierung der Protokolleinsicht. | Nachgeprüft, bestanden. |
-| Spec 13, 43.13 | Bericht B14 | SR-B14-06 (`Hinweis`, ASVS V14): Löschweg und Auskunft für Personendaten im Protokoll. | Offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-06 (`Hinweis`, ASVS V14): Löschweg und Auskunft für Personendaten im Protokoll. | Teilweise erledigt: Auskunftsexport für den Inhaber umgesetzt und getestet; Pseudonymisierung nach Frist bleibt wegen offener Entscheide in Spec 08 offen (`docs/betrieb/protokoll-personendaten.md`). |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-07 (`Hinweis`, ASVS V16): Aufbewahrung der Container-Logs. | Offen. |
-| Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Umgesetzt (#1790); Nachprüfung offen. |
+| Spec 13, 43.13 | Bericht B14 | SR-B14-08 (`Hinweis`, ASVS V16): Durchsetzung wertefreier Meldungen. | Umgesetzt (#1790); nachgeprüft (27.12.2026), bestanden. |
 | Spec 13, 43.13 | Bericht B14 | SR-B14-09 (`Hinweis`, ASVS V16): Konfigurationsänderungen im Protokoll. | Nachgeprüft, bestanden. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-03 (`tief`): Erfassung: Ausgabegrenzen. | Teilweise nachgeprüft, bestanden mit Rest; nach dem Start, kein Gate für das Go. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z1 (`Hinweis`, ASVS V8): Chat-Kontext. | Nachgeprüft: #1243. |
@@ -63,22 +63,22 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z4 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z5 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
 | Spec 13, 43.7 | Bericht B7 | SR-B7-Z6 (`Hinweis`): Hinweis zur KI; keine passende ASVS-Anforderung anhand der öffentlichen Kurzform. | Offen. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-Z9 (`Hinweis`, ASVS V14): Öffentlicher Chat: Bereinigung der Frage. | Umgesetzt (#1801); Nachprüfung offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z9 (`Hinweis`, ASVS V14): Öffentlicher Chat: Bereinigung der Frage. | Umgesetzt (#1801); nachgeprüft (27.12.2026), bestanden. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-10 (`mittel` nach Abgleich 45.2, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit und Budget gegenüber automatisierten Anfragen. | Umgesetzt (#1806, #1818, #1821); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-11 (`tief`, ASVS V2.3): Öffentlicher Chat: Themenbindung der Antwort. | Angenommen von Fabian am 27.12.2026: keine eigene Ausgabegrenze. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-Z7 (`Hinweis`): Öffentlicher Chat: Zeitgrenzen Plugin und Archiv. | Umgesetzt (#1802); Nachprüfung offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-Z7 (`Hinweis`): Öffentlicher Chat: Zeitgrenzen Plugin und Archiv. | Umgesetzt (#1802); nachgeprüft (27.12.2026), bestanden. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z8 (`Hinweis`, ASVS V8): Öffentlicher Chat: Zugriffsstufe im Plugin. | Angenommen von Fabian am 27.12.2026: Chat bleibt öffentlich, kein Nonce. |
-| Spec 13, 45.2 | Bericht B7 | SR-B7-12 (`mittel`): Öffentlicher Chat: Inhalt des Suchauszugs für das Modell. | Umgesetzt (#1814, #1820); Nachprüfung offen. |
+| Spec 13, 45.2 | Bericht B7 | SR-B7-12 (`mittel`): Öffentlicher Chat: Inhalt des Suchauszugs für das Modell. | Umgesetzt (#1814, #1820); nachgeprüft (27.12.2026), bestanden. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-13 (`mittel`, ASVS V2.4): Öffentlicher Chat: Verfügbarkeit bei gleichzeitigen Fragen je Mandant. | Umgesetzt (#1815); Nachprüfung offen. |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-14 (`tief`): Öffentlicher Chat: Kontaktangaben im Antworttext. | Restrisiko angenommen (Fabian, 27.12.2026). |
 | Spec 13, 45.2 | Bericht B7 | SR-B7-Z10 (`Hinweis`, ASVS V14): Öffentlicher Chat: Restrisiko bei gespeicherten Fragen. | Restrisiko angenommen (Fabian, 27.12.2026); Kennzahl umgesetzt (#1818). |
-| Spec 13, 45.1 | Bericht B10 | SR-B10-01 (`tief`, ASVS V2.4): Plugin: Verfügbarkeit der gemeinsamen Lese- und Suchgrenzen. | Umgesetzt (#1816); Nachprüfung offen. |
-| Spec 13, 45.1 | Bericht B10 | SR-B10-02 (`tief`, ASVS V13.3): Plugin: Bindung der Schlüssel an die Archiv-Adresse. | Umgesetzt (#1816); Nachprüfung offen. |
-| Spec 13, 45.1 | Bericht B10 | SR-B10-Z1 (`Hinweis`, ASVS V3.4): Plugin: Härtung der öffentlichen Datei-Route. | Umgesetzt (#1816); Nachprüfung offen. |
-| Spec 13, 45.1 | Bericht B10 | SR-B10-Z2 (`Hinweis`, ASVS V1.3): Plugin: Prüfung der Dokument-IDs und des Download-Aufrufs. | Umgesetzt (#1816); Nachprüfung offen. |
-| Spec 13, 45.1 | Bericht B10 | SR-B10-Z3 (`Hinweis`, ASVS V14.2): Plugin: Zwischenspeicher von Seiten mit höheren Stufen. | Umgesetzt (#1816); Nachprüfung offen. |
+| Spec 13, 45.1 | Bericht B10 | SR-B10-01 (`tief`, ASVS V2.4): Plugin: Verfügbarkeit der gemeinsamen Lese- und Suchgrenzen. | Umgesetzt (#1816); nachgeprüft (27.12.2026), bestanden. |
+| Spec 13, 45.1 | Bericht B10 | SR-B10-02 (`tief`, ASVS V13.3): Plugin: Bindung der Schlüssel an die Archiv-Adresse. | Umgesetzt (#1816); nachgeprüft (27.12.2026), bestanden. |
+| Spec 13, 45.1 | Bericht B10 | SR-B10-Z1 (`Hinweis`, ASVS V3.4): Plugin: Härtung der öffentlichen Datei-Route. | Umgesetzt (#1816); nachgeprüft (27.12.2026), bestanden mit Rest: Liste der erlaubten Download-Hosts je Installation vor dem Einsatz setzen. |
+| Spec 13, 45.1 | Bericht B10 | SR-B10-Z2 (`Hinweis`, ASVS V1.3): Plugin: Prüfung der Dokument-IDs und des Download-Aufrufs. | Umgesetzt (#1816); nachgeprüft (27.12.2026), bestanden. |
+| Spec 13, 45.1 | Bericht B10 | SR-B10-Z3 (`Hinweis`, ASVS V14.2): Plugin: Zwischenspeicher von Seiten mit höheren Stufen. | Umgesetzt (#1816); nachgeprüft (27.12.2026), bestanden mit Rest: Seiten-Cache auf der echten Installation betrieblich zu prüfen. |
 | Spec 13, 45.1 | Bericht B10 | SR-B10-Z4 (`Hinweis`, ASVS V16): Erfassung: Zuschreibung an Bearbeiter der Webseite. | Offen. |
-| Spec 13, 45.1 | Bericht B10 | SR-B10-Z5 (`Hinweis`, ASVS V13): Betrieb: Absenderadresse der Webseite. | Umgesetzt (#1816); Nachprüfung offen. |
+| Spec 13, 45.1 | Bericht B10 | SR-B10-Z5 (`Hinweis`, ASVS V13): Betrieb: Absenderadresse der Webseite. | Umgesetzt (#1816); nachgeprüft (27.12.2026), bestanden mit Rest: Ausgangsadresse des Hostings betrieblich zu belegen. |
 | Spec 13, 44.6 | Bericht | SR-B13-04 (`mittel`): Konfiguration der Sicherungsüberwachung. | Nachgeprüft am 20.12.2026 (Claude), bestanden mit Rest; Restrisiko angenommen (Fabian, 19.12.2026). |
 | Spec 13, 44.6 | Bericht | SR-A426-01 (`mittel`): Robustheit des Mail-Abrufs. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |
 | Spec 13, 44.6 | Bericht | SR-A426-02 (`tief`): Robustheit des Wissenspaket-Imports. | Nachgeprüft am 20.12.2026 (Claude), bestanden. |
@@ -138,7 +138,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-03 (`tief`): Zuordnung von Aufnahmen. | Nachgeprüft, bestanden. |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-04 (`tief`): Browser-Richtlinie. | Nachgeprüft, bestanden. |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-05 (`Hinweis`, B9, ASVS V3): Ausnahme der Skript-Richtlinie nur für den Scanner-Worker. | Angenommen: Fabian, 08.12.2026; nötig für die Bilderkennung im Browser, Bedingung: bleibt auf den Worker beschränkt; Prüftermin 08.12.2027. |
-| Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-06 (`Hinweis`, B9, ASVS V3): Richtlinie für eingebettete Inhalte weiter als nötig. | Umgesetzt (#1843); Nachprüfung offen. |
+| Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-06 (`Hinweis`, B9, ASVS V3): Richtlinie für eingebettete Inhalte weiter als nötig. | Umgesetzt (#1843); nachgeprüft (27.12.2026), bestanden. |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-07 (`Hinweis`, B9, ASVS V14): Vorgehen bei verlorenem Gerät ohne Angaben zu Daten auf dem Gerät. | Umgesetzt (#1845); Nachprüfung offen. |
 | Spec 15, 51.4 | B16 | SR-B16-03 (`tief`): Herkunftsprüfung des Zugangsweg-Merkmals. | Repo-Teil nachgeprüft, bestanden; Infrastruktur offen. |
 | CI-Lauf 47779298586 | `backend/src/test/java/ch/urinet/archiv/suche/SucheLeistungTest.java` | Drei p95-Messungen lagen im ersten Versuch knapp über 1'000 ms (1'045–1'074 ms); der zweite Versuch desselben Heads war grün. | Erledigt: Zeitmessung beginnt im Worker direkt vor dem Anwendungsfall statt vor Übergabe und Scheduling; Grenzwert und Messumfang unverändert. 20 lokale Läufe grün. |

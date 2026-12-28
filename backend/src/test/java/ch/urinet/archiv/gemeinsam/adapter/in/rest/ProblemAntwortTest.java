@@ -39,6 +39,24 @@ class ProblemAntwortTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-43")
+    void ursachenwerteFehlenAuchImProtokoll() {
+        String wert = "synthetischer-fehlerwert";
+        var fehler = new IllegalStateException(wert, new SQLException("synthetisches SQL-Detail", "23505"));
+
+        try (var log = LogMitschnitt.starten()) {
+            var antwort = ProblemAntwort.fuer(Fehlercode.INTERNER_FEHLER, fehler);
+
+            assertThat(antwort.json()).doesNotContain(wert, "synthetisches SQL-Detail", "23505");
+            assertThat(log.volltext()).contains("java.lang.IllegalStateException",
+                    "java.sql.SQLException[sqlstate=23505]")
+                    .doesNotContain(wert, "synthetisches SQL-Detail");
+        }
+    }
+
+    @Test
     void unterdrueckteUrsachenErscheinenNichtInDerUrsachenkette() {
         var fehler = new IllegalStateException("probe-inhalt");
         fehler.addSuppressed(new IllegalArgumentException("probe-zusatz"));

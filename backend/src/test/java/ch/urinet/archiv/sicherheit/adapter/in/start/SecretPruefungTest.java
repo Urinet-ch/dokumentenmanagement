@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.start;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
@@ -119,6 +120,23 @@ class SecretPruefungTest {
         for (var ziel : SecretPruefung.ZIELE.entrySet()) {
             assertThatThrownBy(() -> config("api", Map.of(ziel.getKey(), "geheim-aus-umgebung")).getValue(DB_APP, String.class))
                     .as(ziel.getKey()).hasMessageContaining(ziel.getValue()).hasMessageNotContaining("geheim-aus-umgebung");
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-37")
+    void werteDerUmgebungsueberschreibungFehlenAuchInFehlerobjektUndLog() throws IOException {
+        alleDateien();
+        String wert = "synthetischer-secret-marker";
+
+        try (var log = LogMitschnitt.starten()) {
+            assertThatThrownBy(() -> config("api", Map.of(DB_APP, wert)).getValue(DB_APP, String.class))
+                    .hasMessageContaining("archiv_db_app")
+                    .hasMessageNotContaining(wert)
+                    .satisfies(fehler -> assertThat(fehler.toString()).doesNotContain(wert));
+            assertThat(log.volltext()).doesNotContain(wert);
         }
     }
 
