@@ -1,9 +1,10 @@
 # Anleitung: Belege lokal auswerten (Mac)
 
-Gilt für Spec 09, Requirement 17.8 bis 17.11 (Aufgabe 29.14). Die Auswertung läuft nur auf dem eigenen Rechner im
-Profil `lokal` (Spec 01, 16.20) mit einem lokalen Sprachmodell. Sie legt keine Dokumente, Aufträge oder
-Verbrauchseinträge an, setzt die KI-Freigabe des Mandanten nie und ändert die Originale nicht. Das Archiv in der Cloud
-wird in diesem Schritt nicht angesprochen.
+Gilt für Spec 09, Requirement 17.8 bis 17.11 (Aufgabe 29.14). Die Auswertung läuft nur auf dem eigenen Rechner mit
+einem lokalen Sprachmodell. Echte Belege verarbeitet sie ausschliesslich mit dem gepackten JAR im Profil `werkzeug`;
+Dev- und Teststarts sind auf synthetisch gekennzeichnete Bestände beschränkt (Entscheid Fabian vom 28.12.2026). Sie
+legt keine Dokumente, Aufträge oder Verbrauchseinträge an, setzt die KI-Freigabe des Mandanten nie und ändert die
+Originale nicht. Das Archiv in der Cloud wird in diesem Schritt nicht angesprochen.
 
 ## 1. Vorbereitung
 
