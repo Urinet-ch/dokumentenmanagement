@@ -34,6 +34,14 @@ class FrageBereinigungTest {
     }
 
     @Test
+    void entferntIpv6AuchNebenSatzzeichen() {
+        assertThat(FrageBereinigung.bereinigen("Adresse 2001:db8::1. Sonst ::ffff:192.0.2.1. Oder (fe80::1)..."))
+                .isEqualTo("Adresse [entfernt]. Sonst [entfernt]. Oder ([entfernt])...");
+        assertThat(FrageBereinigung.bereinigen("IP:2001:db8::1. Und ...2001:db8::2..."))
+                .isEqualTo("IP:[entfernt]. Und ...[entfernt]...");
+    }
+
+    @Test
     void laesstKapitelUhrzeitenAktenzeichenUndVerhaeltnisseStehen() {
         String text = "Kapitel 3::5, Zeit 12:34, Aktenzeichen 12:34 und Verhältnis 3:2";
         assertThat(FrageBereinigung.bereinigen(text)).isEqualTo(text);

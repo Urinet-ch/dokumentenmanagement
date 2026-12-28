@@ -61,15 +61,24 @@ public final class FrageBereinigung {
         StringBuffer bereinigt = new StringBuffer();
         while (matcher.find()) {
             String kandidat = matcher.group();
+            // Satzzeichen am Rand gehören nicht zur Adresse: Punkte immer, ein Doppelpunkt nur, wenn sie sonst ungültig ist.
+            int von = 0;
+            int bis = kandidat.length();
+            while (von < bis && kandidat.charAt(von) == '.') {
+                von++;
+            }
+            while (bis > von && kandidat.charAt(bis - 1) == '.') {
+                bis--;
+            }
             int anfang = -1;
             int ende = -1;
-            for (int links = 0; links <= 1 && anfang < 0; links++) {
+            for (int links = 0; links <= 1 && anfang < 0 && von < bis; links++) {
                 for (int rechts = 0; rechts <= 1; rechts++) {
-                    if ((links == 0 || kandidat.charAt(0) == ':')
-                            && (rechts == 0 || kandidat.charAt(kandidat.length() - 1) == ':')
-                            && ipv6Gueltig(kandidat, links, kandidat.length() - rechts)) {
-                        anfang = links;
-                        ende = kandidat.length() - rechts;
+                    if ((links == 0 || kandidat.charAt(von) == ':')
+                            && (rechts == 0 || kandidat.charAt(bis - 1) == ':')
+                            && ipv6Gueltig(kandidat, von + links, bis - rechts)) {
+                        anfang = von + links;
+                        ende = bis - rechts;
                         break;
                     }
                 }
