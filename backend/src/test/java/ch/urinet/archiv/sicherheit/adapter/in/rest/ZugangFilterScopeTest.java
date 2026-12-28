@@ -63,8 +63,7 @@ class ZugangFilterScopeTest {
     private static ZugangFilter testFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung,
                                            Berechtigung berechtigung, TokenWiderruf tokenWiderruf,
                                            Wissensfreischaltung wissen, LeseTokenSicht leseSicht) {
-        return new ZugangFilter(identitaet, aufloesung, berechtigung, tokenWiderruf, wissen, leseSicht,
-                (tokenPrincipal, pfadklasse, grund) -> { });
+        return new ZugangFilter(identitaet, aufloesung, berechtigung, tokenWiderruf, wissen, leseSicht);
     }
 
     private final List<Optional<Aktion>> verweigert = new ArrayList<>();

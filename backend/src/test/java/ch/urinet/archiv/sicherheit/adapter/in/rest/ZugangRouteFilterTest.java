@@ -30,10 +30,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("spec-16")
 class ZugangRouteFilterTest {
 
+    private record TokenProbe(String art, String wert) {
+    }
+
+    private record AnfrageProbe(String art, String methode, String pfad, String medientyp) {
+    }
+
     private final HttpClient client = HttpClient.newHttpClient();
     private Vertx vertx;
     private ZugangZustandCache cache;
     private int kennzahl;
+    private int weitergereicht;
     private String weitergereichterZugangsweg;
 
     @AfterEach
@@ -114,20 +121,76 @@ class ZugangRouteFilterTest {
     }
 
     @Test
-    void klassifizierungIstImmerTailnetGeschuetztUndAntwortetOeffentlichMit401() throws Exception {
+    void klassifizierungWirdOhneSchalterNurZurAuthentisierungWeitergereicht() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
-        String token = ApiToken.neu(new SecureRandom()).text();
 
-        HttpResponse<String> oeffentlich = abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null);
-        assertThat(oeffentlich.statusCode()).isEqualTo(401);
-        assertThat(oeffentlich.headers().firstValue("Content-Type")).contains("application/problem+json");
-        assertThat(oeffentlich.headers().firstValue("WWW-Authenticate")).contains("Bearer");
-        assertThat(oeffentlich.body()).contains("\"fehlercode\":\"NICHT_ANGEMELDET\"");
-        assertThat(abrufenMitToken(port, "/api/v1/klassifizierung/abholen", List.of(), token).statusCode())
+        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null).statusCode()).isEqualTo(200);
+        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null).statusCode())
                 .isEqualTo(200);
-        assertThat(abrufenMitToken(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), token).statusCode())
-                .isEqualTo(200);
-        assertThat(kennzahl).isEqualTo(2);
+        assertThat(kennzahl).isEqualTo(1);
+        assertThat(weitergereicht).isEqualTo(2);
+    }
+
+    @Test
+    @Tag("req-6.3")
+    void klassifizierungWirdImNurTailnetModusVorDerAuthentisierungAbgewiesen() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
+
+        assertNeutral(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null));
+        assertThat(kennzahl).isEqualTo(1);
+        assertThat(weitergereicht).isZero();
+    }
+
+    @Test
+    @Tag("req-6.3")
+    void unbekannterSchalterzustandBleibtGeschlossenAuchAufKlassifizierungspfaden() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.empty());
+
+        assertNeutral(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null));
+        assertThat(kennzahl).isEqualTo(1);
+        assertThat(weitergereicht).isZero();
+    }
+
+    @Test
+    @Tag("req-6.3")
+    void schalterPrueftDieKlassifizierungstabelleVorDerWeiterleitung() throws Exception {
+        ApiToken bekannt = ApiToken.neu(new SecureRandom());
+        ApiToken fremd = ApiToken.neu(new SecureRandom());
+        List<TokenProbe> tokens = List.of(
+                new TokenProbe("keines", null),
+                new TokenProbe("unbekannt", fremd.text()),
+                new TokenProbe("falsches-geheimnis", ApiToken.lesen(
+                        "ua_" + bekannt.id() + "_" + fremd.geheimnis()).orElseThrow().text()),
+                new TokenProbe("passender-scope", bekannt.text()),
+                new TokenProbe("anderer-scope", bekannt.text()));
+        List<AnfrageProbe> anfragen = List.of(
+                new AnfrageProbe("passend", "POST", "/api/v1/klassifizierung/abholen",
+                        "application/json"),
+                new AnfrageProbe("falsche-methode", "GET", "/api/v1/klassifizierung/abholen",
+                        "application/json"),
+                new AnfrageProbe("falscher-medientyp", "POST", "/api/v1/klassifizierung/abholen",
+                        "text/plain"),
+                new AnfrageProbe("unbekannter-unterpfad", "POST", "/api/v1/klassifizierung/unbekannt/weiter",
+                        "application/json"));
+
+        for (boolean nurTailnet : List.of(false, true)) {
+            kennzahl = 0;
+            weitergereicht = 0;
+            int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(nurTailnet, false)));
+            for (TokenProbe token : tokens) {
+                for (AnfrageProbe anfrage : anfragen) {
+                    HttpResponse<String> antwort = abrufen(port, anfrage, token);
+                    assertThat(antwort.statusCode()).as("%s / %s / nurTailnet=%s",
+                            token.art(), anfrage.art(), nurTailnet).isEqualTo(nurTailnet ? 403 : 200);
+                    if (nurTailnet) {
+                        assertNeutral(antwort);
+                    }
+                }
+            }
+            assertThat(kennzahl).as("Verweigerungskennzahl, nurTailnet=%s", nurTailnet).isEqualTo(20);
+            assertThat(weitergereicht).as("Weiterleitungen, nurTailnet=%s", nurTailnet)
+                    .isEqualTo(nurTailnet ? 0 : 20);
+        }
     }
 
     @Test
@@ -151,10 +214,10 @@ class ZugangRouteFilterTest {
                 "/api/v1/klassifizierung/00000000-0000-0000-0000-000000000000/vorschlag/extra");
 
         for (String pfad : pfade) {
-            assertThat(abrufen(port, pfad, List.of(), null).statusCode()).isEqualTo(404);
+            assertThat(abrufen(port, pfad, List.of(), null).statusCode()).isEqualTo(200);
         }
         assertThat(abrufen(port, "/api/v1/klassifizierung%2Fabholen", List.of("tailnet"), null).statusCode())
-                .isEqualTo(404);
+                .isEqualTo(200);
     }
 
     @Test
@@ -162,7 +225,7 @@ class ZugangRouteFilterTest {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
 
         assertThat(abrufen(port, "/api/v1/klassifizierung/abholen?token=synthetisch-geheim",
-                List.of("synthetischer-header"), "203.0.113.17").statusCode()).isEqualTo(401);
+                List.of("synthetischer-header"), "203.0.113.17").statusCode()).isEqualTo(403);
         assertThat(abrufen(port, "/api/v1/dokumentarten?token=synthetisch-geheim",
                 List.of(), "203.0.113.17").statusCode()).isEqualTo(403);
 
@@ -254,6 +317,7 @@ class ZugangRouteFilterTest {
         new ZugangRouteFilter(cache, new TailnetWeg(new QuellAdresse(proxyNetze)), () -> kennzahl++).einrichten(router);
         router.route().handler(kontext -> {
             weitergereichterZugangsweg = kontext.request().headers().get(TailnetIdentitaet.ZUGANGSWEG);
+            weitergereicht++;
             kontext.response().setStatusCode(200).end("ok");
         });
         return vertx.createHttpServer().requestHandler(router).listen(0, "127.0.0.1")
@@ -289,6 +353,19 @@ class ZugangRouteFilterTest {
             anfrage.header("Authorization", "Bearer " + token);
         }
         return client.send(anfrage.GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> abrufen(int port, AnfrageProbe anfrage, TokenProbe token) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + anfrage.pfad()));
+        if (token.wert() != null) {
+            builder.header("Authorization", "Bearer " + token.wert());
+        }
+        if (anfrage.medientyp() != null) {
+            builder.header("Content-Type", anfrage.medientyp());
+        }
+        HttpRequest request = builder.method(anfrage.methode(), HttpRequest.BodyPublishers.noBody()).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static void assertNeutral(HttpResponse<String> antwort) {

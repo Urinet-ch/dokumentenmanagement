@@ -1,8 +1,5 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
-import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
-import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
-import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
@@ -12,12 +9,10 @@ import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.SocketAddress;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
-import io.vertx.core.http.HttpHeaders;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
 import java.util.Arrays;
-import java.util.Optional;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -38,10 +33,6 @@ public class ZugangRouteFilter {
             "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}/vorschlag$");
     private static final Pattern KLASSIFIZIERUNGS_FREIGABE = Pattern.compile(
             "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}$");
-    static final Pattern KLASSIFIZIERUNGS_PFAD = Pattern.compile(
-            "^/api/v1/klassifizierung/(?:abholen|"
-                    + "[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
-                    + "(?:/seiten/[0-9]+|/vorschlag)?)$");
     private static final Pattern KODIERTER_TRENNER = Pattern.compile("%(?:25)*(?:2f|5c)", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_PUNKT = Pattern.compile("%(?:25)*2e", Pattern.CASE_INSENSITIVE);
     private static final Pattern KODIERTER_SEGMENTPARAMETER = Pattern.compile("%(?:25)*3b", Pattern.CASE_INSENSITIVE);
@@ -71,23 +62,12 @@ public class ZugangRouteFilter {
         }
         String rohPfad = rohPfad(anfrage.uri());
         if (klassifizierungspfad(pfad) || klassifizierungspfad(rohPfad)) {
-            if (!pfad.equals(rohPfad) || !KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
+            boolean tailnet = tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG));
+            if (!tailnet) {
                 kennzahlen.verweigert();
-                ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
-                kontext.response().setStatusCode(problem.status())
-                        .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
-                        .putHeader("Cache-Control", NO_STORE).end(problem.json());
-                return;
-            }
-            if (!tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG))) {
-                kennzahlen.verweigert();
-                if (apiToken(anfrage).isEmpty()) {
-                    ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET);
-                    kontext.response().setStatusCode(problem.status())
-                            .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
-                            .putHeader("Cache-Control", NO_STORE)
-                            .putHeader("WWW-Authenticate", "Bearer")
-                            .end(problem.json());
+                if (zustand.nurTailnet()) {
+                    kontext.response().setStatusCode(403).putHeader("Content-Type", "text/plain")
+                            .putHeader("Cache-Control", NO_STORE).end("Forbidden");
                     return;
                 }
                 anfrage.headers().remove(ZUGANGSWEG);
@@ -177,21 +157,12 @@ public class ZugangRouteFilter {
         return pfad.equals(praefix) || pfad.startsWith(praefix + "/");
     }
 
-    static String rohPfad(String uri) {
+    public static String rohPfad(String uri) {
         int queryIndex = uri.indexOf('?');
         return queryIndex < 0 ? uri : uri.substring(0, queryIndex);
     }
 
-    private static Optional<ApiToken> apiToken(HttpServerRequest anfrage) {
-        String authorization = anfrage.headers().get(HttpHeaders.AUTHORIZATION);
-        if (authorization == null || authorization.length() <= 7
-                || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            return Optional.empty();
-        }
-        return ApiToken.lesen(authorization.substring(7).strip());
-    }
-
-    static boolean klassifizierungspfad(String pfad) {
+    public static boolean klassifizierungspfad(String pfad) {
         return unter(pfad, KLASSIFIZIERUNG) || pfad.startsWith(KLASSIFIZIERUNG + ";")
                 || pfad.startsWith(KLASSIFIZIERUNG + "%");
     }

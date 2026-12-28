@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.auth;
 
+import ch.urinet.archiv.sicherheit.adapter.in.rest.ZugangRouteFilter;
 import ch.urinet.archiv.sicherheit.application.QuellAdresse;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import io.quarkus.security.AuthenticationFailedException;
@@ -53,7 +54,11 @@ public class ApiTokenAuthMechanism implements HttpAuthenticationMechanism {
         SocketAddress peer = kontext.request().remoteAddress();
         Optional<String> absender = quelle.aufloesen(peer == null ? null : peer.hostAddress(),
                 kontext.request().headers().get(REAL_IP));
-        ApiTokenAnfrage anfrage = new ApiTokenAnfrage(token.get(), absender);
+        String pfad = kontext.normalizedPath();
+        String rohPfad = ZugangRouteFilter.rohPfad(kontext.request().uri());
+        boolean klassifizierung = ZugangRouteFilter.klassifizierungspfad(pfad)
+                || ZugangRouteFilter.klassifizierungspfad(rohPfad);
+        ApiTokenAnfrage anfrage = new ApiTokenAnfrage(token.get(), absender, klassifizierung);
         HttpSecurityUtils.setRoutingContextAttribute(anfrage, kontext);
         return anbieter.authenticate(anfrage);
     }

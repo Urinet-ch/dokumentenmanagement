@@ -370,9 +370,15 @@ Der Scope `klassifizieren` ist kein zusätzlicher Matrix-Eintrag: Er bindet ein 
 genau die vier untenstehenden Operationen. Das Token erhält keine Leserechte ausserhalb dieses Eingabeflusses und kann
 keine Dokumentmetadaten setzen, bestätigen, archivieren oder verwerfen. A14-Ausstellung verlangt eine frische
 Passkey-Anmeldung, die ausdrückliche Umfangsbestätigung und ein Pflicht-Ablaufdatum von höchstens einem Jahr; die
-öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` lässt diese Pfade nur über das
-Tailnet weiter, andere Wege antworten 401. `ZugangFilter` bindet jede Operation an `@ErlaubtScope(KLASSIFIZIEREN)`;
-Lese-, Import- und andere Tokens antworten 403.
+öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` prüft bei diesen Pfaden zuerst den
+Modus «nur Tailnet»: ausserhalb des Tailnets zählt er die Verweigerung und antwortet ohne Protokolleintrag. Ist der
+Schalter aus, leitet er die Anfrage an die Authentisierung weiter. Danach prüft `KlassifizierungsZugangsfilter` mit
+`@ServerRequestFilter(preMatching = true)` vor der Ressourcenauswahl den Tailnet-Zugangsweg; so erhalten authentisierte
+Anfragen ausserhalb des Tailnets unabhängig von Methode, Medientyp, Pfaduntereintrag und Token-Scope dieselbe 401.
+Gültige, abgewiesene Tokens werden begrenzt im Mandantenschema ihres Token-Claims protokolliert, mit der nach
+Vertrauensregeln aufgelösten Quelladresse. Die Aktualisierung von «zuletzt verwendet» wird für diese Pfade bis zu
+dieser Prüfung aufgeschoben und erfolgt nur bei erreichtem Tailnet-Weg. `ZugangFilter` bindet anschliessend jede
+Operation an `@ErlaubtScope(KLASSIFIZIEREN)`; Lese-, Import- und andere Tokens antworten über Tailnet weiterhin 403.
 
 | Methode | Pfad | Zweck und Antworten | Recht |
 | --- | --- | --- | --- |

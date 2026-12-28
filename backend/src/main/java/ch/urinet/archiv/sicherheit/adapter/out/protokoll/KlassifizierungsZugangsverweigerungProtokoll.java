@@ -1,7 +1,9 @@
 package ch.urinet.archiv.sicherheit.adapter.out.protokoll;
 
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ProtokollFehlerMelder;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
@@ -34,8 +36,9 @@ public class KlassifizierungsZugangsverweigerungProtokoll implements Klassifizie
     }
 
     @Override
-    public void verweigert(Optional<String> tokenPrincipal, Pfadklasse pfadklasse, Grund grund) {
-        if (tokenPrincipal.isEmpty()) {
+    public void verweigert(Optional<String> tokenPrincipal, Optional<String> mandant, Pfadklasse pfadklasse,
+                           Grund grund, Optional<String> quellAdresse) {
+        if (tokenPrincipal.isEmpty() || mandant.isEmpty()) {
             return;
         }
         Matcher treffer = PRINCIPAL.matcher(tokenPrincipal.get());
@@ -49,10 +52,11 @@ public class KlassifizierungsZugangsverweigerungProtokoll implements Klassifizie
         ProtokollDetails details = new ProtokollDetails("LOKALE_KLASSIFIZIERUNG", null, grund.name())
                 .mitKanal("KLASSIFIZIERUNG_" + pfadklasse.name());
         ZugriffEintrag eintrag = new ZugriffEintrag(Optional.of(ApiToken.principal(tokenId)), Optional.empty(),
-                ProtokollAktion.VERWEIGERT, Optional.empty(), Optional.empty(), details);
+                ProtokollAktion.VERWEIGERT, Optional.empty(),
+                quellAdresse.flatMap(IpAdresse::aus).map(IpAdresse::gekuerzt), details);
         UUID fehlerId = UUID.randomUUID();
         try {
-            protokoll.schreibenVerweigerung(eintrag);
+            protokoll.schreibenVerweigerung(new MandantCode(mandant.orElseThrow()), eintrag);
         } catch (RuntimeException e) {
             protokollFehler.nichtProtokolliert(fehlerId, eintrag.benutzer(), Optional.empty(),
                     Optional.of(ProtokollAktion.VERWEIGERT.name()), e);

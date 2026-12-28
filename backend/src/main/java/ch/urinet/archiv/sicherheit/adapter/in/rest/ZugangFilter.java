@@ -6,9 +6,6 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
-import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung;
-import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Grund;
-import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
@@ -79,20 +76,17 @@ public class ZugangFilter {
     private final TokenWiderruf tokenWiderruf;
     private final Wissensfreischaltung wissen;
     private final LeseTokenSicht leseSicht;
-    private final KlassifizierungsZugangsverweigerung klassifizierungsProtokoll;
     private static final Map<Method, Boolean> WISSENSPFAD = new ConcurrentHashMap<>();
 
     @Inject
     public ZugangFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung, Berechtigung berechtigung,
-                        TokenWiderruf tokenWiderruf, Wissensfreischaltung wissen, LeseTokenSicht leseSicht,
-                        KlassifizierungsZugangsverweigerung klassifizierungsProtokoll) {
+                        TokenWiderruf tokenWiderruf, Wissensfreischaltung wissen, LeseTokenSicht leseSicht) {
         this.identitaet = identitaet;
         this.aufloesung = aufloesung;
         this.berechtigung = berechtigung;
         this.tokenWiderruf = tokenWiderruf;
         this.wissen = wissen;
         this.leseSicht = leseSicht;
-        this.klassifizierungsProtokoll = klassifizierungsProtokoll;
     }
 
     @ServerRequestFilter
@@ -109,10 +103,6 @@ public class ZugangFilter {
         Object scope = identitaet.getAttribute(TokenIdentitaet.SCOPE);
         if (LeseToken.ist(scope)) {
             zugangswegPruefen(anfrage.getHeaders().get(ZUGANGSWEG_HEADER), benutzerId, aktion, berechtigung);
-        } else if (scope == ApiTokenScope.KLASSIFIZIEREN
-                && !hatZugangsweg(anfrage.getHeaders().get(ZUGANGSWEG_HEADER))) {
-            klassifizierungsProtokoll.verweigert(benutzerId, pfadklasse(anfrage), Grund.TAILNET);
-            throw new FachFehler(Fehlercode.NICHT_ANGEMELDET);
         }
         MandantCode mandant = null;
         try {
@@ -179,11 +169,6 @@ public class ZugangFilter {
 
     private static boolean hatZugangsweg(List<String> werte) {
         return werte != null && werte.size() == 1 && "tailnet".equals(werte.getFirst());
-    }
-
-    private static Pfadklasse pfadklasse(ContainerRequestContext anfrage) {
-        String pfad = anfrage.getUriInfo().getPath();
-        return ZugangRouteFilter.pfadklasse(pfad.startsWith("/") ? pfad : "/" + pfad);
     }
 
     /**
