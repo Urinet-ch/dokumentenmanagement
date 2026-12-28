@@ -10,7 +10,6 @@ import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
-import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
@@ -33,15 +32,7 @@ import java.util.Optional;
 @ApplicationScoped
 public class ManifestSpeichern {
 
-    static final List<String> PROTOKOLLE = List.of(ProtokollHash.DOKUMENT_VERSION, ProtokollHash.ZUGRIFF_PROTOKOLL,
-            ProtokollHash.WISSENSSEITE_VERSION, ProtokollHash.WISSENS_LOG);
-
-    /**
-     * Tabellen, die immer unter {@code protokolle} stehen. Die Wissenstabellen (Spec 04, Req 4.6) stehen dort nur mit
-     * Zeilen im Fenster, damit ein Manifest ohne Wissenszeilen bei Deploy und Rollback gleich bleibt.
-     */
-    static final List<String> PROTOKOLLE_IMMER = List.of(ProtokollHash.DOKUMENT_VERSION,
-            ProtokollHash.ZUGRIFF_PROTOKOLL);
+    static final List<String> PROTOKOLLE = List.copyOf(ProtokollZeilenSerialisierung.tabellen());
 
     private final ManifestDaten daten;
     private final AuftragService auftraege;
@@ -61,6 +52,11 @@ public class ManifestSpeichern {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Optional<ManifestStand> stand(LocalDate datum) {
         return daten.stand(datum);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Map<String, Instant> manifestierteTabellenBis(LocalDate datum) {
+        return daten.manifestierteTabellenBis(datum);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -87,9 +83,16 @@ public class ManifestSpeichern {
     /** Einträge, Fristen, Blätter und Sicherungsnachweise des Fensters. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Sammlung sammeln(MandantCode mandant, ManifestFenster fenster) {
+        return sammeln(mandant, fenster, daten.manifestierteTabellenBis(fenster.datum()));
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Sammlung sammeln(MandantCode mandant, ManifestFenster fenster, Map<String, Instant> bereitsManifestiert) {
         Map<String, List<Blatt>> blaetter = new LinkedHashMap<>();
         for (String tabelle : PROTOKOLLE) {
-            blaetter.put(tabelle, daten.blaetter(tabelle, fenster.von(), fenster.bis()));
+            Instant von = ProtokollZeilenSerialisierung.manifestVon(tabelle, fenster.von(), bereitsManifestiert);
+            List<Blatt> zeilen = daten.blaetter(tabelle, von, fenster.bis());
+            blaetter.put(tabelle, zeilen);
         }
         return new Sammlung(daten.eintraege(fenster.von(), fenster.bis()), daten.fristen(fenster.von(), fenster.bis()),
                 blaetter, daten.sicherungen(mandant, fenster.von(), fenster.bis()));
