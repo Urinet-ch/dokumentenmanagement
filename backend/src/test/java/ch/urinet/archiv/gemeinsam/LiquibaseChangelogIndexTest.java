@@ -58,6 +58,22 @@ class LiquibaseChangelogIndexTest {
                 + "\\s*drop table startseite_anpassung;\\s*</sql>\\s*</rollback>");
     }
 
+    @Test
+    void klassifizierungsRollbackBlockiertNurAktuelleAbholungen() throws IOException {
+        String inhalt = Files.readString(DB.resolve("mandant/changesets/260-klassifizierung-abholungsgrenze.xml"));
+        assertThat(inhalt).containsPattern("(?is)if exists \\(select 1 from klassifizierung_abholung\\s+"
+                + "where abgeholt_am > clock_timestamp\\(\\) - interval '1 minute'\\)");
+    }
+
+    @Test
+    void protokollBearbeiterIndexIstEinTeilindexMitRollback() throws IOException {
+        String inhalt = Files.readString(DB.resolve("mandant/changesets/258-protokoll-bearbeiter-index.xml"));
+        assertThat(inhalt).containsPattern("(?is)<sql>\\s*create index zugriff_protokoll_bearbeiter_ix "
+                + "on zugriff_protokoll \\(bearbeiter, zeit\\)\\s+where bearbeiter is not null;\\s*</sql>");
+        assertThat(inhalt).containsPattern("(?is)<rollback>\\s*<sql>\\s*drop index if exists "
+                + "zugriff_protokoll_bearbeiter_ix;\\s*</sql>\\s*</rollback>");
+    }
+
     private static List<Changeset> changesets(String scope) throws IOException {
         String master = Files.readString(DB.resolve(scope).resolve("changelog.xml"));
         Matcher includes = INCLUDE.matcher(master);

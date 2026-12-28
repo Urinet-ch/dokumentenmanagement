@@ -3615,6 +3615,16 @@ components:
       - SUCHEN
       - PROTOKOLL_EINSICHT
       - PRUEFSUMMEN_ABFRAGEN
+    ProtokollAuskunftAnfrage:
+      description: "Kennung der Person, deren Protokolleinträge als benutzer oder\
+        \ bearbeiter exportiert werden."
+      type: object
+      required:
+      - benutzer
+      properties:
+        benutzer:
+          type: string
+          description: "Archiv-Kennung: Keycloak-sub, token:<id> oder <webseite>/<bearbeiter>"
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)
@@ -3635,6 +3645,11 @@ components:
           - string
           - "null"
           description: Keycloak-Kennung (sub) oder token:<id>; leer bei Systemaktionen
+        bearbeiter:
+          type:
+          - string
+          - "null"
+          description: Webseiten-Bearbeiterkennung <webseite>/<bearbeiter>
         name:
           type:
           - string
@@ -8272,6 +8287,34 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen:
+    post:
+      summary: Gescheiterte lokale Klassifizierung zurücksetzen
+      description: Ermöglicht eine neue lokale Klassifizierung für ein Dokument mit
+        drei fehlgeschlagenen oder abgelaufenen Sperren.
+      tags:
+      - Dokumente
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "204":
+          description: Lokale Klassifizierung zurückgesetzt
+        "403":
+          description: Aktion nicht erlaubt
+        "404":
+          description: Dokument fehlt oder ist nicht lokal gescheitert
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/einstellungen/mail-absender:
     get:
       summary: Zugelassene Absender lesen
@@ -9061,6 +9104,13 @@ paths:
         \ Originale werden nie geliefert."
       tags:
       - Klassifizierung
+      parameters:
+      - description: Lokale Mandantenkennung als Abgleich; bestimmt nie den Mandanten
+        in: header
+        name: X-Archiv-Erwarteter-Mandant
+        required: true
+        schema:
+          type: string
       responses:
         "200":
           description: "Abgeholte Dokumente; leere Liste, wenn nichts bereitsteht"
@@ -9070,6 +9120,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LokaleKlassifizierungEingabe"
+        "400":
+          description: Mandantenkennung ungültig
         "401":
           description: Nicht über das Tailnet
         "403":
@@ -10051,6 +10103,43 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/protokoll/auskunft:
+    post:
+      summary: Personenbezogene Protokolleinträge exportieren
+      description: "Liefert als JSON-Datei ausschliesslich Einträge der angegebenen\
+        \ Kennung, älteste zuerst. Die Kennung wird im JSON-Body übermittelt, nicht\
+        \ in der URL; `benutzer` und `bearbeiter` werden exakt verglichen. Unbekannte\
+        \ Kennungen im eigenen Mandanten → 404."
+      tags:
+      - Protokoll
+      requestBody:
+        description: "Kennung der Person, deren Protokolleinträge als benutzer oder\
+          \ Webseiten-Bearbeiter exportiert werden."
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProtokollAuskunftAnfrage"
+        required: true
+      responses:
+        "200":
+          description: Auskunftsexport
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProtokollEintrag"
+        "404":
+          description: Kennung im eigenen Mandanten unbekannt
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber

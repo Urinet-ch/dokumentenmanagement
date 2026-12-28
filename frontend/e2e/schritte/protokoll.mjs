@@ -4,6 +4,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
+import { darstellungAbwarten } from './gemeinsam.mjs';
 
 const PFAD = '/api/v1/protokoll';
 
@@ -447,7 +448,7 @@ When('die verzögerte erste Protokollantwort eintrifft', async function () {
   const p = protokoll(this);
   p.ersteAntwortFreigeben();
   await p.ersteAntwortAbgeschlossen;
-  await this.seite.waitForTimeout(100);
+  await darstellungAbwarten(this.seite);
 });
 
 Then(

@@ -87,6 +87,17 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         schreiben(List.of(eintrag));
     }
 
+    @Override
+    public void schreibenVerweigerung(ZugriffEintrag eintrag) {
+        UUID fehlerId = UUID.randomUUID();
+        try {
+            QuarkusTransaction.requiringNew().run(() -> schreiben(eintrag));
+        } catch (RuntimeException e) {
+            nichtProtokolliert(fehlerId, eintrag.benutzer(), eintrag.dokumentId(),
+                    Optional.of(ProtokollAktion.VERWEIGERT.name()), e);
+        }
+    }
+
     /** Alle Einträge per Batch in der laufenden Transaktion (Req 10.8); scheitert einer, wirft er für alle. */
     @Override
     public void schreiben(List<ZugriffEintrag> eintraege) {
@@ -286,6 +297,7 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
             filter.put("aktion", einsicht.aktion());
             filter.put("seite", einsicht.seite());
             filter.put("treffer", einsicht.treffer());
+            filter.put("export", einsicht.export());
         }
         if (details.tailnetLogin() != null) {
             knoten.put("tailnetLogin", details.tailnetLogin());

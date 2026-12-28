@@ -102,7 +102,7 @@ public class WissenFreischaltungSchritte {
     @Before("@infra-wissen-freischaltung-ohne-verwaltungslimit")
     public void verwaltungsgrenzenIsolieren() {
         urspruenglicheVerwaltungsGrenzen = ClientProxy.unwrap(verwaltungsGrenzen);
-        // This scenario verifies configuration visibility; rate limiting has its own scenarios.
+        // Dieses Szenario prüft die Sichtbarkeit der Konfiguration; das Anfragelimit wird in eigenen Szenarien geprüft.
         QuarkusMock.installMockForType(new JdbcVerwaltungGrenzen(null, null, 1, 1, 1, 1) {
             @Override
             public void pruefen(String akteur, Art art, UUID ziel) { }

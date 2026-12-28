@@ -169,7 +169,7 @@ class MandantVollexportDbTest {
 
     @Test
     void protokollDatenWerdenMandantengetrenntGelesenUndVerhindernVeraltetenExport() throws Exception {
-        String kennung = "synthetic-" + UUID.randomUUID();
+        String kennung = UUID.randomUUID().toString();
         LocalDate manifestDatum = LocalDate.now().plusDays(10_000 + Math.floorMod(kennung.hashCode(), 100_000));
         Instant protokollZeit = Instant.parse("2098-01-01T00:00:00Z");
         try {

@@ -59,7 +59,7 @@ describe('Benutzerstatusaktionen', () => {
     fixture.componentInstance.abgeschlossen.subscribe(ergebnis);
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.sperren.titel);
     fixture.detectChanges();
-    expect([...element.querySelectorAll('button')].every((button) => button.disabled)).toBe(true);
+    expect([...element.querySelectorAll('button')].every((button) => !button.disabled)).toBe(true);
     geschlossen.next({ grund: 'AUSTRITT' });
     expect(api.apiV1BenutzerBenutzerIdSperrenPost).toHaveBeenCalledExactlyOnceWith('ziel', { grund: 'AUSTRITT' });
     expect(ergebnis).toHaveBeenCalledWith({ id: 'ziel', aktion: 'sperren' });
@@ -149,6 +149,18 @@ describe('Benutzerstatusaktionen', () => {
     geschlossen.next({});
     fixture.detectChanges();
     expect(api.apiV1BenutzerBenutzerIdZugangZuruecksetzenPost).toHaveBeenCalledExactlyOnceWith('ziel', {}, `"${etag}"`);
+  });
+
+  it('setzt den veraltet-Hinweis beim Öffnen und Abbrechen des Dialogs zurück', () => {
+    const { fixture, element } = starten({ id: 'ziel', benutzername: 'alex', status: 'AKTIV', etag });
+    const zuruecksetzen = vi.fn();
+    fixture.componentInstance.veraltetZuruecksetzen.subscribe(zuruecksetzen);
+
+    klicken(element, TEXTE.benutzerStatusdialog.aktionen.zugangZuruecksetzen.titel);
+    expect(zuruecksetzen).toHaveBeenCalledTimes(1);
+
+    geschlossen.next(null);
+    expect(zuruecksetzen).toHaveBeenCalledTimes(2);
   });
 
   it('setzt den Zugang nach STEP_UP_NOETIG genau einmal mit leerem Körper fort (Req 10.5)', () => {

@@ -127,6 +127,8 @@ nicht Gegenstand dieser Liste.
 
 ### Schweizer Ausgangsadresse des Webseiten-Hostings (B10-Z5)
 
+- [ ] **B10-Z5:** Schweizer Ausgangsadresse des Webseiten-Hostings bestätigen und mit der Geo-Sperre abgleichen.
+
 **Zuständig:** Fabian; der Hosting-Anbieter stellt die bestätigte ausgehende Adresse bereit.
 **Ansicht / Ablauf:** Von der tatsächlichen WordPress-Installation eine harmlose, lesende
 Plugin-Anfrage an das Archiv auslösen. Die vom Hosting-Anbieter bestätigte Ausgangsadresse

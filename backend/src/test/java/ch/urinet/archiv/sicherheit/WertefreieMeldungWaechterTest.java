@@ -8,6 +8,7 @@ import com.sun.source.tree.ExpressionStatementTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LiteralTree;
+import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
@@ -29,7 +30,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,29 +41,40 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * SR-B14-08: {@code Ursachen.ketteMitMeldung} gibt die Meldung von {@code FachFehler} und {@code WertefreieMeldung}
  * ins Log. Dieser Wächter belegt, dass sie nur aus festen Texten stammt: Konstruktoraufrufe dieser Typen
- * ({@code new}, {@code super}, {@code this}; auch über Unterklassen und durchgereichte Parameter) übergeben ein Literal,
- * eine {@code static final}-Konstante oder deren Verkettung; überschriebene {@code getMessage()}-Methoden fallen
- * ebenfalls auf.
+ * ({@code new}, {@code super}, {@code this} und Konstruktorreferenzen; auch über Unterklassen und durchgereichte
+ * Parameter) übergeben ein Literal oder eine {@code static final}-Konstante mit festem Wert; überschriebene
+ * {@code getMessage()}-Methoden fallen ebenfalls auf.
  */
 class WertefreieMeldungWaechterTest {
 
     private static final Path QUELLEN = Path.of("src/main/java");
     private static final String FACHFEHLER = "FachFehler";
-    /** Geprüfte Ausnahmen (Befunde je Datei): nur technische Zahlen, IDs oder feste Namen, nie Inhalte oder Personen. */
+    /** Geprüfte Ausnahmen je Meldungsstelle: nur technische Zahlen, IDs oder feste Namen, nie Inhalte oder Personen. */
     private static final Map<String, Integer> AUSNAHMEN = Map.of(
             // Dokument-ID und Fehlerkategorie aus KiFehler.grund (HTTP-Status, Klassennamen)
-            "ch/urinet/archiv/ki/application/KiAusfall.java", 1,
+            "ch/urinet/archiv/ki/application/KiAusfall.java super(\"Sprachmodell ohne Antwort f\\u00fcr Dokument \" + dokumentId + \" (\" + grund + \")\")",
+            1,
             // Pixelzahl der Seite
-            "ch/urinet/archiv/ki/adapter/out/bild/PpmLeser.java", 1,
-            "ch/urinet/archiv/ki/adapter/out/bild/AwtSeitenbild.java", 1,
+            "ch/urinet/archiv/ki/adapter/out/bild/PpmLeser.java new SeiteUngeeignet(\"Seite mit \" + pixel + \" Pixeln \\u00fcber der Grenze\")",
+            1,
+            "ch/urinet/archiv/ki/adapter/out/bild/AwtSeitenbild.java new SeiteUngeeignet(\"Seite mit \" + (long)breite * hoehe + \" Pixeln \\u00fcber der Grenze\")",
+            1,
             // fester Parametername aus dem Werkzeugschema, nie sein Wert
-            "ch/urinet/archiv/ki/application/chat/WerkzeugFehler.java", 1,
+            "ch/urinet/archiv/ki/application/chat/WerkzeugFehler.java new WerkzeugFehler(\"ung\\u00fcltiger Parameter: \" + parameter)",
+            1,
             // Namen der Secret-Dateien, ohne Werte und Verzeichnis
-            "ch/urinet/archiv/sicherheit/adapter/in/start/SecretPruefung.java", 1,
+            "ch/urinet/archiv/sicherheit/adapter/in/start/SecretPruefung.java super(FEHLT + String.join(\", \", dateien) + HINWEIS)",
+            1,
             // Portnamen aus dem Code
-            "ch/urinet/archiv/gemeinsam/adapter/in/start/PortAuswahlPruefung.java", 1,
+            "ch/urinet/archiv/gemeinsam/adapter/in/start/PortAuswahlPruefung.java super(\"Port-Auswahl in prod abgelehnt: \" + String.join(\"; \", abbrueche) + \". Stub-Schalter archiv.<port>.stub=false setzen (Req 16.13).\")",
+            1,
+            "ch/urinet/archiv/gemeinsam/domain/ZuVieleAnfragen.java super(Fehlercode.ZU_VIELE_ANFRAGEN, Fehlercode.ZU_VIELE_ANFRAGEN.name())",
+            1,
             // Konfigurationsschlüssel und Sollwerte der Stufenprüfung aus dem Code
-            "ch/urinet/archiv/ablage/domain/Stufenregel.java", 2);
+            "ch/urinet/archiv/ablage/domain/Stufenregel.java new StufeUnzulaessig(\"Ablage Stufe P: nicht zul\\u00e4ssig sind \" + String.join(\", \", verstoesse) + \". Manifeste nur COMPLIANCE, beide H\\u00f6chstfristen h\\u00f6chstens \" + HOECHSTFRIST_STUFE_P + \" und der Pr\\u00e4fix \" + PRAEFIX_STUFE_P + \" (Req 16.24).\")",
+            1,
+            "ch/urinet/archiv/ablage/domain/Stufenregel.java new StufeUnzulaessig(\"Ablage ab Stufe B: nicht zul\\u00e4ssig sind \" + String.join(\", \", verstoesse) + \". Manifeste nur COMPLIANCE ohne H\\u00f6chstfrist, keine H\\u00f6chstfrist und nicht der Pr\\u00e4fix \" + PRAEFIX_STUFE_A + \" oder \" + PRAEFIX_STUFE_P + \" (Req 6.11). Stufe A setzt archiv.stufe=A.\")",
+            1);
 
     @Test
     void meldungenStammenNurAusFestenTexten() throws IOException {
@@ -75,10 +87,10 @@ class WertefreieMeldungWaechterTest {
         // Ein Compiler-Lauf für alle Dateien statt je einer: hält nur einen Kontext im Speicher
         Map<String, CompilationUnitTree> einheiten = new TreeMap<>(MeldungExportWaechterTest.parsenAlle(quelltexte));
         List<String> befunde = befunde(einheiten);
-        Map<String, Integer> jeDatei = new TreeMap<>();
-        befunde.forEach(befund -> jeDatei.merge(befund.substring(0, befund.indexOf(' ')), 1, Integer::sum));
+        Map<String, Integer> jeStelle = new TreeMap<>();
+        befunde.forEach(befund -> jeStelle.merge(befund, 1, Integer::sum));
 
-        assertThat(jeDatei).as("Meldung nur als fester Text: %s", befunde).isEqualTo(AUSNAHMEN);
+        assertThat(jeStelle).as("Meldung nur als fester Text: %s", befunde).isEqualTo(AUSNAHMEN);
     }
 
     @Test
@@ -86,20 +98,28 @@ class WertefreieMeldungWaechterTest {
         Map<String, CompilationUnitTree> beispiel = Map.of("Beispiel.java", MeldungExportWaechterTest.parsen("""
                 class Beispiel {
                     static final String FEST = "fest";
+                    static final String FESTE_VERKETTUNG = "fest" + " verbunden";
+                    static final int FESTE_ZAHL = 42;
+                    static final String DYNAMISCH = System.getProperty("meldung");
                     final String NUR_FINAL = "nur final";
                     static String NUR_STATISCH = "nur statisch";
                     void werfen(String name, Exception fehler, int n) {
                         new Verweigert("fest");
                         new Verweigert(FEST + " und " + Beispiel.FEST);
+                        new Verweigert(FESTE_VERKETTUNG);
+                        new Verweigert("Seite " + FESTE_ZAHL);
+                        new Verweigert(DYNAMISCH);
                         new Verweigert(n > 0 ? "a" : FEST);
                         new Verweigert(NUR_FINAL);
                         new Verweigert(NUR_STATISCH);
                         new Verweigert("Benutzer " + name);
                         new Verweigert(name);
+                        new Verweigert(name);
                         new FachFehler(Fehlercode.X, String.valueOf(fehler)) {
                         };
                         new Durchreicher(FEST);
                         new Durchreicher("Pfad " + name);
+                        java.util.function.Function<String, Verweigert> konstruktor = Verweigert::new;
                         new UnmarkierteMeldung("Pfad " + name);
                         new FlexibleWeitergabe("Pfad " + name);
                         new EigeneMeldungBasis("Pfad " + name);
@@ -180,9 +200,10 @@ class WertefreieMeldungWaechterTest {
                 """));
 
         List<String> befunde = befunde(beispiel);
-        assertThat(befunde).hasSize(14).allMatch(befund -> befund.startsWith("Beispiel.java "))
+        assertThat(befunde).hasSize(18).allMatch(befund -> befund.startsWith("Beispiel.java "))
                 .anyMatch(befund -> befund.contains("\"Benutzer \" + name"))
                 .anyMatch(befund -> befund.contains("\"Pfad \" + name"))
+                .anyMatch(befund -> befund.contains("DYNAMISCH"))
                 .anyMatch(befund -> befund.contains("super(ursache)"))
                 .anyMatch(befund -> befund.contains("NUR_FINAL"))
                 .anyMatch(befund -> befund.contains("NUR_STATISCH"))
@@ -192,8 +213,13 @@ class WertefreieMeldungWaechterTest {
                 .anyMatch(befund -> befund.contains("new Verweigert(FEST)"))
                 .anyMatch(befund -> befund.contains("getMessage"))
                 .anyMatch(befund -> befund.contains("this(\"Pfad \""))
+                .anyMatch(befund -> befund.contains("Verweigert::new"))
                 .noneMatch(befund -> befund.contains("new UnmarkierteMeldung"))
-                .noneMatch(befund -> befund.contains("new Verweigert(FEST +"));
+                .noneMatch(befund -> befund.contains("new Verweigert(FEST +"))
+                .noneMatch(befund -> befund.contains("FESTE_VERKETTUNG"))
+                .noneMatch(befund -> befund.contains("FESTE_ZAHL"));
+        assertThat(befunde).filteredOn(befund -> befund.equals("Beispiel.java new Verweigert(name)"))
+                .hasSize(2);
     }
 
     /** Ein Konstruktor eines Meldungstyps mit expliziter Weitergabe ({@code super(…)} oder {@code this(…)}). */
@@ -201,10 +227,10 @@ class WertefreieMeldungWaechterTest {
                               Set<String> lokaleNamen) {
     }
 
-    private record Erzeugung(String pfad, String typ, NewClassTree aufruf, Set<String> lokaleNamen) {
+    private record Erzeugung(String pfad, String typ, Tree aufruf, Set<String> lokaleNamen) {
     }
 
-    private record GetMessage(String pfad, String typ) {
+    private record GetMessage(String pfad, String typ, MethodTree methode) {
     }
 
     private static List<String> befunde(Map<String, CompilationUnitTree> einheiten) {
@@ -250,7 +276,7 @@ class WertefreieMeldungWaechterTest {
         // Typ → Anzahl Argumente → Position der Meldung; FachFehler(code, meldung) ist der Ursprung
         Map<String, Map<Integer, Set<Integer>>> stellen = new HashMap<>();
         stellen.computeIfAbsent(FACHFEHLER, t -> new HashMap<>()).put(2, Set.of(1));
-        Map<String, String> befunde = new LinkedHashMap<>();
+        Map<Tree, String> befunde = new IdentityHashMap<>();
         neu = true;
         while (neu) {
             neu = false;
@@ -276,22 +302,31 @@ class WertefreieMeldungWaechterTest {
                         neu |= stellen.computeIfAbsent(weitergabe.typ(), t -> new HashMap<>())
                                 .computeIfAbsent(parameter.size(), n -> new HashSet<>()).add(index);
                     } else {
-                        befunde.put(weitergabe.pfad() + " " + weitergabe.aufruf(), "");
+                        befunde.computeIfAbsent(weitergabe.aufruf(),
+                                aufruf -> weitergabe.pfad() + " " + weitergabe.aufruf());
                     }
                 }
             }
         }
         for (Erzeugung erzeugung : erzeugungen) {
-            List<? extends ExpressionTree> argumente = erzeugung.aufruf().getArguments();
-            stellen.getOrDefault(typname(erzeugung.aufruf().getIdentifier()), Map.of())
-                    .getOrDefault(argumente.size(), Set.of()).stream().map(argumente::get)
-                    .filter(meldung -> !fest(meldung, erzeugung.typ(), erzeugung.lokaleNamen(),
-                            statischeKonstanten, oberklassen))
-                    .forEach(meldung -> befunde.put(erzeugung.pfad() + " " + erzeugung.aufruf(), ""));
+            if (erzeugung.aufruf() instanceof NewClassTree aufruf) {
+                List<? extends ExpressionTree> argumente = aufruf.getArguments();
+                stellen.getOrDefault(typname(aufruf.getIdentifier()), Map.of())
+                        .getOrDefault(argumente.size(), Set.of()).stream().map(argumente::get)
+                        .filter(meldung -> !fest(meldung, erzeugung.typ(), erzeugung.lokaleNamen(),
+                                statischeKonstanten, oberklassen))
+                        .forEach(meldung -> befunde.computeIfAbsent(aufruf,
+                                stelle -> erzeugung.pfad() + " " + aufruf));
+            } else if (erzeugung.aufruf() instanceof MemberReferenceTree referenz
+                    && referenz.getMode() == MemberReferenceTree.ReferenceMode.NEW
+                    && !stellen.getOrDefault(typname(referenz.getQualifierExpression()), Map.of()).isEmpty()) {
+                befunde.computeIfAbsent(referenz, stelle -> erzeugung.pfad() + " " + referenz);
+            }
         }
         getMessages.stream().filter(m -> meldungstypen.contains(m.typ()))
-                .forEach(m -> befunde.put(m.pfad() + " " + m.typ() + ".getMessage()", ""));
-        return List.copyOf(befunde.keySet());
+                .forEach(m -> befunde.computeIfAbsent(m.methode(),
+                        stelle -> m.pfad() + " " + m.typ() + ".getMessage()"));
+        return List.copyOf(befunde.values());
     }
 
     private static void sammeln(String pfad, CompilationUnitTree einheit, Map<String, String> oberklassen,
@@ -323,6 +358,7 @@ class WertefreieMeldungWaechterTest {
                             .filter(feld -> klasse.getKind() == Tree.Kind.INTERFACE
                                     || feld.getModifiers().getFlags().contains(Modifier.STATIC)
                                     && feld.getModifiers().getFlags().contains(Modifier.FINAL))
+                            .filter(feld -> festerFeldwert(feld.getInitializer()))
                             .forEach(feld -> statischeKonstanten.computeIfAbsent(name, t -> new HashSet<>())
                                     .add(feld.getName().toString()));
                 }
@@ -359,7 +395,7 @@ class WertefreieMeldungWaechterTest {
                     }
                     if (methode.getName().contentEquals("getMessage") && methode.getParameters().isEmpty()
                             && !methode.getModifiers().getFlags().contains(Modifier.STATIC)) {
-                        getMessages.add(new GetMessage(pfad, klasse));
+                        getMessages.add(new GetMessage(pfad, klasse, methode));
                     }
                     Void ergebnis = super.visitMethod(methode, klasse);
                     lokaleNamen.pop();
@@ -374,7 +410,30 @@ class WertefreieMeldungWaechterTest {
                         lokaleNamen.isEmpty() ? Set.of() : lokaleNamen.peek()));
                 return super.visitNewClass(aufruf, klasse);
             }
+
+            @Override
+            public Void visitMemberReference(MemberReferenceTree aufruf, String klasse) {
+                if (aufruf.getMode() == MemberReferenceTree.ReferenceMode.NEW) {
+                    erzeugungen.add(new Erzeugung(pfad, klasse, aufruf,
+                            lokaleNamen.isEmpty() ? Set.of() : lokaleNamen.peek()));
+                }
+                return super.visitMemberReference(aufruf, klasse);
+            }
         }.scan(einheit, "");
+    }
+
+    private static boolean festerFeldwert(ExpressionTree ausdruck) {
+        if (ausdruck == null) {
+            return false;
+        }
+        return switch (ausdruck) {
+            case LiteralTree ignored -> true;
+            case ParenthesizedTree klammer -> festerFeldwert(klammer.getExpression());
+            case BinaryTree verkettung -> verkettung.getKind() == Tree.Kind.PLUS
+                    && festerFeldwert(verkettung.getLeftOperand())
+                    && festerFeldwert(verkettung.getRightOperand());
+            default -> false;
+        };
     }
 
     /** Literal, statische Konstante oder deren Verkettung. */

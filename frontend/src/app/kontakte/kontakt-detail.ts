@@ -30,6 +30,7 @@ import {
   ladenFehlerText,
 } from './kontakt-logik';
 import { KontaktePort } from './kontakte-port';
+import { HttpKontakteService } from './http-kontakte.service';
 
 const FELDER = ['strasse', 'plz', 'ort', 'email', 'telefon', 'uid', 'iban', 'kategorie'] as const;
 
@@ -45,6 +46,7 @@ interface Erfolg {
  */
 @Component({
   selector: 'app-kontakt-detail',
+  providers: [{ provide: KontaktePort, useClass: HttpKontakteService }],
   imports: [
     MatButtonModule,
     MatProgressBarModule,

@@ -79,12 +79,16 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
   });
 
   afterEach(() => {
-    http.match((anfrage) => anfrage.url === '/api/v1/stapel').forEach((anfrage) => {
-      if (!anfrage.cancelled) anfrage.flush([]);
-    });
-    http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
-      if (!anfrage.cancelled) anfrage.flush([]);
-    });
+    http
+      .match((anfrage) => anfrage.url === '/api/v1/stapel')
+      .forEach((anfrage) => {
+        if (!anfrage.cancelled) anfrage.flush([]);
+      });
+    http
+      .match((anfrage) => anfrage.url === '/api/v1/dubletten')
+      .forEach((anfrage) => {
+        if (!anfrage.cancelled) anfrage.flush([]);
+      });
     http.verify();
   });
 
@@ -93,10 +97,16 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     eintraege: Dokument[],
     gesamt: number,
     kiFreigegeben = true,
+    lokalGescheitert: string[] = [],
   ) {
-    http
-      .expectOne(`/api/v1/eingangskorb?groesse=20&seite=${seite}`)
-      .flush({ eintraege, gesamt, seite, groesse: 20, kiFreigegeben });
+    http.expectOne(`/api/v1/eingangskorb?groesse=20&seite=${seite}`).flush({
+      eintraege,
+      gesamt,
+      seite,
+      groesse: 20,
+      kiFreigegeben,
+      lokaleKlassifizierungGescheitert: lokalGescheitert,
+    });
     await fixture.whenStable();
   }
 
@@ -115,6 +125,13 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     expect(
       [...element.querySelectorAll('button')].some((b) => b.textContent?.trim() === T.mehr),
     ).toBe(false);
+  });
+
+  it('übergibt den Hinweis auf gescheiterte lokale Klassifizierung an die Karte', async () => {
+    await seite(0, [dokument('d1', 'Testbeleg')], 1, true, ['d1']);
+    expect(
+      element.querySelector('[data-test=lokale-klassifizierung-gescheitert]')?.textContent,
+    ).toContain(T.lokaleKlassifizierungGescheitert);
   });
 
   it('verbirgt die KI-Neuanforderung, wenn der Mandant die KI-Texte nicht freigegeben hat', async () => {
@@ -141,8 +158,12 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     const anfrage = http.expectOne('/api/v1/stapel?status=ANGEHALTEN');
     anfrage.flush([{ id: 'stapel-a', status: 'ANGEHALTEN' }]);
     await fixture.whenStable();
-    expect(element.querySelector('[data-test=stapel-hinweis]')?.textContent).toContain(T.angehalteneStapel(1));
-    expect(element.querySelector('[data-test=stapel-hinweis] a')?.getAttribute('href')).toBe('/stapel');
+    expect(element.querySelector('[data-test=stapel-hinweis]')?.textContent).toContain(
+      T.angehalteneStapel(1),
+    );
+    expect(element.querySelector('[data-test=stapel-hinweis] a')?.getAttribute('href')).toBe(
+      '/stapel',
+    );
     expect(element.querySelector('.treuhaender-hinweis')).toBeNull();
   });
 
@@ -151,7 +172,9 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     fixture.detectChanges();
     await seite(0, [], 0);
     expect(element.querySelector('[data-test=leer]')?.textContent).toContain(T.leer);
-    expect(element.querySelector('.treuhaender-hinweis')?.textContent).toContain(T.leerHinweisTreuhaender);
+    expect(element.querySelector('.treuhaender-hinweis')?.textContent).toContain(
+      T.leerHinweisTreuhaender,
+    );
   });
 
   it('lädt nach einer Aktion neu, meldet sie und frischt den Zähler auf', async () => {
@@ -178,21 +201,24 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
       const erstes = dokument('a', 'Erster Beleg');
       const zweites = dokument('b', 'Zweiter Beleg');
       await seite(0, [erstes, zweites], 2);
-      http.expectOne('/api/v1/dubletten?dokumentId=a').flush([{
-        id: 'vergleich',
-        dokumentId: 'a',
-        kandidatId: 'b',
-        entscheidDokumentId: 'a',
-        entscheidKandidatId: 'b',
-        stufe: 'SICHER',
-      }]);
+      http.expectOne('/api/v1/dubletten?dokumentId=a').flush([
+        {
+          id: 'vergleich',
+          dokumentId: 'a',
+          kandidatId: 'b',
+          entscheidDokumentId: 'a',
+          entscheidKandidatId: 'b',
+          stufe: 'SICHER',
+        },
+      ]);
       http.expectOne('/api/v1/dubletten?dokumentId=b').flush([]);
       http.expectOne('/api/v1/dokumente/b').flush(zweites);
       await fixture.whenStable();
 
       const karten = element.querySelectorAll<HTMLElement>('[data-test=eintrag]');
       [...karten[1].querySelectorAll('button')]
-        .find((button) => button.textContent?.trim() === T.aendern)!.click();
+        .find((button) => button.textContent?.trim() === T.aendern)!
+        .click();
       await fixture.whenStable();
       const eingabe = karten[1].querySelector<HTMLInputElement>('#b-titel')!;
       eingabe.value = 'Ungespeicherter Entwurf';
@@ -202,23 +228,38 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
       auswahl.dispatchEvent(new Event('change'));
       await fixture.whenStable();
       [...karten[0].querySelectorAll('button')]
-        .find((button) => button.textContent?.trim() === T.dubletten.entscheiden)!.click();
+        .find((button) => button.textContent?.trim() === T.dubletten.entscheiden)!
+        .click();
       http.expectOne('/api/v1/dubletten/vergleich/entscheiden').flush(null, {
         status: 204,
         statusText: 'No Content',
       });
       await fixture.whenStable();
-      await seite(0, aufErsterSeite ? [{ ...erstes }, { ...zweites, version: 2 }] : [{ ...erstes }], 2);
+      await seite(
+        0,
+        aufErsterSeite ? [{ ...erstes }, { ...zweites, version: 2 }] : [{ ...erstes }],
+        2,
+      );
 
-      expect(element.querySelector<HTMLInputElement>('#b-titel')?.value).toBe('Ungespeicherter Entwurf');
+      expect(element.querySelector<HTMLInputElement>('#b-titel')?.value).toBe(
+        'Ungespeicherter Entwurf',
+      );
       expect(element.querySelectorAll('[data-test=eintrag]')).toHaveLength(2);
-      element.querySelector<HTMLInputElement>('#b-titel')!.closest('form')!
-        .querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+      element
+        .querySelector<HTMLInputElement>('#b-titel')!
+        .closest('form')!
+        .querySelector<HTMLButtonElement>('button[type=submit]')!
+        .click();
       const bestaetigung = http.expectOne('/api/v1/dokumente/b/bestaetigen');
       expect(bestaetigung.request.headers.get('If-Match')).toBe('"1"');
-      bestaetigung.flush({ fehlercode: 'VERSION_KONFLIKT' }, { status: 409, statusText: 'Conflict' });
+      bestaetigung.flush(
+        { fehlercode: 'VERSION_KONFLIKT' },
+        { status: 409, statusText: 'Conflict' },
+      );
       await fixture.whenStable();
-      expect(element.querySelector<HTMLInputElement>('#b-titel')?.value).toBe('Ungespeicherter Entwurf');
+      expect(element.querySelector<HTMLInputElement>('#b-titel')?.value).toBe(
+        'Ungespeicherter Entwurf',
+      );
     },
   );
 
@@ -226,14 +267,16 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     const erstes = dokument('a', 'Erster Beleg');
     const zweites = dokument('b', 'Zweiter Beleg');
     await seite(0, [erstes], 1);
-    http.expectOne('/api/v1/dubletten?dokumentId=a').flush([{
-      id: 'vergleich',
-      dokumentId: 'a',
-      kandidatId: 'b',
-      entscheidDokumentId: 'a',
-      entscheidKandidatId: 'b',
-      stufe: 'SICHER',
-    }]);
+    http.expectOne('/api/v1/dubletten?dokumentId=a').flush([
+      {
+        id: 'vergleich',
+        dokumentId: 'a',
+        kandidatId: 'b',
+        entscheidDokumentId: 'a',
+        entscheidKandidatId: 'b',
+        stufe: 'SICHER',
+      },
+    ]);
     http.expectOne('/api/v1/dokumente/b').flush(zweites);
     await fixture.whenStable();
     const auswahl = element.querySelector<HTMLSelectElement>('.entscheid select')!;
@@ -241,10 +284,12 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     auswahl.dispatchEvent(new Event('change'));
     await fixture.whenStable();
     [...element.querySelectorAll('button')]
-      .find((button) => button.textContent?.trim() === T.dubletten.entscheiden)!.click();
+      .find((button) => button.textContent?.trim() === T.dubletten.entscheiden)!
+      .click();
     const entscheid = http.expectOne('/api/v1/dubletten/vergleich/entscheiden');
     [...element.querySelectorAll('button')]
-      .find((button) => button.textContent?.trim() === T.aendern)!.click();
+      .find((button) => button.textContent?.trim() === T.aendern)!
+      .click();
     await fixture.whenStable();
     const eingabe = element.querySelector<HTMLInputElement>('#a-titel')!;
     eingabe.value = 'Noch nicht gespeichert';
@@ -252,7 +297,9 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     entscheid.flush(null, { status: 204, statusText: 'No Content' });
     await fixture.whenStable();
     await seite(0, [{ ...erstes, version: 2 }], 1);
-    expect(element.querySelector<HTMLInputElement>('#a-titel')?.value).toBe('Noch nicht gespeichert');
+    expect(element.querySelector<HTMLInputElement>('#a-titel')?.value).toBe(
+      'Noch nicht gespeichert',
+    );
   });
 
   it.each([
@@ -294,9 +341,13 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     listen.forEach((anfrage) =>
       anfrage.flush({ eintraege: [], gesamt: 0, seite: 0, groesse: 20, kiFreigegeben: true }),
     );
-    http.expectOne('/api/v1/dokumentarten').flush(null, { status: 503, statusText: 'Service Unavailable' });
+    http
+      .expectOne('/api/v1/dokumentarten')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
     await fixture.whenStable();
-    expect(element.querySelector('[data-test=fehler-arten]')?.textContent).toContain(TEXTE.httpFehler.server);
+    expect(element.querySelector('[data-test=fehler-arten]')?.textContent).toContain(
+      TEXTE.httpFehler.server,
+    );
 
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.trim() === T.neuLaden)!

@@ -48,7 +48,7 @@ public class JdbcProtokollAbfrage implements ProtokollAbfrage {
         List<Object> werte = new ArrayList<>();
         String bedingung = bedingung(filter, werte);
         String zaehlen = "select count(*) from " + schema + ".zugriff_protokoll z" + bedingung;
-        String lesen = "select z.id, z.zeit, z.benutzer, v.name, coalesce(z.rolle, v.rolle) as rolle, z.aktion, "
+        String lesen = "select z.id, z.zeit, z.benutzer, z.bearbeiter, v.name, coalesce(z.rolle, v.rolle) as rolle, z.aktion, "
                 + "z.dokument_id, host(z.ip) as ip, z.details::text as details from " + schema + ".zugriff_protokoll z "
                 + "left join lateral (select k.name, k.rolle from ("
                 + "(select b.name, b.rolle, 0 as rang from " + schema + ".benutzer_verzeichnis b "
@@ -77,6 +77,42 @@ public class JdbcProtokollAbfrage implements ProtokollAbfrage {
                 }
             }
             return new ProtokollZeile.Seite(eintraege, gesamt);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Zugriffsprotokoll nicht lesbar", e);
+        }
+    }
+
+    @Override
+    public List<ProtokollZeile> auskunft(String kennung) {
+        String schema = aufloesung.schema();
+        if (!SCHEMA.matcher(schema).matches()) {
+            throw new IllegalStateException("Zugriffsprotokoll ohne Mandanten-Schema");
+        }
+        String sql = "select z.id, z.zeit, z.benutzer, z.bearbeiter, v.name, "
+                + "case when z.bearbeiter = ? then v.rolle else coalesce(z.rolle, v.rolle) end as rolle, z.aktion, "
+                + "z.dokument_id, host(z.ip) as ip, z.details::text as details from " + schema + ".zugriff_protokoll z "
+                + "left join lateral (select k.name, k.rolle from ("
+                + "(select b.name, b.rolle, 0 as rang from " + schema + ".benutzer_verzeichnis b "
+                + "where b.benutzer = case when z.bearbeiter = ? then z.bearbeiter else z.benutzer end "
+                + "and b.zeit <= z.zeit order by b.id desc limit 1) union all "
+                + "(select b.name, b.rolle, 1 from " + schema + ".benutzer_verzeichnis b "
+                + "where b.benutzer = case when z.bearbeiter = ? then z.bearbeiter else z.benutzer end "
+                + "order by b.id limit 1)) k order by k.rang limit 1) v on true "
+                + "where z.benutzer = ? or z.bearbeiter = ? order by z.zeit, z.id";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, kennung);
+            abfrage.setString(2, kennung);
+            abfrage.setString(3, kennung);
+            abfrage.setString(4, kennung);
+            abfrage.setString(5, kennung);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                List<ProtokollZeile> eintraege = new ArrayList<>();
+                while (zeile.next()) {
+                    eintraege.add(zeile(zeile));
+                }
+                return List.copyOf(eintraege);
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("Zugriffsprotokoll nicht lesbar", e);
         }
@@ -122,8 +158,9 @@ public class JdbcProtokollAbfrage implements ProtokollAbfrage {
 
     private static ProtokollZeile zeile(ResultSet zeile) throws SQLException {
         return new ProtokollZeile(zeile.getLong("id"), zeile.getObject("zeit", OffsetDateTime.class).toInstant(),
-                Optional.ofNullable(zeile.getString("benutzer")), Optional.ofNullable(zeile.getString("name")),
-                Optional.ofNullable(zeile.getString("rolle")), zeile.getString("aktion"),
+                Optional.ofNullable(zeile.getString("benutzer")), Optional.ofNullable(zeile.getString("bearbeiter")),
+                Optional.ofNullable(zeile.getString("name")), Optional.ofNullable(zeile.getString("rolle")),
+                zeile.getString("aktion"),
                 Optional.ofNullable(zeile.getObject("dokument_id", UUID.class)),
                 Optional.ofNullable(zeile.getString("ip")), Optional.ofNullable(zeile.getString("details")));
     }

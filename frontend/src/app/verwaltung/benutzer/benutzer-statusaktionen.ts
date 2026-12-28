@@ -40,6 +40,7 @@ export class BenutzerStatusaktionen {
   readonly abgeschlossen = output<{ id: string; aktion: BenutzerStatusAktion }>();
   /** Die Ansicht beruht auf einem alten Stand; das Detail zeigt den Hinweis und lädt neu. */
   readonly veraltet = output<void>();
+  readonly veraltetZuruecksetzen = output<void>();
 
   private readonly api = inject(BenutzerverwaltungService);
   private readonly dialog = inject(MatDialog);
@@ -102,21 +103,23 @@ export class BenutzerStatusaktionen {
 
   protected oeffnen(aktion: BenutzerStatusAktion): void {
     const { id, benutzername, etag, status } = this.person();
-    if (this.laufend() || !id || !benutzername || !this.aktionen().includes(aktion)) return;
+    if (this.laufend() || this.geoeffnet || !id || !benutzername || !this.aktionen().includes(aktion)) return;
+    this.veraltetZuruecksetzen.emit();
     const akteurId = this.akteurId();
     this.fehler.set(null);
-    this.laufend.set(true);
     this.geoeffnet = this.dialog.open(BenutzerStatusdialog, {
       data: { aktion, benutzername, gesperrt: status === 'GESPERRT' },
       panelClass: 'benutzer-status-dialog',
     });
     this.geoeffnet.afterClosed().pipe(takeUntilDestroyed(this.zerstoert)).subscribe((ergebnis) => {
       this.geoeffnet = undefined;
+      if (!ergebnis) this.veraltetZuruecksetzen.emit();
       if (!ergebnis || this.akteurId() !== akteurId || this.person().id !== id || this.person().benutzername !== benutzername
           || !this.aktionen().includes(aktion)) {
         this.laufend.set(false);
         return;
       }
+      this.laufend.set(true);
       this.ausfuehren(id, aktion, ergebnis, etag, false);
     });
   }

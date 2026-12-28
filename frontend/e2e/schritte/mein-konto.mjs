@@ -2,7 +2,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { axeBefunde } from './gemeinsam.mjs';
+import { axeBefunde, darstellungAbwarten } from './gemeinsam.mjs';
 import { AUSSTELLER, basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 
 const KONTO = /^Mein Konto/;
@@ -11,7 +11,7 @@ const abschnitt = (welt, titel) => seiteKonto(welt).locator('section.karte').fil
 
 /** Kein waagrechtes Scrollen und kein Sichtbefund (WCAG 2.1 A/AA); mit `verzeichnis` zusätzlich ein Bildschirmfoto. */
 export async function ohneUeberlaufUndAxe(welt, name, verzeichnis = process.env.KONTO_BILDER) {
-  await welt.seite.waitForTimeout(250);
+  await darstellungAbwarten(welt.seite);
   const ueberlauf = await welt.seite.evaluate(() =>
     [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),

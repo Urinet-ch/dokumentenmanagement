@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { EMPTY, Observable, ReplaySubject, Subscription, catchError, defer, exhaustMap, from, mergeMap, tap, timer } from 'rxjs';
-import { DokumenteService } from '../gemeinsam/api';
+import { DokumenteService } from '../gemeinsam/api/api/dokumente.service';
 import { Dokument } from '../gemeinsam/api/model/dokument';
 import { Benutzer, FENSTER } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../gemeinsam/texte.de-CH';

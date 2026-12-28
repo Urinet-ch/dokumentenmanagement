@@ -145,7 +145,7 @@ describe('Seite /hilfe (Spec 07, Req 5.1 bis 5.4, 6.2, 6.3, 6.5, 7.6)', () => {
     anmelden('mitarbeiter');
     const seite = await oeffnen('/hilfe');
     expect(seite.querySelector('[data-test="hilfe-rolle"]')?.textContent?.trim()).toBe(
-      'Sie sind als ‹Mitarbeiter› angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.',
+      'Sie sind als «Mitarbeiter» angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.',
     );
     expect(seite.querySelector('[data-test="hilfe-abgemeldet"]')).toBeNull();
   });

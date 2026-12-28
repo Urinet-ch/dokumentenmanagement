@@ -21,6 +21,7 @@ describe('Kontakte: Detail (Req 17.3, 17.4, 17.6)', () => {
   const rolle = signal<Rolle>('inhaber');
 
   async function oeffnen(id = 'k1') {
+    TestBed.overrideComponent(KontaktDetailSeite, { set: { providers: [] } });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
