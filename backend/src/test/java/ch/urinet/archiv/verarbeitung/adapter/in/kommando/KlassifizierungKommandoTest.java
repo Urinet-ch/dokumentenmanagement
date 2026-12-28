@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.lang.management.ManagementFactory;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -488,6 +489,16 @@ class KlassifizierungKommandoTest {
                 .isTrue();
         assertThat(KlassifizierungKommando.profilErlaubt(List.of("dev"), io.quarkus.runtime.LaunchMode.TEST))
                 .isFalse();
+    }
+
+    @Test
+    void startoptionenLesenDieArgumenteDesLaufendenProzesses() {
+        List<String> echteArgumente = ManagementFactory.getRuntimeMXBean().getInputArguments();
+
+        assertThat(echteArgumente).isNotEmpty();
+        assertThat(KlassifizierungKommando.laufendeJvmArgumente()).containsExactlyElementsOf(echteArgumente);
+        assertThat(KlassifizierungKommando.debugAgentAktiv())
+                .isEqualTo(KlassifizierungKommando.debugAgentAktiv(echteArgumente));
     }
 
     @Test

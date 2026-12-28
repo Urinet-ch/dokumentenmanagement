@@ -38,4 +38,19 @@ class PortAuswahlPruefungTest {
         assertThat(PortAuswahlPruefung.pruefe(List.of(ablage), "P").abbrueche())
                 .containsExactly("AblagePort: Dev-Stub ist in prod nicht zulässig");
     }
+
+    @Test
+    void stubsSindNurImGepacktenWerkzeugkommandoZulaessig() {
+        var s3 = new PortAuswahl("AblagePort", true, true, Optional.empty());
+        var ki = new PortAuswahl("EmbeddingPort", true, true, Optional.empty());
+
+        assertThat(PortAuswahlPruefung.pruefe(List.of("werkzeug"), "kommando", List.of(s3, ki), "B")
+                .abbrueche()).isEmpty();
+        assertThat(PortAuswahlPruefung.pruefe(List.of("werkzeug"), "api", List.of(s3, ki), "B").abbrueche())
+                .hasSize(2);
+        assertThat(PortAuswahlPruefung.pruefe(List.of("werkzeug"), "worker", List.of(s3, ki), "B").abbrueche())
+                .hasSize(2);
+        assertThat(PortAuswahlPruefung.pruefe(List.of("werkzeug", "prod"), "kommando",
+                List.of(s3, ki), "B").abbrueche()).hasSize(2);
+    }
 }

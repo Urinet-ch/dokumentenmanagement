@@ -176,6 +176,14 @@ public class KlassifizierungKommando {
                 || a.startsWith("-Xrunjdwp:"));
     }
 
+    static List<String> laufendeJvmArgumente() {
+        return ManagementFactory.getRuntimeMXBean().getInputArguments();
+    }
+
+    static boolean debugAgentAktiv() {
+        return debugAgentAktiv(laufendeJvmArgumente());
+    }
+
     static boolean profilErlaubt(List<String> profile) {
         return profilErlaubt(profile, LaunchMode.current());
     }
@@ -220,7 +228,7 @@ public class KlassifizierungKommando {
     }
 
     int ausfuehren(Aufruf aufruf, List<String> profile, PrintStream aus, PrintStream fehler) {
-        return ausfuehren(aufruf, profile, ManagementFactory.getRuntimeMXBean().getInputArguments(), aus, fehler);
+        return ausfuehren(aufruf, profile, laufendeJvmArgumente(), aus, fehler);
     }
 
     int ausfuehren(Aufruf aufruf, List<String> profile, List<String> jvmArgumente,

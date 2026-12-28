@@ -84,6 +84,12 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         ConfigValue getrennteMigration = lesen.apply(GETRENNTE_MIGRATION);
         boolean separat = getrennteMigration != null && Boolean.parseBoolean(getrennteMigration.getValue());
         List<String> rollen = werte(lesen, "archiv.rolle");
+        ConfigValue profil = lesen.apply("quarkus.profile");
+        boolean werkzeugKommando = rollen.equals(List.of("kommando")) && profil != null
+                && "werkzeug".equals(profil.getValue());
+        if (werkzeugKommando) {
+            pflicht.removeAll(List.of("s3_app_zugang_id", "s3_app_zugang_geheimnis", "archiv_api_token_pepper"));
+        }
         ConfigValue ohneEigentuemer = lesen.apply("archiv.db.kommando-ohne-eigentuemer");
         boolean kommandoOhneEigentuemer = rollen.equals(List.of("kommando")) && ohneEigentuemer != null
                 && Boolean.parseBoolean(ohneEigentuemer.getValue());
@@ -96,9 +102,9 @@ public class SecretPruefung implements ConfigSourceInterceptor {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
         }
         ConfigValue kommandoApiTokenAktiv = lesen.apply(KOMMANDO_API_TOKEN_AKTIV);
-        boolean tokenRolle = rollen.contains("api") || (rollen.contains("kommando")
+        boolean tokenRolle = !werkzeugKommando && (rollen.contains("api") || (rollen.contains("kommando")
                 && (kommandoApiTokenAktiv == null || kommandoApiTokenAktiv.getValue() == null
-                || !kommandoApiTokenAktiv.getValue().equalsIgnoreCase("false")));
+                || !kommandoApiTokenAktiv.getValue().equalsIgnoreCase("false"))));
         if (tokenRolle && !pflicht.isEmpty()) {
             pflicht.add("archiv_db_app");
             pflicht.add("archiv_api_token_pepper");

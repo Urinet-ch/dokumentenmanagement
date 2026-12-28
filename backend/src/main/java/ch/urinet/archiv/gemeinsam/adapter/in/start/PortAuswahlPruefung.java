@@ -18,7 +18,8 @@ import java.util.List;
 /**
  * Startprüfung der Port-Auswahl (Req 16.13; Review PR #25, Punkt 11): In {@code prod} (Profil {@code prod} oder
  * gepacktes Artefakt) bricht der Start ab, wenn ein Dev-Stub aktiv ist oder ein Adapter fehlt, der nicht erst mit
- * einer späteren Aufgabe kommt. Gilt für jede Rolle und jeden {@link PortAuswahl}-Produzenten.
+ * einer späteren Aufgabe kommt. Ausnahme ist ausschliesslich das gepackte Profil {@code werkzeug} mit der Rolle
+ * {@code kommando}; es verwendet weder API noch Worker.
  */
 @ApplicationScoped
 public class PortAuswahlPruefung {
@@ -32,7 +33,8 @@ public class PortAuswahlPruefung {
             return;
         }
         String stufe = config.getOptionalValue("archiv.stufe", String.class).orElse("B");
-        PortAuswahl.Befund befund = pruefe(auswahl.stream().toList(), stufe);
+        String rolle = config.getOptionalValue("archiv.rolle", String.class).orElse("");
+        PortAuswahl.Befund befund = pruefe(config.getProfiles(), rolle, auswahl.stream().toList(), stufe);
         befund.warnungen().forEach(LOG::warn);
         if (!befund.abbrueche().isEmpty()) {
             throw new PortAuswahlAbgelehnt(befund.abbrueche());
@@ -67,5 +69,15 @@ public class PortAuswahlPruefung {
                         : port)
                 .toList();
         return PortAuswahl.pruefe(ohneKiStub);
+    }
+
+    static PortAuswahl.Befund pruefe(List<String> profile, String rolle, List<PortAuswahl> auswahl, String stufe) {
+        return werkzeugKommando(profile, rolle)
+                ? new PortAuswahl.Befund(List.of(), List.of())
+                : pruefe(auswahl, stufe);
+    }
+
+    static boolean werkzeugKommando(List<String> profile, String rolle) {
+        return profile.equals(List.of("werkzeug")) && "kommando".equals(rolle.strip());
     }
 }
