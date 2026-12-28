@@ -213,7 +213,7 @@ abstract class VerwaltungIsolationIT {
         dienst.einladen("urinet", zweiter, Set.of(), Duration.ofHours(1));
         QuarkusMock.installMockForType(dienst, IdentitaetsDienst.class);
         VerwaltungGrenzen urspruenglicheGrenzen = ClientProxy.unwrap(verwaltungsGrenzen);
-        // The property under test is the last-inhabitant transaction, not the shared audit-based action quota.
+        // Geprüft wird die Transaktion für den letzten Inhaber, nicht das gemeinsame aktionsbezogene Audit-Limit.
         QuarkusMock.installMockForType(new JdbcVerwaltungGrenzen(null, null, 1, 1, 1, 1) {
             @Override
             public void pruefen(String akteur, Art art, UUID ziel) { }

@@ -7,6 +7,9 @@ import ch.urinet.archiv.driveimport.DriveImport;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.After;
@@ -19,8 +22,15 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -42,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
@@ -56,6 +67,8 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 public class DriveImportSchritte {
 
     private static final long UEBER_50_MB = 50L * 1024 * 1024 + 1;
+    private static final long MAX_UPLOAD_BYTES = 50L * 1024 * 1024;
+    private static final String TESTINHALT = "SYNTHETIC_PAYLOAD_MARKER";
 
     @Inject
     Instance<AgroalDataSource> datenbank;
@@ -66,6 +79,7 @@ public class DriveImportSchritte {
     private Path verzeichnis;
     /** Pfad relativ zum Startordner → SHA-256 der Datei. */
     private final Map<String, String> pruefsummen = new LinkedHashMap<>();
+    private final Set<String> erwarteteProbeHashes = new LinkedHashSet<>();
     private final Set<Path> vorschlagsdateien = new LinkedHashSet<>();
     private String mandant;
     private String token;
@@ -73,6 +87,11 @@ public class DriveImportSchritte {
     private final List<String> tokenIds = new ArrayList<>();
     private final List<String> tokenTexte = new ArrayList<>();
     private final Set<UUID> importiert = new LinkedHashSet<>();
+    private final AtomicInteger proxyUploads = new AtomicInteger();
+    private final HttpClient proxyClient = HttpClient.newBuilder().build();
+    private HttpServer importProbeProxy;
+    private int proxyAbbruchBeiUpload;
+    private String archivAdresse;
     private String ausgabe = "";
     private String fehlerausgabe = "";
     private int exitCode = -1;
@@ -98,7 +117,57 @@ public class DriveImportSchritte {
                         ausfuehren("delete from public.api_client where id = ?", id))),
                 () -> {
                     if (verzeichnis != null) loeschen(verzeichnis);
+                },
+                () -> {
+                    if (importProbeProxy != null) {
+                        importProbeProxy.stop(0);
+                    }
                 });
+    }
+
+    @Angenommen("im Ordner «{word}» liegt ein synthetischer Bestand mit 300 Dateien")
+    public void synthetischerImportBestand(String ordner) throws IOException {
+        verzeichnis = Files.createTempDirectory("drive-import-probe-");
+        Path wurzel = verzeichnis.resolve(ordner);
+        byte[] duplikat = Testdateien.pdf();
+        for (int i = 0; i < 288; i++) {
+            String name = i == 1
+                    ? "Belege/Beleg-" + "x".repeat(160) + "-äöü-ß.pdf"
+                    : "Belege/Bestand-" + "%03d".formatted(i) + ".pdf";
+            byte[] inhalt = i == 0 ? duplikat : Testdateien.pdf();
+            synthetischeDatei(wurzel, name, inhalt, true);
+        }
+        synthetischeDatei(wurzel, "Sonderfaelle/text.pdf", OcrTestdateien.textPdf(TESTINHALT), true);
+        synthetischeDatei(wurzel, "Sonderfaelle/scan-ohne-textebene.pdf",
+                OcrTestdateien.bildPdf(List.of(OcrTestdateien.seite(0, "Synthetische Scanprobe"))), true);
+        synthetischeDatei(wurzel, "Sonderfaelle/mehrseitig.pdf",
+                OcrTestdateien.bildPdf(List.of(OcrTestdateien.seite(0, "Seite eins"),
+                        OcrTestdateien.seite(0, "Seite zwei"))), true);
+        synthetischeDatei(wurzel, "Sonderfaelle/passwortgeschuetzt.pdf",
+                OcrTestdateien.verschluesseltesPdf(), true);
+        for (int i = 0; i < 3; i++) {
+            synthetischeDatei(wurzel, "Belege/Duplikat-" + i + ".pdf", duplikat, false);
+        }
+        synthetischeDatei(wurzel, "Grenze/50-MiB.pdf", Testdateien.pdf(MAX_UPLOAD_BYTES), true);
+        synthetischeDatei(wurzel, "Grenze/50-MiB-plus-eins.pdf", Testdateien.pdf(UEBER_50_MB), false);
+        synthetischeDatei(wurzel, "Sonderfaelle/leer.pdf", Testdateien.erzeugen("leer"), false);
+        synthetischeDatei(wurzel, "Sonderfaelle/beschaedigt.pdf", Testdateien.abgeschnitten(), false);
+        synthetischeDatei(wurzel, "Sonderfaelle/nicht-unterstuetzt.docx", zip(), false);
+        try (var dateien = Files.walk(wurzel)) {
+            assertThat(dateien.filter(Files::isRegularFile).count()).isEqualTo(300);
+        }
+    }
+
+    private void synthetischeDatei(Path wurzel, String relativerPfad, byte[] inhalt, boolean erwartet)
+            throws IOException {
+        Path datei = wurzel.resolve(relativerPfad);
+        Files.createDirectories(datei.getParent());
+        Files.write(datei, inhalt);
+        String hash = sha256(inhalt);
+        pruefsummen.put(relativerPfad, hash);
+        if (erwartet) {
+            erwarteteProbeHashes.add(hash);
+        }
     }
 
     @Angenommen("ein Ordner «{word}» mit diesen synthetischen Dateien:")
@@ -180,6 +249,18 @@ public class DriveImportSchritte {
         argumente.add("--trockenlauf");
         argumente.add(verzeichnis.resolve(ordner).toString());
         starten(argumente.toArray(String[]::new));
+    }
+
+    @Wenn("der Drive-Import den Ordner «{}» über einen lokalen Test-Proxy nach {int} Uploads abbricht")
+    public void importMitAbbruch(String ordner, int erfolgreicheUploads) throws IOException, SQLException {
+        testProxyStarten(erfolgreicheUploads);
+        laden(ordner);
+    }
+
+    @Wenn("der Drive-Import den Ordner «{}» nach dem Abbruch wieder aufnimmt")
+    public void importWiederaufnehmen(String ordner) throws SQLException {
+        assertThat(importProbeProxy).as("Der lokale Fehler-Proxy wurde nicht gestartet").isNotNull();
+        laden(ordner);
     }
 
     @Angenommen("die Originale im Ordner «{}» haben gültige Vorschlagsdateien")
@@ -292,6 +373,69 @@ public class DriveImportSchritte {
                         + " (geht auf)");
     }
 
+    @Dann("stimmt Laufbericht und Quelllaufzähler überein")
+    public void laufberichtUndQuelllaufZaehlvergleich() {
+        var bericht = Pattern.compile("(?m)^Gefunden:\\s+(\\d+)\\R"
+                + "(?:Übertragen|Würde übertragen):\\s+(\\d+)\\R"
+                + "Schon vorhanden:\\s+(\\d+)\\R"
+                + "Übersprungen:\\s+(\\d+)\\R"
+                + "Abgelehnt:\\s+(\\d+)\\R"
+                + "Kontrolle: \\d+ = \\d+ \\+ \\d+ \\+ \\d+ \\+ \\d+ \\(geht auf\\)$").matcher(ausgabe);
+        var server = Pattern.compile("(?m)^Serverzähler: gefunden (\\d+), neu (\\d+), "
+                + "Dublette nach Prüfsumme (\\d+), übersprungen (\\d+), Fehler (\\d+)$").matcher(ausgabe);
+        assertThat(bericht.find()).as(ausgabe).isTrue();
+        assertThat(server.find()).as(ausgabe).isTrue();
+        assertThat(Integer.parseInt(server.group(1))).isEqualTo(Integer.parseInt(bericht.group(1)));
+        assertThat(Integer.parseInt(server.group(2))).isEqualTo(Integer.parseInt(bericht.group(2)));
+        assertThat(Integer.parseInt(server.group(3))).isEqualTo(Integer.parseInt(bericht.group(3)));
+        assertThat(Integer.parseInt(server.group(4))).isEqualTo(Integer.parseInt(bericht.group(4)));
+        assertThat(Integer.parseInt(server.group(5))).isEqualTo(Integer.parseInt(bericht.group(5)));
+    }
+
+    @Dann("fehlt im Quelllauf nur der am Proxy abgewiesene Upload")
+    public void quelllaufVorErreichenDesArchivs() {
+        var bericht = Pattern.compile("(?m)^Gefunden:\\s+(\\d+)\\RÜbertragen:\\s+(\\d+)\\R"
+                + "Schon vorhanden:\\s+(\\d+)\\RÜbersprungen:\\s+(\\d+)\\RAbgelehnt:\\s+(\\d+)\\R")
+                .matcher(ausgabe);
+        var server = Pattern.compile("(?m)^Serverzähler: gefunden (\\d+), neu (\\d+), "
+                + "Dublette nach Prüfsumme (\\d+), übersprungen (\\d+), Fehler (\\d+)$").matcher(ausgabe);
+        assertThat(bericht.find()).as(ausgabe).isTrue();
+        assertThat(server.find()).as(ausgabe).isTrue();
+        assertThat(Integer.parseInt(bericht.group(1))).isEqualTo(300);
+        assertThat(Integer.parseInt(bericht.group(2))).isEqualTo(150);
+        assertThat(Integer.parseInt(bericht.group(3))).isZero();
+        assertThat(Integer.parseInt(bericht.group(4))).isEqualTo(149);
+        assertThat(Integer.parseInt(bericht.group(5))).isEqualTo(1);
+        assertThat(Integer.parseInt(server.group(1))).isEqualTo(299);
+        assertThat(Integer.parseInt(server.group(2))).isEqualTo(Integer.parseInt(bericht.group(2)));
+        assertThat(Integer.parseInt(server.group(3))).isEqualTo(Integer.parseInt(bericht.group(3)));
+        assertThat(Integer.parseInt(server.group(4))).isEqualTo(Integer.parseInt(bericht.group(4)));
+        assertThat(Integer.parseInt(server.group(5))).isZero();
+    }
+
+    @Dann("sind alle erwarteten Dateien genau einmal gespeichert und keine Dateiinhalte ausgegeben")
+    public void probeVollstaendigUndOhneDubletten() throws SQLException {
+        assertThat(importiert).hasSizeBetween(erwarteteProbeHashes.size(), erwarteteProbeHashes.size() + 1);
+        for (String hash : erwarteteProbeHashes) {
+            assertThat(anzahlOriginale(hash)).as("Erwarteter synthetischer Hash fehlt").isEqualTo(1);
+        }
+        for (String hash : new LinkedHashSet<>(pruefsummen.values())) {
+            assertThat(anzahlOriginale(hash)).as("Doppelte Originaldatei im Archiv").isLessThanOrEqualTo(1);
+        }
+        assertThat(ausgabe + fehlerausgabe).doesNotContain(TESTINHALT)
+                .doesNotContain(Long.toString(MAX_UPLOAD_BYTES))
+                .doesNotContain(Long.toString(UEBER_50_MB));
+    }
+
+    @Dann("zeigt der Bericht die Upload-Grenze verständlich und ohne Dateiwerte")
+    public void uploadGrenzeImBericht() {
+        assertThat(ausgabe).contains("übertragen:       UriNet/Grenze/50-MiB.pdf",
+                "UriNet/Grenze/50-MiB-plus-eins.pdf", "413 DATEI_ZU_GROSS");
+        assertThat(ausgabe + fehlerausgabe).doesNotContain(TESTINHALT)
+                .doesNotContain(Long.toString(MAX_UPLOAD_BYTES))
+                .doesNotContain(Long.toString(UEBER_50_MB));
+    }
+
     @Dann("hat der Vorschlags-Trockenlauf nichts hochgeladen und alle Quelldateien bleiben erhalten")
     public void vorschlagsTrockenlaufUnveraendert() throws IOException {
         assertThat(exitCode).as(ausgabe + fehlerausgabe).isZero();
@@ -397,6 +541,67 @@ public class DriveImportSchritte {
         }
     }
 
+    private void testProxyStarten(int erfolgreicheUploads) throws IOException {
+        proxyAbbruchBeiUpload = erfolgreicheUploads + 1;
+        proxyUploads.set(0);
+        int zielPort = ConfigProvider.getConfig().getValue("quarkus.http.test-port", Integer.class);
+        importProbeProxy = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        importProbeProxy.createContext("/", tausch -> testProxyAnfrage(tausch, zielPort));
+        importProbeProxy.start();
+        archivAdresse = "http://127.0.0.1:" + importProbeProxy.getAddress().getPort();
+    }
+
+    private void testProxyAnfrage(HttpExchange tausch, int zielPort) throws IOException {
+        String pfad = tausch.getRequestURI().getRawPath();
+        boolean upload = pfad.equals("/api/v1/dokumente");
+        int anfrage = upload ? proxyUploads.incrementAndGet() : 0;
+        if (upload && anfrage == proxyAbbruchBeiUpload) {
+            tausch.getRequestBody().transferTo(OutputStream.nullOutputStream());
+            antwort(tausch, 401, "{\"status\":401,\"fehlercode\":\"NICHT_ANGEMELDET\","
+                    + "\"detail\":\"Bitte erneut anmelden.\"}", "application/problem+json");
+            return;
+        }
+
+        byte[] koerper = tausch.getRequestBody().readAllBytes();
+        URI ziel = URI.create("http://127.0.0.1:" + zielPort + tausch.getRequestURI());
+        HttpRequest.Builder anfrageBuilder = HttpRequest.newBuilder(ziel)
+                .timeout(java.time.Duration.ofMinutes(10))
+                .POST(HttpRequest.BodyPublishers.ofByteArray(koerper));
+        for (String kopf : List.of("Authorization", "Accept", "Content-Type")) {
+            String wert = tausch.getRequestHeaders().getFirst(kopf);
+            if (wert != null) {
+                anfrageBuilder.header(kopf, wert);
+            }
+        }
+        try {
+            HttpResponse<byte[]> ergebnis = proxyClient.send(anfrageBuilder.build(),
+                    HttpResponse.BodyHandlers.ofByteArray());
+            String inhaltstyp = ergebnis.headers().firstValue("Content-Type").orElse("application/json");
+            antwort(tausch, ergebnis.statusCode(), ergebnis.body(), inhaltstyp,
+                    ergebnis.headers().firstValue("Retry-After").orElse(null));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Der lokale Import-Test-Proxy wurde unterbrochen.", e);
+        }
+    }
+
+    private static void antwort(HttpExchange tausch, int status, String inhalt, String inhaltstyp)
+            throws IOException {
+        antwort(tausch, status, inhalt.getBytes(StandardCharsets.UTF_8), inhaltstyp, null);
+    }
+
+    private static void antwort(HttpExchange tausch, int status, byte[] inhalt, String inhaltstyp, String retryAfter)
+            throws IOException {
+        tausch.getResponseHeaders().set("Content-Type", inhaltstyp);
+        if (retryAfter != null) {
+            tausch.getResponseHeaders().set("Retry-After", retryAfter);
+        }
+        tausch.sendResponseHeaders(status, inhalt.length);
+        try (OutputStream aus = tausch.getResponseBody()) {
+            aus.write(inhalt);
+        }
+    }
+
     private void ladenMitVorbelegung(String ordner, String art, String klassifikation, String wert)
             throws SQLException {
         List<String> argumente = importArgumente();
@@ -408,8 +613,10 @@ public class DriveImportSchritte {
     }
 
     private List<String> importArgumente() {
-        return new ArrayList<>(List.of("--archiv", "http://localhost:" + ConfigProvider.getConfig()
-                .getValue("quarkus.http.test-port", Integer.class), "--token-datei", tokenDatei.toString()));
+        String ziel = archivAdresse == null
+                ? "http://localhost:" + ConfigProvider.getConfig().getValue("quarkus.http.test-port", Integer.class)
+                : archivAdresse;
+        return new ArrayList<>(List.of("--archiv", ziel, "--token-datei", tokenDatei.toString()));
     }
 
     private List<String> abschnitt(String titel) {
@@ -438,6 +645,12 @@ public class DriveImportSchritte {
     private String pruefsumme(String pfad) {
         assertThat(pruefsummen).containsKey(pfad);
         return pruefsummen.get(pfad);
+    }
+
+    private long anzahlOriginale(String sha256) throws SQLException {
+        List<Map<String, String>> ergebnis = abfragen("select count(*) as anzahl from " + schema(mandant)
+                + ".dokument_datei where rolle = 'ORIGINAL' and sha256 = ?", sha256);
+        return Long.parseLong(ergebnis.getFirst().get("anzahl"));
     }
 
     private static byte[] inhalt(String typ) {

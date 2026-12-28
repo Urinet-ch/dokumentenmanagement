@@ -37,8 +37,14 @@ public final class ChatBudgetGrenzen {
         return Math.max(1, anteil);
     }
 
-    public BigDecimal tagesanteil() {
-        return tagesanteil;
+    /** Monatsbudget und Tageskontingent haben noch einen Rest: Eine einzelne Frage darf laufen und ihn überschreiten. */
+    public boolean restVorhanden(long monatsbudget, long verbrauch, long tagesverbrauch) {
+        return verbrauch < monatsbudget && tagesverbrauch < tageskontingent(monatsbudget);
+    }
+
+    /** {@code bedarf} Tokens passen neben Verbrauch und bestehenden Reservierungen ganz in Monatsbudget und Tageskontingent. */
+    public boolean gedeckt(long monatsbudget, long verbrauch, long tagesverbrauch, long reserviert, long bedarf) {
+        return reserviert + bedarf <= Math.min(monatsbudget - verbrauch, tageskontingent(monatsbudget) - tagesverbrauch);
     }
 
     public List<Integer> erreichteAlarmschwellen(long monatsbudget, long verbrauch) {
