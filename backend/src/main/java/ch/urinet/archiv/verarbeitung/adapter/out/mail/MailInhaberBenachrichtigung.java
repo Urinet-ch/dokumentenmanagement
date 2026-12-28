@@ -281,7 +281,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
         return "Das Archiv konnte das Postfach des E-Mail-Eingangs für den Mandanten " + mandant.wert() + " "
                 + fehlschlaege + "-mal in Folge nicht abrufen. Es versucht es weiter alle 10 Minuten; neue E-Mails "
                 + "bleiben bis dahin im Postfach.\n\nPrüfen Sie Zugang und Erreichbarkeit des Postfachs; das Log nennt "
-                + "die Ursache unter «E-Mail-Eingang».\n";
+                + "die Ursache unter «Mail-Eingang».\n";
     }
 
     static String betreff(MandantCode mandant, Befund befund) {

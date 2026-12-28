@@ -44,6 +44,13 @@ class MailInhaberBenachrichtigungTest {
     private final List<Mail> gesendet = new ArrayList<>();
 
     @Test
+    void mailAbrufTextNenntBezeichnungDesLogeintrags() {
+        assertThat(MailInhaberBenachrichtigung.mailAbrufText(MANDANT, 2))
+                .contains("«Mail-Eingang»")
+                .doesNotContain("«E-Mail-Eingang»");
+    }
+
+    @Test
     void apiTokenAlarmNenntNurDieVorgesehenenAngaben() {
         var details = new Befund.TokenDetails("abc123", "lesen",
                 Optional.of(Instant.parse("2026-12-31T23:00:00Z")), "benutzer-synthetisch");

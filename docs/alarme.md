@@ -138,8 +138,8 @@ nächsten Überwachungslauf offen.
 | --- | --- |
 | `Archivierung von Dokument <id> gescheitert` | Archivierung scheitert endgültig; Dokument steht in `ARCHIVIERUNG_FEHLER` |
 | `Prüflauf <id> mit <n> Abweichungen` bzw. `abgebrochen` | Ergebnis des Prüflaufs; je Lauf eine Mail, ohne Eintrag in `alarm` (ob der Prüflauf eine Quelle des Alarmmodells wird, lässt `design.md` offen) |
-| `Mail-Eingang für <mandant> gestört` | Abruf des Postfachs scheitert mehrfach in Folge |
-| `Mail-Eingang für <mandant>: Nachrichtenverarbeitung gestört` | Dieselbe Nachricht scheitert bei zwei tatsächlichen Verarbeitungsversuchen; ein Takt, in dem sie nur wartet, zählt nicht |
+| `UriNet Archiv: E-Mail-Eingang für <mandant> gestört` | Abruf des Postfachs scheitert mehrfach in Folge |
+| `UriNet Archiv: E-Mail-Eingang für <mandant>: Nachrichtenverarbeitung gestört` | Dieselbe Nachricht scheitert bei zwei tatsächlichen Verarbeitungsversuchen; ein Takt, in dem sie nur wartet, zählt nicht |
 | `Sammelpostfach gestört` oder `Sammelpostfach: Nachrichtenverarbeitung gestört` | Abruf des Sammelpostfachs scheitert mehrfach in Folge bzw. dieselbe Nachricht scheitert bei zwei tatsächlichen Verarbeitungsversuchen |
 | `Jahresexport <id> bereit` | Export fertig (nicht in Stufe P) |
 | `Steuer-Mappe <id> bereit` | Steuermappe fertig (nicht in Stufe P); enthält Export-ID und Link zur Anmeldung und Statusansicht, keine Belegdaten. Fehlt der Empfänger oder scheitert der Versand, steht eine Warnung im Log; die fertige Mappe bleibt in der Steuerübersicht abrufbar, die Mail wird nicht erneut versucht. |
