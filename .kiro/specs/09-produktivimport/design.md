@@ -1090,11 +1090,12 @@ Beides trifft auf einen neu angelegten lokalen Mandanten zu. Im Profil `lokal`, 
 eine Datei mit beliebiger Basisversion an, lässt die Freigabe der Instanz unverändert und nennt beides in der Ausgabe;
 eine neue lokale Version entsteht nur, wenn sich der Inhalt ändert (Rundlauf nach Spec 05, 6.5). Alle übrigen Prüfungen
 bleiben. Die API und alle
-anderen Profile lehnen wie bisher ab. `konfiguration einspielen` läuft nur im Profil `lokal`; `vorschlag auswerten`
-läuft dagegen ausschliesslich im gepackten JAR mit Profil `werkzeug` und `LaunchMode.NORMAL`. Es läuft für
+anderen Profile lehnen wie bisher ab. Diese gelockerte Annahme gilt nur im Profil `lokal`; im Betrieb prüft `konfiguration einspielen` streng.
+`vorschlag auswerten` läuft ausschliesslich im gepackten JAR mit Profil `werkzeug` und `LaunchMode.NORMAL`. Es läuft für
 freigegebene und nicht freigegebene Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis
 darauf entsteht dabei nie, und `ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht
-exportiert; die lokale Auswertung läuft ohne sie. Profil `lokal` verarbeitet ausschliesslich synthetische Daten.
+exportiert; die lokale Auswertung läuft ohne sie. Im Profil `lokal` werden
+neben der exportierten Konfiguration ausschliesslich synthetische Belege verarbeitet.
 
 **Format:** Formularteil `vorschlag` (JSON, höchstens 64 KiB) mit `format` = `urinet-vorschlag-v1`, `sha256`, `modell`
 (nur Anzeige, begrenzte Länge) und `felder` als Zuordnung Feldname zu `wert` und `sicherheit`. Die Prüfung hat

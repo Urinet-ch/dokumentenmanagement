@@ -916,7 +916,7 @@ Dev Services, Ablage und OCR laufen ebenfalls nur auf dem Entwicklerrechner (Req
 | Profil | Schema | Host |
 | --- | --- | --- |
 | alle | `https` | `api.infomaniak.com` (Pfad aus der Kontoübersicht, nicht geprüft) |
-| `lokal` | `http` | `127.0.0.1` (Port frei) |
+| `lokal`, `werkzeug` | `http` | `127.0.0.1` (Port frei; die Werkzeuge verlangen einen ausdrücklichen Port) |
 | `test` (WireMock) | `http` | `127.0.0.1`, nur mit dem Port, den die WireMock-Testressource beim Start setzt; Port 1234 (LM Studio) immer abgelehnt |
 
 - Ist der zugehörige Stub aktiv (`archiv.ki.stub=true`, z. B. in `dev`; Reranker in `lokal`), entfällt

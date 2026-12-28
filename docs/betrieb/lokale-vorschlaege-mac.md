@@ -76,17 +76,21 @@ nicht. Das produktive Archiv wird von `vorschlag auswerten` nicht angesprochen.
 ## 2. Mandant vorbereiten
 
 Die lokale Vorbereitung läuft im Profil `lokal`, nicht im gepackten JAR. Im Verzeichnis `backend` den Mandanten mit
-demselben Code und einem lokalen Namen in der dauerhaften PostgreSQL-Datenbank anlegen. Die Dev Services für MinIO
+demselben Code und **demselben Namen wie im Archiv** in der dauerhaften PostgreSQL-Datenbank anlegen. Der Name steht
+im Prompt, und die exportierte Konfiguration ersetzt ihn nicht; ein anderer Name ergäbe einen anderen Prompt als im
+Archiv. Ein zweiter Aufruf mit einem anderen Namen wird abgelehnt. Die Dev Services für MinIO
 werden dabei im Profil `lokal` verwendet; die Datenbankverbindung kommt aus der geschützten Konfiguration:
 
 ```
 cd backend
 mvn quarkus:dev -Dquarkus.profile=lokal \
   -Dsmallrye.config.source.file.locations="$HOME/.config/urinet-archiv/datenbank" \
-  -Dquarkus.args='mandant anlegen "<mandant-code>" --name "Lokale Vorbereitung"'
+  -Dquarkus.args='mandant anlegen "<mandant-code>" --name "<mandant-name>"'
 ```
 
-Danach die exportierte Konfiguration in denselben lokalen Mandanten und dieselbe dauerhafte Datenbank einspielen:
+Den Erfolg in der Ausgabe prüfen und den Dev-Modus mit Ctrl+C beenden, bevor das nächste Kommando startet.
+
+Danach die exportierte Konfiguration (Pfad absolut angeben) in denselben lokalen Mandanten und dieselbe dauerhafte Datenbank einspielen:
 
 ```
 mvn quarkus:dev -Dquarkus.profile=lokal \
@@ -94,7 +98,7 @@ mvn quarkus:dev -Dquarkus.profile=lokal \
   -Dquarkus.args='mandant konfiguration einspielen "<mandant-code>" "<export-datei>" --wer "<name>" --grund "Prompt-Vorbereitung"'
 ```
 
-`einspielen` wird hier ausschliesslich im Profil `lokal` verwendet; eine abweichende KI-Freigabe aus der Datei wird
+Auch danach den Erfolg prüfen und mit Ctrl+C beenden. `einspielen` wird hier ausschliesslich im Profil `lokal` verwendet; eine abweichende KI-Freigabe aus der Datei wird
 nicht übernommen. Falls das Kommando ausdrücklich zu bestätigende Einstellungen meldet, zuerst den Befund prüfen
 und nur die darin genannten Schlüssel mit `--bestaetigt <schluessel,…>` freigeben. Die Einrichtung erzeugt ein
 lokales Mandantenschema und einen lokalen Bucket; die exportierte Konfiguration ersetzt den Seed des neu angelegten

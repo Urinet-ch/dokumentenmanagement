@@ -49,7 +49,7 @@
    - CI: KI-Aufrufe bleiben WireMock (tech.md, Tests und Qualität).
    - Stufe A, Stufe B und Produktion: nur Infomaniak; `lokal` zusammen mit `prod` bricht ab (Req 16.22).
    - Jeder andere Endpunkt: `archiv.ki.basis-url` und `archiv.ki.reranker-url` zeigen per HTTPS auf
-     `api.infomaniak.com` oder, nur in den Profilen `lokal` und `test`, auf `127.0.0.1`. Sonst bricht
+     `api.infomaniak.com` oder, nur in den Profilen `lokal`, `werkzeug` und `test`, auf `127.0.0.1`. Sonst bricht
      das Archiv beim Start ab (Req 16.21). In `test` ist `127.0.0.1` nur für WireMock zulässig (Port
      der WireMock-Testressource), nie für LM Studio (Port 1234).
 5. **Modellwahl nach Belegen:**
