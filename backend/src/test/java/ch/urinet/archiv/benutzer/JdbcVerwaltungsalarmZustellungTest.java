@@ -91,8 +91,11 @@ class JdbcVerwaltungsalarmZustellungTest {
     @Test
     void zugangsaenderungIstJeVersionVorgemerktUndNachFehlversandWiederholbar() throws Exception {
         vorbereiten(URINET);
-        Befund ersteVersion = new Befund(Befund.Quelle.ZUGANG, "version-31", Befund.ZUGANG_GEAENDERT);
-        Befund zweiteVersion = new Befund(Befund.Quelle.ZUGANG, "version-32", Befund.ZUGANG_GEAENDERT);
+        String testVersion = UUID.randomUUID().toString();
+        Befund ersteVersion = new Befund(Befund.Quelle.ZUGANG, "version-" + testVersion + "-31",
+                Befund.ZUGANG_GEAENDERT);
+        Befund zweiteVersion = new Befund(Befund.Quelle.ZUGANG, "version-" + testVersion + "-32",
+                Befund.ZUGANG_GEAENDERT);
         speicher.vormerken(URINET, ersteVersion);
         speicher.vormerken(URINET, zweiteVersion);
 

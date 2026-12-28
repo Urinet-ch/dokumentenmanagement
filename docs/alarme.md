@@ -2,8 +2,8 @@
 
 Diese Seite erklärt, welche Alarm-Mails das Archiv an den Inhaber eines Mandanten schickt, welche Kennzahlen es
 bereitstellt und was man bei einem Alarm zuerst prüft. Sie beschreibt den Stand des Codes (`Ueberwachung`,
-`SpeicherUeberwachung`, `SicherungUeberwachungAdapter`, `ManifestBefunde`, `MicrometerKennzahlen`,
-`MicrometerZugangKennzahlen`); Betrieb und
+`SpeicherUeberwachung`, `SicherungUeberwachungAdapter`, `ManifestBefunde`, `JdbcDokumentUeberwachung`,
+`MicrometerKennzahlen`, `MicrometerZugangKennzahlen`); Betrieb und
 Einrichtung des Mailversands stehen im [README](../README.md#benachrichtigungen-per-mail-spec-01-aufgabe-56).
 
 ## Betriebsnachweis für Fabian (Aufgabe 5.6)
@@ -89,6 +89,7 @@ wiederholt die Überwachung. Deploys ohne aktiven Notfallschalter lösen keine n
 | --- | --- | --- | --- | --- |
 | `Fehlgeschlagene Aufträge` | Neue endgültige Fehleraufträge je Mandant | Höchstens eine Mail pro Stunde und Mandant; höchstens 200 Einträge pro Mail, weitere folgen nach einer Stunde | Mandant, Gesamtzahl offener Ereignisse, Auftrags-ID, Typ, Zeitpunkt und Fehler-ID | Auftragsstatus und Log anhand der ID prüfen |
 | `Dokument <id> hängt in <STATUS>` | Dokument steht länger als die Grenze (strikt) in `VERARBEITUNG`, `FEHLER` oder `ARCHIVIERUNG_FEHLER`; je Mandant geprüft | `archiv.ueberwachung.grenze` (Standard `1h`, muss grösser als 0 sein) | Mandant, Dokument-ID, Status | Im Eingangskorb «Wiederholen» wählen; bei `VERARBEITUNG` im Log nach der Dokument-ID suchen, ob der Auftrag noch läuft oder hängt |
+| `Lokale Klassifizierung wartet` | Eigene Alarmquelle `lokale_klassifizierung:`: Ein bereitgestelltes Dokument ist seit mehr als 24 Stunden lokal klassifizierbar; Dokumente mit ausgeschöpften Versuchen oder angefordertem Online-Vorschlag lösen diesen Alarm nicht aus. Ein Fehler dieser Abfrage lässt den bestehenden Alarm offen, ohne Dokumentalarme zu beeinflussen | 24 Stunden, strikt | Mandant und neutraler Alarmstatus | Verfügbarkeit des lokalen Klassifizierungswegs prüfen |
 | `Manifest <JJJJ-MM-TT> für <mandant> FEHLT` | Das erste fällige Tages-Manifest fehlt: Das Tagesende und das zuletzt erstellte Manifest liegen beide länger als die Frist zurück, oder ein Auftrag `MANIFEST` ist nach dem Fälligwerden des Tages (Tagesende plus Nachlauf) und nach dem letzten Fortschritt (letztes Manifest, ohne Manifest die Anlage des Mandanten) in `FEHLER` geendet; ein neuerer Folgeauftrag in `OFFEN` oder `LAEUFT` hebt den Befund nicht auf, erst ein neues Manifest. Höchstens ein Befund je Mandant | `archiv.ueberwachung.manifest-frist` (Standard `PT6H`, muss grösser als 0 sein) | Mandant, Datum, Befund `FEHLT`; Hinweis, dass der Nachweis für diesen und alle folgenden Tage fehlt | Erreichbarkeit der Zeitstempeldienste und des Object Storage prüfen, im Log nach dem Datum suchen, Auftrag `MANIFEST` prüfen; der nächste tägliche Lauf holt fehlende Tage nach |
 | `Sicherung <code> FEHLT` oder `ZU_ALT` | Für eine Sicherungsart ist kein Export protokolliert (`FEHLT`) oder der jüngste ist älter als die Frist (`ZU_ALT`). Arten ohne Mandant: `db`, `keycloak`, `realm`, `schluessel`; je aktivem Mandant: `bucket-<mandant>`, `inventar-<mandant>` | `archiv.ueberwachung.sicherung-frist` (Standard `PT36H`), `archiv.ueberwachung.sicherung-aktiv` (Standard `false`: ohne Einschalten keine Prüfung, nur einmal eine Warnung im Log; Ausschalten erledigt offene Sicherungsalarme nicht, sie bleiben stehen); die Prüfung braucht einen aktiven Betriebs-Mandanten, sonst steht bei jedem Lauf eine Warnung im Log; Empfänger gehört dem Mandanten aus `archiv.ueberwachung.betrieb-mandant` (Standard `urinet`) | Mandant, Sicherungscode, Befund | Sicherungs-Export und Sicherungs-Workflow prüfen (Lauf, Fehlermeldung) |
 | `Speicher der <API/Worker/API und Worker> knapp` bzw. `kritisch (<Bereich> <n> %)` | Auslastung eines Bereichs (`Metaspace`, `Compressed Class Space`, `Heap` nach der letzten Garbage Collection) erreicht die Schwelle. Ohne Maximum (z. B. kein `-XX:MaxMetaspaceSize`) gibt es keine Schwelle, nur eine Log-Zeile | `archiv.ueberwachung.speicher.warn-prozent` (Standard 85) und `archiv.ueberwachung.speicher.kritisch-prozent` (Standard 95); es gilt `0 < warn < kritisch <= 100`, sonst bricht der Start ab | Rolle, Bereich, Prozent, benutzte und maximale MiB; Empfänger ist der Betriebs-Mandant (`archiv.ueberwachung.betrieb-mandant`) | Limit des betroffenen Bereichs in den JVM-Optionen prüfen und bei Bedarf erhöhen; läuft ein Bereich voll, beendet sich die JVM und startet neu. Messung und Einordnung: [speicherbudget.md](speicherbudget.md) |
@@ -162,11 +163,22 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `mail_versand_anmeldung_ok` | Gauge | – | Binärwert | Letzter bekannter SMTP-Anmeldestatus: `1` bei Erfolg, `0` bei Anmeldefehler; ohne Passwort, vor dem ersten Versuch oder nach einem Verbindungsfehler des Anmeldetests fehlt die Reihe. Nicht-Auth-Fehler eines tatsächlichen Versands lassen den letzten Status unverändert |
 | `mail_versand_letzter_erfolg_sekunden` | Gauge | – | Sekunden | Unix-Zeit des letzten erfolgreichen SMTP-Versuchs seit Prozessstart; fehlt bis zum ersten Erfolg |
 | `archiv_jvm_speicher_prozent` | Gauge | `pool` (`Metaspace`, `Compressed Class Space`, `Heap`) | Prozent | Auslastung des Bereichs in Prozent des Maximums, gemessen im Takt der Speicherprüfung; ohne Maximum keine Reihe. Grundlage des Speicher-Alarms, siehe [speicherbudget.md](speicherbudget.md) |
-| `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Wie oft ein KI-Vorschlag für das Feld unverändert bestätigt bzw. korrigiert wurde; die Reihen aller Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
-| `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | korrigiert geteilt durch bestätigt seit dem Start des Prozesses (0 ohne Bestätigung); die Quote über einen längeren Zeitraum rechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
+| `archiv_ki_feld_bestaetigt_total`, `archiv_ki_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Alias-Reihen der Online-Zähler `archiv_ki_online_feld_*` für rückwärtskompatible Auswertung; alle Felder entstehen beim ersten Zählen eines Mandanten mit 0 |
+| `archiv_ki_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | Alias der Online-Quote `archiv_ki_online_feld_korrekturquote` seit Prozessstart (0 ohne Bestätigung); längere Zeiträume berechnet das Monitoring aus den Zählern (`increase(…[90d])`) |
+| `archiv_ki_online_feld_bestaetigt_total`, `archiv_ki_online_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Bestätigungen und Korrekturen von Online-Vorschlägen je Feld |
+| `archiv_ki_online_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | Online-Korrekturquote seit Prozessstart; längere Zeiträume aus den Zählern berechnen |
 | `archiv_ki_vorschlag_unvollstaendig_total` | Zähler | – | Anzahl | Erfassungsvorschläge, die auch nach einer Wiederholung an der Ausgabegrenze unvollständig bleiben; je Dokument einmal gezählt |
 | `archiv_ki_lokal_feld_bestaetigt_total`, `archiv_ki_lokal_feld_korrigiert_total` | Zähler | `feld`, `mandant` | Anzahl | Bestätigungen und Korrekturen lokal vorbereiteter Vorschläge je Feld |
 | `archiv_ki_lokal_feld_korrekturquote` | Gauge | `feld`, `mandant` | Verhältnis | Korrekturquote lokal vorbereiteter Vorschläge seit Prozessstart; längere Zeiträume aus den Zählern berechnen |
+| `archiv_klassifizierung_lokal_vorschlaege` | Gauge | `mandant` | Anzahl | Lokal vorbereitete Vorschläge |
+| `archiv_klassifizierung_online_vorschlaege` | Gauge | `mandant` | Anzahl | Bereits vorliegende Online-Vorschläge; bloss angeforderte oder laufende Online-Aufträge zählen nicht |
+| `archiv_klassifizierung_online_nach_lokal` | Gauge | `mandant` | Anzahl | Online-Vorschläge nach lokalem Vorschlag |
+| `archiv_klassifizierung_online_nach_lokal_anteil` | Gauge | `mandant` | Verhältnis | Anteil der lokal vorbereiteten Vorschläge, für die danach ein Online-Vorschlag vorliegt |
+| `archiv_klassifizierung_gescheitert` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente mit mindestens drei abgelaufenen oder ergebnislosen lokalen Versuchen |
+| `archiv_klassifizierung_wartend` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente ohne lokalen oder Online-Vorschlag und ohne Bestätigung |
+| `archiv_klassifizierung_aelteste_wartezeit_sekunden` | Gauge | `mandant` | Sekunden | Wartezeit des ältesten bereitgestellten Dokuments ohne Vorschlag oder Bestätigung |
+| `archiv_klassifizierung_dauer_millisekunden` | Gauge | `mandant` | Millisekunden | Durchschnittliche Zeit von Bereitstellung bis lokalem Vorschlag |
+| `archiv_klassifizierung_tokens_eingespart` | Gauge | `mandant` | Anzahl | Geschätzte Tokens: Zahl der lokal vorbereiteten Vorschläge ohne nachfolgenden Online-Vorschlag mal mittlere Summe aus Eingabe- und Ausgabetokens vergleichbarer Online-Erfassung; keine Messung tatsächlicher Einsparung. Fehlt, wenn Vergleichsdaten fehlen |
 | `archiv_ki_beispiele` | Gauge | `mandant` | Anzahl | Zeilen in `ki_beispiel` je aktivem Mandanten, erhoben im Takt von `archiv.kennzahlen.intervall`; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
 | `archiv_oeffentliche_fragen_ohne_beleg` | Gauge | `mandant` | Anzahl | Gespeicherte Zeilen in `oeffentliche_frage` mit leerem Quellenarray (`quellen = []`) je aktivem Mandanten; umfasst Archiv- und Wissenschat, liest keine Inhalte und folgt der Aufbewahrung; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
 | `archiv_ki_beispiel_kandidaten_seconds_count` | Timer | `mandant` | Anzahl | Anzahl gemessener Aufrufe von `JdbcKiBeispiel.kandidaten`; Messung nur, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |
@@ -209,12 +221,36 @@ Vorschlag für das externe Monitoring: Alarm, wenn
 fail-open, da sie bereits gestreamt sein kann; in diesem Fall ist die monatliche Budgetobergrenze nicht nachgewiesen.
 Bei einem Alarm den Fehlergrund im Log prüfen und die Nutzungsbuchung wiederherstellen.
 
+### Alarmvorschlag: Anfragen wegen einer Grenze abgewiesen
+
+Vorschlag für das externe Monitoring: Alarm, wenn
+`sum by (grund) (increase(archiv_anfragelimit_abgelehnt_total[5m])) > 0`.
+Die Schwelle ist eine Ablehnung innerhalb von fünf Minuten: Jede gezählte Antwort zeigt, dass eine Schutz- oder
+Ressourcengrenze erreicht wurde. Der kurze Zeitraum berücksichtigt den Abruf des Zählers, ohne einzelne Ablehnungen
+wegzufiltern. Ablehnungen können erwartete Schutzwirkung sein und sind für sich allein kein Hinweis auf einen Angriff.
+Die festen Werte von `grund` erlauben eine Einordnung ohne weitere Dimensionen. Die Spezialzähler
+`archiv_webseite_grenze_abgelehnt_total` und `archiv_lese_token_grenze_abgelehnt_total` können dieselbe Ablehnung
+abbilden und dürfen nicht zum allgemeinen Zähler addiert werden.
+
+Die Kennzahl zählt Antworten und enthält weder Mandant, Person, Adresse, Pfad noch Anfragewerte. Beim Alarm zuerst
+den festen Ablehnungsgrund sowie Erreichbarkeit und Ressourcenzustand prüfen und mit erwarteter Nutzung vergleichen.
+Bei unerwarteten oder anhaltenden Ablehnungen die zuständige Grenze und deren Fehlerursache untersuchen; keine
+Anfrage- oder Identitätsdaten in Alarm, Dashboard oder Nachweis übernehmen. Das Archiv versendet dafür keine
+Alarm-Mail.
+
 ### Alarmvorschlag: Verweigerungseintrag nicht gespeichert
 
 Vorschlag für das externe Monitoring: Alarm, wenn
-`increase(archiv_verweigerung_nicht_protokolliert_total[5m]) > 0`. Jeder Zähleranstieg ist ein einzelner Befund und
-soll ohne zusätzliche Wartezeit gemeldet werden. Der Alarm muss über den unabhängigen Monitoring-Alarmweg zugestellt
-werden; die Kennzahl richtet ihn nicht selbst ein.
+`increase(archiv_verweigerung_nicht_protokolliert_total[5m]) > 0`. Die Schwelle ist ein fehlgeschlagener Eintrag
+innerhalb von fünf Minuten: Jede solche Ablehnung fehlt im Zugriffsprotokoll und ist deshalb einzeln zu melden; eine
+zusätzliche Entprellung würde den Nachweisverlust verdecken. Der Zähler wird je JVM beim Start angelegt, zählt
+Fehlerereignisse und hat keine Tags. Er enthält weder Mandant, Person, Adresse, Pfad noch Anfragewerte.
+
+Bei Alarm zuerst Datenbank- und Protokollspeicher-Erreichbarkeit sowie den Zustand der API prüfen. Danach den
+Protokoll-Schreibfehler beheben und mit dem vorgesehenen Betriebsnachweis sicherstellen, dass neue Verweigerungen
+wieder protokolliert werden. Alarmtext und Dashboard bleiben auf Kennzahl, Zählerstand und Zeitpunkt beschränkt;
+Diagnoseangaben aus Logs gehören nicht in die Alarmmeldung. Der Alarm muss über den unabhängigen
+Monitoring-Alarmweg zugestellt werden; die Kennzahl richtet ihn nicht selbst ein.
 
 ## Abweichungen zwischen Spec und Code
 

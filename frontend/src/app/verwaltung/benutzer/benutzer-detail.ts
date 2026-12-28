@@ -41,6 +41,7 @@ export class BenutzerDetail {
   protected readonly texte = TEXTE.benutzer;
   protected readonly loeschdialogTexte = TEXTE.benutzerLoeschdialog;
   protected readonly rollenaktionTexte = TEXTE.benutzerRollenaktion;
+  protected readonly statusaktionenTexte = TEXTE.benutzerStatusaktionen;
   protected readonly protokollAktionen = TEXTE.protokoll.aktionen;
   protected readonly gruppe = TEXTE.menueGruppen.verwaltung;
   protected readonly aktuellerBenutzerId = computed(() => this.anmeldung.benutzer()?.id ?? '');
@@ -60,6 +61,7 @@ export class BenutzerDetail {
   protected readonly aktionMeldung = signal<string | null>(null);
   protected readonly fortsetzung = signal<BenutzerFortsetzung | null>(null);
   protected readonly fortsetzungFehler = signal<string | null>(null);
+  protected readonly veraltet = signal(false);
 
   constructor() {
     // frische Anmeldung nach STEP_UP_NOETIG: nur der erfolgreich geprüfte Rückruf liefert die Fortsetzung, einmalig
@@ -73,6 +75,7 @@ export class BenutzerDetail {
       this.id = parameter.get('id') ?? '';
       if (this.fortsetzung() && this.fortsetzung()?.ziel !== this.id) this.fortsetzung.set(null);
       this.aktionMeldung.set(null);
+      this.veraltet.set(false);
       this.laden();
     });
   }
@@ -124,7 +127,14 @@ export class BenutzerDetail {
   }
 
   protected aktionAbgeschlossen(antrag = false): void {
+    this.veraltet.set(false);
     this.aktionMeldung.set(antrag ? this.texte.antragOffen : this.texte.aktionErfolgreich);
+    this.laden();
+  }
+
+  protected ansichtVeraltet(): void {
+    this.aktionMeldung.set(null);
+    this.veraltet.set(true);
     this.laden();
   }
 

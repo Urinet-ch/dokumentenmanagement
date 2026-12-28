@@ -313,6 +313,7 @@ public class BenutzerResource {
             schema = @Schema(type = SchemaType.OBJECT)))
     @APIResponse(responseCode = "204", description = "Zugang zurückgesetzt und Einladung gesendet")
     public Response zugangZuruecksetzen(@PathParam("benutzerId") String benutzerId,
+                                       @HeaderParam("If-Match") String ifMatch,
                                        @HeaderParam("X-Real-Ip") String ip,
                                        @HeaderParam("Content-Type") String contentType, InputStream body)
             throws IOException {
@@ -321,7 +322,7 @@ public class BenutzerResource {
         berechtigung.aktion(akteur, Aktion.A22);
         stepUp.pruefen();
         leerenKoerperPruefen(contentType, body);
-        zugang.ausfuehren(code, akteur, benutzerId, IpAdresse.aus(ip));
+        zugang.ausfuehren(code, akteur, benutzerId, ifMatch, IpAdresse.aus(ip));
         return Response.noContent().build();
     }
 

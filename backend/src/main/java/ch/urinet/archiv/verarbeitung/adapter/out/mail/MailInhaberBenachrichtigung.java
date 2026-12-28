@@ -293,6 +293,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     : Befund.STAPEL_ABSCHLUSS_OFFEN.equals(befund.status())
                     ? "UriNet Archiv: Stapel " + befund.gegenstand() + " nicht abgeschlossen"
                     : "UriNet Archiv: Dokument " + befund.gegenstand() + " hängt in " + befund.status();
+            case LOKALE_KLASSIFIZIERUNG ->
+                    "UriNet Archiv: Lokale Klassifizierung seit 24 Stunden ohne Rückschreibung";
             case MANIFEST -> "UriNet Archiv: Manifest " + befund.gegenstand() + " für " + mandant.wert() + " "
                     + befund.status();
             case SICHERUNG -> "UriNet Archiv: Sicherung " + befund.gegenstand() + " " + befund.status();
@@ -337,6 +339,10 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     : "Das Dokument " + befund.gegenstand() + " steht länger als die eingestellte Grenze (archiv.ueberwachung.grenze) im "
                         + "Status " + befund.status() + ".\n\nIm Eingangskorb prüfen und «Wiederholen» wählen; steht es in "
                         + "VERARBEITUNG, im Log nach der Dokument-ID suchen.";
+            case LOKALE_KLASSIFIZIERUNG ->
+                    "Seit mindestens 24 Stunden wurde kein lokaler Klassifizierungsvorschlag zurückgeschrieben, "
+                            + "obwohl bereitgestellte Dokumente warten.\n\nDie lokale Klassifizierung am Mac und die "
+                            + "Verbindung zum Archiv prüfen.";
             case MANIFEST -> "Das Tages-Manifest vom " + befund.gegenstand() + " fehlt (Befund " + befund.status()
                     + "). Bis es nachgeholt ist, fehlt der Nachweis für diesen und alle folgenden Tage.\n\n"
                     + "Erreichbarkeit der Zeitstempeldienste und des Object Storage prüfen, im Log nach dem Datum "

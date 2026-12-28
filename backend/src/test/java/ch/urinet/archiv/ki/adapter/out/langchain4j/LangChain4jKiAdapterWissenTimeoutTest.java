@@ -15,7 +15,6 @@ import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -27,7 +26,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -44,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 @Tag("start-4")
-@TestProfile(LangChain4jKiAdapterWissenTimeoutTest.KurzeZeitgrenze.class)
+@TestProfile(LangChain4jKiAdapterAusgabegrenzeTest.GemeinsameGrenzen.class)
 @WithTestResource(value = KiWireMock.class, scope = TestResourceScope.GLOBAL)
 class LangChain4jKiAdapterWissenTimeoutTest {
 
@@ -181,13 +179,6 @@ class LangChain4jKiAdapterWissenTimeoutTest {
                             "eingabe-zeichen=" + zeichen + " ")
                     .doesNotContain("synthetischer Prompt", "synthetischer QR", "synthetischer Text",
                             "synthetischer Fehler", "synthetisches Beispiel", "synthetische Antwort");
-        }
-    }
-
-    public static class KurzeZeitgrenze implements QuarkusTestProfile {
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.ki.timeout", "PT1S");
         }
     }
 }

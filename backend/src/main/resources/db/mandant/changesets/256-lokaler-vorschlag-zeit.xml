@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="256-lokaler-vorschlag-zeit" author="copilot">
+        <sql>
+            alter table dokument add column lokaler_vorschlag_am timestamptz;
+            alter table dokument add constraint dokument_lokaler_vorschlag_am_ck
+                check (lokaler_vorschlag_am is null or
+                    (lokaler_vorschlag is not null and lokal_bereitgestellt_am is not null
+                        and lokaler_vorschlag_am >= lokal_bereitgestellt_am));
+            create view klassifizierung_versuchsstand as
+                select dokument_id, count(*) as gescheiterte_versuche
+                from klassifizierung_sperre
+                where status in ('ABGELAUFEN', 'OHNE_ERGEBNIS')
+                    or (status = 'OFFEN' and ablauf &lt;= clock_timestamp())
+                group by dokument_id;
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from dokument where lokaler_vorschlag_am is not null) then
+                        raise exception 'Rollback 256 nur ohne Zeitpunkte lokaler Vorschläge';
+                    end if;
+                end;
+                $$;
+            ]]></sql>
+            <sql>drop view klassifizierung_versuchsstand;</sql>
+            <sql>alter table dokument drop constraint dokument_lokaler_vorschlag_am_ck;</sql>
+            <sql>alter table dokument drop column lokaler_vorschlag_am;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
