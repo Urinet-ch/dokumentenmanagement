@@ -162,7 +162,7 @@ wechselt von `3.5.4` auf `3.6.0`.
 2. Keine manuelle SQL-Änderung und keine Secret-Rotation ist aus dem Repo-Diff erforderlich.
    Änderungen laufen über die normale Liquibase-Migration vor dem Start der neuen API.
 3. Bei mindestens drei Mandanten mit öffentlichem Chat prüfen, dass
-   `archiv.webseite.chat.gleichzeitig-gesamt >= 10` gilt.
+   `archiv.webseite.chat.gleichzeitig-gesamt` mindestens 10 beträgt.
 4. Die Mailfilter gegen die aktuellen Betreffe der Alarm-Mails prüfen. Filter auf frühere
    Betreffe wie `Mail-Eingang für … gestört` oder
    `Mail-Eingang für …: Nachrichtenverarbeitung gestört` greifen nach der Änderung aus #1875
