@@ -77,7 +77,7 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
     Und ist im Mandanten «urinet» keine Datei des Ordners gespeichert
 
   @req-12.4
-  Szenario: Ein zweiter Lauf zählt die Dubletten als schon vorhanden
+  Szenario: Ein zweiter Lauf überspringt vorhandene Dateien ohne erneuten Upload
     Angenommen ein Ordner «UriNet» mit diesen synthetischen Dateien:
       | pfad         | typ |
       | Belege/a.pdf | pdf |
@@ -87,10 +87,10 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
     Wenn der Drive-Import den Ordner «UriNet» ins Archiv lädt
     Dann endet der Drive-Import mit Exit-Code 0
     Und nennt der Bericht des Drive-Imports diese Dateien:
-      | pfad                | ergebnis        | grund |
-      | UriNet/Belege/a.pdf | schon vorhanden |       |
-      | UriNet/Belege/b.png | schon vorhanden |       |
-    Und geht der Schlussbericht auf: 2 gefunden = 0 übertragen + 2 schon vorhanden + 0 übersprungen + 0 abgelehnt
+      | pfad                | ergebnis    | grund            |
+      | UriNet/Belege/a.pdf | übersprungen | Schon im Archiv |
+      | UriNet/Belege/b.png | übersprungen | Schon im Archiv |
+    Und geht der Schlussbericht auf: 2 gefunden = 0 übertragen + 0 schon vorhanden + 2 übersprungen + 0 abgelehnt
     Und hat das Archiv im Mandanten «urinet» je Datei des Ordners genau ein Dokument
 
   @req-12.3 @req-12.4
@@ -212,7 +212,7 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
     Und der Drive-Import hat den Ordner «UriNet/Kunden» schon einmal ins Archiv geladen
     Wenn der Drive-Import den Ordner «UriNet» ins Archiv lädt
     Dann endet der Drive-Import mit Exit-Code 1
-    Und geht der Schlussbericht auf: 7 gefunden = 1 übertragen + 2 schon vorhanden + 3 übersprungen + 1 abgelehnt
+    Und geht der Schlussbericht auf: 7 gefunden = 1 übertragen + 0 schon vorhanden + 5 übersprungen + 1 abgelehnt
 
   @req-12.8
   Szenario: Importierte Dateien landen wie ein Upload im Eingangskorb-Ablauf, nie direkt im Archiv
