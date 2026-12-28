@@ -170,6 +170,9 @@ public class OeffentlicheFragen {
     private Annahme annehmen(MandantCode mandant, Lesezugriff zugriff, String frage, Optional<UUID> gespraechId,
                             boolean wissenschat) {
         String text = FrageBereinigung.bereinigen(frage(frage));
+        if (text.isBlank()) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
         OeffentlicheGrenzen.Platz platz = grenzen.annehmen(mandant, zugriff);
         MandantBudget.Reservierung reservierung;
         try {

@@ -1,5 +1,7 @@
 package ch.urinet.archiv.ki.application.oeffentlich;
 
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.integration.domain.webseite.Lesezugriff;
 import ch.urinet.archiv.integration.domain.webseite.Zugriffsstufe;
 import ch.urinet.archiv.ki.application.chat.ChatAbbruch;
@@ -21,11 +23,29 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OeffentlicheFragenBudgetLeaseTest {
 
     private static final MandantCode MANDANT = new MandantCode("urinet");
     private static final LocalDate MONAT = LocalDate.of(2026, 12, 1);
+
+    @Test
+    void bereinigteLeerfrageBelegtWederGrenzeNochBudget() {
+        var budget = new Budget();
+        var grenzen = new OeffentlicheGrenzen(10, 10, 1, 1, Clock.systemUTC());
+        var zugriff = new Lesezugriff("probe", Zugriffsstufe.OEFFENTLICH, Zugriffsstufe.OEFFENTLICH,
+                Optional.of("a".repeat(64)));
+        var dienst = new OeffentlicheFragen(null, grenzen, budget, null, null, null, null, null, null, null,
+                null, new MandantKontext(null, null, null), null, new SmallRyeConfigBuilder().build(), 500);
+
+        assertThatThrownBy(() -> dienst.annehmen(MANDANT, zugriff, "\u200B", Optional.empty()))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+
+        assertThat(grenzen.belegt()).isZero();
+        assertThat(budget.reserviert.get()).isFalse();
+    }
 
     @Test
     void gesamtzeitgrenzenAbbruchGibtDieBudgetReservierungFrei() throws Exception {
