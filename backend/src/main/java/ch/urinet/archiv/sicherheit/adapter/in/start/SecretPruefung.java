@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.start;
 
+import ch.urinet.archiv.gemeinsam.application.WerkzeugBetriebsart;
 import ch.urinet.archiv.gemeinsam.domain.WertefreieMeldung;
 import io.quarkus.runtime.ExecutionMode;
 import io.smallrye.config.ConfigSourceInterceptor;
@@ -85,8 +86,8 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         boolean separat = getrennteMigration != null && Boolean.parseBoolean(getrennteMigration.getValue());
         List<String> rollen = werte(lesen, "archiv.rolle");
         ConfigValue profil = lesen.apply("quarkus.profile");
-        boolean werkzeugKommando = rollen.equals(List.of("kommando")) && profil != null
-                && "werkzeug".equals(profil.getValue());
+        boolean werkzeugKommando = WerkzeugBetriebsart.istWerkzeugKommando(
+                WerkzeugBetriebsart.profile(profil == null ? null : profil.getValue()), rollen);
         if (werkzeugKommando) {
             pflicht.removeAll(List.of("s3_app_zugang_id", "s3_app_zugang_geheimnis", "archiv_api_token_pepper"));
         }

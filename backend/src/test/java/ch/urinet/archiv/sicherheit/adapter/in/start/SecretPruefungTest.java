@@ -133,6 +133,25 @@ class SecretPruefungTest {
     }
 
     @Test
+    void werkzeugMitZusatzprofilProdOderLokalBleibtBeiSecretsScharf() throws IOException {
+        dateien("archiv_db_app", "archiv_api_token_pepper");
+        Map<String, String> pflichtMitS3 = Map.of(
+                SecretPruefung.PFLICHT, "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis",
+                SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.ADMIN_URL, "");
+
+        for (String zusaetzlichesProfil : List.of("prod", "lokal")) {
+            assertThatThrownBy(() -> config("kommando", "werkzeug",
+                    Map.of("quarkus.profile", "werkzeug," + zusaetzlichesProfil,
+                            SecretPruefung.PFLICHT, pflichtMitS3.get(SecretPruefung.PFLICHT),
+                            SecretPruefung.MIGRIEREN, "false", SecretPruefung.ADMIN_URL, ""))
+                    .getValue(DB_APP, String.class))
+                    .as("Zusatzprofil %s", zusaetzlichesProfil)
+                    .hasMessageContaining("s3_app_zugang_id");
+        }
+    }
+
+    @Test
     @Tag("spec-01")
     @Tag("req-2.5")
     void apiTokenSchluesselIstFuerWorkerNichtPflicht() throws IOException {

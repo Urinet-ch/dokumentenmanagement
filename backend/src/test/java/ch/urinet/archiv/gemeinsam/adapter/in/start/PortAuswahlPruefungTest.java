@@ -52,5 +52,9 @@ class PortAuswahlPruefungTest {
                 .hasSize(2);
         assertThat(PortAuswahlPruefung.pruefe(List.of("werkzeug", "prod"), "kommando",
                 List.of(s3, ki), "B").abbrueche()).hasSize(2);
+        assertThat(PortAuswahlPruefung.pruefe(List.of("werkzeug", "lokal"), "kommando",
+                List.of(s3, ki), "B").abbrueche()).hasSize(2);
+        assertThat(PortAuswahlPruefung.pruefe(List.of("werkzeug"), "migration",
+                List.of(s3, ki), "B").abbrueche()).hasSize(2);
     }
 }

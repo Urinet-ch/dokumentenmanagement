@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.start;
 
+import ch.urinet.archiv.gemeinsam.application.WerkzeugBetriebsart;
 import ch.urinet.archiv.gemeinsam.domain.PortAuswahl;
 import ch.urinet.archiv.gemeinsam.domain.WertefreieMeldung;
 import io.quarkus.runtime.LaunchMode;
@@ -78,6 +79,6 @@ public class PortAuswahlPruefung {
     }
 
     static boolean werkzeugKommando(List<String> profile, String rolle) {
-        return profile.equals(List.of("werkzeug")) && "kommando".equals(rolle.strip());
+        return WerkzeugBetriebsart.istWerkzeugKommando(profile, List.of(rolle.strip()));
     }
 }
