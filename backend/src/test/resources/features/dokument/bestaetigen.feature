@@ -165,6 +165,17 @@ Funktionalität: Dokument bestätigen und archivieren
     Dann meldet das Archiv Status 202
     Und ist das Dokument «NEU» im Status «ARCHIVIERUNG»
 
+  @req-8.10
+  Szenario: Der Eingangskorb zeigt keinen Verweis auf eine für den Mitarbeiter unsichtbare Dublette
+    Angenommen im Mandanten «urinet» gibt es den Kontakt «Lieferant_Probe»
+    Und im Mandanten «urinet» liegt das Dokument «ALT» im Status «ARCHIVIERT», erfasst von «inhaber-urinet»
+    Und das Dokument «ALT» hat die bestätigte Vertraulichkeit «INTERN» für «niemand»
+    Und das Dokument «ALT» hat die Art «LIEFERANTENBELEG», die Belegnummer «F0003» und den Partner «Lieferant_Probe»
+    Und im Mandanten «urinet» liegt das Dokument «NEU» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
+    Und das Dokument «NEU» hat die Art «LIEFERANTENBELEG», die Belegnummer «F0003» und den Partner «Lieferant_Probe»
+    Wenn «mitarbeiter-urinet» den Eingangskorb mit Warnungen abruft
+    Dann zeigt der Eingangskorb beim Dokument «NEU» die Warnung «BELEGNUMMER_BEKANNT» ohne Verweis
+
   @req-5.9
   Szenario: Ohne PDF/A archiviert der Inhaber das Original allein, aber nur ausdrücklich
     Angenommen im Mandanten «urinet» liegt das Dokument «Q» ohne PDF/A im Eingangskorb, erfasst von «inhaber-urinet»

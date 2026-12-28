@@ -35,6 +35,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -96,21 +97,25 @@ public class EingangskorbResource {
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
         Seite<Dokument> treffer = lesen.eingangskorb(benutzer, seite, groesse);
         var regeln = lesen.regeln();
+        var konfigurationsstand = konfiguration.aktuell();
         List<UUID> dokumente = treffer.eintraege().stream().map(Dokument::id).toList();
         var vermerke = seitenvermerke.laden(dokumente);
+        var klassifikationswerte = klassifikationen.laden(dokumente);
         var lokaleZustaende = klassifizierung.zustaende(dokumente);
+        var dokumentWarnungen = lesen.warnungen(benutzer, treffer.eintraege(), klassifikationswerte, regeln);
         return new EingangskorbDto(treffer.eintraege().stream().map(d -> {
-            var werte = klassifikationen.laden(d.id());
+            var werte = klassifikationswerte.getOrDefault(d.id(), Map.of());
             var vorschlag = DokumentResource.lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json);
             var probeFelder = vorschlag != null && vorschlag.path("probe").asBoolean()
                     ? proben.bewertbareFelder(mandant, d.id()) : null;
-            return DokumentResource.dtoImEingangskorb(d, benutzer, json, lesen.warnungen(benutzer, d, werte, regeln),
-                    lesen.schwelle(), werte,
+            return DokumentResource.dtoImEingangskorb(d, benutzer, json,
+                    dokumentWarnungen.getOrDefault(d.id(), List.of()), lesen.schwelle(), werte,
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
-                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()), probeFelder,
+                            d.bestaetigt() != null, konfigurationsstand),
+                    vermerke.getOrDefault(d.id(), List.of()), probeFelder,
                     lokaleZustaende.get(d.id()));
         }).toList(),
-                treffer.gesamt(), seite, groesse, konfiguration.aktuell().kiTexte().kiFreigegeben());
+                treffer.gesamt(), seite, groesse, konfigurationsstand.kiTexte().kiFreigegeben());
     }
 
     @POST

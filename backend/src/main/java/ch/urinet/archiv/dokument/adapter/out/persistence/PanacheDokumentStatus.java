@@ -14,7 +14,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -231,6 +233,30 @@ public class PanacheDokumentStatus implements DokumentStatusPort {
                         limit 1""", UUID.class)
                 .setParameter("id", id).getResultList();
         return zeilen.stream().findFirst();
+    }
+
+    @Override
+    public Map<UUID, UUID> gleicheBelege(List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = em().createNativeQuery("""
+                        select distinct on (d.id) d.id, a.id from dokument d
+                        join dokument_finanz df on df.dokument_id = d.id
+                        join dokument_finanz af on af.belegnummer = df.belegnummer and af.dokument_id <> d.id
+                        join dokument a on a.id = af.dokument_id
+                        where d.id in (:ids) and df.belegnummer is not null and d.partner_id is not null
+                            and d.art is not null and a.art = d.art and a.partner_id = d.partner_id
+                            and a.status <> 'VERWORFEN'
+                        order by d.id, a.eingang, a.id
+                        """, Object[].class)
+                .setParameter("ids", ids).getResultList();
+        Map<UUID, UUID> ergebnis = new HashMap<>();
+        for (Object[] zeile : zeilen) {
+            ergebnis.put((UUID) zeile[0], (UUID) zeile[1]);
+        }
+        return Map.copyOf(ergebnis);
     }
 
     private boolean wechseln(UUID id, int version, DokumentStatus von, DokumentStatus nach) {

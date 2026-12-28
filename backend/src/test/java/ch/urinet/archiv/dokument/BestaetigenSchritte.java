@@ -1026,6 +1026,17 @@ public class BestaetigenSchritte {
                 .containsExactly(ort(vorhanden).id().toString());
     }
 
+    @Dann("zeigt der Eingangskorb beim Dokument «{word}» die Warnung «{word}» ohne Verweis")
+    public void warnungImEingangskorbOhneVerweis(String name, String code) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        String pfad = "eintraege.find { it.id == '" + ort(name).id() + "' }.warnungen";
+        List<Map<String, Object>> warnungen = antwort.jsonPath().getList(pfad);
+        assertThat(warnungen).singleElement().satisfies(warnung -> {
+            assertThat(warnung.get("code")).isEqualTo(code);
+            assertThat(warnung.get("vorhandenId")).isNull();
+        });
+    }
+
     @Dann("liefert das Archiv das Vorschaubild von «{word}» als PNG, nicht im Cache gespeichert")
     public void vorschaubildGeliefert(String name) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
