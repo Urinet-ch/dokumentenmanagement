@@ -18,6 +18,8 @@ import { aufnahmeName, aufnahmeZeit } from '../../gemeinsam/aufnahme-name';
 import { Symbol } from '../../gemeinsam/symbol';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { HilfeLeiste } from '../../hilfe/hilfe-leiste.service';
+import { HttpUploadService } from '../http-upload.service';
+import { UploadPort } from '../upload-port';
 import { Upload } from '../upload';
 import {
   AufnahmeGrenzeFehler,
@@ -61,6 +63,7 @@ const ORIGINAL_QUALITAET = 0.95;
 @Component({
   selector: 'app-handy-erfassung',
   imports: [MatButtonModule, Symbol, Upload, Zuschnitt, UnzugeordnetFrage],
+  providers: [{ provide: UploadPort, useClass: HttpUploadService }],
   templateUrl: './handy-erfassung.html',
   styleUrl: './handy-erfassung.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

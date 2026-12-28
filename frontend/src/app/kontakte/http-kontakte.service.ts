@@ -1,18 +1,18 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import {
-  DokumentartenService,
-  DokumenteService,
+import { DokumentartenService } from '../gemeinsam/api/api/dokumentarten.service';
+import { DokumenteService } from '../gemeinsam/api/api/dokumente.service';
+import { KontakteService } from '../gemeinsam/api/api/kontakte.service';
+import type {
   Dokumentart,
   Kontakt,
   KontaktAngaben,
   KontaktDetail,
   KontaktListe,
-  KontakteService,
   KontaktVerweise,
   KontaktZusammengefuehrt,
   Suchergebnis,
-} from '../gemeinsam/api';
+} from '../gemeinsam/api/model/models';
 import { KontaktePort, ListenAnfrage } from './kontakte-port';
 
 /** Kontakte über den generierten OpenAPI-Client; `If-Match` ist `"<version>"` (RFC 9110, starkes ETag). */

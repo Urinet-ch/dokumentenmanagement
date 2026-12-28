@@ -75,6 +75,7 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
     port = new SucheAttrappe();
     benutzer.set({ id: 'u1', name: 'Joel', mandant: 'urinet', rolle: 'mitarbeiter' });
     wissen.set(true);
+    TestBed.overrideComponent(Suche, { set: { providers: [] } });
     TestBed.configureTestingModule({
       imports: [Suche],
       providers: [

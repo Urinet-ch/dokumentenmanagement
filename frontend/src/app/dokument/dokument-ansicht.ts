@@ -47,6 +47,7 @@ import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { DokumentDownloadAdresse, DokumentPort, Variante } from './dokument-port';
+import { HttpDokumentService } from './http-dokument.service';
 import { MetadatenFormular } from './metadaten-formular';
 import {
   DokumentKlassifikationenService,
@@ -97,6 +98,7 @@ interface Zusatzfeld {
  */
 @Component({
   selector: 'app-dokument-ansicht',
+  providers: [{ provide: DokumentPort, useClass: HttpDokumentService }],
   imports: [
     MatButtonModule,
     MatProgressBarModule,
