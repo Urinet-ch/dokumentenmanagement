@@ -2,17 +2,24 @@
 @spec-06 @benutzer-verwaltung @infra-benutzer-verwaltung-testdaten
 Funktionalität: Benutzer des eigenen Mandanten verwalten
 
-  @req-3.1 @req-4.8 @req-4.13 @req-7.5
+  @req-3.1 @req-4.8 @req-4.13 @req-5.9 @req-7.5
   Szenario: Liste und Detail zeigen nur Benutzer des eigenen Mandanten
-    Angenommen in zwei Mandanten gibt es je einen synthetischen Benutzer
-    Wenn der Inhaber die Benutzerliste und beide Details abruft
+    Angenommen in zwei Mandanten gibt es je einen synthetischen Test-Realm-Benutzer
+    Und ein Test-Realm-Benutzer hat mehrere Mandantenwerte
+    Wenn der Inhaber die Benutzerliste, beide Details und den mehrdeutigen Benutzer abruft
     Dann sieht er nur den eigenen Benutzer und fremde Kennungen ergeben 404
 
-  @req-4.12 @req-4.8
+  @req-4.8
   Szenario: Rechte-Übersicht zeigt die Matrix nur für Benutzer des eigenen Mandanten
     Angenommen in zwei Mandanten gibt es je einen synthetischen Benutzer
     Wenn der Inhaber die Rechte beider Benutzer abruft
     Dann sieht er die Rechte aus der Matrix nur für den eigenen Benutzer
+
+  @req-4.12
+  Szenario: Rechte-Übersicht zeigt jede Aktion und Fussnote aller Archiv-Rollen
+    Angenommen synthetische Benutzer aller Archiv-Rollen bestehen
+    Wenn der Inhaber die Rechte-Übersicht jeder Archiv-Rolle abruft
+    Dann zeigt jede Rechte-Übersicht alle Aktionen und Fussnoten der Rechtematrix
 
   @req-4.8 @verwaltung-beispielmandant
   Szenario: Ein unabhängiger Beispielverband verwaltet nur seine eigenen Benutzer
@@ -189,7 +196,7 @@ Funktionalität: Benutzer des eigenen Mandanten verwalten
     Und ein synthetischer aktiver Mitarbeiter besteht
     Und der Mitarbeiter ist mit einem Dokument verknüpft und deaktiviert
     Wenn der Inhaber Vorschau und Löschung vor und nach der Frist ausführt
-    Dann wird nur nach der Frist gelöscht und die Archivverweise bleiben bestehen
+    Dann wird nur nach der Frist gelöscht und Archivverweise, Versionen sowie Protokolle bleiben bestehen
 
   @req-3.11 @req-7.2
   Szenario: Eine Löschung verlangt eine frische Anmeldung
@@ -244,7 +251,7 @@ Funktionalität: Benutzer des eigenen Mandanten verwalten
     Wenn ein Löschantrag gleichzeitig zweimal bestätigt wird
     Dann wird nur eine Bestätigung ausgeführt
 
-  @req-3.4 @req-5.9
+  @req-3.4
   Szenario: Ungültige Angaben und Realm-Konflikte werden ohne Personendaten abgewiesen
     Angenommen die frische Anmeldung ist für den Test bestätigt
     Und in zwei Mandanten gibt es je einen synthetischen Benutzer
