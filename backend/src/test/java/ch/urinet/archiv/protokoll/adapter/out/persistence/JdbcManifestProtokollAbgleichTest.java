@@ -3,7 +3,11 @@ package ch.urinet.archiv.protokoll.adapter.out.persistence;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.mandant.application.MandantVollexportRepository;
 import ch.urinet.archiv.protokoll.application.ManifestDaten.Blatt;
+import ch.urinet.archiv.protokoll.application.ManifestSpeichern;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
+import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Art;
@@ -34,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -79,6 +84,9 @@ class JdbcManifestProtokollAbgleichTest {
 
     @Inject
     MandantProvisionierung provisionierung;
+
+    @Inject
+    MandantVollexportRepository vollexport;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
@@ -138,6 +146,179 @@ class JdbcManifestProtokollAbgleichTest {
 
     @Test
     @Tag("req-15.5")
+    void altesManifestOhneNeueTabellenwurzelnBleibtPruefbar() {
+        List<Abweichung> abweichungen = zurueckgerollt(() -> {
+            benutzerverzeichniszeile(VON.plusSeconds(60));
+            Map<String, ProtokollHash> alteWurzeln = wurzelnImFenster(
+                    List.of(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.DOKUMENT_VERSION));
+            manifestFesthalten(alteWurzeln);
+            ManifestVergleich.Fenster fenster = daten.naechstes(Optional.empty()).orElseThrow();
+            return daten.pruefen(fenster, manifestWurzeln(alteWurzeln));
+        });
+
+        assertThat(abweichungen).isEmpty();
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void altesManifestOhneWissenswurzelnPrueftNachtraeglicheZeilen() {
+        List<Abweichung> abweichungen = zurueckgerollt(() -> {
+            wissenslogzeile(VON.plusSeconds(60));
+            wissensseiteVersionszeile(VON.plusSeconds(60));
+            Map<String, ProtokollHash> alteWurzeln = wurzelnImFenster(
+                    List.of(ProtokollHash.ZUGRIFF_PROTOKOLL, ProtokollHash.DOKUMENT_VERSION));
+            manifestFesthalten(alteWurzeln);
+            ManifestVergleich.Fenster fenster = daten.naechstes(Optional.empty()).orElseThrow();
+            return daten.pruefen(fenster, manifestWurzeln(alteWurzeln));
+        });
+
+        assertThat(abweichungen).extracting(Abweichung::schluessel)
+                .contains("protokoll/wissens_log", "protokoll/wissensseite_version");
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void neueNurEinfuegenTabellenWerdenImManifestGeprueft() {
+        List<Abweichung> abweichungen = zurueckgerollt(() -> {
+            benutzerverzeichniszeile(VON.plusSeconds(60));
+            UUID dokument = dokumentzeile();
+            steuerNachlaufVorschlag(1, dokument, VON.plusSeconds(60));
+            Map<String, ProtokollHash> wurzeln = wurzelnImFenster(
+                    List.copyOf(ProtokollZeilenSerialisierung.tabellen()));
+            manifestFesthalten(wurzeln);
+            ManifestVergleich.Fenster fenster = daten.naechstes(Optional.empty()).orElseThrow();
+            assertThat(daten.pruefen(fenster, manifestWurzeln(wurzeln))).isEmpty();
+
+            benutzerverzeichniszeile(VON.plusSeconds(120));
+            steuerNachlaufVorschlag(2, dokument, VON.plusSeconds(120));
+            return daten.pruefen(fenster, manifestWurzeln(wurzeln));
+        });
+
+        assertThat(abweichungen).extracting(Abweichung::schluessel)
+                .contains("protokoll/benutzer_verzeichnis", "protokoll/steuer_nachlauf_vorschlag");
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void uebergangUeberstehtImageRollbackUndFenstergrenze() {
+        zurueckgerollt(() -> {
+            ManifestSpeichern speichern = new ManifestSpeichern(daten, null, null);
+            List<String> alt = List.copyOf(ProtokollHash.BESTEHENDE_TABELLEN);
+            Instant erstesBis = ManifestFenster.bis(DATUM);
+            Instant zweitesBis = erstesBis.plusSeconds(86_400);
+            Instant drittesBis = zweitesBis.plusSeconds(86_400);
+            Instant viertesBis = drittesBis.plusSeconds(86_400);
+            benutzerverzeichniszeile(VON.minusSeconds(60));
+            benutzerverzeichniszeile(zweitesBis);
+            Map<String, ProtokollHash> erstes = manifestAusSammlung(speichern, DATUM, null, erstesBis, alt);
+            Map<String, ProtokollHash> zweites = manifestAusSammlung(speichern, DATUM.plusDays(1), erstesBis,
+                    zweitesBis, List.copyOf(ProtokollZeilenSerialisierung.tabellen()));
+            assertThat(zweites.get("benutzer_verzeichnis").anzahl()).isEqualTo(1);
+            benutzerverzeichniszeile(zweitesBis.plusSeconds(60));
+            Map<String, ProtokollHash> drittes = manifestAusSammlung(speichern, DATUM.plusDays(2), zweitesBis,
+                    drittesBis, alt);
+            Map<String, ProtokollHash> viertes = manifestAusSammlung(speichern, DATUM.plusDays(3), drittesBis,
+                    viertesBis, List.copyOf(ProtokollZeilenSerialisierung.tabellen()));
+            assertThat(viertes.get("benutzer_verzeichnis").anzahl()).isEqualTo(2);
+            List<Map<String, ProtokollHash>> wurzeln = List.of(erstes, zweites, drittes, viertes);
+            for (int i = 0; i < wurzeln.size(); i++) {
+                var fenster = daten.fenster(DATUM.plusDays(i)).orElseThrow();
+                assertThat(daten.pruefen(fenster, manifestWurzeln(wurzeln.get(i)))).isEmpty();
+            }
+            benutzerverzeichniszeile(zweitesBis.plusSeconds(120));
+            assertThat(daten.pruefen(daten.fenster(DATUM.plusDays(3)).orElseThrow(),
+                    manifestWurzeln(viertes))).extracting(Abweichung::schluessel)
+                    .contains("protokoll/benutzer_verzeichnis");
+            return null;
+        });
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void untereGrenzeWirdFuerJedeTabelleGetrenntBestimmt() {
+        zurueckgerollt(() -> {
+            ManifestSpeichern speichern = new ManifestSpeichern(daten, null, null);
+            Instant erstesBis = ManifestFenster.bis(DATUM);
+            Instant zweitesBis = ManifestFenster.bis(DATUM.plusDays(1));
+            manifestAusSammlung(speichern, DATUM, null, erstesBis, List.of("benutzer_verzeichnis"));
+            manifestAusSammlung(speichern, DATUM.plusDays(1), erstesBis, zweitesBis,
+                    List.of("konfiguration_version"));
+            assertThat(daten.manifestierteTabellenBis(DATUM.plusDays(2)))
+                    .containsEntry("benutzer_verzeichnis", erstesBis)
+                    .containsEntry("konfiguration_version", zweitesBis);
+            return null;
+        });
+    }
+
+    private Map<String, ProtokollHash> manifestAusSammlung(ManifestSpeichern speichern, LocalDate datum,
+            Instant von, Instant bis, List<String> tabellen) {
+        var sammlung = speichern.sammeln(MANDANT, new ManifestFenster(datum, von, bis));
+        Map<String, ProtokollHash> wurzeln = new LinkedHashMap<>();
+        Map<String, Map<String, Object>> jsonWurzeln = new LinkedHashMap<>();
+        for (String tabelle : tabellen) {
+            List<Blatt> blaetter = sammlung.blaetter().get(tabelle);
+            byte[] verbunden = new byte[blaetter.size() * 32];
+            for (int i = 0; i < blaetter.size(); i++) {
+                System.arraycopy(HexFormat.of().parseHex(blaetter.get(i).sha256()), 0, verbunden, i * 32, 32);
+            }
+            ProtokollHash wurzel = ProtokollHash.aus(verbunden);
+            wurzeln.put(tabelle, wurzel);
+            jsonWurzeln.put(tabelle, Map.of("anzahl", wurzel.anzahl(), "sha256", wurzel.sha256()));
+        }
+        String protokolle;
+        try {
+            protokolle = json.writeValueAsString(jsonWurzeln);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        ausfuehren("insert into " + SCHEMA + ".manifest (datum, von, bis, sha256, vorher_sha256, anzahl, "
+                + "protokolle, s3_schluessel, s3_version, sig_sha256, sig_s3_version) "
+                + "values (?, ?, ?, ?, ?, 0, cast(? as jsonb), ?, 'v1', ?, 's1')", p -> {
+            p.setObject(1, datum);
+            p.setObject(2, von == null ? null : von.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(3, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(4, SHA);
+            p.setString(5, von == null ? null : SHA);
+            p.setString(6, protokolle);
+            p.setString(7, "manifest/" + datum + ".json");
+            p.setString(8, SHA);
+        });
+        for (String tabelle : tabellen) {
+            for (Blatt blatt : sammlung.blaetter().get(tabelle)) {
+                ausfuehren("insert into " + SCHEMA
+                        + ".protokoll_blatt (tabelle, zeile_id, manifest_datum, sha256) values (?, ?, ?, ?)", p -> {
+                    p.setString(1, tabelle);
+                    p.setLong(2, blatt.zeileId());
+                    p.setObject(3, datum);
+                    p.setString(4, blatt.sha256());
+                });
+            }
+        }
+        return Map.copyOf(wurzeln);
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void alleNurEinfuegenTabellenMitZeilenWerdenImVollexportUndManifestVerwendet() {
+        boolean vollständig = zurueckgerollt(() -> {
+            UUID dokument = dokumentzeile();
+            UUID beziehungDokument = dokumentzeile();
+            neueProtokollzeilen(dokument, beziehungDokument, VON.plusSeconds(60));
+            assertThat(vollexport.protokollzeilenManifestiertBis(BIS)).isFalse();
+            Map<String, ProtokollHash> wurzeln = wurzelnImFenster(List.copyOf(ProtokollZeilenSerialisierung.tabellen()));
+            assertThat(wurzeln).containsOnlyKeys(ProtokollZeilenSerialisierung.tabellen().toArray(String[]::new));
+            ProtokollZeilenSerialisierung.altbestandTabellen()
+                    .forEach(tabelle -> assertThat(wurzeln.get(tabelle).anzahl()).as(tabelle).isPositive());
+            assertThat(wurzeln.get(ProtokollHash.WISSENSSEITE_VERSION).anzahl()).isPositive();
+            manifestFesthalten(wurzeln);
+            return vollexport.protokollzeilenManifestiertBis(BIS);
+        });
+
+        assertThat(vollständig).isTrue();
+    }
+
+    @Test
+    @Tag("req-15.5")
     void manifestketteVergleichtFensterUndHashverweis() {
         List<List<Abweichung>> ergebnisse = zurueckgerollt(() -> {
             LocalDate erstesDatum = LocalDate.of(2040, 6, 1);
@@ -174,8 +355,12 @@ class JdbcManifestProtokollAbgleichTest {
     }
 
     private Map<String, ProtokollHash> wurzelnImFenster() {
+        return wurzelnImFenster(TABELLEN);
+    }
+
+    private Map<String, ProtokollHash> wurzelnImFenster(List<String> tabellen) {
         Map<String, ProtokollHash> ergebnis = new LinkedHashMap<>();
-        for (String tabelle : TABELLEN) {
+        for (String tabelle : tabellen) {
             List<Blatt> blaetter = daten.blaetter(tabelle, VON, BIS);
             byte[] verbunden = new byte[blaetter.size() * 32];
             for (int i = 0; i < blaetter.size(); i++) {
@@ -185,6 +370,162 @@ class JdbcManifestProtokollAbgleichTest {
             ergebnis.put(tabelle, ProtokollHash.aus(verbunden));
         }
         return Map.copyOf(ergebnis);
+    }
+
+    private void benutzerverzeichniszeile(Instant zeit) {
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("insert into " + SCHEMA
+                     + ".benutzer_verzeichnis (zeit, benutzer, rolle, gueltig_von, anlass) "
+                     + "values (?, 'historischer-manifest-test', 'INHABER', ?, 'AKTION')")) {
+            p.setObject(1, OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(2, OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Synthetischer Verzeichniseintrag nicht angelegt", e);
+        }
+    }
+
+    private void wissenslogzeile(Instant zeit) {
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("insert into " + SCHEMA
+                     + ".wissens_log (zeit, aktion, akteur, seiten, angaben) "
+                     + "values (?, 'CREATION', 'human:probe', array[]::uuid[], '{}'::jsonb)")) {
+            p.setObject(1, OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Synthetischer Wissenslogeintrag nicht angelegt", e);
+        }
+    }
+
+    private void wissensseiteVersionszeile(Instant zeit) {
+        UUID seite = UUID.randomUUID();
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement seiteEinsetzen = v.prepareStatement("insert into " + SCHEMA
+                     + ".wissensseite (id, pfad, typ, titel, beschreibung, vertraulichkeit, inhalt, version, "
+                     + "erzeugt_von, erzeugt_am, freigegeben_von, freigegeben_am) "
+                     + "values (?, ?, 'Konzept', 'Synthetische Seite', '', 'NORMAL', 'Text', 1, "
+                     + "'human:probe', ?, 'human:probe', ?)");
+             PreparedStatement versionEinsetzen = v.prepareStatement("insert into " + SCHEMA
+                     + ".wissensseite_version (seite_id, version, daten, inhalt, erzeugt_von, freigegeben_von, zeit) "
+                     + "values (?, 1, '{}'::jsonb, 'Text', 'human:probe', 'human:probe', ?)")) {
+            OffsetDateTime zeitpunkt = OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC);
+            seiteEinsetzen.setObject(1, seite);
+            seiteEinsetzen.setString(2, "synthetisch/" + seite);
+            seiteEinsetzen.setObject(3, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+            seiteEinsetzen.setObject(4, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+            seiteEinsetzen.executeUpdate();
+            versionEinsetzen.setObject(1, seite);
+            versionEinsetzen.setObject(2, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+            versionEinsetzen.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Synthetische Wissensseitenversion nicht angelegt", e);
+        }
+    }
+
+    private UUID dokumentzeile() {
+        UUID id = UUID.randomUUID();
+        ausfuehren("insert into " + SCHEMA
+                + ".dokument (id, quelle, erstellt_von, status) values (?, 'UPLOAD', 'synthetisch', 'NEU')",
+                p -> p.setObject(1, id));
+        return id;
+    }
+
+    private void neueProtokollzeilen(UUID dokument, UUID beziehungDokument, Instant zeit) {
+        Instant zweiteZeit = zeit.plusSeconds(1);
+        OffsetDateTime zeitpunkt = OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC);
+        UUID seite = UUID.randomUUID();
+        UUID markierung = UUID.randomUUID();
+        UUID prueflauf = UUID.randomUUID();
+        ausfuehren("insert into " + SCHEMA
+                + ".benutzer_verzeichnis (zeit, benutzer, rolle, gueltig_von, anlass) "
+                + "values (?, 'manifest-test', 'INHABER', ?, 'AKTION')", p -> {
+            p.setObject(1, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(2, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+        });
+        ausfuehren("insert into " + SCHEMA
+                + ".konfiguration_version (version, zeit, wer, quelle, inhalt, sha256) "
+                + "values (90001, ?, 'synthetisch', 'MIGRATION', '{}'::jsonb, ?)", p -> {
+            p.setObject(1, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(2, "a".repeat(64));
+        });
+        ausfuehren("insert into " + SCHEMA
+                + ".wissensseite (id, pfad, typ, titel, beschreibung, vertraulichkeit, inhalt, version, "
+                + "erzeugt_von, erzeugt_am, freigegeben_von, freigegeben_am) "
+                + "values (?, ?, 'Konzept', 'Synthetische Seite', '', 'NORMAL', 'Text', 1, "
+                + "'human:probe', ?, 'human:probe', ?)", p -> {
+            p.setObject(1, seite);
+            p.setString(2, "synthetisch/" + seite);
+            p.setObject(3, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(4, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+        });
+        ausfuehren("insert into " + SCHEMA
+                + ".wissensseite_version (seite_id, version, daten, inhalt, erzeugt_von, freigegeben_von, zeit) "
+                + "values (?, 1, '{}'::jsonb, 'Text', 'human:probe', 'human:probe', ?)", p -> {
+            p.setObject(1, seite);
+            p.setObject(2, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+        });
+        ausfuehren("insert into " + SCHEMA
+                + ".wissensseite_version_dokument (seite_id, version, dokument_id) values (?, 1, ?)", p -> {
+            p.setObject(1, seite);
+            p.setObject(2, dokument);
+        });
+        ausfuehren("insert into " + SCHEMA
+                + ".steuer_nachlauf_vorschlag (auftrag_id, dokument_id, vorschlaege, erstellt_am) "
+                + "values (81001, ?, '[]'::jsonb, ?)", p -> {
+            p.setObject(1, dokument);
+            p.setObject(2, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+        });
+        ausfuehren("insert into " + SCHEMA + ".steuer_markierung (id, dokument_id, erstellt_von, erstellt_am) "
+                + "values (?, ?, 'synthetisch', ?)", p -> {
+            p.setObject(1, markierung);
+            p.setObject(2, dokument);
+            p.setObject(3, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+        });
+        ausfuehren("insert into " + SCHEMA + ".steuer_nachlauf_korrektur "
+                + "(auftrag_id, dokument_id, position, markierung_id, manifest_zeitpunkt) values (81001, ?, 0, ?, ?)",
+                p -> {
+                    p.setObject(1, dokument);
+                    p.setObject(2, markierung);
+                    p.setObject(3, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+                });
+        ausfuehren("insert into " + SCHEMA
+                + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von, zeit) "
+                + "values (?, ?, ?, 'FASSUNG', 'synthetisch', ?)", p -> {
+            p.setObject(1, UUID.randomUUID());
+            p.setObject(2, dokument);
+            p.setObject(3, beziehungDokument);
+            p.setObject(4, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+        });
+        ausfuehren("insert into " + SCHEMA
+                + ".ki_probelauf_annahme (lauf_id, wer, zeit, felder) values (?, 'synthetisch', ?, '[]'::jsonb)",
+                p -> {
+                    p.setObject(1, UUID.randomUUID());
+                    p.setObject(2, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+                });
+        ausfuehren("insert into " + SCHEMA + ".prueflauf (id, stufe, gestartet) values (?, 'A', ?)", p -> {
+            p.setObject(1, prueflauf);
+            p.setObject(2, zeitpunkt, Types.TIMESTAMP_WITH_TIMEZONE);
+        });
+        ausfuehren("insert into " + SCHEMA
+                + ".prueflauf_abweichung (lauf_id, art, s3_schluessel, festgestellt) "
+                + "values (?, 'PRUEFSUMME', 'synthetisch/test', ?)", p -> {
+            p.setObject(1, prueflauf);
+            p.setObject(2, OffsetDateTime.ofInstant(zweiteZeit, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+        });
+    }
+
+    private void steuerNachlaufVorschlag(long auftragId, UUID dokument, Instant zeit) {
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("insert into " + SCHEMA
+                     + ".steuer_nachlauf_vorschlag (auftrag_id, dokument_id, vorschlaege, erstellt_am) "
+                     + "values (?, ?, '[]'::jsonb, ?)")) {
+            p.setLong(1, auftragId);
+            p.setObject(2, dokument);
+            p.setObject(3, OffsetDateTime.ofInstant(zeit, ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Synthetischer Nachlaufvorschlag nicht angelegt", e);
+        }
     }
 
     private Map<String, ManifestVergleich.ProtokollWurzel> manifestWurzeln(Map<String, ProtokollHash> wurzeln) {
@@ -217,7 +558,7 @@ class JdbcManifestProtokollAbgleichTest {
             p.setString(8, SHA);
         });
 
-        for (String tabelle : TABELLEN) {
+        for (String tabelle : wurzeln.keySet()) {
             for (Blatt blatt : daten.blaetter(tabelle, VON, BIS)) {
                 ausfuehren("insert into " + SCHEMA
                         + ".protokoll_blatt (tabelle, zeile_id, manifest_datum, sha256) values (?, ?, ?, ?)", p -> {

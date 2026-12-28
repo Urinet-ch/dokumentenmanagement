@@ -137,6 +137,31 @@ class ExportJahrHandlerTest {
     }
 
     @Test
+    void exportNachVoruebergehendemSpeicherfehlerErneutAusfuehrbar() throws Exception {
+        SpeichernStub speichern = new SpeichernStub(Optional.of(export(ExportStatus.OFFEN)));
+        ExportzielStub fehlgeschlagen = new ExportzielStub(true);
+        ExportzielStub erfolgreich = new ExportzielStub(false);
+        AblageAufruf ablage = zielFolge(fehlgeschlagen, erfolgreich);
+        AtomicInteger mails = new AtomicInteger();
+        ExportJahrHandler handler = handler(speichern, ablage.port, Stufe.B, mails);
+
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag(nutzlast(EXPORT_ID))))
+                .isInstanceOf(IOException.class);
+        assertThat(fehlgeschlagen.geschlossen).isTrue();
+        assertThat(fehlgeschlagen.abgeschlossen).isFalse();
+        assertThat(speichern.fertigAufrufe).isZero();
+        assertThat(mails).hasValue(0);
+
+        handler.ausfuehren(auftrag(nutzlast(EXPORT_ID)));
+
+        assertThat(erfolgreich.abgeschlossen).isTrue();
+        assertThat(erfolgreich.geschlossen).isTrue();
+        assertThat(speichern.fertigAufrufe).isEqualTo(1);
+        assertThat(ablage.lebenszyklusAufrufe).hasValue(2);
+        assertThat(mails).hasValue(1);
+    }
+
+    @Test
     void letzterFehlversuchSpeichertFehlerIdUndLoggtNurDieMeldung() {
         SpeichernStub speichern = new SpeichernStub(Optional.empty());
         Auftrag auftrag = auftrag(nutzlast(EXPORT_ID));
@@ -285,10 +310,15 @@ class ExportJahrHandlerTest {
     }
 
     private static AblageAufruf ziel(ExportzielStub ziel) {
+        return zielFolge(ziel);
+    }
+
+    private static AblageAufruf zielFolge(ExportzielStub... ziele) {
         AtomicInteger lebenszyklusAufrufe = new AtomicInteger();
+        AtomicInteger zielAufrufe = new AtomicInteger();
         AblagePort port = (AblagePort) Proxy.newProxyInstance(AblagePort.class.getClassLoader(),
                 new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> switch (methode.getName()) {
-                    case "exportSchreiben" -> ziel;
+                    case "exportSchreiben" -> ziele[zielAufrufe.getAndIncrement()];
                     case "exportLebenszyklusSichern" -> {
                         lebenszyklusAufrufe.incrementAndGet();
                         yield null;

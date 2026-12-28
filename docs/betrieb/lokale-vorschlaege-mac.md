@@ -88,7 +88,7 @@ mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="vorschlag a
 Diese Betriebsart holt bereitgestellte Dokumente aus dem Archiv ab, verwendet die exportierte Mandantenkonfiguration
 der lokalen Instanz und denselben Prompt- und Schema-Code wie 29.14. Echte Belege dürfen dafür ausschliesslich mit dem
 gepackten JAR in `LaunchMode.NORMAL` verarbeitet werden; `quarkus:dev` sowie Teststarts sind nur für synthetische
-Daten zulässig. Das Werkzeug ruft LM Studio ausschliesslich unter `localhost` oder `127.0.0.1` auf. Das Archiv wird
+Daten zulässig. Das Werkzeug ruft LM Studio ausschliesslich unter `127.0.0.1` auf. Das Archiv wird
 nur über die im eigenen Tailnet konfigurierte Adresse angesprochen; konkrete Adressen und Mandantencodes gehören nicht
 in diese Anleitung oder ins Repository.
 
@@ -164,8 +164,10 @@ Die geschützte SmallRye-Konfigurationsquelle ist ein **Verzeichnis**, keine ein
 Konfigurationsschlüssel eine Datei: Der Dateiname ist der Schlüssel, der Dateiinhalt sein Wert. Das Verzeichnis hat
 Rechte 700, jede Schlüsseldatei Rechte 600. Die Quelle enthält `quarkus.datasource.jdbc.url`,
 `quarkus.datasource.username`, `quarkus.datasource.password`, `quarkus.liquibase.username` und
-`quarkus.liquibase.password`; den Verzeichnispfad legt der Inhaber lokal fest und trägt ihn nur in seine private
-Agent-Konfiguration ein.
+`quarkus.liquibase.password` sowie `quarkus.s3.endpoint-override`. Der S3-Endpunkt muss explizit auf einen lokalen
+Dienst unter `http://127.0.0.1:<PORT>` zeigen; fehlt er oder ist er nicht lokal, bricht das Werkzeug ab. Das Werkzeug
+verwendet anonyme S3-Zugangsdaten und greift nicht auf den Objektspeicher zu. Den Verzeichnispfad legt der Inhaber
+lokal fest und trägt ihn nur in seine private Agent-Konfiguration ein.
 
 Im Verzeichnis `backend` bauen:
 
@@ -211,8 +213,8 @@ lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nic
 </plist>
 ```
 
-Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio nur unter `localhost` oder
-`127.0.0.1` ab; `[::1]` wird nicht unterstützt. Vor der Inbetriebnahme den manuellen Rauchtest mit
+Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio nur unter `127.0.0.1` ab;
+`localhost` und `[::1]` werden nicht unterstützt. Vor der Inbetriebnahme den manuellen Rauchtest mit
 `--einmal --trockenlauf` ausführen: Er prüft Archivzugriff und gibt Sperren frei, ruft kein Modell auf und schreibt
 keinen Vorschlag. Danach den Prozess beenden, bevor der LaunchAgent aktiviert wird. Echte Belege werden nur auf dem
 verschlüsselten Datenträger des eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.

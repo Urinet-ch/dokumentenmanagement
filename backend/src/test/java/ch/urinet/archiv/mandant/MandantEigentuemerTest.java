@@ -10,6 +10,7 @@ import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.mandant.domain.MandantVerwaltungsrollen;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -31,8 +32,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -706,6 +709,7 @@ class MandantEigentuemerTest {
             assertThat(nurEinfuegenTabellen(eigentuemer, schema)).as("Datenbankbestand")
                     .isEqualTo(tabellen);
         }
+
         try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
             assertThat(wahr(befehl, "has_table_privilege('" + schema + ".steuer_markierung', 'UPDATE')")).isTrue();
             String dokumentId = UUID.randomUUID().toString();
@@ -759,6 +763,20 @@ class MandantEigentuemerTest {
                 }
             }
         }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-31")
+    void alleNurEinfuegenTabellenSindManifestiertOderBegruendetAusgenommen() throws Exception {
+        Set<String> zugeordnet = new HashSet<>(ProtokollZeilenSerialisierung.tabellen());
+        zugeordnet.addAll(ProtokollZeilenSerialisierung.nichtDirektImManifest().keySet());
+        assertThat(zugeordnet).as("Mandantentabellen mit Nur-Einfügen-Rechten")
+                .isEqualTo(Set.copyOf(NUR_EINFUEGEN_MANDANT));
+        assertThat(ProtokollZeilenSerialisierung.globaleTabellenAusserhalb())
+                .as("Globale Nur-Einfügen-Tabellen ausserhalb des Mandanten-Manifests")
+                .isEqualTo(Set.copyOf(produktionsliste("NUR_EINFUEGEN_PUBLIC")));
     }
 
     @Test
