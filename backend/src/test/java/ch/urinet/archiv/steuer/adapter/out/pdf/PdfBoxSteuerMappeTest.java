@@ -223,6 +223,37 @@ class PdfBoxSteuerMappeTest {
         }
     }
 
+    @Test
+    void gleicheKategorieUndGleichesDatumWerdenNachDokumentIdSortiert(@TempDir Path arbeit) throws Exception {
+        UUID kleinereId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID groessereId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        UUID spaeteresDatum = UUID.fromString("00000000-0000-0000-0000-000000000003");
+        Path datei = pdf(arbeit.resolve("synthetischer-beleg.pdf"));
+        LocalDate datum = LocalDate.of(2026, 3, 1);
+        SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
+                new SteuerMappeInhalt.Beleg(groessereId, datum, "Dokument ID 2", 1,
+                        "archiv/synthetisch/" + groessereId + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie A", "A-2", "2.00"))),
+                new SteuerMappeInhalt.Beleg(spaeteresDatum, datum.plusDays(1), "Späteres Datum", 1,
+                        "archiv/synthetisch/" + spaeteresDatum + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie A", "A-3", "3.00"))),
+                new SteuerMappeInhalt.Beleg(kleinereId, datum, "Dokument ID 1", 1,
+                        "archiv/synthetisch/" + kleinereId + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie A", "A-1", "1.00")))));
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+
+        new PdfBoxSteuerMappe().erstellen(2026, inhalt,
+                Map.of(kleinereId, datei, groessereId, datei, spaeteresDatum, datei), ausgabe, arbeit,
+                SteuerMappeGrenzen.STANDARD);
+
+        try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
+            String text = new PDFTextStripper().getText(dokument);
+            assertThat(text.indexOf("Partner: Dokument ID 1"))
+                    .isLessThan(text.indexOf("Partner: Dokument ID 2"))
+                    .isLessThan(text.indexOf("Partner: Späteres Datum"));
+        }
+    }
+
     private static List<String> kategorieZeilen(String text) {
         return text.lines().filter(zeile -> zeile.startsWith("Kategorie: ")).toList();
     }
