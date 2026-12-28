@@ -1,6 +1,7 @@
 package ch.urinet.archiv.protokoll;
 
 import ch.urinet.archiv.protokoll.application.ProtokollEinsicht;
+import ch.urinet.archiv.protokoll.application.ProtokollAbfrage;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollFilter;
@@ -20,7 +21,7 @@ class ProtokollEinsichtTest {
     @Test
     void haeltAuchLeereErgebnisseMitFilterartenFest() {
         var protokoll = new InMemoryZugriffProtokoll(e -> { });
-        var service = new ProtokollEinsicht(f -> new ProtokollZeile.Seite(List.of(), 0), null, protokoll);
+        var service = new ProtokollEinsicht(abfrage(), null, protokoll);
         var filter = new ProtokollFilter(Optional.of(Instant.parse("2026-01-01T00:00:00Z")), Optional.empty(),
                 Optional.of("synthetische-kennung"), Optional.of(UUID.randomUUID()),
                 Optional.of(ProtokollAktion.VERWEIGERT), 4, 10);
@@ -47,11 +48,25 @@ class ProtokollEinsichtTest {
     @Test
     void protokollfehlerVerhindertDieAntwort() {
         var protokoll = new InMemoryZugriffProtokoll(e -> { throw new IllegalStateException("Protokollfehler"); });
-        var service = new ProtokollEinsicht(f -> new ProtokollZeile.Seite(List.of(), 0), null, protokoll);
+        var service = new ProtokollEinsicht(abfrage(), null, protokoll);
         var filter = new ProtokollFilter(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                 Optional.empty(), 0, 10);
 
         assertThatThrownBy(() -> service.suchen(filter, "synthetischer-akteur", Optional.empty(), Optional.empty()))
                 .isInstanceOf(IllegalStateException.class).hasMessage("Protokollfehler");
+    }
+
+    private static ProtokollAbfrage abfrage() {
+        return new ProtokollAbfrage() {
+            @Override
+            public ProtokollZeile.Seite suchen(ProtokollFilter filter) {
+                return new ProtokollZeile.Seite(List.of(), 0);
+            }
+
+            @Override
+            public List<ProtokollZeile> auskunft(String benutzer) {
+                return List.of();
+            }
+        };
     }
 }
