@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -415,6 +416,13 @@ public class MetadatenExtraktion {
      * @throws KiAusfall wenn das Modell nicht antwortete
      */
     public LokaleAntwort rohvorschlag(Eingabe eingabe) {
+        return rohvorschlag(eingabe, () -> true);
+    }
+
+    /**
+     * Wie {@link #rohvorschlag(Eingabe)}, prüft aber vor jedem einzelnen Modellaufruf die lokale Freigabe.
+     */
+    public LokaleAntwort rohvorschlag(Eingabe eingabe, BooleanSupplier modellPortZulaessig) {
         Aufbau aufbau = aufbau(konfiguration.aktuell(), eingabe.mandant());
         if (aufbau.arten().isEmpty()) {
             return new LokaleAntwort(LokaleAntwort.Status.KEINE_ART, null, null);
@@ -429,11 +437,20 @@ public class MetadatenExtraktion {
         KiPort.Anfrage anfrage = new KiPort.Anfrage(systemPrompt, ErfassungPrompt.qr(qr), text,
                 bild.map(Seitenbild::jpeg), bild.map(Seitenbild::seiten).orElse(0), Optional.empty(), "",
                 aufbau.arten(), aufbau.klassifikationen(), List.of());
+        if (!modellPortZulaessig.getAsBoolean()) {
+            return new LokaleAntwort(LokaleAntwort.Status.KEIN_ZUGANG, null, null);
+        }
         KiPort.Antwort antwort = ki.metadaten(anfrage);
         if (antwort instanceof KiPort.Schemafehler) {
+            if (!modellPortZulaessig.getAsBoolean()) {
+                return new LokaleAntwort(LokaleAntwort.Status.KEIN_ZUGANG, null, null);
+            }
             antwort = ki.metadaten(anfrage.nachfrage(NACHFRAGE_GRUND));
         }
         if (antwort instanceof KiPort.AusgabeAbgeschnitten) {
+            if (!modellPortZulaessig.getAsBoolean()) {
+                return new LokaleAntwort(LokaleAntwort.Status.KEIN_ZUGANG, null, null);
+            }
             antwort = ki.metadatenWiederholen(anfrage);
         }
         return switch (antwort) {

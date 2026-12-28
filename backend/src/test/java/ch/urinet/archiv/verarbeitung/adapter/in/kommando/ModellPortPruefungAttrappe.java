@@ -32,4 +32,10 @@ public class ModellPortPruefungAttrappe extends ModellPortPruefung {
     synchronized int pruefungen() {
         return pruefungen;
     }
+
+    synchronized void zuruecksetzen(Boolean... ergebnisse) {
+        this.ergebnisse.clear();
+        this.ergebnisse.addAll(Arrays.asList(ergebnisse));
+        pruefungen = 0;
+    }
 }

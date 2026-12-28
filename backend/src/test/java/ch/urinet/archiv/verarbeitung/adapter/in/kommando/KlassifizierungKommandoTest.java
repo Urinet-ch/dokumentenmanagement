@@ -490,6 +490,10 @@ class KlassifizierungKommandoTest {
                 .isTrue();
         assertThat(KlassifizierungKommando.profilErlaubt(List.of("dev"), io.quarkus.runtime.LaunchMode.TEST))
                 .isFalse();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("test"), io.quarkus.runtime.LaunchMode.TEST))
+                .isTrue();
+        assertThat(KlassifizierungKommando.profilErlaubt(List.of("test"), io.quarkus.runtime.LaunchMode.DEVELOPMENT))
+                .isFalse();
     }
 
     @Test
@@ -498,8 +502,8 @@ class KlassifizierungKommandoTest {
 
         assertThat(echteArgumente).isNotEmpty();
         assertThat(KlassifizierungKommando.laufendeJvmArgumente()).containsExactlyElementsOf(echteArgumente);
-        assertThat(KlassifizierungKommando.debugAgentAktiv())
-                .isEqualTo(KlassifizierungKommando.debugAgentAktiv(echteArgumente));
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv())
+                .isEqualTo(KlassifizierungKommando.fremdeJVMSteuerungAktiv(echteArgumente));
     }
 
     @Test
@@ -516,7 +520,8 @@ class KlassifizierungKommandoTest {
         }
         String ausgabe = new String(probe.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(probe.exitValue()).isZero();
-        assertThat(ausgabe).contains("Lokale Klassifizierung ist mit aktivem JVM-Debugger gesperrt.", "Exit: 1");
+        assertThat(ausgabe).contains("Lokale Klassifizierung ist mit externen JVM-Steueroptionen gesperrt.",
+                "Exit: 1");
     }
 
     @Test
@@ -527,6 +532,8 @@ class KlassifizierungKommandoTest {
                 tokenDatei, true, false);
 
         assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("lokal"),
+                io.quarkus.runtime.LaunchMode.TEST)).isTrue();
+        assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("test"),
                 io.quarkus.runtime.LaunchMode.TEST)).isTrue();
         assertThat(KlassifizierungKommando.startErlaubt(local, PRODUKTIVES_TOKEN, List.of("lokal"),
                 io.quarkus.runtime.LaunchMode.DEVELOPMENT)).isFalse();
@@ -582,10 +589,30 @@ class KlassifizierungKommandoTest {
                 new PrintStream(err, true, StandardCharsets.UTF_8)));
 
         assertThat(code).isEqualTo(1);
-        assertThat(err.toString(StandardCharsets.UTF_8)).contains("JVM-Debugger")
+        assertThat(err.toString(StandardCharsets.UTF_8)).contains("JVM-Steueroptionen")
                 .doesNotContain("Token weder im Schlüsselbund");
-        assertThat(KlassifizierungKommando.debugAgentAktiv(List.of("-Xrunjdwp:transport=dt_socket"))).isTrue();
-        assertThat(KlassifizierungKommando.debugAgentAktiv(List.of("-Dbeispiel=wert"))).isFalse();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(List.of("-Xrunjdwp:transport=dt_socket"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(
+                List.of("-agentpath:/System/Library/libjdwp.dylib=transport=dt_socket"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(List.of("-javaagent:/tmp/agent.jar"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(List.of("-XX:OnError=echo test"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(
+                List.of("-XX:OnOutOfMemoryError=echo test"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(
+                List.of("-XX:+StartAttachListener"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(
+                List.of("-XX:+EnableDynamicAgentLoading"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(
+                List.of("-Dcom.sun.management.jmxremote.port=7777"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(
+                List.of("-Djava.system.class.loader=Loader"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(List.of("-Xbootclasspath/a:classes")))
+                .isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(
+                List.of("--patch-module=java.base=lib.jar"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(
+                List.of("--upgrade-module-path", "modules"))).isTrue();
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv(List.of("-Dbeispiel=wert"))).isFalse();
         assertThat(archiv.getAllServeEvents()).isEmpty();
     }
 

@@ -115,6 +115,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `archiv.mandant.geschaeftsjahr-folgt-belegdatum` | Konfiguration | Betreiberliste der Mandanten mit Geschäftsjahr nach Belegdatum, Standard `urinet` (Spec 09, 29.11) |
 | `archiv.ueberwachung.*`, `archiv.oidc.waechter.*`, `archiv.oidc.jwks-bereitschaft.enabled`, `archiv.oidc.public-issuer`, `archiv.kennzahlen.*`, `archiv.mandant.bericht.*` | Konfiguration | Betrieb und Alarmschwellen der Instanz |
 | `archiv.last.histogramme` | Konfiguration, nur Messprojekt (Spec 01, 31.6) | feste HTTP-Ziel-Buckets der Leistungsmessung, standardmässig aus; keine Mandanteneinstellung |
+| `archiv.vorschlag.datenbestand` | `application.properties` | Dev/Test lassen nur den ausdrücklich synthetischen Bestand zu; Standard `unbekannt`, keine Benutzereinstellung |
 | `archiv.adresse`, `archiv.integration.*` | Konfiguration | Instanzweite Adresse und Integrationsadapter; keine Mandanten-Einstellung |
 | `archiv.wissen.*` | Konfiguration | Instanzweite Modelle und technische Grenzen; die oben einzeln genannten Startwerte der Klasse (a) sind ausgenommen |
 | `archiv.benachrichtigung.empfaenger.<code>` | Umgebung `ARCHIV_ALARM_EMPFAENGER_<CODE>` | E-Mail-Adressen sind Personendaten und gehören nicht in unveränderliche Konfigurationsversionen; Umleiten der Alarme wäre ein Missbrauchsweg (Entscheid Fabian offen, Open Points) |

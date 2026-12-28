@@ -147,15 +147,16 @@ public class SteuerUebersichtResource {
         String benutzer = identitaet.getPrincipal().getName();
         String rolle = Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow().name();
         ProtokollDetails details = new ProtokollDetails("Steuerjahr " + jahr, null, null);
+        Optional<IpAdresse> adresse = IpAdresse.aus(ip);
+        List<ZugriffEintrag> eintraege;
         if (dokumente.isEmpty()) {
-            protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), Optional.of(rolle), aktion,
-                    Optional.empty(), IpAdresse.aus(ip), details));
+            eintraege = List.of(new ZugriffEintrag(Optional.of(benutzer), Optional.of(rolle), aktion,
+                    Optional.empty(), adresse, details));
         } else {
-            for (UUID id : dokumente) {
-                protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), Optional.of(rolle), aktion,
-                        Optional.of(id), IpAdresse.aus(ip), details));
-            }
+            eintraege = dokumente.stream().map(id -> new ZugriffEintrag(Optional.of(benutzer), Optional.of(rolle),
+                    aktion, Optional.of(id), adresse, details)).toList();
         }
+        protokoll.schreiben(eintraege);
     }
 
     public record ZeileDto(UUID markierungId, UUID dokumentId, int version, LocalDate datum, String partner,

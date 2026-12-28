@@ -17,9 +17,10 @@ Header. Ein Schlüssel mit Scope `webseite-lesen` darf nur lesen und chatten;
 `webseite-erfassung` darf nur erfassen. Dieses Handbuch behandelt vor allem den
 Lesezugang; für die Erfassung gilt ebenfalls der Schnittstellenvertrag.
 
-Das Archiv protokolliert jeden Lesezugriff, auch abgelehnte Stufen, ohne
-Client-Hash und ohne IP. Die IP des Besuchers wird nie übermittelt und nicht
-gespeichert.
+Das Archiv protokolliert Lesezugriffe ohne den Besucher-Hash aus
+`X-Archiv-Client`. Die IP des Webseiten-Besuchers wird nie übermittelt oder
+gespeichert. Beim Datei-Endpunkt wird laut Vertrag die gekürzte Absender-IP
+protokolliert; abgelehnte Datei-Aufrufe mit `404`, `429` oder `503` nicht.
 
 Der Lese-Schlüssel legt die höchste erlaubte Zugriffsstufe fest. Die Webseite
 meldet die Stufe des aktuellen Besuchers mit `X-Archiv-Zugriff`. Das Archiv
@@ -93,9 +94,13 @@ und vorsignierte Datei-URLs nie in Logs aus.
 ### Dokumente auflisten
 
 `GET /public/v1/dokumente` liefert eine Seite sichtbarer Dokumente. Filter:
-`reihe` (Code), `jahr`, `ausgabe`; `seite` beginnt bei 1 (Standard 1),
-`pro_seite` ist 1 bis 100 (Standard 20), `sortierung` ist `datum_ab`
-(Standard), `datum_auf` oder `titel`. Unbekannte Parameter werden ignoriert.
+`reihe` (Code), `jahr`, `ausgabe` und je aktiver, öffentlich filterbarer
+Klassifikation ein Query-Parameter mit ihrem Code (zum Beispiel
+`fachgebiet=bad`). Wiederholte Werte derselben Klassifikation gelten als ODER,
+verschiedene Klassifikationen als UND. Unbekannte Parameter und nicht
+öffentlich filterbare Klassifikations-Codes werden ignoriert. `seite` beginnt
+bei 1 (Standard 1, höchstens 9999), `pro_seite` ist 1 bis 100 (Standard 20),
+`sortierung` ist `datum_ab` (Standard), `datum_auf` oder `titel`.
 
 ```sh
 curl --get 'https://archiv.example.invalid/public/v1/dokumente' \
@@ -121,7 +126,8 @@ Beispielantwort:
       "jahr": 2025,
       "datum": "2025-03-01",
       "zugriff": "oeffentlich",
-      "seiten": 2
+      "seiten": 2,
+      "klassifikationen": []
     }
   ],
   "seite": 1,
@@ -132,11 +138,11 @@ Beispielantwort:
 
 ### Dokumente suchen
 
-`GET /public/v1/suche` verlangt `q` (1 bis 200 Zeichen) und unterstützt
+`GET /public/v1/suche` verlangt `q` (höchstens 200 Zeichen) und unterstützt
 zusätzlich `reihe`, `jahr` und `ausgabe`. Die Suche liefert höchstens 30 Treffer
 ohne Blättern. `degradiert: true` bedeutet, dass nur die Volltextsuche verwendet
-wurde. `fundstelle` kann fehlen, wenn keine Seitenangabe bekannt ist (siehe «Noch nicht
-verfügbar», 11.13).
+wurde. `fundstelle` kann fehlen, wenn keine Seitenangabe bekannt ist (siehe
+«Optionale Fundstelle»).
 
 ```sh
 curl --get 'https://archiv.example.invalid/public/v1/suche' \
@@ -160,6 +166,7 @@ Beispielantwort:
       "datum": "2025-03-01",
       "zugriff": "oeffentlich",
       "seiten": 2,
+      "klassifikationen": [],
       "auszug": "Ein kurzer Auszug aus dem Dokument.",
       "fundstelle": {"seite": 1},
       "rang": 1
@@ -172,8 +179,9 @@ Beispielantwort:
 ### Dokumentdetails abrufen
 
 `GET /public/v1/dokumente/{id}` liefert die sichtbaren Metadaten und einen
-Auszug (höchstens 300 Zeichen). Eine ungültige oder unbekannte ID sowie ein
-Dokument ausserhalb des festen Filters ergeben dieselbe `404`-Antwort.
+Auszug (höchstens 300 Zeichen) und die öffentlich filterbaren Klassifikationen.
+Eine ungültige oder unbekannte ID sowie ein Dokument ausserhalb des festen
+Filters ergeben dieselbe `404`-Antwort.
 
 ```sh
 curl 'https://archiv.example.invalid/public/v1/dokumente/00000000-0000-4000-8000-000000000001' \
@@ -193,15 +201,18 @@ Beispielantwort:
   "datum": "2025-03-01",
   "zugriff": "oeffentlich",
   "seiten": 2,
-  "auszug": "Ein kurzer Auszug aus dem Dokument."
+  "auszug": "Ein kurzer Auszug aus dem Dokument.",
+  "klassifikationen": []
 }
 ```
 
 ### Filterwerte abrufen
 
-`GET /public/v1/filter` liefert Reihen (Code und Name), für die es mindestens
-ein sichtbares Dokument gibt. Reihen mit ausschliesslich nicht sichtbaren
-Dokumenten werden nicht genannt.
+`GET /public/v1/filter` liefert Reihen (Code und Name) sowie öffentlich
+filterbare Klassifikationen samt aktiven Werten, jeweils nur, wenn der feste
+Sichtfilter mindestens ein passendes Dokument liefert. Nicht öffentlich
+filterbare Klassifikationen und Werte ohne sichtbare Dokumente werden nicht
+genannt.
 
 ```sh
 curl 'https://archiv.example.invalid/public/v1/filter' \
@@ -215,7 +226,54 @@ Beispielantwort:
 {
   "reihen": [
     {"code": "MERKBLATT", "name": "Merkblatt"}
+  ],
+  "klassifikationen": [
+    {
+      "code": "fachgebiet",
+      "name": "Fachgebiet",
+      "werte": [{"code": "bad", "name": "Bad"}]
+    }
   ]
+}
+```
+
+### Änderungen abrufen
+
+`GET /public/v1/aenderungen` liefert Änderungen ab dem optionalen Cursor
+`seit`. Ohne Cursor liefert die Antwort keine Einträge, sondern nur den aktuellen
+Cursor. Für einen vollständigen Abgleich holt die Webseite zuerst diesen Cursor,
+lädt danach ihren Bestand und fragt anschliessend Änderungen ab diesem Cursor
+ab. `max` begrenzt die Antwort auf 1 bis 500 Einträge (Standard 100); der
+Antwort-Cursor ist undurchsichtig und wird für die nächste Anfrage unverändert
+als `seit` übergeben. Ein Cursor, der älter als 90 Tage ist, ergibt
+`410 CURSOR_ABGELAUFEN`; dann verwirft die Webseite ihren Bestand und beginnt
+den Abgleich ohne Cursor neu.
+
+Der Feed verwendet die höchste Stufe des Lese-Schlüssels; `X-Archiv-Zugriff`
+und `X-Archiv-Client` werden dafür nicht ausgewertet. Er enthält nur
+`dokumentId`, `art`, `stufe` und `zeit`, ohne Dokumentinhalte. `art` ist
+`SICHTBAR`, `GEAENDERT` oder `NICHT_SICHTBAR`: ein Dokument wurde sichtbar,
+änderte sich als sichtbares Dokument oder ist nicht mehr sichtbar. Ab der
+gemeldeten Stufe verwirft die Webseite ihren Cache.
+
+```sh
+curl --get 'https://archiv.example.invalid/public/v1/aenderungen' \
+  --header "Authorization: Bearer $ARCHIV_LESE_SCHLUESSEL" \
+  --data-urlencode 'seit=<CURSOR>' \
+  --data-urlencode 'max=100'
+```
+
+```json
+{
+  "eintraege": [
+    {
+      "dokumentId": "00000000-0000-4000-8000-000000000001",
+      "art": "GEAENDERT",
+      "stufe": "oeffentlich",
+      "zeit": "2025-03-01T10:00:00Z"
+    }
+  ],
+  "cursor": "v1.1.1"
 }
 ```
 
@@ -424,6 +482,8 @@ Anfragewerte oder internen Angaben.
 | 403 | `NICHT_ERLAUBT` | Scope und angeforderte Stufe prüfen; keine Wiederholung ohne Änderung. |
 | 403 | `MANDANT_FEHLT` | Der Mandant des Schlüssels ist nicht nutzbar (zum Beispiel deaktiviert). Betreiber kontaktieren; nicht wiederholen. |
 | 404 | `NICHT_GEFUNDEN` | Dokument oder Zuordnung als nicht verfügbar behandeln, ohne Existenz eines geschützten Dokuments anzudeuten. |
+| 405 | `ANFRAGE_UNGUELTIG` | Nur das im Vertrag angegebene HTTP-Verb verwenden; Datei-Streams unterstützen zum Beispiel kein `HEAD`. |
+| 410 | `CURSOR_ABGELAUFEN` | Den lokalen Cache verwerfen und den Änderungs-Feed ohne `seit` neu initialisieren. |
 | 429 | `ZU_VIELE_ANFRAGEN` | `Retry-After` (Sekunden) abwarten. Bei lesenden Endpunkten bis dahin nur einen bewusst serverseitig zwischengespeicherten Inhalt derselben Stufe anzeigen. |
 | 429 | `BUDGET` | Gilt für den Chat und enthält kein `Retry-After`; zeige «Der Chatbot ist ausgelastet – die Suche funktioniert weiterhin.» |
 | 503 | `UEBERLASTET` | `Retry-After` abwarten und dann erneut versuchen. |
@@ -469,21 +529,11 @@ Anfragekörpers unbekannt, wird sie vorsorglich mit der maximalen Anfragegrösse
 angerechnet. Auch bei einem späteren Fehler bleibt die Reservierung für das
 Zeitfenster bestehen.
 
-## Noch nicht verfügbar
+## Optionale Fundstelle
 
-Folgendes ist laut Aufgabenliste (Spec 03) noch offen. Die Webseite darf es
-heute nicht voraussetzen:
-
-- **11.9 Änderungs-Feed:** Es gibt keinen Feed. Die Stufenregeln aus Abschnitt 3
-  gelten für ihn erst, wenn er umgesetzt ist. Bis dahin liest die Webseite
-  Liste und Suche.
-- **11.13 Fundstelle in Suchtreffern:** `fundstelle.seite` ist nicht
-  verlässlich gefüllt. Behandle das Feld immer als optional; das Beispiel
-  oben zeigt den Fall mit Seitenangabe.
-- **11.6 Vertrag und Versionierung (Rest):** Die automatische Prüfung im
-  CI-Build und die Drosselung je IP im Reverse-Proxy fehlen noch. Die
-  Abkündigungs-Header (`Deprecation`, `Sunset`, `Link`) sind angelegt, aber nur
-  bei einer Abkündigung gesetzt.
+`fundstelle` kann in Suchtreffern fehlen, wenn keine plausible Seitenangabe
+bekannt ist. Behandle das Feld deshalb immer als optional; das Suchbeispiel
+oben zeigt einen Treffer mit Seitenangabe.
 
 ## 6. Zwischenspeicherung
 

@@ -22,6 +22,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 09, 18.18 | Bericht B18 | SR-B18-01 (`hoch` nach Abgleich, erste Lesung `mittel`): Betriebsart des Mac-Werkzeugs. | Umgesetzt (#1876); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-02 (`mittel`): Absicherung des lokalen Modellendpunkts. | Umgesetzt (#1876); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Umgesetzt (#1876); Nachprüfung offen. |
+| Spec 09, 29.14 | Bericht B18 | Auswertung im lokalen Werkzeug. | Gepacktes JAR und gemeinsame Start-/Modellport-Prüfungen umgesetzt; unabhängige Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Teilweise umgesetzt (#1854); Eintrag im Zugriffsprotokoll offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
@@ -38,6 +39,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 09, 18.18 | Bericht B18 | SR-B18-17 (`Hinweis`): Zeichensatz der Modellangabe. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-18 (`Hinweis`): Prüfung der Archivadresse im Mac-Werkzeug. | Offen. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
+| #1881, #1885 | `backend/src/test/resources/features/integration/oeffentlicher-chat.feature` | CI-Flake `@req-6.4`, zweimal am 28.12. gemeldet. Im Lauf [52328241145](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52328241145), Gruppe 5, Attempt 1, wurden beide Fragen mit HTTP 200 angenommen; ein SSE-Stream endete mit «Der Chat ist im Moment nicht verfügbar». Der Surefire-Bericht nennt `HttpClosedException` beim Modellaufruf. Kein Hinweis auf Ablehnung durch Platz-/Budgetreservierung oder Stundenlimit. Attempt 2 war grün. Lokal 30 parallele Wiederholungen mit einem 1-s-verzögerten WireMock-Stream bestanden. Kein reproduzierbarer Produktions- oder Testzustandsfehler; Ursache des geschlossenen Mock-HTTP-Streams in CI bleibt offen. | Offen: WireMock-/HTTP-Client-Abbruch in CI mit gezieltem Transport-Trace untersuchen; keine Produktionsänderung. |
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
 | #1275 | `docs/ci-optimierung/deploy-diagnose-gate.md` | Deploy-Diagnose-Gate vorbereiten und den veralteten Workflow-Patch bei Bedarf neu erstellen. | Offen; abhängig vom Gate, keine Umsetzung ohne erneute Prüfung des aktuellen Stands. |
