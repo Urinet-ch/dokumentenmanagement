@@ -344,6 +344,8 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 27.12.2026 (Teil 9): REST-Tests mit Rollen beider Mandanten ergänzen Nachweise zu MF-02, MF-09 und MF-13;
     ein Cucumber-Szenario prüft Klassifizierungstoken bei MF-47. Die Übersicht markiert MF-13 und MF-47 als vollständig,
     nennt für MF-02 und MF-09 die verbleibenden Grenzen. 45.6 bleibt offen, bis alle Missbrauchsfälle belegt sind.
+  - Teilstand 28.12.2026 (Teil 10): weitere getaggte JUnit-Regressionstests ergänzen Teilnachweise zu MF-19, MF-25,
+    MF-30, MF-37, MF-43 und MF-46. Grenzen stehen in `docs/sicherheit/review-2026-12.md`; Aufgabe 45.6 bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 

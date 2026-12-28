@@ -177,6 +177,7 @@ model/models.ts
 model/oeffentliches-chat-budget.ts
 model/paket-kopf.ts
 model/protokoll-aktion.ts
+model/protokoll-auskunft-anfrage.ts
 model/protokoll-eintrag.ts
 model/protokoll-seite.ts
 model/pruefsummen-anfrage.ts

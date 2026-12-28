@@ -359,6 +359,7 @@ Rollen nach Rechtematrix (Req 2.6); `inhaber` und `geschaeftsstelle` haben A1–
 | DELETE | `/dokumentarten/{code}` | `If-Match` der Konfigurationsversion erforderlich (428 `VERSION_FEHLT`, 412 `VERSION_KONFLIKT`); 204; 409 `DOKUMENTART_IN_GEBRAUCH` | A11 |
 | GET | `/protokoll?von=&bis=&benutzer=&dokument=&aktion=&seite=&groesse=` | Zugriffsprotokoll, paginiert (Req 10.5), neueste zuerst, höchstens 100 je Seite; 400 `ANFRAGE_UNGUELTIG` | A13 |
 | GET | `/protokoll/benutzer` | Benutzerverzeichnis (Req 10.10) | A13 |
+| POST | `/protokoll/auskunft` | JSON-Auskunft zu einer bekannten Kennung aus `benutzer` oder `bearbeiter`, chronologisch; 404 unbekannt | A13 |
 | POST | `/protokoll/benutzer/{benutzer}/austritt` | Austritt einer Person → 204; 404 `NICHT_GEFUNDEN`, 409 `STATUS_KONFLIKT` (schon beendet oder API-Token) | A13 |
 | GET, POST, DELETE, PUT | `/api-tokens`, `/api-tokens/{tokenId}`, `/api-tokens/{tokenId}/gueltig-bis` | Tokens anlegen (Geheimnis nur einmal angezeigt), auflisten, widerrufen; Ablaufdatum setzen oder entfernen; `{tokenId}` statt `{id}`, weil `{id}` für Dokument-IDs reserviert ist (404 vor 403 im `ZugangFilter`) | A14 |
 | GET, PATCH | `/mandant/einstellungen` | Geschäftsjahresende, eigene Arten, Kennungen | wie A11 |
@@ -1392,6 +1393,10 @@ Chat (Req 10.2, 10.7; entschieden von Fabian am 14.11.2026, folgt mit Spec 02, 7
     des Eintrags galt; `GET /api/v1/protokoll/benutzer` listet das Verzeichnis. Jede erfolgreiche Protokollabfrage
     erzeugt anschliessend einen Eintrag `ANZEIGEN` mit Filterarten und Trefferzahl, ohne Filterwerte; verweigerte
     Aufrufe stehen als `VERWEIGERT` mit `grund` A13 im Protokoll.
+  - Auskunft: `POST /api/v1/protokoll/auskunft` (A13) liefert die Zeilen, bei denen die bekannte Kennung in
+    `benutzer` oder `bearbeiter` steht. Bei einem Treffer über `bearbeiter` stammen Name und Rolle aus dessen
+    Verzeichniszeile; die Ausgabe enthält beide Kennungen. Das Exportereignis ist mit `protokollEinsicht.export=true`
+    markiert, ohne die angefragte Kennung zu protokollieren.
   - Kein Löschpfad (Req 10.9, Nachweis JUnit): `KeinLoeschpfadTest` durchsucht Java-Quellen und Changesets nach
     `UPDATE`, `DELETE` und `TRUNCATE` auf `zugriff_protokoll`, `dokument_version` und `benutzer_verzeichnis`, dazu
     nach Wegen über JPA/Panache (Review PR #88, S5): Entities auf diesen Tabellen (heute `DokumentVersionEintrag`)

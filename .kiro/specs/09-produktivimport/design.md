@@ -203,6 +203,10 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
      `SCAN`-Alarm.
   4. Hochladen nach `eingang/stapel/<stapelId>.pdf` (ohne Sperre), Zeile in `stapel` (Status `EMPFANGEN`), beanspruchte
      Datei löschen, Auftrag `STAPEL_ANALYSE`.
+- Schlägt das Festhalten in der Datenbank nach erfolgreicher Ablage fehl, bleibt die beanspruchte Datei
+  wiederaufnehmbar. Beim erneuten Versuch prüft der S3-Adapter die aktuelle Version unter dem deterministischen
+  Stapelschlüssel auf Grösse und SHA-256 und verwendet sie bei Übereinstimmung wieder; bei abweichendem Inhalt bricht er
+  ab, statt eine weitere Version anzulegen.
 - Der Worker entfernt Dateien in `fehler/` nicht automatisch; eine Aufbewahrungsfrist oder automatische Bereinigung
   ist nicht Gegenstand dieser Aufgabe.
 - Rückfall E-Mail (2.10): `integration_mail` erhält die Spalte `scanner_absender text[]`; `MailErfassen` gibt Anhänge dieser Absender an `StapelEmpfang.annehmen` statt an den Upload-Weg. Die Grösse begrenzt weiter `archiv.mail.max-groesse`.

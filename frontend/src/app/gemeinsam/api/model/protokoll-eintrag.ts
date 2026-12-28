@@ -20,6 +20,10 @@ export interface ProtokollEintrag {
      * Keycloak-Kennung (sub) oder token:<id>; leer bei Systemaktionen
      */
     benutzer?: string | null;
+    /**
+     * Webseiten-Bearbeiterkennung <webseite>/<bearbeiter>
+     */
+    bearbeiter?: string | null;
     name?: string | null;
     /**
      * INHABER, MITARBEITER, TREUHAENDER, GESCHAEFTSSTELLE oder API_TOKEN
