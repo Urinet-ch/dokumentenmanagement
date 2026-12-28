@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -228,7 +229,10 @@ class PdfBoxSteuerMappeTest {
         UUID kleinereId = UUID.fromString("00000000-0000-0000-0000-000000000001");
         UUID groessereId = UUID.fromString("00000000-0000-0000-0000-000000000002");
         UUID spaeteresDatum = UUID.fromString("00000000-0000-0000-0000-000000000003");
-        Path datei = pdf(arbeit.resolve("synthetischer-beleg.pdf"));
+        // Unterschiedliche Seitenbreiten machen die angehängten Dokumente unterscheidbar.
+        Path dateiKleinereId = pdf(arbeit.resolve("kleinere-id.pdf"), 301);
+        Path dateiGroessereId = pdf(arbeit.resolve("groessere-id.pdf"), 302);
+        Path dateiSpaeter = pdf(arbeit.resolve("spaeteres-datum.pdf"), 303);
         LocalDate datum = LocalDate.of(2026, 3, 1);
         SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
                 new SteuerMappeInhalt.Beleg(groessereId, datum, "Dokument ID 2", 1,
@@ -243,14 +247,17 @@ class PdfBoxSteuerMappeTest {
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
 
         new PdfBoxSteuerMappe().erstellen(2026, inhalt,
-                Map.of(kleinereId, datei, groessereId, datei, spaeteresDatum, datei), ausgabe, arbeit,
-                SteuerMappeGrenzen.STANDARD);
+                Map.of(kleinereId, dateiKleinereId, groessereId, dateiGroessereId, spaeteresDatum, dateiSpaeter),
+                ausgabe, arbeit, SteuerMappeGrenzen.STANDARD);
 
         try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
             String text = new PDFTextStripper().getText(dokument);
-            assertThat(text.indexOf("Partner: Dokument ID 1"))
-                    .isLessThan(text.indexOf("Partner: Dokument ID 2"))
-                    .isLessThan(text.indexOf("Partner: Späteres Datum"));
+            assertThat(text).containsSubsequence("Partner: Dokument ID 1", "Partner: Dokument ID 2",
+                    "Partner: Späteres Datum");
+            int seiten = dokument.getNumberOfPages();
+            assertThat(IntStream.range(seiten - 3, seiten)
+                    .mapToObj(i -> Math.round(dokument.getPage(i).getMediaBox().getWidth())))
+                    .containsExactly(301, 302, 303);
         }
     }
 
@@ -265,8 +272,13 @@ class PdfBoxSteuerMappeTest {
     }
 
     private static Path pdf(Path pfad) throws Exception {
+        return pdf(pfad, 612);
+    }
+
+    private static Path pdf(Path pfad, float breite) throws Exception {
         try (var dokument = new org.apache.pdfbox.pdmodel.PDDocument()) {
-            dokument.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            dokument.addPage(new org.apache.pdfbox.pdmodel.PDPage(
+                    new org.apache.pdfbox.pdmodel.common.PDRectangle(breite, 792)));
             dokument.save(pfad.toFile());
         }
         return pfad;

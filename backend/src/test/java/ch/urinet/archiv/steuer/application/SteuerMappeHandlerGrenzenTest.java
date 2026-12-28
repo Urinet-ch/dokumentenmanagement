@@ -85,36 +85,44 @@ class SteuerMappeHandlerGrenzenTest {
     }
 
     @Test
-    void dokumentgrenzePrueftKnappDarunterUndDarueber() throws Exception {
+    void dokumentgrenzePrueftDarunterGenauUndDarueber() throws Exception {
         var grenzen = new SteuerMappeGrenzen(2, 10, 10, 10, 10);
         pruefenKleineGrenze(belege(1, 1), new long[]{1}, grenzen,
+                SteuerMappeGrenzen.Grund.DOKUMENTE, true);
+        pruefenKleineGrenze(belege(2, 1), new long[]{1, 1}, grenzen,
                 SteuerMappeGrenzen.Grund.DOKUMENTE, true);
         pruefenKleineGrenze(belege(3, 1), new long[]{1, 1, 1}, grenzen,
                 SteuerMappeGrenzen.Grund.DOKUMENTE, false);
     }
 
     @Test
-    void seitengrenzePrueftKnappDarunterUndDarueber() throws Exception {
+    void seitengrenzePrueftDarunterGenauUndDarueber() throws Exception {
         var grenzen = new SteuerMappeGrenzen(10, 3, 10, 10, 10);
         pruefenKleineGrenze(belege(1, 2), new long[]{1}, grenzen,
+                SteuerMappeGrenzen.Grund.SEITEN, true);
+        pruefenKleineGrenze(belege(1, 3), new long[]{1}, grenzen,
                 SteuerMappeGrenzen.Grund.SEITEN, true);
         pruefenKleineGrenze(belege(1, 4), new long[]{1}, grenzen,
                 SteuerMappeGrenzen.Grund.SEITEN, false);
     }
 
     @Test
-    void eingabedateigrenzePrueftKnappDarunterUndDarueber() throws Exception {
+    void eingabedateigrenzePrueftDarunterGenauUndDarueber() throws Exception {
         var grenzen = new SteuerMappeGrenzen(10, 10, 3, 10, 10);
         pruefenKleineGrenze(belege(1, 1), new long[]{2}, grenzen,
+                SteuerMappeGrenzen.Grund.EINGABEDATEI, true);
+        pruefenKleineGrenze(belege(1, 1), new long[]{3}, grenzen,
                 SteuerMappeGrenzen.Grund.EINGABEDATEI, true);
         pruefenKleineGrenze(belege(1, 1), new long[]{4}, grenzen,
                 SteuerMappeGrenzen.Grund.EINGABEDATEI, false);
     }
 
     @Test
-    void gesamtegrenzePrueftKnappDarunterUndDarueber() throws Exception {
+    void gesamtgrenzePrueftDarunterGenauUndDarueber() throws Exception {
         var grenzen = new SteuerMappeGrenzen(10, 10, 10, 4, 10);
         pruefenKleineGrenze(belege(2, 1), new long[]{1, 2}, grenzen,
+                SteuerMappeGrenzen.Grund.EINGABEN, true);
+        pruefenKleineGrenze(belege(2, 1), new long[]{1, 3}, grenzen,
                 SteuerMappeGrenzen.Grund.EINGABEN, true);
         pruefenKleineGrenze(belege(2, 1), new long[]{2, 3}, grenzen,
                 SteuerMappeGrenzen.Grund.EINGABEN, false);
