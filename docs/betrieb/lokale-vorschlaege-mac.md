@@ -1,12 +1,12 @@
 # Anleitung: Belege lokal auswerten (Mac)
 
 Gilt für Spec 09, Requirement 17.8 bis 17.11 (Aufgabe 29.14). Die Auswertung läuft nur auf dem eigenen Rechner mit
-einem lokalen Sprachmodell. Das Kommando `vorschlag auswerten` verarbeitet echte Belege ausschliesslich mit dem
-gepackten JAR im Profil `werkzeug`; Dev- und Teststarts sind auf synthetisch gekennzeichnete Bestände beschränkt
-(Entscheid Fabian vom 28.12.2026). Für diese Auswertung wird ein synthetischer Mandant in einer lokalen Wegwerf-
-Datenbank vorbereitet; es werden dabei keine Belege gelesen und keine Produktivkonfiguration importiert. Das Kommando
-legt keine Dokumente, Aufträge oder Verbrauchseinträge an, setzt die KI-Freigabe des Mandanten nie und ändert die
-Originale nicht. Das produktive Archiv wird in diesem Schritt nicht angesprochen.
+einem lokalen Sprachmodell. Der Entscheid vom 28.12.2026 gilt ausschliesslich für das Kommando `vorschlag auswerten`:
+Es verarbeitet echte Belege nur mit dem gepackten JAR im Profil `werkzeug`; Dev- und Teststarts bleiben auf
+synthetisch gekennzeichnete Bestände beschränkt. Für die Vorbereitung wird die exportierte Konfiguration des Mandanten
+in eine lokale Instanz eingespielt; Belege und Produktivzugänge werden nicht übernommen. Das Kommando legt keine
+Dokumente, Aufträge oder Verbrauchseinträge an, setzt die KI-Freigabe des Mandanten nie und ändert die Originale
+nicht. Das produktive Archiv wird von `vorschlag auswerten` nicht angesprochen.
 
 ## 1. Vorbereitung
 
@@ -24,19 +24,39 @@ Originale nicht. Das produktive Archiv wird in diesem Schritt nicht angesprochen
 
 ## 2. Mandant vorbereiten
 
-Die Vorbereitung läuft im Profil `lokal`, nicht im gepackten JAR. Im Verzeichnis `backend` einen synthetischen
-Mandanten anlegen; dessen Konfiguration wird aus dem lokalen Seed erstellt. Keine Produktivkonfiguration importieren
-und keine Dokumente in diese Datenbank laden:
+Zuerst die Konfiguration des Mandanten aus dem Archiv exportieren. Das Admin-Kommando schreibt eine neue Datei mit
+Rechten 600; die Datei geschützt auf den Mac übertragen. Die Platzhalter in spitzen Klammern vor dem Aufruf ersetzen:
+
+```
+archiv mandant konfiguration exportieren "<mandant-code>" "<export-datei>"
+```
+
+Die Exportdatei enthält die Mandantenkonfiguration, keine Dokumente, Zugangsdaten oder Datenbankverbindung. Nicht die
+Produktivdatenbank oder deren Zugangsdaten auf den Mac kopieren.
+
+Die lokale Vorbereitung läuft im Profil `lokal`, nicht im gepackten JAR. Im Verzeichnis `backend` den Mandanten mit
+demselben Code und einem lokalen Namen anlegen. Die Anführungszeichen sorgen dafür, dass der Name als ein
+Kommandozeilenargument ankommt:
 
 ```
 cd backend
-mvn package
 mvn quarkus:dev -Dquarkus.profile=lokal \
-  -Dquarkus.args="mandant anlegen <synthetischer-code> --name Lokale Vorbereitung"
+  -Dquarkus.args='mandant anlegen "<mandant-code>" --name "Lokale Vorbereitung"'
 ```
 
-Das Kommando legt Schema, Seed-Konfiguration und lokalen Bucket im Dev-Service an. Es liest keine Belege. Die
-Dev-Services mit dieser Datenbank und dem lokalen Speicher müssen für den Aufruf des JARs weiterlaufen.
+Danach die exportierte Konfiguration in den lokalen Mandanten einspielen. Die Platzhalter in spitzen Klammern vor dem
+Aufruf durch den passenden Wert ersetzen:
+
+```
+mvn quarkus:dev -Dquarkus.profile=lokal \
+  -Dquarkus.args='mandant konfiguration einspielen "<mandant-code>" "<export-datei>" --wer "<name>" --grund "Prompt-Vorbereitung"'
+```
+
+`einspielen` wird hier ausschliesslich im Profil `lokal` verwendet; eine abweichende KI-Freigabe aus der Datei wird
+nicht übernommen. Falls das Kommando ausdrücklich zu bestätigende Einstellungen meldet, zuerst den Befund prüfen
+und nur die darin genannten Schlüssel mit `--bestaetigt <schluessel,…>` freigeben. Die Einrichtung erzeugt ein
+lokales Mandantenschema und einen lokalen Bucket, liest aber keine Belege. Die lokale Datenbank muss für den folgenden
+JAR-Aufruf erreichbar bleiben; für das Kommando `vorschlag auswerten` selbst wird der Objektspeicher nicht aufgerufen.
 
 ## 3. Auswerten
 
@@ -54,10 +74,11 @@ java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUE
   (`archiv.vorschlag.datenbestand=synthetisch`); ohne diese Kennzeichnung bricht das Kommando vor der Auswertung ab.
   Sie ist im Testprofil gesetzt, in Dev standardmässig nicht. Echte Belege gehören ausschliesslich in den JAR-Aufruf
   mit Profil `werkzeug`.
-- Das JAR verwendet ausschliesslich die lokale Wegwerf-Datenbank und den lokalen MinIO-Dev-Service aus der
-  Vorbereitung. Die geschützte Konfigurationsquelle enthält nur die lokalen Verbindungswerte dieser Dev Services,
-  insbesondere PostgreSQL-URL und -Zugang sowie MinIO-Endpunkt und -Zugang, nie Zugangsdaten oder Konfigurationen aus
-  dem Produktivbetrieb. Das JAR startet keine Dev Services und führt nur `vorschlag auswerten` aus.
+- Das JAR verbindet sich ausschliesslich mit der lokalen Datenbank aus der Vorbereitung. Die geschützte
+  Konfigurationsquelle enthält dafür nur die lokalen PostgreSQL-Verbindungswerte. Im Profil `werkzeug` muss
+  `quarkus.s3.endpoint-override` ausdrücklich auf `http://127.0.0.1:<PORT>` zeigen; das Profil verwendet anonyme
+  S3-Zugangsdaten, und `vorschlag auswerten` führt keine S3-Zugriffe aus. Produktive S3-Endpunkte und Zugangsdaten
+  gehören nicht in die Konfiguration. Das JAR startet keine Dev Services und führt nur `vorschlag auswerten` aus.
 - `<ordner>` enthält die Originale (PDF, JPEG, PNG, TIFF, HEIC). Unterordner werden nicht durchsucht.
 - `<modellname>` bezeichnet das tatsächlich geladene Modell, nicht nur den Alias des Modelldienstes; dieser Name wird
   in die Vorschlagsdatei geschrieben. Pfade und Modellname dürfen für die obigen Aufrufe keine Leerzeichen enthalten.
@@ -92,8 +113,8 @@ java -Dquarkus.profile=werkzeug -Dsmallrye.config.source.file.locations=<GESCHUE
 
 ## 5. Lokale Erstklassifizierung im laufenden Betrieb
 
-Diese Betriebsart holt bereitgestellte Dokumente aus dem Archiv ab, verwendet die exportierte Mandantenkonfiguration
-der lokalen Instanz und denselben Prompt- und Schema-Code wie 29.14. Echte Belege dürfen dafür ausschliesslich mit dem
+Diese Betriebsart holt bereitgestellte Dokumente aus dem Archiv ab und verwendet die Konfiguration der lokalen Instanz
+sowie denselben Prompt- und Schema-Code wie 29.14. Echte Belege dürfen dafür ausschliesslich mit dem
 gepackten JAR in `LaunchMode.NORMAL` verarbeitet werden; `quarkus:dev` sowie Teststarts sind nur für synthetische
 Daten zulässig. Das Werkzeug ruft LM Studio ausschliesslich unter `127.0.0.1` auf. Das Archiv wird
 nur über die im eigenen Tailnet konfigurierte Adresse angesprochen; konkrete Adressen und Mandantencodes gehören nicht
@@ -155,11 +176,35 @@ in diese Anleitung oder ins Repository.
 Das Profil `werkzeug` ist ausschliesslich für das gepackte JAR bestimmt; es startet kein Dev-Modus und keine Dev Services.
 Für die Erstklassifizierung eine **separate, dauerhafte lokale PostgreSQL-Datenbank auf dem Mac** verwenden, niemals
 die Produktivdatenbank und nicht die Wegwerf-Datenbank aus Abschnitt 1 bis 4. Die lokale Instanz nur an `127.0.0.1`
-binden und mit einem lokalen Datenverzeichnis starten, zum Beispiel:
+lauschen lassen. PostgreSQL 17 mit `pgvector` installieren, dann einmalig ein dauerhaftes Datenverzeichnis, Rollen
+und die Datenbank anlegen (Passwörter werden verdeckt abgefragt, nie als Argument übergeben):
 
 ```sh
-pg_ctl -D <LOKALES_PG_DATENVERZEICHNIS> -o "-h 127.0.0.1" start
+PGDATA="$HOME/Library/Application Support/UriNet-Archiv/postgres"
+umask 077
+mkdir -p "$PGDATA"
+initdb --auth-local=peer --auth-host=scram-sha-256 -D "$PGDATA"
+pg_ctl -D "$PGDATA" -o "-h 127.0.0.1 -k /tmp -p 55432" -l "$PGDATA/server.log" start
+createuser --host=/tmp --port=55432 --username="$(id -un)" --pwprompt \
+  --no-superuser --no-createdb --no-createrole archiv_owner
+createuser --host=/tmp --port=55432 --username="$(id -un)" --pwprompt \
+  --no-superuser --no-createdb --no-createrole archiv_app
+createdb --host=/tmp --port=55432 --username="$(id -un)" --owner=archiv_owner archiv
+psql --host=/tmp --port=55432 --username="$(id -un)" --dbname=postgres -v ON_ERROR_STOP=1 \
+  -c 'REVOKE ALL ON DATABASE archiv FROM PUBLIC; GRANT CONNECT ON DATABASE archiv TO archiv_app;'
+psql --host=/tmp --port=55432 --username="$(id -un)" --dbname=archiv -v ON_ERROR_STOP=1 \
+  -c 'CREATE EXTENSION vector; CREATE EXTENSION pg_trgm;'
 ```
+
+Diese Befehle einmal für ein neues Datenverzeichnis ausführen; nach einem Neustart von PostgreSQL genügt
+`pg_ctl -D "$HOME/Library/Application Support/UriNet-Archiv/postgres" -o "-h 127.0.0.1 -k /tmp -p 55432" start`.
+Exportierte Mandantenkonfigurationen in dieser Instanz nur über
+`archiv mandant konfiguration einspielen "<mandant-code>" "<export-datei>" --wer "<name>" --grund "<grund>"` im
+Profil `lokal` übernehmen. Für das gepackte Profil `werkzeug` enthält die geschützte SmallRye-
+Konfigurationsquelle die Werte für `quarkus.datasource.jdbc.url` (`jdbc:postgresql://127.0.0.1:55432/archiv`),
+`quarkus.datasource.username`, `quarkus.datasource.password`, `quarkus.liquibase.username` und
+`quarkus.liquibase.password` sowie den lokalen S3-Endpunkt `quarkus.s3.endpoint-override`. Das Profil setzt
+S3-Zugangsdaten auf anonym; keine S3-Zugangsdaten oder Produktivwerte ergänzen.
 
 Bei einer Aktualisierung Archiv und Werkzeug-JAR aus demselben freigegebenen Stand zusammen aktualisieren. Den
 LaunchAgent vor dem Update anhalten und nach dem Update den manuellen Rauchtest mit `--einmal --trockenlauf`

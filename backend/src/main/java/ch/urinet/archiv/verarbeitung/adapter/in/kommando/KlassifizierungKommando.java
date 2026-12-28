@@ -187,8 +187,8 @@ public class KlassifizierungKommando {
         return ManagementFactory.getRuntimeMXBean().getInputArguments();
     }
 
-    static boolean debugAgentAktiv() {
-        return debugAgentAktiv(laufendeJvmArgumente());
+    static boolean fremdeJVMSteuerungAktiv() {
+        return fremdeJVMSteuerungAktiv(laufendeJvmArgumente());
     }
 
     static boolean profilErlaubt(List<String> profile) {

@@ -30,9 +30,10 @@ festen Runner-Optionen diese Filter; für einen vollständigen Shard dort den je
 
 Das Profil `lokal` (ADR-012, Req 16.20–16.22, design.md «KI», Abschnitt «Profil `lokal`») ist **nur für den
 Entwicklerrechner**: Das Sprachmodell läuft in LM Studio auf `127.0.0.1`, Dev Services, Ablage und OCR ebenfalls
-lokal. Für `vorschlag auswerten` gilt der Entscheid vom 28.12.2026: echte Belege verarbeitet ausschliesslich das
-gepackte JAR im Profil `werkzeug`; die Vorbereitung in `lokal` verwendet nur einen synthetischen Mandanten und liest
-keine Belege. Diese Festlegung ist keine allgemeine Änderung der Regeln für das Profil `lokal` (ADR-012).
+lokal. Für `vorschlag auswerten` gilt der Entscheid vom 28.12.2026 ausschliesslich für dieses Kommando: echte Belege
+verarbeitet nur das gepackte JAR im Profil `werkzeug`; die Vorbereitungsdatenbank in `lokal` enthält die exportierte
+Mandantenkonfiguration, aber keine Belege oder Produktivzugänge. Diese Festlegung ändert die sonstigen Regeln für das
+Profil `lokal` nicht (ADR-012).
 
 > **Kein Nachweis.** Ergebnisse des lokalen Modells gelten nicht als Nachweis für Infomaniak – weder für Spike 0.3
 > noch für Gate 0, den Golden-Lauf oder Abnahmen (ADR-012, Entscheid 8). Prompt-Änderungen aus der lokalen

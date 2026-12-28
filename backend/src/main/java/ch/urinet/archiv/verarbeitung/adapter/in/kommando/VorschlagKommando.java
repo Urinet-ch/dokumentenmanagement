@@ -15,7 +15,6 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
-import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -109,16 +108,12 @@ public class VorschlagKommando {
         }
         List<String> profile = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class).getProfiles();
         return ausfuehren(aufruf.get(), profile, LaunchMode.current(),
-                laufzeitArgumente(), aus, fehler);
+                KlassifizierungKommando.laufendeJvmArgumente(), aus, fehler);
     }
 
     int ausfuehren(Aufruf aufruf, List<String> profile, PrintStream aus, PrintStream fehler) {
         return ausfuehren(aufruf, profile, LaunchMode.current(),
-                laufzeitArgumente(), aus, fehler);
-    }
-
-    List<String> laufzeitArgumente() {
-        return ManagementFactory.getRuntimeMXBean().getInputArguments();
+                KlassifizierungKommando.laufendeJvmArgumente(), aus, fehler);
     }
 
     int ausfuehren(Aufruf aufruf, List<String> profile, LaunchMode modus, List<String> jvmArgumente,

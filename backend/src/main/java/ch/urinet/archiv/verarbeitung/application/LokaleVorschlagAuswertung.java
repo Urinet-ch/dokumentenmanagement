@@ -149,7 +149,7 @@ public class LokaleVorschlagAuswertung {
                     nichtUnterstuetzt++;
                     continue;
                 }
-                status = einzeln(mandant, original, typ.get(), modell);
+                status = einzeln(mandant, original, typ.get(), modell, modellPortZulaessig);
             } catch (InterruptedException e) {
                 throw e;
             } catch (IOException | RuntimeException e) {
@@ -158,6 +158,9 @@ public class LokaleVorschlagAuswertung {
             }
             zaehler.merge(status, 1, Integer::sum);
             meldung.melden(++nummer, status);
+            if (status == Status.FEHLER_KEIN_ZUGANG) {
+                break;
+            }
         }
         return new Ergebnis(zaehler.getOrDefault(Status.GESCHRIEBEN, 0)
                 + zaehler.getOrDefault(Status.GESCHRIEBEN_FRIST, 0), zaehler.getOrDefault(Status.UEBERSPRUNGEN, 0),
@@ -172,7 +175,8 @@ public class LokaleVorschlagAuswertung {
         void melden(int nummer, Status status);
     }
 
-    private Status einzeln(MandantCode mandant, Path original, Quelltyp typ, String modell)
+    private Status einzeln(MandantCode mandant, Path original, Quelltyp typ, String modell,
+                           BooleanSupplier modellPortZulaessig)
             throws IOException, InterruptedException {
         String sha256 = sha256(original);
         Path ziel = original.resolveSibling(original.getFileName() + ENDUNG);
@@ -182,7 +186,7 @@ public class LokaleVorschlagAuswertung {
         Aufbereitung aufbereitung = eingabe(mandant, original, typ);
         MetadatenExtraktion.LokaleAntwort antwort;
         try {
-            antwort = extraktion.rohvorschlag(aufbereitung.eingabe());
+            antwort = extraktion.rohvorschlag(aufbereitung.eingabe(), modellPortZulaessig);
         } catch (KiAusfall e) {
             return Status.FEHLER_MODELL;
         }

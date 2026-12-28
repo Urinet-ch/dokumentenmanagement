@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -151,6 +153,27 @@ class LokaleVorschlagAuswertungTest {
         }
     }
 
+    @Test
+    void prueftModellportNachOcrUnmittelbarVorAufruf(@TempDir Path ordner) throws Exception {
+        Files.writeString(ordner.resolve("a.pdf"), "%PDF-synthetisch", StandardCharsets.US_ASCII);
+        var extraktion = new TestExtraktion();
+        var auswertung = new LokaleVorschlagAuswertung(new TestOcr(false), extraktion,
+                new VorschlagsdateiJsonAdapter(), 3, Duration.ofSeconds(5), 1000);
+        var pruefungen = new AtomicInteger();
+        List<LokaleVorschlagAuswertung.Status> status = new ArrayList<>();
+
+        var ergebnis = auswertung.auswerten(new MandantCode("probe"), ordner, "modell",
+                (nummer, wert) -> status.add(wert), () -> pruefungen.getAndIncrement() == 0);
+
+        assertThat(pruefungen).hasValue(2);
+        assertThat(ergebnis.fehler()).isEqualTo(1);
+        assertThat(status).containsExactly(LokaleVorschlagAuswertung.Status.FEHLER_KEIN_ZUGANG);
+        assertThat(extraktion.eingaben).isEmpty();
+        try (var dateien = Files.list(ordner)) {
+            assertThat(dateien.map(p -> p.getFileName().toString())).containsExactly("a.pdf");
+        }
+    }
+
     private static final class TestExtraktion extends MetadatenExtraktion {
         private final List<Eingabe> eingaben = new ArrayList<>();
         private final Rohvorschlag roh = new Rohvorschlag("ART", "Titel", null, null, null, null, null,
@@ -175,6 +198,13 @@ class LokaleVorschlagAuswertungTest {
         public LokaleAntwort rohvorschlag(Eingabe eingabe) {
             eingaben.add(eingabe);
             return new LokaleAntwort(LokaleAntwort.Status.GUELTIG, roh, "alias");
+        }
+
+        @Override
+        public LokaleAntwort rohvorschlag(Eingabe eingabe, BooleanSupplier modellPortZulaessig) {
+            return modellPortZulaessig.getAsBoolean()
+                    ? rohvorschlag(eingabe)
+                    : new LokaleAntwort(LokaleAntwort.Status.KEIN_ZUGANG, null, null);
         }
     }
 

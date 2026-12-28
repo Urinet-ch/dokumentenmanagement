@@ -502,8 +502,8 @@ class KlassifizierungKommandoTest {
 
         assertThat(echteArgumente).isNotEmpty();
         assertThat(KlassifizierungKommando.laufendeJvmArgumente()).containsExactlyElementsOf(echteArgumente);
-        assertThat(KlassifizierungKommando.debugAgentAktiv())
-                .isEqualTo(KlassifizierungKommando.debugAgentAktiv(echteArgumente));
+        assertThat(KlassifizierungKommando.fremdeJVMSteuerungAktiv())
+                .isEqualTo(KlassifizierungKommando.fremdeJVMSteuerungAktiv(echteArgumente));
     }
 
     @Test
@@ -520,7 +520,8 @@ class KlassifizierungKommandoTest {
         }
         String ausgabe = new String(probe.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(probe.exitValue()).isZero();
-        assertThat(ausgabe).contains("Lokale Klassifizierung ist mit aktivem JVM-Debugger gesperrt.", "Exit: 1");
+        assertThat(ausgabe).contains("Lokale Klassifizierung ist mit externen JVM-Steueroptionen gesperrt.",
+                "Exit: 1");
     }
 
     @Test

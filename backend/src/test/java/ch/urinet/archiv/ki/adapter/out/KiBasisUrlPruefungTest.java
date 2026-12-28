@@ -90,8 +90,9 @@ class KiBasisUrlPruefungTest {
     }
 
     @Test
-    void nichtLoopbackAdresseMitPort1234ImProfilTestBrichtAb() {
+    void testprofilLehntLmStudioPortAuchWennWireMockDenselbenPortMeldetAb() {
         assertAbgelehnt(TEST, "http://127.0.0.1:1234/v1", WIREMOCK, "127.0.0.1", "test");
+        assertAbgelehnt(TEST, "http://127.0.0.1:1234/v1", OptionalInt.of(1234), "127.0.0.1", "test");
     }
 
     @Test

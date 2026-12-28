@@ -314,7 +314,7 @@ class VorschlagKommandoTest {
     @Test
     void modellportWirdVorJederDateiGeprueftUndEinPortwechselStopptDenLauf() throws Exception {
         modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(vorschlag("KI_PROBE")))));
-        modellPortPruefung.zuruecksetzen(true, true, false);
+        modellPortPruefung.zuruecksetzen(true, true, true, false);
         Path erstes = Files.write(ordner.resolve("a.pdf"), PDF);
         Path zweites = Files.write(ordner.resolve("b.pdf"), PDF);
 
@@ -323,7 +323,7 @@ class VorschlagKommandoTest {
         assertThat(lauf.exit()).isEqualTo(1);
         assertThat(lauf.aus()).contains("Nr. 1: geschrieben", "Nr. 2: Fehler (kein Zugang)")
                 .contains("Modellport gehört nicht zum eigenen Benutzerkonto");
-        assertThat(modellPortPruefung.pruefungen()).isEqualTo(3);
+        assertThat(modellPortPruefung.pruefungen()).isEqualTo(4);
         assertThat(modell.find(postRequestedFor(urlPathEqualTo(PFAD)))).hasSize(1);
         assertThat(Files.readAllBytes(erstes)).isEqualTo(PDF);
         assertThat(Files.readAllBytes(zweites)).isEqualTo(PDF);
