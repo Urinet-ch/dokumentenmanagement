@@ -86,9 +86,11 @@ mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="vorschlag a
 ## 5. Lokale Erstklassifizierung im laufenden Betrieb
 
 Diese Betriebsart holt bereitgestellte Dokumente aus dem Archiv ab, verwendet die exportierte Mandantenkonfiguration
-der lokalen Instanz und denselben Prompt- und Schema-Code wie 29.14. Das Werkzeug ruft LM Studio ausschliesslich
-unter `localhost` oder `127.0.0.1` auf. Das Archiv wird nur über die im eigenen Tailnet konfigurierte Adresse
-angesprochen; konkrete Adressen und Mandantencodes gehören nicht in diese Anleitung oder ins Repository.
+der lokalen Instanz und denselben Prompt- und Schema-Code wie 29.14. Echte Belege dürfen dafür ausschliesslich mit dem
+gepackten JAR in `LaunchMode.NORMAL` verarbeitet werden; `quarkus:dev` sowie Teststarts sind nur für synthetische
+Daten zulässig. Das Werkzeug ruft LM Studio ausschliesslich unter `localhost` oder `127.0.0.1` auf. Das Archiv wird
+nur über die im eigenen Tailnet konfigurierte Adresse angesprochen; konkrete Adressen und Mandantencodes gehören nicht
+in diese Anleitung oder ins Repository.
 
 1. Im Archiv ein Token mit dem alleinigen Scope `klassifizieren`, gebunden an genau einen Mandanten, ausstellen.
    Das Ablaufdatum darf höchstens ein Jahr in der Zukunft liegen. Den einmal angezeigten Token in den macOS-
@@ -98,31 +100,41 @@ angesprochen; konkrete Adressen und Mandantencodes gehören nicht in diese Anlei
    ```
    Ohne Schlüsselbund ist eine eigene Token-Datei mit Rechten 600 zulässig. Der Befehl liest sie über `--token-datei`;
    das Token darf nie als Argument oder Umgebungsvariable übergeben werden.
-2. Die lokale Instanz mit derselben Datenbank, dem Profil `lokal`, der importierten Mandantenkonfiguration und dem
-   laufenden LM Studio starten. Als Betriebsmodus dient:
+2. LM Studio muss unter demselben macOS-Benutzerkonto laufen wie das Klassifizierungswerkzeug. Vor jeder Abholung
+   prüft das Werkzeug den Listener am Modellport mit `lsof`; es fährt nur fort, wenn der Listener dem eigenen Konto
+   gehört. Ein fehlender oder fremder Listener verhindert die Abholung. Die Prüfung verwendet feste Prozessargumente,
+   keine Shell-Auswertung.
+3. Die lokale Datenbank und Mandantenkonfiguration aus der Vorbereitung verwenden. Das gepackte JAR mit dem Profil
+   `werkzeug`, der geschützten Konfigurationsquelle und dem laufenden LM Studio starten:
    ```sh
-   cd backend
-   mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal \
-     -Dquarkus.args="klassifizierung lokal <mandant> --archiv <tailnet-url>"
+   java -Dquarkus.profile=werkzeug \
+     -Dsmallrye.config.source.file.locations=<GESCHUETZTES_KONFIGURATIONSVERZEICHNIS> \
+     -jar target/quarkus-app/quarkus-run.jar \
+     klassifizierung lokal <mandant> --archiv <tailnet-url>
    ```
-   Das Werkzeug fragt standardmässig alle zwei Minuten ab; das Intervall ist über
+   Das Profil `werkzeug` ist nur im gepackten JAR mit `LaunchMode.NORMAL` zulässig. Entwicklungs- und Teststarts
+   verweigern ein produktives Token oder eine nichtlokale Archivadresse. Das Werkzeug fragt standardmässig alle zwei
+   Minuten ab; das Intervall ist über
    `archiv.klassifizierung.intervall` konfigurierbar. Vor jedem Abholen prüft das Werkzeug LM Studio mit
-   `GET /v1/models`; bei einem Fehler holt es keine Dokumente und versucht es im nächsten Durchgang erneut.
+   `GET /v1/models` und prüft den Portbesitzer; bei einem Fehler holt es keine Dokumente und versucht es im nächsten
+   Durchgang erneut. Die Abholgrenze pro Token beträgt standardmässig sechs Abfragen je Minute; sie zählt auch leere
+   Antworten. Das Archiv liefert je Token insgesamt höchstens fünf offene Sperren gleichzeitig. Erreicht das Token
+   die Abholgrenze, ist die Antwort leer.
    `--einmal` führt nur eine Abfrage aus. `--trockenlauf` holt bereitgestellte Einträge ab, ruft kein Modell auf,
    schreibt keinen Vorschlag zurück und gibt jede Sperre wieder frei. Mit aktivem `archiv.ki.stub` bricht das Werkzeug
    vor Tokenzugriff und Abholung ab.
-3. Ist das Archiv nicht erreichbar, versucht es nach dem Intervall erneut. Ist LM Studio nach erfolgreicher
+4. Ist das Archiv nicht erreichbar, versucht es nach dem Intervall erneut. Ist LM Studio nach erfolgreicher
    Bereitschaftsprobe während der Klassifizierung nicht mehr erreichbar, gibt es die abgeholten Sperren frei und
    versucht es im nächsten Durchgang erneut. Gibt das Modell für ein Dokument kein Ergebnis zurück, wird dessen
    Sperre freigegeben und das nächste Dokument bearbeitet. `KEIN_ZUGANG` und `KEINE_ART` beenden den Durchgang.
    Bei HTTP 409 `DOKUMENT_GEAENDERT` wird die Sperre ausdrücklich freigegeben und mit dem nächsten Dokument
    fortgefahren. Bei `VERSION_ABWEICHEND` werden die Sperren freigegeben und das Werkzeug beendet; die lokale Instanz
    muss mit dem aktuellen Prompt- und Schema-Code aktualisiert werden.
-4. Volltext, QR-Werte und gegebenenfalls gerenderte Seiten bleiben nur im Arbeitsspeicher oder im temporären
+5. Volltext, QR-Werte und gegebenenfalls gerenderte Seiten bleiben nur im Arbeitsspeicher oder im temporären
    Arbeitsverzeichnis mit Rechten 700 unter `~/.cache/urinet-archiv/arbeit`. Seitenbilder haben Rechte 600 und werden
    nach Zurückschreiben, Freigabe oder Fehler sofort entfernt. Beim Start entfernt das Werkzeug dort verbliebene
    `klassifizierung-*`-Verzeichnisse. Protokoll und Ausgabe nennen keine Inhalte, Dateinamen, Vorschlagswerte oder Token.
-5. Das Kommando kann von Hand laufen. Optional kann der Inhaber im eigenen macOS-Benutzerkonto einen LaunchAgent
+6. Das Kommando kann von Hand laufen. Optional kann der Inhaber im eigenen macOS-Benutzerkonto einen LaunchAgent
    einrichten, der das gepackte Werkzeug startet. LaunchAgent und manueller Aufruf dürfen nicht gleichzeitig laufen:
    pro Datenbank darf nur eine Werkzeug-Instanz aktiv sein.
 

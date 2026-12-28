@@ -64,7 +64,9 @@ class KlassifizierungKommandoTest {
 
     private static final MandantCode MANDANT = new MandantCode("ki-nachtrag");
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
-    private static final String TOKEN = "ua_" + "abcdefghijk1" + "_" + String.valueOf((char) 65).repeat(43);
+    private static final String TOKEN = "test-lokale-klassifizierung";
+    private static final String PRODUKTIVES_TOKEN =
+            "ua_" + "abcdefghijk1" + "_" + String.valueOf((char) 65).repeat(43);
     private static final String MODELL_PFAD = "/v1/chat/completions";
     private static final String DATEN = "/api/v1/klassifizierung";
     private static final byte[] PNG = png();
@@ -295,6 +297,45 @@ class KlassifizierungKommandoTest {
     }
 
     @Test
+    void fehlendePortpruefungVerhindertJedenAufruf() {
+        var pruefung = new ModellPortPruefungAttrappe(false);
+        Ausgabe ausgabe = lauf(new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()),
+                        tokenDatei, true, false), modellBasis(), false, tmp.resolve("arbeit-port-abgelehnt"), pruefung);
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        assertThat(ausgabe.fehler()).contains("Modellport gehört nicht")
+                .doesNotContain("synthetischer Belegtext", "datei.pdf");
+        assertThat(pruefung.pruefungen()).isEqualTo(1);
+        assertThat(archiv.getAllServeEvents()).isEmpty();
+        assertThat(KiWireMock.client().find(getRequestedFor(urlPathEqualTo("/v1/models")))).isEmpty();
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).isEmpty();
+    }
+
+    @Test
+    void modellportWirdVorJederEingabeErneutGeprueft() throws Exception {
+        UUID erste = UUID.randomUUID();
+        UUID zweite = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(
+                        eingabe(erste, false, 0), eingabe(zweite, false, 0))))));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + erste + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        archiv.stubFor(delete(urlEqualTo(DATEN + "/" + zweite)).willReturn(aResponse().withStatus(204)));
+        modellAntwort("KI_PROBE");
+        var pruefung = new ModellPortPruefungAttrappe(true, true, false);
+
+        Ausgabe ausgabe = lauf(new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()),
+                        tokenDatei, true, false), modellBasis(), false, tmp.resolve("arbeit-je-dokument"), pruefung);
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        assertThat(ausgabe.fehler()).contains("Dokument wird übersprungen");
+        assertThat(pruefung.pruefungen()).isEqualTo(3);
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + erste + "/vorschlag")));
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + zweite)));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).hasSize(1);
+    }
+
+    @Test
     void archivNichtErreichbarErzeugtKeineInhaltsreicheAusgabe() {
         String basis = archivBasis();
         archiv.stop();
@@ -309,11 +350,12 @@ class KlassifizierungKommandoTest {
 
     @Test
     void lehntNichtLokaleModelladressenUndUnsichereArchivAdressenAb() {
-        assertThat(KlassifizierungKommando.modellAdresseLokal("http://localhost:1234/v1")).isTrue();
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1:1234/v1")).isTrue();
+        assertThat(KlassifizierungKommando.modellAdresseLokal("http://localhost:1234/v1")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://localhost.evil:1234")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1@evil.example")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://[::1]:1234")).isFalse();
+        assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1/v1")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("https://localhost")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("https://modell.example/v1")).isFalse();
         assertThat(KlassifizierungKommando.archivAdresse("https://archiv.example")).isNotNull();
@@ -342,6 +384,39 @@ class KlassifizierungKommandoTest {
     }
 
     @Test
+    void produktivesTokenUndExterneArchivadresseSindImDevOderTestModusGesperrt() {
+        var local = new KlassifizierungKommando.Aufruf(MANDANT, URI.create("http://localhost:8080"),
+                tokenDatei, true, false);
+        var remote = new KlassifizierungKommando.Aufruf(MANDANT, URI.create("https://archiv.example.invalid"),
+                tokenDatei, true, false);
+
+        assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("lokal"),
+                io.quarkus.runtime.LaunchMode.TEST)).isTrue();
+        assertThat(KlassifizierungKommando.startErlaubt(local, PRODUKTIVES_TOKEN, List.of("lokal"),
+                io.quarkus.runtime.LaunchMode.DEVELOPMENT)).isFalse();
+        assertThat(KlassifizierungKommando.startErlaubt(remote, TOKEN, List.of("lokal"),
+                io.quarkus.runtime.LaunchMode.TEST)).isFalse();
+        assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("werkzeug"),
+                io.quarkus.runtime.LaunchMode.NORMAL)).isFalse();
+        assertThat(KlassifizierungKommando.startErlaubt(local, PRODUKTIVES_TOKEN, List.of("werkzeug"),
+                io.quarkus.runtime.LaunchMode.NORMAL)).isTrue();
+    }
+
+    @Test
+    void devModusMitProduktivemTokenLehntVorJederAbholungAb() throws Exception {
+        Files.writeString(tokenDatei, PRODUKTIVES_TOKEN);
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen")).willReturn(okJson("[]")));
+        var aufruf = new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()), tokenDatei, true, false);
+
+        Ausgabe ausgabe = lauf(aufruf, modellBasis(), false, tmp.resolve("arbeit-produktiv-token"));
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        assertThat(ausgabe.fehler()).contains("Testkennung erlaubt").doesNotContain(PRODUKTIVES_TOKEN);
+        assertThat(archiv.getAllServeEvents()).isEmpty();
+        assertThat(KiWireMock.client().find(getRequestedFor(urlPathEqualTo("/v1/models")))).isEmpty();
+    }
+
+    @Test
     void fremdeModelladresseBrichtVorTokenzugriffUndAbholungAb() {
         var aufruf = new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()),
                 tmp.resolve("fehlendes-token"), true, false);
@@ -349,11 +424,45 @@ class KlassifizierungKommandoTest {
         Ausgabe ausgabe = lauf(aufruf, "http://localhost.evil:1234/v1", false, tmp.resolve("arbeit-fremde-adresse"));
 
         assertThat(ausgabe.code()).isEqualTo(1);
-        assertThat(ausgabe.fehler()).contains("Modelladresse zeigt nicht")
+        assertThat(ausgabe.fehler()).contains("Modelladresse muss")
                 .doesNotContain("Token weder im Schlüsselbund");
         assertThat(archiv.getAllServeEvents()).isEmpty();
         assertThat(KiWireMock.client().find(getRequestedFor(urlPathEqualTo("/v1/models")))).isEmpty();
         assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).isEmpty();
+    }
+
+    @Test
+    void debuggerAgentVerhindertStartVorTokenzugriff() {
+        var aufruf = new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()),
+                tmp.resolve("fehlendes-token"), true, false);
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
+                modellBasis(), false, Duration.ofMinutes(2), tmp.resolve("arbeit-debugger"), JSON,
+                new ModellPortPruefungAttrappe());
+
+        int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(aufruf, List.of("lokal"),
+                List.of("-agentlib:jdwp=transport=dt_socket,server=y"), System.out,
+                new PrintStream(err, true, StandardCharsets.UTF_8)));
+
+        assertThat(code).isEqualTo(1);
+        assertThat(err.toString(StandardCharsets.UTF_8)).contains("JVM-Debugger")
+                .doesNotContain("Token weder im Schlüsselbund");
+        assertThat(KlassifizierungKommando.debugAgentAktiv(List.of("-Xrunjdwp:transport=dt_socket"))).isTrue();
+        assertThat(KlassifizierungKommando.debugAgentAktiv(List.of("-Dbeispiel=wert"))).isFalse();
+        assertThat(archiv.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void devModusLehntNichtLokaleArchivadresseVorTokenzugriffAb() {
+        var aufruf = new KlassifizierungKommando.Aufruf(MANDANT, URI.create("https://archiv.example.invalid"),
+                tmp.resolve("fehlendes-token"), true, false);
+
+        Ausgabe ausgabe = lauf(aufruf, modellBasis(), false, tmp.resolve("arbeit-archiv-adresse"));
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        assertThat(ausgabe.fehler()).contains("lokale Archivadresse")
+                .doesNotContain("Token weder im Schlüsselbund");
+        assertThat(archiv.getAllServeEvents()).isEmpty();
     }
 
     @Test
@@ -414,10 +523,15 @@ class KlassifizierungKommandoTest {
     }
 
     private Ausgabe lauf(KlassifizierungKommando.Aufruf aufruf, String modellUrl, boolean kiStub, Path arbeit) {
+        return lauf(aufruf, modellUrl, kiStub, arbeit, new ModellPortPruefungAttrappe());
+    }
+
+    private Ausgabe lauf(KlassifizierungKommando.Aufruf aufruf, String modellUrl, boolean kiStub, Path arbeit,
+                         ModellPortPruefungAttrappe pruefung) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
-                modellUrl, kiStub, Duration.ofMinutes(2), arbeit, JSON);
+                modellUrl, kiStub, Duration.ofMinutes(2), arbeit, JSON, pruefung);
         int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(
                 aufruf, List.of("lokal"),
                 new PrintStream(out, true, StandardCharsets.UTF_8),
@@ -426,7 +540,7 @@ class KlassifizierungKommandoTest {
     }
 
     private String modellBasis() {
-        return "http://localhost:" + ConfigProvider.getConfig().getValue("archiv.ki.wiremock-port", Integer.class)
+        return "http://127.0.0.1:" + ConfigProvider.getConfig().getValue("archiv.ki.wiremock-port", Integer.class)
                 + "/v1";
     }
 
