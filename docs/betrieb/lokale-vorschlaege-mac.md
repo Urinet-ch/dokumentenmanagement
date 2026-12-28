@@ -173,8 +173,10 @@ Die geschützte SmallRye-Konfigurationsquelle ist ein **Verzeichnis**, keine ein
 Konfigurationsschlüssel eine Datei: Der Dateiname ist der Schlüssel, der Dateiinhalt sein Wert. Das Verzeichnis hat
 Rechte 700, jede Schlüsseldatei Rechte 600. Die Quelle enthält `quarkus.datasource.jdbc.url`,
 `quarkus.datasource.username`, `quarkus.datasource.password`, `quarkus.liquibase.username` und
-`quarkus.liquibase.password`; den Verzeichnispfad legt der Inhaber lokal fest und trägt ihn nur in seine private
-Agent-Konfiguration ein.
+`quarkus.liquibase.password` sowie `quarkus.s3.endpoint-override`. Der S3-Endpunkt muss explizit auf einen lokalen
+Dienst unter `http://127.0.0.1:<PORT>` zeigen; fehlt er oder ist er nicht lokal, bricht das Werkzeug ab. Das Werkzeug
+verwendet anonyme S3-Zugangsdaten und greift nicht auf den Objektspeicher zu. Den Verzeichnispfad legt der Inhaber
+lokal fest und trägt ihn nur in seine private Agent-Konfiguration ein.
 
 Im Verzeichnis `backend` bauen:
 

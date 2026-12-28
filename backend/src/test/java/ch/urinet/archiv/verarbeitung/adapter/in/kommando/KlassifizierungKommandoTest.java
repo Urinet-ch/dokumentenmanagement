@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.lang.management.ManagementFactory;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -41,6 +42,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -492,6 +494,33 @@ class KlassifizierungKommandoTest {
                 .isTrue();
         assertThat(KlassifizierungKommando.profilErlaubt(List.of("test"), io.quarkus.runtime.LaunchMode.DEVELOPMENT))
                 .isFalse();
+    }
+
+    @Test
+    void startoptionenLesenDieArgumenteDesLaufendenProzesses() {
+        List<String> echteArgumente = ManagementFactory.getRuntimeMXBean().getInputArguments();
+
+        assertThat(echteArgumente).isNotEmpty();
+        assertThat(KlassifizierungKommando.laufendeJvmArgumente()).containsExactlyElementsOf(echteArgumente);
+        assertThat(KlassifizierungKommando.debugAgentAktiv())
+                .isEqualTo(KlassifizierungKommando.debugAgentAktiv(echteArgumente));
+    }
+
+    @Test
+    void ausfuehrenPrueftDieEchtenJVMArgumenteDesProzesses() throws Exception {
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        Process probe = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:0",
+                "-cp", classpath, KlassifizierungKommandoArgumenteProbe.class.getName())
+                .redirectErrorStream(true).start();
+
+        if (!probe.waitFor(10, TimeUnit.SECONDS)) {
+            probe.destroyForcibly();
+            throw new AssertionError("JVM-Argumente-Probe hat nicht beendet.");
+        }
+        String ausgabe = new String(probe.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(probe.exitValue()).isZero();
+        assertThat(ausgabe).contains("Lokale Klassifizierung ist mit aktivem JVM-Debugger gesperrt.", "Exit: 1");
     }
 
     @Test
