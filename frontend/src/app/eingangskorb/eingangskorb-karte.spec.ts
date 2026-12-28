@@ -761,6 +761,21 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
   });
 
+  it('behält den angeforderten Zustand nach dem Neuladen mit nachbearbeitetem lokalem Vorschlag', async () => {
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        lokalesModell: 'synthetisches-lokalmodell',
+        lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT',
+      }),
+    );
+
+    expect(element.querySelector('[data-test=online-vorschlag-angefordert]')?.textContent).toContain(
+      T.lokaleZustaende.ONLINE_ANGEFORDERT,
+    );
+    expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
+  });
+
   it('zeigt den lokalen Wartezustand nur für WARTET und ohne eigene Live-Region', async () => {
     await zeigen(
       dokument({

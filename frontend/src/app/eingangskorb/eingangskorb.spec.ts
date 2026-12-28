@@ -190,12 +190,50 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     const meldung = element.querySelector('[data-test=meldung]');
     expect(meldung?.getAttribute('role')).toBe('status');
     expect(meldung?.textContent?.trim()).toBe(
-      T.lokalerZustandGeaendert('Statusbeleg', T.lokaleZustaende.ONLINE_ANGEFORDERT),
+      `${T.erfolgKiVorschlagNeuAnfordern('Statusbeleg')} ${T.lokalerZustandGeaendert(
+        'Statusbeleg',
+        T.lokaleZustaende.ONLINE_ANGEFORDERT,
+      )}`,
     );
     const kennzeichnung = element.querySelector('[data-test=online-vorschlag-angefordert]');
     expect(kennzeichnung?.getAttribute('role')).toBeNull();
     expect(kennzeichnung?.getAttribute('aria-live')).toBeNull();
     expect(kennzeichnung?.getAttribute('aria-label')).toBeNull();
+  });
+
+  it('sagt eingetroffene Vorschläge und mehrere Statuswechsel an, ohne die Aktionsmeldung zu verlieren', async () => {
+    const onlineAngefordert = {
+      ...dokument('a', 'Onlinebeleg'),
+      lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT' as const,
+    };
+    const wartet = {
+      ...dokument('b', 'Wartebeleg'),
+      lokalerKlassifizierungszustand: 'WARTET' as const,
+    };
+    const aktion = dokument('c', 'Aktionsbeleg');
+    await seite(0, [onlineAngefordert, wartet, aktion], 3);
+
+    const aktionKarte = element.querySelectorAll<HTMLElement>('[data-test=eintrag]')[2];
+    [...aktionKarte.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === T.bestaetigen)!
+      .click();
+    await fixture.whenStable();
+    http
+      .expectOne('/api/v1/dokumente/c/bestaetigen')
+      .flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    await seite(0, [
+      dokument('a', 'Onlinebeleg'),
+      { ...wartet, lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' },
+    ], 2);
+
+    expect(element.querySelector('[data-test=meldung]')?.textContent?.trim()).toBe(
+      [
+        T.erfolgBestaetigt('Aktionsbeleg'),
+        T.onlineVorschlagEingetroffen('Onlinebeleg'),
+        T.lokalerZustandGeaendert('Wartebeleg', T.lokaleZustaende.OHNE_ERGEBNIS),
+      ].join(' '),
+    );
   });
 
   it.each([true, false])(

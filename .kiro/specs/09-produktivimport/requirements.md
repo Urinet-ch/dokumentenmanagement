@@ -364,7 +364,7 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
    bearbeitet wird, und es nach Ablauf der Sperre wieder bereitstellen. Die Sperre SOLL 10 Minuten je Dokument gelten
    und nicht verlängert werden; je Abholung SOLL das Archiv höchstens 5 Dokumente liefern. WENN für ein Dokument die
    dritte Sperre abgelaufen ist, DANN SOLL das Archiv es nicht mehr bereitstellen; es bleibt «wartet» mit dem Hinweis
-   «lokale Klassifizierung gescheitert» (OD-L5). **Entscheid Fabian am 27.12.2026:** Auch eine Freigabe nach
+   «lokal ohne Ergebnis – Online-Vorschlag möglich» (OD-L5). **Entscheid Fabian am 27.12.2026:** Auch eine Freigabe nach
    `OHNE_ERGEBNIS` zählt als Versuch; nach insgesamt drei solchen Freigaben und/oder abgelaufenen Sperren wird das
    Dokument nicht mehr abgeholt.
 5. WENN das Werkzeug einen Vorschlag zurückschreibt, DANN SOLL das Archiv ihn im Format nach 17.1 annehmen, nach 17.2

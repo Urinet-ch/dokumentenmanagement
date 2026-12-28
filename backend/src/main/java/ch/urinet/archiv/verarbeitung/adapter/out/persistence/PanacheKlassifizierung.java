@@ -22,7 +22,7 @@ import java.util.UUID;
 @Transactional(Transactional.TxType.MANDATORY)
 public class PanacheKlassifizierung implements KlassifizierungPort {
 
-    private static final String ABHOLBEDINGUNG = """
+    private static final String BEREITSTELLBEDINGUNG = """
             d.status = 'EINGANGSKORB'
                 and d.lokal_bereitgestellt_am is not null
                 and d.bestaetigt is null
@@ -37,8 +37,15 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                 and exists (select 1 from dokument_datei f
                     where f.dokument_id = d.id and f.rolle = 'ORIGINAL'
                         and f.status = 'AKTIV' and f.sha256 is not null)
+            """;
+
+    private static final String ABHOLBEDINGUNG = BEREITSTELLBEDINGUNG + """
                 and not exists (select 1 from klassifizierung_sperre s
                     where s.dokument_id = d.id and s.status = 'OFFEN')
+                and coalesce(v.gescheiterte_versuche, 0) < 3
+            """;
+
+    private static final String WARTENBEDINGUNG = BEREITSTELLBEDINGUNG + """
                 and coalesce(v.gescheiterte_versuche, 0) < 3
             """;
 
@@ -133,7 +140,8 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                                     and a.nutzlast->>'onlineVorschlagAnfordern' = 'true')
                                 then 'ONLINE_ANGEFORDERT'
                             when d.lokaler_vorschlag is not null then 'LOKAL_VORBEREITET'
-                            when coalesce(v.gescheiterte_versuche, 0) >= 3 then 'OHNE_ERGEBNIS'
+                            when coalesce(v.gescheiterte_versuche, 0) >= 3 and d.ki_vorschlag is null
+                                then 'OHNE_ERGEBNIS'
                             when %s then 'WARTET'
                             else null
                         end
@@ -143,8 +151,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                             and d.status = 'EINGANGSKORB'
                             and d.lokal_bereitgestellt_am is not null
                             and d.bestaetigt is null
-                            and d.ki_vorschlag is null
-                        """.formatted(ABHOLBEDINGUNG))
+                        """.formatted(WARTENBEDINGUNG))
                 .setParameter("ids", dokumente)
                 .getResultList();
         Map<UUID, Klassifizierungszustand> ergebnis = new HashMap<>();

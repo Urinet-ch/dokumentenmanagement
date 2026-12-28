@@ -93,7 +93,7 @@ export class Eingangskorb implements OnInit {
       });
   }
 
-  protected laden(weitere = false, aktualisiertId?: string): void {
+  protected laden(weitere = false, aktualisiertId?: string, aktionsMeldung?: string): void {
     const seite = weitere ? this.seite + 1 : 0;
     this.laedt.set(true);
     this.fehlerLaden.set(null);
@@ -118,7 +118,7 @@ export class Eingangskorb implements OnInit {
           const ansage = !weitere
             ? this.lokalerZustandswechsel(antwort.eintraege, bisherigeEintraege, geschuetzt)
             : null;
-          if (ansage) this.meldung.set(ansage);
+          if (ansage) this.meldung.set([aktionsMeldung, ansage].filter(Boolean).join(' '));
           // Ändert sich die Liste zwischen zwei Seiten, liefert der Offset Dokumente doppelt (NG0955).
           this.eintraege.update((alt) => {
             if (!weitere) {
@@ -152,24 +152,32 @@ export class Eingangskorb implements OnInit {
         (dokument) => [dokument.id, dokument.lokalerKlassifizierungszustand] as const,
       ),
     );
-    const geaendert = neueEintraege.find(
-      (dokument) =>
-        !geschuetzt.has(dokument.id) &&
-        bisherigeZustaende.has(dokument.id) &&
-        bisherigeZustaende.get(dokument.id) !== dokument.lokalerKlassifizierungszustand,
-    );
-    if (!geaendert) return null;
-    const titel = geaendert.titel?.trim() || geaendert.dateiname || this.texte.ohneTitel;
-    const zustand = geaendert.lokalerKlassifizierungszustand
-      ? this.texte.lokaleZustaende[geaendert.lokalerKlassifizierungszustand]
-      : this.texte.lokalerZustandNichtVerfuegbar;
-    return this.texte.lokalerZustandGeaendert(titel, zustand);
+    const meldungen = neueEintraege.flatMap((dokument) => {
+      const bisherigerZustand = bisherigeZustaende.get(dokument.id);
+      if (
+        geschuetzt.has(dokument.id) ||
+        !bisherigeZustaende.has(dokument.id) ||
+        bisherigerZustand === dokument.lokalerKlassifizierungszustand
+      ) {
+        return [];
+      }
+
+      const titel = dokument.titel?.trim() || dokument.dateiname || this.texte.ohneTitel;
+      if (!dokument.lokalerKlassifizierungszustand && bisherigerZustand === 'ONLINE_ANGEFORDERT') {
+        return [this.texte.onlineVorschlagEingetroffen(titel)];
+      }
+      const zustand = dokument.lokalerKlassifizierungszustand
+        ? this.texte.lokaleZustaende[dokument.lokalerKlassifizierungszustand]
+        : this.texte.lokalerZustandNichtVerfuegbar;
+      return [this.texte.lokalerZustandGeaendert(titel, zustand)];
+    });
+    return meldungen.length > 0 ? meldungen.join(' ') : null;
   }
 
   protected neuLaden(meldung: string, dokumentId?: string): void {
     this.meldung.set(meldung);
     this.zaehler.auffrischen();
-    this.laden(false, dokumentId);
+    this.laden(false, dokumentId, meldung);
     afterNextRender(() => this.ueberschrift().nativeElement.focus(), { injector: this.injector });
   }
 }

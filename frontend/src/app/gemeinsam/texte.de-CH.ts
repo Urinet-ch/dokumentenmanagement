@@ -1148,6 +1148,8 @@ export const TEXTE = {
     },
     lokalerZustandGeaendert: (titel: string, zustand: string) =>
       `Lokale Klassifizierung für «${titel}»: ${zustand}.`,
+    onlineVorschlagEingetroffen: (titel: string) =>
+      `Für «${titel}» liegt ein Online-Vorschlag vor.`,
     lokalerZustandNichtVerfuegbar: 'lokaler Klassifizierungsstatus nicht mehr verfügbar',
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',

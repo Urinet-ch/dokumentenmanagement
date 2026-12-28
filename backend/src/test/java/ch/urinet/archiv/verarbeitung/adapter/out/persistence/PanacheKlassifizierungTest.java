@@ -149,6 +149,34 @@ class PanacheKlassifizierungTest {
     }
 
     @Test
+    void zustandBeruecksichtigtOffeneSperrenVersuchsgrenzeUndNachbearbeiteteVorschlaege() throws Exception {
+        UUID gueltigeSperre = dokumentAnlegen("urinet", "application/pdf");
+        UUID abgelaufeneSperre = dokumentAnlegen("urinet", "application/pdf");
+        UUID dritterVersuch = dokumentAnlegen("urinet", "application/pdf");
+        UUID nachbearbeitet = dokumentAnlegen("urinet", "application/pdf");
+        UUID onlineDanach = dokumentAnlegen("urinet", "application/pdf");
+
+        sperreAnlegen("urinet", gueltigeSperre, "aktiv", "OFFEN", 0, 10);
+        sperreAnlegen("urinet", abgelaufeneSperre, "fehlversuch-eins", "ABGELAUFEN", -20, -10);
+        sperreAnlegen("urinet", abgelaufeneSperre, "abgelaufen-offen", "OFFEN", -20, -1);
+        for (int i = 0; i < 3; i++) {
+            sperreAnlegen("urinet", dritterVersuch, "fehlversuch-" + i, "ABGELAUFEN", -20, -10);
+        }
+        lokalenVorschlagSetzen("urinet", nachbearbeitet);
+        onlineAnfordern("urinet", onlineDanach);
+        vorschlagSetzen("urinet", onlineDanach);
+
+        assertThat(zustaende("urinet", List.of(gueltigeSperre, abgelaufeneSperre, dritterVersuch,
+                nachbearbeitet, onlineDanach)))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        gueltigeSperre, Klassifizierungszustand.WARTET,
+                        abgelaufeneSperre, Klassifizierungszustand.WARTET,
+                        dritterVersuch, Klassifizierungszustand.OHNE_ERGEBNIS,
+                        nachbearbeitet, Klassifizierungszustand.LOKAL_VORBEREITET,
+                        onlineDanach, Klassifizierungszustand.ONLINE_ANGEFORDERT));
+    }
+
+    @Test
     void gleichzeitigeAbholungenErhaltenVerschiedeneDokumenteUndMaximalFuenfJeLauf() throws Exception {
         for (int i = 0; i < 8; i++) {
             dokumentAnlegen("urinet", "application/pdf");
@@ -248,7 +276,18 @@ class PanacheKlassifizierungTest {
              PreparedStatement befehl = verbindung.prepareStatement("update "
                      + new MandantCode(mandant).schema() + ".dokument set "
                      + "lokaler_vorschlag = '{\"titel\":\"synthetischer Vorschlag\"}'::jsonb, "
-                     + "lokales_modell = 'synthetisches-modell' where id = ?")) {
+                     + "lokales_modell = 'synthetisches-modell', "
+                     + "ki_vorschlag = '{\"titel\":\"nachbearbeiteter Vorschlag\"}'::jsonb where id = ?")) {
+            befehl.setObject(1, dokument);
+            befehl.executeUpdate();
+        }
+    }
+
+    private void vorschlagSetzen(String mandant, UUID dokument) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("update "
+                     + new MandantCode(mandant).schema() + ".dokument set "
+                     + "ki_vorschlag = '{\"titel\":\"nachbearbeiteter Vorschlag\"}'::jsonb where id = ?")) {
             befehl.setObject(1, dokument);
             befehl.executeUpdate();
         }
