@@ -16,6 +16,7 @@ import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Vergaberegeln;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -28,6 +29,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @ApplicationScoped
 public class BenutzerZugangZuruecksetzen {
+    private static final Logger LOG = Logger.getLogger(BenutzerZugangZuruecksetzen.class);
+    private static final String VORGANG = "ZUGANG_ZURUECKSETZEN";
     private static final Set<IdentitaetsDienst.ErforderlicheAktion> AKTIONEN = Set.of(
             IdentitaetsDienst.ErforderlicheAktion.UPDATE_PASSWORD, IdentitaetsDienst.ErforderlicheAktion.CONFIGURE_TOTP);
 
@@ -125,12 +128,12 @@ public class BenutzerZugangZuruecksetzen {
                     erneuerung.set(erledigt);
                     return erledigt;
                 }, fehler -> {
-                    if (bisher.get() == BenutzerStatus.GESPERRT) {
-                        // auch wenn erst das Speichern scheitert: kein aktives Konto trotz Sperrvermerk
-                        trotzFehler(fehler, () -> identitaet.aktivieren(mandant.wert(), id, false));
-                        trotzFehler(fehler, () -> identitaet.sitzungenBeenden(mandant.wert(), id));
-                    }
-                    trotzFehler(fehler, () -> tokenWiderruf.setzen(id, Instant.now()));
+                    // Requirement 3.13 verlangt das erneute Sperren auch nach einem fehlgeschlagenen Reset aktiver Konten.
+                    trotzFehler(fehler, vorgangId, "KONTO_DEAKTIVIEREN",
+                            () -> identitaet.aktivieren(mandant.wert(), id, false));
+                    trotzFehler(fehler, vorgangId, "SITZUNGEN_BEENDEN",
+                            () -> identitaet.sitzungenBeenden(mandant.wert(), id));
+                    trotzFehler(fehler, vorgangId, "TOKEN_WIDERRUF", () -> tokenWiderruf.setzen(id, Instant.now()));
                     return VerwaltungVorgang.Kompensation.UNKLAR;
                 }, ignoriert -> {
                     einladungen.speichern(id, erneuerung.get().einladungSeit(), gueltigkeit);
@@ -143,10 +146,12 @@ public class BenutzerZugangZuruecksetzen {
     }
 
     /** Ein Schritt der Kompensation darf die folgenden nicht verhindern (z. B. Datenbank aus, Keycloak erreichbar). */
-    private static void trotzFehler(RuntimeException ursache, Runnable schritt) {
+    private static void trotzFehler(RuntimeException ursache, UUID vorgangId, String schrittName, Runnable schritt) {
         try {
             schritt.run();
         } catch (RuntimeException e) {
+            LOG.warnf("Vorgang %s (%s): Kompensationsschritt %s fehlgeschlagen (%s).", vorgangId, VORGANG,
+                    schrittName, e.getClass().getSimpleName());
             if (e != ursache) {
                 ursache.addSuppressed(e);
             }

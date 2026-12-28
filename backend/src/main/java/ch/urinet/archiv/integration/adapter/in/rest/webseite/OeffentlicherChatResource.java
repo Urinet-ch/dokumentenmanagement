@@ -96,7 +96,8 @@ public class OeffentlicherChatResource {
                     + "ist leer. Die Webseite zeigt «hinweis» unter dem Chatfenster und bildet Dokumentlinks aus "
                     + "dokumentId. Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 403 NICHT_ERLAUBT, 429 ZU_VIELE_ANFRAGEN mit "
                     + "Retry-After und dem Feld grund (STUNDENLIMIT: mehr als 20 Fragen je Client oder je Webseite in "
-                    + "60 Minuten; LAEUFT: schon eine Frage des Clients, Retry-After 5 s) oder 429 BUDGET (Tages- oder "
+                    + "60 Minuten; LAEUFT: schon eine Frage des Clients oder kein freier Platz, Retry-After 5 s; ein so "
+                    + "abgelehnter Versuch zählt zu den 20 Fragen des Clients) oder 429 BUDGET (Tages- oder "
                     + "Monatsbudget des Mandanten erschöpft, ohne Retry-After; die Suche funktioniert weiterhin).")
     @Parameter(name = "X-Archiv-Zugriff", in = ParameterIn.HEADER, required = false,
             schema = @Schema(type = SchemaType.STRING, enumeration = {"oeffentlich", "mitglieder", "vorstand"}),
@@ -116,13 +117,14 @@ public class OeffentlicherChatResource {
     public Multi<OutboundSseEvent> fragen(String body, @Context Sse sse) {
         MandantCode mandant = aufloesung.pruefen();
         Eingabe eingabe = eingabe(body);
-        OeffentlicheFragen.Annahme annahme = fragen.annehmen(mandant, anfrage.zugriff(), eingabe.frage(),
-                eingabe.gespraechId());
+        // alles, was scheitern kann, vor der Annahme: danach sind Platz und Budget-Reservierung belegt
         String hinweis = hinweis(konfiguration, mandant);
         ChatAbbruch abbruch = new ChatAbbruch();
-        OeffentlicheFragenKennzahl.Messung messung = kennzahl.neueFrage();
-        // sofort starten und puffern, bis Quarkus abonniert: der Platz wird auch frei, wenn nie jemand abonniert
         UnicastProcessor<OutboundSseEvent> strom = UnicastProcessor.create();
+        OeffentlicheFragen.Annahme annahme = fragen.annehmen(mandant, anfrage.zugriff(), eingabe.frage(),
+                eingabe.gespraechId());
+        OeffentlicheFragenKennzahl.Messung messung = messung(kennzahl, fragen, annahme);
+        // sofort starten und puffern, bis Quarkus abonniert: der Platz wird auch frei, wenn nie jemand abonniert
         fragen.starten(annahme, ausgabe -> {
             if (ausgabe instanceof OeffentlicheAusgabe.Fehler) {
                 messung.gescheitert();
@@ -135,6 +137,17 @@ public class OeffentlicherChatResource {
             messung.abgebrochen();
             abbruch.setzen();
         });
+    }
+
+    /** Beginnt die Messung einer angenommenen Frage; scheitert das, sind Platz und Reservierung wieder frei. */
+    static OeffentlicheFragenKennzahl.Messung messung(OeffentlicheFragenKennzahl kennzahl, OeffentlicheFragen fragen,
+                                                      OeffentlicheFragen.Annahme annahme) {
+        try {
+            return kennzahl.neueFrage();
+        } catch (RuntimeException | Error e) {
+            fragen.freigeben(annahme);
+            throw e;
+        }
     }
 
     record Eingabe(String frage, Optional<UUID> gespraechId) {

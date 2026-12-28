@@ -13,6 +13,7 @@ from tools.pruefe_betriebsverweise import (
     ZUSATZDOKUMENTE,
     _dokumente,
     main,
+    pruefe_konfigurationsschluessel,
     pruefe_restore_rollen,
     pruefe_verweise,
     pruefe_wegwerf_container,
@@ -43,6 +44,24 @@ class BetriebsverweiseTest(unittest.TestCase):
         self.assertEqual(_dokumente(REPO), DOKUMENTE)
         self.assertTrue(set(ZUSATZDOKUMENTE).issubset(DOKUMENTE))
         self.assertIn("docs/sicherheit/abnahme-44-7-entscheidungsblatt.md", DOKUMENTE)
+
+    def test_konfigurationsschluessel(self):
+        self.schreiben("backend/src/main/resources/application.properties",
+                       "archiv.test.einstellung=wert\n")
+        self.schreiben("backend/src/main/java/test/TestConfig.java", """
+            @ConfigProperty(name = "archiv.test.injektion")
+        """)
+        self.schreiben(
+            "docs/betrieb/konfiguration.md",
+            "`archiv.test.einstellung` `archiv.test.injektion` "
+            "`archiv.test.unbekannt` `archiv.test.*`\n",
+        )
+
+        self.assertEqual(
+            [("docs/betrieb/konfiguration.md", 1, "archiv.test.unbekannt",
+              "Einstellung nicht in application.properties oder als ConfigProperty gefunden.")],
+            pruefe_konfigurationsschluessel(self.root),
+        )
 
     def test_betriebsdokumente_sind_erfasst(self):
         neu = (

@@ -49,6 +49,7 @@ class PrueflisteBetriebTest(unittest.TestCase):
         dienste = pc.compose_lesen(ROOT / "deploy/infomaniak/compose.yml")
         self.assertIn("api", dienste)
         self.assertIn("archiv_intern", dienste["api"]["networks"])
+        self.assertEqual({"web-archiv": "172.31.254.11"}, dienste["api"]["network_ipv4"])
         self.assertIn("archiv_db_app", dienste["api"]["secrets"])
         with tempfile.TemporaryDirectory() as temp:
             pfad = Path(temp) / "compose"
@@ -61,9 +62,10 @@ class PrueflisteBetriebTest(unittest.TestCase):
                    "      intern:\n{optionen}      extern: {{}}\n"
                    "networks:\n  intern:\n  extern:\n    name: anderes_netz\n")
         gueltig = (
-            "        aliases: [erster, zweiter.example]\n        gw_priority: -1\n",
-            "        gw_priority: +1\n        aliases:\n          - 'erster'\n          - \"zweiter\"\n",
-            "        aliases: []\n",
+            ("        aliases: [erster, zweiter.example]\n        gw_priority: -1\n", {}),
+            ("        gw_priority: +1\n        aliases:\n          - 'erster'\n          - \"zweiter\"\n", {}),
+            ("        aliases: []\n", {}),
+            ("        ipv4_address: '192.0.2.10'\n", {"archiv_intern": "192.0.2.10"}),
         )
         ungueltig = (
             "        unbekannt: wert\n",
@@ -73,14 +75,18 @@ class PrueflisteBetriebTest(unittest.TestCase):
             "        aliases: [erster]\n        aliases: [zweiter]\n",
             "        gw_priority: falsch\n",
             "        aliases: [erster, ]\n",
+            "        ipv4_address: keine-ip-adresse\n",
+            "        ipv4_address: 2001:db8::1\n",
+            "        ipv4_address: 192.0.2.10\n        ipv4_address: 192.0.2.11\n",
         )
         with tempfile.TemporaryDirectory() as temp:
             pfad = Path(temp) / "compose"
-            for optionen in gueltig:
+            for optionen, erwartete_adressen in gueltig:
                 with self.subTest(optionen=optionen):
                     pfad.write_text(vorlage.format(optionen=optionen), encoding="utf-8")
-                    self.assertEqual({"archiv_intern", "anderes_netz"},
-                                     pc.compose_lesen(pfad)["api"]["networks"])
+                    dienste = pc.compose_lesen(pfad)
+                    self.assertEqual({"archiv_intern", "anderes_netz"}, dienste["api"]["networks"])
+                    self.assertEqual(erwartete_adressen, dienste["api"]["network_ipv4"])
             for optionen in ungueltig:
                 with self.subTest(optionen=optionen):
                     pfad.write_text(vorlage.format(optionen=optionen), encoding="utf-8")
@@ -117,6 +123,17 @@ class PrueflisteBetriebTest(unittest.TestCase):
         del gut["user"]
         with self.assertRaises(pc.NichtPruefbar):
             pc.pruefe_felder(soll, gut)
+
+    def test_statische_ipv4_adresse_wird_mit_laufendem_netz_abgeglichen(self):
+        soll, ist = fixture()
+        soll["network_ipv4"] = {"intern": "192.0.2.10"}
+        ist["networks"]["intern"]["IPAddress"] = "192.0.2.10"
+        self.assertTrue(pc.pruefe_felder(soll, ist)["A02-NETZE"])
+        self.assertTrue(pc.pruefe_felder(soll, ist)["P-B11-04-NETZE"])
+
+        ist["networks"]["intern"]["IPAddress"] = "192.0.2.11"
+        self.assertFalse(pc.pruefe_felder(soll, ist)["A02-NETZE"])
+        self.assertFalse(pc.pruefe_felder(soll, ist)["P-B11-04-NETZE"])
 
     def test_secret_dateieigenschaften_und_fehler(self):
         soll, ist = fixture()

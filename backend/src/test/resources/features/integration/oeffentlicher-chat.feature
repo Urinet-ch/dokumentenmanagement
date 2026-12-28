@@ -557,7 +557,7 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Und beträgt der Verbrauch im Monatsbudget von «urinet» 10020 Tokens
 
   @req-6.4
-  Szenario: Gleichzeitige Fragen können das Monatsbudget nur einmal überschreiten
+  Szenario: Reicht das Budget nur für eine Frage, läuft von zwei gleichzeitigen nur eine und überschreitet es einmal
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art  | inhalt | argumente | tokens |
       | 1       | text | Ja.    |           | 100/20 |
@@ -596,14 +596,64 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Und ist die Frage-Reservierung des Chatbots für «urinet» frei
 
   @req-6.4
-  Szenario: Eine abgelehnte Frage zählt nicht im Stundenlimit des Clients
+  Szenario: Mit LAEUFT abgelehnte Fragen zählen im Stundenlimit des Clients, nicht bei anderen Besuchern
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art  | inhalt | argumente | tokens |
       | 1       | text | Ja.    |           | 5/2    |
     Und die Frage-Reservierung des Chatbots für «urinet» läuft seit 1 Minuten
-    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» 25 Fragen «Gibt es Neues?» stellt, die alle mit «LAEUFT» abgelehnt werden
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» 20 Fragen «Gibt es Neues?» stellt, die alle mit «LAEUFT» abgelehnt werden
     Und die Frage-Reservierung des Chatbots für «urinet» läuft seit 10 Minuten
     Und die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Und jetzt?»
+    Dann liefert der Chatbot Status 429 und Fehlercode «ZU_VIELE_ANFRAGEN»
+    Und nennt das Problem den Grund «STUNDENLIMIT»
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «berta» auf der Stufe «oeffentlich» fragt: «Und jetzt?»
+    Dann endet der Stream des Chatbots mit «quellen» und «fertig»
+
+  @req-6.4
+  Szenario: Zwei Besucher desselben Mandanten fragen gleichzeitig und erhalten beide eine Antwort
+    Angenommen das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art  | inhalt | argumente | tokens |
+      | 1       | text | Ja.    |           | 100/20 |
+    Und das Monatsbudget des Chatbots für «urinet» beträgt 10000000 Tokens und ist zu 0 Tokens verbraucht
+    Wenn die Webseite mit dem Schlüssel «vorstand» zwei gleichzeitige Fragen «Eins?» und «Zwei?» stellt
+    Dann werden beide parallelen Fragen mit Status 200 beantwortet
+    Und beträgt der Verbrauch im Monatsbudget von «urinet» 240 Tokens
+    Und ist die Frage-Reservierung des Chatbots für «urinet» frei
+
+  @req-6.4
+  Szenario: Eine laufende Frage eines anderen Besuchers bleibt reserviert, während die nächste beantwortet wird
+    Angenommen das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art  | inhalt | argumente | tokens |
+      | 1       | text | Ja.    |           | 100/20 |
+    Und das Monatsbudget des Chatbots für «urinet» beträgt 10000000 Tokens und ist zu 0 Tokens verbraucht
+    Und die Frage-Reservierung des Chatbots für «urinet» läuft seit 1 Minuten
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Hallo?»
+    Dann endet der Stream des Chatbots mit «quellen» und «fertig»
+    Und ist nur noch die Frage-Reservierung des anderen Besuchers für «urinet» belegt
+
+  @req-6.4
+  Szenario: Ein Besucher belegt nicht alle Plätze seines Mandanten
+    Angenommen das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art  | inhalt | argumente | tokens |
+      | 1       | text | Ja.    |           | 5/2    |
+    Und für den Schlüssel «vorstand» läuft schon eine Frage des Clients «anna»
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Noch eine?»
+    Dann liefert der Chatbot Status 429 und Fehlercode «ZU_VIELE_ANFRAGEN»
+    Und nennt das Problem den Grund «LAEUFT»
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «berta» auf der Stufe «oeffentlich» fragt: «Und ich?»
+    Dann endet der Stream des Chatbots mit «quellen» und «fertig»
+
+  @req-6.4 @req-1.4
+  Szenario: Sind alle Plätze eines Mandanten belegt, beantwortet das Archiv Fragen an einen anderen Mandanten weiter
+    Angenommen der Chatbot-Schlüssel «vhf» der Webseite «probe-chat» im Mandanten «vhf-gsk» hat die höchste Stufe «oeffentlich»
+    Und das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art  | inhalt | argumente | tokens |
+      | 1       | text | Ja.    |           | 5/2    |
+    Und auf allen Plätzen des Schlüssels «vorstand» laufen Fragen verschiedener Clients
+    Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Urinet?»
+    Dann liefert der Chatbot Status 429 und Fehlercode «ZU_VIELE_ANFRAGEN»
+    Und nennt das Problem den Grund «LAEUFT»
+    Wenn die Webseite mit dem Schlüssel «vhf» für den Client «berta» auf der Stufe «oeffentlich» fragt: «VHF?»
     Dann endet der Stream des Chatbots mit «quellen» und «fertig»
 
   @req-6.4 @req-1.4
