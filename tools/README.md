@@ -2,6 +2,8 @@
 
 | Pfad | Zweck |
 | --- | --- |
+| `mandant-lokal.py` | Hilfsskript zum Anlegen eines synthetischen Mandanten und Einspielen eines Konfigurationsexports im Profil `lokal` |
+| `test_mandant_lokal.py` | Tests zum Hilfsskript: `python3 -m unittest tools/test_mandant_lokal.py` |
 | `archiv_client.py` | Client für Generator-Uploads und Quellimporte (Spec 01, Req 11.4, 11.5, 11.9, 11.13; Spec 09, Req 10.7) |
 | `test_archiv_client.py` | Tests zum Client: `python3 -m unittest tools/test_archiv_client.py` |
 | `archiv_lesen.py` | Abfrage-Skript für den Lesezugriff per Lese-Token vom Mac: suchen, zeigen, holen (Spec 15, Req 9); Anleitung unten, «Lesezugriff vom Mac» |
@@ -9,6 +11,7 @@
 | `lese_token_probe.py` | Vorbereitete Lese-Token-Probe für Spec 15, Aufgabe 51.3; Anleitung unten |
 | `tests/test_lese_token_probe.py` | Tests der Probe mit lokalen HTTP-Attrappen: `python3 -m unittest tools/tests/test_lese_token_probe.py` |
 | `test_pruefe_speicherbudget.py` | Tests für das Deploy-Speicherbudget: `python3 -m unittest tools/test_pruefe_speicherbudget.py` |
+| `migration_probe.py` | Manuelle Migrationsprobe mit synthetischem Bestand in einer lokalen Wegwerf-Datenbank; Details: [`docs/betrieb/migration-probe.md`](../docs/betrieb/migration-probe.md), Tests: `python3 -m unittest tools.test_migration_probe` |
 | `wechsel/vorflug.sh` | Vorflug-Prüfung vor dem Deploy: Secrets/Variablen des Deploy-Workflows vorhanden und gültig, lesend, ohne Werte ([Anleitung](../docs/betrieb/vorflug.md)); Tests: `tools/tests/vorflug-test.sh` |
 | `restore-alarm-test/` | Isolierter Test der Monitoring-Regel für den 35-Tage-Alarm mit synthetischen Zeitreihen |
 | `wechsel/` | Trockenlauf-Werkzeuge für Eingänge, frische Compose-Volumes und sichere S3-Bereinigung/-Prüfung; Details unter [`docs/betrieb/wechsel-stufe-b.md`](../docs/betrieb/wechsel-stufe-b.md) |

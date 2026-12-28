@@ -381,7 +381,7 @@ describe('Chat (Req 6.1–6.3)', () => {
       port.fragen_.at(-1)!.strom.error(new ChatFehler('ZU_VIELE', 1200));
       await fixture.whenStable();
       expect(element.querySelector('.gespraech > [role=alert]')!.textContent).toBe(
-        'Du hast in dieser Stunde 100 Fragen gestellt. Ab 09:20 geht es weiter.',
+        'Sie haben in dieser Stunde 100 Fragen gestellt. Ab 09:20 geht es weiter.',
       );
       expect(feld().value).toBe('Frage 101');
       expect(element.querySelectorAll('[data-test=frage]')).toHaveLength(0);
@@ -413,19 +413,19 @@ describe('Chat (Req 6.1–6.3)', () => {
     const text = (sekunden: number | null, grund: 'STUNDENLIMIT' | 'LAEUFT' | null = null) =>
       fehlerText(new ChatFehler('ZU_VIELE', sekunden, grund), jetzt);
     // rollendes Stundenlimit kurz vor Ablauf: 30 s sind kein Zeichen einer laufenden Frage
-    expect(text(30)).toBe('Du hast in dieser Stunde 100 Fragen gestellt. Ab 09:02 geht es weiter.');
+    expect(text(30)).toBe('Sie haben in dieser Stunde 100 Fragen gestellt. Ab 09:02 geht es weiter.');
     expect(text(5)).toBe(t.laufend);
     expect(text(90, 'LAEUFT')).toBe(t.laufend);
     expect(text(null, 'LAEUFT')).toBe(t.laufend);
     expect(text(3, 'STUNDENLIMIT')).toBe(
-      'Du hast in dieser Stunde 100 Fragen gestellt. Ab 09:01 geht es weiter.',
+      'Sie haben in dieser Stunde 100 Fragen gestellt. Ab 09:01 geht es weiter.',
     );
     // 09:00:40 in Zürich + 3'561 s = 10:00:01: angezeigt wird die erste Minute, in der es sicher weitergeht
     expect(text(3561)).toBe(
-      'Du hast in dieser Stunde 100 Fragen gestellt. Ab 10:01 geht es weiter.',
+      'Sie haben in dieser Stunde 100 Fragen gestellt. Ab 10:01 geht es weiter.',
     );
     expect(text(null)).toBe(
-      'Du hast in dieser Stunde 100 Fragen gestellt. Ab 10:01 geht es weiter.',
+      'Sie haben in dieser Stunde 100 Fragen gestellt. Ab 10:01 geht es weiter.',
     );
   });
 

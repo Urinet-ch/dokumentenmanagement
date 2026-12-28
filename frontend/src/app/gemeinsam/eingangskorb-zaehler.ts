@@ -2,7 +2,7 @@ import { Injectable, Signal, effect, inject, signal, untracked } from '@angular/
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
-import { DokumenteService } from './api';
+import { DokumenteService } from './api/api/dokumente.service';
 import { AnmeldungService } from './anmeldung/anmeldung.service';
 
 /**

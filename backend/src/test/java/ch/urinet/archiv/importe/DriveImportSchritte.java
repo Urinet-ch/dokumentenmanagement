@@ -44,7 +44,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -53,6 +57,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
@@ -88,9 +93,15 @@ public class DriveImportSchritte {
     private final List<String> tokenTexte = new ArrayList<>();
     private final Set<UUID> importiert = new LinkedHashSet<>();
     private final AtomicInteger proxyUploads = new AtomicInteger();
+    private final Deque<Instant> proxyKontingentUploads = new ArrayDeque<>();
     private final HttpClient proxyClient = HttpClient.newBuilder().build();
     private HttpServer importProbeProxy;
     private int proxyAbbruchBeiUpload;
+    private int proxyUploadsJeStunde;
+    private int proxyKontingentAbgelehnt;
+    private boolean proxyAntwortVerloren;
+    private boolean proxyAntwortVerlorenAusgeloest;
+    private AtomicReference<Instant> proxyUhr;
     private String archivAdresse;
     private String ausgabe = "";
     private String fehlerausgabe = "";
@@ -263,6 +274,14 @@ public class DriveImportSchritte {
         laden(ordner);
     }
 
+    @Wenn("der Drive-Import den Ordner «{}» bei einem Testkontingent von {int} Uploads pro Stunde importiert "
+            + "und die erste erfolgreiche Antwort verloren geht")
+    public void importMitStundenkontingentUndAntwortverlust(String ordner, int uploadsJeStunde)
+            throws IOException, SQLException {
+        testKontingentProxyStarten(uploadsJeStunde);
+        laden(ordner);
+    }
+
     @Angenommen("die Originale im Ordner «{}» haben gültige Vorschlagsdateien")
     public void vorschlagsdateien(String name) throws IOException {
         Path ordner = verzeichnis.resolve(name);
@@ -413,9 +432,22 @@ public class DriveImportSchritte {
         assertThat(Integer.parseInt(server.group(5))).isZero();
     }
 
+    @Dann("zählt der Quelllauf die verlorene Antwort als erneute Duplikat-Anfrage")
+    public void quelllaufZaehltVerloreneAntwortAlsDublette() {
+        var bericht = Pattern.compile("(?m)^Gefunden:\\s+(\\d+)\\R").matcher(ausgabe);
+        var server = Pattern.compile("(?m)^Serverzähler: gefunden (\\d+), neu (\\d+), "
+                + "Dublette nach Prüfsumme (\\d+), übersprungen (\\d+), Fehler (\\d+)$").matcher(ausgabe);
+        assertThat(bericht.find()).as(ausgabe).isTrue();
+        assertThat(server.find()).as(ausgabe).isTrue();
+        assertThat(Integer.parseInt(bericht.group(1))).isEqualTo(300);
+        assertThat(Integer.parseInt(server.group(1))).isEqualTo(301);
+        assertThat(Integer.parseInt(server.group(3))).isPositive();
+    }
+
     @Dann("sind alle erwarteten Dateien genau einmal gespeichert und keine Dateiinhalte ausgegeben")
     public void probeVollstaendigUndOhneDubletten() throws SQLException {
-        assertThat(importiert).hasSizeBetween(erwarteteProbeHashes.size(), erwarteteProbeHashes.size() + 1);
+        assertThat(erwarteteProbeHashes).hasSize(293);
+        assertThat(importiert).hasSize(293);
         for (String hash : erwarteteProbeHashes) {
             assertThat(anzahlOriginale(hash)).as("Erwarteter synthetischer Hash fehlt").isEqualTo(1);
         }
@@ -425,6 +457,16 @@ public class DriveImportSchritte {
         assertThat(ausgabe + fehlerausgabe).doesNotContain(TESTINHALT)
                 .doesNotContain(Long.toString(MAX_UPLOAD_BYTES))
                 .doesNotContain(Long.toString(UEBER_50_MB));
+    }
+
+    @Dann("meldet das Werkzeug die Kontingentwartezeit ohne Dateinamen und fährt fort")
+    public void kontingentWartezeitOhneDateinamen() {
+        assertThat(proxyKontingentAbgelehnt).isPositive();
+        assertThat(proxyAntwortVerlorenAusgeloest).isTrue();
+        assertThat(proxyUhr).isNotNull();
+        assertThat(proxyUhr.get()).isAfter(Instant.parse("2026-01-01T00:00:00Z"));
+        assertThat(fehlerausgabe).contains("Upload-Kontingent erreicht", "Wartezeit abgelaufen")
+                .doesNotContain("Bestand-", "Belege/");
     }
 
     @Dann("zeigt der Bericht die Upload-Grenze verständlich und ohne Dateiwerte")
@@ -530,7 +572,10 @@ public class DriveImportSchritte {
     private void starten(String... args) throws SQLException {
         StringWriter aus = new StringWriter();
         StringWriter fehler = new StringWriter();
-        exitCode = DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(), args);
+        DriveImport.Warten warten = proxyUhr == null
+                ? dauer -> Thread.sleep(dauer.toMillis())
+                : dauer -> proxyUhr.updateAndGet(jetzt -> jetzt.plus(dauer));
+        exitCode = DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(), warten, args);
         ausgabe = aus.toString();
         fehlerausgabe = fehler.toString();
         for (String id : tokenIds) {
@@ -542,13 +587,29 @@ public class DriveImportSchritte {
     }
 
     private void testProxyStarten(int erfolgreicheUploads) throws IOException {
-        proxyAbbruchBeiUpload = erfolgreicheUploads + 1;
+        proxyAbbruchBeiUpload = erfolgreicheUploads == 0 ? -1 : erfolgreicheUploads + 1;
         proxyUploads.set(0);
+        proxyUploadsJeStunde = 0;
+        proxyKontingentAbgelehnt = 0;
+        proxyAntwortVerloren = false;
+        proxyAntwortVerlorenAusgeloest = false;
+        proxyKontingentUploads.clear();
+        proxyUhr = null;
         int zielPort = ConfigProvider.getConfig().getValue("quarkus.http.test-port", Integer.class);
         importProbeProxy = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         importProbeProxy.createContext("/", tausch -> testProxyAnfrage(tausch, zielPort));
         importProbeProxy.start();
         archivAdresse = "http://127.0.0.1:" + importProbeProxy.getAddress().getPort();
+    }
+
+    private void testKontingentProxyStarten(int uploadsJeStunde) throws IOException {
+        if (uploadsJeStunde < 1) {
+            throw new IllegalArgumentException("Das synthetische Testkontingent muss positiv sein.");
+        }
+        testProxyStarten(0);
+        proxyUploadsJeStunde = uploadsJeStunde;
+        proxyAntwortVerloren = true;
+        proxyUhr = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
     }
 
     private void testProxyAnfrage(HttpExchange tausch, int zielPort) throws IOException {
@@ -559,6 +620,9 @@ public class DriveImportSchritte {
             tausch.getRequestBody().transferTo(OutputStream.nullOutputStream());
             antwort(tausch, 401, "{\"status\":401,\"fehlercode\":\"NICHT_ANGEMELDET\","
                     + "\"detail\":\"Bitte erneut anmelden.\"}", "application/problem+json");
+            return;
+        }
+        if (upload && kontingentErreicht(tausch)) {
             return;
         }
 
@@ -576,12 +640,46 @@ public class DriveImportSchritte {
         try {
             HttpResponse<byte[]> ergebnis = proxyClient.send(anfrageBuilder.build(),
                     HttpResponse.BodyHandlers.ofByteArray());
+            if (upload && proxyAntwortVerloren && !proxyAntwortVerlorenAusgeloest
+                    && ergebnis.statusCode() >= 200 && ergebnis.statusCode() < 300) {
+                proxyAntwortVerlorenAusgeloest = true;
+                tausch.close();
+                return;
+            }
             String inhaltstyp = ergebnis.headers().firstValue("Content-Type").orElse("application/json");
             antwort(tausch, ergebnis.statusCode(), ergebnis.body(), inhaltstyp,
                     ergebnis.headers().firstValue("Retry-After").orElse(null));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Der lokale Import-Test-Proxy wurde unterbrochen.", e);
+        }
+    }
+
+    private boolean kontingentErreicht(HttpExchange tausch) throws IOException {
+        if (proxyUploadsJeStunde == 0) {
+            return false;
+        }
+        Instant jetzt = proxyUhr.get();
+        synchronized (proxyKontingentUploads) {
+            while (!proxyKontingentUploads.isEmpty()
+                    && !proxyKontingentUploads.getFirst().plus(Duration.ofHours(1)).isAfter(jetzt)) {
+                proxyKontingentUploads.removeFirst();
+            }
+            if (proxyKontingentUploads.size() < proxyUploadsJeStunde) {
+                proxyKontingentUploads.addLast(jetzt);
+                return false;
+            }
+            long sekunden = Duration.between(jetzt,
+                    proxyKontingentUploads.getFirst().plus(Duration.ofHours(1))).getSeconds();
+            if (Duration.between(jetzt, proxyKontingentUploads.getFirst().plus(Duration.ofHours(1))).getNano() > 0) {
+                sekunden++;
+            }
+            tausch.getRequestBody().transferTo(OutputStream.nullOutputStream());
+            proxyKontingentAbgelehnt++;
+            antwort(tausch, 429, "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}"
+                            .getBytes(StandardCharsets.UTF_8),
+                    "application/problem+json", Long.toString(Math.max(1, sekunden)));
+            return true;
         }
     }
 

@@ -89,7 +89,7 @@ public class JdbcPrueflaufRegister implements PrueflaufRegister {
                     + "versionen = versionen + ?, manifeste = manifeste + ?, verlaengert = verlaengert + ?, "
                     + "nur_gezaehlt = nur_gezaehlt + ?, abweichungen = abweichungen + ?, "
                     + "beendet = case when ? = 'ABGESCHLOSSEN' then clock_timestamp() end "
-                    + "where id = ? and teil = ?")) {
+                    + "where id = ? and teil = ? and phase <> 'ABGESCHLOSSEN'")) {
                 int i = 1;
                 s.setInt(i++, teil);
                 s.setString(i++, weiter.phase().name());

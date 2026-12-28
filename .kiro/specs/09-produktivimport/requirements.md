@@ -305,8 +305,8 @@ laden, damit für die Erfassung keine Kosten beim KI-Anbieter entstehen und ich 
 5. Das Archiv SOLL für jedes Feld die bisherige Rangfolge verwenden: Dateinamen-Regel (9.2), Swiss QR Code (Spec 01, 7.11), mitgelieferter Vorschlag. Name, UID, IBAN und E-Mail des Partners SOLLEN bei einem mitgelieferten Vorschlag zusammen aus der höchsten Quelle stammen, die einen Partnernamen liefert, und nur diese Angaben gehen in den Partner-Abgleich. Partner-Abgleich und Belegnummer-Muster SOLLEN wie beim Vorschlag des Archivs gelten; `zugriff` und `veroeffentlicht` SOLL das Archiv aus einem mitgelieferten Vorschlag nie übernehmen.
 6. Der Eingangskorb SOLL die Herkunft «lokal vorbereitet» anzeigen und SOLL ein mitgeliefertes Feld als «bitte prüfen» markieren, wenn seine Sicherheit nach der Nachbearbeitung unter der Schwelle nach Spec 01, 7.6 liegt. Felder aus Swiss QR Code oder Dateinamen-Regel behalten ihre bisherige Anzeige.
 7. Das Archiv SOLL die Korrekturquote für lokal vorbereitete Vorschläge getrennt ausweisen und Korrekturen daran nicht als Beispiele nach Spec 01, 7.7 verwenden.
-8. Das Repository SOLL ein Werkzeug enthalten, das einen Ordner mit der lokalen Instanz im Profil `lokal` (Spec 01, 16.20) auswertet und danach in einem getrennten Schritt Originale und Vorschläge hochlädt. Die Auswertung SOLL Prompt und Antwortschema des Archivs mit der exportierten Konfiguration des Mandanten verwenden, nicht eigene, mit einer Abweichung: Steuervorschläge lässt sie auch bei aktiven Steuerkategorien weg. Nachbearbeitet wird nur im Archiv. Sie SOLL keine KI-Freigabe voraussetzen, setzen oder als Abnahme ausweisen.
-9. Das Werkzeug SOLL das Sprachmodell nur unter `localhost` oder `127.0.0.1` aufrufen und bei jeder anderen Adresse abbrechen; Dokumente und Vorschläge SOLL es ausschliesslich an das konfigurierte Archiv senden.
+8. Das Repository SOLL ein Werkzeug enthalten, das einen Ordner mit dem gepackten Programm im Profil `werkzeug` auswertet; die vorbereitete lokale Datenbank wird im Profil `lokal` mit der exportierten Mandantenkonfiguration eingerichtet (Spec 01, 16.20). Danach SOLL das Werkzeug in einem getrennten Schritt Originale und Vorschläge hochladen. Die Auswertung SOLL Prompt und Antwortschema des Archivs mit der exportierten Konfiguration des Mandanten verwenden, nicht eigene, mit einer Abweichung: Steuervorschläge lässt sie auch bei aktiven Steuerkategorien weg. Nachbearbeitet wird nur im Archiv. Sie SOLL keine KI-Freigabe voraussetzen, setzen oder als Abnahme ausweisen. Echte Belege SOLL das Werkzeug nur im gepackten JAR im Profil `werkzeug` verarbeiten; Dev- und Teststarts SOLLEN nur ausdrücklich synthetisch gekennzeichnete Bestände verarbeiten. (geändert 28.12.2026, entschieden von Fabian)
+9. Das Werkzeug SOLL das Sprachmodell ausschliesslich unter `http://127.0.0.1:<port>/v1` aufrufen und bei jeder anderen Adresse abbrechen; Dokumente und Vorschläge SOLL es ausschliesslich an das konfigurierte Archiv senden. (geändert 28.12.2026, entschieden von Fabian)
 10. Das Werkzeug SOLL einen Trockenlauf anbieten, Uploads einem Quelllauf zuordnen (10.3, 10.7), wiederholbar sein (Spec 01, 12.4), das Token nur nach 8.6 lesen und in Ausgaben und Logs keine Inhalte, Dateinamen oder Vorschlagswerte nennen. Originale und Vorschlagsdateien SOLL es nie löschen; eigene temporäre Arbeitsdateien SOLL es am Ende entfernen, auch nach einem Fehler.
 11. Die Anleitung SOLL beschreiben, dass echte Belege nur unter einem eigenen Benutzerkonto auf einem verschlüsselten Datenträger verarbeitet werden, das für Entwicklungs-Agenten nicht lesbar ist, und wie die lokalen Kopien nach dem Import entfernt werden. Nachweis: Dokument.
 12. WENN ein Upload keinen Vorschlag mitliefert, DANN SOLL sich nichts am bisherigen Verhalten ändern.
@@ -322,7 +322,7 @@ Prüfung, Nachbearbeitung und Anzeige (17.1 bis 17.7) für Dokumente, die schon 
 **Entscheide Fabian vom 26.12.2026:**
 - Standard für alle Eingänge ist ein lokales Modell in LM Studio auf Fabians Mac. Der Mac holt Dokumente ohne Vorschlag
   ab, klassifiziert lokal mit Prompt und Antwortschema des Archivs und schreibt den Vorschlag zurück. Das Archiv ruft
-  LM Studio nie auf; LM Studio bleibt an `localhost` (ADR-012).
+  LM Studio nie auf; LM Studio bleibt an `127.0.0.1` (ADR-012). (geändert 28.12.2026, entschieden von Fabian)
 - Ist der Mac nicht erreichbar, bleibt das Dokument ohne Vorschlag im Eingangskorb. Es gibt keinen automatischen
   Online-Fallback.
 - Der Fallback ist die bestehende KI des Archivs bei Infomaniak (Spec 01, 16.7), kein anderer Anbieter. Ein Mensch löst
@@ -362,11 +362,22 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
    2 Minuten, konfigurierbar; das Archiv meldet neue Dokumente nicht von sich aus (OD-L4).
 4. Das Archiv SOLL ein abgeholtes Dokument für eine begrenzte Zeit für dieses Token sperren, damit es nicht doppelt
    bearbeitet wird, und es nach Ablauf der Sperre wieder bereitstellen. Die Sperre SOLL 10 Minuten je Dokument gelten
-   und nicht verlängert werden; je Abholung SOLL das Archiv höchstens 5 Dokumente liefern. WENN für ein Dokument die
-   dritte Sperre abgelaufen ist, DANN SOLL das Archiv es nicht mehr bereitstellen; es bleibt «wartet» mit dem Hinweis
-   «lokale Klassifizierung gescheitert» (OD-L5). **Entscheid Fabian am 27.12.2026:** Auch eine Freigabe nach
-   `OHNE_ERGEBNIS` zählt als Versuch; nach insgesamt drei solchen Freigaben und/oder abgelaufenen Sperren wird das
-   Dokument nicht mehr abgeholt.
+   und nicht verlängert werden; je Abholung SOLL das Archiv höchstens 5 Dokumente liefern. Nach drei ausdrücklichen
+   Freigaben mit `OHNE_ERGEBNIS` SOLL das Archiv das Dokument nicht mehr bereitstellen; es bleibt «wartet» mit dem
+   Hinweis «lokal ohne Ergebnis – Online-Vorschlag möglich» (OD-L5). Abgelaufene Sperren zählen nicht. **Entscheid
+   Fabian am 27.12.2026:** Eine Sperre, die nur abläuft, zählt nicht als Versuch; nach insgesamt drei Freigaben mit
+   `OHNE_ERGEBNIS` wird das Dokument nicht mehr abgeholt. Auch wenn das Werkzeug eine Sperre wegen Zeitüberschreitung
+   nicht mehr freigeben kann, darf der Ablauf nicht als gescheiterter Versuch gewertet werden. Das Werkzeug SOLL
+   Dokumente überspringen und ihre Sperren freigeben, wenn die verbleibende Zeit nicht für die Bearbeitung des nächsten
+   Dokuments reicht.
+   **Entscheid Fabian am 27.12.2026 (Präzisierung zu Requirement 18.4):** Eine Freigabe wegen Zeitüberschreitung des
+   lokalen Modells zählt nicht als Versuch und wird nicht als `OHNE_ERGEBNIS` markiert. Damit ein wiederholt
+   zeitüberschreitendes Dokument die Warteschlange nicht blockiert, SOLL die Abholung Dokumente mit weniger früheren
+   Abholungen vor Dokumenten mit mehr früheren Abholungen liefern; innerhalb gleicher Anzahl gilt die bisherige
+   Reihenfolge. Die Zahl früherer Abholungen beeinflusst nur die Reihenfolge, nicht die Grenze von drei Freigaben nach
+   `OHNE_ERGEBNIS`. Änderung gegenüber der bisherigen Auslegung: zuerst nur nach
+   Bereitstellungszeit, neu zuerst nach Zahl früherer Abholungen und danach unverändert nach Bereitstellungszeit.
+   Grund: wiederholt zeitüberschreitende Dokumente dürfen die übrige Warteschlange nicht blockieren.
 5. WENN das Werkzeug einen Vorschlag zurückschreibt, DANN SOLL das Archiv ihn im Format nach 17.1 annehmen, nach 17.2
    prüfen (Verstoss gegen das feste Format: HTTP 422 `VORSCHLAG_UNGUELTIG`, nichts geändert) und danach wie einen
    mitgelieferten Vorschlag behandeln: Nachbearbeitung mit der aktuellen Konfiguration ohne Aufruf des Sprachmodells
@@ -380,8 +391,9 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
    wird. FALLS nur der Konfigurationsstand abweicht, DANN SOLL das Archiv den Vorschlag annehmen und mit dem aktuellen
    Stand nachbearbeiten wie 17.2 (OD-L6).
 8. Das Archiv SOLL LM Studio und das Werkzeug auf dem Mac nie selbst aufrufen und keine Verbindung zum Mac aufbauen.
-   Das Werkzeug SOLL das Sprachmodell nur unter `localhost` oder `127.0.0.1` aufrufen (17.9) und Dokumentdaten nur vom
+   Das Werkzeug SOLL das Sprachmodell nur unter `http://127.0.0.1:<port>/v1` aufrufen (17.9) und Dokumentdaten nur vom
    und an das konfigurierte Archiv übertragen. Nachweis: JUnit (Werkzeug) und Dokument (Bedrohungsmodell).
+   (geändert 28.12.2026, entschieden von Fabian)
 9. SOLANGE ein bereitgestelltes Dokument keinen Vorschlag hat, SOLL der Eingangskorb es als «wartet auf lokalen
    Vorschlag» mit dem Zeitpunkt der Bereitstellung anzeigen. Das Archiv SOLL dabei nie von selbst, auch nicht nach einer
    Wartezeit oder wenn der Mac nicht erreichbar ist, die Online-KI aufrufen; Bestätigen und Verwerfen (Spec 01, 8.2 und
@@ -432,6 +444,16 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
     Datenabfluss zum Mac und die Löschung auf dem Mac prüft. Nachweis: Dokument (Prüfbericht).
 19. Das Archiv SOLL in einem Mandanten mit «online» (18.1) das bisherige Verhalten beibehalten; dort gilt für die
     Aktion nach 18.13 nur die Erweiterung auf lokal vorbereitete Vorschläge nach Requirement 17.
+20. WENN ein Klassifizierungstoken Dokumente abholt, DANN SOLL das Archiv höchstens fünf offene Sperren je Token
+    zulassen, auch über mehrere Abholungen hinweg, und bei Erreichen dieser Grenze weniger oder keine Dokumente
+    liefern. Abholungen SOLLEN je Token über `archiv.klassifizierung.abholungen-pro-minute` begrenzt werden;
+    standardmässig gelten sechs Abfragen je Minute, einschliesslich leerer Antworten. Der Standard liegt über dem
+    üblichen Takt von einer Abfrage alle zwei Minuten und erlaubt einzelne Wiederholungen, begrenzt aber schnelle
+    Serien. Das Archiv SOLL in diesem Zusammenhang nur Zeitpunkte und Token-Kennungen speichern und keine Werte in
+    Protokoll oder Meldung ausgeben. Ein Benutzer mit Aktion A10 SOLL eine Klassifizierung im Zustand
+    `OHNE_ERGEBNIS` zurücksetzen können; die Aktion SOLL nur im richtigen Mandanten und solange kein Online-Auftrag
+    offen oder laufend ist wirken, protokolliert werden und keine Vorschlagswerte verändern. Andere Rollen erhalten HTTP 403,
+    mandantenfremde Dokumente HTTP 404. **Entscheid Fabian am 27.12.2026.**
 
 ---
 

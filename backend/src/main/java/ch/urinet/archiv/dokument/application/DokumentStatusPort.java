@@ -74,6 +74,9 @@ public interface DokumentStatusPort {
      */
     Optional<UUID> gleicherBeleg(UUID id);
 
+    /** Für die Dokumente einer Seite: je Dokument den ältesten Treffer mit gleicher Art, Belegnummer und Partner. */
+    Map<UUID, UUID> gleicheBelege(List<UUID> ids);
+
     /**
      * @param zusatzFelder Zusatzfelder mit Wert (nicht {@code null}, nicht leer), für die Pflichtfelder {@code zusatz.*}
      * @param sha256       Prüfsummen aller aktiven Dateien: Originale, Arbeitsfassungen und PDF/A

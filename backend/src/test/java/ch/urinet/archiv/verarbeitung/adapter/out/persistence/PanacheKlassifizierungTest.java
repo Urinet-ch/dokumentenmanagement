@@ -1,10 +1,14 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort;
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
+import ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -20,6 +24,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -64,6 +69,8 @@ class PanacheKlassifizierungTest {
 
     @AfterEach
     void aufraeumen() throws SQLException {
+        auftraegeLoeschen("urinet", urinetDokumente);
+        auftraegeLoeschen("vhf-gsk", vhfDokumente);
         sperrenLoeschen("urinet", urinetDokumente);
         sperrenLoeschen("vhf-gsk", vhfDokumente);
         Testdokumente.loeschen(datenbank, "urinet", urinetDokumente);
@@ -100,24 +107,190 @@ class PanacheKlassifizierungTest {
     }
 
     @Test
-    void dritteAbgelaufeneSperreEntferntDokumentAusDerAbholung() throws Exception {
+    void zuvorAbgeholteDokumenteKommenHinterDokumenteOhneAbholungen() throws Exception {
+        UUID zuvorAbgeholt = dokumentAnlegen("urinet", "application/pdf");
+        UUID neuEins = dokumentAnlegen("urinet", "application/pdf");
+        UUID neuZwei = dokumentAnlegen("urinet", "application/pdf");
+        sperreAnlegen("urinet", zuvorAbgeholt, "token-vorher", "FREIGEGEBEN", -20, -10);
+
+        List<Abholung> abgeholt = abholen("urinet", "token-neu");
+
+        assertThat(abgeholt).extracting(Abholung::dokumentId)
+                .containsExactly(neuEins, neuZwei, zuvorAbgeholt);
+    }
+
+    @Test
+    void abholungBegrenztVolltextMitDerselbenPromptKuerzung() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        String volltext = "Anfang ".repeat(2_000) + "Mitte " + "Ende ".repeat(2_000);
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + new MandantCode("urinet").schema()
+                             + ".dokument set volltext = ? where id = ?")) {
+            aendern.setString(1, volltext);
+            aendern.setObject(2, dokument);
+            aendern.executeUpdate();
+        }
+
+        List<Abholung> abgeholt = abholen("urinet", "token");
+
+        assertThat(abgeholt).singleElement().satisfies(eingabe -> {
+            assertThat(eingabe.dokumentId()).isEqualTo(dokument);
+            assertThat(eingabe.volltext()).isEqualTo(ErfassungPrompt.gekuerzt(volltext));
+            assertThat(eingabe.volltext()).doesNotContain("Mitte");
+        });
+    }
+
+    @Test
+    void abgelaufeneSperrenZaehlenNichtAlsVersuch() throws Exception {
         UUID dokument = dokumentAnlegen("urinet", "application/pdf");
         for (int i = 0; i < 3; i++) {
             sperreAnlegen("urinet", dokument, "alt-" + i, "ABGELAUFEN", -20, -10);
         }
 
-        assertThat(abholen("urinet", "token")).isEmpty();
+        assertThat(abholen("urinet", "token")).extracting(Abholung::dokumentId).containsExactly(dokument);
+        assertThat(zustaende("urinet", List.of(dokument)))
+                .containsExactly(Map.entry(dokument, Klassifizierungszustand.WARTET));
     }
 
     @Test
-    void dritterAblaufZeigtDenHinweisAuchVorDerNaechstenAbholung() throws Exception {
+    void dreiExpliziteFreigabenOhneErgebnisEntfernenDokumentAusDerAbholung() throws Exception {
         UUID dokument = dokumentAnlegen("urinet", "application/pdf");
-        sperreAnlegen("urinet", dokument, "alt-eins", "ABGELAUFEN", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-zwei", "ABGELAUFEN", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-drei", "OFFEN", -20, -10);
+        for (int i = 0; i < 3; i++) {
+            sperreAnlegen("urinet", dokument, "ohne-ergebnis-" + i, "OHNE_ERGEBNIS", -20, -10);
+        }
 
-        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterte(List.of(dokument))))
-                .containsExactly(dokument);
+        assertThat(abholen("urinet", "token")).isEmpty();
+        assertThat(zustaende("urinet", List.of(dokument)))
+                .containsExactly(Map.entry(dokument, Klassifizierungszustand.OHNE_ERGEBNIS));
+    }
+
+    @Test
+    void onlineFreigabeErhaeltVersuchsstandBisZumAusdruecklichenZuruecksetzen() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        sperreAnlegen("urinet", dokument, "alt-eins", "OHNE_ERGEBNIS", -20, -10);
+        sperreAnlegen("urinet", dokument, "alt-zwei", "OHNE_ERGEBNIS", -20, -10);
+        sperreAnlegen("urinet", dokument, "alt-drei", "OHNE_ERGEBNIS", -20, -10);
+
+        assertThat(imMandant("urinet", () -> klassifizierung.sperrenAufheben(dokument))).isFalse();
+
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterteZuruecksetzen(dokument))).isTrue();
+        assertThat(zustaende("urinet", List.of(dokument)))
+                .containsExactly(Map.entry(dokument, Klassifizierungszustand.WARTET));
+        assertThat(abholen("urinet", "nach-reset")).extracting(Abholung::dokumentId).containsExactly(dokument);
+    }
+
+    @Test
+    void laufendeOnlineAnforderungVerhindertZuruecksetzen() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        for (int i = 0; i < 3; i++) {
+            sperreAnlegen("urinet", dokument, "ohne-ergebnis-" + i, "OHNE_ERGEBNIS", -20, -10);
+        }
+        onlineAnfordern("urinet", dokument);
+
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterteZuruecksetzen(dokument))).isFalse();
+    }
+
+    @Test
+    void zuruecksetzenErfordertDenZustandOhneErgebnis() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        for (int i = 0; i < 3; i++) {
+            sperreAnlegen("urinet", dokument, "ohne-ergebnis-" + i, "OHNE_ERGEBNIS", -20, -10);
+        }
+        lokalenRohvorschlagSetzen("urinet", dokument);
+
+        assertThat(zustaende("urinet", List.of(dokument)))
+                .containsExactly(Map.entry(dokument, Klassifizierungszustand.LOKAL_VORBEREITET));
+        assertThat(imMandant("urinet", () -> klassifizierung.gescheiterteZuruecksetzen(dokument))).isFalse();
+    }
+
+    @Test
+    void freigabeOhneErgebnisZaehltZurAbholungsdrossel() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        List<Abholung> abholungen = abholen("urinet", "drossel-token", 2);
+
+        assertThat(abholungen).extracting(Abholung::dokumentId).containsExactly(dokument);
+        assertThat(imMandant("urinet", () -> klassifizierung.freigeben("drossel-token",
+                abholungen.getFirst().sperre(), true))).isTrue();
+        var gedrosselt = imMandant("urinet", () -> klassifizierung.abholen("drossel-token", 5, 2));
+        assertThat(gedrosselt.abholungen()).isEmpty();
+        assertThat(gedrosselt.grenze()).contains(Grenze.DROSSEL);
+    }
+
+    @Test
+    void abgelaufeneSperrenWerdenNurImAktuellenMandantenZurueckgegeben() throws Exception {
+        UUID urinet = dokumentAnlegen("urinet", "application/pdf");
+        UUID vhf = dokumentAnlegen("vhf-gsk", "application/pdf");
+        UUID urinetSperre = sperreAnlegen("urinet", urinet, "urinet-token", "OFFEN", -20, -10);
+        UUID vhfSperre = sperreAnlegen("vhf-gsk", vhf, "vhf-token", "OFFEN", -20, -10);
+
+        var abgelaufen = imMandant("urinet", klassifizierung::abgelaufeneSperrenAktualisieren);
+        assertThat(abgelaufen).containsExactly(new KlassifizierungPort.AbgelaufeneSperre("urinet-token", urinet));
+        assertThat(sperrStatus("urinet", urinetSperre)).isEqualTo("ABGELAUFEN");
+        assertThat(sperrStatus("vhf-gsk", vhfSperre)).isEqualTo("OFFEN");
+        assertThat(imMandant("vhf-gsk", klassifizierung::abgelaufeneSperrenAktualisieren))
+                .containsExactly(new KlassifizierungPort.AbgelaufeneSperre("vhf-token", vhf));
+    }
+
+    @Test
+    void statusDerLokalenKlassifizierungIstMandantengebunden() throws Exception {
+        UUID wartet = dokumentAnlegen("urinet", "application/pdf");
+        UUID ohneErgebnis = dokumentAnlegen("urinet", "application/pdf");
+        UUID onlineAngefordert = dokumentAnlegen("urinet", "application/pdf");
+        UUID lokalVorbereitet = dokumentAnlegen("urinet", "application/pdf");
+        UUID fremderMandant = dokumentAnlegen("vhf-gsk", "application/pdf");
+        for (int i = 0; i < 3; i++) {
+            sperreAnlegen("urinet", ohneErgebnis, "fehlversuch-" + i, "OHNE_ERGEBNIS", -20, -10);
+        }
+        onlineAnfordern("urinet", onlineAngefordert);
+        lokalenVorschlagSetzen("urinet", lokalVorbereitet);
+
+        assertThat(zustaende("urinet", List.of(wartet, ohneErgebnis, onlineAngefordert, lokalVorbereitet,
+                fremderMandant)))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        wartet, Klassifizierungszustand.WARTET,
+                        ohneErgebnis, Klassifizierungszustand.OHNE_ERGEBNIS,
+                        onlineAngefordert, Klassifizierungszustand.ONLINE_ANGEFORDERT,
+                        lokalVorbereitet, Klassifizierungszustand.LOKAL_VORBEREITET));
+        assertThat(zustaende("vhf-gsk", List.of(wartet, fremderMandant)))
+                .containsExactly(Map.entry(fremderMandant, Klassifizierungszustand.WARTET));
+    }
+
+    @Test
+    void onlineVorschlagNachLokalemVorschlagIstNichtLokalVorbereitet() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        lokalenVorschlagSetzen("urinet", dokument);
+        vorschlagSetzen("urinet", dokument);
+
+        assertThat(zustaende("urinet", List.of(dokument))).doesNotContainKey(dokument);
+    }
+
+    @Test
+    void zustandBeruecksichtigtOffeneSperrenVersuchsgrenzeUndNachbearbeiteteVorschlaege() throws Exception {
+        UUID gueltigeSperre = dokumentAnlegen("urinet", "application/pdf");
+        UUID abgelaufeneSperre = dokumentAnlegen("urinet", "application/pdf");
+        UUID dritterVersuch = dokumentAnlegen("urinet", "application/pdf");
+        UUID nachbearbeitet = dokumentAnlegen("urinet", "application/pdf");
+        UUID onlineDanach = dokumentAnlegen("urinet", "application/pdf");
+
+        sperreAnlegen("urinet", gueltigeSperre, "aktiv", "OFFEN", 0, 10);
+        sperreAnlegen("urinet", abgelaufeneSperre, "fehlversuch-eins", "ABGELAUFEN", -20, -10);
+        sperreAnlegen("urinet", abgelaufeneSperre, "abgelaufen-offen", "OFFEN", -20, -1);
+        for (int i = 0; i < 3; i++) {
+            sperreAnlegen("urinet", dritterVersuch, "fehlversuch-" + i, "OHNE_ERGEBNIS", -20, -10);
+        }
+        lokalenVorschlagSetzen("urinet", nachbearbeitet);
+        onlineAnfordern("urinet", onlineDanach);
+        vorschlagSetzen("urinet", onlineDanach);
+
+        assertThat(zustaende("urinet", List.of(gueltigeSperre, abgelaufeneSperre, dritterVersuch,
+                nachbearbeitet, onlineDanach)))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(
+                        gueltigeSperre, Klassifizierungszustand.WARTET,
+                        abgelaufeneSperre, Klassifizierungszustand.WARTET,
+                        dritterVersuch, Klassifizierungszustand.OHNE_ERGEBNIS,
+                        nachbearbeitet, Klassifizierungszustand.LOKAL_VORBEREITET,
+                        onlineDanach, Klassifizierungszustand.ONLINE_ANGEFORDERT));
     }
 
     @Test
@@ -126,14 +299,38 @@ class PanacheKlassifizierungTest {
             dokumentAnlegen("urinet", "application/pdf");
         }
 
-        var erste = CompletableFuture.supplyAsync(() -> abholen("urinet", "token-eins"));
-        var zweite = CompletableFuture.supplyAsync(() -> abholen("urinet", "token-zwei"));
-        List<Abholung> alle = new ArrayList<>(erste.get(30, TimeUnit.SECONDS));
-        alle.addAll(zweite.get(30, TimeUnit.SECONDS));
+        List<UUID> erwarteteDokumente = List.copyOf(urinetDokumente);
+        for (int lauf = 0; lauf < 200; lauf++) {
+            String erstesToken = "gleichzeitig-eins-" + lauf;
+            String zweitesToken = "gleichzeitig-zwei-" + lauf;
+            String folgeToken = "gleichzeitig-folge-" + lauf;
+            var erste = CompletableFuture.supplyAsync(() -> abholen("urinet", erstesToken));
+            var zweite = CompletableFuture.supplyAsync(() -> abholen("urinet", zweitesToken));
+            List<Abholung> ersteAbholung = erste.get(30, TimeUnit.SECONDS);
+            List<Abholung> zweiteAbholung = zweite.get(30, TimeUnit.SECONDS);
 
-        assertThat(alle).hasSize(8);
-        assertThat(alle).extracting(Abholung::dokumentId).doesNotHaveDuplicates();
-        assertThat(alle).extracting(Abholung::dokumentId).containsExactlyInAnyOrderElementsOf(urinetDokumente);
+            assertThat(ersteAbholung).hasSizeLessThanOrEqualTo(5);
+            assertThat(zweiteAbholung).hasSizeLessThanOrEqualTo(5);
+            List<UUID> gleichzeitigVergebene = new ArrayList<>(
+                    ersteAbholung.stream().map(Abholung::dokumentId).toList());
+            gleichzeitigVergebene.addAll(zweiteAbholung.stream().map(Abholung::dokumentId).toList());
+            assertThat(gleichzeitigVergebene).doesNotHaveDuplicates().allMatch(erwarteteDokumente::contains);
+
+            List<UUID> nochBereit = erwarteteDokumente.stream()
+                    .filter(dokument -> !gleichzeitigVergebene.contains(dokument))
+                    .toList();
+            assertThat(nochBereit).as("Der Folgeabruf muss den Rest in einem Lauf erhalten").hasSizeLessThanOrEqualTo(5);
+            List<Abholung> folgeAbholung = abholen("urinet", folgeToken);
+            assertThat(folgeAbholung).extracting(Abholung::dokumentId)
+                    .containsExactlyInAnyOrderElementsOf(nochBereit);
+
+            gleichzeitigVergebene.addAll(folgeAbholung.stream().map(Abholung::dokumentId).toList());
+            assertThat(gleichzeitigVergebene)
+                    .containsExactlyInAnyOrderElementsOf(erwarteteDokumente)
+                    .doesNotHaveDuplicates();
+            sperrenLoeschen("urinet", urinetDokumente);
+            abholungenLoeschen("urinet", List.of(erstesToken, zweitesToken, folgeToken));
+        }
     }
 
     @Test
@@ -157,6 +354,47 @@ class PanacheKlassifizierungTest {
             assertThat(abholung.get(30, TimeUnit.SECONDS)).isEmpty();
         }
         assertThat(sperrStatus("urinet", fremd)).isEqualTo("OFFEN");
+    }
+
+    @Test
+    void tokenKannUeberMehrereAbholungenHoechstensFuenfSperrenOffenHalten() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            dokumentAnlegen("urinet", "application/pdf");
+        }
+
+        assertThat(abholen("urinet", "ein-token")).hasSize(5);
+        var begrenzt = imMandant("urinet", () -> klassifizierung.abholen("ein-token", 5, 6));
+        assertThat(begrenzt.abholungen()).isEmpty();
+        assertThat(begrenzt.grenze()).contains(Grenze.SPERRGRENZE);
+        assertThat(abholen("urinet", "anderes-token")).hasSize(3);
+    }
+
+    @Test
+    void gleichzeitigeAbholungenDesgleichenTokensUeberschreitenNichtFuenfOffeneSperren() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            dokumentAnlegen("urinet", "application/pdf");
+        }
+
+        var erste = CompletableFuture.supplyAsync(() -> abholen("urinet", "gleiches-token"));
+        var zweite = CompletableFuture.supplyAsync(() -> abholen("urinet", "gleiches-token"));
+        List<Abholung> alle = new ArrayList<>(erste.get(30, TimeUnit.SECONDS));
+        alle.addAll(zweite.get(30, TimeUnit.SECONDS));
+
+        assertThat(alle).hasSize(5);
+        assertThat(alle).extracting(Abholung::dokumentId).doesNotHaveDuplicates();
+        assertThat(abholen("urinet", "anderes-token")).hasSize(3);
+    }
+
+    @Test
+    void abholungsdrosselZaehltAuchLeereAbfragenJeToken() throws Exception {
+        String begrenztesToken = "begrenzt-" + UUID.randomUUID();
+        String anderesToken = "weiteres-" + UUID.randomUUID();
+        assertThat(abholen("urinet", begrenztesToken, 1)).isEmpty();
+        UUID bereit = dokumentAnlegen("urinet", "application/pdf");
+
+        assertThat(abholen("urinet", begrenztesToken, 1)).isEmpty();
+        assertThat(abholen("urinet", anderesToken, 1))
+                .extracting(Abholung::dokumentId).containsExactly(bereit);
     }
 
     private UUID dokumentAnlegen(String mandant, String mime) throws SQLException {
@@ -204,6 +442,51 @@ class PanacheKlassifizierungTest {
         return sperre;
     }
 
+    private void onlineAnfordern(String mandant, UUID dokument) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "insert into public.auftrag (mandant, typ, nutzlast) values (?, 'KI_VORSCHLAG', "
+                             + "jsonb_build_object('dokumentId', ?, 'onlineVorschlagAnfordern', true))")) {
+            befehl.setString(1, mandant);
+            befehl.setString(2, dokument.toString());
+            befehl.executeUpdate();
+        }
+    }
+
+    private void lokalenVorschlagSetzen(String mandant, UUID dokument) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("update "
+                     + new MandantCode(mandant).schema() + ".dokument set "
+                     + "lokaler_vorschlag = '{\"titel\":\"synthetischer Vorschlag\"}'::jsonb, "
+                     + "lokales_modell = 'synthetisches-modell', "
+                     + "ki_vorschlag = '{\"titel\":\"nachbearbeiteter Vorschlag\"}'::jsonb where id = ?")) {
+            befehl.setObject(1, dokument);
+            befehl.executeUpdate();
+        }
+    }
+
+    private void lokalenRohvorschlagSetzen(String mandant, UUID dokument) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("update "
+                     + new MandantCode(mandant).schema() + ".dokument set "
+                     + "lokaler_vorschlag = '{\"titel\":\"synthetischer Vorschlag\"}'::jsonb, "
+                     + "lokales_modell = 'synthetisches-modell' where id = ?")) {
+            befehl.setObject(1, dokument);
+            befehl.executeUpdate();
+        }
+    }
+
+    private void vorschlagSetzen(String mandant, UUID dokument) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("update "
+                     + new MandantCode(mandant).schema() + ".dokument set "
+                     + "ki_vorschlag = '{\"titel\":\"Online-Vorschlag\","
+                     + "\"vorschlagHerkunft\":\"ONLINE\"}'::jsonb where id = ?")) {
+            befehl.setObject(1, dokument);
+            befehl.executeUpdate();
+        }
+    }
+
     private String sperrStatus(String mandant, UUID id) throws SQLException {
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement("select status from "
@@ -246,8 +529,43 @@ class PanacheKlassifizierungTest {
         }
     }
 
+    private void abholungenLoeschen(String mandant, List<String> tokens) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement("delete from "
+                     + new MandantCode(mandant).schema()
+                     + ".klassifizierung_abholung where token_id = any (?)")) {
+            loeschen.setArray(1, verbindung.createArrayOf("text", tokens.toArray()));
+            loeschen.executeUpdate();
+        }
+    }
+
+    private void auftraegeLoeschen(String mandant, List<UUID> dokumente) throws SQLException {
+        if (dokumente.isEmpty()) {
+            return;
+        }
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from public.auftrag where mandant = ? and nutzlast->>'dokumentId' = any (?)")) {
+            loeschen.setString(1, mandant);
+            loeschen.setArray(2, verbindung.createArrayOf(
+                    "text", dokumente.stream().map(UUID::toString).toArray()));
+            loeschen.executeUpdate();
+        }
+    }
+
     private List<Abholung> abholen(String mandant, String tokenId) {
-        return imMandant(mandant, () -> klassifizierung.abholen(tokenId, 5));
+        return abholen(mandant, tokenId, 6);
+    }
+
+    private List<Abholung> abholen(String mandant, String tokenId, int maxAbholungenProMinute) {
+        return imMandant(mandant, () -> {
+            klassifizierung.abgelaufeneSperrenAktualisieren();
+            return klassifizierung.abholen(tokenId, 5, maxAbholungenProMinute);
+        }).abholungen();
+    }
+
+    private Map<UUID, Klassifizierungszustand> zustaende(String mandant, List<UUID> dokumente) {
+        return imMandant(mandant, () -> klassifizierung.zustaende(dokumente));
     }
 
     private <T> T imMandant(String mandant, java.util.concurrent.Callable<T> arbeit) {

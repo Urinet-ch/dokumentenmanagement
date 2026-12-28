@@ -318,5 +318,6 @@ export function dokumentAus(zeile, index) {
     unsicher: zeile.unsicher ? zeile.unsicher.split(', ') : [],
     lokalesModell: zeile.lokalesModell || null,
     lokalBereitgestelltAm: zeile.lokalBereitgestelltAm || null,
+    lokalerKlassifizierungszustand: zeile.lokalerKlassifizierungszustand || null,
   };
 }

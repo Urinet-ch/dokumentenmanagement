@@ -230,7 +230,11 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await montieren(d, arten, kiFreigegeben);
   }
 
-  async function montieren(d: Dokument, arten: Dokumentart[] = ARTEN, kiFreigegeben = true) {
+  async function montieren(
+    d: Dokument,
+    arten: Dokumentart[] = ARTEN,
+    kiFreigegeben = true,
+  ) {
     fixture = TestBed.createComponent(EingangskorbKarte);
     fixture.componentRef.setInput('dokument', d);
     fixture.componentRef.setInput('arten', new Map(arten.map((a) => [a.code, a])));
@@ -301,6 +305,51 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       vertraulichkeit: null,
     },
     unsicher: ['betrag'],
+  });
+
+  it('bietet bei OHNE_ERGEBNIS das Zurücksetzen mit A10 an', async () => {
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'inhaber',
+    );
+    expect(knoepfe()).toContain(T.lokaleKlassifizierungZuruecksetzen);
+
+    await klicken(T.lokaleKlassifizierungZuruecksetzen);
+    const anfrage = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/eingangskorb/d1/lokale-klassifizierung-zuruecksetzen',
+    });
+    anfrage.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    expect(erledigt).toEqual([T.lokaleKlassifizierungZurueckgesetzt(T.ohneTitel)]);
+  });
+
+  it('bietet das Zurücksetzen der Geschäftsstelle mit A10 an', async () => {
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'geschaeftsstelle',
+    );
+    expect(knoepfe()).toContain(T.lokaleKlassifizierungZuruecksetzen);
+  });
+
+  it('bietet das Zurücksetzen einem Treuhänder nicht an', async () => {
+    await zeigen(
+      dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
+      'treuhaender',
+    );
+    expect(knoepfe()).not.toContain(T.lokaleKlassifizierungZuruecksetzen);
+  });
+
+  it('bietet das Zurücksetzen während einer Online-Anforderung nicht an', async () => {
+    await zeigen(
+      dokument({
+        vertraulichkeit: 'NORMAL',
+        lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT',
+      }),
+      'inhaber',
+    );
+
+    expect(knoepfe()).not.toContain(T.lokaleKlassifizierungZuruecksetzen);
   });
 
   it('zeigt einen sichtbaren Dublettentreffer direkt auf der Eingangskorbkarte', async () => {
@@ -761,20 +810,70 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
   });
 
-  it('zeigt den lokalen Wartezustand mit Bereitstellungszeit und Screenreader-Ansage', async () => {
-    await zeigen(dokument({ lokalBereitgestelltAm: '2026-11-07T23:30:00Z' }));
+  it('behält den angeforderten Zustand nach dem Neuladen mit nachbearbeitetem lokalem Vorschlag', async () => {
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        lokalesModell: 'synthetisches-lokalmodell',
+        lokalerKlassifizierungszustand: 'ONLINE_ANGEFORDERT',
+      }),
+    );
+
+    expect(element.querySelector('[data-test=online-vorschlag-angefordert]')?.textContent).toContain(
+      T.lokaleZustaende.ONLINE_ANGEFORDERT,
+    );
+    expect(knoepfe()).not.toContain(T.kiVorschlagNeuAnfordern);
+  });
+
+  it('zeigt den lokalen Wartezustand nur für WARTET und ohne eigene Live-Region', async () => {
+    await zeigen(
+      dokument({
+        lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+        lokalerKlassifizierungszustand: 'WARTET',
+      }),
+    );
 
     const kennzeichnung = element.querySelector('[data-test=wartet-lokaler-vorschlag]');
     expect(kennzeichnung?.textContent?.trim()).toBe(
       T.wartetAufLokalenVorschlag('08.11.2026 00:30'),
     );
-    expect(kennzeichnung?.getAttribute('role')).toBe('status');
-    expect(kennzeichnung?.getAttribute('aria-live')).toBe('polite');
-    expect(kennzeichnung?.getAttribute('aria-label')).toBe(
-      T.wartetAufLokalenVorschlag('08.11.2026 00:30'),
-    );
+    expect(kennzeichnung?.getAttribute('role')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-live')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-label')).toBeNull();
     expect(element.querySelector('[data-test=lokal-vorbereitet]')).toBeNull();
     expect(element.querySelector('[data-test=online-vorschlag]')).toBeNull();
+  });
+
+  it('zeigt «lokal ohne Ergebnis» und hebt den Online-Vorschlag hervor', async () => {
+    await zeigen(
+      dokument({
+        lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+        lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS',
+      }),
+    );
+
+    const kennzeichnung = element.querySelector('[data-test=lokal-ohne-ergebnis]');
+    expect(kennzeichnung?.textContent?.trim()).toBe(T.lokaleZustaende.OHNE_ERGEBNIS);
+    expect(kennzeichnung?.getAttribute('aria-live')).toBeNull();
+    expect(kennzeichnung?.getAttribute('aria-label')).toBeNull();
+    const anfordern = element.querySelector<HTMLButtonElement>(
+      '[data-test=online-vorschlag-anfordern]',
+    );
+    expect(anfordern?.textContent).toContain(T.kiVorschlagNeuAnfordern);
+    expect(anfordern?.classList.contains('online-vorschlag-fallback')).toBe(true);
+    expect(element.querySelector('[data-test=wartet-lokaler-vorschlag]')).toBeNull();
+  });
+
+  it('zeigt keinen lokalen Wartezustand ausserhalb des Eingangskorbs', async () => {
+    await zeigen(
+      dokument({
+        status: 'FEHLER',
+        lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+        lokalerKlassifizierungszustand: 'WARTET',
+      }),
+    );
+
+    expect(element.querySelector('[data-test=wartet-lokaler-vorschlag]')).toBeNull();
   });
 
   it('zeigt keinen Wartezustand, sobald ein lokaler Vorschlag vorliegt', async () => {
@@ -783,13 +882,17 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         ...MIT_VORSCHLAG,
         lokalesModell: 'synthetisches-lokalmodell',
         lokalBereitgestelltAm: '2026-11-07T23:30:00Z',
+        lokalerKlassifizierungszustand: 'LOKAL_VORBEREITET',
       }),
     );
 
     expect(element.querySelector('[data-test=wartet-lokaler-vorschlag]')).toBeNull();
-    expect(element.querySelector('[data-test=lokal-vorbereitet]')?.getAttribute('role')).toBe(
-      'status',
-    );
+    expect(
+      element.querySelector('[data-test=lokal-vorbereitet]')?.getAttribute('aria-live'),
+    ).toBeNull();
+    expect(
+      element.querySelector('[data-test=lokal-vorbereitet]')?.getAttribute('aria-label'),
+    ).toBeNull();
   });
 
   it.each([undefined, null, {}])(
@@ -895,10 +998,15 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         vorschlag: {
           probe: true,
           probeLauf: 'lauf-1',
-          steuerVorschlaege: [{
-            steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
-            bittePruefen: true, waehrung: 'CHF',
-          }],
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2025',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              bittePruefen: true,
+              waehrung: 'CHF',
+            },
+          ],
         },
       }),
     );
@@ -912,34 +1020,54 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await fixture.whenStable();
     expect(eingaben[0].value).toBe('2024');
 
-    fixture.componentRef.setInput('dokument', dokument({
-      vorschlag: {
-        probe: true,
-        probeLauf: 'lauf-1',
-        steuerVorschlaege: [{
-          steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
-          bittePruefen: true, waehrung: 'CHF',
-        }],
-      },
-    }));
+    fixture.componentRef.setInput(
+      'dokument',
+      dokument({
+        vorschlag: {
+          probe: true,
+          probeLauf: 'lauf-1',
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2025',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              bittePruefen: true,
+              waehrung: 'CHF',
+            },
+          ],
+        },
+      }),
+    );
     await fixture.whenStable();
-    expect(element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!.value).toBe('2024');
+    expect(
+      element.querySelector<HTMLInputElement>('[data-test=steuer-korrektur-0] input')!.value,
+    ).toBe('2024');
 
-    fixture.componentRef.setInput('dokument', dokument({
-      id: 'd2',
-      vorschlag: {
-        probe: true,
-        probeLauf: 'lauf-2',
-        steuerVorschlaege: [{
-          steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35,
-          bittePruefen: true, waehrung: 'CHF',
-        }],
-      },
-    }));
+    fixture.componentRef.setInput(
+      'dokument',
+      dokument({
+        id: 'd2',
+        vorschlag: {
+          probe: true,
+          probeLauf: 'lauf-2',
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2025',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              bittePruefen: true,
+              waehrung: 'CHF',
+            },
+          ],
+        },
+      }),
+    );
     await fixture.whenStable();
     http.expectOne('/api/v1/dokumente/d2/steuer-markierungen').flush([]);
     await fixture.whenStable();
-    const neueEingaben = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-korrektur-0] input');
+    const neueEingaben = element.querySelectorAll<HTMLInputElement>(
+      '[data-test=steuer-korrektur-0] input',
+    );
     expect(Array.from(neueEingaben, (eingabe) => eingabe.value)).toEqual(['', '', '', '', '']);
   });
 

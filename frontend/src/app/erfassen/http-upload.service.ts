@@ -1,7 +1,7 @@
 import { HttpContext, HttpEvent, HttpEventType } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, filter, map, of } from 'rxjs';
-import { DokumenteService } from '../gemeinsam/api';
+import { DokumenteService } from '../gemeinsam/api/api/dokumente.service';
 import { MIT_UPLOAD_FORTSCHRITT, UploadEreignis, UploadErgebnis, UploadPort } from './upload-port';
 import { uploadProblem } from './upload-problem';
 

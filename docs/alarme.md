@@ -138,8 +138,8 @@ nächsten Überwachungslauf offen.
 | --- | --- |
 | `Archivierung von Dokument <id> gescheitert` | Archivierung scheitert endgültig; Dokument steht in `ARCHIVIERUNG_FEHLER` |
 | `Prüflauf <id> mit <n> Abweichungen` bzw. `abgebrochen` | Ergebnis des Prüflaufs; je Lauf eine Mail, ohne Eintrag in `alarm` (ob der Prüflauf eine Quelle des Alarmmodells wird, lässt `design.md` offen) |
-| `Mail-Eingang für <mandant> gestört` | Abruf des Postfachs scheitert mehrfach in Folge |
-| `Mail-Eingang für <mandant>: Nachrichtenverarbeitung gestört` | Dieselbe Nachricht scheitert bei zwei tatsächlichen Verarbeitungsversuchen; ein Takt, in dem sie nur wartet, zählt nicht |
+| `UriNet Archiv: E-Mail-Eingang für <mandant> gestört` | Abruf des Postfachs scheitert mehrfach in Folge |
+| `UriNet Archiv: E-Mail-Eingang für <mandant>: Nachrichtenverarbeitung gestört` | Dieselbe Nachricht scheitert bei zwei tatsächlichen Verarbeitungsversuchen; ein Takt, in dem sie nur wartet, zählt nicht |
 | `Sammelpostfach gestört` oder `Sammelpostfach: Nachrichtenverarbeitung gestört` | Abruf des Sammelpostfachs scheitert mehrfach in Folge bzw. dieselbe Nachricht scheitert bei zwei tatsächlichen Verarbeitungsversuchen |
 | `Jahresexport <id> bereit` | Export fertig (nicht in Stufe P) |
 | `Steuer-Mappe <id> bereit` | Steuermappe fertig (nicht in Stufe P); enthält Export-ID und Link zur Anmeldung und Statusansicht, keine Belegdaten. Fehlt der Empfänger oder scheitert der Versand, steht eine Warnung im Log; die fertige Mappe bleibt in der Steuerübersicht abrufbar, die Mail wird nicht erneut versucht. |
@@ -174,11 +174,12 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_klassifizierung_online_vorschlaege` | Gauge | `mandant` | Anzahl | Bereits vorliegende Online-Vorschläge; bloss angeforderte oder laufende Online-Aufträge zählen nicht |
 | `archiv_klassifizierung_online_nach_lokal` | Gauge | `mandant` | Anzahl | Online-Vorschläge nach lokalem Vorschlag |
 | `archiv_klassifizierung_online_nach_lokal_anteil` | Gauge | `mandant` | Verhältnis | Anteil der lokal vorbereiteten Vorschläge, für die danach ein Online-Vorschlag vorliegt |
-| `archiv_klassifizierung_gescheitert` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente mit mindestens drei abgelaufenen oder ergebnislosen lokalen Versuchen |
+| `archiv_klassifizierung_gescheitert` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente mit mindestens drei ausdrücklichen Freigaben nach `OHNE_ERGEBNIS` |
 | `archiv_klassifizierung_wartend` | Gauge | `mandant` | Anzahl | Bereitgestellte Dokumente ohne lokalen oder Online-Vorschlag und ohne Bestätigung |
 | `archiv_klassifizierung_aelteste_wartezeit_sekunden` | Gauge | `mandant` | Sekunden | Wartezeit des ältesten bereitgestellten Dokuments ohne Vorschlag oder Bestätigung |
 | `archiv_klassifizierung_dauer_millisekunden` | Gauge | `mandant` | Millisekunden | Durchschnittliche Zeit von Bereitstellung bis lokalem Vorschlag |
 | `archiv_klassifizierung_tokens_eingespart` | Gauge | `mandant` | Anzahl | Geschätzte Tokens: Zahl der lokal vorbereiteten Vorschläge ohne nachfolgenden Online-Vorschlag mal mittlere Summe aus Eingabe- und Ausgabetokens vergleichbarer Online-Erfassung; keine Messung tatsächlicher Einsparung. Fehlt, wenn Vergleichsdaten fehlen |
+| `archiv_klassifizierung_grenze_erreicht_total` | Zähler | `mandant`, `grund` (`DROSSEL`, `SPERRGRENZE`) | Anzahl | Erreichte Abholungsdrossel oder maximale Zahl offener Sperren |
 | `archiv_ki_beispiele` | Gauge | `mandant` | Anzahl | Zeilen in `ki_beispiel` je aktivem Mandanten, erhoben im Takt von `archiv.kennzahlen.intervall`; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
 | `archiv_oeffentliche_fragen_ohne_beleg` | Gauge | `mandant` | Anzahl | Gespeicherte Zeilen in `oeffentliche_frage` mit leerem Quellenarray (`quellen = []`) je aktivem Mandanten; umfasst Archiv- und Wissenschat, liest keine Inhalte und folgt der Aufbewahrung; bei Zählfehler fehlt nur diese Reihe, nicht als null interpretieren |
 | `archiv_ki_beispiel_kandidaten_seconds_count` | Timer | `mandant` | Anzahl | Anzahl gemessener Aufrufe von `JdbcKiBeispiel.kandidaten`; Messung nur, wenn der zuletzt erhobene Bestand mindestens 1'000 Zeilen hat |

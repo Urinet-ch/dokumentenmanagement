@@ -194,7 +194,11 @@ public class KlassifikationVerwaltung {
      */
     public List<String> markierteDokumentKlassifikationen(String art, Map<String, List<String>> werte,
                                                           boolean bestaetigt) {
-        Konfiguration aktuell = konfiguration.aktuell();
+        return markierteDokumentKlassifikationen(art, werte, bestaetigt, konfiguration.aktuell());
+    }
+
+    public List<String> markierteDokumentKlassifikationen(String art, Map<String, List<String>> werte,
+                                                          boolean bestaetigt, Konfiguration aktuell) {
         return bestaetigt ? aktuell.ungueltigeDokumentKlassifikationen(art, werte, werte)
                 : aktuell.veralteteDokumentKlassifikationen(art, werte, Map.of());
     }

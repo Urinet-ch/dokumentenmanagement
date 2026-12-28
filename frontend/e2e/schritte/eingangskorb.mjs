@@ -12,9 +12,9 @@ import { direktLesen, echteDokumente } from '../hilfen/echtes-backend.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
 
 async function statusKennzeichnungPruefen(kennzeichnung) {
-  assert.equal(await kennzeichnung.getAttribute('role'), 'status');
-  assert.equal(await kennzeichnung.getAttribute('aria-live'), 'polite');
-  assert.ok(await kennzeichnung.getAttribute('aria-label'));
+  assert.equal(await kennzeichnung.getAttribute('role'), null);
+  assert.equal(await kennzeichnung.getAttribute('aria-live'), null);
+  assert.equal(await kennzeichnung.getAttribute('aria-label'), null);
 }
 
 async function kennzeichnungBarrierefreiPruefen(welt, kennzeichnung, dateiPraefix) {
@@ -165,6 +165,24 @@ Then(
 );
 
 Then(
+  /^zeigt der Eintrag «([^»]+)» «lokal ohne Ergebnis – Online-Vorschlag möglich» und bietet den Online-Vorschlag an$/,
+  async function (titel) {
+    const karte = eintrag(this, titel);
+    const kennzeichnung = karte.locator('[data-test=lokal-ohne-ergebnis]');
+    await kennzeichnung.waitFor();
+    assert.equal(
+      (await kennzeichnung.innerText()).trim(),
+      'lokal ohne Ergebnis – Online-Vorschlag möglich',
+    );
+    const anfordern = karte.locator('[data-test=online-vorschlag-anfordern]');
+    await anfordern.waitFor();
+    assert.equal((await anfordern.innerText()).trim(), 'Online-Vorschlag anfordern');
+    assert.ok((await anfordern.getAttribute('class')).includes('online-vorschlag-fallback'));
+    await statusKennzeichnungPruefen(kennzeichnung);
+  },
+);
+
+Then(
   /^zeigt der Eintrag «([^»]+)» die Herkunft «online» statt «lokal vorbereitet»$/,
   async function (titel) {
     const karte = eintrag(this, titel);
@@ -182,6 +200,15 @@ Then(
   async function (titel) {
     const kennzeichnung = eintrag(this, titel).locator('[data-test=wartet-lokaler-vorschlag]');
     await kennzeichnungBarrierefreiPruefen(this, kennzeichnung, 'eingangskorb-wartet-lokal');
+  },
+);
+
+Then(
+  /^ist die Kennzeichnung «lokal ohne Ergebnis» von «([^»]+)» bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  { timeout: 120_000 },
+  async function (titel) {
+    const kennzeichnung = eintrag(this, titel).locator('[data-test=lokal-ohne-ergebnis]');
+    await kennzeichnungBarrierefreiPruefen(this, kennzeichnung, 'eingangskorb-lokal-ohne-ergebnis');
   },
 );
 

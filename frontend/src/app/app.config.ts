@@ -5,7 +5,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { Observable } from 'rxjs';
 import { routes } from './app.routes';
 import { MIT_UPLOAD_FORTSCHRITT } from './erfassen/upload-port';
-import { provideApi } from './gemeinsam/api';
+import { provideApi } from './gemeinsam/api/provide-api';
 import { anmeldungInterceptor } from './gemeinsam/anmeldung/anmeldung.interceptor';
 import { BrandingTitelStrategie } from './gemeinsam/branding-titel.strategie';
 import { EingangskorbZaehler, HttpEingangskorbZaehler } from './gemeinsam/eingangskorb-zaehler';

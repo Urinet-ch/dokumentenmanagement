@@ -364,18 +364,20 @@ class VorschlaegeBefehlTest {
     }
 
     @Test
-    void tooManyRequestsBrichtSofortAb() throws IOException {
+    void wartetBeiUploadKontingentUndSetztVorschlagsimportFort() throws IOException {
         paar("a.pdf", "%PDF-a");
         antworten.add(new Antwort(429, "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "7"));
+        antworten.add(ergebnis("NEU"));
 
         int code = lauf();
 
-        assertThat(code).isEqualTo(DriveImport.KONTINGENT_ERREICHT);
-        assertThat(gewartet).isEmpty();
-        assertThat(uploads).hasSize(1);
-        assertThat(aus.toString()).contains("0001 ABGEBROCHEN HTTP_429");
-        assertThat(fehler.toString()).contains("7 Sekunden");
-        assertThat(abschluesse).singleElement().asString().contains("\"abgebrochen\":true", "\"uebersprungen\":1");
+        assertThat(code).isEqualTo(DriveImport.OK);
+        assertThat(gewartet).containsExactly(Duration.ofSeconds(7));
+        assertThat(uploads).hasSize(2);
+        assertThat(aus.toString()).contains("0001 UEBERTRAGEN");
+        assertThat(fehler.toString()).contains("Upload-Kontingent erreicht", "Wartezeit abgelaufen")
+                .doesNotContain("a.pdf");
+        assertThat(abschluesse).singleElement().asString().contains("\"abgebrochen\":false");
     }
 
     @Test
@@ -458,7 +460,7 @@ class VorschlaegeBefehlTest {
     }
 
     @Test
-    void mehrAlsZehnBelegeWerdenUeberMehrereLaeufeUebertragen() throws IOException {
+    void mehrAlsZehnBelegeWartenUndSetzenImportFort() throws IOException {
         for (int i = 0; i < 15; i++) {
             paar("%02d.pdf".formatted(i), "%PDF-" + i);
         }
@@ -467,20 +469,11 @@ class VorschlaegeBefehlTest {
         }
         antworten.add(new Antwort(429, "{}", "3600"));
 
-        assertThat(lauf()).isEqualTo(DriveImport.KONTINGENT_ERREICHT);
-        assertThat(uploads).hasSize(11);
-        assertThat(fehler.toString()).contains("3600 Sekunden");
-        assertThat(abschluesse.getFirst()).contains("\"uebersprungen\":5");
-        vorhandeneSummen = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            vorhandeneSummen.add(ArchivClient.sha256(ordner.resolve("%02d.pdf".formatted(i))));
-        }
-        aus.getBuffer().setLength(0);
-        fehler.getBuffer().setLength(0);
         assertThat(lauf()).isEqualTo(DriveImport.OK);
         assertThat(uploads).hasSize(16);
-        assertThat(aus.toString()).contains("SCHON_VORHANDEN: 10", "UEBERTRAGEN: 5",
-                "Serverzähler: gefunden 15, neu 5, Dublette nach Prüfsumme 0, übersprungen 10");
+        assertThat(fehler.toString()).contains("3600 Sekunden");
+        assertThat(abschluesse).singleElement().asString().contains("\"uebersprungen\":0");
+        assertThat(aus.toString()).contains("UEBERTRAGEN: 15");
     }
 
     @Test
@@ -631,6 +624,8 @@ class VorschlaegeBefehlTest {
                 zaehler.path("neu").asInt(-1) + zaehler.path("dublettePruefsumme").asInt(-1)
                         + zaehler.path("uebersprungen").asInt(-1) + zaehler.path("fehler").asInt(-1));
         assertThat(zaehler.path("dubletteFachlich").asInt(-1)).isZero();
+        assertThat(text).contains("Bei einer verlorenen Upload-Antwort",
+                "Die Zähler des Archivs weichen von den lokalen Zählern ab");
     }
 
     @Test

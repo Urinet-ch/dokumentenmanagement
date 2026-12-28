@@ -44,6 +44,13 @@ class MailInhaberBenachrichtigungTest {
     private final List<Mail> gesendet = new ArrayList<>();
 
     @Test
+    void mailAbrufTextNenntBezeichnungDesLogeintrags() {
+        assertThat(MailInhaberBenachrichtigung.mailAbrufText(MANDANT, 2))
+                .contains("«Mail-Eingang»")
+                .doesNotContain("«E-Mail-Eingang»");
+    }
+
+    @Test
     void apiTokenAlarmNenntNurDieVorgesehenenAngaben() {
         var details = new Befund.TokenDetails("abc123", "lesen",
                 Optional.of(Instant.parse("2026-12-31T23:00:00Z")), "benutzer-synthetisch");
@@ -59,8 +66,10 @@ class MailInhaberBenachrichtigungTest {
                 Zeitpunkt: 24.12.2026 09:00:00 MEZ
                 Ausstellende Benutzer-ID: benutzer-synthetisch
 
-                Falls du dies nicht veranlasst hast, widerrufe das Token in der Verwaltung und benachrichtige den Betreiber.
+                Falls Sie dies nicht veranlasst haben, widerrufen Sie das Token in der Verwaltung und benachrichtigen Sie den Betreiber.
                 """);
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
+                .doesNotContainPattern("(?i)\\bdu\\b");
     }
 
     @Test
@@ -69,7 +78,7 @@ class MailInhaberBenachrichtigungTest {
         var befund = new Befund(Befund.Quelle.APITOKEN, "ereignis-2", "TOKEN_AUSGESTELLT_GEAENDERT",
                 Instant.parse("2026-07-24T08:00:00Z"), details);
         assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
-                .contains("Ablauf: ohne", "Zeitpunkt: 24.07.2026 10:00:00 MESZ", "widerrufe das Token");
+                .contains("Ablauf: ohne", "Zeitpunkt: 24.07.2026 10:00:00 MESZ", "widerrufen Sie das Token");
     }
 
     @Test
@@ -89,6 +98,15 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void fehlgeschlageneArchivierungNenntNaechstenSchrittUndFehlerId() {
+        assertThat(MailInhaberBenachrichtigung.text(DOKUMENT, FEHLER)).isEqualTo(
+                "Die Archivierung des Dokuments " + DOKUMENT + " ist gescheitert. Das Dokument steht im Eingangskorb "
+                        + "mit Status ARCHIVIERUNG_FEHLER; die bestätigten Metadaten sind erhalten.\n\n"
+                        + "Wählen Sie dort «Wiederholen». Bleibt der Fehler bestehen, suchen Sie im Log nach der "
+                        + "Fehler-ID " + FEHLER + ".\n");
+    }
+
+    @Test
     void lokalerKlassifizierungsausfallAlarmEnthaeltKeineDokumentangaben() {
         var befund = new Befund(Befund.Quelle.LOKALE_KLASSIFIZIERUNG, "lokale-klassifizierung",
                 Befund.LOKALER_VORSCHLAG_AUSSTEHEND);
@@ -100,7 +118,7 @@ class MailInhaberBenachrichtigungTest {
                 Seit mindestens 24 Stunden wurde kein lokaler Klassifizierungsvorschlag zurückgeschrieben, obwohl \
                 bereitgestellte Dokumente warten.
 
-                Die lokale Klassifizierung am Mac und die Verbindung zum Archiv prüfen.
+                Prüfen Sie die lokale Klassifizierung am Mac und die Verbindung zum Archiv.
 
                 Zu diesem Befund kommt keine weitere Mail, bis er behoben ist.
                 """).doesNotContain("dokument_id", "Dateiname", "Titel");
@@ -129,12 +147,12 @@ class MailInhaberBenachrichtigungTest {
                 - PRUEFSUMME Dokument %3$s, %2$s, Version v1
                 - … weitere in der Tabelle prueflauf_abweichung (lauf_id %1$s)
 
-                Die betroffenen Dateien nicht ändern oder löschen und die Abweichungen klären.
+                Ändern oder löschen Sie die betroffenen Dateien nicht, und klären Sie die Abweichungen.
 
                 Prüfsummen und Sperren der Dateien unter archiv/ sind geprüft. Bis zum nächsten vollständigen Lauf \
                 sind ab dieser Stelle die Versionen und Löschmarken unter archiv/ nicht geprüft, ebenso alle \
                 Manifeste mit ihren Sperren und Löschmarken.
-                Den Object Storage prüfen und im Log nach der Fehler-ID %4$s und der Lauf-ID suchen.
+                Prüfen Sie den Object Storage und suchen Sie im Log nach der Fehler-ID %4$s und der Lauf-ID.
                 """.formatted(LAUF, SCHLUESSEL, DOKUMENT, FEHLER));
     }
 
@@ -158,8 +176,8 @@ class MailInhaberBenachrichtigungTest {
                 - MANIFEST_EINTRAG_FEHLT Dokument %3$s, %2$s, Version v1
                 - MANIFEST_PRUEFSUMME Dokument %3$s, %2$s, Version v1
 
-                Die betroffenen Dateien nicht ändern oder löschen und die Abweichungen klären; Details im Log unter \
-                der Lauf-ID.
+                Ändern oder löschen Sie die betroffenen Dateien nicht, und klären Sie die Abweichungen. Details \
+                finden Sie im Log unter der Lauf-ID.
                 """.formatted(LAUF, SCHLUESSEL, DOKUMENT));
         assertThat(text).doesNotContainPattern("[0-9a-f]{64}");
         assertThat(MailInhaberBenachrichtigung.prueflaufBetreff(LAUF, zaehler))
@@ -347,7 +365,7 @@ class MailInhaberBenachrichtigungTest {
 
         assertThat(gesendet).singleElement().satisfies(mail -> assertThat(mail.getText())
                 .contains("letzte automatische Runde wurde eingereiht", "bleibt das Dokument gesperrt",
-                        "Betreiber benachrichtigen"));
+                        "Benachrichtigen Sie den Betreiber"));
     }
 
     @Test
@@ -475,7 +493,7 @@ class MailInhaberBenachrichtigungTest {
         assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
                 .contains("Aktion: PASSKEY_EINGERICHTET", "Benutzer: 1b2c3d4e-0000-4000-8000-000000000001\n",
                         "Passkey: 1b2c3d4e-0000-4000-8000-000000000001-0123456789ab", "2026-12-23T08:00:00Z",
-                        "Passkeys entfernen")
+                        "entfernen Sie in der Verwaltung")
                 .doesNotContain("keine weitere Mail");
     }
 

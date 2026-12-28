@@ -30,7 +30,7 @@ Funktionalität: Dateien über den Mac-Eingangsordner importieren
     Und steht der Ablehnungscode und die Meldung in der Grunddatei
 
   @req-8.5
-  Szenario: Bei HTTP 429 bleibt die Datei liegen und wird später erneut übertragen
+  Szenario: Bei einer zu langen HTTP-429-Wartezeit bleibt die Datei liegen und wird später erneut übertragen
     Angenommen der Unterordner «Rechnungen» ist der Quelle «rechnungen» zugeordnet
     Und eine synthetische PDF-Datei «Spaeter.pdf» liegt im Unterordner «Rechnungen»
     Wenn das Archiv mit HTTP 429 antwortet

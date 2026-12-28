@@ -3,6 +3,7 @@ package ch.urinet.archiv.dokument.application;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.dokumentart.domain.Dokumentart;
 import ch.urinet.archiv.konfiguration.application.RegelPruefung;
 import ch.urinet.archiv.konfiguration.domain.Regel;
 import ch.urinet.archiv.dokumentart.application.DokumentartVerwaltung;
@@ -22,7 +23,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -180,6 +184,62 @@ public class DokumentLesen {
         UUID sichtbar = repository.sichtbar(vorhanden.get(), Sichtregel.fuer(benutzer)) ? vorhanden.get() : null;
         warnungen.add(new Warnung(Warnung.BELEGNUMMER_BEKANNT, sichtbar));
         return List.copyOf(warnungen);
+    }
+
+    /** Warnungen einer Eingangskorbseite mit gebündelten Art- und Dublettenabfragen. */
+    public Map<UUID, List<Warnung>> warnungen(Benutzer benutzer, List<Dokument> dokumente,
+                                               Map<UUID, Map<String, List<String>>> klassifikationsWerte,
+                                               List<Regel> regeln) {
+        if (dokumente.isEmpty()) {
+            return Map.of();
+        }
+        List<Dokumentart> dokumentarten = dokumente.stream().anyMatch(d -> d.art() != null)
+                ? arten.alle() : List.of();
+        Map<String, Dokumentart> artenNachCode = new HashMap<>();
+        Set<String> eigeneArten = new HashSet<>();
+        for (Dokumentart dokumentart : dokumentarten) {
+            artenNachCode.put(dokumentart.code(), dokumentart);
+            if (dokumentart.selbstAusgestellt()) {
+                eigeneArten.add(dokumentart.code());
+            }
+        }
+
+        List<UUID> dublettenPruefen = dokumente.stream()
+                .filter(d -> DokumentStatus.EINGANGSKORB_STATUS.contains(d.status()) && d.art() != null
+                        && !eigeneArten.contains(d.art()))
+                .map(Dokument::id).toList();
+        Map<UUID, UUID> gleicheBelege = status.gleicheBelege(dublettenPruefen);
+        Set<UUID> sichtbareDubletten = gleicheBelege.isEmpty() ? Set.of()
+                : repository.sichtbareIds(gleicheBelege.values(), Sichtregel.fuer(benutzer));
+
+        Map<UUID, List<Warnung>> ergebnis = new HashMap<>();
+        for (Dokument dokument : dokumente) {
+            List<Warnung> warnungen = new ArrayList<>();
+            if (dokument.art() != null) {
+                Dokumentart art = Optional.ofNullable(artenNachCode.get(dokument.art()))
+                        .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+                var aufbewahrung = art.aufbewahrung();
+                if (aufbewahrung.ab() == AufbewahrungAb.FELD
+                        && fristfeldLeer(dokument, aufbewahrung.feld())) {
+                    warnungen.add(new Warnung(Warnung.FRISTBEZUG_FEHLT, null));
+                }
+                var werte = RegelMetadaten.aus(dokument,
+                        klassifikationsWerte.getOrDefault(dokument.id(), Map.of()),
+                        regelPruefung.zusatzWerte(dokument.zusatz()));
+                regelPruefung.warnungen(regeln, dokument.art(), werte, dokument.id()).forEach(w ->
+                        warnungen.add(new Warnung(w.code(), null, w.meldung())));
+            }
+            if (DokumentStatus.EINGANGSKORB_STATUS.contains(dokument.status()) && dokument.art() != null
+                    && !eigeneArten.contains(dokument.art())) {
+                UUID vorhanden = gleicheBelege.get(dokument.id());
+                if (vorhanden != null) {
+                    UUID sichtbar = sichtbareDubletten.contains(vorhanden) ? vorhanden : null;
+                    warnungen.add(new Warnung(Warnung.BELEGNUMMER_BEKANNT, sichtbar));
+                }
+            }
+            ergebnis.put(dokument.id(), List.copyOf(warnungen));
+        }
+        return Map.copyOf(ergebnis);
     }
 
     /**

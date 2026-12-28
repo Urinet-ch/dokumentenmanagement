@@ -107,6 +107,24 @@ When('ich nur diese Wissensänderung mit Bestätigung annehme', async function (
   await this.seite.getByText('INGEST · ERLEDIGT', { exact: false }).waitFor();
 });
 
+When('ich die Bestätigung für den Einzelentscheid mit der Tastatur öffne', async function () {
+  await this.seite.getByRole('button', { name: 'Prüfen und entscheiden' }).click();
+  this.wissenEntscheidAusloeser = this.seite.getByRole('button', { name: 'Einzeln annehmen', exact: true });
+  await this.wissenEntscheidAusloeser.focus();
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('dialog').waitFor();
+});
+
+When('ich die Entscheidbestätigung mit Escape schliesse', async function () {
+  await this.seite.keyboard.press('Escape');
+  await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
+});
+
+Then('kehrt der Fokus zum Einzelentscheid-Auslöser zurück und es wurde nichts gesendet', async function () {
+  assert.equal(await this.wissenEntscheidAusloeser.evaluate((element) => element === document.activeElement), true);
+  assert.equal(this.wissensEntscheide.length, 0);
+});
+
 Then('wurde genau diese Änderung mit If-Match gesendet und der Navigationszähler aktualisiert', async function () {
   assert.equal(this.wissensEntscheide.length, 1);
   assert.equal(this.wissensEntscheide[0].pfad, '/api/v1/wissensentwuerfe/e1/aenderungen/2/annehmen');

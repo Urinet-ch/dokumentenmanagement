@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { axeBefunde } from './gemeinsam.mjs';
+import { axeBefunde, darstellungAbwarten } from './gemeinsam.mjs';
 
 const PERSON = {
   id: 'probe', etag: 'a'.repeat(64), benutzername: 'a.beispiel', vorname: 'Alex', nachname: 'Beispiel',
@@ -172,17 +172,25 @@ When('ich den Vornamen auf «Neuername» ändere und speichere', async function 
 When('ich das Profil, den Rollendialog und den Löschdialog prüfe', async function () {
   await this.seite.getByRole('heading', { name: 'Benutzerangaben ändern' }).waitFor();
   await pruefen(this, 'profil');
-  await this.seite.getByRole('button', { name: 'Rolle ändern', exact: true }).click();
-  await this.seite.getByRole('dialog').getByText('Rollenänderung bestätigen').waitFor();
+  const rollenKnopf = this.seite.getByRole('button', { name: 'Rolle ändern', exact: true });
+  await rollenKnopf.click();
+  const rollenDialog = this.seite.getByRole('dialog');
+  await rollenDialog.getByText('Rollenänderung bestätigen').waitFor();
   await this.seite.locator('#neue-rolle').selectOption('inhaber');
-  await this.seite.getByRole('dialog').getByRole('heading', { name: 'Neue Rechte' }).waitFor();
+  await rollenDialog.getByRole('heading', { name: 'Neue Rechte' }).waitFor();
   await pruefen(this, 'rollendialog');
-  await this.seite.getByRole('button', { name: 'Abbrechen' }).click();
-  await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
-  await this.seite.getByRole('button', { name: 'Benutzer löschen', exact: true }).click();
-  await this.seite.getByRole('dialog').getByText('Dokumente mit Bezug zum Benutzer').waitFor();
+  await rollenDialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await rollenDialog.waitFor({ state: 'detached' });
+  assert.equal(await rollenKnopf.evaluate((element) => document.activeElement === element), true);
+
+  const loeschenKnopf = this.seite.getByRole('button', { name: 'Benutzer löschen', exact: true });
+  await loeschenKnopf.click();
+  const loeschDialog = this.seite.getByRole('dialog');
+  await loeschDialog.getByText('Dokumente mit Bezug zum Benutzer').waitFor();
   await pruefen(this, 'loeschdialog');
-  await this.seite.getByRole('button', { name: 'Abbrechen' }).click();
+  await loeschDialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await loeschDialog.waitFor({ state: 'detached' });
+  assert.equal(await loeschenKnopf.evaluate((element) => document.activeElement === element), true);
 });
 
 Then('sind Profil, Rollendialog und Löschdialog ohne Überlauf und Sichtbefund bedienbar', async function () {
@@ -275,6 +283,23 @@ When('ich öffne den Dialog zum Sperren', async function () {
     await this.seite.getByRole('button', { name: 'Benutzer sperren', exact: true }).click();
 });
 
+When('ich den Dialog zum Sperren mit der Tastatur öffne', async function () {
+    this.benutzerStatusAusloeser = this.seite.getByRole('button', { name: 'Benutzer sperren', exact: true });
+    await this.benutzerStatusAusloeser.focus();
+    await this.seite.keyboard.press('Enter');
+    await this.seite.getByRole('dialog').waitFor();
+});
+
+When('ich den Statusdialog mit Escape schliesse', async function () {
+    await this.seite.keyboard.press('Escape');
+    await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
+});
+
+Then('kehrt der Fokus zum Statusdialog-Auslöser zurück und es wurde nichts gesendet', async function () {
+    assert.equal(await this.benutzerStatusAusloeser.evaluate((element) => element === document.activeElement), true);
+    assert.deepEqual(this.benutzerAktionen, []);
+});
+
 When('ich die Sperrung bestätige', async function () {
     await this.seite.locator('#status-grund').selectOption({ index: 1 });
     await this.seite.getByRole('dialog').getByRole('button', { name: 'Bestätigen', exact: true }).click();
@@ -304,7 +329,7 @@ Then('wird die Sperrung erst nach der Bestätigung einmal gesendet', async funct
 });
 
 async function pruefen(welt, name) {
-  await welt.seite.waitForTimeout(250);
+  await darstellungAbwarten(welt.seite);
   const ueberlauf = await welt.seite.evaluate(() =>
     [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),

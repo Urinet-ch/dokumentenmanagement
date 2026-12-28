@@ -1,7 +1,7 @@
 # QA-Backlog
 
 Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestätigte CI-Flakes,
-abgeglichen mit `origin/main`. Stand: 27.12.2026.
+abgeglichen mit `origin/main`. Stand: 28.12.2026.
 
 Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 Die Ergebnisse der Nachprüfung J vom 26.12.2026 (Claude) sind nachgeführt.
@@ -10,6 +10,8 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
+| Auftrag b18-werkzeugstart | `backend/src/main/resources/application.properties`; `docs/betrieb/lokale-vorschlaege-mac.md` | Gepacktes Mac-Werkzeug: Startkonfiguration und lokale Schnittstellen. | Umgesetzt; Nachprüfung offen. |
+| Auftrag b18-probelauf | `docs/betrieb/lokale-vorschlaege-mac.md` | Start des gepackten Mac-Werkzeugs mit synthetischen Belegen und lokaler Listener-Bindung. | Am 28.12.2026 mit synthetischen Belegen nachgewiesen; einziger Listener auf `127.0.0.1`. Test mit zwei macOS-Konten offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-01 (`tief`): Einheitliche Antwort des öffentlichen Zugangswegs. | Antwortgleichheit umgesetzt; Restpunkt der Empfehlung von Fabian am 24.12.2026 angenommen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-05 (`Hinweis`): Nachweis Zugangsweg im Betrieb. | Offen (51.5). |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-07 (`Hinweis`): Laufende Übertragung nach Widerruf. | Umgesetzt (#1803); Nachprüfung offen. |
@@ -18,25 +20,27 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 15, 51.4 | Bericht B16 | SR-B16-10 (`Hinweis`): Vollständigkeit der Proxy-Policy. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-06 (`tief`): Benachrichtigung bei Ausstellung eines Lese-Tokens. | Nachgeprüft, bestanden. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-04 (`tief`): Zuordnung von Tailnet-Abrufen. | Repo-Teil nachgeprüft, bestanden; Infra-Anteil offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-01 (`hoch` nach Abgleich, erste Lesung `mittel`): Betriebsart des Mac-Werkzeugs. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-02 (`mittel`): Absicherung des lokalen Modellendpunkts. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Behebung beauftragt. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-01 (`hoch` nach Abgleich, erste Lesung `mittel`): Betriebsart des Mac-Werkzeugs. | Umgesetzt (#1876); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-02 (`mittel`): Absicherung des lokalen Modellendpunkts. | Umgesetzt (#1876); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Umgesetzt (#1876); Nachprüfung offen. |
+| Spec 09, 29.14 | Bericht B18 | Auswertung im lokalen Werkzeug. | Gepacktes JAR und gemeinsame Start-/Modellport-Prüfungen umgesetzt; unabhängige Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Teilweise umgesetzt (#1854); Eintrag im Zugriffsprotokoll offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-07 (`Hinweis`): Reihenfolge von Sperre und Abholantwort. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-08 (`Hinweis`): Temporäre Daten auf dem Mac. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-09 (`Hinweis`): Prüfhinweise bei lokalen Vorschlägen. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-10 (`Hinweis`): Datenumfang im Bedrohungsmodell. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-12 (`tief`): Sperrfrist je Dokument im Mac-Werkzeug. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-13 (`mittel`): Feldschutz des Partners beim lokalen Vorschlag. | Behebung beauftragt. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-14 (`tief`): Protokollierung abgelehnter Rückschreibungen und abgelaufener Sperren. | Behebung beauftragt. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Behebung mit PR #1854 eingereicht. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-12 (`tief`): Sperrfrist je Dokument im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-13 (`mittel`): Feldschutz des Partners beim lokalen Vorschlag. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-14 (`tief`): Protokollierung abgelehnter Rückschreibungen und abgelaufener Sperren. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-15 (`tief`): Schutzwirkung des Schlüsselbunds im Werkzeugkonto. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Behebung beauftragt. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Behebung mit PR #1854 eingereicht. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-17 (`Hinweis`): Zeichensatz der Modellangabe. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-18 (`Hinweis`): Prüfung der Archivadresse im Mac-Werkzeug. | Offen. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
+| #1881, #1885 | `backend/src/test/resources/features/integration/oeffentlicher-chat.feature` | CI-Flake `@req-6.4`, zweimal am 28.12. gemeldet. Im Lauf [52328241145](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52328241145), Gruppe 5, Attempt 1, wurden beide Fragen mit HTTP 200 angenommen; ein SSE-Stream endete mit «Der Chat ist im Moment nicht verfügbar». Der Surefire-Bericht nennt `HttpClosedException` beim Modellaufruf. Kein Hinweis auf Ablehnung durch Platz-/Budgetreservierung oder Stundenlimit. Attempt 2 war grün. Lokal 30 parallele Wiederholungen mit einem 1-s-verzögerten WireMock-Stream bestanden. Kein reproduzierbarer Produktions- oder Testzustandsfehler; Ursache des geschlossenen Mock-HTTP-Streams in CI bleibt offen. | Offen: WireMock-/HTTP-Client-Abbruch in CI mit gezieltem Transport-Trace untersuchen; keine Produktionsänderung. |
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
 | #1275 | `docs/ci-optimierung/deploy-diagnose-gate.md` | Deploy-Diagnose-Gate vorbereiten und den veralteten Workflow-Patch bei Bedarf neu erstellen. | Offen; abhängig vom Gate, keine Umsetzung ohne erneute Prüfung des aktuellen Stands. |
@@ -131,8 +135,8 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z7 (`Hinweis`, B1, ASVS V2): Gesamtgrenze des öffentlichen Chats (Übergabe an B7). | Nachgeprüft 27.12.2026, bestanden mit Rest: Je Mandant eine gleichzeitige Frage verhindert Verdrängung, solange es weniger Mandanten als Plätze gibt; Bedingung nicht geprüft/dokumentiert. Nach Abgleich 45.2 verknüpft mit SR-B7-13: Seit #1815 begrenzt eine Zahl je Mandant die gleichzeitigen Fragen; das Archiv kürzt sie beim Start und jede Minute, damit die Summe unter der Gesamtgrenze bleibt, und meldet das in Log und Kennzahl; Nachprüfung zusammen mit SR-B7-13. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z4 (`tief`, B8, ASVS V13): Rechte der Laufzeitrolle auf archivierte Dokumentzeilen. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z5 (`tief`): Tabellenregeln und Tests. | Nachgeprüft, bestanden. |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | Offen (Security Review 2026-12). |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z8 (`tief`, B8, ASVS V16): Schutz der Ergebnisse von Prüflauf und Abbau-Angaben. | Umgesetzt; Nachprüfung offen. |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | Umgesetzt (#1866); unabhängige Nachprüfung offen. |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z8 (`tief`, B8, ASVS V16): Schutz der Ergebnisse von Prüflauf und Abbau-Angaben. | Umgesetzt (#1870); Nachprüfung offen. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z11 (`Hinweis`, B8, ASVS V16): Manifest-Prüfung ausserhalb des Servers. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z14 (`Hinweis`, B8, ASVS V16): Testabdeckung des Löschschutzes. | Umgesetzt (#1842); Nachprüfung offen. |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-03 (`tief`): Zuordnung von Aufnahmen. | Nachgeprüft, bestanden. |

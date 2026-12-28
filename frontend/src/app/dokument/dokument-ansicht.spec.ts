@@ -187,6 +187,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     rolle.set('inhaber');
     wissen.set(true);
     steuerAktiv.set(true);
+    TestBed.overrideComponent(DokumentAnsicht, { set: { providers: [] } });
     TestBed.configureTestingModule({
       imports: [DokumentAnsicht],
       providers: [

@@ -394,6 +394,7 @@ Then('bleiben die Änderungen mit Fehlermeldung im Bearbeitungsmodus', async fun
 
 Then('sind Favoriten und Gruppen als Überschriften und Listen ausgezeichnet', async function () {
   const favoriten = this.seite.locator('section[aria-labelledby="startseite-favoriten"]');
+  await favoriten.locator('h3#startseite-favoriten').waitFor();
   assert.equal(await favoriten.locator('h3#startseite-favoriten').count(), 1);
   assert.ok((await favoriten.locator('ul > li').count()) > 0);
   assert.ok(

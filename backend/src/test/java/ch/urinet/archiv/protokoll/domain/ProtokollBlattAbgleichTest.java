@@ -51,6 +51,20 @@ class ProtokollBlattAbgleichTest {
                 Set.of(new ProtokollBlattAbgleich.Zeile(TABELLE, 1)))).isEmpty();
     }
 
+    @Test
+    @Tag("req-15.5")
+    void fehlendeWissenswurzelnImAltmanifestWerdenAlsLeereFensterGeprueft() {
+        Map<String, ProtokollHash> wurzeln = Map.of(TABELLE, ProtokollHash.aus(new byte[0]),
+                ProtokollHash.DOKUMENT_VERSION, ProtokollHash.aus(new byte[0]));
+        Map<String, Map<Long, String>> neu = Map.of(
+                ProtokollHash.WISSENS_LOG, Map.of(7L, BLATT),
+                ProtokollHash.WISSENSSEITE_VERSION, Map.of(8L, GEAENDERT));
+
+        assertThat(ProtokollBlattAbgleich.pruefen(wurzeln, Map.of(), neu, Set.of()))
+                .extracting(ProtokollBlattAbgleich.Abweichung::tabelle)
+                .contains(ProtokollHash.WISSENS_LOG, ProtokollHash.WISSENSSEITE_VERSION);
+    }
+
     private static List<ProtokollBlattAbgleich.Abweichung> abgleichen(Map<Long, String> festgehalten,
                                                                       Map<Long, String> aktuell,
                                                                       Set<ProtokollBlattAbgleich.Zeile> vermerkt) {

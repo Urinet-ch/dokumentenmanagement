@@ -97,6 +97,29 @@ class DokumentVorschlagSicherheitTest {
     }
 
     @Test
+    @Tag("spec-09")
+    @Tag("req-18.9")
+    void lokaleKlassifizierungsdatenSindNurImEingangskorbEnthalten() {
+        Instant bereitgestelltAm = Instant.parse("2026-11-07T23:30:00Z");
+        Dokument dokument = new Dokument(UUID.randomUUID(), null, null, null, Instant.now(), "UPLOAD",
+                List.of(), "NORMAL", null, "probe", DokumentStatus.EINGANGSKORB, null, null, null, null,
+                false, null, 0, null, false, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, bereitgestelltAm);
+
+        var einzelabruf = DokumentResource.dto(dokument, new Benutzer("probe", Rolle.INHABER), JSON, List.of(),
+                new BigDecimal("0.5"), List.of(), Map.of(), List.of());
+        var eingangskorb = DokumentResource.dtoImEingangskorb(dokument,
+                new Benutzer("probe", Rolle.INHABER), JSON, List.of(), new BigDecimal("0.5"), Map.of(),
+                List.of(), List.of(), List.of(), ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand.WARTET);
+
+        assertThat(einzelabruf.lokalBereitgestelltAm()).isNull();
+        assertThat(einzelabruf.lokalerKlassifizierungszustand()).isNull();
+        assertThat(eingangskorb.lokalBereitgestelltAm()).isEqualTo(bereitgestelltAm);
+        assertThat(eingangskorb.lokalerKlassifizierungszustand())
+                .isEqualTo(ch.urinet.archiv.verarbeitung.domain.Klassifizierungszustand.WARTET);
+    }
+
+    @Test
     void steuerVorschlaegeNurMitSteuerrechtInDokumentUndEingangskorb() {
         Dokument dokument = new Dokument(UUID.randomUUID(), null, null, null, Instant.now(), "UPLOAD",
                 List.of(), "NORMAL", null, "probe", DokumentStatus.EINGANGSKORB, null, null, null, null,

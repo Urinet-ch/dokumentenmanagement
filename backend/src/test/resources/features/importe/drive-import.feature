@@ -109,6 +109,16 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
     Und sind alle erwarteten Dateien genau einmal gespeichert und keine Dateiinhalte ausgegeben
     Und zeigt der Bericht die Upload-Grenze verständlich und ohne Dateiwerte
 
+  @req-12.3 @req-12.4
+  Szenario: Ein Import wartet ein kleines Stundenkontingent ab und verkraftet eine verlorene Antwort
+    Angenommen im Ordner «UriNet» liegt ein synthetischer Bestand mit 300 Dateien
+    Und ein Token vom Scope «import» für «urinet» liegt in einer Datei mit Rechten 600
+    Wenn der Drive-Import den Ordner «UriNet» bei einem Testkontingent von 2 Uploads pro Stunde importiert und die erste erfolgreiche Antwort verloren geht
+    Dann endet der Drive-Import mit Exit-Code 1
+    Und zählt der Quelllauf die verlorene Antwort als erneute Duplikat-Anfrage
+    Und sind alle erwarteten Dateien genau einmal gespeichert und keine Dateiinhalte ausgegeben
+    Und meldet das Werkzeug die Kontingentwartezeit ohne Dateinamen und fährt fort
+
   @req-12.5 @req-12.6
   Szenario: Google-, Office-, E-Mail- und ZIP-Dateien sowie abgelehnte Dateien werden mit Pfad und Grund aufgeführt
     Angenommen ein Ordner «UriNet» mit diesen synthetischen Dateien:

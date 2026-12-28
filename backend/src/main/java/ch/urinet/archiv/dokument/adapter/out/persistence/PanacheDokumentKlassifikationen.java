@@ -43,6 +43,32 @@ public class PanacheDokumentKlassifikationen implements DokumentKlassifikationen
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public Map<UUID, Map<String, List<String>>> laden(List<UUID> dokumentIds) {
+        List<UUID> ids = dokumentIds.stream().distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<Object[]> rows = entityManager().createNativeQuery("""
+                select dokument_id, klassifikation, wert from dokument_klassifikation
+                where dokument_id in :ids order by dokument_id, klassifikation, wert""")
+                .setParameter("ids", ids).getResultList();
+        Map<UUID, Map<String, List<String>>> result = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            UUID dokumentId = (UUID) row[0];
+            result.computeIfAbsent(dokumentId, ignored -> new LinkedHashMap<>())
+                    .computeIfAbsent((String) row[1], ignored -> new ArrayList<>()).add((String) row[2]);
+        }
+        Map<UUID, Map<String, List<String>>> immutable = new LinkedHashMap<>();
+        result.forEach((dokumentId, klassifikationen) -> {
+            Map<String, List<String>> werte = new LinkedHashMap<>();
+            klassifikationen.forEach((code, values) -> werte.put(code, List.copyOf(values)));
+            immutable.put(dokumentId, Map.copyOf(werte));
+        });
+        return Map.copyOf(immutable);
+    }
+
+    @Override
     @Transactional(Transactional.TxType.MANDATORY)
     public void ersetzen(UUID dokumentId, Map<String, List<String>> klassifikationen) {
         entityManager().createNativeQuery("delete from dokument_klassifikation where dokument_id = :id")
