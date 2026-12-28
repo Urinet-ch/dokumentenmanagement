@@ -93,6 +93,22 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
     Und geht der Schlussbericht auf: 2 gefunden = 0 übertragen + 2 schon vorhanden + 0 übersprungen + 0 abgelehnt
     Und hat das Archiv im Mandanten «urinet» je Datei des Ordners genau ein Dokument
 
+  @req-12.3 @req-12.4
+  Szenario: Ein unterbrochener Import von 300 synthetischen Dateien ist verlustfrei wiederaufnehmbar
+    Angenommen im Ordner «UriNet» liegt ein synthetischer Bestand mit 300 Dateien
+    Und ein Token vom Scope «import» für «urinet» liegt in einer Datei mit Rechten 600
+    Wenn der Drive-Import den Ordner «UriNet» im Trockenlauf durchgeht
+    Dann endet der Drive-Import mit Exit-Code 0
+    Und stimmt Laufbericht und Quelllaufzähler überein
+    Wenn der Drive-Import den Ordner «UriNet» über einen lokalen Test-Proxy nach 150 Uploads abbricht
+    Dann endet der Drive-Import mit Exit-Code 3
+    Und fehlt im Quelllauf nur der am Proxy abgewiesene Upload
+    Wenn der Drive-Import den Ordner «UriNet» nach dem Abbruch wieder aufnimmt
+    Dann endet der Drive-Import mit Exit-Code 1
+    Und stimmt Laufbericht und Quelllaufzähler überein
+    Und sind alle erwarteten Dateien genau einmal gespeichert und keine Dateiinhalte ausgegeben
+    Und zeigt der Bericht die Upload-Grenze verständlich und ohne Dateiwerte
+
   @req-12.5 @req-12.6
   Szenario: Google-, Office-, E-Mail- und ZIP-Dateien sowie abgelehnte Dateien werden mit Pfad und Grund aufgeführt
     Angenommen ein Ordner «UriNet» mit diesen synthetischen Dateien:
