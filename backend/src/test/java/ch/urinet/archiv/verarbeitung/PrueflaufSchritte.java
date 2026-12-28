@@ -22,7 +22,6 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectLockMode;
@@ -113,6 +112,7 @@ public class PrueflaufSchritte {
     private final Map<String, Archiviert> manifestDokumente = new HashMap<>();
     private final List<UUID> laeufe = new ArrayList<>();
     private final List<UUID> manifestLaeufe = new ArrayList<>();
+    private final int prueflaufTestJahr = 20_000 + Math.floorMod(UUID.randomUUID().hashCode(), 900_000);
     private String manifestMandant;
     private Instant laufStart;
     private Optional<UUID> zweiterStart;
@@ -122,15 +122,10 @@ public class PrueflaufSchritte {
 
     @After
     public void aufraeumen() {
+        // Prüflauf-Ergebnisse bleiben append-only; bereinigt werden Testdokumente und offene Aufträge.
         assertAll("Prüflauf zurücksetzen",
                 () -> Testdokumente.loeschen(datenbank.get(), MANDANT,
                         dokumente.values().stream().map(Archiviert::id).toList()),
-                () -> assertAll("Läufe entfernen", laeufe.stream().<Executable>map(lauf -> () ->
-                        assertAll("Lauf zurücksetzen",
-                                () -> auftraege.ausfuehren("delete from " + schema()
-                                        + ".prueflauf_abweichung where lauf_id = '" + lauf + "'"),
-                                () -> auftraege.ausfuehren("delete from " + schema()
-                                        + ".prueflauf where id = '" + lauf + "'")))),
                 () -> auftraege.ausfuehren("delete from public.auftrag where typ = 'PRUEFLAUF'"),
                 () -> threads.shutdownNow());
     }
@@ -140,10 +135,6 @@ public class PrueflaufSchritte {
         auftraege.vorbereiten();
         auftraege.ausfuehren("delete from public.auftrag where typ = 'PRUEFLAUF'");
         buckets.einrichten(bucket());
-        for (UUID alt : abfragen("select id from " + schema() + ".prueflauf where monat = '2999-01'", UUID.class)) {
-            laeufe.add(alt);
-        }
-        aufraeumenLaeufe();
     }
 
     @Angenommen("ein eigener Mandant «{word}» für den Manifest-Prüflauf")
@@ -367,9 +358,10 @@ public class PrueflaufSchritte {
 
     @Wenn("der Prüflauf für «urinet» und den Monat «{word}» zweimal gestartet wird")
     public void zweimal(String monat) throws Exception {
-        UUID erster = starten(Optional.of(YearMonth.parse(monat))).orElseThrow();
+        YearMonth testMonat = testMonat(YearMonth.parse(monat));
+        UUID erster = starten(Optional.of(testMonat)).orElseThrow();
         laeufe.add(erster);
-        zweiterStart = starten(Optional.of(YearMonth.parse(monat)));
+        zweiterStart = starten(Optional.of(testMonat));
         zweiterStart.ifPresent(laeufe::add);
     }
 
@@ -379,7 +371,10 @@ public class PrueflaufSchritte {
      */
     @Wenn("der Takt des Zeitplans am {word} um 04:00 auslöst")
     public void takt(String datum) throws Exception {
-        Clock uhr = Clock.fixed(LocalDate.parse(datum, DATUM).atTime(4, 0).atZone(ZUERICH).toInstant(), ZUERICH);
+        LocalDate eingabe = LocalDate.parse(datum, DATUM);
+        YearMonth testMonat = testMonat(YearMonth.from(eingabe));
+        Clock uhr = Clock.fixed(testMonat.atDay(eingabe.getDayOfMonth()).atTime(4, 0)
+                .atZone(ZUERICH).toInstant(), ZUERICH);
         MandantRegister nurUrinet = new MandantRegister() {
             @Override
             public boolean existiert(MandantCode code) {
@@ -403,9 +398,9 @@ public class PrueflaufSchritte {
             }
         };
         PrueflaufZeitplan zeitplan = new PrueflaufZeitplan(nurUrinet, starten, "api,worker", uhr);
-        List<UUID> vorher = laeufeIm("2999-01");
+        List<UUID> vorher = laeufeIm(testMonat.toString());
         SchedulerTakt.ausloesen(scheduler, anmeldung, "prueflauf", zeitplan::starten);
-        List<UUID> neu = laeufeIm("2999-01").stream().filter(id -> !vorher.contains(id)).toList();
+        List<UUID> neu = laeufeIm(testMonat.toString()).stream().filter(id -> !vorher.contains(id)).toList();
         if (laeufe.isEmpty()) {
             assertThat(neu).as("der erste Takt holt den Lauf des Monats nach").hasSize(1);
         } else {
@@ -511,7 +506,9 @@ public class PrueflaufSchritte {
     @Dann("hat nur der erste Start einen Lauf angelegt")
     public void nurEinLauf() throws SQLException {
         assertThat(zweiterStart).isEmpty();
-        assertThat(abfragen("select count(*) from " + schema() + ".prueflauf where monat = '2999-01'", Long.class))
+        String testMonat = testMonat(YearMonth.of(2999, 1)).toString();
+        assertThat(abfragen("select count(*) from " + schema() + ".prueflauf where monat = '" + testMonat + "'",
+                Long.class))
                 .containsExactly(1L);
         assertThat(abfragen("select count(*) from public.auftrag where typ = 'PRUEFLAUF' and nutzlast ->> 'laufId' = '"
                 + laeufe.getFirst() + "'", Long.class)).containsExactly(1L);
@@ -590,12 +587,8 @@ public class PrueflaufSchritte {
         return abfragen("select id from " + schema() + ".prueflauf where monat = '" + monat + "'", UUID.class);
     }
 
-    private void aufraeumenLaeufe() throws SQLException {
-        for (UUID lauf : laeufe) {
-            auftraege.ausfuehren("delete from " + schema() + ".prueflauf_abweichung where lauf_id = '" + lauf + "'");
-            auftraege.ausfuehren("delete from " + schema() + ".prueflauf where id = '" + lauf + "'");
-        }
-        laeufe.clear();
+    private YearMonth testMonat(YearMonth monat) {
+        return YearMonth.of(prueflaufTestJahr, monat.getMonth());
     }
 
     private <T> List<T> abfragen(String sql, Class<T> typ) throws SQLException {

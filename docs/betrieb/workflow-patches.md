@@ -19,6 +19,28 @@ Anwendung. Patches für dieses Repository lassen sich einzeln und kumulativ mit
 Die beiden Restore-Patches zielen auf das Wartungs-Repository. Ihre
 Workflow-Dateien liegen ausserhalb dieses Repositories.
 
+## Vorschlag für CI (nicht angewendet)
+
+Den Regressionstest `tools/test_pruefliste_betrieb.py` im Job «Betriebsverweise und
+Regressionstest-Zuordnung» ausführen. Er prüft die Compose-Auswertung, die Laufzeit-
+Abgleiche und die Prüflisten-Zuordnung. Dafür wurde kein Workflow-Patch erstellt und
+keine Workflow-Datei geändert.
+
+Beim Abgleich der Top-Level-Dateien `tools/test_*.py` mit den Aufrufen in
+`.github/workflows/*.yml` sind diese Tests nicht direkt in der CI aufgeführt:
+
+- `test_benutzer_migration_entwurf.py`
+- `test_benutzer_migrationsplan.py`
+- `test_ci_browser_quote.py`
+- `test_deploy_compose_probe.py`
+- `test_pruefe_betriebsdoku.py`
+- `test_pruefe_dokumentverweise.py`
+- `test_rauchtest_go.py`
+- `test_restore_uebung.py`
+- `test_webseiten_grenzen_auswertung.py`
+- `test_wechsel_pruefen.py`
+- `test_pruefliste_betrieb.py`
+
 ## Übernommen, überholt oder entfernt
 
 | Patch | Urteil | Beleg |

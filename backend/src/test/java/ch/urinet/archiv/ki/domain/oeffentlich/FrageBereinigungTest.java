@@ -22,6 +22,21 @@ class FrageBereinigungTest {
     }
 
     @Test
+    void entferntIpv6AberKeineUhrzeitenAktenzeichenOderVerhaeltnisse() {
+        assertThat(FrageBereinigung.bereinigen(
+                "Adressen ::1, 2001:db8::1 und 2001:0db8:85a3:0000:0000:8a2e:0370:7334"))
+                .doesNotContain("::1", "2001:db8::1", "2001:0db8:85a3");
+        assertThat(FrageBereinigung.bereinigen("Zeit 12:34, Aktenzeichen 12:34 und Verhältnis 3:2"))
+                .isEqualTo("Zeit 12:34, Aktenzeichen 12:34 und Verhältnis 3:2");
+    }
+
+    @Test
+    void ipV6MusterBleibtBeiUeberlangenEingabenBegrenzt() {
+        String lang = ":".repeat(100_000) + "a";
+        assertThat(FrageBereinigung.bereinigen(lang)).isEqualTo(lang.substring(0, FrageBereinigung.MAX_ZEICHEN));
+    }
+
+    @Test
     void laesstFachlichesStehen() {
         assertThat(FrageBereinigung.bereinigen("Was steht in Bulletin 3/2071 zur Seilbahnrevision im Jahr 2071?"))
                 .isEqualTo("Was steht in Bulletin 3/2071 zur Seilbahnrevision im Jahr 2071?");

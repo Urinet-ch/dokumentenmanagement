@@ -42,6 +42,27 @@ class ChatBudgetGrenzenTest {
     }
 
     @Test
+    void restGiltNurWennMonatUndTagNochNichtErreichtSind() {
+        var grenzen = new ChatBudgetGrenzen(new BigDecimal("0.1"));
+
+        assertThat(grenzen.restVorhanden(1000, 999, 99)).isTrue();
+        assertThat(grenzen.restVorhanden(1000, 1000, 0)).isFalse();
+        assertThat(grenzen.restVorhanden(1000, 0, 100)).isFalse();
+        assertThat(grenzen.restVorhanden(0, 0, 0)).isFalse();
+    }
+
+    @Test
+    void deckungZaehltVerbrauchReservierungenUndEigenenBedarfInMonatUndTag() {
+        var grenzen = new ChatBudgetGrenzen(new BigDecimal("0.1"));
+
+        assertThat(grenzen.gedeckt(1000, 900, 0, 40, 60)).isTrue();
+        assertThat(grenzen.gedeckt(1000, 901, 0, 40, 60)).isFalse();
+        assertThat(grenzen.gedeckt(1000, 0, 0, 40, 61)).as("Tageskontingent 100").isFalse();
+        assertThat(grenzen.gedeckt(1000, 0, 1, 40, 60)).isFalse();
+        assertThat(grenzen.gedeckt(0, 0, 0, 0, 1)).isFalse();
+    }
+
+    @Test
     void tagesalarmkennungEnthaeltDasDatum() {
         LocalDate tag = LocalDate.of(2026, 12, 27);
 

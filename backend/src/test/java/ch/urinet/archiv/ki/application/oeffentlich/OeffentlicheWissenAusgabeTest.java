@@ -133,10 +133,12 @@ class OeffentlicheWissenAusgabeTest {
                 null, null, null, new SmallRyeConfigBuilder().build(), 500);
         var zugriff = new Lesezugriff("probe", Zugriffsstufe.OEFFENTLICH, Zugriffsstufe.OEFFENTLICH,
                 Optional.of("a".repeat(64)));
-        var grenzen = new OeffentlicheGrenzen(10, 10, 1, 1, Clock.systemUTC());
+        var grenzen = new OeffentlicheGrenzen(10, 10, 1, 1, 1, Clock.systemUTC(), 100);
         var platz = grenzen.annehmen(MANDANT, zugriff);
         var frage = "Frage max.muster@example.invalid";
-        var anfrage = new OeffentlicheAnfrage(MANDANT, zugriff, LocalDate.now(), "", frage, List.of(), lauf);
+        var anfrage = new OeffentlicheAnfrage(MANDANT, zugriff, new MandantBudget.Reservierung(
+                MandantBudget.ReservierungsStatus.RESERVIERT, UUID.randomUUID(), LocalDate.of(2026, 12, 1)), "", frage,
+                List.of(), lauf);
         var annahme = new OeffentlicheFragen.Annahme(gespraechId, anfrage, frage, platz);
         List<OeffentlicheAusgabe> ausgaben = new ArrayList<>();
         try {

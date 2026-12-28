@@ -273,6 +273,11 @@ class LiquibaseRollbackMatrixTest {
                         sql.execute("update public.mandant_budget set laufend_seit = '2020-01-01T00:00:00Z'");
                     }
                 }
+                if (existiert(sql, "public.mandant_budget_reservierung")) {
+                    sql.execute("insert into public.mandant_budget_reservierung (id, mandant, monat, tokens_reserviert, "
+                            + "vorrang, laufend_seit) select gen_random_uuid(), mandant, monat, 100, true, now() "
+                            + "from public.mandant_budget");
+                }
                 if (existiert(sql, "public.token_widerruf")) {
                     sql.execute("insert into public.token_widerruf (benutzer, ab) "
                             + "values ('synthetisch', '2020-01-01T00:00:00Z')");

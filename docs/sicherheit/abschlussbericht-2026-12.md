@@ -169,7 +169,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B9-03 | Zuordnung von Aufnahmen | tief | nachgeprüft, bestanden |
 | SR-B9-04 | Browser-Richtlinie | tief | nachgeprüft, bestanden |
 | SR-B9-05 | Skript-Richtlinie | Hinweis | angenommen |
-| SR-B9-06 | Richtlinie für eingebettete Inhalte | Hinweis | offen |
+| SR-B9-06 | Richtlinie für eingebettete Inhalte | Hinweis | nachgeprüft (27.12.2026), bestanden |
 | SR-B9-07 | Vorgehen bei Geräteverlust | Hinweis | offen |
 | SR-B11-01 | Netzwerkzugriff der Dienste | mittel | Restrisiko bis zur Durchsetzung angenommen (Fabian, 19.12.2026); Beobachtung seit 19.12.2026, Durchsetzung frühestens nach 14 Tagen |
 | SR-B11-02 | Zugang zu Verwaltungsfunktionen | mittel | umgesetzt und ausgeliefert; im Betrieb nachgeprüft am 19.12.2026, bestanden |
@@ -215,7 +215,7 @@ Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 | SR-B14-05 | Protokollierung der Protokolleinsicht | Hinweis | offen |
 | SR-B14-06 | Löschweg und Auskunft für Personendaten im Protokoll | Hinweis | offen |
 | SR-B14-07 | Aufbewahrung der Container-Logs | Hinweis | offen |
-| SR-B14-08 | Durchsetzung wertefreier Meldungen | Hinweis | umgesetzt, Nachprüfung offen |
+| SR-B14-08 | Durchsetzung wertefreier Meldungen | Hinweis | nachgeprüft (27.12.2026), bestanden |
 | SR-B14-09 | Konfigurationsänderungen im Protokoll | Hinweis | offen |
 | SR-A426-01 | Robustheit des Mail-Abrufs | mittel | nachgeprüft am 20.12.2026 (Claude), bestanden |
 | SR-A426-02 | Robustheit des Wissenspaket-Imports | tief | nachgeprüft am 20.12.2026 (Claude), bestanden |
