@@ -83,11 +83,11 @@ Archiv** in der dauerhaften PostgreSQL-Datenbank anlegen. Der Name steht im Prom
 ersetzt ihn nicht; ein anderer Name ergäbe einen anderen Prompt als im Archiv.
 
 Quarkus/Maven zerlegt Argumente mit Leerzeichen trotz Shell-Anführungszeichen. Deshalb die Hilfsbefehle aus `tools/`
-verwenden. Sie quotieren die Argumente für Quarkus. `JDK_JAVA_OPTIONS` gilt dabei nur für den gestarteten Maven-
-Prozess und wird nicht in der aufrufenden Shell gesetzt:
+verwenden. Im Repository-Wurzelverzeichnis ausführen; sie quotieren die Argumente für Quarkus. `JDK_JAVA_OPTIONS`
+gilt dabei nur für den gestarteten Maven-Prozess und wird nicht in der aufrufenden Shell gesetzt:
 
 ```
-python3 ../tools/mandant-lokal.py anlegen "<mandant-code>" "<mandant-name>" \
+python3 tools/mandant-lokal.py anlegen "<mandant-code>" "<mandant-name>" \
   --datenbank-konfiguration "$HOME/.config/urinet-archiv/datenbank"
 ```
 
@@ -96,7 +96,7 @@ Den Erfolg in der Ausgabe prüfen und den Dev-Modus mit Ctrl+C beenden, bevor da
 Danach die exportierte Konfiguration (Pfad absolut angeben) in denselben lokalen Mandanten und dieselbe dauerhafte Datenbank einspielen:
 
 ```
-python3 ../tools/mandant-lokal.py einspielen "<mandant-code>" "<mandant-name>" "<export-datei>" \
+python3 tools/mandant-lokal.py einspielen "<mandant-code>" "<mandant-name>" "<export-datei>" \
   --datenbank-konfiguration "$HOME/.config/urinet-archiv/datenbank"
 ```
 
