@@ -297,6 +297,7 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
             filter.put("aktion", einsicht.aktion());
             filter.put("seite", einsicht.seite());
             filter.put("treffer", einsicht.treffer());
+            filter.put("export", einsicht.export());
         }
         if (details.tailnetLogin() != null) {
             knoten.put("tailnetLogin", details.tailnetLogin());

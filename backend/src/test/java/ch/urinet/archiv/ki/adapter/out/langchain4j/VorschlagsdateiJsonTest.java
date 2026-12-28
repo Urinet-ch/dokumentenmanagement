@@ -129,6 +129,20 @@ class VorschlagsdateiJsonTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-46")
+    void mandantenfeldMitWertWirdOhneInhaltAbgelehnt() {
+        String wert = "synthetische-mandantenangabe";
+        String json = DATEI.replace("\"felder\":{", "\"felder\":{\"mandant\":{\"wert\":\"" + wert + "\"},");
+
+        assertThatThrownBy(() -> VorschlagsdateiJson.lesen(json.getBytes(StandardCharsets.UTF_8)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("Vorschlagsdatei ungültig:")
+                .hasMessageNotContaining(wert);
+    }
+
+    @Test
     void toStringEnthaeltKeineWerte() {
         var datei = VorschlagsdateiJson.lesen(DATEI.getBytes(StandardCharsets.UTF_8));
         assertThat(datei.toString()).doesNotContain("LIEFERANTENBELEG", "test", HASH);

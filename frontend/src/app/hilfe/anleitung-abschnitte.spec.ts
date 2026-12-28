@@ -45,6 +45,12 @@ const SOLL: readonly Soll[] = [
   },
   // Aufgabe 24.3 (Spec 06, Req 10): für alle angemeldeten Rollen, ohne Pfad
   { anker: 'erste-schritte-passkey', titel: 'Mit Passkey anmelden', eltern: 'erste-schritte' },
+  {
+    anker: 'erste-schritte-geraet-verloren',
+    titel: 'Verlorenes oder gestohlenes Gerät',
+    eltern: 'erste-schritte',
+    abgemeldet: true,
+  },
   // Aufgabe 26.4 (Spec 06, Req 11): für alle angemeldeten Rollen, Seite /konto
   {
     anker: 'erste-schritte-konto',
@@ -226,7 +232,16 @@ const SOLL: readonly Soll[] = [
 ];
 
 const GRUPPEN_SOLL: readonly [HilfeGruppe, readonly string[]][] = [
-  ['einstieg', ['erste-schritte', 'erste-schritte-passkey', 'erste-schritte-konto', 'startseite']],
+  [
+    'einstieg',
+    [
+      'erste-schritte',
+      'erste-schritte-passkey',
+      'erste-schritte-geraet-verloren',
+      'erste-schritte-konto',
+      'startseite',
+    ],
+  ],
   [
     'erfassen',
     [

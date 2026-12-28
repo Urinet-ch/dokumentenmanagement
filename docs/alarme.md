@@ -221,12 +221,49 @@ Vorschlag für das externe Monitoring: Alarm, wenn
 fail-open, da sie bereits gestreamt sein kann; in diesem Fall ist die monatliche Budgetobergrenze nicht nachgewiesen.
 Bei einem Alarm den Fehlergrund im Log prüfen und die Nutzungsbuchung wiederherstellen.
 
+### Alarmvorschlag: Anfragen wegen einer Grenze abgewiesen
+
+Startwerte für das externe Monitoring; nach der betrieblichen Baseline anpassen. Für jede Zeile wird ein Alarm mit
+`sum(increase(archiv_anfragelimit_abgelehnt_total{grund="<grund>"}[<fenster>])) > <anzahl>` und der angegebenen
+Mindestdauer ausgelöst:
+
+| `grund` | Fenster und Schwelle | Mindestdauer | Begründung |
+| --- | --- | --- | --- |
+| `PLATZMANGEL` | 5 Minuten, mehr als 0 | 1 Minute | Platzmangel früh erkennen, bevor weitere Anfragen scheitern. |
+| `BUDGET` | 5 Minuten, mehr als 0 | 1 Minute | Budgetgrenzen früh prüfen, damit die Ursache vor weiteren Ablehnungen behoben werden kann. |
+| `UEBERLASTET` | 5 Minuten, mehr als 0 | 2 Minuten | Anhaltende Überlastung deutet auf ein Leistungsproblem; kurze Spitzen werden toleriert. |
+| `SCHLUESSELPRUEFUNG` | 5 Minuten, mehr als 10 | 5 Minuten | Einzelne gebremste Prüfungen sind erwartbar; wiederholte Häufung soll auffallen. |
+| `STUNDENLIMIT` | 15 Minuten, mehr als 10 | 10 Minuten | Das Limit ist ein übliches Mengenschutzmittel; nur anhaltende Häufung alarmiert. |
+| `LAEUFT` | 5 Minuten, mehr als 10 | 10 Minuten | Gleichzeitige laufende Gespräche können normal sein; dauerhaftes Wiederholen wird sichtbar. |
+| `ANFRAGEN` | 5 Minuten, mehr als 20 | 10 Minuten | Übliche Anfragengrenzen lösen nicht bei einzelnen Schutzwirkungen aus. |
+| `SUCHE` | 5 Minuten, mehr als 10 | 10 Minuten | Suchanfragen sind teurer; eine dauerhafte Häufung soll untersucht werden. |
+| `UPLOADS` | 5 Minuten, mehr als 10 | 10 Minuten | Einzelne Upload-Ablehnungen sind erwartbar; anhaltende Häufung kann auf Fehlkonfiguration oder Missbrauch hindeuten. |
+| `VERWALTUNG` | 5 Minuten, mehr als 5 | 10 Minuten | Verwaltungsaktionen sind selten; eine einzelne Ablehnung kann durch normale Parallelität entstehen. |
+| `CHAT_BEWERTUNGEN` | 5 Minuten, mehr als 10 | 10 Minuten | Einzelne Ablehnungen sind erwartbare Begrenzung; anhaltende Häufung soll auffallen. |
+
+Die festen Werte von `grund` erlauben eine Einordnung ohne weitere Dimensionen. Die Spezialzähler
+`archiv_webseite_grenze_abgelehnt_total` und `archiv_lese_token_grenze_abgelehnt_total` können dieselbe Ablehnung
+abbilden und dürfen nicht zum allgemeinen Zähler addiert werden.
+
+Die Kennzahl zählt Antworten und enthält weder Mandant, Person, Adresse, Pfad noch Anfragewerte. Beim Alarm zuerst
+den festen Ablehnungsgrund sowie Erreichbarkeit und Ressourcenzustand prüfen und mit erwarteter Nutzung vergleichen.
+Bei Ressourcenalarmen Platz, Budget und Leistung sofort untersuchen; bei den Mengengrenzen die betroffene Grenze und
+deren Fehlerursache bei anhaltender Häufung prüfen. Keine Anfrage- oder Identitätsdaten in Alarm, Dashboard oder
+Nachweis übernehmen. Das Archiv versendet dafür keine Alarm-Mail.
+
 ### Alarmvorschlag: Verweigerungseintrag nicht gespeichert
 
 Vorschlag für das externe Monitoring: Alarm, wenn
-`increase(archiv_verweigerung_nicht_protokolliert_total[5m]) > 0`. Jeder Zähleranstieg ist ein einzelner Befund und
-soll ohne zusätzliche Wartezeit gemeldet werden. Der Alarm muss über den unabhängigen Monitoring-Alarmweg zugestellt
-werden; die Kennzahl richtet ihn nicht selbst ein.
+`increase(archiv_verweigerung_nicht_protokolliert_total[5m]) > 0`. Die Schwelle ist ein fehlgeschlagener Eintrag
+innerhalb von fünf Minuten: Jede solche Ablehnung fehlt im Zugriffsprotokoll und ist deshalb einzeln zu melden; eine
+zusätzliche Entprellung würde den Nachweisverlust verdecken. Der Zähler wird je JVM beim Start angelegt, zählt
+Fehlerereignisse und hat keine Tags. Er enthält weder Mandant, Person, Adresse, Pfad noch Anfragewerte.
+
+Bei Alarm zuerst Datenbank- und Protokollspeicher-Erreichbarkeit sowie den Zustand der API prüfen. Danach den
+Protokoll-Schreibfehler beheben und mit dem vorgesehenen Betriebsnachweis sicherstellen, dass neue Verweigerungen
+wieder protokolliert werden. Alarmtext und Dashboard bleiben auf Kennzahl, Zählerstand und Zeitpunkt beschränkt;
+Diagnoseangaben aus Logs gehören nicht in die Alarmmeldung. Der Alarm muss über den unabhängigen
+Monitoring-Alarmweg zugestellt werden; die Kennzahl richtet ihn nicht selbst ein.
 
 ## Abweichungen zwischen Spec und Code
 

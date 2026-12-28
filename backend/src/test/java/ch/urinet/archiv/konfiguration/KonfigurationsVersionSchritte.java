@@ -515,7 +515,7 @@ public class KonfigurationsVersionSchritte {
         kleineEinstellungsgrenze = szenario.getSourceTagNames().contains("@grenze-einstellungen-zwei");
         if (kleineEinstellungsgrenze) {
             QuarkusMock.installMockForType(
-                    new JdbcVerwaltungGrenzen(datenbank, aufloesung, 30, 10, 3,
+                    new JdbcVerwaltungGrenzen(datenbank, aufloesung, Integer.MAX_VALUE, 10, 3,
                             Math.addExact(einstellungsAenderungenInLetzterStunde(), 2)), VerwaltungGrenzen.class);
         } else {
             QuarkusMock.installMockForType(ohneGrenzen(), VerwaltungGrenzen.class);

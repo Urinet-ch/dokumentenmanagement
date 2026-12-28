@@ -29,12 +29,16 @@ import dev.langchain4j.service.tool.ToolExecution;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -42,6 +46,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -174,9 +179,27 @@ class OeffentlicherChatAbbruchBudgetTest {
         }, Duration.ofMillis(20));
         List<ChatEreignis> ereignisse = new ArrayList<>();
 
+        long beginn = System.nanoTime();
         agent.beantworten(anfrage, ereignisse::add, abbruch);
 
         assertThat(ereignisse).containsExactly(new ChatEreignis.Ausfall("Zeitueberschreitung"));
+        assertThat(Duration.ofNanos(System.nanoTime() - beginn)).as("nur die Gesamtfrist, keine Reserve je Runde")
+                .isLessThan(Duration.ofSeconds(10));
+    }
+
+    /** SR-B7-Z7: Der Durchgang endet vor dem HTTP-Timeout des Plugins, damit die Webseite noch eine Antwort erhält. */
+    @Test
+    void gesamtfristLiegtUnterDerWartezeitDesPlugins() throws IOException {
+        var einstellungen = new Properties();
+        try (var quelle = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            einstellungen.load(quelle);
+        }
+        String client = Files.readString(Path.of("../wordpress/urinet-archiv-plugin/includes/class-client.php"));
+        var timeout = Pattern.compile("function chat\\(.*?'timeout'\\s*=>\\s*(\\d+)", Pattern.DOTALL).matcher(client);
+
+        assertThat(timeout.find()).isTrue();
+        assertThat(Duration.parse(einstellungen.getProperty("archiv.webseite.chat.durchgang-zeitgrenze")))
+                .isPositive().isLessThan(Duration.ofSeconds(Long.parseLong(timeout.group(1))));
     }
 
     private LangChain4jOeffentlicherChatAgent agent(StreamingChatModel modell) {

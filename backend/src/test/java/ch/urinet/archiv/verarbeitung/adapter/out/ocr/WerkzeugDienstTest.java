@@ -4,11 +4,14 @@ import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
+import ch.urinet.archiv.verarbeitung.domain.WerkzeugNichtErreichbar;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.ServerSocket;
 import java.net.URI;
@@ -303,6 +306,56 @@ class WerkzeugDienstTest {
         try (var dateien = Files.list(job.getParent())) {
             assertThat(dateien).containsExactly(job);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 503})
+    void abweisenderDienstIstNichtErreichbar(int status) throws Exception {
+        Werkzeugstarter starter = stubStarter(status, "Werkzeugdienst ausgelastet");
+
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo"), job, Instant.now().plusSeconds(10)))
+                .isInstanceOf(WerkzeugNichtErreichbar.class)
+                .hasMessage("Werkzeugdienst hat die Anfrage abgewiesen (HTTP " + status
+                        + ": Werkzeugdienst ausgelastet)")
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {126, 127})
+    void nichtStartbaresWerkzeugImDienstIstNichtErreichbar(int exitCode) throws Exception {
+        Werkzeugstarter starter = stubStarter(200, "{\"exitCode\":" + exitCode
+                + ",\"ausgabe\":\"kurz\",\"ausgabeAbgeschnitten\":true}");
+
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo"), job, Instant.now().plusSeconds(10)))
+                .isInstanceOf(WerkzeugNichtErreichbar.class)
+                .hasMessage("Werkzeugdienst nicht erreichbar oder Werkzeug nicht startbar")
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG));
+    }
+
+    @Test
+    void andererExitCodeBleibtWerkzeugergebnis() throws Exception {
+        Werkzeugstarter starter = stubStarter(200, "{\"exitCode\":1,\"ausgabe\":\"fehler\"}");
+
+        Werkzeugstarter.Lauf ergebnis = starter.ausfuehren(Befehl.von("pdfinfo"), job, Instant.now().plusSeconds(10));
+
+        assertThat(ergebnis.exitCode()).isEqualTo(1);
+        assertThat(ergebnis.ausgabe()).isEqualTo("fehler");
+    }
+
+    private Werkzeugstarter stubStarter(int status, String inhalt) throws Exception {
+        stub = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        stub.createContext("/v1/run", austausch -> {
+            byte[] response = inhalt.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            austausch.sendResponseHeaders(status, response.length);
+            austausch.getResponseBody().write(response);
+            austausch.close();
+        });
+        stub.start();
+        OcrEinstellungen stubEinstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, job.getParent(),
+                Optional.of(URI.create("http://127.0.0.1:" + stub.getAddress().getPort())), "/usr/bin:/bin");
+        return new Werkzeugstarter(stubEinstellungen, Clock.systemUTC());
     }
 
     @Test

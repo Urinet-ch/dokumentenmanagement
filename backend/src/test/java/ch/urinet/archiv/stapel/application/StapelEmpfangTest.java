@@ -123,6 +123,25 @@ class StapelEmpfangTest {
     @Tag("spec-13")
     @Tag("req-5.2")
     @Tag("mf-24")
+    void nichtPdfMitPdfEndungWirdOhneDateinameOderInhaltGemeldet() throws Exception {
+        Path datei = eingang("synthetischer-name.pdf");
+        Files.writeString(datei, "synthetischer Fremdinhalt ohne PDF-Signatur");
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.EINZELN, datei, attribute(datei));
+
+            assertThat(speichern.grund).isEqualTo("PDF");
+            assertThat(Files.exists(datei)).isFalse();
+            assertThat(log.eintraege()).allSatisfy(eintrag ->
+                    assertThat(log.nachricht(eintrag))
+                            .doesNotContain("synthetischer-name.pdf", "synthetischer Fremdinhalt"));
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
     void nachAblagefehlerWirdBeanspruchteDateiWiederAufgenommen() throws Exception {
         Path datei = pdf();
         ablageFehler = true;
@@ -209,6 +228,31 @@ class StapelEmpfangTest {
         empfang(10).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
         assertThat(speichern.grund).isEqualTo("GROESSE");
         assertThat(Files.exists(datei)).isFalse();
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
+    void leereDateiWirdInsFehlerverzeichnisVerschoben() throws Exception {
+        Path datei = eingang("leer.pdf");
+        Files.createFile(datei);
+
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+
+        assertThat(speichern.grund).isEqualTo("GROESSE");
+        assertThat(Files.exists(datei)).isFalse();
+        try (var dateien = Files.list(datei.getParent().getParent().resolve("fehler"))) {
+            var gespeicherteDateien = dateien.toList();
+            assertThat(gespeicherteDateien).hasSize(2)
+                    .noneMatch(pfad -> pfad.getFileName().toString().contains("leer.pdf"));
+            Path begruendung = gespeicherteDateien.stream()
+                    .filter(pfad -> pfad.getFileName().toString().endsWith(".grund.txt"))
+                    .findFirst().orElseThrow();
+            assertThat(Files.readString(begruendung))
+                    .contains("GROESSE")
+                    .doesNotContain("leer.pdf");
+        }
     }
 
     @Test
