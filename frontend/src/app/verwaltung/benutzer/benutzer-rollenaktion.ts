@@ -61,7 +61,7 @@ export class BenutzerRollenaktion {
   }
 
   protected oeffnen(): void {
-    if (this.laufend()) return;
+    if (this.laufend() || this.geoeffnet) return;
     this.fehler.set(null);
     const { id, benutzername, etag, rollen } = this.person();
     const akteurId = this.akteurId();
@@ -73,7 +73,6 @@ export class BenutzerRollenaktion {
       return;
     }
     const bekannteRollen = bisher.filter((eintrag): eintrag is VerwaltungRolle => !!eintrag);
-    this.laufend.set(true);
     this.geoeffnet = this.dialog.open(BenutzerRollendialog, {
       data: { benutzername, bisher: bekannteRollen, verfuegbar: this.rollen() },
     });
@@ -85,6 +84,7 @@ export class BenutzerRollenaktion {
         this.laufend.set(false);
         return;
       }
+      this.laufend.set(true);
       this.aendern(id, etag, rolle, false);
     });
   }
