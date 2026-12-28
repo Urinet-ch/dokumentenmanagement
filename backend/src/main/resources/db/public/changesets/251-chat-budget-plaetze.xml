@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Spec 03, Req 6.4 (SR-B7-13): eine Zeile je laufender Frage des öffentlichen Chats. Nur neue Tabelle:
+         frage_laufend und laufend_seit in mandant_budget bleiben für einen laufenden Vorgänger und eine Rückkehr zu ihm. -->
+    <changeSet id="251-chat-budget-plaetze" author="archiv">
+        <sql>
+            create table public.mandant_budget_reservierung (
+                id uuid not null,
+                mandant text not null,
+                monat date not null,
+                tokens_reserviert bigint not null,
+                vorrang boolean not null,
+                laufend_seit timestamptz not null,
+                constraint mandant_budget_reservierung_pk primary key (id),
+                constraint mandant_budget_reservierung_budget_fk foreign key (mandant, monat)
+                    references public.mandant_budget (mandant, monat) on delete cascade,
+                constraint mandant_budget_reservierung_tokens_ck check (tokens_reserviert &gt;= 0)
+            );
+            create index mandant_budget_reservierung_mandant_ix
+                on public.mandant_budget_reservierung (mandant, monat);
+        </sql>
+        <sql splitStatements="false">
+            do $$
+            begin
+                if exists (select 1 from pg_roles where rolname = 'archiv_app') then
+                    execute 'revoke all on public.mandant_budget_reservierung from archiv_app';
+                    execute 'grant select, insert, update, delete on public.mandant_budget_reservierung to archiv_app';
+                end if;
+            end
+            $$;
+        </sql>
+        <rollback>
+            <sql>drop table public.mandant_budget_reservierung;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

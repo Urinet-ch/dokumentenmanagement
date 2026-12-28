@@ -30,6 +30,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +60,7 @@ class JdbcMandantBudgetStandTest {
         assertThat(budget.stand(vhf)).isEqualTo(new Stand(monat, 2000, 0));
         assertThat(anzahl(monat)).isZero();
         try {
-            budget.verbrauchen(urinet, monat, 17);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 17);
             assertThat(budget.stand(urinet)).isEqualTo(new Stand(monat, 2000, 17));
             assertThat(budget.stand(vhf)).isEqualTo(new Stand(monat, 2000, 0));
         } finally {
@@ -80,13 +81,13 @@ class JdbcMandantBudgetStandTest {
                 Clock.fixed(Instant.parse("1901-02-02T23:00:00Z"), ZoneOffset.UTC), alarme);
 
         try {
-            ersterTag.verbrauchen(urinet, monat, 9);
+            ersterTag.verbrauchen(urinet, ohnePlatz(monat), 9);
             assertThat(ersterTag.reservieren(urinet).status())
                     .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
 
             var reservierung = zweiterTag.reservieren(urinet);
             assertThat(reservierung.status()).isEqualTo(MandantBudget.ReservierungsStatus.RESERVIERT);
-            zweiterTag.freigeben(urinet, monat);
+            zweiterTag.freigeben(urinet, reservierung);
             assertThat(tagesverbrauch(monat, urinet)).isZero();
         } finally {
             loeschen(monat, urinet);
@@ -103,7 +104,7 @@ class JdbcMandantBudgetStandTest {
                 Clock.fixed(Instant.parse("1901-04-02T12:00:00Z"), ZoneOffset.UTC), alarme);
 
         try {
-            budget.verbrauchen(vhf, monat, 50);
+            budget.verbrauchen(vhf, ohnePlatz(monat), 50);
 
             assertThat(alarme.schluessel).containsExactly("chat_budget:vhf-gsk:CHAT_BUDGET_50_190104");
         } finally {
@@ -121,11 +122,11 @@ class JdbcMandantBudgetStandTest {
                 Clock.fixed(Instant.parse("1901-03-02T12:00:00Z"), ZoneOffset.UTC), alarme);
 
         try {
-            budget.verbrauchen(urinet, monat, 49);
-            budget.verbrauchen(urinet, monat, 1);
-            budget.verbrauchen(urinet, monat, 1);
-            budget.verbrauchen(urinet, monat, 29);
-            budget.verbrauchen(urinet, monat, 20);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 49);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 1);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 1);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 29);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 20);
 
             assertThat(alarme.schluessel).containsExactlyInAnyOrder(
                     "chat_budget:urinet:CHAT_BUDGET_50_190103",
@@ -149,7 +150,7 @@ class JdbcMandantBudgetStandTest {
         try {
             assertThat(budget.reservieren(urinet).status())
                     .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
-            budget.verbrauchen(urinet, monat, 1);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 1);
             assertThat(budget.reservieren(urinet).status())
                     .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
 
@@ -179,8 +180,8 @@ class JdbcMandantBudgetStandTest {
             setzeTagesbudget(monat, urinet, tag, tageskontingent - 1);
             setzeTagesbudget(monat, vhf, tag, tageskontingent - 1);
 
-            budget.verbrauchen(urinet, monat, 1);
-            budget.verbrauchen(vhf, monat, 1);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 1);
+            budget.verbrauchen(vhf, ohnePlatz(monat), 1);
             assertThat(alarmAnzahl(urinet, urinetAlarm)).isEqualTo(1);
             assertThat(alarmAnzahl(urinet, vhfAlarm)).isEqualTo(1);
 
@@ -215,13 +216,14 @@ class JdbcMandantBudgetStandTest {
 
         try {
             setzeBudget(monat, urinet, 50, heute);
-            assertThat(budget.reservieren(urinet).status())
-                    .isEqualTo(MandantBudget.ReservierungsStatus.RESERVIERT);
-            assertThat(reservierungLaeuft(monat, urinet)).isTrue();
+            var reservierung = budget.reservieren(urinet);
+            assertThat(reservierung.status()).isEqualTo(MandantBudget.ReservierungsStatus.RESERVIERT);
+            assertThat(reservierungLaeuft(reservierung)).isTrue();
 
-            budget.freigeben(urinet, monat);
+            budget.freigeben(urinet, reservierung);
+            assertThat(reservierungLaeuft(reservierung)).isFalse();
             setzeBudget(monat, urinet, 49, heute);
-            budget.verbrauchen(urinet, monat, 1);
+            budget.verbrauchen(urinet, ohnePlatz(monat), 1);
             assertThat(budget.stand(urinet).verbrauchteTokens()).isEqualTo(50);
             assertThat(alarme.vormerkungen.get()).isEqualTo(2);
             assertThat(alarme.constraintFehler.get()).isEqualTo(2);
@@ -231,7 +233,7 @@ class JdbcMandantBudgetStandTest {
     }
 
     private JdbcMandantBudget budget(long maximum, BigDecimal anteil, Clock uhr, AlarmSpeicher alarme) {
-        return new JdbcMandantBudget(datenquelle, maximum, anteil, uhr, Duration.ofMinutes(5),
+        return new JdbcMandantBudget(datenquelle, maximum, anteil, uhr, Duration.ofMinutes(5), 3, 100,
                 new MandantBudgetAlarmVormerker(alarme),
                 new MandantCode("urinet"));
     }
@@ -272,15 +274,18 @@ class JdbcMandantBudgetStandTest {
         }
     }
 
-    private boolean reservierungLaeuft(LocalDate monat, MandantCode mandant) throws Exception {
+    /** Verbrauch einer Frage, deren Platz schon verfallen ist: gebucht wird trotzdem. */
+    private static MandantBudget.Reservierung ohnePlatz(LocalDate monat) {
+        return new MandantBudget.Reservierung(MandantBudget.ReservierungsStatus.RESERVIERT, UUID.randomUUID(), monat);
+    }
+
+    private boolean reservierungLaeuft(MandantBudget.Reservierung reservierung) throws Exception {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
-                     "select frage_laufend from public.mandant_budget where mandant = ? and monat = ?")) {
-            abfrage.setString(1, mandant.wert());
-            abfrage.setDate(2, Date.valueOf(monat));
+                     "select 1 from public.mandant_budget_reservierung where id = ?")) {
+            abfrage.setObject(1, reservierung.id());
             try (ResultSet zeile = abfrage.executeQuery()) {
-                assertThat(zeile.next()).isTrue();
-                return zeile.getBoolean(1);
+                return zeile.next();
             }
         }
     }

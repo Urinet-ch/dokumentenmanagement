@@ -192,6 +192,7 @@ der Abruf; liefert ein Mandant keinen Stand, verschwinden seine Reihen, statt ei
 | `archiv_lese_token_grenze_ausgefallen_total` | Zähler | – | Anzahl | Prüfung einer Grenze je Lese-Token ist fehlgeschlagen; die Anfrage wurde wie bei den Webseiten-Grenzen durchgelassen |
 | `archiv_lese_token_verweigerungsgrenze_abgelehnt_total` | Zähler | – | Anzahl | Von der Verweigerungsgrenze abgelehnte Lese-Token-Anfragen; beim Start mit 0 angelegt |
 | `archiv_oeffentlicher_chat_nutzung_schreibfehler_total` | Zähler | – | Anzahl | Tokenverbrauch oder `ki_verbrauch` des öffentlichen Chats konnte nicht geschrieben werden; die Antwort wurde trotzdem ausgegeben; beim Start mit 0 angelegt |
+| `archiv_oeffentlicher_chat_plaetze_lage` | Gauge | – | Stufe | Gleichzeitige Fragen je Mandant im öffentlichen Chat: `0` eingestellte Zahl, `1` gekürzt, damit die Summe unter der Gesamtgrenze bleibt, `2` mindestens so viele Mandanten mit Lese-Schlüssel wie Plätze insgesamt; nur in der API berechnet, beim Start und je Minute |
 | `archiv_oeffentliche_fragen_abgebrochen_oder_gescheitert_total` | Zähler | – | Anzahl | Öffentliche Chat- und Wissenschat-Fragen, die mit einem Fehlerereignis enden oder deren Stream abgebrochen wird; Ablehnungen vor dem Start (429, auch bei erschöpftem Budget) zählen nicht mit; beim Start mit 0 angelegt, ohne Mandant, Client, Frage oder sonstige Tags |
 
 `UEBERLASTET` umfasst die Auslastung der Schlüsselprüfung und die Auslastung der Keycloak-Verwaltung.
@@ -221,22 +222,43 @@ Vorschlag für das externe Monitoring: Alarm, wenn
 fail-open, da sie bereits gestreamt sein kann; in diesem Fall ist die monatliche Budgetobergrenze nicht nachgewiesen.
 Bei einem Alarm den Fehlergrund im Log prüfen und die Nutzungsbuchung wiederherstellen.
 
+### Alarmvorschlag: Plätze des öffentlichen Chats gekürzt
+
+Vorschlag für das externe Monitoring: Alarm, wenn `archiv_oeffentlicher_chat_plaetze_lage > 0`. Beim Wechsel steht
+zusätzlich ein Fehler im Log. Bei `1` läuft der Chat weiter, je Mandant aber mit weniger gleichzeitigen Fragen; bei `2`
+können Mandanten einander Plätze wegnehmen. `archiv.webseite.chat.gleichzeitig-gesamt` so erhöhen, dass es grösser ist
+als die Zahl der Mandanten mit Lese-Schlüssel mal `archiv.webseite.chat.gleichzeitig-je-mandant`, oder die Zahl je
+Mandant senken. Das Archiv startet in jedem Fall und versendet dafür keine Alarm-Mail.
+
 ### Alarmvorschlag: Anfragen wegen einer Grenze abgewiesen
 
-Vorschlag für das externe Monitoring: Alarm, wenn
-`sum by (grund) (increase(archiv_anfragelimit_abgelehnt_total[5m])) > 0`.
-Die Schwelle ist eine Ablehnung innerhalb von fünf Minuten: Jede gezählte Antwort zeigt, dass eine Schutz- oder
-Ressourcengrenze erreicht wurde. Der kurze Zeitraum berücksichtigt den Abruf des Zählers, ohne einzelne Ablehnungen
-wegzufiltern. Ablehnungen können erwartete Schutzwirkung sein und sind für sich allein kein Hinweis auf einen Angriff.
+Startwerte für das externe Monitoring; nach der betrieblichen Baseline anpassen. Für jede Zeile wird ein Alarm mit
+`sum(increase(archiv_anfragelimit_abgelehnt_total{grund="<grund>"}[<fenster>])) > <anzahl>` und der angegebenen
+Mindestdauer ausgelöst:
+
+| `grund` | Fenster und Schwelle | Mindestdauer | Begründung |
+| --- | --- | --- | --- |
+| `PLATZMANGEL` | 5 Minuten, mehr als 0 | 1 Minute | Platzmangel früh erkennen, bevor weitere Anfragen scheitern. |
+| `BUDGET` | 5 Minuten, mehr als 0 | 1 Minute | Budgetgrenzen früh prüfen, damit die Ursache vor weiteren Ablehnungen behoben werden kann. |
+| `UEBERLASTET` | 5 Minuten, mehr als 0 | 2 Minuten | Anhaltende Überlastung deutet auf ein Leistungsproblem; kurze Spitzen werden toleriert. |
+| `SCHLUESSELPRUEFUNG` | 5 Minuten, mehr als 10 | 5 Minuten | Einzelne gebremste Prüfungen sind erwartbar; wiederholte Häufung soll auffallen. |
+| `STUNDENLIMIT` | 15 Minuten, mehr als 10 | 10 Minuten | Das Limit ist ein übliches Mengenschutzmittel; nur anhaltende Häufung alarmiert. |
+| `LAEUFT` | 5 Minuten, mehr als 10 | 10 Minuten | Gleichzeitige laufende Gespräche können normal sein; dauerhaftes Wiederholen wird sichtbar. |
+| `ANFRAGEN` | 5 Minuten, mehr als 20 | 10 Minuten | Übliche Anfragengrenzen lösen nicht bei einzelnen Schutzwirkungen aus. |
+| `SUCHE` | 5 Minuten, mehr als 10 | 10 Minuten | Suchanfragen sind teurer; eine dauerhafte Häufung soll untersucht werden. |
+| `UPLOADS` | 5 Minuten, mehr als 10 | 10 Minuten | Einzelne Upload-Ablehnungen sind erwartbar; anhaltende Häufung kann auf Fehlkonfiguration oder Missbrauch hindeuten. |
+| `VERWALTUNG` | 5 Minuten, mehr als 5 | 10 Minuten | Verwaltungsaktionen sind selten; eine einzelne Ablehnung kann durch normale Parallelität entstehen. |
+| `CHAT_BEWERTUNGEN` | 5 Minuten, mehr als 10 | 10 Minuten | Einzelne Ablehnungen sind erwartbare Begrenzung; anhaltende Häufung soll auffallen. |
+
 Die festen Werte von `grund` erlauben eine Einordnung ohne weitere Dimensionen. Die Spezialzähler
 `archiv_webseite_grenze_abgelehnt_total` und `archiv_lese_token_grenze_abgelehnt_total` können dieselbe Ablehnung
 abbilden und dürfen nicht zum allgemeinen Zähler addiert werden.
 
 Die Kennzahl zählt Antworten und enthält weder Mandant, Person, Adresse, Pfad noch Anfragewerte. Beim Alarm zuerst
 den festen Ablehnungsgrund sowie Erreichbarkeit und Ressourcenzustand prüfen und mit erwarteter Nutzung vergleichen.
-Bei unerwarteten oder anhaltenden Ablehnungen die zuständige Grenze und deren Fehlerursache untersuchen; keine
-Anfrage- oder Identitätsdaten in Alarm, Dashboard oder Nachweis übernehmen. Das Archiv versendet dafür keine
-Alarm-Mail.
+Bei Ressourcenalarmen Platz, Budget und Leistung sofort untersuchen; bei den Mengengrenzen die betroffene Grenze und
+deren Fehlerursache bei anhaltender Häufung prüfen. Keine Anfrage- oder Identitätsdaten in Alarm, Dashboard oder
+Nachweis übernehmen. Das Archiv versendet dafür keine Alarm-Mail.
 
 ### Alarmvorschlag: Verweigerungseintrag nicht gespeichert
 
