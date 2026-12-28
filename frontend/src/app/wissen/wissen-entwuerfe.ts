@@ -126,6 +126,7 @@ export class WissenEntwuerfe {
         this.aktionen.unsubscribe();
         this.aktionen = new Subscription();
         this.bestaetigung?.close(false);
+        this.bestaetigung = undefined;
         this.sendet.set(false);
         this.prueft.set(false);
         this.pruefFehler.set(null);

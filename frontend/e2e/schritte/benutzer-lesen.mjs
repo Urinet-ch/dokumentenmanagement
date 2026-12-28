@@ -283,6 +283,23 @@ When('ich öffne den Dialog zum Sperren', async function () {
     await this.seite.getByRole('button', { name: 'Benutzer sperren', exact: true }).click();
 });
 
+When('ich den Dialog zum Sperren mit der Tastatur öffne', async function () {
+    this.benutzerStatusAusloeser = this.seite.getByRole('button', { name: 'Benutzer sperren', exact: true });
+    await this.benutzerStatusAusloeser.focus();
+    await this.seite.keyboard.press('Enter');
+    await this.seite.getByRole('dialog').waitFor();
+});
+
+When('ich den Statusdialog mit Escape schliesse', async function () {
+    await this.seite.keyboard.press('Escape');
+    await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
+});
+
+Then('kehrt der Fokus zum Statusdialog-Auslöser zurück und es wurde nichts gesendet', async function () {
+    assert.equal(await this.benutzerStatusAusloeser.evaluate((element) => element === document.activeElement), true);
+    assert.deepEqual(this.benutzerAktionen, []);
+});
+
 When('ich die Sperrung bestätige', async function () {
     await this.seite.locator('#status-grund').selectOption({ index: 1 });
     await this.seite.getByRole('dialog').getByRole('button', { name: 'Bestätigen', exact: true }).click();

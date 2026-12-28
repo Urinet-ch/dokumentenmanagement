@@ -137,6 +137,45 @@ describe('Wissensentwürfe', () => {
     http.expectNone((r) => r.method === 'POST');
   });
 
+  it.each([
+    ['annehmen', 'OFFEN', TEXTE.wissen.entwuerfe.annehmen],
+    ['verwerfen', 'OFFEN', TEXTE.wissen.entwuerfe.verwerfen],
+    ['neu-erzeugen', 'VERALTET', TEXTE.wissen.entwuerfe.neuErzeugen],
+  ] as const)('öffnet den Dialog zum %s nach Entwurfs- und Benutzerwechsel erneut', async (aktion, status, knopf) => {
+    const fixture = await zeigen();
+    klicken(fixture.nativeElement, TEXTE.wissen.entwuerfe.entscheiden);
+    fixture.detectChanges();
+    klicken(fixture.nativeElement, TEXTE.wissen.entwuerfe.annehmen);
+    await fixture.whenStable();
+    expect(document.querySelector('mat-dialog-container')).not.toBeNull();
+
+    fixture.componentRef.setInput('id', 'e2');
+    benutzer.set({ id: 'u2', mandant: 'urinet', rolle: 'inhaber' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    const entwurfE2 = { ...daten, entwurf: { ...daten.entwurf, id: 'e2' },
+      aenderungen: [{ ...daten.aenderungen[0], status }] };
+    http.expectOne('/api/v1/wissensentwuerfe/e2').flush(entwurfE2);
+    await fixture.whenStable();
+
+    klicken(fixture.nativeElement, TEXTE.wissen.entwuerfe.entscheiden);
+    fixture.detectChanges();
+    if (aktion === 'verwerfen') {
+      const grund = [...fixture.nativeElement.querySelectorAll('label')]
+        .find((label) => label.textContent?.includes(TEXTE.wissen.entwuerfe.grund))
+        ?.querySelector('textarea') as HTMLTextAreaElement;
+      grund.value = 'Synthetischer Grund';
+      grund.dispatchEvent(new Event('input'));
+    }
+    klicken(fixture.nativeElement, knopf);
+    await fixture.whenStable();
+    expect(document.querySelector('mat-dialog-container')).not.toBeNull();
+    klicken(document.querySelector('.cdk-overlay-container') as HTMLElement, TEXTE.wissen.entwuerfe.abbrechen);
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+    http.expectNone((request) => request.method === 'POST');
+  });
+
   it('prüft bearbeitete JSON-Listen und zeigt Versionskonflikte ohne automatischen zweiten POST', async () => {
     const fixture = await zeigen();
     klicken(fixture.nativeElement, TEXTE.wissen.entwuerfe.entscheiden);

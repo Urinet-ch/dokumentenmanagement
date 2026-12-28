@@ -112,7 +112,7 @@ Then('sehe ich das Impressum', async function () {
   await this.seite.getByRole('heading', { name: 'Impressum', level: 1, exact: true }).waitFor();
 });
 
-Then('lässt sich der sichtbare Seiteninhalt mit der Tastatur bedienen', async function () {
+Then('lässt sich der erste Link des sichtbaren Seiteninhalts mit der Tastatur bedienen', async function () {
   const link = this.seite.locator('main a').first();
   await link.waitFor();
   await perTabErreichen(this.seite, link);

@@ -121,6 +121,7 @@ export class EinstellungenSeite implements OnInit {
   private etag: string | null = null;
   private aenderungsnummer = 0;
   private fortsetzungGeprueft = false;
+  private bestaetigungsDialogOffen = false;
 
   protected readonly texte = TEXTE.einstellungen;
   protected readonly texteZugang = TEXTE.zugang;
@@ -312,13 +313,14 @@ export class EinstellungenSeite implements OnInit {
     auswirkungen: readonly Auswirkung[],
     wiederholt: boolean,
   ): void {
-    this.speichert.set(true);
-    this.dialog
-      .open(EinstellungenBestaetigung, { data: auswirkungen })
+    if (this.bestaetigungsDialogOffen) return;
+    const dialog = this.dialog.open(EinstellungenBestaetigung, { data: auswirkungen });
+    this.bestaetigungsDialogOffen = true;
+    dialog
       .afterClosed()
       .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe((bestaetigt: boolean | undefined) => {
-        this.speichert.set(false);
+        this.bestaetigungsDialogOffen = false;
         if (bestaetigt) {
           this.schreiben(etag, eingaben, schluessel, wiederholt);
         }

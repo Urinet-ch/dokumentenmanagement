@@ -13,7 +13,7 @@ Funktionalität: Zentrale Seiten für alle Rollen prüfen
     Wenn ich die Seite «/impressum» öffne
     Dann sehe ich das Impressum
     Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
-    Und lässt sich der sichtbare Seiteninhalt mit der Tastatur bedienen
+    Und lässt sich der erste Link des sichtbaren Seiteninhalts mit der Tastatur bedienen
 
     Beispiele:
       | schema |
