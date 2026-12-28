@@ -4,6 +4,8 @@ import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.Ablageort;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
@@ -20,6 +22,7 @@ import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrErgebnis;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import ch.urinet.archiv.verarbeitung.domain.WerkzeugNichtErreichbar;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
@@ -467,6 +470,77 @@ class VerarbeitungResilienzTest {
         auftraege.aendern(auftrag, "nicht_vor = now()");
         starten(worker(ablage, schnell)).get(30, TimeUnit.SECONDS);
         assertFertig(id, auftrag, original);
+    }
+
+    @Test
+    void voruebergehenderSpeicherausfallLaesstAuftragOffenUndErlaubtWiederholung() throws Exception {
+        UUID id = dokument();
+        List<String> original = original(id);
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        AtomicInteger lesungen = new AtomicInteger();
+        AblagePort einmalGestoert = AblagePort.class.cast(Proxy.newProxyInstance(
+                AblagePort.class.getClassLoader(), new Class<?>[]{AblagePort.class}, (proxy, methode, argumente) -> {
+                    if (methode.getName().equals("lesenEingang") && lesungen.getAndIncrement() == 0) {
+                        throw new FachFehler(Fehlercode.SPEICHER_NICHT_ERREICHBAR);
+                    }
+                    try {
+                        return methode.invoke(ablage, argumente);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                }));
+
+        starten(worker(einmalGestoert, ocr)).get(30, TimeUnit.SECONDS);
+
+        assertUnvollstaendig(id, original);
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+        auftraege.aendern(auftrag, "nicht_vor = now()");
+        starten(worker(ablage, ocr)).get(5, TimeUnit.MINUTES);
+
+        assertFertig(id, auftrag, original);
+        assertThat(lesungen).hasValue(1);
+    }
+
+    @Test
+    void voruebergehenderWerkzeugausfallLaesstOriginalUndErlaubtWiederholung() throws Exception {
+        UUID id = dokument();
+        List<String> original = original(id);
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        AtomicInteger aufrufe = new AtomicInteger();
+        OcrPort einmalGestoert = new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung)
+                    throws InterruptedException {
+                if (aufrufe.getAndIncrement() == 0) {
+                    throw new WerkzeugNichtErreichbar("Werkzeugdienst nicht erreichbar",
+                            new IOException("synthetische Störung"));
+                }
+                return ocr.verarbeiten(eingabe, verwertung);
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) throws InterruptedException {
+                return ocr.layoutText(pdf, zeitgrenze);
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung)
+                    throws InterruptedException {
+                return ocr.seitenbilder(pdf, render, verwertung);
+            }
+        };
+
+        starten(worker(ablage, einmalGestoert)).get(30, TimeUnit.SECONDS);
+
+        assertUnvollstaendig(id, original);
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+        auftraege.aendern(auftrag, "nicht_vor = now()");
+        starten(worker(ablage, einmalGestoert)).get(5, TimeUnit.MINUTES);
+
+        assertFertig(id, auftrag, original);
+        assertThat(aufrufe).hasValue(2);
     }
 
     private int wartendeSitzung(Connection verbindung, int schluessel1, int schluessel2,
