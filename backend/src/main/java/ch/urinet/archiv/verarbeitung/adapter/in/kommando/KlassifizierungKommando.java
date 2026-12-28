@@ -171,17 +171,24 @@ public class KlassifizierungKommando {
         }
     }
 
-    static boolean debugAgentAktiv(List<String> argumente) {
-        return argumente.stream().anyMatch(a -> a.startsWith("-agentlib:jdwp")
-                || a.startsWith("-Xrunjdwp:"));
+    static boolean fremdeJVMSteuerungAktiv(List<String> argumente) {
+        return argumente.stream().anyMatch(a -> a.startsWith("-agentlib:")
+                || a.startsWith("-agentpath:") || a.startsWith("-javaagent:")
+                || a.startsWith("-Xrunjdwp:") || a.equals("-Xdebug")
+                || a.startsWith("-XX:OnError=") || a.startsWith("-XX:OnOutOfMemoryError=")
+                || a.equals("-XX:+StartAttachListener") || a.equals("-XX:+EnableDynamicAgentLoading")
+                || a.startsWith("-Dcom.sun.management.") || a.startsWith("-Djava.system.class.loader=")
+                || a.startsWith("-Xbootclasspath") || a.equals("--patch-module")
+                || a.startsWith("--patch-module=") || a.equals("--upgrade-module-path")
+                || a.startsWith("--upgrade-module-path="));
     }
 
     static List<String> laufendeJvmArgumente() {
         return ManagementFactory.getRuntimeMXBean().getInputArguments();
     }
 
-    static boolean debugAgentAktiv() {
-        return debugAgentAktiv(laufendeJvmArgumente());
+    static boolean fremdeJVMSteuerungAktiv() {
+        return fremdeJVMSteuerungAktiv(laufendeJvmArgumente());
     }
 
     static boolean profilErlaubt(List<String> profile) {
@@ -191,6 +198,9 @@ public class KlassifizierungKommando {
     static boolean profilErlaubt(List<String> profile, LaunchMode modus) {
         if (profile.contains("werkzeug")) {
             return profile.equals(List.of("werkzeug")) && modus == LaunchMode.NORMAL;
+        }
+        if (profile.equals(List.of("test"))) {
+            return modus == LaunchMode.TEST;
         }
         return profile.contains("lokal") && !profile.contains("prod") && modus != LaunchMode.NORMAL;
     }
@@ -233,8 +243,8 @@ public class KlassifizierungKommando {
 
     int ausfuehren(Aufruf aufruf, List<String> profile, List<String> jvmArgumente,
                    PrintStream aus, PrintStream fehler) {
-        if (debugAgentAktiv(jvmArgumente)) {
-            fehler.println("Lokale Klassifizierung ist mit aktivem JVM-Debugger gesperrt.");
+        if (fremdeJVMSteuerungAktiv(jvmArgumente)) {
+            fehler.println("Lokale Klassifizierung ist mit externen JVM-Steueroptionen gesperrt.");
             return 1;
         }
         if (!profilErlaubt(profile)) {

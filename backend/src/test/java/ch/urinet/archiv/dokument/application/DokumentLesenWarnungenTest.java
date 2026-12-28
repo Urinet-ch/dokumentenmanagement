@@ -70,6 +70,11 @@ class DokumentLesenWarnungenTest {
             }
 
             @Override
+            public Map<UUID, Map<String, List<String>>> laden(List<UUID> dokumentIds) {
+                return Map.of();
+            }
+
+            @Override
             public void ersetzen(UUID dokumentId, Map<String, List<String>> werte) {
                 throw new UnsupportedOperationException();
             }

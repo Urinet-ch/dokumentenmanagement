@@ -1039,6 +1039,27 @@ Requirement 17.
 Echte Belege gehen auch auf diesem Weg erst nach dem Gate 30.1 ins Archiv. Entwicklung und Tests verwenden
 synthetische Belege und warten nicht darauf.
 
+**Entscheid Fabian, 28.12.2026 (Aufgabe 29.14):** Die lokale Vorschlagsauswertung verarbeitet echte Belege nur mit dem
+gepackten Quarkus-Artefakt (`LaunchMode.NORMAL`, Profil `werkzeug`), mit verpflichtender externer Datenbankkonfiguration
+und ohne Dev Services. Im Dev- und Testmodus lässt sie nur Bestände mit der ausdrücklichen Kennzeichnung
+`archiv.vorschlag.datenbestand=synthetisch` zu; der Standard ist nicht gekennzeichnet und wird vor dem Zugriff auf
+Dokumente abgelehnt. Die Entscheidung folgt dem Betriebsweg der lokalen Erstklassifizierung; das lokale Modell wird
+für beide Werkzeuge ausschliesslich unter `127.0.0.1` angesprochen. Die Start- und Modellport-Prüfungen werden gemeinsam
+genutzt. Der Modellport muss dem ausführenden Benutzer gehören; externe JVM-Steueroptionen blockieren beide Werkzeuge,
+darunter Agenten, Debugging, Fehleraktionen, Attach/JMX und Klassenpfad- oder Modul-Patching. Golden-Lauf und Prompttexte
+bleiben unverändert.
+
+**Nachtrag Review #1881 (geändert 28.12.2026, entschieden von Fabian):** Die Vorbereitung ist kein gepackter Lauf:
+Profil `lokal` richtet eine dauerhafte lokale PostgreSQL-Datenbank ein und legt darin den Mandanten an. Danach wird
+die exportierte Konfiguration dieses Mandanten eingespielt; Belege werden nicht in die Vorbereitung übernommen.
+Dieselbe Datenbank und Konfiguration verwenden die gepackten Werkzeuge im Profil `werkzeug` zum Auswerten und
+Klassifizieren. PostgreSQL-Dev-Service wird durch die explizite JDBC-Adresse nicht gestartet; MinIO-Dev-Service wird
+für die Mandantenanlage verwendet. Die geschützte lokale SmallRye-Konfigurationsquelle enthält die Zugangsdaten der
+lokalen Datenbank. Es gibt keine Wegwerf-Datenbank und keinen zweiten Provisionierungsweg. `VorschlagKommando` prüft
+den Modellport vor jeder Datei erneut und beendet den Lauf beim Eigentümerwechsel, bevor eine weitere Datei an das
+Modell geht. Die gemeinsame JVM-Prüfung umfasst Agenten, Debugging, externe JVM-Fehleraktionen, Attach/JMX sowie
+Klassenpfad- und Modul-Patching. Das Profil `werkzeug` setzt für OCR den lokalen Homebrew-Suchpfad.
+
 **Upload-Kontingent (Entscheid Fabian 17.12.2026):** Für geprüfte Tokens mit Scope `import` gelten
 standardmässig 200 Upload-Anfragen je Stunde statt 10. Das Bytekontingent von 1024 MB je Stunde,
 die Mandantentrennung und die Webseiten-Sonderregel bleiben unverändert.
@@ -1052,8 +1073,9 @@ Nachfrage. Ohne KI-Freigabe des Mandanten reiht
 **Ablauf:**
 1. Der Inhaber exportiert die Konfigurationsdatei seines Mandanten und spielt sie in die lokale Instanz ein (siehe
    «Lokale Instanz»).
-2. Ein Kommando der lokalen Instanz (Profil `lokal`, ADR-012) liest den Ordner mit OCR und LM Studio aus, mit denselben
-   Klassen für Text, Swiss QR Code, Prompt und Antwortschema wie im Betrieb. Ein eigener Extraktor wird nicht gebaut.
+2. Das gepackte JAR im Profil `werkzeug` liest den Ordner mit OCR und LM Studio aus, mit denselben Klassen für Text,
+   Swiss QR Code, Prompt und Antwortschema wie im Betrieb. Echte Belege sind nur in diesem gepackten Profil zulässig;
+   Profil `lokal` und Dev-/Teststarts bleiben synthetischen Daten vorbehalten. Ein eigener Extraktor wird nicht gebaut.
    Das Kommando legt lokal keine Dokumente an.
 3. Es schreibt je Original eine Vorschlagsdatei daneben. Sie enthält den **Rohvorschlag**, also die Antwort des Modells
    nach der Schemaprüfung und vor der Nachbearbeitung, im Format unten.
@@ -1068,10 +1090,12 @@ Beides trifft auf einen neu angelegten lokalen Mandanten zu. Im Profil `lokal`, 
 eine Datei mit beliebiger Basisversion an, lässt die Freigabe der Instanz unverändert und nennt beides in der Ausgabe;
 eine neue lokale Version entsteht nur, wenn sich der Inhalt ändert (Rundlauf nach Spec 05, 6.5). Alle übrigen Prüfungen
 bleiben. Die API und alle
-anderen Profile lehnen wie bisher ab. Das Auswertungskommando gibt es nur im Profil `lokal`; es läuft für freigegebene und nicht freigegebene
-Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis darauf entsteht dabei nie, und
-`ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht exportiert; die lokale
-Auswertung läuft ohne sie.
+anderen Profile lehnen wie bisher ab. Diese gelockerte Annahme gilt nur im Profil `lokal`; im Betrieb prüft `konfiguration einspielen` streng.
+`vorschlag auswerten` läuft ausschliesslich im gepackten JAR mit Profil `werkzeug` und `LaunchMode.NORMAL`. Es läuft für
+freigegebene und nicht freigegebene Mandanten gleich, weil es nur Dateien schreibt. Eine Abnahme oder ein Verweis
+darauf entsteht dabei nie, und `ki-freigeben` gehört nicht zum Ablauf. Korrekturbeispiele (Spec 01, 7.9) werden nicht
+exportiert; die lokale Auswertung läuft ohne sie. Im Profil `lokal` werden
+neben der exportierten Konfiguration ausschliesslich synthetische Belege verarbeitet.
 
 **Format:** Formularteil `vorschlag` (JSON, höchstens 64 KiB) mit `format` = `urinet-vorschlag-v1`, `sha256`, `modell`
 (nur Anzeige, begrenzte Länge) und `felder` als Zuordnung Feldname zu `wert` und `sicherheit`. Die Prüfung hat
@@ -1219,7 +1243,7 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
    Seitenbilder nur beim Bildweg und nie das Original (OD-L7), sowie die Kennung von Prompt-Version, Schemaversion und
    Konfigurationsstand.
 4. Die lokale Instanz (Profil `lokal`, ADR-012) baut daraus mit denselben Klassen wie das Archiv Prompt und
-   Antwortschema (wie 17.8) und ruft LM Studio unter `localhost` auf.
+   Antwortschema (wie 17.8) und ruft LM Studio unter `127.0.0.1` auf.
 5. Das Werkzeug schreibt den Rohvorschlag im Format `urinet-vorschlag-v1` (Abschnitt «Lokal vorbereitete Vorschläge»)
    mit Sperrkennung zurück und löscht die abgeholten Daten sofort, auch nach einem Fehler (OD-L8).
 6. Das Archiv prüft Sperre, Zustand und Format, speichert den Rohvorschlag am Dokument und reiht einen Auftrag ein,
@@ -1336,7 +1360,7 @@ mit A10 zurücksetzen, sofern kein Online-Auftrag offen oder laufend ist.
 Das gepackte Werkzeug läuft im eigenen Profil `werkzeug` und nur in `LaunchMode.NORMAL`; Dev-Modus und alle anderen
 Profile bleiben für die lokale Klassifizierung gesperrt. Der Prozess läuft als `archiv`-Kommando ohne HTTP-Server,
 OIDC oder Scheduler. Datenbankadresse und Zugangsdaten kommen aus einer geschützten externen Konfigurationsquelle;
-LM Studio bleibt auf `localhost`. In `DEVELOPMENT` und `TEST` wird ein produktives Token oder eine nichtlokale
+LM Studio bleibt auf `127.0.0.1`. In `DEVELOPMENT` und `TEST` wird ein produktives Token oder eine nichtlokale
 Archivadresse abgewiesen. Vor jeder Abholung prüft das Werkzeug mit `lsof`, dass der Listener am Modellport dem
 angemeldeten Benutzerkonto gehört; bei fehlender oder fremder Zuordnung fragt es nichts ab und meldet nur den Fehler,
 ohne Adressen oder andere Werte auszugeben.
@@ -1371,7 +1395,7 @@ trotzdem an und bearbeitet ihn mit dem aktuellen Stand nach wie 17.2; weicht die
 antwortet es mit 409 `VERSION_ABWEICHEND`, und das Werkzeug muss aktualisiert werden (OD-L6). Abgeholte Daten hält das
 Werkzeug nur im Arbeitsspeicher bzw. in einem temporären Verzeichnis mit Rechten 700 im verschlüsselten, für Agenten
 nicht lesbaren Benutzerkonto (17.11) und löscht sie sofort nach dem Zurückschreiben oder Freigeben, auch nach einem
-Fehler; das Protokoll enthält keine Inhalte (OD-L8). LM Studio wird nur unter `localhost` angesprochen. Ist LM Studio nicht bereit, gibt das Werkzeug die Sperren frei und
+Fehler; das Protokoll enthält keine Inhalte (OD-L8). LM Studio wird nur unter `127.0.0.1` angesprochen. Ist LM Studio nicht bereit, gibt das Werkzeug die Sperren frei und
 versucht es beim nächsten Durchgang wieder.
 
 **Hinweis für Aufgabe 56.3:** Der Abhol-Endpunkt prüft den aktuellen Mandantenmodus bei jeder Abholung und liefert

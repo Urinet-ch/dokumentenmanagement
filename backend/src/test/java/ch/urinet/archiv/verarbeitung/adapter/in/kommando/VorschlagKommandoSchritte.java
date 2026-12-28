@@ -52,7 +52,8 @@ public class VorschlagKommandoSchritte {
 
     @Wenn("das Vorschlagskommando ohne lokale Modelladresse ausgeführt wird")
     public void ausfuehren() {
-        VorschlagKommando kommando = new VorschlagKommando(auswertung, register, kontext, null);
+        VorschlagKommando kommando = new VorschlagKommando(auswertung, register, kontext, null,
+                new ModellPortPruefungAttrappe(), "synthetisch");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         try (PrintStream ausgabeStream = new PrintStream(out);

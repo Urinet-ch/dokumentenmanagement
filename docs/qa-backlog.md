@@ -22,6 +22,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 09, 18.18 | Bericht B18 | SR-B18-01 (`hoch` nach Abgleich, erste Lesung `mittel`): Betriebsart des Mac-Werkzeugs. | Umgesetzt (#1876); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-02 (`mittel`): Absicherung des lokalen Modellendpunkts. | Umgesetzt (#1876); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Umgesetzt (#1876); Nachprüfung offen. |
+| Spec 09, 29.14 | Bericht B18 | Auswertung im lokalen Werkzeug. | Gepacktes JAR und gemeinsame Start-/Modellport-Prüfungen umgesetzt; unabhängige Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Teilweise umgesetzt (#1854); Eintrag im Zugriffsprotokoll offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |

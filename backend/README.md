@@ -30,7 +30,12 @@ festen Runner-Optionen diese Filter; für einen vollständigen Shard dort den je
 
 Das Profil `lokal` (ADR-012, Req 16.20–16.22, design.md «KI», Abschnitt «Profil `lokal`») ist **nur für den
 Entwicklerrechner**: Das Sprachmodell läuft in LM Studio auf `127.0.0.1`, Dev Services, Ablage und OCR ebenfalls
-lokal. Echte Belege dürfen so verarbeitet werden, weil sie den Rechner nicht verlassen.
+lokal. Im Profil `lokal` dürfen nur synthetische Daten verarbeitet werden. Echte Belege werden lokal ausschliesslich
+mit den gepackten Werkzeugen `vorschlag auswerten` und `klassifizierung lokal` im Profil `werkzeug` verarbeitet
+(`LaunchMode.NORMAL`). Beide Profile verwenden für die lokale Vorbereitung und den Betrieb der Werkzeuge dieselbe
+dauerhafte lokale PostgreSQL-Datenbank mit der exportierten Mandantenkonfiguration; Zugangsdaten kommen aus einer
+geschützten SmallRye-Konfigurationsquelle. Das Profil `werkzeug` ist kein Dev- oder Testprofil und startet keine Dev
+Services (Entscheid Fabian vom 28.12.2026; ADR-012).
 
 > **Kein Nachweis.** Ergebnisse des lokalen Modells gelten nicht als Nachweis für Infomaniak – weder für Spike 0.3
 > noch für Gate 0, den Golden-Lauf oder Abnahmen (ADR-012, Entscheid 8). Prompt-Änderungen aus der lokalen
@@ -40,16 +45,18 @@ lokal. Echte Belege dürfen so verarbeitet werden, weil sie den Rechner nicht ve
 > direkt in LM Studio.
 
 ### Was das Profil setzt
-`lokal` erbt von `dev` (Dev Services, Stubs für Ablage und Integration) und ändert nur die KI und die OCR
+`lokal` erbt von `dev` (Dev Services für PostgreSQL, Keycloak und MinIO; Integrationen als Stub) und aktiviert den
+MinIO-Dev-Service statt des Dateisystem-Stubs für die Ablage. Das Profil ändert ausserdem KI und OCR
 (`src/main/resources/application.properties`):
 
 | Schlüssel | Wert im Profil `lokal` |
 | --- | --- |
 | `archiv.ki.stub` | `false` – Sprachmodell über LM Studio |
-| `archiv.ki.basis-url` | `http://localhost:1234/v1` |
+| `archiv.ki.basis-url` | `http://127.0.0.1:1234/v1` |
 | `archiv.ki.chat-modell`, `archiv.ki.erfassung-modell` | `archiv-lokal` (Name aus `--identifier`) |
 | `archiv.ki.embedding-stub`, `archiv.ki.reranker-stub` | `true` – Stub ohne Vektoren (Ports folgen mit Spec 02) |
 | `archiv.ki.product-id`, `archiv.ki.reranker-url` | leer – kein Infomaniak-Token, keine Produkt-ID |
+| `archiv.ablage.stub` | `false` – lokaler MinIO-Dev-Service |
 | `archiv.ocr.stub` | `false` – echter OCR-Adapter (Aufgabe 2.6) |
 | `archiv.ocr.pfad` | lokaler Suchpfad für OCR-Werkzeuge |
 | `archiv.arbeit.verzeichnis` | `~/.cache/urinet-archiv/arbeit` – Uploads (`upload/`), OCR (`ocr/`), Zwischenkopien der Ablage (`ablage/`) |
@@ -59,8 +66,11 @@ Port meldet aber, dass noch kein Adapter besteht.
 
 **OCR-Werkzeuge lokal:** Das Profil `lokal` startet Werkzeuge direkt aus `archiv.ocr.pfad` auf dem Entwicklerrechner.
 OCRmyPDF, Tesseract (deu, eng, osd), img2pdf, libheif und Poppler müssen dort installiert sein. Die Anwendung
-installiert oder startet keine Container und benötigt keinen Docker-Zugang. Im Produktionsbetrieb übernimmt der
-separate, abgeschottete Dienst `werkzeuge` dieselben fest freigegebenen Umwandlungen.
+führt die OCR-Befehle direkt lokal aus, nicht in einem Werkzeug-Container. PostgreSQL- und MinIO-Dev-Services für das
+Profil `lokal` benötigen Docker. Im Produktionsbetrieb übernimmt der separate, abgeschottete Dienst `werkzeuge`
+dieselben fest freigegebenen Umwandlungen.
+Das Profil `werkzeug` setzt denselben Homebrew-Suchpfad wie `lokal`, damit das gepackte Werkzeug die lokalen OCR-
+Programme findet.
 Das Dienst-Image aus dem Repository-Hauptverzeichnis bauen, und nach Änderungen an `Dockerfile.jvm` oder
 `werkzeug-dienst.py` erneut:
 ```bash
@@ -71,9 +81,10 @@ Das Arbeitsverzeichnis liegt unter `$HOME`. Die Integrationstests starten den Di
 ausschliesslich das temporäre OCR-Arbeitsverzeichnis.
 
 Die Startprüfung `KiBasisUrlPruefung` bricht den Start ab, wenn eine KI-URL weder per HTTPS auf `api.infomaniak.com`
-noch – nur in `lokal` – per HTTP auf `localhost` bzw. `127.0.0.1` zeigt, oder wenn `lokal` zusammen mit `prod`
-aktiv ist (auch in einem gepackten Artefakt). Die CI aktiviert `lokal` nie; KI-Aufrufe in Tests bleiben Stub bzw.
-WireMock.
+noch – nur in `lokal` oder im gepackten Profil `werkzeug` – per HTTP auf `127.0.0.1` zeigt, oder wenn `lokal`
+zusammen mit `prod` aktiv ist (auch in einem gepackten Artefakt). Im Profil `test` ist `127.0.0.1` nur mit dem Port
+der WireMock-Testressource zulässig, nie mit Port 1234. Die CI aktiviert `lokal` nie; KI-Aufrufe in Tests bleiben Stub
+bzw. WireMock.
 
 ### Einrichten
 1. CLI installieren (einmalig):
