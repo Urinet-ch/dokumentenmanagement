@@ -129,6 +129,7 @@ class ListenAbfragenTest {
             eingangDokumente.add(Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
                     MANDANT.wert(), null, "NORMAL", false, benutzer, null, "EINGANGSKORB")));
         }
+        eingangDokumenteSortieren();
         archivDatenAktualisieren();
         kontakteAnlegen();
         protokollDatenAnlegen();
@@ -410,6 +411,16 @@ class ListenAbfragenTest {
              PreparedStatement aendern = verbindung.prepareStatement(
                      "update " + MANDANT.schema() + ".dokument set art = ? where id = any (?)")) {
             aendern.setString(1, art);
+            aendern.setArray(2, verbindung.createArrayOf("uuid", eingangDokumente.toArray()));
+            aendern.executeUpdate();
+        }
+    }
+
+    private void eingangDokumenteSortieren() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + MANDANT.schema() + ".dokument set eingang = ? where id = any (?)")) {
+            aendern.setObject(1, OffsetDateTime.parse("2999-12-31T23:59:59Z"), Types.TIMESTAMP_WITH_TIMEZONE);
             aendern.setArray(2, verbindung.createArrayOf("uuid", eingangDokumente.toArray()));
             aendern.executeUpdate();
         }
