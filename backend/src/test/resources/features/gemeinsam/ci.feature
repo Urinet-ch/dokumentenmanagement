@@ -5,7 +5,7 @@ Funktionalität: CI und Nachweise
   @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Die CI verarbeitet keine echten Daten und ruft keine echte KI auf
     Dann verwendet kein Workflow unter «.github/workflows» einen Golden-Lauf oder ein Secret ausser den freigegebenen des Deploys
-    Und im Profil «test» zeigt «archiv.ki.basis-url» auf «localhost»
+    Und im Profil «test» zeigt «archiv.ki.basis-url» auf «127.0.0.1»
     Und Requests und Antworten des Sprachmodells werden nicht geloggt
 
   @req-16.14
