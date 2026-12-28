@@ -4,6 +4,7 @@ import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.kontakt.application.KontaktVerwaltung;
 import ch.urinet.archiv.kontakt.domain.KontaktAngaben;
 import ch.urinet.archiv.kontakt.domain.KontaktTyp;
+import ch.urinet.archiv.konfiguration.application.RegelPruefung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -49,7 +50,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -69,6 +72,7 @@ class ListenAbfragenTest {
 
     private static final Logger LOG = Logger.getLogger(ListenAbfragenTest.class);
     private static final MandantCode MANDANT = new MandantCode("urinet");
+    private static final MandantCode MANDANT_ZWEI = new MandantCode("vhf-gsk");
     private static final SteuerKategorie KATEGORIE =
             new SteuerKategorie("LISTEN_PROBE", "Synthetische Listenprobe", SteuerBereich.PRIVAT, "v1");
 
@@ -94,6 +98,9 @@ class ListenAbfragenTest {
     ZugriffProtokoll zugriffProtokoll;
 
     @Inject
+    RegelPruefung regelPruefung;
+
+    @Inject
     JdbcSteuerMarkierungRepository steuerMarkierungen;
 
     @Inject
@@ -102,6 +109,8 @@ class ListenAbfragenTest {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final List<UUID> archivDokumente = new ArrayList<>();
     private final List<UUID> eingangDokumente = new ArrayList<>();
+    private final Map<String, List<UUID>> regelTestDokumente = new HashMap<>();
+    private final Map<String, String> regelCodes = new HashMap<>();
     private final List<UUID> kontaktIds = new ArrayList<>();
     private final String lauf = UUID.randomUUID().toString().replace("-", "");
     private final String wort = "listenprobe" + lauf;
@@ -117,12 +126,14 @@ class ListenAbfragenTest {
         QuarkusMock.installMockForType(sqlZaehler.datenquelle(), AgroalDataSource.class);
         inhaberToken = Testanmeldung.token("inhaber-urinet");
 
-        if (!mandantVorhanden()) {
+        if (!mandantVorhanden(MANDANT.wert())) {
             provisionierung.anlegen(MANDANT.wert(), null, null);
         }
         for (int i = 0; i < 50; i++) {
             archivDokumente.add(Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
                     MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT")));
+        }
+        for (int i = 0; i < 100; i++) {
             eingangDokumente.add(Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
                     MANDANT.wert(), null, "NORMAL", false, benutzer, null, "EINGANGSKORB")));
         }
@@ -135,6 +146,14 @@ class ListenAbfragenTest {
 
     @AfterEach
     void datenBereinigen() throws SQLException {
+        for (Map.Entry<String, String> regel : regelCodes.entrySet()) {
+            regelEntfernen(regel.getKey(), regel.getValue());
+        }
+        regelCodes.clear();
+        for (Map.Entry<String, List<UUID>> dokumente : regelTestDokumente.entrySet()) {
+            Testdokumente.loeschen(datenbank.get(), dokumente.getKey(), dokumente.getValue());
+        }
+        regelTestDokumente.clear();
         if (!kontaktIds.isEmpty()) {
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement loeschen = verbindung.prepareStatement(
@@ -200,6 +219,86 @@ class ListenAbfragenTest {
         assertThat(mitArtFuenfzig.ergebnis()).isEqualTo(50);
         pruefeAbfragen("Eingangskorb ohne Art", ohneArtFuenf, ohneArtFuenfzig);
         pruefeAbfragen("Eingangskorb mit Art", mitArtFuenf, mitArtFuenfzig);
+    }
+
+    @Test
+    void eingangskorbMitAktiverEindeutigkeitsregelBuendeltDieAbfragenFuer5Und100Eintraege() throws Exception {
+        String regelCode = eindeutigeRegelAnlegen(MANDANT.wert());
+        eingangskorbArtSetzen("PROJEKTDOKUMENT");
+        String gleicherTitel = "Eindeutigkeitsprobe " + lauf;
+        dokumentTitelSetzen(MANDANT.wert(), archivDokumente.getFirst(), gleicherTitel);
+        dokumentTitelSetzen(MANDANT.wert(), eingangDokumente, gleicherTitel);
+
+        messenRessource(id -> eingangskorbAbfragen(id, 100));
+        messenRessource(id -> eingangskorbAbfragen(id, 5));
+        Messung<Integer> fuenf = messenRessource(id -> eingangskorbAbfragen(id, 5));
+        Messung<Integer> hundert = messenRessource(id -> eingangskorbAbfragen(id, 100));
+
+        assertThat(fuenf.ergebnis()).isEqualTo(5);
+        assertThat(hundert.ergebnis()).isEqualTo(100);
+        pruefeAbfragen("Eingangskorb mit aktiver EINDEUTIG-Regel " + regelCode, fuenf, hundert, 100);
+        Response antwort = given().auth().oauth2(inhaberToken).queryParam("seite", 0).queryParam("groesse", 100)
+                .when().get("/api/v1/eingangskorb");
+        antwort.then().statusCode(200);
+        assertThat(warnungscodes(antwort, eingangDokumente.getFirst()))
+                .contains(regelCode);
+    }
+
+    @Test
+    void eindeutigeWarnungenBleibenRollenUndMandantengetrenntOhneVerborgeneTrefferZuNennen()
+            throws Exception {
+        String mandantEins = MANDANT.wert();
+        String mandantZwei = MANDANT_ZWEI.wert();
+        if (!mandantVorhanden(mandantZwei)) {
+            provisionierung.anlegen(mandantZwei, null, null);
+        }
+        String regelEins = eindeutigeRegelAnlegen(mandantEins);
+        String regelZwei = eindeutigeRegelAnlegen(mandantZwei);
+        eingangskorbLeeren(mandantEins);
+
+        String gleicherTitel = "Mandantenprobe " + lauf;
+        String inhSub = Testanmeldung.sub("inhaber-urinet");
+        String mitarbeiterSub = Testanmeldung.sub("mitarbeiter-urinet");
+        UUID verborgen = testDokument(mandantEins, "PROJEKTDOKUMENT", "INTERN", true,
+                inhSub, "ARCHIVIERT", gleicherTitel);
+        UUID mitarbeiterEintrag = testDokument(mandantEins, "PROJEKTDOKUMENT", "NORMAL", false,
+                mitarbeiterSub, "EINGANGSKORB", gleicherTitel);
+        UUID inhaberEintrag = testDokument(mandantEins, "PROJEKTDOKUMENT", "NORMAL", false,
+                inhSub, "EINGANGSKORB", gleicherTitel);
+        UUID leererEintrag = testDokument(mandantEins, "PROJEKTDOKUMENT", "NORMAL", false,
+                mitarbeiterSub, "EINGANGSKORB", " ");
+        UUID andererMandantEintrag = testDokument(mandantZwei, "BULLETIN", "NORMAL", false,
+                "geschaeftsstelle-vhf-gsk", "EINGANGSKORB", gleicherTitel);
+
+        Response inhaberAntwort = eingangskorbLesen("inhaber-urinet");
+        Response mitarbeiterAntwort = eingangskorbLesen("mitarbeiter-urinet");
+        assertThat(inhaberAntwort.jsonPath().getList("eintraege.id", String.class))
+                .contains(mitarbeiterEintrag.toString(), inhaberEintrag.toString(), leererEintrag.toString());
+        assertThat(mitarbeiterAntwort.jsonPath().getList("eintraege.id", String.class))
+                .contains(mitarbeiterEintrag.toString(), leererEintrag.toString())
+                .doesNotContain(inhaberEintrag.toString());
+        List<?> inhaberWarnungen = warnungen(inhaberAntwort, mitarbeiterEintrag);
+        List<?> mitarbeiterWarnungen = warnungen(mitarbeiterAntwort, mitarbeiterEintrag);
+        assertThat(inhaberWarnungen).isEqualTo(mitarbeiterWarnungen);
+        Response einzelAbruf = einzelnesDokumentLesen("inhaber-urinet", mitarbeiterEintrag);
+        assertThat(einzelAbruf.jsonPath().<List<?>>getList("warnungen")).isEqualTo(inhaberWarnungen);
+        assertThat(warnung(regelEins, mitarbeiterWarnungen)).isNotNull();
+        assertThat(((Map<?, ?>) warnung(regelEins, mitarbeiterWarnungen)).get("vorhandenId")).isNull();
+        assertThat(warnung(regelEins, warnungen(mitarbeiterAntwort, leererEintrag))).isNull();
+        assertThat(inhaberAntwort.asString()).doesNotContain(verborgen.toString());
+
+        List<RegelPruefung.Warnung> warnungenOhneLokalenTreffer =
+                eindeutigkeitPruefen(MANDANT_ZWEI, andererMandantEintrag, "BULLETIN", gleicherTitel);
+        assertThat(warnungenOhneLokalenTreffer).noneMatch(w -> regelZwei.equals(w.code()));
+
+        UUID lokalerTreffer = testDokument(mandantZwei, "BULLETIN", "INTERN", true,
+                "inhaber-vhf-gsk", "ARCHIVIERT", gleicherTitel);
+        List<RegelPruefung.Warnung> warnungenMitLokalenTreffer =
+                eindeutigkeitPruefen(MANDANT_ZWEI, andererMandantEintrag, "BULLETIN", gleicherTitel);
+        assertThat(warnungenMitLokalenTreffer).contains(new RegelPruefung.Warnung(regelZwei,
+                "Ein Wert ist bereits erfasst."));
+        assertThat(warnungenMitLokalenTreffer.toString()).doesNotContain(lokalerTreffer.toString());
+        assertThat(warnungenOhneLokalenTreffer.toString()).doesNotContain(verborgen.toString());
     }
 
     @Test
@@ -428,27 +527,141 @@ class ListenAbfragenTest {
     }
 
     private void pruefeAbfragen(String liste, Messung<?> fuenf, Messung<?> fuenfzig) {
-        LOG.infof("Listenabfragen %s: 5=%d, 50=%d", liste, fuenf.abfragen(), fuenfzig.abfragen());
-        assertThat(fuenf.abfragen()).as("%s: SQL-Abfragen dürfen nicht mit der Trefferzahl wachsen", liste)
-                .isPositive().isEqualTo(fuenfzig.abfragen());
+        pruefeAbfragen(liste, fuenf, fuenfzig, 50);
     }
 
-    private boolean mandantVorhanden() throws SQLException {
+    private void pruefeAbfragen(String liste, Messung<?> fuenf, Messung<?> zweite, int zweiteGroesse) {
+        LOG.infof("Listenabfragen %s: 5=%d, %d=%d", liste, fuenf.abfragen(), zweiteGroesse, zweite.abfragen());
+        assertThat(fuenf.abfragen()).as("%s: SQL-Abfragen dürfen nicht mit der Trefferzahl wachsen", liste)
+                .isPositive().isEqualTo(zweite.abfragen());
+    }
+
+    private boolean mandantVorhanden(String code) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
                      "select 1 from public.mandant where code = ?")) {
-            abfrage.setString(1, MANDANT.wert());
+            abfrage.setString(1, code);
             try (var zeile = abfrage.executeQuery()) {
                 return zeile.next();
             }
         }
     }
 
+    private String eindeutigeRegelAnlegen(String mandant) {
+        String benutzer = "inhaber-" + mandant;
+        Response stand = given().auth().oauth2(Testanmeldung.token(benutzer)).get("/api/v1/regeln");
+        stand.then().statusCode(200);
+        String code = "lp_" + UUID.randomUUID().toString().replace("-", "");
+        Map<String, Object> regel = new HashMap<>();
+        regel.put("code", code);
+        regel.put("art", null);
+        regel.put("typ", "EINDEUTIG");
+        regel.put("parameter", Map.of("felder", List.of("titel")));
+        regel.put("schwere", "FEHLER");
+        regel.put("meldung", "Ein Wert ist bereits erfasst.");
+        regel.put("aktiv", true);
+        Response angelegt = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .header("If-Match", stand.getHeader("ETag")).contentType("application/json")
+                .body(regel).post("/api/v1/regeln");
+        angelegt.then().statusCode(201);
+        regelCodes.put(mandant, code);
+        return code;
+    }
+
+    private void regelEntfernen(String mandant, String code) {
+        String benutzer = "inhaber-" + mandant;
+        var anmeldung = Testanmeldung.token(benutzer);
+        Response stand = given().auth().oauth2(anmeldung).get("/api/v1/regeln");
+        stand.then().statusCode(200);
+        given().auth().oauth2(anmeldung).header("If-Match", stand.getHeader("ETag"))
+                .delete("/api/v1/regeln/" + code).then().statusCode(204);
+    }
+
+    private void dokumentTitelSetzen(String mandant, UUID dokument, String titel) throws SQLException {
+        dokumentTitelSetzen(mandant, List.of(dokument), titel);
+    }
+
+    private void dokumentTitelSetzen(String mandant, List<UUID> dokumente, String titel) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + new MandantCode(mandant).schema()
+                             + ".dokument set titel = ? where id = any (?)")) {
+            aendern.setString(1, titel);
+            aendern.setArray(2, verbindung.createArrayOf("uuid", dokumente.toArray()));
+            aendern.executeUpdate();
+        }
+    }
+
+    private void eingangskorbLeeren(String mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + new MandantCode(mandant).schema()
+                             + ".dokument set status = 'VERWORFEN' where id = any (?)")) {
+            aendern.setArray(1, verbindung.createArrayOf("uuid", eingangDokumente.toArray()));
+            aendern.executeUpdate();
+        }
+    }
+
+    private UUID testDokument(String mandant, String art, String vertraulichkeit, boolean bestaetigt,
+                              String erstelltVon, String status, String titel) throws SQLException {
+        UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(mandant, art, vertraulichkeit,
+                bestaetigt, erstelltVon, null, status));
+        regelTestDokumente.computeIfAbsent(mandant, ignored -> new ArrayList<>()).add(id);
+        dokumentTitelSetzen(mandant, id, titel);
+        return id;
+    }
+
+    private Response eingangskorbLesen(String benutzer) {
+        Response antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .queryParam("seite", 0).queryParam("groesse", 100).get("/api/v1/eingangskorb");
+        antwort.then().statusCode(200);
+        return antwort;
+    }
+
+    private Response einzelnesDokumentLesen(String benutzer, UUID dokumentId) {
+        Response antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .get("/api/v1/dokumente/" + dokumentId);
+        antwort.then().statusCode(200);
+        return antwort;
+    }
+
+    private List<RegelPruefung.Warnung> eindeutigkeitPruefen(MandantCode mandant, UUID dokumentId, String art,
+                                                              String titel) throws Exception {
+        return messen(mandant, () -> regelPruefung.warnungenJeSeite(regelPruefung.regeln(),
+                List.of(new RegelPruefung.DokumentWerte(dokumentId, art, Map.of("titel", titel)))))
+                .ergebnis().getOrDefault(dokumentId, List.of());
+    }
+
+    private List<?> warnungen(Response antwort, UUID dokumentId) {
+        List<?> eintraege = antwort.jsonPath().getList("eintraege");
+        for (Object eintrag : eintraege) {
+            if (eintrag instanceof Map<?, ?> map && dokumentId.toString().equals(map.get("id"))) {
+                return (List<?>) map.get("warnungen");
+            }
+        }
+        throw new AssertionError("Dokument fehlt im Eingangskorb: " + dokumentId);
+    }
+
+    private Object warnung(String code, List<?> warnungen) {
+        return warnungen.stream().filter(eintrag -> eintrag instanceof Map<?, ?> map
+                && code.equals(map.get("code"))).findFirst().orElse(null);
+    }
+
+    private List<String> warnungscodes(Response antwort, UUID dokumentId) {
+        return warnungen(antwort, dokumentId).stream()
+                .filter(eintrag -> eintrag instanceof Map<?, ?>)
+                .map(eintrag -> ((Map<?, ?>) eintrag).get("code").toString()).toList();
+    }
+
     private <T> Messung<T> messen(Supplier<T> abfrage) throws Exception {
+        return messen(MANDANT, abfrage);
+    }
+
+    private <T> Messung<T> messen(MandantCode mandant, Supplier<T> abfrage) throws Exception {
         return worker.submit(() -> {
             ListenAbfragenMessung.direkteAbfrageStarten();
             try {
-                T ergebnis = kontext.mit(MANDANT, () -> QuarkusTransaction.requiringNew().call(abfrage::get));
+                T ergebnis = kontext.mit(mandant, () -> QuarkusTransaction.requiringNew().call(abfrage::get));
                 return new Messung<>(ergebnis, ListenAbfragenMessung.direkteAbfrageAnzahl());
             } finally {
                 ListenAbfragenMessung.direkteAbfrageBeenden();
