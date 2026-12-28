@@ -9,5 +9,7 @@ public interface DokumentKlassifikationenPort {
 
     Map<String, List<String>> laden(UUID dokumentId);
 
+    Map<UUID, Map<String, List<String>>> laden(List<UUID> dokumentIds);
+
     void ersetzen(UUID dokumentId, Map<String, List<String>> klassifikationen);
 }

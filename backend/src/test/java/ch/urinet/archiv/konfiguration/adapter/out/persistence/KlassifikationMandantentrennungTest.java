@@ -111,6 +111,7 @@ class KlassifikationMandantentrennungTest {
             assertThat(klassifikationen.inGebrauch(CODE)).isFalse();
             assertThat(klassifikationen.wertInGebrauch(CODE, "bau")).isFalse();
             assertThat(dokumentKlassifikationen.laden(dokument)).isEmpty();
+            assertThat(dokumentKlassifikationen.laden(List.of(dokument))).isEmpty();
             return null;
         });
 
@@ -139,6 +140,8 @@ class KlassifikationMandantentrennungTest {
             assertThat(klassifikationen.inGebrauch(CODE)).isTrue();
             assertThat(klassifikationen.wertInGebrauch(CODE, "bau")).isTrue();
             assertThat(dokumentKlassifikationen.laden(dokument)).containsExactly(Map.entry(CODE, List.of("bau")));
+            assertThat(dokumentKlassifikationen.laden(List.of(dokument)))
+                    .containsExactly(Map.entry(dokument, Map.of(CODE, List.of("bau"))));
             return null;
         });
     }
