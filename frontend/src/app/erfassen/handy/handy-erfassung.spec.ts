@@ -73,6 +73,7 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
     speicher = new SpeicherImArbeitsspeicher();
     URL.createObjectURL ??= () => 'blob:test';
     URL.revokeObjectURL ??= () => undefined;
+    TestBed.overrideComponent(HandyErfassung, { set: { providers: [] } });
     TestBed.configureTestingModule({
       imports: [HandyErfassung],
       providers: [

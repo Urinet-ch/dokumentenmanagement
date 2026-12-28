@@ -1,20 +1,11 @@
-import { Route, Routes } from '@angular/router';
-import { DokumentPort } from './dokument/dokument-port';
-import { HttpDokumentService } from './dokument/http-dokument.service';
-import { HttpUploadService } from './erfassen/http-upload.service';
-import { UploadPort } from './erfassen/upload-port';
-import { HttpKontakteService } from './kontakte/http-kontakte.service';
-import { KontaktePort } from './kontakte/kontakte-port';
+import { Routes } from '@angular/router';
 import { anmeldungGuard } from './gemeinsam/anmeldung/anmeldung.guard';
 import { erfassenGuard } from './gemeinsam/anmeldung/erfassen.guard';
 import { rechtGuard } from './gemeinsam/anmeldung/recht.guard';
 import { wissenGuard } from './gemeinsam/anmeldung/wissen.guard';
 import { WISSENSROUTE } from './gemeinsam/mandant-funktionen';
 import { TEXTE } from './gemeinsam/texte.de-CH';
-import { Rueckruf } from './start/rueckruf';
-import { Start, startseiteAenderungGuard } from './start/start';
-import { HttpSucheService } from './suche/http-suche.service';
-import { SuchePort } from './suche/suche-port';
+import { startseiteAenderungGuard } from './start/start-aenderung.guard';
 import { verwaltungGuard } from './verwaltung/dokumentarten/verwaltung.guard';
 import { zugangGuard } from './verwaltung/zugang/zugang.guard';
 
@@ -24,7 +15,7 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    component: Start,
+    loadComponent: () => import('./start/start').then((m) => m.Start),
     canDeactivate: [startseiteAenderungGuard],
     runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     title: TEXTE.appTitel,
@@ -34,7 +25,11 @@ export const routes: Routes = [
     loadComponent: () => import('./start/nicht-gefunden').then((m) => m.NichtGefunden),
     title: TEXTE.seiteNichtGefunden.titel,
   },
-  { path: 'anmeldung', component: Rueckruf, title: TEXTE.appTitel },
+  {
+    path: 'anmeldung',
+    loadComponent: () => import('./start/rueckruf').then((m) => m.Rueckruf),
+    title: TEXTE.appTitel,
+  },
   // Benutzeranleitung (Spec 07, Req 5.1): ohne Rechte-Wächter, die Seite blendet nach Rolle aus (Req 6.2, 6.3)
   {
     path: 'hilfe',
@@ -57,7 +52,6 @@ export const routes: Routes = [
     path: 'erfassen',
     loadComponent: () => import('./erfassen/handy/handy-erfassung').then((m) => m.HandyErfassung),
     canActivate: [erfassenGuard],
-    providers: [{ provide: UploadPort, useClass: HttpUploadService }],
     title: titel(TEXTE.menue.erfassen),
   },
   {
@@ -88,7 +82,6 @@ export const routes: Routes = [
     path: 'suche',
     loadComponent: () => import('./suche/suche').then((m) => m.Suche),
     canActivate: [rechtGuard('A2')],
-    providers: [{ provide: SuchePort, useClass: HttpSucheService }],
     title: titel(TEXTE.menue.suche),
   },
   {
@@ -166,21 +159,18 @@ export const routes: Routes = [
     path: 'dokument/:id',
     loadComponent: () => import('./dokument/dokument-ansicht').then((m) => m.DokumentAnsicht),
     canActivate: [rechtGuard('A2')],
-    providers: [{ provide: DokumentPort, useClass: HttpDokumentService }],
     title: titel(TEXTE.dokument.titel),
   },
   {
     path: 'kontakte',
     loadComponent: () => import('./kontakte/kontakte').then((m) => m.Kontakte),
     canActivate: [rechtGuard('A6')],
-    providers: [{ provide: KontaktePort, useClass: HttpKontakteService }],
     title: titel(TEXTE.menue.kontakte),
   },
   {
     path: 'kontakte/:id',
     loadComponent: () => import('./kontakte/kontakt-detail').then((m) => m.KontaktDetailSeite),
     canActivate: [rechtGuard('A6')],
-    providers: [{ provide: KontaktePort, useClass: HttpKontakteService }],
     title: titel(TEXTE.menue.kontakte),
   },
   {
