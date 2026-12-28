@@ -19,6 +19,8 @@ import java.util.UUID;
 @Transactional(Transactional.TxType.MANDATORY)
 public class PanacheKlassifizierung implements KlassifizierungPort {
 
+    private static final int MAX_OFFENE_SPERREN_PRO_TOKEN = 5;
+
     private final Instance<EntityManager> em;
 
     public PanacheKlassifizierung(Instance<EntityManager> em) {
@@ -31,14 +33,47 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
      * {@code klassifizierung_sperre_offen_ux}; geliefert werden nur die übrigen, im Grenzfall keines.
      */
     @Override
-    public List<Abholung> abholen(String tokenId, int anzahl) {
-        if (anzahl < 1 || anzahl > 5) {
+    public List<Abholung> abholen(String tokenId, int anzahl, int maxAbholungenProMinute) {
+        if (anzahl < 1 || anzahl > MAX_OFFENE_SPERREN_PRO_TOKEN || maxAbholungenProMinute < 1) {
             throw new IllegalArgumentException("Abholungsgrenze ausserhalb 1 bis 5");
         }
+        em.get().createNativeQuery("select pg_advisory_xact_lock(hashtextextended(:tokenId, 0))")
+                .setParameter("tokenId", tokenId)
+                .getSingleResult();
+        em.get().createNativeQuery("""
+                        delete from klassifizierung_abholung
+                        where abgeholt_am <= clock_timestamp() - interval '1 minute'
+                        """).executeUpdate();
+        Number abholungenImZeitfenster = (Number) em.get().createNativeQuery("""
+                        select count(*) from klassifizierung_abholung
+                        where token_id = :tokenId
+                            and abgeholt_am > clock_timestamp() - interval '1 minute'
+                        """)
+                .setParameter("tokenId", tokenId)
+                .getSingleResult();
+        if (abholungenImZeitfenster.intValue() >= maxAbholungenProMinute) {
+            return List.of();
+        }
+        em.get().createNativeQuery("""
+                        insert into klassifizierung_abholung (token_id) values (:tokenId)
+                        """)
+                .setParameter("tokenId", tokenId)
+                .executeUpdate();
         em.get().createNativeQuery("""
                         update klassifizierung_sperre set status = 'ABGELAUFEN'
                         where status = 'OFFEN' and ablauf <= clock_timestamp()
                         """).executeUpdate();
+        Number offeneSperren = (Number) em.get().createNativeQuery("""
+                        select count(*) from klassifizierung_sperre
+                        where token_id = :tokenId and status = 'OFFEN' and ablauf > clock_timestamp()
+                        """)
+                .setParameter("tokenId", tokenId)
+                .getSingleResult();
+        int verbleibend = MAX_OFFENE_SPERREN_PRO_TOKEN - offeneSperren.intValue();
+        if (verbleibend <= 0) {
+            return List.of();
+        }
+        int lieferlimit = Math.min(anzahl, verbleibend);
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = em.get().createNativeQuery("""
                         with kandidaten as (
@@ -84,7 +119,7 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
                             order by nr limit 1) f on true
                         order by s.erstellt, s.dokument_id
                         """)
-                .setParameter("anzahl", anzahl)
+                .setParameter("anzahl", lieferlimit)
                 .setParameter("tokenId", tokenId)
                 .getResultList();
         return zeilen.stream().map(PanacheKlassifizierung::abholung).toList();
@@ -195,7 +230,40 @@ public class PanacheKlassifizierung implements KlassifizierungPort {
     public boolean sperrenAufheben(UUID dokumentId) {
         return em.get().createNativeQuery("""
                         update klassifizierung_sperre set status = 'FREIGEGEBEN'
-                        where dokument_id = :dokumentId and status = 'OFFEN'
+                        where dokument_id = :dokumentId
+                            and status in ('OFFEN', 'ABGELAUFEN', 'OHNE_ERGEBNIS')
+                        """)
+                .setParameter("dokumentId", dokumentId)
+                .executeUpdate() > 0;
+    }
+
+    @Override
+    public boolean gescheiterteZuruecksetzen(UUID dokumentId) {
+        List<?> ids = em.get().createNativeQuery("""
+                        select d.id
+                        from dokument d
+                        where d.id = :dokumentId
+                            and d.status = 'EINGANGSKORB'
+                            and d.lokal_bereitgestellt_am is not null
+                            and d.bestaetigt is null
+                            and d.ki_vorschlag is null
+                            and d.lokaler_vorschlag is null
+                            and (select count(*) from klassifizierung_sperre s
+                                where s.dokument_id = d.id
+                                    and (s.status in ('ABGELAUFEN', 'OHNE_ERGEBNIS')
+                                        or (s.status = 'OFFEN' and s.ablauf <= clock_timestamp()))) >= 3
+                        for update of d
+                        """)
+                .setParameter("dokumentId", dokumentId)
+                .getResultList();
+        if (ids.isEmpty()) {
+            return false;
+        }
+        return em.get().createNativeQuery("""
+                        update klassifizierung_sperre set status = 'FREIGEGEBEN'
+                        where dokument_id = :dokumentId
+                            and (status in ('ABGELAUFEN', 'OHNE_ERGEBNIS')
+                                or (status = 'OFFEN' and ablauf <= clock_timestamp()))
                         """)
                 .setParameter("dokumentId", dokumentId)
                 .executeUpdate() > 0;

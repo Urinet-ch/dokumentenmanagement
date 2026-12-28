@@ -159,6 +159,45 @@ class PanacheKlassifizierungTest {
         assertThat(sperrStatus("urinet", fremd)).isEqualTo("OFFEN");
     }
 
+    @Test
+    void tokenKannUeberMehrereAbholungenHoechstensFuenfSperrenOffenHalten() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            dokumentAnlegen("urinet", "application/pdf");
+        }
+
+        assertThat(abholen("urinet", "ein-token")).hasSize(5);
+        assertThat(abholen("urinet", "ein-token")).isEmpty();
+        assertThat(abholen("urinet", "anderes-token")).hasSize(3);
+    }
+
+    @Test
+    void gleichzeitigeAbholungenDesgleichenTokensUeberschreitenNichtFuenfOffeneSperren() throws Exception {
+        for (int i = 0; i < 8; i++) {
+            dokumentAnlegen("urinet", "application/pdf");
+        }
+
+        var erste = CompletableFuture.supplyAsync(() -> abholen("urinet", "gleiches-token"));
+        var zweite = CompletableFuture.supplyAsync(() -> abholen("urinet", "gleiches-token"));
+        List<Abholung> alle = new ArrayList<>(erste.get(30, TimeUnit.SECONDS));
+        alle.addAll(zweite.get(30, TimeUnit.SECONDS));
+
+        assertThat(alle).hasSize(5);
+        assertThat(alle).extracting(Abholung::dokumentId).doesNotHaveDuplicates();
+        assertThat(abholen("urinet", "anderes-token")).hasSize(3);
+    }
+
+    @Test
+    void abholungsdrosselZaehltAuchLeereAbfragenJeToken() throws Exception {
+        String begrenztesToken = "begrenzt-" + UUID.randomUUID();
+        String anderesToken = "weiteres-" + UUID.randomUUID();
+        assertThat(abholen("urinet", begrenztesToken, 1)).isEmpty();
+        UUID bereit = dokumentAnlegen("urinet", "application/pdf");
+
+        assertThat(abholen("urinet", begrenztesToken, 1)).isEmpty();
+        assertThat(abholen("urinet", anderesToken, 1))
+                .extracting(Abholung::dokumentId).containsExactly(bereit);
+    }
+
     private UUID dokumentAnlegen(String mandant, String mime) throws SQLException {
         UUID id = Testdokumente.anlegen(datenbank,
                 new Testdokumente.Angaben(mandant, null, "NORMAL", false, "probe", null, "EINGANGSKORB"));
@@ -247,7 +286,11 @@ class PanacheKlassifizierungTest {
     }
 
     private List<Abholung> abholen(String mandant, String tokenId) {
-        return imMandant(mandant, () -> klassifizierung.abholen(tokenId, 5));
+        return abholen(mandant, tokenId, 6);
+    }
+
+    private List<Abholung> abholen(String mandant, String tokenId, int maxAbholungenProMinute) {
+        return imMandant(mandant, () -> klassifizierung.abholen(tokenId, 5, maxAbholungenProMinute));
     }
 
     private <T> T imMandant(String mandant, java.util.concurrent.Callable<T> arbeit) {

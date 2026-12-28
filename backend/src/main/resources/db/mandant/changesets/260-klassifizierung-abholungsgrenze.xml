@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="260-klassifizierung-abholungsgrenze" author="copilot">
+        <createTable tableName="klassifizierung_abholung">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" primaryKeyName="klassifizierung_abholung_pk" nullable="false"/>
+            </column>
+            <column name="token_id" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="abgeholt_am" type="timestamp with time zone" defaultValueComputed="clock_timestamp()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="klassifizierung_abholung" indexName="klassifizierung_abholung_token_zeit_ix">
+            <column name="token_id"/>
+            <column name="abgeholt_am"/>
+        </createIndex>
+        <createIndex tableName="klassifizierung_abholung" indexName="klassifizierung_abholung_zeit_ix">
+            <column name="abgeholt_am"/>
+        </createIndex>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from klassifizierung_abholung) then
+                        raise exception 'Rollback 260 nicht möglich: Abholungsereignisse sind noch nicht abgelaufen.';
+                    end if;
+                end;
+                $$;
+            ]]></sql>
+            <dropIndex tableName="klassifizierung_abholung" indexName="klassifizierung_abholung_zeit_ix"/>
+            <dropIndex tableName="klassifizierung_abholung" indexName="klassifizierung_abholung_token_zeit_ix"/>
+            <dropTable tableName="klassifizierung_abholung"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

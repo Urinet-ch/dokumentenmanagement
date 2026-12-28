@@ -1140,6 +1140,10 @@ export const TEXTE = {
     onlineVorschlag: 'Online-Vorschlag',
     wartetAufLokalenVorschlag: (zeitpunkt: string) =>
       `wartet auf lokalen Vorschlag · bereitgestellt am ${zeitpunkt}`,
+    lokaleKlassifizierungGescheitert: 'Lokale Klassifizierung ist gescheitert.',
+    lokaleKlassifizierungZuruecksetzen: 'Lokale Klassifizierung zurücksetzen',
+    lokaleKlassifizierungZurueckgesetzt: (titel: string) =>
+      `Lokale Klassifizierung für «${titel}» zurückgesetzt.`,
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',

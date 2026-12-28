@@ -148,7 +148,7 @@ class KlassifizierungVerwaltenTest {
         MandantCode code = new MandantCode("urinet");
         MandantAufloesung mandant = new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(code), c -> Optional.of(c.schema()));
-        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, protokoll);
+        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, protokoll, 6);
     }
 
     private static ZugriffProtokoll protokoll(List<ZugriffEintrag> eintraege) {
@@ -184,7 +184,7 @@ class KlassifizierungVerwaltenTest {
         private boolean sperreAufgehoben;
 
         @Override
-        public List<Abholung> abholen(String tokenId, int anzahl) {
+        public List<Abholung> abholen(String tokenId, int anzahl, int maxAbholungenProMinute) {
             return List.of();
         }
 
@@ -213,6 +213,11 @@ class KlassifizierungVerwaltenTest {
         @Override
         public boolean sperrenAufheben(UUID dokumentId) {
             return sperreAufgehoben;
+        }
+
+        @Override
+        public boolean gescheiterteZuruecksetzen(UUID dokumentId) {
+            return false;
         }
     }
 }

@@ -8,7 +8,7 @@ import java.util.UUID;
 /** Driven Port für Sperren der lokalen Erstklassifizierung (Spec 09, Req 18). */
 public interface KlassifizierungPort {
 
-    List<Abholung> abholen(String tokenId, int anzahl);
+    List<Abholung> abholen(String tokenId, int anzahl, int maxAbholungenProMinute);
 
     List<UUID> gescheiterte(List<UUID> dokumente);
 
@@ -19,6 +19,8 @@ public interface KlassifizierungPort {
     boolean freigeben(String tokenId, UUID sperre, boolean ohneErgebnis);
 
     boolean sperrenAufheben(UUID dokumentId);
+
+    boolean gescheiterteZuruecksetzen(UUID dokumentId);
 
     record Abholung(UUID sperre, UUID dokumentId, int dokumentVersion, Instant ablauf, String sha256,
                     String volltext, String qrDaten, int konfigurationVersion, String mime, Integer seiten) {

@@ -68,6 +68,7 @@ public class KlassifizierungKommando {
     private final Path arbeit;
     private final ObjectMapper json;
     private final HttpClient modellHttp;
+    private final ModellPortPruefung modellPortPruefung;
 
     public KlassifizierungKommando(MetadatenExtraktion extraktion,
                                   LokaleVorschlagAuswertung vorschlagAuswertung,
@@ -78,7 +79,7 @@ public class KlassifizierungKommando {
                                           defaultValue = "PT2M") Duration intervall,
                                   @ConfigProperty(name = "archiv.klassifizierung.arbeitsverzeichnis",
                                           defaultValue = "${user.home}/.cache/urinet-archiv/arbeit") Path arbeit,
-                                  ObjectMapper json) {
+                                  ObjectMapper json, ModellPortPruefung modellPortPruefung) {
         this.extraktion = extraktion;
         this.vorschlagAuswertung = vorschlagAuswertung;
         this.kontext = kontext;
@@ -87,6 +88,7 @@ public class KlassifizierungKommando {
         this.intervall = intervall;
         this.arbeit = arbeit;
         this.json = json;
+        this.modellPortPruefung = modellPortPruefung;
         this.modellHttp = HttpClient.newBuilder().connectTimeout(BEREITSCHAFTS_FRIST)
                 .followRedirects(HttpClient.Redirect.NEVER).build();
     }
@@ -170,6 +172,18 @@ public class KlassifizierungKommando {
         return profile.contains("lokal") && !profile.contains("prod") && modus != LaunchMode.NORMAL;
     }
 
+    static boolean startErlaubt(Aufruf aufruf, String token, List<String> profile, LaunchMode modus) {
+        if (!profilErlaubt(profile, modus)) {
+            return false;
+        }
+        boolean testlauf = modus == LaunchMode.DEVELOPMENT || modus == LaunchMode.TEST;
+        if (testlauf) {
+            return !KlassifizierungsToken.istProduktivesToken(token)
+                    && LOKALE_HOSTS.contains(aufruf.archiv().getHost().toLowerCase(Locale.ROOT));
+        }
+        return modus == LaunchMode.NORMAL && KlassifizierungsToken.istProduktivesToken(token);
+    }
+
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
         Optional<Aufruf> aufruf = lesen(argumente);
         if (aufruf.isEmpty()) {
@@ -185,6 +199,12 @@ public class KlassifizierungKommando {
             fehler.println("Dieses Kommando braucht Profil «lokal» im Dev-Modus oder «werkzeug» im gepackten JAR.");
             return 1;
         }
+        LaunchMode modus = LaunchMode.current();
+        if ((modus == LaunchMode.DEVELOPMENT || modus == LaunchMode.TEST)
+                && !LOKALE_HOSTS.contains(aufruf.archiv().getHost().toLowerCase(Locale.ROOT))) {
+            fehler.println("Im Dev-/Test-Modus ist nur eine lokale Archivadresse erlaubt; für Echtbetrieb das gepackte JAR verwenden.");
+            return 1;
+        }
         if (!modellAdresseLokal(modellUrl)) {
             fehler.println("Die Modelladresse zeigt nicht auf «localhost» oder «127.0.0.1».");
             return 1;
@@ -197,17 +217,21 @@ public class KlassifizierungKommando {
             fehler.println("Das Abfrageintervall muss grösser als null sein.");
             return 1;
         }
-        try {
-            bereinigeVerwaisteArbeitsverzeichnisse();
-        } catch (IOException e) {
-            fehler.println("Temporäre Arbeitsdaten konnten nicht sicher angelegt oder entfernt werden.");
-            return 1;
-        }
         String token;
         try {
             token = KlassifizierungsToken.lesen(aufruf.mandant().wert(), aufruf.tokenDatei());
         } catch (KlassifizierungsToken.Ungueltig e) {
             fehler.println(e.getMessage());
+            return 1;
+        }
+        if (!startErlaubt(aufruf, token, profile, modus)) {
+            fehler.println("Im Dev-/Test-Modus sind nur eine lokale Archivadresse und eine Testkennung erlaubt; für Echtbetrieb das gepackte JAR verwenden.");
+            return 1;
+        }
+        try {
+            bereinigeVerwaisteArbeitsverzeichnisse();
+        } catch (IOException e) {
+            fehler.println("Temporäre Arbeitsdaten konnten nicht sicher angelegt oder entfernt werden.");
             return 1;
         }
         KlassifizierungClient client = new KlassifizierungClient(aufruf.archiv(), token, json);
@@ -244,6 +268,10 @@ public class KlassifizierungKommando {
 
     private int zyklus(Aufruf aufruf, KlassifizierungClient client, PrintStream aus, PrintStream fehler)
             throws KlassifizierungClient.ArchivFehler, InterruptedException, IOException {
+        if (!modellPortPruefung.gehoertDemBenutzer(modellUrl)) {
+            fehler.println("Modellport gehört nicht zum eigenen Benutzerkonto; es wurde nichts abgeholt.");
+            return NOCHMALS_VERSUCHEN;
+        }
         if (!aufruf.trockenlauf() && !modellBereit()) {
             fehler.println("Lokales Modell nicht bereit; es wurde nichts abgeholt.");
             return NOCHMALS_VERSUCHEN;

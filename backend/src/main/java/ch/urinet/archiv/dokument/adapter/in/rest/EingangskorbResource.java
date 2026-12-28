@@ -10,6 +10,8 @@ import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.ki.application.KiProbelaufPort;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.protokoll.application.Protokolliert;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -19,11 +21,15 @@ import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -107,5 +113,22 @@ public class EingangskorbResource {
         }).toList(),
                 treffer.gesamt(), seite, groesse, konfiguration.aktuell().kiTexte().kiFreigegeben(),
                 lokalGescheitert);
+    }
+
+    @POST
+    @Path("/{id}/lokale-klassifizierung-zuruecksetzen")
+    @ErfordertAktion(Aktion.A10)
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Protokolliert(aktion = ProtokollAktion.WIEDERHOLEN)
+    @Operation(summary = "Gescheiterte lokale Klassifizierung zurücksetzen",
+            description = "Ermöglicht eine neue lokale Klassifizierung für ein Dokument mit drei "
+                    + "fehlgeschlagenen oder abgelaufenen Sperren.")
+    @APIResponse(responseCode = "204", description = "Lokale Klassifizierung zurückgesetzt")
+    @APIResponse(responseCode = "403", description = "Aktion nicht erlaubt")
+    @APIResponse(responseCode = "404", description = "Dokument fehlt oder ist nicht lokal gescheitert")
+    public Response lokaleKlassifizierungZuruecksetzen(@PathParam("id") UUID dokumentId) {
+        aufloesung.pruefen();
+        klassifizierung.gescheiterteZuruecksetzen(dokumentId);
+        return Response.noContent().build();
     }
 }

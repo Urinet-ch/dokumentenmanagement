@@ -199,6 +199,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   readonly dokument = input.required<Dokument>();
   readonly arten = input<ReadonlyMap<string, Dokumentart>>(new Map());
   readonly kiFreigegeben = input(false);
+  readonly lokalGescheitert = input(false);
   /** Aktion gelungen; die Seite zeigt die Meldung und lädt neu. */
   readonly erledigt = output<string>();
   readonly dublettenEntschieden = output<string>();
@@ -320,10 +321,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
   protected readonly wartetAufLokalenVorschlag = computed(
-    () =>
-      this.imKorb() &&
-      Boolean(this.dokument().lokalBereitgestelltAm) &&
-      !this.hatVorschlag(),
+    () => this.imKorb() && Boolean(this.dokument().lokalBereitgestelltAm) && !this.hatVorschlag(),
   );
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
   protected readonly darfSteuerBestaetigen = computed(
@@ -386,11 +384,12 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected steuerKorrektur(index: number): SteuerKorrektur {
     return (
       this.steuerKorrekturen()[index] ?? {
-        steuerjahr:
-          this.probe() ? '' : this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
-        kategorieCode: this.probe() ? '' : this.steuerVorschlaege()[index]?.kategorieCode ?? '',
-        betrag: this.probe() ? '' : this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
-        waehrung: this.probe() ? '' : this.steuerVorschlaege()[index]?.waehrung ?? '',
+        steuerjahr: this.probe()
+          ? ''
+          : this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
+        kategorieCode: this.probe() ? '' : (this.steuerVorschlaege()[index]?.kategorieCode ?? ''),
+        betrag: this.probe() ? '' : (this.steuerVorschlaege()[index]?.betrag?.toString() ?? ''),
+        waehrung: this.probe() ? '' : (this.steuerVorschlaege()[index]?.waehrung ?? ''),
         begruendung: '',
       }
     );
@@ -455,6 +454,9 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       (this.status() === 'FEHLER' || this.status() === 'ARCHIVIERUNG_FEHLER') &&
       this.anmeldung.darf('A10'),
   );
+  protected readonly darfLokalZuruecksetzen = computed(
+    () => this.lokalGescheitert() && this.anmeldung.darf('A10'),
+  );
   protected readonly darfKiVorschlagNeuAnfordern = computed(
     () =>
       this.imKorb() &&
@@ -484,6 +486,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       !this.darfBestaetigen() &&
       !this.darfVerwerfen() &&
       !this.darfWiederholen() &&
+      !this.darfLokalZuruecksetzen() &&
       !this.kiVorschlagNeuanforderungErfolgreich() &&
       !this.darfKiVorschlagNeuAnfordern(),
   );
@@ -1296,6 +1299,13 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
         ? this.texte.erfolgArchivierung(this.titel())
         : this.texte.erfolgWiederholt(this.titel());
     this.ausfuehren(this.api.apiV1DokumenteIdWiederholenPost(this.id(), this.etag()), meldung);
+  }
+
+  protected lokaleKlassifizierungZuruecksetzen(): void {
+    this.ausfuehren(
+      this.api.apiV1EingangskorbIdLokaleKlassifizierungZuruecksetzenPost(this.id()),
+      this.texte.lokaleKlassifizierungZurueckgesetzt(this.titel()),
+    );
   }
 
   protected kiVorschlagNeuAnfordern(): void {

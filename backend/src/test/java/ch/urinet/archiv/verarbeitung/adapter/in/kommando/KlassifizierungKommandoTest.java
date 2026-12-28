@@ -64,7 +64,9 @@ class KlassifizierungKommandoTest {
 
     private static final MandantCode MANDANT = new MandantCode("ki-nachtrag");
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
-    private static final String TOKEN = "ua_" + "abcdefghijk1" + "_" + String.valueOf((char) 65).repeat(43);
+    private static final String TOKEN = "test-lokale-klassifizierung";
+    private static final String PRODUKTIVES_TOKEN =
+            "ua_" + "abcdefghijk1" + "_" + String.valueOf((char) 65).repeat(43);
     private static final String MODELL_PFAD = "/v1/chat/completions";
     private static final String DATEN = "/api/v1/klassifizierung";
     private static final byte[] PNG = png();
@@ -342,6 +344,39 @@ class KlassifizierungKommandoTest {
     }
 
     @Test
+    void produktivesTokenUndExterneArchivadresseSindImDevOderTestModusGesperrt() {
+        var local = new KlassifizierungKommando.Aufruf(MANDANT, URI.create("http://localhost:8080"),
+                tokenDatei, true, false);
+        var remote = new KlassifizierungKommando.Aufruf(MANDANT, URI.create("https://archiv.example.invalid"),
+                tokenDatei, true, false);
+
+        assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("lokal"),
+                io.quarkus.runtime.LaunchMode.TEST)).isTrue();
+        assertThat(KlassifizierungKommando.startErlaubt(local, PRODUKTIVES_TOKEN, List.of("lokal"),
+                io.quarkus.runtime.LaunchMode.DEVELOPMENT)).isFalse();
+        assertThat(KlassifizierungKommando.startErlaubt(remote, TOKEN, List.of("lokal"),
+                io.quarkus.runtime.LaunchMode.TEST)).isFalse();
+        assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("werkzeug"),
+                io.quarkus.runtime.LaunchMode.NORMAL)).isFalse();
+        assertThat(KlassifizierungKommando.startErlaubt(local, PRODUKTIVES_TOKEN, List.of("werkzeug"),
+                io.quarkus.runtime.LaunchMode.NORMAL)).isTrue();
+    }
+
+    @Test
+    void devModusMitProduktivemTokenLehntVorJederAbholungAb() throws Exception {
+        Files.writeString(tokenDatei, PRODUKTIVES_TOKEN);
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen")).willReturn(okJson("[]")));
+        var aufruf = new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()), tokenDatei, true, false);
+
+        Ausgabe ausgabe = lauf(aufruf, modellBasis(), false, tmp.resolve("arbeit-produktiv-token"));
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        assertThat(ausgabe.fehler()).contains("Testkennung erlaubt").doesNotContain(PRODUKTIVES_TOKEN);
+        assertThat(archiv.getAllServeEvents()).isEmpty();
+        assertThat(KiWireMock.client().find(getRequestedFor(urlPathEqualTo("/v1/models")))).isEmpty();
+    }
+
+    @Test
     void fremdeModelladresseBrichtVorTokenzugriffUndAbholungAb() {
         var aufruf = new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()),
                 tmp.resolve("fehlendes-token"), true, false);
@@ -417,7 +452,7 @@ class KlassifizierungKommandoTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
-                modellUrl, kiStub, Duration.ofMinutes(2), arbeit, JSON);
+                modellUrl, kiStub, Duration.ofMinutes(2), arbeit, JSON, new ModellPortPruefungAttrappe());
         int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(
                 aufruf, List.of("lokal"),
                 new PrintStream(out, true, StandardCharsets.UTF_8),

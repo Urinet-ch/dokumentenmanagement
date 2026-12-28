@@ -4,6 +4,8 @@ import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
+import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
@@ -64,6 +66,9 @@ public class KlassifizierungSchritte {
     @Inject
     VerarbeitungTestHilfe hilfe;
 
+    @Inject
+    KonfigurationCache konfigurationCache;
+
     private final List<UUID> dokumente = new ArrayList<>();
     private final Map<String, String> tokenTexte = new HashMap<>();
     private final Map<String, String> tokenIds = new HashMap<>();
@@ -82,6 +87,27 @@ public class KlassifizierungSchritte {
     private UUID vorgeschlagenerPartner;
     private UUID onlineDokument;
     private String vorgeschlagenerName;
+
+    private Konfiguration originaleKonfiguration;
+
+    @Angenommen("die lokale Erstklassifizierung ist aktiviert")
+    public void lokalZuerstAktivieren() {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/konfiguration");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        int version = Integer.parseInt(antwort.header("ETag").replace("\"", ""));
+        originaleKonfiguration = konfigurationCache.finden(new MandantCode(MANDANT), version)
+                .orElseThrow(() -> new IllegalStateException("Mandantenkonfiguration fehlt im Cache"));
+        Konfiguration.Einstellungen einstellungen = originaleKonfiguration.einstellungen();
+        Konfiguration lokal = new Konfiguration(originaleKonfiguration.version(), new Konfiguration.Einstellungen(
+                einstellungen.geschaeftsjahrEnde(), einstellungen.kennungen(), einstellungen.branding(),
+                einstellungen.chat(), einstellungen.webseitenChat(), einstellungen.wissen(), einstellungen.stapel(),
+                new Konfiguration.ErstklassifizierungEinstellungen("lokal-zuerst")),
+                originaleKonfiguration.arten(), originaleKonfiguration.klassifikationen(),
+                originaleKonfiguration.regeln(), originaleKonfiguration.kiTexte(),
+                originaleKonfiguration.dateinamenRegeln(), originaleKonfiguration.steuer());
+        konfigurationCache.speichern(new MandantCode(MANDANT), lokal);
+    }
 
     @Angenommen("es gibt {int} bereitgestellte Klassifizierungsdokumente")
     public void dokumenteBereitstellen(int anzahl) throws SQLException {
@@ -158,6 +184,18 @@ public class KlassifizierungSchritte {
                 Optional.of(LocalDate.now(uhr.withZone(ZEITZONE)).plusDays(1)));
         tokenTexte.put(name, erstellt.token().text());
         tokenIds.put(name, erstellt.token().id());
+    }
+
+    @Angenommen("das Klassifizierungstoken «{word}» hat sechs Abholungen im letzten Zeitfenster")
+    public void abholungenAusschoepfen(String name) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + SCHEMA
+                     + ".klassifizierung_abholung (token_id) values (?)")) {
+            for (int i = 0; i < 6; i++) {
+                einfuegen.setString(1, tokenIds.get(name));
+                einfuegen.executeUpdate();
+            }
+        }
     }
 
     @Wenn("das Klassifizierungstoken «{word}» die bereitgestellten Dokumente abholt")
@@ -326,13 +364,29 @@ public class KlassifizierungSchritte {
 
     @Angenommen("ein bereitgestelltes Dokument hat drei abgelaufene Klassifizierungssperren")
     public void dritterAblauf() throws SQLException {
+        dritterAblauf(null);
+    }
+
+    @Angenommen("ein bereitgestelltes Dokument des Mitarbeiters hat drei abgelaufene Klassifizierungssperren")
+    public void dritterAblaufMitarbeiter() throws SQLException {
+        dritterAblauf(Testanmeldung.sub("mitarbeiter-urinet"));
+    }
+
+    private void dritterAblauf(String erstelltVon) throws SQLException {
         dokumenteBereitstellen(1);
         UUID dokument = dokumente.getLast();
         try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement dokumentAnpassen = verbindung.prepareStatement(
+                     "update " + SCHEMA + ".dokument set erstellt_von = ? where id = ?");
              PreparedStatement befehl = verbindung.prepareStatement("insert into " + SCHEMA
                      + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
                      + " values (?, ?, ?, 0, clock_timestamp() - interval '20 minutes', "
                      + "clock_timestamp() - interval '10 minutes', 'ABGELAUFEN')")) {
+            if (erstelltVon != null) {
+                dokumentAnpassen.setString(1, erstelltVon);
+                dokumentAnpassen.setObject(2, dokument);
+                dokumentAnpassen.executeUpdate();
+            }
             for (int i = 0; i < 3; i++) {
                 befehl.setObject(1, UUID.randomUUID());
                 befehl.setObject(2, dokument);
@@ -349,6 +403,47 @@ public class KlassifizierungSchritte {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(antwort.<List<String>>path("lokaleKlassifizierungGescheitert"))
                 .contains(dokumente.getLast().toString());
+    }
+
+    @Wenn("der Mitarbeiter die gescheiterte lokale Klassifizierung zurücksetzt")
+    public void mitarbeiterZuruecksetzen() {
+        antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
+                .when().post("/api/v1/eingangskorb/" + dokumente.getLast()
+                        + "/lokale-klassifizierung-zuruecksetzen");
+    }
+
+    @Wenn("der Inhaber die gescheiterte lokale Klassifizierung zurücksetzt")
+    public void inhaberZuruecksetzen() {
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().post("/api/v1/eingangskorb/" + dokumente.getLast()
+                        + "/lokale-klassifizierung-zuruecksetzen");
+    }
+
+    @Wenn("der Inhaber die fremde lokale Klassifizierung zurücksetzt")
+    public void fremdeKlassifizierungZuruecksetzen() {
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().post("/api/v1/eingangskorb/" + fremdesDokument
+                        + "/lokale-klassifizierung-zuruecksetzen");
+    }
+
+    @Dann("wird die lokale Klassifizierung zurückgesetzt und der Fehlerhinweis entfernt")
+    public void zuruecksetzenPruefen() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+        Response eingangskorb = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/eingangskorb");
+        assertThat(eingangskorb.statusCode()).as(eingangskorb.asString()).isEqualTo(200);
+        assertThat(eingangskorb.<List<String>>path("lokaleKlassifizierungGescheitert"))
+                .doesNotContain(dokumente.getLast().toString());
+    }
+
+    @Dann("ist die lokale Klassifizierung mit 403 abgewiesen")
+    public void zuruecksetzenVerboten() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(403);
+    }
+
+    @Dann("ist die fremde lokale Klassifizierung mit 404 abgewiesen")
+    public void fremdesZuruecksetzenNichtGefunden() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(404);
     }
 
     @Wenn("das Klassifizierungstoken «{word}» den gültigen Vorschlag zurückschreibt")
@@ -610,6 +705,10 @@ public class KlassifizierungSchritte {
 
     @After("@infra-klassifizierung-testcleanup")
     public void aufraeumen() throws SQLException {
+        if (originaleKonfiguration != null) {
+            konfigurationCache.speichern(new MandantCode(MANDANT), originaleKonfiguration);
+            originaleKonfiguration = null;
+        }
         if (fremdesDokument != null) {
             String schema = new MandantCode(fremdesDokumentMandant).schema();
             try (Connection verbindung = datenbank.get().getConnection();
@@ -629,6 +728,8 @@ public class KlassifizierungSchritte {
                              + ".klassifizierung_sperre where dokument_id = any (?)");
                      PreparedStatement protokoll = verbindung.prepareStatement("delete from " + SCHEMA
                              + ".zugriff_protokoll where dokument_id = any (?)");
+                     PreparedStatement abholungen = verbindung.prepareStatement("delete from " + SCHEMA
+                             + ".klassifizierung_abholung where token_id = any (?)");
                      PreparedStatement tokensLoeschen = verbindung.prepareStatement(
                              "delete from public.api_client where id = any (?)")) {
                     verbindung.createStatement().execute("set local session_replication_role = replica");
@@ -642,7 +743,10 @@ public class KlassifizierungSchritte {
                     protokoll.setArray(1, dokumentIds);
                     protokoll.executeUpdate();
                     if (!tokenIds.isEmpty()) {
-                        tokensLoeschen.setArray(1, verbindung.createArrayOf("text", tokenIds.values().toArray()));
+                        java.sql.Array tokenIdArray = verbindung.createArrayOf("text", tokenIds.values().toArray());
+                        abholungen.setArray(1, tokenIdArray);
+                        abholungen.executeUpdate();
+                        tokensLoeschen.setArray(1, tokenIdArray);
                         tokensLoeschen.executeUpdate();
                     }
                     verbindung.commit();
