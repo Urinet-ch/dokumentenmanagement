@@ -463,9 +463,10 @@ def main() -> int:
             ):
                 raise RuntimeError("Die erwartete Anzahl Klassifizierungssperren fehlt.")
             before = counts(container)
+            schemas_to_check = ("public", *(schema for _code, schema in TENANTS))
             inventory_before = {
                 schema: schema_inventory(container, schema)
-                for _code, schema in TENANTS
+                for schema in schemas_to_check
             }
             target_database = "archiv_target"
             clone_database(container, target_database)
@@ -487,7 +488,7 @@ def main() -> int:
                     before[f"{schema}.klassifizierung_sperre"] = neue_sperren[schema]
             inventory_after = {
                 schema: schema_inventory(container, schema, target_database)
-                for _code, schema in TENANTS
+                for schema in schemas_to_check
             }
             common_columns = gemeinsame_spalten(inventory_before, inventory_after)
             checksums_before = checksum_tables(container, common_columns)
@@ -522,7 +523,11 @@ def main() -> int:
                 "zeilen_vor_migration": before,
                 "klassifizierungssperren_je_mandant": sperren,
                 "zeilen_nach_migration_und_rueckweg": after_migration,
-                "tabellen_pruefsummen_gemeinsame_spalten": checksums_after,
+                "tabellen_mit_pruefsummen_gemeinsamer_spalten": len(checksums_after),
+                "pruefsummen_vergleich": (
+                    "Gemeinsame Spalten von public und beiden Mandantenschemas vor und nach "
+                    "Vorwärtsmigration, Rückweg und Wiederholung unverändert."
+                ),
                 "changesets_gemessen": measured,
                 "rueckweg": "Älterer Changelog auf dem vorwärts migrierten Schema ohne Änderungen ausgeführt.",
                 "erneute_migration": "keine ausstehenden Changesets; Bestand unverändert.",
