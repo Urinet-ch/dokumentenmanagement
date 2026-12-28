@@ -1,9 +1,12 @@
 # Anleitung: Belege lokal auswerten (Mac)
 
-Gilt für Spec 09, Requirement 17.8 bis 17.11 (Aufgabe 29.14). Die Auswertung läuft nur auf dem eigenen Rechner im
-Profil `lokal` (Spec 01, 16.20) mit einem lokalen Sprachmodell. Sie legt keine Dokumente, Aufträge oder
-Verbrauchseinträge an, setzt die KI-Freigabe des Mandanten nie und ändert die Originale nicht. Das Archiv in der Cloud
-wird in diesem Schritt nicht angesprochen.
+Gilt für Spec 09, Requirement 17.8 bis 17.11 (Aufgabe 29.14). Die Auswertung läuft nur auf dem eigenen Rechner mit
+einem lokalen Sprachmodell. Echte Belege werden lokal ausschliesslich mit dem gepackten JAR im Profil `werkzeug`
+verarbeitet; im Profil `lokal` sowie in Dev- und Teststarts sind nur synthetische Bestände zulässig. Für die
+Vorbereitung wird die exportierte Konfiguration des Mandanten in dieselbe dauerhafte lokale PostgreSQL-Datenbank
+eingespielt, die das gepackte Werkzeug später für Auswertung und Klassifizierung verwendet. Das Kommando legt keine
+Dokumente, Aufträge oder Verbrauchseinträge an, setzt die KI-Freigabe des Mandanten nie und ändert die Originale
+nicht. Das produktive Archiv wird von `vorschlag auswerten` nicht angesprochen.
 
 ## 1. Vorbereitung
 
@@ -12,45 +15,119 @@ wird in diesem Schritt nicht angesprochen.
    Agenten laufen im normalen Entwicklerkonto.
 2. **Verschlüsselter Datenträger.** FileVault muss eingeschaltet sein. Ordner mit Originalen und Vorschlägen liegen
    auf dem verschlüsselten Datenträger. Auch die temporären Arbeitsdateien der lokalen Instanz liegen darauf.
-3. **Lokales Modell.** Das Sprachmodell gemäss `backend/README.md`, Abschnitt «Lokales Modell (LM Studio)», einrichten.
+3. **Lokales Modell.** Das Sprachmodell gemäss `backend/README.md`, Abschnitt «Lokales Modell (LM Studio)», auf
+   `127.0.0.1:1234` einrichten.
 4. **Werkzeuge.** Java, Maven, Docker und die OCR-Werkzeuge gemäss `README.md` und `backend/README.md` installieren.
    Das Repository im eigenen Benutzerkonto auschecken.
-5. **Konfiguration.** Die Konfiguration des Mandanten exportieren und geschützt auf den eigenen Rechner übertragen.
-   Für das lokale Einspielen einer exportierten Konfiguration ist der Teil aus #1503 erforderlich.
-6. **Datenbank beibehalten.** Ein eigenes geschütztes Verzeichnis für die lokale PostgreSQL-Datenbank anlegen und
-   bei jedem der folgenden Kommandos denselben Pfad einhängen:
-
-   ```bash
-   mkdir -p "$HOME/.local/share/urinet-archiv-db"
-   chmod 700 "$HOME/.local/share/urinet-archiv-db"
-   DB_OPTION="-Dquarkus.datasource.devservices.volumes.\"$HOME/.local/share/urinet-archiv-db\"=/var/lib/postgresql/data"
+5. **Dauerhafte lokale PostgreSQL-Datenbank.** PostgreSQL 17 mit `pgvector` und `pg_trgm` lokal installieren. Die
+   Datenbank wird einmal angelegt und für Profil `lokal` zum Einrichten sowie Profil `werkzeug` zum Auswerten und
+   Klassifizieren wiederverwendet. PostgreSQL lauscht ausschliesslich auf `127.0.0.1`, Port `55432`:
+   ```sh
+   PGDATA="$HOME/Library/Application Support/UriNet-Archiv/postgres"
+   umask 077
+   mkdir -p "$PGDATA"
+   initdb --auth-local=peer --auth-host=scram-sha-256 -D "$PGDATA"
+   pg_ctl -D "$PGDATA" -o "-h 127.0.0.1 -k /tmp -p 55432" -l "$PGDATA/server.log" start
+   createuser --host=/tmp --port=55432 --username="$(id -un)" --pwprompt \
+     --no-superuser --no-createdb --no-createrole archiv_owner
+   createuser --host=/tmp --port=55432 --username="$(id -un)" --pwprompt \
+     --no-superuser --no-createdb --no-createrole archiv_app
+   createdb --host=/tmp --port=55432 --username="$(id -un)" --owner=archiv_owner archiv
+   psql --host=/tmp --port=55432 --username="$(id -un)" --dbname=postgres -v ON_ERROR_STOP=1 \
+     -c 'REVOKE ALL ON DATABASE archiv FROM PUBLIC; GRANT CONNECT ON DATABASE archiv TO archiv_app;'
+   psql --host=/tmp --port=55432 --username="$(id -un)" --dbname=archiv -v ON_ERROR_STOP=1 \
+     -c 'CREATE EXTENSION vector; CREATE EXTENSION pg_trgm;'
+   ```
+   Ein späterer Start von PostgreSQL verwendet dasselbe Datenverzeichnis und denselben Port:
+   ```sh
+   pg_ctl -D "$HOME/Library/Application Support/UriNet-Archiv/postgres" \
+     -o "-h 127.0.0.1 -k /tmp -p 55432" start
+   ```
+6. **Geschützte Datenbankkonfiguration.** Verzeichnis anlegen und absichern:
+   ```sh
+   umask 077
+   mkdir -p "$HOME/.config/urinet-archiv/datenbank"
+   chmod 700 "$HOME/.config/urinet-archiv/datenbank"
+   ```
+   Darin mit einem lokalen Editor je Konfigurationsschlüssel eine Datei anlegen (Dateiname = Schlüssel,
+   Dateiinhalt = Wert). Die fünf Dateien nach dem Anlegen auf Rechte 600 setzen:
+   - `quarkus.datasource.jdbc.url` = `jdbc:postgresql://127.0.0.1:55432/archiv`
+   - `quarkus.datasource.username` = `archiv_app`
+   - `quarkus.datasource.password` = das beim Anlegen von `archiv_app` verdeckt gesetzte Passwort
+   - `quarkus.liquibase.username` = `archiv_owner`
+   - `quarkus.liquibase.password` = das beim Anlegen von `archiv_owner` verdeckt gesetzte Passwort
+   ```sh
+   chmod 600 "$HOME/.config/urinet-archiv/datenbank/"*
    ```
 
-   Alle Kommandos im selben Terminal, mit demselben Benutzerkonto und derselben Docker-Umgebung ausführen. Die Datenbank
-   bleibt im Verzeichnis bestehen, auch wenn der Dev Service zwischen den Kommandos endet.
+   Diese geschützte SmallRye-Konfigurationsquelle wird von den Profilen `lokal` und `werkzeug` gemeinsam verwendet.
+   Zugangsdaten stehen weder in Befehlen noch in Umgebungsvariablen oder im Repository. Die explizite JDBC-Adresse
+   sorgt dafür, dass PostgreSQL-Dev-Service nicht gestartet wird; MinIO-Dev-Service bleibt für die Mandantenanlage
+   im Profil `lokal` verfügbar.
+7. **Mandantenkonfiguration exportieren.** Das Admin-Kommando schreibt eine Datei mit Rechten 600; die Datei
+   geschützt auf den Mac übertragen. Nur diese Konfiguration übernehmen, nicht Produktivdatenbank-Zugangsdaten,
+   Belege oder Produktivzugänge:
+   ```
+   archiv mandant konfiguration exportieren "<mandant-code>" "<export-datei>"
+   ```
+
+   Die Exportdatei enthält die Mandantenkonfiguration, aber keine Dokumente, Zugangsdaten oder Datenbankverbindung.
 
 ## 2. Mandant vorbereiten
 
-Im Verzeichnis `backend` den Mandanten anlegen und die exportierte Konfiguration einspielen:
+Die lokale Vorbereitung läuft im Profil `lokal`, nicht im gepackten JAR. Im Verzeichnis `backend` den Mandanten mit
+demselben Code und **demselben Namen wie im Archiv** in der dauerhaften PostgreSQL-Datenbank anlegen. Der Name steht
+im Prompt, und die exportierte Konfiguration ersetzt ihn nicht; ein anderer Name ergäbe einen anderen Prompt als im
+Archiv. Ein zweiter Aufruf mit einem anderen Namen wird abgelehnt. Die Dev Services für MinIO
+werden dabei im Profil `lokal` verwendet; die Datenbankverbindung kommt aus der geschützten Konfiguration:
 
 ```
 cd backend
-mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="mandant anlegen <mandant>"
-mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="mandant konfiguration einspielen <mandant> <konfigurationsdatei> --wer lokal --grund vorbereitung"
+mvn quarkus:dev -Dquarkus.profile=lokal \
+  -Dsmallrye.config.source.file.locations="$HOME/.config/urinet-archiv/datenbank" \
+  -Dquarkus.args='mandant anlegen "<mandant-code>" --name "<mandant-name>"'
 ```
 
-Jeden Schritt auf Erfolg prüfen und danach den Dev-Modus mit Ctrl+C beenden. Falls das Einspielen eine Bestätigung
-verlangt, die angezeigten Änderungen prüfen und das Kommando mit den angezeigten Bestätigungsschlüsseln wiederholen.
-Die lokale KI-Freigabe bleibt unverändert.
+Den Erfolg in der Ausgabe prüfen und den Dev-Modus mit Ctrl+C beenden, bevor das nächste Kommando startet.
+
+Danach die exportierte Konfiguration (Pfad absolut angeben) in denselben lokalen Mandanten und dieselbe dauerhafte Datenbank einspielen:
+
+```
+mvn quarkus:dev -Dquarkus.profile=lokal \
+  -Dsmallrye.config.source.file.locations="$HOME/.config/urinet-archiv/datenbank" \
+  -Dquarkus.args='mandant konfiguration einspielen "<mandant-code>" "<export-datei>" --wer "<name>" --grund "Prompt-Vorbereitung"'
+```
+
+Auch danach den Erfolg prüfen und mit Ctrl+C beenden. `einspielen` wird hier ausschliesslich im Profil `lokal` verwendet; eine abweichende KI-Freigabe aus der Datei wird
+nicht übernommen. Falls das Kommando ausdrücklich zu bestätigende Einstellungen meldet, zuerst den Befund prüfen
+und nur die darin genannten Schlüssel mit `--bestaetigt <schluessel,…>` freigeben. Die Einrichtung erzeugt ein
+lokales Mandantenschema und einen lokalen Bucket; die exportierte Konfiguration ersetzt den Seed des neu angelegten
+Mandanten. Es werden keine Belege eingelesen. PostgreSQL und die geschützte Konfiguration bleiben für alle späteren
+Aufrufe im Profil `werkzeug` verfügbar; es gibt keine Wegwerf-Datenbank und keinen zweiten Provisionierungsweg.
 
 ## 3. Auswerten
 
-Die lokale Instanz wird im Dev-Modus mit dem Profil `lokal` gestartet, das Kommando als Argument übergeben:
+**Entscheid Fabian vom 28.12.2026:** Auch für echte Belege läuft die Auswertung ausschliesslich mit dem gepackten JAR,
+nicht mit `mvn quarkus:dev`. Im Verzeichnis `backend` ausführen:
 
 ```
-mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="vorschlag auswerten <mandant> <ordner> --modell <modellname>"
+mvn package
+java -Dquarkus.profile=werkzeug \
+  -Dsmallrye.config.source.file.locations="$HOME/.config/urinet-archiv/datenbank" \
+  -Dquarkus.s3.endpoint-override=http://127.0.0.1:9000 \
+  -jar target/quarkus-app/quarkus-run.jar \
+  vorschlag auswerten "<mandant>" "<ordner>" --modell "<modellname>"
 ```
 
+- Dev- und Teststarts sind nur für einen ausdrücklich synthetisch gekennzeichneten Bestand erlaubt
+  (`archiv.vorschlag.datenbestand=synthetisch`); ohne diese Kennzeichnung bricht das Kommando vor der Auswertung ab.
+  Sie ist im Testprofil gesetzt, in Dev standardmässig nicht. Echte Belege gehören ausschliesslich in den JAR-Aufruf
+  mit Profil `werkzeug`.
+- Das JAR verbindet sich ausschliesslich mit der lokalen Datenbank aus der Vorbereitung. Die geschützte
+  Konfigurationsquelle enthält dafür die lokalen PostgreSQL-Verbindungswerte. Die JVM-Eigenschaft
+  `quarkus.s3.endpoint-override` setzt den erforderlichen lokalen S3-Endpunkt; das Profil verwendet anonyme
+  S3-Zugangsdaten, und `vorschlag auswerten` führt keine S3-Zugriffe aus. Produktive S3-Endpunkte und Zugangsdaten
+  gehören nicht in die Konfiguration. Das JAR startet keine Dev Services und führt nur `vorschlag auswerten` aus.
 - `<ordner>` enthält die Originale (PDF, JPEG, PNG, TIFF, HEIC). Unterordner werden nicht durchsucht.
 - `<modellname>` bezeichnet das tatsächlich geladene Modell, nicht nur den Alias des Modelldienstes; dieser Name wird
   in die Vorschlagsdatei geschrieben. Pfade und Modellname dürfen für die obigen Aufrufe keine Leerzeichen enthalten.
@@ -78,15 +155,15 @@ mvn quarkus:dev "$DB_OPTION" -Dquarkus.profile=lokal -Dquarkus.args="vorschlag a
    entfernt:
    - Ordner mit Originalen und `*.vorschlag.json` löschen und den Papierkorb leeren.
    - Temporäre Dateien der lokalen Instanz und `~/.cache/urinet-archiv/arbeit` löschen.
-   - Das Datenbankverzeichnis `~/.local/share/urinet-archiv-db` und die exportierte Konfiguration entfernen, sobald
-     sie nicht mehr benötigt werden.
+   - Die dauerhafte lokale Datenbank und ihre geschützte Konfiguration bleiben für die lokale Erstklassifizierung
+     erhalten. Nur wenn auch diese nicht mehr verwendet wird, Datenbank und Zugangsdaten kontrolliert entfernen.
    - Die Modellumgebung beenden (LM Studio schliessen).
 3. Das Original im Archiv ist die einzige Fassung; die lokale Kopie dient nur der Vorbereitung.
 
 ## 5. Lokale Erstklassifizierung im laufenden Betrieb
 
-Diese Betriebsart holt bereitgestellte Dokumente aus dem Archiv ab, verwendet die exportierte Mandantenkonfiguration
-der lokalen Instanz und denselben Prompt- und Schema-Code wie 29.14. Echte Belege dürfen dafür ausschliesslich mit dem
+Diese Betriebsart holt bereitgestellte Dokumente aus dem Archiv ab und verwendet die Konfiguration der lokalen Instanz
+sowie denselben Prompt- und Schema-Code wie 29.14. Echte Belege dürfen dafür ausschliesslich mit dem
 gepackten JAR in `LaunchMode.NORMAL` verarbeitet werden; `quarkus:dev` sowie Teststarts sind nur für synthetische
 Daten zulässig. Das Werkzeug ruft LM Studio ausschliesslich unter `127.0.0.1` auf. Das Archiv wird
 nur über die im eigenen Tailnet konfigurierte Adresse angesprochen; konkrete Adressen und Mandantencodes gehören nicht
@@ -104,13 +181,15 @@ in diese Anleitung oder ins Repository.
    prüft das Werkzeug den Listener am Modellport mit `lsof`; es fährt nur fort, wenn der Listener dem eigenen Konto
    gehört. Ein fehlender oder fremder Listener verhindert die Abholung. Die Prüfung verwendet feste Prozessargumente,
    keine Shell-Auswertung.
-3. Die lokale Datenbank und Mandantenkonfiguration aus der Vorbereitung verwenden. Das gepackte JAR mit dem Profil
+3. Für diese Betriebsart dieselbe dauerhafte lokale PostgreSQL-Datenbank und die exportierte Mandantenkonfiguration
+   aus den Abschnitten 1 und 2 verwenden; keine zweite Datenbank anlegen. Das gepackte JAR mit dem Profil
    `werkzeug`, der geschützten Konfigurationsquelle und dem laufenden LM Studio starten:
    ```sh
    java -Dquarkus.profile=werkzeug \
-     -Dsmallrye.config.source.file.locations=<GESCHUETZTES_KONFIGURATIONSVERZEICHNIS> \
+     -Dsmallrye.config.source.file.locations="$HOME/.config/urinet-archiv/datenbank" \
+     -Dquarkus.s3.endpoint-override=http://127.0.0.1:9000 \
      -jar target/quarkus-app/quarkus-run.jar \
-     klassifizierung lokal <mandant> --archiv <tailnet-url>
+     klassifizierung lokal "<mandant>" --archiv "<tailnet-url>"
    ```
    Das Profil `werkzeug` ist nur im gepackten JAR mit `LaunchMode.NORMAL` zulässig. Entwicklungs- und Teststarts
    verweigern ein produktives Token oder eine nichtlokale Archivadresse. Das Werkzeug fragt standardmässig alle zwei
@@ -144,30 +223,20 @@ in diese Anleitung oder ins Repository.
 
 ### Gepacktes Werkzeug und LaunchAgent
 
-Das Profil `werkzeug` ist ausschliesslich für das gepackte JAR bestimmt; es startet kein Dev-Modus und keine Dev Services.
-Für dieses Werkzeug eine **lokale PostgreSQL-Datenbank auf dem Mac** verwenden, niemals die Produktivdatenbank. Die
-lokale Instanz nur an `127.0.0.1` binden und mit einem lokalen Datenverzeichnis starten, zum Beispiel:
-
-```sh
-pg_ctl -D <LOKALES_PG_DATENVERZEICHNIS> -o "-h 127.0.0.1" start
-```
+Das Profil `werkzeug` ist ausschliesslich für das gepackte JAR bestimmt; es startet keinen Dev-Modus und keine Dev
+Services. Die gemeinsame Datenbankverbindung und die Rollen `archiv_app` und `archiv_owner` stehen in der geschützten
+Konfigurationsquelle aus Abschnitt 1. Für das gepackte Profil wird der lokale S3-Endpunkt als JVM-Eigenschaft
+`quarkus.s3.endpoint-override=http://127.0.0.1:9000` gesetzt; das Werkzeug verwendet anonyme S3-Zugangsdaten und greift
+nicht auf den Objektspeicher zu. Produktivdatenbank-Zugangsdaten oder Produktiv-S3-Werte gehören nie in diese
+Konfiguration.
 
 Bei einer Aktualisierung Archiv und Werkzeug-JAR aus demselben freigegebenen Stand zusammen aktualisieren. Den
 LaunchAgent vor dem Update anhalten und nach dem Update den manuellen Rauchtest mit `--einmal --trockenlauf`
 ausführen, bevor der LaunchAgent wieder startet.
 
-Die `werkzeug`-Konfiguration deaktiviert Dev Services; die Anwendung verbindet sich über ihre geschützte Konfiguration
-mit dieser lokalen Datenbank. Die JDBC-Adresse muss `127.0.0.1` verwenden. App- und Liquibase-Zugangsdaten gehören nur
-zur lokalen Datenbank und dürfen nicht aus der Produktivkonfiguration übernommen werden.
-
-Die geschützte SmallRye-Konfigurationsquelle ist ein **Verzeichnis**, keine einzelne Datei. Darin liegt je
-Konfigurationsschlüssel eine Datei: Der Dateiname ist der Schlüssel, der Dateiinhalt sein Wert. Das Verzeichnis hat
-Rechte 700, jede Schlüsseldatei Rechte 600. Die Quelle enthält `quarkus.datasource.jdbc.url`,
-`quarkus.datasource.username`, `quarkus.datasource.password`, `quarkus.liquibase.username` und
-`quarkus.liquibase.password` sowie `quarkus.s3.endpoint-override`. Der S3-Endpunkt muss explizit auf einen lokalen
-Dienst unter `http://127.0.0.1:<PORT>` zeigen; fehlt er oder ist er nicht lokal, bricht das Werkzeug ab. Das Werkzeug
-verwendet anonyme S3-Zugangsdaten und greift nicht auf den Objektspeicher zu. Den Verzeichnispfad legt der Inhaber
-lokal fest und trägt ihn nur in seine private Agent-Konfiguration ein.
+Die JDBC-Adresse muss `127.0.0.1` verwenden. App- und Liquibase-Zugangsdaten gehören nur zur lokalen Datenbank und
+dürfen nicht aus der Produktivkonfiguration übernommen werden. PostgreSQL muss laufen, wenn eines der beiden
+gepackten Werkzeuge gestartet wird.
 
 Im Verzeichnis `backend` bauen:
 
@@ -191,7 +260,8 @@ lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nic
   <array>
     <string>PFAD_ZUR_JAVA_LAUFZEIT</string>
     <string>-Dquarkus.profile=werkzeug</string>
-    <string>-Dsmallrye.config.source.file.locations=GESCHUETZTES_KONFIGURATIONSVERZEICHNIS</string>
+    <string>-Dsmallrye.config.source.file.locations=GESCHUETZTER_PFAD_ZUM_DATENBANKVERZEICHNIS</string>
+    <string>-Dquarkus.s3.endpoint-override=http://127.0.0.1:9000</string>
     <string>-jar</string>
     <string>PFAD_ZUM_QUARKUS_APP/quarkus-run.jar</string>
     <string>klassifizierung</string>
@@ -213,8 +283,10 @@ lokal zu ersetzen; die plist enthält weder Token noch Zugangsdaten und wird nic
 </plist>
 ```
 
-Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio nur unter `127.0.0.1` ab;
-`localhost` und `[::1]` werden nicht unterstützt. Vor der Inbetriebnahme den manuellen Rauchtest mit
+Im plist den Platzhalter für die Konfigurationsquelle durch den vollständigen lokalen Pfad ersetzen; launchd expandiert
+`$HOME` in `ProgramArguments` nicht. Der Prozess liest das Token weiter aus dem Schlüsselbund (Schritt 1) und fragt LM Studio ausschliesslich unter
+`127.0.0.1` ab; `localhost` und `[::1]` werden von der Startprüfung nicht unterstützt. Vor der Inbetriebnahme den
+manuellen Rauchtest mit
 `--einmal --trockenlauf` ausführen: Er prüft Archivzugriff und gibt Sperren frei, ruft kein Modell auf und schreibt
 keinen Vorschlag. Danach den Prozess beenden, bevor der LaunchAgent aktiviert wird. Echte Belege werden nur auf dem
 verschlüsselten Datenträger des eigenen, für Entwicklungs-Agenten nicht lesbaren Benutzerkontos verarbeitet.
