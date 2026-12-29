@@ -370,13 +370,14 @@ Der Scope `klassifizieren` ist kein zusätzlicher Matrix-Eintrag: Er bindet ein 
 genau die vier untenstehenden Operationen. Das Token erhält keine Leserechte ausserhalb dieses Eingabeflusses und kann
 keine Dokumentmetadaten setzen, bestätigen, archivieren oder verwerfen. A14-Ausstellung verlangt eine frische
 Passkey-Anmeldung, die ausdrückliche Umfangsbestätigung und ein Pflicht-Ablaufdatum von höchstens einem Jahr; die
-öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` prüft bei diesen Pfaden zuerst den
-Modus «nur Tailnet»: ausserhalb des Tailnets zählt er die Verweigerung und antwortet neutral mit 403 ohne
-Protokolleintrag. Ist der Schalter aus, leitet er die Anfrage an die Authentisierung weiter. Er hält seine Entscheidung
-zum Zugangsweg an der Anfrage fest; `KlassifizierungsZugangsfilter` verwendet sie mit
+öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` prüft bei diesen Pfaden zuerst
+den Modus «nur Tailnet»: ausserhalb des Tailnets zählt er die Verweigerung und antwortet neutral mit 403 ohne
+Protokolleintrag. Ist der Schalter aus, leitet er die Anfrage an die Authentisierung weiter. Er hält seine
+Entscheidung zum Zugangsweg an der Anfrage fest; `KlassifizierungsZugangsfilter` verwendet sie mit
 `@ServerRequestFilter(preMatching = true)` vor der Ressourcenauswahl. Ausserhalb des Tailnets folgt unabhängig von
-Methode, Medientyp, Pfaduntereintrag und Token-Scope 401 mit denselben Kopfzeilen, auch bei `HEAD`; der Körper wird dafür nicht gelesen. Zu grosse Anfragen erhalten zuvor 413. Nicht kanonische
-Pfade erhalten über Tailnet 404. `ZugangFilter` prüft den hinterlegten Zugangsweg für Klassifizierungstokens erneut.
+Methode, Medientyp, Pfaduntereintrag und Token-Scope 401 mit denselben Kopfzeilen, auch bei `HEAD`; der Körper wird
+dafür nicht gelesen. Zu grosse Anfragen erhalten zuvor 413. Nicht kanonische Pfade erhalten über Tailnet 404.
+`ZugangFilter` prüft den hinterlegten Zugangsweg für Klassifizierungstokens erneut.
 Gültige, abgewiesene Tokens werden begrenzt im Mandantenschema ihres Token-Claims protokolliert, mit der nach
 Vertrauensregeln aufgelösten und gekürzten Quelladresse. Die
 Aktualisierung von «zuletzt verwendet» wird für diese Pfade bis zu
