@@ -430,6 +430,9 @@ describe('Chat (Req 6.1–6.3)', () => {
       fixture.detectChanges();
 
       expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(t.zuVieleOhneRetryAfter);
+      expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
+        TEXTE.httpFehler.warteCountdown(5),
+      );
       expect(knopf(t.senden)!.disabled).toBe(true);
 
       knopf(t.neuesGespraech)!.click();
