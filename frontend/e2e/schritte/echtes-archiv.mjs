@@ -460,16 +460,25 @@ Then('bleibt das Geheimnis nach zweimal Enter angezeigt und ist vollständig kop
   }
   const masse = await this.seite.evaluate(() => {
     const element = document.querySelector('[data-test=geheimnis]');
-    const bereiche = [document.documentElement, document.querySelector('mat-sidenav-content')].filter(Boolean);
+    const karte = element.closest('.geheimnis-karte');
+    const elementRechteck = element.getBoundingClientRect();
+    const karteRechteck = karte.getBoundingClientRect();
     return {
-      seite: bereiche.every((bereich) => bereich.scrollWidth <= bereich.clientWidth),
-      geheimnis: element.scrollWidth <= element.clientWidth,
-      breite: document.documentElement.clientWidth,
-      seitenbreiten: bereiche.map((bereich) => [bereich.scrollWidth, bereich.clientWidth]),
+      seite: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      geheimnis: element.scrollWidth <= element.clientWidth
+        && elementRechteck.left >= 0
+        && elementRechteck.right <= window.innerWidth
+        && karteRechteck.left >= 0
+        && karteRechteck.right <= window.innerWidth,
+      bereiche: {
+        viewport: window.innerWidth,
+        geheimnis: [elementRechteck.left, elementRechteck.right, element.scrollWidth, element.clientWidth],
+        karte: [karteRechteck.left, karteRechteck.right],
+      },
     };
   });
-  assert.equal(masse.seite, true, `Geheimnis-Ansicht hat horizontalen Überlauf: ${JSON.stringify(masse)}`);
-  assert.equal(masse.geheimnis, true, 'Geheimnis ist horizontal abgeschnitten');
+  assert.equal(masse.seite, true, 'Die Seite hat horizontalen Überlauf');
+  assert.equal(masse.geheimnis, true, `Geheimnis ist horizontal abgeschnitten: ${JSON.stringify(masse.bereiche)}`);
   assert.deepEqual(await axeBefunde(this.seite), []);
   await this.kontext.grantPermissions(['clipboard-read', 'clipboard-write'], {
     origin: new URL(this.seite.url()).origin,

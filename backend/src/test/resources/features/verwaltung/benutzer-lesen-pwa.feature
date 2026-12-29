@@ -35,7 +35,7 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Und das Browserfenster ist 320 Pixel breit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und die Benutzerliste lädt verzögert und schlägt fehl
-    Wenn ich die Seite «/verwaltung/benutzer» öffne
+    Wenn ich die Benutzerliste bei laufender Anfrage öffne
     Dann sind Laden, Fehler und Wiederholen der Benutzerliste zugänglich
 
   @req-8.7

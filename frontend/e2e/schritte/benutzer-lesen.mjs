@@ -119,6 +119,15 @@ Given('die Benutzerliste lädt verzögert und schlägt fehl', async function () 
   );
 });
 
+When('ich die Benutzerliste bei laufender Anfrage öffne', async function () {
+  const oeffnen = this.seite.getByRole('button', { name: 'Menü öffnen', exact: true });
+  if (await oeffnen.isVisible()) await oeffnen.click();
+  await this.seite
+    .getByRole('navigation', { name: 'Hauptnavigation' })
+    .getByRole('link', { name: /^Benutzer(?:\s|,|$)/ })
+    .click();
+});
+
 Given('der synthetische Benutzer hat eine offene Einladung', function () {
   this.benutzerPerson = { ...this.benutzerPerson, status: 'EINGELADEN', einladungOffenSeit: '2026-11-22T20:00:00Z' };
 });
