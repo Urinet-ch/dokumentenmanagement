@@ -25,12 +25,14 @@ Nicht bestätigte Nachrichten, nicht zugeordnete Absender und widersprüchliche 
 verschoben. Das Protokoll enthält dafür nur den neutralen Grund und eine gekürzte Nachrichtenkennung, keine
 Mandantennamen. Eine Nachricht wird pro Message-ID höchstens einmal erfasst; nach einem fehlgeschlagenen Verschieben
 wird die gespeicherte Zielentscheidung beim nächsten Abruf für denselben Absender und Mandanten wiederverwendet.
-Quarantänefälle werden bei erneutem Abruf neu geprüft. Die globale Message-ID-Prüfung gilt für das Sammelpostfach;
-bei Postfächern einzelner Mandanten gilt die jeweilige mandanteninterne Prüfung.
+Quarantänefälle werden bei erneutem Abruf neu geprüft. Für bestätigte und zugelassene Absender werden Nachrichten
+aus Sammelpostfach und einzelnen Mandantenpostfächern gegen dasselbe globale Message-ID-Register geprüft.
 
-Ein Rollback von Changeset 235 ist nur ohne Sammelpostfach-Konfiguration und ohne gespeicherte Message-IDs möglich.
-Vor einem Rollback nach einem Abruf müssen diese Voraussetzungen geprüft und die Auswirkungen auf die erneute
-Verarbeitung berücksichtigt werden; gespeicherte Kennungen dürfen nicht unbedacht entfernt werden.
+Ein Rollback von Changeset 235 ist nur ohne Eintrag in `public.sammelpostfach` möglich; auch ein abgeschalteter Eintrag
+blockiert ihn. Gespeicherte IDs in `public.mail_message_id` verhindern den Rollback nicht grundsätzlich: Jede muss sich
+einem noch vorhandenen `mail_eingang`-Eintrag mit Status `ERFASST` desselben Mandanten zuordnen lassen. Zusätzliche IDs
+ohne solchen Eintrag lassen den Rollback scheitern. Vor dem Rollback diese Bedingungen und die Folgen für eine erneute
+Verarbeitung prüfen; Kennungen nicht unbedacht löschen.
 
 Der Inhaber pflegt die Zulassungsliste in den Mandanten-Einstellungen unter «E-Mail-Eingang». Änderungen werden
 protokolliert; eine bereits einem anderen Mandanten zugeordnete Adresse wird abgelehnt.
