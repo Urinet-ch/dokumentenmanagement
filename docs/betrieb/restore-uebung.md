@@ -7,9 +7,10 @@ Abschnitt «Mit entschlüsselter Sicherung üben (Stufe B)».
 ## Das brauchst du für die künstliche Übung
 
 - Dieses Repository und ein Terminal im Repository-Ordner.
-- Docker mit Compose, Maven, Java, Python 3, OpenSSL mit Ed25519-Unterstützung und `age`.
-- Die in `deploy/backup/test/restore-compose.yml` genannten Images sind bereits lokal
-  vorhanden. Die Übung lädt keine Images herunter.
+- Docker mit Compose, Maven, Java, Python 3, OpenSSL mit Ed25519-Unterstützung,
+  `age`, `age-keygen`, `curl`, `tar` und `jq`.
+- Die externen Images aus `deploy/backup/test/restore-compose.yml` und den Dockerfiles
+  für API und Keycloak sind bereits lokal vorhanden. Die Übung lädt keine Images herunter.
 - Mindestens 4 GiB Arbeitsspeicher für Docker sowie genügend Speicher für Sicherung,
   Container und temporäre Dateien.
 
@@ -56,7 +57,7 @@ dem Einspielen; das Docker-Volume braucht zusätzlich Platz für Sicherung, Date
 
 ```sh
 DATEN='<absoluter Pfad zu einem neuen Ordner>'
-mkdir -p "$DATEN/tmp"
+test ! -e "$DATEN" && mkdir -p "$DATEN/tmp"
 ```
 
 Erstelle danach die künstliche Sicherung. Der Befehl baut die dafür benötigten Images und legt den
@@ -96,8 +97,9 @@ ARCHIV_RESTORE_UEBUNG_PROJEKT="$PROJEKT" bash tools/restore_uebung.sh aufraeumen
 ```
 
 `vorbereiten` prüft die Sammlung und richtet das leere Ziel ein. `einspielen` stellt die Daten
-wieder her. `pruefen` kontrolliert beide Mandanten, den Prüflauf, die Manifeste und das Öffnen
-eines Dokuments. Nur die Meldung `BESTANDEN` bedeutet, dass alle Prüfungen erfolgreich waren.
+wieder her. `pruefen` kontrolliert beide Mandanten, den Prüflauf, vorhandene Manifeste und das Öffnen
+eines Dokuments. Sind keine Manifeste vorhanden, meldet es dies je Mandant. Nur die Meldung `BESTANDEN`
+bedeutet, dass alle vorgesehenen Prüfungen erfolgreich waren; sie belegt nicht, dass Manifeste vorhanden sind.
 Bei `NICHT BESTANDEN` steht dahinter, welcher Schritt fehlgeschlagen ist. Nicht weiterarbeiten,
 bis die Ursache geklärt ist. Führe `pruefen` am selben Tag wie `einspielen` aus. Nach einem
 Neustart von Docker oder des Macs aufräumen und die Übung neu beginnen.

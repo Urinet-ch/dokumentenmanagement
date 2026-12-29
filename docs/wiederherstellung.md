@@ -174,7 +174,8 @@ improvisieren und nicht freigeben.
    produktiver Zielstand. Voraussetzungen und Grenzen stehen in der
    [lokalen Wiederherstellungsübung](betrieb/restore-uebung.md).
 
-   1. **Vorbereiten:** Docker, Compose, Maven, Java, Python 3, OpenSSL und `age` sowie die lokal vorhandenen
+   1. **Vorbereiten:** Docker, Compose, Maven, Java, Python 3, OpenSSL, `age`, `age-keygen`, `curl`, `tar`
+      und `jq` sowie die lokal vorhandenen
       Images gemäss Übungsanleitung prüfen. Einen neuen geschützten Ordner und darin `tmp` anlegen;
       `DATEN` auf dessen absoluten Pfad setzen. Einen neuen Projektnamen und zwei bisher nicht belegte
       Image-Tags wählen:
@@ -466,7 +467,7 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    fehlendem Zugang, unbekannter Hostidentität, leerer Liste oder anderem Exit stoppen; unbekannte
    Hostidentität nicht bestätigen. Der Transport entspricht `lib.sh` im Maintenance-Repo; Zugriffsziel und
    Repository stammen aus den privaten Unterlagen, nicht aus dieser Vorlage.
-3. **Snapshots herunterladen.** Zuerst nur die zwei jüngsten Lauf-Snapshots, aber alle Bucket-Snapshots
+3. **Snapshots herunterladen.** Zuerst höchstens die zwei jüngsten Lauf-Snapshots, aber alle Bucket-Snapshots
    laden. Die Zeitstempel ordnen die Snapshots; die Laufmarker und Manifeste werden im nächsten Schritt
    geprüft. Ältere Lauf-Snapshots werden nur bei Bedarf einzeln nachgeladen.
 
@@ -502,7 +503,7 @@ sie werden nicht im Repository oder im Protokoll festgehalten. Bei jeder Fehlerm
    }
    ```
 
-   **Danach:** Beide Aufrufe enden mit Exit `0`; für die zwei jüngsten Lauf-Snapshots und alle Bucket-Snapshots
+   **Danach:** Beide Aufrufe enden mit Exit `0`; für höchstens die zwei jüngsten Lauf-Snapshots und alle Bucket-Snapshots
    liegt je ein eigener Unterordner vor. **Abweichung:** Bei leerer Liste, Platzmangel oder Exit ungleich `0`
    abbrechen; nicht mit einer Teilmenge fortfahren. `rclone` wird nicht lokal benötigt; es wird über den
    SSH-Transport auf der Gegenseite aufgerufen.
