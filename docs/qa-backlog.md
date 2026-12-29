@@ -208,17 +208,17 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1858 | `PanacheKlassifizierungTest.java` | Zwischenzustände bei Freigabe und Zurücksetzen prüfen. | Offen. |
 | #1858 | `eingangskorb-karte.ts` | Zustandsprüfung auf Redundanz prüfen. | Offen. |
 | #1861 | `ListenAbfragenTest.java` | Testdatenanlage je Methode auf das Nötige begrenzen. | Offen. |
-| #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Tastaturprüfung passend benennen oder weitere Links prüfen. | Offen. |
-| #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Fokus nach Bestätigung während der Anfrage prüfen. | Offen. |
+| #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Tastaturprüfung passend benennen oder weitere Links prüfen. | Umgesetzt (dieser PR). |
+| #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Fokus nach Bestätigung während der Anfrage prüfen. | Umgesetzt (dieser PR). |
 | #1863 | `KiVorschlagSchritte.java` | QR-Beispiele mit vollständiger alternativer Adressform ergänzen. | Offen. |
-| #1865 | `frontend/e2e/schritte/passkey.mjs` | Vergleich von Browser- und Identitätsdienstzeit robuster prüfen. | Offen. |
+| #1865 | `frontend/e2e/schritte/passkey.mjs` | Vergleich von Browser- und Identitätsdienstzeit robuster prüfen. | Umgesetzt (dieser PR). |
 | #1866 | `.kiro/specs/01-archiv-kern/design.md` | Zahl der erfassten Historientabellen vereinheitlichen. | Offen. |
 | #1870 | `PrueflaufAbbauSchutzRollbackWacheTest.java` | Rollback-Nachweise um weitere Fälle ergänzen. | Offen; Sicherheitsnachweis. |
 | #1870 | `JdbcPrueflaufRegisterTest.java` | Wiederholbarkeit auf wiederverwendeter Testdatenbank prüfen. | Offen. |
 | #1871 | `DriveImportSchritte.java` | Erwartete Dokumentzahl präzise prüfen. | Offen. |
 | #1871 | `DriveImportSchritte.java` | Wiederaufnahme nach verlorener Upload-Antwort dauerhaft testen. | Offen. |
 | #1871 | `DriveImportSchritte.java` | Sonderfälle einzeln mit Grund und Verarbeitungsergebnis prüfen. | Offen. |
-| #1872 | `frontend/src/app/start/start-aenderung.guard.ts` | Unnötigen Export prüfen. | Offen. |
+| #1872 | `frontend/src/app/start/start-aenderung.guard.ts` | Unnötigen Export prüfen. | Umgesetzt (dieser PR). |
 | #1872 | `frontend/src/app` | Provider-Zuordnung zusätzlich in Komponententests prüfen. | Offen. |
 | #1872 | `frontend/src/app/gemeinsam/texte.de-CH.ts` | Zentrale Textdatei weiter aufteilen. | Offen. |
 | #1875 | `frontend/src/app/hilfe/anleitung-abschnitte.spec.ts` | Prüfung auf Mailtexte und zitierte Bedienelemente erweitern. | Offen. |
@@ -250,12 +250,12 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1895 | `ZugangRouteFilterTest.java` | Testnamen an die geprüfte Antwort anpassen. | Offen. |
 | #1907 | `PanacheDokumentSuche.java` | Finanz-Join über ein ausdrückliches Filtermerkmal bestimmen. | Offen. |
 | #1907 | `docs/spikes/suche-plan-grossbestand.md` | Ergebnistext um Dubletten-Kandidaten ergänzen. | Offen. |
-| #1909 | `suche.spec.ts`; `eingangskorb-karte.spec.ts` | Echtzeit-Warteprüfungen durch Testuhr ersetzen. | Offen. |
-| #1909 | `frontend/src/app` | Wiederholte Wartefunktion zusammenführen. | Offen. |
+| #1909 | `suche.spec.ts`; `eingangskorb-karte.spec.ts` | Echtzeit-Warteprüfungen durch Testuhr ersetzen. | Umgesetzt (dieser PR); Testuhr bereits auf `main`. |
+| #1909 | `frontend/src/app` | Wiederholte Wartefunktion zusammenführen. | Umgesetzt (dieser PR). |
 | #1909 | `suche.ts` | Automatische Nachholung der Suche verständlich anzeigen. | Offen; UX gegebenenfalls entscheiden. |
 | #1909 | `suche.ts` | Fokus nach automatischer Nachholung prüfen. | Offen; UX gegebenenfalls entscheiden. |
-| #1910 | `frontend/e2e/schritte`; `zugang.mjs` | Erreichbarkeit der Kontrollkästchen im echten Archiv und beim Zugang per Tab prüfen. | Offen. |
-| #1910 | `frontend/e2e/schritte/importe.mjs` | Überlaufprüfung auf innere Elemente erweitern. | Offen. |
+| #1910 | `frontend/e2e/schritte`; `zugang.mjs` | Erreichbarkeit der Kontrollkästchen im echten Archiv und beim Zugang per Tab prüfen. | Umgesetzt (dieser PR). |
+| #1910 | `frontend/e2e/schritte/importe.mjs` | Überlaufprüfung auf innere Elemente erweitern. | Umgesetzt (dieser PR). |
 | #1910 | `frontend/e2e/schritte` | Ansage der Ladetexte mit Screenreader prüfen. | Offen. |
 | #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Einstellungen dokumentieren. | Offen. |
 | #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Betreffmethoden dokumentieren. | Offen. |
