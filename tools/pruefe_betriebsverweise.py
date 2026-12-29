@@ -42,10 +42,26 @@ def pruefe_konfigurationsschluessel(root=REPO):
     ))
     for pfad in (root / JAVA_CONFIG).rglob("*.java"):
         inhalt = pfad.read_text(encoding="utf-8")
+        konstante_schluessel = dict(re.findall(
+            r"\b(?:static\s+)?final\s+String\s+(\w+)\s*=\s*\"(archiv\.[\w.-]+)\"",
+            inhalt,
+        ))
         bekannte.update(re.findall(
             r'@ConfigProperty\s*\(\s*name\s*=\s*"(archiv\.[\w.-]+)"', inhalt
         ))
-        bekannte.update(re.findall(r'"(archiv\.[\w.-]+)"', inhalt))
+        bekannte.update(re.findall(
+            r'\.\s*(?:getValue|getOptionalValue|getValues|getOptionalValues|getConfigValue)'
+            r'\s*\(\s*"(archiv\.[\w.-]+)"',
+            inhalt,
+        ))
+        bekannte.update(
+            schluessel for konstante, schluessel in konstante_schluessel.items()
+            if re.search(
+                r"\.\s*(?:getValue|getOptionalValue|getValues|getOptionalValues|getConfigValue)"
+                r"\s*\(\s*" + re.escape(konstante) + r"\s*,",
+                inhalt,
+            )
+        )
 
     befunde = set()
     for dokument in _dokumente(root):

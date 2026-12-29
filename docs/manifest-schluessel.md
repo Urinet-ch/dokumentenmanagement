@@ -26,10 +26,13 @@ zwischen Datenbank, Ablage und Folgemanifest ist ein Fehler. Ist die Datenbank k
 endet das Werkzeug mit Exit 3, statt still auf die schwächere Prüfung auszuweichen.
 
 Der signierte Manifestinhalt umfasst inzwischen zusätzliche SHA-256-Wurzeln für append-only-Protokolltabellen.
-Ältere Manifeste ohne diese Wurzeln bleiben gültig und werden nicht umgeschrieben. Bei einer Wiederherstellung
-fehlender Datenbankeinträge werden die neu abgedeckten Tabellen mit der damaligen Wurzel abgeglichen; fehlen sie im
-alten Manifest, müssen sie im betroffenen Fenster leer sein. Andernfalls wird die Übernahme abgelehnt. Der Übergang
-zwischen altem und erweitertem Inhalt ist mit synthetischen Daten in `ManifestWiederherstellungTest` abgedeckt.
+Ältere Manifeste ohne diese Wurzeln bleiben gültig und werden nicht umgeschrieben. Beim Wiederherstellen fehlender
+Datenbankeinträge vergleicht das Archiv für solche alten Manifeste nur die vier bisherigen Protokolltabellen.
+Zeilen der neu abgedeckten Tabellen im alten Fenster werden weder geprüft noch in der Tagesausgabe genannt und
+führen nicht zur Ablehnung. Das nächste Manifest mit den erweiterten Wurzeln nimmt die dann vorhandenen Zeilen auf.
+Für die Beurteilung einer Wiederherstellung belegt ein altes Manifest daher weder, dass diese Tabellen im damaligen
+Fenster leer waren, noch die Vollständigkeit ihrer Zeilen. Der Übergang zwischen altem und erweitertem Inhalt ist
+mit synthetischen Daten in `ManifestWiederherstellungTest` abgedeckt.
 
 Gestartet wird das Werkzeug mit derselben Konfiguration wie das Archiv. Im Profil `prod` verlangt die Startprüfung
 weiterhin die Secret-Dateien aus `archiv.secrets.pflicht`. Ausserhalb des Servers braucht es darum eine eigene

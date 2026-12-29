@@ -2,16 +2,21 @@
 
 ## Reihenfolge im Ernstfall
 
-1. Notfallkontakt informieren, den Vorfall protokollieren und neue Eingänge sowie Schreibvorgänge nach dem
-   freigegebenen Stilllegungsverfahren anhalten lassen. Sicherungsstände nicht verändern oder ausdünnen.
-2. Einen Sicherungsstand auswählen und Herkunft, Manifestnachweis und Prüfsummen vollständig prüfen. Bei fehlendem
-   Nachweis stoppen; eine erfolgreiche Workflow-Anzeige genügt nicht.
-3. Datenbanken, Realm und Bucket zuerst in einem getrennten, leeren Ziel wiederherstellen. Keine Produktionsdaten mit
-   einer lokalen Übung oder einem regulären Deploy überschreiben.
-4. Manifestkette, Register, Bestand und Sperren prüfen und je Mandant den vorgesehenen Prüflauf ausführen.
-5. Erst nach dokumentierter Prüfung aller Voraussetzungen und ausdrücklicher Freigabe Dienste, Eingänge und
-   Nutzerzugriffe öffnen. Für den produktiven Restore sind die unten bezeichneten Übergänge und Prüfwege teilweise
-   noch nicht freigegeben; bis dahin nicht in Produktion fortfahren.
+1. Vorfall protokollieren und den vorhandenen Ist-Zustand einschliesslich beschädigter oder unvollständiger Daten
+   unverändert aufbewahren. Noch nichts überschreiben oder ausdünnen.
+2. Notfallkontakt informieren und neue Eingänge sowie Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren
+   anhalten lassen; Sicherungsstände unverändert bewahren.
+3. Sicherungsstand, Herkunft, Manifestnachweis und Prüfsummen prüfen. Bei Abweichung oder fehlendem Nachweis stoppen
+   und eskalieren; eine erfolgreiche Workflow-Anzeige genügt nicht.
+4. Bei intaktem Bucket diesen unverändert lassen und den Manifest-Abgleich durchführen. Bei verlorenem Bucket nur in
+   einem getrennten, leeren Ziel wiederherstellen; keine Produktionsdaten mit einer lokalen Übung oder einem regulären
+   Deploy überschreiben.
+5. Für jeden Aufruf von `archiv manifest wiederherstellen` zuerst `--trockenlauf` ausführen und das Ergebnis prüfen;
+   erst danach denselben Aufruf mit `--uebernehmen` ausführen. Manifestkette, Register, Bestand und Sperren prüfen
+   und je Mandant den vorgesehenen Prüflauf ausführen. Dienste, Eingänge und Nutzerzugriffe erst nach dokumentierter
+   Prüfung aller Voraussetzungen und ausdrücklicher Freigabe öffnen.
+
+Diese Anleitung ist für den produktiven Ablauf erst teilweise freigegeben.
 
 ## Welcher Fall?
 
@@ -275,9 +280,13 @@ improvisieren und nicht freigeben.
    `--ohne-datenbank` prüft Signatur und Zeitstempel aus der Ablage, nicht gegen die im Dump
    festgehaltenen Datenbankmanifeste. Der Befehl ist im App-Quelltext und in
    [Manifest-Schlüssel](manifest-schluessel.md) belegt. Ältere Manifeste ohne die später ergänzten Protokollwurzeln
-   bleiben signaturprüfbar; beim Wiederherstellen fehlender Datenbankeinträge müssen neu abgedeckte Tabellen für das
-   betreffende Fenster leer sein, sonst wird die Übernahme abgelehnt. Die Übergänge zwischen altem und erweitertem
-   Manifestinhalt sind mit synthetischen Daten in `ManifestWiederherstellungTest` geprüft. Die Ausführung mit einer
+   bleiben signaturprüfbar. Bei der Wiederherstellung fehlender Datenbankeinträge werden für ein solches altes
+   Manifest nur die vier bisherigen Protokolltabellen abgeglichen. Zeilen der neu abgedeckten Tabellen im alten
+   Fenster werden weder geprüft noch in der Tagesausgabe oder im Wiederherstellungsprotokoll genannt; sie führen
+   nicht zur Ablehnung. Das nächste Manifest mit den erweiterten Wurzeln nimmt die dann vorhandenen Zeilen auf.
+   Für die Beurteilung der Wiederherstellung belegt ein altes Manifest damit weder die Leere noch die Vollständigkeit
+   dieser Tabellen für das alte Fenster. Die Übergänge zwischen altem und erweitertem Manifestinhalt sind mit
+   synthetischen Daten in `ManifestWiederherstellungTest` geprüft. Die Ausführung mit einer
    aus der Zweitkopie
    bereitgestellten Ablage ist nicht als produktiver Ablauf getestet.
 9. **Registerabgleich und getrenntes Ziel – fachkundige Hilfe.** Voraussetzung: Schritt 8 und ein

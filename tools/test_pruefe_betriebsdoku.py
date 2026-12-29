@@ -97,6 +97,32 @@ class BetriebsdokuTest(unittest.TestCase):
         self.assertTrue(fehler)
         self.assertTrue(all("Alarm-Quelltext fehlt:" in fehlertext for fehlertext in fehler))
 
+    def test_alarmpruefung_meldet_neuen_betreff_und_geaenderten_suffix(self):
+        self.schreiben("docs/alarme.md", """\
+## Alarmmeldungen
+
+| Alarm |
+| --- |
+| `Dokument <id> hängt in <STATUS>` |
+""")
+        self.schreiben(pruefung.MAIL / "MailInhaberBenachrichtigung.java", """
+            class MailInhaberBenachrichtigung {
+                static String betreff(MandantCode mandant, Befund befund) {
+                    return switch (befund) {
+                        case DOKUMENT -> "UriNet Archiv: Dokument " + befund.gegenstand()
+                                + " hängt bei " + befund.status();
+                        case NEU -> "UriNet Archiv: Neuer Alarm";
+                    };
+                }
+            }
+        """)
+
+        fehler = pruefung.alarmnamen(self.root)
+
+        self.assertIn("Alarm in docs/alarme.md fehlt: Dokument <> hängt bei <>.", fehler)
+        self.assertIn("Alarm in docs/alarme.md fehlt: Neuer Alarm.", fehler)
+        self.assertIn("Alarm ohne Code-Betreff in docs/alarme.md: Dokument <> hängt in <>.", fehler)
+
 
 if __name__ == "__main__":
     unittest.main()

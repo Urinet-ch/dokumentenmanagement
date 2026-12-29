@@ -7,14 +7,21 @@
 
 ## Kurzablauf im Ernstfall
 
-1. Vorfall und betroffene Komponente festhalten; den Notfallkontakt über den geschützten Kontaktweg verständigen.
-2. Neue Eingänge und Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren anhalten lassen. Keine Sicherung
-   ausdünnen und keine Daten oder Schlüssel überschreiben.
-3. Herkunft, Manifestnachweis und Prüfsummen des gewählten Sicherungsstands prüfen. Bei einer Abweichung oder einem
-   fehlenden Nachweis stoppen und eskalieren.
-4. Eine Wiederherstellung nur im getrennten, leeren Ziel und nach der freigegebenen
-   [Wiederherstellungsanleitung](../wiederherstellung.md) beginnen. Produktivzugriffe erst nach dokumentiertem Prüflauf
-   und ausdrücklicher Freigabe öffnen.
+1. Vorfall protokollieren und den vorhandenen Ist-Zustand einschliesslich beschädigter oder unvollständiger Daten
+   unverändert aufbewahren. Noch nichts überschreiben oder ausdünnen.
+2. Notfallkontakt informieren und neue Eingänge sowie Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren
+   anhalten lassen; Sicherungsstände unverändert bewahren.
+3. Sicherungsstand, Herkunft, Manifestnachweis und Prüfsummen prüfen. Bei Abweichung oder fehlendem Nachweis stoppen
+   und eskalieren; eine erfolgreiche Workflow-Anzeige genügt nicht.
+4. Bei intaktem Bucket diesen unverändert lassen und den Manifest-Abgleich durchführen. Bei verlorenem Bucket nur in
+   einem getrennten, leeren Ziel wiederherstellen; keine Produktionsdaten mit einer lokalen Übung oder einem regulären
+   Deploy überschreiben.
+5. Für jeden Aufruf von `archiv manifest wiederherstellen` zuerst `--trockenlauf` ausführen und das Ergebnis prüfen;
+   erst danach denselben Aufruf mit `--uebernehmen` ausführen. Manifestkette, Register, Bestand und Sperren prüfen
+   und je Mandant den vorgesehenen Prüflauf ausführen. Dienste, Eingänge und Nutzerzugriffe erst nach dokumentierter
+   Prüfung aller Voraussetzungen und ausdrücklicher Freigabe öffnen.
+
+Die [Wiederherstellungsanleitung](../wiederherstellung.md) ist für den produktiven Ablauf erst teilweise freigegeben.
 
 ## Zweck und erste Schritte
 

@@ -70,12 +70,13 @@ gibt es nicht. Ein konkreter Rotationstest ist nicht belegt.
 - Die Notfallunterlagen nennen `keycloak_verwaltung_secret`, `keycloak_smtp_passwort` und `namenssperre_salz` nur als
   Platzhalter. Die geschützte Offline-Verwahrung und deren Erreichbarkeit sind nicht bestätigt (21.6); Secret-Werte bleiben
   ausserhalb des Repositorys.
-- Rotationsprobe des Dienstkonto-Geheimnisses (21.6) und Betriebsnachweise zur Secret-Überlappung (19.3). Diese
-  Betreiberprüfungen stehen getrennt von der Dokumentationsaufgabe 21.5 aus.
+- Interne Verbindung des Dienstkontos mit dem korrekten Issuer sowie die automatische Ablaufzeit und Betriebsnachweise
+  zur Secret-Überlappung (19.3) sind noch offen. Auch die Rotationsprobe des Dienstkonto-Geheimnisses (21.6) bleibt
+  eine Betreiberprüfung; sie steht getrennt von der Dokumentationsaufgabe 21.5.
 
 Die tatsächliche Rotation, die Verwahrung und die Prüfung auf der Betriebsumgebung liegen beim Betreiber. Die
-Rotationsprobe des Dienstkonto-Geheimnisses ist Teil der manuellen Abnahme 21.6; die Betriebsnachweise zur
-Secret-Überlappung bleiben in 19.3 offen.
+Rotationsprobe des Dienstkonto-Geheimnisses ist Teil der manuellen Abnahme 21.6; der korrekte Issuer, die automatische
+Ablaufzeit und die Betriebsnachweise zur Secret-Überlappung bleiben in 19.3 offen.
 
 ## Datenschlüssel: Wechsel
 
