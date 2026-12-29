@@ -35,6 +35,7 @@ class AenderungFeedLogikTest {
         long horizont = 100;
         long naechste = 110;
         Long bereinigt;
+        String erfassteWebseite;
 
         @Override
         public Lesung lesen(FeedCursor ab, int max, List<String> stufen) {
@@ -43,6 +44,7 @@ class AenderungFeedLogikTest {
 
         @Override
         public Lesung lesenErfassung(FeedCursor ab, int max, String webseite) {
+            erfassteWebseite = webseite;
             return lesung(ab, max, z -> true);
         }
 
@@ -102,6 +104,20 @@ class AenderungFeedLogikTest {
     }
 
     @Test
+    void lesefeedVerwendetDieStufeDesSchluessels() {
+        eintrag(50, 1, "mitglieder", "vorstand");
+        Lesezugriff mitglieder = new Lesezugriff("w", Zugriffsstufe.MITGLIEDER, Zugriffsstufe.VORSTAND,
+                Optional.empty());
+
+        FeedSeite<LeseAenderung> seite = feed.lesen(mitglieder, Optional.of(FeedCursor.vor(1).kodieren()), 100);
+
+        assertThat(seite.eintraege()).singleElement().satisfies(a -> {
+            assertThat(a.art()).isEqualTo(AenderungArt.NICHT_SICHTBAR);
+            assertThat(a.stufe()).isEqualTo(Zugriffsstufe.MITGLIEDER);
+        });
+    }
+
+    @Test
     void volleSeiteEndetBeimLetztenEintragDieRestlicheBeimHorizont() {
         for (int i = 1; i <= 5; i++) {
             eintrag(10 + i, i, "oeffentlich", "oeffentlich");
@@ -151,6 +167,15 @@ class AenderungFeedLogikTest {
     }
 
     @Test
+    void derCursorRuecktAuchBeiGleicherTransaktionNichtZurueck() {
+        FeedCursor weit = new FeedCursor(100, 5);
+
+        FeedSeite<LeseAenderung> seite = feed.lesen(vorstand, Optional.of(weit.kodieren()), 100);
+
+        assertThat(seite.cursor()).isEqualTo(weit);
+    }
+
+    @Test
     void einCursorUnterDerBereinigungIst410() {
         port.bereinigt = 40L;
 
@@ -193,5 +218,6 @@ class AenderungFeedLogikTest {
         assertThat(seite.eintraege().get(1).referenz()).isEqualTo("R-1");
         assertThat(seite.eintraege().get(1).fehlercode()).isEqualTo("VERARBEITUNG_FEHLGESCHLAGEN");
         assertThat(seite.eintraege().get(1).version()).isEqualTo(3);
+        assertThat(port.erfassteWebseite).isEqualTo("w");
     }
 }
