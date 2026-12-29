@@ -214,7 +214,7 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         return """
                 with roh as materialized (
                     select d.id, d.datum, d.eingang, d.hauptfassung, %s as rang, %s as belegtreffer, %s as familie
-                    from dokument d left join dokument_finanz f on f.dokument_id = d.id
+                    from dokument d %s
                     where %s
                 ), gruppiert as (
                     select roh.*, row_number() over (partition by familie order by %s) as nr from roh
@@ -238,8 +238,11 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
                 ) s on true
                 order by %s""".formatted(
                 mitBegriff ? "ts_rank_cd(" + vektor + ", " + TSQ + ")" : "cast(0 as real)",
-                mitBegriff ? "coalesce(f.belegnummer = :begriff, false)" : "false",
+                mitBegriff ? "exists (select 1 from dokument_finanz f where f.dokument_id = d.id "
+                        + "and f.belegnummer = :begriff)" : "false",
                 SuchFilter.familie(regel),
+                bedingungen.stream().anyMatch(bedingung -> bedingung.startsWith("f."))
+                        ? "left join dokument_finanz f on f.dokument_id = d.id" : "",
                 String.join("\n      and ", bedingungen),
                 familienOrdnung,
                 ordnung,

@@ -183,6 +183,31 @@ class SucheLeistungTest {
     }
 
     @Test
+    void exakteBelegnummerFindetFinanzdokument() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        String belegnummer;
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select belegnummer from " + schema + ".dokument_finanz where dokument_id = ?")) {
+            abfrage.setObject(1, ids.getFirst());
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                belegnummer = zeile.getString(1);
+            }
+        }
+
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            Suchergebnis ergebnis = suchen(worker, new Benutzer("fabian", Rolle.INHABER),
+                    anfrage(belegnummer, null, null, null, null));
+            assertThat(ergebnis.treffer()).isNotEmpty();
+            assertThat(ergebnis.treffer().getFirst().belegnummer()).isEqualTo(belegnummer);
+        } finally {
+            worker.shutdown();
+        }
+    }
+
+    @Test
     void sucheMitZehntausendDokumenten() throws Exception {
         List<Benutzer> benutzer = List.of(new Benutzer("fabian", Rolle.INHABER), new Benutzer("joel", Rolle.MITARBEITER),
                 new Benutzer("treuhand", Rolle.TREUHAENDER));
