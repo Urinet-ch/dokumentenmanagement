@@ -104,6 +104,17 @@ public class TsaTestRessource implements QuarkusTestResourceLifecycleManager {
                 .willReturn(aResponse().withStatus(503)).willSetStateTo("wiederhergestellt")).getId();
     }
 
+    static long zweitDienst503Anfragen() {
+        WireMockServer aktiv = server;
+        if (aktiv == null) {
+            throw new IllegalStateException("TSA-Testdienst ist nicht gestartet");
+        }
+        return aktiv.getAllServeEvents().stream()
+                .filter(ereignis -> "/zweit/tsr".equals(ereignis.getRequest().getUrl()))
+                .filter(ereignis -> ereignis.getResponse().getStatus() == 503)
+                .count();
+    }
+
     static void alleDiensteWiederherstellen() {
         if (hauptAusfall != null) {
             server.removeStub(hauptAusfall);

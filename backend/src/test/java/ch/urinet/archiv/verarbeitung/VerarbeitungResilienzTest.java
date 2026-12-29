@@ -499,6 +499,7 @@ class VerarbeitungResilienzTest {
 
         starten(worker(einmalGestoert, ocr)).get(30, TimeUnit.SECONDS);
 
+        assertThat(lesungen).hasValue(1);
         assertUnvollstaendig(id, original);
         assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
         assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
@@ -519,6 +520,7 @@ class VerarbeitungResilienzTest {
 
         starten(worker(ablage, einmalGestoert)).get(30, TimeUnit.SECONDS);
 
+        assertThat(aufrufe).hasValue(1);
         assertUnvollstaendig(id, original);
         assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
         assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
@@ -541,6 +543,7 @@ class VerarbeitungResilienzTest {
         OcrPort einmalGestoert = werkzeugEinmalGestoert(aufrufe);
         starten(worker(ablage, einmalGestoert)).get(30, TimeUnit.SECONDS);
 
+        assertThat(aufrufe).hasValue(1);
         assertUnvollstaendig(id, original);
         assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
         assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);

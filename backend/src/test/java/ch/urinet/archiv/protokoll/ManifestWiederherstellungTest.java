@@ -371,26 +371,35 @@ class ManifestWiederherstellungTest {
         MandantCode mandant = mandant("mf-restore-a", ersterTag);
         manifestieren(mandant, ersterTag);
         protokollzeile(mandant, folgetag);
+        protokollzeile(mandant, dritterTag);
 
+        auftraege.abarbeiten();
+        long ausfaelleVorher = TsaTestRessource.zweitDienst503Anfragen();
         TsaTestRessource.zweitDienstEinmalStoeren();
-        long auftragFolgetag;
+        long ersterAuftrag = auftraege.rohEinreihen(mandant.wert(), ManifestErzeugen.TYP,
+                "{\"" + ManifestErzeugen.BIS_TAG + "\": " + dritterTag.toEpochDay() + "}");
+        // Der einmalige Ausfall trifft den letzten Versuch, der den gültigen Hauptstempel genügen lässt.
+        auftraege.aendern(ersterAuftrag, "versuche = 2");
         try {
-            auftragFolgetag = manifestAuftrag(mandant, folgetag);
+            auftraege.einenStarten().get(30, TimeUnit.SECONDS);
         } finally {
             TsaTestRessource.zweitDienstEinmalWiederherstellen();
         }
 
-        assertThat(auftraege.zeile(auftragFolgetag).status()).as(auftraege.zeile(auftragFolgetag).fehler())
+        assertThat(auftraege.zeile(ersterAuftrag).status()).as(auftraege.zeile(ersterAuftrag).fehler())
                 .isEqualTo("FERTIG");
-        assertThat(auftraege.zeile(auftragFolgetag).versuche()).isEqualTo(1);
+        assertThat(auftraege.zeile(ersterAuftrag).versuche()).isEqualTo(2);
+        assertThat(TsaTestRessource.zweitDienst503Anfragen() - ausfaelleVorher).isEqualTo(1);
         assertThat(manifestdaten(mandant)).containsExactly(ersterTag, folgetag);
-        assertThat(manifestZeitstempel(mandant, folgetag)).isEqualTo(2);
+        assertThat(manifestZeitstempel(mandant, folgetag, "haupt")).isEqualTo(1);
+        assertThat(manifestZeitstempel(mandant, folgetag, "zweit")).isZero();
+        long folgeauftrag = folgeManifestAuftrag(mandant, ersterAuftrag, dritterTag);
 
-        protokollzeile(mandant, dritterTag);
-        long auftragDritterTag = manifestAuftrag(mandant, dritterTag);
-        assertThat(auftraege.zeile(auftragDritterTag).status()).isEqualTo("FERTIG");
+        auftraege.abarbeiten();
+        assertThat(auftraege.zeile(folgeauftrag).status()).isEqualTo("FERTIG");
         assertThat(manifestdaten(mandant)).containsExactly(ersterTag, folgetag, dritterTag);
-        assertThat(manifestZeitstempel(mandant, dritterTag)).isEqualTo(2);
+        assertThat(manifestZeitstempel(mandant, dritterTag, "zweit")).isEqualTo(1);
+        assertThat(TsaTestRessource.zweitDienst503Anfragen() - ausfaelleVorher).isEqualTo(1);
         List<String> objektpfade = TestAblage.versionen(mandant.wert(), "manifest/").stream()
                 .map(version -> version.substring(0, version.lastIndexOf('@'))).toList();
         assertThat(objektpfade).isNotEmpty().doesNotHaveDuplicates();
@@ -982,6 +991,26 @@ class ManifestWiederherstellungTest {
         return id;
     }
 
+    private long folgeManifestAuftrag(MandantCode mandant, long nachAuftrag, LocalDate bis) throws Exception {
+        try (Connection verbindung = datenbank.getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select id, status, versuche from public.auftrag where mandant = ? "
+                        + "and typ = ? and id > ? and (nutzlast ->> ?)::bigint = ?")) {
+            abfrage.setString(1, mandant.wert());
+            abfrage.setString(2, ManifestErzeugen.TYP.wert());
+            abfrage.setLong(3, nachAuftrag);
+            abfrage.setString(4, ManifestErzeugen.BIS_TAG);
+            abfrage.setLong(5, bis.toEpochDay());
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).as("Folgeauftrag").isTrue();
+                long id = zeile.getLong("id");
+                assertThat(zeile.getString("status")).isEqualTo("OFFEN");
+                assertThat(zeile.getInt("versuche")).isZero();
+                assertThat(zeile.next()).as("nur ein Folgeauftrag").isFalse();
+                return id;
+            }
+        }
+    }
+
     private void protokollzeile(MandantCode mandant, LocalDate datum) throws Exception {
         try (Connection verbindung = datenbank.getConnection(); PreparedStatement p = verbindung.prepareStatement(
                 "insert into " + mandant.schema()
@@ -1100,6 +1129,18 @@ class ManifestWiederherstellungTest {
         try (Connection verbindung = datenbank.getConnection(); PreparedStatement p = verbindung.prepareStatement(
                 "select count(*) from " + mandant.schema() + ".manifest_zeitstempel where datum = ?")) {
             p.setObject(1, datum);
+            try (ResultSet ergebnis = p.executeQuery()) {
+                ergebnis.next();
+                return ergebnis.getInt(1);
+            }
+        }
+    }
+
+    private int manifestZeitstempel(MandantCode mandant, LocalDate datum, String dienst) throws Exception {
+        try (Connection verbindung = datenbank.getConnection(); PreparedStatement p = verbindung.prepareStatement(
+                "select count(*) from " + mandant.schema() + ".manifest_zeitstempel where datum = ? and dienst = ?")) {
+            p.setObject(1, datum);
+            p.setString(2, dienst);
             try (ResultSet ergebnis = p.executeQuery()) {
                 ergebnis.next();
                 return ergebnis.getInt(1);
