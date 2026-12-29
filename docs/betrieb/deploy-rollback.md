@@ -1,7 +1,7 @@
 # Deploy und Rollback
 
-Stand: Abgleich der versionierten Konfiguration am 27.11.2026;
-kein Zugriff auf den Zielhost. Deploys laufen über die Pipeline.
+Stand: Abgleich mit Urinet-ch/infomaniak-vps#55 am 29.12.2026; kein Zugriff
+auf den Zielhost. Deploys laufen über die Pipeline.
 
 ## Image-Build bei Updates prüfen
 
@@ -13,18 +13,34 @@ CI- und Deploy-Pipeline gebaut und ausgerollt.
 
 ## Wirkung und Grenzen
 
-Der Rollback verwendet die **aktuelle** Compose-Datei. Er setzt das Hauptimage
-`<app>:current` auf `<app>:previous` und, soweit vorhanden, die zugehörigen
-Dienstimages `<app>:<dienst>-current` auf `<app>:<dienst>-previous`. Fehlt ein
-Dienst-Vorgängerimage, bleibt dessen aktuelles Image bestehen und das Skript
-meldet dies. Fehlt das Haupt-Vorgängerimage, bricht der Rollback ab.
+Die Wiederherstellung der vorherigen Konfiguration setzt voraus, dass auf dem
+Zielhost eine Version von `/srv/bin/deploy-app.sh` mit dem Verhalten aus
+Urinet-ch/infomaniak-vps#55 installiert ist. Ob dieser Stand auf einem Zielhost
+installiert ist, wurde hier nicht geprüft; er muss vor dem Rollback über den
+freigegebenen Betriebsweg bestätigt werden.
 
-Danach erstellt Compose die Container neu. Die Compose-Datei und ihre
-Traefik-Labels werden nicht auf den vorherigen Stand zurückgesetzt. Ebenso
-werden Datenbank, Schemaänderungen und Volumes nicht zurückgesetzt. Deshalb
-helfen ältere Images allein nicht gegen fehlerhafte Labels der aktuellen
-Compose-Datei; die Konfiguration muss über einen korrigierten Deploy behoben
-werden. Ein Datenbank-Restore ist ein separates Verfahren.
+Mit diesem Skript prüft der Rollback einen gespeicherten vorherigen Stand
+(`compose.yml`, `.env`, `secrets.env` und `secrets/`) vor jeder Änderung mit
+`compose-policy.py` und der AAAA-Prüfung. Bei Ablehnung bricht es ohne Änderung
+der Konfiguration oder Image-Tags ab. Nach erfolgreicher Prüfung stellt es
+diesen Konfigurationsstand wieder her und setzt das Hauptimage
+`<app>:current` auf `<app>:previous` sowie, soweit vorhanden, die zugehörigen
+Dienstimages `<app>:<dienst>-current` auf `<app>:<dienst>-previous`.
+
+Fehlt der gespeicherte Konfigurationsstand, bleibt die aktuelle Compose-Datei
+samt Konfiguration bestehen und der Rollback setzt nur die Image-Tags zurück.
+Fehlt das Haupt-Vorgängerimage, bricht der Rollback ab. Fehlt ein
+Dienst-Vorgängerimage, bleibt dessen aktuelles Image bestehen und das Skript
+meldet dies. Mit gespeichertem Konfigurationsstand tauscht der Rollback Images
+und Konfiguration aus; ein zweiter Rollback stellt deshalb den vor dem ersten
+aktiven Stand wieder her. Ohne gespeicherten Stand bleiben die
+Vorgänger-Tags unverändert: Ein zweiter Rollback setzt wieder dasselbe
+Vorgängerimage und führt nicht zum neueren Stand zurück; dafür ist ein Deploy
+nötig.
+
+Compose erstellt die Container mit der jeweils aktiven Compose-Datei neu.
+**Wichtig: Datenbank, Schemaänderungen und Volumes werden in keinem Fall
+zurückgesetzt.** Ein Datenbank-Restore ist ein separates Verfahren.
 
 ## Geplanter Rückweg auf einen früheren Stand (SR-B12-11)
 
@@ -88,13 +104,18 @@ Ein weiterer Lauf kann den Container ersetzen und damit diese Diagnose
 überschreiben. Logs ausserhalb des öffentlichen Repos sicher aufbewahren und
 nicht unverändert in einen PR oder Kommentar kopieren.
 
-Der Server-Rollback setzt nur Images zurück, nicht die `compose.yml`. Nach
-einer Compose-Änderung kann die aktuelle Datei deshalb weiterhin einen Befehl
-oder Dienst verlangen, den das alte Image nicht kennt; dann scheitert auch
-der Server-Rollback. In diesem Fall einen geeigneten erfolgreichen, von `main` gestarteten Deploy-Lauf
-ermitteln und nach den obigen Voraussetzungen dessen Commit, Workflow, CI-Nachweis
-und Ergebnis prüfen. Nur nach Fabians Freigabe den ganzen Lauf erneut ausführen.
-So werden Images und Compose-Datei aus dem Commit dieses Laufs erneut bereitgestellt:
+Nach einer Compose-Änderung hängt der Rückweg davon ab, ob der Zielhost den
+Infra-Stand aus Urinet-ch/infomaniak-vps#55 installiert hat und ein vorheriger
+Konfigurationsstand gespeichert ist. Mit beiden Voraussetzungen wird die
+vorherige Compose-Datei vor dem Rollback geprüft und wiederhergestellt; bei
+einer Ablehnung bleibt der Zustand unverändert. Fehlt eine der Voraussetzungen,
+bleibt die aktuelle Compose-Datei bestehen. Sie kann dann weiterhin einen Befehl oder Dienst
+verlangen, den das alte Image nicht kennt; der Rollback kann deshalb
+fehlschlagen. In diesem Fall einen geeigneten erfolgreichen, von `main`
+gestarteten Deploy-Lauf ermitteln und nach den obigen Voraussetzungen dessen
+Commit, Workflow, CI-Nachweis und Ergebnis prüfen. Nur nach Fabians Freigabe den
+ganzen Lauf erneut ausführen. So werden Images und Compose-Datei aus dem Commit
+dieses Laufs erneut bereitgestellt:
 
 ```sh
 gh run list --workflow infomaniak-deploy.yml --branch main --status success --limit 5

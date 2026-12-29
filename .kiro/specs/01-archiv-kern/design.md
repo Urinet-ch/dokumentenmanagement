@@ -36,6 +36,26 @@ Renderdauer/Bildweg und Hybrid-Nachweis bleiben bei Fabian beziehungsweise offen
 Anleitung und Grenzen: `docs/betrieb/leistungsmessung-stufe-b.md`. Requirements
 und Checkbox 31.6 bleiben unverändert.
 
+#### Nachtrag: VPS-Rollback, 29.12.2026
+
+Der nachfolgende Eintrag «Umsetzung (Aufgabe 1.9 Vorschlag, 27.11.2026)»
+dokumentiert den damaligen Stand; dieser Nachtrag aktualisiert seine
+Rollback-Grenzen.
+
+Urinet-ch/infomaniak-vps#55 erweitert `bin/deploy-app.sh rollback`: Ist auf dem
+Zielhost eine entsprechende Skriptversion installiert und ein vorheriger
+Konfigurationsstand gespeichert, prüft das Skript diesen Stand vor Änderungen
+gegen die Compose-Policy und stellt ihn bei erfolgreicher Prüfung zusammen mit
+den Vorgänger-Images wieder her. Bei Ablehnung ändert es weder Konfiguration noch
+Image-Tags. Ohne gespeicherten Stand werden nur die Image-Tags zurückgesetzt
+und die aktuelle Konfiguration bleibt bestehen. Ein zweiter Rollback stellt
+den vor dem ersten Rollback aktiven Konfigurations- und Image-Stand wieder her,
+sofern er gespeichert ist. Fehlt ein Vorgänger-Image eines Dienstes, bleibt
+dessen aktuelles Image bestehen und das Skript meldet dies. Datenbank, Schema
+und Volumes werden in keinem Fall zurückgesetzt. Ob ein Zielhost die
+erforderliche Skriptversion installiert hat, ist vor der Ausführung zu
+bestätigen; dies wurde hier nicht geprüft.
+
 ### Umsetzung (Aufgabe 1.9 Vorschlag, 27.11.2026)
 
 Die Ergänzung zur Rollback-Prüfung wurde mit #1306 in den Workflow übernommen.

@@ -52,8 +52,10 @@ Führe die Vorbereitung im selben Terminal erneut aus; in einem neuen Terminal i
 ## Künstliche Sicherung erstellen
 
 Lege einen neuen Ordner an und setze `DATEN` auf seinen vollständigen absoluten Pfad. Der Ordner
-muss neu sein und genügend Platz für die Sicherung haben. Die Übung prüft den freien Speicher vor
-dem Einspielen; das Docker-Volume braucht zusätzlich Platz für Sicherung, Datenbank und Objektspeicher.
+muss neu sein und genügend Platz für die Sicherung haben. Wenn der Pfad bereits existiert, bricht
+die Prüfung in der folgenden Zeile ohne Meldung ab; wähle dann einen neuen Pfad und führe sie erneut
+aus. Die Übung prüft den freien Speicher vor dem Einspielen; das Docker-Volume braucht zusätzlich
+Platz für Sicherung, Datenbank und Objektspeicher.
 
 ```sh
 DATEN='<absoluter Pfad zu einem neuen Ordner>'
