@@ -8,6 +8,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 
+import java.sql.Array;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -16,6 +17,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -64,6 +69,66 @@ public class JdbcBenutzerAktivitaet implements BenutzerAktivitaet, BenutzerEinla
                 return new Angaben(einladung == null ? null : einladung.toInstant(),
                         ablauf == null ? null : ablauf.toInstant(), letzte);
             }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Benutzeraktivität nicht lesbar", e);
+        }
+    }
+
+    @Override
+    public Map<String, Angaben> lesen(Collection<String> benutzer) {
+        List<String> ids = benutzer.stream().peek(id -> {
+            if (id == null || id.isBlank()) {
+                throw new IllegalArgumentException("Benutzerkennung ist Pflicht");
+            }
+        }).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        String schema = aufloesung.schema();
+        if (!SCHEMA.matcher(schema).matches()) {
+            throw new IllegalStateException("Benutzeraktivität ohne Mandanten-Schema");
+        }
+        String sql = """
+                select b.benutzer, einladung.zeit as einladung, be.gueltig_bis as einladung_gueltig_bis,
+                       letzte.zeit as letzte_zeit, letzte.aktion as letzte_aktion
+                from unnest(cast(? as text[])) as b(benutzer)
+                left join %1$s.benutzer_einladung be on be.benutzer = b.benutzer
+                left join lateral (
+                    select zeit from %1$s.zugriff_protokoll
+                    where details->>'ziel' = b.benutzer and details->>'phase' = 'ABGESCHLOSSEN'
+                      and details->>'vorgang' in ('ANLEGEN', 'REAKTIVIEREN', 'EINLADUNG_ERNEUT')
+                    order by zeit desc, id desc limit 1
+                ) einladung on true
+                left join lateral (
+                    select zeit, aktion from %1$s.zugriff_protokoll
+                    where benutzer = b.benutzer order by zeit desc, id desc limit 1
+                ) letzte on true
+                """.formatted(schema);
+        Map<String, Angaben> ergebnis = new HashMap<>();
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            Array parameter = verbindung.createArrayOf("text", ids.toArray(String[]::new));
+            try {
+                abfrage.setArray(1, parameter);
+                try (ResultSet zeilen = abfrage.executeQuery()) {
+                    while (zeilen.next()) {
+                        OffsetDateTime einladung = zeilen.getObject("einladung", OffsetDateTime.class);
+                        OffsetDateTime ablauf = zeilen.getObject("einladung_gueltig_bis", OffsetDateTime.class);
+                        OffsetDateTime zeit = zeilen.getObject("letzte_zeit", OffsetDateTime.class);
+                        LetzteAktion letzte = zeit == null ? null
+                                : new LetzteAktion(zeit.toInstant(), zeilen.getString("letzte_aktion"));
+                        ergebnis.put(zeilen.getString("benutzer"), new Angaben(
+                                einladung == null ? null : einladung.toInstant(),
+                                ablauf == null ? null : ablauf.toInstant(), letzte));
+                    }
+                }
+            } finally {
+                parameter.free();
+            }
+            if (ergebnis.size() != ids.size()) {
+                throw new IllegalStateException("Benutzeraktivität unvollständig lesbar");
+            }
+            return Map.copyOf(ergebnis);
         } catch (SQLException e) {
             throw new IllegalStateException("Benutzeraktivität nicht lesbar", e);
         }
