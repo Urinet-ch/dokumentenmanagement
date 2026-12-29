@@ -206,6 +206,20 @@ class SteuerMarkierungenTest {
 
     @Test
     @Tag("req-3.6")
+    void veralteteAenderungMeldetVersionskonfliktVorDemDokumentstatus() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, daten.dokumentBetrag("P_A", 2026), "inhaber");
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 1, 1), null, false);
+
+        assertThatThrownBy(() -> daten.service.aendern(DOKUMENT, markierung.id(), 7,
+                daten.manuell("P_A", 2026), "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.VERSION_KONFLIKT));
+        assertThat(daten.repository.history).containsExactly(markierung);
+    }
+
+    @Test
+    @Tag("req-3.6")
     void veralteteVersionUndNichtArchivierteDokumenteAendernNichts() {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
         SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, daten.dokumentBetrag("P_A", 2026), "inhaber");
