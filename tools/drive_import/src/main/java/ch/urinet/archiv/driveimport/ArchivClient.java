@@ -126,6 +126,10 @@ final class ArchivClient {
         return maxWartezeit;
     }
 
+    boolean gleichesToken(ArchivClient anderer) {
+        return token.equals(anderer.token);
+    }
+
     Ergebnis senden(Path datei, String dateiname, String hinweis) throws InterruptedException {
         return senden(datei, dateiname, hinweis, null, Map.of(), null, null, null);
     }
@@ -284,6 +288,17 @@ final class ArchivClient {
         java.util.HashSet<String> ergebnis = new java.util.HashSet<>();
         vorhanden.forEach(wert -> ergebnis.add(wert.asText()));
         return Set.copyOf(ergebnis);
+    }
+
+    void zugangPruefen() {
+        byte[] zufall = new byte[32];
+        ZUFALL.nextBytes(zufall);
+        try {
+            String pruefsumme = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(zufall));
+            pruefsummenAbfragen(List.of(pruefsumme));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 wird von der Laufzeit nicht unterstützt", e);
+        }
     }
 
     QuelllaufZaehler quelllaufAbschliessen(String laufId, Bericht bericht, boolean trockenlauf,
@@ -483,6 +498,11 @@ final class ArchivClient {
             }
             return new Ergebnis(Status.ABBRUCH, "Token darf nicht erfassen (" + statusText
                     + "); bitte ein Token mit Scope «import» verwenden", "HTTP_403");
+        }
+        if (status == 413 && fehlercode.isBlank()) {
+            return new Ergebnis(Status.ABGELEHNT,
+                    "Die Stelle vor dem Archiv hat den Upload wegen der Dateigrösse abgelehnt (HTTP 413).",
+                    "HTTP_413");
         }
         if (status >= 400 && status < 500 && !fehlercode.isBlank()) {
             return new Ergebnis(Status.ABGELEHNT, beschreiben(antwort), fehlercode);
