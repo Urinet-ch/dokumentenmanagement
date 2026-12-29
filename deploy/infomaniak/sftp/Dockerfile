@@ -2,7 +2,7 @@
 # Deploy-Einbindung folgen getrennt mit den Aufgaben 28.3 und 28.4.
 # Bauen: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package && docker build -t archiv-sftp:lokal deploy/infomaniak/sftp
 # Basis wie das Image der API (backend/src/main/docker/Dockerfile.jvm), per Digest gepinnt.
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb
 
 # Sicherheitsupdates von Ubuntu beim Bau, wie im Image der API (Spec 13, Req 4.5); Java bleibt auf der Version des Digests.
 RUN set -eu; \
