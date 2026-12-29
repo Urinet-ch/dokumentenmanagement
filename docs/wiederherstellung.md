@@ -18,20 +18,24 @@
    ohne `--kappen`. Weder Teilstände fortsetzen noch Produktionsdaten mit einer lokalen Übung oder einem regulären
    Deploy überschreiben.
 5. Vor der ersten Übernahme alle Mandanten im Trockenlauf prüfen und anhand der Tagesausgaben je Mandant die
-   abweichungsfreien Anfangstage bestimmen. Diese Tage für alle Mandanten mit dem normalen Manifestlauf festhalten.
+   abweichungsfreien Anfangstage bestimmen. Diese Tage für alle Mandanten mit dem normalen Manifestlauf festhalten:
+   App beziehungsweise Worker dafür vorübergehend starten, den Lauf abwarten und vor der ersten Übernahme wieder
+   anhalten.
    Der erwartete Abbruch am ersten abweichenden Tag markiert das Ende der Anfangstage; andere Fehler sind zu klären.
    Danach für jeden Mandanten den letzten Datenbank-Manifesttag neu ermitteln; dieser aktualisierte Stand gilt für
    dessen erste Übernahme.
 6. Für jeden `archiv manifest wiederherstellen`-Aufruf zuerst `--trockenlauf` ausführen und die Tagesausgabe prüfen.
-   Gemeldeten Datenverlust prüfen und im Vorfallprotokoll festhalten; ein geklärter Befund stoppt den Ablauf nicht.
+   Gemeldeten Datenverlust oder Abweichungen je Tag mit Dokument-IDs, Soll und Ist im Vorfallprotokoll festhalten
+   und prüfen, ob ein neuerer Sicherungsstand den Verlust vermeidet. Erst weiterfahren, wenn die Ursache bekannt ist
+   und der Notfallkontakt die Übernahme im Protokoll freigegeben hat; das Programm fragt nicht nach.
    Bei Ablehnung, unvollständigem Tag, technischem Fehler oder ungeklärtem Befund stoppen und klären.
 7. Nach geprüftem Trockenlauf denselben Aufruf mit `--uebernehmen` ausführen; höchstens sieben Tage je Aufruf.
-   Ab der ersten Übernahme für alle Teilaufrufe desselben Mandanten denselben ursprünglichen `--stand` verwenden
-   und mit dem unmittelbar nächsten Tag fortfahren. Zwischen Teilaufrufen keinen normalen Manifestlauf starten;
+   Schritte 6 und 7 je Aufruf wiederholen. Ab der ersten Übernahme für alle Teilaufrufe desselben Mandanten
+   denselben ursprünglichen `--stand` verwenden und mit dem unmittelbar nächsten Tag fortfahren. Zwischen Teilaufrufen keinen normalen Manifestlauf starten;
    App und Worker angehalten lassen. `--neue-wiederherstellung` nur bei einem neuen Restore aus einem Dump verwenden,
    der nach einer früheren Übernahme erstellt wurde.
-8. Nach allen Teilaufrufen Dienste starten; bei älterer wiederhergestellter Zugangs-Version die API neu starten.
-   Den vorgesehenen Prüflauf je Mandant ausführen sowie Register, Bestand, Sperren, Zeitstempel und spätere
+8. Nach allen Teilaufrufen aller Mandanten Dienste starten; bei älterer wiederhergestellter Zugangs-Version die API
+   neu starten. Den vorgesehenen Prüflauf je Mandant ausführen sowie Register, Bestand, Sperren, Zeitstempel und spätere
    Löschfolgen prüfen.
 9. Anmeldung, Dokumentzahlen, Beispieldokumente, Zusatzdienste, Alarmierung, Sicherung und Überwachung ebenfalls
    prüfen. Nur den freigegebenen Deploy-Workflow mit gültigem CI-Nachweis verwenden; bei Fehler oder fehlender
