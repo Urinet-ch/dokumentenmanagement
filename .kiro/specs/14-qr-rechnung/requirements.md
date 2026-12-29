@@ -117,7 +117,7 @@ vorgeschlagen wird, damit Einnahmen sicher dem richtigen Kunden zugeordnet sind.
    Name genau 70 Zeichen, kann er abgeschnitten sein und SOLL höchstens Sicherheit 0.7 tragen.
 2. Bei fremden Belegen SOLL das Archiv den Zahlungspflichtigen nicht als Partner verwenden.
 3. Das Archiv SOLL die Adresse des Zahlungspflichtigen weder speichern noch protokollieren; ausser dem Namen nach 3.1
-   verlässt sie den Lesevorgang nicht. Nachweis: JUnit.
+   verlässt sie den Lesevorgang nicht. Nachweis: Cucumber (`@req-3.3`).
 
 ### Requirement 4: Mehrere Codes auf einem Beleg
 
@@ -179,7 +179,7 @@ verschlechtert.
 #### Acceptance Criteria
 
 1. Logs und Kennzahlen SOLLEN nur Dokument-ID, Anzahl Codes und den Code des Prüfergebnisses enthalten, nie Konto,
-   Betrag, Referenz, Namen oder Rechnungsinformationen. Nachweis: JUnit.
+   Betrag, Referenz, Namen oder Rechnungsinformationen. Nachweis: Cucumber (`@req-7.1`).
 2. Werte aus dem Code SOLLEN nur in neue KI-Vorschläge eingehen; ein bestätigtes Dokument und ein bestehender
    Vorschlag bleiben unverändert, und das Archiv setzt aus dem Code nie einen Zahlstatus.
 3. Die Prüfungen SOLLEN als eigene Funktionen in `ki/domain` umgesetzt sein (E-QR3 = A); ZXing bleibt die einzige Bibliothek zum Lesen der

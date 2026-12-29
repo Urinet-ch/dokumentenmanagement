@@ -3,6 +3,7 @@ package ch.urinet.archiv.ki;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.adapter.out.langchain4j.AntwortSchema;
 import ch.urinet.archiv.ki.application.KiProbelaufPort;
@@ -38,11 +39,12 @@ import com.google.zxing.EncodeHintType;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
-import io.agroal.api.AgroalDataSource;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
@@ -64,6 +66,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -124,9 +127,13 @@ public class KiVorschlagSchritte {
     Instance<AgroalDataSource> datenbank;
 
     @Inject
+    MeterRegistry kennzahlen;
+
+    @Inject
     AblagePort ablage;
 
     private WireMock modell;
+    private LogMitschnitt logMitschnitt;
     private UUID id;
     private long verbrauchStand;
     private boolean kennungenGeaendert;
@@ -173,6 +180,14 @@ public class KiVorschlagSchritte {
     @After
     public void sprachmodellZuruecksetzen() {
         KiWireMock.zuruecksetzen();
+    }
+
+    @After
+    public void logMitschnittSchliessen() {
+        if (logMitschnitt != null) {
+            logMitschnitt.close();
+            logMitschnitt = null;
+        }
     }
 
     @After
@@ -1317,6 +1332,11 @@ public class KiVorschlagSchritte {
         kontakt = hilfe.kontaktAnlegen(MANDANT, "Kundenverein Nord AG", null);
     }
 
+    @Angenommen("der KI-Log wird mitgeschnitten")
+    public void kiLogMitschneiden() {
+        logMitschnitt = LogMitschnitt.starten();
+    }
+
     @Angenommen("ein eigener Beleg mit einem Zahlungspflichtigen im Swiss QR Code")
     public void eigenerQrMitZahlungspflichtigem() throws Exception {
         MandantCode code = new MandantCode(MANDANT);
@@ -2007,8 +2027,23 @@ public class KiVorschlagSchritte {
     @Dann("die Adresse des Zahlungspflichtigen steht weder im Vorschlag noch im Modellaufruf")
     public void adresseNichtGespeichert() throws Exception {
         assertThat(vorschlag().toString()).doesNotContain("SynthetischerAdresswert");
+        assertThat(hilfe.kiVorschlag(MANDANT, id).toString()).doesNotContain("SynthetischerAdresswert");
         assertThat(anfragen()).isNotEmpty().allSatisfy(a ->
                 assertThat(a.getBodyAsString()).doesNotContain("SynthetischerAdresswert"));
+        assertThat(logMitschnitt.volltext()).doesNotContain("SynthetischerAdresswert");
+    }
+
+    @Dann("enthalten Logs und Kennzahlen keine QR-Belegdaten")
+    public void qrBelegdatenNichtProtokollieren() {
+        List<String> vertraulicheWerte = List.of("CH4431999123000889012", "250.50", "250.5",
+                "210000000003139471430009017", "Lieferant GmbH");
+        String metadaten = kennzahlen.getMeters().stream()
+                .map(meter -> meter.getId().toString() + " " + meter.measure())
+                .collect(Collectors.joining("\n"));
+        vertraulicheWerte.forEach(wert -> {
+            assertThat(logMitschnitt.volltext()).doesNotContain(wert);
+            assertThat(metadaten).doesNotContain(wert);
+        });
     }
 
     @Dann("die Sicherheit von «{word}» ist {word}")
