@@ -231,7 +231,7 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
   Szenario: Ausser den Lese-Endpunkten erreicht das Lese-Token keinen Endpunkt
     Dann erreicht das Lese-Token «mac» ausser den Lese-Endpunkten keinen Endpunkt, mit Dokument «L_NORMAL»
 
-  @req-1.3
+  @req-1.3 @req-1.5
   Szenario: An den Lese-Pfaden gilt nur GET, auch nicht mit anderen Schreibweisen
     Dann lehnt das Archiv das Lese-Token «mac» an den Lese-Pfaden mit jeder anderen Methode ab, mit Dokument «L_NORMAL»
     Und lehnt das Archiv das Lese-Token «mac» bei diesen Schreibweisen ab, mit Dokument «L_NORMAL»:
@@ -244,6 +244,7 @@ Funktionalität: Lesen per Lese-Token (Aufgaben 50.1–50.3)
       | POST    | /api/v1/dokumente/{id}/%2E%2E/{id}/bestaetigen |
       | GET     | /api/v1/Eingangskorb                           |
       | GET     | /api/v1/eingangskorb/                          |
+      | GET     | /api/v1/eingangskorb                           |
       | GET     | /api/v1/dokumente/{id}/vorschau                |
       | GET     | /api/v1/dokumente/{id}/datei/../vorschau       |
       | GET     | /api/v1/chat/gespraeche                        |

@@ -63,12 +63,13 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Und der synthetische Kontakt ist über seine UID verknüpft
     Und der Zahlungspflichtige ist nicht der Partner
 
-  @req-3.1
+  @req-3.1 @req-3.3
   Szenario: Ein eigener Beleg übernimmt den Zahlungspflichtigen und gleicht ihn mit Kontakten ab
     Angenommen ein synthetischer Kunde ist als Kontakt erfasst
     Und ein eigener Beleg mit einem Zahlungspflichtigen im Swiss QR Code
     Und der Mandant ist als Kontakt mit seiner UID erfasst
     Und das Sprachmodell schlägt die UID des Mandanten als Partner vor
+    Und der KI-Log wird mitgeschnitten
     Wenn der Worker die Aufträge bearbeitet
     Dann ist der Zahlungspflichtige als Partner vorgeschlagen und mit dem Kontakt verknüpft
     Und die Sicherheit von «partnerName» ist 1
@@ -97,6 +98,14 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Und das Sprachmodell ist bereit
     Wenn zwei Belege mit demselben Swiss QR Code über CHF 320.00 am 2026-05-04 und am 2026-06-04 verarbeitet werden
     Dann legt das Archiv für beide Belege keine Dublette mit der Regel QR_KONTO_REFERENZ an und beide lassen sich bestätigen
+
+  @req-7.1
+  Szenario: Logs und Kennzahlen enthalten keine QR-Belegdaten
+    Angenommen ein Beleg als gescanntes PDF mit «Lieferant GmbH» und einem Swiss QR Code über CHF 250.50
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «F-77» und Vertraulichkeit «INTERN» vor
+    Und der KI-Log wird mitgeschnitten
+    Wenn der Worker die Aufträge bearbeitet
+    Dann enthalten Logs und Kennzahlen keine QR-Belegdaten
 
   @req-7.2
   Szenariogrundriss: Ein erneuter QR-Auftrag verändert keinen bestehenden Stand
