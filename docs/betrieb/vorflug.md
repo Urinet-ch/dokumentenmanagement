@@ -10,6 +10,10 @@ tools/wechsel/vorflug.sh --repo Urinet-ch/dokumentenmanagement
 Voraussetzung: `gh` angemeldet mit Leserecht auf Secrets und Variablen des Repos (Namen).
 Die Liste der benötigten Secrets und Variablen liest das Skript aus
 `.github/workflows/infomaniak-deploy.yml`; sie bleibt damit automatisch aktuell.
+Bei der Werteprüfung hat die gewählte Umgebung Vorrang vor dem Repo; nur wenn dort keine Variable
+gesetzt ist, gilt der Repo-Wert. Ausnahme: `DEPLOY_AKTIV` wird ausschliesslich im Repo gelesen,
+weil die Job-Bedingung keine Umgebungsvariablen kennt. Ist ein vorhandener Wert nicht lesbar,
+meldet der Vorflug `FEHLT`; sind die Variablenlisten nicht lesbar, endet er mit Exit 2.
 
 | Prüfung | Ergebnis |
 |---|---|
