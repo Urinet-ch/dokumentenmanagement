@@ -1,4 +1,5 @@
-import { Observable, distinctUntilChanged, map, takeWhile, timer } from 'rxjs';
+import { signal } from '@angular/core';
+import { Observable, Subscription, distinctUntilChanged, map, takeWhile, timer } from 'rxjs';
 
 const RETRY_AFTER_MAX = 3600;
 
@@ -24,4 +25,40 @@ export function retryAfterCountdown(sekunden: number): Observable<number> {
     distinctUntilChanged(),
     takeWhile((rest) => rest > 0, true),
   );
+}
+
+/** Eine lokale, beim Zerstören zu stoppende Sperre für genau einen 429-Fehlerstrom. */
+export class WarteSperre429 {
+  readonly restzeit = signal<number | null>(null);
+  readonly meldung = signal<string | null>(null);
+  private lauf?: Subscription;
+
+  starten(
+    sekunden: number,
+    meldungBeginn: string,
+    meldungEnde: string,
+    abgelaufen?: () => void,
+  ): boolean {
+    if (sekunden <= 0) {
+      if (this.restzeit() === null) this.meldung.set(null);
+      return false;
+    }
+    const dauer = Math.max(sekunden, this.restzeit() ?? 0);
+    this.lauf?.unsubscribe();
+    this.restzeit.set(dauer);
+    this.meldung.set(meldungBeginn);
+    this.lauf = retryAfterCountdown(dauer).subscribe((rest) => {
+      this.restzeit.set(rest || null);
+      if (rest === 0) {
+        this.meldung.set(meldungEnde);
+        abgelaufen?.();
+      }
+    });
+    return true;
+  }
+
+  stoppen(): void {
+    this.lauf?.unsubscribe();
+    this.lauf = undefined;
+  }
 }

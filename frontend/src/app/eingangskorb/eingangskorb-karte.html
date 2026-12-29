@@ -332,6 +332,16 @@
         }
       </div>
     }
+    @if (retrySperre.meldung(); as meldung) {
+      <p class="hinweis gefahr" role="alert" data-test="429-meldung">
+        <app-symbol name="warnung" />{{ meldung }}
+      </p>
+    }
+    @if (retryNach() !== null) {
+      <p class="nebentext" aria-hidden="true" data-test="429-countdown">
+        {{ texteHttp.warteCountdown(retryNach()!) }}
+      </p>
+    }
 
     @switch (modus()) {
       @case ('rueckfragePdfa') {
@@ -888,7 +898,7 @@
             <button
               mat-flat-button
               type="button"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="probe() ? oeffnen('formular') : bestaetigen()"
               [attr.aria-describedby]="'titel-' + d.id"
             >

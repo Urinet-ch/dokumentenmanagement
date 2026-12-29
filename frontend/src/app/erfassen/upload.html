@@ -125,7 +125,7 @@
         (click)="hochladen()"
         [disabled]="laeuft() || retryNach() !== null || dateien().length === 0"
       >
-        {{ gesamtFehler() ? texte.erneutHochladen : texte.hochladen }}
+        {{ gesamtFehler() || retrySperre.meldung() ? texte.erneutHochladen : texte.hochladen }}
       </button>
     </section>
   } @else {
@@ -140,8 +140,17 @@
       {{ texte.fortschrittProzent(prozent()) }}
     }
   </p>
-  @if (gesamtFehler()) {
+  @if (retrySperre.meldung(); as meldung) {
+    <p class="hinweis gefahr" role="alert" data-test="429-meldung">
+      <app-symbol name="warnung" /><span>{{ meldung }}</span>
+    </p>
+  } @else if (gesamtFehler()) {
     <p class="hinweis gefahr" role="alert"><app-symbol name="warnung" /><span>{{ gesamtFehler() }}</span></p>
+  }
+  @if (retryNach() !== null) {
+    <p class="nebentext" aria-hidden="true" data-test="429-countdown">
+      {{ texteHttp.warteCountdown(retryNach()!) }}
+    </p>
   }
   @if (gesamtFehler() || hatAbgelehntenUpload()) {
     <a #uploadHilfe href="/hilfe#erfassen-offline" (click)="$event.preventDefault(); hilfe.oeffnen('erfassen-offline', uploadHilfe)">

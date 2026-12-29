@@ -415,6 +415,34 @@ describe('Chat (Req 6.1–6.3)', () => {
     }
   });
 
+  it('verwendet ohne Retry-After fünf Sekunden und behält die Erklärung nach «Neues Gespräch»', async () => {
+    await senden('Frage ohne Serverwartezeit');
+    vi.useFakeTimers();
+    try {
+      port.fragen_.at(-1)!.strom.error(new ChatFehler('ZU_VIELE', null, 'STUNDENLIMIT'));
+      fixture.detectChanges();
+
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+        t.zuVieleOhneRetryAfter,
+      );
+      expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
+        TEXTE.httpFehler.warteCountdown(5),
+      );
+      expect(knopf(t.senden)!.disabled).toBe(true);
+
+      knopf(t.neuesGespraech)!.click();
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+        t.zuVieleOhneRetryAfter,
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      fixture.detectChanges();
+      expect(knopf(t.senden)!.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('bricht mit «Abbrechen» ab und behält den Teil der Antwort', async () => {
     const frage = await senden('Lange Frage');
     await ereignis({ typ: 'text', delta: 'Angefangen' });
@@ -442,9 +470,7 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(text(3561)).toBe(
       'Sie haben in dieser Stunde 100 Fragen gestellt. Ab 10:01 geht es weiter.',
     );
-    expect(text(null)).toBe(
-      'Sie haben in dieser Stunde 100 Fragen gestellt. Ab 10:01 geht es weiter.',
-    );
+    expect(text(null)).toBe(t.zuVieleOhneRetryAfter);
   });
 
   it('beginnt nach dem Abbruch der ersten Frage ein neues Gespräch auch in der Ansicht', async () => {

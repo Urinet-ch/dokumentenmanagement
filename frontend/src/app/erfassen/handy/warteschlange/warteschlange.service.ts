@@ -398,7 +398,6 @@ export class WarteschlangeService {
         return;
       }
       this.nichtVor.delete(eintrag.id);
-      const wartenMs = bewertung.art === 'behalten' ? bewertung.wartenMs : undefined;
       if (bewertung.art === 'loeschen') {
         await this.speicher.loeschen(eintrag.id);
       } else {
@@ -406,12 +405,6 @@ export class WarteschlangeService {
       }
       await this.neuLaden();
       const neu = bewertung.art === 'behalten' ? bewertung.eintrag : null;
-      if (neu?.zustand === 'wartet' && wartenMs !== undefined) {
-        // 429 mit Retry-After: genau so lange warten, kein Fehlversuch
-        this.nichtVor.set(eintrag.id, Date.now() + wartenMs);
-        this.wecken(wartenMs);
-        return;
-      }
       if (neu?.zustand === 'wartet') {
         // Netzwerkfehler oder 5xx: später erneut; offline wartet die Schlange auf das Ereignis «online»
         if (neu.fehlversuche > eintrag.fehlversuche) {

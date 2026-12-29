@@ -18,7 +18,7 @@ import { Subscription, map, switchMap } from 'rxjs';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
-import { retryAfterCountdown } from '../gemeinsam/retry-after';
+import { WarteSperre429 } from '../gemeinsam/retry-after';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { ChatBewertung } from './chat-bewertung';
 import {
@@ -78,6 +78,7 @@ export class Chat {
   protected readonly anmeldung = inject(AnmeldungService);
 
   protected readonly texte = TEXTE.chat;
+  protected readonly texteHttp = TEXTE.httpFehler;
   protected readonly modusTexte = TEXTE.chatModus;
   protected readonly neuLadenText = TEXTE.eingangskorb.neuLaden;
   protected readonly tag = tag;
@@ -112,7 +113,8 @@ export class Chat {
   protected readonly hinweis = signal<string | null>(null);
   protected readonly eingabe = signal('');
   protected readonly fehler = signal<string | null>(null);
-  protected readonly retryNach = signal<number | null>(null);
+  protected readonly retrySperre = new WarteSperre429();
+  protected readonly retryNach = this.retrySperre.restzeit;
   protected readonly analyseFehler = signal<string | null>(null);
   protected readonly analyseSendet = signal<string | null>(null);
   protected readonly steuerinteraktion = signal(false);
@@ -142,7 +144,6 @@ export class Chat {
   private liste?: Subscription;
   private analyse?: Subscription;
   private analyseStatus?: Subscription;
-  private retryWarte?: Subscription;
 
   constructor() {
     // Seite verlassen bricht eine laufende Frage ab (die Anfrage wird beendet)
@@ -152,7 +153,7 @@ export class Chat {
       this.liste?.unsubscribe();
       this.analyse?.unsubscribe();
       this.analyseStatus?.unsubscribe();
-      this.retryWarte?.unsubscribe();
+      this.retrySperre.stoppen();
     });
     this.listeLaden();
     // Wissen während der Sitzung abgeschaltet (Spec 04, Req 22.5): ein offenes Gespräch im Modus WISSEN schliessen
@@ -362,35 +363,33 @@ export class Chat {
    */
   private gescheitert(frage: string, fehler: ChatFehler): void {
     const text = fehlerText(fehler, new Date());
+    const begrenzt = fehler.art === 'ZU_VIELE';
     const antwort = this.nachrichten().at(-1);
     if (antwort && antwort.inhalt === '' && antwort.quellen.length === 0) {
       this.nachrichten.update((liste) => liste.slice(0, -2));
       if (this.eingabe() === '') {
         this.feldSetzen(frage);
       }
-      this.fehler.set(text);
+      this.fehler.set(begrenzt ? null : text);
     } else {
-      this.antwortAendern((n) => ({ ...n, status: 'FEHLER', fehler: text }));
+      this.antwortAendern((n) => ({ ...n, status: 'FEHLER', fehler: begrenzt ? null : text }));
     }
     if (fehler.art === 'NICHT_GEFUNDEN') {
       this.gespraechId.set(null);
     }
     this.beenden();
     if (fehler.art === 'ZU_VIELE') {
-      this.wartenNach429(fehler);
+      this.wartenNach429(fehler, text);
     }
   }
 
-  private wartenNach429(fehler: ChatFehler): void {
-    const sekunden = fehler.sekunden
-      ?? (fehler.grund === 'LAEUFT' ? LAUFEND_BIS_SEKUNDEN : 3600);
-    if (sekunden <= 0) return;
-    const wartezeit = Math.max(sekunden, this.retryNach() ?? 0);
-    this.retryWarte?.unsubscribe();
-    this.retryNach.set(wartezeit);
-    this.retryWarte = retryAfterCountdown(wartezeit).subscribe((rest) => {
-      this.retryNach.set(rest || null);
-    });
+  private wartenNach429(fehler: ChatFehler, meldung: string): void {
+    const gestartet = this.retrySperre.starten(
+      fehler.sekunden ?? LAUFEND_BIS_SEKUNDEN,
+      meldung,
+      TEXTE.httpFehler.zuVieleEnde,
+    );
+    if (!gestartet) this.fehler.set(meldung);
   }
 
   private beenden(): void {

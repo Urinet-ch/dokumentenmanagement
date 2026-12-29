@@ -1732,30 +1732,76 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   it('sperrt bei 429 ohne Retry-After kurz und erlaubt danach das Wiederholen', async () => {
     await zeigen(dokument({ status: 'FEHLER', fehler: 'OCR fehlgeschlagen' }));
     await klicken(T.erneutVerarbeiten);
-    http.expectOne('/api/v1/dokumente/d1/wiederholen').flush(null, {
-      status: 429,
-      statusText: 'Too Many Requests',
-    });
-    fixture.detectChanges();
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(
-      TEXTE.httpFehler.zuViele(1),
-    );
-    const erneut = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === T.erneutVerarbeiten,
-    )!;
-    expect(erneut.disabled).toBe(true);
-    erneut.click();
-    http.expectNone('/api/v1/dokumente/d1/wiederholen');
-    await new Promise((resolve) => setTimeout(resolve, 1_100));
-    fixture.detectChanges();
-    expect(erneut.disabled).toBe(false);
-    erneut.click();
-    http.expectOne('/api/v1/dokumente/d1/wiederholen').flush(null, {
-      status: 202,
-      statusText: 'Accepted',
-    });
-    await fixture.whenStable();
-    expect(veraltet).toEqual([]);
+    const anfrage = http.expectOne('/api/v1/dokumente/d1/wiederholen');
+    vi.useFakeTimers();
+    try {
+      anfrage.flush(null, {
+        status: 429,
+        statusText: 'Too Many Requests',
+      });
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toContain(
+        TEXTE.httpFehler.zuVieleBeginn,
+      );
+      expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
+        TEXTE.httpFehler.warteCountdown(1),
+      );
+      expect(element.querySelector('[data-test="429-countdown"]')?.closest('[role=alert]')).toBeNull();
+      const erneut = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+        (button) => button.textContent?.trim() === T.erneutVerarbeiten,
+      )!;
+      expect(erneut.disabled).toBe(true);
+      erneut.click();
+      http.expectNone('/api/v1/dokumente/d1/wiederholen');
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      expect(erneut.disabled).toBe(false);
+      expect(element.querySelector('[data-test="429-countdown"]')).toBeNull();
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toContain(
+        TEXTE.httpFehler.zuVieleEnde,
+      );
+      vi.useRealTimers();
+      erneut.click();
+      http.expectOne('/api/v1/dokumente/d1/wiederholen').flush(null, {
+        status: 202,
+        statusText: 'Accepted',
+      });
+      await fixture.whenStable();
+      expect(veraltet).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('deaktiviert «Bestätigen» während der 429-Sperre in Ansicht und Formular', async () => {
+    await zeigen(MIT_VORSCHLAG);
+    await klicken(T.bestaetigen);
+    const anfrage = http.expectOne('/api/v1/dokumente/d1/bestaetigen');
+    vi.useFakeTimers();
+    try {
+      anfrage.flush(null, {
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: new HttpHeaders({ 'Retry-After': '2' }),
+      });
+      fixture.detectChanges();
+
+      const bestaetigen = () => [...element.querySelectorAll<HTMLButtonElement>('button')]
+        .find((button) => button.textContent?.trim() === T.bestaetigen)!;
+      expect(bestaetigen().disabled).toBe(true);
+      expect(element.querySelector('[data-test="429-countdown"]')?.getAttribute('aria-hidden')).toBe('true');
+
+      [...element.querySelectorAll<HTMLButtonElement>('button')]
+        .find((button) => button.textContent?.trim() === T.aendern)!
+        .click();
+      fixture.detectChanges();
+      expect(bestaetigen().disabled).toBe(true);
+      await vi.advanceTimersByTimeAsync(2_000);
+      fixture.detectChanges();
+      expect(bestaetigen().disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sendet eine Wiederholung bei Doppelklick nur einmal', async () => {

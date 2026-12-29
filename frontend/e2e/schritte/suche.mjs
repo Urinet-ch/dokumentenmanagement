@@ -134,12 +134,14 @@ When(/^ich nach «(.+)» suche und das Archiv mit HTTP 429 antwortet$/, async fu
   });
   await feld.press('Enter');
   await antwort;
-  await this.seite.locator('[data-test=fehler]').waitFor();
+  await this.seite.locator('[data-test="429-meldung"]').waitFor();
 });
 
 Then('behält die Suche den Begriff und wartet vor dem Wiederholen', async function () {
   assert.equal(await this.seite.getByRole('searchbox', { name: 'Suchbegriff' }).inputValue(), 'Miete');
-  assert.equal(await this.seite.locator('[data-test=fehler]').innerText(), 'Zu viele Anfragen. Bitte in 3 Sekunden erneut versuchen.');
+  assert.equal(await this.seite.locator('[data-test="429-meldung"]').innerText(), 'Zu viele Anfragen. Bitte warten Sie, bevor Sie erneut versuchen.');
+  assert.match(await this.seite.locator('[data-test="429-countdown"]').innerText(), /^Noch \d+ Sekunden?\.$/);
+  assert.equal(await this.seite.locator('[data-test="429-countdown"]').getAttribute('aria-hidden'), 'true');
   assert.equal(await this.seite.locator('[data-test=wiederholen]').isDisabled(), true);
   assert.equal(this.suche.anfragen.length, this.suche.vor429 + 1);
 });

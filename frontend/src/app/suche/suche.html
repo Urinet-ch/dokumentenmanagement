@@ -23,7 +23,7 @@
         <app-info [text]="texte.begriffHinweis" [zu]="texte.begriff" kennung="begriff-hinweis" />
       </div>
     </div>
-    <button mat-flat-button type="submit" [disabled]="laeuft() || retryNach() !== null">{{ texte.suchen }}</button>
+    <button mat-flat-button type="submit" [disabled]="laeuft()">{{ texte.suchen }}</button>
   </div>
 
   @if (filter().q.trim()) {
@@ -237,7 +237,7 @@
       }
 
       <div class="filter-aktionen">
-        <button mat-flat-button type="submit" [disabled]="laeuft() || retryNach() !== null">{{ texte.suchen }}</button>
+        <button mat-flat-button type="submit" [disabled]="laeuft()">{{ texte.suchen }}</button>
         <button mat-button type="button" (click)="!laeuft() && zuruecksetzen()" [attr.aria-disabled]="laeuft()">{{ texte.zuruecksetzen }}</button>
       </div>
     </fieldset>
@@ -250,19 +250,27 @@
       }
       @if (fehler(); as text) {
         <p class="hinweis gefahr" data-test="fehler">{{ text }}</p>
-        @if (wiederholbar()) {
-          <button
-            mat-stroked-button
-            type="button"
-            data-test="wiederholen"
-            [disabled]="retryNach() !== null"
-            (click)="wiederholen()"
-          >
-            {{ texte.wiederholen }}
-          </button>
-        }
+      }
+      @if (dokumentSperre.meldung(); as text) {
+        <p class="hinweis gefahr" data-test="429-meldung">{{ text }}</p>
+      }
+      @if (wiederholbar()) {
+        <button
+          mat-stroked-button
+          type="button"
+          data-test="wiederholen"
+          [disabled]="dokumentRetryNach() !== null"
+          (click)="wiederholen()"
+        >
+          {{ texte.wiederholen }}
+        </button>
       }
     </div>
+    @if (dokumentRetryNach() !== null) {
+      <p class="nebentext" aria-hidden="true" data-test="429-countdown">
+        {{ texteHttp.warteCountdown(dokumentRetryNach()!) }}
+      </p>
+    }
 
     @if (wissenBegriff() && wissen()) {
       <section class="karte wissen" aria-labelledby="wissen-titel" [attr.aria-busy]="wissenLaeuft()" data-test="wissen">
@@ -272,13 +280,25 @@
         </div>
         @if (wissenLaeuft()) {
           <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.wissenLaeuft" />
+        } @else if (wissenSperre.meldung(); as meldung) {
+          <p class="hinweis gefahr" role="alert" data-test="wissen-429-meldung">{{ meldung }}</p>
+          @if (wissenWiederholbar()) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="wissenRetryNach() !== null"
+              (click)="wissenWiederholen()"
+            >
+              {{ texte.wiederholen }}
+            </button>
+          }
         } @else if (wissenFehler(); as fehler) {
           <p class="hinweis gefahr" role="alert">{{ texte.wissenFehler }} {{ fehler }}</p>
           @if (wissenWiederholbar()) {
             <button
               mat-stroked-button
               type="button"
-              [disabled]="retryNach() !== null"
+              [disabled]="wissenRetryNach() !== null"
               (click)="wissenWiederholen()"
             >
               {{ texte.wiederholen }}
@@ -299,6 +319,11 @@
           } @empty {
             <p class="leer">{{ texte.keinWissen }}</p>
           }
+        }
+        @if (wissenRetryNach() !== null) {
+          <p class="nebentext" aria-hidden="true" data-test="wissen-429-countdown">
+            {{ texteHttp.warteCountdown(wissenRetryNach()!) }}
+          </p>
         }
       </section>
     }

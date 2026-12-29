@@ -32,10 +32,10 @@ Der Knopf «Hilfe» öffnet auf dieser Seite auch ohne Anmeldung diesen Abschnit
 
 ## Wenn ein Upload nicht klappt
 
-Klappt der Upload einer Aufnahme aus der Warteschlange nicht, versucht es die App nach einer Weile von selbst noch einmal. Erfassungen, die nicht hochgeladen werden konnten, stehen unter «Nicht hochgeladen», jeweils mit Zeitpunkt, Zahl der Seiten und Meldung.
+Bei einem Netzwerkfehler oder HTTP 5xx versucht es die App nach einer Weile von selbst noch einmal. Erfassungen, die nicht hochgeladen werden konnten, stehen unter «Nicht hochgeladen», jeweils mit Zeitpunkt, Zahl der Seiten und Meldung. Bei HTTP 4xx ausser 401, auch bei HTTP 429, bleibt die Erfassung dort liegen; wählen Sie «Erneut versuchen», wenn Sie die Meldung geprüft haben. Sie wird dann nicht automatisch erneut hochgeladen.
 
 - Beim Hochladen von Dateien zeigt die Seite Fehler für die Anfrage oder für einzelne Dateien. Prüfen Sie die Meldung. Bei einem Anfragefehler bleiben die Dateien ausgewählt; wählen Sie «Erneut hochladen». Für abgelehnte Dateien beginnen Sie eine neue Erfassung.
-- Scheitert der Upload dreimal an der Verbindung oder am Archiv, lautet die Meldung «Der Upload ist dreimal fehlgeschlagen (Verbindung oder Archiv). Bitte später erneut versuchen.» Versuche ohne Netz zählen dabei nicht.
+- Scheitert der Upload dreimal an der Verbindung oder an HTTP 5xx, lautet die Meldung «Der Upload ist dreimal fehlgeschlagen (Verbindung oder Archiv). Bitte später erneut versuchen.» Versuche ohne Netz zählen dabei nicht.
 - Lehnt das Archiv die Erfassung ab, steht seine Meldung sofort dort.
 - Ist Ihre Sitzung abgelaufen, bleibt die Erfassung in der Warteschlange. Melden Sie sich neu an, dann geht es weiter.
 

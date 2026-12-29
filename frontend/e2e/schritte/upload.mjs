@@ -215,7 +215,9 @@ When('ich hochlade und der erste Versuch wird begrenzt', async function () {
 
 Then('bleibt die Datei erhalten und der Upload wartet', async function () {
   assert.deepEqual(await this.seite.locator('.datei-name').allInnerTexts(), [...zustand(this).inhalte.keys()]);
-  assert.equal(await this.seite.getByRole('alert').innerText(), 'Zu viele Anfragen. Bitte in 3 Sekunden erneut versuchen.');
+  assert.equal(await this.seite.locator('[data-test="429-meldung"]').innerText(), 'Zu viele Anfragen. Bitte warten Sie, bevor Sie erneut versuchen.');
+  assert.match(await this.seite.locator('[data-test="429-countdown"]').innerText(), /^Noch \d+ Sekunden?\.$/);
+  assert.equal(await this.seite.locator('[data-test="429-countdown"]').getAttribute('aria-hidden'), 'true');
   assert.equal(await this.seite.getByRole('button', { name: 'Erneut hochladen', exact: true }).isDisabled(), true);
   assert.equal(this.upload.rateLimit.versuche, 1);
 });

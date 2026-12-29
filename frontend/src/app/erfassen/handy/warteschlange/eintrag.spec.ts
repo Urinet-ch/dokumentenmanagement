@@ -71,7 +71,7 @@ describe('bewerten (Req 4.5, 4.6, 4.8)', () => {
   });
 
   it('meldet 403, 404, 409 und 412 ohne Detail mit dem Text zum Status, Detail und Fehlercode haben Vorrang', () => {
-    for (const status of [403, 404, 409, 412]) {
+    for (const status of [403, 404, 409, 412, 429]) {
       expect(bewerten(eintrag(), fehler(status), true, MELDUNGEN)).toEqual({
         art: 'behalten',
         eintrag: { ...eintrag(), zustand: 'fehlerhaft', meldung: `Status ${status}` },
@@ -82,14 +82,11 @@ describe('bewerten (Req 4.5, 4.6, 4.8)', () => {
     });
   });
 
-  it('wartet bei 429 nach Retry-After, ohne Fehlversuch und ohne «fehlerhaft»; ohne Wert 30 Sekunden', () => {
+  it('markiert 429 als fehlerhaft und überlässt die Wiederholung dem Benutzer', () => {
     expect(bewerten(eintrag(1), fehler(429, { retryAfter: 90 }), true, MELDUNGEN)).toEqual({
       art: 'behalten',
-      eintrag: eintrag(1),
-      wartenMs: 90_000,
+      eintrag: { ...eintrag(1), zustand: 'fehlerhaft', meldung: 'Status 429' },
     });
-    expect(bewerten(eintrag(), fehler(429, { retryAfter: null }), false, MELDUNGEN)).toMatchObject({ wartenMs: 30_000 });
-    expect(bewerten(eintrag(), fehler(429, { retryAfter: 0 }), true, MELDUNGEN)).toMatchObject({ wartenMs: 30_000 });
   });
 
   it('zählt Netzwerkfehler und 5xx online als Fehlversuch, beim dritten fehlerhaft', () => {

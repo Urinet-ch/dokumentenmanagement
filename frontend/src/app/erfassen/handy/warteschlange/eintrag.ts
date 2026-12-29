@@ -30,9 +30,6 @@ export interface Eintrag {
 
 export const MAX_FEHLVERSUCHE = 3;
 
-/** Wartezeit nach 429 ohne lesbaren `Retry-After`. */
-export const STANDARD_WARTEN_MS = 30_000;
-
 /** Ausgang eines Upload-Versuchs, ohne Angular-Typen. */
 export type Ausgang =
   | { art: 'angenommen'; ergebnisse: UploadErgebnis[] }
@@ -43,8 +40,7 @@ export type Bewertung =
   | { art: 'loeschen' }
   /** 401: Eintrag bleibt unverändert, der Benutzer meldet sich neu an (Req 4.8). */
   | { art: 'anmelden' }
-  /** `wartenMs`: 429 mit `Retry-After`; die Schlange wartet so lange, ohne den Versuch als Fehlversuch zu zählen. */
-  | { art: 'behalten'; eintrag: Eintrag; wartenMs?: number };
+  | { art: 'behalten'; eintrag: Eintrag };
 
 /**
  * Wertet einen Upload-Versuch aus. `online` ist der Zustand des Geräts beim Fehler: Versuche im Offline-Zustand zählen
@@ -66,17 +62,12 @@ export function bewerten(eintrag: Eintrag, ausgang: Ausgang, online: boolean, me
   if (status === 401) {
     return { art: 'anmelden' };
   }
-  if (status === 429) {
-    // Zu viele Anfragen: vorübergehend, der Eintrag bleibt wartend und wird nach `Retry-After` erneut gesendet
-    const sekunden = ausgang.retryAfter ?? 0;
-    return { art: 'behalten', eintrag, wartenMs: sekunden > 0 ? sekunden * 1000 : STANDARD_WARTEN_MS };
-  }
   if (status >= 400 && status < 500) {
     const meldung =
       ausgang.detail ??
       (ausgang.fehlercode && meldungen.fehlercode[ausgang.fehlercode]) ??
       meldungAusErgebnissen(ausgang.ergebnisse ?? [], meldungen);
-    const statusText = [403, 404, 409, 412].includes(status) ? meldungen.status?.(status) : undefined;
+    const statusText = [403, 404, 409, 412, 429].includes(status) ? meldungen.status?.(status) : undefined;
     return fehlerhaft(eintrag, meldung || statusText || meldungen.unbekannt);
   }
   if (!online) {

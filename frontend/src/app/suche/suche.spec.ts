@@ -535,30 +535,45 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
       eingeben('q', 'Miete');
       await absenden();
       const anfragenVorher = port.anfragen.length;
-      port.antworten.at(-1)!.error(
-        new HttpErrorResponse({
-          status: 429,
-          headers: new HttpHeaders({ 'Retry-After': '1' }),
-        }),
-      );
-      fixture.detectChanges();
+      vi.useFakeTimers();
+      try {
+        port.antworten.at(-1)!.error(
+          new HttpErrorResponse({
+            status: 429,
+            headers: new HttpHeaders({ 'Retry-After': '1' }),
+          }),
+        );
+        fixture.detectChanges();
 
-      const erneut = element.querySelector<HTMLButtonElement>('[data-test=wiederholen]')!;
-      expect(element.querySelector<HTMLInputElement>('[name=q]')!.value).toBe('Miete');
-      expect(element.querySelector('[data-test=fehler]')!.textContent).toBe(TEXTE.httpFehler.zuViele(1));
-      expect(erneut.disabled).toBe(true);
-      erneut.click();
-      expect(port.anfragen).toHaveLength(anfragenVorher);
+        const erneut = element.querySelector<HTMLButtonElement>('[data-test=wiederholen]')!;
+        expect(element.querySelector<HTMLInputElement>('[name=q]')!.value).toBe('Miete');
+        expect(element.querySelector('[data-test="429-meldung"]')!.textContent).toBe(
+          TEXTE.httpFehler.zuVieleBeginn,
+        );
+        expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
+          TEXTE.httpFehler.warteCountdown(1),
+        );
+        expect(element.querySelector('[data-test="429-countdown"]')?.closest('[role=alert]')).toBeNull();
+        expect(erneut.disabled).toBe(true);
+        erneut.click();
+        expect(port.anfragen).toHaveLength(anfragenVorher);
 
-      await new Promise((resolve) => setTimeout(resolve, 1_100));
-      fixture.detectChanges();
-      expect(erneut.disabled).toBe(false);
-      expect(element.querySelector('[data-test=fehler]')!.textContent).toBe(TEXTE.httpFehler.zuViele(0));
+        await vi.advanceTimersByTimeAsync(1_000);
+        fixture.detectChanges();
+        expect(erneut.disabled).toBe(false);
+        expect(element.querySelector('[data-test="429-countdown"]')).toBeNull();
+        expect(element.querySelector('[data-test="429-meldung"]')!.textContent).toBe(
+          TEXTE.httpFehler.zuVieleEnde,
+        );
 
-      erneut.click();
-      await fixture.whenStable();
-      expect(port.anfragen).toHaveLength(anfragenVorher + 1);
-      expect(port.anfragen.at(-1)).toMatchObject({ q: 'Miete' });
+        vi.useRealTimers();
+        erneut.click();
+        await fixture.whenStable();
+        expect(port.anfragen).toHaveLength(anfragenVorher + 1);
+        expect(port.anfragen.at(-1)).toMatchObject({ q: 'Miete' });
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('sperrt eine 429-Wiederholung kurz, auch ohne Retry-After', async () => {
@@ -572,11 +587,207 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
         const erneut = element.querySelector<HTMLButtonElement>('[data-test=wiederholen]')!;
         expect(element.querySelector<HTMLInputElement>('[name=q]')!.value).toBe('Miete');
         expect(erneut.disabled).toBe(true);
-        expect(element.querySelector('[data-test=fehler]')!.textContent).toBe(TEXTE.httpFehler.zuViele(1));
+        expect(element.querySelector('[data-test="429-meldung"]')!.textContent).toBe(
+          TEXTE.httpFehler.zuVieleBeginn,
+        );
+        expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
+          TEXTE.httpFehler.warteCountdown(1),
+        );
 
         await vi.advanceTimersByTimeAsync(1_000);
         fixture.detectChanges();
         expect(erneut.disabled).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('merkt Blättern während der Sperre und sendet die letzte Seite genau einmal danach', async () => {
+      eingeben('q', 'Miete');
+      await absenden();
+      await antworten({ ...ergebnis(treffer({ titel: 'Miete' })), gesamt: 45 });
+      await umschalten(true);
+      await antworten({ ...ergebnis(treffer({ titel: 'Miete' })), gesamt: 45 });
+      element.querySelector<HTMLButtonElement>('nav.blaettern button:last-of-type')!.click();
+      vi.useFakeTimers();
+      try {
+        port.antworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '2' }),
+        }));
+        fixture.detectChanges();
+        const vorher = port.anfragen.length;
+
+        element.querySelector<HTMLButtonElement>('nav.blaettern button:last-of-type')!.click();
+        expect(port.anfragen).toHaveLength(vorher);
+        await vi.advanceTimersByTimeAsync(2_000);
+        fixture.detectChanges();
+        expect(port.anfragen).toHaveLength(vorher + 1);
+        expect(port.anfragen.at(-1)).toMatchObject({ q: 'Miete', seite: 1 });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('merkt den Moduswechsel «Volltext» während der Sperre', async () => {
+      eingeben('q', 'Miete');
+      await absenden();
+      await antworten(ergebnis(treffer({ titel: 'Miete' })));
+      await umschalten(true);
+      vi.useFakeTimers();
+      try {
+        port.antworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '2' }),
+        }));
+        const vorher = port.anfragen.length;
+
+        schalter()!.click();
+        fixture.detectChanges();
+        expect(port.anfragen).toHaveLength(vorher);
+        await vi.advanceTimersByTimeAsync(2_000);
+        fixture.detectChanges();
+        expect(port.anfragen).toHaveLength(vorher + 1);
+        expect(port.anfragen.at(-1)).toMatchObject({ q: 'Miete', modus: 'hybrid' });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('merkt die neue Partnerauswahl während der Sperre', async () => {
+      eingeben('q', 'Miete');
+      await absenden();
+      await antworten(ergebnis(
+          treffer({ id: 'd1', partnerId: 'k1', partnerName: 'Erster Partner' }),
+          treffer({ id: 'd2', partnerId: 'k2', partnerName: 'Zweiter Partner' }),
+        ));
+      element.querySelectorAll<HTMLButtonElement>('.nach-partner')[0].click();
+      vi.useFakeTimers();
+      try {
+        port.antworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '2' }),
+        }));
+        const vorher = port.anfragen.length;
+
+        element.querySelectorAll<HTMLButtonElement>('.nach-partner')[1].click();
+        expect(port.anfragen).toHaveLength(vorher);
+        await vi.advanceTimersByTimeAsync(2_000);
+        fixture.detectChanges();
+        expect(port.anfragen).toHaveLength(vorher + 1);
+        expect(port.anfragen.at(-1)).toMatchObject({ partner: 'k2' });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('merkt «Zurücksetzen» während der Sperre und sucht danach mit den zurückgesetzten Filtern', async () => {
+      eingeben('q', 'Miete');
+      eingeben('art', 'AUSGANGSRECHNUNG', 'change');
+      await absenden();
+      vi.useFakeTimers();
+      try {
+        port.antworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '2' }),
+        }));
+        const vorher = port.anfragen.length;
+
+        element.querySelector<HTMLButtonElement>('.filter-aktionen button:last-of-type')!.click();
+        expect(port.anfragen).toHaveLength(vorher);
+        await vi.advanceTimersByTimeAsync(2_000);
+        fixture.detectChanges();
+        expect(port.anfragen).toHaveLength(vorher + 1);
+        expect(port.anfragen.at(-1)).toMatchObject({ q: 'Miete' });
+        expect(port.anfragen.at(-1)).not.toHaveProperty('art');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('merkt die Suche aus der Kopfzeile während der Sperre', async () => {
+      eingeben('q', 'Vorheriger Begriff');
+      await absenden();
+      vi.useFakeTimers();
+      try {
+        port.antworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '2' }),
+        }));
+        const vorher = port.anfragen.length;
+
+        await TestBed.inject(Router).navigateByUrl('/?q=Kopfzeile');
+        fixture.detectChanges();
+        expect((element.querySelector('[name=q]') as HTMLInputElement).value).toBe('Kopfzeile');
+        expect(port.anfragen).toHaveLength(vorher);
+        await vi.advanceTimersByTimeAsync(2_000);
+        fixture.detectChanges();
+        expect(port.anfragen).toHaveLength(vorher + 1);
+        expect(port.anfragen.at(-1)).toMatchObject({ q: 'Kopfzeile' });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stoppt die ausstehende Suche beim Verlassen der Seite', async () => {
+      eingeben('q', 'Miete');
+      await absenden();
+      vi.useFakeTimers();
+      try {
+        port.antworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '2' }),
+        }));
+        const vorher = port.anfragen.length;
+        fixture.destroy();
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(port.anfragen).toHaveLength(vorher);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('hält Wissens- und Dokumentsperren getrennt und beendet ihre Meldungen je einzeln', async () => {
+      port.wissenManuell = true;
+      eingeben('q', 'Miete');
+      await absenden();
+      vi.useFakeTimers();
+      try {
+        port.wissensAntworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '4' }),
+        }));
+        port.antworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '2' }),
+        }));
+        fixture.detectChanges();
+        expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+          TEXTE.httpFehler.zuVieleBeginn,
+        );
+        expect(element.querySelector('[data-test="wissen-429-meldung"]')?.textContent).toBe(
+          TEXTE.httpFehler.zuVieleBeginn,
+        );
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        fixture.detectChanges();
+        expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+          TEXTE.httpFehler.zuVieleEnde,
+        );
+        expect(element.querySelector('[data-test="429-countdown"]')).toBeNull();
+        expect(element.querySelector('[data-test="wissen-429-meldung"]')?.textContent).toBe(
+          TEXTE.httpFehler.zuVieleBeginn,
+        );
+        expect(element.querySelector('[data-test="wissen-429-countdown"]')?.textContent).toContain(
+          TEXTE.httpFehler.warteCountdown(2),
+        );
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        fixture.detectChanges();
+        expect(element.querySelector('[data-test="wissen-429-meldung"]')?.textContent).toBe(
+          TEXTE.httpFehler.zuVieleEnde,
+        );
+        expect(element.querySelector('[data-test="wissen-429-countdown"]')).toBeNull();
       } finally {
         vi.useRealTimers();
       }
