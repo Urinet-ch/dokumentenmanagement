@@ -161,7 +161,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1796 | `KlassifizierungKommandoTest.java` | Mehrere Dokumente und einen Fehler auf einer späteren Seite testen. | Offen. |
 | #1796 | `KlassifizierungKommando.java` | Grenzen der Seiten und Antworten prüfen. | Offen; Sicherheitsprüfung. |
 | #1796 | `KlassifizierungKommando.java` | Eigentümervergleich prüfen. | Offen; Sicherheitsprüfung. |
-| #1800 | `MandantenIsolationTest.java` | Status abgewiesener fremder Schreibversuche zusätzlich prüfen. | Offen; Sicherheitsnachweis. |
+| #1800 | `MandantenIsolationTest.java` | Status abgewiesener fremder Schreibversuche zusätzlich prüfen. | Umgesetzt (#1946). |
 | #1805 | `QrEmpfaengerNachberechnen.java` | Fristablauf des QR-Lesers getrennt ausweisen. | Offen. |
 | #1805 | `QrEmpfaengerNachberechnen.java` | Bereits ohne Ergebnis geprüfte Dokumente erkennbar machen. | Offen; Verhalten gegebenenfalls entscheiden. |
 | #1805 | `QrEmpfaengerNachberechnenKommandoTest.java` | Speicherfehler in der Form des Ablageadapters testen. | Umgesetzt (dieser PR) |
@@ -196,12 +196,12 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1822 | `.github/dependabot.yml` | Aufteilung der Spike-Abhängigkeiten bei Verdrängung anderer Updates prüfen. | Bedingt offen. |
 | #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Offen. |
 | #1839 | `docs/betrieb/protokoll-personendaten.md` | Angaben zu weiteren Personen vervollständigen. | Offen. |
-| #1839 | `protokoll-einsicht.feature` | Weitere Fehler- und Mandantenfälle ergänzen. | Offen; Sicherheitsnachweis. |
-| #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Offen. |
+| #1839 | `protokoll-einsicht.feature` | Weitere Fehler- und Mandantenfälle ergänzen. | Umgesetzt (#1946). |
+| #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Umgesetzt (#1946). |
 | #1840 | `spikes/golden-lauf` | Bei einem künftigen Prompt-Vergleich zuerst die Referenz mit dem neuen Image messen. | Bedingt offen. |
 | #1841 | `MeldungExportWaechterTest.java` | Parserfehler vor fehlenden Ergebnissen melden. | Offen. |
 | #1849 | `BenutzerZugangZuruecksetzenTest.java` | Fehler bei der Vorbereitung der Sperre testen. | Umgesetzt (dieser PR) |
-| #1849 | `BenutzerZugangZuruecksetzenTest.java` | Rücksetzen eines gesperrten Kontos gegen Keycloak prüfen. | Offen. |
+| #1849 | `BenutzerZugangZuruecksetzenTest.java` | Rücksetzen eines gesperrten Kontos gegen Keycloak prüfen. | Umgesetzt (#1946). |
 | #1854 | `KlassifizierungKommando.java` | Abhängigkeit der Fristprüfung von der Gerätezeit prüfen. | Offen; Schnittstellenänderung gegebenenfalls entscheiden. |
 | #1854 | `docs/betrieb/lokale-vorschlaege-mac.md` | Einfluss des Trockenlaufs auf die Reihenfolge erläutern. | Offen. |
 | #1858 | `eingangskorb-lokal-vorbereitet.md` | Formulierung zum ausbleibenden Ergebnis vereinfachen. | Offen. |
@@ -213,7 +213,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1863 | `KiVorschlagSchritte.java` | QR-Beispiele mit vollständiger alternativer Adressform ergänzen. | Offen. |
 | #1865 | `frontend/e2e/schritte/passkey.mjs` | Vergleich von Browser- und Identitätsdienstzeit robuster prüfen. | Umgesetzt (dieser PR). |
 | #1866 | `.kiro/specs/01-archiv-kern/design.md` | Zahl der erfassten Historientabellen vereinheitlichen. | Offen. |
-| #1870 | `PrueflaufAbbauSchutzRollbackWacheTest.java` | Rollback-Nachweise um weitere Fälle ergänzen. | Offen; Sicherheitsnachweis. |
+| #1870 | `PrueflaufAbbauSchutzRollbackWacheTest.java` | Rollback-Nachweise um weitere Fälle ergänzen. | Umgesetzt (#1946). |
 | #1870 | `JdbcPrueflaufRegisterTest.java` | Wiederholbarkeit auf wiederverwendeter Testdatenbank prüfen. | Offen. |
 | #1871 | `DriveImportSchritte.java` | Erwartete Dokumentzahl präzise prüfen. | Umgesetzt (dieser PR) |
 | #1871 | `DriveImportSchritte.java` | Wiederaufnahme nach verlorener Upload-Antwort dauerhaft testen. | Umgesetzt (dieser PR) |
@@ -225,7 +225,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1876 | `KlassifizierungKommando.java` | Meldung beim Ausfall der Portprüfung an den tatsächlichen Ablauf anpassen. | Offen. |
 | #1876 | `KlassifizierungKommando.java` | Werkzeugaufrufe prüfen. | Offen; Sicherheitsprüfung. |
 | #1876 | `KlassifizierungKommando.java` | Verhalten im Testmodus prüfen. | Offen; Sicherheitsprüfung. |
-| #1877 | `ProtokollEinsichtSchritte.java` | Webseiten-Bearbeiter ohne Verzeichniseintrag testen. | Offen. |
+| #1877 | `ProtokollEinsichtSchritte.java` | Webseiten-Bearbeiter ohne Verzeichniseintrag testen. | Umgesetzt (#1946). |
 | #1880 | `MigrationProbeTest.java` | Messung geordnet beenden. | Offen. |
 | #1880 | `MigrationProbeTest.java` | Sperrmodus bei der Messung erfassen. | Offen. |
 | #1880 | `tools/migration_probe.py` | Fehlerausgabe fehlgeschlagener Unterbefehle sichtbar machen. | Offen. |
@@ -244,10 +244,10 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1892 | `docs/ci-optimierungen.md` | Projektion nach mehreren Läufen durch Messwerte ergänzen. | Offen. |
 | #1893 | `DriveImport.java` | Ergebnis bei Zugangsabbruch zu Beginn des Quelllaufs prüfen. | Offen. |
 | #1893 | `DriveImport.java` | Geänderte Dateien zwischen Prüfsumme und Upload prüfen. | Offen. |
-| #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Konfiguration der Protokollbegrenzung separat prüfen. | Offen; Sicherheitsnachweis. |
-| #1895 | `KlassifizierungZugangHttpTest.java` | Protokollprüfung für den zweiten Mandanten ergänzen. | Offen; Sicherheitsnachweis. |
+| #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Konfiguration der Protokollbegrenzung separat prüfen. | Umgesetzt (#1946). |
+| #1895 | `KlassifizierungZugangHttpTest.java` | Protokollprüfung für den zweiten Mandanten ergänzen. | Umgesetzt (#1946). |
 | #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Unterdrückte Einträge sichtbar zählen. | Offen; Sicherheitsprüfung. |
-| #1895 | `ZugangRouteFilterTest.java` | Testnamen an die geprüfte Antwort anpassen. | Offen. |
+| #1895 | `ZugangRouteFilterTest.java` | Testnamen an die geprüfte Antwort anpassen. | Umgesetzt (#1946). |
 | #1907 | `PanacheDokumentSuche.java` | Finanz-Join über ein ausdrückliches Filtermerkmal bestimmen. | Offen. |
 | #1907 | `docs/spikes/suche-plan-grossbestand.md` | Ergebnistext um Dubletten-Kandidaten ergänzen. | Offen. |
 | #1909 | `suche.spec.ts`; `eingangskorb-karte.spec.ts` | Echtzeit-Warteprüfungen durch Testuhr ersetzen. | Umgesetzt (dieser PR); Testuhr bereits auf `main`. |

@@ -151,6 +151,50 @@ class KlassifizierungZugangHttpTest {
         }
     }
 
+    @Test
+    void abgewiesenesTokenWirdNurImEigenenMandantenProtokolliert() throws Exception {
+        mandantSicherstellen("urinet");
+        mandantSicherstellen("vhf-gsk");
+        var ablauf = Optional.of(LocalDate.now(uhr.withZone(ZoneId.of("Europe/Zurich"))).plusDays(1));
+        ZugangEinstellung original = zustand.stand().orElseThrow();
+        List<String> tokenIds = new ArrayList<>();
+        try {
+            var urinet = tokens.erstellen("urinet", "Probe Zugang", "klassifizieren", ablauf).token();
+            tokenIds.add(urinet.id());
+            var vhf = tokens.erstellen("vhf-gsk", "Probe Zugang", "klassifizieren", ablauf).token();
+            tokenIds.add(vhf.id());
+            zustand.veroeffentlichen(new ZugangEinstellung(original.version(), false,
+                    original.ausnahmeWebseiten(), Optional.empty(), original.geaendertAm()));
+            for (ApiToken token : List.of(urinet, vhf)) {
+                assertThat(aufrufen("POST", "/api/v1/klassifizierung/abholen", "application/json",
+                        token.text(), false)).isEqualTo(401);
+            }
+            protokollPruefen("m_urinet", urinet.id(), vhf.id());
+            protokollPruefen("m_vhf_gsk", vhf.id(), urinet.id());
+        } finally {
+            zustand.veroeffentlichen(original);
+            tokensLoeschen(tokenIds);
+        }
+    }
+
+    private void protokollPruefen(String schema, String eigeneId, String fremdeId) throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select benutzer, details->>'grund', details->>'fehlercode', details->>'kanal' from "
+                             + schema + ".zugriff_protokoll where aktion = 'VERWEIGERT' and benutzer in (?, ?)")) {
+            abfrage.setString(1, ApiToken.principal(eigeneId));
+            abfrage.setString(2, ApiToken.principal(fremdeId));
+            try (var zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString(1)).isEqualTo(ApiToken.principal(eigeneId));
+                assertThat(zeile.getString(2)).isEqualTo("LOKALE_KLASSIFIZIERUNG");
+                assertThat(zeile.getString(3)).isEqualTo("TAILNET");
+                assertThat(zeile.getString(4)).isEqualTo("KLASSIFIZIERUNG_ABHOLEN");
+                assertThat(zeile.next()).isFalse();
+            }
+        }
+    }
+
     /** Ausserhalb des Tailnets hängt die ganze Antwort (Status, Kopfzeilen, Körper) nicht vom Token ab. */
     private void abweisungenSindGleich(List<Token> arten) throws Exception {
         for (String methode : List.of("HEAD", "GET", "POST", "OPTIONS")) {
@@ -244,12 +288,18 @@ class KlassifizierungZugangHttpTest {
     }
 
     private void mandantSicherstellen() throws Exception {
+        mandantSicherstellen("urinet");
+    }
+
+    private void mandantSicherstellen(String code) throws Exception {
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
-                     "select 1 from public.mandant where code = 'urinet' and aktiv");
-             var zeile = abfrage.executeQuery()) {
-            if (!zeile.next()) {
-                provisionierung.anlegen("urinet", null, null);
+                     "select 1 from public.mandant where code = ? and aktiv")) {
+            abfrage.setString(1, code);
+            try (var zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    provisionierung.anlegen(code, null, null);
+                }
             }
         }
     }
