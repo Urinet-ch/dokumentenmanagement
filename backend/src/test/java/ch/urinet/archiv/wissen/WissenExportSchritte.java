@@ -231,6 +231,7 @@ public class WissenExportSchritte {
         assertThat(dateien.keySet()).allMatch(name -> name.endsWith(".md") || name.equals("paket.yaml"));
         String markdown = dateien.get(seitenPfad + ".md");
         assertThat(markdown).contains("[Quelle](/" + referenzPfad + ".md).[^q1] [^q2]");
+        assertThat(dateien).containsKey(referenzPfad + ".md");
         List<?> quellen = (List<?>) frontmatter(markdown).get("sources");
         assertThat(quellen).hasSize(2);
         Map<?, ?> dokument = (Map<?, ?>) quellen.get(0);

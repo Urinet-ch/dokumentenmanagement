@@ -364,6 +364,39 @@ class ManifestWiederherstellungTest {
     }
 
     @Test
+    void einmaligerTsaAusfallWirdMitFolgeauftragOhneDoppeldateienErholt() throws Exception {
+        LocalDate ersterTag = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(1000);
+        LocalDate folgetag = ersterTag.plusDays(1);
+        LocalDate dritterTag = folgetag.plusDays(1);
+        MandantCode mandant = mandant("mf-restore-a", ersterTag);
+        manifestieren(mandant, ersterTag);
+        protokollzeile(mandant, folgetag);
+
+        TsaTestRessource.zweitDienstEinmalStoeren();
+        long auftragFolgetag;
+        try {
+            auftragFolgetag = manifestAuftrag(mandant, folgetag);
+        } finally {
+            TsaTestRessource.zweitDienstEinmalWiederherstellen();
+        }
+
+        assertThat(auftraege.zeile(auftragFolgetag).status()).as(auftraege.zeile(auftragFolgetag).fehler())
+                .isEqualTo("FERTIG");
+        assertThat(auftraege.zeile(auftragFolgetag).versuche()).isEqualTo(1);
+        assertThat(manifestdaten(mandant)).containsExactly(ersterTag, folgetag);
+        assertThat(manifestZeitstempel(mandant, folgetag)).isEqualTo(2);
+
+        protokollzeile(mandant, dritterTag);
+        long auftragDritterTag = manifestAuftrag(mandant, dritterTag);
+        assertThat(auftraege.zeile(auftragDritterTag).status()).isEqualTo("FERTIG");
+        assertThat(manifestdaten(mandant)).containsExactly(ersterTag, folgetag, dritterTag);
+        assertThat(manifestZeitstempel(mandant, dritterTag)).isEqualTo(2);
+        List<String> objektpfade = TestAblage.versionen(mandant.wert(), "manifest/").stream()
+                .map(version -> version.substring(0, version.lastIndexOf('@'))).toList();
+        assertThat(objektpfade).isNotEmpty().doesNotHaveDuplicates();
+    }
+
+    @Test
     void restoreVorErstemManifestUndFortsetzungMitGleichemStand() throws Exception {
         LocalDate ersterTag = LocalDate.now(ZoneId.of("Europe/Zurich")).minusDays(14);
         LocalDate stand = ersterTag.minusDays(1);
@@ -685,6 +718,7 @@ class ManifestWiederherstellungTest {
         MandantCode mandant = mandant("mf-restore-a", ersterTag);
         UUID fehlendesDokument = archiviertesDokument(mandant, ersterTag);
         long ersteZeile = benutzerVerzeichniszeile(mandant, ersterTag);
+        long altformatZeile = benutzerVerzeichniszeile(mandant, ersterTag.plusDays(1));
         long letzteZeile = benutzerVerzeichniszeile(mandant, letzterTag);
 
         ManifestSpeichern.Sammlung ersteSammlung = sammeln(mandant, ManifestFenster.fuer(ersterTag, null), Map.of());
@@ -719,9 +753,13 @@ class ManifestWiederherstellungTest {
 
         assertThat(ergebnis.tage()).hasSize(3);
         assertThat(ergebnis.tage().getFirst().fehlendeDateien()).isEqualTo(1);
+        assertThat(ergebnis.tage().get(1).tabellen().keySet())
+                .containsExactlyInAnyOrderElementsOf(ProtokollHash.BESTEHENDE_TABELLEN);
         assertThat(manifestdaten(mandant)).containsExactly(ersterTag, ersterTag.plusDays(1), letzterTag);
-        assertThat(protokollBlattZeilen(mandant, ersteZeile, letzteZeile))
-                .containsExactlyInAnyOrderEntriesOf(Map.of(ersteZeile, 1, letzteZeile, 1));
+        assertThat(letzteSammlung.blaetter().get(ProtokollHash.BENUTZER_VERZEICHNIS))
+                .extracting(ManifestDaten.Blatt::zeileId).contains(altformatZeile);
+        assertThat(protokollBlattZeilen(mandant, ersteZeile, altformatZeile, letzteZeile))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(ersteZeile, 1, altformatZeile, 1, letzteZeile, 1));
     }
 
     private ManifestSpeichern.Sammlung sammeln(MandantCode mandant, ManifestFenster fenster,
@@ -862,12 +900,14 @@ class ManifestWiederherstellungTest {
 
     private Map<Long, Integer> protokollBlattZeilen(MandantCode mandant, long... zeilen) throws Exception {
         Map<Long, Integer> anzahl = new LinkedHashMap<>();
+        String parameter = String.join(", ", java.util.Collections.nCopies(zeilen.length, "?"));
         try (Connection verbindung = datenbank.getConnection();
                 PreparedStatement p = verbindung.prepareStatement("select zeile_id, count(*) from " + mandant.schema()
-                        + ".protokoll_blatt where tabelle = 'benutzer_verzeichnis' and zeile_id in (?, ?) "
+                        + ".protokoll_blatt where tabelle = 'benutzer_verzeichnis' and zeile_id in (" + parameter + ") "
                         + "group by zeile_id")) {
-            p.setLong(1, zeilen[0]);
-            p.setLong(2, zeilen[1]);
+            for (int i = 0; i < zeilen.length; i++) {
+                p.setLong(i + 1, zeilen[i]);
+            }
             try (ResultSet r = p.executeQuery()) {
                 while (r.next()) {
                     anzahl.put(r.getLong(1), r.getInt(2));
@@ -1053,6 +1093,17 @@ class ManifestWiederherstellungTest {
                 daten.add(ergebnis.getObject(1, LocalDate.class));
             }
             return daten;
+        }
+    }
+
+    private int manifestZeitstempel(MandantCode mandant, LocalDate datum) throws Exception {
+        try (Connection verbindung = datenbank.getConnection(); PreparedStatement p = verbindung.prepareStatement(
+                "select count(*) from " + mandant.schema() + ".manifest_zeitstempel where datum = ?")) {
+            p.setObject(1, datum);
+            try (ResultSet ergebnis = p.executeQuery()) {
+                ergebnis.next();
+                return ergebnis.getInt(1);
+            }
         }
     }
 

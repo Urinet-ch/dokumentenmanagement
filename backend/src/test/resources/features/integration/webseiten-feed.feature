@@ -5,7 +5,7 @@ Funktionalität: Änderungs-Feed der Webseiten-Schnittstelle (Aufgabe 11.9)
   Mandanten); das Archiv ruft nie eine Webseite auf. Ein Trigger auf «dokument» schreibt jede Änderung in derselben
   Transaktion; der Cursor liefert jeden Eintrag genau einmal und nie vor dem Ende seiner Transaktion. Dokumente und
   Texte sind synthetisch; Cursor werden vor der jeweiligen Änderung gemerkt, damit das Anlegen der Dokumente nicht zählt.
-  Die lang offene Transaktion und die Gleichheit von Trigger und festem Filter belegt das JUnit AenderungFeedTest.
+  Die Cucumber-Szenarien prüfen auch offene Schreibtransaktionen; AenderungFeedTest prüft zusätzlich Trigger und festen Filter.
 
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
@@ -241,6 +241,29 @@ Funktionalität: Änderungs-Feed der Webseiten-Schnittstelle (Aufgabe 11.9)
     Dann nennt der Feed genau diese Änderungen:
       | dokument | art       | stufe       |
       | p5       | GEAENDERT | oeffentlich |
+    Wenn der Zugang «vorstand» «/public/v1/aenderungen» ab dem Cursor «v» abruft
+    Dann nennt der Feed keine Änderungen
+
+  @req-14.3
+  Szenario: Ein offener Schreibvorgang hält den Cursor zurück, bis alle Änderungen lückenlos abrufbar sind
+    Angenommen im Mandanten «urinet» liegen diese Webseiten-Dokumente:
+      | name | zugriff     |
+      | p1   | oeffentlich |
+      | p2   | oeffentlich |
+      | p3   | oeffentlich |
+    Und der Zugang «vorstand» hat den Cursor «v» von «/public/v1/aenderungen» gemerkt
+    Wenn die Änderung von «p1» in einer offenen Transaktion gespeichert bleibt
+    Und das Dokument «p2» eine neue Version erhält
+    Und das Dokument «p3» eine neue Version erhält
+    Und der Zugang «vorstand» «/public/v1/aenderungen» ab dem Cursor «v» abruft
+    Dann nennt der Feed keine Änderungen
+    Wenn die offene Feed-Transaktion abgeschlossen wird
+    Und der Zugang «vorstand» «/public/v1/aenderungen» ab dem Cursor «v» abruft
+    Dann nennt der Feed genau diese Änderungen:
+      | dokument | art       | stufe       |
+      | p1       | GEAENDERT | oeffentlich |
+      | p2       | GEAENDERT | oeffentlich |
+      | p3       | GEAENDERT | oeffentlich |
     Wenn der Zugang «vorstand» «/public/v1/aenderungen» ab dem Cursor «v» abruft
     Dann nennt der Feed keine Änderungen
 

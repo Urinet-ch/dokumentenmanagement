@@ -49,6 +49,13 @@ public class PanacheDublettenRepository implements DublettenRepository {
             left join lateral (select d.ki_vorschlag -> 'qrCode' as code) qr on true
             """;
 
+    static final String KANDIDATEN_SQL = DOKUMENT_SQL + """
+            where d.id <> :id and d.status in ('EINGANGSKORB','ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT')
+              and ((cast(:art as text) is not null
+                    and coalesce(d.art, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
+                or (cast(:partner as uuid) is not null and d.partner_id = cast(:partner as uuid)))
+            """;
+
     private final DokumentAenderungPort aenderung;
 
     public PanacheDublettenRepository(DokumentAenderungPort aenderung) {
@@ -124,12 +131,7 @@ public class PanacheDublettenRepository implements DublettenRepository {
         }
         Dokument d = aktuell.get();
         @SuppressWarnings("unchecked")
-        List<Object[]> zeilen = em().createNativeQuery(DOKUMENT_SQL + """
-                where d.id <> :id and d.status in ('EINGANGSKORB','ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT')
-                  and ((cast(:art as text) is not null
-                        and coalesce(d.art, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
-                    or (cast(:partner as uuid) is not null and d.partner_id = cast(:partner as uuid)))
-                """)
+        List<Object[]> zeilen = em().createNativeQuery(KANDIDATEN_SQL)
                 .setParameter("id", dokumentId).setParameter("art", d.art()).setParameter("partner", d.partnerId())
                 .getResultList();
         return zeilen.stream().map(PanacheDublettenRepository::dokument).toList();

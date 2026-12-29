@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -184,6 +185,20 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.httpFehler.verbindung);
   });
 
+  it('behält bei HTTP 422 Fehlercode und verständliche Upload-Meldung', async () => {
+    await waehlen(pdf('ungueltig.pdf'));
+    await senden();
+    port.antwort.error(new HttpErrorResponse({
+      status: 422,
+      error: { fehlercode: 'DATEI_UNGUELTIG', detail: 'Die Datei konnte nicht gelesen werden.' },
+    }));
+    await fixture.whenStable();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      'Die Datei konnte nicht gelesen werden. (DATEI_UNGUELTIG)',
+    );
+    expect(namen()).toEqual(['ungueltig.pdf']);
+  });
+
   it('öffnet bei einem Uploadfehler die Hilfe und behält die Auswahl', async () => {
     await waehlen(pdf('a.pdf'));
     await senden({ typ: 'fehler', fehler: { status: 0 } });
@@ -212,7 +227,7 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     [404, TEXTE.httpFehler.nichtGefunden, null],
     [409, TEXTE.httpFehler.konflikt, null],
     [412, TEXTE.httpFehler.konflikt, null],
-    [429, TEXTE.httpFehler.zuViele(42), 42],
+    [422, TEXTE.httpFehler.eingabenUngueltig, null],
     [503, TEXTE.httpFehler.server, null],
   ])('zeigt bei HTTP %s eine verständliche Meldung und behält die Datei', async (status, erwartet, retryAfter) => {
     await waehlen(pdf('wiederholen.pdf'));
@@ -228,6 +243,96 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     await fixture.whenStable();
     expect(port.aufrufe).toHaveLength(2);
     expect(element.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('wartet bei HTTP 429 die vorgegebene Retry-After-Zeit ab und behält die Datei', async () => {
+    await waehlen(pdf('warten.pdf'));
+    knopf(TEXTE.upload.hochladen).click();
+    vi.useFakeTimers();
+    try {
+      port.antwort.next({ typ: 'fehler', fehler: { status: 429, retryAfter: 2 } });
+      fixture.detectChanges();
+
+      const erneut = knopf(TEXTE.upload.erneutHochladen);
+      expect(erneut.disabled).toBe(true);
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+        TEXTE.httpFehler.zuVieleBeginn,
+      );
+      expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
+        TEXTE.httpFehler.warteCountdown(2),
+      );
+      expect(element.querySelector('[data-test="429-countdown"]')?.getAttribute('aria-hidden')).toBe('true');
+      expect(element.querySelector('[data-test="429-countdown"]')?.closest('[role=alert]')).toBeNull();
+      expect(namen()).toEqual(['warten.pdf']);
+      erneut.click();
+      expect(port.aufrufe).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      expect(erneut.disabled).toBe(true);
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      expect(erneut.disabled).toBe(false);
+      expect(element.querySelector('[data-test="429-countdown"]')).toBeNull();
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+        TEXTE.httpFehler.zuVieleEnde,
+      );
+
+      port.antwort = new Subject();
+      erneut.click();
+      port.antwort.next({ typ: 'fertig', ergebnisse: [{ datei: 'warten.pdf', status: 'NEU', id: 'd-2' }] });
+      fixture.detectChanges();
+      expect(port.aufrufe).toHaveLength(2);
+      expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
+      expect(ergebnisse()).toEqual([`✓ ${TEXTE.upload.angenommen}`]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('zeigt nach abgelaufener 429-Sperre einen späteren Serverfehler', async () => {
+    await waehlen(pdf('warten.pdf'));
+    knopf(TEXTE.upload.hochladen).click();
+    vi.useFakeTimers();
+    try {
+      port.antwort.next({ typ: 'fehler', fehler: { status: 429, retryAfter: 1 } });
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      port.antwort = new Subject();
+      knopf(TEXTE.upload.erneutHochladen).click();
+      port.antwort.next({ typ: 'fehler', fehler: { status: 503 } });
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.httpFehler.server);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sperrt einen HTTP-429-Retry kurz, auch ohne Retry-After', async () => {
+    await waehlen(pdf('warten.pdf'));
+    knopf(TEXTE.upload.hochladen).click();
+    vi.useFakeTimers();
+    try {
+      port.antwort.next({ typ: 'fehler', fehler: { status: 429 } });
+      fixture.detectChanges();
+
+      const erneut = knopf(TEXTE.upload.erneutHochladen);
+      expect(erneut.disabled).toBe(true);
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+        TEXTE.httpFehler.zuVieleBeginn,
+      );
+      expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
+        TEXTE.httpFehler.warteCountdown(1),
+      );
+      expect(namen()).toEqual(['warten.pdf']);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      expect(erneut.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('beginnt mit «Weitere Dateien erfassen» eine neue Liste', async () => {

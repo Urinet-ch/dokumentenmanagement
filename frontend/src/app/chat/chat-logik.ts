@@ -16,9 +16,6 @@ export const LAUFEND_BIS_SEKUNDEN = 5;
 /** Längste Frage nach dem Trimmen (Vertrag Welle 7, `frage` 1–2'000 Zeichen). */
 export const FRAGE_MAX = 2000;
 
-/** Ohne lesbares `Retry-After` die längste mögliche Wartezeit des Stundenlimits. */
-const STUNDE_SEKUNDEN = 3600;
-
 const TAG = new Intl.DateTimeFormat('de-CH', {
   timeZone: 'Europe/Zurich',
   day: '2-digit',
@@ -80,8 +77,11 @@ export function fehlerText(fehler: ChatFehler, jetzt: Date): string {
     if (laeuft) {
       return TEXTE.chat.laufend;
     }
+    if (fehler.sekunden === null) {
+      return TEXTE.chat.zuVieleOhneRetryAfter;
+    }
     // auf die volle Minute aufgerundet: Wer zur angezeigten Uhrzeit fragt, ist sicher wieder dran
-    const ende = jetzt.getTime() + (fehler.sekunden ?? STUNDE_SEKUNDEN) * 1000;
+    const ende = jetzt.getTime() + fehler.sekunden * 1000;
     return TEXTE.chat.zuViele(uhrzeit(new Date(Math.ceil(ende / 60_000) * 60_000)));
   }
   return TEXTE.chat.fehler[fehler.art] ?? TEXTE.chat.fehler['ALLGEMEIN'];

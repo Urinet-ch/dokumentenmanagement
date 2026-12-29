@@ -114,6 +114,7 @@ public class WebseitenLesenSchritte {
     private final List<RohClient> offeneStreams = new ArrayList<>();
     private final Map<String, String> sha256 = new HashMap<>();
     private final Map<String, String> cursor = new HashMap<>();
+    private Connection offeneFeedTransaktion;
     private RohClient.Kopf streamKopf;
     private String streamText = "";
     private String gelesenSha256;
@@ -135,6 +136,13 @@ public class WebseitenLesenSchritte {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(d -> jeMandant.computeIfAbsent(d.mandant(), m -> new ArrayList<>()).add(d.id()));
         assertAll("Webseiten-Lesezugang zurücksetzen",
+                () -> {
+                    if (offeneFeedTransaktion != null) {
+                        offeneFeedTransaktion.rollback();
+                        offeneFeedTransaktion.close();
+                        offeneFeedTransaktion = null;
+                    }
+                },
                 () -> {
                     if (alteLinksCsv != null) {
                         Files.deleteIfExists(alteLinksCsv);
@@ -1156,6 +1164,28 @@ public class WebseitenLesenSchritte {
         Dok d = dokumente.get(name);
         ausfuehren("update " + new MandantCode(d.mandant()).schema() + ".dokument set version = version + 1 "
                 + "where id = ?", d.id());
+    }
+
+    @Wenn("die Änderung von «{word}» in einer offenen Transaktion gespeichert bleibt")
+    public void offeneFeedAenderung(String name) throws SQLException {
+        assertThat(offeneFeedTransaktion).isNull();
+        Dok d = dokumente.get(name);
+        offeneFeedTransaktion = datenbank.get().getConnection();
+        offeneFeedTransaktion.setAutoCommit(false);
+        try (PreparedStatement aendern = offeneFeedTransaktion.prepareStatement(
+                "update " + new MandantCode(d.mandant()).schema()
+                        + ".dokument set version = version + 1 where id = ?")) {
+            aendern.setObject(1, d.id());
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Wenn("die offene Feed-Transaktion abgeschlossen wird")
+    public void feedTransaktionAbschliessen() throws SQLException {
+        assertThat(offeneFeedTransaktion).isNotNull();
+        offeneFeedTransaktion.commit();
+        offeneFeedTransaktion.close();
+        offeneFeedTransaktion = null;
     }
 
     @Wenn("das Dokument «{word}» den Status «{word}» erhält")

@@ -92,7 +92,6 @@ damit ein Verband andere Kategorien, Fristen und Regeln erhält als eine Firma, 
    festhalten, damit nachvollziehbar bleibt, welche Arten, Fristen und Regeln galten.
 5. Das Archiv SOLL jede frühere Konfigurationsversion eines Mandanten unverändert lesbar halten; Versionen
    SOLLEN nur angefügt, nie geändert oder gelöscht werden, auch nicht mit den Rechten des Schema-Eigentümers.
-   Nachweis: JUnit (Test gegen `UPDATE`, `DELETE` und `TRUNCATE`).
 6. WENN ein neuer Mandant angelegt wird (Spec 01, 1.5; Spec 03, 1.1), DANN SOLL das Archiv seine Konfiguration
    aus `backend/src/main/resources/seed/<code>/konfiguration.json` und dem mandantenunabhängigen Seed-Teil
    (Spec 04, 1.1) mit Quelle `SEED` einspielen. Der Konfigurations-Snapshot aus der Schema-Migration bleibt Version 1

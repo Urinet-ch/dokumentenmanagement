@@ -852,12 +852,17 @@ export const TEXTE = {
     nichtGefunden:
       'Die angeforderten Daten sind nicht mehr vorhanden. Bitte laden Sie die Seite neu.',
     konflikt: 'Die Daten wurden inzwischen geändert. Bitte laden Sie die aktuelle Version neu.',
+    eingabenUngueltig: 'Die Eingaben wurden nicht angenommen. Bitte prüfen Sie Ihre Angaben.',
     zuViele: (sekunden: number | null) =>
       sekunden === null
         ? 'Zu viele Anfragen. Bitte später erneut versuchen.'
         : sekunden === 0
           ? 'Zu viele Anfragen. Bitte versuchen Sie es erneut.'
-          : `Zu viele Anfragen. Bitte in ${sekunden} Sekunden erneut versuchen.`,
+          : `Zu viele Anfragen. Bitte in ${sekunden} ${sekunden === 1 ? 'Sekunde' : 'Sekunden'} erneut versuchen.`,
+    zuVieleBeginn: 'Zu viele Anfragen. Bitte warten Sie, bevor Sie erneut versuchen.',
+    warteCountdown: (sekunden: number) =>
+      `Noch ${sekunden} ${sekunden === 1 ? 'Sekunde' : 'Sekunden'}.`,
+    zuVieleEnde: 'Die Wartezeit ist vorbei. Sie können es erneut versuchen.',
     server: 'Das Archiv ist vorübergehend nicht erreichbar. Bitte versuchen Sie es erneut.',
     allgemein: 'Die Anfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.',
   },
@@ -2696,6 +2701,8 @@ export const TEXTE = {
     neuBeginnen: 'Die nächste Frage beginnt ein neues Gespräch ohne den Verlauf oben.',
     zuViele: (uhrzeit: string) =>
       `Sie haben in dieser Stunde 100 Fragen gestellt. Ab ${uhrzeit} geht es weiter.`,
+    zuVieleOhneRetryAfter:
+      'Der Chat hat keine Wartezeit angegeben. Die App wartet vorsichtshalber 5 Sekunden, bevor Sie erneut senden können.',
     laufend:
       'Es läuft noch eine andere Frage. Bitte warten Sie, bis sie beantwortet ist, und senden Sie dann erneut.',
     fehler: {

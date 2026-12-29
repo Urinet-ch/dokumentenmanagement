@@ -69,8 +69,16 @@ class BetriebsdokuTest(unittest.TestCase):
     def test_echter_kommandokatalog_und_dokumente(self):
         kommandos = pruefung.kommandos(pruefung.REPO)
         self.assertTrue({("mandant", "pruefen"), ("datenbank", "migrieren"),
+                         ("manifest", "pruefen"), ("manifest", "wiederherstellen"),
+                         ("alarm", "testen"), ("sicherung", "sperren-pruefen"),
+                         ("sicherung", "prueflauf"),
                          ("verwaltung", "vorgang"), ("verwaltung", "vorgang", "klaeren"),
                          ("sicherung", "wiederherstellen")}.issubset(kommandos))
+        self.assertTrue({
+            "docs/wiederherstellung.md", "docs/notfall/notfallunterlagen.md", "docs/alarme.md",
+            "docs/manifest-schluessel.md", "docs/geheimnisse-rotieren.md",
+        }.issubset(pruefung.dokumente(pruefung.REPO)))
+        self.assertEqual([], pruefung.alarmnamen(pruefung.REPO))
         self.assertNotIn(("mandant", "erfunden"), kommandos)
         fehler, _ = pruefung.pruefen()
         self.assertEqual([], fehler)
@@ -82,6 +90,59 @@ class BetriebsdokuTest(unittest.TestCase):
         ])), redirect_stdout(ausgabe):
             self.assertEqual(0, pruefung.main())
         self.assertIn("docs/alarme.md:3 | Hinweis: Beispiel", ausgabe.getvalue())
+
+    def test_alarmpruefung_meldet_fehlende_implementierung(self):
+        self.schreiben("docs/alarme.md", "## Alarmmeldungen\n")
+        fehler = pruefung.alarmnamen(self.root)
+        self.assertTrue(fehler)
+        self.assertTrue(all("Alarm-Quelltext fehlt:" in fehlertext for fehlertext in fehler))
+
+    def test_alarmpruefung_meldet_neuen_betreff_und_geaenderten_suffix(self):
+        self.schreiben("docs/alarme.md", """\
+## Alarmmeldungen
+
+| Alarm |
+| --- |
+| `Dokument <id> hängt in <STATUS>` |
+""")
+        self.schreiben(pruefung.MAIL / "MailInhaberBenachrichtigung.java", """
+            class MailInhaberBenachrichtigung {
+                static String betreff(MandantCode mandant, Befund befund) {
+                    return switch (befund) {
+                        case DOKUMENT -> "UriNet Archiv: Dokument " + befund.gegenstand()
+                                + " hängt bei " + befund.status();
+                        case NEU -> "UriNet Archiv: Neuer Alarm";
+                    };
+                }
+            }
+        """)
+
+        fehler = pruefung.alarmnamen(self.root)
+
+        self.assertIn("Alarm in docs/alarme.md fehlt: Dokument <> hängt bei <>.", fehler)
+        self.assertIn("Alarm in docs/alarme.md fehlt: Neuer Alarm.", fehler)
+        self.assertIn("Alarm ohne Code-Betreff in docs/alarme.md: Dokument <> hängt in <>.", fehler)
+        self.assertEqual(1, fehler.count("Alarm in docs/alarme.md fehlt: Neuer Alarm."))
+
+    def test_alarmpruefung_erkennt_betreffmethode_mit_neuem_namen(self):
+        self.schreiben("docs/alarme.md", """\
+## Alarmmeldungen
+
+| Alarm |
+| --- |
+""")
+        self.schreiben(pruefung.MAIL / "NeuerAusloeser.java", """
+            class NeuerAusloeser {
+                private static String meldungsBetreff() {
+                    return "UriNet Archiv: Neuer Auslöser";
+                }
+            }
+        """)
+
+        self.assertEqual(
+            ["Alarm in docs/alarme.md fehlt: Neuer Auslöser."],
+            pruefung.alarmnamen(self.root),
+        )
 
 
 if __name__ == "__main__":
