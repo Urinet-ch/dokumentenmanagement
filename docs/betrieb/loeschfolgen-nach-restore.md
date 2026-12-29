@@ -56,7 +56,8 @@ freigegebenes Verfahren. Siehe [Spec 08: Sicherungen](../../.kiro/specs/08-loesc
 5. **Ergebnis und Freigabe prüfen.** Für alle betroffenen Datenorte die Durchführung und den verbleibenden Zustand
    gegen die geschützten Nachweise abgleichen. Fehlende Nachweise, Abweichungen, verbleibende Sperren oder
    unvollständige Vorgänge sind kein Erfolg: abbrechen und geschlossen halten. Erst nach Klärung, erfolgreicher
-   Integritäts- und Funktionsprüfung und ausdrücklicher Freigabe durch den Inhaber ist der Wiederanlauf zulässig.
+   Integritäts- und Funktionsprüfung und ausdrücklicher Freigabe durch den Inhaber (nicht erreichbar: durch den
+   Notfallkontakt) ist der Wiederanlauf zulässig.
    Die Prüfkommandos der Restore-Probe gelten nur für die isolierte Probe und ersetzen keinen produktiven Nachweis.
 
 ## Nachweis
