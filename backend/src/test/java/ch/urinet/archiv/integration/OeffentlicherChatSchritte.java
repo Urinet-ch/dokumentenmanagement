@@ -721,14 +721,19 @@ public class OeffentlicherChatSchritte {
                         .as("Runde " + (i + 1) + ": beide Fragen warten").isTrue();
                 start.countDown();
                 paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
-                assertThat(paralleleAntworten).hasSize(2).allSatisfy(r -> {
-                    assertThat(r.statusCode()).isEqualTo(200);
-                    assertThat(r.asString().contains("fertig") && !r.asString().contains("fehler")).isTrue();
-                });
+                int runde = i + 1;
+                assertThat(paralleleAntworten).as("Runde " + runde + ": Anzahl paralleler Antworten").hasSize(2);
+                paralleleAntworten.forEach(r -> pruefeParalleleAntwort(r, runde));
             }
             assertThat(KiWireMock.chatAnfragen()).as("Modell-Aufrufe über alle Runden")
                     .hasSize(wiederholungen * 2);
         }
+    }
+
+    static void pruefeParalleleAntwort(Response antwort, int runde) {
+        assertThat(antwort.statusCode()).as("Runde " + runde + ": HTTP-Status").isEqualTo(200);
+        boolean streamErfolgreich = antwort.asString().contains("fertig") && !antwort.asString().contains("fehler");
+        assertThat(streamErfolgreich).as("Runde " + runde + ": Streamzustand").isTrue();
     }
 
     private CompletableFuture<Response> paralleleFrage(String name, String client, String frage,
@@ -1094,10 +1099,8 @@ public class OeffentlicherChatSchritte {
 
     @Dann("werden beide parallelen Fragen mit Status 200 beantwortet")
     public void paralleleFragenBeantwortet() {
-        assertThat(paralleleAntworten).hasSize(2).allSatisfy(r -> {
-            assertThat(r.statusCode()).isEqualTo(200);
-            assertThat(r.asString().contains("fertig") && !r.asString().contains("fehler")).isTrue();
-        });
+        assertThat(paralleleAntworten).as("Runde 1: Anzahl paralleler Antworten").hasSize(2);
+        paralleleAntworten.forEach(r -> pruefeParalleleAntwort(r, 1));
     }
 
     @Dann("werden die Streaming-Aufrufe mit Verbindungs- und Anmeldeheader gesendet")

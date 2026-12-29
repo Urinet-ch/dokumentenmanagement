@@ -21,7 +21,7 @@ describe('IndexedDbSpeicher', () => {
     expect(await speicher.alle()).toEqual([spaeter]);
   });
 
-  it('erhält wartende Aufnahmen in IndexedDB beim Öffnen einer neuen App-Version', async () => {
+  it('teilt denselben injizierten Speicher zwischen zwei Speicherinstanzen', async () => {
     const daten = new Map<string, Eintrag>();
     const datenbank = {
       getAll: vi.fn(async () => [...daten.values()]),

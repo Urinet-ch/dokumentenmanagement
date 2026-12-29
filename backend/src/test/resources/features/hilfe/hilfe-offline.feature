@@ -30,10 +30,12 @@ Funktionalität: Anleitung ohne Netz
   @req-8.2
   Szenario: Eine neue App-Version und ihre Anleitung werden gemeinsam aktiv
     Angenommen eine PWA mit zwei synthetischen Versionen ist installiert
+    Und eine synthetische Aufnahme wird in der IndexedDB-Warteschlange gespeichert
     Wenn eine neue App-Version mit neuer Anleitung bereitsteht
     Dann zeigt die PWA weiterhin die alte App und die alte Anleitung
     Wenn ich die neue App-Version aktiviere
     Dann zeigt die PWA die neue App und die neue Anleitung
+    Und die synthetische Aufnahme ist nach dem Neuladen noch in der IndexedDB-Warteschlange
 
   @req-9.2
   Szenario: Der Updatehinweis ist bei geöffneter Hilfe nicht bedienbar
