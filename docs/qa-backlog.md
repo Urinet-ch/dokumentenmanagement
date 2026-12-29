@@ -162,7 +162,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1796 | `KlassifizierungKommando.java` | Grenzen der Seiten und Antworten prüfen. | Offen; Sicherheitsprüfung. |
 | #1796 | `KlassifizierungKommando.java` | Eigentümervergleich prüfen. | Offen; Sicherheitsprüfung. |
 | #1800 | `MandantenIsolationTest.java` | Status abgewiesener fremder Schreibversuche zusätzlich prüfen. | Offen; Sicherheitsnachweis. |
-| #1805 | `QrEmpfaengerNachberechnen.java` | Fristablauf des QR-Lesers getrennt ausweisen. | Umgesetzt (#PENDING) |
+| #1805 | `QrEmpfaengerNachberechnen.java` | Fristablauf des QR-Lesers getrennt ausweisen. | Umgesetzt (#1965) |
 | #1805 | `QrEmpfaengerNachberechnen.java` | Bereits ohne Ergebnis geprüfte Dokumente erkennbar machen. | Offen; Verhalten gegebenenfalls entscheiden. |
 | #1805 | `QrEmpfaengerNachberechnenKommandoTest.java` | Speicherfehler in der Form des Ablageadapters testen. | Umgesetzt (dieser PR) |
 | #1806, #1821 | `JdbcMandantBudgetStandTest.java` | Zeitabhängigen Alarmtest mit festem Datum absichern. | Umgesetzt (dieser PR) |
@@ -176,14 +176,14 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1808 | `docs/alarme.md` | Verhältnis alter und neuer Kennzahlen erläutern. | Offen. |
 | #1808 | `MailInhaberBenachrichtigung.java` | Betreff für mehrere Mandanten prüfen. | Offen. |
 | #1809 | `PanacheDokumentVerarbeitung.java` | Alten Herkunftspfad nach der Übergangszeit prüfen. | Offen. |
-| #1809 | `KlassifizierungVerwalten.java` | Bezeichnung des Protokolldetails auf Konsistenz prüfen. | Umgesetzt (#PENDING); alte Einträge bleiben unverändert lesbar. |
-| #1814 | `OeffentlicherSuchauszugSql.java` | Trennung benachbarter Textfragmente verbessern. | Umgesetzt (#PENDING) |
+| #1809 | `KlassifizierungVerwalten.java` | Bezeichnung des Protokolldetails auf Konsistenz prüfen. | Umgesetzt (#1965); alte Einträge bleiben unverändert lesbar. |
+| #1814 | `OeffentlicherSuchauszugSql.java` | Trennung benachbarter Textfragmente verbessern. | Umgesetzt (#1965) |
 | #1814 | `OeffentlicheAbfragen.java` | Leere Auszüge einheitlich behandeln. | Offen; Vertrag beachten. |
 | #1814 | `OeffentlicherChatSchritte.java` | Mandantenschema beim Aufräumen mitführen. | Offen. |
 | #1814 | `PanacheOeffentlicheDokumente.java` | Grenzen des Suchauszugs bei späteren Treffern dokumentieren. | Offen. |
 | #1815 | `OeffentlicheFragen.java` | Freigabe bei fehlgeschlagenem Thread-Start prüfen. | Offen; Sicherheitsnachweis. |
 | #1815 | `OeffentlicheChatPlaetzeTakt.java` | Zustand vor erfolgreicher erster Aufteilung sichtbar machen. | Offen; Sicherheitsnachweis. |
-| #1815 | `JdbcWebseitenMandanten.java` | Zeitbegrenzung der Abfrage prüfen. | Umgesetzt (#PENDING) |
+| #1815 | `JdbcWebseitenMandanten.java` | Zeitbegrenzung der Abfrage prüfen. | Umgesetzt (#1965) |
 | #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Bereinigung bei Multisite prüfen. | Umgesetzt (dieser PR). |
 | #1816 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Test für Datenbankfehler ergänzen. | Umgesetzt (dieser PR). |
 | #1816 | `wordpress/urinet-archiv-plugin/urinet-archiv.php` | Mindestversion von WordPress mit verwendeten Funktionen abgleichen. | Umgesetzt (dieser PR). |
@@ -194,7 +194,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1818 | `OeffentlicheFragenKennzahl.java` | Initialisierung der Kennzahl prüfen. | Offen. |
 | #1818 | `docs/alarme.md` | Umfang der gezählten Ablehnungen erläutern. | Offen. |
 | #1822 | `.github/dependabot.yml` | Aufteilung der Spike-Abhängigkeiten bei Verdrängung anderer Updates prüfen. | Bedingt offen. |
-| #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Umgesetzt (#PENDING); der Personenexport materialisiert sämtliche Treffer. |
+| #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Umgesetzt (#1965); der Personenexport materialisiert sämtliche Treffer. |
 | #1839 | `docs/betrieb/protokoll-personendaten.md` | Angaben zu weiteren Personen vervollständigen. | Offen. |
 | #1839 | `protokoll-einsicht.feature` | Weitere Fehler- und Mandantenfälle ergänzen. | Offen; Sicherheitsnachweis. |
 | #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Offen. |
@@ -248,7 +248,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1895 | `KlassifizierungZugangHttpTest.java` | Protokollprüfung für den zweiten Mandanten ergänzen. | Offen; Sicherheitsnachweis. |
 | #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Unterdrückte Einträge sichtbar zählen. | Offen; Sicherheitsprüfung. |
 | #1895 | `ZugangRouteFilterTest.java` | Testnamen an die geprüfte Antwort anpassen. | Offen. |
-| #1907 | `PanacheDokumentSuche.java` | Finanz-Join über ein ausdrückliches Filtermerkmal bestimmen. | Umgesetzt (#PENDING) |
+| #1907 | `PanacheDokumentSuche.java` | Finanz-Join über ein ausdrückliches Filtermerkmal bestimmen. | Umgesetzt (#1965) |
 | #1907 | `docs/spikes/suche-plan-grossbestand.md` | Ergebnistext um Dubletten-Kandidaten ergänzen. | Offen. |
 | #1909 | `suche.spec.ts`; `eingangskorb-karte.spec.ts` | Echtzeit-Warteprüfungen durch Testuhr ersetzen. | Umgesetzt (dieser PR); Testuhr bereits auf `main`. |
 | #1909 | `frontend/src/app` | Wiederholte Wartefunktion zusammenführen. | Umgesetzt (dieser PR). |
