@@ -185,6 +185,21 @@ class WissenIngestStartenTest {
     }
 
     @Test
+    void gueltigerMehrseitigerBereichWirdUnveraendertUebernommen() {
+        Speicher speicher = new Speicher(quelle(true, "ARCHIVIERT", "NORMAL", "eins\fzwei\f", 2, true,
+                null, null));
+        Auftraege auftraege = new Auftraege(true);
+
+        WissenIngestStarten.Ergebnis ergebnis = starten(speicher, auftraege)
+                .manuell(DOKUMENT_ID, 1, 2, "benutzer-id");
+
+        assertThat(ergebnis.status()).isEqualTo("IN_ARBEIT");
+        assertThat(speicher.entwurf.seiteVon()).isEqualTo(1);
+        assertThat(speicher.entwurf.seiteBis()).isEqualTo(2);
+        assertThat(auftraege.eingereiht).hasSize(1);
+    }
+
+    @Test
     void unbekannteQuelleIst404() {
         Speicher speicher = new Speicher(null);
 
