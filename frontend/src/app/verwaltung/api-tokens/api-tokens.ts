@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
+import { MatButton, MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { ApiToken, APITokensService } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
@@ -32,6 +32,9 @@ export class ApiTokens implements OnInit {
   private readonly anmeldung = inject(AnmeldungService);
   private readonly injector = inject(Injector);
   private readonly ablaufdatum = viewChild<ElementRef<HTMLInputElement>>('ablaufdatum');
+  private readonly ausstellungName = viewChild<ElementRef<HTMLInputElement>>('ausstellungName');
+  private readonly ausstellungAusloeser = viewChild<MatButton>('ausstellungAusloeser');
+  private readonly geheimnisHinweis = viewChild<ElementRef<HTMLParagraphElement>>('geheimnisHinweis');
 
   protected readonly texte = TEXTE.apiTokens;
   protected readonly passkeysUrl = kontoverwaltungEinstiege()?.passkeys ?? null;
@@ -118,6 +121,16 @@ export class ApiTokens implements OnInit {
     if (!this.widerrufLaeuft()) {
       this.bestaetigung.set(null);
     }
+  }
+
+  protected ausstellungOeffnen(): void {
+    this.ausstellungOffen.set(true);
+    afterNextRender(() => this.ausstellungName()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected geheimnisSchliessen(): void {
+    this.geheimnis.set(null);
+    afterNextRender(() => this.ausstellungAusloeser()?.focus(), { injector: this.injector });
   }
 
   protected widerrufen(token: ApiToken): void {
@@ -216,6 +229,12 @@ export class ApiTokens implements OnInit {
     this.neuerName.set('');
     this.neuerAblauf.set('');
     this.umfangBestaetigt.set(false);
+    afterNextRender(() => {
+      const ziel = this.geheimnis()
+        ? this.geheimnisHinweis()?.nativeElement
+        : this.ausstellungAusloeser();
+      ziel?.focus();
+    }, { injector: this.injector });
   }
 
   protected ausstellen(): void {

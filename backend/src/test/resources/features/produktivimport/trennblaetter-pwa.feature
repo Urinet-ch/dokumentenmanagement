@@ -29,6 +29,8 @@ Funktionalität: Trennblätter in der PWA
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |

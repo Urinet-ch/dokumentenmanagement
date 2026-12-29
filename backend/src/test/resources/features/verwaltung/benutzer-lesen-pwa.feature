@@ -22,10 +22,21 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
       | 1280   | dunkel |
+
+  @req-8.1
+  Szenario: Laden und Fehler der Benutzerliste sind bei 320 Pixeln zugänglich
+    Angenommen die Benutzerverwaltung liefert synthetische Daten
+    Und das Browserfenster ist 320 Pixel breit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und die Benutzerliste lädt verzögert und schlägt fehl
+    Wenn ich die Benutzerliste bei laufender Anfrage öffne
+    Dann sind Laden, Fehler und Wiederholen der Benutzerliste zugänglich
 
   @req-8.7
   Szenariogrundriss: Die Rechte-Übersicht zeigt je Gruppe eine barrierefreie Tabelle
@@ -40,6 +51,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -77,6 +90,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -122,6 +137,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -141,6 +158,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -180,10 +199,12 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
-      | 375 | hell |
-      | 375 | dunkel |
-      | 1280 | hell |
-      | 1280 | dunkel |
+      | 320    | hell   |
+      | 320    | dunkel |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
 
   @req-8.5
   Szenariogrundriss: Das Sperren wird nach frischer Anmeldung genau einmal ausgeführt
@@ -301,10 +322,12 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
-      | 375 | hell |
-      | 375 | dunkel |
-      | 1280 | hell |
-      | 1280 | dunkel |
+      | 320    | hell   |
+      | 320    | dunkel |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
 
   @req-10.5
   Szenariogrundriss: Beim Zugang zurücksetzen werden alle Anmeldemittel entfernt
@@ -323,10 +346,12 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
-      | 375 | hell |
-      | 375 | dunkel |
-      | 1280 | hell |
-      | 1280 | dunkel |
+      | 320    | hell   |
+      | 320    | dunkel |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
 
   @req-10.5
   Szenariogrundriss: Das vollständige Zurücksetzen wird nach frischer Anmeldung genau einmal ausgeführt

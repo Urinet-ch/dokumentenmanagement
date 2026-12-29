@@ -119,10 +119,10 @@ When(
 );
 
 Then(
-  /^ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund$/,
+  /^ist die Seite bei (?:320, )?375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund$/,
   { timeout: 120_000 },
   async function () {
-    for (const breite of [375, 1280]) {
+    for (const breite of [320, 375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
       await this.seite.waitForFunction((viewport) => {
         const navigation = document.querySelector('mat-sidenav');

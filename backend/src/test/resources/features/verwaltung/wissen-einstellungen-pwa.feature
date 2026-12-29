@@ -19,12 +19,28 @@ Funktionalität: Wissenseinstellungen in der PWA
     Und sind die Wissenseinstellungen ohne Überlauf und Sichtbefund sichtbar
     Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich den Info-Hinweis mit Escape schliesse
-    Und ich ein erhöhtes Wissensbudget bestätige
+    Und ich ein erhöhtes Wissensbudget mit der Tastatur bestätige
     Dann wird vor dem Speichern eine erneute Anmeldung verlangt
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
       | 1280   | dunkel |
+
+  Szenariogrundriss: Laden und Fehler der Wissenseinstellungen sind zugänglich
+    Angenommen die Wissenseinstellungen laden verzögert und schlagen fehl
+    Und das Browserfenster ist <breite> Pixel breit
+    Und das Farbschema ist «<schema>»
+    Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Wenn ich die Seite «/wissensbasis/einstellungen» öffne
+    Und ich mich anmelde
+    Dann sind Laden, Fehler und Wiederholen der Wissenseinstellungen zugänglich
+
+    Beispiele:
+      | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |

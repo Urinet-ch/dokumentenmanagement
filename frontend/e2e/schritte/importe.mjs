@@ -4,6 +4,8 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { axeBefunde } from './gemeinsam.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const PFAD = '/api/v1/importe';
 const KANDIDATEN = { 'Muster Garage AG': randomUUID(), 'Muster Garage GmbH': randomUUID() };
@@ -169,6 +171,46 @@ Given(/^ein Bildschirm mit (\d+) Pixel Breite$/, async function (breite) {
   await this.seite.setViewportSize({ width: Number(breite), height: 800 });
 });
 
+Given('die Importliste lädt verzögert und schlägt fehl', async function () {
+  let freigeben;
+  const warten = new Promise((resolve) => { freigeben = resolve; });
+  this.importLadezustand = { anfragen: 0, freigeben };
+  await this.seite.route((url) => url.pathname === PFAD, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    this.importLadezustand.anfragen++;
+    if (this.importLadezustand.anfragen === 1) {
+      await warten;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ fehlercode: 'INTERNER_FEHLER' }),
+      });
+    }
+    return route.fulfill({ json: { eintraege: [], gesamt: 0, seite: 0, groesse: 20 } });
+  });
+});
+
+Then('sind Laden und Fehler der Importliste ohne Überlauf und axe-Befund sichtbar', async function () {
+  const laden = this.seite.getByRole('status').filter({ hasText: 'Wird geladen' });
+  await laden.waitFor({ timeout: 5000 });
+  await pruefeImportAnsicht(this);
+  this.importLadezustand.freigeben();
+  const fehler = this.seite.getByRole('alert');
+  await fehler.waitFor({ timeout: 5000 });
+  assert.ok((await fehler.innerText()).trim());
+  assert.equal(this.importLadezustand.anfragen, 1);
+  await pruefeImportAnsicht(this);
+});
+
+async function pruefeImportAnsicht(welt) {
+  const ueberlauf = await welt.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
+      .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
+  );
+  assert.equal(ueberlauf, false, 'Importliste hat horizontalen Überlauf');
+  assert.deepEqual(await axeBefunde(welt.seite), []);
+}
+
 Given(/^die Import-Schnittstelle ist eine Attrappe (ohne|mit) bekannter? Zuordnung$/, async function (art) {
   this.importe = {
     zuordnungBekannt: art === 'mit',
@@ -193,7 +235,7 @@ Given(/^die Import-Schnittstelle ist eine Attrappe (ohne|mit) bekannter? Zuordnu
   );
 });
 
-async function hochladen(welt, name, kopfzeile, vollexport) {
+async function hochladen(welt, name, kopfzeile, vollexport, mitTastatur = false) {
   const imp = attrappe(welt);
   imp.kopfzeile = kopfzeile.split(';');
   imp.vorschlag = Object.fromEntries(
@@ -201,12 +243,36 @@ async function hochladen(welt, name, kopfzeile, vollexport) {
   );
   const inhalt = [kopfzeile, ...ZEILEN.map((zeile) => zeile.werte.join(';'))].join('\r\n') + '\r\n';
   const seite = welt.seite;
-  await seite.getByRole('heading', { name: 'CSV-Import aus 21.CRM' }).waitFor();
-  await seite.locator('[data-test=art]').selectOption('kontakt');
   const checkbox = seite.getByRole('checkbox', { name: 'Vollexport (alle Kontakte aus 21.CRM)' });
-  await (vollexport ? checkbox.check() : checkbox.uncheck());
-  await seite.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(inhalt, 'utf8') });
-  await seite.getByRole('button', { name: 'Hochladen', exact: true }).click();
+  await seite.getByRole('heading', { name: 'CSV-Import aus 21.CRM' }).waitFor();
+  if (mitTastatur) {
+    const art = seite.locator('[data-test=art]');
+    await perTabErreichen(seite, art);
+    await seite.keyboard.press('Tab');
+    assert.equal(
+      await checkbox.evaluate((element) => element === document.activeElement || element.contains(document.activeElement)),
+      true,
+      'Vollexport-Checkbox folgt nicht auf die Importart in der Tastaturreihenfolge',
+    );
+    if (vollexport !== await checkbox.isChecked()) await seite.keyboard.press('Space');
+    assert.equal(await checkbox.isChecked(), vollexport);
+  } else {
+    await seite.locator('[data-test=art]').selectOption('kontakt');
+  }
+  if (mitTastatur) {
+    const dateiwahl = seite.getByRole('button', { name: 'CSV-Datei wählen', exact: true });
+    const dateidialog = seite.waitForEvent('filechooser');
+    await perTabErreichen(seite, dateiwahl);
+    await seite.keyboard.press('Enter');
+    await (await dateidialog).setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(inhalt, 'utf8') });
+    const hochladen = seite.getByRole('button', { name: 'Hochladen', exact: true });
+    await perTabErreichen(seite, hochladen);
+    await seite.keyboard.press('Enter');
+  } else {
+    await checkbox.setChecked(vollexport);
+    await seite.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(inhalt, 'utf8') });
+    await seite.getByRole('button', { name: 'Hochladen', exact: true }).click();
+  }
   await seite.waitForURL((url) => url.pathname.startsWith('/importe/'));
 }
 
@@ -214,6 +280,13 @@ When(
   /^ich die Kontakt-Datei «(.+)» mit der Kopfzeile «(.+)» (als Vollexport )?hochlade$/,
   async function (name, kopfzeile, vollexport) {
     await hochladen(this, name, kopfzeile, !!vollexport);
+  },
+);
+
+When(
+  /^ich die Kontakt-Datei «(.+)» mit der Kopfzeile «(.+)» (als Vollexport )?mit der Tastatur hochlade$/,
+  async function (name, kopfzeile, vollexport) {
+    await hochladen(this, name, kopfzeile, !!vollexport, true);
   },
 );
 
@@ -366,11 +439,21 @@ Then(/^ist der Knopf «(.+)» gesperrt$/, async function (name) {
 });
 
 Then('ragt nichts über den Bildschirm hinaus', async function () {
-  const { breite, inhalt } = await this.seite.evaluate(() => ({
-    breite: window.innerWidth,
-    inhalt: document.documentElement.scrollWidth,
-  }));
-  assert.ok(inhalt <= breite, `Inhalt ${inhalt} px breiter als der Bildschirm ${breite} px`);
+  await this.seite.locator('mat-sidenav-content').waitFor();
+  const bereiche = await this.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
+      .map((element) => ({
+        name: element.matches('html') ? 'Seite' : 'mat-sidenav-content',
+        scroll: element.scrollWidth,
+        sichtbar: element.clientWidth,
+      })),
+  );
+  for (const bereich of bereiche) {
+    assert.ok(
+      bereich.scroll <= bereich.sichtbar,
+      `${bereich.name} hat horizontalen Überlauf: ${bereich.scroll} px > ${bereich.sichtbar} px`,
+    );
+  }
 });
 
 Then('hat die PWA die Import-Schnittstelle nicht aufgerufen', async function () {
