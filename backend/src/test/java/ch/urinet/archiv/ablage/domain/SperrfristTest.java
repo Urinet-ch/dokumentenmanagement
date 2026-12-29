@@ -54,6 +54,12 @@ class SperrfristTest {
     }
 
     @Test
+    void keineSperreWennHoechstfristGenauJetztEndet() {
+        assertThat(Sperrfrist.retainUntil(Sperrvorgabe.bis(LocalDate.of(2036, 12, 31)), JETZT,
+                Optional.of(Duration.ZERO))).isEmpty();
+    }
+
+    @Test
     void manifestBisSpaetestemDatumSonstZehnJahre() {
         assertThat(Sperrfrist.manifest(Optional.of(LocalDate.of(2037, 1, 1)), JETZT, Optional.empty()))
                 .isEqualTo(Instant.parse("2037-01-01T23:00:00Z"));

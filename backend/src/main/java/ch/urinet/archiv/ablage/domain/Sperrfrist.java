@@ -71,6 +71,9 @@ public final class Sperrfrist {
 
     private static Optional<Instant> begrenzt(Instant bis, Instant jetzt, Optional<Duration> hoechstfrist) {
         Instant ergebnis = hoechstfrist.map(jetzt::plus).filter(grenze -> grenze.isBefore(bis)).orElse(bis);
+        if (!ergebnis.isAfter(jetzt)) {
+            return Optional.empty();
+        }
         // S3 speichert Sekunden; aufrunden, damit die Sperre nie kürzer ist als berechnet
         Instant sekunden = ergebnis.truncatedTo(ChronoUnit.SECONDS);
         if (sekunden.isBefore(ergebnis)) {

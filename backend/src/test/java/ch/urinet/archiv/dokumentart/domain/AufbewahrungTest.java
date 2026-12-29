@@ -174,6 +174,12 @@ class AufbewahrungTest {
                 .isInstanceOf(FachFehler.class);
     }
 
+    @Test
+    void oberesGeschaeftsjahrIstNochGueltig() {
+        assertThat(Aufbewahrung.berechne(ZEHN_GJ, null, null, Aufbewahrung.GESCHAEFTSJAHR_MAX, null,
+                ende("12-31"), HEUTE)).isEqualTo(new Aufbewahrung(LocalDate.of(3009, 12, 31), false));
+    }
+
     private static MonthDay ende(String mmTt) {
         return MonthDay.parse("--" + mmTt);
     }

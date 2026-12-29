@@ -29,6 +29,14 @@ class SperrpflegeTest {
     }
 
     @Test
+    void genauZwoelfMonateRestlaufzeitReicht() {
+        Instant grenze = JETZT.atZone(Sperrfrist.ZUERICH).plusMonths(12).toInstant();
+
+        assertThat(Sperrpflege.entscheiden(Stufe.B, Optional.of(grenze), JETZT, Optional.empty()).art())
+                .isEqualTo(Sperrpflege.Art.AUSREICHEND);
+    }
+
+    @Test
     void stufeBVerlaengertUmZehnJahre() {
         assertThat(Sperrpflege.entscheiden(Stufe.B, Optional.of(BALD), JETZT, Optional.empty()))
                 .isEqualTo(new Sperrpflege(Sperrpflege.Art.VERLAENGERN,
