@@ -125,6 +125,19 @@ Funktionalität: Upload im Browser
       | kaputt.pdf  | abgelehnt  | DATEI_UNGUELTIG              |
     Und führt «doppelt.pdf» zum vorhandenen Dokument
 
+  @req-3.1
+  Szenario: Der Upload behält die Auswahl und wartet bei HTTP 429
+    Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und ich im Menü «Erfassen» wähle
+    Wenn ich die Dateien «warten.pdf» auswähle
+    Und ich hochlade und der erste Versuch wird begrenzt
+    Dann bleibt die Datei erhalten und der Upload wartet
+    Wenn ich nach der Wartezeit erneut hochlade
+    Dann endet der zweite Upload erfolgreich
+    Und sehe ich je Datei das Ergebnis:
+      | datei      | ausgang    | meldung                      |
+      | warten.pdf | angenommen | Angenommen, wird verarbeitet |
+
   @req-8.12
   Szenario: Upload-Fortschritt bleibt nach Navigation und Neuladen sichtbar
     Angenommen Keycloak stellt Tokens mit 3600 Sekunden Gültigkeit aus
