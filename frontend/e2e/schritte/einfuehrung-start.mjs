@@ -94,7 +94,7 @@ Then(/^bleiben die Einführungstexte für «(.+)» bei den Brandings «(.+)» un
 
 Then('sehe ich die Startseite ohne Einführung', async function () {
   await this.seite.locator('app-start .seitenkopf').waitFor();
-  await this.seite.locator('app-start .kacheln, app-start .leer, app-start [role="alert"]').waitFor({
+  await this.seite.locator('app-start .kacheln, app-start .leer, app-start [role="alert"]').first().waitFor({
     state: 'attached',
   });
   await this.seite.waitForTimeout(500);
