@@ -101,7 +101,7 @@ Then('sind Laden, Fehler und Wiederholen der Wissenseinstellungen zugänglich', 
   await fehler.waitFor();
   assert.ok((await fehler.innerText()).trim());
   assert.deepEqual(await axeBefunde(this.seite), []);
-  const erneut = fehler.getByRole('button');
+  const erneut = this.seite.getByRole('button', { name: 'Erneut versuchen', exact: true });
   await perTabErreichen(this.seite, erneut);
   await this.seite.keyboard.press('Enter');
   await this.seite.getByRole('heading', { name: 'Wissensbasis: Einstellungen und Export' }).waitFor();
