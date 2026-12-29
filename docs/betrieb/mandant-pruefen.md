@@ -40,8 +40,8 @@ gilt nur vor dem Start des Workers beziehungsweise bevor dieser Tagesmanifeste a
 Nach Manifest-Erzeugung kann `Bucket-Inhalt` wegen der Manifestobjekte `FEHLT` melden, obwohl
 keine Belegdatei vorhanden ist.
 
-`Seed` vergleicht die Felder `arten`, `klassifikationen`, `regeln`, `kiTexte` (ohne
-`kiFreigegeben`), `dateinamenRegeln` und `steuer` der ersten Konfigurationsversion mit Quelle
+`Seed` vergleicht die Felder `arten` (ohne `qrReferenzMuster`), `klassifikationen`, `regeln`,
+`kiTexte` (ohne `kiFreigegeben`), `dateinamenRegeln` und `steuer` der ersten Konfigurationsversion mit Quelle
 `SEED` mit dem Seed im Kommando-Image. Entwicklungs- und Produktionslauf verwenden dafür denselben
 Klassenpfad-Seed. Die KI-Freigabe stammt nie aus dem Seed, sondern aus `ki_texte` (Spec 05,
 Req 6.6 und 8.4): Nach der Anlage ist nur `urinet` freigegeben (Gate 0), alle anderen Mandanten

@@ -1,6 +1,6 @@
 # Mandanten-Vollexport und Abbau
 
-Der Vollexport schliesst vor dem Schreiben des ZIP das Manifestfenster bis zum Exportzeitpunkt. Die exportierten
+Der Vollexport schliesst vor dem Schreiben des ZIP bei Bedarf das Manifestfenster bis zum Exportzeitpunkt. Die exportierten
 Zugriffsprotokollzeilen werden auf denselben Zeitpunkt begrenzt; spätere Zeilen gehören nicht zu diesem Export.
 Damit hat jede exportierte Zeile ein Blatt in `protokoll_blatt.jsonl`. Ein Export vom Vortag kann veraltet sein,
 wenn danach Dokumente geändert wurden. Vor einer Deaktivierung deshalb immer einen aktuellen Export erstellen und
@@ -38,11 +38,12 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
    `archiv mandant abbauen <code> --nach-export <exportId> --dry-run`
 4. Nach erfolgreicher Prüfung den Mandanten deaktivieren:
    `archiv mandant abbauen <code> --nach-export <exportId> --ausfuehren --wer <name> --grund <text>`
-   Für den Mandanten mit zusätzlicher Bestätigung `--bestaetigt-urinet` angeben. Der Mandant ist damit deaktiviert;
-   die 30-tägige Wartefrist beginnt.
+   Für den Mandanten mit zusätzlicher Bestätigung `--bestaetigt-urinet` bereits beim Trockenlauf und auch bei jedem
+   Ausführungsaufruf angeben. Der Mandant ist damit deaktiviert; die 30-tägige Wartefrist beginnt.
 5. Nach Ablauf der Frist denselben Abbau-Aufruf mit `--ausfuehren` wiederholen. Bleiben gesperrte Objekte oder
-   Ressourcen zurück, zeigt der Bericht den unvollständigen Abbau; den Aufruf später wiederholen. Die Ausgabe nennt
-   auch die nötigen manuellen Schritte für mandantenspezifische Keycloak-Einträge.
+   Ressourcen zurück, zeigt der Bericht den unvollständigen Abbau und das Kommando endet mit Exit 4; den Aufruf später
+   wiederholen. Das Schema kann auch bei verbleibenden gesperrten Objekten entfernt sein. Die Ausgabe nennt auch die
+   nötigen manuellen Schritte für mandantenspezifische Keycloak-Einträge.
 
 Eine Deaktivierung ist nicht rückgängig zu machen. Darum muss der Kunde den Export vor der Deaktivierung erhalten
 haben. Das ZIP wird beim Abbau aus dem Bucket entfernt.

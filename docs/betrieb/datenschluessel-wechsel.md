@@ -48,7 +48,8 @@ fehlend; ein nicht leerer, nur aus Leerraum bestehender Deploy-Wert wird hingege
    ```
 
    Das Kommando meldet Anzahlen getrennt nach Postfächern, Quellen und Sammelpostfach. Ein Fehler oder ein fehlendes
-   Mandantenschema bricht den Lauf ab.
+   Mandantenschema, dessen Abbau nicht abgeschlossen ist, bricht den Lauf ab. Ein fehlendes Schema eines bereits
+   vollständig abgebauten Mandanten wird übersprungen.
 3. Nach erfolgreicher Prüfung denselben Aufruf mit `--ausfuehren` nach `neu-verschluesseln` ausführen. Das
    Sammelpostfach und jeder Mandant werden jeweils in einer eigenen Transaktion bearbeitet. Bereits abgeschlossene
    Bereiche bleiben bei einem späteren Fehler gespeichert; beide Schlüssel verfügbar lassen und nach Behebung erneut
