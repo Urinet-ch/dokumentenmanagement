@@ -7,8 +7,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Führt das Benutzerverzeichnis nach (Req 10.10; design.md «Umsetzung 5.1»): bei jeder Aktion im Zugriffsprotokoll
@@ -26,6 +28,10 @@ public class BenutzerVerzeichnisPflege {
 
     public Optional<String> anzeigename(MandantCode mandant, String benutzer) {
         return verzeichnis.anzeigename(Optional.of(mandant), benutzer);
+    }
+
+    public Map<String, String> anzeigenamen(MandantCode mandant, Set<String> benutzer) {
+        return verzeichnis.anzeigenamen(Optional.of(mandant), benutzer);
     }
 
     /**
