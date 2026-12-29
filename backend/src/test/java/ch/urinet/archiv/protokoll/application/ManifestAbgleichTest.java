@@ -141,6 +141,8 @@ class ManifestAbgleichTest {
     @Test
     void doppelterEintragIstUnbrauchbar() {
         ManifestEintrag e = new ManifestEintrag(DOKUMENT, "original", 1, "a".repeat(64), "v1");
+        byte[] einzel = manifest(List.of(e));
+        assertThat(ManifestAbgleich.auswerten(LESER, MANDANT, fenster(einzel), einzel)).isInstanceOf(Eintraege.class);
         byte[] json = manifest(List.of(e, e));
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT, fenster(json), json))
                 .isEqualTo(new Unbrauchbar(DATUM, "Eintrag doppelt"));

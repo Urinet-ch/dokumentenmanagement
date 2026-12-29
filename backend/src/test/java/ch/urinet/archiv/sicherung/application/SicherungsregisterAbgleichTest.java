@@ -81,7 +81,15 @@ class SicherungsregisterAbgleichTest {
     }
 
     @Test
+    void doppeltesManifestDesGleichenMandantenStoppt() throws IOException {
+        manifeste.add(new Manifestnachweis(EINS, ZEIT.minusSeconds(1), ZEIT.plusSeconds(1), List.of(hash(5))));
+
+        assertThat(vergleichen().status()).isEqualTo(Status.MEHRDEUTIG);
+    }
+
+    @Test
     void falscheArtOderMandantStoppt() throws IOException {
+        assertThat(vergleichen().status()).isEqualTo(Status.UEBEREINSTIMMUNG);
         register.set(4, new Registereintrag(SicherungsArt.INVENTAR, Optional.of(ZWEI), hash(5), ZEIT));
         assertThat(vergleichen().status()).isEqualTo(Status.UNPASSEND);
         register.set(4, new Registereintrag(SicherungsArt.BUCKET, Optional.of(EINS), hash(5), ZEIT));
@@ -90,6 +98,7 @@ class SicherungsregisterAbgleichTest {
 
     @Test
     void fehlendeRegisterzeitStoppt() throws IOException {
+        assertThat(vergleichen().status()).isEqualTo(Status.UEBEREINSTIMMUNG);
         register.set(4, new Registereintrag(SicherungsArt.INVENTAR, Optional.of(EINS), hash(5), null));
         assertThat(vergleichen().status()).isEqualTo(Status.UNPASSEND);
     }
