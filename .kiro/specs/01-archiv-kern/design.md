@@ -377,6 +377,8 @@ Entscheidung zum Zugangsweg an der Anfrage fest; `KlassifizierungsZugangsfilter`
 `@ServerRequestFilter(preMatching = true)` vor der Ressourcenauswahl. Ausserhalb des Tailnets folgt unabhängig von
 Methode, Medientyp, Pfaduntereintrag und Token-Scope 401 mit denselben Kopfzeilen, auch bei `HEAD`; der Körper wird
 dafür nicht gelesen. Zu grosse Anfragen erhalten zuvor 413. Nicht kanonische Pfade erhalten über Tailnet 404.
+Die Kennzahl erfasst die neutrale 403-Sperre im Modus «nur Tailnet» und 401 bei ausgeschaltetem Schalter; 400 und 413
+zählen nicht als Zugangsverweigerung.
 `ZugangFilter` prüft den hinterlegten Zugangsweg für Klassifizierungstokens erneut.
 Gültige, abgewiesene Tokens werden begrenzt im Mandantenschema ihres Token-Claims protokolliert, mit der nach
 Vertrauensregeln aufgelösten und gekürzten Quelladresse. Die

@@ -51,6 +51,7 @@ class BenutzerZugangZuruecksetzenTest {
     private boolean stepUpFehlt;
     private boolean widerrufFehlerNachVersand;
     private boolean sitzungsFehlerNachVersand;
+    private boolean statusSpeicherFehler;
     private String vorbereitungsFehler = "";
     private boolean aktivOhneVermerk;
     private String ziel;
@@ -221,6 +222,21 @@ class BenutzerZugangZuruecksetzenTest {
             bleibtGesperrt();
             vorbereitungsFehler = "";
         }
+    }
+
+    @Test
+    void fehlerBeimSpeichernDesSperrvermerksVerhindertDasZuruecksetzen() {
+        identitaet.aktivieren(MANDANT.wert(), ziel, false);
+        aufrufe.clear();
+        statusSpeicherFehler = true;
+
+        assertThat(status(ziel)).isEqualTo(BenutzerStatus.GESPERRT);
+        assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Vermerkfehler");
+
+        assertThat(aufrufe).doesNotContain("fehlversuche", "zugangsdaten", "aktiv:true", "versand");
+        assertThat(identitaet.benutzerLesen(MANDANT.wert(), ziel).aktiv()).isFalse();
+        assertThat(status(ziel)).isEqualTo(BenutzerStatus.GESPERRT);
+        assertThat(protokoll.getLast().phase()).isEqualTo(Verwaltungsphase.UNKLAR);
     }
 
     @Test
@@ -422,6 +438,9 @@ class BenutzerZugangZuruecksetzenTest {
 
             @Override
             public void setzen(String benutzer, Eintrag eintrag) {
+                if (statusSpeicherFehler) {
+                    throw new IllegalStateException("synthetischer Vermerkfehler");
+                }
                 vermerke.put(benutzer, eintrag);
             }
 

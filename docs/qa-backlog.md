@@ -164,14 +164,14 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1800 | `MandantenIsolationTest.java` | Status abgewiesener fremder Schreibversuche zusätzlich prüfen. | Offen; Sicherheitsnachweis. |
 | #1805 | `QrEmpfaengerNachberechnen.java` | Fristablauf des QR-Lesers getrennt ausweisen. | Offen. |
 | #1805 | `QrEmpfaengerNachberechnen.java` | Bereits ohne Ergebnis geprüfte Dokumente erkennbar machen. | Offen; Verhalten gegebenenfalls entscheiden. |
-| #1805 | `QrEmpfaengerNachberechnenKommandoTest.java` | Speicherfehler in der Form des Ablageadapters testen. | Offen. |
-| #1806, #1821 | `JdbcMandantBudgetStandTest.java` | Zeitabhängigen Alarmtest mit festem Datum absichern. | Offen. |
+| #1805 | `QrEmpfaengerNachberechnenKommandoTest.java` | Speicherfehler in der Form des Ablageadapters testen. | Umgesetzt (dieser PR) |
+| #1806, #1821 | `JdbcMandantBudgetStandTest.java` | Zeitabhängigen Alarmtest mit festem Datum absichern. | Umgesetzt (dieser PR) |
 | #1806 | `JdbcMandantBudget.java` | Behandlung des Tageswechsels bei parallelem Verbrauch prüfen. | Offen; Sicherheitsprüfung. |
 | #1806 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Adressvarianten im Test ergänzen. | Offen; Sicherheitsnachweis. |
 | #1806 | `Fehlercode.java` | Meldung für interne Budgets auf Verständlichkeit prüfen. | Offen; Produkttext gegebenenfalls entscheiden. |
 | #1808 | `JdbcDokumentUeberwachung.java` | Zeitraum des Durchschnitts prüfen und gegebenenfalls begrenzen. | Offen; fachliche Auslegung prüfen. |
-| #1808 | `UeberwachungSchritte.java` | Weitere Zustände der lokalen Klassifizierung prüfen. | Offen. |
-| #1808 | `UeberwachungSchritte.java` | Aufräumen um den Ausfallalarm ergänzen. | Offen. |
+| #1808 | `UeberwachungSchritte.java` | Weitere Zustände der lokalen Klassifizierung prüfen. | Umgesetzt (dieser PR) |
+| #1808 | `UeberwachungSchritte.java` | Aufräumen um den Ausfallalarm ergänzen. | Umgesetzt (dieser PR) |
 | #1808 | `JdbcDokumentUeberwachung.java` | Doppelt geführte Konstante absichern oder zusammenführen. | Offen. |
 | #1808 | `docs/alarme.md` | Verhältnis alter und neuer Kennzahlen erläutern. | Offen. |
 | #1808 | `MailInhaberBenachrichtigung.java` | Betreff für mehrere Mandanten prüfen. | Offen. |
@@ -200,12 +200,12 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Offen. |
 | #1840 | `spikes/golden-lauf` | Bei einem künftigen Prompt-Vergleich zuerst die Referenz mit dem neuen Image messen. | Bedingt offen. |
 | #1841 | `MeldungExportWaechterTest.java` | Parserfehler vor fehlenden Ergebnissen melden. | Offen. |
-| #1849 | `BenutzerZugangZuruecksetzenTest.java` | Fehler bei der Vorbereitung der Sperre testen. | Offen. |
+| #1849 | `BenutzerZugangZuruecksetzenTest.java` | Fehler bei der Vorbereitung der Sperre testen. | Umgesetzt (dieser PR) |
 | #1849 | `BenutzerZugangZuruecksetzenTest.java` | Rücksetzen eines gesperrten Kontos gegen Keycloak prüfen. | Offen. |
 | #1854 | `KlassifizierungKommando.java` | Abhängigkeit der Fristprüfung von der Gerätezeit prüfen. | Offen; Schnittstellenänderung gegebenenfalls entscheiden. |
 | #1854 | `docs/betrieb/lokale-vorschlaege-mac.md` | Einfluss des Trockenlaufs auf die Reihenfolge erläutern. | Offen. |
 | #1858 | `eingangskorb-lokal-vorbereitet.md` | Formulierung zum ausbleibenden Ergebnis vereinfachen. | Offen. |
-| #1858 | `PanacheKlassifizierungTest.java` | Zwischenzustände bei Freigabe und Zurücksetzen prüfen. | Offen. |
+| #1858 | `PanacheKlassifizierungTest.java` | Zwischenzustände bei Freigabe und Zurücksetzen prüfen. | Umgesetzt (dieser PR) |
 | #1858 | `eingangskorb-karte.ts` | Zustandsprüfung auf Redundanz prüfen. | Offen. |
 | #1861 | `ListenAbfragenTest.java` | Testdatenanlage je Methode auf das Nötige begrenzen. | Offen. |
 | #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Tastaturprüfung passend benennen oder weitere Links prüfen. | Umgesetzt (dieser PR). |
@@ -215,9 +215,9 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1866 | `.kiro/specs/01-archiv-kern/design.md` | Zahl der erfassten Historientabellen vereinheitlichen. | Offen. |
 | #1870 | `PrueflaufAbbauSchutzRollbackWacheTest.java` | Rollback-Nachweise um weitere Fälle ergänzen. | Offen; Sicherheitsnachweis. |
 | #1870 | `JdbcPrueflaufRegisterTest.java` | Wiederholbarkeit auf wiederverwendeter Testdatenbank prüfen. | Offen. |
-| #1871 | `DriveImportSchritte.java` | Erwartete Dokumentzahl präzise prüfen. | Offen. |
-| #1871 | `DriveImportSchritte.java` | Wiederaufnahme nach verlorener Upload-Antwort dauerhaft testen. | Offen. |
-| #1871 | `DriveImportSchritte.java` | Sonderfälle einzeln mit Grund und Verarbeitungsergebnis prüfen. | Offen. |
+| #1871 | `DriveImportSchritte.java` | Erwartete Dokumentzahl präzise prüfen. | Umgesetzt (dieser PR) |
+| #1871 | `DriveImportSchritte.java` | Wiederaufnahme nach verlorener Upload-Antwort dauerhaft testen. | Umgesetzt (dieser PR) |
+| #1871 | `DriveImportSchritte.java` | Sonderfälle einzeln mit Grund und Verarbeitungsergebnis prüfen. | Umgesetzt (dieser PR) |
 | #1872 | `frontend/src/app/start/start-aenderung.guard.ts` | Unnötigen Export prüfen. | Umgesetzt (dieser PR). |
 | #1872 | `frontend/src/app` | Provider-Zuordnung zusätzlich in Komponententests prüfen. | Offen. |
 | #1872 | `frontend/src/app/gemeinsam/texte.de-CH.ts` | Zentrale Textdatei weiter aufteilen. | Offen. |
@@ -229,7 +229,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1880 | `MigrationProbeTest.java` | Messung geordnet beenden. | Offen. |
 | #1880 | `MigrationProbeTest.java` | Sperrmodus bei der Messung erfassen. | Offen. |
 | #1880 | `tools/migration_probe.py` | Fehlerausgabe fehlgeschlagener Unterbefehle sichtbar machen. | Offen. |
-| #1881 | `MetadatenExtraktion.java` | Portprüfung vor einer Modellwiederholung testen. | Offen. |
+| #1881 | `MetadatenExtraktion.java` | Portprüfung vor einer Modellwiederholung testen. | Umgesetzt (dieser PR) |
 | #1882 | `SecretPruefung.java` | Quelle der wirksamen Profile mit den übrigen Startprüfungen abgleichen. | Offen; Sicherheitsnachweis. |
 | #1883 | `docs/betrieb/migration-probe.md` | Erfasste Sperrmodi bei weiteren Migrationen prüfen. | Offen. |
 | #1885 | `docs/schnittstelle/handbuch.md` | Nicht leeren Suchbegriff erläutern. | Offen. |
