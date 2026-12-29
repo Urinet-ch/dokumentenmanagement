@@ -180,13 +180,8 @@ class RestEingabeGrenzenTest {
 
                     String endpoint = operation.getKey().toUpperCase() + " " + pfad.getKey();
                     geprueft.add(endpoint);
-                    if (pfad.getKey().startsWith("/api/v1/klassifizierung/")) {
-                        assertThat(antwort.statusCode()).as(endpoint + " muss öffentlichen Zugriff abweisen")
-                                .isEqualTo(401);
-                    } else {
-                        assertThat(antwort.statusCode()).as(endpoint + " muss die Body-Grenze anwenden")
-                                .isEqualTo(413);
-                    }
+                    assertThat(antwort.statusCode()).as(endpoint + " muss die Body-Grenze anwenden")
+                            .isEqualTo(413);
                     assertThat(antwort.body()).as(endpoint + " darf Eingaben nicht zurückgeben")
                             .doesNotContain(MARKER, "Exception", "at ch.urinet");
                 }

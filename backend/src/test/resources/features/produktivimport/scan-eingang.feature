@@ -8,6 +8,8 @@ Funktionalität: Scan-Eingang per SFTP
   Compose-Einbindung und Bereitstellung der Secret-Dateien im Deploy folgen in 28.3/28.4.
   Die Worker-Szenarien prüfen Stabilität, Profil, SHA-256, Analyseauftrag, Fehleralarm, Dubletten und
   Mandantentrennung mit synthetischen Testdaten in Datenbank und Ablage.
+  Req 1.11 ist hier ein Teilnachweis: Das Szenario prüft das dauerhafte Vormerken, die Idempotenz und das Entfernen
+  der Markierung; Versandwiederholung nach einem Fehler bleibt durch den Integrationstest belegt.
 
   Hintergrund:
     Angenommen der Scan-Eingang läuft mit den Benutzern «scan-urinet» und «scan-vhf-gsk»
@@ -126,3 +128,9 @@ Funktionalität: Scan-Eingang per SFTP
     Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
     Dann ist die Anmeldung angenommen
     Und das Log des Scan-Eingangs nennt eine RSA-Signatur
+
+  @teilnachweis-1.11
+  Szenario: Eine Kontingentmarkierung wird einmalig als dauerhafter Alarm vorgemerkt
+    Angenommen eine synthetische SFTP-Kontingentmarkierung für «scan-urinet» liegt vor
+    Wenn das Backend die SFTP-Kontingentmarkierungen verarbeitet
+    Dann wird ein App-Alarm vorgemerkt und die Markierung entfernt

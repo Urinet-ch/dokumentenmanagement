@@ -116,6 +116,15 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Dann sehe ich genau die Treffer «Rechnung Vereinsfest Seedorf, Rechnung Druckerei»
     Und lässt sich die Seite nicht waagrecht scrollen
 
+  @req-14.1
+  Szenario: Die Suche behält den Begriff und wartet bei HTTP 429
+    Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Wenn ich nach «Miete» suche und das Archiv mit HTTP 429 antwortet
+    Dann behält die Suche den Begriff und wartet vor dem Wiederholen
+    Wenn ich nach Ablauf der Wartezeit die Suche wiederhole
+    Dann wird die Suchanfrage genau einmal wiederholt
+
   @req-14.2
   Szenariogrundriss: Der Partnerfilter ist zugänglich
     Angenommen das Browserfenster ist <breite> Pixel breit
