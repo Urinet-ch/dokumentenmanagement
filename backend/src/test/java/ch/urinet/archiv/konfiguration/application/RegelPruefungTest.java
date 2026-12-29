@@ -49,6 +49,20 @@ class RegelPruefungTest {
     }
 
     @Test
+    void eindeutigIgnoriertKombinationenMitMindestensEinemLeerenFeld() {
+        Regel regel = new Regel("einmalig", "RECHNUNG", "EINDEUTIG",
+                Map.of("felder", List.of("belegnummer", "partner")), "FEHLER", "Nummer bereits erfasst.", true);
+        List<Boolean> abgefragt = new ArrayList<>();
+        RegelPruefung pruefung = pruefung(List.of(regel), (art, alle, felder, werte, id, sperren) -> {
+            abgefragt.add(true);
+            return true;
+        });
+
+        assertThat(pruefung.pruefen("RECHNUNG", Map.of("belegnummer", "R1", "partner", ""), null, null)).isEmpty();
+        assertThat(abgefragt).isEmpty();
+    }
+
+    @Test
     void artwechselGiltAlsAenderungDerRegelfelder() {
         Regel regel = new Regel("einmalig", "RECHNUNG", "EINDEUTIG",
                 Map.of("felder", List.of("belegnummer")), "FEHLER", "Nummer bereits erfasst.", true);

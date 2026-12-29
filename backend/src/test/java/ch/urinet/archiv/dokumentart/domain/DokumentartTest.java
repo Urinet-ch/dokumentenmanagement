@@ -36,6 +36,17 @@ class DokumentartTest {
         assertThat(art(code, List.of(), List.of("titel")).code()).isEqualTo(code);
     }
 
+    @Test
+    void textlaengenDuerfenDenGrenzwertErreichen() {
+        Dokumentart art = new Dokumentart("SPENDE", "n".repeat(Dokumentart.NAME_MAX),
+                "x".repeat(Dokumentart.BESCHREIBUNG_MAX), List.of("frei"), List.of("titel"),
+                Dokumentart.OHNE_ZUSATZ, Vertraulichkeit.NORMAL,
+                new Aufbewahrungsregel(10, AufbewahrungAb.GESCHAEFTSJAHR), false, true);
+
+        assertThat(art.name()).hasSize(Dokumentart.NAME_MAX);
+        assertThat(art.beschreibung()).hasSize(Dokumentart.BESCHREIBUNG_MAX);
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "unbekannt|titel",
