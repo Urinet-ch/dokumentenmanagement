@@ -208,14 +208,14 @@ async function pruefeImportAnsicht(welt) {
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
   );
   assert.equal(ueberlauf, false, 'Importliste hat horizontalen Überlauf');
-  await pruefeInnereImportbereiche(welt.seite);
+  assert.ok(await pruefeInnereImportbereiche(welt.seite), 'Keine Importansicht gefunden');
   assert.deepEqual(await axeBefunde(welt.seite), []);
 }
 
 async function pruefeInnereImportbereiche(seite) {
   const bereiche = await seite.evaluate(() => {
     const ansicht = document.querySelector('app-importe, app-import-lauf');
-    if (!ansicht) return [];
+    if (!ansicht) return null;
     return [...ansicht.querySelectorAll('.seitenkopf, section.karte, .vorschau, .spalten, .zaehler')]
       .filter((element) => {
         const stil = getComputedStyle(element);
@@ -234,6 +234,8 @@ async function pruefeInnereImportbereiche(seite) {
         };
       });
   });
+  // Den Schritt «ragt nichts über den Bildschirm hinaus» nutzen auch Seiten ohne Importansicht.
+  if (bereiche === null) return false;
   assert.ok(bereiche.length > 0, 'Keine sichtbaren Importbereiche gefunden');
   for (const bereich of bereiche) {
     assert.ok(
@@ -241,6 +243,7 @@ async function pruefeInnereImportbereiche(seite) {
       `Importbereich hat horizontalen Überlauf: ${JSON.stringify(bereich)}`,
     );
   }
+  return true;
 }
 
 Given(/^die Import-Schnittstelle ist eine Attrappe (ohne|mit) bekannter? Zuordnung$/, async function (art) {
