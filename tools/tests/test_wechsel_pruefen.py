@@ -5,7 +5,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-import wechsel_pruefen as wp
+from tools import wechsel_pruefen as wp
 
 
 def bestand():
