@@ -88,6 +88,17 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Und das Klassifizierungstoken «mac» den gültigen Vorschlag zurückschreibt
     Dann bleibt der lokale Vorschlag unbestätigt und ist im Zugriffsprotokoll nur mit Kennungen erfasst
 
+  @req-18.6
+  Szenario: Zurückschreiben prüft die Modellangabe und behält den bisherigen Fehlercode
+    Angenommen es gibt 2 bereitgestellte Klassifizierungsdokumente
+    Und das Klassifizierungstoken «mac» ist ausgestellt
+    Wenn das Klassifizierungstoken «mac» die bereitgestellten Dokumente abholt
+    Und das Klassifizierungstoken «mac» einen Vorschlag mit erlaubter Modellangabe zurückschreibt
+    Dann wurde der Klassifizierungsvorschlag angenommen
+    Wenn das Klassifizierungstoken «mac» einen Vorschlag mit unzulässiger Modellangabe zurückschreibt
+    Dann antwortet der Klassifizierungs-Endpunkt mit 422 «VORSCHLAG_UNGUELTIG»
+    Und ist für das zweite Dokument kein lokaler Vorschlag gespeichert
+
   @req-18.3
   Szenario: Ein Mensch kann vor der ersten Abholung ändern, ohne dass der Vorschlag seine Werte überschreibt
     Angenommen es gibt 1 bereitgestellte Klassifizierungsdokumente

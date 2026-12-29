@@ -142,9 +142,11 @@ java -Dquarkus.profile=werkzeug \
   gehören nicht in die Konfiguration. Das JAR startet keine Dev Services und führt nur `vorschlag auswerten` aus.
 - `<ordner>` enthält die Originale (PDF, JPEG, PNG, TIFF, HEIC). Unterordner werden nicht durchsucht.
 - `<modellname>` bezeichnet das tatsächlich geladene Modell, nicht nur den Alias des Modelldienstes; dieser Name wird
-  in die Vorschlagsdatei geschrieben. Erlaubt sind 1 bis 100 ASCII-Zeichen: Buchstaben, Ziffern, Punkt, Unterstrich,
-  Bindestrich und Schrägstrich. Andere Werte werden mit einer Meldung abgelehnt. Pfade dürfen für die obigen Aufrufe
-  keine Leerzeichen enthalten.
+  in die Vorschlagsdatei geschrieben. Erlaubt sind 1 bis 100 ASCII-Zeichen: Das erste Zeichen muss ein Buchstabe oder
+  eine Ziffer sein; danach sind Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich, Schrägstrich, Doppelpunkt, `@`
+  und `+` erlaubt (zum Beispiel `name:7b` oder `name@q4_k_m`). Dieselbe Regel gilt beim Lesen und Schreiben der Datei
+  sowie beim Zurückschreiben ins Archiv. Andere Werte werden mit einer Meldung abgelehnt. Pfade dürfen für die obigen
+  Aufrufe keine Leerzeichen enthalten.
 - Je Original entsteht daneben `<voller Dateiname>.vorschlag.json` (Format `urinet-vorschlag-v1`, höchstens 64 KiB,
   Rechte 600).
 - Die Ausgabe nennt nur laufende Nummer und Status (geschrieben, übersprungen, ohne Ergebnis, Fehler), nie Dateinamen

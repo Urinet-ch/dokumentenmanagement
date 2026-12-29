@@ -214,8 +214,12 @@ class VorschlagKommandoTest {
     void begrenztDenModellnamenAufErlaubteAsciiZeichenUndLaenge() {
         assertThat(VorschlagKommando.modellErlaubt("mistralai/Mistral-Small_4.1"))
                 .isTrue();
+        assertThat(VorschlagKommando.modellErlaubt("name:7b")).isTrue();
+        assertThat(VorschlagKommando.modellErlaubt("name@q4_k_m")).isTrue();
         assertThat(VorschlagKommando.modellErlaubt("m".repeat(100))).isTrue();
         assertThat(VorschlagKommando.modellErlaubt("m".repeat(101))).isFalse();
+        assertThat(VorschlagKommando.modellErlaubt(":name")).isFalse();
+        assertThat(VorschlagKommando.modellErlaubt("name?bad")).isFalse();
         assertThat(VorschlagKommando.modellErlaubt("modell mit leerzeichen")).isFalse();
         assertThat(VorschlagKommando.modellErlaubt("modell-ä")).isFalse();
         assertThat(VorschlagKommando.modellErlaubt(null)).isFalse();

@@ -166,6 +166,53 @@ class KlassifizierungKommandoTest {
     }
 
     @Test
+    void textwegErreichtDasModellOhneBilddaten() throws Exception {
+        UUID sperre = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(eingabe(sperre, false, 0))))));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        modellAntwort("KI_PROBE");
+
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-text"), false);
+
+        assertThat(ausgabe.code()).isZero();
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD))))
+                .singleElement().satisfies(anfrage -> {
+                    assertThat(anfrage.getBodyAsString()).contains("synthetischer Belegtext datei.pdf");
+                    assertThat(anfrage.getBodyAsString()).doesNotContain("image_url");
+                });
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag")));
+        archiv.verify(0, getRequestedFor(urlPathMatching(DATEN + "/.*/seiten/.*")));
+    }
+
+    @Test
+    void ungueltigerModellnameWirdNichtZurueckgeschriebenUndSperreWirdFreigegeben() throws Exception {
+        UUID sperre = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(eingabe(sperre, false, 0))))));
+        archiv.stubFor(delete(urlEqualTo(DATEN + "/" + sperre)).willReturn(aResponse().withStatus(204)));
+        MetadatenExtraktion metadatenMitUngueltigemModell = new MetadatenExtraktion(
+                null, null, null, null, null, null, null, null, null, Duration.ofMinutes(1), BigDecimal.ZERO) {
+            @Override
+            public LokaleAntwort rohvorschlag(Eingabe eingabe) {
+                return new LokaleAntwort(LokaleAntwort.Status.GUELTIG, null, "name?bad");
+            }
+        };
+
+        Ausgabe ausgabe = lauf(new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()),
+                        tokenDatei, true, false), modellBasis(), false, tmp.resolve("arbeit-modellname"),
+                new ModellPortPruefungAttrappe(), metadatenMitUngueltigemModell);
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        assertThat(ausgabe.fehler()).contains("unzulässigen Modellnamen", "nicht zurückgeschrieben")
+                .doesNotContain("name?bad");
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + sperre)));
+        archiv.verify(0, putRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag")));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).isEmpty();
+    }
+
+    @Test
     void ohneErgebnisGibtNurDieseSperreFreiUndFaehrtMitDemNaechstenDokumentFort() throws Exception {
         UUID ohneErgebnis = UUID.randomUUID();
         UUID weiter = UUID.randomUUID();
@@ -710,9 +757,14 @@ class KlassifizierungKommandoTest {
 
     private Ausgabe lauf(KlassifizierungKommando.Aufruf aufruf, String modellUrl, boolean kiStub, Path arbeit,
                          ModellPortPruefungAttrappe pruefung) {
+        return lauf(aufruf, modellUrl, kiStub, arbeit, pruefung, extraktion);
+    }
+
+    private Ausgabe lauf(KlassifizierungKommando.Aufruf aufruf, String modellUrl, boolean kiStub, Path arbeit,
+                         ModellPortPruefungAttrappe pruefung, MetadatenExtraktion metadaten) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
-        KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
+        KlassifizierungKommando kommando = new KlassifizierungKommando(metadaten, vorschlagAuswertung, kontext,
                 modellUrl, Duration.ofSeconds(60), Duration.ofSeconds(45), kiStub, Duration.ofMinutes(2), arbeit,
                 JSON, pruefung);
         int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(

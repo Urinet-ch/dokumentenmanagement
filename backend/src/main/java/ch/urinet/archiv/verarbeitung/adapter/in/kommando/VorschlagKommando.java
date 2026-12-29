@@ -4,6 +4,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.verarbeitung.application.LokaleVorschlagAuswertung;
 import io.quarkus.runtime.LaunchMode;
 import jakarta.inject.Inject;
@@ -19,7 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * {@code archiv vorschlag auswerten <mandant> <ordner>}: wertet die Originale eines Ordners lokal aus und legt neben
@@ -37,9 +37,8 @@ public class VorschlagKommando {
 
     public static final String AUFRUF = "Aufruf: archiv vorschlag auswerten <code> <ordner> --modell <modellname>";
     static final String MODELLNAME_FEHLER = "Der Modellname muss 1 bis 100 ASCII-Zeichen enthalten "
-            + "(Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich oder Schrägstrich).";
+            + "(Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich, Schrägstrich, Doppelpunkt, @ oder +).";
     static final String SYNTHETISCH = "synthetisch";
-    private static final Pattern MODELLNAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/-]{0,99}");
 
     private final LokaleVorschlagAuswertung auswertung;
     private final MandantRegister register;
@@ -80,7 +79,7 @@ public class VorschlagKommando {
     }
 
     static boolean modellErlaubt(String modell) {
-        return modell != null && MODELLNAME.matcher(modell).matches();
+        return Vorschlagsdatei.modellnameZulaessig(modell);
     }
 
     /** Nur das Profil {@code lokal} im Dev-Modus oder {@code werkzeug} im gepackten JAR. */
