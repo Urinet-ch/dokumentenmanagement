@@ -27,9 +27,15 @@ prüfen. Das Arbeits-Volume bleibt von der Sicherung ausgenommen. Schlüssel und
 ## Abbruch und Rückfall
 
 Bei fehlendem Nachweis den Wechsel offenlassen, keine echten Belege erfassen und den
-Stand im Wechselprotokoll festhalten. Der automatische Rollback setzt nur Images zurück; Compose-Datei, Netz,
-Volumes und Datenbank bleiben unverändert ([Deploy und Rollback](deploy-rollback.md)). Ein zurückgesetztes Image
-stellt daher weder die Stufe-A-Konfiguration noch deren Daten wieder her. Fabian und Infra prüfen Deploy-Ergebnis,
+Stand im Wechselprotokoll festhalten. Mit dem Infra-Stand aus
+Urinet-ch/infomaniak-vps#55 stellt der automatische Rollback die gespeicherte
+vorherige Compose-Konfiguration wieder her, sofern der Zielhost diesen Stand
+installiert hat und ein vorheriger Konfigurationsstand vorhanden ist; die
+installierte Version ist vor dem Rückweg zu bestätigen. Fehlt der gespeicherte
+Stand, bleiben Compose-Datei und Konfiguration aktuell und nur die Image-Tags
+werden zurückgesetzt. Datenbank, Schemaänderungen und Volumes werden in keinem
+Fall zurückgesetzt ([Deploy und Rollback](deploy-rollback.md)).
+Ein Rollback stellt daher die Stufe-A-Daten nicht wieder her. Fabian und Infra prüfen Deploy-Ergebnis,
 Konfiguration, Netz, Volumes und Health; Korrekturen erfolgen über einen freigegebenen Deploy-Workflow.
 
 Vor der Bereinigung kann Stufe A weiterhin nur mit Testdaten laufen; nach neuen Uploads beginnt die Wartefrist der

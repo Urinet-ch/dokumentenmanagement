@@ -59,12 +59,18 @@ registry-qualifiziertes Image.
 
 ## Rückfallweg und Folgen für die Prüfung
 
-Der bestehende Rollback verwendet die aktuelle Compose-Datei und die
-`current`-/`previous`-Tags; er setzt nicht automatisch die vorherige
-Compose-Datei zurück. Bei Digest-Referenzen muss der Vorgänger-Digest daher
-weiter verfügbar und vom Rollback erreichbar sein. Falls das nicht gewährleistet
-ist, muss der Wechsel vor dem Deploy abgebrochen werden. Ein Rückfall darf nicht
-allein daraus abgeleitet werden, dass ältere Images vorhanden sind.
+Mit dem Infra-Stand aus Urinet-ch/infomaniak-vps#55 stellt der Rollback eine
+gespeicherte vorherige Compose-Konfiguration wieder her, sofern dieser Stand
+auf dem Zielhost installiert ist; der installierte Stand ist vor der
+Ausführung zu bestätigen.
+Die Konfiguration wird vor Änderungen gegen die Compose-Policy geprüft; bei
+Ablehnung bleibt der Zustand unverändert. Ohne gespeicherten vorherigen Stand
+bleibt die aktuelle Compose-Datei bestehen und es werden nur die
+`current`-/`previous`-Image-Tags gewechselt. Bei Digest-Referenzen muss der
+Vorgänger-Digest daher weiterhin verfügbar und vom Rollback erreichbar sein.
+Falls das nicht gewährleistet ist, muss der Wechsel vor dem Deploy abgebrochen
+werden. Ein Rückfall darf nicht allein daraus abgeleitet werden, dass ältere
+Images vorhanden sind.
 
 Bis beide getrennten Änderungen umgesetzt und geprüft sind, bleiben die drei
 `IMAGE_DIGEST`-Befunde die einzige zugelassene Ausnahme. Nach erfolgreicher

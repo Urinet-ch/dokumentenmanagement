@@ -31,8 +31,11 @@ separat von Hand gestartet, der Tag folgt nach Deploy und Nachprüfung.
    und pushen. Ein Tag löst keinen Deploy aus.
 6. **Rückweg:** Bei fehlgeschlagenem Deploy Workflow-Ergebnis und gegebenenfalls
    automatischen Rollback prüfen. Vor einem weiteren Versuch Zustand und
-   Rückwärtskompatibilität beurteilen. Ein Image-Rollback setzt weder Compose
-   noch Datenbank, Schema oder Volumes zurück; eine Wiederherstellung ist ein
-   separates Verfahren. Für den Rückweg auf den letzten erfolgreichen Stand
-   die Voraussetzungen und Grenzen in [Deploy und Rollback](./deploy-rollback.md)
-   beachten und danach erneut Bereitschaft und Prüfungen nachweisen.
+   Rückwärtskompatibilität beurteilen. Ein Rollback stellt die vorherige
+   Compose-Konfiguration nur wieder her, wenn der Zielhost den Infra-Stand aus
+   Urinet-ch/infomaniak-vps#55 installiert hat und ein vorheriger Stand
+   gespeichert ist; dies vor der Ausführung bestätigen. Datenbank, Schema und
+   Volumes werden nicht zurückgesetzt; eine Wiederherstellung ist ein separates
+   Verfahren. Für den Rückweg auf den letzten erfolgreichen Stand die Voraussetzungen und Grenzen
+   in [Deploy und Rollback](./deploy-rollback.md) beachten und danach erneut
+   Bereitschaft und Prüfungen nachweisen.
