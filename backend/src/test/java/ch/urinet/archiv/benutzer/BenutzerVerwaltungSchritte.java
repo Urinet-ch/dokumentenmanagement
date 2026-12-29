@@ -375,10 +375,9 @@ public class BenutzerVerwaltungSchritte {
         antworten.add(anfrage().get(PFAD + "/" + eigeneId));
         antworten.add(anfrage().get(PFAD + "/" + fremdeId));
         antworten.add(anfrage().get(PFAD + "/" + UUID.randomUUID()));
-        if (mehrdeutigeId != null) {
-            antworten.add(anfrage().get(PFAD + "/" + mehrdeutigeId));
-            antworten.add(anfrage().queryParam("q", "mehrdeutig").get(PFAD));
-        }
+        assertThat(mehrdeutigeId).isNotNull();
+        antworten.add(anfrage().get(PFAD + "/" + mehrdeutigeId));
+        antworten.add(anfrage().queryParam("q", "mehrdeutig").get(PFAD));
     }
 
     @Dann("sieht er nur den eigenen Benutzer und fremde Kennungen ergeben 404")
@@ -397,11 +396,10 @@ public class BenutzerVerwaltungSchritte {
         assertThat(antworten.get(3).statusCode()).isEqualTo(404);
         assertThat(antworten.get(4).statusCode()).isEqualTo(404);
         assertThat(antworten.get(3).asString()).doesNotContain("fremd." + name);
-        if (mehrdeutigeId != null) {
-            assertThat(antworten.get(5).statusCode()).isEqualTo(404);
-            assertThat(antworten.get(6).statusCode()).isEqualTo(200);
-            assertThat(antworten.get(6).jsonPath().<String>getList("id")).doesNotContain(mehrdeutigeId);
-        }
+        assertThat(mehrdeutigeId).isNotNull();
+        assertThat(antworten.get(5).statusCode()).isEqualTo(404);
+        assertThat(antworten.get(6).statusCode()).isEqualTo(200);
+        assertThat(antworten.get(6).jsonPath().<String>getList("id")).doesNotContain(mehrdeutigeId);
     }
 
     @Wenn("der Inhaber die Rechte beider Benutzer abruft")
