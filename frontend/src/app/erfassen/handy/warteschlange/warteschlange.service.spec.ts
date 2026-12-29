@@ -398,9 +398,10 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
 
   it('wartet bei 429 nach Retry-After, zählt keinen Fehlversuch und sendet danach erneut', async () => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
     try {
       anmeldung.als('u1');
-      upload.antworten.push({ art: 'abgelehnt', status: 429, retryAfter: 60 });
+      upload.antworten.push({ art: 'abgelehnt', status: 429, retryAfter: 60 }, { art: 'abgelehnt', status: 503 });
       await schlange.hinzufuegen([seite()], new Date());
       await schlange.hinzufuegen([seite()], new Date());
       await schlange.hinzufuegen([seite()], new Date());
@@ -415,7 +416,15 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
       expect(upload.gesendet).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(2_000);
       await ruhig();
-      expect(upload.gesendet).toHaveLength(4);
+      expect(upload.gesendet).toHaveLength(2);
+      expect(schlange.wartend()).toBe(3);
+      expect(schlange.fehlerhaft()).toEqual([]);
+      expect([...speicher.inhalt.values()].map((eintrag) => eintrag.fehlversuche)).toEqual([1, 0, 0]);
+      await vi.advanceTimersByTimeAsync(28_000);
+      expect(upload.gesendet).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await ruhig();
+      expect(upload.gesendet).toHaveLength(5);
       expect(new Set(upload.gesendet).size).toBe(3);
       expect(schlange.fehlerhaft()).toEqual([]);
       expect(speicher.inhalt.size).toBe(0);
@@ -424,14 +433,154 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     }
   });
 
-  it('meldet bei 401 die Sitzung als abgelaufen und behält den Eintrag', async () => {
+  it('behält Aufnahmen bei abgelaufener Anmeldung und verbirgt sie vor dem nächsten Benutzer', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
     anmeldung.als('u1');
     upload.antworten.push({ art: 'abgelehnt', status: 401 });
+    await schlange.hinzufuegen([seite()], new Date());
     await schlange.hinzufuegen([seite()], new Date());
     online.set(true);
     await ruhig();
     expect(anmeldung.sitzungAbgelaufen).toHaveBeenCalledOnce();
-    expect(schlange.eintraege()[0]).toMatchObject({ zustand: 'wartet', fehlversuche: 0 });
+    expect(schlange.eintraege()).toHaveLength(2);
+    expect(
+      schlange
+        .eintraege()
+        .every((eintrag) => eintrag.zustand === 'wartet' && eintrag.fehlversuche === 0),
+    ).toBe(true);
+
+    anmeldung.als('u2');
+    await ruhig();
+    expect(schlange.eintraege()).toEqual([]);
+    expect(upload.gesendet).toHaveLength(1);
+    expect(speicher.inhalt.size).toBe(2);
+
+    anmeldung.als('u1');
+    await ruhig();
+    expect(schlange.eintraege()).toEqual([]);
+    expect(upload.gesendet).toHaveLength(3);
+    expect(speicher.inhalt.size).toBe(0);
+  });
+
+  it('behält eine Aufnahme bei geschlossenem Upload und lädt sie nach dem Neustart weiter', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+    anmeldung.als('u1');
+    await schlange.hinzufuegen([seite()], new Date());
+    const eigeneId = [...speicher.inhalt.keys()][0];
+    const fremd = { ...speicher.inhalt.get(eigeneId)!, id: 'fremd', benutzer: 'u2' };
+    await speicher.speichern(fremd);
+    await schlange['neuLaden']();
+
+    let fertig!: (ausgang: Ausgang) => void;
+    let uploadGestartet!: () => void;
+    const gestartet = new Promise<void>((resolve) => (uploadGestartet = resolve));
+    upload.senden = async () => {
+      uploadGestartet();
+      return new Promise<Ausgang>((resolve) => (fertig = resolve));
+    };
+    online.set(true);
+    const lauf = schlange.verarbeiten();
+    await gestartet;
+    expect(speicher.inhalt.has(eigeneId)).toBe(true);
+
+    fertig({ art: 'unterbrochen' });
+    await lauf;
+    expect(speicher.inhalt.get(eigeneId)).toMatchObject({ zustand: 'wartet', benutzer: 'u1' });
+    expect(schlange.wartend()).toBe(1);
+    online.set(false);
+
+    upload.senden = async (eintrag) => {
+      upload.gesendet.push(eintrag.id);
+      return {
+        art: 'angenommen',
+        ergebnisse: [{ datei: 'synthetisch.jpg', status: 'NEU', id: 'server-1' }],
+      };
+    };
+    const nachNeustart = TestBed.runInInjectionContext(() => new WarteschlangeService());
+    await nachNeustart.geladen;
+    expect(nachNeustart.wartend()).toBe(1);
+    expect(nachNeustart.eintraege().map((eintrag) => eintrag.id)).toEqual([eigeneId]);
+    online.set(true);
+    await nachNeustart.verarbeiten();
+    expect(nachNeustart.eintraege().map((eintrag) => eintrag.id)).toEqual([]);
+    expect(speicher.inhalt.has(eigeneId)).toBe(false);
+    expect(speicher.inhalt.has('fremd')).toBe(true);
+    expect(upload.gesendet).toEqual([eigeneId]);
+  });
+
+  it('behält einen Upload ohne Antwort und erkennt ihn beim Wiederholen als Dublette', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+    anmeldung.als('u1');
+    const serverDokumente = new Set<string>();
+    let versuche = 0;
+    upload.senden = async (eintrag) => {
+      versuche++;
+      const inhalt = await eintrag.seiten[0].original.text();
+      if (serverDokumente.has(inhalt)) {
+        return {
+          art: 'angenommen',
+          ergebnisse: [{ datei: 'synthetisch.jpg', status: 'DUBLETTE', vorhandenId: 'server-1' }],
+        };
+      }
+      serverDokumente.add(inhalt);
+      return { art: 'abgelehnt', status: 0 };
+    };
+    await schlange.hinzufuegen([seite()], new Date());
+    online.set(true);
+    await ruhig();
+    const [wartend] = schlange.eintraege();
+    expect(wartend).toMatchObject({ zustand: 'wartet', fehlversuche: 1 });
+    expect(schlange.wartend()).toBe(1);
+    expect(serverDokumente.size).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    await ruhig();
+    expect(versuche).toBe(2);
+    expect(serverDokumente.size).toBe(1);
+    expect(speicher.inhalt.size).toBe(0);
+    expect(schlange.wartend()).toBe(0);
+  });
+
+  it('behandelt gleichzeitige Uploads aus zwei Fenstern ohne Dublette und ohne fremde Aufnahme', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+    anmeldung.als('u1');
+    await schlange.hinzufuegen([seite()], new Date());
+    const eigeneId = [...speicher.inhalt.keys()][0];
+    await speicher.speichern({ ...speicher.inhalt.get(eigeneId)!, id: 'fremd', benutzer: 'u2' });
+    await schlange['neuLaden']();
+    const zweitesFenster = TestBed.runInInjectionContext(() => new WarteschlangeService());
+    await zweitesFenster.geladen;
+
+    const serverDokumente = new Set<string>();
+    let uploadVersuche = 0;
+    upload.senden = async (eintrag) => {
+      uploadVersuche++;
+      const inhalt = await eintrag.seiten[0].original.text();
+      if (serverDokumente.has(inhalt)) {
+        return {
+          art: 'angenommen',
+          ergebnisse: [{ datei: 'synthetisch.jpg', status: 'DUBLETTE', vorhandenId: 'server-1' }],
+        };
+      }
+      serverDokumente.add(inhalt);
+      return {
+        art: 'angenommen',
+        ergebnisse: [{ datei: 'synthetisch.jpg', status: 'NEU', id: 'server-1' }],
+      };
+    };
+    online.set(true);
+    await Promise.all([schlange.verarbeiten(), zweitesFenster.verarbeiten()]);
+
+    expect(serverDokumente.size).toBe(1);
+    expect(schlange.eintraege().map((eintrag) => eintrag.id)).toEqual([]);
+    expect(zweitesFenster.eintraege().map((eintrag) => eintrag.id)).toEqual([]);
+    expect(speicher.inhalt.has(eigeneId)).toBe(false);
+    expect(speicher.inhalt.has('fremd')).toBe(true);
+    expect(uploadVersuche).toBe(2);
   });
 
   it('lädt Einträge nur für den Benutzer hoch, der sie erfasst hat, und nur mit Recht A1', async () => {
