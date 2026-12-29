@@ -132,8 +132,17 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    void entscheidungWirdNachInternerWeiterleitungErneutErmittelt() throws Exception {
+        int port = startenMitWeiterleitung(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)),
+                "/q/health/live", "/api/v1/klassifizierung/abholen", true);
+
+        assertThat(abrufen(port, "/q/health/live", List.of(), null).statusCode()).isEqualTo(401);
+        assertThat(kennzahl).isEqualTo(1);
+    }
+
+    @Test
     @Tag("req-9.1")
-    void abweisungWirdNachWeiterleitungZwischenKlassifizierungspfadenEinmalGezähltUndVereinheitlicht()
+    void abweisungWirdNachWeiterleitungZwischenKlassifizierungspfadenEinmalGezaehltUndVereinheitlicht()
             throws Exception {
         int port = startenMitWeiterleitung(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)),
                 "/api/v1/klassifizierung/abholen",
