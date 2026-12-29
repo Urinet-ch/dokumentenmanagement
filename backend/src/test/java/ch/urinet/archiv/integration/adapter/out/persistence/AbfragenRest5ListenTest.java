@@ -378,16 +378,13 @@ class AbfragenRest5ListenTest {
     }
 
     private static void pruefeGebundelt(String liste, Messung fuenf, Messung fuenfzig) {
-        long gegenprobeFuenf = fuenf.abfragen() + fuenf.geliefert();
-        long gegenprobeFuenfzig = fuenfzig.abfragen() + fuenfzig.geliefert();
-        LOG.infof("Listenabfragen %s: Bestand/Lieferung 5=%d/%d, 50=%d/%d; SQL 5/50=%d/%d; "
-                        + "Gegenprobe N+1 5/50=%d/%d (rot)",
+        LOG.infof("Listenabfragen %s: Bestand/Lieferung 5=%d/%d, 50=%d/%d; SQL 5/50=%d/%d",
                 liste, fuenf.bestand(), fuenf.geliefert(), fuenfzig.bestand(), fuenfzig.geliefert(),
-                fuenf.abfragen(), fuenfzig.abfragen(), gegenprobeFuenf, gegenprobeFuenfzig);
+                fuenf.abfragen(), fuenfzig.abfragen());
+        assertThat(fuenfzig.geliefert()).as("%s: Antwort wächst mit dem Bestand", liste)
+                .isGreaterThan(fuenf.geliefert());
         assertThat(fuenf.abfragen()).as("%s: SQL-Abfragen bei 5 Einträgen", liste).isPositive()
                 .isEqualTo(fuenfzig.abfragen());
-        assertThat(gegenprobeFuenf).as("%s: Gegenprobe mit einer Abfrage je Eintrag", liste)
-                .isNotEqualTo(gegenprobeFuenfzig);
     }
 
     private boolean mandantVorhanden(String code) throws SQLException {
