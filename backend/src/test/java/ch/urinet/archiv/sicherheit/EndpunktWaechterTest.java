@@ -164,6 +164,7 @@ public class EndpunktWaechterTest {
         }
     }
 
+    @IfBuildProperty(name = ATTRAPPE, stringValue = "an")
     @Path("/synthetische-verwaltung")
     static class UngemeldeterVerwaltungsgrenzenAufrufer {
         @POST
