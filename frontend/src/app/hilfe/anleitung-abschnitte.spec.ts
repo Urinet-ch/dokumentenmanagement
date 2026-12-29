@@ -367,6 +367,8 @@ const FUNKTIONSABGLEICH = [
       TEXTE.mailAbsender.hinzufuegen,
       TEXTE.mailAbsender.entfernen,
       TEXTE.mailAbsender.bestaetigen,
+      TEXTE.mailAbsender.abbrechen,
+      TEXTE.mailAbsender.nichtEingerichtet,
     ],
   },
   {
@@ -701,7 +703,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
 
   it('nennt Knöpfe und Meldungen mit dem Wortlaut aus texte.de-CH.ts (Req 6.6, 9.3)', () => {
     const texte = lesen('src/app/gemeinsam/texte.de-CH.ts');
-    for (const anker of AUFGABE_22_5) {
+    for (const anker of [...AUFGABE_22_5, 'verwaltung-mail']) {
       const inhalt = lesen(`public/anleitung/${anker}.md`);
       for (const [, name] of inhalt.matchAll(/«([^«»]+)»/g)) {
         if (FREMDE_NAMEN.includes(name)) continue;

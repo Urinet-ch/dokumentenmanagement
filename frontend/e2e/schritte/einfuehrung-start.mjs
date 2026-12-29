@@ -59,6 +59,7 @@ Given(/^ein bekannter Benutzer «(.+)» im Mandanten «(.+)» ist angemeldet$/, 
     startseiteGeladen,
   ]);
   await this.seite.locator('app-start [aria-live="polite"]').waitFor({ state: 'detached' });
+  await this.seite.locator('app-start .kacheln a').first().waitFor();
 });
 
 Then(/^sehe ich die Einführung mit meiner Rolle «(.+)» über den Kacheln$/, async function (rolle) {

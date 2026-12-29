@@ -138,7 +138,9 @@ Beispielantwort:
 
 ### Dokumente suchen
 
-`GET /public/v1/suche` verlangt `q` (höchstens 200 Zeichen) und unterstützt
+`GET /public/v1/suche` verlangt ein nicht leeres `q` (höchstens 200 Zeichen);
+ein fehlender, leerer oder nur aus Leerraum bestehender Suchbegriff ergibt
+`400 ANFRAGE_UNGUELTIG`. Der Endpunkt unterstützt
 zusätzlich `reihe`, `jahr` und `ausgabe`. Die Suche liefert höchstens 30 Treffer
 ohne Blättern. `degradiert: true` bedeutet, dass nur die Volltextsuche verwendet
 wurde. `fundstelle` kann fehlen, wenn keine Seitenangabe bekannt ist (siehe
@@ -255,6 +257,10 @@ und `X-Archiv-Client` werden dafür nicht ausgewertet. Er enthält nur
 `SICHTBAR`, `GEAENDERT` oder `NICHT_SICHTBAR`: ein Dokument wurde sichtbar,
 änderte sich als sichtbares Dokument oder ist nicht mehr sichtbar. Ab der
 gemeldeten Stufe verwirft die Webseite ihren Cache.
+Das mitgelieferte WordPress-Plugin behandelt eine unbekannte `art` als
+ungültige Feed-Antwort: Es invalidiert den Lese-Cache, verwirft die Seite und
+übernimmt deren Cursor nicht. Der Feed wird vorübergehend als nicht verfügbar
+behandelt; der Plugin-Code muss für eine neue Art angepasst werden.
 
 ```sh
 curl --get 'https://archiv.example.invalid/public/v1/aenderungen' \
