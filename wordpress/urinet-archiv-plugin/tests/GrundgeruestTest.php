@@ -39,6 +39,10 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 			$_SERVER['REMOTE_ADDR'] = '::ffff:192.0.2.2';
 			$ipv4_zweite            = $client_hash->invoke( null );
 			$this->assertNotSame( $ipv4_erste, $ipv4_zweite );
+			$_SERVER['REMOTE_ADDR'] = '192.0.2.1';
+			$this->assertSame( $ipv4_erste, $client_hash->invoke( null ) );
+			$_SERVER['REMOTE_ADDR'] = '2001:0DB8:1234:5678:0000:0000:0000:0001';
+			$this->assertSame( $erste, $client_hash->invoke( null ) );
 		} finally {
 			if ( $hatte_ip ) {
 				$_SERVER['REMOTE_ADDR'] = $alte_ip;
@@ -77,6 +81,12 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 
 			$_SERVER['HTTP_X_REAL_IP'] = '198.51.100.12, 198.51.100.10';
 			$this->assertSame( $ohne_trust, $client_hash->invoke( null ) );
+			foreach ( array( '', 'nicht-eine-ip', '192.0.2.1:443' ) as $ungueltig ) {
+				$_SERVER['HTTP_X_REAL_IP'] = $ungueltig;
+				$this->assertSame( $ohne_trust, $client_hash->invoke( null ) );
+			}
+			unset( $_SERVER['HTTP_X_REAL_IP'] );
+			$this->assertSame( $ohne_trust, $client_hash->invoke( null ) );
 
 			$_SERVER['HTTP_X_REAL_IP'] = '2001:db8:1234:5678::1';
 			$ipv6_erste                = $client_hash->invoke( null );
@@ -108,6 +118,39 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$bloecke = WP_Block_Type_Registry::get_instance();
 		foreach ( array( 'liste', 'suche', 'chatbot' ) as $block ) {
 			$this->assertTrue( $bloecke->is_registered( 'urinet-archiv/' . $block ), $block );
+		}
+	}
+
+	public function test_mindestversion_deckt_tabellenplatzhalter_ab(): void {
+		global $wpdb;
+
+		$kopf = get_file_data( dirname( __DIR__ ) . '/urinet-archiv.php', array( 'wordpress' => 'Requires at least' ) );
+		$this->assertTrue( $wpdb->has_cap( 'identifier_placeholders' ) );
+		$this->assertGreaterThanOrEqual( 0, version_compare( $kopf['wordpress'], '6.2' ) );
+	}
+
+	public function test_archiv_anfragen_folgen_keinen_weiterleitungen(): void {
+		$anfragen = array();
+		$mock     = static function ( $preempt, $args, $url ) use ( &$anfragen ) {
+			$anfragen[] = array( $url, $args );
+			return array(
+				'response' => array( 'code' => 307 ),
+				'headers'  => array( 'location' => 'https://fremd.example.invalid/ziel' ),
+				'body'     => '',
+			);
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		try {
+			$this->assertWPError( Urinet_Archiv_Client::chat( 'Synthetische Frage' ) );
+			$this->assertWPError( Urinet_Archiv_Client::anfrage( 'lesen', 'GET', 'dokumente' ) );
+			$this->assertCount( 2, $anfragen );
+			foreach ( $anfragen as $anfrage ) {
+				$this->assertStringStartsWith( 'https://example.invalid/', $anfrage[0] );
+				$this->assertSame( 0, $anfrage[1]['redirection'] );
+				$this->assertSame( 'Bearer ' . $this->token, $anfrage[1]['headers']['Authorization'] );
+			}
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
 		}
 	}
 
@@ -940,6 +983,9 @@ function is_multisite() {
 	return true;
 }
 function get_sites( $argumente ) {
+	if ( 'ids' !== ( $argumente['fields'] ?? null ) || 0 !== ( $argumente['number'] ?? null ) ) {
+		throw new RuntimeException( 'Alle Site-IDs müssen abgefragt werden.' );
+	}
 	return array( 1, 2 );
 }
 function switch_to_blog( $site_id ) {
@@ -1026,6 +1072,12 @@ PHP;
 		$this->assertFalse( $werte[ CURLOPT_FOLLOWLOCATION ] );
 	}
 
+	/**
+	 * Die WordPress-Konstante darf andere Tests nicht beeinflussen.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	public function test_deinstallation_entfernt_zaehler_und_sperren(): void {
 		global $wpdb;
 

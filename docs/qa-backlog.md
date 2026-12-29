@@ -167,7 +167,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1805 | `QrEmpfaengerNachberechnenKommandoTest.java` | Speicherfehler in der Form des Ablageadapters testen. | Umgesetzt (dieser PR) |
 | #1806, #1821 | `JdbcMandantBudgetStandTest.java` | Zeitabhängigen Alarmtest mit festem Datum absichern. | Umgesetzt (dieser PR) |
 | #1806 | `JdbcMandantBudget.java` | Behandlung des Tageswechsels bei parallelem Verbrauch prüfen. | Offen; Sicherheitsprüfung. |
-| #1806 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Adressvarianten im Test ergänzen. | Offen; Sicherheitsnachweis. |
+| #1806 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Adressvarianten im Test ergänzen. | Umgesetzt (dieser PR). |
 | #1806 | `Fehlercode.java` | Meldung für interne Budgets auf Verständlichkeit prüfen. | Offen; Produkttext gegebenenfalls entscheiden. |
 | #1808 | `JdbcDokumentUeberwachung.java` | Zeitraum des Durchschnitts prüfen und gegebenenfalls begrenzen. | Offen; fachliche Auslegung prüfen. |
 | #1808 | `UeberwachungSchritte.java` | Weitere Zustände der lokalen Klassifizierung prüfen. | Umgesetzt (dieser PR) |
@@ -184,13 +184,13 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1815 | `OeffentlicheFragen.java` | Freigabe bei fehlgeschlagenem Thread-Start prüfen. | Offen; Sicherheitsnachweis. |
 | #1815 | `OeffentlicheChatPlaetzeTakt.java` | Zustand vor erfolgreicher erster Aufteilung sichtbar machen. | Offen; Sicherheitsnachweis. |
 | #1815 | `JdbcWebseitenMandanten.java` | Zeitbegrenzung der Abfrage prüfen. | Offen. |
-| #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Bereinigung bei Multisite prüfen. | Offen. |
-| #1816 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Test für Datenbankfehler ergänzen. | Offen; Sicherheitsnachweis. |
-| #1816 | `wordpress/urinet-archiv-plugin/urinet-archiv.php` | Mindestversion von WordPress mit verwendeten Funktionen abgleichen. | Offen. |
-| #1816 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Prozessweite Testkonstante isoliert prüfen. | Offen. |
-| #1816 | `wordpress/urinet-archiv-plugin/includes/class-client.php` | Weiterleitungsprüfung untersuchen. | Offen; Sicherheitsprüfung. |
-| #1816 | `wordpress/urinet-archiv-plugin/README.md` | Grenzen der Proxy-Konfiguration erläutern. | Offen; Sicherheitsprüfung. |
-| #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Verwaiste Download-Optionen bei Deinstallation prüfen. | Offen. |
+| #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Bereinigung bei Multisite prüfen. | Umgesetzt (dieser PR). |
+| #1816 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Test für Datenbankfehler ergänzen. | Umgesetzt (dieser PR). |
+| #1816 | `wordpress/urinet-archiv-plugin/urinet-archiv.php` | Mindestversion von WordPress mit verwendeten Funktionen abgleichen. | Umgesetzt (dieser PR). |
+| #1816 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Prozessweite Testkonstante isoliert prüfen. | Umgesetzt (dieser PR). |
+| #1816 | `wordpress/urinet-archiv-plugin/includes/class-client.php` | Weiterleitungsprüfung untersuchen. | Umgesetzt (dieser PR). |
+| #1816 | `wordpress/urinet-archiv-plugin/README.md` | Grenzen der Proxy-Konfiguration erläutern. | Umgesetzt (dieser PR). |
+| #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Verwaiste Download-Optionen bei Deinstallation prüfen. | Umgesetzt (dieser PR). |
 | #1818 | `OeffentlicheFragenKennzahl.java` | Initialisierung der Kennzahl prüfen. | Offen. |
 | #1818 | `docs/alarme.md` | Umfang der gezählten Ablehnungen erläutern. | Offen. |
 | #1822 | `.github/dependabot.yml` | Aufteilung der Spike-Abhängigkeiten bei Verdrängung anderer Updates prüfen. | Bedingt offen. |
