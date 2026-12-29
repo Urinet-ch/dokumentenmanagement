@@ -118,6 +118,7 @@ class ListenAbfragenTest {
     private final Map<String, List<UUID>> regelTestDokumente = new HashMap<>();
     private final Map<String, String> regelCodes = new HashMap<>();
     private final List<UUID> kontaktIds = new ArrayList<>();
+    private String dublettenRegel;
     private final String lauf = UUID.randomUUID().toString().replace("-", "");
     private final String wort = "listenprobe" + lauf;
     private final String benutzer = "listenprobe-" + lauf;
@@ -133,6 +134,7 @@ class ListenAbfragenTest {
         sqlZaehler = new SqlAbfragenZaehler(original);
         QuarkusMock.installMockForType(sqlZaehler.datenquelle(), AgroalDataSource.class);
         inhaberToken = Testanmeldung.token("inhaber-urinet");
+        dublettenRegel = null;
 
         if (!mandantVorhanden(MANDANT.wert())) {
             provisionierung.anlegen(MANDANT.wert(), null, null);
@@ -159,6 +161,10 @@ class ListenAbfragenTest {
             regelEntfernen(regel.getKey(), regel.getValue());
         }
         regelCodes.clear();
+        dublettenEntfernen(MANDANT);
+        dublettenEntfernen(MANDANT_ZWEI);
+        beziehungenEntfernen(MANDANT);
+        beziehungenEntfernen(MANDANT_ZWEI);
         for (Map.Entry<String, List<UUID>> dokumente : regelTestDokumente.entrySet()) {
             Testdokumente.loeschen(datenbank.get(), dokumente.getKey(), dokumente.getValue());
         }
@@ -221,6 +227,8 @@ class ListenAbfragenTest {
         assertThat(fuenf.ergebnis()).isEqualTo(5);
         assertThat(fuenfzig.ergebnis()).isEqualTo(50);
         pruefeAbfragen("Klassifikationen", fuenf, fuenfzig);
+        assertThat(fuenf.abfragen()).as("Klassifikationen: Ausgangsstand für 5 Einträge").isEqualTo(10);
+        assertThat(fuenfzig.abfragen()).as("Klassifikationen: Ausgangsstand für 50 Einträge").isEqualTo(10);
 
         List<Map<String, Object>> inhaberListe = klassifikationenAntwort(inhaberToken);
         List<Map<String, Object>> mitarbeiterListe =
@@ -246,6 +254,121 @@ class ListenAbfragenTest {
         assertThat(andereMandantListe).extracting(eintrag -> eintrag.get("code"))
                 .doesNotContain(klassifikationCode)
                 .doesNotContainAnyElementsOf(weitereKlassifikationen);
+    }
+
+    @Test
+    void dublettenlisteHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
+        if (!mandantVorhanden(MANDANT_ZWEI.wert())) {
+            provisionierung.anlegen(MANDANT_ZWEI.wert(), null, null);
+        }
+        UUID haupt = archivDokumente.getFirst();
+        UUID zusaetzlich = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT"));
+        archivDokumente.add(zusaetzlich);
+        dublettenRegel = "listenprobe_" + lauf;
+        familienProbeSetzen(archivDokumente.get(1), zusaetzlich, haupt);
+
+        dublettenAnzahlSetzen(50);
+        messenRessource(id -> dublettenSuchen(id, haupt, inhaberToken));
+        dublettenAnzahlSetzen(5);
+        Messung<Integer> fuenf = messenRessource(id -> dublettenSuchen(id, haupt, inhaberToken));
+        dublettenAnzahlSetzen(50);
+        Messung<Integer> fuenfzig = messenRessource(id -> dublettenSuchen(id, haupt, inhaberToken));
+
+        assertThat(fuenf.ergebnis()).isEqualTo(5);
+        assertThat(fuenfzig.ergebnis()).isEqualTo(50);
+        pruefeAbfragen("Dubletten", fuenf, fuenfzig);
+        assertThat(fuenf.abfragen()).as("Dubletten: gebündelte SQL-Abfragen").isEqualTo(14);
+        assertThat(fuenfzig.abfragen()).as("Dubletten: gebündelte SQL-Abfragen").isEqualTo(14);
+
+        List<Map<String, Object>> inhaberListe = dublettenAntwort(inhaberToken, haupt);
+        List<Map<String, Object>> mitarbeiterListe =
+                dublettenAntwort(Testanmeldung.token("mitarbeiter-urinet"), haupt);
+        assertThat(inhaberListe).isEqualTo(mitarbeiterListe);
+        assertThat(inhaberListe).allSatisfy(eintrag -> {
+            assertThat(eintrag.get("dokumentId")).isEqualTo(haupt.toString());
+            assertThat(eintrag.get("kandidatId")).isNotNull();
+            assertThat(eintrag.get("regel")).isEqualTo(dublettenRegel);
+        });
+        assertThat(inhaberListe).filteredOn(eintrag ->
+                        archivDokumente.get(1).toString().equals(eintrag.get("kandidatId")))
+                .singleElement().satisfies(eintrag -> assertThat(eintrag.get("vorschlag")).isEqualTo("FASSUNG"));
+
+        UUID fremderHaupt = testDokument(MANDANT_ZWEI.wert(), "BULLETIN", "NORMAL", true,
+                "inhaber-vhf-gsk", "ARCHIVIERT", "Listenprobe Fremdmandant");
+        UUID fremderKandidat = testDokument(MANDANT_ZWEI.wert(), "BULLETIN", "NORMAL", true,
+                "inhaber-vhf-gsk", "ARCHIVIERT", "Listenprobe Fremdmandant Kandidat");
+        dubletteAnlegen(MANDANT_ZWEI, fremderHaupt, fremderKandidat);
+        assertThat(dublettenAntwort(Testanmeldung.token("inhaber-vhf-gsk"), fremderHaupt)).hasSize(1);
+        given().auth().oauth2(inhaberToken).queryParam("dokumentId", fremderHaupt)
+                .get("/api/v1/dubletten").then().statusCode(404);
+    }
+
+    @Test
+    void dublettenlisteBleibtBeiFamilieOhneHauptfassungLesbar() throws Exception {
+        UUID haupt = archivDokumente.getFirst();
+        UUID kandidat = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT"));
+        UUID fassung = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT"));
+        archivDokumente.add(kandidat);
+        archivDokumente.add(fassung);
+        dublettenRegel = "listenprobe_ohne_hauptfassung_" + lauf;
+        familieOhneHauptfassungSetzen(kandidat, fassung);
+        dubletteAnlegen(MANDANT, haupt, kandidat);
+
+        List<Map<String, Object>> antwort = dublettenAntwort(inhaberToken, haupt);
+
+        assertThat(antwort).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.get("kandidatId")).isEqualTo(kandidat.toString());
+            assertThat(eintrag.get("entscheidKandidatId")).isEqualTo(kandidat.toString());
+        });
+    }
+
+    @Test
+    void beziehungslisteLaedtSichtbarkeitGebundeltUndBleibtMandantengetrennt() throws Exception {
+        if (!mandantVorhanden(MANDANT_ZWEI.wert())) {
+            provisionierung.anlegen(MANDANT_ZWEI.wert(), null, null);
+        }
+        UUID haupt = archivDokumente.getFirst();
+        UUID unsichtbar = archivDokumente.get(1);
+        UUID zusaetzlich = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT"));
+        archivDokumente.add(zusaetzlich);
+        vertraulichkeitSetzen(unsichtbar, "PERSONAL", "anderer-benutzer");
+        dublettenRegel = "listenprobe_beziehung_" + lauf;
+
+        beziehungenAnzahlSetzen(50);
+        messenRessource(id -> beziehungenSuchen(id, haupt, inhaberToken));
+        beziehungenAnzahlSetzen(5);
+        Messung<Integer> fuenf = messenRessource(id -> beziehungenSuchen(id, haupt, inhaberToken));
+        beziehungenAnzahlSetzen(50);
+        Messung<Integer> fuenfzig = messenRessource(id -> beziehungenSuchen(id, haupt, inhaberToken));
+
+        assertThat(fuenf.ergebnis()).isEqualTo(5);
+        assertThat(fuenfzig.ergebnis()).isEqualTo(50);
+        pruefeAbfragen("Dublettenbeziehungen", fuenf, fuenfzig);
+        assertThat(fuenf.abfragen()).as("Dublettenbeziehungen: SQL-Ausgangswert").isEqualTo(10);
+        assertThat(fuenfzig.abfragen()).as("Dublettenbeziehungen: SQL-Ausgangswert").isEqualTo(10);
+        List<Map<String, Object>> inhaberListe = beziehungenAntwort(inhaberToken, haupt);
+        List<Map<String, Object>> mitarbeiterListe =
+                beziehungenAntwort(Testanmeldung.token("mitarbeiter-urinet"), haupt);
+        assertThat(inhaberListe).hasSize(50);
+        assertThat(mitarbeiterListe).hasSize(49);
+        assertThat(inhaberListe).anySatisfy(eintrag ->
+                assertThat(eintrag.values()).contains(unsichtbar.toString()));
+        assertThat(mitarbeiterListe).noneSatisfy(eintrag ->
+                assertThat(eintrag.values()).contains(unsichtbar.toString()));
+        assertThat(inhaberListe).allSatisfy(eintrag -> assertThat(eintrag.get("typ")).isEqualTo("ANHANG"));
+
+        UUID fremderHaupt = testDokument(MANDANT_ZWEI.wert(), "BULLETIN", "NORMAL", true,
+                "inhaber-vhf-gsk", "ARCHIVIERT", "Listenprobe Fremdmandant");
+        UUID fremderKandidat = testDokument(MANDANT_ZWEI.wert(), "BULLETIN", "NORMAL", true,
+                "inhaber-vhf-gsk", "ARCHIVIERT", "Listenprobe Fremdmandant Kandidat");
+        beziehungAnlegen(MANDANT_ZWEI, fremderHaupt, fremderKandidat);
+        assertThat(beziehungenAntwort(Testanmeldung.token("inhaber-vhf-gsk"), fremderHaupt)).hasSize(1);
+        given().auth().oauth2(inhaberToken).queryParam("dokumentId", fremderHaupt)
+                .get("/api/v1/dubletten/beziehungen").then().statusCode(404);
     }
 
     @Test
@@ -676,6 +799,210 @@ class ListenAbfragenTest {
                 .when().get("/api/v1/protokoll");
         antwort.then().statusCode(200);
         return new Antwort<>(antwort.jsonPath().getList("eintraege").size(), abfragen(antwort));
+    }
+
+    private Antwort<Integer> dublettenSuchen(String messungId, UUID dokumentId, String token) {
+        Response antwort = given().header(ListenAbfragenMessFilter.ANFRAGE_HEADER, messungId)
+                .auth().oauth2(token).queryParam("dokumentId", dokumentId)
+                .when().get("/api/v1/dubletten");
+        antwort.then().statusCode(200);
+        return new Antwort<>(antwort.jsonPath().getList("$").size(), abfragen(antwort));
+    }
+
+    private List<Map<String, Object>> dublettenAntwort(String token, UUID dokumentId) {
+        Response antwort = given().auth().oauth2(token).queryParam("dokumentId", dokumentId)
+                .when().get("/api/v1/dubletten");
+        antwort.then().statusCode(200);
+        return antwort.jsonPath().getList("$");
+    }
+
+    private Antwort<Integer> beziehungenSuchen(String messungId, UUID dokumentId, String token) {
+        Response antwort = given().header(ListenAbfragenMessFilter.ANFRAGE_HEADER, messungId)
+                .auth().oauth2(token).queryParam("dokumentId", dokumentId)
+                .when().get("/api/v1/dubletten/beziehungen");
+        antwort.then().statusCode(200);
+        return new Antwort<>(antwort.jsonPath().getList("$").size(), abfragen(antwort));
+    }
+
+    private List<Map<String, Object>> beziehungenAntwort(String token, UUID dokumentId) {
+        Response antwort = given().auth().oauth2(token).queryParam("dokumentId", dokumentId)
+                .when().get("/api/v1/dubletten/beziehungen");
+        antwort.then().statusCode(200);
+        return antwort.jsonPath().getList("$");
+    }
+
+    private void beziehungenAnzahlSetzen(int anzahl) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from " + MANDANT.schema() + ".dokument_beziehung where erstellt_von = ?")) {
+                    loeschen.setString(1, dublettenRegel);
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + MANDANT.schema()
+                     + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                     + "values (?, ?, ?, 'ANHANG', ?)")) {
+            for (int i = 0; i < anzahl; i++) {
+                einfuegen.setObject(1, UUID.randomUUID());
+                einfuegen.setObject(2, archivDokumente.getFirst());
+                einfuegen.setObject(3, archivDokumente.get(i + 1));
+                einfuegen.setString(4, dublettenRegel);
+                einfuegen.addBatch();
+            }
+            einfuegen.executeBatch();
+        }
+    }
+
+    private void beziehungAnlegen(MandantCode mandant, UUID dokument, UUID kandidat) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + mandant.schema()
+                     + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                     + "values (?, ?, ?, 'ANHANG', ?)")) {
+            einfuegen.setObject(1, UUID.randomUUID());
+            einfuegen.setObject(2, dokument);
+            einfuegen.setObject(3, kandidat);
+            einfuegen.setString(4, dublettenRegel);
+            einfuegen.executeUpdate();
+        }
+    }
+
+    private void familienProbeSetzen(UUID kandidat, UUID hauptfassung, UUID dublettenDokument) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement quelle = verbindung.prepareStatement(
+                     "update " + MANDANT.schema() + ".dokument set quelle = ? where id = ?");
+             PreparedStatement haupt = verbindung.prepareStatement(
+                     "update " + MANDANT.schema() + ".dokument set hauptfassung = false where id = ?");
+             PreparedStatement beziehung = verbindung.prepareStatement("insert into " + MANDANT.schema()
+                     + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                     + "values (?, ?, ?, 'FASSUNG', ?)")) {
+            quelle.setString(1, "EMAIL");
+            quelle.setObject(2, dublettenDokument);
+            quelle.executeUpdate();
+            quelle.setString(1, "SCAN");
+            quelle.setObject(2, kandidat);
+            quelle.executeUpdate();
+            quelle.setString(1, "GENERATOR");
+            quelle.setObject(2, hauptfassung);
+            quelle.executeUpdate();
+            haupt.setObject(1, kandidat);
+            haupt.executeUpdate();
+            beziehung.setObject(1, UUID.randomUUID());
+            beziehung.setObject(2, kandidat);
+            beziehung.setObject(3, hauptfassung);
+            beziehung.setString(4, dublettenRegel);
+            beziehung.executeUpdate();
+        }
+    }
+
+    private void familieOhneHauptfassungSetzen(UUID kandidat, UUID fassung) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement haupt = verbindung.prepareStatement(
+                     "update " + MANDANT.schema() + ".dokument set hauptfassung = false where id = ?");
+             PreparedStatement beziehung = verbindung.prepareStatement("insert into " + MANDANT.schema()
+                     + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                     + "values (?, ?, ?, 'FASSUNG', ?)")) {
+            haupt.setObject(1, kandidat);
+            haupt.executeUpdate();
+            haupt.setObject(1, fassung);
+            haupt.executeUpdate();
+            beziehung.setObject(1, UUID.randomUUID());
+            beziehung.setObject(2, kandidat);
+            beziehung.setObject(3, fassung);
+            beziehung.setString(4, dublettenRegel);
+            beziehung.executeUpdate();
+        }
+    }
+
+    private void vertraulichkeitSetzen(UUID dokument, String vertraulichkeit, String personBenutzer)
+            throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + MANDANT.schema()
+                     + ".dokument set vertraulichkeit = ?, person_benutzer = ? where id = ?")) {
+            aendern.setString(1, vertraulichkeit);
+            aendern.setString(2, personBenutzer);
+            aendern.setObject(3, dokument);
+            aendern.executeUpdate();
+        }
+    }
+
+    private void dublettenAnzahlSetzen(int anzahl) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from " + MANDANT.schema() + ".dublette where regel = ?");
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into " + MANDANT.schema()
+                             + ".dublette (id, dokument_id, kandidat_id, stufe, regel) "
+                             + "values (?, ?, ?, 'SICHER', ?)")) {
+            loeschen.setString(1, dublettenRegel);
+            loeschen.executeUpdate();
+            for (int i = 0; i < anzahl; i++) {
+                einfuegen.setObject(1, UUID.randomUUID());
+                einfuegen.setObject(2, archivDokumente.getFirst());
+                einfuegen.setObject(3, archivDokumente.get(i + 1));
+                einfuegen.setString(4, dublettenRegel);
+                einfuegen.addBatch();
+            }
+            einfuegen.executeBatch();
+        }
+    }
+
+    private void dubletteAnlegen(MandantCode mandant, UUID dokument, UUID kandidat) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + mandant.schema()
+                     + ".dublette (id, dokument_id, kandidat_id, stufe, regel) "
+                     + "values (?, ?, ?, 'SICHER', ?)")) {
+            einfuegen.setObject(1, UUID.randomUUID());
+            einfuegen.setObject(2, dokument);
+            einfuegen.setObject(3, kandidat);
+            einfuegen.setString(4, dublettenRegel);
+            einfuegen.executeUpdate();
+        }
+    }
+
+    private void dublettenEntfernen(MandantCode mandant) throws SQLException {
+        if (dublettenRegel == null) {
+            return;
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from " + mandant.schema() + ".dublette where regel = ?")) {
+            loeschen.setString(1, dublettenRegel);
+            loeschen.executeUpdate();
+        }
+    }
+
+    private void beziehungenEntfernen(MandantCode mandant) throws SQLException {
+        if (dublettenRegel == null) {
+            return;
+        }
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from " + mandant.schema() + ".dokument_beziehung where erstellt_von = ?")) {
+                    loeschen.setString(1, dublettenRegel);
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
+        }
     }
 
     private long abfragen(Response antwort) {

@@ -275,8 +275,24 @@ class DublettenPruefungTest {
         }
 
         @Override
+        public java.util.Map<UUID, Dokument> dokumente(java.util.Collection<UUID> ids) {
+            java.util.Map<UUID, Dokument> ergebnis = new java.util.HashMap<>();
+            for (UUID id : ids) {
+                ergebnis.put(id, aktuell.id().equals(id) ? aktuell : kandidat);
+            }
+            return ergebnis;
+        }
+
+        @Override
         public Optional<Dokument> hauptfassung(UUID id) {
             return Optional.of(kandidat);
+        }
+
+        @Override
+        public java.util.Map<UUID, UUID> hauptfassungsIds(java.util.Collection<UUID> ids) {
+            java.util.Map<UUID, UUID> ergebnis = new java.util.HashMap<>();
+            ids.forEach(id -> ergebnis.put(id, kandidat.id()));
+            return ergebnis;
         }
 
         @Override

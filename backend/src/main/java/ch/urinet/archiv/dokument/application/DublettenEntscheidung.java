@@ -11,7 +11,9 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Führt einen menschlichen Entscheid über einen offenen Dublettentreffer aus. */
@@ -38,6 +40,10 @@ public class DublettenEntscheidung {
 
     public boolean sichtbar(UUID dokumentId, Benutzer benutzer) {
         return dokumente.finden(dokumentId, Sichtregel.fuer(benutzer)).isPresent();
+    }
+
+    public Set<UUID> sichtbareIds(Collection<UUID> dokumentIds, Benutzer benutzer) {
+        return dokumente.sichtbareIds(dokumentIds, Sichtregel.fuer(benutzer));
     }
 
     public void entscheiden(Benutzer benutzer, UUID dubletteId, DubletteAktion aktion, String grund) {
