@@ -146,11 +146,11 @@ Die Oberfläche zeigt für kein Geheimnis einen Status; das Fehlen meldet nur di
 backend/src/main/java/ch/urinet/archiv/
   benutzer/                      (neu, hexagonal)
     domain/      Benutzer, Benutzerstatus, Vorgang, Antrag
-    application/ BenutzerVerwaltung (Use Cases), Abgleich, StepUp, VerwaltungGrenzen
-    adapter/in/rest/   BenutzerResource, RollenResource, AntragResource
-    adapter/in/kommando/ InhaberEinladen, BenutzerAbgleichen   (Admin-Kommando, Spec 01, 1.3)
+    application/ BenutzerEinladen, BenutzerAbgleichen, VerwaltungVorgang und weitere Use Cases
+    adapter/in/rest/   BenutzerResource (einschliesslich Anträgen), RollenResource
+    adapter/in/kommando/ InhaberEinladenKommando, BenutzerAbgleichenKommando   (Admin-Kommando, Spec 01, 1.3)
     adapter/out/keycloak/ KeycloakAdminAdapter (Port IdentitaetsDienst)
-    adapter/out/persistence/ JdbcBenutzerStatus, JdbcVerwaltungAntrag, JdbcVorgangsSperre, JdbcTokenWiderruf
+    adapter/out/persistence/ JdbcBenutzerStatus, JdbcVerwaltungAntrag, JdbcVorgangssperre
   konfiguration/                 (Spec 05, hier erweitert)
     domain/      Einstellungskatalog, Einstellung (Typ, Grenzen, Standard, Risiko, Recht), Auswirkung
     application/ EinstellungenVerwaltung (lesen, vorschau, aendern, zuruecksetzen)
@@ -158,6 +158,7 @@ backend/src/main/java/ch/urinet/archiv/
   sicherheit/                    (Spec 01, hier erweitert)
     domain/Rechtematrix, Aktion (A20–A23), RechteUebersicht, Vergaberegeln
     adapter/in/rest/ ZugangFilter (+ Token-Widerruf, Step-up), SicherheitsHeader
+    adapter/out/persistence/ JdbcTokenWiderruf
 ```
 - `Vergaberegeln` bleibt bei `sicherheit.domain`, weil es die vorhandene Rolle und Rechtematrix direkt nutzt; so entsteht
   weder eine Abhängigkeit von `benutzer.domain` nach `sicherheit.domain` noch eine zweite Rangfolgen-Implementierung.
