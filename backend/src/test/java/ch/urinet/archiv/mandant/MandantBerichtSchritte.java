@@ -39,11 +39,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -82,6 +83,9 @@ public class MandantBerichtSchritte {
     @ConfigProperty(name = "archiv.entwicklung.mailpit-port")
     Optional<Integer> mailpitPort;
 
+    /** Fortlaufend ab zufälligem Start: Zwei Szenarien eines Laufs teilen nie einen Monat, sonst zählen beide Mails. */
+    private static final AtomicInteger JAHR = new AtomicInteger(new Random().nextInt(6000));
+
     private final String marker = "bericht-" + UUID.randomUUID();
     private final Map<String, MandantBericht> vorher = new HashMap<>();
     private final Map<String, List<UUID>> dokumente = new HashMap<>();
@@ -94,7 +98,7 @@ public class MandantBerichtSchritte {
 
     @Angenommen("die synthetischen Monatsbericht-Daten für zwei Mandanten sind vorbereitet")
     public void datenVorbereiten() throws Exception {
-        monat = YearMonth.of(3000 + ThreadLocalRandom.current().nextInt(6000), 2);
+        monat = YearMonth.of(naechstesJahr(), 2);
         for (String code : MANDANTEN) {
             MandantBerichtFenster fenster = MandantBerichtFenster.fuer(monat);
             vorher.put(code, imMandanten(code, () -> daten.erheben(new MandantCode(code), fenster)));
@@ -173,7 +177,7 @@ public class MandantBerichtSchritte {
 
     @Angenommen("der Mandant «vhf-gsk» ist deaktiviert")
     public void mandantDeaktivieren() throws Exception {
-        planMonat = YearMonth.of(3000 + ThreadLocalRandom.current().nextInt(6000), 3);
+        planMonat = YearMonth.of(naechstesJahr(), 3);
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement update = verbindung.prepareStatement(
                      "update public.mandant set aktiv = false where code = 'vhf-gsk' and aktiv")) {
@@ -305,6 +309,10 @@ public class MandantBerichtSchritte {
             }
             loeschen.executeBatch();
         }
+    }
+
+    private static int naechstesJahr() {
+        return 3000 + JAHR.getAndIncrement() % 6000;
     }
 
     private MandantBerichtSpeicher.Eintrag gespeichert(String code) throws Exception {
