@@ -68,7 +68,20 @@ Then(/^zeigt die Seite «Trennblätter» die Arten «(.+)»$/, async function (l
 
 Then(/^hat das Archiv diese Trennblätter erhalten «(.+)»$/, async function (erwartet) {
   const tb = attrappe(this);
-  if (!tb.download) await tb.downloadEreignis;
+  if (!tb.download) {
+    let frist;
+    const abgelaufen = new Promise((_, reject) => {
+      frist = setTimeout(
+        () => reject(new Error('Das Trennblatt-PDF wurde innerhalb von 10 Sekunden nicht heruntergeladen')),
+        10_000,
+      );
+    });
+    try {
+      await Promise.race([tb.downloadEreignis, abgelaufen]);
+    } finally {
+      clearTimeout(frist);
+    }
+  }
   assert.ok(tb.body, 'keine Anfrage an /trennblaetter');
   const ist = tb.body.blaetter.map((b) => [b.typ, b.art ?? b.titel ?? '-', b.anzahl].join(' ')).join(', ');
   assert.equal(ist, erwartet);

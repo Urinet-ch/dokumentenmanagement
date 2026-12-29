@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ProtokollZeilenSerialisierungTest {
 
     @Test
-    void manifestiertZwölfHistorientabellen() {
+    void manifestiertZwoelfHistorientabellen() {
         assertThat(ProtokollZeilenSerialisierung.tabellen()).hasSize(12);
     }
 }

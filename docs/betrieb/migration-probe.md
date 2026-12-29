@@ -41,7 +41,7 @@ Der Abgleich mit vorhandenen Mandanten-Migrationen bestätigt die Ableitung für
 sowie `262-manifest-append-only` (Spalten und Constraint). Für diese SQL-Änderungen weist der Bericht
 `AccessExclusiveLock` mit `sperre_herleitung: SQL` aus; das ist eine Ableitung aus der Anweisung, keine
 Laufzeit-Stichprobe. Andere Änderungstypen, etwa über Liquibase-XML beschriebene Operationen, werden während der
-Migration aus `pg_locks` erfasst. Der Test `tools/test_migration_probe.py` prüft die genannten vorhandenen SQL-
+Migration aus `pg_locks` erfasst. Der Test `tools/tests/test_migration_probe.py` prüft die genannten vorhandenen SQL-
 Changesets gegen die Ableitung.
 
 Die JSON-Ausgabe enthält Ref-Namen, Zeilenzahlen, Laufzeiten, Sperrherleitung und Leerlaufwerte; sie enthält keine
