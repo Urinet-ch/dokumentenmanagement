@@ -158,6 +158,7 @@ Then('zeigt die Offline-Anleitung nur die Abschnitte für Abgemeldete', async fu
 
 const MARKER = 'Synthetische neue Anleitungsversion.';
 const APP_MARKER = '<!-- synthetische neue App-Version -->';
+const AUFNAHME_ID = 'synthetisch-app-update';
 const hash = (inhalt) => createHash('sha1').update(inhalt).digest('hex');
 
 Given('eine PWA mit zwei synthetischen Versionen ist installiert', { timeout: 120_000 }, async function () {
@@ -199,6 +200,43 @@ Given('eine PWA mit zwei synthetischen Versionen ist installiert', { timeout: 12
   await new Promise((resolve) => this.versionsServer.listen(0, '127.0.0.1', resolve));
   const adresse = this.versionsServer.address();
   await installieren(this, `http://127.0.0.1:${adresse.port}`);
+});
+
+Given('eine synthetische Aufnahme wird in der IndexedDB-Warteschlange gespeichert', async function () {
+  await this.seite.evaluate(async (id) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('urinet-archiv', 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('warteschlange')) {
+          request.result.createObjectStore('warteschlange', { keyPath: 'id' });
+        }
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    try {
+      const transaction = db.transaction('warteschlange', 'readwrite');
+      transaction.objectStore('warteschlange').put({
+        id,
+        aufgenommen: '2026-12-01T10:00:00.000Z',
+        seiten: [{
+          original: new Blob(['synthetisches Original'], { type: 'image/jpeg' }),
+          arbeitsfassung: new Blob(['synthetische Arbeitsfassung'], { type: 'image/jpeg' }),
+        }],
+        fehlversuche: 0,
+        zustand: 'wartet',
+        benutzer: 'test-benutzer',
+        mandant: 'urinet',
+      });
+      await new Promise((resolve, reject) => {
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, AUFNAHME_ID);
 });
 
 After(async function () {
@@ -285,4 +323,37 @@ When('ich die neue App-Version aktiviere', async function () {
 
 Then('zeigt die PWA die neue App und die neue Anleitung', async function () {
   await pruefeVersion(this.seite, true);
+});
+
+Then('die synthetische Aufnahme ist nach dem Neuladen noch in der IndexedDB-Warteschlange', async function () {
+  const aufnahme = await this.seite.evaluate(async (id) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('urinet-archiv', 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    try {
+      const transaction = db.transaction('warteschlange', 'readonly');
+      const eintrag = await new Promise((resolve, reject) => {
+        const request = transaction.objectStore('warteschlange').get(id);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => resolve(request.result);
+      });
+      if (!eintrag) return null;
+      return {
+        id: eintrag.id,
+        aufgenommen: eintrag.aufgenommen,
+        original: await eintrag.seiten[0].original.text(),
+        arbeitsfassung: await eintrag.seiten[0].arbeitsfassung.text(),
+      };
+    } finally {
+      db.close();
+    }
+  }, AUFNAHME_ID);
+  assert.deepEqual(aufnahme, {
+    id: AUFNAHME_ID,
+    aufgenommen: '2026-12-01T10:00:00.000Z',
+    original: 'synthetisches Original',
+    arbeitsfassung: 'synthetische Arbeitsfassung',
+  });
 });
