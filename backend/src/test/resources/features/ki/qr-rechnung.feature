@@ -25,6 +25,7 @@ Funktionalität: Ungültiger Swiss QR Code im KI-Vorschlag (Aufgabe 47.3)
     Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «F-77» und Vertraulichkeit «INTERN» vor
     Wenn der Worker die Aufträge bearbeitet
     Dann der Aufruf enthält die IBAN «CH4431999123000889012» aus dem Swiss QR Code
+    Und der Aufruf enthält den vollständigen Inhalt des Swiss QR Codes
     Und der Vorschlag hat Betrag 250.50, Währung «CHF», IBAN «CH4431999123000889012» und Partner «Lieferant GmbH»
     Und die Sicherheit von «betrag» ist 1
 

@@ -330,6 +330,35 @@ class KlassifizierungKommandoTest {
     }
 
     @Test
+    void fehlerAufSpaetererSeiteGibtSperreFreiUndVerhindertAndereDokumenteNicht() throws Exception {
+        UUID erstesDokument = UUID.randomUUID();
+        UUID zweitesDokument = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(
+                        eingabe(erstesDokument, false, 0), eingabe(zweitesDokument, true, 2))))));
+        archiv.stubFor(get(urlPathEqualTo(DATEN + "/" + zweitesDokument + "/seiten/1"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "image/png").withBody(PNG)));
+        archiv.stubFor(get(urlPathEqualTo(DATEN + "/" + zweitesDokument + "/seiten/2"))
+                .willReturn(problem(503, "ARCHIV_NICHT_ERREICHBAR")));
+        archiv.stubFor(delete(urlPathEqualTo(DATEN + "/" + zweitesDokument))
+                .willReturn(aResponse().withStatus(204)));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + erstesDokument + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        modellAntwort("KI_PROBE");
+
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-seitenfehler"), false);
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        archiv.verify(1, getRequestedFor(urlPathEqualTo(DATEN + "/" + zweitesDokument + "/seiten/1")));
+        archiv.verify(1, getRequestedFor(urlPathEqualTo(DATEN + "/" + zweitesDokument + "/seiten/2")));
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + erstesDokument + "/vorschlag")));
+        archiv.verify(0, putRequestedFor(urlPathEqualTo(DATEN + "/" + zweitesDokument + "/vorschlag")));
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + zweitesDokument)));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).hasSize(1);
+        assertArbeitsverzeichnisPrivatUndLeer(tmp.resolve("arbeit-seitenfehler"));
+    }
+
+    @Test
     void mandantenabweichungBrichtVorModellaufrufAb() {
         archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
                 .willReturn(problem(403, "NICHT_ERLAUBT")));

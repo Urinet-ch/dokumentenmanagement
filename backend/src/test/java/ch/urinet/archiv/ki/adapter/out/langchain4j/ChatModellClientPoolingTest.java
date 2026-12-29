@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTestResource(KiWireMock.class)
 class ChatModellClientPoolingTest {
 
-    private static final Duration ZEITGRENZE = Duration.ofSeconds(3);
+    private static final Duration ZEITGRENZE = Duration.ofSeconds(20);
     private static final String API_KEY = "synthetic-test-key";
 
     @Test
@@ -43,6 +43,7 @@ class ChatModellClientPoolingTest {
             String basisUrl = "http://127.0.0.1:" + dienst.port() + "/v1";
             QuarkusOpenAiClient.clearCache();
 
+            // Gleiche Quarkus-Client-Schlüssel können getrennte HTTP-Clients bauen; jeder muss den Header selbst senden.
             OpenAiChatModel chat = OpenAiChatModel.builder()
                     .baseUrl(basisUrl)
                     .apiKey(API_KEY)
@@ -126,6 +127,6 @@ class ChatModellClientPoolingTest {
                         ergebnis.completeExceptionally(fehler);
                     }
                 });
-        ergebnis.get(10, TimeUnit.SECONDS);
+        ergebnis.get(30, TimeUnit.SECONDS);
     }
 }

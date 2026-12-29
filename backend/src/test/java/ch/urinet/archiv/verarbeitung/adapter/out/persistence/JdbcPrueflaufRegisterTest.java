@@ -80,11 +80,7 @@ class JdbcPrueflaufRegisterTest {
 
     @Test
     void markeOhneUndMitVersionsIdHinUndZurueck() throws SQLException {
-        for (MandantCode code : List.of(URINET, ZWEITER)) {
-            if (!vorhanden(code)) {
-                provisionierung.anlegen(code.wert(), null, null);
-            }
-        }
+        mandantenSicherstellen();
         UUID id = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
 
         Versionsseite.Marke ohne = new Versionsseite.Marke(SCHLUESSEL, Optional.empty());
@@ -145,11 +141,7 @@ class JdbcPrueflaufRegisterTest {
 
     @Test
     void manuellerLaufAendertDenZweitenMandantenNicht() throws Exception {
-        for (MandantCode code : List.of(URINET, ZWEITER)) {
-            if (!vorhanden(code)) {
-                provisionierung.anlegen(code.wert(), null, null);
-            }
-        }
+        mandantenSicherstellen();
         String vorher = prueflaufStand(ZWEITER);
         var ergebnis = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
 
@@ -157,6 +149,24 @@ class JdbcPrueflaufRegisterTest {
                 .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
         assertThat(im(ZWEITER, () -> register.laden(ergebnis.laufId()))).isEmpty();
         assertThat(prueflaufStand(ZWEITER)).isEqualTo(vorher);
+    }
+
+    @Test
+    void manuellerPrueflaufKannMitVorhandenenLaufdatenWiederholtWerden() throws Exception {
+        mandantenSicherstellen();
+        String zweiterMandantVorher = prueflaufStand(ZWEITER);
+
+        var erster = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
+        String ersterStand = prueflaufStand(URINET);
+        var zweiter = worker.submit(() -> manuell.ausfuehren(URINET)).get(1, TimeUnit.MINUTES);
+
+        assertThat(zweiter.laufId()).isNotEqualTo(erster.laufId());
+        assertThat(im(URINET, () -> register.laden(erster.laufId())))
+                .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(im(URINET, () -> register.laden(zweiter.laufId())))
+                .get().extracting(lauf -> lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+        assertThat(prueflaufStand(URINET)).isNotEqualTo(ersterStand);
+        assertThat(prueflaufStand(ZWEITER)).isEqualTo(zweiterMandantVorher);
     }
 
     @Test
@@ -214,6 +224,14 @@ class JdbcPrueflaufRegisterTest {
             abfrage.setString(1, code.wert());
             try (ResultSet zeile = abfrage.executeQuery()) {
                 return zeile.next();
+            }
+        }
+    }
+
+    private void mandantenSicherstellen() throws SQLException {
+        for (MandantCode code : List.of(URINET, ZWEITER)) {
+            if (!vorhanden(code)) {
+                provisionierung.anlegen(code.wert(), null, null);
             }
         }
     }

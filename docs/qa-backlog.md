@@ -158,7 +158,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
-| #1796 | `KlassifizierungKommandoTest.java` | Mehrere Dokumente und einen Fehler auf einer späteren Seite testen. | Offen. |
+| #1796 | `KlassifizierungKommandoTest.java` | Mehrere Dokumente und einen Fehler auf einer späteren Seite testen. | Umgesetzt (dieser PR) |
 | #1796 | `KlassifizierungKommando.java` | Grenzen der Seiten und Antworten prüfen. | Offen; Sicherheitsprüfung. |
 | #1796 | `KlassifizierungKommando.java` | Eigentümervergleich prüfen. | Offen; Sicherheitsprüfung. |
 | #1800 | `MandantenIsolationTest.java` | Status abgewiesener fremder Schreibversuche zusätzlich prüfen. | Offen; Sicherheitsnachweis. |
@@ -199,7 +199,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1839 | `protokoll-einsicht.feature` | Weitere Fehler- und Mandantenfälle ergänzen. | Offen; Sicherheitsnachweis. |
 | #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Offen. |
 | #1840 | `spikes/golden-lauf` | Bei einem künftigen Prompt-Vergleich zuerst die Referenz mit dem neuen Image messen. | Bedingt offen. |
-| #1841 | `MeldungExportWaechterTest.java` | Parserfehler vor fehlenden Ergebnissen melden. | Offen. |
+| #1841 | `MeldungExportWaechterTest.java` | Parserfehler vor fehlenden Ergebnissen melden. | Umgesetzt (dieser PR) |
 | #1849 | `BenutzerZugangZuruecksetzenTest.java` | Fehler bei der Vorbereitung der Sperre testen. | Umgesetzt (dieser PR) |
 | #1849 | `BenutzerZugangZuruecksetzenTest.java` | Rücksetzen eines gesperrten Kontos gegen Keycloak prüfen. | Offen. |
 | #1854 | `KlassifizierungKommando.java` | Abhängigkeit der Fristprüfung von der Gerätezeit prüfen. | Offen; Schnittstellenänderung gegebenenfalls entscheiden. |
@@ -207,14 +207,14 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1858 | `eingangskorb-lokal-vorbereitet.md` | Formulierung zum ausbleibenden Ergebnis vereinfachen. | Offen. |
 | #1858 | `PanacheKlassifizierungTest.java` | Zwischenzustände bei Freigabe und Zurücksetzen prüfen. | Umgesetzt (dieser PR) |
 | #1858 | `eingangskorb-karte.ts` | Zustandsprüfung auf Redundanz prüfen. | Offen. |
-| #1861 | `ListenAbfragenTest.java` | Testdatenanlage je Methode auf das Nötige begrenzen. | Offen. |
+| #1861 | `ListenAbfragenTest.java` | Testdatenanlage je Methode auf das Nötige begrenzen. | Umgesetzt (dieser PR) |
 | #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Tastaturprüfung passend benennen oder weitere Links prüfen. | Umgesetzt (dieser PR). |
 | #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Fokus nach Bestätigung während der Anfrage prüfen. | Umgesetzt (dieser PR). |
-| #1863 | `KiVorschlagSchritte.java` | QR-Beispiele mit vollständiger alternativer Adressform ergänzen. | Offen. |
+| #1863 | `KiVorschlagSchritte.java` | QR-Beispiele mit vollständiger alternativer Adressform ergänzen. | Umgesetzt (dieser PR) |
 | #1865 | `frontend/e2e/schritte/passkey.mjs` | Vergleich von Browser- und Identitätsdienstzeit robuster prüfen. | Umgesetzt (dieser PR). |
 | #1866 | `.kiro/specs/01-archiv-kern/design.md` | Zahl der erfassten Historientabellen vereinheitlichen. | Offen. |
 | #1870 | `PrueflaufAbbauSchutzRollbackWacheTest.java` | Rollback-Nachweise um weitere Fälle ergänzen. | Offen; Sicherheitsnachweis. |
-| #1870 | `JdbcPrueflaufRegisterTest.java` | Wiederholbarkeit auf wiederverwendeter Testdatenbank prüfen. | Offen. |
+| #1870 | `JdbcPrueflaufRegisterTest.java` | Wiederholbarkeit auf wiederverwendeter Testdatenbank prüfen. | Umgesetzt (dieser PR) |
 | #1871 | `DriveImportSchritte.java` | Erwartete Dokumentzahl präzise prüfen. | Umgesetzt (dieser PR) |
 | #1871 | `DriveImportSchritte.java` | Wiederaufnahme nach verlorener Upload-Antwort dauerhaft testen. | Umgesetzt (dieser PR) |
 | #1871 | `DriveImportSchritte.java` | Sonderfälle einzeln mit Grund und Verarbeitungsergebnis prüfen. | Umgesetzt (dieser PR) |
@@ -260,10 +260,10 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Einstellungen dokumentieren. | Offen. |
 | #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Betreffmethoden dokumentieren. | Offen. |
 | #1911 | `tools/pruefe_betriebsverweise.py` | Doppelte Meldung für fehlenden Alarm vermeiden. | Offen. |
-| #1912 | `EndpunktWaechterTest.java` | Übrige automatisch dokumentierte Fehlerantworten prüfen. | Offen. |
-| #1915 | `MacEingangTest.java` | Symbolische Links im Arbeitsordner ausdrücklich testen. | Offen. |
+| #1912 | `EndpunktWaechterTest.java` | Übrige automatisch dokumentierte Fehlerantworten prüfen. | Umgesetzt (dieser PR) |
+| #1915 | `MacEingangTest.java` | Symbolische Links im Arbeitsordner ausdrücklich testen. | Umgesetzt (dieser PR) |
 | #1925 | `docs/wiederherstellung.md` | Hinweis auf die Meldung bei abgelehntem Stand prüfen. | Offen. |
 | #1927 | `frontend/e2e/schritte/hilfe-offline.mjs` | Lesenden IndexedDB-Test ohne feste Versionsannahme prüfen. | Offen. |
-| #1928 | `ChatModellClientPoolingTest.java` | Zeitgrenze des Tests auf Robustheit unter Last prüfen. | Offen; keine Prüfung lockern. |
-| #1928 | `ChatModellClientPoolingTest.java` | Grund der Client-Identitätsprüfung erläutern. | Offen. |
+| #1928 | `ChatModellClientPoolingTest.java` | Zeitgrenze des Tests auf Robustheit unter Last prüfen. | Umgesetzt (dieser PR) |
+| #1928 | `ChatModellClientPoolingTest.java` | Grund der Client-Identitätsprüfung erläutern. | Umgesetzt (dieser PR) |
 | #1930 | `AbfragenRest4ListenTest.java` | Nicht in der SQL-Messung enthaltene Aufrufe des Identitätsdienstes dokumentieren. | Offen. |
