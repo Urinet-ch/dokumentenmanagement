@@ -2,13 +2,16 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
+import ch.urinet.archiv.sicherheit.application.WebseitenSchluesselVerwaltung;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -25,6 +28,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,7 +39,9 @@ class KlassifizierungZugangHttpTest {
 
     @Inject MandantProvisionierung provisionierung;
     @Inject ApiTokenVerwaltung tokens;
+    @Inject WebseitenSchluesselVerwaltung webseiten;
     @Inject ZugangZustandCache zustand;
+    @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenze;
     @Inject AgroalDataSource datenbank;
     @Inject Clock uhr;
     @TestHTTPResource URI basis;
@@ -47,14 +53,7 @@ class KlassifizierungZugangHttpTest {
 
     @Test
     void antwortenFuerZugangswegeUndPfadschreibweisen() throws Exception {
-        try (Connection verbindung = datenbank.getConnection();
-             PreparedStatement abfrage = verbindung.prepareStatement(
-                     "select 1 from public.mandant where code = 'urinet' and aktiv");
-             var zeile = abfrage.executeQuery()) {
-            if (!zeile.next()) {
-                provisionierung.anlegen("urinet", null, null);
-            }
-        }
+        mandantSicherstellen();
         var klassifizierung = tokens.erstellen("urinet", "Probe Zugang", "klassifizieren",
                 Optional.of(LocalDate.now(uhr.withZone(ZoneId.of("Europe/Zurich"))).plusDays(1)));
         var importToken = tokens.erstellen("urinet", "Probe Zugang", "import", Optional.empty());
@@ -106,13 +105,7 @@ class KlassifizierungZugangHttpTest {
             }
         } finally {
             zustand.veroeffentlichen(original);
-            try (Connection verbindung = datenbank.getConnection();
-                 PreparedStatement loeschen = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
-                for (String id : List.of(klassifizierung.token().id(), importToken.token().id())) {
-                    loeschen.setString(1, id);
-                    loeschen.executeUpdate();
-                }
-            }
+            tokensLoeschen(List.of(klassifizierung.token().id(), importToken.token().id()));
         }
     }
 
@@ -130,6 +123,46 @@ class KlassifizierungZugangHttpTest {
                     assertThat(antwort).as("%s %s, %s", methode, pfad, token.name()).isEqualTo(erste);
                 }
             }
+        }
+    }
+
+    /** Die Grössengrenze gilt ohne Längenangabe weiterhin überall, wo die Anfrage nicht ohnehin abgewiesen wird. */
+    @Test
+    void grenzeOhneLaengenangabeGiltWeiterhin() throws Exception {
+        mandantSicherstellen();
+        ZugangEinstellung original = zustand.stand().orElseThrow();
+        ApiToken webseite = webseiten.erstellen("urinet", "probe-" + UUID.randomUUID().toString().substring(0, 8),
+                "erfassung", null, false).token();
+        ApiToken importToken = tokens.erstellen("urinet", "Probe Grenze", "import", Optional.empty()).token();
+        try {
+            zustand.veroeffentlichen(new ZugangEinstellung(original.version(), false,
+                    original.ausnahmeWebseiten(), Optional.empty(), original.geaendertAm()));
+            assertThat(statusZuGross("POST", "/api/v1/dokumente/pruefsummen", importToken)).isEqualTo(413);
+            for (String pfad : List.of("/public/v1/erfassung/bearbeiter/wp:1",
+                    "/api/v1/klassifizierung/../../../public/v1/erfassung/bearbeiter/wp:1")) {
+                assertThat(statusZuGross("PUT", pfad, webseite)).as(pfad).isEqualTo(413);
+            }
+        } finally {
+            zustand.veroeffentlichen(original);
+            tokensLoeschen(List.of(webseite.id(), importToken.id()));
+        }
+    }
+
+    private int statusZuGross(String methode, String pfad, ApiToken token) throws Exception {
+        try (Socket socket = new Socket(basis.getHost(), basis.getPort())) {
+            socket.setSoTimeout(10000);
+            OutputStream ausgabe = socket.getOutputStream();
+            ausgabe.write((methode + " " + pfad + " HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
+                    + "Authorization: Bearer " + token.text() + "\r\nTransfer-Encoding: chunked\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            // Genau ein Zeichen über der Grenze und ohne Ende: So bleibt nichts ungelesen, wenn der Server schliesst
+            byte[] stueck = ("10000\r\n" + "a".repeat(0x10000) + "\r\n").getBytes(StandardCharsets.US_ASCII);
+            for (long gesendet = 0; gesendet < grenze.asLongValue(); gesendet += 0x10000) {
+                ausgabe.write(stueck);
+            }
+            ausgabe.write("1\r\na\r\n".getBytes(StandardCharsets.US_ASCII));
+            ausgabe.flush();
+            String antwort = new String(socket.getInputStream().readNBytes(12), StandardCharsets.US_ASCII);
+            return Integer.parseInt(antwort.split(" ")[1]);
         }
     }
 
@@ -165,6 +198,27 @@ class KlassifizierungZugangHttpTest {
             assertThat(laenge.find()).isTrue();
             antwort.write(eingabe.readNBytes(Integer.parseInt(laenge.group(1))));
             return antwort.toString(StandardCharsets.UTF_8);
+        }
+    }
+
+    private void mandantSicherstellen() throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select 1 from public.mandant where code = 'urinet' and aktiv");
+             var zeile = abfrage.executeQuery()) {
+            if (!zeile.next()) {
+                provisionierung.anlegen("urinet", null, null);
+            }
+        }
+    }
+
+    private void tokensLoeschen(List<String> ids) throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
+            for (String id : ids) {
+                loeschen.setString(1, id);
+                loeschen.executeUpdate();
+            }
         }
     }
 

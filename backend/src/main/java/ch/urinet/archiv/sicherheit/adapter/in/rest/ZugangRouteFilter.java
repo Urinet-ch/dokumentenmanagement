@@ -80,6 +80,8 @@ public class ZugangRouteFilter {
         boolean klassifizierung = klassifizierungspfad(pfad) || klassifizierungspfad(rohPfad);
         boolean tailnet = tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG));
         kontext.put(ENTSCHEIDUNG, new Entscheidung(klassifizierung, tailnet, pfadklasse(pfad)));
+        // Bei jedem Durchlauf neu: Nach einem Reroute gilt der neue Pfad, sonst entfiele dort die Grössengrenze
+        kontext.put(ProblemFehlerRoute.WIRD_ABGEWIESEN, klassifizierung && !tailnet);
         if (klassifizierung) {
             if (!tailnet) {
                 kennzahlen.verweigert();
@@ -89,8 +91,11 @@ public class ZugangRouteFilter {
                     return;
                 }
                 anfrage.headers().remove(ZUGANGSWEG);
-                kontext.put(ProblemFehlerRoute.WIRD_ABGEWIESEN, true);
-                kontext.addHeadersEndHandler(ignoriert -> abweisungVereinheitlichen(anfrage.response()));
+                kontext.addHeadersEndHandler(ignoriert -> {
+                    if (Boolean.TRUE.equals(kontext.get(ProblemFehlerRoute.WIRD_ABGEWIESEN))) {
+                        abweisungVereinheitlichen(anfrage.response());
+                    }
+                });
             } else if (!pfad.equals(rohPfad) || !KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
                 ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
                 kontext.response().setStatusCode(problem.status())
