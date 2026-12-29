@@ -217,6 +217,7 @@ public class ChatResource {
     @RequestBody(required = true, content = @Content(schema = @Schema(implementation = ChatFrageDto.class)))
     @APIResponse(responseCode = "200", description = "Stream der Ereignisse",
             content = @Content(mediaType = MediaType.SERVER_SENT_EVENTS, schema = @Schema(type = SchemaType.STRING)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "429", description = "Rate-Limit (grund STUNDENLIMIT) oder schon eine laufende Frage (grund LAEUFT)",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Multi<OutboundSseEvent> fragen(String body, @Context Sse sse) {

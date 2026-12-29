@@ -118,6 +118,7 @@ public class ChatAuswertungResource {
             description = "ZIP im Format chat-bewertungen/v1; Step-up erforderlich; höchstens 5'000 Zeilen.")
     @RequestBody(required = true, content = @Content(schema = @Schema(implementation = ExportEingabeDto.class)))
     @APIResponse(responseCode = "200", description = "ZIP-Download, nicht im Archiv abgelegt")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "401", description = "Step-up erforderlich")
     @APIResponse(responseCode = "413", description = "Mehr als 5'000 Bewertungen im gewählten Zeitraum")
     public Response exportieren(InputStream body) {

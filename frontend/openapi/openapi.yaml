@@ -5537,6 +5537,8 @@ paths:
       responses:
         "204":
           description: Ablaufdatum gesetzt
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "404":
           description: NICHT_GEFUNDEN
         "409":
@@ -5547,8 +5549,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -6575,6 +6575,8 @@ paths:
             text/event-stream:
               schema:
                 type: string
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "429":
           description: Rate-Limit (grund STUNDENLIMIT) oder schon eine laufende Frage
             (grund LAEUFT)
@@ -6585,8 +6587,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -6643,14 +6643,14 @@ paths:
           description: "ZIP-Download, nicht im Archiv abgelegt"
           content:
             application/zip: {}
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "401":
           description: Step-up erforderlich
         "413":
           description: Mehr als 5'000 Bewertungen im gewählten Zeitraum
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -7808,6 +7808,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Dokument"
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "409":
           description: Sperrkonflikt oder Statuskonflikt (STATUS_KONFLIKT)
         "412":
@@ -7818,8 +7820,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -8011,6 +8011,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SteuerMarkierung"
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "403":
           description: "NICHT_ERLAUBT: Steuerfunktion nicht freigeschaltet"
         "404":
@@ -8021,8 +8023,6 @@ paths:
           description: Kategorie oder manuelle Begründung ungültig
         "401":
           description: Not Authorized
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -8324,6 +8324,8 @@ paths:
       responses:
         "204":
           description: Verworfen
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "409":
           description: "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht verworfen\
             \ werden"
@@ -8335,8 +8337,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -8746,14 +8746,14 @@ paths:
       responses:
         "204":
           description: Absender zugelassen
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "422":
           description: Adresse ungültig oder nicht zulassbar
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -9670,6 +9670,8 @@ paths:
           description: Anfrage überschreitet die Grössengrenze
         "409":
           description: "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND"
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "422":
           description: VORSCHLAG_UNGUELTIG
         "429":
@@ -9677,8 +9679,6 @@ paths:
           headers:
             Retry-After:
               description: Sekunden bis zum nächsten Versuch
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - api-token:klassifizieren
@@ -9957,12 +9957,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Kontakt"
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "401":
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -10242,6 +10242,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Kontakt"
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "404":
           description: "NICHT_GEFUNDEN: unbekannt oder fremder Mandant"
         "409":
@@ -10254,8 +10256,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -11005,6 +11005,8 @@ paths:
                 $ref: "#/components/schemas/Regel"
         "403":
           description: NICHT_ERLAUBT
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "412":
           description: VERSION_KONFLIKT
         "422":
@@ -11013,8 +11015,6 @@ paths:
           description: VERSION_FEHLT
         "401":
           description: Not Authorized
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -11403,6 +11403,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KorrekturAntwort"
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "403":
           description: Steuerfunktion nicht freigeschaltet oder Recht fehlt
         "404":
@@ -11413,8 +11415,6 @@ paths:
           description: Pflichtfeld oder Korrektur ungültig
         "401":
           description: Not Authorized
-        "400":
-          description: Bad Request
       summary: Korrigieren
       tags:
       - Steuer Nachlauf Resource
@@ -12006,12 +12006,12 @@ paths:
       responses:
         "204":
           description: Begründung gespeichert
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "403":
           description: NICHT_ERLAUBT
         "401":
           description: Not Authorized
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -12437,6 +12437,8 @@ paths:
       responses:
         "204":
           description: Änderung angenommen
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "403":
           description: Rolle darf Änderungen nicht annehmen
         "404":
@@ -12451,8 +12453,6 @@ paths:
           description: If-Match fehlt
         "401":
           description: Not Authorized
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -12533,6 +12533,8 @@ paths:
       responses:
         "204":
           description: Änderung verworfen
+        "400":
+          description: ANFRAGE_UNGUELTIG
         "403":
           description: Rolle darf Änderungen nicht verwerfen
         "404":
@@ -12547,8 +12549,6 @@ paths:
           description: If-Match fehlt
         "401":
           description: Not Authorized
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber

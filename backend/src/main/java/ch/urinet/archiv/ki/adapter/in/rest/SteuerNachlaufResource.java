@@ -123,6 +123,7 @@ public class SteuerNachlaufResource {
     @Protokolliert(aktion = ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN, manuell = true)
     @APIResponse(responseCode = "201", description = "Unbestätigte Markierung aus der Korrektur angelegt",
             content = @Content(schema = @Schema(implementation = KorrekturAntwort.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "403", description = "Steuerfunktion nicht freigeschaltet oder Recht fehlt")
     @APIResponse(responseCode = "404", description = "Nachlaufvorschlag nicht gefunden")
     @APIResponse(responseCode = "409", description = "Nachlaufvorschlag bereits korrigiert")

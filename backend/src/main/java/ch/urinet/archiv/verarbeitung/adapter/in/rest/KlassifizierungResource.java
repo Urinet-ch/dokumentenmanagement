@@ -156,6 +156,7 @@ public class KlassifizierungResource {
     @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
     @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
     @APIResponse(responseCode = "409", description = "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "422", description = "VORSCHLAG_UNGUELTIG")
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
