@@ -155,6 +155,7 @@ class WebseitenGrenzenTest {
         assertThat(e.wartezeitSekunden()).isEqualTo(1800);
         // ein Erfassungs-Lesen geht noch (3 Spitze, 2 genommen)
         g.pruefen("token:e", Grenzklasse.ERFASSUNG);
+        assertThat(abgelehnt(g, "token:e", Grenzklasse.ERFASSUNG)).isNotNull();
         uhr.vor(Duration.ofMinutes(30));
         g.pruefen("token:e", Grenzklasse.UPLOAD);
     }

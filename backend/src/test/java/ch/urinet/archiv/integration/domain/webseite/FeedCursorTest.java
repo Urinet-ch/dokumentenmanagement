@@ -23,6 +23,15 @@ class FeedCursorTest {
     }
 
     @Test
+    void nullUndAchtzehnstelligeTransaktionswerteSindGueltig() {
+        FeedCursor nullCursor = new FeedCursor(0, 0);
+        FeedCursor grosserCursor = new FeedCursor(999_999_999_999_999_999L, 999_999_999_999_999_999L);
+
+        assertThat(FeedCursor.lesen(nullCursor.kodieren())).isEqualTo(nullCursor);
+        assertThat(FeedCursor.lesen(grosserCursor.kodieren())).isEqualTo(grosserCursor);
+    }
+
+    @Test
     void jedeAbweichungIst400OhneDenWertZuNennen() {
         String[] ungueltig = {"", "kein-cursor", "***", "djEuMS4w=", "x".repeat(65), kodiert("v2.1.0"), kodiert("v1.1"),
                 kodiert("v1.-1.0"), kodiert("v1.1.0.0"), kodiert("v1.0001.0"), kodiert("v1.9999999999999999999.0"),
