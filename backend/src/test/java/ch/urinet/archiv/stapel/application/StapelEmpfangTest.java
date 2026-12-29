@@ -100,6 +100,9 @@ class StapelEmpfangTest {
         empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
         assertThat(schritte).containsExactly("empfangen", "vorhanden", "dublette");
         assertThat(Files.exists(datei)).isFalse();
+        try (var beanspruchte = Files.list(wurzel.resolve(".worker/urinet/stapel"))) {
+            assertThat(beanspruchte).isEmpty();
+        }
     }
 
     @Test
@@ -227,6 +230,18 @@ class StapelEmpfangTest {
         Path datei = pdf();
         empfang(10).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
         assertThat(speichern.grund).isEqualTo("GROESSE");
+        assertThat(Files.exists(datei)).isFalse();
+    }
+
+    @Test
+    void pdfGenauAnDerGroessengrenzeWirdUebernommen() throws Exception {
+        Path datei = pdf();
+        long groesse = Files.size(datei);
+
+        empfang(groesse).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+
+        assertThat(speichern.grund).isNull();
+        assertThat(speichern.dateiname).isEqualTo("synthetisch.pdf");
         assertThat(Files.exists(datei)).isFalse();
     }
 
