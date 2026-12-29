@@ -351,7 +351,7 @@ Rollen nach Rechtematrix (Req 2.6); `inhaber` und `geschaeftsstelle` haben A1–
 | POST | `/dokumente/{id}/bestaetigen` | bestätigte Metadaten inkl. Vertraulichkeit → 202 mit `DokumentDto` (ETag = `version`), Status `ARCHIVIERUNG`; 409 `STATUS_KONFLIKT` (nicht `EINGANGSKORB`), `BELEGNUMMER_VERGEBEN`, `FRIST_ABGELAUFEN`; 422 `PFLICHTFELD_FEHLT`, `REGEL_VERLETZT` mit `regeln`; 412, 428 | A7 (+A8) |
 | POST | `/dokumente/{id}/verwerfen` | `{grund}` → 204; 409 bei `ARCHIVIERUNG`, `ARCHIVIERUNG_FEHLER`, `ARCHIVIERT`; 412, 428 | A9 |
 | POST | `/dokumente/{id}/wiederholen` | `FEHLER` → `NEU`, `ARCHIVIERUNG_FEHLER` → `ARCHIVIERUNG` → 202; sonst 409; 412, 428 | A10 |
-| POST | `/dokumente/{id}/ki-vorschlag` | `EINGANGSKORB` ohne Vorschlag → `KI_VORSCHLAG` → 202; nur bei freigegebener KI, keine bestätigten oder vorhandenen Vorschläge; Drossel gegen offene Aufträge; sonst 409; 412, 428. Spec 09, 18.13 (noch nicht umgesetzt, Aufgabe 56.4): auch bei lokal vorbereitetem Vorschlag, ersetzt ihn | A10 (Req 8.15) |
+| POST | `/dokumente/{id}/ki-vorschlag` | `EINGANGSKORB` ohne, mit unvollständigem oder mit lokal vorbereitetem Vorschlag → `KI_VORSCHLAG` → 202; nur bei freigegebener KI, kein bestätigter oder vorhandener vollständiger Online-Vorschlag; Drossel gegen offene Aufträge; sonst 409; 412, 428. Spec 09, 18.13: Ein lokal vorbereiteter Vorschlag kann durch den Online-Vorschlag ersetzt werden (Aufgabe 56.4). | A10 (Req 8.15) |
 | GET | `/eingangskorb` | Status `EINGANGSKORB`, `FEHLER`, `ARCHIVIERUNG_FEHLER`, neueste zuerst; `kiFreigegeben` steuert die Anzeige von «KI-Vorschlag neu anfordern» | A5 |
 | GET | `/dokumentarten` | aktive und inaktive Arten (Auswahllisten) | alle Rollen |
 | POST, PATCH | `/dokumentarten`, `/dokumentarten/{code}` | anlegen, ändern, `aktiv=false`; `If-Match` der Konfigurationsversion erforderlich (428 `VERSION_FEHLT`, 412 `VERSION_KONFLIKT`); 422 `ZUSATZ_UNGUELTIG` bei ungültigem Schema | A11 |
@@ -2160,7 +2160,7 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 422 | `KLASSIFIKATION_UNGUELTIG` | Klassifikationswerte am Dokument passen nicht zur Art (Spec 05, Req 3.5) |
 | 422 | `REGEL_VERLETZT` | Dokumentregel verletzt; mit Codes und Meldungen der Regeln in `regeln` (Spec 05, Req 5.2) |
 | 422 | `CSV_UNGUELTIG`, `CSV_LEER` | Req 13.10, 13.11 |
-| 422 | `KEINE_WISSENSQUELLE` | Ingest für ein Dokument einer anderen Art als `WISSENSQUELLE` (Spec 04, Req 5.7) |
+| 422 | `KEINE_WISSENSQUELLE` | Manueller Ingest für ein Dokument ohne aktive Wissensquellen-Markierung (Spec 04, Req 5.7 und 20.4) |
 | 422 | `ENTWURF_BEFUND` | Änderung der Wissensbasis mit Befund, mit Liste der Befund-Codes (Spec 04, Req 6.3) |
 | 422 | `PAKET_UNGUELTIG` | Wissenspaket mit Format-, Grenz-, Mandanten- oder Zeitfehler; Codes und Pfade ohne Inhalte (Spec 04, Req 19.7) |
 | 422 | `VERTRAULICHKEIT_ZU_TIEF` | Vertraulichkeit einer Wissensseite unter der berechneten Stufe (Spec 04, Req 6.8) |

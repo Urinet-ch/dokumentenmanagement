@@ -199,12 +199,11 @@ flowchart LR
   unverändert (404, 403, 428/412, 409, 422). Unsichtbare Seiten → 404 `NICHT_GEFUNDEN`.
 
 ### Ingest (`wissen/application`, Auftrags-Handler unter `adapter/in/job`)
-- Auslöser: Spec 04 ergänzt Spec 01 (design.md, Handler `ARCHIVIEREN`, `PATCH`/A8 und Statuswechsel) um den Port
-  `DokumentEreignisse` in `dokument/application`: `archiviert(id, art)` und `geaendert(id, felder)` werden synchron in
-  der Transaktion des Statuswechsels bzw. der Metadaten-Version gemeldet, so wie Spec 02 `EMBEDDING` nach
-  `ARCHIVIEREN` verkettet. `wissen/application` reiht bei Art `WISSENSQUELLE` in derselben Transaktion `WISSEN_INGEST`
-  mit `{entwurfId}` ein bzw. setzt `quelle_pruefen`; ein Absturz verliert so keinen Ingest, und der Zugriff zwischen
-  Fachbereichen läuft nur über `application` (ADR-011). Manuell: `POST /dokumente/{id}/wissen-ingest` (A16).
+- Auslöser: Die ausdrückliche Markierung eines archivierten Dokuments startet den Ingest in derselben Transaktion
+  (`WissensquelleMarkieren`, `WissenIngestStarten.nachMarkierung`, Requirement 20). Ein erneuter Ingest ist über
+  `POST /dokumente/{id}/wissen-ingest` (A16) möglich. `DokumentEreignisse` in `dokument/application` meldet
+  Änderungen synchron; `WissenDokumentEreignisse` leitet sie an den Beobachter weiter. Das Archivieren allein startet
+  keinen Ingest. Der Zugriff zwischen Fachbereichen läuft über `application` (ADR-011).
 - Reihenfolge je Mandant (Requirement 5.13): Gibt es schon einen Ingest-Entwurf `IN_ARBEIT`, `OFFEN` oder `WARTEND`,
   entsteht der neue als `WARTEND` ohne Auftrag; ein neuer Start überholt so keinen wartenden (Review PR #307). Wird ein Ingest-Entwurf `ERLEDIGT`, `FEHLER` oder `ABGELEHNT`, setzt dieselbe
   Transaktion den ältesten `WARTEND` auf `IN_ARBEIT` und reiht seinen ersten Teilauftrag ein. 14.1b stellt dafür
@@ -217,7 +216,7 @@ flowchart LR
   Warteschlange und das Budget, prüft erneut `IN_ARBEIT`/`OFFEN`, wählt den ältesten wartenden Entwurf und berechnet
   Verbrauch sowie aktive Reservierungen im Zürcher Kalendermonat. Ist das Monatsbudget erschöpft, enden die wartenden
   Entwürfe mit `FEHLER` und dem Hinweis «Budget erschöpft» statt eines neuen KI-Auftrags.
-- Vorprüfung ohne KI: Art, Vertraulichkeit ≠ `PERSONAL`, Volltext vorhanden, PDF/A vorhanden und Zahl der
+- Vorprüfung ohne KI: aktive Wissensquellen-Markierung, Vertraulichkeit ≠ `PERSONAL`, Volltext vorhanden, PDF/A vorhanden und Zahl der
   `\f`-Seiten = `dokument.seiten`, kein laufender oder wartender Ingest desselben Dokuments (Requirement 5.6, 5.7,
   5.10), Monatsbudget der Wissensbasis (Requirement 13.6) und Schätzung gegen `budget-tokens` (Requirement 13.4).
   Die archivierte Vertraulichkeit ist die Grenze für Personendaten: eine als `PERSONAL` eingestufte Quelle wird vor
@@ -238,8 +237,8 @@ flowchart LR
     dokumentbezogen wie A2–A10, `ZugangFilter`), 403 (Rolle ohne A16), 409 `STATUS_KONFLIKT` (nicht `ARCHIVIERT`, dann
     Ingest desselben Dokuments `WARTEND` oder `IN_ARBEIT`; ein `OFFEN`-Entwurf blockiert nicht, 5.10 und 5.13),
     422 `KEINE_WISSENSQUELLE`, 400 `ANFRAGE_UNGUELTIG` (Seitenbereich ausserhalb `1..seiten` oder umgekehrt; fehlt
-    `seiteVon`, gilt 1), dann Vorprüfung nach 5.6, Monatsbudget, Schätzung. Der automatische Start prüft nur Art
-    `WISSENSQUELLE` und überspringt ein Dokument mit laufendem oder wartendem Ingest ohne Fehler.
+    `seiteVon`, gilt 1), dann Vorprüfung nach 5.6, Monatsbudget, Schätzung. Der Start nach Markierung prüft die
+    aktive Markierung und überspringt ein Dokument mit laufendem oder wartendem Ingest ohne Fehler.
   - Seiten nach `Seitentext.von(volltext, seiten)` wie Suche und Chat: pdftotext schliesst jede Seite mit `\f` ab, ein
     fehlender Abschluss der letzten Seite ist zulässig; passt die Zahl nicht, ist das Hindernis «keine Seitenangaben
     möglich». Hindernisse schreiben den Grund nur in `wissens_entwurf.hinweis` (`FEHLER`); `dokument.hinweis` und die
@@ -882,22 +881,26 @@ Gerät hat es geschrieben). Das Archiv vertraut dem Paket nichts ausser Text:
 ### REST (`/api/v1`, Fehler als RFC 9457)
 | Methode | Pfad | Zweck |
 | --- | --- | --- |
-| GET | `/wissensseiten?typ=&tag=&q=&dokumentId=` | Index bzw. Suche (A15); optionaler Dokumentfilter für den Rückverweis |
+| GET | `/wissensseiten?typ=&tag=&q=&dokumentId=&offset=&groesse=&modus=` | Index bzw. Suche (A15); optionaler Dokumentfilter für den Rückverweis; `modus=hybrid` oder `volltext` liefert höchstens 30 rangierte Treffer |
 | GET | `/wissensseiten/{id}` und `?pfad=` | Seite mit gerenderten Fussnoten, ETag (A15) |
 | GET | `/wissensseiten/{id}/versionen`, `/versionen/{n}`, `/diff?von=&bis=` | Versionen (A15, Sichtbarkeit je Version) |
 | GET | `/wissensseiten/{id}/eingehend` | eingehende Links (A15) |
 | POST | `/wissensseiten/{id}/quelle-geprueft` | Hinweis «Quelle prüfen» bestätigen, `If-Match` (A17) |
 | GET | `/wissensbasis/log?vor=` | Log, seitenweise (A15) |
 | POST | `/dokumente/{id}/wissen-ingest {seiteVon?, seiteBis?}` | Ingest starten (A16) |
+| POST | `/dokumente/{id}/wissensquelle`, DELETE `/dokumente/{id}/wissensquelle` | Wissensquelle markieren bzw. Markierung entfernen (A16) |
+| GET | `/wissen/quellen` | Sichtbare Wissensquellen auflisten (A15) |
 | GET | `/wissensentwuerfe?status=`, `/wissensentwuerfe/{id}` | Entwürfe (A17; A18 nur eigene, nur Status, Entscheid und Grund) |
 | POST | `/wissensentwuerfe` | manueller Entwurf (A17) |
 | POST | `/wissensentwuerfe/analyse {nachrichtId}` | Analyse aus dem Chat (A18) |
 | POST | `/wissensentwuerfe/import` (multipart) | Wissenspaket als Entwurf importieren (A17, Requirement 19; Abschnitt «Lokale Erarbeitung und Import») |
 | POST | `/wissensentwuerfe/{id}/neu-pruefen` | Prüfung eines Import-Entwurfs wiederholen (A17) |
+| POST | `/wissensentwuerfe/{id}/abschnitte/{nr}/wiederholen` | Fehlerhaften Ingest-Abschnitt erneut einreihen (A17), 202 |
 | POST | `/wissensentwuerfe/{id}/aenderungen/{nr}/annehmen {fassung?, vertraulichkeit?, grund?}` | annehmen, `If-Match` (A17) |
 | POST | `/wissensentwuerfe/{id}/aenderungen/{nr}/verwerfen {grund}` | verwerfen, `If-Match` (A17) |
 | POST | `/wissensentwuerfe/{id}/aenderungen/{nr}/neu-erzeugen` | veraltete Änderung neu erzeugen (A17) |
 | POST | `/wissensbasis/lint` | Lint starten (A17) |
+| POST | `/wissensbasis/embeddings` | Nachberechnung der Seiten-Embeddings einreihen (A17), 202 |
 | POST | `/wissensbasis/exporte`, GET `/wissensbasis/exporte/{id}` | OKF-Export (A19, nur `inhaber`) |
 | GET/PUT | `/wissensbasis/einstellungen` | Budgets (je Ingest, Lint, Monat), Lint-Zeitplan (A19, nur `inhaber`) |
 
@@ -989,6 +992,9 @@ die Mandantentrennung.
 | `archiv.wissen.index-max-zeichen` | 60'000 |
 | `archiv.wissen.seite-max-zeichen` | 20'000 |
 | `archiv.wissen.werkzeug-max-zeichen` | 12'000 |
+| `archiv.wissen.auszug-mindest-zeichen` | 20 |
+| `archiv.wissen.aussage-ueberlappung` | 0.5 |
+| `archiv.wissen.randzeilen-mindest-anteil` | 0.3 |
 | `archiv.wissen.tabellen-gruppierung` | `true` |
 | `archiv.wissen.tabellen-max-gruppen` | 1 je Tabelle (Startwert anhand einer synthetischen Kennzahlentabelle) |
 | `archiv.wissen.budget-tokens` | 600'000 (entschieden von Fabian am 18.11.2026) |
@@ -1013,6 +1019,10 @@ design.md); Lebenszeichen, Wiederholung und Aufräumen wie dort:
 Nachtrag Spec 06 (18.11.2026, Vorschlag, [offen: Entscheid Fabian im PR von Spec 06]): Die Werte `budget-tokens`, `lint-budget-tokens`, `monatsbudget-tokens` und `lint-zeitplan` je Mandant (A19, `/wissensbasis/einstellungen`) sollen nach der gemeinsamen Mechanik der Konfiguration (Spec 05: Version, `If-Match`, Protokoll `KONFIGURATION_AENDERN`) geführt werden, mit den Grenzen in Spec 06, design.md «Inventar der Einstellungen» (Spec 06, 2.13, Aufgabe 20.3). Bis zum Entscheid gilt diese Spec unverändert.
 
 ### Dokumentart (Seed-Teil dieser Spec)
+**Historischer Stand:** Die nachfolgende Beschreibung des Seeds und seiner Umsetzung gilt vor Requirement 20.
+Die spätere Migration entfernt die Art und ersetzt sie durch die Markierung; massgeblich ist der Abschnitt
+«Wissensquelle als Markierung».
+
 `backend/src/main/resources/seed/_alle/dokumentarten-wissen.json`, mandantenunabhängig, eingelesen nach dem Seed des
 Mandanten beim Anlegen jedes Mandanten (Spec 04 ergänzt Spec 01, 1.5 und Spec 03, 1.1) und nur angelegt, wenn der Code
 fehlt; für `vhf-gsk` ergänzt um die Zusatzfelder nach Spec 03, 1.2 (mindestens `zugriff`, Pflicht, Standard
