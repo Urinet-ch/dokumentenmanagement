@@ -81,6 +81,23 @@ describe('Löschvorschau und Löschauftrag', () => {
     expect(service.apiV1BenutzerBenutzerIdLoeschenPost).not.toHaveBeenCalled();
   });
 
+  it('sperrt den Knopf, solange die Löschung läuft, und sendet sie nur einmal', () => {
+    const antwort = new Subject<HttpResponse<unknown>>();
+    service.apiV1BenutzerBenutzerIdLoeschenPost.mockReturnValue(antwort);
+    element.querySelector('button')!.click();
+    geschlossen.next('AUSTRITT');
+    fixture.detectChanges();
+    expect(element.querySelector('button')!.disabled).toBe(true);
+    expect(element.querySelector('[role=status]')).not.toBeNull();
+    element.querySelector('button')!.click();
+    expect(oeffnen).toHaveBeenCalledTimes(1);
+    expect(service.apiV1BenutzerBenutzerIdLoeschenPost).toHaveBeenCalledTimes(1);
+    antwort.next(new HttpResponse({ status: 204 }));
+    antwort.complete();
+    fixture.detectChanges();
+    expect(element.querySelector('button')!.disabled).toBe(false);
+  });
+
   it('zeigt einen Löschfehler und ermöglicht keine Erfolgsmeldung', () => {
     service.apiV1BenutzerBenutzerIdLoeschenPost.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 409, error: { fehlercode: 'LETZTER_INHABER' } })),

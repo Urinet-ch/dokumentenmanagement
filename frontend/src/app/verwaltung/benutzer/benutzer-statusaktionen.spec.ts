@@ -65,6 +65,26 @@ describe('Benutzerstatusaktionen', () => {
     expect(ergebnis).toHaveBeenCalledWith({ id: 'ziel', aktion: 'sperren' });
   });
 
+  it('sperrt alle Knöpfe, solange die Aktion läuft, und sendet sie nur einmal', () => {
+    const antwort = new Subject<null>();
+    api.apiV1BenutzerBenutzerIdSperrenPost.mockReturnValue(antwort);
+    const { fixture, element } = starten();
+    klicken(element, TEXTE.benutzerStatusdialog.aktionen.sperren.titel);
+    geschlossen.next({ grund: 'AUSTRITT' });
+    fixture.detectChanges();
+    const knoepfe = [...element.querySelectorAll('button')];
+    expect(knoepfe.length).toBeGreaterThan(0);
+    expect(knoepfe.every((button) => button.disabled)).toBe(true);
+    expect(element.querySelector('[role=status]')).not.toBeNull();
+    klicken(element, TEXTE.benutzerStatusdialog.aktionen.sperren.titel);
+    expect(oeffnen).toHaveBeenCalledTimes(1);
+    expect(api.apiV1BenutzerBenutzerIdSperrenPost).toHaveBeenCalledTimes(1);
+    antwort.next(null);
+    antwort.complete();
+    fixture.detectChanges();
+    expect([...element.querySelectorAll('button')].every((button) => !button.disabled)).toBe(true);
+  });
+
   it('führt bei Abbruch oder Zielwechsel keine Aktion aus', () => {
     const { fixture, element } = starten();
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.sperren.titel);

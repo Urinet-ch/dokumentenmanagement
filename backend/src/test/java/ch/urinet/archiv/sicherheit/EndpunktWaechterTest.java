@@ -129,6 +129,11 @@ public class EndpunktWaechterTest {
             "post /api/v1/mandant/einstellungen/vorschau",
             "post /api/v1/mandant/einstellungen/zuruecksetzen",
             "put /api/v1/wissensbasis/einstellungen");
+    private static final Set<String> VERWALTUNGSGRENZEN_ERWARTET = Set.of(
+            "patch /api/v1/mandant/einstellungen",
+            "post /api/v1/mandant/einstellungen/zuruecksetzen",
+            "put /api/v1/wissensbasis/einstellungen",
+            "put /api/v1/konfiguration");
     private static final Set<String> AUTOMATISCHE_BAD_REQUESTS = Set.of();
     /**
      * Ausdrücklich gelistete Ausnahmen für den Scope {@code import} (Spec 09, 10.9, Aufgabe 27.6): Prüfsummen-Abfrage
@@ -375,6 +380,8 @@ public class EndpunktWaechterTest {
                 .containsOnlyKeys(codeOperationen.keySet().toArray(String[]::new));
         assertThat(codeOperationen.keySet()).as("jede REST-Ressource muss im OpenAPI-Vertrag stehen")
                 .containsExactlyInAnyOrderElementsOf(openApiOperationen.keySet());
+        assertThat(openApiOperationen.keySet()).as("Endpunkte mit Verwaltungsgrenze")
+                .containsAll(VERWALTUNGSGRENZEN_ERWARTET);
         Set<Method> verwaltungsgrenzenEndpunkte = verwaltungsgrenzenEndpunkte(
                 new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                         .importPackages("ch.urinet.archiv"),
@@ -385,8 +392,13 @@ public class EndpunktWaechterTest {
                 .filter(e -> verwaltungsgrenzenEndpunkte.contains(e.getValue()))
                 .map(Map.Entry::getKey))
                 .contains("put /api/v1/konfiguration", "post /api/v1/benutzer/{benutzerId}/sperren");
+        Set<String> verwaltungsgrenzenSchluessel = codeOperationen.entrySet().stream()
+                .filter(e -> verwaltungsgrenzenEndpunkte.contains(e.getValue()))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
         List<String> abweichungen = new ArrayList<>();
+        verwaltungsgrenzenPruefen(openApiOperationen, verwaltungsgrenzenSchluessel, abweichungen);
         openApiOperationen.forEach((schluessel, operation) -> {
             Method methode = codeOperationen.get(schluessel);
             ErlaubtScope erlaubterScope = methode.getAnnotation(ErlaubtScope.class);
@@ -406,9 +418,6 @@ public class EndpunktWaechterTest {
                 if (!operation.path("responses").has("428")) {
                     abweichungen.add(schluessel + ": 428-Antwort für VERSION_FEHLT fehlt");
                 }
-            }
-            if (verwaltungsgrenzenEndpunkte.contains(methode)) {
-                verwaltungsgrenzePruefen(schluessel, operation, abweichungen);
             }
             if (methode.getDeclaringClass() == BenutzerResource.class && operation.path("responses").has("503")
                     && !operation.path("responses").path("503").path("description").asText()
@@ -479,6 +488,15 @@ public class EndpunktWaechterTest {
             }
         });
         assertThat(abweichungen).as("Abweichungen zwischen Rechtematrix, REST-Code und OpenAPI").isEmpty();
+    }
+
+    private static void verwaltungsgrenzenPruefen(Map<String, JsonNode> operationen,
+                                                   Set<String> aufrufer, List<String> abweichungen) {
+        operationen.forEach((schluessel, operation) -> {
+            if (aufrufer.contains(schluessel) || VERWALTUNGSGRENZEN_ERWARTET.contains(schluessel)) {
+                verwaltungsgrenzePruefen(schluessel, operation, abweichungen);
+            }
+        });
     }
 
     private static void verwaltungsgrenzePruefen(String schluessel, JsonNode operation, List<String> abweichungen) {
@@ -568,19 +586,22 @@ public class EndpunktWaechterTest {
     @Test
     void gegenprobeFehlende429AntwortenBeiVerwaltungsgrenzen() throws IOException {
         JsonNode openApi = new ObjectMapper().readTree(OPENAPI.toFile());
-        Map<String, String> operationen = Map.of(
-                "put /api/v1/konfiguration", "/api/v1/konfiguration",
-                "post /api/v1/benutzer/{benutzerId}/sperren", "/api/v1/benutzer/{benutzerId}/sperren");
+        Map<String, JsonNode> operationen = new LinkedHashMap<>();
+        for (String schluessel : VERWALTUNGSGRENZEN_ERWARTET) {
+            int trennung = schluessel.indexOf(' ');
+            String methode = schluessel.substring(0, trennung);
+            String pfad = schluessel.substring(trennung + 1);
+            ObjectNode operation = (ObjectNode) openApi.path("paths").path(pfad).path(methode).deepCopy();
+            assertThat(operation.path("responses").path("429").path("headers").has("Retry-After"))
+                    .as("Gegenprobe-Ausgangsvertrag " + schluessel).isTrue();
+            ((ObjectNode) operation.path("responses")).remove("429");
+            operationen.put(schluessel, operation);
+        }
         List<String> abweichungen = new ArrayList<>();
 
-        operationen.forEach((schluessel, pfad) -> {
-            String methode = schluessel.substring(0, schluessel.indexOf(' '));
-            ObjectNode operation = (ObjectNode) openApi.path("paths").path(pfad).path(methode).deepCopy();
-            ((ObjectNode) operation.path("responses")).remove("429");
-            verwaltungsgrenzePruefen(schluessel, operation, abweichungen);
-        });
+        verwaltungsgrenzenPruefen(operationen, Set.of(), abweichungen);
 
-        assertThat(abweichungen).hasSize(2).allSatisfy(abweichung ->
+        assertThat(abweichungen).hasSize(VERWALTUNGSGRENZEN_ERWARTET.size()).allSatisfy(abweichung ->
                 assertThat(abweichung).contains("429-Antwort"));
     }
 
