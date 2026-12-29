@@ -554,6 +554,8 @@ When('ich bestätige das vollständige Zurücksetzen', async function () {
 
 Then('wird der Zugang genau einmal vollständig zurückgesetzt', async function () {
   await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
+  // Der Dialog schliesst vor der Anfrage: erst die Erfolgsmeldung belegt, dass sie beantwortet ist.
+  await this.seite.getByText('Die Benutzerangaben wurden aktualisiert.', { exact: false }).waitFor();
   assert.deepEqual(this.benutzerAktionen.map(({ aktion, body, status }) => ({ aktion, body, status })),
     [{ aktion: 'zugang', body: {}, status: 204 }]);
 });
