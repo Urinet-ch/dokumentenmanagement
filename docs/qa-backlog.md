@@ -206,7 +206,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1854 | `docs/betrieb/lokale-vorschlaege-mac.md` | Einfluss des Trockenlaufs auf die Reihenfolge erläutern. | Offen. |
 | #1858 | `eingangskorb-lokal-vorbereitet.md` | Formulierung zum ausbleibenden Ergebnis vereinfachen. | Offen. |
 | #1858 | `PanacheKlassifizierungTest.java` | Zwischenzustände bei Freigabe und Zurücksetzen prüfen. | Umgesetzt (dieser PR) |
-| #1858 | `eingangskorb-karte.ts` | Zustandsprüfung auf Redundanz prüfen. | Offen. |
+| #1858 | `eingangskorb-karte.ts` | Zustandsprüfung auf Redundanz prüfen. | Umgesetzt (#1945). |
 | #1861 | `ListenAbfragenTest.java` | Testdatenanlage je Methode auf das Nötige begrenzen. | Offen. |
 | #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Tastaturprüfung passend benennen oder weitere Links prüfen. | Umgesetzt (dieser PR). |
 | #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Fokus nach Bestätigung während der Anfrage prüfen. | Umgesetzt (dieser PR). |
@@ -219,9 +219,9 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1871 | `DriveImportSchritte.java` | Wiederaufnahme nach verlorener Upload-Antwort dauerhaft testen. | Umgesetzt (dieser PR) |
 | #1871 | `DriveImportSchritte.java` | Sonderfälle einzeln mit Grund und Verarbeitungsergebnis prüfen. | Umgesetzt (dieser PR) |
 | #1872 | `frontend/src/app/start/start-aenderung.guard.ts` | Unnötigen Export prüfen. | Umgesetzt (dieser PR). |
-| #1872 | `frontend/src/app` | Provider-Zuordnung zusätzlich in Komponententests prüfen. | Offen. |
+| #1872 | `frontend/src/app` | Provider-Zuordnung zusätzlich in Komponententests prüfen. | Umgesetzt (#1945). |
 | #1872 | `frontend/src/app/gemeinsam/texte.de-CH.ts` | Zentrale Textdatei weiter aufteilen. | Offen. |
-| #1875 | `frontend/src/app/hilfe/anleitung-abschnitte.spec.ts` | Prüfung auf Mailtexte und zitierte Bedienelemente erweitern. | Offen. |
+| #1875 | `frontend/src/app/hilfe/anleitung-abschnitte.spec.ts` | Prüfung auf Mailtexte und zitierte Bedienelemente erweitern. | Umgesetzt (#1945). |
 | #1876 | `KlassifizierungKommando.java` | Meldung beim Ausfall der Portprüfung an den tatsächlichen Ablauf anpassen. | Offen. |
 | #1876 | `KlassifizierungKommando.java` | Werkzeugaufrufe prüfen. | Offen; Sicherheitsprüfung. |
 | #1876 | `KlassifizierungKommando.java` | Verhalten im Testmodus prüfen. | Offen; Sicherheitsprüfung. |
@@ -232,8 +232,8 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1881 | `MetadatenExtraktion.java` | Portprüfung vor einer Modellwiederholung testen. | Umgesetzt (dieser PR) |
 | #1882 | `SecretPruefung.java` | Quelle der wirksamen Profile mit den übrigen Startprüfungen abgleichen. | Offen; Sicherheitsnachweis. |
 | #1883 | `docs/betrieb/migration-probe.md` | Erfasste Sperrmodi bei weiteren Migrationen prüfen. | Offen. |
-| #1885 | `docs/schnittstelle/handbuch.md` | Nicht leeren Suchbegriff erläutern. | Offen. |
-| #1885 | `docs/schnittstelle/handbuch.md` | Umgang mit unbekannter Feed-Art erläutern. | Offen. |
+| #1885 | `docs/schnittstelle/handbuch.md` | Nicht leeren Suchbegriff erläutern. | Umgesetzt (#1945). |
+| #1885 | `docs/schnittstelle/handbuch.md` | Umgang mit unbekannter Feed-Art erläutern. | Umgesetzt (#1945). |
 | #1886 | `DriveImportTest.java` | Abbruch über ein Signal in einem eigenen Prozess testen. | Offen. |
 | #1886 | `DriveImport.java` | Zählung beim Zugangsabbruch auf Verständlichkeit prüfen. | Offen; Verhalten gegebenenfalls entscheiden. |
 | #1886 | `tools/drive_import/README.md` | Wiederholungs- und Ausfallverhalten verständlich erläutern. | Offen. |
@@ -249,7 +249,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Unterdrückte Einträge sichtbar zählen. | Offen; Sicherheitsprüfung. |
 | #1895 | `ZugangRouteFilterTest.java` | Testnamen an die geprüfte Antwort anpassen. | Offen. |
 | #1907 | `PanacheDokumentSuche.java` | Finanz-Join über ein ausdrückliches Filtermerkmal bestimmen. | Offen. |
-| #1907 | `docs/spikes/suche-plan-grossbestand.md` | Ergebnistext um Dubletten-Kandidaten ergänzen. | Offen. |
+| #1907 | `docs/spikes/suche-plan-grossbestand.md` | Ergebnistext um Dubletten-Kandidaten ergänzen. | Umgesetzt (#1945). |
 | #1909 | `suche.spec.ts`; `eingangskorb-karte.spec.ts` | Echtzeit-Warteprüfungen durch Testuhr ersetzen. | Umgesetzt (dieser PR); Testuhr bereits auf `main`. |
 | #1909 | `frontend/src/app` | Wiederholte Wartefunktion zusammenführen. | Umgesetzt (dieser PR). |
 | #1909 | `suche.ts` | Automatische Nachholung der Suche verständlich anzeigen. | Offen; UX gegebenenfalls entscheiden. |
@@ -262,8 +262,8 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1911 | `tools/pruefe_betriebsverweise.py` | Doppelte Meldung für fehlenden Alarm vermeiden. | Offen. |
 | #1912 | `EndpunktWaechterTest.java` | Übrige automatisch dokumentierte Fehlerantworten prüfen. | Offen. |
 | #1915 | `MacEingangTest.java` | Symbolische Links im Arbeitsordner ausdrücklich testen. | Offen. |
-| #1925 | `docs/wiederherstellung.md` | Hinweis auf die Meldung bei abgelehntem Stand prüfen. | Offen. |
+| #1925 | `docs/wiederherstellung.md` | Hinweis auf die Meldung bei abgelehntem Stand prüfen. | Umgesetzt (#1945). |
 | #1927 | `frontend/e2e/schritte/hilfe-offline.mjs` | Lesenden IndexedDB-Test ohne feste Versionsannahme prüfen. | Offen. |
 | #1928 | `ChatModellClientPoolingTest.java` | Zeitgrenze des Tests auf Robustheit unter Last prüfen. | Offen; keine Prüfung lockern. |
 | #1928 | `ChatModellClientPoolingTest.java` | Grund der Client-Identitätsprüfung erläutern. | Offen. |
-| #1930 | `AbfragenRest4ListenTest.java` | Nicht in der SQL-Messung enthaltene Aufrufe des Identitätsdienstes dokumentieren. | Offen. |
+| #1930 | `AbfragenRest4ListenTest.java` | Nicht in der SQL-Messung enthaltene Aufrufe des Identitätsdienstes dokumentieren. | Umgesetzt (#1945). |
