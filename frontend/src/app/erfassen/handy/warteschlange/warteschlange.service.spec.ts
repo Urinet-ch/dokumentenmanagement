@@ -514,6 +514,7 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
     anmeldung.als('u1');
+    // Die Server-Attrappe erkennt hier Dubletten; der Test belegt nur das Verhalten der App.
     const serverDokumente = new Set<string>();
     let versuche = 0;
     upload.senden = async (eintrag) => {
