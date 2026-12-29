@@ -7,13 +7,13 @@ Funktionalität: Zentrale Seiten für alle Rollen prüfen
     Dann sehe ich die Meldung «Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.»
     Und ist die Anmelderückkehr in allen vier Ansichten ohne Überlauf und axe-Befund
 
-  Szenariogrundriss: Das Impressum ist bei 375 Pixeln ohne Überlauf und axe-Befund per Tastatur bedienbar
+  Szenariogrundriss: Das Impressum ist bei 375 Pixeln ohne Überlauf und axe-Befund; sein erster Link ist mit Tab erreichbar
     Angenommen das Browserfenster ist 375 Pixel breit
     Und das Farbschema ist «<schema>»
     Wenn ich die Seite «/impressum» öffne
     Dann sehe ich das Impressum
     Und ist die aktuelle Ansicht ohne Überlauf und axe-Befund
-    Und lässt sich der erste Link des sichtbaren Seiteninhalts mit der Tastatur bedienen
+    Und lässt sich der erste Link des sichtbaren Seiteninhalts mit Tab erreichen
 
     Beispiele:
       | schema |
