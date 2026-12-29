@@ -196,6 +196,7 @@ Funktionalität: Abholen, Sperren und Zurückschreiben lokaler Vorschläge
     Und das Klassifizierungstoken «mac» ist ausgestellt
     Wenn das Klassifizierungstoken «mac» ohne Tailnet-Zugangsweg abholt
     Dann antwortet die öffentliche Klassifizierung mit 401 als Problem-Details
+    Und die abgewiesene Klassifizierungsanfrage des Tokens «mac» steht mit Grund und Pfadklasse im Zugriffsprotokoll
 
   @req-18.6 @req-18.7
   Szenario: Versionen und Sperre werden vor dem Zurückschreiben geprüft

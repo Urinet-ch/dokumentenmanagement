@@ -370,16 +370,27 @@ Der Scope `klassifizieren` ist kein zusätzlicher Matrix-Eintrag: Er bindet ein 
 genau die vier untenstehenden Operationen. Das Token erhält keine Leserechte ausserhalb dieses Eingabeflusses und kann
 keine Dokumentmetadaten setzen, bestätigen, archivieren oder verwerfen. A14-Ausstellung verlangt eine frische
 Passkey-Anmeldung, die ausdrückliche Umfangsbestätigung und ein Pflicht-Ablaufdatum von höchstens einem Jahr; die
-öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` lässt diese Pfade nur über das
-Tailnet weiter, andere Wege antworten 401. `ZugangFilter` bindet jede Operation an `@ErlaubtScope(KLASSIFIZIEREN)`;
-Lese-, Import- und andere Tokens antworten 403.
+öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` prüft bei diesen Pfaden zuerst den
+Modus «nur Tailnet»: ausserhalb des Tailnets zählt er die Verweigerung und antwortet neutral mit 403 ohne
+Protokolleintrag. Ist der Schalter aus, leitet er die Anfrage an die Authentisierung weiter. Er hält seine Entscheidung
+zum Zugangsweg an der Anfrage fest; `KlassifizierungsZugangsfilter` verwendet sie mit
+`@ServerRequestFilter(preMatching = true)` vor der Ressourcenauswahl. Ausserhalb des Tailnets folgt unabhängig von
+Methode, Medientyp, Pfaduntereintrag und Token-Scope 401. Zu grosse Anfragen erhalten zuvor 413. Nicht kanonische
+Pfade erhalten über Tailnet 404. `ZugangFilter` prüft den hinterlegten Zugangsweg für Klassifizierungstokens erneut.
+Gültige, abgewiesene Tokens werden begrenzt im Mandantenschema ihres Token-Claims protokolliert, mit der nach
+Vertrauensregeln aufgelösten Quelladresse. Die Aktualisierung von «zuletzt verwendet» wird für diese Pfade bis zu
+dieser Prüfung aufgeschoben und erfolgt nur bei erreichtem Tailnet-Weg. `ZugangFilter` bindet anschliessend jede
+Operation an `@ErlaubtScope(KLASSIFIZIEREN)`; Lese-, Import- und andere Tokens antworten über Tailnet weiterhin 403.
 
 | Methode | Pfad | Zweck und Antworten | Recht |
 | --- | --- | --- | --- |
-| POST | `/klassifizierung/abholen` | höchstens fünf bereitgestellte Dokumente sperren; 200 mit leerer Liste, wenn der aktuelle Mandantenmodus nicht `lokal-zuerst` ist oder nichts bereitsteht; sonst Volltext, Swiss-QR-Werte, Prüfsumme, Versionen und Konfigurationsstand. Kein Original; Seitenbilder nur beim Bildweg über den Seiten-Endpunkt. 401 ausserhalb Tailnet, 403 falscher Scope | Scope `klassifizieren` |
+| POST | `/klassifizierung/abholen` | höchstens fünf bereitgestellte Dokumente sperren; 200 mit leerer Liste, wenn der aktuelle Mandantenmodus nicht `lokal-zuerst` ist oder nichts bereitsteht; sonst Volltext, Swiss-QR-Werte, Prüfsumme, Versionen und Konfigurationsstand. Kein Original; Seitenbilder nur beim Bildweg über den Seiten-Endpunkt | Scope `klassifizieren` |
 | GET | `/klassifizierung/{sperre}/seiten/{nr}` | PNG einer gerenderten Seite, nur bei gültiger Sperre und Bildweg; 404 ausserhalb des Bildwegs oder bei unbekannter Seite, 409 bei ungültiger Sperre | Scope `klassifizieren` |
 | PUT | `/klassifizierung/{sperre}/vorschlag` | Vorschlag nach 17.1/17.2 prüfen und als Rohvorschlag speichern; 202 mit Folgeauftrag, 409 bei ungültiger Sperre, Dokumentänderung oder abweichender Prompt-/Schemaversion, 422 `VORSCHLAG_UNGUELTIG` | Scope `klassifizieren` |
 | DELETE | `/klassifizierung/{sperre}` | offene Sperre dieses Tokens freigeben, z. B. wenn das lokale Modell nicht erreichbar ist; 204, 404 bei unbekannter, abgelaufener oder fremder Sperre | Scope `klassifizieren` |
+
+Für alle vier Operationen: 401 bei fehlender Anmeldung oder ausserhalb des Tailnets bei ausgeschaltetem Schalter;
+403 bei falschem Scope oder neutral ausserhalb des Tailnets im Modus «nur Tailnet»; 413 bei zu grosser Anfrage.
 
 Sperren laufen nach zehn Minuten ab und werden nie verlängert; jede Abholung liefert höchstens fünf Dokumente. Nach drei
 abgelaufenen Sperren wird das Dokument nicht mehr bereitgestellt und im Eingangskorb als «lokale Klassifizierung

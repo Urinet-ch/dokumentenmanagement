@@ -98,6 +98,17 @@ public class JdbcZugriffProtokoll implements ZugriffProtokoll {
         }
     }
 
+    @Override
+    public void schreibenVerweigerung(MandantCode mandant, ZugriffEintrag eintrag) {
+        UUID fehlerId = UUID.randomUUID();
+        try {
+            QuarkusTransaction.requiringNew().run(() -> schreiben(mandant, eintrag));
+        } catch (RuntimeException e) {
+            nichtProtokolliert(fehlerId, eintrag.benutzer(), eintrag.dokumentId(),
+                    Optional.of(ProtokollAktion.VERWEIGERT.name()), e);
+        }
+    }
+
     /** Alle Einträge per Batch in der laufenden Transaktion (Req 10.8); scheitert einer, wirft er für alle. */
     @Override
     public void schreiben(List<ZugriffEintrag> eintraege) {

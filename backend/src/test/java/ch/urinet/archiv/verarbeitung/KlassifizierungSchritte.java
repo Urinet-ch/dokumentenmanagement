@@ -826,6 +826,25 @@ public class KlassifizierungSchritte {
         assertThat(antwort.jsonPath().getString("fehlercode")).isEqualTo("NICHT_ANGEMELDET");
     }
 
+    @Dann("die abgewiesene Klassifizierungsanfrage des Tokens «{word}» steht mit Grund und Pfadklasse im Zugriffsprotokoll")
+    public void verweigerteKlassifizierungProtokolliert(String token) throws SQLException {
+        String principal = ApiToken.principal(tokenIds.get(token));
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select aktion, details->>'grund', details->>'fehlercode', details->>'kanal' from " + SCHEMA
+                             + ".zugriff_protokoll where benutzer = ? and dokument_id is null "
+                             + "and aktion = 'VERWEIGERT' order by id desc limit 1")) {
+            abfrage.setString(1, principal);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString(1)).isEqualTo("VERWEIGERT");
+                assertThat(zeile.getString(2)).isEqualTo("LOKALE_KLASSIFIZIERUNG");
+                assertThat(zeile.getString(3)).isEqualTo("TAILNET");
+                assertThat(zeile.getString(4)).isEqualTo("KLASSIFIZIERUNG_ABHOLEN");
+            }
+        }
+    }
+
     @Dann("bleibt der lokale Vorschlag unbestätigt und ist im Zugriffsprotokoll nur mit Kennungen erfasst")
     public void vorschlagUndProtokollPruefen() throws SQLException {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);

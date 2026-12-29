@@ -10,14 +10,20 @@ public final class ApiTokenAnfrage extends BaseAuthenticationRequest {
 
     private final ApiToken token;
     private final Optional<String> absenderIp;
+    private final boolean letzteVerwendungZurueckstellen;
 
     public ApiTokenAnfrage(ApiToken token) {
-        this(token, Optional.empty());
+        this(token, Optional.empty(), false);
     }
 
     public ApiTokenAnfrage(ApiToken token, Optional<String> absenderIp) {
+        this(token, absenderIp, false);
+    }
+
+    public ApiTokenAnfrage(ApiToken token, Optional<String> absenderIp, boolean letzteVerwendungZurueckstellen) {
         this.token = token;
         this.absenderIp = absenderIp;
+        this.letzteVerwendungZurueckstellen = letzteVerwendungZurueckstellen;
     }
 
     public ApiToken token() {
@@ -26,6 +32,10 @@ public final class ApiTokenAnfrage extends BaseAuthenticationRequest {
 
     public Optional<String> absenderIp() {
         return absenderIp;
+    }
+
+    public boolean letzteVerwendungZurueckstellen() {
+        return letzteVerwendungZurueckstellen;
     }
 
     @Override
