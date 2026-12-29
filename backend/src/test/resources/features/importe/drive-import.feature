@@ -146,9 +146,9 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
       | UriNet/Ablage/Brief.docx   | Office-Datei, in Phase 1 nicht übernommen |
       | UriNet/Ablage/Paket.zip    | Archivdatei (ZIP o. ä.)                   |
       | UriNet/Ablage/Tabelle.xlsx | Office-Datei, in Phase 1 nicht übernommen |
-      | UriNet/Ablage/gross.pdf    | (413 DATEI_ZU_GROSS)                      |
-      | UriNet/Ablage/leer.pdf     | (422 DATEI_UNGUELTIG)                     |
-      | UriNet/Ablage/notiz.txt    | (415 DATEITYP_UNBEKANNT)                  |
+      | UriNet/Ablage/gross.pdf    | Die Datei oder die Anfrage ist zu gross. Bitte teilen Sie die Datei auf oder verkleinern Sie sie. (413 DATEI_ZU_GROSS) |
+      | UriNet/Ablage/leer.pdf     | Die Datei ist leer oder beschädigt. Bitte erfassen Sie sie erneut. (422 DATEI_UNGUELTIG)                             |
+      | UriNet/Ablage/notiz.txt    | Dieser Dateityp wird nicht unterstützt. Bitte senden Sie ein PDF oder ein Bild (JPEG, PNG, HEIC, TIFF). (415 DATEITYP_UNBEKANNT) |
     Und hat das Archiv im Mandanten «urinet» nur diese Dateien des Ordners gespeichert:
       | pfad           |
       | Ablage/gut.pdf |

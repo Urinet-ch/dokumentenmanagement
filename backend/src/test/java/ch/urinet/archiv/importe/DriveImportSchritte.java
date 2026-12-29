@@ -348,10 +348,9 @@ public class DriveImportSchritte {
             Pattern muster = Pattern.compile("^" + Pattern.quote(erwartet.get("ergebnis") + ":") + "\\s+"
                     + Pattern.quote(erwartet.get("pfad")) + "(\\s.*)?$");
             String grund = erwartet.get("grund") == null ? "" : erwartet.get("grund");
-            assertThat(zeilen).as(ausgabe).anySatisfy(z -> {
-                assertThat(z).matches(muster);
-                assertThat(z).contains(grund);
-            });
+            List<String> passend = zeilen.stream().filter(z -> muster.matcher(z).matches()).toList();
+            assertThat(passend).as(erwartet.get("pfad") + "\n" + ausgabe).hasSize(1);
+            assertThat(passend.getFirst()).contains(grund);
         }
     }
 
@@ -367,7 +366,7 @@ public class DriveImportSchritte {
                 if (grund == null) {
                     assertThat(e).isEqualTo(zeile.get("eintrag"));
                 } else {
-                    assertThat(e).startsWith(zeile.get("eintrag") + " – ").contains(grund);
+                    assertThat(e).startsWith(zeile.get("eintrag") + " – " + grund);
                 }
             });
         }
@@ -450,13 +449,24 @@ public class DriveImportSchritte {
         assertThat(server.find()).as(ausgabe).isTrue();
         assertThat(Integer.parseInt(bericht.group(1))).isEqualTo(300);
         assertThat(Integer.parseInt(server.group(1))).isEqualTo(301);
-        assertThat(Integer.parseInt(server.group(3))).isPositive();
+        assertThat(Integer.parseInt(server.group(2))).isEqualTo(293);
+        assertThat(Integer.parseInt(server.group(3))).isEqualTo(1);
+        assertThat(Integer.parseInt(server.group(4))).isEqualTo(4);
+        assertThat(Integer.parseInt(server.group(5))).isEqualTo(3);
     }
 
     @Dann("sind alle erwarteten Dateien genau einmal gespeichert und keine Dateiinhalte ausgegeben")
     public void probeVollstaendigUndOhneDubletten() throws SQLException {
         assertThat(erwarteteProbeHashes).hasSize(293);
         assertThat(importiert).hasSize(293);
+        Set<String> importierteHashes = new LinkedHashSet<>();
+        for (UUID id : importiert) {
+            List<Map<String, String>> original = abfragen("select sha256 from " + schema(mandant)
+                    + ".dokument_datei where dokument_id = ?::uuid and rolle = 'ORIGINAL'", id.toString());
+            assertThat(original).as("Importiertes Dokument ohne genau ein Original: " + id).hasSize(1);
+            importierteHashes.add(original.getFirst().get("sha256"));
+        }
+        assertThat(importierteHashes).containsExactlyInAnyOrderElementsOf(erwarteteProbeHashes);
         for (String hash : erwarteteProbeHashes) {
             assertThat(anzahlOriginale(hash)).as("Erwarteter synthetischer Hash fehlt").isEqualTo(1);
         }

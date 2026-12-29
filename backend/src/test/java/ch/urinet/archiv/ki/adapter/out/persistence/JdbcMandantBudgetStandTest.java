@@ -163,16 +163,16 @@ class JdbcMandantBudgetStandTest {
     @Test
     void tageskontingentAlarmiertEinmalProMandantUndZuercherTag() throws Exception {
         sicherstellenMandanten();
-        LocalDate tag = LocalDate.of(1901, 5, 2);
+        LocalDate tag = LocalDate.of(1901, 5, 3);
         LocalDate monat = tag.withDayOfMonth(1);
         MandantCode urinet = new MandantCode("urinet");
         MandantCode vhf = new MandantCode("vhf-gsk");
         BigDecimal anteil = config.getValue("archiv.webseite.chat.tagesbudget-anteil", BigDecimal.class);
         long tageskontingent = new ChatBudgetGrenzen(anteil).tageskontingent(100);
         JdbcMandantBudget budget = budget(100, anteil,
-                Clock.fixed(Instant.parse("1901-05-02T12:00:00Z"), ZoneOffset.UTC), originaleAlarme);
-        String urinetAlarm = "chat_budget:urinet:" + ChatBudgetGrenzen.tagesalarmStatus(tag);
-        String vhfAlarm = "chat_budget:vhf-gsk:" + ChatBudgetGrenzen.tagesalarmStatus(tag);
+                Clock.fixed(Instant.parse("1901-05-02T23:30:00Z"), ZoneOffset.UTC), originaleAlarme);
+        String urinetAlarm = "chat_budget:urinet:CHAT_BUDGET_TAG_19010503";
+        String vhfAlarm = "chat_budget:vhf-gsk:CHAT_BUDGET_TAG_19010503";
 
         try {
             alarmLoeschen(urinet, urinetAlarm);

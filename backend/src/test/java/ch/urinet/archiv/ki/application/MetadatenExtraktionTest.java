@@ -651,6 +651,8 @@ class MetadatenExtraktionTest {
                 () -> pruefungen.incrementAndGet() == 1);
 
         assertThat(antwort.status()).isEqualTo(MetadatenExtraktion.LokaleAntwort.Status.KEIN_ZUGANG);
+        assertThat(antwort.roh()).isNull();
+        assertThat(antwort.modell()).isNull();
         assertThat(pruefungen).hasValue(2);
         assertThat(gesendet).hasSize(1);
     }
