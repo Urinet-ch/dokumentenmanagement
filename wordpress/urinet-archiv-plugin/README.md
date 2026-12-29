@@ -37,8 +37,10 @@ Header bei jeder Anfrage selbst überschreiben und darf keinen Clientwert durchr
 vorgeschaltete Proxy-Kette und insbesondere der direkt verbundene Proxy müssen vertrauenswürdig
 und entsprechend eingerichtet sein; das Plugin prüft nur die direkte Gegenstelle.
 Ohne beide Einstellungen bleibt die direkte Verbindungsadresse massgeblich. Die Liste ist
-standardmässig leer und opt-in. IPv6-Adressen werden für die Besucherkennung auf ihr /64-Netz
-zusammengefasst; mehrere Besucher können sich dadurch eine Grenze teilen.
+standardmässig leer und opt-in; beim vorgesehenen Betrieb nimmt das Plugin Webseitenanfragen
+direkt entgegen und braucht sie nicht (Entscheid Fabian, 27.12.2026). IPv6-Adressen werden für
+die Besucherkennung auf ihr /64-Netz zusammengefasst; mehrere Besucher können sich dadurch eine
+Grenze teilen.
 
 ## Grenzen je Besucher
 
