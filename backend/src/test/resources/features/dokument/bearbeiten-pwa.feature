@@ -39,9 +39,9 @@ Funktionalität: Metadaten bearbeiten und Versionen in der Dokumentansicht
     Wenn ich nach «Seedorf» suche
     Und ich den Treffer «Rechnung Vereinsfest Seedorf» öffne
     Dann sehe ich die Dokumentansicht von «Rechnung Vereinsfest Seedorf»
-    Und ist der Info-Hinweis «Der Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.» verborgen
+    Und ist der Info-Hinweis «Ein Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.» verborgen
     Wenn ich das Info-Symbol zu «PDF/A herunterladen» antippe
-    Dann zeigt das Info-Symbol den Hinweis «Der Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.»
+    Dann zeigt das Info-Symbol den Hinweis «Ein Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.»
     Wenn ich den Knopf «Metadaten bearbeiten» wähle
     Dann beschreibt der Info-Hinweis «Mehrere mit Komma trennen.» das Feld «Schlagwörter»
     Und ist der Info-Hinweis «Mehrere mit Komma trennen.» verborgen

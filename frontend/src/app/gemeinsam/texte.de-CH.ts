@@ -1560,7 +1560,7 @@ export const TEXTE = {
     oeffnenHinweis: 'Öffnet sich keine neue Seite, etwa wegen eines Popup-Blockers?',
     jetztOeffnen: 'Datei jetzt öffnen',
     downloadHinweis:
-      'Der Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.',
+      'Ein Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.',
     fehlerDatei:
       'Die Datei ist nicht verfügbar. Bitte laden Sie die Seite neu oder versuchen Sie es später erneut.',
     nichtGefunden: 'Dieses Dokument gibt es nicht oder Sie dürfen es nicht sehen.',
