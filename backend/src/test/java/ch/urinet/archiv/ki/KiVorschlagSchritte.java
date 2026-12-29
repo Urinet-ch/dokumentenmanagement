@@ -2037,8 +2037,10 @@ public class KiVorschlagSchritte {
     public void qrBelegdatenNichtProtokollieren() {
         List<String> vertraulicheWerte = List.of("CH4431999123000889012", "250.50", "250.5",
                 "210000000003139471430009017", "Lieferant GmbH");
+        // Messwerte nur der eigenen Kennzahlen: Laufzeit oder Speicher der JVM können zufällig «250.5» enthalten
         String metadaten = kennzahlen.getMeters().stream()
-                .map(meter -> meter.getId().toString() + " " + meter.measure())
+                .map(meter -> meter.getId() + (meter.getId().getName().startsWith("archiv.")
+                        ? " " + meter.measure() : ""))
                 .collect(Collectors.joining("\n"));
         vertraulicheWerte.forEach(wert -> {
             assertThat(logMitschnitt.volltext()).doesNotContain(wert);
