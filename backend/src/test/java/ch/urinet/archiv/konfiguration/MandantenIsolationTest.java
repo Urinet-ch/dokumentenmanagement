@@ -61,6 +61,7 @@ abstract class MandantenIsolationIT {
     private record DokumentFall(String benutzer, UUID eigeneId, UUID fremdeId) { }
     private record DokumentSchreibaktion(String suffix, String methode, String body) { }
     private record ApiFehler(String type, String title, String detail, String fehlercode) { }
+    private record ProtokollVerweigerung(String benutzer, String rolle, String aktion, String fehlercode) { }
 
     @Inject
     MandantProvisionierung provisionierung;
@@ -557,20 +558,29 @@ abstract class MandantenIsolationIT {
                 }
             }
 
-            List<String> verweigerungsDetails = new java.util.ArrayList<>();
+            List<ProtokollVerweigerung> verweigerungen = new java.util.ArrayList<>();
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement abfrage = verbindung.prepareStatement(
-                         "select details::text from " + schema
-                                 + ".zugriff_protokoll where id > ? and aktion = 'VERWEIGERT'")) {
+                         "select benutzer, rolle, details->>'grund', details->>'fehlercode' from " + schema
+                                 + ".zugriff_protokoll where id > ? and aktion = 'VERWEIGERT' "
+                                 + "and dokument_id = ? order by id")) {
                 abfrage.setLong(1, protokollStand);
+                abfrage.setObject(2, dokument);
                 try (ResultSet zeilen = abfrage.executeQuery()) {
                     while (zeilen.next()) {
-                        verweigerungsDetails.add(zeilen.getString(1));
+                        verweigerungen.add(new ProtokollVerweigerung(
+                                zeilen.getString(1), zeilen.getString(2), zeilen.getString(3), zeilen.getString(4)));
                     }
                 }
             }
-            assertThat(verweigerungsDetails).isNotEmpty()
-                    .allSatisfy(details -> assertThat(details).doesNotContain("Probenotiz"));
+            List<ProtokollVerweigerung> erwarteteVerweigerungen = List.of(
+                    "mitarbeiter-urinet", "treuhaender-urinet").stream()
+                    .flatMap(benutzer -> List.of("A8", "A9", "A10", "A10", "A16", "A16", "A16").stream()
+                            .map(aktion -> new ProtokollVerweigerung(Testanmeldung.sub(benutzer),
+                                    benutzer.startsWith("mitarbeiter") ? "MITARBEITER" : "TREUHAENDER",
+                                    aktion, "NICHT_ERLAUBT")))
+                    .toList();
+            assertThat(verweigerungen).containsExactlyInAnyOrderElementsOf(erwarteteVerweigerungen);
 
             var nachher = given().auth().oauth2(inhaber).get("/api/v1/dokumente/" + dokument)
                     .then().statusCode(200).extract().response();
