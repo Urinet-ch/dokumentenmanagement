@@ -70,6 +70,11 @@ class ZxingQrLeserTest {
         ZxingQrLeser leser = new ZxingQrLeser(8_750_000, Clock.fixed(ende, ZoneOffset.UTC));
 
         assertThat(leser.lesen(DOKUMENT, List.of(seite(ordner, "s.png", spc("1.00", "NON", ""))), ende)).isEmpty();
+        assertThat(leser.lesenMitFrist(DOKUMENT, List.of(seite(ordner, "s.png", spc("1.00", "NON", ""))), ende))
+                .satisfies(ergebnis -> {
+                    assertThat(ergebnis.daten()).isEmpty();
+                    assertThat(ergebnis.fristAbgelaufen()).isTrue();
+                });
     }
 
     @Test

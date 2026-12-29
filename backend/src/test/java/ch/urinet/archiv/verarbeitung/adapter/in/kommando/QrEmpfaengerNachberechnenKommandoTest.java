@@ -29,7 +29,8 @@ class QrEmpfaengerNachberechnenKommandoTest {
         Lauf lauf = lauf(new QrEmpfaengerNachberechnen.Ergebnis(12, 4, 0));
 
         assertThat(lauf.status()).isZero();
-        assertThat(lauf.ausgabe()).isEqualTo("QR-Empfänger: 12 Dokumente geprüft, 4 ergänzt, 0 nicht lesbar.%n"
+        assertThat(lauf.ausgabe()).isEqualTo("QR-Empfänger: 12 Dokumente geprüft, 4 ergänzt, 0 nicht lesbar, "
+                + "0 Fristabläufe beim QR-Leser.%n"
                 .formatted());
         assertThat(lauf.fehler()).isEmpty();
     }
@@ -39,9 +40,20 @@ class QrEmpfaengerNachberechnenKommandoTest {
         Lauf lauf = lauf(new QrEmpfaengerNachberechnen.Ergebnis(12, 4, 2));
 
         assertThat(lauf.status()).isEqualTo(1);
-        assertThat(lauf.ausgabe()).isEqualTo("QR-Empfänger: 12 Dokumente geprüft, 4 ergänzt, 2 nicht lesbar.%n"
+        assertThat(lauf.ausgabe()).isEqualTo("QR-Empfänger: 12 Dokumente geprüft, 4 ergänzt, 2 nicht lesbar, "
+                + "0 Fristabläufe beim QR-Leser.%n"
                 .formatted());
         assertThat(lauf.fehler()).isEmpty();
+    }
+
+    @Test
+    void weistQrLeserFristablaufSeparatAus() {
+        Lauf lauf = lauf(new QrEmpfaengerNachberechnen.Ergebnis(12, 4, 2, 1));
+
+        assertThat(lauf.status()).isEqualTo(1);
+        assertThat(lauf.ausgabe()).isEqualTo("QR-Empfänger: 12 Dokumente geprüft, 4 ergänzt, 2 nicht lesbar, "
+                + "1 Fristabläufe beim QR-Leser.%n"
+                .formatted());
     }
 
     /** Wie {@code S3Ablage.oeffnen} eine Störung meldet: Exit 3, Fehlercode, keine Werte. */

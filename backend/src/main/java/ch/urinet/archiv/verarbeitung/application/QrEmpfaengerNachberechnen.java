@@ -73,19 +73,28 @@ public class QrEmpfaengerNachberechnen {
         int geprueft = 0;
         int ergaenzt = 0;
         int nichtLesbar = 0;
+        int qrLeserFristAbgelaufen = 0;
         while (true) {
             List<Kandidat> kandidaten = dokumente.kandidaten(nachId, SEITENGROESSE);
             if (kandidaten.isEmpty()) {
-                return new Ergebnis(geprueft, ergaenzt, nichtLesbar);
+                return new Ergebnis(geprueft, ergaenzt, nichtLesbar, qrLeserFristAbgelaufen);
             }
             for (Kandidat kandidat : kandidaten) {
                 nachId = kandidat.id();
                 geprueft++;
-                Optional<Optional<SwissQrDaten>> gelesen = qrDatenLesen(mandant, kandidat);
+                Optional<QrLesung> gelesen = qrDatenLesen(mandant, kandidat);
                 if (gelesen.isEmpty()) {
                     nichtLesbar++;
-                } else if (gelesen.get().isPresent() && dokumente.qrDatenErgaenzen(kandidat, gelesen.get().get())) {
-                    ergaenzt++;
+                } else {
+                    QrLesung lesung = gelesen.get();
+                    if (lesung.fristAbgelaufen()) {
+                        qrLeserFristAbgelaufen++;
+                    }
+                    if (lesung.daten().isEmpty()) {
+                        nichtLesbar++;
+                    } else if (dokumente.qrDatenErgaenzen(kandidat, lesung.daten().get())) {
+                        ergaenzt++;
+                    }
                 }
             }
         }
@@ -97,7 +106,7 @@ public class QrEmpfaengerNachberechnen {
      * bliebe jeder weitere Lauf daran hängen. Störungen der Instanz (Arbeitsverzeichnis, Platte, Netz, Objektspeicher,
      * Werkzeugdienst nicht erreichbar) und Unterbrüche betreffen den ganzen Lauf und brechen ihn ab.
      */
-    private Optional<Optional<SwissQrDaten>> qrDatenLesen(MandantCode mandant, Kandidat kandidat)
+    private Optional<QrLesung> qrDatenLesen(MandantCode mandant, Kandidat kandidat)
             throws IOException, InterruptedException {
         if (kandidat.ort() == null) {
             return Optional.empty();
@@ -128,22 +137,23 @@ public class QrEmpfaengerNachberechnen {
         }
     }
 
-    private Optional<SwissQrDaten> qrDatenAusPdfa(MandantCode mandant, Kandidat kandidat, DateiSchluessel schluessel,
-                                                  Path pdfa) throws IOException, InterruptedException {
+    private QrLesung qrDatenAusPdfa(MandantCode mandant, Kandidat kandidat, DateiSchluessel schluessel,
+                                    Path pdfa) throws IOException, InterruptedException {
         kopierenUndPruefen(mandant, kandidat, schluessel, pdfa);
         Instant ende = Instant.now().plus(renderZeitgrenze);
-        Optional<QrDaten> qrDaten = ocr.seitenbilder(pdfa,
+        QrLeserPort.LeseErgebnis qrErgebnis = ocr.seitenbilder(pdfa,
                 new OcrPort.Render(renderSeitenMax, false, renderPixelMax, renderZeitgrenze),
-                seiten -> qrLeser.lesen(kandidat.id(), seiten, ende));
+                seiten -> qrLeser.lesenMitFrist(kandidat.id(), seiten, ende));
+        Optional<QrDaten> qrDaten = qrErgebnis.daten();
         if (qrDaten.isEmpty() || !qrDaten.get().gueltig()
                 || qrDaten.get().zahlungsempfaenger() == null
                 || qrDaten.get().zahlungsempfaenger().isBlank()) {
-            return Optional.empty();
+            return new QrLesung(Optional.empty(), qrErgebnis.fristAbgelaufen());
         }
         QrDaten qr = qrDaten.get();
-        return Optional.of(new SwissQrDaten(true, null, qr.anzahl(),
+        return new QrLesung(Optional.of(new SwissQrDaten(true, null, qr.anzahl(),
                 new SwissQrCode(qr.iban(), qr.referenztyp(), qr.referenz(), qr.betrag(), qr.waehrung(),
-                        qr.zahlungsempfaenger())));
+                        qr.zahlungsempfaenger()))), qrErgebnis.fristAbgelaufen());
     }
 
     private void kopierenUndPruefen(MandantCode mandant, Kandidat kandidat, DateiSchluessel schluessel, Path ziel)
@@ -201,6 +211,12 @@ public class QrEmpfaengerNachberechnen {
         }
     }
 
-    public record Ergebnis(int geprueft, int ergaenzt, int nichtLesbar) {
+    private record QrLesung(Optional<SwissQrDaten> daten, boolean fristAbgelaufen) {
+    }
+
+    public record Ergebnis(int geprueft, int ergaenzt, int nichtLesbar, int qrLeserFristAbgelaufen) {
+        public Ergebnis(int geprueft, int ergaenzt, int nichtLesbar) {
+            this(geprueft, ergaenzt, nichtLesbar, 0);
+        }
     }
 }

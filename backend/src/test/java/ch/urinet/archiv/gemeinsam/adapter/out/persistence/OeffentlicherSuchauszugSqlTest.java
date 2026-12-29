@@ -28,6 +28,13 @@ class OeffentlicherSuchauszugSqlTest {
     }
 
     @Test
+    void haeltAbstandZwischenFragmentenAuchOhneTrennzeichenImQuelltext() throws SQLException {
+        String text = "Seilbahn:" + "Füllwort ".repeat(80) + "Seilbahn";
+
+        assertThat(suchauszug(text)).containsPattern("Füllwort\\s+…\\s+Füllwort");
+    }
+
+    @Test
     void einFragmentBleibtOhneTrenner() throws SQLException {
         assertThat(suchauszug("Die Seilbahn\nfährt.")).isEqualTo("Seilbahn fährt");
     }
