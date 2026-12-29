@@ -18,6 +18,11 @@ final class SuchFilter {
     private SuchFilter() {
     }
 
+    static boolean hatFinanzfilter(Suchanfrage anfrage) {
+        return anfrage.betragVon() != null || anfrage.betragBis() != null || anfrage.richtung() != null
+                || anfrage.belegnummer() != null;
+    }
+
     /** Erste Bedingung ist die Sicht; die Werte landen in {@code parameter}. */
     static List<String> bedingungen(Suchanfrage a, Sichtregel regel, Map<String, Object> parameter) {
         return bedingungen(a, regel, parameter, false);
