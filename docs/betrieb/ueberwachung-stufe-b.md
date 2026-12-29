@@ -207,12 +207,14 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    Entscheid. Wie prüfen: Ereignisse und ausgefallene Messung synthetisch einspielen; keine fremden Namen festhalten.
 7. **Abschluss.** Zu installieren: unabhängiger Alarmweg mit Verantwortlichkeit und Eskalation. Nachweis: Zeitpunkt,
    geprüfter Commit, Zustellung, Ergebnisse und Verweis auf Betriebsnachweise ausserhalb des Repos. Wie prüfen:
-   alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen. Erst nach allen Nachweisen darf Fabian 31.5 abhaken.
+   alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen.
 8. **Postfachquote.** Zu prüfen: Quote und verfügbaren Speicher jedes eingerichteten Mail-Postfachs beim Anbieter;
    Schwellen, Empfänger und Alarmweg festlegen. Nachweis: synthetische Prüfung der Schwellen und Zustellung.
    Eine fehlende Quote oder Zustellungsbestätigung gilt nicht als geprüft.
 
-Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen. Die verschobenen Alarme für fehlgeschlagene Aufträge verhindern den Wechsel nicht, müssen aber vor den ersten echten Belegen belegt sein.
+**Stand 21.12.2026:** 31.5 ist für das Go erfüllt; nicht eigens ausgelöste Alarmfälle sind als Restrisiko bis 31.03.2027
+angenommen (Fabian, 21.12.2026; `.kiro/specs/01-archiv-kern/tasks.md`, 31.5). Ein oben fehlender Nachweis gilt damit
+nicht als erbracht.
 
 ## Testmail für die Auftragsüberwachung
 
