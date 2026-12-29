@@ -6301,6 +6301,9 @@
           "204" : {
             "description" : "Ablaufdatum gesetzt"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "404" : {
             "description" : "NICHT_GEFUNDEN"
           },
@@ -6315,9 +6318,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -7781,6 +7781,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "429" : {
             "description" : "Rate-Limit (grund STUNDENLIMIT) oder schon eine laufende Frage (grund LAEUFT)",
             "headers" : {
@@ -7794,9 +7797,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -7870,6 +7870,9 @@
               "application/zip" : { }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "401" : {
             "description" : "Step-up erforderlich"
           },
@@ -7878,9 +7881,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -9337,6 +9337,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "409" : {
             "description" : "Sperrkonflikt oder Statuskonflikt (STATUS_KONFLIKT)"
           },
@@ -9351,9 +9354,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -9572,6 +9572,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "403" : {
             "description" : "NICHT_ERLAUBT: Steuerfunktion nicht freigeschaltet"
           },
@@ -9586,9 +9589,6 @@
           },
           "401" : {
             "description" : "Not Authorized"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -10011,6 +10011,9 @@
           "204" : {
             "description" : "Verworfen"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "409" : {
             "description" : "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht verworfen werden"
           },
@@ -10025,9 +10028,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -10534,6 +10534,9 @@
           "204" : {
             "description" : "Absender zugelassen"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "422" : {
             "description" : "Adresse ungültig oder nicht zulassbar"
           },
@@ -10542,9 +10545,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -11748,6 +11748,9 @@
           "409" : {
             "description" : "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "422" : {
             "description" : "VORSCHLAG_UNGUELTIG"
           },
@@ -11758,9 +11761,6 @@
                 "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -12154,14 +12154,14 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -12524,6 +12524,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "404" : {
             "description" : "NICHT_GEFUNDEN: unbekannt oder fremder Mandant"
           },
@@ -12541,9 +12544,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -13578,6 +13578,9 @@
           "403" : {
             "description" : "NICHT_ERLAUBT"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "412" : {
             "description" : "VERSION_KONFLIKT"
           },
@@ -13589,9 +13592,6 @@
           },
           "401" : {
             "description" : "Not Authorized"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -14121,6 +14121,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "403" : {
             "description" : "Steuerfunktion nicht freigeschaltet oder Recht fehlt"
           },
@@ -14135,9 +14138,6 @@
           },
           "401" : {
             "description" : "Not Authorized"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "summary" : "Korrigieren",
@@ -14924,14 +14924,14 @@
           "204" : {
             "description" : "Begründung gespeichert"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "403" : {
             "description" : "NICHT_ERLAUBT"
           },
           "401" : {
             "description" : "Not Authorized"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -15509,6 +15509,9 @@
           "204" : {
             "description" : "Änderung angenommen"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "403" : {
             "description" : "Rolle darf Änderungen nicht annehmen"
           },
@@ -15529,9 +15532,6 @@
           },
           "401" : {
             "description" : "Not Authorized"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -15635,6 +15635,9 @@
           "204" : {
             "description" : "Änderung verworfen"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "403" : {
             "description" : "Rolle darf Änderungen nicht verwerfen"
           },
@@ -15655,9 +15658,6 @@
           },
           "401" : {
             "description" : "Not Authorized"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {

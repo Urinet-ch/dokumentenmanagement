@@ -108,6 +108,7 @@ public class VollstaendigkeitResource {
     @Transactional
     @Operation(summary = "Lücke begründen")
     @APIResponse(responseCode = "204", description = "Begründung gespeichert")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT")
     public Response begruenden(@PathParam("regel") String regel, @PathParam("jahr") Integer jahr,
                                @PathParam("schluessel") String schluessel, BegruendungDto dto,

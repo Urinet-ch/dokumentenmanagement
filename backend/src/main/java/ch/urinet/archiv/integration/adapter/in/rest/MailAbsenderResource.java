@@ -83,6 +83,7 @@ public class MailAbsenderResource {
     @RequestBody(description = "Vollständige Absenderadresse", required = true,
             content = @Content(schema = @Schema(implementation = Adresse.class)))
     @APIResponse(responseCode = "204", description = "Absender zugelassen")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "422", description = "Adresse ungültig oder nicht zulassbar")
     public Response hinzufuegen(Adresse eingabe) {
         protokollieren(verwaltung.hinzufuegen(mandant.pruefen(), eingabe == null ? null : eingabe.adresse()));
