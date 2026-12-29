@@ -37,7 +37,10 @@ symbolischer Link ist, andere Rechte als 600 oder 400 hat (auch Ausführen) oder
 Der Unterbefehl `eingang` beobachtet standardmässig `~/UriNet-Archiv-Eingang`. Eine Datei wird erst übertragen,
 wenn Grösse und Änderungszeit mindestens 30 Sekunden unverändert sind. Danach wird sie in `.arbeitskopien/`
 kopiert; Hash und Upload laufen von dieser Kopie. Ändert sich das Original während der Kopie, wird die Kopie
-verworfen und die Wartezeit beginnt neu. Bei 429 bleibt die Datei bis zum Ablauf von `Retry-After` liegen; der
+verworfen und die Wartezeit beginnt neu. Vor dem Upload prüft der Dienst den Dateiinhalt auch dann, wenn Grösse
+und Änderungszeit unverändert sind. Bereits endgültig beantwortete Dateien werden bei unveränderten Metadaten
+nicht bei jedem Scan neu gehasht. Nach einem Prozessabbruch entfernt der nächste Start nur eigene Arbeitskopien
+aus `.arbeitskopien/`. Bei 429 bleibt die Datei bis zum Ablauf von `Retry-After` liegen; der
 Hintergrunddienst plant den nächsten Versuch ohne den Prozess zu blockieren, auch wenn die Frist länger als eine
 Stunde ist. Fehlt ein gültiger Header, wartet er mindestens eine Stunde. Danach prüft der nächste Scan die aktuelle
 Fassung erneut und erstellt eine neue Arbeitskopie. Das Original wird erst nach
@@ -84,11 +87,15 @@ der Dienst versucht sie weiter. Versteckte Dateien, `hochgeladen/`,
 `fehler/` sowie Dateien mit den Endungen `.download`, `.crdownload` und `.part` werden ignoriert. Der Dienst löscht
 keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle. Bei HTTP 401 oder 403
 hält der Mac-Eingang die Dateiübertragung an; die Dateien bleiben im Eingangsordner und werden nicht nach `fehler/`
-verschoben. `eingang status` zeigt «läuft» und zusätzlich «angehalten» mit HTTP-Status; der Hinweis fordert dazu auf,
-Token-Datei und Scope `import` zu prüfen. Vor jedem neuen Zugangsversuch liest der laufende Dienst die Token-Datei
-erneut. Fehlt sie, ist sie leer oder ungültig, meldet der Dienst das klar und wartet weiter, anfangs eine Minute,
-danach mit wachsendem Abstand bis höchstens einer Stunde. Nach dem Ersetzen durch ein gültiges Token ist kein
-Neustart nötig; Zugangsdaten werden nie ausgegeben. Ein abgelehntes Token erzeugt keine launchd-Neustartschleife.
+verschoben. `eingang status` zeigt «läuft» und zusätzlich «angehalten» mit HTTP-Status, den nächsten Zugangsversuch
+und den Hinweis, dass ein Neuladen des Dienstes sofort prüft; Token-Datei und Scope `import` prüfen. Vor jedem neuen
+Zugangsversuch liest der laufende Dienst die Token-Datei erneut und prüft den Zugang auch bei leerem Eingang über
+die Prüfsummen-Abfrage. Fehlt die Datei, ist sie leer oder ungültig, meldet der Dienst das klar und wartet weiter,
+anfangs eine Minute, danach mit wachsendem Abstand bis höchstens einer Stunde. Nach dem Ersetzen durch ein gültiges
+Token ist kein Neustart nötig; Zugangsdaten werden nie ausgegeben. Ein abgelehntes Token erzeugt keine
+launchd-Neustartschleife. Fehlt die Tokendatei schon beim Start des Dienstes, endet er mit Code 2; launchd versucht
+den Start nach 30 Sekunden erneut. Eine HTTP-413-Antwort ohne Fehlercode wird mit dem Grössenhinweis als abgelehnt
+behandelt und nicht automatisch erneut hochgeladen.
 Unerwartet beendete Prozesse startet launchd automatisch neu und drosselt schnelle Neustarts.
 `eingang status` unterscheidet einen eingerichteten von einem laufenden Dienst.
 
@@ -110,7 +117,8 @@ java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang status
 ```
 
 Ein abgelehnter Zugang bleibt als angehaltener Zustand sichtbar, bis der laufende Dienst nach dem erneuten Lesen der
-Token-Datei eine gültige Archivantwort erhält. Nach dem Ersetzen der Datei ist kein Neuladen des Dienstes nötig.
+Token-Datei den Zugang erfolgreich geprüft hat – auch wenn der Eingang leer ist. Nach dem Ersetzen der Datei ist kein
+Neuladen nötig; `eingang status` nennt den nächsten Prüfversuch, und ein Neuladen prüft sofort.
 
 ## Aufruf
 
