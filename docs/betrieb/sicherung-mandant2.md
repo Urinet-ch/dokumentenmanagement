@@ -14,8 +14,10 @@ Mandantencodes, keine Komma-Liste. Für beide Mandanten lautet der Wert:
 urinet fabian-aschwanden
 ```
 
-Die Sicherung vergleicht die Liste mit den aktiven Mandantenschemas in der
-Datenbank und bricht bei Abweichungen ab. Jeder Mandant erhält eigene
+Die Sicherung prüft, ob jedes Mandantenschema `m_*` in der Datenbank in der
+Liste enthalten ist, und bricht bei einem fehlenden Eintrag ab. Das ist kein
+beidseitiger Vergleich der Liste mit den aktiven Mandanten im Register.
+Jeder Mandant erhält eigene
 Inventar- und Bucket-Artefakte sowie eine eigene Zuwachskette. Buckets werden
 aus dem konfigurierten Präfix und dem Mandantencode gebildet. Vor einer
 Mandantenlöschung ist der geregelte Abbau des Mandanten abzuschliessen; erst
