@@ -9,7 +9,9 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -31,7 +33,19 @@ public class PanacheKlassifikationRepository implements KlassifikationRepository
         List<Object[]> rows = entityManager().createNativeQuery("""
                 select code, name, beschreibung, mehrfach, ki_vorschlag, suchfilter, oeffentlich_filter, aktiv
                 from klassifikation order by code""").getResultList();
-        return rows.stream().map(this::klassifikation).toList();
+        @SuppressWarnings("unchecked")
+        List<Object[]> wertZeilen = entityManager().createNativeQuery("""
+                select klassifikation, code, name, beschreibung, reihenfolge, aktiv
+                from klassifikation_wert order by klassifikation, reihenfolge, code""").getResultList();
+        Map<String, List<KlassifikationWert>> werte = new HashMap<>();
+        for (Object[] wert : wertZeilen) {
+            werte.computeIfAbsent((String) wert[0], ignored -> new ArrayList<>())
+                    .add(new KlassifikationWert((String) wert[1], (String) wert[2], (String) wert[3],
+                            ((Number) wert[4]).intValue(), (Boolean) wert[5]));
+        }
+        return rows.stream()
+                .map(row -> klassifikation(row, werte.getOrDefault((String) row[0], List.of())))
+                .toList();
     }
 
     @Override
@@ -180,7 +194,11 @@ public class PanacheKlassifikationRepository implements KlassifikationRepository
             liste.add(new KlassifikationWert((String) wert[0], (String) wert[1], (String) wert[2],
                     ((Number) wert[3]).intValue(), (Boolean) wert[4]));
         }
-        return new Klassifikation(code, (String) row[1], (String) row[2], liste, (Boolean) row[3],
+        return klassifikation(row, liste);
+    }
+
+    private static Klassifikation klassifikation(Object[] row, List<KlassifikationWert> werte) {
+        return new Klassifikation((String) row[0], (String) row[1], (String) row[2], werte, (Boolean) row[3],
                 (Boolean) row[4], (Boolean) row[5], (Boolean) row[6], (Boolean) row[7]);
     }
 
