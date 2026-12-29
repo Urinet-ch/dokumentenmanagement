@@ -326,10 +326,8 @@ export class Suche {
         if (status === 429) {
           this.wissenFehler.set(null);
           const sekunden = httpRetryAfterSekunden(fehler);
-          const gestartet = this.wissenSperre.starten(
-            sekunden ?? 1,
-            TEXTE.httpFehler.zuVieleBeginn,
-            TEXTE.httpFehler.zuVieleEnde,
+          const gestartet = this.wissenSperre.standardStarten(
+            sekunden,
             () => {
               const ausstehend = this.wissenAusstehend;
               this.wissenAusstehend = undefined;
@@ -396,10 +394,8 @@ export class Suche {
         if (status === 429) {
           this.fehler.set(null);
           const sekunden = httpRetryAfterSekunden(fehler);
-          const gestartet = this.dokumentSperre.starten(
-            sekunden ?? 1,
-            TEXTE.httpFehler.zuVieleBeginn,
-            TEXTE.httpFehler.zuVieleEnde,
+          const gestartet = this.dokumentSperre.standardStarten(
+            sekunden,
             () => {
               const ausstehend = this.dokumentAusstehend;
               this.dokumentAusstehend = null;

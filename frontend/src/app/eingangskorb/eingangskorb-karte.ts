@@ -1460,11 +1460,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   private wartenNach429(sekunden: number | null): boolean {
-    const gestartet = this.retrySperre.starten(
-      sekunden ?? 1,
-      TEXTE.httpFehler.zuVieleBeginn,
-      TEXTE.httpFehler.zuVieleEnde,
-    );
+    const gestartet = this.retrySperre.standardStarten(sekunden);
     if (gestartet) this.fehler.set('');
     return gestartet;
   }

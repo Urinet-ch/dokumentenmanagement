@@ -208,7 +208,38 @@ async function pruefeImportAnsicht(welt) {
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
   );
   assert.equal(ueberlauf, false, 'Importliste hat horizontalen Überlauf');
+  await pruefeInnereImportbereiche(welt.seite);
   assert.deepEqual(await axeBefunde(welt.seite), []);
+}
+
+async function pruefeInnereImportbereiche(seite) {
+  const bereiche = await seite.evaluate(() => {
+    const ansicht = document.querySelector('app-importe, app-import-lauf');
+    if (!ansicht) return [];
+    return [...ansicht.querySelectorAll('.seitenkopf, section.karte, .vorschau, .spalten, .zaehler')]
+      .filter((element) => {
+        const stil = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return stil.display !== 'none' && rect.width > 0;
+      })
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          name: `${element.tagName.toLowerCase()}.${[...element.classList].join('.')}`,
+          links: rect.left,
+          rechts: rect.right,
+          breite: innerWidth,
+          scroll: element.scrollWidth,
+          sichtbar: element.clientWidth,
+        };
+      });
+  });
+  for (const bereich of bereiche) {
+    assert.ok(
+      bereich.links >= -1 && bereich.rechts <= bereich.breite + 1 && bereich.scroll <= bereich.sichtbar,
+      `Importbereich hat horizontalen Überlauf: ${JSON.stringify(bereich)}`,
+    );
+  }
 }
 
 Given(/^die Import-Schnittstelle ist eine Attrappe (ohne|mit) bekannter? Zuordnung$/, async function (art) {
@@ -454,6 +485,7 @@ Then('ragt nichts über den Bildschirm hinaus', async function () {
       `${bereich.name} hat horizontalen Überlauf: ${bereich.scroll} px > ${bereich.sichtbar} px`,
     );
   }
+  await pruefeInnereImportbereiche(this.seite);
 });
 
 Then('hat die PWA die Import-Schnittstelle nicht aufgerufen', async function () {

@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { Observable, Subscription, distinctUntilChanged, map, takeWhile, timer } from 'rxjs';
+import { TEXTE } from './texte.de-CH';
 
 const RETRY_AFTER_MAX = 3600;
 
@@ -32,6 +33,15 @@ export class WarteSperre429 {
   readonly restzeit = signal<number | null>(null);
   readonly meldung = signal<string | null>(null);
   private lauf?: Subscription;
+
+  standardStarten(sekunden: number | null, abgelaufen?: () => void): boolean {
+    return this.starten(
+      sekunden ?? 1,
+      TEXTE.httpFehler.zuVieleBeginn,
+      TEXTE.httpFehler.zuVieleEnde,
+      abgelaufen,
+    );
+  }
 
   starten(
     sekunden: number,
