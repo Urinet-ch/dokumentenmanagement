@@ -8,10 +8,13 @@ import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.runtime.configuration.MemorySize;
+import io.quarkus.scheduler.Scheduler;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -44,11 +47,27 @@ class KlassifizierungZugangHttpTest {
     @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenze;
     @Inject AgroalDataSource datenbank;
     @Inject Clock uhr;
+    @Inject Scheduler scheduler;
     @TestHTTPResource URI basis;
 
     private static final String UUID_MUSTER = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 
+    private static final String ABGLEICH = "zugang-einstellung-abgleichen";
+
     private record Token(String name, String wert, boolean passend) {
+    }
+
+    /** Der Abgleich mit der Datenbank alle fünf Sekunden würde den hier veröffentlichten Schalter zurücksetzen. */
+    @BeforeEach
+    void abgleichAnhalten() {
+        scheduler.pause(ABGLEICH);
+        assertThat(scheduler.isRunning()).isTrue();
+        assertThat(scheduler.getScheduledJob(ABGLEICH)).isNotNull();
+    }
+
+    @AfterEach
+    void abgleichFortsetzen() {
+        scheduler.resume(ABGLEICH);
     }
 
     @Test
