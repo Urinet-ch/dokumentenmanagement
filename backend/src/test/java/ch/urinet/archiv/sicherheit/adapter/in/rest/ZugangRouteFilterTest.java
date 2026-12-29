@@ -127,8 +127,26 @@ class ZugangRouteFilterTest {
         assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null).statusCode()).isEqualTo(200);
         assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), null).statusCode())
                 .isEqualTo(200);
-        assertThat(kennzahl).isEqualTo(1);
+        assertThat(kennzahl).isZero();
         assertThat(weitergereicht).isEqualTo(2);
+    }
+
+    @Test
+    void entscheidungWirdNachInternerWeiterleitungErneutErmittelt() throws Exception {
+        int port = startenMitWeiterleitung(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)),
+                "/q/health/live", "/api/v1/klassifizierung/abholen", true);
+
+        assertThat(abrufen(port, "/q/health/live", List.of(), null).statusCode()).isEqualTo(401);
+        assertThat(kennzahl).isEqualTo(1);
+    }
+
+    @Test
+    void weitergeleiteteAnfrageWirdNichtAlsAbweisungGezählt() throws Exception {
+        int port = startenMitWeiterleitung(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)),
+                "/api/v1/klassifizierung/abholen", "/api/v1/dokumentarten", false);
+
+        assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null).statusCode()).isEqualTo(200);
+        assertThat(kennzahl).isZero();
     }
 
     @Test
@@ -187,7 +205,8 @@ class ZugangRouteFilterTest {
                     }
                 }
             }
-            assertThat(kennzahl).as("Verweigerungskennzahl, nurTailnet=%s", nurTailnet).isEqualTo(20);
+            assertThat(kennzahl).as("Verweigerungskennzahl, nurTailnet=%s", nurTailnet)
+                    .isEqualTo(nurTailnet ? 20 : 0);
             assertThat(weitergereicht).as("Weiterleitungen, nurTailnet=%s", nurTailnet)
                     .isEqualTo(nurTailnet ? 0 : 20);
         }
@@ -201,7 +220,7 @@ class ZugangRouteFilterTest {
         assertThat(abrufenMitToken(port, "/api/v1/klassifizierung/abholen", List.of("tailnet"), token).statusCode())
                 .isEqualTo(200);
         assertThat(weitergereichterZugangsweg).isNull();
-        assertThat(kennzahl).isEqualTo(1);
+        assertThat(kennzahl).isZero();
     }
 
     @Test
@@ -297,6 +316,18 @@ class ZugangRouteFilterTest {
     }
 
     private int starten(List<String> proxyNetze, Optional<ZugangEinstellung> stand, boolean notaus) throws Exception {
+        return starten(proxyNetze, stand, notaus, null, null, false);
+    }
+
+    private int startenMitWeiterleitung(List<String> proxyNetze, Optional<ZugangEinstellung> stand,
+                                        String von, String nach, boolean authentisierungAbweisen)
+            throws Exception {
+        return starten(proxyNetze, stand, false, von, nach, authentisierungAbweisen);
+    }
+
+    private int starten(List<String> proxyNetze, Optional<ZugangEinstellung> stand, boolean notaus,
+                        String weiterleitungVon, String weiterleitungNach, boolean authentisierungAbweisen)
+            throws Exception {
         if (vertx == null) {
             vertx = Vertx.vertx();
         }
@@ -316,9 +347,17 @@ class ZugangRouteFilterTest {
         stand.ifPresent(cache::veroeffentlichen);
         Router router = Router.router(vertx);
         new ZugangRouteFilter(cache, new TailnetWeg(new QuellAdresse(proxyNetze)), () -> kennzahl++).einrichten(router);
+        if (weiterleitungVon != null) {
+            router.route(weiterleitungVon).handler(kontext -> kontext.reroute(weiterleitungNach));
+        }
         router.route().handler(kontext -> {
             weitergereichterZugangsweg = kontext.request().headers().get(TailnetIdentitaet.ZUGANGSWEG);
             weitergereicht++;
+            ZugangRouteFilter.Entscheidung entscheidung = kontext.get(ZugangRouteFilter.ENTSCHEIDUNG);
+            if (authentisierungAbweisen && entscheidung.klassifizierung() && !entscheidung.tailnet()) {
+                kontext.response().setStatusCode(401).end();
+                return;
+            }
             kontext.response().setStatusCode(200).end("ok");
         });
         return vertx.createHttpServer().requestHandler(router).listen(0, "127.0.0.1")
