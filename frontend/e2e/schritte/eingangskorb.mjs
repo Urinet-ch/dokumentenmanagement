@@ -1129,6 +1129,12 @@ async function aktionPruefen(welt, titel, was, felder = {}) {
   const aktion = { bestätigt: 'bestaetigen', verworfen: 'verwerfen', wiederholt: 'wiederholen' }[
     was
   ];
+  const erfolg = {
+    bestätigt: 'bestätigt, wird archiviert.',
+    verworfen: 'verworfen.',
+    wiederholt: 'wird erneut verarbeitet.',
+  }[was];
+  await welt.seite.locator('[data-test=meldung]').getByText(`«${titel}» ${erfolg}`, { exact: true }).waitFor();
   const treffer = () =>
     welt.archiv.aktionen.find((a) => a.titel === titel && a.aktion === aktion && !a.abgelehnt);
   await warten(() => Boolean(treffer()), `«${titel}» nicht ${was}`);
@@ -1144,6 +1150,9 @@ Then(/^hat das Archiv «([^»]+)» (bestätigt|verworfen|wiederholt)$/, async fu
 });
 
 Then(/^hat das Archiv «([^»]+)» neu angefordert$/, async function (titel) {
+  await this.seite.locator('[data-test=meldung]')
+    .getByText(`Für «${titel}» wird ein Online-Vorschlag angefordert.`, { exact: true })
+    .waitFor();
   await warten(
     () =>
       this.archiv.aktionen.some(
@@ -1389,6 +1398,9 @@ Then(
 Then(
   /^hat das Archiv für «([^»]+)» die Zusatzangabe «([^»]+)» als Liste «([^»]+)» gespeichert und bestätigt$/,
   async function (titel, feld, werte) {
+    await this.seite.locator('[data-test=meldung]')
+      .getByText(`«${titel}» bestätigt, wird archiviert.`, { exact: true })
+      .waitFor();
     const aktion = (name) => () =>
       this.archiv.aktionen.find((a) => a.titel === titel && a.aktion === name && !a.abgelehnt);
     await warten(() => Boolean(aktion('bestaetigen')()), `«${titel}» nicht bestätigt`);

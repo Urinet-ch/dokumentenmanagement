@@ -20,8 +20,13 @@ function attrappe(welt) {
 
 Given('die Trennblatt-Schnittstelle ist eine Attrappe', async function () {
   this.trennblaetter = { anfragen: [], download: null };
+  let downloadAufloesen;
+  this.trennblaetter.downloadEreignis = new Promise((resolve) => {
+    downloadAufloesen = resolve;
+  });
   this.seite.on('download', (download) => {
     this.trennblaetter.download = download;
+    downloadAufloesen(download);
   });
   await this.seite.route(
     (url) => url.origin === origin && ['/api/v1/dokumentarten', '/api/v1/trennblaetter'].includes(url.pathname),
@@ -63,9 +68,7 @@ Then(/^zeigt die Seite «Trennblätter» die Arten «(.+)»$/, async function (l
 
 Then(/^hat das Archiv diese Trennblätter erhalten «(.+)»$/, async function (erwartet) {
   const tb = attrappe(this);
-  for (let i = 0; i < 100 && !tb.body; i++) {
-    await this.seite.waitForTimeout(100);
-  }
+  if (!tb.download) await tb.downloadEreignis;
   assert.ok(tb.body, 'keine Anfrage an /trennblaetter');
   const ist = tb.body.blaetter.map((b) => [b.typ, b.art ?? b.titel ?? '-', b.anzahl].join(' ')).join(', ');
   assert.equal(ist, erwartet);
