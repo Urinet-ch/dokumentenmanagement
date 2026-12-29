@@ -510,7 +510,8 @@ class ListenAbfragenTest {
     private void klassifikationenErgaenzen(int anzahl) {
         im(() -> {
             for (int i = 0; i < anzahl; i++) {
-                String code = "lp" + lauf + "_" + weitereKlassifikationen.size();
+                int index = weitereKlassifikationen.size();
+                String code = "lp_" + lauf + "_" + (index < 10 ? "0" : "") + index;
                 var wert = new KlassifikationWert("wert", "Listenwert", null, 0, true);
                 var klassifikation = new Klassifikation(code, "Listenprobe", null, List.of(wert),
                         false, false, true, false, true);
