@@ -5621,7 +5621,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -5669,7 +5669,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -5741,7 +5741,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -5779,7 +5779,7 @@ paths:
         "404":
           description: NICHT_GEFUNDEN
         "409":
-          description: "STATUS_KONFLIKT: Antrag bereits entschieden"
+          description: "STATUS_KONFLIKT: Antrag bereits entschieden oder LETZTER_INHABER"
         "413":
           description: DATEI_ZU_GROSS
         "415":
@@ -5792,7 +5792,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -5843,7 +5843,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -5874,7 +5874,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -5933,7 +5933,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -5985,7 +5985,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6035,7 +6035,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6085,7 +6085,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6135,7 +6135,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6193,7 +6193,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6224,7 +6224,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6274,7 +6274,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6307,7 +6307,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6373,7 +6373,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6425,7 +6425,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -6483,7 +6483,7 @@ paths:
         "502":
           description: IDENTITAETSDIENST_FEHLER
         "503":
-          description: IDENTITAETSDIENST_NICHT_ERREICHBAR
+          description: IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET
         "401":
           description: Not Authorized
         "403":
@@ -9551,6 +9551,11 @@ paths:
           description: Nicht über das Tailnet
         "403":
           description: Scope passt nicht
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
       security:
       - SecurityScheme:
         - api-token:klassifizieren
@@ -9578,6 +9583,11 @@ paths:
           description: Scope passt nicht
         "404":
           description: "Sperre fehlt, ist abgelaufen oder gehört einem anderen Token"
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
       security:
       - SecurityScheme:
         - api-token:klassifizieren
@@ -9615,6 +9625,11 @@ paths:
           description: Seite fehlt oder ist nicht Teil des Bildwegs
         "409":
           description: SPERRE_UNGUELTIG
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
       security:
       - SecurityScheme:
         - api-token:klassifizieren
@@ -9649,6 +9664,11 @@ paths:
           description: "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND"
         "422":
           description: VORSCHLAG_UNGUELTIG
+        "429":
+          description: "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt"
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "400":
           description: Bad Request
       security:
@@ -10429,8 +10449,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -10484,8 +10502,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber
@@ -12065,8 +12081,6 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
-        "400":
-          description: Bad Request
       security:
       - SecurityScheme:
         - inhaber

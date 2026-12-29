@@ -109,7 +109,7 @@ public class BenutzerResource {
                     schema = @Schema(type = SchemaType.ARRAY, implementation = BenutzerLesen.BenutzerAnsicht.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Suchfilter oder Pagingwert ungültig")
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public List<BenutzerLesen.BenutzerAnsicht> suchen(@QueryParam("q") String suche,
                                               @QueryParam("seite") @DefaultValue("0") int seite,
                                               @QueryParam("groesse") @DefaultValue("50") int groesse,
@@ -129,7 +129,7 @@ public class BenutzerResource {
                     schema = @Schema(implementation = BenutzerLesen.BenutzerAnsicht.class)))
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response lesen(@PathParam("benutzerId") String benutzerId) {
         BenutzerLesen.BenutzerAnsicht ansicht = lesen.lesen(benutzerId);
         return Response.ok(ansicht).tag(ansicht.etag()).build();
@@ -144,7 +144,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Benutzer hat nicht genau eine Rolle")
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public RollenResource.RolleDto rechte(@PathParam("benutzerId") String benutzerId) {
         var rollen = lesen.lesen(benutzerId).rollen();
         if (rollen.size() != 1) {
@@ -179,7 +179,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response rolleAendern(@PathParam("benutzerId") String id, @HeaderParam("If-Match") String ifMatch,
                                  @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
@@ -222,13 +222,13 @@ public class BenutzerResource {
     @APIResponse(responseCode = "204", description = "Verwaltungsantrag bestätigt")
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
-    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Antrag bereits entschieden")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Antrag bereits entschieden oder LETZTER_INHABER")
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
     @APIResponse(responseCode = "415", description = "MEDIENTYP_FALSCH")
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response antragBestaetigen(@PathParam("antragId") String id, @HeaderParam("X-Real-Ip") String ip,
                                       @HeaderParam("Content-Type") String contentType, InputStream body)
             throws IOException {
@@ -250,7 +250,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response antragAblehnen(@PathParam("antragId") String id, @HeaderParam("X-Real-Ip") String ip,
                                    @HeaderParam("Content-Type") String contentType, InputStream body)
             throws IOException {
@@ -272,7 +272,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response antragZurueckziehen(@PathParam("antragId") String id, @HeaderParam("X-Real-Ip") String ip,
                                         @HeaderParam("Content-Type") String contentType, InputStream body)
             throws IOException {
@@ -319,7 +319,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response anlegen(@HeaderParam("X-Real-Ip") String ip,
                             @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         var code = mandant.pruefen();
@@ -354,7 +354,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response einladung(@PathParam("benutzerId") String benutzerId, @HeaderParam("X-Real-Ip") String ip,
                               @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         leerenKoerperPruefen(contentType, body);
@@ -396,7 +396,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response zugangZuruecksetzen(@PathParam("benutzerId") String benutzerId,
                                        @HeaderParam("If-Match") String ifMatch,
                                        @HeaderParam("X-Real-Ip") String ip,
@@ -427,7 +427,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response googleLoesen(@PathParam("benutzerId") String benutzerId, @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         var code = mandant.pruefen();
@@ -466,7 +466,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response benutzerAendern(@PathParam("benutzerId") String benutzerId, @HeaderParam("If-Match") String ifMatch,
                                  @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
@@ -504,7 +504,7 @@ public class BenutzerResource {
             content = @Content(schema = @Schema(implementation = BenutzerVerweise.Loeschvorschau.class)))
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public BenutzerVerweise.Loeschvorschau loeschvorschau(@PathParam("benutzerId") String id) {
         return loeschen.vorschau(mandant.pruefen(), akteur(), id);
     }
@@ -529,7 +529,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response loeschen(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                              @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         var code = mandant.pruefen();
@@ -566,7 +566,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response sperren(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                             @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         return statusAendern(id, ip, contentType, body, BenutzerStatusAendern.Vorgang.SPERREN);
@@ -588,7 +588,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response entsperren(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                                @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         return statusAendern(id, ip, contentType, body, BenutzerStatusAendern.Vorgang.ENTSPERREN);
@@ -612,7 +612,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response deaktivieren(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         return statusAendern(id, ip, contentType, body, BenutzerStatusAendern.Vorgang.DEAKTIVIEREN);
@@ -634,7 +634,7 @@ public class BenutzerResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @APIResponse(responseCode = "502", description = "IDENTITAETSDIENST_FEHLER")
-    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR")
+    @APIResponse(responseCode = "503", description = "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET")
     public Response reaktivieren(@PathParam("benutzerId") String id, @HeaderParam("X-Real-Ip") String ip,
                                  @HeaderParam("Content-Type") String contentType, InputStream body) throws IOException {
         return statusAendern(id, ip, contentType, body, BenutzerStatusAendern.Vorgang.REAKTIVIEREN);

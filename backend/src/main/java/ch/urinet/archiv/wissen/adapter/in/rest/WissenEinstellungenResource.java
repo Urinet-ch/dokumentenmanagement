@@ -32,6 +32,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -98,7 +99,8 @@ public class WissenEinstellungenResource {
     @ErfordertAktion(Aktion.A19)
     @RolesAllowed("inhaber")
     @Operation(summary = "Wissenseinstellungen ersetzen",
-            description = "Nur Inhaber (A19); null setzt den jeweiligen Startwert ein.")
+            description = "Nur Inhaber (A19); null setzt den jeweiligen Startwert ein.",
+            extensions = @Extension(name = "x-urinet-hide-auto-400", value = "true"))
     @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = WerteDto.class)))
     @APIResponse(responseCode = "200", description = "Einstellungen gespeichert",

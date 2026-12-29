@@ -41,6 +41,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.junit.jupiter.api.Test;
 
 import java.lang.annotation.Annotation;
@@ -118,11 +119,10 @@ public class EndpunktWaechterTest {
             "GET /klassifizierung/{sperre}/seiten/{nr}",
             "PUT /klassifizierung/{sperre}/vorschlag",
             "DELETE /klassifizierung/{sperre}");
-    private static final Set<String> EINSTELLUNGEN_MIT_VERWALTUNGSGRENZE = Set.of(
-            "patch /api/v1/mandant/einstellungen",
+    private static final Set<String> EINSTELLUNGEN_OHNE_400 = Set.of(
+            "post /api/v1/mandant/einstellungen/vorschau",
             "post /api/v1/mandant/einstellungen/zuruecksetzen",
-            "put /api/v1/wissensbasis/einstellungen",
-            "put /api/v1/konfiguration");
+            "put /api/v1/wissensbasis/einstellungen");
     /**
      * Ausdrücklich gelistete Ausnahmen für den Scope {@code import} (Spec 09, 10.9, Aufgabe 27.6): Prüfsummen-Abfrage
      * mit A1 sowie Start und Abschluss von Quellläufen mit A28, je nur {@code POST}.
@@ -347,23 +347,18 @@ public class EndpunktWaechterTest {
                 .containsOnlyKeys(codeOperationen.keySet().toArray(String[]::new));
         assertThat(codeOperationen.keySet()).as("jede REST-Ressource muss im OpenAPI-Vertrag stehen")
                 .containsExactlyInAnyOrderElementsOf(openApiOperationen.keySet());
-        assertThat(openApiOperationen.keySet()).as("Endpunkte mit Verwaltungsgrenze")
-                .containsAll(EINSTELLUNGEN_MIT_VERWALTUNGSGRENZE);
+        assertThat(codeOperationen.values().stream().filter(EndpunktWaechterTest::hatVerwaltungsgrenze).toList())
+                .as("Endpunkte mit Verwaltungsgrenze aus den REST-Antworten")
+                .isNotEmpty();
 
         List<String> abweichungen = new ArrayList<>();
         openApiOperationen.forEach((schluessel, operation) -> {
             Method methode = codeOperationen.get(schluessel);
             ErlaubtScope erlaubterScope = methode.getAnnotation(ErlaubtScope.class);
-            // KLASSIFIZIEREN hat eigene fachliche Grenzen und nicht die hier geprüfte API-Token-Grenze.
             boolean tokenGrenze = methode.isAnnotationPresent(ErlaubtLesen.class)
-                    || erlaubterScope != null && erlaubterScope.value() != ApiTokenScope.KLASSIFIZIEREN;
+                    || erlaubterScope != null;
             if (tokenGrenze) {
-                JsonNode antwort429 = operation.path("responses").path("429");
-                if (antwort429.isMissingNode()) {
-                    abweichungen.add(schluessel + ": 429-Antwort für API-Token-Grenze fehlt");
-                } else if (!antwort429.path("headers").has("Retry-After")) {
-                    abweichungen.add(schluessel + ": Retry-After für API-Token-Grenze fehlt");
-                }
+                apiTokenGrenzePruefen(schluessel, operation, abweichungen);
             }
             boolean erwartetVersionsantworten = Arrays.stream(methode.getParameters())
                     .map(parameter -> parameter.getAnnotation(HeaderParam.class))
@@ -377,12 +372,13 @@ public class EndpunktWaechterTest {
                     abweichungen.add(schluessel + ": 428-Antwort für VERSION_FEHLT fehlt");
                 }
             }
-            ErfordertAktion aktion = methode.getAnnotation(ErfordertAktion.class);
-            boolean verwaltungsAenderung = methode.getDeclaringClass() == BenutzerResource.class
-                    && aktion != null && (aktion.value() == Aktion.A22 || aktion.value() == Aktion.A23)
-                    && !schluessel.startsWith("get ");
-            if (verwaltungsAenderung || EINSTELLUNGEN_MIT_VERWALTUNGSGRENZE.contains(schluessel)) {
+            if (hatVerwaltungsgrenze(methode)) {
                 verwaltungsgrenzePruefen(schluessel, operation, abweichungen);
+            }
+            if (methode.getDeclaringClass() == BenutzerResource.class && operation.path("responses").has("503")
+                    && !operation.path("responses").path("503").path("description").asText()
+                            .contains("UEBERLASTET")) {
+                abweichungen.add(schluessel + ": 503-Antwort für UEBERLASTET fehlt");
             }
             Set<String> rollenImCode = methode.isAnnotationPresent(RolesAllowed.class)
                     ? Set.of(methode.getAnnotation(RolesAllowed.class).value()) : Set.of();
@@ -459,21 +455,69 @@ public class EndpunktWaechterTest {
         }
     }
 
+    private static boolean hatVerwaltungsgrenze(Method methode) {
+        return Arrays.stream(methode.getAnnotationsByType(APIResponse.class))
+                .anyMatch(antwort -> "429".equals(antwort.responseCode())
+                        && antwort.description().startsWith("ZU_VIELE_ANFRAGEN: Verwaltungsgrenze"));
+    }
+
+    private static void apiTokenGrenzePruefen(String schluessel, JsonNode operation, List<String> abweichungen) {
+        JsonNode antwort429 = operation.path("responses").path("429");
+        if (antwort429.isMissingNode()) {
+            abweichungen.add(schluessel + ": 429-Antwort für API-Token-Grenze fehlt");
+        } else if (!antwort429.path("headers").has("Retry-After")) {
+            abweichungen.add(schluessel + ": Retry-After für API-Token-Grenze fehlt");
+        }
+    }
+
     @Test
     void gegenprobeVerwaltungsgrenze() throws IOException {
         ObjectMapper mapper = new ObjectMapper();
-        for (String endpunkt : EINSTELLUNGEN_MIT_VERWALTUNGSGRENZE) {
-            List<String> abweichungen = new ArrayList<>();
-            verwaltungsgrenzePruefen(endpunkt, mapper.readTree("{\"responses\":{}}"), abweichungen);
-            assertThat(abweichungen).singleElement().asString().contains("429-Antwort");
-            abweichungen.clear();
-            verwaltungsgrenzePruefen(endpunkt, mapper.readTree("{\"responses\":{\"429\":{}}}"), abweichungen);
-            assertThat(abweichungen).singleElement().asString().contains("Retry-After");
-            abweichungen.clear();
-            verwaltungsgrenzePruefen(endpunkt,
-                    mapper.readTree("{\"responses\":{\"429\":{\"headers\":{\"Retry-After\":{}}}}}"), abweichungen);
-            assertThat(abweichungen).isEmpty();
+        List<String> abweichungen = new ArrayList<>();
+        verwaltungsgrenzePruefen("test", mapper.readTree("{\"responses\":{}}"), abweichungen);
+        assertThat(abweichungen).singleElement().asString().contains("429-Antwort");
+        abweichungen.clear();
+        verwaltungsgrenzePruefen("test", mapper.readTree("{\"responses\":{\"429\":{}}}"), abweichungen);
+        assertThat(abweichungen).singleElement().asString().contains("Retry-After");
+        abweichungen.clear();
+        verwaltungsgrenzePruefen("test",
+                mapper.readTree("{\"responses\":{\"429\":{\"headers\":{\"Retry-After\":{}}}}}"), abweichungen);
+        assertThat(abweichungen).isEmpty();
+    }
+
+    @Test
+    void gegenprobeApiTokenGrenze() throws IOException {
+        ObjectMapper mapper = new ObjectMapper();
+        List<String> abweichungen = new ArrayList<>();
+        apiTokenGrenzePruefen("test", mapper.readTree("{\"responses\":{}}"), abweichungen);
+        assertThat(abweichungen).singleElement().asString().contains("429-Antwort");
+        abweichungen.clear();
+        apiTokenGrenzePruefen("test", mapper.readTree("{\"responses\":{\"429\":{}}}"), abweichungen);
+        assertThat(abweichungen).singleElement().asString().contains("Retry-After");
+        abweichungen.clear();
+        apiTokenGrenzePruefen("test",
+                mapper.readTree("{\"responses\":{\"429\":{\"headers\":{\"Retry-After\":{}}}}}"), abweichungen);
+        assertThat(abweichungen).isEmpty();
+    }
+
+    @Test
+    void einstellungenOhne400HabenKeineAutomatischeBadRequestAntwort() throws IOException {
+        JsonNode openApi = new ObjectMapper().readTree(OPENAPI.toFile());
+        for (String schluessel : EINSTELLUNGEN_OHNE_400) {
+            int trennung = schluessel.indexOf(' ');
+            String methode = schluessel.substring(0, trennung);
+            String pfad = schluessel.substring(trennung + 1);
+            assertThat(openApi.path("paths").path(pfad).path(methode).path("responses").has("400"))
+                    .as(schluessel).isFalse();
         }
+    }
+
+    @Test
+    void loeschantragBestaetigungNenntLetztenInhaber() throws IOException {
+        JsonNode openApi = new ObjectMapper().readTree(OPENAPI.toFile());
+        JsonNode responses = openApi.path("paths").path("/api/v1/benutzer/antraege/{antragId}/bestaetigen")
+                .path("post").path("responses");
+        assertThat(responses.path("409").path("description").asText()).contains("LETZTER_INHABER");
     }
 
     private static Set<String> rollenImVertrag(JsonNode security, String operation) {

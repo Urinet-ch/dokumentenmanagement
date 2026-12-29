@@ -6414,7 +6414,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6485,7 +6485,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6589,7 +6589,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6643,7 +6643,7 @@
             "description" : "NICHT_GEFUNDEN"
           },
           "409" : {
-            "description" : "STATUS_KONFLIKT: Antrag bereits entschieden"
+            "description" : "STATUS_KONFLIKT: Antrag bereits entschieden oder LETZTER_INHABER"
           },
           "413" : {
             "description" : "DATEI_ZU_GROSS"
@@ -6663,7 +6663,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6737,7 +6737,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6781,7 +6781,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6867,7 +6867,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6943,7 +6943,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7016,7 +7016,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7089,7 +7089,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7162,7 +7162,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7248,7 +7248,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7292,7 +7292,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7365,7 +7365,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7412,7 +7412,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7510,7 +7510,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7586,7 +7586,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7671,7 +7671,7 @@
             "description" : "IDENTITAETSDIENST_FEHLER"
           },
           "503" : {
-            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR"
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -11582,6 +11582,14 @@
           },
           "403" : {
             "description" : "Scope passt nicht"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           }
         },
         "security" : [ {
@@ -11619,6 +11627,14 @@
           },
           "404" : {
             "description" : "Sperre fehlt, ist abgelaufen oder gehört einem anderen Token"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           }
         },
         "security" : [ {
@@ -11669,6 +11685,14 @@
           },
           "409" : {
             "description" : "SPERRE_UNGUELTIG"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           }
         },
         "security" : [ {
@@ -11714,6 +11738,14 @@
           },
           "422" : {
             "description" : "VORSCHLAG_UNGUELTIG"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           },
           "400" : {
             "description" : "Bad Request"
@@ -12780,9 +12812,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -12861,9 +12890,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -15001,9 +15027,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
