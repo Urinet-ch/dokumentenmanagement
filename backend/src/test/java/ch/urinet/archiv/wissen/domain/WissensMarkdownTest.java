@@ -228,9 +228,12 @@ class WissensMarkdownTest {
         WissensMarkdown.Analyse zuGross = WissensMarkdown.analysieren("123456", 5);
         WissensMarkdown.Analyse zuTief = WissensMarkdown.analysieren(
                 "> ".repeat(WissensMarkdown.MAX_VERSCHACHTELUNG + 1) + "Text", 20_000);
+        WissensMarkdown.Analyse anDerGrenze = WissensMarkdown.analysieren(
+                "> ".repeat(WissensMarkdown.MAX_VERSCHACHTELUNG - 1) + "Text", 20_000);
 
         assertThat(zuGross.zuGross()).isTrue();
         assertThat(zuTief.zuTief()).isTrue();
+        assertThat(anDerGrenze.zuTief()).isFalse();
         assertThat(WissensMarkdown.analysieren("    Code mit [Klammer]", 20_000).zuTief()).isFalse();
     }
 

@@ -8,6 +8,7 @@ import ch.urinet.archiv.dokument.domain.DubletteAktion;
 import ch.urinet.archiv.dokument.domain.DubletteStufe;
 import ch.urinet.archiv.dokument.domain.DublettenVorschlag;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.dokument.domain.SimHash64;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -71,6 +72,19 @@ class DublettenPruefungTest {
         assertThat(repository.treffer).singleElement().satisfies(t ->
                 assertThat(t.stufe()).isEqualTo(DubletteStufe.MOEGLICH));
         assertThat(repository.hashes).isEmpty();
+    }
+
+    @Test
+    void simHashAbstandDreiIstNochEineMoeglicheDublette() {
+        Dokument aktuell = mitHash(dokument("LIEFERANTENBELEG", null, null, null, null, null), 0L);
+        Dokument kandidat = mitHash(dokument("LIEFERANTENBELEG", null, null, null, null, null), 7L);
+        FakeRepository repository = new FakeRepository(aktuell, kandidat);
+
+        new DublettenPruefung(repository).pruefen(aktuell.id());
+
+        assertThat(SimHash64.abstand(0L, 7L)).isEqualTo(3);
+        assertThat(repository.treffer).singleElement().satisfies(t ->
+                assertThat(t.stufe()).isEqualTo(DubletteStufe.MOEGLICH));
     }
 
     @Test
