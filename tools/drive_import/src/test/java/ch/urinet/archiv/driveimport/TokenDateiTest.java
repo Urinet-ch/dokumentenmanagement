@@ -21,6 +21,9 @@ class TokenDateiTest {
     Path tmp;
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-44")
     void liestTokenAusDateiMitRechten600() throws Exception {
         Path datei = datei(TOKEN + "\n", "rw-------");
         assertThat(TokenDatei.lesen(datei)).isEqualTo(TOKEN);

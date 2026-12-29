@@ -29,6 +29,9 @@ class VorschlagsdateiJsonTest {
             """.formatted(HASH);
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-46")
     void modellantwortUndDateiErgebenDenselbenRohvorschlag() {
         ArtEintrag art = new ArtEintrag("LIEFERANTENBELEG", "Beleg", null, "NORMAL", List.of("finanz"),
                 false, true, List.of(), null, null, List.of(), null, 0,
