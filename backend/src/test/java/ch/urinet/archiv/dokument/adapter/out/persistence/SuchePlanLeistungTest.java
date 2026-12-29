@@ -118,13 +118,9 @@ class SuchePlanLeistungTest {
                 where sha256 = :sha and rolle = 'ORIGINAL' and status <> 'VERWORFEN'
                 limit 1
                 """, Map.of("sha", sha256(DOKUMENTE - 1))));
-        messungen.add(plan("Dubletten-Kandidaten", """
-                select d.id from dokument d
-                where d.id <> :id
-                  and d.status in ('EINGANGSKORB','ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT')
-                  and (d.art = :art or d.partner_id = :partner)
-                """, Map.of("id", dokumentIds.getFirst(), "art", ARTEN.getFirst(),
-                "partner", kontaktIds.getFirst())));
+        messungen.add(plan("Dubletten-Kandidaten", PanacheDublettenRepository.KANDIDATEN_SQL,
+                Map.of("id", dokumentIds.getFirst(), "art", ARTEN.getFirst(),
+                        "partner", kontaktIds.getFirst())));
         messungen.add(plan("EINDEUTIG-Regel Seite", eindeutigPlan(), Map.of(
                 "eingaben", eindeutigEingaben(),
                 "art", ARTEN.getFirst())));
