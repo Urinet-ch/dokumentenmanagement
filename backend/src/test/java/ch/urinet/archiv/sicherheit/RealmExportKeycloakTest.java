@@ -49,6 +49,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -192,18 +193,19 @@ class RealmExportKeycloakTest {
                 "users", List.of(benutzer("ohne-totp", false), benutzer("mit-totp-1", true),
                         benutzer("mit-totp-2", true), benutzer("step-up", true),
                         benutzer("pwa-offline", true), benutzer("pwa-consent", true),
-                        benutzer("pwa-abmeldung", true), benutzer("pwa-widerruf", true)),
+                        benutzer("pwa-abmeldung", true), benutzer("pwa-widerruf", true),
+                        benutzer("pwa-abgelaufen", true)),
                 "clients", List.of(probeClient("probe-fremd", false), probeClient("probe-mit-audience", true))));
         Map<String, Object> standardRolle = adminGet(REALM + "/roles/default-roles-urinet-archiv").as(Map.class);
         for (String name : List.of("step-up", "mit-totp-1", "pwa-offline", "pwa-consent",
-                "pwa-abmeldung", "pwa-widerruf")) {
+                "pwa-abmeldung", "pwa-widerruf", "pwa-abgelaufen")) {
             String benutzer = adminGet(REALM + "/users?exact=true&username=" + name).path("[0].id");
             given().auth().oauth2(admin).contentType(ContentType.JSON).body(List.of(standardRolle))
                     .post(ExportKeycloak.basisUrl + REALM + "/users/{id}/role-mappings/realm", benutzer)
                     .then().statusCode(204);
         }
         Map<String, Object> inhaberRolle = adminGet(REALM + "/roles/inhaber").as(Map.class);
-        for (String name : List.of("step-up", "pwa-offline", "pwa-abmeldung", "pwa-widerruf")) {
+        for (String name : List.of("step-up", "pwa-offline", "pwa-abmeldung", "pwa-widerruf", "pwa-abgelaufen")) {
             String benutzer = adminGet(REALM + "/users?exact=true&username=" + name).path("[0].id");
             given().auth().oauth2(admin).contentType(ContentType.JSON).body(List.of(inhaberRolle))
                     .post(ExportKeycloak.basisUrl + REALM + "/users/" + benutzer + "/role-mappings/realm")
@@ -1292,16 +1294,20 @@ class RealmExportKeycloakTest {
     @Test
     @Order(10)
     void abgelaufenesTokenWirdAnDerApiAbgelehnt() throws Exception {
-        aufNeuenTotpWarten();
         adminTokenErneuern();
         int bisher = adminGet(REALM).path("accessTokenLifespan");
         try {
             adminPut("", Map.of("accessTokenLifespan", 5));
             PwaBrowser browser = new PwaBrowser(pwaRueckruf());
-            String token = browser.anmeldenAls("pwa-widerruf", PASSWORT).accessToken();
+            String token = browser.anmeldenAls("pwa-abgelaufen", PASSWORT).accessToken();
             assertThat(given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).statusCode()).isEqualTo(200);
-            Thread.sleep(6000);
-            given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).then().statusCode(401);
+            long frist = System.nanoTime() + TimeUnit.SECONDS.toNanos(7);
+            int status = 200;
+            while (status == 200 && System.nanoTime() < frist) {
+                TimeUnit.MILLISECONDS.sleep(100);
+                status = given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).statusCode();
+            }
+            assertThat(status).isEqualTo(401);
         } finally {
             adminTokenErneuern();
             adminPut("", Map.of("accessTokenLifespan", bisher));
