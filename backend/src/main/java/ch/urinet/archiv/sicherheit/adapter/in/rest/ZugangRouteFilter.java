@@ -1,20 +1,25 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemFehlerRoute;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.ZugangKennzahlen;
 import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
+import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpServerRequest;
+import io.vertx.core.http.HttpServerResponse;
 import io.vertx.core.net.SocketAddress;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -22,6 +27,7 @@ public class ZugangRouteFilter {
 
     private static final String ZUGANGSWEG = TailnetIdentitaet.ZUGANGSWEG;
     private static final String NO_STORE = "no-store";
+    private static final CharSequence WWW_AUTHENTICATE = HttpHeaders.createOptimized("WWW-Authenticate");
     private static final String LIVE = "/q/health/live";
     private static final String READY = "/q/health/ready";
     private static final String METRICS = "/q/metrics";
@@ -74,6 +80,8 @@ public class ZugangRouteFilter {
         boolean klassifizierung = klassifizierungspfad(pfad) || klassifizierungspfad(rohPfad);
         boolean tailnet = tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG));
         kontext.put(ENTSCHEIDUNG, new Entscheidung(klassifizierung, tailnet, pfadklasse(pfad)));
+        // Bei jedem Durchlauf neu: Nach einem Reroute gilt der neue Pfad, sonst entfiele dort die Grössengrenze
+        kontext.put(ProblemFehlerRoute.WIRD_ABGEWIESEN, klassifizierung && !tailnet);
         if (klassifizierung) {
             if (!tailnet) {
                 kennzahlen.verweigert();
@@ -83,6 +91,11 @@ public class ZugangRouteFilter {
                     return;
                 }
                 anfrage.headers().remove(ZUGANGSWEG);
+                kontext.addHeadersEndHandler(ignoriert -> {
+                    if (Boolean.TRUE.equals(kontext.get(ProblemFehlerRoute.WIRD_ABGEWIESEN))) {
+                        abweisungVereinheitlichen(anfrage.response());
+                    }
+                });
             } else if (!pfad.equals(rohPfad) || !KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
                 ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
                 kontext.response().setStatusCode(problem.status())
@@ -115,6 +128,31 @@ public class ZugangRouteFilter {
         kennzahlen.verweigert();
         kontext.response().setStatusCode(403).putHeader("Content-Type", "text/plain")
                 .putHeader("Cache-Control", NO_STORE).end("Forbidden");
+    }
+
+    /**
+     * Die 401 entsteht je nach Anfrage in der Anmeldung oder in Quarkus REST. Hier erhält sie in beiden Fällen dieselben
+     * Kopfzeilen in derselben Reihenfolge, auch bei {@code HEAD}.
+     */
+    private static void abweisungVereinheitlichen(HttpServerResponse antwort) {
+        if (antwort.getStatusCode() != 401) {
+            return;
+        }
+        var kopf = antwort.headers();
+        String verbindung = kopf.get(HttpHeaders.CONNECTION);
+        String laenge = kopf.get(HttpHeaders.CONTENT_LENGTH);
+        if (laenge == null) {
+            laenge = Integer.toString(ProblemAntwort.fuer(Fehlercode.NICHT_ANGEMELDET).json()
+                    .getBytes(StandardCharsets.UTF_8).length);
+        }
+        List.of(HttpHeaders.CONTENT_LENGTH, HttpHeaders.CONTENT_TYPE, WWW_AUTHENTICATE,
+                HttpHeaders.CONNECTION).forEach(kopf::remove);
+        kopf.set(HttpHeaders.CONTENT_LENGTH, laenge);
+        kopf.set(HttpHeaders.CONTENT_TYPE, ProblemAntwort.MEDIENTYP);
+        kopf.set(WWW_AUTHENTICATE, "Bearer");
+        if (verbindung != null) {
+            kopf.set(HttpHeaders.CONNECTION, verbindung);
+        }
     }
 
     static Pfadklasse pfadklasse(String pfad) {
