@@ -98,10 +98,13 @@ in `wp-config.php` oder über den Filter
 Hostnamen, die exakt verglichen werden; Platzhalter sind nicht zulässig. Ohne
 eine gesetzte Liste bleibt das bisherige Verhalten erhalten.
 
-Der Chat wird über `/wp-json/urinet-archiv/v1/chat` als Server-Sent Events
-weitergereicht. Der Schlüssel bleibt dabei auf dem Server. Die Seite muss
-`wp_enqueue_scripts` ausführen; das Plugin lädt `assets/chatbot.js` auf Seiten
-mit dem Chatbot-Shortcode oder -Block. Einen vom Archiv im Ereignis `fertig`
+Der Chat wird über `/wp-json/urinet-archiv/v1/chat` serverseitig abgerufen und
+mit `Content-Type: text/event-stream` bereitgestellt. Der Schlüssel bleibt auf
+dem Server. Die WordPress-HTTP-API liest die Archivantwort vor der Ausgabe ein;
+eine fortlaufende Übertragung während der Modellantwort ist damit nicht
+zugesichert. Die Seite muss `wp_enqueue_scripts` ausführen; das Plugin lädt
+`assets/chatbot.js` auf Seiten mit dem Chatbot-Shortcode oder -Block. Einen vom
+Archiv im Ereignis `fertig`
 gelieferten `hinweis` zeigt das Plugin nach der Antwort an; den Wortlaut
 bestimmt die API.
 
@@ -126,7 +129,7 @@ und mit `mod_reqtimeout` `RequestReadTimeout body=10,MinRate=1024` für `admin-p
 nginx `client_max_body_size 8k`, `client_body_timeout 10s` und `proxy_request_buffering on` bzw.
 `fastcgi_request_buffering on` in dessen Location. Für `admin.php` gelten separat Apache
 `LimitRequestBody 52494336` und `RequestReadTimeout body=120,MinRate=1024` oder nginx
-`client_max_body_size 51m`, `client_body_timeout 120s` und vollständige Request-Pufferung. **Diese
+`client_max_body_size 52494336`, `client_body_timeout 120s` und vollständige Request-Pufferung. **Diese
 Beispiele allein sind kein Nachweis:**
 Bei einem lokalen Apache-Reverse-Proxy-Test erreichte eine zu grosse Anfrage den Upstream
 trotz `LimitRequestBody`. Die vorgeschaltete Grenze und vollständige Pufferung vor PHP müssen
