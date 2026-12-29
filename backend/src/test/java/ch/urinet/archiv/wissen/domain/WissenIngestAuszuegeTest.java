@@ -23,6 +23,11 @@ class WissenIngestAuszuegeTest {
     }
 
     @Test
+    void vergleichtAuszuegeGrossschreibungssensitiv() {
+        assertThat(WissenIngestAuszuege.belegt("Kanton Uri", "kanton uri")).isFalse();
+    }
+
+    @Test
     void normalisiertWieDiePruefungMitLigaturUndSilbentrennung() {
         assertThat(WissenIngestAuszuege.belegt("Die Ab-\ngabefrist ist de\uFB01nitiv.", "Die Abgabefrist ist definitiv."))
                 .isTrue();
@@ -118,6 +123,14 @@ class WissenIngestAuszuegeTest {
 
         assertThat(WissenIngestAuszuege.pruefen(aussage, auszug, dokument, grenzen(20, 0.5)).belegt()).isTrue();
         assertThat(WissenIngestAuszuege.pruefen(aussage, auszug, dokument, grenzen(20, 0.75)).belegt()).isFalse();
+    }
+
+    @Test
+    void mindestueberlappungIstEinschliesslich() {
+        Seitentext dokument = new Seitentext(List.of("regel anders"));
+
+        assertThat(WissenIngestAuszuege.pruefen("regel bleibt", "regel anders", dokument, grenzen(1, 0.5))
+                .belegt()).isTrue();
     }
 
     @Test

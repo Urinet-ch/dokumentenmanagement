@@ -35,4 +35,21 @@ class NutzlastTest {
         }
         assertThatThrownBy(() -> new Nutzlast(viele)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void maximalZulaessigeEintragszahlWirdAkzeptiert() {
+        Map<String, Object> viele = new HashMap<>();
+        for (int i = 0; i < Nutzlast.MAX_EINTRAEGE; i++) {
+            viele.put("k" + i, i);
+        }
+
+        assertThat(new Nutzlast(viele).werte()).hasSize(Nutzlast.MAX_EINTRAEGE);
+    }
+
+    @Test
+    void maximalLangerSchluesselWirdAkzeptiert() {
+        String schluessel = "a" + "A".repeat(39);
+
+        assertThat(new Nutzlast(Map.of(schluessel, true)).schalter(schluessel)).contains(true);
+    }
 }

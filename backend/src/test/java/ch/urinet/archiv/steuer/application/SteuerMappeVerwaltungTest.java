@@ -122,6 +122,36 @@ class SteuerMappeVerwaltungTest {
     }
 
     @Test
+    void statusMitSteuerjahrGibtKeineMappeEinesAnderenJahresFrei() {
+        UUID id = UUID.randomUUID();
+        SteuerMappe mappe = new SteuerMappe(id, 2025, SteuerMappeStatus.OFFEN, "synthetisch", "INHABER",
+                0, 0, 0, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty());
+        SteuerMappeRepository repository = (SteuerMappeRepository) java.lang.reflect.Proxy.newProxyInstance(
+                SteuerMappeRepository.class.getClassLoader(), new Class<?>[]{SteuerMappeRepository.class},
+                (proxy, methode, argumente) -> {
+                    if (methode.getName().equals("laden")) {
+                        return Optional.of(mappe);
+                    }
+                    throw new AssertionError(methode.getName());
+                });
+        SteuerkategorienAbfrage kategorien = (SteuerkategorienAbfrage) java.lang.reflect.Proxy.newProxyInstance(
+                SteuerkategorienAbfrage.class.getClassLoader(), new Class<?>[]{SteuerkategorienAbfrage.class},
+                (proxy, methode, argumente) -> {
+                    if (methode.getName().equals("steuerfunktionAktiv")) {
+                        return true;
+                    }
+                    throw new AssertionError(methode.getName());
+                });
+        SteuerMappeVerwaltung verwaltung = new SteuerMappeVerwaltung(repository, (aktion, jahr) -> { },
+                kategorien, null, null, Clock.systemUTC());
+
+        assertThatThrownBy(() -> verwaltung.status(new Benutzer("synthetisch", Rolle.INHABER), 2026, id))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+    }
+
+    @Test
     void steuerfunktionSchaltetAlleMappenoperationenUnabhaengigVonFinanzarten() {
         AtomicBoolean aktiv = new AtomicBoolean(false);
         AtomicBoolean abgefragt = new AtomicBoolean(false);
