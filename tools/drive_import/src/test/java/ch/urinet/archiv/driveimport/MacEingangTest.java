@@ -742,14 +742,10 @@ class MacEingangTest {
         Path fremdeDatei = arbeitsordner.resolve("andere-datei.upload");
         Path anderesFormat = arbeitsordner.resolve("mac-eingang-abgebrochen.tmp");
         Path unterordnerKopie = arbeitsordner.resolve("unterordner/mac-eingang-andere.upload");
-        Path symlinkZiel = temporaer.resolve("symlink-ziel");
-        Path symlinkArbeitskopie = arbeitsordner.resolve("mac-eingang-link.upload");
         Files.writeString(eigeneKopie, "synthetische Arbeitskopie");
         Files.writeString(fremdeDatei, "fremde Datei");
         Files.writeString(anderesFormat, "anderes Format");
         Files.writeString(unterordnerKopie, "verschachtelte Datei");
-        Files.writeString(symlinkZiel, "synthetisches Linkziel");
-        Files.createSymbolicLink(symlinkArbeitskopie, symlinkZiel);
         ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()),
                 TokenDatei.lesen(tokenDatei), dauer -> { });
         MacEingang dienst = new MacEingang(wurzel, new MacEingang.Einstellungen(Map.of(), 1), client,
@@ -767,8 +763,32 @@ class MacEingangTest {
         assertThat(fremdeDatei).hasContent("fremde Datei");
         assertThat(anderesFormat).hasContent("anderes Format");
         assertThat(unterordnerKopie).hasContent("verschachtelte Datei");
-        assertThat(Files.isSymbolicLink(symlinkArbeitskopie)).isTrue();
-        assertThat(symlinkZiel).hasContent("synthetisches Linkziel");
+        archiv.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+    }
+
+    @Test
+    void symbolischerLinkImArbeitsordnerBleibtBeimAufraeumenUnberuehrt() throws Exception {
+        Path arbeitsordner = wurzel.resolve(".arbeitskopien");
+        Files.createDirectories(arbeitsordner);
+        Path ziel = temporaer.resolve("linkziel");
+        Path link = arbeitsordner.resolve("mac-eingang-link.upload");
+        Files.writeString(ziel, "synthetisches Linkziel");
+        Files.createSymbolicLink(link, ziel);
+        ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()),
+                TokenDatei.lesen(tokenDatei), dauer -> { });
+        MacEingang dienst = new MacEingang(wurzel, new MacEingang.Einstellungen(Map.of(), 1), client,
+                Clock.fixed(START, ZoneId.of("Europe/Zurich")),
+                dauer -> { throw new InterruptedException("synthetischer Testabschluss"); },
+                new PrintWriter(aus, true), new PrintWriter(fehler, true));
+
+        try {
+            dienst.starten();
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertThat(Files.isSymbolicLink(link)).isTrue();
+        assertThat(ziel).hasContent("synthetisches Linkziel");
         archiv.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
     }
 

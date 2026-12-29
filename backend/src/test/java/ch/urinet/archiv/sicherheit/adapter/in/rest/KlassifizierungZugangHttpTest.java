@@ -7,11 +7,17 @@ import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
 import io.agroal.api.AgroalDataSource;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.runtime.configuration.MemorySize;
+import io.quarkus.scheduler.Scheduler;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -41,14 +47,31 @@ class KlassifizierungZugangHttpTest {
     @Inject ApiTokenVerwaltung tokens;
     @Inject WebseitenSchluesselVerwaltung webseiten;
     @Inject ZugangZustandCache zustand;
+    @Inject MeterRegistry kennzahlen;
     @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenze;
     @Inject AgroalDataSource datenbank;
     @Inject Clock uhr;
+    @Inject Scheduler scheduler;
     @TestHTTPResource URI basis;
 
     private static final String UUID_MUSTER = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 
+    private static final String ABGLEICH = "zugang-einstellung-abgleichen";
+
     private record Token(String name, String wert, boolean passend) {
+    }
+
+    /** Der Abgleich mit der Datenbank alle fünf Sekunden würde den hier veröffentlichten Schalter zurücksetzen. */
+    @BeforeEach
+    void abgleichAnhalten() {
+        scheduler.pause(ABGLEICH);
+        assertThat(scheduler.isRunning()).isTrue();
+        assertThat(scheduler.getScheduledJob(ABGLEICH)).isNotNull();
+    }
+
+    @AfterEach
+    void abgleichFortsetzen() {
+        scheduler.resume(ABGLEICH);
     }
 
     @Test
@@ -106,6 +129,25 @@ class KlassifizierungZugangHttpTest {
         } finally {
             zustand.veroeffentlichen(original);
             tokensLoeschen(List.of(klassifizierung.token().id(), importToken.token().id()));
+        }
+    }
+
+    @Test
+    @Tag("spec-16")
+    @Tag("req-9.1")
+    void nichtAngemeldeteKlassifizierungZaehltInLaufenderAnwendungGenauEinmal() throws Exception {
+        ZugangEinstellung original = zustand.stand().orElseThrow();
+        Counter verweigerungen = kennzahlen.get("archiv.zugang.verweigert").tag("grund", "NUR_TAILNET").counter();
+        double vorher = verweigerungen.count();
+        try {
+            zustand.veroeffentlichen(new ZugangEinstellung(original.version(), false,
+                    original.ausnahmeWebseiten(), Optional.empty(), original.geaendertAm()));
+
+            assertThat(aufrufen("POST", "/api/v1/klassifizierung/abholen", "application/json", "", false))
+                    .isEqualTo(401);
+            assertThat(verweigerungen.count()).isEqualTo(vorher + 1);
+        } finally {
+            zustand.veroeffentlichen(original);
         }
     }
 

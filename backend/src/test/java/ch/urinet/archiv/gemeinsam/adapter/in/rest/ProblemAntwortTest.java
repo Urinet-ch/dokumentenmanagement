@@ -49,10 +49,18 @@ class ProblemAntwortTest {
         try (var log = LogMitschnitt.starten()) {
             var antwort = ProblemAntwort.fuer(Fehlercode.INTERNER_FEHLER, fehler);
 
+            var passendeEintraege = log.eintraege().stream()
+                    .filter(eintrag -> log.nachricht(eintrag).contains("Fehler " + antwort.fehlerId() + ":"))
+                    .toList();
             assertThat(antwort.json()).doesNotContain(wert, "synthetisches SQL-Detail", "23505");
-            assertThat(log.volltext()).contains("java.lang.IllegalStateException",
-                    "java.sql.SQLException[sqlstate=23505]")
+            assertThat(antwort.status()).isEqualTo(500);
+            assertThat(passendeEintraege).hasSize(1);
+            assertThat(log.nachricht(passendeEintraege.getFirst()))
+                    .contains("fehlercode=INTERNER_FEHLER", "java.lang.IllegalStateException",
+                            "java.sql.SQLException[sqlstate=23505]")
                     .doesNotContain(wert, "synthetisches SQL-Detail");
+            assertThat(passendeEintraege.getFirst().getThrown()).isNull();
+            assertThat(log.volltext()).doesNotContain(wert, "synthetisches SQL-Detail");
         }
     }
 

@@ -170,9 +170,10 @@ class PanacheKlassifizierungTest {
     @Test
     void onlineFreigabeErhaeltVersuchsstandBisZumAusdruecklichenZuruecksetzen() throws Exception {
         UUID dokument = dokumentAnlegen("urinet", "application/pdf");
-        sperreAnlegen("urinet", dokument, "alt-eins", "OHNE_ERGEBNIS", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-zwei", "OHNE_ERGEBNIS", -20, -10);
-        sperreAnlegen("urinet", dokument, "alt-drei", "OHNE_ERGEBNIS", -20, -10);
+        List<UUID> fehlversuche = List.of(
+                sperreAnlegen("urinet", dokument, "alt-eins", "OHNE_ERGEBNIS", -20, -10),
+                sperreAnlegen("urinet", dokument, "alt-zwei", "OHNE_ERGEBNIS", -20, -10),
+                sperreAnlegen("urinet", dokument, "alt-drei", "OHNE_ERGEBNIS", -20, -10));
 
         assertThat(zustaende("urinet", List.of(dokument)))
                 .containsExactly(Map.entry(dokument, Klassifizierungszustand.OHNE_ERGEBNIS));
@@ -183,6 +184,9 @@ class PanacheKlassifizierungTest {
         assertThat(imMandant("urinet", () -> klassifizierung.gescheiterteZuruecksetzen(dokument))).isTrue();
         assertThat(zustaende("urinet", List.of(dokument)))
                 .containsExactly(Map.entry(dokument, Klassifizierungszustand.WARTET));
+        for (UUID fehlversuch : fehlversuche) {
+            assertThat(sperrStatus("urinet", fehlversuch)).isEqualTo("FREIGEGEBEN");
+        }
         assertThat(abholen("urinet", "nach-reset")).extracting(Abholung::dokumentId).containsExactly(dokument);
     }
 
@@ -220,6 +224,9 @@ class PanacheKlassifizierungTest {
         assertThat(abholungen).extracting(Abholung::dokumentId).containsExactly(dokument);
         assertThat(imMandant("urinet", () -> klassifizierung.freigeben("drossel-token",
                 abholungen.getFirst().sperre(), true))).isTrue();
+        assertThat(sperrStatus("urinet", abholungen.getFirst().sperre())).isEqualTo("OHNE_ERGEBNIS");
+        assertThat(zustaende("urinet", List.of(dokument)))
+                .containsExactly(Map.entry(dokument, Klassifizierungszustand.WARTET));
         var gedrosselt = imMandant("urinet", () -> klassifizierung.abholen("drossel-token", 5, 2));
         assertThat(gedrosselt.abholungen()).isEmpty();
         assertThat(gedrosselt.grenze()).contains(Grenze.DROSSEL);

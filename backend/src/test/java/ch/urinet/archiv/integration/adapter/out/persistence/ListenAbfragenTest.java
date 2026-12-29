@@ -127,6 +127,7 @@ class ListenAbfragenTest {
     private final List<String> weitereKlassifikationen = new ArrayList<>();
     private SqlAbfragenZaehler sqlZaehler;
     private String inhaberToken;
+    private boolean klassifikationAngelegt;
 
     @BeforeEach
     void datenAnlegen() throws Exception {
@@ -139,20 +140,6 @@ class ListenAbfragenTest {
         if (!mandantVorhanden(MANDANT.wert())) {
             provisionierung.anlegen(MANDANT.wert(), null, null);
         }
-        for (int i = 0; i < 50; i++) {
-            archivDokumente.add(Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
-                    MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT")));
-        }
-        for (int i = 0; i < 100; i++) {
-            eingangDokumente.add(Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
-                    MANDANT.wert(), null, "NORMAL", false, benutzer, null, "EINGANGSKORB")));
-        }
-        eingangDokumenteSortieren();
-        kontakteAnlegen();
-        klassifikationAnlegen();
-        archivDatenAktualisieren();
-        protokollDatenAnlegen();
-        steuerMarkierungenAnlegen();
     }
 
     @AfterEach
@@ -184,7 +171,10 @@ class ListenAbfragenTest {
         }
         Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), archivDokumente);
         Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), eingangDokumente);
-        klassifikationEntfernen();
+        if (klassifikationAngelegt) {
+            klassifikationEntfernen();
+            klassifikationAngelegt = false;
+        }
         protokollDatenLoeschen();
         worker.shutdown();
         try {
@@ -200,6 +190,7 @@ class ListenAbfragenTest {
 
     @Test
     void dokumentlisteHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
+        dokumentdatenAnlegen(50, 0);
         messenRessource(id -> dokumenteSuchen(id, null, 50));
         messenRessource(id -> dokumenteSuchen(id, null, 5));
         Messung<Integer> fuenf = messenRessource(id -> dokumenteSuchen(id, null, 5));
@@ -216,6 +207,7 @@ class ListenAbfragenTest {
 
     @Test
     void klassifikationslisteHatBeiFuenfUndFuenfzigEintraegenGleichVieleAbfragen() throws Exception {
+        klassifikationAnlegen();
         klassifikationenErgaenzen(4);
         messenRessource(this::klassifikationenSuchen);
         Messung<Integer> fuenf = messenRessource(this::klassifikationenSuchen);
@@ -258,6 +250,7 @@ class ListenAbfragenTest {
 
     @Test
     void dublettenlisteHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
+        dokumentdatenAnlegen(50, 0);
         if (!mandantVorhanden(MANDANT_ZWEI.wert())) {
             provisionierung.anlegen(MANDANT_ZWEI.wert(), null, null);
         }
@@ -306,6 +299,7 @@ class ListenAbfragenTest {
 
     @Test
     void dublettenlisteBleibtBeiFamilieOhneHauptfassungLesbar() throws Exception {
+        dokumentdatenAnlegen(1, 0);
         UUID haupt = archivDokumente.getFirst();
         UUID kandidat = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
                 MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT"));
@@ -327,6 +321,7 @@ class ListenAbfragenTest {
 
     @Test
     void beziehungslisteLaedtSichtbarkeitGebundeltUndBleibtMandantengetrennt() throws Exception {
+        dokumentdatenAnlegen(50, 0);
         if (!mandantVorhanden(MANDANT_ZWEI.wert())) {
             provisionierung.anlegen(MANDANT_ZWEI.wert(), null, null);
         }
@@ -373,6 +368,7 @@ class ListenAbfragenTest {
 
     @Test
     void sucheHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
+        dokumentdatenAnlegen(50, 0);
         messenRessource(id -> dokumenteSuchen(id, wort, 50));
         messenRessource(id -> dokumenteSuchen(id, wort, 5));
         Messung<Integer> fuenf = messenRessource(id -> dokumenteSuchen(id, wort, 5));
@@ -385,6 +381,7 @@ class ListenAbfragenTest {
 
     @Test
     void eingangskorbHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
+        dokumentdatenAnlegen(0, 100);
         messenRessource(id -> eingangskorbAbfragen(id, 50));
         messenRessource(id -> eingangskorbAbfragen(id, 5));
         Messung<Integer> ohneArtFuenf = messenRessource(id -> eingangskorbAbfragen(id, 5));
@@ -405,6 +402,7 @@ class ListenAbfragenTest {
 
     @Test
     void eingangskorbMitAktiverEindeutigkeitsregelBuendeltDieAbfragenFuer5Und100Eintraege() throws Exception {
+        dokumentdatenAnlegen(1, 100);
         String regelCode = eindeutigeRegelAnlegen(MANDANT.wert());
         eingangskorbArtSetzen("PROJEKTDOKUMENT");
         String gleicherTitel = "Eindeutigkeitsprobe " + lauf;
@@ -486,6 +484,7 @@ class ListenAbfragenTest {
 
     @Test
     void kontaktlisteHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
+        kontakteAnlegen(50);
         messenRessource(id -> kontakteSuchen(id, 50));
         messenRessource(id -> kontakteSuchen(id, 5));
         Messung<Integer> fuenf = messenRessource(id -> kontakteSuchen(id, 5));
@@ -498,6 +497,7 @@ class ListenAbfragenTest {
 
     @Test
     void protokollListeHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
+        protokollDatenAnlegen();
         messenRessource(id -> protokollSuchen(id, 50));
         messenRessource(id -> protokollSuchen(id, 5));
         Messung<Integer> fuenf = messenRessource(id -> protokollSuchen(id, 5));
@@ -510,6 +510,8 @@ class ListenAbfragenTest {
 
     @Test
     void steueruebersichtHatBeiFuenfUndFuenfzigZeilenGleichVieleAbfragen() throws Exception {
+        dokumentdatenAnlegen(50, 0);
+        steuerMarkierungenAnlegen();
         SteuerUebersicht uebersicht = new SteuerUebersicht((aktion, jahr) -> { },
                 steuerkategorien(), steuerUebersichtAbfrage, (SteuerMarkierungen) null);
         var ressourcen = new SteuerUebersichtResource(uebersicht, mandantAufloesung(),
@@ -595,6 +597,28 @@ class ListenAbfragenTest {
         }
     }
 
+    private void dokumentdatenAnlegen(int archivAnzahl, int eingangAnzahl) throws Exception {
+        if (kontaktIds.isEmpty()) {
+            // Verschiedene Kontakte je Dokument, sonst bliebe eine Einzelabfrage je Kontakt unbemerkt.
+            kontakteAnlegen(Math.min(50, Math.max(archivAnzahl, eingangAnzahl)));
+        }
+        if (!klassifikationAngelegt) {
+            klassifikationAnlegen();
+        }
+        for (int i = 0; i < archivAnzahl; i++) {
+            archivDokumente.add(Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                    MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT")));
+        }
+        for (int i = 0; i < eingangAnzahl; i++) {
+            eingangDokumente.add(Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                    MANDANT.wert(), null, "NORMAL", false, benutzer, null, "EINGANGSKORB")));
+        }
+        if (!eingangDokumente.isEmpty()) {
+            eingangDokumenteSortieren();
+        }
+        archivDatenAktualisieren();
+    }
+
     private void klassifikationAnlegen() throws SQLException {
         Response stand = given().auth().oauth2(inhaberToken).get("/api/v1/klassifikationen");
         stand.then().statusCode(200);
@@ -614,6 +638,7 @@ class ListenAbfragenTest {
                 .contentType("application/json")
                 .body(Map.of("klassifikation", klassifikationCode, "pflicht", false))
                 .post("/api/v1/dokumentarten/PROJEKTDOKUMENT/klassifikationen").then().statusCode(201);
+        klassifikationAngelegt = true;
     }
 
     private void klassifikationEntfernen() throws SQLException {
@@ -663,9 +688,9 @@ class ListenAbfragenTest {
         return antwort.jsonPath().getList("$");
     }
 
-    private void kontakteAnlegen() {
+    private void kontakteAnlegen(int anzahl) {
         im(() -> {
-            for (int i = 0; i < 50; i++) {
+            for (int i = 0; i < anzahl; i++) {
                 var kontakt = kontaktVerwaltung.anlegen(new KontaktAngaben(KontaktTyp.ORGANISATION,
                         "Synthetische Organisation " + wort + " " + i, null, null, "6000", "Seedorf",
                         null, null, null, null, null));

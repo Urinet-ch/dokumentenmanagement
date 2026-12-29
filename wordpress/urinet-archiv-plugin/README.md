@@ -5,6 +5,8 @@ Webseiten-Schlüssel muss die Betreiberin oder der Betreiber `URINET_ARCHIV_KEY`
 WordPress-Konfiguration als Base64-kodierten, zufällig erzeugten Schlüssel aus 32 Bytes setzen.
 Dieser Schlüssel und die Webseiten-Schlüssel gehören nicht ins Repository. Geht der
 Verschlüsselungsschlüssel verloren, müssen die Webseiten-Schlüssel erneut eingetragen werden.
+WordPress 6.2 wird unter anderem für den Tabellenplatzhalter `%i` in
+[`wpdb::prepare()`](https://developer.wordpress.org/reference/classes/wpdb/prepare/) benötigt.
 
 Der Einsatz ist bis zum Nachweis der nachfolgenden Empfangsgrenzen und zum Test auf einer echten
 WordPress-Seite gesperrt. Diese Nachweise sind nachgelagert [Fabian].
@@ -28,12 +30,17 @@ Standardmässig verwendet das Plugin nur `REMOTE_ADDR`; Proxy-Header werden nich
 Falls das Hosting einen vertrauenswürdigen Reverse-Proxy verwendet, können die Betreiber die
 exakten Proxy-Adressen mit dem Filter `urinet_archiv_vertrauenswuerdige_proxies` und den Namen
 des vom Proxy gesetzten `HTTP_...`-Felds mit `urinet_archiv_client_ip_header` konfigurieren.
-Der Wert des Headers muss eine einzelne IP-Adresse sein. Mit Ketten, wie sie `X-Forwarded-For`
-enthalten kann, funktioniert die Liste nicht; Ketten und ungültige Werte werden ignoriert, und es
-zählt die Adresse des Proxys. Der Proxy muss diesen Header selbst setzen und darf keinen Clientwert durchreichen.
+Die Liste enthält einzelne IP-Adressen, keine Netze oder Platzhalter. Der Wert des Headers muss
+eine einzelne IP-Adresse sein. Fehlt der Header oder enthält er eine Kette, wie bei
+`X-Forwarded-For`, oder einen ungültigen Wert, zählt die Adresse des Proxys. Der Proxy muss den
+Header bei jeder Anfrage selbst überschreiben und darf keinen Clientwert durchreichen. Jede
+vorgeschaltete Proxy-Kette und insbesondere der direkt verbundene Proxy müssen vertrauenswürdig
+und entsprechend eingerichtet sein; das Plugin prüft nur die direkte Gegenstelle.
 Ohne beide Einstellungen bleibt die direkte Verbindungsadresse massgeblich. Die Liste ist
 standardmässig leer und opt-in; beim vorgesehenen Betrieb nimmt das Plugin Webseitenanfragen
-direkt entgegen und braucht sie nicht (Entscheid Fabian, 27.12.2026).
+direkt entgegen und braucht sie nicht (Entscheid Fabian, 27.12.2026). IPv6-Adressen werden für
+die Besucherkennung auf ihr /64-Netz zusammengefasst; mehrere Besucher können sich dadurch eine
+Grenze teilen.
 
 ## Grenzen je Besucher
 

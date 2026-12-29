@@ -9,6 +9,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -60,8 +63,11 @@ public class BenutzerLesen {
             };
         }
         String code = mandant.pruefen().wert();
-        return identitaet.benutzerSuchen(code, suche, seite, groesse, filter).stream()
-                .map(benutzer -> darstellen(code, benutzer)).toList();
+        List<IdentitaetsDienst.Benutzer> treffer = identitaet.benutzerSuchen(code, suche, seite, groesse, filter);
+        List<String> ids = treffer.stream().map(IdentitaetsDienst.Benutzer::id).toList();
+        Map<String, BenutzerStatusSpeicher.Eintrag> status = this.status.lesen(ids);
+        Map<String, BenutzerAktivitaet.Angaben> aktivitaeten = aktivitaet.lesen(ids);
+        return treffer.stream().map(benutzer -> darstellen(code, benutzer, status, aktivitaeten)).toList();
     }
 
     public BenutzerAnsicht lesen(String id) {
@@ -77,8 +83,20 @@ public class BenutzerLesen {
     }
 
     private BenutzerAnsicht darstellen(String code, IdentitaetsDienst.Benutzer benutzer) {
+        return darstellen(code, benutzer, status.lesen(benutzer.id()), aktivitaet.lesen(benutzer.id()));
+    }
+
+    private BenutzerAnsicht darstellen(String code, IdentitaetsDienst.Benutzer benutzer,
+                                       Map<String, BenutzerStatusSpeicher.Eintrag> status,
+                                       Map<String, BenutzerAktivitaet.Angaben> aktivitaeten) {
+        return darstellen(code, benutzer, Optional.ofNullable(status.get(benutzer.id())),
+                Objects.requireNonNull(aktivitaeten.get(benutzer.id())));
+    }
+
+    private BenutzerAnsicht darstellen(String code, IdentitaetsDienst.Benutzer benutzer,
+                                       Optional<BenutzerStatusSpeicher.Eintrag> status,
+                                       BenutzerAktivitaet.Angaben angaben) {
         BenutzerStatus zustand = status(benutzer, status);
-        BenutzerAktivitaet.Angaben angaben = aktivitaet.lesen(benutzer.id());
         return new BenutzerAnsicht(benutzer.id(), benutzer.benutzername(), benutzer.vorname(), benutzer.nachname(),
                 benutzer.email(), benutzer.rollen(), benutzer.rollen().size() != 1, zustand, benutzer.totp(),
                 benutzer.google(), benutzer.passkeys() > 0, benutzer.passkeys(),
@@ -99,7 +117,12 @@ public class BenutzerLesen {
     }
 
     static BenutzerStatus status(IdentitaetsDienst.Benutzer benutzer, BenutzerStatusSpeicher speicher) {
-        return speicher.lesen(benutzer.id()).map(BenutzerStatusSpeicher.Eintrag::status)
+        return status(benutzer, speicher.lesen(benutzer.id()));
+    }
+
+    private static BenutzerStatus status(IdentitaetsDienst.Benutzer benutzer,
+                                        Optional<BenutzerStatusSpeicher.Eintrag> eintrag) {
+        return eintrag.map(BenutzerStatusSpeicher.Eintrag::status)
                 .orElseGet(() -> !benutzer.aktiv() ? BenutzerStatus.GESPERRT
                         : benutzer.aktionen().isEmpty() ? BenutzerStatus.AKTIV : BenutzerStatus.EINGELADEN);
     }

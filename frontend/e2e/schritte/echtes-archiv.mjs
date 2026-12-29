@@ -477,7 +477,7 @@ Then('ist die Ausstellung bis zur ausdrücklichen Bestätigung gesperrt', async 
 
 When('ich den Umfang des Lese-Tokens mit der Tastatur bestätige und es ausstelle', async function () {
   const umfang = this.seite.getByLabel('Umfang und Ablaufdatum ausdrücklich bestätigen');
-  await umfang.focus();
+  await perTabErreichen(this.seite, umfang);
   await this.seite.keyboard.press('Space');
   const ausstellen = this.seite.getByRole('button', { name: 'Lese-Token ausstellen', exact: true });
   await perTabErreichen(this.seite, ausstellen);

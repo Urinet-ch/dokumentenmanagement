@@ -134,6 +134,22 @@ public class EndpunktWaechterTest {
             "post /api/v1/mandant/einstellungen/zuruecksetzen",
             "put /api/v1/wissensbasis/einstellungen",
             "put /api/v1/konfiguration");
+    private static final Set<String> AUTOMATISCHE_BAD_REQUESTS = Set.of(
+            "post /api/v1/chat",
+            "post /api/v1/chat/auswertung/export",
+            "post /api/v1/dokumente/{id}/bestaetigen",
+            "post /api/v1/dokumente/{id}/steuer-markierungen",
+            "post /api/v1/dokumente/{id}/verwerfen",
+            "post /api/v1/einstellungen/mail-absender",
+            "post /api/v1/kontakte",
+            "post /api/v1/kontakte/{kontaktId}/inaktiv",
+            "post /api/v1/regeln",
+            "post /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren",
+            "post /api/v1/wissensentwuerfe/{entwurfId}/aenderungen/{nr}/annehmen",
+            "post /api/v1/wissensentwuerfe/{entwurfId}/aenderungen/{nr}/verwerfen",
+            "put /api/v1/api-tokens/{tokenId}/gueltig-bis",
+            "put /api/v1/klassifizierung/{sperre}/vorschlag",
+            "put /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}");
     /**
      * Ausdrücklich gelistete Ausnahmen für den Scope {@code import} (Spec 09, 10.9, Aufgabe 27.6): Prüfsummen-Abfrage
      * mit A1 sowie Start und Abschluss von Quellläufen mit A28, je nur {@code POST}.
@@ -629,6 +645,20 @@ public class EndpunktWaechterTest {
             assertThat(openApi.path("paths").path(pfad).path(methode).path("responses").has("400"))
                     .as(schluessel).isFalse();
         }
+    }
+
+    @Test
+    void uebrigeAutomatischeBadRequestAntwortenSindErfasst() throws IOException {
+        JsonNode openApi = new ObjectMapper().readTree(OPENAPI.toFile());
+        Set<String> automatischDokumentiert = new LinkedHashSet<>();
+        openApi.path("paths").fields().forEachRemaining(pfad -> pfad.getValue().fields().forEachRemaining(operation -> {
+            if ("Bad Request".equals(operation.getValue().path("responses").path("400")
+                    .path("description").asText())) {
+                automatischDokumentiert.add(operation.getKey() + " " + pfad.getKey());
+            }
+        }));
+
+        assertThat(automatischDokumentiert).containsExactlyInAnyOrderElementsOf(AUTOMATISCHE_BAD_REQUESTS);
     }
 
     @Test

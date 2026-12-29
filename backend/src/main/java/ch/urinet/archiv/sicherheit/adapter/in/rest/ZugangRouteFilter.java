@@ -84,16 +84,19 @@ public class ZugangRouteFilter {
         kontext.put(ProblemFehlerRoute.WIRD_ABGEWIESEN, klassifizierung && !tailnet);
         if (klassifizierung) {
             if (!tailnet) {
-                kennzahlen.verweigert();
                 if (zustand.nurTailnet()) {
+                    kennzahlen.verweigert();
                     kontext.response().setStatusCode(403).putHeader("Content-Type", "text/plain")
                             .putHeader("Cache-Control", NO_STORE).end("Forbidden");
                     return;
                 }
                 anfrage.headers().remove(ZUGANGSWEG);
                 kontext.addHeadersEndHandler(ignoriert -> {
-                    if (Boolean.TRUE.equals(kontext.get(ProblemFehlerRoute.WIRD_ABGEWIESEN))) {
-                        abweisungVereinheitlichen(anfrage.response());
+                    HttpServerResponse antwort = anfrage.response();
+                    if (Boolean.TRUE.equals(kontext.get(ProblemFehlerRoute.WIRD_ABGEWIESEN))
+                            && antwort.getStatusCode() == 401) {
+                        kennzahlen.verweigert();
+                        abweisungVereinheitlichen(antwort);
                     }
                 });
             } else if (!pfad.equals(rohPfad) || !KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
