@@ -25,7 +25,7 @@
   <build>
     <testResources><testResource><directory>../../backend/src/test/resources</directory><includes><include>wissen-pakete/**</include></includes></testResource></testResources>
     <plugins>
-      <plugin><groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.8.0</version><executions>
+      <plugin><groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><version>3.9.0</version><executions>
         <execution><id>domain</id><phase>generate-sources</phase><goals><goal>add-source</goal></goals><configuration><sources><source>../../backend/src/main/java</source></sources></configuration></execution>
         <execution><id>korpus</id><phase>generate-test-sources</phase><goals><goal>add-test-source</goal></goals><configuration><sources><source>../../backend/src/test/java/ch/urinet/archiv/wissen/domain/paket</source></sources></configuration></execution>
       </executions></plugin>
