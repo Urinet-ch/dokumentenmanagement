@@ -2,6 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { axeBefunde, darstellungAbwarten } from './gemeinsam.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const PERSON = {
   id: 'probe', etag: 'a'.repeat(64), benutzername: 'a.beispiel', vorname: 'Alex', nachname: 'Beispiel',
@@ -94,6 +95,28 @@ Given('die Benutzerverwaltung liefert synthetische Daten', async function () {
 
 Given('der synthetische Benutzer hat {int} Passkeys', function (anzahl) {
   this.benutzerPerson = { ...this.benutzerPerson, passkey: anzahl > 0, passkeyAnzahl: anzahl };
+});
+
+Given('die Benutzerliste lädt verzögert und schlägt fehl', async function () {
+  let freigeben;
+  const warten = new Promise((resolve) => { freigeben = resolve; });
+  this.benutzerListenLadezustand = { anfragen: 0, freigeben };
+  await this.seite.route(
+    (url) => url.pathname === '/api/v1/benutzer',
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      this.benutzerListenLadezustand.anfragen++;
+      if (this.benutzerListenLadezustand.anfragen === 1) {
+        await warten;
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({ fehlercode: 'INTERNER_FEHLER' }),
+        });
+      }
+      return route.fulfill({ json: [PERSON] });
+    },
+  );
 });
 
 Given('der synthetische Benutzer hat eine offene Einladung', function () {
@@ -444,6 +467,23 @@ Then('fehlt der Menüpunkt Benutzer und es wurde kein Benutzer abgefragt', async
   const navigation = this.seite.getByRole('navigation', { name: 'Hauptnavigation' });
   assert.equal(await navigation.getByRole('link', { name: 'Benutzer', exact: true }).count(), 0);
   assert.deepEqual(this.benutzerAnfragen, []);
+});
+
+Then('sind Laden, Fehler und Wiederholen der Benutzerliste zugänglich', { timeout: 60_000 }, async function () {
+  const laden = this.seite.getByRole('progressbar', { name: 'Benutzer werden geladen …' });
+  await laden.waitFor();
+  await pruefen(this, 'benutzer-laden');
+  this.benutzerListenLadezustand.freigeben();
+  const fehler = this.seite.getByRole('alert');
+  await fehler.waitFor();
+  assert.ok((await fehler.innerText()).trim());
+  await pruefen(this, 'benutzer-fehler');
+  const erneut = fehler.getByRole('button', { name: 'Erneut versuchen', exact: true });
+  await perTabErreichen(this.seite, erneut);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('link', { name: 'Alex Beispiel' }).waitFor();
+  assert.equal(this.benutzerListenLadezustand.anfragen, 2);
+  await pruefen(this, 'benutzer-wiederholung');
 });
 
 const GERAETEDATEN = /webauthn|credential|schlüsselkennung|userlabel|authenticator-id/i;

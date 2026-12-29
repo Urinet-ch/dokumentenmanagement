@@ -82,7 +82,7 @@ Given('die Zugangseinstellung lädt verzögert und schlägt fehl', async functio
 
 When('ich die Zugangsbeschränkung mit der Tastatur einschalte', async function () {
   const checkbox = this.seite.getByRole('checkbox', { name: 'Nur über das Tailnet erreichbar' });
-  await checkbox.focus();
+  await perTabErreichen(this.seite, checkbox);
   await this.seite.keyboard.press('Space');
 });
 
@@ -133,6 +133,12 @@ Then('nennt die Zugangsbestätigung die Folgen und Webseiten-Ausnahme', async fu
   await this.seite.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   await this.seite.waitForFunction((element) => document.activeElement === element, await speichern.elementHandle());
+  await this.seite.keyboard.press('Enter');
+  const abgebrochen = this.seite.getByRole('dialog');
+  await abgebrochen.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await abgebrochen.waitFor({ state: 'hidden' });
+  await this.seite.waitForFunction((element) => document.activeElement === element, await speichern.elementHandle());
+  assert.deepEqual(this.zugang.aenderungen, []);
   await this.seite.keyboard.press('Enter');
   const zweiteBestaetigung = this.seite.getByRole('dialog');
   const bestaetigen = zweiteBestaetigung.getByRole('button', { name: 'Bestätigen und speichern' });

@@ -94,6 +94,12 @@ span[data-status='abgelaufen'] {
   gap: 0.75rem;
 }
 
+[data-test='geheimnis'] {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .art {
   display: flex;
   flex-wrap: wrap;

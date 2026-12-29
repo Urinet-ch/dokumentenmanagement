@@ -34,7 +34,7 @@ export class ApiTokens implements OnInit {
   private readonly ablaufdatum = viewChild<ElementRef<HTMLInputElement>>('ablaufdatum');
   private readonly ausstellungName = viewChild<ElementRef<HTMLInputElement>>('ausstellungName');
   private readonly ausstellungAusloeser = viewChild<MatButton>('ausstellungAusloeser');
-  private readonly geheimnisSchliessenKnopf = viewChild<MatButton>('geheimnisSchliessenKnopf');
+  private readonly geheimnisHinweis = viewChild<ElementRef<HTMLParagraphElement>>('geheimnisHinweis');
 
   protected readonly texte = TEXTE.apiTokens;
   protected readonly passkeysUrl = kontoverwaltungEinstiege()?.passkeys ?? null;
@@ -231,7 +231,7 @@ export class ApiTokens implements OnInit {
     this.umfangBestaetigt.set(false);
     afterNextRender(() => {
       const ziel = this.geheimnis()
-        ? this.geheimnisSchliessenKnopf()
+        ? this.geheimnisHinweis()?.nativeElement
         : this.ausstellungAusloeser();
       ziel?.focus();
     }, { injector: this.injector });

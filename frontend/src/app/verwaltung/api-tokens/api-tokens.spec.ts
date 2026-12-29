@@ -133,8 +133,10 @@ describe('API-Token-Übersicht', () => {
     expect(element.querySelector('[data-test=geheimnis]')?.textContent).toContain('synthetisches-geheimnis');
     fixture.detectChanges();
     await fixture.whenStable();
+    const hinweis = element.querySelector<HTMLElement>('.karte[role="status"] p[tabindex="-1"]')!;
+    expect(document.activeElement).toBe(hinweis);
     const geheimnisSchliessen = knopf(element, TEXTE.apiTokens.geheimnisSchliessen);
-    expect(document.activeElement).toBe(geheimnisSchliessen);
+    expect(document.activeElement).not.toBe(geheimnisSchliessen);
     geheimnisSchliessen.click();
     fixture.detectChanges();
     await fixture.whenStable();

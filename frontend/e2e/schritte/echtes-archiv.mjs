@@ -376,6 +376,50 @@ Then('hat die PWA die API-Tokens nicht abgerufen', async function () {
   assert.equal(await this.seite.getByRole('menuitem', { name: /Token widerrufen|Ablaufdatum ändern/ }).count(), 0);
 });
 
+Given('die API-Token-Liste lädt verzögert und schlägt fehl', async function () {
+  let freigeben;
+  const warten = new Promise((resolve) => { freigeben = resolve; });
+  this.apiTokenLadezustand = { anfragen: 0, freigeben };
+  await this.seite.route((url) => url.pathname === '/api/v1/api-tokens', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    this.apiTokenLadezustand.anfragen++;
+    if (this.apiTokenLadezustand.anfragen === 1) {
+      await warten;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ fehlercode: 'INTERNER_FEHLER' }),
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+});
+
+Then('sind Laden, Fehler und Wiederholen der API-Token-Liste zugänglich', async function () {
+  const laden = this.seite.getByRole('status').filter({ hasText: 'API-Tokens werden geladen' });
+  await laden.waitFor();
+  await pruefeTokenAnsicht(this);
+  this.apiTokenLadezustand.freigeben();
+  const fehler = this.seite.getByRole('alert');
+  await fehler.waitFor();
+  assert.ok((await fehler.innerText()).trim());
+  await pruefeTokenAnsicht(this);
+  const erneut = this.seite.getByRole('button', { name: 'Neu laden', exact: true });
+  await perTabErreichen(this.seite, erneut);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByText('Es gibt keine API-Tokens.', { exact: true }).waitFor();
+  assert.equal(this.apiTokenLadezustand.anfragen, 2);
+});
+
+async function pruefeTokenAnsicht(welt) {
+  const ueberlauf = await welt.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
+      .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
+  );
+  assert.equal(ueberlauf, false, 'API-Token-Ansicht hat horizontalen Überlauf');
+  assert.deepEqual(await axeBefunde(welt.seite), []);
+}
+
 When('ich ein Lese-Token mit der Tastatur zur Ausstellung vorbereite', async function () {
   this.leseTokenName = `E2E Lesen ${randomUUID()}`;
   const ausloeser = this.seite.getByRole('button', { name: 'API-Token ausstellen', exact: true });
@@ -402,6 +446,36 @@ When('ich den Umfang des Lese-Tokens mit der Tastatur bestätige und es ausstell
   await perTabErreichen(this.seite, ausstellen);
   await this.seite.keyboard.press('Enter');
   await this.seite.locator('[data-test=geheimnis]').waitFor();
+});
+
+Then('bleibt das Geheimnis nach zweimal Enter angezeigt und ist vollständig kopierbar ohne Überlauf oder axe-Befund', async function () {
+  const geheimnis = this.seite.locator('[data-test=geheimnis]');
+  const wert = await geheimnis.textContent();
+  assert.ok(wert?.startsWith('ua_'));
+  const hinweis = this.seite.locator('.karte[role=status] p[tabindex="-1"]');
+  assert.equal(await hinweis.evaluate((element) => element === document.activeElement), true);
+  for (let i = 0; i < 2; i++) {
+    await this.seite.keyboard.press('Enter');
+    assert.equal(await geheimnis.textContent() === wert, true, 'Enter hat das Geheimnis geschlossen');
+  }
+  const masse = await this.seite.evaluate(() => {
+    const element = document.querySelector('[data-test=geheimnis]');
+    const bereiche = [document.documentElement, document.querySelector('mat-sidenav-content')].filter(Boolean);
+    return {
+      seite: bereiche.every((bereich) => bereich.scrollWidth <= bereich.clientWidth),
+      geheimnis: element.scrollWidth <= element.clientWidth,
+    };
+  });
+  assert.equal(masse.seite, true, 'Geheimnis-Ansicht hat horizontalen Überlauf');
+  assert.equal(masse.geheimnis, true, 'Geheimnis ist horizontal abgeschnitten');
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  await this.kontext.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: new URL(this.seite.url()).origin,
+  });
+  await geheimnis.selectText();
+  await this.seite.keyboard.press('ControlOrMeta+C');
+  const kopiert = await this.seite.evaluate(() => navigator.clipboard.readText());
+  assert.equal(kopiert === wert, true, 'Das Geheimnis wurde nicht vollständig kopiert');
 });
 
 When('ich ein Generator-Token zur Ausstellung vorbereite', async function () {

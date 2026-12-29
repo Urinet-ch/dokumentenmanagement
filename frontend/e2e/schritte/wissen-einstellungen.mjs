@@ -80,7 +80,7 @@ Then('sehe ich den Cloud-Modell-Hinweis vor dem OKF-Export', async function () {
 When('ich ein erhöhtes Wissensbudget mit der Tastatur bestätige', async function () {
   const budget = this.seite.getByLabel('Monatliches Tokenbudget');
   await perTabErreichen(this.seite, budget);
-  await this.seite.keyboard.press('Control+A');
+  await this.seite.keyboard.press('ControlOrMeta+A');
   await this.seite.keyboard.type('2500000');
   const speichern = this.seite.getByRole('button', { name: 'Einstellungen speichern' });
   await perTabErreichen(this.seite, speichern);

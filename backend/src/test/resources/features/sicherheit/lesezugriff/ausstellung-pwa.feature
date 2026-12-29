@@ -12,9 +12,12 @@ Funktionalität: Lese-Tokens in der PWA ausstellen
     Wenn ich ein Lese-Token mit der Tastatur zur Ausstellung vorbereite
     Dann ist die Ausstellung bis zur ausdrücklichen Bestätigung gesperrt
     Wenn ich den Umfang des Lese-Tokens mit der Tastatur bestätige und es ausstelle
+    Dann bleibt das Geheimnis nach zweimal Enter angezeigt und ist vollständig kopierbar ohne Überlauf oder axe-Befund
     Dann wird das Lese-Token nur einmal angezeigt und anschliessend widerrufen
 
     Beispiele:
       | breite | schema |
       | 320    | hell   |
       | 320    | dunkel |
+      | 375    | hell   |
+      | 375    | dunkel |

@@ -5,9 +5,9 @@
 </div>
 @if (geheimnis()) {
   <div class="karte" role="status">
-    <p>{{ texte.einmalig }}</p>
+    <p #geheimnisHinweis tabindex="-1">{{ texte.einmalig }}</p>
     <code data-test="geheimnis">{{ geheimnis() }}</code>
-    <button #geheimnisSchliessenKnopf mat-button type="button" (click)="geheimnisSchliessen()">{{ texte.geheimnisSchliessen }}</button>
+    <button mat-button type="button" (click)="geheimnisSchliessen()">{{ texte.geheimnisSchliessen }}</button>
   </div>
 } @else if (ausstellungOffen()) {
   <div class="karte ausstellung">

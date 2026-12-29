@@ -55,6 +55,15 @@ Funktionalität: API-Tokens in der PWA
     Und ich dem nie genutzten API-Token ein Ablaufdatum gebe
     Dann sehe ich das Ablaufdatum des API-Tokens und es ist gespeichert
 
+  @req-2.5
+  Szenario: Laden und Fehler der Tokenliste sind bei 320 Pixeln zugänglich
+    Angenommen die PWA spricht mit dem Archiv im Testmodus
+    Und ein Bildschirm mit 320 Pixel Breite
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und die API-Token-Liste lädt verzögert und schlägt fehl
+    Wenn ich im Menü «API-Tokens» wähle
+    Dann sind Laden, Fehler und Wiederholen der API-Token-Liste zugänglich
+
   Szenariogrundriss: Aktionen sind auf verschiedenen Bildschirmen zugänglich
     Angenommen die PWA spricht mit dem Archiv im Testmodus
     Und das Browserfenster ist <breite> Pixel breit

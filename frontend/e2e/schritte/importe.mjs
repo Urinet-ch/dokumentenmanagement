@@ -4,6 +4,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { axeBefunde } from './gemeinsam.mjs';
 import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const PFAD = '/api/v1/importe';
@@ -169,6 +170,48 @@ function formularMitschreiben() {
 Given(/^ein Bildschirm mit (\d+) Pixel Breite$/, async function (breite) {
   await this.seite.setViewportSize({ width: Number(breite), height: 800 });
 });
+
+Given('die Importliste lädt verzögert und schlägt fehl', async function () {
+  let freigeben;
+  const warten = new Promise((resolve) => { freigeben = resolve; });
+  this.importLadezustand = { anfragen: 0, freigeben };
+  await this.seite.route((url) => url.pathname === PFAD, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    this.importLadezustand.anfragen++;
+    if (this.importLadezustand.anfragen === 1) {
+      await warten;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ fehlercode: 'INTERNER_FEHLER' }),
+      });
+    }
+    return route.fulfill({ json: { eintraege: [], gesamt: 0, seite: 0, groesse: 20 } });
+  });
+});
+
+Then('sind Laden und Fehler der Importliste ohne Überlauf und axe-Befund sichtbar', async function () {
+  const laden = this.seite.getByRole('status').filter({ hasText: 'Wird geladen' });
+  await laden.waitFor();
+  await pruefeImportAnsicht(this);
+  this.importLadezustand.freigeben();
+  const fehler = this.seite.getByRole('alert');
+  await fehler.waitFor();
+  assert.ok((await fehler.innerText()).trim());
+  await pruefeImportAnsicht(this);
+  await this.seite.reload();
+  await this.seite.getByText('Noch keine Importe.', { exact: true }).waitFor();
+  assert.equal(this.importLadezustand.anfragen, 2);
+});
+
+async function pruefeImportAnsicht(welt) {
+  const ueberlauf = await welt.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
+      .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
+  );
+  assert.equal(ueberlauf, false, 'Importliste hat horizontalen Überlauf');
+  assert.deepEqual(await axeBefunde(welt.seite), []);
+}
 
 Given(/^die Import-Schnittstelle ist eine Attrappe (ohne|mit) bekannter? Zuordnung$/, async function (art) {
   this.importe = {

@@ -16,6 +16,14 @@ Funktionalität: CSV-Import in der PWA
     Und sehe ich die Vorschau mit «4 Alle, 1 neu, 1 geändert, 1 unverändert, 1 mögliche Dublette, 0 fehlerhaft, 0 übersprungen, 0 inaktiv»
     Und ist die Seite bei 320, 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
 
+  @req-13.2
+  Szenario: Laden und Fehler der Importliste sind bei 320 Pixeln zugänglich
+    Angenommen ein Bildschirm mit 320 Pixel Breite
+    Und die Importliste lädt verzögert und schlägt fehl
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Importe» wähle
+    Dann sind Laden und Fehler der Importliste ohne Überlauf und axe-Befund sichtbar
+
   @req-13.2 @req-13.7
   Szenariogrundriss: Erstmals hochgeladen: Zuordnung mit Profil «21.CRM» bestätigen (<breite> px)
     Angenommen ein Bildschirm mit <breite> Pixel Breite
