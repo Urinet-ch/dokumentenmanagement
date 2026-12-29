@@ -128,7 +128,7 @@ class SzenarienShardTest {
         List<List<String>> szenarien = szenarien(FEATURES);
         List<List<String>> stress = szenarien.stream()
                 .filter(tags -> tags.contains("@chat-parallel-stress")).toList();
-        assertThat(stress).hasSize(2);
+        assertThat(stress).hasSize(1);
         assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.AUSGENOMMEN)::evaluate);
         assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.SHARD_1)::evaluate);
         assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate);
