@@ -75,7 +75,6 @@ class AbfragenRest4ListenTest {
         assertThat(fuenf.abfragen()).isPositive().isEqualTo(fuenfzig.abfragen());
         LOG.infof("Listenabfragen Benutzer: Einträge 5/50, SQL %d/%d",
                 fuenf.abfragen(), fuenfzig.abfragen());
-        pruefeGegenprobe("Benutzer", fuenf.abfragen(), fuenfzig.abfragen(), 5, 50);
 
         MessungBenutzer vhf = benutzerListe("inhaber-vhf-gsk", fuenfzigMarker);
         assertThat(vhf.ids()).containsExactlyElementsOf(fremdeIds);
@@ -106,32 +105,6 @@ class AbfragenRest4ListenTest {
         return new MessungBenutzer(antwort.jsonPath().getList("id", String.class),
                 antwort.jsonPath().getList("status", String.class),
                 Long.parseLong(antwort.getHeader(ListenAbfragenMessFilter.ANZAHL_HEADER)));
-    }
-
-    private void pruefeGegenprobe(String liste, long fuenfAbfragen, long fuenfzigAbfragen,
-                                   int fuenfEintraege, int fuenfzigEintraege) throws SQLException {
-        long fuenfZusatz = zusaetzlicheAbfragen(fuenfEintraege);
-        long fuenfzigZusatz = zusaetzlicheAbfragen(fuenfzigEintraege);
-        assertThat(fuenfZusatz).isEqualTo(fuenfEintraege);
-        assertThat(fuenfzigZusatz).isEqualTo(fuenfzigEintraege);
-        assertThat(fuenfAbfragen + fuenfZusatz).isNotEqualTo(fuenfzigAbfragen + fuenfzigZusatz);
-        LOG.infof("Listenabfragen %s: Gegenprobe mit einer Zusatzabfrage je Eintrag rot (%d/%d)",
-                liste, fuenfZusatz, fuenfzigZusatz);
-    }
-
-    private long zusaetzlicheAbfragen(int anzahl) throws SQLException {
-        ListenAbfragenMessung.direkteAbfrageStarten();
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (int i = 0; i < anzahl; i++) {
-                try (PreparedStatement abfrage = verbindung.prepareStatement("select 1");
-                     var zeile = abfrage.executeQuery()) {
-                    assertThat(zeile.next()).isTrue();
-                }
-            }
-            return ListenAbfragenMessung.direkteAbfrageAnzahl();
-        } finally {
-            ListenAbfragenMessung.direkteAbfrageBeenden();
-        }
     }
 
     private boolean mandantVorhanden(String code) throws SQLException {

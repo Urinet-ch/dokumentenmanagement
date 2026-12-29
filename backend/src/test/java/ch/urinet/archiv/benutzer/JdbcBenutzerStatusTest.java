@@ -17,6 +17,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -69,6 +70,16 @@ class JdbcBenutzerStatusTest {
                 });
                 assertThat(in(thread, "urinet", () -> speicher.lesen(benutzer))).contains(gesperrt);
                 assertThat(in(thread, "vhf-gsk", () -> speicher.lesen(benutzer))).contains(deaktiviert);
+                String zweiter = UUID.randomUUID().toString();
+                String unbekannt = UUID.randomUUID().toString();
+                assertThat(in(thread, "urinet", () -> {
+                    speicher.setzen(zweiter, deaktiviert);
+                    var gemeinsam = speicher.lesen(List.of(benutzer, zweiter, unbekannt, benutzer));
+                    speicher.entfernen(zweiter);
+                    return gemeinsam;
+                })).isEqualTo(Map.of(benutzer, gesperrt, zweiter, deaktiviert));
+                assertThat(in(thread, "vhf-gsk", () -> speicher.lesen(List.of(benutzer, unbekannt))))
+                        .isEqualTo(Map.of(benutzer, deaktiviert));
 
                 assertThatThrownBy(() -> in(thread, "urinet", () -> {
                     speicher.setzen(benutzer, deaktiviert);
