@@ -1,0 +1,130 @@
+package ch.urinet.archiv.sicherheit.adapter.in.rest;
+
+import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
+import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
+import ch.urinet.archiv.sicherheit.domain.ApiToken;
+import ch.urinet.archiv.sicherheit.domain.ZugangEinstellung;
+import io.agroal.api.AgroalDataSource;
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.Test;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.Socket;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@QuarkusTest
+class KlassifizierungZugangHttpTest {
+
+    @Inject MandantProvisionierung provisionierung;
+    @Inject ApiTokenVerwaltung tokens;
+    @Inject ZugangZustandCache zustand;
+    @Inject AgroalDataSource datenbank;
+    @Inject Clock uhr;
+    @TestHTTPResource URI basis;
+
+    private record Token(String name, String wert, boolean passend) {
+    }
+
+    @Test
+    void antwortenFuerZugangswegeUndPfadschreibweisen() throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select 1 from public.mandant where code = 'urinet' and aktiv");
+             var zeile = abfrage.executeQuery()) {
+            if (!zeile.next()) {
+                provisionierung.anlegen("urinet", null, null);
+            }
+        }
+        var klassifizierung = tokens.erstellen("urinet", "Probe Zugang", "klassifizieren",
+                Optional.of(LocalDate.now(uhr.withZone(ZoneId.of("Europe/Zurich"))).plusDays(1)));
+        var importToken = tokens.erstellen("urinet", "Probe Zugang", "import", Optional.empty());
+        ApiToken fremd = ApiToken.neu(new SecureRandom());
+        List<Token> arten = List.of(
+                new Token("ohne", "", false),
+                new Token("unbekannt", fremd.text(), false),
+                new Token("ungueltig", "ua_" + klassifizierung.token().id() + "_" + fremd.geheimnis(), false),
+                new Token("unpassend", importToken.token().text(), false),
+                new Token("passend", klassifizierung.token().text(), true));
+        ZugangEinstellung original = zustand.stand().orElseThrow();
+        try {
+            for (boolean schalter : List.of(false, true)) {
+                zustand.veroeffentlichen(new ZugangEinstellung(original.version(), schalter,
+                        original.ausnahmeWebseiten(), Optional.empty(), original.geaendertAm()));
+                for (boolean tailnet : List.of(false, true)) {
+                    for (String pfad : List.of("/api/v1/klassifizierung/abholen",
+                            "/api/v1/klassifizierung%2Fabholen",
+                            "/api/v1/klassifizierung/%2e%2e/klassifizierung/abholen",
+                            "/api/v1/klassifizierung;segment/abholen",
+                            "/api/v1/klassifizierung/unbekannt/weiter")) {
+                        for (Token token : arten) {
+                            int erwartet = !tailnet ? (schalter ? 403 : 401)
+                                    : !pfad.equals("/api/v1/klassifizierung/abholen") ? 404
+                                    : token.passend() ? 200 : token.name().equals("unpassend") ? 403 : 401;
+                            assertThat(aufrufen("POST", pfad, "application/json", token.wert(), tailnet))
+                                    .as("%s, tailnet=%s, schalter=%s, token=%s",
+                                            pfad, tailnet, schalter, token.name()).isEqualTo(erwartet);
+                        }
+                    }
+                }
+            }
+            zustand.veroeffentlichen(new ZugangEinstellung(original.version(), false,
+                    original.ausnahmeWebseiten(), Optional.empty(), original.geaendertAm()));
+            for (String[] anfrage : List.of(
+                    new String[]{"GET", "/api/v1/klassifizierung/abholen", "application/json"},
+                    new String[]{"POST", "/api/v1/klassifizierung/abholen", "text/plain"},
+                    new String[]{"POST", "/api/v1/klassifizierung/unbekannt/weiter", "application/json"})) {
+                assertThat(aufrufen(anfrage[0], anfrage[1], anfrage[2], klassifizierung.token().text(), false))
+                        .as("%s %s", anfrage[0], anfrage[1]).isEqualTo(401);
+            }
+        } finally {
+            zustand.veroeffentlichen(original);
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
+                for (String id : List.of(klassifizierung.token().id(), importToken.token().id())) {
+                    loeschen.setString(1, id);
+                    loeschen.executeUpdate();
+                }
+            }
+        }
+    }
+
+    private int aufrufen(String methode, String pfad, String medientyp, String token, boolean tailnet)
+            throws Exception {
+        try (Socket socket = new Socket(basis.getHost(), basis.getPort())) {
+            socket.setSoTimeout(30000);
+            List<String> kopf = new ArrayList<>(List.of(methode + " " + pfad + " HTTP/1.1",
+                    "Host: localhost", "Connection: close", "Content-Type: " + medientyp,
+                    "X-Archiv-Erwarteter-Mandant: urinet", "Content-Length: 2"));
+            if (!token.isEmpty()) {
+                kopf.add("Authorization: Bearer " + token);
+            }
+            if (tailnet) {
+                kopf.add("X-Archiv-Zugangsweg: tailnet");
+            }
+            OutputStream ausgabe = socket.getOutputStream();
+            ausgabe.write((String.join("\r\n", kopf) + "\r\n\r\n{}").getBytes(StandardCharsets.US_ASCII));
+            ausgabe.flush();
+            String status = new BufferedReader(new InputStreamReader(socket.getInputStream(),
+                    StandardCharsets.US_ASCII)).readLine();
+            assertThat(status).isNotNull();
+            return Integer.parseInt(status.split(" ")[1]);
+        }
+    }
+}

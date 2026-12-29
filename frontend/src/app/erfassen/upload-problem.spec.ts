@@ -1,8 +1,21 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { UploadErgebnis } from './upload-port';
-import { uploadProblem } from './upload-problem';
+import { gesamtMeldung, uploadProblem } from './upload-problem';
 
 describe('uploadProblem', () => {
+  it('erhält bei HTTP 422 die verständliche Meldung und den Fehlercode', () => {
+    const problem = uploadProblem(new HttpErrorResponse({
+      status: 422,
+      error: { fehlercode: 'DATEI_UNGUELTIG', detail: 'Die Datei kann nicht verarbeitet werden.' },
+    }));
+
+    expect(gesamtMeldung(problem)).toBe(
+      'Die Datei kann nicht verarbeitet werden. (DATEI_UNGUELTIG)',
+    );
+    expect(gesamtMeldung({ status: 422 })).toBe(TEXTE.httpFehler.eingabenUngueltig);
+  });
+
   it('liest Problem Details mit Ergebnissen je Datei', () => {
     const ergebnisse: UploadErgebnis[] = [{ datei: 'beleg.pdf', status: 'FEHLER' }];
 

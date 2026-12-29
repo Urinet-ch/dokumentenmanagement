@@ -211,6 +211,37 @@ class VorschlagKommandoTest {
     }
 
     @Test
+    void begrenztDenModellnamenAufErlaubteAsciiZeichenUndLaenge() {
+        assertThat(VorschlagKommando.modellErlaubt("mistralai/Mistral-Small_4.1"))
+                .isTrue();
+        assertThat(VorschlagKommando.modellErlaubt("name:7b")).isTrue();
+        assertThat(VorschlagKommando.modellErlaubt("name@q4_k_m")).isTrue();
+        assertThat(VorschlagKommando.modellErlaubt("m".repeat(100))).isTrue();
+        assertThat(VorschlagKommando.modellErlaubt("m".repeat(101))).isFalse();
+        assertThat(VorschlagKommando.modellErlaubt(":name")).isFalse();
+        assertThat(VorschlagKommando.modellErlaubt("name?bad")).isFalse();
+        assertThat(VorschlagKommando.modellErlaubt("modell mit leerzeichen")).isFalse();
+        assertThat(VorschlagKommando.modellErlaubt("modell-ä")).isFalse();
+        assertThat(VorschlagKommando.modellErlaubt(null)).isFalse();
+
+        assertThat(VorschlagKommando.lesen(List.of("auswerten", "urinet", "/tmp/x",
+                "--modell", "modell mit leerzeichen"))).isEmpty();
+    }
+
+    @Test
+    void meldetUngueltigeModellnamenEindeutig() {
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        int exit = kommando("http://127.0.0.1:1234/v1").ausfuehren(
+                List.of("auswerten", "urinet", "/tmp/x", "--modell", "modell mit leerzeichen"),
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
+                new PrintStream(fehler, true, StandardCharsets.UTF_8));
+
+        assertThat(exit).isEqualTo(2);
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains(VorschlagKommando.MODELLNAME_FEHLER);
+        assertThat(modell.find(postRequestedFor(urlPathEqualTo(PFAD)))).isEmpty();
+    }
+
+    @Test
     void devModusLehntNichtSynthetischMarkiertenBestandVorPortUndDateizugriffAb() throws Exception {
         modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(vorschlag("KI_PROBE")))));
         Path original = Files.write(ordner.resolve("beleg-e.pdf"), PDF);

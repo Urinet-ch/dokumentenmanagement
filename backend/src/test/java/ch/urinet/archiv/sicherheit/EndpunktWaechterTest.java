@@ -62,6 +62,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -169,6 +170,18 @@ public class EndpunktWaechterTest {
     static class UngemeldeterVerwaltungsgrenzenAufrufer {
         @POST
         public void ausfuehren(VerwaltungGrenzen grenzen) {
+            grenzen.pruefen("test", VerwaltungGrenzen.Art.BENUTZER, null);
+        }
+    }
+
+    /** Erreicht die Grenze nur über eine Methodenreferenz; keine Ressource, nur für die Gegenprobe des Wächters. */
+    static class VerwaltungsgrenzePerReferenz {
+        public void ausfuehren(VerwaltungGrenzen grenzen) {
+            Consumer<VerwaltungGrenzen> pruefung = VerwaltungsgrenzePerReferenz::pruefen;
+            pruefung.accept(grenzen);
+        }
+
+        private static void pruefen(VerwaltungGrenzen grenzen) {
             grenzen.pruefen("test", VerwaltungGrenzen.Art.BENUTZER, null);
         }
     }
@@ -484,10 +497,10 @@ public class EndpunktWaechterTest {
         Set<String> erreichbareMethoden = new LinkedHashSet<>();
         List<JavaCodeUnit> aufrufpfad = new ArrayList<>();
         aufrufpfad.add(grenze);
-        // getCallsOfSelf() liefert die direkten Aufrufer; deren Aufrufer bilden den Pfad zurück bis zur REST-Methode.
+        // getAccessesToSelf() liefert Aufrufe und Methodenreferenzen; deren Herkunft führt zurück bis zur REST-Methode.
         while (!aufrufpfad.isEmpty()) {
             JavaCodeUnit ziel = aufrufpfad.removeFirst();
-            for (var aufruf : ziel.getCallsOfSelf()) {
+            for (var aufruf : ziel.getAccessesToSelf()) {
                 JavaCodeUnit aufrufer = aufruf.getOrigin();
                 if (erreichbareMethoden.add(aufrufer.getFullName())) {
                     aufrufpfad.add(aufrufer);
@@ -540,6 +553,15 @@ public class EndpunktWaechterTest {
         verwaltungsgrenzePruefen("POST /synthetische-verwaltung",
                 new ObjectMapper().readTree("{\"responses\":{}}"), abweichungen);
         assertThat(abweichungen).singleElement().asString().contains("429-Antwort");
+    }
+
+    @Test
+    void gegenprobeErkenntMethodenreferenzAufVerwaltungsgrenze() throws NoSuchMethodException {
+        JavaClasses klassen = new ClassFileImporter().importClasses(VerwaltungGrenzen.class,
+                VerwaltungsgrenzePerReferenz.class);
+        Method aufrufer = VerwaltungsgrenzePerReferenz.class.getDeclaredMethod("ausfuehren", VerwaltungGrenzen.class);
+
+        assertThat(verwaltungsgrenzenEndpunkte(klassen, Set.of(aufrufer))).containsExactly(aufrufer);
     }
 
     @Test

@@ -103,8 +103,9 @@ public class KlassifizierungResource {
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(type = SchemaType.ARRAY, implementation = EingabeDto.class)))
     @APIResponse(responseCode = "400", description = "Mandantenkennung ungültig")
-    @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
-    @APIResponse(responseCode = "403", description = "Scope passt nicht")
+    @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
+    @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
+    @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public List<EingabeDto> abholen(
@@ -124,8 +125,9 @@ public class KlassifizierungResource {
             description = "PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre.")
     @APIResponse(responseCode = "200", description = "PNG-Seite",
             content = @Content(mediaType = PNG, schema = @Schema(type = SchemaType.STRING, format = "binary")))
-    @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
-    @APIResponse(responseCode = "403", description = "Scope passt nicht")
+    @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
+    @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
+    @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
     @APIResponse(responseCode = "404", description = "Seite fehlt oder ist nicht Teil des Bildwegs")
     @APIResponse(responseCode = "409", description = "SPERRE_UNGUELTIG")
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
@@ -150,8 +152,9 @@ public class KlassifizierungResource {
             description = "Prüft Sperre, Version und urinet-vorschlag-v1, speichert den Rohvorschlag und reiht die "
                     + "bestehende Nachbearbeitung ein. Das Archiv ruft kein Modell auf.")
     @APIResponse(responseCode = "202", description = "Vorschlag angenommen")
-    @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
-    @APIResponse(responseCode = "403", description = "Scope passt nicht")
+    @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
+    @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
+    @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
     @APIResponse(responseCode = "409", description = "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND")
     @APIResponse(responseCode = "422", description = "VORSCHLAG_UNGUELTIG")
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
@@ -179,8 +182,9 @@ public class KlassifizierungResource {
     @RolesAllowed(ApiTokenScope.ROLLE_KLASSIFIZIEREN)
     @Operation(summary = "Klassifizierungssperre freigeben")
     @APIResponse(responseCode = "204", description = "Sperre freigegeben")
-    @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
-    @APIResponse(responseCode = "403", description = "Scope passt nicht")
+    @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
+    @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
+    @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
     @APIResponse(responseCode = "404", description = "Sperre fehlt, ist abgelaufen oder gehört einem anderen Token")
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))

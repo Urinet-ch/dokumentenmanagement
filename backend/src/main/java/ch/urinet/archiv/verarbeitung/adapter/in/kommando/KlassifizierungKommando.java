@@ -392,6 +392,13 @@ public class KlassifizierungKommando {
                         abbruch = true;
                         break;
                     }
+                    if (!Vorschlagsdatei.modellnameZulaessig(antwort.modell())) {
+                        fehler.println("Lokales Modell meldet einen unzulässigen Modellnamen; "
+                                + "der Vorschlag wird nicht zurückgeschrieben.");
+                        fehleranzahl++;
+                        abbruch = true;
+                        break;
+                    }
                     byte[] vorschlag = vorschlagAuswertung.vorschlagsdatei(eingabe.sha256(), antwort.modell(),
                             antwort.roh());
                     KlassifizierungClient.Antwort rueckmeldung = client.vorschlag(eingabe.sperre(), vorschlag,

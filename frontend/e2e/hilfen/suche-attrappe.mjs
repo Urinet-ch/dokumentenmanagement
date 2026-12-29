@@ -209,7 +209,7 @@ export async function sucheAttrappe(welt, { nurDokumentliste = false } = {}) {
   if (welt.suche) {
     return welt.suche;
   }
-  const zustand = { rerankerAusfall: false, anfragen: [], downloads: [], abgelehnt: 0, dateiAbrufe: [], aenderungen: [], bilder: [], beziehungen: [], stand: new Map() };
+  const zustand = { rerankerAusfall: false, anfragen: [], downloads: [], abgelehnt: 0, dateiAbrufe: [], aenderungen: [], bilder: [], beziehungen: [], stand: new Map(), retryAfterNaechsteSuche: null };
   welt.suche = zustand;
   const json = (route, status, body) =>
     route.fulfill({ status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
@@ -262,6 +262,15 @@ export async function sucheAttrappe(welt, { nurDokumentliste = false } = {}) {
     }
     if (pfad === '/api/v1/dokumente') {
       zustand.anfragen.push(url.searchParams);
+      if (zustand.retryAfterNaechsteSuche !== null) {
+        const retryAfter = zustand.retryAfterNaechsteSuche;
+        zustand.retryAfterNaechsteSuche = null;
+        return route.fulfill({
+          status: 429,
+          headers: { 'content-type': 'application/problem+json', 'retry-after': String(retryAfter) },
+          body: JSON.stringify({ status: 429, fehlercode: 'ZU_VIELE_ANFRAGEN' }),
+        });
+      }
       const p = url.searchParams;
       const q = p.get('q') ?? '';
       const modus = p.get('modus');

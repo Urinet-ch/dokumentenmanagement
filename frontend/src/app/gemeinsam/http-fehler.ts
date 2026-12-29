@@ -6,10 +6,13 @@ export function httpFehlerMeldung(fehler: unknown): string {
   if (!(fehler instanceof HttpErrorResponse)) {
     return TEXTE.httpFehler.allgemein;
   }
-  return httpFehlerText(
-    fehler.status,
-    fehler.status === 429 ? retryAfterSekunden(fehler.headers.get('Retry-After')) : null,
-  );
+  return httpFehlerText(fehler.status, httpRetryAfterSekunden(fehler));
+}
+
+export function httpRetryAfterSekunden(fehler: unknown): number | null {
+  return fehler instanceof HttpErrorResponse && fehler.status === 429
+    ? retryAfterSekunden(fehler.headers.get('Retry-After'))
+    : null;
 }
 
 export async function httpFehlercode(fehler: unknown): Promise<string | undefined> {
@@ -45,6 +48,8 @@ export function httpFehlerText(status: number, retryAfter: number | null = null)
     case 409:
     case 412:
       return TEXTE.httpFehler.konflikt;
+    case 422:
+      return TEXTE.httpFehler.eingabenUngueltig;
     case 429:
       return TEXTE.httpFehler.zuViele(retryAfter);
     default:

@@ -64,23 +64,41 @@ class VorschlagsdateiJsonTest {
 
     @Test
     void groessengrenzeGiltFuerUtf8Bytes() {
-        String basis = DATEI.replace("\"test\"", "\"é\"");
+        String basis = DATEI.replace("\"LIEFERANTENBELEG\"", "\"é\"");
         byte[] inhalt = basis.getBytes(StandardCharsets.UTF_8);
         String passend = basis + " ".repeat(Vorschlagsdatei.MAX_BYTES - inhalt.length);
         assertThat(passend.getBytes(StandardCharsets.UTF_8)).hasSize(Vorschlagsdatei.MAX_BYTES);
-        assertThat(VorschlagsdateiJson.lesen(passend.getBytes(StandardCharsets.UTF_8)).modell()).isEqualTo("é");
+        assertThat(VorschlagsdateiJson.lesen(passend.getBytes(StandardCharsets.UTF_8)).modell()).isEqualTo("test");
         assertThatThrownBy(() -> VorschlagsdateiJson.lesen((passend + " ").getBytes(StandardCharsets.UTF_8)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void dezimalwerteBleibenGenauUndEinZeichenAlsModellIstGueltig() {
-        String json = DATEI.replace("\"test\"", "\" \"")
+        String json = DATEI.replace("\"test\"", "\"x\"")
                 .replace("\"sicherheit\":0.95", "\"sicherheit\":0.1234567890123456789")
                 .replace("\"art\":", "\"betrag\":{\"wert\":0.1234567890123456789},\"art\":");
         var roh = VorschlagsdateiJson.lesen(json.getBytes(StandardCharsets.UTF_8)).rohvorschlag();
         assertThat(roh.betrag()).isEqualByComparingTo("0.1234567890123456789");
         assertThat(roh.sicherheit().get(Feld.ART)).isEqualByComparingTo("0.1234567890123456789");
+    }
+
+    @Test
+    void modellnamenWerdenBeimLesenUndSchreibenNachDomainregelGeprueft() {
+        for (String modell : List.of("name:7b", "name@q4_k_m")) {
+            byte[] bytes = VorschlagsdateiJson.schreiben(new Vorschlagsdatei(HASH, modell, Map.of()));
+            assertThat(VorschlagsdateiJson.lesen(bytes).modell()).isEqualTo(modell);
+        }
+
+        for (String modell : List.of("", ":name", "name?bad", "name-ä", "x".repeat(101))) {
+            String json = DATEI.replace("\"test\"", "\"" + modell + "\"");
+            assertThatThrownBy(() -> VorschlagsdateiJson.lesen(json.getBytes(StandardCharsets.UTF_8)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageStartingWith("Vorschlagsdatei ungültig:");
+            assertThatThrownBy(() -> VorschlagsdateiJson.schreiben(new Vorschlagsdatei(HASH, modell, Map.of())))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageStartingWith("Vorschlagsdatei ungültig:");
+        }
     }
 
     @Test

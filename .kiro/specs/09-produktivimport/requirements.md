@@ -405,7 +405,8 @@ Dokument nicht von der lokalen Klassifizierung aus. Die Nachbearbeitung des zur�
     es nur ein Benutzer mit Rolle `inhaber` mit Passkey-Step-up wie Spec 15. Lese-Token und Tokens mit Scope `import`
     SOLLEN diese Endpunkte nicht erreichen (OD-L2). Die Endpunkte SOLLEN nur über das Tailnet erreichbar sein wie
     Spec 15, 8.1; WENN eine Anfrage über den öffentlichen Zugang kommt, DANN SOLL das Archiv mit HTTP 401 antworten
-    (OD-L3).
+    (OD-L3). Ausnahme: Eine zu grosse Anfrage DARF es vor der Prüfung des Tokens mit HTTP 413 ablehnen, für jedes Token
+    gleich (ergänzt am 29.12.2026, entschieden von Fabian). Im Modus «nur Tailnet» gilt Spec 16, 6.3.
 11. Das Archiv SOLL jedes Abholen und Zurückschreiben im Zugriffsprotokoll (Spec 01, Requirement 10) mit der Kennung
     des Tokens und der Dokument-ID protokollieren, ohne Inhalte und ohne Vorschlagswerte.
 12. Das Werkzeug SOLL Prompt und Antwortschema des Archivs mit dessen Konfiguration verwenden, nicht eigene, mit der

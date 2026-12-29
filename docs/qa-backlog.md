@@ -1,7 +1,7 @@
 # QA-Backlog
 
 Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestätigte CI-Flakes,
-abgeglichen mit `origin/main`. Stand: 28.12.2026.
+abgeglichen mit `origin/main`. Stand: 29.12.2026.
 
 Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 Die Ergebnisse der Nachprüfung J vom 26.12.2026 (Claude) sind nachgeführt.
@@ -25,11 +25,11 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Umgesetzt (#1876); Nachprüfung offen. |
 | Spec 09, 29.14 | Bericht B18 | Auswertung im lokalen Werkzeug. | Gepacktes JAR und gemeinsame Start-/Modellport-Prüfungen umgesetzt; unabhängige Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Umgesetzt (#1854); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Teilweise umgesetzt (#1854); Eintrag im Zugriffsprotokoll offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Umgesetzt; Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-07 (`Hinweis`): Reihenfolge von Sperre und Abholantwort. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-08 (`Hinweis`): Temporäre Daten auf dem Mac. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-09 (`Hinweis`): Prüfhinweise bei lokalen Vorschlägen. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-07 (`Hinweis`): Reihenfolge von Sperre und Abholantwort. | In PR #1908 geprüft: Kandidaten werden vor der Antwort in derselben Abhol-Transaktion gesperrt; konkurrierende Sperren werden übersprungen. Kein weiterer durch die Spec gedeckter Änderungsbedarf. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-08 (`Hinweis`): Temporäre Daten auf dem Mac. | In PR #1908 geprüft: bestehendes Arbeitsverzeichnis und Lauf-Unterordner haben Rechte 700 und werden bereinigt; Tests ergänzen Erfolg, Fehler und Abbruch. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-09 (`Hinweis`): Prüfhinweise bei lokalen Vorschlägen. | In PR #1908 geprüft: lokale Herkunft wird ausgewiesen, unsichere Felder erhalten «bitte prüfen»; Bestätigung bleibt menschlich. Bestehende UI-Tests decken dies ab. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-10 (`Hinweis`): Datenumfang im Bedrohungsmodell. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Behebung mit PR #1854 eingereicht. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-12 (`tief`): Sperrfrist je Dokument im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
@@ -37,10 +37,10 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 09, 18.18 | Bericht B18 | SR-B18-14 (`tief`): Protokollierung abgelehnter Rückschreibungen und abgelaufener Sperren. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-15 (`tief`): Schutzwirkung des Schlüsselbunds im Werkzeugkonto. | Offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Behebung mit PR #1854 eingereicht. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-17 (`Hinweis`): Zeichensatz der Modellangabe. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-18 (`Hinweis`): Prüfung der Archivadresse im Mac-Werkzeug. | Offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-17 (`Hinweis`): Zeichensatz der Modellangabe. | In PR #1908 ergänzt: eine gemeinsame Domain-Regel für Kommando, Dateilesen/-schreiben und REST-Rückschreiben; unzulässige API-Dateien bleiben bei `VORSCHLAG_UNGUELTIG`. Tests decken gültige Varianten, ungültige Werte und die Sperrfreigabe ab. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-18 (`Hinweis`): Prüfung der Archivadresse im Mac-Werkzeug. | In PR #1908 abgesichert: Schema, Host und Zugangsdaten werden geprüft; lokale HTTP-Adressen bleiben für Tests zulässig. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
-| #1881, #1885 | `backend/src/test/resources/features/integration/oeffentlicher-chat.feature` | CI-Flake `@req-6.4`, zweimal am 28.12. gemeldet. Im Lauf [52328241145](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52328241145), Gruppe 5, Attempt 1, wurden beide Fragen mit HTTP 200 angenommen; ein SSE-Stream endete mit «Der Chat ist im Moment nicht verfügbar». Der Surefire-Bericht nennt `HttpClosedException` beim Modellaufruf. Kein Hinweis auf Ablehnung durch Platz-/Budgetreservierung oder Stundenlimit. Attempt 2 war grün. Lokal 30 parallele Wiederholungen mit einem 1-s-verzögerten WireMock-Stream bestanden. Kein reproduzierbarer Produktions- oder Testzustandsfehler; Ursache des geschlossenen Mock-HTTP-Streams in CI bleibt offen. | Offen: WireMock-/HTTP-Client-Abbruch in CI mit gezieltem Transport-Trace untersuchen; keine Produktionsänderung. |
+| #1881, #1885, #1896, #1899, #1903 | `backend/src/test/resources/features/integration/oeffentlicher-chat.feature`; `ChatModell.baue` | CI-Flake `@req-6.4`: gleichzeitige Chatfragen können mit `HttpClosedException` abbrechen. Ursache gemäss Review am Head e2518af86: Quarkus-REST-Client schliesst nach dem regulären SSE-Ende eine von Vert.x bereits freigegebene Verbindung; eine gleichzeitig startende Frage scheitert, bevor ihr Modellaufruf WireMock erreicht. Der Client setzt nun `Connection: close` am Streaming-Aufruf; der API-Key bleibt über `.apiKey()` erhalten. Das reguläre Szenario und der Stresslauf lassen den Mock offen und prüfen `Connection` sowie den Anmeldeheader. Kein echter Modelldienst. Bei 2 CPUs: ohne Behebung scheiterte der 200-Runden-Keep-alive-Stresslauf mit `HttpClosedException` vor Abschluss; mit Behebung bestanden 200 Runden, 400 Modellaufrufe und 48'000 Tokens (6 Tests, 0 Fehler). | Geschlossen. Die Client-Umgehung kann entfallen, sobald Quarkus die SSE-Verbindung vor ihrer Freigabe an den Pool zuverlässig schliesst bzw. die Race Condition anderweitig behebt. Quarkus-Ausgabe nur als Entwurf im PR, kein Issue eröffnet. |
 | #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
 | #1275 | `docs/ci-optimierung/deploy-diagnose-gate.md` | Deploy-Diagnose-Gate vorbereiten und den veralteten Workflow-Patch bei Bedarf neu erstellen. | Offen; abhängig vom Gate, keine Umsetzung ohne erneute Prüfung des aktuellen Stands. |
