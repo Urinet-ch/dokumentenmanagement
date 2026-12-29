@@ -23,6 +23,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import {
   Observable,
   Subject,
+  Subscription,
   catchError,
   distinctUntilChanged,
   map,
@@ -47,6 +48,7 @@ import {
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { httpFehlerText } from '../gemeinsam/http-fehler';
+import { WarteSperre429 } from '../gemeinsam/retry-after';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -206,6 +208,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   readonly veraltet = output<string>();
 
   protected readonly texte = TEXTE.eingangskorb;
+  protected readonly texteHttp = TEXTE.httpFehler;
   protected readonly betragAnzeige = betragAnzeige;
   protected readonly richtungen = ['EINNAHME', 'AUSGABE'];
   protected readonly vertraulichkeiten = ['', 'NORMAL', 'INTERN', 'PERSONAL'];
@@ -260,6 +263,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private vertraulichkeitGewaehlt = false;
   private zurueck: Modus = 'ansicht';
   private readonly suche = new Subject<string>();
+  protected readonly retrySperre = new WarteSperre429();
+  protected readonly retryNach = this.retrySperre.restzeit;
 
   schuetztEntwurf(): boolean {
     return this.modus() !== 'ansicht' || this.entwurfWiederhergestellt();
@@ -813,6 +818,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.retrySperre.stoppen();
     const url = this.vorschauUrl();
     if (url) {
       URL.revokeObjectURL(url);
@@ -1414,6 +1420,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     zusatz: Zusatz = {},
     benutzerId = '',
   ): void {
+    if (this.laeuft() || this.retryNach() !== null) return;
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laeuft.set(true);
     this.fehler.set('');
     this.konfliktNeuLaden.set(false);
@@ -1442,8 +1450,23 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
           );
         }
         this.fehlerBehandeln(aktionFehler, zusatz);
+        if (aktionFehler.status === 429) {
+          if (!this.wartenNach429(aktionFehler.retryAfter ?? null)) {
+            this.fehler.set(TEXTE.httpFehler.zuViele(0));
+          }
+        }
       },
     });
+  }
+
+  private wartenNach429(sekunden: number | null): boolean {
+    const gestartet = this.retrySperre.starten(
+      sekunden ?? 1,
+      TEXTE.httpFehler.zuVieleBeginn,
+      TEXTE.httpFehler.zuVieleEnde,
+    );
+    if (gestartet) this.fehler.set('');
+    return gestartet;
   }
 
   private fehlerBehandeln(fehler: AktionFehler, zusatz: Zusatz): void {

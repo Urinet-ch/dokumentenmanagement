@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.auth;
 
+import ch.urinet.archiv.sicherheit.adapter.in.rest.ZugangRouteFilter;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.identity.IdentityProviderManager;
@@ -66,6 +67,20 @@ class ApiTokenAuthMechanismTest {
     }
 
     @Test
+    void letzteVerwendungWirdAufKlassifizierungspfadenZurueckgestellt() {
+        ApiToken token = ApiToken.neu(new SecureRandom());
+
+        mechanismus.authenticate(kontext("Bearer " + token.text(), "/api/v1/klassifizierung/abholen"), anbieter)
+                .await().indefinitely();
+        mechanismus.authenticate(kontext("Bearer " + token.text(), "/api/v1/dokumentarten"), anbieter)
+                .await().indefinitely();
+
+        assertThat(anfragen).hasSize(2);
+        assertThat(((ApiTokenAnfrage) anfragen.get(0)).letzteVerwendungZurueckstellen()).isTrue();
+        assertThat(((ApiTokenAnfrage) anfragen.get(1)).letzteVerwendungZurueckstellen()).isFalse();
+    }
+
+    @Test
     void gefaelschterRealIpHeaderUeberschreibtDieVomServerErmittelteQuelladresseNicht() {
         ApiToken token = ApiToken.neu(new SecureRandom());
 
@@ -88,10 +103,18 @@ class ApiTokenAuthMechanismTest {
     }
 
     private static RoutingContext kontext(String authorization) {
-        return kontext(authorization, null, null);
+        return kontext(authorization, null, null, "/api/v1/dokumentarten");
+    }
+
+    private static RoutingContext kontext(String authorization, String pfad) {
+        return kontext(authorization, null, null, pfad);
     }
 
     private static RoutingContext kontext(String authorization, String realIp, SocketAddress peer) {
+        return kontext(authorization, realIp, peer, "/api/v1/dokumentarten");
+    }
+
+    private static RoutingContext kontext(String authorization, String realIp, SocketAddress peer, String pfad) {
         MultiMap kopf = MultiMap.caseInsensitiveMultiMap();
         if (authorization != null) {
             kopf.add("Authorization", authorization);
@@ -103,9 +126,16 @@ class ApiTokenAuthMechanismTest {
                 (methode, args) -> switch (methode) {
                     case "headers" -> kopf;
                     case "remoteAddress" -> peer;
+                    case "uri" -> pfad;
                     default -> null;
                 });
-        return proxy(RoutingContext.class, (methode, args) -> methode.equals("request") ? anfrage : null);
+        return proxy(RoutingContext.class, (methode, args) -> switch (methode) {
+            case "request" -> anfrage;
+            case "normalizedPath" -> pfad;
+            case "get" -> new ZugangRouteFilter.Entscheidung(
+                    pfad.startsWith("/api/v1/klassifizierung/"), false, null);
+            default -> null;
+        });
     }
 
     interface Antwort {

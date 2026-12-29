@@ -6,6 +6,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -77,6 +78,8 @@ public class ChatModell implements Supplier<StreamingChatModel> {
                 .temperature(temperatur)
                 .maxTokens(maxTokens)
                 .timeout(zeitgrenze)
+                // Der REST-Client schliesst nach dem SSE-Ende eine bereits freigegebene Vert.x-Verbindung.
+                .customHeaders(Map.of("Connection", "close"))
                 .logRequests(false)
                 .logResponses(false)
                 .build();

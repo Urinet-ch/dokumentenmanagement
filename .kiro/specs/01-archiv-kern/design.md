@@ -370,16 +370,27 @@ Der Scope `klassifizieren` ist kein zusätzlicher Matrix-Eintrag: Er bindet ein 
 genau die vier untenstehenden Operationen. Das Token erhält keine Leserechte ausserhalb dieses Eingabeflusses und kann
 keine Dokumentmetadaten setzen, bestätigen, archivieren oder verwerfen. A14-Ausstellung verlangt eine frische
 Passkey-Anmeldung, die ausdrückliche Umfangsbestätigung und ein Pflicht-Ablaufdatum von höchstens einem Jahr; die
-öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` lässt diese Pfade nur über das
-Tailnet weiter, andere Wege antworten 401. `ZugangFilter` bindet jede Operation an `@ErlaubtScope(KLASSIFIZIEREN)`;
-Lese-, Import- und andere Tokens antworten 403.
+öffentliche Erreichbarkeit ist unabhängig davon immer gesperrt. `ZugangRouteFilter` prüft bei diesen Pfaden zuerst den
+Modus «nur Tailnet»: ausserhalb des Tailnets zählt er die Verweigerung und antwortet neutral mit 403 ohne
+Protokolleintrag. Ist der Schalter aus, leitet er die Anfrage an die Authentisierung weiter. Er hält seine Entscheidung
+zum Zugangsweg an der Anfrage fest; `KlassifizierungsZugangsfilter` verwendet sie mit
+`@ServerRequestFilter(preMatching = true)` vor der Ressourcenauswahl. Ausserhalb des Tailnets folgt unabhängig von
+Methode, Medientyp, Pfaduntereintrag und Token-Scope 401. Zu grosse Anfragen erhalten zuvor 413. Nicht kanonische
+Pfade erhalten über Tailnet 404. `ZugangFilter` prüft den hinterlegten Zugangsweg für Klassifizierungstokens erneut.
+Gültige, abgewiesene Tokens werden begrenzt im Mandantenschema ihres Token-Claims protokolliert, mit der nach
+Vertrauensregeln aufgelösten Quelladresse. Die Aktualisierung von «zuletzt verwendet» wird für diese Pfade bis zu
+dieser Prüfung aufgeschoben und erfolgt nur bei erreichtem Tailnet-Weg. `ZugangFilter` bindet anschliessend jede
+Operation an `@ErlaubtScope(KLASSIFIZIEREN)`; Lese-, Import- und andere Tokens antworten über Tailnet weiterhin 403.
 
 | Methode | Pfad | Zweck und Antworten | Recht |
 | --- | --- | --- | --- |
-| POST | `/klassifizierung/abholen` | höchstens fünf bereitgestellte Dokumente sperren; 200 mit leerer Liste, wenn der aktuelle Mandantenmodus nicht `lokal-zuerst` ist oder nichts bereitsteht; sonst Volltext, Swiss-QR-Werte, Prüfsumme, Versionen und Konfigurationsstand. Kein Original; Seitenbilder nur beim Bildweg über den Seiten-Endpunkt. 401 ausserhalb Tailnet, 403 falscher Scope | Scope `klassifizieren` |
+| POST | `/klassifizierung/abholen` | höchstens fünf bereitgestellte Dokumente sperren; 200 mit leerer Liste, wenn der aktuelle Mandantenmodus nicht `lokal-zuerst` ist oder nichts bereitsteht; sonst Volltext, Swiss-QR-Werte, Prüfsumme, Versionen und Konfigurationsstand. Kein Original; Seitenbilder nur beim Bildweg über den Seiten-Endpunkt | Scope `klassifizieren` |
 | GET | `/klassifizierung/{sperre}/seiten/{nr}` | PNG einer gerenderten Seite, nur bei gültiger Sperre und Bildweg; 404 ausserhalb des Bildwegs oder bei unbekannter Seite, 409 bei ungültiger Sperre | Scope `klassifizieren` |
 | PUT | `/klassifizierung/{sperre}/vorschlag` | Vorschlag nach 17.1/17.2 prüfen und als Rohvorschlag speichern; 202 mit Folgeauftrag, 409 bei ungültiger Sperre, Dokumentänderung oder abweichender Prompt-/Schemaversion, 422 `VORSCHLAG_UNGUELTIG` | Scope `klassifizieren` |
 | DELETE | `/klassifizierung/{sperre}` | offene Sperre dieses Tokens freigeben, z. B. wenn das lokale Modell nicht erreichbar ist; 204, 404 bei unbekannter, abgelaufener oder fremder Sperre | Scope `klassifizieren` |
+
+Für alle vier Operationen: 401 bei fehlender Anmeldung oder ausserhalb des Tailnets bei ausgeschaltetem Schalter;
+403 bei falschem Scope oder neutral ausserhalb des Tailnets im Modus «nur Tailnet»; 413 bei zu grosser Anfrage.
 
 Sperren laufen nach zehn Minuten ab und werden nie verlängert; jede Abholung liefert höchstens fünf Dokumente. Nach drei
 abgelaufenen Sperren wird das Dokument nicht mehr bereitgestellt und im Eingangskorb als «lokale Klassifizierung
@@ -1599,7 +1610,8 @@ bis auch die vollständige Freigabe und unabhängige Bereitstellung des spätere
 - Offline-Warteschlange (Req 4.4–4.6, 4.8): IndexedDB (`idb`), Eintrag mit Seiten (Original + Arbeitsfassung), `fehlversuche` und `zustand`. Senden bei `online`, beim Start der App, nach der Anmeldung und nach dem Erfassen; kein Background Sync (siehe Umsetzung 3.7).
   - 202, auch mit `DUBLETTE` → Eintrag löschen.
   - Netzwerkfehler oder 5xx bei `navigator.onLine === true` → `fehlversuche + 1`, nach 3 «fehlerhaft» mit manueller Wiederholung. Versuche im Offline-Zustand zählen nicht.
-  - 4xx ausser 401 → sofort «fehlerhaft» mit der Meldung des Servers; 401 → neu anmelden, der Eintrag bleibt.
+  - 4xx ausser 401 und 429 → sofort «fehlerhaft» mit der Meldung des Servers; 401 → neu anmelden, der Eintrag bleibt;
+    429 → der Eintrag bleibt wartend, kein Fehlversuch, nächster Versuch nach `Retry-After`, sonst nach 30 s.
 - Eingangskorb: Kennzeichen für `pdfa_fehlt`, «Frist abgelaufen», Warnung `BELEGNUMMER_BEKANNT` und «bitte prüfen»; bei `FEHLER` Fehlertext mit «erneut verarbeiten» und «verwerfen», bei `ARCHIVIERUNG_FEHLER` «Archivierung wiederholen» (Req 8.7). Aktionen ohne Recht werden nicht angezeigt; die API prüft trotzdem.
 - Titel-Platzhalter (Req 8.11, 14.9, 14.10; ergänzt 13.11.2026, entschieden von Fabian): Eine reine Funktion `anzeigeTitel(titel, vorschlagTitel, dateiname)` liefert `{text, platzhalter}`; Eingangskorb-Karte (mit Vorschlag), Trefferliste und Dokumentansicht (ohne Vorschlag) nutzen sie. Reihenfolge: Titel des Dokuments, dann (nur im Eingangskorb) Titel des Vorschlags, dann der Dateiname als Platzhalter, sonst «Ohne Titel» wie bisher. Darstellung des Platzhalters (Startwert, Texte in `texte.de-CH.ts`): «Ohne Titel · <Dateiname>», der Dateiname kursiv; für Screenreader «Ohne Titel, Dateiname <Dateiname>». Lange Namen in einer Zeile mit Auslassungszeichen und vollem Namen im `title`-Attribut, ohne waagrechtes Scrollen bei 375 px (Req 8.4). Der Name wird nur als Text gesetzt, nie über `innerHTML`, und isoliert in `<bdi>` (bzw. mit `dir="auto"`), damit Zeichen von rechts nach links die Leserichtung des umgebenden Texts «Ohne Titel · …» nicht ändern. Die Karte füllt das Feld `titel` im Formular und im Körper der Bestätigung nie mit dem Dateinamen; ist `titel` Pflichtfeld der Art (z. B. `KORRESPONDENZ`), meldet das Bestätigen wie bisher 422 `PFLICHTFELD_FEHLT`. Dasselbe gilt für «Metadaten bearbeiten» in der Dokumentansicht (`PATCH`, Recht A6, Req 14.10): Das Feld `titel` startet mit dem gespeicherten Titel oder leer, der Körper von `PATCH` enthält den Dateinamen nie als `titel`. Erfolgsmeldungen und Rückfragen, die das Dokument benennen (z. B. `erfolgBestaetigt`, `erfolgVerworfen`, `erfolgWiederholt`, `erfolgArchivierung` in `eingangskorb-karte.ts`, Rückfrage zum Verwerfen nach Req 8.5), nutzen `anzeigeTitel(…).text` und kennzeichnen den Platzhalter gleich. Die Dokumentansicht zeigt in jedem Status eine Zeile «Dateiname», wenn `dateiname` gesetzt ist.
 - API-Client aus OpenAPI generiert (`openapi-generator`, typescript-angular).
@@ -1751,8 +1763,9 @@ bis auch die vollständige Freigabe und unabhängige Bereitstellung des spätere
     der Arbeitsfassungen «… Seite n.jpg». Bewertung (`bewerten`, reine Funktion): 202 mit `NEU` oder `DUBLETTE` →
     löschen; ein Ergebnis `ABGELEHNT` → fehlerhaft mit der Meldung des Archivs; Netzwerkfehler oder 5xx online →
     Fehlversuch, nächster Versuch nach 30 s × Fehlversuche, beim Wechsel auf online sofort; offline zählt nicht;
-    nach 3 Fehlversuchen fehlerhaft mit «Erneut versuchen» (setzt die Fehlversuche zurück); 4xx ausser 401 → sofort
-    fehlerhaft mit `detail` bzw. Text zum `fehlercode`; 401 → «Sitzung abgelaufen», der Eintrag bleibt und geht nach
+    nach 3 Fehlversuchen fehlerhaft mit «Erneut versuchen» (setzt die Fehlversuche zurück); 4xx ausser 401 und 429 →
+    sofort fehlerhaft mit `detail` bzw. Text zum `fehlercode`; 429 → wartet nach `Retry-After` (sonst 30 s), ohne
+    Fehlversuch; 401 → «Sitzung abgelaufen», der Eintrag bleibt und geht nach
     der Anmeldung hoch. `navigator.storage.persist()` bittet den Browser, die Daten nicht zu räumen. Die Antwort des
     Archivs (Status, `fehlercode`, `detail`, Ergebnisse) liest für die Warteschlange und die Upload-Seite dieselbe
     Funktion `uploadProblem` (`erfassen/upload-problem.ts`).

@@ -11578,10 +11578,13 @@
             "description" : "Mandantenkennung ungültig"
           },
           "401" : {
-            "description" : "Nicht über das Tailnet"
+            "description" : "Anmeldung fehlt oder Zugang nicht über das Tailnet"
           },
           "403" : {
-            "description" : "Scope passt nicht"
+            "description" : "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt"
+          },
+          "413" : {
+            "description" : "Anfrage überschreitet die Grössengrenze"
           }
         },
         "security" : [ {
@@ -11612,10 +11615,13 @@
             "description" : "Sperre freigegeben"
           },
           "401" : {
-            "description" : "Nicht über das Tailnet"
+            "description" : "Anmeldung fehlt oder Zugang nicht über das Tailnet"
           },
           "403" : {
-            "description" : "Scope passt nicht"
+            "description" : "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt"
+          },
+          "413" : {
+            "description" : "Anfrage überschreitet die Grössengrenze"
           },
           "404" : {
             "description" : "Sperre fehlt, ist abgelaufen oder gehört einem anderen Token"
@@ -11659,10 +11665,13 @@
             }
           },
           "401" : {
-            "description" : "Nicht über das Tailnet"
+            "description" : "Anmeldung fehlt oder Zugang nicht über das Tailnet"
           },
           "403" : {
-            "description" : "Scope passt nicht"
+            "description" : "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt"
+          },
+          "413" : {
+            "description" : "Anfrage überschreitet die Grössengrenze"
           },
           "404" : {
             "description" : "Seite fehlt oder ist nicht Teil des Bildwegs"
@@ -11704,10 +11713,13 @@
             "description" : "Vorschlag angenommen"
           },
           "401" : {
-            "description" : "Nicht über das Tailnet"
+            "description" : "Anmeldung fehlt oder Zugang nicht über das Tailnet"
           },
           "403" : {
-            "description" : "Scope passt nicht"
+            "description" : "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt"
+          },
+          "413" : {
+            "description" : "Anfrage überschreitet die Grössengrenze"
           },
           "409" : {
             "description" : "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND"

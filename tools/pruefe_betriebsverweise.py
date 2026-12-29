@@ -10,7 +10,14 @@ from urllib.parse import unquote, urlsplit
 
 REPO = Path(__file__).resolve().parents[1]
 DOKUMENTENORDNER = ("docs/betrieb", "docs/abnahme", "docs/sicherheit")
-ZUSATZDOKUMENTE = ("deploy/backup/README.md", "docs/wiederherstellung.md")
+ZUSATZDOKUMENTE = (
+    "deploy/backup/README.md",
+    "docs/wiederherstellung.md",
+    "docs/notfall/notfallunterlagen.md",
+    "docs/alarme.md",
+    "docs/manifest-schluessel.md",
+    "docs/geheimnisse-rotieren.md",
+)
 APPLICATION_PROPERTIES = "backend/src/main/resources/application.properties"
 JAVA_CONFIG = "backend/src/main/java"
 
@@ -35,12 +42,30 @@ def pruefe_konfigurationsschluessel(root=REPO):
     ))
     for pfad in (root / JAVA_CONFIG).rglob("*.java"):
         inhalt = pfad.read_text(encoding="utf-8")
+        konstante_schluessel = dict(re.findall(
+            r"\b(?:static\s+)?final\s+String\s+(\w+)\s*=\s*\"(archiv\.[\w.-]+)\"",
+            inhalt,
+        ))
         bekannte.update(re.findall(
             r'@ConfigProperty\s*\(\s*name\s*=\s*"(archiv\.[\w.-]+)"', inhalt
         ))
+        bekannte.update(re.findall(
+            r'\.\s*(?:getValue|getOptionalValue|getValues|getOptionalValues|getConfigValue)'
+            r'\s*\(\s*"(archiv\.[\w.-]+)"',
+            inhalt,
+        ))
+        bekannte.update(
+            schluessel for konstante, schluessel in konstante_schluessel.items()
+            if re.search(
+                r"\.\s*(?:getValue|getOptionalValue|getValues|getOptionalValues|getConfigValue)"
+                r"\s*\(\s*" + re.escape(konstante) + r"\s*,",
+                inhalt,
+            )
+        )
 
     befunde = set()
-    for dokument in sorted((root / "docs/betrieb").rglob("*.md")):
+    for dokument in _dokumente(root):
+        dokument = root / dokument
         relativ = dokument.relative_to(root).as_posix()
         for nummer, zeile in enumerate(dokument.read_text(encoding="utf-8").splitlines(), 1):
             for code in re.findall(r"`([^`]+)`", zeile):

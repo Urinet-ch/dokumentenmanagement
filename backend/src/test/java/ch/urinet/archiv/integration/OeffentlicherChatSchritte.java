@@ -327,6 +327,11 @@ public class OeffentlicherChatSchritte {
                 KiWireMock.ChatAntwort.text("Fortgesetzte synthetische Antwort.", 20, 5)), "Fortsetzung-2071");
     }
 
+    @Angenommen("das simulierte Sprachmodell beantwortet jede Anfrage sofort mit «{}»")
+    public void modellAntwortetSofort(String text) {
+        KiWireMock.chatImmer(KiWireMock.ChatAntwort.text(text, 100, 20));
+    }
+
     @Angenommen("das simulierte Sprachmodell liest diese öffentliche Wissensseite und verzögert die Schlussantwort")
     public void wissenModellVerzoegert() {
         KiWireMock.chatFolgeLetzteVerzoegert(wissenAntworten(), 3000);
@@ -686,17 +691,49 @@ public class OeffentlicherChatSchritte {
         letzterSchluessel = name;
         letzterClient = "parallel";
         letzteStufe = "oeffentlich";
-        CountDownLatch bereit = new CountDownLatch(2);
-        CountDownLatch start = new CountDownLatch(1);
-        CompletableFuture<Response> eins = paralleleFrage(name, "parallel-eins", frageEins, bereit, start);
-        CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-zwei", frageZwei, bereit, start);
-        assertThat(bereit.await(10, TimeUnit.SECONDS)).as("beide Fragen warten am Start").isTrue();
-        start.countDown();
-        paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+        try (ExecutorService ausfuehrung = Executors.newFixedThreadPool(2)) {
+            CountDownLatch bereit = new CountDownLatch(2);
+            CountDownLatch start = new CountDownLatch(1);
+            CompletableFuture<Response> eins = paralleleFrage(name, "parallel-eins", frageEins,
+                    bereit, start, ausfuehrung);
+            CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-zwei", frageZwei,
+                    bereit, start, ausfuehrung);
+            assertThat(bereit.await(10, TimeUnit.SECONDS)).as("beide Fragen warten am Start").isTrue();
+            start.countDown();
+            paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+        }
+    }
+
+    @Wenn("die Webseite mit dem Schlüssel «{word}» während {int} Runden zwei gleichzeitige Fragen «{}» und «{}» stellt")
+    public void gleichzeitigeFragenWiederholt(String name, int wiederholungen, String frageEins, String frageZwei)
+            throws Exception {
+        letzterSchluessel = name;
+        letzteStufe = "oeffentlich";
+        try (ExecutorService ausfuehrung = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < wiederholungen; i++) {
+                CountDownLatch bereit = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+                CompletableFuture<Response> eins = paralleleFrage(name, "parallel-" + i + "-eins",
+                        frageEins, bereit, start, ausfuehrung);
+                CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-" + i + "-zwei",
+                        frageZwei, bereit, start, ausfuehrung);
+                assertThat(bereit.await(10, TimeUnit.SECONDS))
+                        .as("Runde " + (i + 1) + ": beide Fragen warten").isTrue();
+                start.countDown();
+                paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+                assertThat(paralleleAntworten).hasSize(2).allSatisfy(r -> {
+                    assertThat(r.statusCode()).isEqualTo(200);
+                    assertThat(r.asString().contains("fertig") && !r.asString().contains("fehler")).isTrue();
+                });
+            }
+            assertThat(KiWireMock.chatAnfragen()).as("Modell-Aufrufe über alle Runden")
+                    .hasSize(wiederholungen * 2);
+        }
     }
 
     private CompletableFuture<Response> paralleleFrage(String name, String client, String frage,
-                                                       CountDownLatch bereit, CountDownLatch start) {
+                                                       CountDownLatch bereit, CountDownLatch start,
+                                                       ExecutorService ausfuehrung) {
         return CompletableFuture.supplyAsync(() -> {
             bereit.countDown();
             try {
@@ -709,7 +746,7 @@ public class OeffentlicherChatSchritte {
             }
             return anfrage(name, "oeffentlich", client).body("{\"frage\":" + quote(frage) + "}")
                     .when().post(PFAD);
-        });
+        }, ausfuehrung);
     }
 
     @Wenn("die Webseite ohne Schlüssel fragt: «{}»")
@@ -1058,9 +1095,14 @@ public class OeffentlicherChatSchritte {
     @Dann("werden beide parallelen Fragen mit Status 200 beantwortet")
     public void paralleleFragenBeantwortet() {
         assertThat(paralleleAntworten).hasSize(2).allSatisfy(r -> {
-            assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
-            assertThat(r.asString()).contains("fertig").doesNotContain("fehler");
+            assertThat(r.statusCode()).isEqualTo(200);
+            assertThat(r.asString().contains("fertig") && !r.asString().contains("fehler")).isTrue();
         });
+    }
+
+    @Dann("werden die Streaming-Aufrufe mit Verbindungs- und Anmeldeheader gesendet")
+    public void streamingHeader() {
+        assertThat(KiWireMock.chatStreamingHeaderKorrekt()).isTrue();
     }
 
     @Dann("trägt die Chatbot-Antwort den Header «{word}»")

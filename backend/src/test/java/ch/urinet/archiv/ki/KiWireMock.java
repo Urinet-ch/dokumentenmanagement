@@ -213,6 +213,11 @@ public final class KiWireMock implements QuarkusTestResourceLifecycleManager {
         chatFolge(antworten, 0);
     }
 
+    /** Dieselbe unmittelbare Antwort auf jede Anfrage; der Mock lässt die Verbindung offen. */
+    public static void chatImmer(ChatAntwort antwort) {
+        client().register(gestreamt().willReturn(strom(antwort)));
+    }
+
     /** Wie {@link #chatFolge(List)}; die erste Antwort kommt über {@code erstePortionenMillis} ms verteilt (0: sofort). */
     public static void chatFolge(List<ChatAntwort> antworten, int erstePortionenMillis) {
         chatFolge(antworten, erstePortionenMillis, 0);
@@ -342,6 +347,17 @@ public final class KiWireMock implements QuarkusTestResourceLifecycleManager {
             koerper.add(anfrage.getBodyAsString());
         }
         return koerper;
+    }
+
+    /** Prüft Verbindungsabbau und erhaltene Anmeldung an allen simulierten Streaming-Aufrufen. */
+    public static boolean chatStreamingHeaderKorrekt() {
+        List<LoggedRequest> anfragen = client().find(
+                RequestPatternBuilder.newRequestPattern(com.github.tomakehurst.wiremock.http.RequestMethod.POST,
+                        urlPathEqualTo(CHAT_PFAD)).withRequestBody(matchingJsonPath("$.stream", equalTo("true"))));
+        return !anfragen.isEmpty() && anfragen.stream().allMatch(anfrage ->
+                "close".equalsIgnoreCase(anfrage.getHeader("Connection"))
+                        && anfrage.getHeader("Authorization") != null
+                        && anfrage.getHeader("Authorization").startsWith("Bearer "));
     }
 
     /** Vektor zum Text: deterministisch, nicht normiert, nie der Nullvektor. */

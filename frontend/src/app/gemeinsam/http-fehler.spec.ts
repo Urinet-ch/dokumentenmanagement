@@ -11,6 +11,7 @@ describe('httpFehlerMeldung', () => {
     [404, TEXTE.httpFehler.nichtGefunden],
     [409, TEXTE.httpFehler.konflikt],
     [412, TEXTE.httpFehler.konflikt],
+    [422, TEXTE.httpFehler.eingabenUngueltig],
     [429, TEXTE.httpFehler.zuViele(null)],
     [503, TEXTE.httpFehler.server],
   ])('ordnet Status %s verständlich zu', (status, erwartet) => {
@@ -26,6 +27,7 @@ describe('httpFehlerMeldung', () => {
         }),
       ),
     ).toBe(TEXTE.httpFehler.zuViele(42));
+    expect(httpFehlerText(429, 1)).toBe('Zu viele Anfragen. Bitte in 1 Sekunde erneut versuchen.');
   });
 
   it('liest HTTP-Daten deterministisch und begrenzt die Wartezeit', () => {

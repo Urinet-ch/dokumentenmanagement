@@ -113,6 +113,10 @@ public class ApiTokenPruefung {
     }
 
     public Optional<ApiClient> pruefen(ApiToken token, Optional<String> quelle) {
+        return pruefen(token, quelle, true);
+    }
+
+    public Optional<ApiClient> pruefen(ApiToken token, Optional<String> quelle, boolean letzteVerwendungNachfuehren) {
         Optional<ApiClientRegister.Zugang> zugang = register.finden(token.id());
         if (zugang.isEmpty()) {
             String attrappeHash = attrappeBerechnen();
@@ -156,8 +160,16 @@ public class ApiTokenPruefung {
             cacheEinschreiben(client.id(), new CacheEintrag(cacheSignierer.signieren(token.geheimnis()),
                     jetzt.plus(cacheDauer)), jetzt);
         }
-        zuletztNachfuehren(client.id());
+        if (letzteVerwendungNachfuehren) {
+            zuletztNachfuehren(client.id());
+        }
         return Optional.of(client);
+    }
+
+    public void letzteVerwendungNachfuehren(String id) {
+        if (ApiToken.gueltigeId(id)) {
+            zuletztNachfuehren(id);
+        }
     }
 
     /** Höchstens {@value #CACHE_MAX} Einträge: Ist der Cache voll, fliegen die abgelaufenen raus, sonst wird nicht gecacht. */

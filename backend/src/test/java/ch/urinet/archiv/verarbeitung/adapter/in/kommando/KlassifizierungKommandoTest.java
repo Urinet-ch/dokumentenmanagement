@@ -120,12 +120,15 @@ class KlassifizierungKommandoTest {
     void holtLokalenVorschlagAbUndSchreibtIhnMitArchivVersionenZurueck() throws Exception {
         UUID sperre = UUID.randomUUID();
         archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
-                .willReturn(okJson(JSON.writeValueAsString(List.of(eingabe(sperre, false, 0))))));
+                .willReturn(okJson(JSON.writeValueAsString(List.of(eingabe(sperre, true, 1))))));
+        archiv.stubFor(get(urlPathEqualTo(DATEN + "/" + sperre + "/seiten/1"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "image/png").withBody(PNG)));
         archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag"))
                 .willReturn(aResponse().withStatus(202)));
         modellAntwort("KI_PROBE");
+        Path arbeit = tmp.resolve("arbeit-erfolg");
 
-        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit"), false);
+        Ausgabe ausgabe = lauf(archivBasis(), arbeit, false);
 
         assertThat(ausgabe.code()).isZero();
         assertThat(ausgabe.aus()).doesNotContain("synthetischer Belegtext", "KI_PROBE", "datei.pdf");
@@ -145,7 +148,8 @@ class KlassifizierungKommandoTest {
         assertThat(body.path("vorschlag").path("felder").path("art").path("wert").asText()).isEqualTo("KI_PROBE");
         assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD))))
                 .singleElement().satisfies(anfrage -> assertThat(anfrage.getBodyAsString())
-                        .contains("\"json_schema\"", "synthetischer Belegtext"));
+                        .contains("\"json_schema\"", "image_url"));
+        assertArbeitsverzeichnisPrivatUndLeer(arbeit);
         var lokaleAntwort = ausserhalbDerAnfrage(() -> kontext.mit(MANDANT,
                 () -> extraktion.rohvorschlag(new MetadatenExtraktion.Eingabe(
                 UUID.randomUUID(), MANDANT, "synthetischer Belegtext datei.pdf", Optional.empty(), Optional.empty(),
@@ -159,6 +163,53 @@ class KlassifizierungKommandoTest {
                 .rohvorschlag();
         assertThat(rohAusRueckschreiben).isEqualTo(rohAusDatei);
         assertThat(archiv.findAll(deleteRequestedFor(urlPathEqualTo(DATEN + "/" + sperre)))).isEmpty();
+    }
+
+    @Test
+    void textwegErreichtDasModellOhneBilddaten() throws Exception {
+        UUID sperre = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(eingabe(sperre, false, 0))))));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        modellAntwort("KI_PROBE");
+
+        Ausgabe ausgabe = lauf(archivBasis(), tmp.resolve("arbeit-text"), false);
+
+        assertThat(ausgabe.code()).isZero();
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD))))
+                .singleElement().satisfies(anfrage -> {
+                    assertThat(anfrage.getBodyAsString()).contains("synthetischer Belegtext datei.pdf");
+                    assertThat(anfrage.getBodyAsString()).doesNotContain("image_url");
+                });
+        archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag")));
+        archiv.verify(0, getRequestedFor(urlPathMatching(DATEN + "/.*/seiten/.*")));
+    }
+
+    @Test
+    void ungueltigerModellnameWirdNichtZurueckgeschriebenUndSperreWirdFreigegeben() throws Exception {
+        UUID sperre = UUID.randomUUID();
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(eingabe(sperre, false, 0))))));
+        archiv.stubFor(delete(urlEqualTo(DATEN + "/" + sperre)).willReturn(aResponse().withStatus(204)));
+        MetadatenExtraktion metadatenMitUngueltigemModell = new MetadatenExtraktion(
+                null, null, null, null, null, null, null, null, null, Duration.ofMinutes(1), BigDecimal.ZERO) {
+            @Override
+            public LokaleAntwort rohvorschlag(Eingabe eingabe) {
+                return new LokaleAntwort(LokaleAntwort.Status.GUELTIG, null, "name?bad");
+            }
+        };
+
+        Ausgabe ausgabe = lauf(new KlassifizierungKommando.Aufruf(MANDANT, URI.create(archivBasis()),
+                        tokenDatei, true, false), modellBasis(), false, tmp.resolve("arbeit-modellname"),
+                new ModellPortPruefungAttrappe(), metadatenMitUngueltigemModell);
+
+        assertThat(ausgabe.code()).isEqualTo(1);
+        assertThat(ausgabe.fehler()).contains("unzulässigen Modellnamen", "nicht zurückgeschrieben")
+                .doesNotContain("name?bad");
+        archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + sperre)));
+        archiv.verify(0, putRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag")));
+        assertThat(KiWireMock.client().find(postRequestedFor(urlPathEqualTo(MODELL_PFAD)))).isEmpty();
     }
 
     @Test
@@ -351,16 +402,21 @@ class KlassifizierungKommandoTest {
         UUID version = UUID.randomUUID();
         archiv.resetAll();
         archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
-                .willReturn(okJson(JSON.writeValueAsString(List.of(eingabe(version, false, 0))))));
+                .willReturn(okJson(JSON.writeValueAsString(List.of(eingabe(version, true, 1))))));
+        archiv.stubFor(get(urlPathEqualTo(DATEN + "/" + version + "/seiten/1"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "image/png").withBody(PNG)));
         archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + version + "/vorschlag"))
                 .willReturn(problem(409, "VERSION_ABWEICHEND")));
         archiv.stubFor(delete(urlEqualTo(DATEN + "/" + version)).willReturn(aResponse().withStatus(204)));
+        Path arbeit = tmp.resolve("arbeit-abbruch");
+        modellAntwort("KI_PROBE");
 
-        Ausgabe zweiter = lauf(archivBasis(), tmp.resolve("arbeit-2"), false);
+        Ausgabe zweiter = lauf(archivBasis(), arbeit, false);
 
         assertThat(zweiter.code()).isEqualTo(1);
         assertThat(zweiter.fehler()).contains("VERSION_ABWEICHEND");
         archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + version)));
+        assertArbeitsverzeichnisPrivatUndLeer(arbeit);
     }
 
     @Test
@@ -382,9 +438,7 @@ class KlassifizierungKommandoTest {
                 .doesNotContain("synthetischer Belegtext", "datei.pdf", "KI_PROBE");
         archiv.verify(1, getRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/seiten/1")));
         archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + sperre)));
-        try (Stream<Path> dateien = Files.list(arbeit)) {
-            assertThat(dateien).isEmpty();
-        }
+        assertArbeitsverzeichnisPrivatUndLeer(arbeit);
     }
 
     @Test
@@ -468,10 +522,21 @@ class KlassifizierungKommandoTest {
         assertThat(KlassifizierungKommando.modellAdresseLokal("https://localhost")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("https://modell.example/v1")).isFalse();
         assertThat(KlassifizierungKommando.archivAdresse("https://archiv.example")).isNotNull();
+        assertThat(KlassifizierungKommando.archivAdresse("http://127.0.0.1:1234")).isNotNull();
+        assertThat(KlassifizierungKommando.archivAdresse("http://localhost:1234")).isNotNull();
         assertThat(KlassifizierungKommando.archivAdresse("http://remote.example")).isNull();
         assertThat(KlassifizierungKommando.archivAdresse("https://user@archiv.example")).isNull();
+        assertThat(KlassifizierungKommando.archivAdresse("https://user:pass@archiv.example")).isNull();
+        assertThat(KlassifizierungKommando.archivAdresse("ftp://archiv.example")).isNull();
+        assertThat(KlassifizierungKommando.archivAdresse("https:///ohne-host")).isNull();
         assertThat(KlassifizierungKommando.lesen(List.of("lokal", MANDANT.wert(), "--archiv",
                 "https://archiv.example", "--einmal"))).isPresent();
+        assertThat(KlassifizierungKommando.lesen(List.of("lokal", MANDANT.wert(), "--archiv",
+                "http://127.0.0.1:1234", "--einmal"))).isPresent();
+        assertThat(KlassifizierungKommando.lesen(List.of("lokal", MANDANT.wert(), "--archiv",
+                "http://remote.example", "--einmal"))).isEmpty();
+        assertThat(KlassifizierungKommando.lesen(List.of("lokal", MANDANT.wert(), "--archiv",
+                "https://user:pass@archiv.example", "--einmal"))).isEmpty();
         assertThat(KlassifizierungKommando.lesen(List.of("lokal", MANDANT.wert(), "--archiv",
                 "https://archiv.example", "--token", TOKEN))).isEmpty();
     }
@@ -692,9 +757,14 @@ class KlassifizierungKommandoTest {
 
     private Ausgabe lauf(KlassifizierungKommando.Aufruf aufruf, String modellUrl, boolean kiStub, Path arbeit,
                          ModellPortPruefungAttrappe pruefung) {
+        return lauf(aufruf, modellUrl, kiStub, arbeit, pruefung, extraktion);
+    }
+
+    private Ausgabe lauf(KlassifizierungKommando.Aufruf aufruf, String modellUrl, boolean kiStub, Path arbeit,
+                         ModellPortPruefungAttrappe pruefung, MetadatenExtraktion metadaten) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
-        KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
+        KlassifizierungKommando kommando = new KlassifizierungKommando(metadaten, vorschlagAuswertung, kontext,
                 modellUrl, Duration.ofSeconds(60), Duration.ofSeconds(45), kiStub, Duration.ofMinutes(2), arbeit,
                 JSON, pruefung);
         int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(
@@ -707,6 +777,14 @@ class KlassifizierungKommandoTest {
     private String modellBasis() {
         return "http://127.0.0.1:" + ConfigProvider.getConfig().getValue("archiv.ki.wiremock-port", Integer.class)
                 + "/v1";
+    }
+
+    private static void assertArbeitsverzeichnisPrivatUndLeer(Path arbeit) throws Exception {
+        assertThat(Files.getPosixFilePermissions(arbeit))
+                .isEqualTo(PosixFilePermissions.fromString("rwx------"));
+        try (Stream<Path> dateien = Files.list(arbeit)) {
+            assertThat(dateien.toList()).isEmpty();
+        }
     }
 
     private static <T> T ausserhalbDerAnfrage(java.util.concurrent.Callable<T> arbeit) {

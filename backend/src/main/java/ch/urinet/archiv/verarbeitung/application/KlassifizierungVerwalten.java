@@ -162,9 +162,8 @@ public class KlassifizierungVerwalten {
             throw new FachFehler(Fehlercode.DOKUMENT_GEAENDERT);
         }
         // Ohne DOKUMENT_VERSION: Ändert ein Mensch das Dokument vor der Abarbeitung, entsteht der Vorschlag trotzdem.
-        // Grenze ist allein der Feldschutz der Nachbearbeitung (Req 18.3): vorschlagSpeichern ersetzt den Partner nur,
-        // solange die bisherige Verknüpfung aus einem KI-Vorschlag stammt; ein bestätigtes Dokument oder eines mit
-        // eigenem Partnerkontakt lässt der Handler unverändert.
+        // Der Partner und sein Name wechseln gemeinsam, wenn die bisherige Verknüpfung aus einem KI-Vorschlag stammt
+        // oder Partnerkennung und -name noch leer sind; Importnamen und eigene Verknüpfungen bleiben unverändert.
         auftraege.einreihen(VerarbeitungSpeichern.KI_VORSCHLAG, new Nutzlast(Map.of(
                 VerarbeitenHandler.DOKUMENT_ID, sperre.dokumentId())));
         protokoll(tokenId, sperre.dokumentId(), ProtokollAktion.AENDERN);

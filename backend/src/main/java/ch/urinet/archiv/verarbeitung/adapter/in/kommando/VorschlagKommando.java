@@ -4,6 +4,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.ki.domain.Vorschlagsdatei;
 import ch.urinet.archiv.verarbeitung.application.LokaleVorschlagAuswertung;
 import io.quarkus.runtime.LaunchMode;
 import jakarta.inject.Inject;
@@ -35,6 +36,8 @@ import java.util.Optional;
 public class VorschlagKommando {
 
     public static final String AUFRUF = "Aufruf: archiv vorschlag auswerten <code> <ordner> --modell <modellname>";
+    static final String MODELLNAME_FEHLER = "Der Modellname muss 1 bis 100 ASCII-Zeichen enthalten "
+            + "(Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich, Schrägstrich, Doppelpunkt, @ oder +).";
     static final String SYNTHETISCH = "synthetisch";
 
     private final LokaleVorschlagAuswertung auswertung;
@@ -76,10 +79,7 @@ public class VorschlagKommando {
     }
 
     static boolean modellErlaubt(String modell) {
-        String name = modell.strip();
-        return !name.isEmpty() && name.codePointCount(0, name.length()) <= 100
-                && name.codePoints().noneMatch(cp -> Character.isISOControl(cp)
-                || cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE);
+        return Vorschlagsdatei.modellnameZulaessig(modell);
     }
 
     /** Nur das Profil {@code lokal} im Dev-Modus oder {@code werkzeug} im gepackten JAR. */
@@ -101,6 +101,11 @@ public class VorschlagKommando {
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+        if (argumente.size() == 5 && "auswerten".equals(argumente.getFirst())
+                && "--modell".equals(argumente.get(3)) && !modellErlaubt(argumente.get(4))) {
+            fehler.println(MODELLNAME_FEHLER);
+            return 2;
+        }
         Optional<Aufruf> aufruf = lesen(argumente);
         if (aufruf.isEmpty()) {
             fehler.println(AUFRUF);
