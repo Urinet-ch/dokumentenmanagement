@@ -536,3 +536,105 @@ vollständig» prüft weiterhin, dass jede Testklasse in genau einem Job läuft.
 deaktiviert.
 
 An `.github/workflows/` wurde nichts geändert.
+
+## F. Messung Auftrag ci-dauer (29.12.2026)
+
+Ausgewertet wurden die fünf jüngsten vollständig grünen Main-Läufe; der reine Spec-Lauf
+`52509832180` ist ausgeschlossen. Gesamtlaufzeit reicht von Erstellung bis Abschluss und enthält Wartezeit.
+Jobzeiten messen `startedAt` bis `completedAt`. Die Projektion aus #1892 in Abschnitt E bleibt unverändert
+und ist weiterhin ausdrücklich keine Nachher-Messung.
+
+| Lauf | Gesamtlauf |
+| --- | ---: |
+| [52558233583](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52558233583) | 48 min 09 s |
+| [52548837364](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52548837364) | 44 min 28 s |
+| [52522129353](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52522129353) | 2 h 29 min 55 s |
+| [52515514517](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52515514517) | 26 min 39 s |
+| [52509808982](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52509808982) | 26 min 36 s |
+
+Jobzeiten in Minuten und Sekunden, neuester Lauf zuerst; «Median» ist der Median der fünf vollständigen Läufe:
+
+| Job | 52558233583 | 52548837364 | 52522129353 | 52515514517 | 52509808982 | Median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Backend-Gruppe 1 | 21:19 | 15:11 | 15:11 | 13:45 | 21:16 | 15:11 |
+| Backend-Gruppe 2 | 16:32 | 14:49 | 11:06 | 13:04 | 11:26 | 13:04 |
+| Backend-Gruppe 3 | 11:01 | 14:23 | 9:48 | 13:30 | 14:59 | 13:30 |
+| Backend-Gruppe 4 | 14:33 | 9:26 | 14:31 | 15:49 | 15:18 | 14:33 |
+| Backend-Gruppe 5 | 15:33 | 16:33 | 19:08 | 18:08 | 14:10 | 16:33 |
+| Backend-Tests (Shard 1) | 14:37 | 10:58 | 12:05 | 10:43 | 12:19 | 12:05 |
+| Backend-Tests (Shard 2) | 10:38 | 12:15 | 11:35 | 11:37 | 11:32 | 11:35 |
+| Backend-Tests vollständig | 0:10 | 0:10 | 0:14 | 0:14 | 0:09 | 0:10 |
+| Betriebsverweise und Regressionstest-Zuordnung | 0:43 | 0:40 | 0:45 | 0:42 | 0:40 | 0:42 |
+| Browser-Szenarien (rest) | 11:26 | 10:58 | 12:16 | 11:48 | 12:41 | 11:48 |
+| Browser-Szenarien (spec-01-und-06) | 15:04 | 12:27 | 15:13 | 14:11 | 11:33 | 14:11 |
+| Build | 4:32 | 4:16 | 4:17 | 3:32 | 3:56 | 4:16 |
+| Docker-Images | 1:15 | 1:09 | 1:33 | 1:07 | 1:04 | 1:09 |
+| Frontend | 1:05 | 1:09 | 1:03 | 0:58 | 1:10 | 1:05 |
+| Golden-Synthesizer | 1:43 | 2:10 | 2:08 | 1:38 | 2:37 | 2:08 |
+| Spec-Prüfungen | 1:34 | 2:01 | 1:50 | 2:16 | 2:14 | 2:01 |
+| WordPress-Plugin | 2:39 | 2:49 | 2:27 | 2:56 | 2:22 | 2:39 |
+| Änderungsart | 0:11 | 0:08 | 0:13 | 0:08 | 0:07 | 0:08 |
+
+Die zehn langsamsten Testklassen nach Median des Surefire-Attributs `testsuite.time`:
+
+| Testklasse | Median |
+| --- | ---: |
+| `SzenarienRest2Test` | 385.05 s |
+| `SzenarienRestTest` | 339.01 s |
+| `SzenarienTest` | 315.37 s |
+| `RealmExportKeycloakTest` | 160.72 s |
+| `IntegrationKommandoStartTest` | 116.31 s |
+| `OcrMyPdfAdapterTest` | 93.07 s |
+| `MandantEigentuemerTest` | 80.12 s |
+| `WebseitenDateiMessfallTest` | 76.12 s |
+| `MandantKommandoTest` | 75.63 s |
+| `VerarbeitenZeitgrenzeTest` | 64.22 s |
+
+Die zehn langsamsten Java-Cucumber-Szenarien nach Median ihrer Testfallzeiten:
+
+| Szenario | Median |
+| --- | ---: |
+| «Die Ausstellung benötigt die Passkey-Stufe» | 17.28 s |
+| «Ein beim Widerruf laufender Stream endet spätestens mit dem Gesamtlaufzeitlimit» | 12.60 s |
+| «SFTP-Scan wird passend zum Profil analysiert und erfasst» | 11.92 s |
+| «QR-Konto und Referenz ergeben nur innerhalb desselben Mandanten eine Dublette» | 9.91 s |
+| «Ein erneuter QR-Auftrag verändert keinen bestehenden Stand» | 9.40 s |
+| «Zwei Monatsrechnungen mit gleicher Referenz und gleichem Betrag sind keine Dublette» | 9.34 s |
+| «Zwei Belege mit gleichem Code und gleichem Belegdatum sind eine sichere Dublette» | 9.31 s |
+| «Weicht ein Mandanten-Schema vom Mapping ab, bricht MandantMigration ab (Start der API)» | 9.26 s |
+| «Ein beim Ablauf laufender Stream endet spätestens mit dem Gesamtlaufzeitlimit» | 8.53 s |
+| «Treuhänder ohne gültige Jahresfreigabe erhält keinen Steuerexport» | 7.84 s |
+
+Browser-Cucumber liefert in den CI-Artefakten keine Einzelzeiten je Szenario; die obige Szenarioliste verwendet
+darum die Java-Runner. Klassenzeiten summieren pro Lauf die Surefire-`testsuite.time`-Werte; Szenariozeiten summieren
+Testfallzeiten je Szenarioname und Lauf, danach wurde jeweils der Median über fünf Läufe gebildet.
+
+### Lokale Vorher-/Nachher-Messung
+
+Surefire-Klassenzeiten, je drei grüne lokale Läufe; bei `RealmExportKeycloakTest` zusätzlich die Zeit des geänderten
+Testfalls. Alle Werte sind Sekunden; verwendet wird die Surefire-Zeit statt der Maven-Startzeit.
+
+| Auswahl | Vorher (3 Läufe; Median) | Nachher (3 Läufe; Median) |
+| --- | --- | --- |
+| `AuftragArbeiterTest` | 39.547, 39.535, 39.727; **39.547** | 39.741, 39.435, 39.086; **39.435** |
+| `VerarbeitenHandlerTest` | 46.037, 39.662, 39.273; **39.662** | 49.441, 39.449, 39.316; **39.449** |
+| `RealmExportKeycloakTest` (ganze Klasse) | 44.542, 47.552, 46.608; **46.608** | 110.659, 102.018, 105.169; **105.169** |
+| `abgelaufenesTokenWirdAnDerApiAbgelehnt` (Testfall) | 28.710, 31.722, 30.714; **30.714** | 4.949, 4.922, 5.050; **4.949** |
+
+Die beiden Verarbeitungsklassen liegen lokal im Median knapp unter dem Vorher-Wert. Beim Token-Testfall sank die
+Testfallzeit um rund 84 %, während die gemessene Gesamtzeit der Realm-Testklasse deutlich streute und im Nachher-Lauf
+höher lag. Der Klassensummenwert ist damit kein Nachweis einer kürzeren Realm-Suite; die tatsächliche CI-Klassenzeit
+nach dieser Änderung bleibt massgeblich.
+
+### Gegenproben am Produktivcode
+
+- Für `AuftragArbeiterTest` wurde die Produktivmeldung des hängenden Hooks vorübergehend geändert. Der gezielte Test
+  schlug an seiner Log-Assertion fehl; die Meldung wurde unmittelbar wiederhergestellt.
+- Für `VerarbeitenHandlerTest` lieferte `JdbcAuftragSchlange.lebenszeichen` vorübergehend keinen erfolgreichen
+  Anspruch. Der gezielte Test schlug fehl, weil das Lebenszeichen während des Object-Storage-Aufrufs nicht erneuert
+  wurde; der Adapter wurde unmittelbar wiederhergestellt.
+- Für `RealmExportKeycloakTest` wurde die OIDC-Audience vorübergehend verfälscht. Der gezielte Test schlug bereits
+  bei der erwarteten Annahme des gültigen Tokens fehl; die produktive Audience wurde unmittelbar wiederhergestellt.
+
+Keine Prüfung wurde entfernt, keine testrelevante Datenmenge verkleinert und keine Workflow-Datei geändert. Die
+Vorschläge mit Workflow-Bezug (Runner-Wartezeit und Build-/Image-Wiederverwendung) stehen nur in der PR-Beschreibung.

@@ -82,5 +82,5 @@ Entscheidung und allfällige Änderung der Startwerte bleiben bei Fabian.
 Synthetische Prüfung des Auswertungsskripts:
 
 ```sh
-python3 -m unittest tools/test_webseiten_grenzen_auswertung.py
+python3 -m unittest tools/tests/test_webseiten_grenzen_auswertung.py
 ```

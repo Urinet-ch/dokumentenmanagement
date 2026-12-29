@@ -47,8 +47,10 @@ public class QrEmpfaengerNachberechnenKommando {
         }
         try {
             QrEmpfaengerNachberechnen.Ergebnis ergebnis = nachberechnenImKontext(gelesen.get());
-            aus.printf("QR-Empfänger: %d Dokumente geprüft, %d ergänzt, %d nicht lesbar.%n",
-                    ergebnis.geprueft(), ergebnis.ergaenzt(), ergebnis.nichtLesbar());
+            aus.printf("QR-Empfänger: %d Dokumente geprüft, %d ergänzt, %d nicht lesbar, "
+                            + "%d Fristabläufe beim QR-Leser.%n",
+                    ergebnis.geprueft(), ergebnis.ergaenzt(), ergebnis.nichtLesbar(),
+                    ergebnis.qrLeserFristAbgelaufen());
             return ergebnis.nichtLesbar() > 0 ? 1 : 0;
         } catch (MandantVerweigert e) {
             fehler.println("Mandant «" + gelesen.get().wert() + "» ist nicht angelegt oder nicht aktiv.");

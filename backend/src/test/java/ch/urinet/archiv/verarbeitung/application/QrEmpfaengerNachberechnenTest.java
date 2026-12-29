@@ -147,6 +147,63 @@ class QrEmpfaengerNachberechnenTest {
     }
 
     @Test
+    void fristablaufDesQrLesersWirdZusatzlichAusgewiesen() throws Exception {
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat(new UUID(0, 11))));
+        QrLeserPort qrLeser = new QrLeserPort() {
+            @Override
+            public Optional<QrDaten> lesen(UUID dokument, List<Path> seiten, java.time.Instant ende) {
+                return Optional.empty();
+            }
+
+            @Override
+            public LeseErgebnis lesenMitFrist(UUID dokument, List<Path> seiten, java.time.Instant ende) {
+                return new LeseErgebnis(Optional.empty(), true);
+            }
+        };
+        QrEmpfaengerNachberechnen nachberechnen = new QrEmpfaengerNachberechnen(daten, ablage(PDFA),
+                ocr(() -> { }), qrLeser, 3, Duration.ofMinutes(1), 1_000_000, tmp.resolve("arbeit"));
+
+        assertThat(nachberechnen.ausfuehren(new MandantCode("probe")))
+                .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 0, 0, 1));
+    }
+
+    @Test
+    void lesbaresDokumentOhneQrCodeZaehltNichtAlsNichtLesbar() throws Exception {
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat(new UUID(0, 13))));
+        QrEmpfaengerNachberechnen nachberechnen = new QrEmpfaengerNachberechnen(daten, ablage(PDFA),
+                ocr(() -> { }), (dokument, seiten, ende) -> Optional.empty(), 3, Duration.ofMinutes(1), 1_000_000,
+                tmp.resolve("arbeit"));
+
+        assertThat(nachberechnen.ausfuehren(new MandantCode("probe")))
+                .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 0, 0, 0));
+    }
+
+    @Test
+    void lesbareCodesBleibenBeiUnvollstaendigemLeselaufErhalten() throws Exception {
+        Kandidat kandidat = kandidat(new UUID(0, 12));
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat));
+        QrDaten qr = new QrDaten("CH0000000000000000000", new BigDecimal("10.00"), "CHF", "NON",
+                null, "Synthetische Zahlung");
+        QrLeserPort qrLeser = new QrLeserPort() {
+            @Override
+            public Optional<QrDaten> lesen(UUID dokument, List<Path> seiten, java.time.Instant ende) {
+                return Optional.of(qr);
+            }
+
+            @Override
+            public LeseErgebnis lesenMitFrist(UUID dokument, List<Path> seiten, java.time.Instant ende) {
+                return new LeseErgebnis(Optional.of(qr), true);
+            }
+        };
+        QrEmpfaengerNachberechnen nachberechnen = new QrEmpfaengerNachberechnen(daten, ablage(PDFA),
+                ocr(() -> { }), qrLeser, 3, Duration.ofMinutes(1), 1_000_000, tmp.resolve("arbeit"));
+
+        assertThat(nachberechnen.ausfuehren(new MandantCode("probe")))
+                .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 1, 0, 1));
+        assertThat(daten.ergaenzt).containsKey(kandidat.id());
+    }
+
+    @Test
     void unbekannterAblageortZaehltAlsNichtLesbar() throws Exception {
         UUID id = new UUID(0, 6);
         MehrereQrDaten daten = new MehrereQrDaten(List.of(new Kandidat(id, 2026, null, "fremd/" + id, "version",

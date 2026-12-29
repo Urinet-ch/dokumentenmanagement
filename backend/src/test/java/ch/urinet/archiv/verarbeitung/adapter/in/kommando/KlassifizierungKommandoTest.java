@@ -520,7 +520,8 @@ class KlassifizierungKommandoTest {
                         tokenDatei, true, false), modellBasis(), false, tmp.resolve("arbeit-je-dokument"), pruefung);
 
         assertThat(ausgabe.code()).isEqualTo(1);
-        assertThat(ausgabe.fehler()).contains("Dokument wird übersprungen");
+        assertThat(ausgabe.fehler()).contains("die aktuelle Abfrage wird abgebrochen",
+                "alle Sperren freigegeben").doesNotContain("Dokument wird übersprungen");
         assertThat(pruefung.pruefungen()).isEqualTo(3);
         archiv.verify(1, putRequestedFor(urlPathEqualTo(DATEN + "/" + erste + "/vorschlag")));
         archiv.verify(1, deleteRequestedFor(urlEqualTo(DATEN + "/" + zweite)));

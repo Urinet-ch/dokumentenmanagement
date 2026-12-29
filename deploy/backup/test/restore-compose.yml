@@ -24,7 +24,7 @@ services:
       retries: 60
 
   minio:
-    image: cgr.dev/chainguard/minio:latest@sha256:a983f12acfd924339915814eac52147034055aaf58d3f1374f1f51dd4a1bc8e9
+    image: cgr.dev/chainguard/minio:latest@sha256:e8f093ed06f689c29bc6eb714971b0ccbf9134b564a8dea129df3d7acfad55ab
     command: ["server", "/tmp/daten"]
     environment:
       MINIO_ROOT_USER: archiv-dev

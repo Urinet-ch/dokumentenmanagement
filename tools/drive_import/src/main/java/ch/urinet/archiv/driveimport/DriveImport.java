@@ -312,7 +312,8 @@ public final class DriveImport implements Callable<Integer> {
             quelllauf = client.quelllaufStarten(quelle, trockenlauf);
         } catch (ArchivClient.ArchivFehler e) {
             fehler.println(e.getMessage());
-            return ABGELEHNT;
+            fehler.println("Quelllauf konnte nicht gestartet werden; keine Dateien wurden verarbeitet.");
+            return zugangAbgelehnt(e) ? ABGEBROCHEN : ABGELEHNT;
         }
         aus.println((trockenlauf ? "Trockenlauf" : "Import nach " + ziel) + ": " + funde.size() + " Dateien in "
                 + anzeige(wurzel, wurzel) + " (Quelle: " + quelle + ")");

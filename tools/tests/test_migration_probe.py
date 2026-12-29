@@ -1,10 +1,12 @@
 from pathlib import Path
+import sys
 import unittest
 
 from tools.migration_probe import (
     changelog_lock_mode,
     parse_metrics,
     parse_noop_metrics,
+    run,
     sql_lock_mode,
 )
 
@@ -37,6 +39,25 @@ class MigrationProbeBerichtTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "unvollständig"):
             parse_metrics("MIGRATION_PROBE_CHANGESET|m_probe_a|253")
 
+    def test_fehlgeschlagener_unterbefehl_zeigt_diagnose_ohne_zugangsdaten(self):
+        code = (
+            "import sys; "
+            "print('postgresql://synthetischer-nutzer:synthetisch-geheim@localhost/db', "
+            "file=sys.stderr); "
+            "print('Ausgabe vor dem Fehler'); "
+            "sys.exit(7)"
+        )
+
+        with self.assertRaises(RuntimeError) as fehler:
+            run([sys.executable, "-c", code])
+
+        meldung = str(fehler.exception)
+        self.assertIn("Unterbefehl fehlgeschlagen (Exit 7)", meldung)
+        self.assertIn("Ausgabe vor dem Fehler", meldung)
+        self.assertIn("[Zugangsdaten redigiert]", meldung)
+        self.assertNotIn("synthetisch-geheim", meldung)
+        self.assertNotIn("synthetischer-nutzer", meldung)
+
     def test_parse_liquibase_leerlaufmessung(self):
         self.assertEqual(
             parse_noop_metrics("MIGRATION_PROBE_NOOP|m_probe_a|37"),
@@ -50,7 +71,7 @@ class MigrationProbeBerichtTest(unittest.TestCase):
         )
 
     def test_vier_mandanten_changesets_enthalten_alter_table(self):
-        repository = Path(__file__).resolve().parents[1]
+        repository = Path(__file__).resolve().parents[2]
         for changeset in (
             "250-stapel-dateiname",
             "254-klassifizierung-ohne-ergebnis",

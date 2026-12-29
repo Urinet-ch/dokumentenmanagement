@@ -98,7 +98,7 @@ public class KlassifizierungVerwalten {
     private void abgelaufeneSperreProtokollieren(AbgelaufeneSperre sperre) {
         protokoll.schreiben(new ZugriffEintrag(Optional.of("token:" + sperre.tokenId()), Optional.empty(),
                 ProtokollAktion.AENDERN, Optional.of(sperre.dokumentId()), Optional.empty(),
-                new ProtokollDetails("LOKALE_KLASSIFIZIERUNG", null, "SPERRE_ABGELAUFEN")));
+                new ProtokollDetails("LOKALE_KLASSIFIZIERUNG", null, Fehlercode.SPERRE_UNGUELTIG.name())));
     }
 
     @Transactional

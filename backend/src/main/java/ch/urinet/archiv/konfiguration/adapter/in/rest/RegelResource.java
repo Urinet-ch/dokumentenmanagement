@@ -134,6 +134,7 @@ public class RegelResource {
             headers = @org.eclipse.microprofile.openapi.annotations.headers.Header(
                     name = "ETag", description = "Neue Konfigurationsversion"))
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")

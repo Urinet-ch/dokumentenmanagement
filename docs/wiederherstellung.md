@@ -901,9 +901,10 @@ dieses neuen Vorfalls zusätzlich `--neue-wiederherstellung` angeben und den neu
 Vorfallprotokoll festhalten. Beim ersten Aufruf muss dieser Stand der aktuelle letzte
 Datenbankmanifesttag sein; für alle Folgeaufrufe bleibt er unverändert. Die Ablehnung ohne Schalter
 nennt den Stand, unter dem der Tag bereits übernommen wurde, und weist darauf hin, dass der Schalter
-nur nach einem neuen Restore gilt, nie für Folgeaufrufe desselben Vorfalls. Diese Meldung ist kein
-Grund, den Schalter bei einem vermuteten Eingabefehler zu setzen: erst den tatsächlich
-wiederhergestellten Datenbankstand klären.
+nur nach einem neuen Restore gilt, nie für Folgeaufrufe desselben Vorfalls. Sie nennt auch den letzten
+Datenbankmanifesttag oder, falls kein Datenbankmanifest existiert, den Tag vor der Mandantenanlage.
+Diese Meldung ist kein Grund, den Schalter bei einem vermuteten Eingabefehler zu setzen: erst den
+tatsächlich wiederhergestellten Datenbankstand klären.
 
 Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
 Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.

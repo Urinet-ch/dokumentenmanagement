@@ -208,8 +208,7 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         }
         parameter.put("groesse", a.groesse());
         parameter.put("start", a.seite() * a.groesse());
-        boolean mitFinanzJoin = a.betragVon() != null || a.betragBis() != null || a.richtung() != null
-                || a.belegnummer() != null;
+        boolean mitFinanzJoin = SuchFilter.hatFinanzfilter(a);
         String ordnung = a.wirksameSortierung() == Sortierung.RELEVANZ ? RELEVANZ : DATUM;
         String familienOrdnung = "belegtreffer desc, hauptfassung desc, "
                 + (a.wirksameSortierung() == Sortierung.RELEVANZ ? "rang desc, eingang desc, id desc" : DATUM);

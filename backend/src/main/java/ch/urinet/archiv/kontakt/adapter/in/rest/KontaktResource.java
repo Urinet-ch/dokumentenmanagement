@@ -443,6 +443,7 @@ public class KontaktResource {
     @APIResponse(responseCode = "200", description = "Inaktiv",
             headers = @Header(name = "ETag", description = "Neue Version des Kontakts"),
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = KontaktDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN: unbekannt oder fremder Mandant")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: schon inaktiv")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
@@ -486,6 +487,7 @@ public class KontaktResource {
     @APIResponse(responseCode = "201", description = "Angelegt",
             headers = @Header(name = "ETag", description = "Version des Kontakts für If-Match"),
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = KontaktDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     public Response anlegen(KontaktAngabenDto neu) {
         aufloesung.pruefen();
         if (neu == null) {

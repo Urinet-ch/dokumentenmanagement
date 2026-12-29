@@ -519,6 +519,7 @@ public class DokumentResource {
             headers = @Header(name = "ETag", description = "Neue Version des Dokuments"),
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = DokumentDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "409", description = "Sperrkonflikt oder Statuskonflikt (STATUS_KONFLIKT)")
     @APIResponse(responseCode = "412", description = "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)")
     @APIResponse(responseCode = "428", description = "If-Match fehlt (VERSION_FEHLT)")
@@ -573,6 +574,7 @@ public class DokumentResource {
             description = "Nur aus EINGANGSKORB und FEHLER (sonst 409 STATUS_KONFLIKT, nichts wird gelöscht). Löscht "
                     + "alle Dateien unter eingang/ und protokolliert je Datei SHA-256 und Grund (Req 6.6, 6.7).")
     @APIResponse(responseCode = "204", description = "Verworfen")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht verworfen werden")
     @APIResponse(responseCode = "412", description = "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)")
     @APIResponse(responseCode = "428", description = "If-Match fehlt (VERSION_FEHLT)")

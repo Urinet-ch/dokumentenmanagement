@@ -32,17 +32,40 @@ MANIFEST_ROWS_PER_TABLE = 100_000
 
 
 def repo_root() -> Path:
-    result = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True
-    )
-    return Path(result.stdout.strip())
+    return Path(run(["git", "rev-parse", "--show-toplevel"]).strip())
 
 
 def run(command: list[str], *, cwd: Path | None = None, input_text: str | None = None) -> str:
     result = subprocess.run(
-        command, cwd=cwd, input=input_text, check=True, text=True, capture_output=True
+        command, cwd=cwd, input=input_text, check=False, text=True, capture_output=True
     )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"Unterbefehl fehlgeschlagen (Exit {result.returncode}):\n"
+            f"{subprocess_fehlerausgabe(result.stderr, result.stdout)}"
+        )
     return result.stdout
+
+
+def subprocess_fehlerausgabe(stderr: str, stdout: str = "") -> str:
+    ausgaben = []
+    if stderr.strip():
+        ausgaben.append("stderr:\n" + stderr.strip())
+    if stdout.strip():
+        ausgaben.append("stdout:\n" + stdout.strip())
+    text = "\n".join(ausgaben)
+    text = re.sub(
+        r"(?i)\b(postgres(?:ql)?://)[^/@\s]+@",
+        r"\1[Zugangsdaten redigiert]@",
+        text,
+    )
+    text = re.sub(
+        r"(?i)\b(user(?:name)?|password|passwd|secret|token|api[_-]?key)\b"
+        r"(\s*[=:]\s*|\s+)(['\"]?)[^\s,'\";&]+",
+        r"\1=[Zugangsdaten redigiert]",
+        text,
+    )
+    return text[-12_000:] if text else "Keine Diagnoseausgabe."
 
 
 def parse_metrics(report_text: str) -> list[dict[str, object]]:
@@ -142,7 +165,10 @@ def extract_ref(repository: Path, ref: str, destination: Path, probe_test: Path)
         archive.extractall(destination, filter="data")
     stderr = process.stderr.read() if process.stderr else b""
     if process.wait() != 0:
-        raise RuntimeError(f"Git-Stand {ref} konnte nicht gelesen werden: {stderr.decode().strip()}")
+        raise RuntimeError(
+            f"Git-Stand {ref} konnte nicht gelesen werden: "
+            f"{subprocess_fehlerausgabe(stderr.decode(errors='replace'))}"
+        )
     # This fixture intentionally declares a global test resource, which Quarkus starts
     # for every @QuarkusTest when scanning the full test classpath.
     (destination / "backend/src/test/java/ch/urinet/archiv/StartGruppenTest.java").unlink(
@@ -155,6 +181,7 @@ def extract_ref(repository: Path, ref: str, destination: Path, probe_test: Path)
 
 def wait_for_database(container: str) -> None:
     until = time.monotonic() + 60
+    letzte_ausgabe = ""
     while time.monotonic() < until:
         result = subprocess.run(
             ["docker", "exec", container, "pg_isready", "-U", "postgres", "-d", "archiv"],
@@ -163,8 +190,11 @@ def wait_for_database(container: str) -> None:
         )
         if result.returncode == 0:
             return
+        letzte_ausgabe = subprocess_fehlerausgabe(result.stderr, result.stdout)
         time.sleep(0.5)
-    raise RuntimeError("Der lokale PostgreSQL-Container wurde nicht bereit.")
+    raise RuntimeError(
+        "Der lokale PostgreSQL-Container wurde nicht bereit.\n" + letzte_ausgabe
+    )
 
 
 def start_database(container: str) -> int:
@@ -214,10 +244,8 @@ def run_liquibase_probe(
         details = bericht.read_text(encoding="utf-8")[-8000:] if bericht.exists() else ""
         ausgabe = result.stdout[-8000:]
         fehlerausgabe = result.stderr[-4000:]
-        raise RuntimeError(
-            f"Liquibase-Probe fehlgeschlagen (Exit {result.returncode}):\n"
-            f"{details}\n{ausgabe}\n{fehlerausgabe}"
-        )
+        diagnose = subprocess_fehlerausgabe(f"{details}\n{fehlerausgabe}", ausgabe)
+        raise RuntimeError(f"Liquibase-Probe fehlgeschlagen (Exit {result.returncode}):\n{diagnose}")
     messzeilen = "\n".join(
         line for line in result.stdout.splitlines()
         if METRIC_PREFIX in line or NOOP_PREFIX in line or "MIGRATION_PROBE_COUNT|" in line
@@ -532,7 +560,7 @@ def checksum_tables(
         if process.wait() != 0:
             raise RuntimeError(
                 "Tabellen-Prüfsummen konnten nicht berechnet werden: "
-                f"{stderr.decode('utf-8', errors='replace').strip()}"
+                f"{subprocess_fehlerausgabe(stderr.decode('utf-8', errors='replace'))}"
             )
     return checksums
 

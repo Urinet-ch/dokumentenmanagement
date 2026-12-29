@@ -8,9 +8,9 @@ import java.util.regex.Pattern;
 /**
  * Bereinigt Fragen und Antworten öffentlicher Chats vor dem Modellaufruf und vor dem Speichern im Gesprächsverlauf
  * (Spec 03, Req 6.5: «keine Gesprächsinhalte mit Personenbezug»). Eine Freitextfrage kann nie ganz frei von
- * Personenangaben sein; dieser Schritt entfernt die, die sich zuverlässig erkennen lassen: E-Mail-Adressen,
- * Telefonnummern und lange Zifferfolgen (IBAN, AHV-Nummer, Kartennummer), Web-Adressen und IP-Adressen. Namen erkennt
- * er nicht; darum bleibt die Aufbewahrung auf 90 Tage begrenzt.
+ * Personenangaben sein; dieser Schritt ersetzt anhand fester Muster erkannte E-Mail-Adressen, Telefonnummern und
+ * lange Zifferfolgen (IBAN, AHV-Nummer, Kartennummer), Web-Adressen und IP-Adressen. Abweichende Schreibweisen und
+ * andere Personenangaben wie Namen können bestehen bleiben; darum bleibt die Aufbewahrung auf 90 Tage begrenzt.
  */
 public final class FrageBereinigung {
 

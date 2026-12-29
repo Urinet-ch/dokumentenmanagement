@@ -49,6 +49,8 @@ ging auf 1.612 ms und 938/0 Blöcke zurück. Die Ergebnisprüfung für eine exak
 Belegnummer und die bestehenden Suchtests bleiben grün. Die übrigen
 Abfragepläne rechtfertigten keine sichere reine SQL-Umschreibung. Die Scans
 auf `dokument` bei ungefilterter Dokumentliste und Fristen bleiben bestehen.
+Auch die Suche nach Dubletten-Kandidaten behält Sequential Scans auf
+`dokument_finanz` und `dokument` (5.395 ms, 3305/0 Blöcke).
 Der Nutzen der Abfrageänderung hängt stark vom Suchbegriff ab; im Review lag
 er bei 20'000 Dokumenten zwischen 0 und 8 Prozent. Die einzelne Planmessung
 ist keine allgemeine Beschleunigungszusage.

@@ -171,6 +171,7 @@ public class ApiTokenResource {
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Ablaufdatum eines API-Tokens setzen")
     @APIResponse(responseCode = "204", description = "Ablaufdatum gesetzt")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "409", description = "API_TOKEN_ABGELAUFEN")
     @APIResponse(responseCode = "422", description = "PFLICHTFELD_FEHLT")

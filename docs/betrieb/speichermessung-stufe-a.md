@@ -174,6 +174,6 @@ Testdaten; Rohdaten geschützt ausserhalb des Repositorys aufbewahren.
 
 Synthetische Tests:
 ```sh
-python3 tools/last/test_speichermessung_stufe_a.py
+python3 -m unittest tools/tests/test_speichermessung_stufe_a.py
 python3 tools/last/test_testdaten_erzeugen.py
 ```

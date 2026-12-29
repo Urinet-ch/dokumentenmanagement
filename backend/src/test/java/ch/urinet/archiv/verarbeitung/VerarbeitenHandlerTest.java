@@ -332,8 +332,23 @@ class VerarbeitenHandlerTest {
                 }
             }, threads);
             assertThat(S3Verzoegerung.erreicht(60)).as("Bereinigen erreicht").isTrue();
-            Thread.sleep(1_000);
+            Long alterVorher = auftraege.zeile(auftrag).lebenszeichenAlterMs();
+            assertThat(alterVorher).isNotNull();
+            long start = System.nanoTime();
+            long frist = start + TimeUnit.SECONDS.toNanos(3);
+            boolean erneuert = false;
+            while (!erneuert && System.nanoTime() < frist) {
+                // Vor der Abfrage messen: Ohne Erneuerung ist das Alter mindestens so gross, auch bei langsamer Datenbank.
+                long mindestalter = alterVorher + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+                Long alter = auftraege.zeile(auftrag).lebenszeichenAlterMs();
+                assertThat(alter).isNotNull();
+                erneuert = alter + 50 < mindestalter;
+                if (!erneuert) {
+                    TimeUnit.MILLISECONDS.sleep(25);
+                }
+            }
 
+            assertThat(erneuert).as("Lebenszeichen während des Object-Storage-Aufrufs erneuert").isTrue();
             assertThat(auftraege.gesperrt(auftrag)).as("Zeilensperre während des Bereinigens").isFalse();
             assertThat(auftraege.zeile(auftrag).lebenszeichenAlterMs()).isLessThan(800L);
         } finally {

@@ -134,22 +134,7 @@ public class EndpunktWaechterTest {
             "post /api/v1/mandant/einstellungen/zuruecksetzen",
             "put /api/v1/wissensbasis/einstellungen",
             "put /api/v1/konfiguration");
-    private static final Set<String> AUTOMATISCHE_BAD_REQUESTS = Set.of(
-            "post /api/v1/chat",
-            "post /api/v1/chat/auswertung/export",
-            "post /api/v1/dokumente/{id}/bestaetigen",
-            "post /api/v1/dokumente/{id}/steuer-markierungen",
-            "post /api/v1/dokumente/{id}/verwerfen",
-            "post /api/v1/einstellungen/mail-absender",
-            "post /api/v1/kontakte",
-            "post /api/v1/kontakte/{kontaktId}/inaktiv",
-            "post /api/v1/regeln",
-            "post /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren",
-            "post /api/v1/wissensentwuerfe/{entwurfId}/aenderungen/{nr}/annehmen",
-            "post /api/v1/wissensentwuerfe/{entwurfId}/aenderungen/{nr}/verwerfen",
-            "put /api/v1/api-tokens/{tokenId}/gueltig-bis",
-            "put /api/v1/klassifizierung/{sperre}/vorschlag",
-            "put /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}");
+    private static final Set<String> AUTOMATISCHE_BAD_REQUESTS = Set.of();
     /**
      * Ausdrücklich gelistete Ausnahmen für den Scope {@code import} (Spec 09, 10.9, Aufgabe 27.6): Prüfsummen-Abfrage
      * mit A1 sowie Start und Abschluss von Quellläufen mit A28, je nur {@code POST}.
