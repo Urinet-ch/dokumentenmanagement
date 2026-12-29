@@ -26,10 +26,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -59,6 +57,8 @@ class DriveImportTest {
     private int pruefsummenFehlerStatus;
     private Path dateiNachErsterPruefsummenabfrage;
     private String neuerDateiinhalt;
+    private int quelllaufStartFehlerStatus;
+    private CountDownLatch uploadEmpfangen;
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String LAUF_ID = "865335ab-8ea9-4c50-a1dd-ff7c2748e3ee";
 
@@ -128,6 +128,12 @@ class DriveImportTest {
                         "application/problem+json");
                 return;
             }
+            if (quelllaufStartFehlerStatus != 0) {
+                antwort(tausch, quelllaufStartFehlerStatus,
+                        "{\"status\":" + quelllaufStartFehlerStatus + ",\"fehlercode\":\"NICHT_ANGEMELDET\"}",
+                        "application/problem+json");
+                return;
+            }
             quelllaufOffen = true;
             antwort(tausch, 201, "{\"id\":\"" + LAUF_ID + "\"}", "application/json");
         } else if (pfad.endsWith("/abschliessen")) {
@@ -148,6 +154,9 @@ class DriveImportTest {
             antwort(tausch, 200, "{\"id\":\"" + LAUF_ID + "\",\"zaehler\":" + zaehler
                     + "}", "application/json");
         } else {
+            if (uploadEmpfangen != null) {
+                uploadEmpfangen.countDown();
+            }
             anfragen.add(tausch.getRequestHeaders().getFirst("Authorization") + "|"
                     + tausch.getRequestHeaders().getFirst("Content-Length") + "|" + koerper.length + "|" + inhalt);
             Antwort antwort = antworten.isEmpty() ? neu() : antworten.poll();
@@ -560,6 +569,47 @@ class DriveImportTest {
     }
 
     @Test
+    void geaenderteDateiWirdMitNeuerPruefsummeHochgeladen() throws IOException {
+        datei("a.pdf", "%PDF-before");
+        dateiNachErsterPruefsummenabfrage = tmp.resolve("UriNet/a.pdf");
+        neuerDateiinhalt = "%PDF-changed";
+
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+
+        String neuePruefsumme = ArchivClient.sha256(tmp.resolve("UriNet/a.pdf"));
+        List<String> pruefsummenabfragen = quellenanfragen.stream()
+                .filter(anfrage -> anfrage.startsWith("/api/v1/dokumente/pruefsummen|"))
+                .toList();
+        assertThat(pruefsummenabfragen).hasSize(2);
+        assertThat(pruefsummenabfragen.getLast()).contains(neuePruefsumme);
+        assertThat(anfragen).hasSize(1);
+        assertThat(anfragen.getFirst()).contains("%PDF-changed").doesNotContain("%PDF-before");
+    }
+
+    @Test
+    void zugangsabbruchBeimQuelllaufstartBeendetOhneUploadOderZaehler() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        for (int status : List.of(401, 403)) {
+            anfragen.clear();
+            quellenanfragen.clear();
+            aus.getBuffer().setLength(0);
+            fehler.getBuffer().setLength(0);
+            pruefsummenAnfragen = 0;
+            quelllaufStartFehlerStatus = status;
+
+            assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+
+            assertThat(anfragen).isEmpty();
+            assertThat(quellenanfragen).hasSize(2);
+            assertThat(quellenanfragen.getLast()).contains("/quellen/drive/laeufe|");
+            assertThat(aus.toString()).doesNotContain("Gefunden:");
+            assertThat(fehler.toString()).contains(
+                    Integer.toString(status), "Quelllauf konnte nicht gestartet werden",
+                    "keine Dateien wurden verarbeitet");
+        }
+    }
+
+    @Test
     void echterLaufOrdnetUploadZuUndMeldetUebersprungeneDateien() throws IOException {
         datei("a.pdf", "%PDF-a");
         datei("x.gsheet", "{}");
@@ -609,36 +659,28 @@ class DriveImportTest {
     }
 
     @Test
-    void signalHookSchliesstLaufAlsAbgebrochenAb() throws Exception {
+    void signalImEigenenProzessSchliesstLaufAlsAbgebrochenAb() throws Exception {
         datei("a.pdf", "%PDF-a");
         antworten.add(new Antwort(429, "application/problem+json",
                 "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "60"));
-        CountDownLatch kontingentWartet = new CountDownLatch(1);
-        AtomicReference<Thread> signalHook = new AtomicReference<>();
-        DriveImport.ShutdownHooks hooks = new DriveImport.ShutdownHooks() {
-            @Override
-            public void hinzufuegen(Thread hook) {
-                signalHook.set(hook);
+        uploadEmpfangen = new CountDownLatch(1);
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        Process prozess = new ProcessBuilder(java, "-cp", classpath, DriveImport.class.getName(),
+                "--archiv", "http://127.0.0.1:" + server.getAddress().getPort(),
+                "--token-datei", tokenDatei.toString(), "--quelle", "drive",
+                "--max-wartezeit", "PT1M", tmp.resolve("UriNet").toString()).start();
+        try {
+            assertThat(uploadEmpfangen.await(10, TimeUnit.SECONDS)).isTrue();
+            prozess.destroy();
+            assertThat(prozess.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(prozess.exitValue()).isEqualTo(143);
+        } finally {
+            if (prozess.isAlive()) {
+                prozess.destroyForcibly();
+                prozess.waitFor(10, TimeUnit.SECONDS);
             }
-
-            @Override
-            public void entfernen(Thread hook) {
-                signalHook.compareAndSet(hook, null);
-            }
-        };
-        CompletableFuture<Integer> lauf = CompletableFuture.supplyAsync(() -> lauf(dauer -> {
-            kontingentWartet.countDown();
-            new CountDownLatch(1).await();
-        }, hooks, "--max-wartezeit", "PT1M"));
-
-        assertThat(kontingentWartet.await(5, TimeUnit.SECONDS)).isTrue();
-        Thread hook = signalHook.get();
-        assertThat(hook).as("JVM-Shutdown-Hook muss beim Import registriert sein").isNotNull();
-        hook.start();
-
-        assertThat(lauf.get(10, TimeUnit.SECONDS)).isEqualTo(DriveImport.ABGEBROCHEN);
-        hook.join(TimeUnit.SECONDS.toMillis(10));
-        assertThat(hook.isAlive()).isFalse();
+        }
         String abschluss = quellenanfragen.getLast();
         assertThat(abschluss).contains("/abschliessen", "\"abgebrochen\":true");
     }
