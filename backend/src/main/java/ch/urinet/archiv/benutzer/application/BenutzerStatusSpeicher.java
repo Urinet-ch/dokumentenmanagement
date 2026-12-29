@@ -4,6 +4,9 @@ import ch.urinet.archiv.benutzer.domain.BenutzerStatus;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails.Verwaltungsgrund;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -28,6 +31,12 @@ public interface BenutzerStatusSpeicher {
     }
 
     Optional<Eintrag> lesen(String benutzer);
+
+    default Map<String, Eintrag> lesen(Collection<String> benutzer) {
+        Map<String, Eintrag> ergebnis = new HashMap<>();
+        benutzer.stream().distinct().forEach(id -> lesen(id).ifPresent(eintrag -> ergebnis.put(id, eintrag)));
+        return Map.copyOf(ergebnis);
+    }
 
     void setzen(String benutzer, Eintrag eintrag);
 
