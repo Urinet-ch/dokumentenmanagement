@@ -328,7 +328,7 @@ Then('zeigt die PWA die neue App und die neue Anleitung', async function () {
 Then('die synthetische Aufnahme ist nach dem Neuladen noch in der IndexedDB-Warteschlange', async function () {
   const aufnahme = await this.seite.evaluate(async (id) => {
     const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('urinet-archiv', 1);
+      const request = indexedDB.open('urinet-archiv');
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result);
     });
