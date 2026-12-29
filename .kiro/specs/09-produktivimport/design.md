@@ -890,10 +890,8 @@ rückwärtskompatibel (tech.md Regel 11); die neuen Spalten haben Standardwerte,
   Zuordnungsweg prüfen. 10.6 wird mit sichtbaren, verworfenen und nicht sichtbaren Stapel-Prüfsummen belegt.
 
 ## Konfiguration (neu, Klasse (b) nach Spec 06, ausser Leer-Schwelle)
-Die Schlüssel stehen hier ohne das Präfix «archiv» und ohne Code-Formatierung, bis sie im Code bestehen
-(`EinstellungsInventarTest` prüft jeden Schlüssel mit diesem Präfix in `docs/` und `design.md` gegen den Code); die
-Aufgabe, die einen Schlüssel einführt, setzt das Präfix davor und trägt ihn in Spec 06, design.md, «Inventar der
-Einstellungen» ein.
+Die Tabelle nennt die aktuell im Code verwendeten Einstellungen ohne das Präfix «archiv». Der
+`EinstellungsInventarTest` prüft die in `docs/` und `design.md` aufgeführten Schlüssel gegen den Code.
 
 | Schlüssel (ohne Präfix) | Standard | Zweck |
 | --- | --- | --- |
@@ -901,15 +899,27 @@ Einstellungen» ein.
 | scan.verzeichnis | /srv/eingang | Wurzel im Volume archiv_eingang |
 | scan.takt | 10s | Takt des ScanEingangTakt (off in Tests) |
 | scan.stabil | 30s | Stabilitätszeit (2.1) |
-| scan.max-groesse | 200M | Grenze je Stapel (2.6) |
-| scan.ignorieren | ^\..*, .*\.(tmp|part)$ | temporäre Namen (2.2) |
+| scan.max-groesse | 200 MiB | Grenze je Stapel (2.6) |
+| scan.ignorieren | `(?i).*[.](tmp|part)$` | temporäre Namen; Namen mit führendem Punkt werden zusätzlich immer ignoriert (2.2) |
 | scan.alarm-nach | 5 | Fehlversuche einer unveränderten Datei bis zum `SCAN`-Alarm |
-| stapel.render-dpi | 150 | Rasterung der Analyse |
-| stapel.leer-rand | 0.05 | Rand der Leerseiten-Prüfung |
-| stapel.leer-schwelle | 0.005 | Standard; je Mandant als Einstellung der Klasse (a) in Spec 06 (4.2) |
-| dublette.simhash-abstand | 3 | Schwelle MOEGLICH |
+| scan.fehler.aufbewahrung | P30D | Aufbewahrung fehlgeschlagener Scan-Dateien |
+| scan.platz.warnschwelle | 4 GiB | Warnschwelle für freien Platz im Scan-Eingang |
+| scan.platz.hartschwelle | 3 GiB | Harte Schwelle für freien Platz im Scan-Eingang |
+| stapel.seitenanalyse.max-seiten | 300 | Gemeinsame Seitengrenze für Scan-Prüfung, Analyse und Vorschau |
+| stapel.seitenanalyse.seitenzeitgrenze | 30s | Zeitgrenze je analysierte Seite |
+| stapel.seitenanalyse.gesamtzeitgrenze | 10m | Gesamtzeitgrenze der Seitenanalyse |
+| stapel.trennung.transaktion-zeitgrenze | 540s | Zeitgrenze der Trenntransaktion |
+| stapel.trennung.anweisung-zeitgrenze | 30s | Zeitgrenze je Datenbankanweisung der Trennung |
+| stapel.trennung.sperre-wartezeit | 5s | Wartezeit auf die Sperre bei der Trennung |
 | auftrag.zeitgrenze.QUELLLAUF_GMAIL | 15m | Zeitgrenze eines Gmail-Quelllaufs |
 | qualitaet.aktiv | false | Option Q3 |
+| qualitaet.dpi-schwelle | 290 | DPI-Schwelle der optionalen Scanqualitätsprüfung |
+| qualitaet.zeichen-schwelle | 20 | Zeichenschwelle der optionalen Scanqualitätsprüfung |
+
+Die Rasterung der Seitenanalyse ist im Code auf 150 DPI festgelegt; die Leerseitenprüfung lässt
+einen Rand von 5 % aus. Die Leerseitenschwelle ist die mandantenweite Einstellung
+`stapel.leerSchwelleProzent` mit einem Standard von 0.5 %. Der maximale SimHash-Abstand 3 für
+`MOEGLICH` ist ebenfalls im Code festgelegt und keine Konfiguration.
 
 Dienst `sftp` (eigene Konfiguration, nicht im Backend): Port im Container, Benutzerwurzel, Sperre je Quelladresse und Benutzer,
 Liste älterer Verfahren (leer).
