@@ -31,11 +31,11 @@ Ereignisse wie bisher ausgeschlossen. Die Änderung wurde mit #1305 übernommen.
 
 ## CI vor «Ready» und vor Merge prüfen
 
-Vor «Ready for review» die Branch-CI lokal oder als `workflow_dispatch` ausführen. Für einen PR-Branch:
+Während der PR Draft ist, lokal prüfen und ihn danach auf «Ready for review» setzen.
+Die CI startet für den Ready-PR automatisch. Für einen PR-Branch die Läufe prüfen:
 
 ```sh
-gh workflow run ci.yml --ref <pr-branch>
-gh run list --workflow ci.yml --branch <pr-branch> --event workflow_dispatch --limit 5 \
+gh run list --workflow ci.yml --branch <pr-branch> --limit 5 \
   --json databaseId,headSha,status,conclusion,url
 ```
 
@@ -44,9 +44,12 @@ PR-Head entsprechen, der Lauf muss abgeschlossen und erfolgreich sein, und die e
 Schritte ausgeführt haben. Ein grüner Lauf mit allen Jobs `skipped` ist kein CI-Nachweis. Bei reinen Spec-Änderungen
 ist der erwartete Umfang «Änderungsart» plus «Spec-Prüfungen»; bei Codeänderungen müssen auch die vorgesehenen
 Build-, Frontend-, Backend- und Browser-Prüfungen gelaufen sein. Eine wegen `nur-spec` übersprungene Gruppe ist nur
-dann erwartungsgemäss, wenn «Änderungsart» den reinen Spec-Lauf korrekt bestimmt hat.
+dann erwartungsgemäss, wenn «Änderungsart» den reinen Spec-Lauf korrekt bestimmt hat. Ein `workflow_dispatch` ist nie ein reiner
+Spec-Lauf und führt die vollständigen Prüfungen aus.
 
 Vor dem Merge dieselbe Prüfung für den aktuellen PR-Head wiederholen und in der PR-Ansicht verifizieren, dass die
-Läufe diesem Head zugeordnet sind und nicht bloss älteren Commits. Wird ein PR-Lauf erneut vollständig übersprungen,
-`workflow_dispatch` auf dem PR-Branch ausführen, dessen grünen Lauf am aktuellen Head nachweisen und den Vorfall im
-PR nennen. Drafts absichtlich nicht anhand übersprungener Checks als geprüft markieren.
+Läufe diesem Head zugeordnet sind und nicht bloss älteren Commits. Nur wenn für den Ready-PR am aktuellen Head
+nachweislich kein Lauf vorhanden ist, `gh workflow run ci.yml --ref <pr-branch>` ausführen. Einen fehlgeschlagenen
+Lauf mit `gh run rerun <lauf-id> --failed` wiederholen, statt einen neuen Lauf auszulösen. Einen vollständig
+übersprungenen Lauf nicht als Nachweis werten und den Vorfall im PR nennen. Drafts absichtlich nicht anhand
+übersprungener Checks als geprüft markieren.

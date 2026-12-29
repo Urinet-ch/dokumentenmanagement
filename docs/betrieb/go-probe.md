@@ -27,7 +27,7 @@ Bedienungs- oder Werkzeugfehler. Weiterleitungen werden nicht verfolgt.
 | Admin-Konsole, Realm master | Öffentliche Anfrage wird mit 403 oder 404 abgewiesen. |
 | OIDC-Discovery, OIDC-Discovery-Inhalt | Discovery des Archiv-Realms liefert 200 und den erwarteten Issuer. |
 | Metriken nicht öffentlich, Readiness nicht öffentlich | `/q/metrics` und `/q/health/ready` liefern 403 oder 404. Dies prüft nur die öffentliche Sperre, nicht den Readiness-Zustand. |
-| API ohne Anmeldung | Die drei fest gewählten GET-Pfade aus der OpenAPI liefern ohne Anmeldung 401. |
+| API ohne Anmeldung | Die vier fest gewählten GET-Pfade aus der OpenAPI liefern ohne Anmeldung 401. |
 | Server-Header | Keine der für Status und Header abgerufenen Antworten nennt dort eine Version; die separaten Inhalts- und Zertifikatsabfragen werden dafür nicht ausgewertet. |
 
 Bei **FEHLT** Go beziehungsweise Abnahme des Deploys nicht allein anhand dieser Probe freigeben.
