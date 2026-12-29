@@ -123,8 +123,9 @@ java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang status
 ```
 
 Ein abgelehnter Zugang bleibt als angehaltener Zustand sichtbar, bis der laufende Dienst nach dem erneuten Lesen der
-Token-Datei den Zugang erfolgreich geprüft hat – auch wenn der Eingang leer ist. Nach dem Ersetzen der Datei ist kein
-Neuladen nötig; `eingang status` nennt den nächsten Prüfversuch, und ein Neuladen prüft sofort.
+Token-Datei den Zugang erfolgreich geprüft hat – auch wenn der Eingang leer ist. Warten bei unverändertem Token noch
+Dateien, bleibt er bis zum nächsten angenommenen Upload sichtbar. Nach dem Ersetzen der Datei ist kein Neuladen nötig;
+`eingang status` nennt den nächsten Prüfversuch, und ein Neuladen prüft sofort.
 
 ## Aufruf
 

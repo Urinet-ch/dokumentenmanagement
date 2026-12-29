@@ -611,7 +611,7 @@ class MacEingangTest {
     }
 
     @Test
-    void behaeltAngehaltenenZustandNachZugangstestMitGleichemTokenBeiLeeremEingang() throws Exception {
+    void entferntAngehaltenenZustandNachZugangstestAuchBeiLeeremEingang() throws Exception {
         Path statusordner = wurzel.resolve(".mac-eingang-status");
         Files.createDirectories(statusordner);
         Path zugangszustand = statusordner.resolve("angehalten");
@@ -632,7 +632,7 @@ class MacEingangTest {
             Thread.interrupted();
         }
 
-        assertThat(zugangszustand).exists();
+        assertThat(zugangszustand).doesNotExist();
         archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente/pruefsummen")));
         archiv.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
     }
@@ -753,6 +753,7 @@ class MacEingangTest {
         try {
             assertThatCode(dienst::starten).doesNotThrowAnyException();
         } finally {
+            Thread.interrupted();
             Files.setPosixFilePermissions(arbeitsordner, berechtigungen);
         }
 
@@ -1372,6 +1373,40 @@ class MacEingangTest {
         assertThat(statusWaehrendLauf.toString())
                 .contains("Mac-Eingang: läuft", "Mac-Eingang: angehalten (HTTP 401)");
         assertThat(fehler.toString()).contains("Nächster Prüfversuch in 1 Minute");
+    }
+
+    @Test
+    void wartetBeiWeiterhinAbgelehntemZugangMitWachsendemAbstand() throws Exception {
+        datei("Rechnungen", "Zugang.pdf");
+        antwort(401, "");
+        zugangAntwort(401);
+        AtomicReference<Instant> jetzt = new AtomicReference<>(START);
+        List<Duration> wartezeiten = new java.util.ArrayList<>();
+        DriveImport.Warten warte = dauer -> {
+            wartezeiten.add(dauer);
+            jetzt.set(jetzt.get().plus(dauer));
+            if (wartezeiten.size() == 9) {
+                throw new InterruptedException("synthetisches Testende");
+            }
+        };
+        ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()),
+                TokenDatei.lesen(tokenDatei), warte);
+        MacEingang dienst = new MacEingang(wurzel, new MacEingang.Einstellungen(Map.of(), 1), client,
+                uhr(jetzt), warte, new PrintWriter(aus, true), new PrintWriter(fehler, true));
+
+        try {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(30), dienst::starten);
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertThat(wartezeiten).containsExactly(Duration.ofSeconds(5), Duration.ofMinutes(1), Duration.ofMinutes(2),
+                Duration.ofMinutes(4), Duration.ofMinutes(8), Duration.ofMinutes(16), Duration.ofMinutes(32),
+                Duration.ofHours(1), Duration.ofHours(1));
+        archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+        archiv.verify(7, postRequestedFor(urlPathEqualTo("/api/v1/dokumente/pruefsummen")));
+        assertThat(wurzel.resolve("Rechnungen/Zugang.pdf")).exists();
+        assertThat(wurzel.resolve(".mac-eingang-status/angehalten")).exists();
     }
 
     @Test

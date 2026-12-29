@@ -95,7 +95,11 @@ final class MacEingang {
     private enum EndergebnisArt { UEBERNOMMEN, ABGELEHNT }
 
     private record EndgueltigesErgebnis(String sha256, EndergebnisArt art, String grund,
-                                        int fehlgeschlageneVerschiebungen, Instant wiederaufnahme) {
+                                        int fehlgeschlageneVerschiebungen, Instant wiederaufnahme,
+                                        long groesse, FileTime geaendert) {
+        boolean gleicheMetadaten(Datei datei) {
+            return groesse == datei.groesse() && geaendert.equals(datei.geaendert());
+        }
     }
 
     private record Zugangszustand(int status, Instant naechsterVersuch) {
@@ -354,6 +358,7 @@ final class MacEingang {
                                 fehler.println("Mac-Eingang: Zugang weiterhin abgelehnt (HTTP " + e.httpStatus()
                                         + "); Token-Datei und Scope «import» prüfen. Nächster Prüfversuch in "
                                         + zugangWartezeit.toMinutes() + " Minute(n).");
+                                zugangWartezeit = aufZugangWarten(zugangWartezeit);
                             } else if (bisher != null) {
                                 zugangsfehlerSchreiben(bisher.status(),
                                         uhr.instant().plus(Duration.ofMinutes(1)));
@@ -395,6 +400,7 @@ final class MacEingang {
                     }
                     try {
                         scannen(uhr.instant());
+                        angehaltenBeiLeeremEingangEntfernen();
                         warten.warten(TAKT);
                     } catch (TokenAbgelehntException e) {
                         zugangsfehlerSchreiben(e.status(), uhr.instant().plus(zugangWartezeit));
@@ -408,6 +414,26 @@ final class MacEingang {
                         Thread.currentThread().interrupt();
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Hierher gelangt der Dienst nur mit bestätigtem Zugang. Wartet keine Datei mehr, kommt kein Upload, der den
+     * angehaltenen Zustand aufhebt. Der Abstand nach HTTP 403 beim Upload bleibt bestehen.
+     */
+    private void angehaltenBeiLeeremEingangEntfernen() throws IOException {
+        if (zugangsfehlerLesen(wurzel, aus) == null || !dateien().isEmpty()) {
+            return;
+        }
+        try {
+            zugangsfehlerEntfernen();
+            letzteWiederholung = null;
+        } catch (IOException e) {
+            if (!"ZUSTAND".equals(letzteWiederholung)) {
+                fehler.println("Mac-Eingang: Zugang bestätigt, aber der angehaltene Zustand konnte nicht entfernt "
+                        + "werden; der Dienst versucht es weiter.");
+                letzteWiederholung = "ZUSTAND";
             }
         }
     }
@@ -522,7 +548,8 @@ final class MacEingang {
     private void uebernehmen(Datei datei, Instant jetzt) throws IOException, InterruptedException {
         EndgueltigesErgebnis endgueltig = endgueltigeErgebnisse.get(datei.pfad());
         if (endgueltig != null) {
-            if (jetzt.isBefore(endgueltig.wiederaufnahme())) {
+            // Eine sichtbar geänderte Datei wartet nicht auf den nächsten Verschiebeversuch
+            if (jetzt.isBefore(endgueltig.wiederaufnahme()) && endgueltig.gleicheMetadaten(datei)) {
                 return;
             }
             String sha256;
@@ -638,7 +665,9 @@ final class MacEingang {
             endgueltigeErgebnisse.remove(datei.pfad());
             kontingentWiederaufnahme.remove(datei.pfad());
             beobachtet.remove(datei.pfad());
-            String protokollGrund = grund.replace(datei.pfad().getFileName().toString(), "[Datei]");
+            String dateiname = datei.pfad().getFileName().toString();
+            String protokollGrund = grund.replace(dateiname, "[Datei]")
+                    .replace(OrdnerHinweis.sauber(dateiname), "[Datei]");
             fehler.println("Mac-Eingang: Die Notiz zur abgelehnten Datei konnte nicht geschrieben werden. "
                     + "Ablehnungsgrund: " + protokollGrund);
             try {
@@ -658,7 +687,8 @@ final class MacEingang {
                 wiederaufnahme = Instant.MAX;
             }
             endgueltigeErgebnisse.put(datei.pfad(),
-                    new EndgueltigesErgebnis(sha256, art, grund, versuche, wiederaufnahme));
+                    new EndgueltigesErgebnis(sha256, art, grund, versuche, wiederaufnahme,
+                            datei.groesse(), datei.geaendert()));
             voruebergehendFehlgeschlagen(datei, "VERSCHIEBEN", "Mac-Eingang: Das Archiv-Ergebnis ist endgültig, "
                     + "aber die Datei konnte nicht verschoben werden; sie bleibt liegen und wird mit wachsendem "
                     + "Abstand erneut verschoben.");
