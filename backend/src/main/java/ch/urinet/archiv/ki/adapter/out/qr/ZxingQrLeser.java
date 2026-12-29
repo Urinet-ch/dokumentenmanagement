@@ -70,12 +70,19 @@ public class ZxingQrLeser implements QrLeserPort {
 
     @Override
     public Optional<QrDaten> lesen(UUID dokument, List<Path> seiten, Instant ende) {
+        return lesenMitFrist(dokument, seiten, ende).daten();
+    }
+
+    @Override
+    public LeseErgebnis lesenMitFrist(UUID dokument, List<Path> seiten, Instant ende) {
         Map<String, QrDaten> codes = new LinkedHashMap<>();
         int gelesen = 0;
+        boolean fristAbgelaufen = false;
         for (int i = 0; i < seiten.size(); i++) {
             if (!uhr.instant().isBefore(ende)) {
                 LOG.infof("Swiss QR Code: Dokument %s, %d Seiten gelesen; Anzahl ist eine Untergrenze",
                         dokument, gelesen);
+                fristAbgelaufen = true;
                 break;
             }
             try {
@@ -96,7 +103,7 @@ public class ZxingQrLeser implements QrLeserPort {
         if (codes.size() > 1) {
             LOG.infof("Swiss QR Code: Dokument %s trägt %d verschiedene Codes", dokument, codes.size());
         }
-        return massgebend.map(q -> q.mitAnzahl(codes.size()));
+        return new LeseErgebnis(massgebend.map(q -> q.mitAnzahl(codes.size())), fristAbgelaufen);
     }
 
     /** Massgebend ist der erste gültige Code in Seitenreihenfolge, sonst der erste (Spec 14, design.md «Ablauf»). */

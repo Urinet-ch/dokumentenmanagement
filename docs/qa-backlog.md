@@ -195,7 +195,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1818 | `docs/alarme.md` | Umfang der gezählten Ablehnungen erläutern. | Umgesetzt (#1943) |
 | #1822 | `.github/dependabot.yml` | Aufteilung der Spike-Abhängigkeiten bei Verdrängung anderer Updates prüfen. | Bedingt offen. |
 | #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Gemessen (#1965): Der Export hält alle Treffer im Speicher; Umbau offen. |
-| #1839 | `docs/betrieb/protokoll-personendaten.md` | Angaben zu weiteren Personen vervollständigen. | Offen. |
+| #1839 | `docs/betrieb/protokoll-personendaten.md` | Angaben zu weiteren Personen vervollständigen. | Umgesetzt (#1967) |
 | #1839 | `protokoll-einsicht.feature` | Weitere Fehler- und Mandantenfälle ergänzen. | Umgesetzt (#1946). |
 | #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Umgesetzt (#1946). |
 | #1840 | `spikes/golden-lauf` | Bei einem künftigen Prompt-Vergleich zuerst die Referenz mit dem neuen Image messen. | Bedingt offen. |
@@ -238,9 +238,9 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1886 | `DriveImport.java` | Zählung beim Zugangsabbruch auf Verständlichkeit prüfen. | Umgesetzt (#1942) |
 | #1886 | `tools/drive_import/README.md` | Wiederholungs- und Ausfallverhalten verständlich erläutern. | Umgesetzt (#1942) |
 | #1889 | `tools/README.md` | Neues Hilfsskript im Werkzeugverzeichnis aufführen. | Umgesetzt (#1942) |
-| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Umgesetzt (#1948); `test_migration_probe.py` folgt. |
+| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Umgesetzt (#1948, #1967) |
 | #1890 | `.kiro/specs/03-zweiter-mandant/design.md` | Budgetherleitung bei nächster Änderung zentralisieren und verlinken. | Bedingt offen. |
-| #1891 | `FrageBereinigung.java` | Grenze der Bereinigung im Kommentar erläutern. | Offen; Sicherheitsnachweis. |
+| #1891 | `FrageBereinigung.java` | Grenze der Bereinigung im Kommentar erläutern. | Umgesetzt (#1967) |
 | #1892 | `docs/ci-optimierungen.md` | Projektion nach mehreren Läufen durch Messwerte ergänzen. | Offen. |
 | #1893 | `DriveImport.java` | Ergebnis bei Zugangsabbruch zu Beginn des Quelllaufs prüfen. | Umgesetzt (#1942) |
 | #1893 | `DriveImport.java` | Geänderte Dateien zwischen Prüfsumme und Upload prüfen. | Umgesetzt (#1942) |
@@ -267,8 +267,8 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1928 | `ChatModellClientPoolingTest.java` | Zeitgrenze des Tests auf Robustheit unter Last prüfen. | Umgesetzt (#1941) |
 | #1928 | `ChatModellClientPoolingTest.java` | Grund der Client-Identitätsprüfung erläutern. | Umgesetzt (#1941) |
 | #1930 | `AbfragenRest4ListenTest.java` | Nicht in der SQL-Messung enthaltene Aufrufe des Identitätsdienstes dokumentieren. | Umgesetzt (#1945). |
-| #1938 | `frontend/e2e/schritte/importe.mjs` | Innere Überlaufprüfung soll scheitern, wenn sie keinen Bereich findet. | Offen. |
+| #1938 | `frontend/e2e/schritte/importe.mjs` | Innere Überlaufprüfung soll scheitern, wenn sie keinen Bereich findet. | Umgesetzt (#1967) |
 | #1939 | `UeberwachungSchritte.java` | Null-Prüfung beim Aufräumen gegen einen gleichzeitigen Überwachungslauf absichern. | Offen; beobachten. |
-| #1942 | `DriveImportTest.java` | Wartezeit auf den eigenen Prozess im Signal-Test für ausgelastete Runner erhöhen. | Offen. |
-| #1943 | `OeffentlicherSuchauszugSqlTest.java` | Treffer knapp vor der Volltextgrenze als Gegenstück prüfen. | Offen. |
-| #1943 | `ProtokollZeilenSerialisierungTest.java` | Methodenname ohne Umlaut. | Offen. |
+| #1942 | `DriveImportTest.java` | Wartezeit auf den eigenen Prozess im Signal-Test für ausgelastete Runner erhöhen. | Umgesetzt (#1967) |
+| #1943 | `OeffentlicherSuchauszugSqlTest.java` | Treffer knapp vor der Volltextgrenze als Gegenstück prüfen. | Umgesetzt (#1967) |
+| #1943 | `ProtokollZeilenSerialisierungTest.java` | Methodenname ohne Umlaut. | Umgesetzt (#1967) |

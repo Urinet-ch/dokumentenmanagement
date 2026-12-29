@@ -71,7 +71,7 @@ export const suchanfragen = (welt) =>
     .filter((a) => a.methode === 'GET' && a.pfad === '/api/v1/dokumente' && a.status !== undefined)
     .map((a) => a.query);
 
-async function suchantwortAbwarten(welt, erwarteteParameter = {}) {
+export async function suchantwortAbwarten(welt, erwarteteParameter = {}) {
   const antwort = await welt.seite.waitForResponse((response) => {
     const url = new URL(response.url());
     return response.request().method() === 'GET'
@@ -80,7 +80,20 @@ async function suchantwortAbwarten(welt, erwarteteParameter = {}) {
         werte.every((wert) => url.searchParams.getAll(parameter).includes(wert)));
   });
   assert.equal(antwort.status(), 200, 'Die Suche wurde nicht erfolgreich beantwortet');
-  await antwort.json();
+  const ergebnis = await antwort.json();
+  await suchergebnisSichtbar(welt, ergebnis.treffer.map((treffer) => treffer.id));
+}
+
+async function suchergebnisSichtbar(welt, erwarteteIds) {
+  await welt.seite.waitForFunction((ids) => {
+    const bereich = document.querySelector('section.treffer');
+    if (bereich?.getAttribute('aria-busy') !== 'false') return false;
+    const sichtbar = Array.from(bereich.querySelectorAll('[data-test=treffer] a.titel'))
+      .map((link) => new URL(link.href).pathname.split('/').at(-1));
+    return ids.length === 0
+      ? Boolean(bereich.querySelector('[data-test=keine-treffer]'))
+      : sichtbar.length === ids.length && sichtbar.every((id, index) => id === ids[index]);
+  }, erwarteteIds);
 }
 
 export async function letzteAnfrage(welt, anzahl) {
@@ -160,7 +173,10 @@ When('ich nach Ablauf der Wartezeit die Suche wiederhole', async function () {
       && response.status() === 200;
   });
   await erneut.click();
-  await antwort;
+  const antwortWert = await antwort;
+  assert.equal(antwortWert.status(), 200, 'Die Suche wurde beim Wiederholen nicht erfolgreich beantwortet');
+  const ergebnis = await antwortWert.json();
+  await suchergebnisSichtbar(this, ergebnis.treffer.map((treffer) => treffer.id));
 });
 
 Then('wird die Suchanfrage genau einmal wiederholt', function () {
@@ -183,7 +199,9 @@ When('ich die Filter setze und suche:', async function (tabelle) {
       await feld.fill(wert);
     }
   }
+  const antwort = suchantwortAbwarten(this);
   await this.seite.locator('#filterleiste').getByRole('button', { name: 'Suchen', exact: true }).click();
+  await antwort;
   await letzteAnfrage(this, vorher + 1);
 });
 

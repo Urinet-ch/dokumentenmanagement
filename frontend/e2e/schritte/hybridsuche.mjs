@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { direktHochladen, echteDokumente, inhalt } from '../hilfen/echtes-backend.mjs';
 import { HYBRID_REIHENFOLGE, sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
-import { filterOeffnen, letzteAnfrage, suchanfragen } from './suche.mjs';
+import { filterOeffnen, letzteAnfrage, suchanfragen, suchantwortAbwarten } from './suche.mjs';
 
 const KEINE_ZAHL = /\d/;
 
@@ -17,10 +17,15 @@ async function suchen(welt, begriff, volltext) {
   const vorher = suchanfragen(welt).length;
   const feld = welt.seite.getByRole('searchbox', { name: 'Suchbegriff' });
   await feld.fill(begriff);
+  const antwort = suchantwortAbwarten(welt, {
+    modus: [volltext ? 'volltext' : 'hybrid'],
+    q: [begriff],
+  });
   if (volltext) {
     await umschalter(welt).check();
   }
   await feld.press('Enter');
+  await antwort;
   await letzteAnfrage(welt, vorher + 1);
 }
 
@@ -54,35 +59,61 @@ When(/^ich nach «(.+)» im Volltext suche$/, async function (begriff) {
 
 When(/^ich den Umschalter «Volltext» (ein|aus)schalte$/, async function (richtung) {
   const vorher = suchanfragen(this).length;
+  const parameter = { modus: [richtung === 'ein' ? 'volltext' : 'hybrid'] };
+  const begriff = await this.seite.getByRole('searchbox', { name: 'Suchbegriff' }).inputValue();
+  if (begriff) parameter.q = [begriff];
+  const antwort = suchantwortAbwarten(this, parameter);
   await umschalter(this).setChecked(richtung === 'ein');
+  await antwort;
   await letzteAnfrage(this, vorher + 1);
 });
 
 When(/^ich im Hinweis den Knopf «(.+)» wähle$/, async function (name) {
   const vorher = suchanfragen(this).length;
+  const begriff = await this.seite.getByRole('searchbox', { name: 'Suchbegriff' }).inputValue();
+  const parameter = { modus: ['volltext'] };
+  if (begriff) parameter.q = [begriff];
+  const antwort = suchantwortAbwarten(this, parameter);
   await this.seite.locator('[data-test=nur-volltext]').getByRole('button', { name }).click();
+  await antwort;
   await letzteAnfrage(this, vorher + 1);
 });
 
 When(/^ich die Sortierung «(.+)» wähle und suche$/, async function (sortierung) {
   await filterOeffnen(this.seite);
   const vorher = suchanfragen(this).length;
-  await this.seite.locator('#filterleiste [name=sortierung]').selectOption({ label: sortierung });
+  const feld = this.seite.locator('#filterleiste [name=sortierung]');
+  await feld.selectOption({ label: sortierung });
+  const antwort = suchantwortAbwarten(this, {
+    modus: ['volltext'],
+    seite: ['0'],
+    sortierung: [await feld.inputValue()],
+  });
   await this.seite.locator('#filterleiste').getByRole('button', { name: 'Suchen', exact: true }).click();
+  await antwort;
   await letzteAnfrage(this, vorher + 1);
 });
 
 When(/^ich nur den Status «(.+)» als Filter setze und suche$/, async function (status) {
   await filterOeffnen(this.seite);
   const vorher = suchanfragen(this).length;
-  await this.seite.locator('#filterleiste [name=status]').selectOption({ label: status });
+  const feld = this.seite.locator('#filterleiste [name=status]');
+  await feld.selectOption({ label: status });
+  const antwort = suchantwortAbwarten(this, {
+    modus: ['volltext'],
+    seite: ['0'],
+    status: [await feld.inputValue()],
+  });
   await this.seite.locator('#filterleiste').getByRole('button', { name: 'Suchen', exact: true }).click();
+  await antwort;
   await letzteAnfrage(this, vorher + 1);
 });
 
 When('ich zur nächsten Seite blättere', async function () {
   const vorher = suchanfragen(this).length;
+  const antwort = suchantwortAbwarten(this, { seite: ['1'] });
   await this.seite.getByRole('button', { name: 'Nächste Seite' }).click();
+  await antwort;
   await letzteAnfrage(this, vorher + 1);
 });
 

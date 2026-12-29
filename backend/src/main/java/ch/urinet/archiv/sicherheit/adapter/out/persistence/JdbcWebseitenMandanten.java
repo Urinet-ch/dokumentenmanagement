@@ -20,6 +20,8 @@ import java.util.Set;
 @ApplicationScoped
 public class JdbcWebseitenMandanten implements WebseitenMandanten {
 
+    static final int ZEITGRENZE_S = 30;
+
     private final Instance<AgroalDataSource> datenquelle;
 
     public JdbcWebseitenMandanten(Instance<AgroalDataSource> datenquelle) {
@@ -32,6 +34,7 @@ public class JdbcWebseitenMandanten implements WebseitenMandanten {
                 verbindung.prepareStatement("select distinct m.code from public.mandant m "
                         + "join public.api_client c on c.mandant = m.code where m.aktiv and c.aktiv and c.scope = ? "
                         + "and (c.gueltig_bis is null or c.gueltig_bis > ?) order by m.code")) {
+            abfrage.setQueryTimeout(ZEITGRENZE_S);
             abfrage.setString(1, ApiTokenScope.WEBSEITE_LESEN.code());
             abfrage.setTimestamp(2, Timestamp.from(jetzt));
             Set<MandantCode> mandanten = new LinkedHashSet<>();
