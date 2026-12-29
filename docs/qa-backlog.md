@@ -223,9 +223,11 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1872 | `frontend/src/app/gemeinsam/texte.de-CH.ts` | Zentrale Textdatei weiter aufteilen. | Offen. |
 | #1875 | `frontend/src/app/hilfe/anleitung-abschnitte.spec.ts` | Prüfung auf Mailtexte und zitierte Bedienelemente erweitern. | Offen. |
 | #1876 | `KlassifizierungKommando.java` | Meldung beim Ausfall der Portprüfung an den tatsächlichen Ablauf anpassen. | Offen. |
-| #1876 | `KlassifizierungKommando.java` | Werkzeugaufrufe und Testmodus prüfen. | Offen; Sicherheitsprüfung. |
+| #1876 | `KlassifizierungKommando.java` | Werkzeugaufrufe prüfen. | Offen; Sicherheitsprüfung. |
+| #1876 | `KlassifizierungKommando.java` | Verhalten im Testmodus prüfen. | Offen; Sicherheitsprüfung. |
 | #1877 | `ProtokollEinsichtSchritte.java` | Webseiten-Bearbeiter ohne Verzeichniseintrag testen. | Offen. |
-| #1880 | `MigrationProbeTest.java` | Messung geordnet beenden und Sperrmodus erfassen. | Offen. |
+| #1880 | `MigrationProbeTest.java` | Messung geordnet beenden. | Offen. |
+| #1880 | `MigrationProbeTest.java` | Sperrmodus bei der Messung erfassen. | Offen. |
 | #1880 | `tools/migration_probe.py` | Fehlerausgabe fehlgeschlagener Unterbefehle sichtbar machen. | Offen. |
 | #1881 | `MetadatenExtraktion.java` | Portprüfung vor einer Modellwiederholung testen. | Offen. |
 | #1882 | `SecretPruefung.java` | Quelle der wirksamen Profile mit den übrigen Startprüfungen abgleichen. | Offen; Sicherheitsnachweis. |
@@ -250,11 +252,13 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1907 | `docs/spikes/suche-plan-grossbestand.md` | Ergebnistext um Dubletten-Kandidaten ergänzen. | Offen. |
 | #1909 | `suche.spec.ts`; `eingangskorb-karte.spec.ts` | Echtzeit-Warteprüfungen durch Testuhr ersetzen. | Offen. |
 | #1909 | `frontend/src/app` | Wiederholte Wartefunktion zusammenführen. | Offen. |
-| #1909 | `suche.ts` | Automatische Nachholung und Fokus nach Wartezeit verständlich gestalten. | Offen; UX gegebenenfalls entscheiden. |
+| #1909 | `suche.ts` | Automatische Nachholung der Suche verständlich anzeigen. | Offen; UX gegebenenfalls entscheiden. |
+| #1909 | `suche.ts` | Fokus nach automatischer Nachholung prüfen. | Offen; UX gegebenenfalls entscheiden. |
 | #1910 | `frontend/e2e/schritte/echtes-archiv.mjs`; `zugang.mjs` | Erreichbarkeit der Kontrollkästchen per Tab prüfen. | Offen. |
 | #1910 | `frontend/e2e/schritte/importe.mjs` | Überlaufprüfung auf innere Elemente erweitern. | Offen. |
 | #1910 | `frontend/e2e/schritte` | Ansage der Ladetexte mit Screenreader prüfen. | Offen. |
-| #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Einstellungen und Betreffmethoden dokumentieren. | Offen. |
+| #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Einstellungen dokumentieren. | Offen. |
+| #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Betreffmethoden dokumentieren. | Offen. |
 | #1911 | `tools/pruefe_betriebsverweise.py` | Doppelte Meldung für fehlenden Alarm vermeiden. | Offen. |
 | #1912 | `EndpunktWaechterTest.java` | Übrige automatisch dokumentierte Fehlerantworten prüfen. | Offen. |
 | #1915 | `MacEingangTest.java` | Symbolische Links im Arbeitsordner ausdrücklich testen. | Offen. |
