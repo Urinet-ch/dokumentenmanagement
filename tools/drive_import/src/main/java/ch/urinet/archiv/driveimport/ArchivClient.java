@@ -126,6 +126,10 @@ final class ArchivClient {
         return maxWartezeit;
     }
 
+    boolean gleichesToken(ArchivClient anderer) {
+        return token.equals(anderer.token);
+    }
+
     Ergebnis senden(Path datei, String dateiname, String hinweis) throws InterruptedException {
         return senden(datei, dateiname, hinweis, null, Map.of(), null, null, null);
     }

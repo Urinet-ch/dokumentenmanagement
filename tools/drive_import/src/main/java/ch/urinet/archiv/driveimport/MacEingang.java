@@ -51,6 +51,14 @@ final class MacEingang {
         }
     }
 
+    private void kurzAufZugangWarten() {
+        try {
+            warten.warten(Duration.ofMinutes(1));
+        } catch (InterruptedException unterbrechung) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     static final String STANDARD_QUELLE = "mac-ordner";
     static final String LAUNCH_AGENT = "ch.urinet.archiv-eingang";
     static final String STANDARD_EINGANG = "UriNet-Archiv-Eingang";
@@ -86,8 +94,7 @@ final class MacEingang {
 
     private enum EndergebnisArt { UEBERNOMMEN, ABGELEHNT }
 
-    private record EndgueltigesErgebnis(String sha256, long groesse, FileTime geaendert,
-                                        EndergebnisArt art, String grund,
+    private record EndgueltigesErgebnis(String sha256, EndergebnisArt art, String grund,
                                         int fehlgeschlageneVerschiebungen, Instant wiederaufnahme) {
     }
 
@@ -95,15 +102,8 @@ final class MacEingang {
     }
 
     private static final class NotizSchreibenException extends IOException {
-        private final Path ziel;
-
-        NotizSchreibenException(Path ziel, IOException ursache) {
+        NotizSchreibenException(IOException ursache) {
             super(ursache);
-            this.ziel = ziel;
-        }
-
-        Path ziel() {
-            return ziel;
         }
     }
 
@@ -148,6 +148,7 @@ final class MacEingang {
     private final Map<Path, Instant> kontingentWiederaufnahme = new HashMap<>();
     private final Map<Path, Instant> pruefsummenWiederaufnahme = new HashMap<>();
     private final Map<Path, EndgueltigesErgebnis> endgueltigeErgebnisse = new HashMap<>();
+    private Duration zugangWartezeit = Duration.ofMinutes(1);
     private String letzteWiederholung;
 
     MacEingang(Path wurzel, Einstellungen einstellungen, ArchivClient client, Clock uhr,
@@ -279,9 +280,13 @@ final class MacEingang {
                 : installiert && eingangVorhanden ? "eingerichtet" : "nicht eingerichtet"));
         if (zugangsfehler != null) {
             aus.println("Mac-Eingang: angehalten (HTTP " + zugangsfehler.status() + ")");
-            aus.println("Nächster Zugangsversuch: " + (zugangsfehler.naechsterVersuch() == null
+            Instant naechsterVersuch = zugangsfehler.naechsterVersuch();
+            if (!laeuft && naechsterVersuch != null && !naechsterVersuch.isAfter(Instant.now())) {
+                naechsterVersuch = null;
+            }
+            aus.println("Nächster Zugangsversuch: " + (naechsterVersuch == null
                     ? "beim nächsten Prüfversuch"
-                    : ZUGANGSZEIT.format(zugangsfehler.naechsterVersuch()) + " Uhr (Europe/Zurich)") + ".");
+                    : ZUGANGSZEIT.format(naechsterVersuch) + " Uhr (Europe/Zurich)") + ".");
             aus.println("Dienst neu laden prüft den Zugang sofort.");
             aus.println("Grund: Das Archiv hat den Zugang abgelehnt. Vor jedem nächsten Prüfversuch liest der Dienst "
                     + "die Token-Datei neu; fehlt sie, ist leer oder ungültig, wartet er weiter. Nach dem Ersetzen ist "
@@ -330,12 +335,17 @@ final class MacEingang {
             try (sperre) {
                 aus.println("Mac-Eingang gestartet.");
                 arbeitskopienBereinigen();
-                Duration zugangWartezeit = Duration.ofMinutes(1);
                 boolean zugangNeuLaden = zugangsfehlerLesen(wurzel, aus) != null;
                 while (!Thread.currentThread().isInterrupted()) {
                     if (zugangNeuLaden) {
+                        boolean tokenGeaendert;
                         try {
+                            ArchivClient bisherigerClient = client;
                             client = clientErsteller.erstellen();
+                            tokenGeaendert = !bisherigerClient.gleichesToken(client);
+                            if (tokenGeaendert) {
+                                zugangWartezeit = Duration.ofMinutes(1);
+                            }
                             client.zugangPruefen();
                         } catch (ArchivClient.ArchivFehler e) {
                             Zugangszustand bisher = zugangsfehlerLesen(wurzel, aus);
@@ -345,15 +355,16 @@ final class MacEingang {
                                         + "); Token-Datei und Scope «import» prüfen. Nächster Prüfversuch in "
                                         + zugangWartezeit.toMinutes() + " Minute(n).");
                             } else if (bisher != null) {
-                                zugangsfehlerSchreiben(bisher.status(), uhr.instant().plus(zugangWartezeit));
+                                zugangsfehlerSchreiben(bisher.status(),
+                                        uhr.instant().plus(Duration.ofMinutes(1)));
                                 fehler.println("Mac-Eingang: Zugang konnte nicht geprüft werden; der angehaltene "
-                                        + "Zustand bleibt bestehen. Nächster Prüfversuch in "
-                                        + zugangWartezeit.toMinutes() + " Minute(n).");
+                                        + "Zustand bleibt bestehen. Nächster Prüfversuch in 1 Minute.");
+                                kurzAufZugangWarten();
                             } else {
                                 fehler.println("Mac-Eingang: Zugang konnte nicht geprüft werden; nächster "
                                         + "Prüfversuch in " + zugangWartezeit.toMinutes() + " Minute(n).");
+                                zugangWartezeit = aufZugangWarten(zugangWartezeit);
                             }
-                            zugangWartezeit = aufZugangWarten(zugangWartezeit);
                             continue;
                         } catch (IOException | TokenDatei.Ungueltig e) {
                             Zugangszustand bisher = zugangsfehlerLesen(wurzel, aus);
@@ -365,25 +376,25 @@ final class MacEingang {
                             zugangWartezeit = aufZugangWarten(zugangWartezeit);
                             continue;
                         }
-                        try {
-                            zugangsfehlerEntfernen();
-                        } catch (IOException e) {
-                            Zugangszustand bisher = zugangsfehlerLesen(wurzel, aus);
-                            if (bisher != null) {
-                                zugangsfehlerSchreiben(bisher.status(), uhr.instant().plus(zugangWartezeit));
+                        if (tokenGeaendert) {
+                            try {
+                                zugangsfehlerEntfernen();
+                            } catch (IOException e) {
+                                Zugangszustand bisher = zugangsfehlerLesen(wurzel, aus);
+                                if (bisher != null) {
+                                    zugangsfehlerSchreiben(bisher.status(), uhr.instant().plus(zugangWartezeit));
+                                }
+                                fehler.println("Mac-Eingang: Zugang bestätigt, aber der angehaltene Zustand konnte "
+                                        + "nicht entfernt werden. Nächster Prüfversuch in "
+                                        + zugangWartezeit.toMinutes() + " Minute(n).");
+                                zugangWartezeit = aufZugangWarten(zugangWartezeit);
+                                continue;
                             }
-                            fehler.println("Mac-Eingang: Zugang bestätigt, aber der angehaltene Zustand konnte nicht "
-                                    + "entfernt werden. Nächster Prüfversuch in "
-                                    + zugangWartezeit.toMinutes() + " Minute(n).");
-                            zugangWartezeit = aufZugangWarten(zugangWartezeit);
-                            continue;
                         }
                         zugangNeuLaden = false;
-                        zugangWartezeit = Duration.ofMinutes(1);
                     }
                     try {
                         scannen(uhr.instant());
-                        zugangWartezeit = Duration.ofMinutes(1);
                         warten.warten(TAKT);
                     } catch (TokenAbgelehntException e) {
                         zugangsfehlerSchreiben(e.status(), uhr.instant().plus(zugangWartezeit));
@@ -449,7 +460,7 @@ final class MacEingang {
             try {
                 uebernehmen(datei, jetzt);
             } catch (TokenAbgelehntException e) {
-                zugangsfehlerSchreiben(e.status(), uhr.instant().plus(Duration.ofMinutes(1)));
+                zugangsfehlerSchreiben(e.status(), uhr.instant().plus(zugangWartezeit));
                 throw e;
             } catch (IOException e) {
                 try {
@@ -511,35 +522,25 @@ final class MacEingang {
     private void uebernehmen(Datei datei, Instant jetzt) throws IOException, InterruptedException {
         EndgueltigesErgebnis endgueltig = endgueltigeErgebnisse.get(datei.pfad());
         if (endgueltig != null) {
-            if (endgueltig.groesse() != datei.groesse()
-                    || !endgueltig.geaendert().equals(datei.geaendert())) {
-                String sha256;
-                try {
-                    sha256 = dateiPruefsumme.berechnen(datei.pfad());
-                } catch (IOException | ArchivClient.ArchivFehler e) {
-                    pruefsummenWiederaufnahme.put(datei.pfad(), jetzt.plusSeconds(60));
-                    voruebergehendFehlgeschlagen(datei, "DATEIFEHLER",
-                            "Mac-Eingang: Eine Datei konnte nicht geprüft werden; sie bleibt liegen und wird später "
-                                    + "erneut geprüft.");
-                    return;
-                }
-                if (!endgueltig.sha256().equals(sha256)) {
-                    endgueltigeErgebnisse.remove(datei.pfad());
-                } else {
-                    endgueltig = new EndgueltigesErgebnis(endgueltig.sha256(), datei.groesse(), datei.geaendert(),
-                            endgueltig.art(), endgueltig.grund(), endgueltig.fehlgeschlageneVerschiebungen(),
-                            endgueltig.wiederaufnahme());
-                    endgueltigeErgebnisse.put(datei.pfad(), endgueltig);
-                }
+            if (jetzt.isBefore(endgueltig.wiederaufnahme())) {
+                return;
             }
-            if (endgueltigeErgebnisse.containsKey(datei.pfad())) {
-                if (jetzt.isBefore(endgueltig.wiederaufnahme())) {
-                    return;
-                }
+            String sha256;
+            try {
+                sha256 = dateiPruefsumme.berechnen(datei.pfad());
+            } catch (IOException | ArchivClient.ArchivFehler e) {
+                pruefsummenWiederaufnahme.put(datei.pfad(), jetzt.plusSeconds(60));
+                voruebergehendFehlgeschlagen(datei, "DATEIFEHLER",
+                        "Mac-Eingang: Eine Datei konnte nicht geprüft werden; sie bleibt liegen und wird später "
+                                + "erneut geprüft.");
+                return;
+            }
+            if (endgueltig.sha256().equals(sha256)) {
                 endgueltigesErgebnisVerschieben(datei, endgueltig.sha256(), endgueltig.art(),
                         endgueltig.grund(), jetzt);
                 return;
             }
+            endgueltigeErgebnisse.remove(datei.pfad());
         }
         Path arbeitsordner = wurzel.resolve(ARBEITSORDNER);
         try {
@@ -579,8 +580,10 @@ final class MacEingang {
                 && ("HTTP_401".equals(ergebnis.fehlercode()) || "HTTP_403".equals(ergebnis.fehlercode()))) {
             throw new TokenAbgelehntException("HTTP_401".equals(ergebnis.fehlercode()) ? 401 : 403);
         }
-        if (ergebnis.status() != ArchivClient.Status.WIEDERHOLEN) {
+        if (ergebnis.status() == ArchivClient.Status.UEBERTRAGEN
+                || ergebnis.status() == ArchivClient.Status.SCHON_VORHANDEN) {
             zugangsfehlerEntfernen();
+            zugangWartezeit = Duration.ofMinutes(1);
         }
         if (!gleicheFassung(datei, kopie)) {
             geaendert(datei.pfad());
@@ -635,8 +638,9 @@ final class MacEingang {
             endgueltigeErgebnisse.remove(datei.pfad());
             kontingentWiederaufnahme.remove(datei.pfad());
             beobachtet.remove(datei.pfad());
-            fehler.println("Mac-Eingang: Die abgelehnte Datei liegt bereits unter «" + e.ziel()
-                    + "», aber ihre Notiz konnte nicht geschrieben werden: " + e.getCause().getMessage());
+            String protokollGrund = grund.replace(datei.pfad().getFileName().toString(), "[Datei]");
+            fehler.println("Mac-Eingang: Die Notiz zur abgelehnten Datei konnte nicht geschrieben werden. "
+                    + "Ablehnungsgrund: " + protokollGrund);
             try {
                 statusEntfernen(datei.pfad());
             } catch (IOException statusFehler) {
@@ -654,8 +658,7 @@ final class MacEingang {
                 wiederaufnahme = Instant.MAX;
             }
             endgueltigeErgebnisse.put(datei.pfad(),
-                    new EndgueltigesErgebnis(sha256, datei.groesse(), datei.geaendert(), art, grund, versuche,
-                            wiederaufnahme));
+                    new EndgueltigesErgebnis(sha256, art, grund, versuche, wiederaufnahme));
             voruebergehendFehlgeschlagen(datei, "VERSCHIEBEN", "Mac-Eingang: Das Archiv-Ergebnis ist endgültig, "
                     + "aber die Datei konnte nicht verschoben werden; sie bleibt liegen und wird mit wachsendem "
                     + "Abstand erneut verschoben.");
@@ -756,7 +759,12 @@ final class MacEingang {
                 String name = eintrag.getFileName().toString();
                 if (name.startsWith("mac-eingang-") && name.endsWith(".upload")
                         && Files.isRegularFile(eintrag, LinkOption.NOFOLLOW_LINKS)) {
-                    Files.delete(eintrag);
+                    try {
+                        Files.delete(eintrag);
+                    } catch (IOException e) {
+                        fehler.println("Mac-Eingang: Eine Arbeitskopie konnte nicht bereinigt werden; "
+                                + "der Dienst läuft weiter.");
+                    }
                 }
             }
         }
@@ -878,7 +886,7 @@ final class MacEingang {
             try {
                 notizSchreiber.schreiben(notiz, grund);
             } catch (IOException e) {
-                throw new NotizSchreibenException(ziel, e);
+                throw new NotizSchreibenException(e);
             }
             return;
         }
