@@ -5,7 +5,7 @@ Bezug ist der ausgerollte Stand `71a1065bd`. Die Übersicht zum Aufgabenstand ne
 ## SR-B8-01 – Rollenaufteilung beim Datenbankzugriff
 
 - **Zugehörige gemergte PRs:** #1110, #1141, #1149, #1155.
-- **Durch Tests belegt:** `MandantEigentuemerTest` prüft die getrennten Laufzeit- und Eigentümerrechte, einschliesslich der fehlenden Änderungs- und Löschrechte auf geschützten Protokolltabellen. `MigrationKommandoStartTest` prüft, dass Migrationen mit der Eigentümerrolle ausgeführt werden. `DeployHaertungTest` prüft, dass die Migration vor der API abgeschlossen wird und nur der Migrationsdienst Zugriff auf die Eigentümeranmeldung erhält; `tools/test_deploy_compose_probe.py` prüft den Compose-Startpfad. Das sind Nachweise aus Tests und Konfiguration, keine Prüfung der laufenden VPS.
+- **Durch Tests belegt:** `MandantEigentuemerTest` prüft die getrennten Laufzeit- und Eigentümerrechte, einschliesslich der fehlenden Änderungs- und Löschrechte auf geschützten Protokolltabellen. `MigrationKommandoStartTest` prüft, dass Migrationen mit der Eigentümerrolle ausgeführt werden. `DeployHaertungTest` prüft, dass die Migration vor der API abgeschlossen wird und nur der Migrationsdienst Zugriff auf die Eigentümeranmeldung erhält; `tools/tests/test_deploy_compose_probe.py` prüft den Compose-Startpfad. Das sind Nachweise aus Tests und Konfiguration, keine Prüfung der laufenden VPS.
 - **Nachprüfung erledigt:** Fabian hat die Sichtkontrolle am 10.12.2026 durchgeführt; die geprüfte Zuordnung war korrekt. Die Nachprüfung am Code ist am selben Tag ebenfalls erfolgt.
 
 ## SR-B8-04 – Zugriffsprotokoll vor Mandantenabbau

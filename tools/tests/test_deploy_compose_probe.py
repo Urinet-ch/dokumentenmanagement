@@ -11,7 +11,7 @@ from unittest.mock import patch
 from tools import deploy_compose_probe as probe
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "tools/deploy_compose_probe.py"
 
 

@@ -49,5 +49,5 @@ der [Ablauf für den 18.12.](./trennungspruefung-18-12.md) beschreibt die Bedien
 Die Tests lokal ausführen:
 
 ```sh
-python3 -m unittest tools/test_rauchtest_go.py
+python3 -m unittest tools/tests/test_rauchtest_go.py
 ```

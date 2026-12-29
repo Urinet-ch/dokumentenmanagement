@@ -647,7 +647,7 @@ und Abnahme bleiben bei Fabian, die Checkbox bleibt offen.
 
 `tools/benutzer_migrationsplan.py` wertet eine ausschliesslich synthetische lokale Liste aus und meldet Mandanten-,
 Rollen- und Identitätskonflikte. Er führt keine Abgleiche oder Schreibvorgänge aus; die Eingabe ist keine Quelle für
-den Betriebszustand. Tests: `tools/test_benutzer_migrationsplan.py`. Anleitung und Abgrenzung:
+den Betriebszustand. Tests: `tools/tests/test_benutzer_migrationsplan.py`. Anleitung und Abgrenzung:
 `docs/betrieb/benutzer-migration.md`. Der manuelle Nachweis nach Requirement 9.4 bleibt offen.
 
 ### Umsetzung (Aufgabe 21.2a, 24.11.2026)

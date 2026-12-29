@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools/restore_uebung.sh"
 IMAGE_SCRIPT = ROOT / "tools/restore_uebung_images.sh"
 DOCKER_CONFIG = json.dumps({

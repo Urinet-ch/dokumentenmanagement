@@ -3,12 +3,16 @@
 import tempfile
 import unittest
 from pathlib import Path
+import sys
 from uuid import UUID
 
-import auftrags_export
-import auftragsauswertung
-import bestand
-import serverauswertung
+LAST = Path(__file__).resolve().parents[1] / "last"
+sys.path.insert(0, str(LAST))
+
+import auftrags_export  # noqa: E402
+import auftragsauswertung  # noqa: E402
+import bestand  # noqa: E402
+import serverauswertung  # noqa: E402
 
 
 def histogramm(n, innerhalb, methode="GET", status="200"):
