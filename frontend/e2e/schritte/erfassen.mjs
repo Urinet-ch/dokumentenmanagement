@@ -14,7 +14,7 @@ import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
 import { anfrageWeiterleiten, direktLesen } from '../hilfen/echtes-backend.mjs';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 import { BREITE, HOEHE, kameraVideo, png } from '../hilfen/testbild.mjs';
-import { axeBefunde, farbschemaSetzen } from './gemeinsam.mjs';
+import { axeBefunde, darstellungAbwarten, farbschemaSetzen } from './gemeinsam.mjs';
 
 const LANGE_KANTE = 2480;
 const MOTIV_DATEI = { 'blatt.png': 'ein Blatt', 'leer.png': 'eine leere Fläche' };
@@ -125,7 +125,6 @@ function mitschreiben() {
  * über den letzten Eintrag.
  */
 async function uploadsBeantworten(welt, ziel = welt.seite) {
-  const weitergeleitet = new Map();
   await ziel.route(`${basisUrl}/api/v1/dokumente`, async (route) => {
     const anfrage = route.request();
     if (anfrage.method() !== 'POST') {
@@ -140,30 +139,39 @@ async function uploadsBeantworten(welt, ziel = welt.seite) {
       );
       const vorgabe = welt.handy.antworten.shift();
       if (vorgabe) {
-        eintrag.status = vorgabe.status;
-        eintrag.antwort = vorgabe.body;
-        return await route.fulfill({
+        const antwortErhalten = anfrage.response();
+        await route.fulfill({
           status: vorgabe.status,
           contentType: vorgabe.status >= 400 ? 'application/problem+json' : 'application/json',
           body: JSON.stringify(vorgabe.body),
         });
+        const antwort = await antwortErhalten;
+        assert.ok(antwort, 'Der Browser hat keine Upload-Antwort erhalten.');
+        await antwort.finished();
+        eintrag.status = vorgabe.status;
+        eintrag.antwort = vorgabe.body;
+        return;
       }
-      weitergeleitet.set(anfrage, eintrag);
-      await anfrageWeiterleiten(route, welt.keycloak.benutzer);
+      const antwortErhalten = anfrage.response();
+      try {
+        await anfrageWeiterleiten(route, welt.keycloak.benutzer);
+      } catch (fehler) {
+        welt.handy.fehler = fehler;
+        return route.abort('failed');
+      }
+      try {
+        const antwort = await antwortErhalten;
+        assert.ok(antwort, 'Der Browser hat keine Upload-Antwort erhalten.');
+        await antwort.finished();
+        const koerper = await antwort.json().catch((fehler) => ({ unlesbar: String(fehler) }));
+        Object.assign(eintrag, { status: antwort.status(), antwort: koerper });
+      } catch (fehler) {
+        welt.handy.fehler = fehler;
+      }
     } catch (fehler) {
       welt.handy.fehler = fehler;
       return route.abort('failed');
     }
-  });
-  welt.seite.on('response', async (antwort) => {
-    const eintrag = weitergeleitet.get(antwort.request());
-    if (!eintrag) {
-      return;
-    }
-    weitergeleitet.delete(antwort.request());
-    const status = antwort.status();
-    const koerper = await antwort.json().catch((fehler) => ({ unlesbar: String(fehler) }));
-    Object.assign(eintrag, { status, antwort: koerper });
   });
 }
 
@@ -226,27 +234,19 @@ Given(
         };
       });
     try {
-      await this.seite.waitForFunction(
-        async () => {
-          const registrierung = await navigator.serviceWorker.getRegistration();
-          if (!registrierung?.active) {
-            return false;
-          }
-          const manifest = await (await fetch('/ngsw.json')).json();
-          const app = manifest.assetGroups.find((gruppe) => gruppe.name === 'app');
-          for (const name of (await caches.keys()).filter((n) => n.endsWith(':assets:app:cache'))) {
-            const geladen = (await (await caches.open(name)).keys()).map(
-              (anfrage) => new URL(anfrage.url).pathname,
-            );
-            if (app.urls.every((url) => geladen.includes(url))) {
-              return true;
-            }
-          }
-          return false;
-        },
-        undefined,
-        { timeout: 110_000, polling: 500 },
-      );
+      const frist = Date.now() + 110_000;
+      let installiert = false;
+      while (Date.now() < frist) {
+        const stand = await zustand();
+        if (stand.aktiv && stand.fehlend.length === 0) {
+          installiert = true;
+          break;
+        }
+        await this.seite.waitForTimeout(Math.max(0, Math.min(500, frist - Date.now())));
+      }
+      if (!installiert) {
+        throw new Error('110 s Frist abgelaufen');
+      }
     } catch (fehler) {
       const stand = await zustand().catch((e) => ({ diagnoseFehler: String(e) }));
       throw new Error(`PWA nicht installiert: ${JSON.stringify(stand)}; ${fehler.message}`);
@@ -377,13 +377,16 @@ When('ich schalte das Handy nach der PWA-Installation offline', async function (
   await this.seite.locator('[data-test=offline-hinweis]').waitFor();
 });
 
-When('das Handy wieder online ist', async function () {
+When('das Handy wieder online ist', { timeout: 60_000 }, async function () {
+  const offlineHinweis = this.seite.locator('[data-test=offline-hinweis]');
+  await offlineHinweis.waitFor({ state: 'visible' });
   await this.kontext.setOffline(false);
   if (this.handy?.serviceWorker) {
     // Nach dem Offline-Teil übernimmt die Kontext-Attrappe die API-Anfragen des Service Workers.
     await archivAttrappe(this, this.kontext);
     await uploadsBeantworten(this, this.kontext);
   }
+  await offlineHinweis.waitFor({ state: 'detached' });
 });
 
 When('ich die Seite neu lade', async function () {
@@ -400,12 +403,19 @@ When(/^ich (\d+) Seiten? aufnehme$/, { timeout: 60_000 }, async function (anzahl
   const vorher = await seiten(this).count();
   for (let i = 1; i <= Number(anzahl); i++) {
     this.handy.ersteAufnahme ??= new Date();
+    const video = this.seite.locator('video');
+    const bildzeit = await video.evaluate((element) => element.currentTime);
     await ausloeser.click();
     await seiten(this)
       .nth(vorher + i - 1)
       .waitFor();
-    // Die Fake-Kamera wechselt das Bild alle 100 ms; so unterscheiden sich die Aufnahmen wie auf dem Handy
-    await this.seite.waitForTimeout(250);
+    await this.seite.waitForFunction(
+      (start) => {
+        const kamera = document.querySelector('video');
+        return kamera && kamera.currentTime >= start + 0.2;
+      },
+      bildzeit,
+    );
   }
 });
 
@@ -544,17 +554,39 @@ Then(/^sehe ich (\d+) Seiten?$/, async function (anzahl) {
   );
 });
 
-Then(/^hat das Archiv (keinen|einen|\d+) Upload-Versuche? erhalten$/, async function (anzahl) {
-  const erwartet = { keinen: 0, einen: 1 }[anzahl] ?? Number(anzahl);
-  await warten(
-    this,
-    () => this.handy.anfragen.length >= erwartet,
-    `${erwartet} Upload-Versuche`,
-    30_000,
-  );
-  await this.seite.waitForTimeout(500);
-  assert.equal(this.handy.anfragen.length, erwartet);
-});
+Then(
+  /^hat das Archiv (keinen|einen|\d+) Upload-Versuche? erhalten$/,
+  { timeout: 70_000 },
+  async function (anzahl) {
+    const erwartet = { keinen: 0, einen: 1 }[anzahl] ?? Number(anzahl);
+    try {
+      await warten(
+        this,
+        () => this.handy.anfragen.length >= erwartet,
+        `${erwartet} Upload-Versuche`,
+        30_000,
+      );
+      await warten(
+        this,
+        () => this.handy.anfragen.slice(0, erwartet).every((anfrage) => anfrage.status !== null),
+        `Antworten auf ${erwartet} Upload-Versuche`,
+        30_000,
+      );
+    } catch (fehler) {
+      const meldung = await this.seite.locator('[data-test=erfassung-meldung]').textContent().catch(() => null);
+      throw new Error(
+        `${fehler instanceof Error ? fehler.message : String(fehler)}; Upload-Antworten: ${JSON.stringify(
+          this.handy.anfragen.map((anfrage) => anfrage.status),
+        )}; online: ${await this.seite.evaluate(() => navigator.onLine)}; Meldung: ${meldung ?? 'keine'}`,
+        { cause: fehler },
+      );
+    }
+    // Ein verspäteter zusätzlicher Upload muss auch nach der ersten Antwort noch auffallen.
+    await this.seite.waitForTimeout(500);
+    await darstellungAbwarten(this.seite);
+    assert.equal(this.handy.anfragen.length, erwartet);
+  },
+);
 
 Then(
   /^hat das Archiv eine Erfassung mit (\d+) Seiten? als ein Dokument angelegt$/,
@@ -762,8 +794,14 @@ Then(
     }
   },
 );
-When('ich die Aufnahmen übernehme', async function () {
+When('ich die Aufnahmen übernehme', { timeout: 60_000 }, async function () {
   await this.seite.locator('[data-test=unzugeordnet-uebernehmen]').click();
+  await warten(
+    this,
+    async () => (await this.seite.locator('[data-test=erfassung-meldung]').textContent()) === 'Die Aufnahmen wurden Ihrem Konto zugeordnet.',
+    'Bestätigung der Übernahme',
+    50_000,
+  );
 });
 
 When('ich die Aufnahmen ablehne', async function () {

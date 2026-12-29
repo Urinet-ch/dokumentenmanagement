@@ -10,7 +10,7 @@ dafür nicht). Richten Sie darum vor der ersten Ausstellung einen Passkey ein:
 3. Dem Passkey einen Namen geben und mit Fingerabdruck, Gesicht oder PIN des Geräts bestätigen.
 
 Wählen Sie danach im Ausstellen-Dialog «Lese-Token ausstellen» beziehungsweise «Generator-Token ausstellen». Fehlt eine Passkey-Bestätigung der letzten fünf Minuten, leitet das Archiv
-zur Anmeldeseite, die nur den Passkey verlangt; danach öffnet sich der Dialog mit Ihren Angaben erneut, und Sie wählen die Schaltfläche
+zur Anmeldeseite, die nur den Passkey verlangt; danach öffnet sich der Dialog mit Ihren Angaben erneut, und Sie wählen den Knopf
 nochmals. Ohne eingerichteten Passkey meldet die Anmeldeseite, dass die Einrichtung der Zugangsdaten erforderlich ist; kehren
 Sie dann ins Archiv zurück und richten Sie zuerst den Passkey ein. Dasselbe gilt für jede Änderung des Ablaufdatums (Verlängern, Verkürzen,
 Entfernen): Nach der Passkey-Bestätigung öffnet sich die Änderung mit dem gewählten Datum erneut; dann nochmals speichern.

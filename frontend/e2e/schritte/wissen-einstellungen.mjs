@@ -2,6 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { axeBefunde } from './gemeinsam.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const PFAD = '/api/v1/wissensbasis/einstellungen';
 const WERTE = { budgetTokens: 600000, lintBudgetTokens: 100000, lintZeitplan: '0 0 4 ? * SUN',
@@ -22,6 +23,26 @@ Given('die Wissenseinstellungen liefern synthetische Daten', async function () {
       : { fehlercode: 'BESTAETIGUNG_NOETIG', auswirkung: [{ text: 'Das Budget wird erhöht.' }] };
     return route.fulfill({ status: bestaetigt ? 401 : 409, headers: { ETag: '"7"' },
       contentType: 'application/problem+json', body: JSON.stringify(antwort) });
+  });
+});
+
+Given('die Wissenseinstellungen laden verzögert und schlagen fehl', async function () {
+  let freigeben;
+  const warten = new Promise((resolve) => { freigeben = resolve; });
+  this.wissenLadezustand = { anfragen: 0, freigeben };
+  await this.seite.route((url) => url.pathname === PFAD, async (route) => {
+    if (route.request().method() !== 'GET') return route.fulfill({ status: 405 });
+    this.wissenLadezustand.anfragen++;
+    if (this.wissenLadezustand.anfragen === 1) {
+      await warten;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ fehlercode: 'INTERNER_FEHLER' }),
+      });
+    }
+    return route.fulfill({ status: 200, headers: { ETag: '"7"' },
+      contentType: 'application/json', body: JSON.stringify(WERTE) });
   });
 });
 
@@ -56,11 +77,36 @@ Then('sehe ich den Cloud-Modell-Hinweis vor dem OKF-Export', async function () {
   assert.equal(stehtVorExport, true);
 });
 
-When('ich ein erhöhtes Wissensbudget bestätige', async function () {
-  await this.seite.getByLabel('Monatliches Tokenbudget').fill('2500000');
-  await this.seite.getByRole('button', { name: 'Einstellungen speichern' }).click();
+When('ich ein erhöhtes Wissensbudget mit der Tastatur bestätige', async function () {
+  const budget = this.seite.getByLabel('Monatliches Tokenbudget');
+  await perTabErreichen(this.seite, budget);
+  await this.seite.keyboard.press('ControlOrMeta+A');
+  await this.seite.keyboard.type('2500000');
+  const speichern = this.seite.getByRole('button', { name: 'Einstellungen speichern' });
+  await perTabErreichen(this.seite, speichern);
+  await this.seite.keyboard.press('Enter');
   await this.seite.getByText('Das Budget wird erhöht.').waitFor();
-  await this.seite.getByRole('button', { name: 'Änderung bestätigen' }).click();
+  const bestaetigen = this.seite.getByRole('button', { name: 'Änderung bestätigen' });
+  await perTabErreichen(this.seite, bestaetigen);
+  await this.seite.keyboard.press('Enter');
+});
+
+Then('sind Laden, Fehler und Wiederholen der Wissenseinstellungen zugänglich', { timeout: 60_000 }, async function () {
+  const laden = this.seite.getByRole('status').filter({ hasText: 'Einstellungen werden geladen' });
+  await laden.waitFor();
+  assert.ok((await laden.innerText()).trim());
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  this.wissenLadezustand.freigeben();
+  const fehler = this.seite.getByRole('alert');
+  await fehler.waitFor();
+  assert.ok((await fehler.innerText()).trim());
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  const erneut = this.seite.getByRole('button', { name: 'Erneut versuchen', exact: true });
+  await perTabErreichen(this.seite, erneut);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('heading', { name: 'Wissensbasis: Einstellungen und Export' }).waitFor();
+  await fehler.waitFor({ state: 'hidden' });
+  assert.equal(this.wissenLadezustand.anfragen, 2);
 });
 
 Then('wird vor dem Speichern eine erneute Anmeldung verlangt', async function () {

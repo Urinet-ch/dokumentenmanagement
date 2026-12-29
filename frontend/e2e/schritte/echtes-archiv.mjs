@@ -17,6 +17,7 @@ import {
   statusSetzen,
   weiterleiten,
 } from '../hilfen/echtes-backend.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const OHNE_NAMEN = 'ohne Namen';
 const EINGANGSKORB_TITEL = 'Rechnung Bürobedarf';
@@ -180,14 +181,16 @@ Given(
       'generator',
     );
     const genutzt = await apiTokenAnlegen('inhaber', mandant, `E2E genutzt ${kennung}`, 'import');
+    const dritter = await apiTokenAnlegen('inhaber', mandant, `E2E dritter ${kennung}`, 'generator');
     assert.ok(nie.id && nie.token, 'ungenutztes Test-Token unvollständig');
     assert.ok(genutzt.id && genutzt.token, 'genutztes Test-Token unvollständig');
+    assert.ok(dritter.id && dritter.token, 'drittes Test-Token unvollständig');
     assert.equal(
       await apiTokenVerwenden(genutzt.token),
       202,
       'Test-Token konnte nicht verwendet werden',
     );
-    this.apiTokens = { nie, genutzt };
+    this.apiTokens = { nie, genutzt, dritter };
   },
 );
 
@@ -257,6 +260,7 @@ Then(/^steht «(.+)» im Archiv im Status «(.+)» ohne Titel$/, async function 
 Then('sehe ich das nie genutzte API-Token vor dem genutzten', async function () {
   const zeilen = this.seite.locator('[data-test=token]');
   await zeilen.first().waitFor();
+  assert.ok((await zeilen.count()) >= 3, 'Die Tokenliste enthält weniger als drei synthetische Tokens');
   const namen = await zeilen.locator('bdi').allTextContents();
   const positionNie = namen.indexOf(this.apiTokens.nie.name);
   const positionGenutzt = namen.indexOf(this.apiTokens.genutzt.name);
@@ -266,6 +270,40 @@ Then('sehe ich das nie genutzte API-Token vor dem genutzten', async function () 
   const ungenutzt = zeilen.filter({ hasText: this.apiTokens.nie.name });
   assert.ok((await ungenutzt.innerText()).includes('Nie genutzt'));
   assert.ok((await ungenutzt.innerText()).includes('Aktiv'));
+});
+
+Then('scrollt die Tokenliste innerhalb ihres Rahmens, ohne dass die Seite seitlich scrollt', async function () {
+  await this.seite.locator('.tabelle-rahmen').waitFor();
+  await this.seite.locator('mat-sidenav-content').waitFor();
+  const masse = await this.seite.evaluate(() => {
+    const rahmen = document.querySelector('.tabelle-rahmen');
+    const bereiche = [document.documentElement, document.querySelector('mat-sidenav-content')]
+      .map((element) => ({
+        name: element.matches('html') ? 'Seite' : 'mat-sidenav-content',
+        scroll: element.scrollWidth,
+        sichtbar: element.clientWidth,
+      }));
+    const tabelle = {
+      scroll: rahmen.scrollWidth,
+      sichtbar: rahmen.clientWidth,
+      links: rahmen.scrollLeft,
+    };
+    rahmen.scrollLeft = rahmen.scrollWidth;
+    tabelle.scrollt = rahmen.scrollLeft > tabelle.links;
+    rahmen.scrollLeft = 0;
+    return { bereiche, tabelle };
+  });
+  for (const bereich of masse.bereiche) {
+    assert.ok(
+      bereich.scroll <= bereich.sichtbar,
+      `${bereich.name} hat horizontalen Überlauf: ${bereich.scroll} px > ${bereich.sichtbar} px`,
+    );
+  }
+  assert.ok(
+    masse.tabelle.scroll > masse.tabelle.sichtbar,
+    'Die Token-Tabelle ist nicht innerhalb ihres Rahmens scrollbar',
+  );
+  assert.equal(masse.tabelle.scrollt, true, 'Der Tabellenrahmen lässt sich nicht horizontal scrollen');
 });
 
 Then('ist das Token-Aktionsmenü mit Tastatur und ohne Sichtbefund zugänglich', async function () {
@@ -375,10 +413,58 @@ Then('hat die PWA die API-Tokens nicht abgerufen', async function () {
   assert.equal(await this.seite.getByRole('menuitem', { name: /Token widerrufen|Ablaufdatum ändern/ }).count(), 0);
 });
 
-When('ich ein Lese-Token zur Ausstellung vorbereite', async function () {
+Given('die API-Token-Liste lädt verzögert und schlägt fehl', async function () {
+  let freigeben;
+  const warten = new Promise((resolve) => { freigeben = resolve; });
+  this.apiTokenLadezustand = { anfragen: 0, freigeben };
+  await this.seite.route((url) => url.pathname === '/api/v1/api-tokens', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    this.apiTokenLadezustand.anfragen++;
+    if (this.apiTokenLadezustand.anfragen === 1) {
+      await warten;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ fehlercode: 'INTERNER_FEHLER' }),
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+});
+
+Then('sind Laden, Fehler und Wiederholen der API-Token-Liste zugänglich', async function () {
+  const laden = this.seite.getByRole('status').filter({ hasText: 'API-Tokens werden geladen' });
+  await laden.waitFor();
+  await pruefeTokenAnsicht(this);
+  this.apiTokenLadezustand.freigeben();
+  const fehler = this.seite.getByRole('alert');
+  await fehler.waitFor();
+  assert.ok((await fehler.innerText()).trim());
+  await pruefeTokenAnsicht(this);
+  const erneut = this.seite.getByRole('button', { name: 'Neu laden', exact: true });
+  await perTabErreichen(this.seite, erneut);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByText('Es gibt keine API-Tokens.', { exact: true }).waitFor();
+  assert.equal(this.apiTokenLadezustand.anfragen, 2);
+});
+
+async function pruefeTokenAnsicht(welt) {
+  const ueberlauf = await welt.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
+      .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
+  );
+  assert.equal(ueberlauf, false, 'API-Token-Ansicht hat horizontalen Überlauf');
+  assert.deepEqual(await axeBefunde(welt.seite), []);
+}
+
+When('ich ein Lese-Token mit der Tastatur zur Ausstellung vorbereite', async function () {
   this.leseTokenName = `E2E Lesen ${randomUUID()}`;
-  await this.seite.getByRole('button', { name: 'API-Token ausstellen', exact: true }).click();
-  await this.seite.getByLabel('Name', { exact: true }).fill(this.leseTokenName);
+  const ausloeser = this.seite.getByRole('button', { name: 'API-Token ausstellen', exact: true });
+  await perTabErreichen(this.seite, ausloeser);
+  await this.seite.keyboard.press('Enter');
+  const name = this.seite.getByLabel('Name', { exact: true });
+  await perTabErreichen(this.seite, name);
+  await this.seite.keyboard.type(this.leseTokenName);
   const ablauf = this.seite.getByLabel('Gültig bis einschliesslich');
   await ablauf.fill(await ablauf.getAttribute('min'));
 });
@@ -389,10 +475,59 @@ Then('ist die Ausstellung bis zur ausdrücklichen Bestätigung gesperrt', async 
   assert.ok(umfang.includes('alle Dokumente') && umfang.includes('PERSONAL') && umfang.includes('Eingangskorb'));
 });
 
-When('ich den Umfang des Lese-Tokens bestätige und es ausstelle', async function () {
-  await this.seite.getByLabel('Umfang und Ablaufdatum ausdrücklich bestätigen').check();
-  await this.seite.getByRole('button', { name: 'Lese-Token ausstellen', exact: true }).click();
+When('ich den Umfang des Lese-Tokens mit der Tastatur bestätige und es ausstelle', async function () {
+  const umfang = this.seite.getByLabel('Umfang und Ablaufdatum ausdrücklich bestätigen');
+  await perTabErreichen(this.seite, umfang);
+  await this.seite.keyboard.press('Space');
+  const ausstellen = this.seite.getByRole('button', { name: 'Lese-Token ausstellen', exact: true });
+  await perTabErreichen(this.seite, ausstellen);
+  await this.seite.keyboard.press('Enter');
   await this.seite.locator('[data-test=geheimnis]').waitFor();
+});
+
+Then('bleibt das Geheimnis nach zweimal Enter angezeigt und ist vollständig kopierbar ohne Überlauf oder axe-Befund', async function () {
+  const geheimnis = this.seite.locator('[data-test=geheimnis]');
+  const wert = await geheimnis.textContent();
+  assert.ok(wert?.startsWith('ua_'));
+  const hinweis = this.seite.locator('.geheimnis-karte p[tabindex="-1"]');
+  assert.equal(await hinweis.evaluate((element) => element === document.activeElement), true);
+  for (let i = 0; i < 2; i++) {
+    await this.seite.keyboard.press('Enter');
+    assert.equal(await geheimnis.textContent() === wert, true, 'Enter hat das Geheimnis geschlossen');
+  }
+  await this.seite.locator('mat-sidenav-content').waitFor();
+  const masse = await this.seite.evaluate(() => {
+    const element = document.querySelector('[data-test=geheimnis]');
+    const karte = element.closest('.geheimnis-karte');
+    const inhalt = document.querySelector('mat-sidenav-content');
+    const elementRechteck = element.getBoundingClientRect();
+    const karteRechteck = karte.getBoundingClientRect();
+    return {
+      seite: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      appInhalt: inhalt.scrollWidth <= inhalt.clientWidth,
+      geheimnis: element.scrollWidth <= element.clientWidth
+        && elementRechteck.left >= 0
+        && elementRechteck.right <= window.innerWidth
+        && karteRechteck.left >= 0
+        && karteRechteck.right <= window.innerWidth,
+      bereiche: {
+        viewport: window.innerWidth,
+        geheimnis: [elementRechteck.left, elementRechteck.right, element.scrollWidth, element.clientWidth],
+        karte: [karteRechteck.left, karteRechteck.right],
+      },
+    };
+  });
+  assert.equal(masse.seite, true, 'Die Seite hat horizontalen Überlauf');
+  assert.equal(masse.appInhalt, true, 'Der App-Inhalt hat horizontalen Überlauf');
+  assert.equal(masse.geheimnis, true, `Geheimnis ist horizontal abgeschnitten: ${JSON.stringify(masse.bereiche)}`);
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  await this.kontext.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: new URL(this.seite.url()).origin,
+  });
+  await geheimnis.selectText();
+  await this.seite.keyboard.press('ControlOrMeta+C');
+  const kopiert = await this.seite.evaluate(() => navigator.clipboard.readText());
+  assert.equal(kopiert === wert, true, 'Das Geheimnis wurde nicht vollständig kopiert');
 });
 
 When('ich ein Generator-Token zur Ausstellung vorbereite', async function () {

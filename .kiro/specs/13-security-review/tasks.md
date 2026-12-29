@@ -344,6 +344,20 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - Teilstand 27.12.2026 (Teil 9): REST-Tests mit Rollen beider Mandanten ergänzen Nachweise zu MF-02, MF-09 und MF-13;
     ein Cucumber-Szenario prüft Klassifizierungstoken bei MF-47. Die Übersicht markiert MF-13 und MF-47 als vollständig,
     nennt für MF-02 und MF-09 die verbleibenden Grenzen. 45.6 bleibt offen, bis alle Missbrauchsfälle belegt sind.
+  - Teilstand 28.12.2026 (Teil 10): weitere getaggte JUnit-Regressionstests ergänzen Teilnachweise zu MF-19, MF-25,
+    MF-30, MF-37, MF-43 und MF-46. Grenzen stehen in `docs/sicherheit/review-2026-12.md`; Aufgabe 45.6 bleibt offen.
+  - Teilstand 28.12.2026 (Manifest-Restore): Integrationstest für die Folge «neue Tabellenschlüssel, Altformat
+    ohne diese Schlüssel, neue Tabellenschlüssel» mit Wiederherstellung gegen PostgreSQL; stellt sicher, dass keine
+    Protokollblattzeilen fehlen oder doppelt vorliegen. Der Test ist kein vollständiger Nachweis eines Missbrauchsfalls;
+    Aufgabe 45.6 bleibt offen.
+  - Teilstand 28.12.2026 (Teil 11): weitere Regressionstests mit `@req-5.2` und Fall-Tags ergänzen Teilnachweise
+    für MF-09, MF-30, MF-39 und MF-42. Gegenproben mit vorübergehend gelockerten Schutzprüfungen liefen rot;
+    die Schutzprüfungen wurden wiederhergestellt. Die Grenzen stehen im Review-Bericht; 45.6 bleibt offen.
+  - Teilstand 29.12.2026 (Teil 12): Chat-Werkzeug vergleicht fremde und unbekannte Dokument-IDs in beiden
+    Mandanten (MF-02); eine Gegenprobe mit falscher Mandantenbindung lief rot. Die Aufgabe bleibt offen.
+  - Teilstand 29.12.2026 (Teil 13): Für MF-43 kam eine neue Prüfung ohne erlaubten Fall dazu; bei MF-44
+    und MF-46 wurden bestehende Tests mit erlaubten Fällen und Negativfällen markiert. Grenzen der
+    Teilnachweise stehen im Review-Bericht. 45.6 bleibt offen.
   - _Anforderungen: 5.2_
   - _Abhängig von: 44.2_
 

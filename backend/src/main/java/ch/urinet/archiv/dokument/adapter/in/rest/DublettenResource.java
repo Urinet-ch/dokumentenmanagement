@@ -35,6 +35,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.util.List;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -81,6 +82,8 @@ public class DublettenResource {
     @Operation(summary = "Offene Dubletten eines sichtbaren Dokuments lesen",
             description = "Unsichtbare Gegenstücke werden ohne ID als allgemeiner Hinweis gemeldet (Spec 09, Req 11.4).")
     @APIResponse(responseCode = "200", description = "Sichtbare Dublettentreffer")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Dokument-ID fehlt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public List<DubletteDto> offene(@QueryParam("dokumentId") UUID dokumentId) {
         mandant.pruefen();
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
@@ -88,8 +91,25 @@ public class DublettenResource {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         berechtigung.dokumentAktion(benutzer, Aktion.A5, dokumentId);
-        return entscheidung.offeneFuerDokument(dokumentId).stream()
-                .map(d -> dto(d, dokumentId, benutzer)).toList();
+        List<Dublette> offene = entscheidung.offeneFuerDokument(dokumentId);
+        Set<UUID> paarIds = new HashSet<>();
+        offene.forEach(d -> {
+            paarIds.add(d.dokumentId());
+            paarIds.add(d.kandidatId());
+        });
+        Set<UUID> sichtbar = entscheidung.sichtbareIds(paarIds, benutzer);
+        Set<UUID> kandidaten = new HashSet<>();
+        Set<UUID> dokumenteLaden = new HashSet<>();
+        offene.stream().filter(d -> sichtbar.contains(d.dokumentId()) && sichtbar.contains(d.kandidatId()))
+                .forEach(d -> {
+                    dokumenteLaden.add(d.dokumentId());
+                    kandidaten.add(d.kandidatId());
+                });
+        Map<UUID, UUID> hauptfassungen = dubletten.hauptfassungsIds(kandidaten);
+        dokumenteLaden.addAll(kandidaten);
+        dokumenteLaden.addAll(hauptfassungen.values());
+        Map<UUID, Dokument> dokumente = dubletten.dokumente(dokumenteLaden);
+        return offene.stream().map(d -> dto(d, dokumentId, sichtbar, dokumente, hauptfassungen)).toList();
     }
 
     @GET
@@ -98,6 +118,8 @@ public class DublettenResource {
     @AlleArchivRollen
     @Operation(summary = "Sichtbare Fassungen und Anhänge eines Dokuments lesen")
     @APIResponse(responseCode = "200", description = "Sichtbare Dokumentbeziehungen")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Dokument-ID fehlt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public List<DublettenRepository.Beziehung> beziehungen(@QueryParam("dokumentId") UUID dokumentId) {
         mandant.pruefen();
         if (dokumentId == null) {
@@ -105,8 +127,15 @@ public class DublettenResource {
         }
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
         berechtigung.dokumentAktion(benutzer, Aktion.A5, dokumentId);
-        List<DublettenRepository.Beziehung> sichtbar = dubletten.beziehungen(dokumentId).stream()
-                .filter(b -> entscheidung.sichtbar(b.vonId(), benutzer) && entscheidung.sichtbar(b.zuId(), benutzer))
+        List<DublettenRepository.Beziehung> beziehungen = dubletten.beziehungen(dokumentId);
+        Set<UUID> dokumentIds = new HashSet<>();
+        beziehungen.forEach(b -> {
+            dokumentIds.add(b.vonId());
+            dokumentIds.add(b.zuId());
+        });
+        Set<UUID> sichtbareIds = entscheidung.sichtbareIds(dokumentIds, benutzer);
+        List<DublettenRepository.Beziehung> sichtbar = beziehungen.stream()
+                .filter(b -> sichtbareIds.contains(b.vonId()) && sichtbareIds.contains(b.zuId()))
                 .toList();
         return erreichbareBeziehungen(dokumentId, sichtbar);
     }
@@ -138,6 +167,8 @@ public class DublettenResource {
             description = "A7 für Verknüpfung, Wechsel oder «kein Duplikat»; A9 für Verwerfen. Verknüpfungen "
                     + "erzeugen eine append-only Dokumentbeziehung und Metadatenversion (Spec 09, Req 11.6, 11.7).")
     @APIResponse(responseCode = "204", description = "Entscheid gespeichert")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     @APIResponse(responseCode = "409", description = "Dublette bereits entschieden")
     public Response entscheiden(@PathParam("id") UUID id, EntscheidDto angaben) {
         mandant.pruefen();
@@ -156,19 +187,20 @@ public class DublettenResource {
         return Response.noContent().build();
     }
 
-    private DubletteDto dto(Dublette dublette, UUID angefragtesDokument, Benutzer benutzer) {
+    private DubletteDto dto(Dublette dublette, UUID angefragtesDokument, Set<UUID> sichtbar,
+                            Map<UUID, Dokument> dokumente, Map<UUID, UUID> hauptfassungen) {
         UUID gegenId = dublette.dokumentId().equals(angefragtesDokument)
                 ? dublette.kandidatId() : dublette.dokumentId();
-        boolean paarSichtbar = entscheidung.sichtbar(dublette.dokumentId(), benutzer)
-                && entscheidung.sichtbar(dublette.kandidatId(), benutzer);
+        boolean paarSichtbar = sichtbar.contains(dublette.dokumentId()) && sichtbar.contains(dublette.kandidatId());
         if (!paarSichtbar) {
             return new DubletteDto(null, angefragtesDokument, null, null, null, dublette.stufe(), dublette.regel(),
                     null, UNSICHTBAR);
         }
-        Dokument neu = dubletten.dokument(dublette.dokumentId())
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        Dokument kandidat = dubletten.hauptfassung(dublette.kandidatId())
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        Dokument neu = dokumente.get(dublette.dokumentId());
+        Dokument kandidat = dokumente.get(hauptfassungen.getOrDefault(dublette.kandidatId(), dublette.kandidatId()));
+        if (neu == null || kandidat == null) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
         DubletteAktion vorschlag = DublettenVorschlag.ausQuellen(neu.quelle(), kandidat.quelle());
         return new DubletteDto(dublette.id(), angefragtesDokument, gegenId, dublette.dokumentId(),
                 dublette.kandidatId(), dublette.stufe(), dublette.regel(), vorschlag, null);

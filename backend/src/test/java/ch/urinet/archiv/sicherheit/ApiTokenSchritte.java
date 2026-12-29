@@ -204,6 +204,7 @@ public class ApiTokenSchritte {
     @Wenn("das Klassifizierungstoken «{word}» mit Tailnet den Abhol-Endpunkt aufruft")
     public void klassifizierungAbholen(String name) {
         antwort = mitToken(tokens.get(name)).header("X-Archiv-Zugangsweg", "tailnet")
+                .header("X-Archiv-Erwarteter-Mandant", tokenMandant.get(name))
                 .contentType(ContentType.JSON).body("{}").when().post("/api/v1/klassifizierung/abholen");
     }
 

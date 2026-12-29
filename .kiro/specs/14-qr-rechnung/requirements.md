@@ -62,11 +62,11 @@ gelesener oder manipulierter Code keinen Vorschlag verfälscht.
    Auswahl der Korrekturbeispiele (Spec 01, 7.9) noch für Requirement 5 verwenden. Das gilt für alle Felder des Codes,
    nicht nur für das fehlerhafte (E-QR1 = A).
 4. Das Archiv SOLL Codes mit Adresstyp `S` und `K` lesen; der Adresstyp `K` allein macht einen Code nicht ungültig,
-   weil der Bestand Rechnungen von vor dem 22.11.2025 enthält. Nachweis: JUnit.
+   weil der Bestand Rechnungen von vor dem 22.11.2025 enthält.
 5. FALLS ein Code mehr als 997 Zeichen hat oder ein verwendetes Feld die Länge nach IG überschreitet, DANN SOLL das
    Archiv ihn als ungültig behandeln, ohne ihn weiter zu zerlegen. Nachweis: JUnit.
 6. FALLS ein Code ungültig ist, DANN SOLL das Archiv seine Werte nicht in den Prompt geben; ein gültiger Code geht
-   unverändert wie bisher in den Prompt (Spec 01, 7.1). Nachweis: JUnit (`ErfassungPromptTest`).
+   unverändert wie bisher in den Prompt (Spec 01, 7.1).
 7. FALLS ein Beleg nur ungültige Codes trägt, DANN SOLL das Archiv den Zahlteil trotzdem als vorhanden behandeln: Die
    Umstufung einer Art ohne Zahlungsdaten (Regel E2, Spec 01, design.md «KI»; `ohne_zahlungsdaten_art`) und die
    Umstufung wegen eines fremden Kontos (Spec 01, 7.12) SOLLEN unterbleiben, und die vorgeschlagene Art SOLL als
@@ -115,9 +115,9 @@ vorgeschlagen wird, damit Einnahmen sicher dem richtigen Kunden zugeordnet sind.
 1. WENN ein gültiger Code zu einem eigenen Beleg gehört und einen Zahlungspflichtigen trägt, DANN SOLL das Archiv
    dessen Namen mit Sicherheit 1.0 als Partner vorschlagen und nach Spec 01, 7.4 mit den Kontakten abgleichen. Hat der
    Name genau 70 Zeichen, kann er abgeschnitten sein und SOLL höchstens Sicherheit 0.7 tragen.
-2. Bei fremden Belegen SOLL das Archiv den Zahlungspflichtigen nicht als Partner verwenden. Nachweis: JUnit.
+2. Bei fremden Belegen SOLL das Archiv den Zahlungspflichtigen nicht als Partner verwenden.
 3. Das Archiv SOLL die Adresse des Zahlungspflichtigen weder speichern noch protokollieren; ausser dem Namen nach 3.1
-   verlässt sie den Lesevorgang nicht. Nachweis: JUnit.
+   verlässt sie den Lesevorgang nicht. Nachweis: Cucumber (`@req-3.3`).
 
 ### Requirement 4: Mehrere Codes auf einem Beleg
 
@@ -151,7 +151,7 @@ Dieses Requirement ergänzt Spec 09, 11.2 um eine Regel; Spec 09, 11.4 bis 11.10
 2. Das Archiv SOLL Codes mit Referenztyp `NON` und ungültige Codes für diese Regel nie verwenden. Nachweis: JUnit.
 3. Dokumente verschiedener Art mit gleichem Konto und gleicher Referenz (zum Beispiel Rechnung und Mahnung) SOLLEN über
    diese Regel nicht als Dublette gelten. Nachweis: JUnit.
-4. Das Archiv SOLL auch über diese Regel nie selbst ein Dokument verwerfen (tech.md, Regel 13). Nachweis: Dokument.
+4. Das Archiv SOLL auch über diese Regel nie selbst ein Dokument verwerfen (tech.md, Regel 13).
 5. FALLS beide Dokumente ein Belegdatum tragen und diese verschieden sind, DANN SOLL das Archiv über diese Regel keine
    Dublette anlegen, ausser die Belegnummern sind vorhanden und gleich (dann `WAHRSCHEINLICH`). Wiederkehrende
    Rechnungen (Miete, Abonnement, Akonto, Einzahlungsschein ohne Betrag) verwenden oft jedes Mal dieselbe Referenz;
@@ -179,7 +179,7 @@ verschlechtert.
 #### Acceptance Criteria
 
 1. Logs und Kennzahlen SOLLEN nur Dokument-ID, Anzahl Codes und den Code des Prüfergebnisses enthalten, nie Konto,
-   Betrag, Referenz, Namen oder Rechnungsinformationen. Nachweis: JUnit.
+   Betrag, Referenz, Namen oder Rechnungsinformationen. Nachweis: Cucumber (`@req-7.1`).
 2. Werte aus dem Code SOLLEN nur in neue KI-Vorschläge eingehen; ein bestätigtes Dokument und ein bestehender
    Vorschlag bleiben unverändert, und das Archiv setzt aus dem Code nie einen Zahlstatus.
 3. Die Prüfungen SOLLEN als eigene Funktionen in `ki/domain` umgesetzt sein (E-QR3 = A); ZXing bleibt die einzige Bibliothek zum Lesen der

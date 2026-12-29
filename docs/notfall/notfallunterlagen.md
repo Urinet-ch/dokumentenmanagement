@@ -5,16 +5,64 @@
 > Wiederaufbau ohne Verfügbarkeit des Inhabers. Diese Prüfliste belegt weder vorhandene Zugänge noch
 > Betriebsbereitschaft. Sicherung mit Zweitkopie, Restore-Probe und Hash-Spiegel sind separat zu belegen.
 
+## Kurzablauf im Ernstfall
+
+1. Vorfall protokollieren und den vorhandenen Ist-Zustand einschliesslich beschädigter oder unvollständiger Daten
+   unverändert aufbewahren. Noch nichts überschreiben oder ausdünnen.
+2. Notfallkontakt informieren und neue Eingänge sowie Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren
+   anhalten lassen; Sicherungsstände unverändert bewahren.
+3. Sicherungsstand aus dem freigegebenen Weg beziehen und Herkunft, vollständige Kette, Manifestnachweis,
+   Prüfsummen sowie Registerzuordnung unabhängig prüfen. Ziel und Deploy-Übergang nur nach freigegebenem Verfahren
+   vorbereiten. Fehlt ein abgeschottetes Ziel, ein unabhängiger Registerabgleich oder der produktive Sperrabgleich,
+   stoppen und eskalieren; nicht improvisieren. Eine erfolgreiche Workflow-Anzeige genügt nicht. Lokale Übungen
+   verwenden nur synthetische Daten und sind kein Produktionsnachweis.
+4. Datenbanken und Realm immer in einem getrennten, neuen Ziel mit leeren Datenbanken wiederherstellen. Einen Dump
+   ausschliesslich in eine leere Datenbank einspielen, nie in eine bestehende; bestehende Realms nicht überschreiben.
+   Erst danach den Bucket behandeln: Bei intaktem Bucket diesen unverändert lassen; bei verlorenem Bucket die
+   vollständige Kette mit Inventar in einem neuen, leeren Ziel mit Versionierung und Object Lock wiederherstellen,
+   ohne `--kappen`. Weder Teilstände fortsetzen noch Produktionsdaten mit einer lokalen Übung oder einem regulären
+   Deploy überschreiben.
+5. Vor der ersten Übernahme alle Mandanten im Trockenlauf prüfen und anhand der Tagesausgaben je Mandant die
+   abweichungsfreien Anfangstage bestimmen. Diese Tage für alle Mandanten mit dem normalen Manifestlauf festhalten:
+   App beziehungsweise Worker dafür vorübergehend starten, den Lauf abwarten und vor der ersten Übernahme wieder
+   anhalten. Eingänge und Nutzerzugriffe dabei geschlossen halten.
+   Der erwartete Abbruch am ersten abweichenden Tag markiert das Ende der Anfangstage; andere Fehler sind zu klären.
+   Danach für jeden Mandanten den letzten Datenbank-Manifesttag neu ermitteln; dieser aktualisierte Stand gilt für
+   dessen erste Übernahme.
+6. Für jeden `archiv manifest wiederherstellen`-Aufruf zuerst `--trockenlauf` ausführen und die Tagesausgabe prüfen.
+   Gemeldeten Datenverlust oder Abweichungen je Tag mit Dokument-IDs, Soll und Ist im Vorfallprotokoll festhalten
+   und prüfen, ob ein neuerer Sicherungsstand den Verlust vermeidet. Falls ja, nicht übernehmen, sondern mit diesem
+   Stand ab Schritt 3 in einem neuen, leeren Ziel beginnen. Sonst erst weiterfahren, wenn die Ursache bekannt ist und
+   der Notfallkontakt die Übernahme im Protokoll freigegeben hat; das Programm fragt nicht nach.
+   Bei Ablehnung, unvollständigem Tag, technischem Fehler oder ungeklärtem Befund stoppen und klären.
+7. Nach geprüftem Trockenlauf denselben Aufruf mit `--uebernehmen` ausführen; höchstens sieben Tage je Aufruf.
+   Schritte 6 und 7 je Aufruf wiederholen. Ab der ersten Übernahme für alle Teilaufrufe desselben Mandanten
+   denselben ursprünglichen `--stand` verwenden und mit dem unmittelbar nächsten Tag fortfahren.
+   Zwischen Teilaufrufen keinen normalen Manifestlauf starten;
+   App und Worker angehalten lassen. `--neue-wiederherstellung` nur bei einem neuen Restore aus einem Dump verwenden,
+   der nach einer früheren Übernahme erstellt wurde.
+8. Nach allen Teilaufrufen aller Mandanten Dienste starten; bei älterer wiederhergestellter Zugangs-Version die API
+   neu starten. Den vorgesehenen Prüflauf je Mandant ausführen sowie Register, Bestand, Sperren, Zeitstempel und spätere
+   Löschfolgen prüfen.
+9. Anmeldung, Dokumentzahlen, Beispieldokumente, Zusatzdienste, Alarmierung, Sicherung und Überwachung ebenfalls
+   prüfen. Nur den freigegebenen Deploy-Workflow mit gültigem CI-Nachweis verwenden; bei Fehler oder fehlender
+   Health-Prüfung Zugriffe geschlossen halten. Erst nach dokumentierter Prüfung aller Voraussetzungen und
+   ausdrücklicher Freigabe Produktionszugriffe öffnen; Details stehen unter [Reihenfolge](../wiederherstellung.md#reihenfolge) und
+   [Manifest-Abgleich bei intaktem Bucket](../wiederherstellung.md#manifest-abgleich-bei-intaktem-bucket).
+
+Die [Wiederherstellungsanleitung](../wiederherstellung.md) ist für den produktiven Ablauf erst teilweise freigegeben.
+Bis zum Abschluss der Wiederherstellung und Freigabe nicht in Produktion fortfahren.
+
 ## Zweck und erste Schritte
 
 Diese Anleitung unterstützt den im Formular bezeichneten Notfallkontakt bei Ausfall, Datenverlust oder Verdacht
 auf kompromittierte Zugänge. Der Treuhänder meldet den Vorfall an diesen Kontakt; Kontaktweg und Stellvertretung
 stehen ausschliesslich im geschützten Formular. Der Notfallkontakt übernimmt Schlüsselverwaltung, Koordination
 und Betriebsfreigabe. Der Ablauf darf nicht vom Inhaber oder dessen Geräten, Konten oder Erreichbarkeit abhängen.
-Vor jedem Restore werden Sicherungsdateien und ihre Prüfsummen anhand eines gültigen Manifests geprüft.
-Wiederherstellungen erfolgen zuerst in einer getrennten Umgebung, Sperren werden anhand des Inventars gesetzt
-und geprüft; die Freigabe folgt erst nach erfolgreichem Prüflauf und vollständigen Betriebsnachweisen. Übungen
-verwenden ausschliesslich synthetische Daten. (Spec 01, Req 16.2–16.3, 16.7;
+Vor jedem Restore sind Sicherungsdateien und ihre Prüfsummen anhand eines gültigen Manifests zu prüfen.
+Wiederherstellungen erfolgen zuerst in einer getrennten Umgebung. Der vollständige produktive Sperrabgleich
+ist noch offen; eine Freigabe setzt dessen Nachweis, einen erfolgreichen Prüflauf und vollständige
+Betriebsnachweise voraus. Übungen verwenden ausschliesslich synthetische Daten. (Spec 01, Req 16.2–16.3, 16.7;
 [Wiederherstellungsanleitung](../wiederherstellung.md))
 
 Bei jedem Vorfall: Datum/Zeit und betroffene Systemkomponente festhalten, den Ersatzkontakt aus dem privaten

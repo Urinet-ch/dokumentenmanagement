@@ -13,8 +13,10 @@ import jakarta.persistence.Query;
 import jakarta.transaction.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -102,6 +104,45 @@ public class PanacheRegelDaten implements RegelDatenPort, RegelVerletzungsZaehle
             }
         }
         return (Boolean) abfrage.getSingleResult();
+    }
+
+    @Override
+    public Set<UUID> dublettenVorhanden(String art, boolean ueberAlleArten, List<String> felder,
+                                        Map<UUID, List<Object>> werteJeDokument) {
+        if (werteJeDokument.isEmpty()) {
+            return Set.of();
+        }
+        List<String> ausdruecke = new ArrayList<>(felder.size());
+        List<String> gebundeneFelder = new ArrayList<>(felder.size());
+        for (String feld : felder) {
+            ausdruecke.add(ausdruck(feld, gebundeneFelder));
+        }
+        List<Map<String, Object>> eingaben = werteJeDokument.entrySet().stream()
+                .map(eintrag -> {
+                    Map<String, Object> eingabe = new LinkedHashMap<>();
+                    eingabe.put("id", eintrag.getKey());
+                    eingabe.put("schluessel", eintrag.getValue());
+                    return eingabe;
+                }).toList();
+        String sql = "with eingabe as (select e.id, e.schluessel "
+                + "from jsonb_to_recordset(cast(:eingaben as jsonb)) as e(id uuid, schluessel jsonb)) "
+                + "select distinct i.id from eingabe i where exists (select 1 from dokument d "
+                + "left join dokument_finanz f on f.dokument_id = d.id "
+                + "left join dokument_vertrag v on v.dokument_id = d.id "
+                + "where d.hauptfassung = true and d.bestaetigt is not null "
+                + "and (d.status in ('ARCHIVIERUNG', 'ARCHIVIERUNG_FEHLER', 'ARCHIVIERT') "
+                + "or d.quelle = 'GENERATOR' and d.status in ('NEU', 'VERARBEITUNG', 'FEHLER')) "
+                + (ueberAlleArten ? "" : "and d.art = :art ")
+                + "and d.id <> i.id and jsonb_build_array(" + String.join(", ", ausdruecke)
+                + ") = i.schluessel)";
+        Query abfrage = entityManager().createNativeQuery(sql).setParameter("eingaben", serialisieren(eingaben));
+        if (!ueberAlleArten) {
+            abfrage.setParameter("art", art);
+        }
+        felderBinden(abfrage, gebundeneFelder);
+        @SuppressWarnings("unchecked")
+        List<UUID> treffer = abfrage.getResultList();
+        return Set.copyOf(treffer);
     }
 
     @Override

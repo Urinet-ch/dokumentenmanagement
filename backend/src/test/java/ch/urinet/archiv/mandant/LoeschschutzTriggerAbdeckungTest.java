@@ -80,6 +80,13 @@ class LoeschschutzTriggerAbdeckungTest {
                     "manifest_nur_einfuegen", "UPDATE", "DELETE"),
             trigger("protokoll_blatt", "protokoll_blatt_kein_truncate",
                     "manifest_nur_einfuegen", "TRUNCATE"),
+            trigger("prueflauf", "prueflauf_ergebnis_schuetzen", "prueflauf_ergebnis_schuetzen",
+                    "UPDATE", "DELETE"),
+            trigger("prueflauf", "prueflauf_kein_truncate", "prueflauf_ergebnis_schuetzen", "TRUNCATE"),
+            trigger("prueflauf_abweichung", "prueflauf_abweichung_nur_einfuegen",
+                    "prueflauf_abweichung_nur_einfuegen", "UPDATE", "DELETE"),
+            trigger("prueflauf_abweichung", "prueflauf_abweichung_kein_truncate",
+                    "prueflauf_abweichung_nur_einfuegen", "TRUNCATE"),
             trigger("steuer_jahresfreigabe", "steuer_jahresfreigabe_nur_einfuegen",
                     "steuer_jahresfreigabe_nur_einfuegen", "UPDATE", "DELETE"),
             trigger("steuer_jahresfreigabe", "steuer_jahresfreigabe_kein_truncate",
@@ -116,6 +123,10 @@ class LoeschschutzTriggerAbdeckungTest {
                     "zugriff_protokoll_nur_einfuegen", "TRUNCATE"));
 
     private static final List<SchutzTrigger> PUBLIC_TRIGGER = List.of(
+            trigger("mandant", "mandant_abbau_angaben_schuetzen",
+                    "mandant_abbau_angaben_schuetzen", "UPDATE", "DELETE"),
+            trigger("mandant", "mandant_abbau_angaben_kein_truncate",
+                    "mandant_abbau_angaben_schuetzen", "TRUNCATE"),
             trigger("mail_absender", "mail_absender_hoechstens_20_trg",
                     "mail_absender_hoechstens_20", "INSERT", "UPDATE"),
             trigger("sicherung_export", "sicherung_export_nur_aendern",
@@ -185,6 +196,93 @@ class LoeschschutzTriggerAbdeckungTest {
                     befehl.execute("drop schema if exists " + schema + " cascade");
                 }
             }
+        }
+    }
+
+    @Test
+    void prueflaufErgebnisseSindNachAbschlussUnveraenderlich() throws Exception {
+        String schema = "m_prueflauf_schutz_" + UUID.randomUUID().toString().replace("-", "");
+        mandantDatenbank.schemaAnlegen(schema);
+        UUID lauf = UUID.randomUUID();
+        try {
+            try (Connection verbindung = datenbank.getConnection(); Statement befehl = verbindung.createStatement()) {
+                verbindung.setAutoCommit(false);
+                befehl.execute("insert into " + schema + ".prueflauf (id, stufe) values ('" + lauf + "', 'A')");
+                befehl.execute("update " + schema + ".prueflauf set teil = 1, phase = 'ARCHIV_VERSIONEN' where id = '"
+                        + lauf + "'");
+                befehl.execute("insert into " + schema
+                        + ".prueflauf_abweichung (lauf_id, art, s3_schluessel) values ('" + lauf
+                        + "', 'PRUEFFEHLER', 'archiv/probe')");
+
+                for (String sql : List.of(
+                        "update " + schema + ".prueflauf_abweichung set art = 'PRUEFSUMME' where lauf_id = '" + lauf + "'",
+                        "delete from " + schema + ".prueflauf_abweichung where lauf_id = '" + lauf + "'",
+                        "truncate table " + schema + ".prueflauf_abweichung")) {
+                    assertVerweigert(verbindung, befehl, sql);
+                }
+
+                befehl.execute("update " + schema
+                        + ".prueflauf set phase = 'ABGESCHLOSSEN', beendet = clock_timestamp() where id = '" + lauf + "'");
+                for (String sql : List.of(
+                        "update " + schema + ".prueflauf set phase = 'DATEIEN', beendet = null where id = '" + lauf + "'",
+                        "delete from " + schema + ".prueflauf where id = '" + lauf + "'",
+                        "truncate table " + schema + ".prueflauf cascade")) {
+                    assertVerweigert(verbindung, befehl, sql);
+                }
+                try (ResultSet ergebnis = befehl.executeQuery(
+                        "select phase from " + schema + ".prueflauf where id = '" + lauf + "'")) {
+                    assertThat(ergebnis.next()).isTrue();
+                    assertThat(ergebnis.getString(1)).isEqualTo("ABGESCHLOSSEN");
+                }
+                verbindung.rollback();
+            }
+        } finally {
+            try (Connection verbindung = datenbank.getConnection(); Statement befehl = verbindung.createStatement()) {
+                befehl.execute("drop schema if exists " + schema + " cascade");
+            }
+        }
+    }
+
+    @Test
+    void abbauAngabenBleibenNachDeaktivierungGeschuetzt() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "");
+        String code = "b8z8-" + suffix.substring(0, 12);
+        String schema = "m_" + code.replace('-', '_');
+        String bucket = "b8z8-" + suffix;
+        UUID export = UUID.randomUUID();
+        try (Connection verbindung = datenbank.getConnection(); Statement befehl = verbindung.createStatement()) {
+            verbindung.setAutoCommit(false);
+            try (PreparedStatement mandant = verbindung.prepareStatement("""
+                    insert into public.mandant (code, name, schema_name, bucket)
+                    values (?, 'Test', ?, ?)
+                    """)) {
+                mandant.setString(1, code);
+                mandant.setString(2, schema);
+                mandant.setString(3, bucket);
+                mandant.executeUpdate();
+            }
+            befehl.execute("update public.mandant set aktiv = false, deaktiviert_am = clock_timestamp(), "
+                    + "vollexport_bestaetigt = '" + export + "', abbau_wer = 'probe', abbau_grund = 'probe' "
+                    + "where code = '" + code + "'");
+
+            for (String sql : List.of(
+                    "update public.mandant set abbau_wer = 'anders' where code = '" + code + "'",
+                    "update public.mandant set abbau_grund = 'anders' where code = '" + code + "'",
+                    "update public.mandant set deaktiviert_am = null where code = '" + code + "'",
+                    "delete from public.mandant where code = '" + code + "'",
+                    "truncate table public.mandant cascade")) {
+                assertVerweigert(verbindung, befehl, sql);
+            }
+
+            befehl.execute("update public.mandant set abbau_abgeschlossen = true where code = '" + code + "'");
+            assertVerweigert(verbindung, befehl,
+                    "update public.mandant set abbau_abgeschlossen = false where code = '" + code + "'");
+            try (ResultSet ergebnis = befehl.executeQuery(
+                    "select abbau_wer from public.mandant where code = '" + code + "'")) {
+                assertThat(ergebnis.next()).isTrue();
+                assertThat(ergebnis.getString(1)).isEqualTo("probe");
+            }
+            verbindung.rollback();
         }
     }
 
@@ -301,6 +399,7 @@ class LoeschschutzTriggerAbdeckungTest {
     }
 
     private static List<SchutzTrigger> katalog(Connection verbindung, String schema) throws SQLException {
+        // Erfasst werden nur Triggerfunktionen mit RAISE EXCEPTION; stilles Verwerfen fällt nicht in diese Abdeckung.
         String sql = """
                 select c.relname, t.tgname, p.proname,
                        concat_ws(',',

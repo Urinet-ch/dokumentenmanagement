@@ -4,6 +4,7 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.extension.ResponseDefinitionTransformerV2;
 import com.github.tomakehurst.wiremock.http.ResponseDefinition;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
@@ -36,6 +37,7 @@ public class TsaTestRessource implements QuarkusTestResourceLifecycleManager {
     private static volatile WireMockServer server;
     private static UUID zweitAusfall;
     private static UUID hauptAusfall;
+    private static UUID zweitEinmalAusfall;
 
     @Override
     public Map<String, String> start() {
@@ -91,12 +93,42 @@ public class TsaTestRessource implements QuarkusTestResourceLifecycleManager {
                 .willReturn(aResponse().withStatus(503))).getId();
     }
 
+    static void zweitDienstEinmalStoeren() {
+        WireMockServer aktiv = server;
+        if (aktiv == null) {
+            throw new IllegalStateException("TSA-Testdienst ist nicht gestartet");
+        }
+        String szenario = "zweit-einmal-" + UUID.randomUUID();
+        zweitEinmalAusfall = aktiv.stubFor(any(urlPathEqualTo("/zweit/tsr")).inScenario(szenario)
+                .whenScenarioStateIs(Scenario.STARTED).atPriority(1)
+                .willReturn(aResponse().withStatus(503)).willSetStateTo("wiederhergestellt")).getId();
+    }
+
+    static long zweitDienst503Anfragen() {
+        WireMockServer aktiv = server;
+        if (aktiv == null) {
+            throw new IllegalStateException("TSA-Testdienst ist nicht gestartet");
+        }
+        return aktiv.getAllServeEvents().stream()
+                .filter(ereignis -> "/zweit/tsr".equals(ereignis.getRequest().getUrl()))
+                .filter(ereignis -> ereignis.getResponse().getStatus() == 503)
+                .count();
+    }
+
     static void alleDiensteWiederherstellen() {
         if (hauptAusfall != null) {
             server.removeStub(hauptAusfall);
             hauptAusfall = null;
         }
         zweitDienstWiederherstellen();
+    }
+
+    static void zweitDienstEinmalWiederherstellen() {
+        WireMockServer aktiv = server;
+        if (aktiv != null && zweitEinmalAusfall != null) {
+            aktiv.removeStub(zweitEinmalAusfall);
+            zweitEinmalAusfall = null;
+        }
     }
 
     private static String datei(String name, String pem) {

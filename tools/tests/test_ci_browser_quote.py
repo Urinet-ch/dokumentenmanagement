@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-import ci_browser_quote as q
+from tools import ci_browser_quote as q
 
 
 class QuoteTest(unittest.TestCase):

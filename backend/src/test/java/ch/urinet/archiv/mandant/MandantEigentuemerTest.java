@@ -10,6 +10,7 @@ import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.mandant.domain.MandantVerwaltungsrollen;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -31,8 +32,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -53,9 +56,10 @@ class MandantEigentuemerTest {
     private static final List<String> NUR_EINFUEGEN_MANDANT = List.of("zugriff_protokoll", "dokument_version",
             "benutzer_verzeichnis", "manifest", "manifest_zeitstempel", "protokoll_blatt",
             "konfiguration_version", "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
-            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme");
+            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung", "ki_probelauf_annahme",
+            "prueflauf_abweichung");
     private static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
-            "steuer_markierung_version");
+            "steuer_markierung_version", "prueflauf");
 
     public static class ProdRollen implements QuarkusTestProfile {
         @Override
@@ -206,6 +210,8 @@ class MandantEigentuemerTest {
                 assertThat(wahr(befehl, "has_table_privilege('public.mandant_budget', '" + recht + "')"))
                         .as("public.mandant_budget " + recht)
                         .isEqualTo(List.of("SELECT", "INSERT", "UPDATE").contains(recht));
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant_budget_reservierung', '" + recht + "')"))
+                        .as("public.mandant_budget_reservierung " + recht).isTrue();
                 assertThat(wahr(befehl, "has_table_privilege('public.sicherung_export', '" + recht + "')"))
                         .as("public.sicherung_export " + recht).isEqualTo(List.of("SELECT", "INSERT").contains(recht));
                 assertThat(wahr(befehl, "has_table_privilege('public.token_widerruf', '" + recht + "')"))
@@ -703,6 +709,7 @@ class MandantEigentuemerTest {
             assertThat(nurEinfuegenTabellen(eigentuemer, schema)).as("Datenbankbestand")
                     .isEqualTo(tabellen);
         }
+
         try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
             assertThat(wahr(befehl, "has_table_privilege('" + schema + ".steuer_markierung', 'UPDATE')")).isTrue();
             String dokumentId = UUID.randomUUID().toString();
@@ -751,10 +758,25 @@ class MandantEigentuemerTest {
                     assertThatThrownBy(() -> befehl.execute("truncate " + schema + "." + tabelle + " cascade"))
                             .as(tabelle).isInstanceOf(SQLException.class)
                             .hasMessageContaining(tabelle.startsWith("steuer_markierung")
-                                    ? "append-only" : "nur Einfügen erlaubt");
+                                    ? "append-only" : tabelle.equals("prueflauf")
+                                            ? "Ergebnisse dürfen nicht gelöscht" : "nur Einfügen erlaubt");
                 }
             }
         }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-31")
+    void alleNurEinfuegenTabellenSindManifestiertOderBegruendetAusgenommen() throws Exception {
+        Set<String> zugeordnet = new HashSet<>(ProtokollZeilenSerialisierung.tabellen());
+        zugeordnet.addAll(ProtokollZeilenSerialisierung.nichtDirektImManifest().keySet());
+        assertThat(zugeordnet).as("Mandantentabellen mit Nur-Einfügen-Rechten")
+                .isEqualTo(Set.copyOf(NUR_EINFUEGEN_MANDANT));
+        assertThat(ProtokollZeilenSerialisierung.globaleTabellenAusserhalb())
+                .as("Globale Nur-Einfügen-Tabellen ausserhalb des Mandanten-Manifests")
+                .isEqualTo(Set.copyOf(produktionsliste("NUR_EINFUEGEN_PUBLIC")));
     }
 
     @Test
@@ -889,6 +911,7 @@ class MandantEigentuemerTest {
         geschuetzteMandantTabellen().forEach(tabelle -> tabellen.add(schema + "." + tabelle));
         try {
             produktionsliste("NUR_EINFUEGEN_PUBLIC").forEach(tabelle -> tabellen.add("public." + tabelle));
+            tabellen.add("public.mandant");
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -897,7 +920,7 @@ class MandantEigentuemerTest {
 
     private static List<String> geschuetzteMandantTabellen() {
         List<String> tabellen = new ArrayList<>(NUR_EINFUEGEN_MANDANT);
-        tabellen.addAll(List.of("steuer_markierung", "steuer_markierung_version", "steuer_jahresfreigabe"));
+        tabellen.addAll(KEIN_DELETE_TRUNCATE);
         return tabellen;
     }
 

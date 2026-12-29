@@ -153,8 +153,16 @@
       }
     </p>
 
+    @if (retrySperre.meldung(); as meldung) {
+      <p class="fehler" role="alert" data-test="429-meldung">{{ meldung }}</p>
+    }
     @if (fehler()) {
       <p class="fehler" role="alert">{{ fehler() }}</p>
+    }
+    @if (retryNach() !== null) {
+      <p class="nebentext" aria-hidden="true" data-test="429-countdown">
+        {{ texteHttp.warteCountdown(retryNach()!) }}
+      </p>
     }
     @if (analyseFehler()) {
       <p class="fehler" role="alert">{{ analyseFehler() }}</p>

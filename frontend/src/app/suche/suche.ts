@@ -30,12 +30,14 @@ import { Dokumentart, Kontakt, Suchtreffer, WissensIndexZeile } from '../gemeins
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { AnzeigeTitel, TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { betrag, datum } from '../gemeinsam/format';
-import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { httpFehlerMeldung, httpRetryAfterSekunden } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
+import { WarteSperre429 } from '../gemeinsam/retry-after';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { SucheZustand } from './suche-zustand';
 import { Suchanfrage, SuchePort } from './suche-port';
+import { HttpSucheService } from './http-suche.service';
 import { Filterwerte, GROESSE, HYBRID_MAX, LEERE_FILTER, Pruefung, SEITE_MAX, aktiveFilter, imModus, pruefen, wirksamerModus } from './suchfilter';
 
 const STATI = [
@@ -55,6 +57,7 @@ const STATI = [
  */
 @Component({
   selector: 'app-suche',
+  providers: [{ provide: SuchePort, useClass: HttpSucheService }],
   imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, Symbol, TitelAnzeige],
   templateUrl: './suche.html',
   styleUrl: './suche.scss',
@@ -67,6 +70,7 @@ export class Suche {
   private readonly zerstoert = inject(DestroyRef);
 
   protected readonly texte = TEXTE.suche;
+  protected readonly texteHttp = TEXTE.httpFehler;
   protected readonly stati = STATI;
   protected readonly datum = datum;
   protected readonly betrag = betrag;
@@ -101,7 +105,13 @@ export class Suche {
   protected readonly wissenBegriff = signal<string | null>(null);
   protected readonly wissenWiederholbar = signal(false);
   private wissenAnfrage?: Suchanfrage;
+  private wissenAusstehend?: Suchanfrage;
   private wissenLaufend?: Subscription;
+  protected readonly dokumentSperre = new WarteSperre429();
+  protected readonly wissenSperre = new WarteSperre429();
+  protected readonly dokumentRetryNach = this.dokumentSperre.restzeit;
+  protected readonly wissenRetryNach = this.wissenSperre.restzeit;
+  private dokumentAusstehend: { anfrage: Suchanfrage; fokus: boolean } | null = null;
 
   protected readonly darfKontakte = computed(() => this.anmeldung.darf('A6'));
   /** Wissensseiten in den Treffern nur bei freigeschaltetem Wissen (Spec 04, Req 22.5); bis geladen keine. */
@@ -163,6 +173,8 @@ export class Suche {
       partner.unsubscribe();
       this.laufend?.unsubscribe();
       this.wissenLaufend?.unsubscribe();
+      this.dokumentSperre.stoppen();
+      this.wissenSperre.stoppen();
     });
     // Begriff aus der Suche in der Kopfzeile (`/suche?q=`): ersetzt die übrigen Filter und sucht sofort
     let ausKopfzeile = false;
@@ -266,26 +278,41 @@ export class Suche {
   }
 
   protected wiederholen(): void {
-    if (this.fehlerAnfrage) {
-      this.senden(this.fehlerAnfrage, true);
+    if (this.dokumentRetryNach() === null && this.fehlerAnfrage) {
+      this.sucheDokument(this.fehlerAnfrage, true);
     }
   }
 
   protected wissenWiederholen(): void {
-    if (this.wissenAnfrage) this.wissenSuchen(this.wissenAnfrage);
+    if (this.wissenRetryNach() === null && this.wissenAnfrage) this.wissenSuchen(this.wissenAnfrage);
   }
 
   private wissenSuchen(anfrage: Suchanfrage): void {
-    this.wissenLaufend?.unsubscribe();
     this.wissenAnfrage = anfrage;
+    const q = untracked(() => this.wissen()) ? anfrage.q : undefined;
+    this.wissenBegriff.set(q ?? null);
+    if (!q) {
+      this.wissenAusstehend = undefined;
+      this.wissenLaufend?.unsubscribe();
+      this.wissenLaeuft.set(false);
+      this.wissenTreffer.set([]);
+      this.wissenFehler.set(null);
+      this.wissenDegradiert.set(false);
+      this.wissenWiederholbar.set(false);
+      return;
+    }
+    if (this.wissenRetryNach() !== null) {
+      this.wissenAusstehend = anfrage;
+      return;
+    }
+    this.wissenSperre.abgelaufeneMeldungLoeschen();
+    this.wissenAusstehend = undefined;
+    this.wissenLaufend?.unsubscribe();
     this.wissenTreffer.set([]);
     this.wissenFehler.set(null);
     this.wissenDegradiert.set(false);
     this.wissenWiederholbar.set(false);
-    const q = untracked(() => this.wissen()) ? anfrage.q : undefined;
-    this.wissenBegriff.set(q ?? null);
     this.wissenLaeuft.set(!!q);
-    if (!q) return;
     this.wissenLaufend = this.port.wissen(q, anfrage.modus).subscribe({
       next: (ergebnis) => {
         this.wissenTreffer.set(ergebnis.treffer);
@@ -293,10 +320,24 @@ export class Suche {
         this.wissenLaeuft.set(false);
       },
       error: (fehler: unknown) => {
-        this.wissenFehler.set(meldung(fehler));
         this.wissenLaeuft.set(false);
         const status = fehler instanceof HttpErrorResponse ? fehler.status : 0;
         this.wissenWiederholbar.set(status === 0 || status === 429 || status >= 500);
+        if (status === 429) {
+          this.wissenFehler.set(null);
+          const sekunden = httpRetryAfterSekunden(fehler);
+          const gestartet = this.wissenSperre.standardStarten(
+            sekunden,
+            () => {
+              const ausstehend = this.wissenAusstehend;
+              this.wissenAusstehend = undefined;
+              if (ausstehend) this.wissenSuchen(ausstehend);
+            },
+          );
+          if (!gestartet) this.wissenFehler.set(meldung(fehler));
+        } else {
+          this.wissenFehler.set(meldung(fehler));
+        }
       },
     });
   }
@@ -319,6 +360,16 @@ export class Suche {
 
   private senden(anfrage: Suchanfrage, fokus: boolean): void {
     this.wissenSuchen(anfrage);
+    if (this.dokumentRetryNach() !== null) {
+      this.dokumentAusstehend = { anfrage, fokus };
+      return;
+    }
+    this.sucheDokument(anfrage, fokus);
+  }
+
+  private sucheDokument(anfrage: Suchanfrage, fokus: boolean): void {
+    this.dokumentSperre.abgelaufeneMeldungLoeschen();
+    this.dokumentAusstehend = null;
     this.fehler.set(null);
     this.wiederholbar.set(false);
     this.laeuft.set(true);
@@ -337,10 +388,24 @@ export class Suche {
       },
       error: (fehler: unknown) => {
         this.laeuft.set(false);
-        this.fehler.set(meldung(fehler));
         // 400/401/403/404 liefern beim selben Request wieder dasselbe: «Erneut versuchen» nur bei vorübergehenden Fehlern
         const status = fehler instanceof HttpErrorResponse ? fehler.status : 0;
         this.wiederholbar.set(status === 0 || status === 429 || status >= 500);
+        if (status === 429) {
+          this.fehler.set(null);
+          const sekunden = httpRetryAfterSekunden(fehler);
+          const gestartet = this.dokumentSperre.standardStarten(
+            sekunden,
+            () => {
+              const ausstehend = this.dokumentAusstehend;
+              this.dokumentAusstehend = null;
+              if (ausstehend) this.sucheDokument(ausstehend.anfrage, ausstehend.fokus);
+            },
+          );
+          if (!gestartet) this.fehler.set(meldung(fehler));
+        } else {
+          this.fehler.set(meldung(fehler));
+        }
       },
     });
   }

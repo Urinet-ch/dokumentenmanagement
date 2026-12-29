@@ -1,5 +1,8 @@
 package ch.urinet.archiv.ki.domain.oeffentlich;
 
+import java.time.Duration;
+
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +22,41 @@ class FrageBereinigungTest {
     void entferntWebAdressenUndIpAdressen() {
         assertThat(FrageBereinigung.bereinigen("Siehe https://beispiel.invalid/pfad?x=1 und www.beispiel.invalid von 192.0.2.77"))
                 .doesNotContain("beispiel.invalid", "192.0.2.77");
+    }
+
+    @Test
+    void entferntIpv6AuchDirektNebenDoppelpunktenUndEingebettetesIpv4() {
+        assertThat(FrageBereinigung.bereinigen(
+                "Adresse:2001:db8::1 und 2001:db8::1: Ende; ::ffff:192.0.2.1"))
+                .isEqualTo("Adresse:[entfernt] und [entfernt]: Ende; [entfernt]");
+        assertThat(FrageBereinigung.bereinigen("Adressen ::1 und 2001:0db8:85a3:0000:0000:8a2e:0370:7334"))
+                .doesNotContain("::1", "2001:0db8:85a3");
+    }
+
+    @Test
+    void entferntIpv6AuchNebenSatzzeichen() {
+        assertThat(FrageBereinigung.bereinigen("Adresse 2001:db8::1. Sonst ::ffff:192.0.2.1. Oder (fe80::1)..."))
+                .isEqualTo("Adresse [entfernt]. Sonst [entfernt]. Oder ([entfernt])...");
+        assertThat(FrageBereinigung.bereinigen("IP:2001:db8::1. Und ...2001:db8::2..."))
+                .isEqualTo("IP:[entfernt]. Und ...[entfernt]...");
+    }
+
+    @Test
+    void laesstKapitelUhrzeitenAktenzeichenUndVerhaeltnisseStehen() {
+        String text = "Kapitel 3::5, Zeit 12:34, Aktenzeichen 12:34 und Verhältnis 3:2";
+        assertThat(FrageBereinigung.bereinigen(text)).isEqualTo(text);
+    }
+
+    @Test
+    void ipv6BereinigungBleibtBeiUeberlangenKandidatenInDerLaufzeitBegrenzt() {
+        String doppelpunkte = ":".repeat(100_000) + "a";
+        String hextette = "ffff:".repeat(20_000) + "f";
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+            assertThat(FrageBereinigung.bereinigen(doppelpunkte))
+                    .isEqualTo(doppelpunkte.substring(0, FrageBereinigung.MAX_ZEICHEN));
+            assertThat(FrageBereinigung.bereinigen(hextette))
+                    .isEqualTo(hextette.substring(0, FrageBereinigung.MAX_ZEICHEN));
+        });
     }
 
     @Test

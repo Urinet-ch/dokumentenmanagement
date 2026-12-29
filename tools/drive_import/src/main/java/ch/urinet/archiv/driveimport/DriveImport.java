@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -32,7 +33,7 @@ import java.util.regex.Pattern;
  * (Google Drive für Desktop) rekursiv, ohne symbolischen Links zu folgen, und lädt jede Datei mit ihrem Ordnerpfad als
  * {@code hinweis} über {@code POST /api/v1/dokumente} hoch. Das Archiv behandelt sie wie jeden Upload: Eingangskorb,
  * nie direkt archiviert (Req 12.8). Exit-Codes: 0 alles übertragen oder schon vorhanden, 1 mindestens eine Datei
- * abgelehnt, 2 Aufruf oder Token-Datei ungültig, 3 Lauf abgebrochen (Token abgelehnt).
+ * abgelehnt, 2 Aufruf oder Token-Datei ungültig, 3 Lauf abgebrochen, 4 Upload-Kontingent ausserhalb der Warteobergrenze.
  */
 @Command(name = "drive-import", version = "drive-import 1.0.0", sortOptions = false, synopsisHeading = "Aufruf: ",
         subcommands = {EingangBefehl.class, VorschlaegeBefehl.class},
@@ -40,8 +41,32 @@ import java.util.regex.Pattern;
                 "Jede Datei kommt mit ihrem Ordnerpfad als Hinweis in den Eingangskorb."},
         exitCodeListHeading = "%nExit-Codes:%n",
         exitCodeList = {"0:alles übertragen oder schon vorhanden", "1:mindestens eine Datei abgelehnt",
-                "2:Aufruf oder Token-Datei ungültig", "3:Lauf abgebrochen (Token abgelehnt)"})
+                "2:Aufruf oder Token-Datei ungültig", "3:Lauf abgebrochen (Token abgelehnt)",
+                "4:Upload-Kontingent ausserhalb der Warteobergrenze"})
 public final class DriveImport implements Callable<Integer> {
+
+    interface ShutdownHooks {
+        void hinzufuegen(Thread hook);
+
+        void entfernen(Thread hook);
+    }
+
+    private static final ShutdownHooks JVM_SHUTDOWN_HOOKS = new ShutdownHooks() {
+        @Override
+        public void hinzufuegen(Thread hook) {
+            Runtime.getRuntime().addShutdownHook(hook);
+        }
+
+        @Override
+        public void entfernen(Thread hook) {
+            Runtime.getRuntime().removeShutdownHook(hook);
+        }
+    };
+
+    @FunctionalInterface
+    public interface Warten {
+        void warten(Duration dauer) throws InterruptedException;
+    }
 
     public static final int OK = 0;
     public static final int ABGELEHNT = 1;
@@ -88,6 +113,10 @@ public final class DriveImport implements Callable<Integer> {
             description = "Klassifikationswert nach Code; wiederholbar, zusammen mit --art")
     List<String> klassifikationsangaben = new ArrayList<>();
 
+    @Option(names = "--max-wartezeit", paramLabel = "DAUER", defaultValue = "PT1H",
+            description = "Maximale Wartezeit je Upload-Kontingentantwort (Standard: PT1H)")
+    Duration maxWartezeit = ArchivClient.STANDARD_MAX_WARTEN;
+
     @Option(names = {"-h", "--hilfe", "--help"}, usageHelp = true, description = "Diese Hilfe anzeigen")
     boolean hilfe;
 
@@ -95,15 +124,21 @@ public final class DriveImport implements Callable<Integer> {
     boolean version;
 
     private final Map<String, String> umgebung;
-    private final ArchivClient.Warten warten;
+    private final Warten warten;
+    private final ShutdownHooks shutdownHooks;
     private PrintWriter aus;
     private PrintWriter fehler;
     @Spec
     private CommandSpec spec;
 
-    DriveImport(Map<String, String> umgebung, ArchivClient.Warten warten) {
+    DriveImport(Map<String, String> umgebung, Warten warten) {
+        this(umgebung, warten, JVM_SHUTDOWN_HOOKS);
+    }
+
+    DriveImport(Map<String, String> umgebung, Warten warten, ShutdownHooks shutdownHooks) {
         this.umgebung = umgebung;
         this.warten = warten;
+        this.shutdownHooks = shutdownHooks;
     }
 
     public static void main(String[] args) {
@@ -117,9 +152,14 @@ public final class DriveImport implements Callable<Integer> {
         return ausfuehren(aus, fehler, umgebung, d -> Thread.sleep(d.toMillis()), args);
     }
 
+    public static int ausfuehren(PrintWriter aus, PrintWriter fehler, Map<String, String> umgebung,
+                                 Warten warten, String... args) {
+        return ausfuehren(aus, fehler, umgebung, warten, JVM_SHUTDOWN_HOOKS, args);
+    }
+
     static int ausfuehren(PrintWriter aus, PrintWriter fehler, Map<String, String> umgebung,
-                          ArchivClient.Warten warten, String... args) {
-        DriveImport werkzeug = new DriveImport(umgebung, warten);
+                          Warten warten, ShutdownHooks shutdownHooks, String... args) {
+        DriveImport werkzeug = new DriveImport(umgebung, warten, shutdownHooks);
         werkzeug.aus = aus;
         werkzeug.fehler = fehler;
         CommandLine befehl = new CommandLine(werkzeug);
@@ -147,7 +187,7 @@ public final class DriveImport implements Callable<Integer> {
         return umgebung;
     }
 
-    ArchivClient.Warten warten() {
+    Warten warten() {
         return warten;
     }
 
@@ -161,13 +201,29 @@ public final class DriveImport implements Callable<Integer> {
 
     boolean hatHauptoptionen() {
         return ordner != null || spec.commandLine().getParseResult().matchedOptions().stream()
-                .anyMatch(option -> !option.usageHelp() && !option.versionHelp());
+                .anyMatch(option -> !option.usageHelp() && !option.versionHelp()
+                        && !option.longestName().equals("--max-wartezeit"));
+    }
+
+    Duration maxWartezeit() {
+        return maxWartezeit;
+    }
+
+    boolean maxWartezeitGueltig() {
+        if (maxWartezeit != null && !maxWartezeit.isNegative() && !maxWartezeit.isZero()) {
+            return true;
+        }
+        fehler.println("--max-wartezeit muss grösser als 0 sein.");
+        return false;
     }
 
     @Override
     public Integer call() throws InterruptedException {
         if (ordner == null) {
             fehler.println("Startordner fehlt.");
+            return UNGUELTIG;
+        }
+        if (!maxWartezeitGueltig()) {
             return UNGUELTIG;
         }
         URI ziel = archivAdresse();
@@ -196,7 +252,7 @@ public final class DriveImport implements Callable<Integer> {
         ArchivClient client;
         try {
             Path datei = TokenDatei.pfad(tokenDatei, umgebung, System.getProperty("user.home"));
-            client = new ArchivClient(ziel, TokenDatei.lesen(datei), warten);
+            client = new ArchivClient(ziel, TokenDatei.lesen(datei), warten, fehler, maxWartezeit);
         } catch (TokenDatei.Ungueltig e) {
             fehler.println(e.getMessage());
             return UNGUELTIG;
@@ -220,38 +276,35 @@ public final class DriveImport implements Callable<Integer> {
         Map<Path, String> dateiPruefsummen = new LinkedHashMap<>();
         Map<Path, String> prueffehler = new LinkedHashMap<>();
         Set<String> vorhanden = new HashSet<>();
-        if (trockenlauf) {
-            List<String> batch = new ArrayList<>(1000);
-            for (Fund fund : funde) {
-                if (!kannGesendetWerden(fund, altbestandErkennungen)) {
-                    continue;
-                }
-                try {
-                    String sha256 = ArchivClient.sha256(fund.pfad());
-                    dateiPruefsummen.put(fund.pfad(), sha256);
-                } catch (ArchivClient.ArchivFehler e) {
-                    prueffehler.put(fund.pfad(), e.getMessage());
-                }
+        for (Fund fund : funde) {
+            if (!kannGesendetWerden(fund, altbestandErkennungen)) {
+                continue;
             }
-            for (String sha256 : dateiPruefsummen.values()) {
-                batch.add(sha256);
-                if (batch.size() == 1000) {
-                    try {
-                        vorhanden.addAll(client.pruefsummenAbfragen(List.copyOf(batch)));
-                    } catch (ArchivClient.ArchivFehler e) {
-                        fehler.println(e.getMessage());
-                        return ABGELEHNT;
-                    }
-                    batch.clear();
-                }
+            try {
+                dateiPruefsummen.put(fund.pfad(), ArchivClient.sha256(fund.pfad()));
+            } catch (ArchivClient.ArchivFehler e) {
+                prueffehler.put(fund.pfad(), ArchivClient.NICHT_LESBAR);
             }
-            if (!batch.isEmpty()) {
+        }
+        List<String> batch = new ArrayList<>(1000);
+        for (String sha256 : dateiPruefsummen.values()) {
+            batch.add(sha256);
+            if (batch.size() == 1000) {
                 try {
                     vorhanden.addAll(client.pruefsummenAbfragen(List.copyOf(batch)));
                 } catch (ArchivClient.ArchivFehler e) {
                     fehler.println(e.getMessage());
-                    return ABGELEHNT;
+                    return zugangAbgelehnt(e) ? ABGEBROCHEN : ABGELEHNT;
                 }
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            try {
+                vorhanden.addAll(client.pruefsummenAbfragen(List.copyOf(batch)));
+            } catch (ArchivClient.ArchivFehler e) {
+                fehler.println(e.getMessage());
+                return zugangAbgelehnt(e) ? ABGEBROCHEN : ABGELEHNT;
             }
         }
         String quelllauf;
@@ -259,112 +312,254 @@ public final class DriveImport implements Callable<Integer> {
             quelllauf = client.quelllaufStarten(quelle, trockenlauf);
         } catch (ArchivClient.ArchivFehler e) {
             fehler.println(e.getMessage());
-            return ABGELEHNT;
+            fehler.println("Quelllauf konnte nicht gestartet werden; keine Dateien wurden verarbeitet.");
+            return zugangAbgelehnt(e) ? ABGEBROCHEN : ABGELEHNT;
         }
         aus.println((trockenlauf ? "Trockenlauf" : "Import nach " + ziel) + ": " + funde.size() + " Dateien in "
                 + anzeige(wurzel, wurzel) + " (Quelle: " + quelle + ")");
+        aus.println("Quelllauf: " + quelllauf);
+        aus.flush();
         String abbruch = null;
+        int abbruchCode = ABGEBROCHEN;
         Set<String> lokalePruefsummen = new HashSet<>();
-        for (Fund fund : funde) {
-            String pfad = anzeige(wurzel, fund.pfad());
-            if (abbruch != null) {
-                bericht.uebersprungen(pfad, "Lauf abgebrochen: " + abbruch);
-                aus.println("übersprungen:     " + pfad + " – Lauf abgebrochen");
-                continue;
-            }
-            if (fund.problem() != null) {
-                if (fund.lesefehler()) {
-                    bericht.abgelehnt(pfad, fund.problem());
-                    aus.println("abgelehnt:        " + pfad + " – " + fund.problem());
-                } else {
-                    bericht.uebersprungen(pfad, fund.problem());
-                    aus.println("übersprungen:     " + pfad + " – " + fund.problem());
-                }
-                continue;
-            }
-            Einordnung einordnung = Einordnung.von(fund.pfad().getFileName().toString());
-            switch (einordnung.weg()) {
-                case GOOGLE -> {
-                    bericht.googleFormat(pfad);
-                    aus.println("übersprungen:     " + pfad + " – " + einordnung.grund());
-                }
-                case NICHT_UEBERNOMMEN -> {
-                    bericht.uebersprungen(pfad, einordnung.grund());
-                    aus.println("übersprungen:     " + pfad + " – " + einordnung.grund());
-                }
-                case SENDEN -> {
-                    AltbestandPfad altbestandPfad = null;
-                    if (altbestand) {
-                        AltbestandPfad.Erkennung erkennung = altbestandErkennungen.get(fund.pfad());
-                        if (erkennung == null) {
-                            throw new IllegalStateException("Altbestandsdatei wurde nicht vorgeprüft");
-                        }
-                        if (erkennung.pfad() == null) {
-                            bericht.uebersprungen(pfad, erkennung.grund());
-                            aus.println("übersprungen:     " + pfad + " – " + erkennung.grund());
-                            continue;
-                        }
-                        altbestandPfad = erkennung.pfad();
+        LaufAbschluss laufAbschluss = new LaufAbschluss(client, quelllauf, bericht, trockenlauf, this);
+        Thread shutdown = new Thread(laufAbschluss::beiBeenden, "drive-import-abschluss");
+        shutdownHooks.hinzufuegen(shutdown);
+        boolean unterbrochen = false;
+        try {
+            for (Fund fund : funde) {
+                synchronized (laufAbschluss) {
+                    if (laufAbschluss.beenden) {
+                        break;
                     }
-                    String hinweis = OrdnerHinweis.von(wurzel, fund.pfad(), altbestandPfad);
-                    String artFuerDatei = altbestandPfad == null ? art : altbestandPfad.art();
-                    if (trockenlauf) {
-                        String pruefGrund = prueffehler.get(fund.pfad());
-                        if (pruefGrund != null) {
-                            bericht.abgelehnt(pfad, pruefGrund);
-                            aus.println("abgelehnt:        " + pfad + " – " + pruefGrund);
+                    String pfad = anzeige(wurzel, fund.pfad());
+                    if (abbruch != null) {
+                        bericht.uebersprungen(pfad, "Lauf abgebrochen: " + abbruch);
+                        aus.println("übersprungen:     " + pfad + " – Lauf abgebrochen");
+                        continue;
+                    }
+                    if (fund.problem() != null) {
+                        if (fund.lesefehler()) {
+                            bericht.abgelehnt(pfad, fund.problem());
+                            aus.println("abgelehnt:        " + pfad + " – " + fund.problem());
                         } else {
-                            String sha256 = dateiPruefsummen.get(fund.pfad());
-                            if (vorhanden.contains(sha256) || !lokalePruefsummen.add(sha256)) {
-                                bericht.schonVorhanden();
-                                aus.println("schon vorhanden:  " + pfad);
-                            } else {
-                                bericht.uebertragen();
-                                aus.println("würde übertragen: " + pfad + "  [" + hinweis + "]");
-                            }
+                            bericht.uebersprungen(pfad, fund.problem());
+                            aus.println("übersprungen:     " + pfad + " – " + fund.problem());
                         }
-                    } else {
-                        String name = OrdnerHinweis.sauber(fund.pfad().getFileName().toString());
-                        ArchivClient.Ergebnis ergebnis = client.senden(fund.pfad(), name, hinweis, artFuerDatei,
-                                klassifikationen, quelllauf);
-                        switch (ergebnis.status()) {
-                            case UEBERTRAGEN -> {
-                                bericht.uebertragen();
-                                aus.println("übertragen:       " + pfad);
+                        continue;
+                    }
+                    Einordnung einordnung = Einordnung.von(fund.pfad().getFileName().toString());
+                    switch (einordnung.weg()) {
+                        case GOOGLE -> {
+                            bericht.googleFormat(pfad);
+                            aus.println("übersprungen:     " + pfad + " – " + einordnung.grund());
+                        }
+                        case NICHT_UEBERNOMMEN -> {
+                            bericht.uebersprungen(pfad, einordnung.grund());
+                            aus.println("übersprungen:     " + pfad + " – " + einordnung.grund());
+                        }
+                        case SENDEN -> {
+                            AltbestandPfad altbestandPfad = null;
+                            if (altbestand) {
+                                AltbestandPfad.Erkennung erkennung = altbestandErkennungen.get(fund.pfad());
+                                if (erkennung == null) {
+                                    throw new IllegalStateException("Altbestandsdatei wurde nicht vorgeprüft");
+                                }
+                                if (erkennung.pfad() == null) {
+                                    bericht.uebersprungen(pfad, erkennung.grund());
+                                    aus.println("übersprungen:     " + pfad + " – " + erkennung.grund());
+                                    continue;
+                                }
+                                altbestandPfad = erkennung.pfad();
                             }
-                            case SCHON_VORHANDEN -> {
-                                bericht.schonVorhanden();
-                                aus.println("schon vorhanden:  " + pfad);
-                            }
-                            case ABGELEHNT, WIEDERHOLEN -> {
-                                bericht.abgelehnt(pfad, ergebnis.grund());
-                                aus.println("abgelehnt:        " + pfad + " – " + ergebnis.grund());
-                            }
-                            case ABBRUCH -> {
-                                abbruch = ergebnis.grund();
-                                bericht.abgelehnt(pfad, ergebnis.grund());
-                                aus.println("abgelehnt:        " + pfad + " – " + ergebnis.grund());
-                                fehler.println("Lauf abgebrochen: " + ergebnis.grund());
+                            String hinweis = OrdnerHinweis.von(wurzel, fund.pfad(), altbestandPfad);
+                            String artFuerDatei = altbestandPfad == null ? art : altbestandPfad.art();
+                            if (trockenlauf) {
+                                String pruefGrund = prueffehler.get(fund.pfad());
+                                if (pruefGrund != null) {
+                                    bericht.abgelehnt(pfad, pruefGrund);
+                                    aus.println("abgelehnt:        " + pfad + " – " + pruefGrund);
+                                } else {
+                                    String sha256 = dateiPruefsummen.get(fund.pfad());
+                                    if (vorhanden.contains(sha256) || !lokalePruefsummen.add(sha256)) {
+                                        bericht.schonVorhanden();
+                                        aus.println("schon vorhanden:  " + pfad);
+                                    } else {
+                                        bericht.uebertragen();
+                                        aus.println("würde übertragen: " + pfad + "  [" + hinweis + "]");
+                                    }
+                                }
+                            } else {
+                                String pruefGrund = prueffehler.get(fund.pfad());
+                                if (pruefGrund != null) {
+                                    bericht.abgelehnt(pfad, pruefGrund);
+                                    aus.println("abgelehnt:        " + pfad + " – " + pruefGrund);
+                                    continue;
+                                }
+                                String sha256;
+                                try {
+                                    sha256 = ArchivClient.sha256(fund.pfad());
+                                } catch (ArchivClient.ArchivFehler e) {
+                                    bericht.abgelehnt(pfad, ArchivClient.NICHT_LESBAR);
+                                    aus.println("abgelehnt:        " + pfad + " – " + ArchivClient.NICHT_LESBAR);
+                                    continue;
+                                }
+                                if (!sha256.equals(dateiPruefsummen.get(fund.pfad()))) {
+                                    try {
+                                        if (client.pruefsummenAbfragen(List.of(sha256)).contains(sha256)) {
+                                            vorhanden.add(sha256);
+                                        }
+                                    } catch (ArchivClient.ArchivFehler e) {
+                                        bericht.abgelehnt(pfad, e.getMessage());
+                                        aus.println("abgelehnt:        " + pfad + " – " + e.getMessage());
+                                        if (zugangAbgelehnt(e)) {
+                                            abbruch = e.getMessage();
+                                            abbruchCode = ABGEBROCHEN;
+                                        }
+                                        continue;
+                                    }
+                                }
+                                if (vorhanden.contains(sha256) || lokalePruefsummen.contains(sha256)) {
+                                    bericht.vorabSchonVorhanden();
+                                    aus.println("schon vorhanden:  " + pfad);
+                                    continue;
+                                }
+                                String name = OrdnerHinweis.sauber(fund.pfad().getFileName().toString());
+                                ArchivClient.Ergebnis ergebnis = client.senden(fund.pfad(), name, hinweis, artFuerDatei,
+                                        klassifikationen, quelllauf);
+                                switch (ergebnis.status()) {
+                                    case UEBERTRAGEN -> {
+                                        bericht.uebertragen();
+                                        lokalePruefsummen.add(sha256);
+                                        aus.println("übertragen:       " + pfad);
+                                    }
+                                    case SCHON_VORHANDEN -> {
+                                        bericht.schonVorhanden();
+                                        lokalePruefsummen.add(sha256);
+                                        aus.println("schon vorhanden:  " + pfad);
+                                    }
+                                    case ABGELEHNT, WIEDERHOLEN -> {
+                                        bericht.abgelehnt(pfad, ergebnis.grund());
+                                        aus.println("abgelehnt:        " + pfad + " – " + ergebnis.grund());
+                                    }
+                                    case ABBRUCH -> {
+                                        abbruch = ergebnis.grund();
+                                        if ("HTTP_429".equals(ergebnis.fehlercode())) {
+                                            bericht.uebersprungen(pfad, "Upload-Kontingent erreicht");
+                                            aus.println("übersprungen:     " + pfad + " – Upload-Kontingent erreicht");
+                                            fehler.println(ergebnis.grund());
+                                            abbruchCode = KONTINGENT_ERREICHT;
+                                        } else {
+                                            bericht.abgelehnt(pfad, ergebnis.grund());
+                                            aus.println("abgelehnt:        " + pfad + " – " + ergebnis.grund());
+                                            fehler.println("Lauf abgebrochen: " + ergebnis.grund());
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
+        } catch (InterruptedException e) {
+            unterbrochen = true;
+            abbruch = "UNTERBROCHEN";
+            fehler.println("Lauf wegen Unterbrechung abgebrochen; Quelldateien bleiben unverändert.");
+        } finally {
+            boolean interrupt = Thread.interrupted();
+            synchronized (laufAbschluss) {
+                laufAbschluss.abschliessen(abbruch != null || unterbrochen || laufAbschluss.beenden);
+            }
+            try {
+                shutdownHooks.entfernen(shutdown);
+            } catch (IllegalStateException e) {
+                // Die JVM wird bereits beendet.
+            }
+            if (interrupt || unterbrochen) {
+                Thread.currentThread().interrupt();
             }
         }
-        ArchivClient.QuelllaufZaehler quelllaufZaehler;
-        try {
-            quelllaufZaehler = client.quelllaufAbschliessen(quelllauf, bericht, trockenlauf, abbruch != null);
-        } catch (ArchivClient.ArchivFehler e) {
-            fehler.println(e.getMessage());
+        ArchivClient.QuelllaufZaehler quelllaufZaehler = laufAbschluss.server;
+        if (quelllaufZaehler == null) {
+            if (laufAbschluss.bereitsAbgeschlossen) {
+                fehler.println("Der Quelllauf ist bereits abgeschlossen; ein Zählerabgleich ist nicht möglich.");
+            }
             bericht.ausgeben(aus);
-            return ABGELEHNT;
+            return abbruch == null ? ABGELEHNT : abbruchCode;
         }
         bericht.ausgeben(aus);
         bericht.ausgebenQuelllauf(aus, quelllauf, quelllaufZaehler);
         if (abbruch != null) {
-            return ABGEBROCHEN;
+            return abbruchCode;
         }
         return bericht.abgelehnt() > 0 ? ABGELEHNT : OK;
+    }
+
+    private static boolean zugangAbgelehnt(ArchivClient.ArchivFehler fehler) {
+        return fehler.httpStatus() == 401 || fehler.httpStatus() == 403;
+    }
+
+    private static final class LaufAbschluss {
+        private final ArchivClient client;
+        private final String id;
+        private final Bericht bericht;
+        private final boolean trockenlauf;
+        private final DriveImport werkzeug;
+        private final Thread laufThread = Thread.currentThread();
+        private final Object steuerung = new Object();
+        private volatile boolean beenden;
+        private volatile boolean abschlussLaeuft;
+        private boolean abgeschlossen;
+        private boolean bereitsAbgeschlossen;
+        private ArchivClient.QuelllaufZaehler server;
+
+        LaufAbschluss(ArchivClient client, String id, Bericht bericht, boolean trockenlauf, DriveImport werkzeug) {
+            this.client = client;
+            this.id = id;
+            this.bericht = bericht;
+            this.trockenlauf = trockenlauf;
+            this.werkzeug = werkzeug;
+        }
+
+        void beiBeenden() {
+            synchronized (steuerung) {
+                beenden = true;
+                if (!abschlussLaeuft) {
+                    laufThread.interrupt();
+                }
+            }
+            synchronized (this) {
+                abschliessen(true);
+            }
+        }
+
+        void abschliessen(boolean abgebrochen) {
+            synchronized (steuerung) {
+                if (abgeschlossen) {
+                    return;
+                }
+                abgeschlossen = true;
+                abschlussLaeuft = true;
+            }
+            boolean unterbrochen = Thread.interrupted();
+            while (bericht.anzahlUebertragen() + bericht.anzahlSchonVorhanden()
+                    + bericht.uebersprungen() + bericht.abgelehnt() < bericht.gefunden()) {
+                bericht.uebersprungen("-", "ABGEBROCHEN");
+            }
+            try {
+                server = client.quelllaufAbschliessenMitWiederholung(id, bericht, trockenlauf, abgebrochen);
+            } catch (ArchivClient.LaufBereitsAbgeschlossen e) {
+                bereitsAbgeschlossen = true;
+            } catch (ArchivClient.ArchivFehler e) {
+                werkzeug.fehlerausgabe().println("Quelllauf " + id + " konnte nicht abgeschlossen werden. "
+                        + "Bitte den Lauf im Archiv abschliessen, bevor erneut gestartet wird.");
+                werkzeug.fehlerausgabe().flush();
+            } finally {
+                if (unterbrochen) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
     }
 
     private static boolean kannGesendetWerden(Fund fund,

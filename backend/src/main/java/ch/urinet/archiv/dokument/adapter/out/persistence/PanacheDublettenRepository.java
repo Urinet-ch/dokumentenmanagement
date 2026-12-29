@@ -18,7 +18,10 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -46,6 +49,13 @@ public class PanacheDublettenRepository implements DublettenRepository {
             left join lateral (select d.ki_vorschlag -> 'qrCode' as code) qr on true
             """;
 
+    static final String KANDIDATEN_SQL = DOKUMENT_SQL + """
+            where d.id <> :id and d.status in ('EINGANGSKORB','ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT')
+              and ((cast(:art as text) is not null
+                    and coalesce(d.art, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
+                or (cast(:partner as uuid) is not null and d.partner_id = cast(:partner as uuid)))
+            """;
+
     private final DokumentAenderungPort aenderung;
 
     public PanacheDublettenRepository(DokumentAenderungPort aenderung) {
@@ -61,8 +71,56 @@ public class PanacheDublettenRepository implements DublettenRepository {
     }
 
     @Override
+    public Map<UUID, Dokument> dokumente(Collection<UUID> ids) {
+        List<UUID> eindeutigeIds = ids.stream().distinct().toList();
+        if (eindeutigeIds.isEmpty()) {
+            return Map.of();
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = em().createNativeQuery(DOKUMENT_SQL + " where d.id = any(:ids)")
+                .setParameter("ids", eindeutigeIds.toArray(UUID[]::new)).getResultList();
+        Map<UUID, Dokument> ergebnis = new HashMap<>();
+        for (Object[] zeile : zeilen) {
+            Dokument dokument = dokument(zeile);
+            ergebnis.put(dokument.id(), dokument);
+        }
+        return Map.copyOf(ergebnis);
+    }
+
+    @Override
     public Optional<Dokument> hauptfassung(UUID id) {
         return dokument(hauptfassungId(id));
+    }
+
+    @Override
+    public Map<UUID, UUID> hauptfassungsIds(Collection<UUID> ids) {
+        List<UUID> eindeutigeIds = ids.stream().distinct().toList();
+        if (eindeutigeIds.isEmpty()) {
+            return Map.of();
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = em().createNativeQuery("""
+                with recursive familie(wurzel, id) as (
+                    select wurzeln.id, wurzeln.id
+                    from unnest(cast(:ids as uuid[])) as wurzeln(id)
+                    union
+                    select f.wurzel, case when b.von_id = f.id then b.zu_id else b.von_id end
+                    from dokument_beziehung b join familie f on b.von_id = f.id or b.zu_id = f.id
+                    where b.typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG')
+                )
+                select f.wurzel, d.id
+                from familie f join dokument d on d.id = f.id
+                where d.hauptfassung
+                """).setParameter("ids", eindeutigeIds.toArray(UUID[]::new)).getResultList();
+        Map<UUID, UUID> ergebnis = new HashMap<>();
+        for (Object[] zeile : zeilen) {
+            UUID wurzel = (UUID) zeile[0];
+            UUID hauptfassung = (UUID) zeile[1];
+            if (ergebnis.putIfAbsent(wurzel, hauptfassung) != null) {
+                throw new IllegalStateException("Mehrere Hauptfassungen in einer Dokumentbeziehung");
+            }
+        }
+        return Map.copyOf(ergebnis);
     }
 
     @Override
@@ -73,12 +131,7 @@ public class PanacheDublettenRepository implements DublettenRepository {
         }
         Dokument d = aktuell.get();
         @SuppressWarnings("unchecked")
-        List<Object[]> zeilen = em().createNativeQuery(DOKUMENT_SQL + """
-                where d.id <> :id and d.status in ('EINGANGSKORB','ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT')
-                  and ((cast(:art as text) is not null
-                        and coalesce(d.art, case when d.bestaetigt is null and d.ki_vorschlag ->> 'probe' is distinct from 'true' then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
-                    or (cast(:partner as uuid) is not null and d.partner_id = cast(:partner as uuid)))
-                """)
+        List<Object[]> zeilen = em().createNativeQuery(KANDIDATEN_SQL)
                 .setParameter("id", dokumentId).setParameter("art", d.art()).setParameter("partner", d.partnerId())
                 .getResultList();
         return zeilen.stream().map(PanacheDublettenRepository::dokument).toList();

@@ -10,6 +10,7 @@ import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.ErlaubtLesen;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
+import ch.urinet.archiv.sicherheit.application.LeseTokenSicht;
 import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.application.Verweigerung;
@@ -20,14 +21,17 @@ import ch.urinet.archiv.steuer.adapter.in.rest.SteuerExportResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerMarkierungResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerUebersichtResource;
 import ch.urinet.archiv.verarbeitung.adapter.in.rest.KlassifizierungResource;
+import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.wissen.adapter.in.rest.WissensquellenResource;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.AnfragelimitEreignisMelder;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.ext.web.RoutingContext;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.MultivaluedHashMap;
@@ -58,8 +62,29 @@ class ZugangFilterScopeTest {
         return new ProblemAbbildung(new AnfragelimitEreignisMelder(new SimpleMeterRegistry()));
     }
 
+    private static ZugangFilter testFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung,
+                                           Berechtigung berechtigung, TokenWiderruf tokenWiderruf,
+                                           Wissensfreischaltung wissen, LeseTokenSicht leseSicht) {
+        return testFilter(identitaet, aufloesung, berechtigung, tokenWiderruf, wissen, leseSicht,
+                new ZugangRouteFilter.Entscheidung(true, true, null));
+    }
+
+    private static ZugangFilter testFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung,
+                                           Berechtigung berechtigung, TokenWiderruf tokenWiderruf,
+                                           Wissensfreischaltung wissen, LeseTokenSicht leseSicht,
+                                           ZugangRouteFilter.Entscheidung entscheidung) {
+        RoutingContext kontext = (RoutingContext) Proxy.newProxyInstance(RoutingContext.class.getClassLoader(),
+                new Class<?>[]{RoutingContext.class}, (proxy, methode, args) -> methode.getName().equals("get")
+                        ? entscheidung : null);
+        @SuppressWarnings("unchecked")
+        Instance<RoutingContext> instanz = (Instance<RoutingContext>) Proxy.newProxyInstance(
+                Instance.class.getClassLoader(), new Class<?>[]{Instance.class},
+                (proxy, methode, args) -> methode.getName().equals("get") ? kontext : null);
+        return new ZugangFilter(identitaet, aufloesung, berechtigung, tokenWiderruf, wissen, leseSicht, instanz);
+    }
+
     private final List<Optional<Aktion>> verweigert = new ArrayList<>();
-    private final ZugangFilter filter = new ZugangFilter(tokenIdentitaet(ApiTokenScope.GENERATOR),
+    private final ZugangFilter filter = testFilter(tokenIdentitaet(ApiTokenScope.GENERATOR),
             new MandantAufloesung(null, () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")),
                     code -> Optional.of("m_urinet")),
             new Berechtigung((benutzer, id) -> true,
@@ -115,7 +140,7 @@ class ZugangFilterScopeTest {
 
     @Test
     void klassifizierungsEndpunktErlaubtNurDenEigenenScope() throws NoSuchMethodException {
-        Method abholen = KlassifizierungResource.class.getDeclaredMethod("abholen");
+        Method abholen = KlassifizierungResource.class.getDeclaredMethod("abholen", String.class);
         leseFilter(ApiTokenScope.KLASSIFIZIEREN).pruefen(ressource(abholen), anfrage("POST", null));
 
         for (ApiTokenScope scope : List.of(ApiTokenScope.GENERATOR, ApiTokenScope.IMPORT, ApiTokenScope.LESEN,
@@ -159,7 +184,11 @@ class ZugangFilterScopeTest {
     private final UUID sichtbar = UUID.randomUUID();
 
     private ZugangFilter leseFilter(ApiTokenScope scope) {
-        return new ZugangFilter(tokenIdentitaet(scope),
+        return leseFilter(scope, new ZugangRouteFilter.Entscheidung(true, true, null));
+    }
+
+    private ZugangFilter leseFilter(ApiTokenScope scope, ZugangRouteFilter.Entscheidung entscheidung) {
+        return testFilter(tokenIdentitaet(scope),
                 new MandantAufloesung(null, () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")),
                         code -> Optional.of("m_urinet")),
                 new Berechtigung((benutzer, id) -> true, (benutzerId, rolle, aktion, dokumentId, grund) ->
@@ -167,7 +196,19 @@ class ZugangFilterScopeTest {
                 keinWiderruf(), ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> {
                     gepruefteSicht.add(benutzer);
                     return sichtbar.equals(id);
-                });
+                }, entscheidung);
+    }
+
+    @Test
+    void klassifizierungVerlangtHinterlegtenTailnetEntscheid() throws NoSuchMethodException {
+        Method abholen = KlassifizierungResource.class.getDeclaredMethod("abholen", String.class);
+        for (ZugangRouteFilter.Entscheidung entscheidung : java.util.Arrays.asList(
+                null, new ZugangRouteFilter.Entscheidung(true, false, null))) {
+            assertThatThrownBy(() -> leseFilter(ApiTokenScope.KLASSIFIZIEREN, entscheidung)
+                    .pruefen(ressource(abholen), anfrage("POST", null)))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ANGEMELDET));
+        }
     }
 
     @Test
@@ -239,7 +280,7 @@ class ZugangFilterScopeTest {
                 throw new MandantVerweigert("test");
             }
         };
-        var lesen = new ZugangFilter(tokenIdentitaet(ApiTokenScope.LESEN), aufloesung,
+        var lesen = testFilter(tokenIdentitaet(ApiTokenScope.LESEN), aufloesung,
                 new Berechtigung((benutzer, id) -> true,
                         (benutzerId, rolle, aktion, dokumentId, grund) -> meldungen.add(
                                 new Meldung(benutzerId, rolle, aktion, dokumentId, grund))),
@@ -255,7 +296,7 @@ class ZugangFilterScopeTest {
 
     @Test
     void zugangswegHatVorrangVorWissenssperre() throws NoSuchMethodException {
-        var lesen = new ZugangFilter(tokenIdentitaet(ApiTokenScope.LESEN),
+        var lesen = testFilter(tokenIdentitaet(ApiTokenScope.LESEN),
                 new MandantAufloesung(null, () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")),
                         code -> Optional.of("m_urinet")),
                 new Berechtigung((benutzer, id) -> true, (benutzerId, rolle, aktion, dokumentId, grund) -> {}),
@@ -404,7 +445,7 @@ class ZugangFilterScopeTest {
                 return 0;
             }
         };
-        var filter = new ZugangFilter(benutzerIdentitaet(), new MandantAufloesung(null,
+        var filter = testFilter(benutzerIdentitaet(), new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
                 new Berechtigung((benutzer, id) -> true,
                         (benutzerId, rolle, aktion, dokumentId, grund) -> verweigert.add(aktion)), widerruf,
@@ -434,7 +475,7 @@ class ZugangFilterScopeTest {
                 return 0;
             }
         };
-        var filter = new ZugangFilter(benutzerIdentitaet(3), new MandantAufloesung(null,
+        var filter = testFilter(benutzerIdentitaet(3), new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
                 new Berechtigung((benutzer, id) -> true,
                         (benutzerId, rolle, aktion, dokumentId, grund) -> verweigert.add(aktion)), widerruf,
@@ -622,7 +663,7 @@ class ZugangFilterScopeTest {
                 return 0;
             }
         };
-        return new ZugangFilter(benutzerIdentitaet(), new MandantAufloesung(null,
+        return testFilter(benutzerIdentitaet(), new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
                 rechte, keinWiderruf, ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> false);
     }
@@ -687,7 +728,7 @@ class ZugangFilterScopeTest {
     }
 
     private ZugangFilter benutzerFilter() {
-        return new ZugangFilter(benutzerIdentitaet(), new MandantAufloesung(null,
+        return testFilter(benutzerIdentitaet(), new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
                 new Berechtigung((benutzer, id) -> true,
                         (benutzerId, rolle, aktion, dokumentId, grund) -> verweigert.add(aktion)),

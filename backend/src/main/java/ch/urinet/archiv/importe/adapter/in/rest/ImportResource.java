@@ -216,6 +216,7 @@ public class ImportResource {
             mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = HochgeladenDto.class)))
     @APIResponse(responseCode = "202", description = "Zuordnung bekannt, Vorschau ausstehend", content = @Content(
             mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = HochgeladenDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Importart, Vollexport oder Datei ungültig")
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS: Datei über archiv.import.max-groesse (5 MiB)")
     @APIResponse(responseCode = "422", description = "CSV_UNGUELTIG oder CSV_LEER")
     public Response hochladen(@QueryParam("art") String art, @QueryParam("vollexport") String vollexport,
@@ -240,6 +241,7 @@ public class ImportResource {
     @ErfordertAktion(Aktion.A12)
     @RolesAllowed("inhaber")
     @Operation(summary = "Gespeicherte Spaltenzuordnung der Importart lesen")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Importart ungültig")
     @APIResponse(responseCode = "404", description = "Keine Zuordnung gespeichert")
     public GespeicherteZuordnungDto zuordnung(@QueryParam("art") String art) {
         aufloesung.pruefen();
@@ -258,6 +260,7 @@ public class ImportResource {
             description = "Speichert die Zuordnung für Mandant und Importart und prüft die Zeilen des Laufs neu.")
     @APIResponse(responseCode = "200", description = "Gespeichert, Lauf VORSCHAU_AUSSTEHEND", content = @Content(
             mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = LaufDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Importart, Lauf-ID oder Zuordnung ungültig")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Lauf nicht mehr zuzuordnen oder gesperrt, "
             + "weil seine Übernahme gerade läuft")
     @APIResponse(responseCode = "422", description = "CSV_UNGUELTIG: keine Spalte für Name bzw. Titel")
@@ -383,6 +386,7 @@ public class ImportResource {
                     + "Übernahme und Zählern (Req 13.8). seite ab 0, groesse 1–100.")
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = LaeufeDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Seite oder Seitengrösse ungültig")
     public LaeufeDto laeufe(@QueryParam("seite") @DefaultValue("0") int seite,
                             @QueryParam("groesse") @DefaultValue("50") int groesse) {
         aufloesung.pruefen();

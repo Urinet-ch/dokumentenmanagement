@@ -29,11 +29,15 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
+import jakarta.ws.rs.HeaderParam;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -48,6 +52,7 @@ import java.util.UUID;
 public class KlassifizierungResource {
 
     static final String PNG = "image/png";
+    static final String ERWARTETER_MANDANT = "X-Archiv-Erwarteter-Mandant";
 
     private final KlassifizierungVerwalten klassifizierung;
     private final SecurityIdentity identitaet;
@@ -97,10 +102,18 @@ public class KlassifizierungResource {
     @APIResponse(responseCode = "200", description = "Abgeholte Dokumente; leere Liste, wenn nichts bereitsteht",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(type = SchemaType.ARRAY, implementation = EingabeDto.class)))
-    @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
-    @APIResponse(responseCode = "403", description = "Scope passt nicht")
-    public List<EingabeDto> abholen() {
-        return klassifizierung.abholen(tokenId()).stream().map(this::dto).toList();
+    @APIResponse(responseCode = "400", description = "Mandantenkennung ungültig")
+    @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
+    @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
+    @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
+    public List<EingabeDto> abholen(
+            @HeaderParam(ERWARTETER_MANDANT)
+            @Parameter(name = ERWARTETER_MANDANT, in = ParameterIn.HEADER, required = true,
+                    description = "Lokale Mandantenkennung als Abgleich; bestimmt nie den Mandanten")
+            String erwarteterMandant) {
+        return klassifizierung.abholen(tokenId(), erwarteterMandant).stream().map(this::dto).toList();
     }
 
     @GET
@@ -112,10 +125,13 @@ public class KlassifizierungResource {
             description = "PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre.")
     @APIResponse(responseCode = "200", description = "PNG-Seite",
             content = @Content(mediaType = PNG, schema = @Schema(type = SchemaType.STRING, format = "binary")))
-    @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
-    @APIResponse(responseCode = "403", description = "Scope passt nicht")
+    @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
+    @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
+    @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
     @APIResponse(responseCode = "404", description = "Seite fehlt oder ist nicht Teil des Bildwegs")
     @APIResponse(responseCode = "409", description = "SPERRE_UNGUELTIG")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response seite(@PathParam("sperre") UUID sperre, @PathParam("nr") String nr) {
         int nummer = seitenNummer(nr);
         InputStream bild = klassifizierung.seiteLaden(tokenId(), sperre, nummer);
@@ -136,10 +152,13 @@ public class KlassifizierungResource {
             description = "Prüft Sperre, Version und urinet-vorschlag-v1, speichert den Rohvorschlag und reiht die "
                     + "bestehende Nachbearbeitung ein. Das Archiv ruft kein Modell auf.")
     @APIResponse(responseCode = "202", description = "Vorschlag angenommen")
-    @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
-    @APIResponse(responseCode = "403", description = "Scope passt nicht")
+    @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
+    @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
+    @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
     @APIResponse(responseCode = "409", description = "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND")
     @APIResponse(responseCode = "422", description = "VORSCHLAG_UNGUELTIG")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = VorschlagDto.class)))
     public Response vorschlag(@PathParam("sperre") UUID sperre, VorschlagDto anfrage) {
@@ -163,9 +182,12 @@ public class KlassifizierungResource {
     @RolesAllowed(ApiTokenScope.ROLLE_KLASSIFIZIEREN)
     @Operation(summary = "Klassifizierungssperre freigeben")
     @APIResponse(responseCode = "204", description = "Sperre freigegeben")
-    @APIResponse(responseCode = "401", description = "Nicht über das Tailnet")
-    @APIResponse(responseCode = "403", description = "Scope passt nicht")
+    @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
+    @APIResponse(responseCode = "403", description = "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt")
+    @APIResponse(responseCode = "413", description = "Anfrage überschreitet die Grössengrenze")
     @APIResponse(responseCode = "404", description = "Sperre fehlt, ist abgelaufen oder gehört einem anderen Token")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response freigeben(@PathParam("sperre") UUID sperre,
                               @QueryParam("ohneErgebnis") boolean ohneErgebnis) {
         klassifizierung.freigeben(tokenId(), sperre, ohneErgebnis);

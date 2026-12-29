@@ -6,15 +6,16 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { axeBefunde, farbschemaSetzen, mobilesMenue } from './gemeinsam.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 import { basisUrl, benutzer, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 import { archivAttrappe, dokumentAus } from '../hilfen/archiv-attrappe.mjs';
 import { direktLesen, echteDokumente } from '../hilfen/echtes-backend.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
 
 async function statusKennzeichnungPruefen(kennzeichnung) {
-  assert.equal(await kennzeichnung.getAttribute('role'), 'status');
-  assert.equal(await kennzeichnung.getAttribute('aria-live'), 'polite');
-  assert.ok(await kennzeichnung.getAttribute('aria-label'));
+  assert.equal(await kennzeichnung.getAttribute('role'), null);
+  assert.equal(await kennzeichnung.getAttribute('aria-live'), null);
+  assert.equal(await kennzeichnung.getAttribute('aria-label'), null);
 }
 
 async function kennzeichnungBarrierefreiPruefen(welt, kennzeichnung, dateiPraefix) {
@@ -23,7 +24,7 @@ async function kennzeichnungBarrierefreiPruefen(welt, kennzeichnung, dateiPraefi
   await kennzeichnung.waitFor();
   await statusKennzeichnungPruefen(kennzeichnung);
 
-  for (const breite of [375, 1280]) {
+  for (const breite of [320, 375, 1280]) {
     await welt.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
     await welt.seite.waitForFunction((viewport) => {
       const navigation = document.querySelector('mat-sidenav');
@@ -75,7 +76,7 @@ Then(
     const bildordner = process.env.EINGANGSKORB_BILDER;
     if (bildordner) await mkdir(bildordner, { recursive: true });
 
-    for (const breite of [375, 1280]) {
+    for (const breite of [320, 375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
       await this.seite.waitForFunction((viewport) => {
         const navigation = document.querySelector('mat-sidenav');
@@ -110,7 +111,7 @@ Then(
 );
 
 Then(
-  /^ist die Herkunftskennzeichnung von «([^»]+)» bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  /^ist die Herkunftskennzeichnung von «([^»]+)» bei 320, 375 und 1280 px in beiden Farbschemata barrierefrei$/,
   { timeout: 120_000 },
   async function (titel) {
     const kennzeichnung = eintrag(this, titel).locator(
@@ -165,6 +166,24 @@ Then(
 );
 
 Then(
+  /^zeigt der Eintrag «([^»]+)» «lokal ohne Ergebnis – Online-Vorschlag möglich» und bietet den Online-Vorschlag an$/,
+  async function (titel) {
+    const karte = eintrag(this, titel);
+    const kennzeichnung = karte.locator('[data-test=lokal-ohne-ergebnis]');
+    await kennzeichnung.waitFor();
+    assert.equal(
+      (await kennzeichnung.innerText()).trim(),
+      'lokal ohne Ergebnis – Online-Vorschlag möglich',
+    );
+    const anfordern = karte.locator('[data-test=online-vorschlag-anfordern]');
+    await anfordern.waitFor();
+    assert.equal((await anfordern.innerText()).trim(), 'Online-Vorschlag anfordern');
+    assert.ok((await anfordern.getAttribute('class')).includes('online-vorschlag-fallback'));
+    await statusKennzeichnungPruefen(kennzeichnung);
+  },
+);
+
+Then(
   /^zeigt der Eintrag «([^»]+)» die Herkunft «online» statt «lokal vorbereitet»$/,
   async function (titel) {
     const karte = eintrag(this, titel);
@@ -177,11 +196,20 @@ Then(
 );
 
 Then(
-  /^ist die Wartekennzeichnung von «([^»]+)» bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  /^ist die Wartekennzeichnung von «([^»]+)» bei 320, 375 und 1280 px in beiden Farbschemata barrierefrei$/,
   { timeout: 120_000 },
   async function (titel) {
     const kennzeichnung = eintrag(this, titel).locator('[data-test=wartet-lokaler-vorschlag]');
     await kennzeichnungBarrierefreiPruefen(this, kennzeichnung, 'eingangskorb-wartet-lokal');
+  },
+);
+
+Then(
+  /^ist die Kennzeichnung «lokal ohne Ergebnis» von «([^»]+)» bei 320, 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  { timeout: 120_000 },
+  async function (titel) {
+    const kennzeichnung = eintrag(this, titel).locator('[data-test=lokal-ohne-ergebnis]');
+    await kennzeichnungBarrierefreiPruefen(this, kennzeichnung, 'eingangskorb-lokal-ohne-ergebnis');
   },
 );
 
@@ -907,13 +935,7 @@ When(
   async function (titel, knopf) {
     const ziel = eintrag(this, titel).getByRole('button', { name: knopf, exact: true });
     await ziel.waitFor();
-    for (let i = 0; i < 60 && !(await ziel.evaluate((el) => el === document.activeElement)); i++) {
-      await this.seite.keyboard.press('Tab');
-    }
-    assert.ok(
-      await ziel.evaluate((el) => el === document.activeElement),
-      `«${knopf}» mit Tab nicht erreichbar`,
-    );
+    await perTabErreichen(this.seite, ziel);
     await this.seite.keyboard.press('Enter');
   },
 );
@@ -1244,6 +1266,17 @@ Then(/^sehe ich die Meldung «(.+)» mit isoliertem Dateinamen$/, async function
   const erwartet = text.replace(/ · ([^»]+)»/, ' · \u2068$1\u2069»');
   assert.notEqual(erwartet, text, 'kein Dateiname im Platzhalter');
   await this.seite.getByText(erwartet, { exact: true }).waitFor();
+});
+
+Then('kündigt die Eingangskorb-Statusmeldung die Online-Anforderung an', async function () {
+  const meldung = this.seite.locator('[data-test=meldung]');
+  await meldung.getByText('Für «Ohne lokale Klassierung» wird ein Online-Vorschlag angefordert.', { exact: true }).waitFor();
+  assert.equal(await meldung.getAttribute('role'), 'status');
+  for (const schema of ['light', 'dark']) {
+    await this.seite.setViewportSize({ width: 320, height: 800 });
+    await farbschemaSetzen(this.seite, schema);
+    assert.deepEqual(await axeBefunde(this.seite), [], `320px ${schema}`);
+  }
 });
 
 When(/^ich beim Eintrag «([^»]+)» die Art «([^»]+)» wähle$/, async function (titel, art) {

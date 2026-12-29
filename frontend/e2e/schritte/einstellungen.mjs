@@ -2,6 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { axeBefunde } from './gemeinsam.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const PFAD = '/api/v1/mandant/einstellungen';
 const KATALOG = [{
@@ -22,6 +23,7 @@ const KATALOG = [{
 
 Given('die Einstellungen liefern synthetische Daten', async function () {
   this.einstellungenAnfragen = [];
+  const warten = new Promise((resolve) => { this.einstellungenFreigeben = resolve; });
   await this.seite.route((url) => url.pathname === PFAD || url.pathname === `${PFAD}/vorschau`
     || url.pathname === '/api/v1/konfiguration/versionen', async (route) => {
     const anfrage = route.request();
@@ -40,6 +42,7 @@ Given('die Einstellungen liefern synthetische Daten', async function () {
     this.einstellungenAnfragen.push({ body: anfrage.postDataJSON(), headers: anfrage.headers(),
       bestaetigt: url.searchParams.get('bestaetigt') });
     if (this.einstellungenAnfragen.length === 1) {
+      await warten;
       return route.fulfill({ status: 401, json: { fehlercode: 'STEP_UP_NOETIG' } });
     }
     return route.fulfill({ json: { version: 4, geaendert: true, auswirkungen: [] } });
@@ -95,7 +98,18 @@ When('ich die Chat-Aufbewahrung prüfe und bestätige', async function () {
   await this.seite.getByText('Ältere Nachrichten werden gelöscht.').waitFor();
   await this.seite.getByRole('button', { name: 'Änderungen speichern' }).click();
   await this.seite.getByRole('dialog').getByText('Ältere Nachrichten werden gelöscht.').waitFor();
-  await this.seite.getByRole('button', { name: 'Bestätigen und speichern' }).click();
+  await perTabErreichen(this.seite, this.seite.getByRole('button', { name: 'Bestätigen und speichern' }));
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('status').filter({ hasText: 'Änderungen werden gespeichert' }).waitFor();
+  const speichern = this.seite.getByRole('button', { name: 'Änderungen speichern' });
+  assert.equal(await speichern.evaluate((element) => document.activeElement === element), true);
+  assert.equal(await speichern.getAttribute('aria-disabled'), 'true');
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  await this.seite.keyboard.press('Enter');
+  // Auch eine verzögert ausgelöste zweite Anfrage muss auffallen.
+  await this.seite.waitForTimeout(500);
+  assert.equal(this.einstellungenAnfragen.length, 1);
+  this.einstellungenFreigeben();
 });
 
 Then('wird die Änderung nach Step-up genau einmal wiederholt', async function () {

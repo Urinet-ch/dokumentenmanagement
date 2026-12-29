@@ -36,39 +36,27 @@
       </span>
       <span class="pille"><app-symbol name="uhr" />{{ eingang() }}</span>
       @if (wartetAufLokalenVorschlag()) {
-        <span
-          class="pille info wartet-lokal"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          [attr.aria-label]="texte.wartetAufLokalenVorschlag(zeitpunktLokalBereitstellung())"
-          data-test="wartet-lokaler-vorschlag"
-        >
+        <span class="pille info wartet-lokal" data-test="wartet-lokaler-vorschlag">
           {{ texte.wartetAufLokalenVorschlag(zeitpunktLokalBereitstellung()) }}
+        </span>
+      }
+      @if (ohneLokalesErgebnis()) {
+        <span class="pille warnung lokal-ohne-ergebnis" data-test="lokal-ohne-ergebnis">
+          {{ texte.lokaleZustaende.OHNE_ERGEBNIS }}
         </span>
       }
       @if (probe()) {
         <span class="pille warnung" data-test="probe-marker">{{ texte.probe.marker }}</span>
       }
+      @if (onlineVorschlagAngefordert()) {
+        <span class="pille info" data-test="online-vorschlag-angefordert">
+          {{ texte.lokaleZustaende.ONLINE_ANGEFORDERT }}
+        </span>
+      }
       @if (onlineVorschlag()) {
-        <span
-          class="pille info"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          [attr.aria-label]="texte.onlineVorschlag"
-          data-test="online-vorschlag"
-          >{{ texte.onlineVorschlag }}</span
-        >
+        <span class="pille info" data-test="online-vorschlag">{{ texte.onlineVorschlag }}</span>
       } @else if (lokalerVorschlag()) {
-        <span
-          class="pille info lokal-vorbereitet"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          [attr.aria-label]="texte.lokalVorbereitet(d.lokalesModell ?? '')"
-          data-test="lokal-vorbereitet"
-        >
+        <span class="pille info lokal-vorbereitet" data-test="lokal-vorbereitet">
           {{ texte.lokalVorbereitet(d.lokalesModell ?? '') }}
         </span>
       }
@@ -344,6 +332,16 @@
         }
       </div>
     }
+    @if (retrySperre.meldung(); as meldung) {
+      <p class="hinweis gefahr" role="alert" data-test="429-meldung">
+        <app-symbol name="warnung" />{{ meldung }}
+      </p>
+    }
+    @if (retryNach() !== null) {
+      <p class="nebentext" aria-hidden="true" data-test="429-countdown">
+        {{ texteHttp.warteCountdown(retryNach()!) }}
+      </p>
+    }
 
     @switch (modus()) {
       @case ('rueckfragePdfa') {
@@ -359,7 +357,7 @@
               mat-flat-button
               type="button"
               data-fokus="rueckfragePdfa"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="rueckfrageJa()"
             >
               {{ texte.rueckfragePdfaJa }}
@@ -383,7 +381,7 @@
               mat-flat-button
               type="button"
               data-fokus="rueckfrageFrist"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="rueckfrageJa()"
             >
               {{ texte.rueckfrageFristJa }}
@@ -415,7 +413,7 @@
           ></textarea>
           <p class="nebentext" [id]="d.id + '-grund-hinweis'">{{ texte.grundHinweis }}</p>
           <div class="knoepfe">
-            <button mat-flat-button class="gefahr" type="submit" [disabled]="laeuft()">
+            <button mat-flat-button class="gefahr" type="submit" [disabled]="laeuft() || retryNach() !== null">
               {{ texte.verwerfenJa }}
             </button>
             <button mat-button type="button" [disabled]="laeuft()" (click)="schliessen()">
@@ -879,7 +877,7 @@
             <button
               mat-flat-button
               type="submit"
-              [disabled]="laeuft() || partnerNeuOffen() || k.status !== 'ok'"
+              [disabled]="laeuft() || retryNach() !== null || partnerNeuOffen() || k.status !== 'ok'"
             >
               {{ laeuft() ? texte.bestaetigenLaeuft : texte.bestaetigen }}
             </button>
@@ -900,7 +898,7 @@
             <button
               mat-flat-button
               type="button"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="probe() ? oeffnen('formular') : bestaetigen()"
               [attr.aria-describedby]="'titel-' + d.id"
             >
@@ -928,7 +926,7 @@
             <button
               mat-flat-button
               type="button"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="wiederholen()"
               [attr.aria-describedby]="'titel-' + d.id"
             >
@@ -939,12 +937,25 @@
               }}
             </button>
           }
+          @if (darfLokalZuruecksetzen()) {
+            <button
+              mat-stroked-button
+              type="button"
+              data-test="lokale-klassifizierung-zuruecksetzen"
+              [disabled]="laeuft() || retryNach() !== null"
+              (click)="lokaleKlassifizierungZuruecksetzen()"
+              [attr.aria-describedby]="'titel-' + d.id"
+            >
+              {{ texte.lokaleKlassifizierungZuruecksetzen }}
+            </button>
+          }
           @if (darfKiVorschlagNeuAnfordern()) {
             <button
               mat-flat-button
+              [class.online-vorschlag-fallback]="ohneLokalesErgebnis()"
               type="button"
               data-test="online-vorschlag-anfordern"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="kiVorschlagNeuAnfordern()"
               [attr.aria-describedby]="'titel-' + d.id"
             >

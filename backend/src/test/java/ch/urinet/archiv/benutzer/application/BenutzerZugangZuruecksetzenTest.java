@@ -2,6 +2,7 @@ package ch.urinet.archiv.benutzer.application;
 
 import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
 import ch.urinet.archiv.benutzer.domain.BenutzerStatus;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.StepUpNoetig;
@@ -50,6 +51,7 @@ class BenutzerZugangZuruecksetzenTest {
     private boolean stepUpFehlt;
     private boolean widerrufFehlerNachVersand;
     private boolean sitzungsFehlerNachVersand;
+    private boolean statusSpeicherFehler;
     private String vorbereitungsFehler = "";
     private boolean aktivOhneVermerk;
     private String ziel;
@@ -84,7 +86,7 @@ class BenutzerZugangZuruecksetzenTest {
                 if (aufrufe.contains("versand")) {
                     aufrufe.add("sitzungen");
                     if (sitzungsFehlerNachVersand) {
-                        throw new IllegalStateException("synthetischer Sitzungsfehler");
+                        throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
                     }
                 }
                 super.sitzungenBeenden(mandant, id);
@@ -147,10 +149,21 @@ class BenutzerZugangZuruecksetzenTest {
         sperren(ziel);
         speicherFehler = true;
 
-        assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Speicherfehler");
+        assertThatThrownBy(() -> zuruecksetzen(ziel)).isInstanceOf(FachFehler.class);
 
         assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
         bleibtGesperrt();
+    }
+
+    @Test
+    void speicherfehlerNachDemVersandDeaktiviertAuchEinBisherAktivesKonto() {
+        speicherFehler = true;
+
+        assertThatThrownBy(() -> zuruecksetzen(ziel)).isInstanceOf(FachFehler.class);
+
+        assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+        assertThat(identitaet.benutzerLesen(MANDANT.wert(), ziel).aktiv()).isFalse();
+        assertThat(status(ziel)).isEqualTo(BenutzerStatus.GESPERRT);
     }
 
     @Test
@@ -159,12 +172,18 @@ class BenutzerZugangZuruecksetzenTest {
         speicherFehler = true;
         widerrufFehlerNachVersand = true;
 
-        assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Speicherfehler")
-                .satisfies(f -> assertThat(f.getSuppressed()).extracting(Throwable::getMessage)
-                        .containsExactly("synthetischer Widerrufsfehler"));
+        try (var log = LogMitschnitt.starten()) {
+            assertThatThrownBy(() -> zuruecksetzen(ziel)).isInstanceOfSatisfying(FachFehler.class,
+                    f -> assertThat(f.getSuppressed()).isEmpty());
 
-        assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
-        bleibtGesperrt();
+            String vorgangId = protokoll.getFirst().vorgangId().toString();
+            assertThat(log.eintraege()).extracting(log::nachricht).containsExactly(
+                    "Vorgang " + vorgangId + " (ZUGANG_ZURUECKSETZEN): Kompensationsschritt TOKEN_WIDERRUF "
+                            + "fehlgeschlagen (FachFehler).");
+            assertThat(log.volltext()).doesNotContain(ziel);
+            assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+            bleibtGesperrt();
+        }
     }
 
     @Test
@@ -172,13 +191,22 @@ class BenutzerZugangZuruecksetzenTest {
         sperren(ziel);
         speicherFehler = true;
         sitzungsFehlerNachVersand = true;
+        widerrufFehlerNachVersand = true;
 
-        assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Speicherfehler")
-                .satisfies(f -> assertThat(f.getSuppressed()).extracting(Throwable::getMessage)
-                        .containsExactly("synthetischer Sitzungsfehler"));
+        try (var log = LogMitschnitt.starten()) {
+            assertThatThrownBy(() -> zuruecksetzen(ziel)).isInstanceOfSatisfying(FachFehler.class,
+                    f -> assertThat(f.getSuppressed()).isEmpty());
 
-        assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
-        bleibtGesperrt();
+            String vorgangId = protokoll.getFirst().vorgangId().toString();
+            assertThat(log.eintraege()).extracting(log::nachricht).containsExactly(
+                    "Vorgang " + vorgangId + " (ZUGANG_ZURUECKSETZEN): Kompensationsschritt SITZUNGEN_BEENDEN "
+                            + "fehlgeschlagen (FachFehler).",
+                    "Vorgang " + vorgangId + " (ZUGANG_ZURUECKSETZEN): Kompensationsschritt TOKEN_WIDERRUF "
+                            + "fehlgeschlagen (FachFehler).");
+            assertThat(log.volltext()).doesNotContain(ziel);
+            assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+            bleibtGesperrt();
+        }
     }
 
     @Test
@@ -194,6 +222,21 @@ class BenutzerZugangZuruecksetzenTest {
             bleibtGesperrt();
             vorbereitungsFehler = "";
         }
+    }
+
+    @Test
+    void fehlerBeimSpeichernDesSperrvermerksVerhindertDasZuruecksetzen() {
+        identitaet.aktivieren(MANDANT.wert(), ziel, false);
+        aufrufe.clear();
+        statusSpeicherFehler = true;
+
+        assertThat(status(ziel)).isEqualTo(BenutzerStatus.GESPERRT);
+        assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Vermerkfehler");
+
+        assertThat(aufrufe).doesNotContain("fehlversuche", "zugangsdaten", "aktiv:true", "versand");
+        assertThat(identitaet.benutzerLesen(MANDANT.wert(), ziel).aktiv()).isFalse();
+        assertThat(status(ziel)).isEqualTo(BenutzerStatus.GESPERRT);
+        assertThat(protokoll.getLast().phase()).isEqualTo(Verwaltungsphase.UNKLAR);
     }
 
     @Test
@@ -353,7 +396,7 @@ class BenutzerZugangZuruecksetzenTest {
                 ersatz(ZugriffProtokoll.class), aufloesung, code -> Optional.of(code.schema()), transaktionen);
         return new BenutzerZugangZuruecksetzen(identitaet, speicher(), (id, versendetAm, gueltigkeit) -> {
             if (speicherFehler) {
-                throw new IllegalStateException("synthetischer Speicherfehler");
+                throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
             }
         }, AKTIVITAET, vorgang, transaktionen, new Berechtigung(null, (benutzer, rolle, aktion, dokument, grund) -> { }), () -> {
             if (stepUpFehlt) {
@@ -374,7 +417,7 @@ class BenutzerZugangZuruecksetzenTest {
                 if (aufrufe.contains("versand")) {
                     aufrufe.add("widerruf");
                     if (widerrufFehlerNachVersand) {
-                        throw new IllegalStateException("synthetischer Widerrufsfehler");
+                        throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
                     }
                 }
             }
@@ -395,6 +438,9 @@ class BenutzerZugangZuruecksetzenTest {
 
             @Override
             public void setzen(String benutzer, Eintrag eintrag) {
+                if (statusSpeicherFehler) {
+                    throw new IllegalStateException("synthetischer Vermerkfehler");
+                }
                 vermerke.put(benutzer, eintrag);
             }
 

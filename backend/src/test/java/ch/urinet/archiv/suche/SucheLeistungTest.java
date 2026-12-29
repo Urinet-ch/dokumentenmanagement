@@ -11,6 +11,7 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.suche.application.DokumentSuche;
 import ch.urinet.archiv.suche.application.SuchePort;
 import ch.urinet.archiv.suche.domain.Richtung;
+import ch.urinet.archiv.suche.domain.Sortierung;
 import ch.urinet.archiv.suche.domain.Suchanfrage;
 import ch.urinet.archiv.suche.domain.Suchergebnis;
 import io.agroal.api.AgroalDataSource;
@@ -180,6 +181,78 @@ class SucheLeistungTest {
     void aufraeumen() throws SQLException {
         privatKonfigurationZuruecksetzen();
         Testdokumente.loeschen(datenbank.get(), MANDANT, ids);
+    }
+
+    @Test
+    void exakteBelegnummerFindetFinanzdokument() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        String belegnummer;
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select belegnummer from " + schema + ".dokument_finanz where dokument_id = ?")) {
+            abfrage.setObject(1, ids.getFirst());
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                belegnummer = zeile.getString(1);
+            }
+        }
+
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            Suchergebnis ergebnis = suchen(worker, new Benutzer("fabian", Rolle.INHABER),
+                    anfrage(belegnummer, null, null, null, null));
+            assertThat(ergebnis.treffer()).isNotEmpty();
+            assertThat(ergebnis.treffer().getFirst().belegnummer()).isEqualTo(belegnummer);
+        } finally {
+            worker.shutdown();
+        }
+    }
+
+    @Test
+    void exakteBelegnummerStehtVorNeueremVolltexttreffer() throws Exception {
+        String schema = new MandantCode(MANDANT).schema();
+        UUID exakt = ids.getFirst();
+        UUID volltext = ids.get(1);
+        String belegnummer = "suchplanbelegnummer" + lauf;
+
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement dokument = verbindung.prepareStatement(
+                     "update " + schema + ".dokument set volltext = ?, eingang = ? where id = ?");
+             PreparedStatement belegnummerAendern = verbindung.prepareStatement(
+                     "update " + schema + ".dokument_finanz set belegnummer = ? where dokument_id = ?");
+             PreparedStatement finanzAnlegen = verbindung.prepareStatement("""
+                     insert into %s.dokument_finanz (dokument_id, belegnummer, richtung, betrag, waehrung)
+                     values (?, 'ANDERE-1907', 'AUSGABE', 1.00, 'CHF')
+                     """.formatted(schema))) {
+            dokument.setString(1, "Synthetischer Inhalt ohne den Suchbegriff.");
+            dokument.setObject(2, OffsetDateTime.now().minusDays(1), Types.TIMESTAMP_WITH_TIMEZONE);
+            dokument.setObject(3, exakt, Types.OTHER);
+            assertThat(dokument.executeUpdate()).isEqualTo(1);
+
+            dokument.setString(1, "Synthetischer Inhalt mit " + belegnummer + " im Volltext.");
+            dokument.setObject(2, OffsetDateTime.now(), Types.TIMESTAMP_WITH_TIMEZONE);
+            dokument.setObject(3, volltext, Types.OTHER);
+            assertThat(dokument.executeUpdate()).isEqualTo(1);
+
+            belegnummerAendern.setString(1, belegnummer);
+            belegnummerAendern.setObject(2, exakt, Types.OTHER);
+            assertThat(belegnummerAendern.executeUpdate()).isEqualTo(1);
+
+            finanzAnlegen.setObject(1, volltext, Types.OTHER);
+            assertThat(finanzAnlegen.executeUpdate()).isEqualTo(1);
+        }
+
+        Suchanfrage anfrage = new Suchanfrage(belegnummer, null, null, null, null, null, null, null, List.of(),
+                null, null, null, Sortierung.RELEVANZ, 0, 20);
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            Suchergebnis ergebnis = suchen(worker, new Benutzer("fabian", Rolle.INHABER), anfrage);
+            assertThat(ergebnis.treffer()).extracting(treffer -> treffer.id()).containsExactly(exakt, volltext);
+            assertThat(ergebnis.treffer().getFirst().belegnummer()).isEqualTo(belegnummer);
+            assertThat(ergebnis.treffer().get(1).belegnummer()).isEqualTo("ANDERE-1907");
+        } finally {
+            worker.shutdown();
+        }
     }
 
     @Test

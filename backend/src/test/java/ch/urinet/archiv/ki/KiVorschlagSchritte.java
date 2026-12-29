@@ -3,6 +3,7 @@ package ch.urinet.archiv.ki;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.adapter.out.langchain4j.AntwortSchema;
 import ch.urinet.archiv.ki.application.KiProbelaufPort;
@@ -38,11 +39,12 @@ import com.google.zxing.EncodeHintType;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
-import io.agroal.api.AgroalDataSource;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
@@ -64,6 +66,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -124,9 +127,13 @@ public class KiVorschlagSchritte {
     Instance<AgroalDataSource> datenbank;
 
     @Inject
+    MeterRegistry kennzahlen;
+
+    @Inject
     AblagePort ablage;
 
     private WireMock modell;
+    private LogMitschnitt logMitschnitt;
     private UUID id;
     private long verbrauchStand;
     private boolean kennungenGeaendert;
@@ -173,6 +180,14 @@ public class KiVorschlagSchritte {
     @After
     public void sprachmodellZuruecksetzen() {
         KiWireMock.zuruecksetzen();
+    }
+
+    @After
+    public void logMitschnittSchliessen() {
+        if (logMitschnitt != null) {
+            logMitschnitt.close();
+            logMitschnitt = null;
+        }
     }
 
     @After
@@ -1250,6 +1265,23 @@ public class KiVorschlagSchritte {
         qrPdfMit(text, spc(betrag));
     }
 
+    @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit Adresstyp K")
+    public void qrPdfMitAdresstypK(String text, String betrag) throws Exception {
+        String[] zeilen = spc(betrag).split("\n", -1);
+        for (int typ : new int[]{4, 20}) {
+            String ersteAdresszeile = String.join(" ", zeilen[typ + 2], zeilen[typ + 3]);
+            String zweiteAdresszeile = String.join(" ", zeilen[typ + 4], zeilen[typ + 5]);
+            assertThat(ersteAdresszeile).isNotBlank();
+            assertThat(zweiteAdresszeile).isNotBlank();
+            zeilen[typ] = "K";
+            zeilen[typ + 2] = ersteAdresszeile;
+            zeilen[typ + 3] = zweiteAdresszeile;
+            zeilen[typ + 4] = "";
+            zeilen[typ + 5] = "";
+        }
+        qrPdfMit(text, String.join("\n", zeilen));
+    }
+
     @Angenommen("ein Beleg als gescanntes PDF mit synthetischen Rechnungsinformationen S1")
     public void qrPdfMitS1() throws Exception {
         qrPdfMit("Lieferant 2026-123 01.11.2026",
@@ -1301,6 +1333,11 @@ public class KiVorschlagSchritte {
     @Angenommen("ein synthetischer Kunde ist als Kontakt erfasst")
     public void synthetischerKunde() throws Exception {
         kontakt = hilfe.kontaktAnlegen(MANDANT, "Kundenverein Nord AG", null);
+    }
+
+    @Angenommen("der KI-Log wird mitgeschnitten")
+    public void kiLogMitschneiden() {
+        logMitschnitt = LogMitschnitt.starten();
     }
 
     @Angenommen("ein eigener Beleg mit einem Zahlungspflichtigen im Swiss QR Code")
@@ -1531,6 +1568,13 @@ public class KiVorschlagSchritte {
         });
     }
 
+    @Dann("bleiben beide Belege im Eingangskorb")
+    public void beideBelegeImEingangskorb() throws Exception {
+        for (UUID beleg : List.of(dublettenErster, dublettenZweiter)) {
+            assertThat(hilfe.kiVorschlag(MANDANT, beleg)).containsEntry("status", "EINGANGSKORB");
+        }
+    }
+
     @Dann("derselbe QR-Code im anderen Mandanten erzeugt keine mandantenübergreifende Dublette")
     public void qrMandantenIsolation() throws Exception {
         fremdesQrDokument = UUID.randomUUID();
@@ -1673,6 +1717,17 @@ public class KiVorschlagSchritte {
                 .willReturn(okJson(antwort("{\"art\": \"RECHNUNG\", \"titel\": "))).willSetStateTo("nachgefragt"));
         modell.register(post(urlPathEqualTo(PFAD)).inScenario("nachfrage").whenScenarioStateIs("nachgefragt")
                 .willReturn(okJson(antwort(modellVorschlag(art, "2026-124", "INTERN")))));
+    }
+
+    @Angenommen("das Sprachmodell antwortet einmal mit HTTP {int} und danach mit «{word}»")
+    public void einmalFehlerDannErfolg(int status, String art) throws Exception {
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("kurzer-ausfall").whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(status).withHeader("Content-Type", "application/json")
+                        .withBody("{\"error\":{\"message\":\"synthetischer Ausfall\"}}"))
+                .willSetStateTo("wiederhergestellt"));
+        modell.register(post(urlPathEqualTo(PFAD)).inScenario("kurzer-ausfall")
+                .whenScenarioStateIs("wiederhergestellt")
+                .willReturn(okJson(antwort(modellVorschlag(art, "2026-197", "INTERN")))));
     }
 
     @Angenommen("das Sprachmodell antwortet immer ausserhalb des Schemas")
@@ -1874,6 +1929,14 @@ public class KiVorschlagSchritte {
         assertThat(anfragen().getFirst().getBodyAsString()).contains(iban);
     }
 
+    @Dann("der Aufruf enthält den vollständigen Inhalt des Swiss QR Codes")
+    public void vollstaendigerQrImAufruf() {
+        String[] zeilen = spc("250.50").split("\n", -1);
+        assertThat(anfragen().getFirst().getBodyAsString())
+                .contains("IBAN " + zeilen[3] + ", Betrag 250.50, Währung CHF, Referenz " + zeilen[28]
+                        + ", Zahlungsempfänger " + zeilen[5]);
+    }
+
     @Dann("der zweite Aufruf nennt den Fehlerhinweis «{}»")
     public void nachfrageText(String grund) {
         assertThat(anfragen().get(0).getBodyAsString()).doesNotContain(grund);
@@ -1951,6 +2014,12 @@ public class KiVorschlagSchritte {
         assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
     }
 
+    @Dann("der Zahlungspflichtige ist nicht der Partner")
+    public void zahlungspflichtigerNichtPartner() throws Exception {
+        assertThat(vorschlag().path("partnerName").asText()).isNotEqualTo("Testfirma AG");
+        assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
+    }
+
     @Dann("ist der Zahlungspflichtige als Partner vorgeschlagen und mit dem Kontakt verknüpft")
     public void zahlungspflichtigerAlsPartner() throws Exception {
         assertThat(vorschlag().path("partnerName").asText()).isEqualTo("Kundenverein Nord AG");
@@ -1961,8 +2030,25 @@ public class KiVorschlagSchritte {
     @Dann("die Adresse des Zahlungspflichtigen steht weder im Vorschlag noch im Modellaufruf")
     public void adresseNichtGespeichert() throws Exception {
         assertThat(vorschlag().toString()).doesNotContain("SynthetischerAdresswert");
+        assertThat(hilfe.kiVorschlag(MANDANT, id).toString()).doesNotContain("SynthetischerAdresswert");
         assertThat(anfragen()).isNotEmpty().allSatisfy(a ->
                 assertThat(a.getBodyAsString()).doesNotContain("SynthetischerAdresswert"));
+        assertThat(logMitschnitt.volltext()).doesNotContain("SynthetischerAdresswert");
+    }
+
+    @Dann("enthalten Logs und Kennzahlen keine QR-Belegdaten")
+    public void qrBelegdatenNichtProtokollieren() {
+        List<String> vertraulicheWerte = List.of("CH4431999123000889012", "250.50", "250.5",
+                "210000000003139471430009017", "Lieferant GmbH");
+        // Messwerte nur der eigenen Kennzahlen: Laufzeit oder Speicher der JVM können zufällig «250.5» enthalten
+        String metadaten = kennzahlen.getMeters().stream()
+                .map(meter -> meter.getId() + (meter.getId().getName().startsWith("archiv.")
+                        ? " " + meter.measure() : ""))
+                .collect(Collectors.joining("\n"));
+        vertraulicheWerte.forEach(wert -> {
+            assertThat(logMitschnitt.volltext()).doesNotContain(wert);
+            assertThat(metadaten).doesNotContain(wert);
+        });
     }
 
     @Dann("die Sicherheit von «{word}» ist {word}")
@@ -1978,6 +2064,11 @@ public class KiVorschlagSchritte {
     @Dann("der Auftrag «KI_VORSCHLAG» des Belegs ist «{word}»")
     public void auftrag(String status) throws Exception {
         assertThat(hilfe.auftragStatus("KI_VORSCHLAG", id)).containsExactly(status);
+    }
+
+    @Dann("für den Beleg gibt es genau einen Auftrag «KI_VORSCHLAG»")
+    public void genauEinKiVorschlagAuftrag() throws Exception {
+        assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).hasSize(1);
     }
 
     @Dann("der Dokumentstatus und der Hinweis kennzeichnen den unvollständigen Vorschlag")

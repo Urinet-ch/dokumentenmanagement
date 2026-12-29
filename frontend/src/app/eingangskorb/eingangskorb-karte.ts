@@ -23,6 +23,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import {
   Observable,
   Subject,
+  Subscription,
   catchError,
   distinctUntilChanged,
   map,
@@ -47,6 +48,7 @@ import {
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { httpFehlerText } from '../gemeinsam/http-fehler';
+import { WarteSperre429 } from '../gemeinsam/retry-after';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -206,6 +208,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   readonly veraltet = output<string>();
 
   protected readonly texte = TEXTE.eingangskorb;
+  protected readonly texteHttp = TEXTE.httpFehler;
   protected readonly betragAnzeige = betragAnzeige;
   protected readonly richtungen = ['EINNAHME', 'AUSGABE'];
   protected readonly vertraulichkeiten = ['', 'NORMAL', 'INTERN', 'PERSONAL'];
@@ -260,6 +263,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private vertraulichkeitGewaehlt = false;
   private zurueck: Modus = 'ansicht';
   private readonly suche = new Subject<string>();
+  protected readonly retrySperre = new WarteSperre429();
+  protected readonly retryNach = this.retrySperre.restzeit;
 
   schuetztEntwurf(): boolean {
     return this.modus() !== 'ansicht' || this.entwurfWiederhergestellt();
@@ -319,11 +324,17 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   );
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
+  protected readonly lokalerKlassifizierungszustand = computed(
+    () => this.dokument().lokalerKlassifizierungszustand,
+  );
+  protected readonly ohneLokalesErgebnis = computed(
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'OHNE_ERGEBNIS',
+  );
+  protected readonly onlineVorschlagAngefordert = computed(
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'ONLINE_ANGEFORDERT',
+  );
   protected readonly wartetAufLokalenVorschlag = computed(
-    () =>
-      this.imKorb() &&
-      Boolean(this.dokument().lokalBereitgestelltAm) &&
-      !this.hatVorschlag(),
+    () => this.imKorb() && this.lokalerKlassifizierungszustand() === 'WARTET',
   );
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
   protected readonly darfSteuerBestaetigen = computed(
@@ -386,11 +397,12 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected steuerKorrektur(index: number): SteuerKorrektur {
     return (
       this.steuerKorrekturen()[index] ?? {
-        steuerjahr:
-          this.probe() ? '' : this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
-        kategorieCode: this.probe() ? '' : this.steuerVorschlaege()[index]?.kategorieCode ?? '',
-        betrag: this.probe() ? '' : this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
-        waehrung: this.probe() ? '' : this.steuerVorschlaege()[index]?.waehrung ?? '',
+        steuerjahr: this.probe()
+          ? ''
+          : this.steuerjahrVorbelegung() || this.steuerVorschlaege()[index]?.steuerjahr || '',
+        kategorieCode: this.probe() ? '' : (this.steuerVorschlaege()[index]?.kategorieCode ?? ''),
+        betrag: this.probe() ? '' : (this.steuerVorschlaege()[index]?.betrag?.toString() ?? ''),
+        waehrung: this.probe() ? '' : (this.steuerVorschlaege()[index]?.waehrung ?? ''),
         begruendung: '',
       }
     );
@@ -455,10 +467,14 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       (this.status() === 'FEHLER' || this.status() === 'ARCHIVIERUNG_FEHLER') &&
       this.anmeldung.darf('A10'),
   );
+  protected readonly darfLokalZuruecksetzen = computed(
+    () => this.ohneLokalesErgebnis() && this.anmeldung.darf('A10'),
+  );
   protected readonly darfKiVorschlagNeuAnfordern = computed(
     () =>
       this.imKorb() &&
       (!this.hatVorschlag() || this.lokalerVorschlag()) &&
+      !this.onlineVorschlagAngefordert() &&
       this.kiFreigegeben() &&
       !this.kiVorschlagNeuanforderungErfolgreich() &&
       this.anmeldung.darf('A10'),
@@ -484,6 +500,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       !this.darfBestaetigen() &&
       !this.darfVerwerfen() &&
       !this.darfWiederholen() &&
+      !this.darfLokalZuruecksetzen() &&
       !this.kiVorschlagNeuanforderungErfolgreich() &&
       !this.darfKiVorschlagNeuAnfordern(),
   );
@@ -801,6 +818,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.retrySperre.stoppen();
     const url = this.vorschauUrl();
     if (url) {
       URL.revokeObjectURL(url);
@@ -1298,6 +1316,13 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.ausfuehren(this.api.apiV1DokumenteIdWiederholenPost(this.id(), this.etag()), meldung);
   }
 
+  protected lokaleKlassifizierungZuruecksetzen(): void {
+    this.ausfuehren(
+      this.api.apiV1EingangskorbIdLokaleKlassifizierungZuruecksetzenPost(this.id()),
+      this.texte.lokaleKlassifizierungZurueckgesetzt(this.titel()),
+    );
+  }
+
   protected kiVorschlagNeuAnfordern(): void {
     this.ausfuehren(
       this.api
@@ -1395,6 +1420,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     zusatz: Zusatz = {},
     benutzerId = '',
   ): void {
+    if (this.laeuft() || this.retryNach() !== null) return;
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laeuft.set(true);
     this.fehler.set('');
     this.konfliktNeuLaden.set(false);
@@ -1423,8 +1450,19 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
           );
         }
         this.fehlerBehandeln(aktionFehler, zusatz);
+        if (aktionFehler.status === 429) {
+          if (!this.wartenNach429(aktionFehler.retryAfter ?? null)) {
+            this.fehler.set(TEXTE.httpFehler.zuViele(0));
+          }
+        }
       },
     });
+  }
+
+  private wartenNach429(sekunden: number | null): boolean {
+    const gestartet = this.retrySperre.standardStarten(sekunden);
+    if (gestartet) this.fehler.set('');
+    return gestartet;
   }
 
   private fehlerBehandeln(fehler: AktionFehler, zusatz: Zusatz): void {

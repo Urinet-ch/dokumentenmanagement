@@ -7,7 +7,9 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -50,7 +52,11 @@ public interface DublettenRepository {
 
     Optional<Dokument> dokument(UUID id);
 
+    Map<UUID, Dokument> dokumente(Collection<UUID> ids);
+
     Optional<Dokument> hauptfassung(UUID id);
+
+    Map<UUID, UUID> hauptfassungsIds(Collection<UUID> ids);
 
     List<Dokument> kandidaten(UUID dokumentId);
 

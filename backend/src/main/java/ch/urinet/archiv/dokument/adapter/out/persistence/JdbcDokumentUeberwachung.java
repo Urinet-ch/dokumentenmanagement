@@ -1,5 +1,6 @@
 package ch.urinet.archiv.dokument.adapter.out.persistence;
 
+import ch.urinet.archiv.ki.application.KiVerbrauchPort;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.DokumentUeberwachung;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
@@ -27,8 +28,6 @@ import java.util.OptionalLong;
  */
 @ApplicationScoped
 public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
-
-    private static final String ZWECK_ERFASSUNG = "ERFASSUNG";
 
     private final Instance<AgroalDataSource> datenquelle;
 
@@ -145,7 +144,7 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setQueryTimeout(5);
-            abfrage.setString(1, ZWECK_ERFASSUNG);
+            abfrage.setString(1, KiVerbrauchPort.ERFASSUNG);
             try (ResultSet zeile = abfrage.executeQuery()) {
                 if (!zeile.next()) {
                     throw new IllegalStateException("Klassifizierungskennzahlen ohne Ergebnis");

@@ -370,12 +370,19 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
   - _Anforderungen: 17.6_
   - _Abhängig von: 29.12_
 - [x] 29.14 Lokal auswerten und hochladen [Backend, QA]
-  - Kommando der lokalen Instanz für die Vorschlagsdateien (nur Profil `lokal`), Einspielen der Konfiguration bei
-    abweichender KI-Freigabe oder Basisversion nur im Profil `lokal`, Abbildung der Modellantwort,
+  - Kommando für die Vorschlagsdateien im gepackten JAR mit Profil `werkzeug` (echte Belege nur dort; Dev und Test nur
+    mit ausdrücklich synthetischer Kennzeichnung). Die Vorbereitung erfolgt im Profil `lokal` mit einer dauerhaften
+    PostgreSQL-Datenbank: Mandant anlegen, exportierte Mandantenkonfiguration einspielen, keine Belege importieren.
+    Dieselbe Datenbank wird vom gepackten JAR zur Auswertung und Klassifizierung verwendet; kein zweiter
+    Provisionierungsweg. Abbildung der Modellantwort,
     neue Betriebsart des Import-Werkzeugs und Anleitung für den Mac.
   - Tests: Trockenlauf ohne Upload, Wiederholung nach Abbruch, Quelllauf mit aufgehenden Zählern, Token-Datei mit
-    falschen Rechten, Ausgaben ohne Dateinamen und Werte, andere Modelladresse als `localhost`, Originale und
-    Vorschlagsdateien bleiben, temporäre Dateien verschwinden auch nach einem Fehler, Einspielen mit abweichender
+    falschen Rechten, Ausgaben ohne Dateinamen und Werte, fremde Modelladresse und fremder Modellport samt
+    Eigentümerwechsel ab dem zweiten Dokument, gesperrte Portwiederholung nach abgeschnittener Antwort, JVM-Agent
+    und weitere externe JVM-Steueroptionen über die Laufzeit-
+    Argumentprüfung, synthetische Kennzeichnung in Dev/Test und Ablehnung ohne Markierung, gepacktes JAR darf
+    unmarkierten Bestand auswerten, Originale und Vorschlagsdateien bleiben, temporäre Dateien verschwinden auch nach
+    einem Fehler, Einspielen mit abweichender
     Freigabe oder Basisversion ausserhalb von `lokal` weiterhin abgelehnt, Datei und Modellantwort ergeben denselben
     `Rohvorschlag`; dabei fehlende und `null`-Sicherheit, Sicherheit als Text, Partnerangaben ohne eigene Sicherheit
     und ein Mandant mit aktiven Steuerkategorien.

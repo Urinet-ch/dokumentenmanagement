@@ -35,6 +35,8 @@ GAUGE_EINHEITEN = {
     "archiv.klassifizierung.aelteste.wartezeit.sekunden": "Sekunden",
     "archiv.klassifizierung.dauer.millisekunden": "Millisekunden",
     "archiv.klassifizierung.tokens.eingespart": "Anzahl",
+    "archiv.klassifizierung.grenze.erreicht": "Anzahl",
+    "archiv.oeffentlicher_chat.plaetze_lage": "Stufe",
     "archiv.zugang.zustand": "Binärwert",
     "mail_versand_konfiguriert": "Binärwert",
     "mail_versand_anmeldung_ok": "Binärwert",

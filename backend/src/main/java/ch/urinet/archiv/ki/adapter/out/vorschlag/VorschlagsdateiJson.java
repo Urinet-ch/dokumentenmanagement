@@ -62,8 +62,7 @@ public final class VorschlagsdateiJson {
                 || !textIst(wurzel.path("format"), Vorschlagsdatei.FORMAT)
                 || !wurzel.path("sha256").isTextual()
                 || !wurzel.path("sha256").textValue().matches("[0-9a-f]{64}")
-                || !wurzel.path("modell").isTextual() || wurzel.path("modell").textValue().isEmpty()
-                || wurzel.path("modell").textValue().codePointCount(0, wurzel.path("modell").textValue().length()) > 100
+                || !Vorschlagsdatei.modellnameZulaessig(wurzel.path("modell").textValue())
                 || !wurzel.path("felder").isObject()) {
             throw ungueltig("Hülle");
         }
@@ -109,6 +108,9 @@ public final class VorschlagsdateiJson {
     }
 
     public static byte[] schreiben(Vorschlagsdatei datei) {
+        if (!Vorschlagsdatei.modellnameZulaessig(datei.modell())) {
+            throw ungueltig("Hülle");
+        }
         ObjectNode wurzel = JSON.createObjectNode();
         wurzel.put("format", Vorschlagsdatei.FORMAT);
         wurzel.put("sha256", datei.sha256());

@@ -19,6 +19,30 @@ Anwendung. Patches für dieses Repository lassen sich einzeln und kumulativ mit
 Die beiden Restore-Patches zielen auf das Wartungs-Repository. Ihre
 Workflow-Dateien liegen ausserhalb dieses Repositories.
 
+## Werkzeugtests in der CI
+
+Der Vorschlag, den Prüflisten-Regressionstest direkt im Job «Betriebsverweise und
+Regressionstest-Zuordnung» auszuführen, wurde ohne Workflow-Patch umgesetzt: Seit #1948
+liegt `tools/tests/test_pruefliste_betrieb.py` im bestehenden Unittest-Glob. Die
+Workflow-Dateien blieben unverändert.
+
+Der folgende Abgleich vom 20.12.2026 hatte die Tests noch nicht direkt in der CI aufgeführt.
+Zehn davon liegen inzwischen unter `tools/tests/` und laufen durch den vorhandenen Glob:
+
+- `tools/tests/test_benutzer_migration_entwurf.py`
+- `tools/tests/test_benutzer_migrationsplan.py`
+- `tools/tests/test_ci_browser_quote.py`
+- `tools/tests/test_deploy_compose_probe.py`
+- `tools/tests/test_pruefe_dokumentverweise.py`
+- `tools/tests/test_rauchtest_go.py`
+- `tools/tests/test_restore_uebung.py`
+- `tools/tests/test_webseiten_grenzen_auswertung.py`
+- `tools/tests/test_wechsel_pruefen.py`
+- `tools/tests/test_pruefliste_betrieb.py`
+
+`tools/test_pruefe_betriebsdoku.py` bleibt am bisherigen Ort und wird über
+`tools/test_pruefe_betriebsverweise.py` mit `load_tests` in der CI ausgeführt.
+
 ## Übernommen, überholt oder entfernt
 
 | Patch | Urteil | Beleg |

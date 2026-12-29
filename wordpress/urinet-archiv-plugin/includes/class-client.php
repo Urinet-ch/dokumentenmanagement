@@ -23,15 +23,16 @@ final class Urinet_Archiv_Client {
 		$antwort = wp_safe_remote_post(
 			$werte['url'] . '/public/v1/chat',
 			array(
-				'headers' => array(
+				'headers'     => array(
 					'Authorization'    => 'Bearer ' . $token,
 					'X-Archiv-Zugriff' => Urinet_Archiv_Einstellungen::stufe(),
 					'Content-Type'     => 'application/json',
 					'Accept'           => 'text/event-stream',
 					'X-Archiv-Client'  => self::client_hash(),
 				),
-				'timeout' => 30,
-				'body'    => wp_json_encode( array( 'frage' => $frage ) ),
+				'timeout'     => 30,
+				'redirection' => 0,
+				'body'        => wp_json_encode( array( 'frage' => $frage ) ),
 			)
 		);
 		if ( is_wp_error( $antwort ) ) {

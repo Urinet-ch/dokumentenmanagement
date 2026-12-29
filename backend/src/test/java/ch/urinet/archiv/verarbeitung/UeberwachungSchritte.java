@@ -148,6 +148,7 @@ public class UeberwachungSchritte {
                         ausfuehren("delete from " + new MandantCode("urinet").schema()
                                         + ".alarm where schluessel = ?",
                                 LOKALE_KLASSIFIZIERUNG_AUSFALL.schluessel());
+                        assertThat(lokalerAlarmAnzahl()).isZero();
                     }
                 },
                 () -> assertAll("Klassifizierungssperren entfernen", dokumente.values().stream().<Executable>map(ort ->
@@ -229,7 +230,7 @@ public class UeberwachungSchritte {
             ausfuehren("insert into " + schema(ort) + ".klassifizierung_sperre "
                     + "(id, dokument_id, token_id, dokument_version, erstellt, ablauf, status) "
                     + "values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
-                    + "clock_timestamp() - interval '1 hour', 'ABGELAUFEN')", UUID.randomUUID(), ort.id());
+                    + "clock_timestamp() - interval '1 hour', 'OHNE_ERGEBNIS')", UUID.randomUUID(), ort.id());
         }
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(
@@ -264,12 +265,11 @@ public class UeberwachungSchritte {
                 + ".dokument set bestaetigt = clock_timestamp(), bestaetigt_von = 'probe' where id = ?",
                 ort("alarm-bestaetigt").id());
         for (int versuch = 0; versuch < 3; versuch++) {
-            String status = versuch == 2 ? "OHNE_ERGEBNIS" : "ABGELAUFEN";
             ausfuehren("insert into " + schema(ort("alarm-gescheitert"))
                     + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
                     + " values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
-                    + "clock_timestamp() - interval '1 hour', ?)",
-                    UUID.randomUUID(), ort("alarm-gescheitert").id(), status);
+                    + "clock_timestamp() - interval '1 hour', 'OHNE_ERGEBNIS')",
+                    UUID.randomUUID(), ort("alarm-gescheitert").id());
         }
         ausfuehren("insert into public.auftrag (mandant, typ, nutzlast) values (?, 'KI_VORSCHLAG', "
                 + "jsonb_build_object('dokumentId', ?, 'onlineVorschlagAnfordern', true))",
@@ -284,8 +284,18 @@ public class UeberwachungSchritte {
         alarmDokument("urinet", "negativ-bestaetigt", 48);
         alarmDokument("urinet", "negativ-gescheitert", 48);
         alarmDokument("urinet", "negativ-online-angefordert", 48);
+        alarmDokument("urinet", "negativ-laufend", 48);
+        alarmDokument("urinet", "negativ-ohne-original", 48);
         alarmDokument("vhf-gsk", "negativ-anderer-mandant", 48);
 
+        ausfuehren("insert into " + schema(ort("negativ-laufend"))
+                + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
+                + " values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '1 minute', "
+                + "clock_timestamp() + interval '10 minutes', 'OFFEN')",
+                UUID.randomUUID(), ort("negativ-laufend").id());
+        ausfuehren("delete from " + schema(ort("negativ-ohne-original"))
+                + ".dokument_datei where dokument_id = ? and rolle = 'ORIGINAL'",
+                ort("negativ-ohne-original").id());
         ausfuehren("update " + schema(ort("negativ-lokaler-vorschlag"))
                 + ".dokument set lokaler_vorschlag = '{\"titel\":\"synthetisch\"}'::jsonb, "
                 + "lokales_modell = 'synthetisches-modell' where id = ?", ort("negativ-lokaler-vorschlag").id());
@@ -296,12 +306,11 @@ public class UeberwachungSchritte {
                 + ".dokument set bestaetigt = clock_timestamp(), bestaetigt_von = 'probe' where id = ?",
                 ort("negativ-bestaetigt").id());
         for (int versuch = 0; versuch < 3; versuch++) {
-            String status = versuch == 2 ? "OHNE_ERGEBNIS" : "ABGELAUFEN";
             ausfuehren("insert into " + schema(ort("negativ-gescheitert"))
                     + ".klassifizierung_sperre (id, dokument_id, token_id, dokument_version, erstellt, ablauf, status)"
                     + " values (?, ?, 'synthetisch', 0, clock_timestamp() - interval '2 hours', "
-                    + "clock_timestamp() - interval '1 hour', ?)",
-                    UUID.randomUUID(), ort("negativ-gescheitert").id(), status);
+                    + "clock_timestamp() - interval '1 hour', 'OHNE_ERGEBNIS')",
+                    UUID.randomUUID(), ort("negativ-gescheitert").id());
         }
         ausfuehren("insert into public.auftrag (mandant, typ, nutzlast) values (?, 'KI_VORSCHLAG', "
                 + "jsonb_build_object('dokumentId', ?, 'onlineVorschlagAnfordern', true))",
@@ -665,6 +674,18 @@ public class UeberwachungSchritte {
             try (var ergebnis = abfrage.executeQuery()) {
                 assertThat(ergebnis.next()).isTrue();
                 return new AlarmZustand(ergebnis.getBoolean(1), ergebnis.getBoolean(2));
+            }
+        }
+    }
+
+    private long lokalerAlarmAnzahl() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + new MandantCode("urinet").schema() + ".alarm where schluessel = ?")) {
+            abfrage.setString(1, LOKALE_KLASSIFIZIERUNG_AUSFALL.schluessel());
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getLong(1);
             }
         }
     }

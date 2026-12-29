@@ -19,20 +19,31 @@ async function installieren(welt, url) {
   welt.keycloak = undefined;
   await archivAttrappe(welt, welt.kontext);
   await welt.seite.goto(url);
-  await welt.seite.waitForFunction(async () => {
-    const registrierung = await navigator.serviceWorker.getRegistration();
-    if (!registrierung?.active) return false;
-    const manifest = await (await fetch('/ngsw.json')).json();
-    const gruppen = manifest.assetGroups.filter((gruppe) => ['app', 'anleitung'].includes(gruppe.name));
-    if (gruppen.length !== 2 || gruppen.some((gruppe) => gruppe.urls.length === 0)) return false;
-    for (const gruppe of gruppen) {
-      const name = (await caches.keys()).find((n) => n.endsWith(`:assets:${gruppe.name}:cache`));
-      if (!name) return false;
-      const geladen = (await (await caches.open(name)).keys()).map((anfrage) => new URL(anfrage.url).pathname);
-      if (!gruppe.urls.every((url) => geladen.includes(url))) return false;
-    }
-    return true;
-  }, undefined, { timeout: 110_000, polling: 500 });
+  const frist = Date.now() + 110_000;
+  let installiert = false;
+  while (Date.now() < frist) {
+    installiert = await welt.seite.evaluate(async () => {
+      const registrierung = await navigator.serviceWorker.getRegistration();
+      if (!registrierung?.active) return false;
+      const manifest = await (await fetch('/ngsw.json')).json();
+      const gruppen = manifest.assetGroups.filter((gruppe) => ['app', 'anleitung'].includes(gruppe.name));
+      if (gruppen.length !== 2 || gruppen.some((gruppe) => gruppe.urls.length === 0)) return false;
+      for (const gruppe of gruppen) {
+        const name = (await caches.keys()).find((n) => n.endsWith(`:assets:${gruppe.name}:cache`));
+        if (!name) return false;
+        const geladen = (await (await caches.open(name)).keys()).map((anfrage) => new URL(anfrage.url).pathname);
+        if (!gruppe.urls.every((url) => geladen.includes(url))) return false;
+      }
+      return true;
+    });
+    if (installiert) break;
+    await welt.seite.waitForTimeout(Math.max(0, Math.min(500, frist - Date.now())));
+  }
+  if (!installiert) {
+    throw new Error(
+      'PWA nicht installiert: Service Worker und App-/Anleitungsdateien waren nach 110 s nicht vollständig',
+    );
+  }
   const dateien = readdirSync('public/anleitung').map((name) => `/anleitung/${name}`).sort();
   const manifestDateien = await welt.seite.evaluate(async () =>
     (await (await fetch('/ngsw.json')).json()).assetGroups.find((gruppe) => gruppe.name === 'anleitung').urls.sort(),
@@ -147,6 +158,7 @@ Then('zeigt die Offline-Anleitung nur die Abschnitte für Abgemeldete', async fu
 
 const MARKER = 'Synthetische neue Anleitungsversion.';
 const APP_MARKER = '<!-- synthetische neue App-Version -->';
+const AUFNAHME_ID = 'synthetisch-app-update';
 const hash = (inhalt) => createHash('sha1').update(inhalt).digest('hex');
 
 Given('eine PWA mit zwei synthetischen Versionen ist installiert', { timeout: 120_000 }, async function () {
@@ -188,6 +200,43 @@ Given('eine PWA mit zwei synthetischen Versionen ist installiert', { timeout: 12
   await new Promise((resolve) => this.versionsServer.listen(0, '127.0.0.1', resolve));
   const adresse = this.versionsServer.address();
   await installieren(this, `http://127.0.0.1:${adresse.port}`);
+});
+
+Given('eine synthetische Aufnahme wird in der IndexedDB-Warteschlange gespeichert', async function () {
+  await this.seite.evaluate(async (id) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('urinet-archiv', 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('warteschlange')) {
+          request.result.createObjectStore('warteschlange', { keyPath: 'id' });
+        }
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    try {
+      const transaction = db.transaction('warteschlange', 'readwrite');
+      transaction.objectStore('warteschlange').put({
+        id,
+        aufgenommen: '2026-12-01T10:00:00.000Z',
+        seiten: [{
+          original: new Blob(['synthetisches Original'], { type: 'image/jpeg' }),
+          arbeitsfassung: new Blob(['synthetische Arbeitsfassung'], { type: 'image/jpeg' }),
+        }],
+        fehlversuche: 0,
+        zustand: 'wartet',
+        benutzer: 'test-benutzer',
+        mandant: 'urinet',
+      });
+      await new Promise((resolve, reject) => {
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, AUFNAHME_ID);
 });
 
 After(async function () {
@@ -274,4 +323,37 @@ When('ich die neue App-Version aktiviere', async function () {
 
 Then('zeigt die PWA die neue App und die neue Anleitung', async function () {
   await pruefeVersion(this.seite, true);
+});
+
+Then('die synthetische Aufnahme ist nach dem Neuladen noch in der IndexedDB-Warteschlange', async function () {
+  const aufnahme = await this.seite.evaluate(async (id) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('urinet-archiv');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    try {
+      const transaction = db.transaction('warteschlange', 'readonly');
+      const eintrag = await new Promise((resolve, reject) => {
+        const request = transaction.objectStore('warteschlange').get(id);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => resolve(request.result);
+      });
+      if (!eintrag) return null;
+      return {
+        id: eintrag.id,
+        aufgenommen: eintrag.aufgenommen,
+        original: await eintrag.seiten[0].original.text(),
+        arbeitsfassung: await eintrag.seiten[0].arbeitsfassung.text(),
+      };
+    } finally {
+      db.close();
+    }
+  }, AUFNAHME_ID);
+  assert.deepEqual(aufnahme, {
+    id: AUFNAHME_ID,
+    aufgenommen: '2026-12-01T10:00:00.000Z',
+    original: 'synthetisches Original',
+    arbeitsfassung: 'synthetische Arbeitsfassung',
+  });
 });

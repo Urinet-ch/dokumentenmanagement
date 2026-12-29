@@ -9,12 +9,17 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 
+import java.sql.Array;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -43,6 +48,37 @@ public class JdbcBenutzerStatus implements BenutzerStatusSpeicher {
                         zeile.getObject("seit", OffsetDateTime.class).toInstant(),
                         Verwaltungsgrund.valueOf(zeile.getString("grund")), zeile.getString("von"))) : Optional.empty();
             }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Benutzerstatus nicht lesbar", e);
+        }
+    }
+
+    @Override
+    public Map<String, Eintrag> lesen(Collection<String> benutzer) {
+        List<String> ids = benutzer.stream().peek(JdbcBenutzerStatus::benutzerPruefen).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        String sql = "select benutzer, art, seit, grund, von from " + schema() + ".benutzer_status "
+                + "where benutzer = any (?)";
+        Map<String, Eintrag> ergebnis = new HashMap<>();
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            Array parameter = verbindung.createArrayOf("text", ids.toArray(String[]::new));
+            try {
+                abfrage.setArray(1, parameter);
+                try (ResultSet zeilen = abfrage.executeQuery()) {
+                    while (zeilen.next()) {
+                        ergebnis.put(zeilen.getString("benutzer"), new Eintrag(
+                                BenutzerStatus.valueOf(zeilen.getString("art")),
+                                zeilen.getObject("seit", OffsetDateTime.class).toInstant(),
+                                Verwaltungsgrund.valueOf(zeilen.getString("grund")), zeilen.getString("von")));
+                    }
+                }
+            } finally {
+                parameter.free();
+            }
+            return Map.copyOf(ergebnis);
         } catch (SQLException e) {
             throw new IllegalStateException("Benutzerstatus nicht lesbar", e);
         }

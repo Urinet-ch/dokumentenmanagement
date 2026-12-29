@@ -57,8 +57,8 @@ Einsicht, aber keine Änderung am Archiv erlaubt.
    kein anderes Token die Freischaltung für `lesen` nutzen. Nachweis: Cucumber (`@req-1.4`).
 5. Ein Lese-Token SOLL die Leserechte A2 bis A4 mit der Inhaber-Sicht erhalten (OD-2) und kein
    weiteres Recht der Rechtematrix A5 bis A37; Dokumente im Eingangskorb erreicht es nur über die
-   Endpunkte nach Requirement 3 (OD-8), nicht über `GET /eingangskorb`. Nachweis: Dokument
-   (Nachtrag ADR-009) und Cucumber (`@req-1.5`).
+   Endpunkte nach Requirement 3 (OD-8), nicht über `GET /eingangskorb`. Nachweis: Cucumber
+   (`@req-1.5`).
 
 ### Requirement 2: Ausstellung, Ablauf und Widerruf
 **User Story:** Als Inhaber möchte ich Lese-Tokens kontrolliert ausstellen und jederzeit sperren

@@ -15,6 +15,16 @@ public interface ZugriffProtokoll {
 
     void schreiben(ZugriffEintrag eintrag);
 
+    /** Schreibt eine abgewiesene Aktion unabhängig von der Transaktion der fehlerhaften Anfrage. */
+    default void schreibenVerweigerung(ZugriffEintrag eintrag) {
+        schreiben(eintrag);
+    }
+
+    /** Schreibt eine abgewiesene Aktion unabhängig von der Anfrage im Schema des angegebenen Mandanten. */
+    default void schreibenVerweigerung(MandantCode mandant, ZugriffEintrag eintrag) {
+        schreiben(mandant, eintrag);
+    }
+
     /** Schreibt in das angegebene aktive Mandantenschema, auch ausserhalb einer Mandanten-Anfrage. */
     void schreiben(MandantCode mandant, ZugriffEintrag eintrag);
 

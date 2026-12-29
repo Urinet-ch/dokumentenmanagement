@@ -1,7 +1,8 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { axeBefunde } from './gemeinsam.mjs';
+import { axeBefunde, darstellungAbwarten } from './gemeinsam.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const PERSON = {
   id: 'probe', etag: 'a'.repeat(64), benutzername: 'a.beispiel', vorname: 'Alex', nachname: 'Beispiel',
@@ -96,6 +97,37 @@ Given('der synthetische Benutzer hat {int} Passkeys', function (anzahl) {
   this.benutzerPerson = { ...this.benutzerPerson, passkey: anzahl > 0, passkeyAnzahl: anzahl };
 });
 
+Given('die Benutzerliste lädt verzögert und schlägt fehl', async function () {
+  let freigeben;
+  const warten = new Promise((resolve) => { freigeben = resolve; });
+  this.benutzerListenLadezustand = { anfragen: 0, freigeben };
+  await this.seite.route(
+    (url) => url.pathname === '/api/v1/benutzer',
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      this.benutzerListenLadezustand.anfragen++;
+      if (this.benutzerListenLadezustand.anfragen === 1) {
+        await warten;
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({ fehlercode: 'INTERNER_FEHLER' }),
+        });
+      }
+      return route.fulfill({ json: [PERSON] });
+    },
+  );
+});
+
+When('ich die Benutzerliste bei laufender Anfrage öffne', async function () {
+  const oeffnen = this.seite.getByRole('button', { name: 'Menü öffnen', exact: true });
+  if (await oeffnen.isVisible()) await oeffnen.click();
+  await this.seite
+    .getByRole('navigation', { name: 'Hauptnavigation' })
+    .getByRole('link', { name: /^Benutzer(?:\s|,|$)/ })
+    .click();
+});
+
 Given('der synthetische Benutzer hat eine offene Einladung', function () {
   this.benutzerPerson = { ...this.benutzerPerson, status: 'EINGELADEN', einladungOffenSeit: '2026-11-22T20:00:00Z' };
 });
@@ -172,17 +204,25 @@ When('ich den Vornamen auf «Neuername» ändere und speichere', async function 
 When('ich das Profil, den Rollendialog und den Löschdialog prüfe', async function () {
   await this.seite.getByRole('heading', { name: 'Benutzerangaben ändern' }).waitFor();
   await pruefen(this, 'profil');
-  await this.seite.getByRole('button', { name: 'Rolle ändern', exact: true }).click();
-  await this.seite.getByRole('dialog').getByText('Rollenänderung bestätigen').waitFor();
+  const rollenKnopf = this.seite.getByRole('button', { name: 'Rolle ändern', exact: true });
+  await rollenKnopf.click();
+  const rollenDialog = this.seite.getByRole('dialog');
+  await rollenDialog.getByText('Rollenänderung bestätigen').waitFor();
   await this.seite.locator('#neue-rolle').selectOption('inhaber');
-  await this.seite.getByRole('dialog').getByRole('heading', { name: 'Neue Rechte' }).waitFor();
+  await rollenDialog.getByRole('heading', { name: 'Neue Rechte' }).waitFor();
   await pruefen(this, 'rollendialog');
-  await this.seite.getByRole('button', { name: 'Abbrechen' }).click();
-  await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
-  await this.seite.getByRole('button', { name: 'Benutzer löschen', exact: true }).click();
-  await this.seite.getByRole('dialog').getByText('Dokumente mit Bezug zum Benutzer').waitFor();
+  await rollenDialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await rollenDialog.waitFor({ state: 'detached' });
+  assert.equal(await rollenKnopf.evaluate((element) => document.activeElement === element), true);
+
+  const loeschenKnopf = this.seite.getByRole('button', { name: 'Benutzer löschen', exact: true });
+  await loeschenKnopf.click();
+  const loeschDialog = this.seite.getByRole('dialog');
+  await loeschDialog.getByText('Dokumente mit Bezug zum Benutzer').waitFor();
   await pruefen(this, 'loeschdialog');
-  await this.seite.getByRole('button', { name: 'Abbrechen' }).click();
+  await loeschDialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await loeschDialog.waitFor({ state: 'detached' });
+  assert.equal(await loeschenKnopf.evaluate((element) => document.activeElement === element), true);
 });
 
 Then('sind Profil, Rollendialog und Löschdialog ohne Überlauf und Sichtbefund bedienbar', async function () {
@@ -275,6 +315,23 @@ When('ich öffne den Dialog zum Sperren', async function () {
     await this.seite.getByRole('button', { name: 'Benutzer sperren', exact: true }).click();
 });
 
+When('ich den Dialog zum Sperren mit der Tastatur öffne', async function () {
+    this.benutzerStatusAusloeser = this.seite.getByRole('button', { name: 'Benutzer sperren', exact: true });
+    await this.benutzerStatusAusloeser.focus();
+    await this.seite.keyboard.press('Enter');
+    await this.seite.getByRole('dialog').waitFor();
+});
+
+When('ich den Statusdialog mit Escape schliesse', async function () {
+    await this.seite.keyboard.press('Escape');
+    await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
+});
+
+Then('kehrt der Fokus zum Statusdialog-Auslöser zurück und es wurde nichts gesendet', async function () {
+    assert.equal(await this.benutzerStatusAusloeser.evaluate((element) => element === document.activeElement), true);
+    assert.deepEqual(this.benutzerAktionen, []);
+});
+
 When('ich die Sperrung bestätige', async function () {
     await this.seite.locator('#status-grund').selectOption({ index: 1 });
     await this.seite.getByRole('dialog').getByRole('button', { name: 'Bestätigen', exact: true }).click();
@@ -282,6 +339,9 @@ When('ich die Sperrung bestätige', async function () {
 
 Then('wird die Einladung bestätigt, ohne Passwort oder Link anzuzeigen', async function () {
     await this.seite.getByText('Die Person erhält eine Einladung per E-Mail und richtet ihr Passwort und die Zwei-Faktor-Anmeldung selbst ein.', { exact: true }).waitFor();
+    const status = this.seite.locator('app-benutzer-einladen').getByRole('status');
+    await status.waitFor();
+    assert.ok((await status.innerText()).trim(), 'Einladungsstatus wird nicht angekündigt');
     assert.equal(this.benutzerEinladungen.length, 1);
     assert.equal(this.benutzerEinladungen[0].email, 'probe@example.invalid');
     const formular = this.seite.locator('app-benutzer-einladen');
@@ -304,7 +364,7 @@ Then('wird die Sperrung erst nach der Bestätigung einmal gesendet', async funct
 });
 
 async function pruefen(welt, name) {
-  await welt.seite.waitForTimeout(250);
+  await darstellungAbwarten(welt.seite);
   const ueberlauf = await welt.seite.evaluate(() =>
     [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
@@ -418,6 +478,23 @@ Then('fehlt der Menüpunkt Benutzer und es wurde kein Benutzer abgefragt', async
   assert.deepEqual(this.benutzerAnfragen, []);
 });
 
+Then('sind Laden, Fehler und Wiederholen der Benutzerliste zugänglich', { timeout: 60_000 }, async function () {
+  const laden = this.seite.getByRole('progressbar', { name: 'Benutzer werden geladen …' });
+  await laden.waitFor();
+  await pruefen(this, 'benutzer-laden');
+  this.benutzerListenLadezustand.freigeben();
+  const fehler = this.seite.getByRole('alert');
+  await fehler.waitFor();
+  assert.ok((await fehler.innerText()).trim());
+  await pruefen(this, 'benutzer-fehler');
+  const erneut = fehler.getByRole('button', { name: 'Erneut versuchen', exact: true });
+  await perTabErreichen(this.seite, erneut);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('link', { name: 'Alex Beispiel' }).waitFor();
+  assert.equal(this.benutzerListenLadezustand.anfragen, 2);
+  await pruefen(this, 'benutzer-wiederholung');
+});
+
 const GERAETEDATEN = /webauthn|credential|schlüsselkennung|userlabel|authenticator-id/i;
 
 Then('zeigt die Benutzerliste «Passkey eingerichtet: Ja, 2 Passkeys» ohne Überlauf und Sichtbefund', async function () {
@@ -477,6 +554,8 @@ When('ich bestätige das vollständige Zurücksetzen', async function () {
 
 Then('wird der Zugang genau einmal vollständig zurückgesetzt', async function () {
   await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
+  // Der Dialog schliesst vor der Anfrage: erst die Erfolgsmeldung belegt, dass sie beantwortet ist.
+  await this.seite.getByText('Die Benutzerangaben wurden aktualisiert.', { exact: false }).waitFor();
   assert.deepEqual(this.benutzerAktionen.map(({ aktion, body, status }) => ({ aktion, body, status })),
     [{ aktion: 'zugang', body: {}, status: 204 }]);
 });

@@ -54,6 +54,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -103,6 +104,7 @@ public class BenutzerVerwaltungSchritte {
     private String abgebauterMandant;
     private String eigeneId;
     private String fremdeId;
+    private String mehrdeutigeId;
     private String admin;
     private String adminPfad;
     private String akteurId;
@@ -113,12 +115,14 @@ public class BenutzerVerwaltungSchritte {
     private CountDownLatch loeschungBegonnen;
     private CountDownLatch loeschungFortsetzen;
     private UUID loeschDokument;
+    private long loeschProtokolleVorher;
     private String altesToken;
     private String geladeneVersion;
     private String erneuerungsToken;
     private boolean startseitenProbe;
     private final Map<String, String> inhaberTokens = new ConcurrentHashMap<>();
     private final Map<String, Rolle> gleichzeitigeRollen = new ConcurrentHashMap<>();
+    private final Map<Rolle, String> rechteBenutzer = new EnumMap<>(Rolle.class);
 
     @Before("@infra-benutzer-verwaltung-testdaten")
     public void mandantenVorbereiten() throws SQLException {
@@ -171,6 +175,11 @@ public class BenutzerVerwaltungSchritte {
     }
 
     private String keycloakBenutzerAnlegen(String mandant, String benutzername, String rollenname) {
+        return keycloakBenutzerAnlegen(mandant, benutzername, rollenname, "Probe");
+    }
+
+    private String keycloakBenutzerAnlegen(String mandant, String benutzername, String rollenname,
+                                           String vorname) {
         keycloakBenutzernamen.add(benutzername);
         Map<String, Object> passwort = Map.of("type", "password", "value", Testanmeldung.PASSWORT, "temporary", false);
         Map<String, Object> otp = Map.of("type", "otp", "userLabel", "Probe",
@@ -178,7 +187,7 @@ public class BenutzerVerwaltungSchritte {
                 "credentialData", "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,"
                         + "\"algorithm\":\"HmacSHA1\"}");
         Map<String, Object> nutzer = Map.of("username", benutzername, "enabled", true,
-                "email", benutzername + "@example.invalid", "emailVerified", true, "firstName", "Probe",
+                "email", benutzername + "@example.invalid", "emailVerified", true, "firstName", vorname,
                 "lastName", "Person", "attributes", Map.of("mandant", List.of(mandant)),
                 "requiredActions", List.of(), "credentials", List.of(passwort, otp));
         given().auth().oauth2(admin).contentType("application/json")
@@ -289,6 +298,46 @@ public class BenutzerVerwaltungSchritte {
         fremdeId = anlegen("vhf-gsk", "fremd." + name);
     }
 
+    @Angenommen("in zwei Mandanten gibt es je einen synthetischen Test-Realm-Benutzer")
+    public void keycloakBenutzerInZweiMandanten() {
+        eigeneId = keycloakBenutzerAnlegen(MANDANT, name, "mitarbeiter", "Test");
+        fremdeId = keycloakBenutzerAnlegen("vhf-gsk", "fremd." + name, "mitarbeiter", "Test");
+        urspruenglicheIdentitaet = ClientProxy.unwrap(identitaet);
+        IdentitaetsDienst keycloak = keycloakAdminAdapter();
+        QuarkusMock.installMockForType(new IdentitaetsDienstStub() {
+            @Override
+            public List<Benutzer> benutzerSuchen(String mandant, String suche, int seite, int groesse) {
+                return keycloak.benutzerSuchen(mandant, suche, seite, groesse);
+            }
+
+            @Override
+            public Benutzer benutzerLesen(String mandant, String id) {
+                return keycloak.benutzerLesen(mandant, id);
+            }
+
+            @Override
+            public boolean anmeldungGesperrt(String mandant, String id) {
+                return keycloak.anmeldungGesperrt(mandant, id);
+            }
+        }, IdentitaetsDienst.class);
+    }
+
+    @Angenommen("ein Test-Realm-Benutzer hat mehrere Mandantenwerte")
+    public void mehrdeutigerBenutzer() {
+        String benutzername = "mehrdeutig." + UUID.randomUUID();
+        keycloakBenutzernamen.add(benutzername);
+        Map<String, Object> nutzer = Map.of("username", benutzername, "enabled", true,
+                "attributes", Map.of("mandant", List.of(MANDANT, "vhf-gsk")));
+        given().auth().oauth2(admin).contentType("application/json")
+                .body(Map.of("ifResourceExists", "FAIL", "users", List.of(nutzer)))
+                .post(adminPfad + "/partialImport").then().statusCode(200);
+        mehrdeutigeId = given().auth().oauth2(admin).queryParam("username", benutzername).queryParam("exact", true)
+                .get(adminPfad + "/users").then().statusCode(200).extract().path("[0].id");
+        List<String> mandanten = given().auth().oauth2(admin).get(adminPfad + "/users/" + mehrdeutigeId)
+                .then().statusCode(200).extract().jsonPath().getList("attributes.mandant");
+        assertThat(mandanten).containsExactly(MANDANT, "vhf-gsk");
+    }
+
     @Dann("sieht ein Inhaber des Beispielverbands nur die Benutzer seines Mandanten")
     public void beispielverbandBleibtGetrennt() throws SQLException {
         String code = "probe-verband";
@@ -319,13 +368,16 @@ public class BenutzerVerwaltungSchritte {
         }
     }
 
-    @Wenn("der Inhaber die Benutzerliste und beide Details abruft")
+    @Wenn("der Inhaber die Benutzerliste, beide Details und den mehrdeutigen Benutzer abruft")
     public void benutzerAbrufen() {
         antworten.add(anfrage().queryParam("q", name).queryParam("groesse", 1).get(PFAD));
         antworten.add(anfrage().queryParam("q", name).queryParam("groesse", 1).queryParam("seite", 1).get(PFAD));
         antworten.add(anfrage().get(PFAD + "/" + eigeneId));
         antworten.add(anfrage().get(PFAD + "/" + fremdeId));
         antworten.add(anfrage().get(PFAD + "/" + UUID.randomUUID()));
+        assertThat(mehrdeutigeId).isNotNull();
+        antworten.add(anfrage().get(PFAD + "/" + mehrdeutigeId));
+        antworten.add(anfrage().queryParam("q", "mehrdeutig").get(PFAD));
     }
 
     @Dann("sieht er nur den eigenen Benutzer und fremde Kennungen ergeben 404")
@@ -344,6 +396,10 @@ public class BenutzerVerwaltungSchritte {
         assertThat(antworten.get(3).statusCode()).isEqualTo(404);
         assertThat(antworten.get(4).statusCode()).isEqualTo(404);
         assertThat(antworten.get(3).asString()).doesNotContain("fremd." + name);
+        assertThat(mehrdeutigeId).isNotNull();
+        assertThat(antworten.get(5).statusCode()).isEqualTo(404);
+        assertThat(antworten.get(6).statusCode()).isEqualTo(200);
+        assertThat(antworten.get(6).jsonPath().<String>getList("id")).doesNotContain(mehrdeutigeId);
     }
 
     @Wenn("der Inhaber die Rechte beider Benutzer abruft")
@@ -364,6 +420,42 @@ public class BenutzerVerwaltungSchritte {
             assertThat(recht.get("ergebnis")).isEqualTo(Rechtematrix.ergebnis(Rolle.MITARBEITER, aktion).name());
         }
         assertThat(antworten.get(1).statusCode()).isEqualTo(404);
+    }
+
+    @Angenommen("synthetische Benutzer aller Archiv-Rollen bestehen")
+    public void benutzerAllerRollen() {
+        rechteBenutzer.clear();
+        for (Rolle rolle : Rolle.values()) {
+            String id = anlegen(MANDANT, "rechte-" + rolle.code() + "-" + UUID.randomUUID(), rolle);
+            rechteBenutzer.put(rolle, id);
+        }
+    }
+
+    @Wenn("der Inhaber die Rechte-Übersicht jeder Archiv-Rolle abruft")
+    public void rechteAllerRollenAbrufen() {
+        for (Rolle rolle : Rolle.values()) {
+            antworten.add(anfrage().get(PFAD + "/" + rechteBenutzer.get(rolle) + "/rechte"));
+        }
+    }
+
+    @Dann("zeigt jede Rechte-Übersicht alle Aktionen und Fussnoten der Rechtematrix")
+    public void rechteAllerRollenPruefen() {
+        for (int i = 0; i < Rolle.values().length; i++) {
+            Rolle rolle = Rolle.values()[i];
+            Response antwort = antworten.get(i);
+            assertThat(antwort.statusCode()).isEqualTo(200);
+            assertThat(antwort.jsonPath().<String>get("code")).isEqualTo(rolle.code());
+            List<Map<String, Object>> rechte = antwort.jsonPath().getList("rechte");
+            assertThat(rechte).hasSize(Aktion.values().length);
+            for (Aktion aktion : Aktion.values()) {
+                Map<String, Object> recht = rechte.stream()
+                        .filter(r -> aktion.name().equals(r.get("aktion"))).findFirst().orElseThrow();
+                assertThat(recht.get("ergebnis")).isEqualTo(Rechtematrix.ergebnis(rolle, aktion).name());
+                List<Map<String, String>> fussnoten = Rechtematrix.fussnoten(rolle, aktion).stream()
+                        .map(f -> Map.of("zeichen", f.zeichen(), "text", f.text())).toList();
+                assertThat(recht.get("fussnoten")).isEqualTo(fussnoten);
+            }
+        }
     }
 
     @Angenommen("die frische Anmeldung ist für den Test bestätigt")
@@ -983,17 +1075,8 @@ public class BenutzerVerwaltungSchritte {
     }
 
     private void keycloakBenutzerMitDienstkonto(String zielRolle, boolean zweiterInhaber) {
-        String realmUrl = ConfigProvider.getConfig().getValue("quarkus.oidc.auth-server-url", String.class);
-        String basis = realmUrl.substring(0, realmUrl.indexOf("/realms/"));
-        String clientId = given().auth().oauth2(admin).queryParam("clientId", "archiv-verwaltung")
-                .get(adminPfad + "/clients").then().statusCode(200).extract().path("[0].id");
-        String testSecret = given().auth().oauth2(admin).get(adminPfad + "/clients/" + clientId + "/client-secret")
-                .then().statusCode(200).extract().path("value");
         urspruenglicheIdentitaet = ClientProxy.unwrap(identitaet);
-        IdentitaetsDienst keycloak = new KeycloakAdminAdapter(new ObjectMapper(), Optional.of(basis),
-                "urinet-archiv", "archiv-verwaltung", Optional.of(testSecret), "archiv-pwa", Optional.empty(),
-                Duration.ofSeconds(2), Duration.ofSeconds(5),
-                status -> { throw new AssertionError("Unerwarteter Dienstkonto-Alarm: " + status); });
+        IdentitaetsDienst keycloak = keycloakAdminAdapter();
         QuarkusMock.installMockForType(new IdentitaetsDienstStub() {
             @Override
             public Benutzer benutzerLesen(String mandant, String id) {
@@ -1052,6 +1135,19 @@ public class BenutzerVerwaltungSchritte {
             zweiterAkteurName = "probe-19-12-" + UUID.randomUUID();
             zweiterAkteurId = akteurAnlegen(MANDANT, zweiterAkteurName);
         }
+    }
+
+    private KeycloakAdminAdapter keycloakAdminAdapter() {
+        String realmUrl = ConfigProvider.getConfig().getValue("quarkus.oidc.auth-server-url", String.class);
+        String basis = realmUrl.substring(0, realmUrl.indexOf("/realms/"));
+        String clientId = given().auth().oauth2(admin).queryParam("clientId", "archiv-verwaltung")
+                .get(adminPfad + "/clients").then().statusCode(200).extract().path("[0].id");
+        String testSecret = given().auth().oauth2(admin).get(adminPfad + "/clients/" + clientId + "/client-secret")
+                .then().statusCode(200).extract().path("value");
+        return new KeycloakAdminAdapter(new ObjectMapper(), Optional.of(basis),
+                "urinet-archiv", "archiv-verwaltung", Optional.of(testSecret), "archiv-pwa", Optional.empty(),
+                Duration.ofSeconds(2), Duration.ofSeconds(5),
+                status -> { throw new AssertionError("Unerwarteter Dienstkonto-Alarm: " + status); });
     }
 
     @Angenommen("ein aktiver und ein deaktivierter Inhaber bestehen im Test-Keycloak")
@@ -1296,6 +1392,17 @@ public class BenutzerVerwaltungSchritte {
     public void mitarbeiterDeaktivierenUndVerknuepfen() throws SQLException {
         loeschDokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
                 MANDANT, null, "PERSONAL", false, eigeneId, eigeneId, "EINGANGSKORB"));
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into m_" + SCHEMA
+                             + ".dokument_version (dokument_id, version, daten, geaendert_von, grund) "
+                             + "values (?, 1, ?::jsonb, ?, ?)")) {
+            einfuegen.setObject(1, loeschDokument);
+            einfuegen.setString(2, "{\"titel\":\"Test\"}");
+            einfuegen.setString(3, eigeneId);
+            einfuegen.setString(4, "Probe");
+            einfuegen.executeUpdate();
+        }
         anfrage().contentType("application/json").body(Map.of("grund", "AUSTRITT"))
                 .post(PFAD + "/" + eigeneId + "/deaktivieren").then().statusCode(204);
     }
@@ -1307,6 +1414,7 @@ public class BenutzerVerwaltungSchritte {
         assertThat(vorschau.statusCode()).isEqualTo(200);
         assertThat(vorschau.jsonPath().getLong("dokumente")).isEqualTo(1);
         assertThat(vorschau.jsonPath().getLong("protokolleintraege")).isGreaterThanOrEqualTo(2);
+        loeschProtokolleVorher = vorschau.jsonPath().getLong("protokolleintraege");
         antworten.add(anfrage().contentType("application/json").body(Map.of("grund", "AUSTRITT"))
                 .post(pfad + "/loeschen"));
         loeschfristAbgelaufen();
@@ -1317,7 +1425,7 @@ public class BenutzerVerwaltungSchritte {
         }
     }
 
-    @Dann("wird nur nach der Frist gelöscht und die Archivverweise bleiben bestehen")
+    @Dann("wird nur nach der Frist gelöscht und Archivverweise, Versionen sowie Protokolle bleiben bestehen")
     public void loeschungNachFristGeprueft() throws SQLException {
         assertThat(antworten).extracting(Response::statusCode).containsExactly(409, 204);
         assertThat(anfrage().get(PFAD + "/" + eigeneId).statusCode()).isEqualTo(404);
@@ -1340,6 +1448,31 @@ public class BenutzerVerwaltungSchritte {
                 assertThat(zeile.next()).isTrue();
                 assertThat(zeile.getString(1)).isEqualTo(name);
                 assertThat(zeile.getString(2)).isEqualTo("MITARBEITER");
+            }
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select version, daten->>'titel', geaendert_von, grund from m_" + SCHEMA
+                             + ".dokument_version where dokument_id = ?")) {
+            abfrage.setObject(1, loeschDokument);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getInt(1)).isEqualTo(1);
+                assertThat(zeile.getString(2)).isEqualTo("Test");
+                assertThat(zeile.getString(3)).isEqualTo(eigeneId);
+                assertThat(zeile.getString(4)).isEqualTo("Probe");
+                assertThat(zeile.next()).isFalse();
+            }
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from m_" + SCHEMA
+                             + ".zugriff_protokoll where benutzer = ? or details->>'ziel' = ?")) {
+            abfrage.setString(1, eigeneId);
+            abfrage.setString(2, eigeneId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getLong(1)).isGreaterThanOrEqualTo(loeschProtokolleVorher);
             }
         }
         anlegenUeberApi("mitarbeiter");
@@ -1748,8 +1881,12 @@ public class BenutzerVerwaltungSchritte {
     }
 
     private String anlegen(String mandant, String benutzername) {
+        return anlegen(mandant, benutzername, Rolle.MITARBEITER);
+    }
+
+    private String anlegen(String mandant, String benutzername, Rolle rolle) {
         String id = identitaet.anlegen(mandant, new IdentitaetsDienst.Neuanlage(benutzername,
-                benutzername + "@example.invalid", "Test", "Person"), Rolle.MITARBEITER);
+                benutzername + "@example.invalid", "Test", "Person"), rolle);
         benutzer.add(Map.entry(mandant, id));
         return id;
     }

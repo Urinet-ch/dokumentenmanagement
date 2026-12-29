@@ -38,8 +38,10 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -144,7 +146,11 @@ public class MandantEinstellungenResource {
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
-    public Response aendern(@HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            headers = @org.eclipse.microprofile.openapi.annotations.headers.Header(
+                    name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
+    public Response aendern(@Parameter(required = true, description = "Version des aktuellen Stands")
+                            @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
                             @QueryParam("bestaetigt") String bestaetigt, InputStream body) throws IOException {
         aufloesung.pruefen();
         Anfrage anfrage = lesen(body);
@@ -159,13 +165,19 @@ public class MandantEinstellungenResource {
     @ErfordertAktion(Aktion.A20)
     @RolesAllowed("inhaber")
     @Consumes({"application/merge-patch+json", MediaType.APPLICATION_JSON})
-    @Operation(summary = "Änderung der Einstellungen vorschauen")
+    @Operation(summary = "Änderung der Einstellungen vorschauen",
+            extensions = @Extension(name = "x-urinet-hide-auto-400", value = "true"))
     @RequestBody(required = true, content = {
             @Content(mediaType = "application/merge-patch+json", schema = @Schema(implementation = Einstellungen.class)),
             @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = Einstellungen.class))})
     @APIResponse(responseCode = "200", description = "Auswirkungen ohne Änderung",
             content = @Content(schema = @Schema(implementation = VorschauDto.class)))
-    public Response vorschau(@HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, InputStream body) throws IOException {
+    @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
+    @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
+    @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    public Response vorschau(@Parameter(required = true, description = "Version des aktuellen Stands")
+                             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, InputStream body) throws IOException {
         aufloesung.pruefen();
         Anfrage anfrage = lesen(body);
         wissenPruefen(anfrage);
@@ -178,12 +190,23 @@ public class MandantEinstellungenResource {
     @ErfordertAktion(Aktion.A20)
     @RolesAllowed("inhaber")
     @Consumes(MediaType.APPLICATION_JSON)
-    @Operation(summary = "Einstellungen einer Gruppe oder Version zurücksetzen")
+    @Operation(summary = "Einstellungen einer Gruppe oder Version zurücksetzen",
+            extensions = @Extension(name = "x-urinet-hide-auto-400", value = "true"))
     @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = ZuruecksetzenDto.class)))
     @APIResponse(responseCode = "200", description = "Zurückgesetzt oder unveränderter Stand",
             content = @Content(schema = @Schema(implementation = ErgebnisDto.class)))
-    public Response zuruecksetzen(@HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "BESTAETIGUNG_NOETIG")
+    @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
+    @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
+    @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
+    @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            headers = @org.eclipse.microprofile.openapi.annotations.headers.Header(
+                    name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
+    public Response zuruecksetzen(@Parameter(required = true, description = "Version des aktuellen Stands")
+                                  @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch,
                                   @QueryParam("bestaetigt") String bestaetigt, InputStream body) throws IOException {
         aufloesung.pruefen();
         Anfrage anfrage = lesen(body);

@@ -20,6 +20,12 @@ class MandantKommandoArgumenteTest {
     }
 
     @Test
+    void nameMitLeerzeichenBleibtEinOptionswert() {
+        assertThat(MandantKommando.lesen(List.of("anlegen", "probe", "--name", "Lokale Vorbereitung")))
+                .hasValueSatisfying(aufruf -> assertThat(aufruf.name()).isEqualTo("Lokale Vorbereitung"));
+    }
+
+    @Test
     void ungueltigeRollenWerdenVorDemStartAbgewiesen() {
         for (String rollen : List.of("", "inhaber,", "inhaber,inhaber", "administrator", "inhaber, mitarbeiter",
                 "inhaber".repeat(100))) {

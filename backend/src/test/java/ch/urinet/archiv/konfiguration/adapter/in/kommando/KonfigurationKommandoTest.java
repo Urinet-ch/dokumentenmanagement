@@ -21,11 +21,11 @@ class KonfigurationKommandoTest {
     @Test
     void einspielenVerlangtWerUndGrund() {
         assertThat(KonfigurationKommando.lesen(List.of("einspielen", "urinet", "konfiguration.json",
-                "--wer", "Betreiber", "--grund", "Korrektur"))).isPresent()
+                "--wer", "Lokale Vorbereitung", "--grund", "Prompt-Vorbereitung"))).isPresent()
                 .get().satisfies(aufruf -> {
                     assertThat(aufruf.operation()).isEqualTo(KonfigurationKommando.Operation.EINSPIELEN);
-                    assertThat(aufruf.wer()).isEqualTo("Betreiber");
-                    assertThat(aufruf.grund()).isEqualTo("Korrektur");
+                    assertThat(aufruf.wer()).isEqualTo("Lokale Vorbereitung");
+                    assertThat(aufruf.grund()).isEqualTo("Prompt-Vorbereitung");
                 });
     }
 

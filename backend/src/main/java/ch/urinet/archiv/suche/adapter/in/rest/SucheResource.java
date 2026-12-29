@@ -42,9 +42,12 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.UriInfo;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.math.BigDecimal;
@@ -193,6 +196,12 @@ public class SucheResource {
                     + "klassifikation.<code>=<wert>; Antwort enthält sichtbarkeitsgeprüfte Facetten. "
                     + "Ungültige Parameter → 400 ANFRAGE_UNGUELTIG. Ein Lese-Token (Spec 15) sucht mit der Sicht der "
                     + "Rolle inhaber; status=VERWORFEN ergibt für das Token keine Treffer.")
+    @APIResponse(responseCode = "200", description = "Suchergebnis",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = SuchergebnisDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Suchfilter oder Pagingwert ungültig")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Grenze des Lese-Tokens erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public SuchergebnisDto suchen(
             @QueryParam("q") @Parameter(description = "Suchbegriff (Websuche-Syntax: \"Wortfolge\", -ohne, or), "
                     + "höchstens 200 Zeichen") String q,

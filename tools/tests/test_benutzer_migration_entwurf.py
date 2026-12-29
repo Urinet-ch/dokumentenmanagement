@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 
 spec = importlib.util.spec_from_file_location(
-    "migration", Path(__file__).with_name("benutzer-migration-entwurf.py")
+    "migration", Path(__file__).resolve().parents[1] / "benutzer-migration-entwurf.py"
 )
 migration = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(migration)

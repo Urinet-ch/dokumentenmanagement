@@ -305,9 +305,36 @@ public class S3Ablage implements AblagePort {
         } catch (IOException e) {
             throw new UncheckedIOException("Datei konnte nicht gelesen werden: " + key, e);
         }
-        String versionId = hochladen(bucket(mandant), key, datei);
+        String bucket = bucket(mandant);
+        Optional<AbgelegteDatei> vorhanden = vorhandenesStapelEingang(bucket, key, sha256, groesse);
+        if (vorhanden.isPresent()) {
+            return vorhanden.get();
+        }
+        String versionId = hochladen(bucket, key, datei);
         LOG.debugf("Stapel-Original abgelegt: %s (Version %s)", key, versionId);
         return new AbgelegteDatei(key, versionId, sha256, groesse, Optional.empty());
+    }
+
+    private Optional<AbgelegteDatei> vorhandenesStapelEingang(String bucket, String key, String sha256,
+                                                              long groesse) {
+        HeadObjectResponse kopf;
+        try {
+            kopf = s3.headObject(b -> b.bucket(bucket).key(key));
+        } catch (S3Exception e) {
+            if (objektFehlt(e)) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+        String versionId = kopf.versionId();
+        pruefeVersion(versionId, bucket);
+        Lesung vorhanden = lesen(bucket, key, versionId);
+        if (kopf.contentLength() == null || kopf.contentLength() != groesse
+                || vorhanden.groesse() != groesse || !vorhanden.sha256().equals(sha256)) {
+            throw new IllegalStateException("Vorhandenes Stapel-Original stimmt nicht mit dem Scan überein: " + key);
+        }
+        LOG.debugf("Stapel-Original bereits abgelegt: %s (Version %s)", key, versionId);
+        return Optional.of(new AbgelegteDatei(key, versionId, sha256, groesse, Optional.empty()));
     }
 
     @Override
@@ -693,6 +720,11 @@ public class S3Ablage implements AblagePort {
 
     private static String fehlercode(S3Exception e) {
         return e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode();
+    }
+
+    static boolean objektFehlt(S3Exception e) {
+        String code = fehlercode(e);
+        return !"NoSuchBucket".equals(code) && (e.statusCode() == 404 || "NoSuchKey".equals(code));
     }
 
     /** Versionen genau dieses Schlüssels, die neueste zuerst. */
@@ -1143,7 +1175,7 @@ public class S3Ablage implements AblagePort {
             return versionId.equals(kopf.versionId()) && kopf.contentLength() != null
                     && kopf.contentLength() == groesse;
         } catch (S3Exception e) {
-            if (e.statusCode() == 404 || "NoSuchKey".equals(fehlercode(e)) || "NoSuchBucket".equals(fehlercode(e))) {
+            if (objektFehlt(e)) {
                 return false;
             }
             throw e;

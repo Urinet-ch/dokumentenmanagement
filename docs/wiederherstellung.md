@@ -1,5 +1,53 @@
 # Wiederherstellung
 
+## Reihenfolge im Ernstfall
+
+1. Vorfall protokollieren und den vorhandenen Ist-Zustand einschliesslich beschädigter oder unvollständiger Daten
+   unverändert aufbewahren. Noch nichts überschreiben oder ausdünnen.
+2. Notfallkontakt informieren und neue Eingänge sowie Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren
+   anhalten lassen; Sicherungsstände unverändert bewahren.
+3. Sicherungsstand aus dem freigegebenen Weg beziehen und Herkunft, vollständige Kette, Manifestnachweis,
+   Prüfsummen sowie Registerzuordnung unabhängig prüfen. Ziel und Deploy-Übergang nur nach freigegebenem Verfahren
+   vorbereiten. Fehlt ein abgeschottetes Ziel, ein unabhängiger Registerabgleich oder der produktive Sperrabgleich,
+   stoppen und eskalieren; nicht improvisieren. Eine erfolgreiche Workflow-Anzeige genügt nicht. Lokale Übungen
+   verwenden nur synthetische Daten und sind kein Produktionsnachweis.
+4. Datenbanken und Realm immer in einem getrennten, neuen Ziel mit leeren Datenbanken wiederherstellen. Einen Dump
+   ausschliesslich in eine leere Datenbank einspielen, nie in eine bestehende; bestehende Realms nicht überschreiben.
+   Erst danach den Bucket behandeln: Bei intaktem Bucket diesen unverändert lassen; bei verlorenem Bucket die
+   vollständige Kette mit Inventar in einem neuen, leeren Ziel mit Versionierung und Object Lock wiederherstellen,
+   ohne `--kappen`. Weder Teilstände fortsetzen noch Produktionsdaten mit einer lokalen Übung oder einem regulären
+   Deploy überschreiben.
+5. Vor der ersten Übernahme alle Mandanten im Trockenlauf prüfen und anhand der Tagesausgaben je Mandant die
+   abweichungsfreien Anfangstage bestimmen. Diese Tage für alle Mandanten mit dem normalen Manifestlauf festhalten:
+   App beziehungsweise Worker dafür vorübergehend starten, den Lauf abwarten und vor der ersten Übernahme wieder
+   anhalten. Eingänge und Nutzerzugriffe dabei geschlossen halten.
+   Der erwartete Abbruch am ersten abweichenden Tag markiert das Ende der Anfangstage; andere Fehler sind zu klären.
+   Danach für jeden Mandanten den letzten Datenbank-Manifesttag neu ermitteln; dieser aktualisierte Stand gilt für
+   dessen erste Übernahme.
+6. Für jeden `archiv manifest wiederherstellen`-Aufruf zuerst `--trockenlauf` ausführen und die Tagesausgabe prüfen.
+   Gemeldeten Datenverlust oder Abweichungen je Tag mit Dokument-IDs, Soll und Ist im Vorfallprotokoll festhalten
+   und prüfen, ob ein neuerer Sicherungsstand den Verlust vermeidet. Falls ja, nicht übernehmen, sondern mit diesem
+   Stand ab Schritt 3 in einem neuen, leeren Ziel beginnen. Sonst erst weiterfahren, wenn die Ursache bekannt ist und
+   der Notfallkontakt die Übernahme im Protokoll freigegeben hat; das Programm fragt nicht nach.
+   Bei Ablehnung, unvollständigem Tag, technischem Fehler oder ungeklärtem Befund stoppen und klären.
+7. Nach geprüftem Trockenlauf denselben Aufruf mit `--uebernehmen` ausführen; höchstens sieben Tage je Aufruf.
+   Schritte 6 und 7 je Aufruf wiederholen. Ab der ersten Übernahme für alle Teilaufrufe desselben Mandanten
+   denselben ursprünglichen `--stand` verwenden und mit dem unmittelbar nächsten Tag fortfahren.
+   Zwischen Teilaufrufen keinen normalen Manifestlauf starten;
+   App und Worker angehalten lassen. `--neue-wiederherstellung` nur bei einem neuen Restore aus einem Dump verwenden,
+   der nach einer früheren Übernahme erstellt wurde.
+8. Nach allen Teilaufrufen aller Mandanten Dienste starten; bei älterer wiederhergestellter Zugangs-Version die API
+   neu starten. Den vorgesehenen Prüflauf je Mandant ausführen sowie Register, Bestand, Sperren, Zeitstempel und spätere
+   Löschfolgen prüfen.
+9. Anmeldung, Dokumentzahlen, Beispieldokumente, Zusatzdienste, Alarmierung, Sicherung und Überwachung ebenfalls
+   prüfen. Nur den freigegebenen Deploy-Workflow mit gültigem CI-Nachweis verwenden; bei Fehler oder fehlender
+   Health-Prüfung Zugriffe geschlossen halten. Erst nach dokumentierter Prüfung aller Voraussetzungen und
+   ausdrücklicher Freigabe Produktionszugriffe öffnen; Details stehen unter [Reihenfolge](#reihenfolge) und
+   [Manifest-Abgleich bei intaktem Bucket](#manifest-abgleich-bei-intaktem-bucket).
+
+Diese Anleitung ist für den produktiven Ablauf erst teilweise freigegeben.
+Bis zum Abschluss der Wiederherstellung und Freigabe nicht in Produktion fortfahren.
+
 ## Welcher Fall?
 
 | Fall | Abschnitt | Wer |
@@ -261,7 +309,15 @@ improvisieren und nicht freigeben.
    `2` oder `3`, fehlende Tage oder ein nicht verstandener Befund sperren die Wiederherstellung.
    `--ohne-datenbank` prüft Signatur und Zeitstempel aus der Ablage, nicht gegen die im Dump
    festgehaltenen Datenbankmanifeste. Der Befehl ist im App-Quelltext und in
-   [Manifest-Schlüssel](manifest-schluessel.md) belegt; seine Ausführung mit einer aus der Zweitkopie
+   [Manifest-Schlüssel](manifest-schluessel.md) belegt. Ältere Manifeste ohne die später ergänzten Protokollwurzeln
+   bleiben signaturprüfbar. Bei der Wiederherstellung fehlender Datenbankeinträge werden für ein solches altes
+   Manifest nur die vier bisherigen Protokolltabellen abgeglichen. Zeilen der neu abgedeckten Tabellen im alten
+   Fenster werden weder geprüft noch in der Tagesausgabe oder im Wiederherstellungsprotokoll genannt; sie führen
+   nicht zur Ablehnung. Das nächste Manifest mit den erweiterten Wurzeln nimmt die dann vorhandenen Zeilen auf.
+   Für die Beurteilung der Wiederherstellung belegt ein altes Manifest damit weder die Leere noch die Vollständigkeit
+   dieser Tabellen für das alte Fenster. Die Übergänge zwischen altem und erweitertem Manifestinhalt sind mit
+   synthetischen Daten in `ManifestWiederherstellungTest` geprüft. Die Ausführung mit einer
+   aus der Zweitkopie
    bereitgestellten Ablage ist nicht als produktiver Ablauf getestet.
 9. **Registerabgleich und getrenntes Ziel – fachkundige Hilfe.** Voraussetzung: Schritt 8 und ein
    unabhängig nachgewiesener späterer Datenbankstand mit den Registereinträgen des gewählten Laufs.
@@ -825,6 +881,8 @@ markiert das Ende der abweichungsfreien Anfangstage.
 Andere Fehler des normalen Laufs sind zu klären. Sobald die erste Übernahme für irgendeinen
 Mandanten erfolgt ist, bis zum Abschluss aller Teilaufrufe keinen normalen Manifestlauf starten;
 App und Worker bleiben angehalten.
+Bei gemeldetem Datenverlust oder gemeldeter Datenabweichung zuerst einen neueren Sicherungsstand prüfen und die
+Freigabe des Notfallkontakts einholen, siehe Schritt 6 unter [Reihenfolge im Ernstfall](#reihenfolge-im-ernstfall).
 Bei einer anderen Ablehnung oder einem technischen Fehler stoppen und klären. Nur nach Prüfung des
 Trockenlaufs denselben Aufruf mit `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage
 wieder mit dem unmittelbar nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage
@@ -843,9 +901,10 @@ dieses neuen Vorfalls zusätzlich `--neue-wiederherstellung` angeben und den neu
 Vorfallprotokoll festhalten. Beim ersten Aufruf muss dieser Stand der aktuelle letzte
 Datenbankmanifesttag sein; für alle Folgeaufrufe bleibt er unverändert. Die Ablehnung ohne Schalter
 nennt den Stand, unter dem der Tag bereits übernommen wurde, und weist darauf hin, dass der Schalter
-nur nach einem neuen Restore gilt, nie für Folgeaufrufe desselben Vorfalls. Diese Meldung ist kein
-Grund, den Schalter bei einem vermuteten Eingabefehler zu setzen: erst den tatsächlich
-wiederhergestellten Datenbankstand klären.
+nur nach einem neuen Restore gilt, nie für Folgeaufrufe desselben Vorfalls. Sie nennt auch den letzten
+Datenbankmanifesttag oder, falls kein Datenbankmanifest existiert, den Tag vor der Mandantenanlage.
+Diese Meldung ist kein Grund, den Schalter bei einem vermuteten Eingabefehler zu setzen: erst den
+tatsächlich wiederhergestellten Datenbankstand klären.
 
 Ein Folgetag ausserhalb des angeforderten Bereichs wird nur auf kanonische Form, Mandant, Datum,
 Signatur und die Verweise auf den Vortag geprüft; seine Zeitstempel müssen dafür nicht vollständig sein.

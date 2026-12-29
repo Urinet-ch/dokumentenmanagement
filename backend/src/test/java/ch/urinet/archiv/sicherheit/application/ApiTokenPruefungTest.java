@@ -584,6 +584,18 @@ class ApiTokenPruefungTest {
     }
 
     @Test
+    void letzteVerwendungKannBisZurZugangsentscheidungZurueckgestelltWerden() {
+        ApiToken token = register.anlegen(ApiToken.neu(zufall), true);
+
+        assertThat(pruefung.pruefen(token, Optional.empty(), false)).isPresent();
+        assertThat(register.zuletzt).isEmpty();
+
+        pruefung.letzteVerwendungNachfuehren(token.id());
+
+        assertThat(register.zuletzt).containsExactly(START);
+    }
+
+    @Test
     void fehlerBeimNachfuehrenBrichtDieAnmeldungNichtAbUndLoggtNurDieKette() {
         ApiToken token = register.anlegen(ApiToken.neu(zufall), true);
         register.zuletztFehler = true;

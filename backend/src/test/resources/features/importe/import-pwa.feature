@@ -10,10 +10,19 @@ Funktionalität: CSV-Import in der PWA
     Angenommen die Import-Schnittstelle ist eine Attrappe mit bekannter Zuordnung
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Importe» wähle
-    Dann ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
-    Wenn ich die Kontakt-Datei «kontakte.csv» mit der Kopfzeile «Organisation;Vorname;Name;PLZ;Ort;E-Mail» hochlade
-    Dann sehe ich die Vorschau mit «4 Alle, 1 neu, 1 geändert, 1 unverändert, 1 mögliche Dublette, 0 fehlerhaft, 0 übersprungen, 0 inaktiv»
-    Und ist die Seite bei 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+    Dann ist die Seite bei 320, 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+    Wenn ich die Kontakt-Datei «kontakte.csv» mit der Kopfzeile «Organisation;Vorname;Name;PLZ;Ort;E-Mail» als Vollexport mit der Tastatur hochlade
+    Dann hat das Archiv die Datei «kontakte.csv» als Multipart-Feld «datei» mit «art=kontakt» und «vollexport=true» erhalten
+    Und sehe ich die Vorschau mit «4 Alle, 1 neu, 1 geändert, 1 unverändert, 1 mögliche Dublette, 0 fehlerhaft, 0 übersprungen, 0 inaktiv»
+    Und ist die Seite bei 320, 375 und 1280 px in beiden Farbschemata ohne Überlauf und axe-Befund
+
+  @req-13.2
+  Szenario: Laden und Fehler der Importliste sind bei 320 Pixeln zugänglich
+    Angenommen ein Bildschirm mit 320 Pixel Breite
+    Und die Importliste lädt verzögert und schlägt fehl
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Importe» wähle
+    Dann sind Laden und Fehler der Importliste ohne Überlauf und axe-Befund sichtbar
 
   @req-13.2 @req-13.7
   Szenariogrundriss: Erstmals hochgeladen: Zuordnung mit Profil «21.CRM» bestätigen (<breite> px)
@@ -37,6 +46,7 @@ Funktionalität: CSV-Import in der PWA
 
     Beispiele:
       | breite |
+      | 320    |
       | 375    |
       | 1280   |
 
@@ -57,6 +67,7 @@ Funktionalität: CSV-Import in der PWA
 
     Beispiele:
       | breite |
+      | 320    |
       | 375    |
       | 1280   |
 
@@ -80,6 +91,7 @@ Funktionalität: CSV-Import in der PWA
 
     Beispiele:
       | breite |
+      | 320    |
       | 375    |
       | 1280   |
 

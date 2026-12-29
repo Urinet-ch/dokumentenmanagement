@@ -106,6 +106,8 @@ public class ExportResource {
     @RequestBody(required = true, content = @Content(schema = @Schema(implementation = ExportAnfrageDto.class)))
     @APIResponse(responseCode = "202", description = "Export angelegt und eingereiht",
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ExportDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Export läuft bereits")
     public Response anfordern(String body) {
         aufloesung.pruefen();
         Benutzer benutzer = benutzer();

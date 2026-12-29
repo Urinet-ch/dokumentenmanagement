@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.start;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
@@ -12,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -83,6 +85,73 @@ class SecretPruefungTest {
     }
 
     @Test
+    void werkzeugKommandoBrauchtKeineS3ZugaengeOderPepper() throws IOException {
+        dateien("archiv_db_app");
+        Map<String, String> pflichtMitS3UndPepper = Map.of(
+                SecretPruefung.PFLICHT,
+                "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,archiv_api_token_pepper",
+                SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.ADMIN_URL, "",
+                SecretPruefung.KOMMANDO_API_TOKEN_AKTIV, "false");
+        SmallRyeConfig werkzeug = config("kommando", "werkzeug", pflichtMitS3UndPepper);
+
+        assertThat(werkzeug.getValue(DB_APP, String.class)).isEqualTo("attrappe-archiv_db_app");
+        assertThatCode(() -> werkzeug.getOptionalValue(
+                "quarkus.s3.aws.credentials.static-provider.access-key-id", String.class))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> werkzeug.getOptionalValue("archiv.api-token.pepper-datei", String.class))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void s3ZugaengeBleibenFuerApiWorkerUndProduktionsKommandoPflicht() throws IOException {
+        dateien("archiv_db_app", "archiv_api_token_pepper");
+        Map<String, String> pflichtOhneS3 = Map.of(
+                SecretPruefung.PFLICHT, "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis",
+                SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.ADMIN_URL, "");
+
+        for (String rolle : List.of("api", "worker", "kommando")) {
+            assertThatThrownBy(() -> config(rolle, pflichtOhneS3).getValue(DB_APP, String.class))
+                    .as("Rolle %s", rolle).hasMessageContaining("s3_app_zugang_id");
+        }
+    }
+
+    @Test
+    void werkzeugProfilIstFuerApiUndWorkerKeineAusnahme() throws IOException {
+        dateien("archiv_db_app");
+        Map<String, String> pflichtMitS3 = Map.of(
+                SecretPruefung.PFLICHT, "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis",
+                SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.ADMIN_URL, "");
+
+        assertThatThrownBy(() -> config("api", "werkzeug", pflichtMitS3).getValue(DB_APP, String.class))
+                .hasMessageContaining("s3_app_zugang_id")
+                .hasMessageContaining("archiv_api_token_pepper");
+        assertThatThrownBy(() -> config("worker", "werkzeug", pflichtMitS3).getValue(DB_APP, String.class))
+                .hasMessageContaining("s3_app_zugang_id");
+    }
+
+    @Test
+    void werkzeugMitZusatzprofilProdOderLokalBleibtBeiSecretsScharf() throws IOException {
+        dateien("archiv_db_app", "archiv_api_token_pepper");
+        Map<String, String> pflichtMitS3 = Map.of(
+                SecretPruefung.PFLICHT, "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis",
+                SecretPruefung.MIGRIEREN, "false",
+                SecretPruefung.ADMIN_URL, "");
+
+        for (String zusaetzlichesProfil : List.of("prod", "lokal")) {
+            assertThatThrownBy(() -> config("kommando", "werkzeug",
+                    Map.of("quarkus.profile", "werkzeug," + zusaetzlichesProfil,
+                            SecretPruefung.PFLICHT, pflichtMitS3.get(SecretPruefung.PFLICHT),
+                            SecretPruefung.MIGRIEREN, "false", SecretPruefung.ADMIN_URL, ""))
+                    .getValue(DB_APP, String.class))
+                    .as("Zusatzprofil %s", zusaetzlichesProfil)
+                    .hasMessageContaining("s3_app_zugang_id");
+        }
+    }
+
+    @Test
     @Tag("spec-01")
     @Tag("req-2.5")
     void apiTokenSchluesselIstFuerWorkerNichtPflicht() throws IOException {
@@ -119,6 +188,23 @@ class SecretPruefungTest {
         for (var ziel : SecretPruefung.ZIELE.entrySet()) {
             assertThatThrownBy(() -> config("api", Map.of(ziel.getKey(), "geheim-aus-umgebung")).getValue(DB_APP, String.class))
                     .as(ziel.getKey()).hasMessageContaining(ziel.getValue()).hasMessageNotContaining("geheim-aus-umgebung");
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-37")
+    void werteDerUmgebungsueberschreibungFehlenAuchInFehlerobjektUndLog() throws IOException {
+        alleDateien();
+        String wert = "synthetischer-secret-marker";
+
+        try (var log = LogMitschnitt.starten()) {
+            assertThatThrownBy(() -> config("api", Map.of(DB_APP, wert)).getValue(DB_APP, String.class))
+                    .hasMessageContaining("archiv_db_app")
+                    .hasMessageNotContaining(wert)
+                    .satisfies(fehler -> assertThat(fehler.toString()).doesNotContain(wert));
+            assertThat(log.volltext()).doesNotContain(wert);
         }
     }
 
@@ -316,16 +402,28 @@ class SecretPruefungTest {
         return builder(rolle, uebersteuert).withProfile("prod").build();
     }
 
+    private SmallRyeConfig config(String rolle, String profil, Map<String, String> uebersteuert) {
+        return builder(rolle, uebersteuert, profil).withProfile(profil).build();
+    }
+
     /** Wie application.properties: Pflichtlisten und Zugänge nur in {@code %prod}; Übersteuerung mit Ordinal 300 (Umgebung). */
     private SmallRyeConfigBuilder builder(String rolle, Map<String, String> uebersteuert) {
+        return builder(rolle, uebersteuert, "prod");
+    }
+
+    private SmallRyeConfigBuilder builder(String rolle, Map<String, String> uebersteuert, String profil) {
         Map<String, String> werte = new HashMap<>();
         werte.put("archiv.rolle", rolle);
+        werte.put("quarkus.profile", profil);
         werte.put("%prod." + SecretPruefung.PFLICHT,
                 "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key");
         werte.put("%prod." + SecretPruefung.PFLICHT_MIGRATION, "archiv_db_owner,namenssperre_salz");
         werte.put(SecretPruefung.MIGRIEREN, "true");
         werte.put("%prod." + SecretPruefung.ADMIN_URL, "http://kc:8080");
         werte.put("%prod.smallrye.config.source.file.locations", verzeichnis.toString());
+        if (profil.equals("werkzeug")) {
+            werte.put("%werkzeug.quarkus.datasource.password", "${archiv_db_app}");
+        }
         SecretPruefung.ZIELE.forEach((ziel, datei) -> werte.put("%prod." + ziel,
                 "${" + datei + (datei.equals("keycloak_verwaltung_secret")
                         || datei.equals("archiv_api_token_pepper") ? ":" : "") + "}"));

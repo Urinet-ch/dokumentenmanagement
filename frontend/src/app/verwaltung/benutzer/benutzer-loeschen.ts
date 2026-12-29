@@ -21,7 +21,8 @@ import { BenutzerLoeschdialog, BenutzerLoeschdialogDaten, Verwaltungsgrund } fro
     @if (meldung(); as text) {
       <p role="status">{{ text }}</p>
     }
-    <button mat-button type="button" [disabled]="laufend()" (click)="vorschauLaden()">{{ texte.oeffnen }}</button>`,
+    <button mat-button type="button" [disabled]="laufend()" [attr.aria-disabled]="vorschauLaeuft() ? 'true' : null"
+      (click)="vorschauLaden()">{{ texte.oeffnen }}</button>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BenutzerLoeschen {
@@ -45,6 +46,7 @@ export class BenutzerLoeschen {
   protected readonly fehler = signal<string | null>(null);
   protected readonly meldung = signal<string | null>(null);
   protected readonly laufend = signal(false);
+  protected readonly vorschauLaeuft = signal(false);
   protected readonly hinweis = signal<string | null>(null);
 
   constructor() {
@@ -62,14 +64,14 @@ export class BenutzerLoeschen {
 
   protected vorschauLaden(): void {
     const { id, benutzername } = this.person();
-    if (this.laufend()) return;
+    if (this.laufend() || this.vorschauLaeuft() || this.geoeffnet) return;
     if (!id || !benutzername) {
       this.fehler.set(this.texte.vorschauFehler);
       return;
     }
     this.fehler.set(null);
     this.meldung.set(this.texte.vorschauLaden);
-    this.laufend.set(true);
+    this.vorschauLaeuft.set(true);
     this.api.apiV1BenutzerBenutzerIdLoeschvorschauGet(id)
       .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
         next: (vorschau) => {
@@ -77,10 +79,11 @@ export class BenutzerLoeschen {
           if (!daten || this.person().id !== id) {
             this.fehler.set(this.texte.vorschauFehler);
             this.meldung.set(null);
-            this.laufend.set(false);
+            this.vorschauLaeuft.set(false);
             return;
           }
           this.meldung.set(null);
+          this.vorschauLaeuft.set(false);
           this.geoeffnet = this.dialog.open(BenutzerLoeschdialog, { data: daten });
           this.geoeffnet.afterClosed().pipe(takeUntilDestroyed(this.zerstoert)).subscribe((grund) => {
             this.geoeffnet = undefined;
@@ -88,13 +91,14 @@ export class BenutzerLoeschen {
               this.laufend.set(false);
               return;
             }
+            this.laufend.set(true);
             this.loeschen(id, grund);
           });
         },
         error: (fehler: unknown) => {
           this.fehler.set(benutzerAktionsfehler(fehler));
           this.meldung.set(null);
-          this.laufend.set(false);
+          this.vorschauLaeuft.set(false);
         },
       });
   }

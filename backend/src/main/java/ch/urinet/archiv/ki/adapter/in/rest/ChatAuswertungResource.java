@@ -91,6 +91,7 @@ public class ChatAuswertungResource {
                     + "Zeitraum maximal 12 Monate, nur Inhaber (A24).")
     @APIResponse(responseCode = "200", description = "Auswertung für den eigenen Mandanten",
             content = @Content(schema = @Schema(implementation = AuswertungDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Datum ungültig oder Zeitraum unzulässig")
     public Response lesen(@QueryParam("von") String von, @QueryParam("bis") String bis) {
         mandanten.pruefen();
         ChatAuswertungSpeicher.Auswertung daten = auswertung.auswertung(datum(von), datum(bis));

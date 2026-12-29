@@ -422,6 +422,8 @@ Umsetzung 17.6 (Nachbesserung Review PR #304):
 - Schreibpfade (Bestätigen, Ändern, Generator, Drive-Import) nehmen je Mandant, Art, Feldern und Werten eine
   Advisory-Sperre der Transaktion, damit zwei gleichzeitige Vorgänge nicht beide durchkommen. Der Lesepfad
   (Warnungen im Eingangskorb und in der Einzelansicht) prüft ohne Sperre und lädt die Regeln einmal je Seite.
+- Im Eingangskorb bündelt die Prüfung die Schlüssel aktiver `EINDEUTIG`-Regeln je Seite und ordnet die Treffer wieder
+  den Dokumenten zu. Die Einzelansicht bleibt bei der bisherigen Einzelprüfung.
 - Vor der Prüfung setzt das Archiv dieselben Standardwerte wie beim Speichern (Vertraulichkeit der Art, Währung `CHF`
   bei Finanzarten), damit `PFLICHT_WENN` auf diese Felder nicht am fehlenden Wert scheitert.
 - `PFLICHT_WENN` vergleicht Zahlen nach Wert (`1` = `1.0`); ein leeres `dann` ist ungültig. Mehrfachwerte (`tags`,

@@ -144,9 +144,13 @@ public class KonfigurationsdateiResource {
             description = "Massgeblich ist die basisVersion in der Datei; weicht sie vom aktuellen Stand ab, "
                     + "kommt 409. Ein If-Match wird nicht ausgewertet.")
     @APIResponse(responseCode = "200", description = "Eingespielt oder bereits aktuell")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "409", description = "KONFIGURATION_VERALTET")
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS")
     @APIResponse(responseCode = "422", description = "KONFIGURATION_UNGUELTIG")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            headers = @org.eclipse.microprofile.openapi.annotations.headers.Header(
+                    name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response einspielen(@HeaderParam("X-Aenderungsgrund") String aenderungsgrund,
                                @QueryParam("bestaetigt") String bestaetigt, String body) {
         aufloesung.pruefen();

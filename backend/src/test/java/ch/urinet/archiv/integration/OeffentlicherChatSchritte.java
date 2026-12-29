@@ -5,7 +5,10 @@ import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
 import ch.urinet.archiv.ki.domain.oeffentlich.ChatBudgetGrenzen;
 import ch.urinet.archiv.ki.domain.Vektortext;
+import ch.urinet.archiv.integration.domain.webseite.Lesezugriff;
+import ch.urinet.archiv.integration.domain.webseite.Zugriffsstufe;
 import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheFragenAufraeumen;
+import ch.urinet.archiv.ki.application.oeffentlich.OeffentlicheGrenzen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
@@ -56,6 +59,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -108,9 +112,14 @@ public class OeffentlicherChatSchritte {
     @Inject
     OeffentlichesWissenPort wissen;
 
+    @Inject
+    OeffentlicheGrenzen grenzen;
+
     private final String lauf = UUID.randomUUID().toString().substring(0, 8);
     private final Map<String, String> schluessel = new HashMap<>();
     private final Map<String, String> schluesselMandant = new HashMap<>();
+    private final Map<String, String> schluesselWebseite = new HashMap<>();
+    private final List<OeffentlicheGrenzen.Platz> plaetze = new ArrayList<>();
     private final List<String> tokenIds = new ArrayList<>();
     private final Map<String, Dokument> dokumente = new LinkedHashMap<>();
     private final Map<String, Set<String>> reihen = new HashMap<>();
@@ -127,6 +136,7 @@ public class OeffentlicherChatSchritte {
     private String letzterSchluessel;
     private String letzterClient;
     private String letzteStufe;
+    private UUID andereReservierung;
     private String budgetFehlerTrigger;
     private String budgetFehlerFunktion;
     private double budgetFehlerZaehlerVorher;
@@ -163,6 +173,7 @@ public class OeffentlicherChatSchritte {
                                 () -> ausfuehren("drop function if exists public." + budgetFehlerFunktion + "()"));
                     }
                 },
+                () -> plaetze.forEach(OeffentlicheGrenzen.Platz::freigeben),
                 () -> assertAll("Schlüssel entfernen", tokenIds.stream().<Executable>map(id -> () ->
                         ausfuehren("delete from public.api_client where id = ?", id))),
                 () -> {
@@ -210,7 +221,9 @@ public class OeffentlicherChatSchritte {
                         assertAll("Mandant zurücksetzen",
                                 () -> ausfuehren("delete from " + schema(mandant) + ".oeffentliche_frage"),
                                 () -> ausfuehren("delete from " + schema(mandant)
-                                        + ".ki_verbrauch where zweck = 'CHAT'")))),
+                                        + ".ki_verbrauch where zweck = 'CHAT'"),
+                                () -> assertThat(zahl("select count(*) from " + schema(mandant)
+                                        + ".oeffentliche_frage")).isZero()))),
                 () -> {
                     dokumente.clear();
                     reihen.clear();
@@ -316,6 +329,11 @@ public class OeffentlicherChatSchritte {
                 KiWireMock.ChatAntwort.text("Fortgesetzte synthetische Antwort.", 20, 5)), "Fortsetzung-2071");
     }
 
+    @Angenommen("das simulierte Sprachmodell beantwortet jede Anfrage sofort mit «{}»")
+    public void modellAntwortetSofort(String text) {
+        KiWireMock.chatImmer(KiWireMock.ChatAntwort.text(text, 100, 20));
+    }
+
     @Angenommen("das simulierte Sprachmodell liest diese öffentliche Wissensseite und verzögert die Schlussantwort")
     public void wissenModellVerzoegert() {
         KiWireMock.chatFolgeLetzteVerzoegert(wissenAntworten(), 3000);
@@ -364,6 +382,7 @@ public class OeffentlicherChatSchritte {
     @Angenommen("der Chatbot-Schlüssel «{word}» der Webseite «{word}» im Mandanten «{word}» hat die höchste Stufe «{word}»")
     public void leseSchluessel(String name, String webseite, String mandant, String stufe) {
         String text = verwaltung.erstellen(mandant, webseite + "-" + lauf, "lesen", stufe, false).token().text();
+        schluesselWebseite.put(name, webseite + "-" + lauf);
         tokenIds.add(ApiToken.lesen(text).orElseThrow().id());
         schluessel.put(name, text);
         schluesselMandant.put(name, mandant);
@@ -522,9 +541,27 @@ public class OeffentlicherChatSchritte {
         ausfuehren("insert into public.mandant_budget (mandant, monat, tokens_max, tokens_verbraucht) values (?, "
                 + "date_trunc('month', now() at time zone 'Europe/Zurich')::date, 1000, 0) on conflict do nothing",
                 mandant);
-        ausfuehren("update public.mandant_budget set frage_laufend = true, laufend_seit = now() - (? * interval '1 minute') "
-                + "where mandant = ? and monat = date_trunc('month', now() at time zone 'Europe/Zurich')::date",
-                minuten, mandant);
+        ausfuehren("delete from public.mandant_budget_reservierung where mandant = ?", mandant);
+        andereReservierung = UUID.randomUUID();
+        ausfuehren("insert into public.mandant_budget_reservierung (id, mandant, monat, tokens_reserviert, vorrang, "
+                + "laufend_seit) values (?, ?, date_trunc('month', now() at time zone 'Europe/Zurich')::date, ?, true, "
+                + "now() - (? * interval '1 minute'))", andereReservierung, mandant, ConfigProvider.getConfig()
+                .getValue("archiv.webseite.chat.reservierung-tokens", Long.class), minuten);
+    }
+
+    @Angenommen("für den Schlüssel «{word}» läuft schon eine Frage des Clients «{word}»")
+    public void laufendeFrage(String name, String client) {
+        plaetze.add(grenzen.annehmen(new MandantCode(schluesselMandant.get(name)), new Lesezugriff(
+                schluesselWebseite.get(name), Zugriffsstufe.OEFFENTLICH, Zugriffsstufe.OEFFENTLICH,
+                Optional.of(hash(client)))));
+    }
+
+    @Angenommen("auf allen Plätzen des Schlüssels «{word}» laufen Fragen verschiedener Clients")
+    public void allePlaetzeBelegt(String name) {
+        int anzahl = ConfigProvider.getConfig().getValue("archiv.webseite.chat.gleichzeitig-je-mandant", Integer.class);
+        for (int i = 0; i < anzahl; i++) {
+            laufendeFrage(name, "platz-" + i);
+        }
     }
 
     @Angenommen("das Monatsbudget des Chatbots für «{word}» war im Vormonat verbraucht und die Frage-Reservierung hing")
@@ -534,6 +571,9 @@ public class OeffentlicherChatSchritte {
         ausfuehren("insert into public.mandant_budget (mandant, monat, tokens_max, tokens_verbraucht, frage_laufend, "
                 + "laufend_seit) values (?, (date_trunc('month', now() at time zone 'Europe/Zurich') - interval '1 month')"
                 + "::date, 1000, 1000, true, now() - interval '1 month')", mandant);
+        ausfuehren("insert into public.mandant_budget_reservierung (id, mandant, monat, tokens_reserviert, vorrang, "
+                + "laufend_seit) select ?, mandant, monat, 1000, true, laufend_seit from public.mandant_budget "
+                + "where mandant = ?", UUID.randomUUID(), mandant);
     }
 
     @Angenommen("das Schreiben des Monatsbudgets wird für diese Frage verhindert")
@@ -653,17 +693,54 @@ public class OeffentlicherChatSchritte {
         letzterSchluessel = name;
         letzterClient = "parallel";
         letzteStufe = "oeffentlich";
-        CountDownLatch bereit = new CountDownLatch(2);
-        CountDownLatch start = new CountDownLatch(1);
-        CompletableFuture<Response> eins = paralleleFrage(name, "parallel-eins", frageEins, bereit, start);
-        CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-zwei", frageZwei, bereit, start);
-        assertThat(bereit.await(10, TimeUnit.SECONDS)).as("beide Fragen warten am Start").isTrue();
-        start.countDown();
-        paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+        try (ExecutorService ausfuehrung = Executors.newFixedThreadPool(2)) {
+            CountDownLatch bereit = new CountDownLatch(2);
+            CountDownLatch start = new CountDownLatch(1);
+            CompletableFuture<Response> eins = paralleleFrage(name, "parallel-eins", frageEins,
+                    bereit, start, ausfuehrung);
+            CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-zwei", frageZwei,
+                    bereit, start, ausfuehrung);
+            assertThat(bereit.await(10, TimeUnit.SECONDS)).as("beide Fragen warten am Start").isTrue();
+            start.countDown();
+            paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+        }
+    }
+
+    @Wenn("die Webseite mit dem Schlüssel «{word}» während {int} Runden zwei gleichzeitige Fragen «{}» und «{}» stellt")
+    public void gleichzeitigeFragenWiederholt(String name, int wiederholungen, String frageEins, String frageZwei)
+            throws Exception {
+        letzterSchluessel = name;
+        letzteStufe = "oeffentlich";
+        try (ExecutorService ausfuehrung = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < wiederholungen; i++) {
+                CountDownLatch bereit = new CountDownLatch(2);
+                CountDownLatch start = new CountDownLatch(1);
+                CompletableFuture<Response> eins = paralleleFrage(name, "parallel-" + i + "-eins",
+                        frageEins, bereit, start, ausfuehrung);
+                CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-" + i + "-zwei",
+                        frageZwei, bereit, start, ausfuehrung);
+                assertThat(bereit.await(10, TimeUnit.SECONDS))
+                        .as("Runde " + (i + 1) + ": beide Fragen warten").isTrue();
+                start.countDown();
+                paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+                int runde = i + 1;
+                assertThat(paralleleAntworten).as("Runde " + runde + ": Anzahl paralleler Antworten").hasSize(2);
+                paralleleAntworten.forEach(r -> pruefeParalleleAntwort(r, runde));
+            }
+            assertThat(KiWireMock.chatAnfragen()).as("Modell-Aufrufe über alle Runden")
+                    .hasSize(wiederholungen * 2);
+        }
+    }
+
+    static void pruefeParalleleAntwort(Response antwort, int runde) {
+        assertThat(antwort.statusCode()).as("Runde " + runde + ": HTTP-Status").isEqualTo(200);
+        boolean streamErfolgreich = antwort.asString().contains("fertig") && !antwort.asString().contains("fehler");
+        assertThat(streamErfolgreich).as("Runde " + runde + ": Streamzustand").isTrue();
     }
 
     private CompletableFuture<Response> paralleleFrage(String name, String client, String frage,
-                                                       CountDownLatch bereit, CountDownLatch start) {
+                                                       CountDownLatch bereit, CountDownLatch start,
+                                                       ExecutorService ausfuehrung) {
         return CompletableFuture.supplyAsync(() -> {
             bereit.countDown();
             try {
@@ -676,7 +753,7 @@ public class OeffentlicherChatSchritte {
             }
             return anfrage(name, "oeffentlich", client).body("{\"frage\":" + quote(frage) + "}")
                     .when().post(PFAD);
-        });
+        }, ausfuehrung);
     }
 
     @Wenn("die Webseite ohne Schlüssel fragt: «{}»")
@@ -1022,6 +1099,17 @@ public class OeffentlicherChatSchritte {
         assertThat(abgelehnt.<String>path("grund")).isEqualTo(grund);
     }
 
+    @Dann("werden beide parallelen Fragen mit Status 200 beantwortet")
+    public void paralleleFragenBeantwortet() {
+        assertThat(paralleleAntworten).as("Runde 1: Anzahl paralleler Antworten").hasSize(2);
+        paralleleAntworten.forEach(r -> pruefeParalleleAntwort(r, 1));
+    }
+
+    @Dann("werden die Streaming-Aufrufe mit Verbindungs- und Anmeldeheader gesendet")
+    public void streamingHeader() {
+        assertThat(KiWireMock.chatStreamingHeaderKorrekt()).isTrue();
+    }
+
     @Dann("trägt die Chatbot-Antwort den Header «{word}»")
     public void header(String name) {
         assertThat(antwort.headers().hasHeaderWithName(name)).as(antwort.headers().toString()).isTrue();
@@ -1312,18 +1400,30 @@ public class OeffentlicherChatSchritte {
     public void reservierungFrei(String mandant) throws Exception {
         // Die Freigabe läuft im Thread des Durchgangs kurz nach dem Ende des Streams.
         long ende = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-        while (zahl("select count(*) from public.mandant_budget where mandant = ? and frage_laufend", mandant) > 0
+        while (zahl("select count(*) from public.mandant_budget_reservierung where mandant = ?", mandant) > 0
                 && System.nanoTime() < ende) {
             Thread.sleep(50);
         }
-        assertThat(zahl("select count(*) from public.mandant_budget where mandant = ? and frage_laufend", mandant))
+        assertThat(zahl("select count(*) from public.mandant_budget_reservierung where mandant = ?", mandant))
                 .as("hängende Reservierungen").isZero();
     }
 
     @Dann("ist die Frage-Reservierung des Chatbots für «{word}» noch belegt")
     public void reservierungBelegt(String mandant) throws SQLException {
-        assertThat(zahl("select count(*) from public.mandant_budget where mandant = ? and frage_laufend", mandant))
+        assertThat(zahl("select count(*) from public.mandant_budget_reservierung where mandant = ?", mandant))
                 .as("Reservierungen").isEqualTo(1);
+    }
+
+    @Dann("ist nur noch die Frage-Reservierung des anderen Besuchers für «{word}» belegt")
+    public void andereReservierungBelegt(String mandant) throws Exception {
+        // Die Freigabe der eigenen Reservierung läuft im Thread des Durchgangs kurz nach dem Ende des Streams.
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        List<String> belegt;
+        while ((belegt = texte("select id::text from public.mandant_budget_reservierung where mandant = ?", mandant))
+                .size() > 1 && System.nanoTime() < ende) {
+            Thread.sleep(50);
+        }
+        assertThat(belegt).containsExactly(andereReservierung.toString());
     }
 
     @Dann("beträgt der Verbrauch des Chatbots für «{word}» im laufenden Monat {long} Tokens")

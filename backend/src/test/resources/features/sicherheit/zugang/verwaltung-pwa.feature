@@ -16,6 +16,8 @@ Funktionalität: Zugangseinstellung in der Verwaltung
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -36,11 +38,36 @@ Funktionalität: Zugangseinstellung in der Verwaltung
       | geschaeftsstelle | vhf-gsk |
 
   @req-6.6
-  Szenario: Vor dem Einschalten werden Folgen und Webseiten-Ausnahme bestätigt
+  Szenariogrundriss: Vor dem Einschalten werden Folgen und Webseiten-Ausnahme bestätigt
     Angenommen die Zugangseinstellung liefert synthetische Daten
+    Und das Browserfenster ist <breite> Pixel breit
+    Und das Farbschema ist «<schema>»
     Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
     Wenn ich die Seite «/verwaltung/einstellungen/zugang» öffne
     Und ich mich anmelde
-    Und ich die Zugangsbeschränkung einschalte
-    Und ich die Änderungen speichern möchte
+    Und ich die Zugangsbeschränkung mit der Tastatur einschalte
+    Und ich die Änderungen mit der Tastatur speichern möchte
     Dann nennt die Zugangsbestätigung die Folgen und Webseiten-Ausnahme
+
+    Beispiele:
+      | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
+
+  Szenariogrundriss: Laden und Fehler der Zugangseinstellung sind zugänglich
+    Angenommen die Zugangseinstellung lädt verzögert und schlägt fehl
+    Und das Browserfenster ist <breite> Pixel breit
+    Und das Farbschema ist «<schema>»
+    Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Wenn ich die Seite «/verwaltung/einstellungen/zugang» öffne
+    Und ich mich anmelde
+    Dann sind Laden, Fehler und Wiederholen zugänglich
+
+    Beispiele:
+      | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |

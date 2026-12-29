@@ -67,7 +67,7 @@
   @if (listeFehler()) {
     <p class="fehler" role="alert">{{ listeFehler() }}</p>
   } @else if (laeufe() === null) {
-    <p class="nebentext">{{ texte.laden }}</p>
+    <p class="nebentext" role="status">{{ texte.laden }}</p>
   } @else if (laeufe()!.length === 0) {
     <p class="nebentext">{{ texte.keineLaeufe }}</p>
   } @else {

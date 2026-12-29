@@ -53,7 +53,7 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
     Und ist im Mandanten «urinet» keine Datei des Ordners gespeichert
     Angenommen ein Token vom Scope «generator» für «urinet» liegt in einer Datei mit Rechten 600
     Wenn der Drive-Import den Ordner «UriNet» ins Archiv lädt
-    Dann endet der Drive-Import mit Exit-Code 1
+    Dann endet der Drive-Import mit Exit-Code 3
     Und meldet der Drive-Import «403 NICHT_ERLAUBT»
     Und ist im Mandanten «urinet» keine Datei des Ordners gespeichert
     Und enthält die Ausgabe des Drive-Imports das Token nicht
@@ -93,6 +93,32 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
     Und geht der Schlussbericht auf: 2 gefunden = 0 übertragen + 2 schon vorhanden + 0 übersprungen + 0 abgelehnt
     Und hat das Archiv im Mandanten «urinet» je Datei des Ordners genau ein Dokument
 
+  @req-12.3 @req-12.4
+  Szenario: Ein unterbrochener Import von 300 synthetischen Dateien ist verlustfrei wiederaufnehmbar
+    Angenommen im Ordner «UriNet» liegt ein synthetischer Bestand mit 300 Dateien
+    Und ein Token vom Scope «import» für «urinet» liegt in einer Datei mit Rechten 600
+    Wenn der Drive-Import den Ordner «UriNet» im Trockenlauf durchgeht
+    Dann endet der Drive-Import mit Exit-Code 0
+    Und stimmt Laufbericht und Quelllaufzähler überein
+    Wenn der Drive-Import den Ordner «UriNet» über einen lokalen Test-Proxy nach 150 Uploads abbricht
+    Dann endet der Drive-Import mit Exit-Code 3
+    Und fehlt im Quelllauf nur der am Proxy abgewiesene Upload
+    Wenn der Drive-Import den Ordner «UriNet» nach dem Abbruch wieder aufnimmt
+    Dann endet der Drive-Import mit Exit-Code 1
+    Und stimmt Laufbericht und Quelllaufzähler überein
+    Und sind alle erwarteten Dateien genau einmal gespeichert und keine Dateiinhalte ausgegeben
+    Und zeigt der Bericht die Upload-Grenze verständlich und ohne Dateiwerte
+
+  @req-12.3 @req-12.4
+  Szenario: Ein Import wartet ein kleines Stundenkontingent ab und verkraftet eine verlorene Antwort
+    Angenommen im Ordner «UriNet» liegt ein synthetischer Bestand mit 300 Dateien
+    Und ein Token vom Scope «import» für «urinet» liegt in einer Datei mit Rechten 600
+    Wenn der Drive-Import den Ordner «UriNet» bei einem Testkontingent von 2 Uploads pro Stunde importiert und die erste erfolgreiche Antwort verloren geht
+    Dann endet der Drive-Import mit Exit-Code 1
+    Und zählt der Quelllauf die verlorene Antwort als erneute Duplikat-Anfrage
+    Und sind alle erwarteten Dateien genau einmal gespeichert und keine Dateiinhalte ausgegeben
+    Und meldet das Werkzeug die Kontingentwartezeit ohne Dateinamen und fährt fort
+
   @req-12.5 @req-12.6
   Szenario: Google-, Office-, E-Mail- und ZIP-Dateien sowie abgelehnte Dateien werden mit Pfad und Grund aufgeführt
     Angenommen ein Ordner «UriNet» mit diesen synthetischen Dateien:
@@ -120,9 +146,9 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
       | UriNet/Ablage/Brief.docx   | Office-Datei, in Phase 1 nicht übernommen |
       | UriNet/Ablage/Paket.zip    | Archivdatei (ZIP o. ä.)                   |
       | UriNet/Ablage/Tabelle.xlsx | Office-Datei, in Phase 1 nicht übernommen |
-      | UriNet/Ablage/gross.pdf    | (413 DATEI_ZU_GROSS)                      |
-      | UriNet/Ablage/leer.pdf     | (422 DATEI_UNGUELTIG)                     |
-      | UriNet/Ablage/notiz.txt    | (415 DATEITYP_UNBEKANNT)                  |
+      | UriNet/Ablage/gross.pdf    | Die Datei oder die Anfrage ist zu gross. Bitte teilen Sie die Datei auf oder verkleinern Sie sie. (413 DATEI_ZU_GROSS) |
+      | UriNet/Ablage/leer.pdf     | Die Datei ist leer oder beschädigt. Bitte erfassen Sie sie erneut. (422 DATEI_UNGUELTIG)                             |
+      | UriNet/Ablage/notiz.txt    | Dieser Dateityp wird nicht unterstützt. Bitte senden Sie ein PDF oder ein Bild (JPEG, PNG, HEIC, TIFF). (415 DATEITYP_UNBEKANNT) |
     Und hat das Archiv im Mandanten «urinet» nur diese Dateien des Ordners gespeichert:
       | pfad           |
       | Ablage/gut.pdf |

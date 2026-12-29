@@ -46,6 +46,7 @@ import {
   suchbegriffGueltig,
 } from './kontakt-logik';
 import { KontaktePort, ListenAnfrage } from './kontakte-port';
+import { HttpKontakteService } from './http-kontakte.service';
 
 const STATI = ['AKTIV', 'INAKTIV', 'ALLE'] as const;
 const HERKUENFTE = ['', 'CSV_IMPORT', 'GENERATOR', 'MANUELL'] as const;
@@ -58,6 +59,7 @@ const VERZOEGERUNG_MS = 300;
  */
 @Component({
   selector: 'app-kontakte',
+  providers: [{ provide: KontaktePort, useClass: HttpKontakteService }],
   imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, Symbol],
   templateUrl: './kontakte.html',
   styleUrls: ['./kontakte-gemeinsam.scss', './kontakte.scss'],

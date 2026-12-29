@@ -35,7 +35,10 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * API-Tokens des eigenen Mandanten verwalten (A14, nur {@code inhaber}; Req 2.5, 2.20). Der Mandant kommt nur aus der
@@ -109,9 +112,14 @@ public class ApiTokenResource {
     @Operation(summary = "API-Tokens des Mandanten auflisten (ohne Geheimnis)")
     public List<ApiTokenDto> liste() {
         MandantCode mandant = mandant();
-        return verwaltung.liste(mandant).stream().map(client -> ApiTokenDto.aus(client,
-                client.halter().map(halter -> benutzerVerzeichnis.anzeigename(mandant, halter)
-                                .filter(name -> !name.isBlank()).orElse(halter))
+        List<ApiClient> clients = verwaltung.liste(mandant);
+        Set<String> halter = clients.stream().flatMap(client -> client.halter().stream()).collect(Collectors.toSet());
+        Map<String, String> namen = benutzerVerzeichnis.anzeigenamen(mandant, halter);
+        return clients.stream().map(client -> ApiTokenDto.aus(client, client.halter()
+                        .map(kennung -> {
+                            String name = namen.get(kennung);
+                            return name == null || name.isBlank() ? kennung : name;
+                        })
                         .orElse(null)))
                 .toList();
     }
@@ -125,6 +133,8 @@ public class ApiTokenResource {
     @APIResponse(responseCode = "201", description = "Angelegt",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = ApiTokenErstelltDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "422", description = "PFLICHTFELD_FEHLT")
     public Response erstellen(ApiTokenNeuDto neu) {
         MandantCode mandant = mandant();
         passkey.pruefen();
@@ -161,6 +171,9 @@ public class ApiTokenResource {
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Ablaufdatum eines API-Tokens setzen")
     @APIResponse(responseCode = "204", description = "Ablaufdatum gesetzt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "API_TOKEN_ABGELAUFEN")
+    @APIResponse(responseCode = "422", description = "PFLICHTFELD_FEHLT")
     public void gueltigBisSetzen(
             @PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId,
             @RequestBody(description = "Neues Ablaufdatum, gültig bis einschliesslich dieses Tages")
@@ -181,6 +194,8 @@ public class ApiTokenResource {
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Ablaufdatum eines API-Tokens entfernen")
     @APIResponse(responseCode = "204", description = "Ablaufdatum entfernt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "API_TOKEN_ABGELAUFEN")
     public void gueltigBisEntfernen(
             @PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId) {
         MandantCode mandant = mandant();
@@ -194,6 +209,7 @@ public class ApiTokenResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "API-Token widerrufen", description = "Wirkt sofort; fremde oder unbekannte IDs → 404.")
     @APIResponse(responseCode = "204", description = "Widerrufen")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public void widerrufen(@PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId) {
         verwaltung.widerrufen(mandant(), tokenId, Optional.of(identitaet.getPrincipal().getName()));
     }

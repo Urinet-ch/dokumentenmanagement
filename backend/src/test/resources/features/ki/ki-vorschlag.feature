@@ -182,6 +182,18 @@ Funktionalität: KI-Vorschlag der Metadaten (KI_VORSCHLAG)
     Und ist der Auftrag «KI_VORSCHLAG» nach 3 Versuchen «FEHLER»
     Und das Dokument ist «EINGANGSKORB» ohne Vorschlag und in der Version nach der Verarbeitung
 
+  @req-5.4
+  Szenario: Ein kurzfristiger KI-Ausfall wird beim nächsten Versuch ohne Doppeleffekt behoben
+    Angenommen ein Beleg als verschlüsseltes PDF
+    Und das Sprachmodell antwortet einmal mit HTTP 503 und danach mit «LIEFERANTENBELEG»
+    Wenn der Worker die Aufträge bearbeitet
+    Dann ist der Auftrag «KI_VORSCHLAG» nach 1 Versuch «OFFEN»
+    Wenn der Auftrag «KI_VORSCHLAG» wieder fällig wird und der Worker ihn bearbeitet
+    Dann wurde das Sprachmodell 2-mal aufgerufen
+    Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
+    Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FERTIG»
+    Und für den Beleg gibt es genau einen Auftrag «KI_VORSCHLAG»
+
   @req-7.1 @req-7.4
   Szenario: Ein schon verknüpfter Partner wird vom Abgleich nicht überschrieben
     Angenommen im Mandanten gibt es den Kontakt «Lieferant GmbH» mit der IBAN «CH4431999123000889012»

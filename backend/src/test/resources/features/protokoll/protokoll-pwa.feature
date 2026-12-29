@@ -18,6 +18,7 @@ Funktionalität: Zugriffsprotokoll in der PWA
 
     Beispiele:
       | breite |
+      | 320    |
       | 375    |
       | 1280   |
 

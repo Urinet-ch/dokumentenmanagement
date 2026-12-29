@@ -1,6 +1,7 @@
 package ch.urinet.archiv.driveimport;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -64,6 +65,67 @@ class ArchivClientTest {
         assertThat(ergebnis.grund()).contains("403");
         assertThat(wartungen).isEmpty();
         archiv.verify(1, postRequestedFor(urlPathEqualTo(ArchivClient.PFAD)));
+    }
+
+    @Test
+    void retryAfterDatumInDerVergangenheitWartetMindestensEineSekunde() throws IOException, InterruptedException {
+        archiv.stubFor(post(urlPathEqualTo(ArchivClient.PFAD))
+                .inScenario("retry-after-vergangen")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willSetStateTo("retry")
+                .willReturn(aResponse().withStatus(429)
+                        .withHeader("Retry-After", "Wed, 21 Oct 2015 07:28:00 GMT")));
+        archiv.stubFor(post(urlPathEqualTo(ArchivClient.PFAD))
+                .inScenario("retry-after-vergangen")
+                .whenScenarioStateIs("retry")
+                .willReturn(aResponse().withStatus(202).withBody("[{\"status\":\"NEU\"}]")));
+        ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()), "test-token", wartungen::add);
+
+        assertThat(client.senden(datei(), "test.pdf", "synthetischer Test").status())
+                .isEqualTo(ArchivClient.Status.UEBERTRAGEN);
+
+        assertThat(wartungen).containsExactly(Duration.ofSeconds(1));
+        archiv.verify(2, postRequestedFor(urlPathEqualTo(ArchivClient.PFAD)));
+    }
+
+    @Test
+    void negativerRetryAfterHaeltOhneWiederholungAn() throws IOException, InterruptedException {
+        archiv.stubFor(post(urlPathEqualTo(ArchivClient.PFAD))
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", "-1")));
+        ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()), "test-token", wartungen::add);
+
+        ArchivClient.Ergebnis ergebnis = client.senden(datei(), "test.pdf", "synthetischer Test");
+
+        assertThat(ergebnis.status()).isEqualTo(ArchivClient.Status.ABBRUCH);
+        assertThat(ergebnis.fehlercode()).isEqualTo("HTTP_429");
+        assertThat(wartungen).isEmpty();
+        archiv.verify(1, postRequestedFor(urlPathEqualTo(ArchivClient.PFAD)));
+    }
+
+    @Test
+    void mehrAlsFuenfKontingentantwortenZaehlenNichtZuDenNetzversuchen() throws IOException, InterruptedException {
+        String szenario = "wiederholtes-kontingent";
+        for (int i = 0; i <= ArchivClient.MAX_VERSUCHE; i++) {
+            String vorher = i == 0 ? Scenario.STARTED : "retry-" + i;
+            String danach = "retry-" + (i + 1);
+            archiv.stubFor(post(urlPathEqualTo(ArchivClient.PFAD))
+                    .inScenario(szenario)
+                    .whenScenarioStateIs(vorher)
+                    .willSetStateTo(danach)
+                    .willReturn(aResponse().withStatus(429).withHeader("Retry-After", "1")));
+        }
+        archiv.stubFor(post(urlPathEqualTo(ArchivClient.PFAD))
+                .inScenario(szenario)
+                .whenScenarioStateIs("retry-" + (ArchivClient.MAX_VERSUCHE + 1))
+                .willReturn(aResponse().withStatus(202).withBody("[{\"status\":\"NEU\"}]")));
+        ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()), "test-token", wartungen::add);
+
+        assertThat(client.senden(datei(), "test.pdf", "synthetischer Test").status())
+                .isEqualTo(ArchivClient.Status.UEBERTRAGEN);
+
+        assertThat(wartungen).hasSize(ArchivClient.MAX_VERSUCHE + 1)
+                .allMatch(dauer -> dauer.equals(Duration.ofSeconds(1)));
+        archiv.verify(ArchivClient.MAX_VERSUCHE + 2, postRequestedFor(urlPathEqualTo(ArchivClient.PFAD)));
     }
 
     @Test

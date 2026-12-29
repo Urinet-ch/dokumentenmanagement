@@ -84,6 +84,7 @@ const SCHLIESSEN_NACH_MS = 200;
       inset: auto;
       z-index: 1100;
       width: max-content;
+      box-sizing: border-box;
       margin: 0;
       overflow: visible;
       max-width: min(20rem, calc(100vw - 1rem));

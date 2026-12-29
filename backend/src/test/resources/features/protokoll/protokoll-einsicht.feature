@@ -79,6 +79,82 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
       | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 127.0.0.1 |
     Und das Protokoll von «urinet» enthält 2 Einsicht mit 2 Treffern und Filter «von»
 
+  @req-10.5
+  Szenario: Der Inhaber exportiert nur die Protokolleinträge der betroffenen Person
+    Angenommen Protokolleinträge von «betroffene-person» und «andere-person» sind angelegt
+    Und die Hashes der vorhandenen Protokollzeilen von «urinet» sind gemerkt
+    Wenn «inhaber-urinet» den Protokollexport für «betroffene-person» abruft
+    Dann enthält der Auskunftsexport für «betroffene-person» nur die passenden Einträge:
+      | rolle       | aktion        | ip         |
+      | MITARBEITER | ANZEIGEN      | 192.0.2.42 |
+      | MITARBEITER | HERUNTERLADEN | 192.0.2.42 |
+    Und die gespeicherten Zeilen des Zugriffsprotokolls von «urinet» behalten ihre Hashes
+    Und das Protokoll von «urinet» enthält 1 Einsicht mit 2 Treffern und Filter «benutzer»
+
+  @req-10.5
+  Szenario: Der Inhaber exportiert Webseiten-Einträge nur für die betroffene Bearbeiterkennung
+    Angenommen Webseiten-Erfassungseinträge für «web-bearbeiter» und «anderer-web-bearbeiter» sind angelegt
+    Wenn «inhaber-urinet» den Protokollexport für «web-bearbeiter» abruft
+    Dann enthält der Auskunftsexport für «web-bearbeiter» nur die passenden Einträge:
+      | benutzer       | bearbeiter      | name                                 | rolle             | aktion   | ip         |
+      | webseiten-token | web-bearbeiter | Synthetische Webseiten-Bearbeitung | GESCHAEFTSSTELLE | ERFASSEN | 192.0.2.42 |
+    Und das Protokoll von «urinet» enthält 1 Einsicht mit 1 Treffern und Filter «benutzer»
+    Und das Protokoll von «urinet» kennzeichnet den Export ohne die Kennung von «web-bearbeiter»
+
+  @req-2.19
+  Szenario: Eine andere Rolle erhält keinen Protokollexport
+    Angenommen Protokolleinträge von «betroffene-person» und «andere-person» sind angelegt
+    Wenn «mitarbeiter-urinet» den Protokollexport für «betroffene-person» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 403
+
+  @req-10.5
+  Szenario: Ein Webseiten-Bearbeiter ohne Verzeichniseintrag erhält keinen Protokollexport
+    Angenommen ein Webseiten-Erfassungseintrag für «bearbeiter-ohne-verzeichnis» ohne Verzeichniseintrag ist angelegt
+    Wenn «inhaber-urinet» den Protokollexport für «bearbeiter-ohne-verzeichnis» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+    Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag für die Aktion «PROTOKOLL_EINSICHT»
+
+  @req-10.5
+  Szenario: Ein Webseiten-Bearbeiter aus einem anderen Mandanten erhält keinen Protokollexport
+    Angenommen Webseiten-Erfassungseinträge für «web-bearbeiter» und «anderer-web-bearbeiter» sind angelegt
+    Wenn «inhaber-vhf-gsk» den Protokollexport für «web-bearbeiter» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+
+  @req-2.19
+  Szenario: Ein Benutzer aus einem fremden Mandanten ergibt beim Protokollexport 404
+    Wenn «inhaber-urinet» den Protokollexport für «inhaber-vhf-gsk» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+    Wenn «inhaber-urinet» den Protokollexport mit einer zufälligen, nicht existierenden Kennung abruft
+    Dann antwortet das Archiv auf die Einsicht gleich wie für eine Kennung aus dem fremden Mandanten
+
+  @req-10.5
+  Szenario: Die Auskunft kann die Benutzer- und Bearbeiterindizes verwenden
+    Dann die Auskunft kann die Benutzer- und Bearbeiterindizes verwenden
+
+  @req-10.5
+  Szenario: Eine fehlende Kennung ergibt keinen Protokollexport
+    Wenn «inhaber-urinet» den Protokollexport ohne Kennung abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+    Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag für die Aktion «PROTOKOLL_EINSICHT»
+
+  @req-10.5
+  Szenariogrundriss: Ungültige Kennungen ergeben keinen Protokollexport
+    Wenn «inhaber-urinet» den Protokollexport mit Kennung der Länge <laenge> abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+
+    Beispiele:
+      | laenge |
+      | 0      |
+      | 201    |
+
+  @req-10.8
+  Szenario: Ein Protokollexport wird bei fehlgeschlagenem Protokolleintrag nicht ausgeliefert
+    Angenommen Protokolleinträge von «betroffene-person» und «andere-person» sind angelegt
+    Und im Schema von «urinet» scheitert jeder neue Eintrag ins Zugriffsprotokoll beim Festschreiben
+    Wenn «inhaber-urinet» den Protokollexport für «betroffene-person» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 500
+    Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag für die Aktion «PROTOKOLL_EINSICHT»
+
   @req-10.8
   Szenario: Eine Einsicht wird bei fehlgeschlagenem Protokolleintrag nicht ausgeliefert
     Angenommen im Schema von «urinet» scheitert jeder neue Eintrag ins Zugriffsprotokoll beim Festschreiben

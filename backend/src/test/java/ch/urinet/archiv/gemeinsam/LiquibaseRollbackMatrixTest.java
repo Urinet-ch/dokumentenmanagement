@@ -273,6 +273,11 @@ class LiquibaseRollbackMatrixTest {
                         sql.execute("update public.mandant_budget set laufend_seit = '2020-01-01T00:00:00Z'");
                     }
                 }
+                if (existiert(sql, "public.mandant_budget_reservierung")) {
+                    sql.execute("insert into public.mandant_budget_reservierung (id, mandant, monat, tokens_reserviert, "
+                            + "vorrang, laufend_seit) select gen_random_uuid(), mandant, monat, 100, true, now() "
+                            + "from public.mandant_budget");
+                }
                 if (existiert(sql, "public.token_widerruf")) {
                     sql.execute("insert into public.token_widerruf (benutzer, ab) "
                             + "values ('synthetisch', '2020-01-01T00:00:00Z')");
@@ -333,7 +338,8 @@ class LiquibaseRollbackMatrixTest {
                         and c.relname not in ('databasechangelog', 'databasechangeloglock')
                     union all
                     select 'column', c.relname || '.' || a.attname,
-                        a.attnum::text || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull::text || ':'
+                        row_number() over (partition by a.attrelid order by a.attnum)::text || ':'
+                        || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull::text || ':'
                         || coalesce(pg_get_expr(d.adbin, d.adrelid), '') || ':' || a.attgenerated::text
                         || ':' || a.attidentity::text || ':' || a.attcollation::regcollation::text
                     from pg_attribute a join pg_class c on c.oid = a.attrelid

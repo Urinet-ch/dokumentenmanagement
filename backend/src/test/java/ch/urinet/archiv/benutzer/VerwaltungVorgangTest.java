@@ -3,10 +3,16 @@ package ch.urinet.archiv.benutzer;
 import ch.urinet.archiv.benutzer.adapter.in.kommando.InhaberEinladenKommando;
 import ch.urinet.archiv.benutzer.adapter.out.keycloak.KeycloakAdminAdapter;
 import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
+import ch.urinet.archiv.benutzer.adapter.out.stepup.StepUpMitAuthTime;
+import ch.urinet.archiv.benutzer.application.BenutzerEtag;
+import ch.urinet.archiv.benutzer.application.BenutzerStatusSpeicher;
+import ch.urinet.archiv.benutzer.application.BenutzerZugangZuruecksetzen;
+import ch.urinet.archiv.benutzer.application.StepUp;
 import ch.urinet.archiv.benutzer.application.VerwaltungVorgang;
 import ch.urinet.archiv.benutzer.application.VerwaltungVorgang.Kompensation;
 import ch.urinet.archiv.benutzer.application.Vorgangssperre;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
+import ch.urinet.archiv.benutzer.domain.BenutzerStatus;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -19,6 +25,8 @@ import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.ClientProxy;
@@ -27,6 +35,7 @@ import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -64,6 +73,9 @@ class VerwaltungVorgangTest {
     @Inject ch.urinet.archiv.benutzer.adapter.in.kommando.BestehendenInhaberKommando bestehendenInhaber;
     @Inject ch.urinet.archiv.benutzer.application.AbgleichStand abgleichStand;
     @Inject IdentitaetsDienst identitaet;
+    @Inject BenutzerZugangZuruecksetzen zuruecksetzen;
+    @Inject BenutzerStatusSpeicher benutzerStatus;
+    @Inject StepUp stepUp;
     @Inject MandantRegister register;
 
     @Test
@@ -252,6 +264,76 @@ class VerwaltungVorgangTest {
         }
     }
 
+    @Test
+    @Tag("req-3.19")
+    void gesperrtesKontoWirdGegenKeycloakZurueckgesetzt() throws Exception {
+        adminrollenMandantVorbereiten();
+        String oidc = ConfigProvider.getConfig().getValue("quarkus.oidc.auth-server-url", String.class);
+        String basis = oidc.substring(0, oidc.indexOf("/realms/"));
+        String admin = given().formParam("grant_type", "password").formParam("client_id", "admin-cli")
+                .formParam("username", "admin").formParam("password", "admin")
+                .post(basis + "/realms/master/protocol/openid-connect/token")
+                .then().statusCode(200).extract().path("access_token");
+        String adminPfad = basis + "/admin/realms/urinet-archiv";
+        String clientId = given().auth().oauth2(admin).queryParam("clientId", "archiv-verwaltung")
+                .get(adminPfad + "/clients").then().statusCode(200).extract().path("[0].id");
+        String secret = given().auth().oauth2(admin).get(adminPfad + "/clients/" + clientId + "/client-secret")
+                .then().statusCode(200).extract().path("value");
+        var keycloak = new KeycloakAdminAdapter(new ObjectMapper(), Optional.of(basis), "urinet-archiv",
+                "archiv-verwaltung", Optional.of(secret), "archiv-pwa", Optional.empty(),
+                Duration.ofSeconds(2), Duration.ofSeconds(5),
+                status -> { throw new AssertionError("Unerwarteter Dienstkonto-Alarm: " + status); });
+        String name = "probe." + UUID.randomUUID().toString().substring(0, 8);
+        IdentitaetsDienst original = ClientProxy.unwrap(identitaet);
+        StepUp originalStepUp = ClientProxy.unwrap(stepUp);
+        try {
+            String id = keycloak.anlegen("probe-adminrollen",
+                    new IdentitaetsDienst.Neuanlage(name, name + "@example.invalid", "Test", "Person"),
+                    Rolle.MITARBEITER);
+            keycloak.aktivieren("probe-adminrollen", id, false);
+            var gesperrt = keycloak.benutzerLesen("probe-adminrollen", id);
+            assertThat(gesperrt.aktiv()).isFalse();
+            String etag = "\"" + BenutzerEtag.berechnen(gesperrt, BenutzerStatus.GESPERRT) + "\"";
+            QuarkusMock.installMockForType(identitaetsDienstMitKeycloak(keycloak), IdentitaetsDienst.class);
+            QuarkusMock.installMockForType(new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
+                @Override
+                public void pruefen() { }
+            }, StepUp.class);
+            try (var thread = Executors.newSingleThreadExecutor()) {
+                in(thread, "probe-adminrollen", () -> {
+                    zuruecksetzen.ausfuehren(new MandantCode("probe-adminrollen"),
+                            new Benutzer(UUID.randomUUID().toString(), Rolle.INHABER), id, etag, Optional.empty());
+                    return null;
+                });
+                assertThat(keycloak.benutzerLesen("probe-adminrollen", id).aktiv()).isTrue();
+                assertThat(keycloak.benutzerLesen("probe-adminrollen", id).aktionen()).contains(
+                        IdentitaetsDienst.ErforderlicheAktion.UPDATE_PASSWORD,
+                        IdentitaetsDienst.ErforderlicheAktion.CONFIGURE_TOTP);
+                assertThat(in(thread, "probe-adminrollen", () -> benutzerStatus.lesen(id))).isEmpty();
+                try (Connection verbindung = datenquelle.getConnection();
+                     PreparedStatement abfrage = verbindung.prepareStatement(
+                             "select details->>'vorherGesperrt' from m_probe_adminrollen.zugriff_protokoll "
+                                     + "where aktion = 'BENUTZER_AENDERN' and details->>'ziel' = ? "
+                                     + "and details->>'phase' = 'ABGESCHLOSSEN'")) {
+                    abfrage.setString(1, id);
+                    try (ResultSet zeile = abfrage.executeQuery()) {
+                        assertThat(zeile.next()).isTrue();
+                        assertThat(zeile.getString(1)).isEqualTo("true");
+                        assertThat(zeile.next()).isFalse();
+                    }
+                }
+            }
+        } finally {
+            QuarkusMock.installMockForType(original, IdentitaetsDienst.class);
+            QuarkusMock.installMockForType(originalStepUp, StepUp.class);
+            List<String> ids = given().auth().oauth2(admin).queryParam("username", name).queryParam("exact", "true")
+                    .get(adminPfad + "/users").then().statusCode(200).extract().path("id");
+            for (String id : ids) {
+                given().auth().oauth2(admin).delete(adminPfad + "/users/{id}", id).then().statusCode(204);
+            }
+        }
+    }
+
     private void adminrollenMandantVorbereiten() {
         if (!register.existiert(new MandantCode("probe-adminrollen"))) {
             provisionierung.anlegen("probe-adminrollen", null, null);
@@ -287,6 +369,27 @@ class VerwaltungVorgangTest {
                                               java.util.Set<IdentitaetsDienst.ErforderlicheAktion> aktionen,
                                               Duration gueltigkeit) {
                 keycloak.einladen(mandant, id, aktionen, gueltigkeit);
+            }
+
+            @Override
+            public synchronized void aktivieren(String mandant, String id, boolean aktiv) {
+                keycloak.aktivieren(mandant, id, aktiv);
+            }
+
+            @Override
+            public synchronized void sperreAufheben(String mandant, String id) {
+                keycloak.sperreAufheben(mandant, id);
+            }
+
+            @Override
+            public synchronized Zugangserneuerung zugangErneuern(String mandant, String id,
+                    java.util.Set<IdentitaetsDienst.ErforderlicheAktion> aktionen, Duration gueltigkeit) {
+                return keycloak.zugangErneuern(mandant, id, aktionen, gueltigkeit);
+            }
+
+            @Override
+            public synchronized void sitzungenBeenden(String mandant, String id) {
+                keycloak.sitzungenBeenden(mandant, id);
             }
 
             @Override

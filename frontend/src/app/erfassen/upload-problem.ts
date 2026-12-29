@@ -29,6 +29,12 @@ export function gesamtMeldung(fehler: UploadFehler): string {
   if (fehler.status === 413) {
     return TEXTE.upload.fehlerAnfrageZuGross;
   }
+  if (fehler.status === 422) {
+    const meldung =
+      fehler.detail || (fehler.fehlercode && TEXTE.upload.fehlercode[fehler.fehlercode])
+      || httpFehlerText(fehler.status, fehler.retryAfter ?? null);
+    return fehler.fehlercode ? `${meldung} (${fehler.fehlercode})` : meldung;
+  }
   if ([0, 401, 403, 404, 409, 412, 429].includes(fehler.status) || fehler.status >= 500) {
     return httpFehlerText(fehler.status, fehler.retryAfter ?? null);
   }

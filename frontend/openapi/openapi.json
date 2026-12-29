@@ -1477,6 +1477,12 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "lokalerKlassifizierungszustand" : {
+            "description" : "Zustand der lokalen Klassifizierung; nur im Eingangskorb",
+            "type" : "string",
+            "enum" : [ "WARTET", "OHNE_ERGEBNIS", "ONLINE_ANGEFORDERT", "LOKAL_VORBEREITET" ],
+            "$ref" : "#/components/schemas/Klassifizierungszustand"
           }
         }
       },
@@ -2054,7 +2060,7 @@
       },
       "EingangskorbSeite" : {
         "type" : "object",
-        "required" : [ "eintraege", "gesamt", "seite", "groesse", "kiFreigegeben", "lokaleKlassifizierungGescheitert" ],
+        "required" : [ "eintraege", "gesamt", "seite", "groesse", "kiFreigegeben" ],
         "properties" : {
           "eintraege" : {
             "type" : "array",
@@ -2078,15 +2084,6 @@
           "kiFreigegeben" : {
             "type" : "boolean",
             "description" : "KI-Texte des Mandanten sind freigegeben"
-          },
-          "lokaleKlassifizierungGescheitert" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "format" : "uuid",
-              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
-            },
-            "description" : "Dokument-IDs mit dem Hinweis «lokale Klassifizierung gescheitert»"
           }
         }
       },
@@ -3203,6 +3200,10 @@
           }
         }
       },
+      "Klassifizierungszustand" : {
+        "type" : "string",
+        "enum" : [ "WARTET", "OHNE_ERGEBNIS", "ONLINE_ANGEFORDERT", "LOKAL_VORBEREITET" ]
+      },
       "KonfigurationKiTexte" : {
         "type" : "object",
         "properties" : {
@@ -4010,6 +4011,17 @@
         "type" : "string",
         "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "BENUTZER_VORGANG_GEKLAERT", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN", "SCHLUESSEL_ANLEGEN", "SCHLUESSEL_AENDERN", "SCHLUESSEL_WIDERRUF", "SCHLUESSEL_ROTATION", "SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN", "ZUGANG_GEAENDERT", "ZUGANG_NOTFALL", "WIEDERHERSTELLUNG", "SUCHEN", "PROTOKOLL_EINSICHT", "PRUEFSUMMEN_ABFRAGEN" ]
       },
+      "ProtokollAuskunftAnfrage" : {
+        "description" : "Kennung der Person, deren Protokolleinträge als benutzer oder bearbeiter exportiert werden.",
+        "type" : "object",
+        "required" : [ "benutzer" ],
+        "properties" : {
+          "benutzer" : {
+            "type" : "string",
+            "description" : "Archiv-Kennung: Keycloak-sub, token:<id> oder <webseite>/<bearbeiter>"
+          }
+        }
+      },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
         "type" : "object",
@@ -4026,6 +4038,10 @@
           "benutzer" : {
             "type" : [ "string", "null" ],
             "description" : "Keycloak-Kennung (sub) oder token:<id>; leer bei Systemaktionen"
+          },
+          "bearbeiter" : {
+            "type" : [ "string", "null" ],
+            "description" : "Webseiten-Bearbeiterkennung <webseite>/<bearbeiter>"
           },
           "name" : {
             "type" : [ "string", "null" ]
@@ -6206,14 +6222,17 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "422" : {
+            "description" : "PFLICHTFELD_FEHLT"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -6238,6 +6257,9 @@
         "responses" : {
           "204" : {
             "description" : "Widerrufen"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6279,6 +6301,15 @@
           "204" : {
             "description" : "Ablaufdatum gesetzt"
           },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "API_TOKEN_ABGELAUFEN"
+          },
+          "422" : {
+            "description" : "PFLICHTFELD_FEHLT"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -6308,6 +6339,12 @@
         "responses" : {
           "204" : {
             "description" : "Ablaufdatum entfernt"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "API_TOKEN_ABGELAUFEN"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6358,7 +6395,7 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Benutzer des Mandanten",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6369,6 +6406,15 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Suchfilter oder Pagingwert ungültig"
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6412,14 +6458,40 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "409" : {
+            "description" : "BENUTZER_EXISTIERT oder STATUS_KONFLIKT"
+          },
+          "422" : {
+            "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -6487,13 +6559,37 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
+          "204" : {
+            "description" : "Verwaltungsantrag abgelehnt"
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Antrag bereits entschieden"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6537,13 +6633,37 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
+          "204" : {
+            "description" : "Verwaltungsantrag bestätigt"
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Antrag bereits entschieden oder LETZTER_INHABER"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6587,13 +6707,37 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
+          "204" : {
+            "description" : "Verwaltungsantrag zurückgezogen"
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Antrag nicht mehr offen"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6629,6 +6773,15 @@
                 }
               }
             }
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6678,6 +6831,44 @@
           "204" : {
             "description" : "Benutzerdaten geändert"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT oder BENUTZER_EXISTIERT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "422" : {
+            "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -6722,14 +6913,43 @@
           "204" : {
             "description" : "Benutzer deaktiviert"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT oder LETZTER_INHABER"
+          },
+          "422" : {
+            "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -6769,14 +6989,40 @@
           "204" : {
             "description" : "Einladung gesendet"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -6816,14 +7062,40 @@
           "204" : {
             "description" : "Benutzer entsperrt"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -6862,6 +7134,35 @@
         "responses" : {
           "204" : {
             "description" : "Google-Verknüpfung gelöst"
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6917,14 +7218,43 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT oder LETZTER_INHABER"
+          },
+          "422" : {
+            "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -6954,6 +7284,15 @@
                 }
               }
             }
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -6999,14 +7338,40 @@
           "204" : {
             "description" : "Benutzer reaktiviert"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -7036,6 +7401,18 @@
                 }
               }
             }
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Benutzer hat nicht genau eine Rolle"
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7097,14 +7474,49 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT oder LETZTER_INHABER"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "422" : {
+            "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -7144,14 +7556,43 @@
           "204" : {
             "description" : "Benutzer gesperrt"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT oder LETZTER_INHABER"
+          },
+          "422" : {
+            "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -7197,14 +7638,46 @@
           "204" : {
             "description" : "Zugang zurückgesetzt und Einladung gesendet"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT oder LETZTER_INHABER"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "415" : {
+            "description" : "MEDIENTYP_FALSCH"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
+          "502" : {
+            "description" : "IDENTITAETSDIENST_FEHLER"
+          },
+          "503" : {
+            "description" : "IDENTITAETSDIENST_NICHT_ERREICHBAR oder UEBERLASTET"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -7359,6 +7832,9 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Datum ungültig oder Zeitraum unzulässig"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7743,6 +8219,14 @@
               }
             }
           },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Grenze des Lese-Tokens erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -7792,8 +8276,17 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "409" : {
+            "description" : "DOKUMENTART_EXISTIERT"
+          },
           "412" : {
             "description" : "VERSION_KONFLIKT"
+          },
+          "422" : {
+            "description" : "ZUSATZ_UNGUELTIG oder KONFIGURATION_UNGUELTIG"
           },
           "428" : {
             "description" : "VERSION_FEHLT"
@@ -7803,9 +8296,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -7833,6 +8323,9 @@
                 "schema" : { }
               }
             }
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -7875,6 +8368,12 @@
         "responses" : {
           "201" : {
             "description" : "Zugeordnet"
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
           },
           "422" : {
             "description" : "KONFIGURATION_UNGUELTIG"
@@ -7925,6 +8424,9 @@
         "responses" : {
           "204" : {
             "description" : "Entfernt"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
           },
           "412" : {
             "description" : "VERSION_KONFLIKT"
@@ -7986,6 +8488,12 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
           "422" : {
             "description" : "KONFIGURATION_UNGUELTIG"
           },
@@ -8035,6 +8543,12 @@
                 "description" : "Neue Konfigurationsversion"
               }
             }
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "DOKUMENTART_IN_GEBRAUCH"
           },
           "412" : {
             "description" : "VERSION_KONFLIKT"
@@ -8098,8 +8612,17 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
           "412" : {
             "description" : "VERSION_KONFLIKT"
+          },
+          "422" : {
+            "description" : "ZUSATZ_UNGUELTIG oder KONFIGURATION_UNGUELTIG"
           },
           "428" : {
             "description" : "VERSION_FEHLT"
@@ -8365,12 +8888,23 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Suchergebnis",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Suchergebnis"
                 }
+              }
+            }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Suchfilter oder Pagingwert ungültig"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Grenze des Lese-Tokens erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
           },
@@ -8404,14 +8938,14 @@
           "204" : {
             "description" : "Alias gespeichert"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -8476,6 +9010,9 @@
         "responses" : {
           "204" : {
             "description" : "Alias entfernt"
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
           },
           "404" : {
             "description" : "Alias nicht gefunden"
@@ -8557,6 +9094,14 @@
           "409" : {
             "description" : "BELEGNUMMER_VERGEBEN (Req 11.3) oder FRIST_ABGELAUFEN (Req 9.8); nichts angelegt, nicht erneut senden (Req 11.9)"
           },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Grenze fehlgeschlagener API-Token-Prüfungen erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
           "413" : {
             "description" : "Datei über 50 MB oder Metadaten über 4 KB"
           },
@@ -8612,6 +9157,14 @@
           "400" : {
             "description" : "ANFRAGE_UNGUELTIG: mehr als 1'000 oder keine gültige SHA-256"
           },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -8650,6 +9203,14 @@
                 "schema" : {
                   "$ref" : "#/components/schemas/Dokument"
                 }
+              }
+            }
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Grenze des Lese-Tokens erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
           },
@@ -8857,6 +9418,17 @@
             "headers" : {
               "Location" : {
                 "description" : "vorsignierte URL, nur für GET"
+              }
+            }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Variante, Ansicht oder Dateinummer ungültig"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Anfrage- oder Streamgrenze des Lese-Tokens erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
           },
@@ -9439,6 +10011,9 @@
           "204" : {
             "description" : "Verworfen"
           },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht verworfen werden"
+          },
           "412" : {
             "description" : "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)"
           },
@@ -9493,6 +10068,12 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Seitenzahl ungültig"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN: Dokument oder Vorschauseite nicht vorhanden"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -9533,6 +10114,9 @@
                 "description" : "Neue Version des Dokuments"
               }
             }
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Dokument kann im aktuellen Status nicht wiederholt werden"
           },
           "412" : {
             "description" : "If-Match passt nicht zur aktuellen Version (VERSION_KONFLIKT)"
@@ -9717,6 +10301,12 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Dokument-ID fehlt"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -9753,6 +10343,12 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Dokument-ID fehlt"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -9793,6 +10389,12 @@
           "204" : {
             "description" : "Entscheid gespeichert"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
           "409" : {
             "description" : "Dublette bereits entschieden"
           },
@@ -9801,9 +10403,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -9835,7 +10434,7 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Eingangskorb",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -9844,11 +10443,46 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Seite oder Seitengrösse ungültig"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen" : {
+      "post" : {
+        "summary" : "Lokale Klassifizierung zurücksetzen",
+        "description" : "Ermöglicht mit Recht A10 einen neuen lokalen Versuch bei OHNE_ERGEBNIS, sofern kein Online-Vorschlag angefordert wird.",
+        "tags" : [ "Dokumente" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Lokale Klassifizierung zurückgesetzt"
+          },
+          "403" : {
+            "description" : "Aktion nicht erlaubt"
+          },
+          "404" : {
+            "description" : "Dokument fehlt oder hat nicht den Zustand OHNE_ERGEBNIS"
+          },
+          "401" : {
+            "description" : "Not Authorized"
           }
         },
         "security" : [ {
@@ -10005,14 +10639,17 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Export läuft bereits"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -10251,6 +10888,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Seite oder Seitengrösse ungültig"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -10318,6 +10958,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Importart, Vollexport oder Datei ungültig"
+          },
           "413" : {
             "description" : "DATEI_ZU_GROSS: Datei über archiv.import.max-groesse (5 MiB)"
           },
@@ -10348,6 +10991,9 @@
           }
         } ],
         "responses" : {
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Importart ungültig"
+          },
           "404" : {
             "description" : "Keine Zuordnung gespeichert"
           },
@@ -10394,6 +11040,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Importart, Lauf-ID oder Zuordnung ungültig"
+          },
           "409" : {
             "description" : "STATUS_KONFLIKT: Lauf nicht mehr zuzuordnen oder gesperrt, weil seine Übernahme gerade läuft"
           },
@@ -10405,9 +11054,6 @@
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -10584,6 +11230,9 @@
           "201" : {
             "description" : "Angelegt"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "422" : {
             "description" : "KONFIGURATION_UNGUELTIG"
           },
@@ -10627,6 +11276,9 @@
         "responses" : {
           "204" : {
             "description" : "Gelöscht"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
           },
           "409" : {
             "description" : "KONFIGURATION_IN_GEBRAUCH"
@@ -10685,6 +11337,12 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
           "422" : {
             "description" : "KONFIGURATION_UNGUELTIG"
           },
@@ -10738,6 +11396,12 @@
           "201" : {
             "description" : "Angelegt"
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
           "422" : {
             "description" : "KONFIGURATION_UNGUELTIG"
           },
@@ -10788,6 +11452,9 @@
         "responses" : {
           "204" : {
             "description" : "Gelöscht"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
           },
           "409" : {
             "description" : "KONFIGURATION_IN_GEBRAUCH"
@@ -10852,6 +11519,12 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
           "422" : {
             "description" : "KONFIGURATION_UNGUELTIG"
           },
@@ -10878,6 +11551,15 @@
         "summary" : "Bereitgestellte Dokumente abholen",
         "description" : "Sperrt bis zu fünf bereitgestellte Dokumente je zehn Minuten. Liefert nur Volltext, Swiss-QR-Werte, Versionskennungen und Seitenhinweise; Originale werden nie geliefert.",
         "tags" : [ "Klassifizierung" ],
+        "parameters" : [ {
+          "description" : "Lokale Mandantenkennung als Abgleich; bestimmt nie den Mandanten",
+          "in" : "header",
+          "name" : "X-Archiv-Erwarteter-Mandant",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "Abgeholte Dokumente; leere Liste, wenn nichts bereitsteht",
@@ -10892,11 +11574,25 @@
               }
             }
           },
+          "400" : {
+            "description" : "Mandantenkennung ungültig"
+          },
           "401" : {
-            "description" : "Nicht über das Tailnet"
+            "description" : "Anmeldung fehlt oder Zugang nicht über das Tailnet"
           },
           "403" : {
-            "description" : "Scope passt nicht"
+            "description" : "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt"
+          },
+          "413" : {
+            "description" : "Anfrage überschreitet die Grössengrenze"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           }
         },
         "security" : [ {
@@ -10927,13 +11623,24 @@
             "description" : "Sperre freigegeben"
           },
           "401" : {
-            "description" : "Nicht über das Tailnet"
+            "description" : "Anmeldung fehlt oder Zugang nicht über das Tailnet"
           },
           "403" : {
-            "description" : "Scope passt nicht"
+            "description" : "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt"
+          },
+          "413" : {
+            "description" : "Anfrage überschreitet die Grössengrenze"
           },
           "404" : {
             "description" : "Sperre fehlt, ist abgelaufen oder gehört einem anderen Token"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           }
         },
         "security" : [ {
@@ -10974,16 +11681,27 @@
             }
           },
           "401" : {
-            "description" : "Nicht über das Tailnet"
+            "description" : "Anmeldung fehlt oder Zugang nicht über das Tailnet"
           },
           "403" : {
-            "description" : "Scope passt nicht"
+            "description" : "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt"
+          },
+          "413" : {
+            "description" : "Anfrage überschreitet die Grössengrenze"
           },
           "404" : {
             "description" : "Seite fehlt oder ist nicht Teil des Bildwegs"
           },
           "409" : {
             "description" : "SPERRE_UNGUELTIG"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           }
         },
         "security" : [ {
@@ -11019,16 +11737,27 @@
             "description" : "Vorschlag angenommen"
           },
           "401" : {
-            "description" : "Nicht über das Tailnet"
+            "description" : "Anmeldung fehlt oder Zugang nicht über das Tailnet"
           },
           "403" : {
-            "description" : "Scope passt nicht"
+            "description" : "Scope passt nicht oder Zugang im Modus «nur Tailnet» gesperrt"
+          },
+          "413" : {
+            "description" : "Anfrage überschreitet die Grössengrenze"
           },
           "409" : {
             "description" : "SPERRE_UNGUELTIG, DOKUMENT_GEAENDERT oder VERSION_ABWEICHEND"
           },
           "422" : {
             "description" : "VORSCHLAG_UNGUELTIG"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           },
           "400" : {
             "description" : "Bad Request"
@@ -11099,6 +11828,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
           "409" : {
             "description" : "KONFIGURATION_VERALTET"
           },
@@ -11107,6 +11839,14 @@
           },
           "422" : {
             "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           },
           "401" : {
             "description" : "Not Authorized"
@@ -11959,6 +12699,8 @@
             "type" : "string"
           }
         }, {
+          "description" : "Version des aktuellen Stands",
+          "required" : true,
           "name" : "If-Match",
           "in" : "header",
           "schema" : {
@@ -12006,6 +12748,14 @@
           "428" : {
             "description" : "VERSION_FEHLT"
           },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -12023,6 +12773,8 @@
         "summary" : "Änderung der Einstellungen vorschauen",
         "tags" : [ "Einstellungen" ],
         "parameters" : [ {
+          "description" : "Version des aktuellen Stands",
+          "required" : true,
           "name" : "If-Match",
           "in" : "header",
           "schema" : {
@@ -12055,14 +12807,23 @@
               }
             }
           },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "422" : {
+            "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -12081,6 +12842,8 @@
             "type" : "string"
           }
         }, {
+          "description" : "Version des aktuellen Stands",
+          "required" : true,
           "name" : "If-Match",
           "in" : "header",
           "schema" : {
@@ -12108,14 +12871,37 @@
               }
             }
           },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "BESTAETIGUNG_NOETIG"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
+          "422" : {
+            "description" : "KONFIGURATION_UNGUELTIG"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
+          },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {
@@ -12213,7 +12999,7 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "Zugriffsprotokollseite",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -12221,6 +13007,57 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Filter oder Pagingwert ungültig"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/protokoll/auskunft" : {
+      "post" : {
+        "summary" : "Personenbezogene Protokolleinträge exportieren",
+        "description" : "Liefert als JSON-Datei ausschliesslich Einträge der angegebenen Kennung, älteste zuerst. Die Kennung wird im JSON-Body übermittelt, nicht in der URL; `benutzer` und `bearbeiter` werden exakt verglichen. Unbekannte Kennungen im eigenen Mandanten → 404.",
+        "tags" : [ "Protokoll" ],
+        "requestBody" : {
+          "description" : "Kennung der Person, deren Protokolleinträge als benutzer oder Webseiten-Bearbeiter exportiert werden.",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProtokollAuskunftAnfrage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Auskunftsexport",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProtokollEintrag"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "404" : {
+            "description" : "Kennung im eigenen Mandanten unbekannt"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -12281,6 +13118,12 @@
         "responses" : {
           "204" : {
             "description" : "Austritt erfasst"
+          },
+          "404" : {
+            "description" : "NICHT_GEFUNDEN"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Austritt bereits erfasst"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -12414,6 +13257,14 @@
           },
           "409" : {
             "description" : "STATUS_KONFLIKT: Lauf schon beendet"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           },
           "401" : {
             "description" : "Not Authorized"
@@ -12590,6 +13441,14 @@
           },
           "409" : {
             "description" : "QUELLE_LAEUFT: ein Trocken- oder echter Lauf läuft schon"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           },
           "401" : {
             "description" : "Not Authorized"
@@ -13611,6 +14470,9 @@
               "text/csv" : { }
             }
           },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Steuerjahr oder Kategorie ungültig"
+          },
           "403" : {
             "description" : "Steuerzugriff nicht erlaubt"
           },
@@ -13658,6 +14520,9 @@
             "content" : {
               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : { }
             }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG: Steuerjahr oder Kategorie ungültig"
           },
           "403" : {
             "description" : "Steuerzugriff nicht erlaubt"
@@ -14118,6 +14983,7 @@
           }
         }, {
           "description" : "Version der Konfiguration",
+          "required" : true,
           "name" : "If-Match",
           "in" : "header",
           "schema" : {
@@ -14145,17 +15011,34 @@
               }
             }
           },
+          "409" : {
+            "description" : "BESTAETIGUNG_NOETIG"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "413" : {
+            "description" : "DATEI_ZU_GROSS"
+          },
           "422" : {
             "description" : "Budget oder Zeitplan ungültig"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "429" : {
+            "description" : "ZU_VIELE_ANFRAGEN: Verwaltungsgrenze erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
+              }
+            }
           },
           "401" : {
             "description" : "Not Authorized"
           },
           "403" : {
             "description" : "Not Allowed"
-          },
-          "400" : {
-            "description" : "Bad Request"
           }
         },
         "security" : [ {

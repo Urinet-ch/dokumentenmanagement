@@ -17,7 +17,7 @@ Funktionalität: Seite «Hilfe» mit Inhaltsverzeichnis und Sprungmarken
     Und sehe ich die Navigationsgruppen «<gruppen>»
     Und folgen die Abschnitte dem Inhaltsverzeichnis
     Und zeigt die Anleitung keinen der Abschnitte «<verborgen>»
-    Und sehe ich die Meldung «Sie sind als ‹<bezeichnung>› angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.»
+    Und sehe ich die Meldung «Sie sind als «<bezeichnung>» angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.»
 
     Beispiele:
       | rolle            | mandant | bezeichnung     | verborgen                                                                                                                                                                                                  | gruppen                                                                                                                                                                               |

@@ -26,6 +26,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -41,6 +43,7 @@ class DriveImportTest {
     private final List<String> anfragen = new ArrayList<>();
     private final List<String> quellenanfragen = new ArrayList<>();
     private final Set<String> vorhandenePruefsummen = new HashSet<>();
+    private final Map<String, String> pruefsummenNachDateiname = new java.util.HashMap<>();
     private final List<Duration> gewartet = new ArrayList<>();
     private final StringWriter aus = new StringWriter();
     private final StringWriter fehler = new StringWriter();
@@ -48,6 +51,14 @@ class DriveImportTest {
     private int neu;
     private int dublette;
     private int abgelehnt;
+    private boolean quelllaufOffen;
+    private int pruefsummenAnfragen;
+    private int pruefsummenFehlerBei = -1;
+    private int pruefsummenFehlerStatus;
+    private Path dateiNachErsterPruefsummenabfrage;
+    private String neuerDateiinhalt;
+    private int quelllaufStartFehlerStatus;
+    private CountDownLatch uploadEmpfangen;
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String LAUF_ID = "865335ab-8ea9-4c50-a1dd-ff7c2748e3ee";
 
@@ -85,6 +96,14 @@ class DriveImportTest {
         String inhalt = new String(koerper, StandardCharsets.UTF_8);
         if (pfad.equals("/api/v1/dokumente/pruefsummen")) {
             quellenanfragen.add(pfad + "|" + inhalt);
+            int nummer = ++pruefsummenAnfragen;
+            if (nummer == pruefsummenFehlerBei) {
+                antwort(tausch, pruefsummenFehlerStatus,
+                        "{\"status\":" + pruefsummenFehlerStatus + ",\"fehlercode\":\"ARCHIV_NICHT_BEREIT\","
+                                + "\"detail\":\"Synthetische Prüfsummenabfrage fehlgeschlagen\"}",
+                        "application/problem+json");
+                return;
+            }
             JsonNode hashes = JSON.readTree(inhalt).path("sha256");
             List<String> vorhanden = new ArrayList<>();
             hashes.forEach(hash -> {
@@ -94,6 +113,9 @@ class DriveImportTest {
             });
             antwort(tausch, 200, "{\"vorhanden\":" + JSON.writeValueAsString(vorhanden) + "}",
                     "application/json");
+            if (nummer == 1 && dateiNachErsterPruefsummenabfrage != null) {
+                Files.writeString(dateiNachErsterPruefsummenabfrage, neuerDateiinhalt);
+            }
         } else if (pfad.matches("/api/v1/quellen/[^/]+/laeufe")) {
             quellenanfragen.add(pfad + "|" + inhalt);
             if (!pfad.equals("/api/v1/quellen/drive/laeufe")) {
@@ -101,9 +123,22 @@ class DriveImportTest {
                         + "\"detail\":\"Quelle nicht gefunden\"}", "application/problem+json");
                 return;
             }
+            if (quelllaufOffen) {
+                antwort(tausch, 409, "{\"status\":409,\"fehlercode\":\"QUELLE_LAEUFT\"}",
+                        "application/problem+json");
+                return;
+            }
+            if (quelllaufStartFehlerStatus != 0) {
+                antwort(tausch, quelllaufStartFehlerStatus,
+                        "{\"status\":" + quelllaufStartFehlerStatus + ",\"fehlercode\":\"NICHT_ANGEMELDET\"}",
+                        "application/problem+json");
+                return;
+            }
+            quelllaufOffen = true;
             antwort(tausch, 201, "{\"id\":\"" + LAUF_ID + "\"}", "application/json");
         } else if (pfad.endsWith("/abschliessen")) {
             quellenanfragen.add(pfad + "|" + inhalt);
+            quelllaufOffen = false;
             JsonNode koerperJson = JSON.readTree(inhalt);
             JsonNode zaehler = koerperJson.path("zaehler");
             if (!zaehler.isObject()) {
@@ -119,9 +154,20 @@ class DriveImportTest {
             antwort(tausch, 200, "{\"id\":\"" + LAUF_ID + "\",\"zaehler\":" + zaehler
                     + "}", "application/json");
         } else {
+            if (uploadEmpfangen != null) {
+                uploadEmpfangen.countDown();
+            }
             anfragen.add(tausch.getRequestHeaders().getFirst("Authorization") + "|"
                     + tausch.getRequestHeaders().getFirst("Content-Length") + "|" + koerper.length + "|" + inhalt);
             Antwort antwort = antworten.isEmpty() ? neu() : antworten.poll();
+            if (antwort.status() == 202 && (antwort.inhalt().contains("\"status\":\"NEU\"")
+                    || antwort.inhalt().contains("\"status\":\"DUBLETTE\""))) {
+                String name = dateiname(inhalt);
+                String sha256 = pruefsummenNachDateiname.get(name);
+                if (sha256 != null) {
+                    vorhandenePruefsummen.add(sha256);
+                }
+            }
             if (antwort.inhalt().contains("\"status\":\"NEU\"")) {
                 neu++;
             } else if (antwort.inhalt().contains("\"status\":\"DUBLETTE\"")) {
@@ -154,11 +200,29 @@ class DriveImportTest {
     }
 
     private int lauf(String... zusatz) {
+        return lauf(gewartet::add, zusatz);
+    }
+
+    private int lauf(DriveImport.Warten warte, String... zusatz) {
+        return lauf(warte, new DriveImport.ShutdownHooks() {
+            @Override
+            public void hinzufuegen(Thread hook) {
+                Runtime.getRuntime().addShutdownHook(hook);
+            }
+
+            @Override
+            public void entfernen(Thread hook) {
+                Runtime.getRuntime().removeShutdownHook(hook);
+            }
+        }, zusatz);
+    }
+
+    private int lauf(DriveImport.Warten warte, DriveImport.ShutdownHooks hooks, String... zusatz) {
         List<String> args = new ArrayList<>(List.of("--archiv", "http://127.0.0.1:" + server.getAddress().getPort(),
                 "--token-datei", tokenDatei.toString()));
         args.addAll(List.of(zusatz));
         args.add(tmp.resolve("UriNet").toString());
-        return DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(), gewartet::add,
+        return DriveImport.ausfuehren(new PrintWriter(aus), new PrintWriter(fehler), Map.of(), warte, hooks,
                 args.toArray(String[]::new));
     }
 
@@ -166,6 +230,18 @@ class DriveImportTest {
         Path ziel = tmp.resolve("UriNet").resolve(pfad);
         Files.createDirectories(ziel.getParent());
         Files.writeString(ziel, inhalt);
+        pruefsummenNachDateiname.put(ziel.getFileName().toString(), ArchivClient.sha256(ziel));
+    }
+
+    private static String dateiname(String anfrage) {
+        String kennung = "filename=\"";
+        int anfang = anfrage.indexOf(kennung);
+        if (anfang < 0) {
+            return "";
+        }
+        anfang += kennung.length();
+        int ende = anfrage.indexOf('"', anfang);
+        return ende < 0 ? "" : anfrage.substring(anfang, ende);
     }
 
     @Test
@@ -348,6 +424,62 @@ class DriveImportTest {
     }
 
     @Test
+    void wartetBeiUploadKontingentUndSetztImportFort() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(429, "application/problem+json",
+                "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "7"));
+        antworten.add(neu());
+
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+
+        assertThat(gewartet).containsExactly(Duration.ofSeconds(7));
+        assertThat(anfragen).hasSize(2);
+        assertThat(aus.toString()).contains("übertragen:       UriNet/a.pdf");
+        assertThat(fehler.toString()).contains("Upload-Kontingent erreicht", "Wartezeit abgelaufen")
+                .doesNotContain("a.pdf");
+    }
+
+    @Test
+    void unterbrechungWaehrenKontingentwartensSchliesstLaufUndErlaubtNeustart() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(429, "application/problem+json",
+                "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "30"));
+
+        assertThat(lauf(dauer -> {
+            throw new InterruptedException("synthetische Unterbrechung");
+        })).isEqualTo(DriveImport.ABGEBROCHEN);
+
+        assertThat(quelllaufOffen).isFalse();
+        assertThat(aus.toString()).contains("Quelllauf: " + LAUF_ID);
+        assertThat(quellenanfragen.stream().anyMatch(anfrage ->
+                anfrage.contains("/abschliessen|") && anfrage.contains("\"abgebrochen\":true"))).isTrue();
+
+        Thread.interrupted();
+        assertThat(lauf()).as("%s%s", aus, fehler).isEqualTo(DriveImport.OK);
+
+        assertThat(quelllaufOffen).isFalse();
+        assertThat(quellenanfragen.stream()
+                .filter(anfrage -> anfrage.startsWith("/api/v1/quellen/drive/laeufe|")).count()).isEqualTo(2);
+        assertThat(quellenanfragen).noneMatch(anfrage -> anfrage.contains("QUELLE_LAEUFT"));
+        assertThat(anfragen).hasSize(2);
+    }
+
+    @Test
+    void stopptBeiRetryAfterUeberObergrenzeOhneDateiAbzulehnen() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(429, "application/problem+json",
+                "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "3600"));
+
+        assertThat(lauf("--max-wartezeit", "PT1M")).isEqualTo(DriveImport.KONTINGENT_ERREICHT);
+
+        assertThat(gewartet).isEmpty();
+        assertThat(Files.exists(tmp.resolve("UriNet/a.pdf"))).isTrue();
+        assertThat(aus.toString()).contains("übersprungen:").doesNotContain("abgelehnt:");
+        assertThat(fehler.toString()).contains("überschreitet die eingestellte Obergrenze",
+                "Quelldateien bleiben erhalten");
+    }
+
+    @Test
     void trockenlaufBrauchtTokenUndUebertraegtNichts() throws IOException {
         datei("Buchhaltung 2026/a.pdf", "%PDF-a");
         datei("x.gsheet", "{}");
@@ -381,6 +513,103 @@ class DriveImportTest {
     }
 
     @Test
+    void vorabBekanntePruefsummenZaehlenAlsSchonVorhandenUndWerdenImQuelllaufUebersprungen()
+            throws IOException {
+        datei("a.pdf", "%PDF-existing");
+        vorhandenePruefsummen.add(ArchivClient.sha256(tmp.resolve("UriNet/a.pdf")));
+
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+
+        assertThat(anfragen).isEmpty();
+        assertThat(aus.toString()).contains("schon vorhanden:  UriNet/a.pdf",
+                "Schon vorhanden: 1", "Übersprungen:    0",
+                "Vor dem Upload erkannte Prüfsummen zählen hier als «schon vorhanden»",
+                "Archiv-Quelllauf",
+                "Serverzähler: gefunden 1, neu 0, Dublette nach Prüfsumme 0, übersprungen 1, Fehler 0");
+        assertThat(quellenanfragen.getLast()).contains("\"uebersprungen\":1");
+    }
+
+    @Test
+    void pruefsummenabfrageBrichtBei401Und403VorDemErstenUploadAb() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        for (int status : List.of(401, 403)) {
+            anfragen.clear();
+            quellenanfragen.clear();
+            aus.getBuffer().setLength(0);
+            fehler.getBuffer().setLength(0);
+            pruefsummenAnfragen = 0;
+            pruefsummenFehlerBei = 1;
+            pruefsummenFehlerStatus = status;
+
+            assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+
+            assertThat(anfragen).isEmpty();
+            assertThat(quellenanfragen).hasSize(1);
+            assertThat(fehler.toString()).contains(Integer.toString(status));
+        }
+    }
+
+    @Test
+    void voruebergehenderFehlerBeiNeuerPruefsummeLehntNurDieseDateiAb() throws IOException {
+        datei("a.pdf", "%PDF-before");
+        datei("b.pdf", "%PDF-b");
+        dateiNachErsterPruefsummenabfrage = tmp.resolve("UriNet/a.pdf");
+        neuerDateiinhalt = "%PDF-changed";
+        pruefsummenFehlerBei = 2;
+        pruefsummenFehlerStatus = 503;
+
+        assertThat(lauf()).isEqualTo(DriveImport.ABGELEHNT);
+
+        assertThat(anfragen).hasSize(1);
+        assertThat(anfragen.getFirst()).contains("filename=\"b.pdf\"");
+        assertThat(aus.toString()).contains("UriNet/a.pdf – Synthetische Prüfsummenabfrage fehlgeschlagen (503",
+                "übertragen:       UriNet/b.pdf", "Kontrolle: 2 = 1 + 0 + 0 + 1 (geht auf)")
+                .doesNotContain("UriNet/b.pdf – Lauf abgebrochen");
+        assertThat(pruefsummenAnfragen).isEqualTo(2);
+    }
+
+    @Test
+    void geaenderteDateiWirdMitNeuerPruefsummeHochgeladen() throws IOException {
+        datei("a.pdf", "%PDF-before");
+        dateiNachErsterPruefsummenabfrage = tmp.resolve("UriNet/a.pdf");
+        neuerDateiinhalt = "%PDF-changed";
+
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+
+        String neuePruefsumme = ArchivClient.sha256(tmp.resolve("UriNet/a.pdf"));
+        List<String> pruefsummenabfragen = quellenanfragen.stream()
+                .filter(anfrage -> anfrage.startsWith("/api/v1/dokumente/pruefsummen|"))
+                .toList();
+        assertThat(pruefsummenabfragen).hasSize(2);
+        assertThat(pruefsummenabfragen.getLast()).contains(neuePruefsumme);
+        assertThat(anfragen).hasSize(1);
+        assertThat(anfragen.getFirst()).contains("%PDF-changed").doesNotContain("%PDF-before");
+    }
+
+    @Test
+    void zugangsabbruchBeimQuelllaufstartBeendetOhneUploadOderZaehler() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        for (int status : List.of(401, 403)) {
+            anfragen.clear();
+            quellenanfragen.clear();
+            aus.getBuffer().setLength(0);
+            fehler.getBuffer().setLength(0);
+            pruefsummenAnfragen = 0;
+            quelllaufStartFehlerStatus = status;
+
+            assertThat(lauf()).isEqualTo(DriveImport.ABGEBROCHEN);
+
+            assertThat(anfragen).isEmpty();
+            assertThat(quellenanfragen).hasSize(2);
+            assertThat(quellenanfragen.getLast()).contains("/quellen/drive/laeufe|");
+            assertThat(aus.toString()).doesNotContain("Gefunden:");
+            assertThat(fehler.toString()).contains(
+                    Integer.toString(status), "Quelllauf konnte nicht gestartet werden",
+                    "keine Dateien wurden verarbeitet");
+        }
+    }
+
+    @Test
     void echterLaufOrdnetUploadZuUndMeldetUebersprungeneDateien() throws IOException {
         datei("a.pdf", "%PDF-a");
         datei("x.gsheet", "{}");
@@ -389,9 +618,71 @@ class DriveImportTest {
 
         assertThat(anfragen).hasSize(1);
         assertThat(anfragen.getFirst()).contains("name=\"quelllauf\"", LAUF_ID);
-        assertThat(quellenanfragen).hasSize(2);
-        assertThat(quellenanfragen.get(0)).contains("\"art\":\"ECHT\"");
-        assertThat(quellenanfragen.get(1)).contains("\"uebersprungen\":1");
+        assertThat(quellenanfragen).hasSize(3);
+        assertThat(quellenanfragen.get(1)).contains("\"art\":\"ECHT\"");
+        assertThat(quellenanfragen.get(2)).contains("\"uebersprungen\":1");
+    }
+
+    @Test
+    void setztAbgebrochenenImportOhneDoppelteUploadsFortUndBeachtetVerworfeneDateien() throws IOException {
+        datei("a.pdf", "%PDF-a");
+        datei("b.pdf", "%PDF-b");
+        String hashA = pruefsummenNachDateiname.get("a.pdf");
+        antworten.add(new Antwort(202, "application/json",
+                "[{\"datei\":\"a.pdf\",\"status\":\"NEU\",\"id\":\"1\"}]", null));
+        antworten.add(new Antwort(429, "application/problem+json",
+                "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "3600"));
+
+        assertThat(lauf("--max-wartezeit", "PT1M")).isEqualTo(DriveImport.KONTINGENT_ERREICHT);
+        assertThat(anfragen).hasSize(2);
+        assertThat(vorhandenePruefsummen).contains(hashA);
+
+        aus.getBuffer().setLength(0);
+        antworten.add(new Antwort(202, "application/json",
+                "[{\"datei\":\"b.pdf\",\"status\":\"NEU\",\"id\":\"2\"}]", null));
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+
+        assertThat(anfragen).hasSize(3);
+        assertThat(anfragen.stream().filter(anfrage -> anfrage.contains("filename=\"a.pdf\""))).hasSize(1);
+        assertThat(anfragen.stream().filter(anfrage -> anfrage.contains("filename=\"b.pdf\""))).hasSize(2);
+        assertThat(aus.toString()).contains("schon vorhanden:  UriNet/a.pdf",
+                "Serverzähler: gefunden 3, neu 2, Dublette nach Prüfsumme 0, übersprungen 1, Fehler 0");
+
+        vorhandenePruefsummen.remove(hashA);
+        aus.getBuffer().setLength(0);
+        antworten.add(new Antwort(202, "application/json",
+                "[{\"datei\":\"a.pdf\",\"status\":\"NEU\",\"id\":\"3\"}]", null));
+        assertThat(lauf()).isEqualTo(DriveImport.OK);
+
+        assertThat(anfragen).hasSize(4);
+        assertThat(anfragen.stream().filter(anfrage -> anfrage.contains("filename=\"a.pdf\""))).hasSize(2);
+    }
+
+    @Test
+    void signalImEigenenProzessSchliesstLaufAlsAbgebrochenAb() throws Exception {
+        datei("a.pdf", "%PDF-a");
+        antworten.add(new Antwort(429, "application/problem+json",
+                "{\"status\":429,\"fehlercode\":\"ZU_VIELE_ANFRAGEN\"}", "60"));
+        uploadEmpfangen = new CountDownLatch(1);
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        Process prozess = new ProcessBuilder(java, "-cp", classpath, DriveImport.class.getName(),
+                "--archiv", "http://127.0.0.1:" + server.getAddress().getPort(),
+                "--token-datei", tokenDatei.toString(), "--quelle", "drive",
+                "--max-wartezeit", "PT1M", tmp.resolve("UriNet").toString()).start();
+        try {
+            assertThat(uploadEmpfangen.await(10, TimeUnit.SECONDS)).isTrue();
+            prozess.destroy();
+            assertThat(prozess.waitFor(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(prozess.exitValue()).isEqualTo(143);
+        } finally {
+            if (prozess.isAlive()) {
+                prozess.destroyForcibly();
+                prozess.waitFor(10, TimeUnit.SECONDS);
+            }
+        }
+        String abschluss = quellenanfragen.getLast();
+        assertThat(abschluss).contains("/abschliessen", "\"abgebrochen\":true");
     }
 
     @Test

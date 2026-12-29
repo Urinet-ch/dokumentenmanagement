@@ -16,6 +16,7 @@ import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -23,10 +24,13 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -69,6 +73,8 @@ public class ProtokollResource {
             @Schema(required = true) Instant zeit,
             @Schema(nullable = true, description = "Keycloak-Kennung (sub) oder token:<id>; leer bei Systemaktionen")
             String benutzer,
+            @Schema(nullable = true, description = "Webseiten-Bearbeiterkennung <webseite>/<bearbeiter>")
+            String bearbeiter,
             @Schema(nullable = true) String name,
             @Schema(nullable = true, description = "INHABER, MITARBEITER, TREUHAENDER, GESCHAEFTSSTELLE oder API_TOKEN")
             String rolle,
@@ -84,6 +90,13 @@ public class ProtokollResource {
                                     @Schema(required = true, description = "Zahl aller Treffer des Filters") long gesamt,
                                     @Schema(required = true) int seite,
                                     @Schema(required = true) int groesse) {
+    }
+
+    @Schema(name = "ProtokollAuskunftAnfrage",
+            description = "Kennung der Person, deren Protokolleinträge als benutzer oder bearbeiter exportiert werden.")
+    public record ProtokollAuskunftAnfrageDto(
+            @Schema(required = true, description = "Archiv-Kennung: Keycloak-sub, token:<id> oder <webseite>/<bearbeiter>")
+            String benutzer) {
     }
 
     @Schema(name = "VerzeichnisEintrag", description = "Zeile des Benutzerverzeichnisses (Req 10.10); gilt ab "
@@ -105,6 +118,10 @@ public class ProtokollResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "Zugriffsprotokoll durchsuchen",
             description = "Neueste zuerst; alle Filter mit «und». Ungültige Parameter → 400 ANFRAGE_UNGUELTIG.")
+    @APIResponse(responseCode = "200", description = "Zugriffsprotokollseite",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = ProtokollSeiteDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Filter oder Pagingwert ungültig")
     public ProtokollSeiteDto suchen(
             @QueryParam("von") @Parameter(description = "Zeitpunkt ab (inklusive), ISO 8601 in UTC",
                     schema = @Schema(type = SchemaType.STRING, format = "date-time")) String von,
@@ -146,6 +163,33 @@ public class ProtokollResource {
     }
 
     @POST
+    @Path("/auskunft")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @ErfordertAktion(Aktion.A13)
+    @RolesAllowed("inhaber")
+    @Operation(summary = "Personenbezogene Protokolleinträge exportieren",
+            description = "Liefert als JSON-Datei ausschliesslich Einträge der angegebenen Kennung, älteste zuerst. "
+                    + "Die Kennung wird im JSON-Body übermittelt, nicht in der URL; `benutzer` und `bearbeiter` werden "
+                    + "exakt verglichen. Unbekannte Kennungen im eigenen Mandanten → 404.")
+    @APIResponse(responseCode = "200", description = "Auskunftsexport", content = @Content(
+            mediaType = MediaType.APPLICATION_JSON,
+            schema = @Schema(type = SchemaType.ARRAY, implementation = ProtokollEintragDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "404", description = "Kennung im eigenen Mandanten unbekannt")
+    public Response auskunft(@RequestBody(description = "Kennung der Person, deren Protokolleinträge als benutzer "
+            + "oder Webseiten-Bearbeiter exportiert werden.") ProtokollAuskunftAnfrageDto anfrageDto) {
+        aufloesung.pruefen();
+        String benutzer = anfrageDto == null ? null : anfrageDto.benutzer();
+        List<ProtokollEintragDto> eintraege = einsicht.auskunft(benutzer, identitaet.getPrincipal().getName(),
+                        rolle(), ip()).stream()
+                .map(ProtokollResource::dto).toList();
+        return Response.ok(eintraege, MediaType.APPLICATION_JSON_TYPE)
+                .header("Content-Disposition", "attachment; filename=\"protokoll-auskunft.json\"")
+                .header("Cache-Control", "no-store")
+                .build();
+    }
+
+    @POST
     @Path("/benutzer/{benutzer}/austritt")
     @ErfordertAktion(Aktion.A13)
     @RolesAllowed("inhaber")
@@ -153,15 +197,17 @@ public class ProtokollResource {
             description = "Beendet die Zuordnung der Kennung mit einer neuen Zeile (gültig bis jetzt). Unbekannte "
                     + "Kennung → 404; schon beendet oder API-Token (Widerruf über A14) → 409.")
     @APIResponse(responseCode = "204", description = "Austritt erfasst")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Austritt bereits erfasst")
     public void austritt(@PathParam("benutzer") String benutzer) {
         aufloesung.pruefen();
         einsicht.austritt(benutzer, Optional.of(identitaet.getPrincipal().getName()));
     }
 
     private static ProtokollEintragDto dto(ProtokollZeile z) {
-        return new ProtokollEintragDto(z.id(), z.zeit(), z.benutzer().orElse(null), z.name().orElse(null),
-                z.rolle().orElse(null), ProtokollAktion.valueOf(z.aktion()), z.dokumentId().orElse(null), z.ip().orElse(null),
-                z.details().orElse(null));
+        return new ProtokollEintragDto(z.id(), z.zeit(), z.benutzer().orElse(null), z.bearbeiter().orElse(null),
+                z.name().orElse(null), z.rolle().orElse(null), ProtokollAktion.valueOf(z.aktion()),
+                z.dokumentId().orElse(null), z.ip().orElse(null), z.details().orElse(null));
     }
 
     private static VerzeichnisEintragDto dto(VerzeichnisEintrag e) {

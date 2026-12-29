@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -632,6 +633,48 @@ class MetadatenExtraktionTest {
         assertThat(gesendet).hasSize(2);
         assertThat(gesendet.get(0).fehler()).isEmpty();
         assertThat(gesendet.get(1).fehler()).isPresent();
+    }
+
+    @Test
+    void lokalerRohvorschlagPrueftDenModellportVorWiederholungNachAbgeschnittenerAntwort() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        List<KiPort.Antwort> antworten = new java.util.ArrayList<>(List.of(
+                new KiPort.AusgabeAbgeschnitten(new KiPort.Verbrauch("test", 1, 1)),
+                new KiPort.Gueltig(vorschlag("PROTOKOLL", Map.of(), Map.of()),
+                        new KiPort.Verbrauch("test", 1, 1))));
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), List.of(), new java.util.ArrayList<>(),
+                new AtomicBoolean(true), false, "", antworten);
+        var pruefungen = new AtomicInteger();
+
+        MetadatenExtraktion.LokaleAntwort antwort = extraktion.rohvorschlag(eingabe(),
+                () -> pruefungen.incrementAndGet() == 1);
+
+        assertThat(antwort.status()).isEqualTo(MetadatenExtraktion.LokaleAntwort.Status.KEIN_ZUGANG);
+        assertThat(antwort.roh()).isNull();
+        assertThat(antwort.modell()).isNull();
+        assertThat(pruefungen).hasValue(2);
+        assertThat(gesendet).hasSize(1);
+    }
+
+    @Test
+    void lokalerRohvorschlagPrueftDenModellportVorDerNachfrageErneut() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        List<KiPort.Antwort> antworten = new java.util.ArrayList<>(List.of(
+                new KiPort.Schemafehler("synthetisch", new KiPort.Verbrauch("test", 1, 1)),
+                new KiPort.Gueltig(vorschlag("PROTOKOLL", Map.of(), Map.of()),
+                        new KiPort.Verbrauch("test", 1, 1))));
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), List.of(), new java.util.ArrayList<>(),
+                new AtomicBoolean(true), false, "", antworten);
+        var pruefungen = new AtomicInteger();
+
+        MetadatenExtraktion.LokaleAntwort antwort = extraktion.rohvorschlag(eingabe(),
+                () -> pruefungen.incrementAndGet() == 1);
+
+        assertThat(antwort.status()).isEqualTo(MetadatenExtraktion.LokaleAntwort.Status.KEIN_ZUGANG);
+        assertThat(pruefungen).hasValue(2);
+        assertThat(gesendet).hasSize(1);
     }
 
     private static MetadatenExtraktion extraktion(Konfiguration konfiguration, List<KiPort.Anfrage> gesendet,

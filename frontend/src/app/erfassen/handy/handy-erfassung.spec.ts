@@ -73,6 +73,7 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
     speicher = new SpeicherImArbeitsspeicher();
     URL.createObjectURL ??= () => 'blob:test';
     URL.revokeObjectURL ??= () => undefined;
+    TestBed.overrideComponent(HandyErfassung, { set: { providers: [] } });
     TestBed.configureTestingModule({
       imports: [HandyErfassung],
       providers: [
@@ -87,7 +88,10 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   async function zeigen(): Promise<void> {
     fixture = TestBed.createComponent(HandyErfassung);
@@ -222,6 +226,37 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
     expect(element.querySelector('[data-test=wartet]')!.textContent).toContain(TEXTE.handy.wartet(1));
     expect(element.textContent).toContain(TEXTE.handy.gespeichert);
     expect(hinweise()).toEqual([]);
+  });
+
+  it('behält Aufnahmen bei vollem Speicher sichtbar und meldet den Fehler statt Erfolg', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+    await zeigen();
+    await fotoWaehlen();
+    vi.spyOn(speicher, 'speichern').mockRejectedValueOnce(
+      new DOMException('voll', 'QuotaExceededError'),
+    );
+
+    knopf(TEXTE.handy.abschliessen)!.click();
+    await fixture.whenStable();
+
+    expect(speicher.inhalt.size).toBe(0);
+    expect(element.querySelectorAll('[data-test=seite]')).toHaveLength(1);
+    expect(element.querySelector('[data-test=erfassung-meldung]')?.textContent).toBe(
+      TEXTE.handy.speichernFehler,
+    );
+    expect(element.querySelector('[data-test=wartet]')?.textContent).toContain(
+      TEXTE.handy.wartet(0),
+    );
+    expect(element.textContent).not.toContain(TEXTE.handy.gespeichert);
+
+    knopf(TEXTE.handy.abschliessen)!.click();
+    await fixture.whenStable();
+    expect(speicher.inhalt.size).toBe(1);
+    expect(element.querySelectorAll('[data-test=seite]')).toHaveLength(0);
+    expect(element.querySelector('[data-test=erfassung-meldung]')?.textContent).toBe(
+      TEXTE.handy.gespeichert,
+    );
   });
 
   it('meldet bei einer Seite mit Fehler beim Abschliessen und beim Anmelden, was zu tun ist', async () => {

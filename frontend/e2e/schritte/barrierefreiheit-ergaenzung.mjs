@@ -108,11 +108,21 @@ Then('ist die aktuelle Ansicht ohne Überlauf und axe-Befund', async function ()
   await ohneUeberlaufUndAxe(this, 'ansicht', '');
 });
 
+Then('sehe ich das Impressum', async function () {
+  await this.seite.getByRole('heading', { name: 'Impressum', level: 1, exact: true }).waitFor();
+});
+
+Then('lässt sich der erste Link des sichtbaren Seiteninhalts mit Tab erreichen', async function () {
+  const link = this.seite.locator('main a').first();
+  await link.waitFor();
+  await perTabErreichen(this.seite, link);
+});
+
 Then(/^ist das Farbschema der aktuellen Ansicht «(hell|dunkel)»$/, async function (schema) {
   await farbschemaSetzen(this.seite, schema === 'hell' ? 'light' : 'dark');
 });
 
-async function perTabErreichen(seite, ziel) {
+export async function perTabErreichen(seite, ziel) {
   await seite.evaluate(() => document.activeElement.blur());
   for (let i = 0; i < 80; i++) {
     await seite.keyboard.press('Tab');

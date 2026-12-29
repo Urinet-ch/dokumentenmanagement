@@ -6,6 +6,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,6 +26,81 @@ class KlassifizierungsTokenTest {
 
         assertThat(KlassifizierungsToken.ausDatei(lesbar)).isEqualTo(TOKEN);
         assertThat(KlassifizierungsToken.ausDatei(nurLesbar)).isEqualTo(TOKEN);
+    }
+
+    @Test
+    void erkenntProduktiveTokensUndakzeptiertNurExpliziteDevOderTestkennungen() throws Exception {
+        Path dev = datei("dev-lokaler-test", "rw-------");
+        Path test = datei("test-lokaler-test", "rw-------");
+
+        assertThat(KlassifizierungsToken.istProduktivesToken(TOKEN)).isTrue();
+        assertThat(KlassifizierungsToken.istProduktivesToken("test-lokaler-test")).isFalse();
+        assertThat(KlassifizierungsToken.ausDatei(dev)).isEqualTo("dev-lokaler-test");
+        assertThat(KlassifizierungsToken.ausDatei(test)).isEqualTo("test-lokaler-test");
+    }
+
+    @Test
+    void verwendetEineAngegebeneDateiOhneDenSchluesselbundAbzufragen() throws Exception {
+        Path datei = datei("test-datei-token", "rw-------");
+        AtomicInteger aufrufe = new AtomicInteger();
+        KlassifizierungsToken.SchluesselbundLesen schluesselbund = mandant -> {
+            aufrufe.incrementAndGet();
+            return Optional.of("test-schluesselbund-token");
+        };
+
+        assertThat(KlassifizierungsToken.lesen("beispiel", datei, schluesselbund, tmp.resolve("standard-token")))
+                .isEqualTo("test-datei-token");
+        assertThat(aufrufe).hasValue(0);
+    }
+
+    @Test
+    void eineAngegebeneFehlendeDateiUeberspringtDenSchluesselbund() {
+        AtomicInteger aufrufe = new AtomicInteger();
+        KlassifizierungsToken.SchluesselbundLesen schluesselbund = mandant -> {
+            aufrufe.incrementAndGet();
+            return Optional.of("test-schluesselbund-token");
+        };
+
+        assertThatThrownBy(() -> KlassifizierungsToken.lesen("beispiel", tmp.resolve("fehlt"),
+                schluesselbund, tmp.resolve("standard-token")))
+                .isInstanceOf(KlassifizierungsToken.Ungueltig.class)
+                .hasMessageContaining("Token-Datei");
+        assertThat(aufrufe).hasValue(0);
+    }
+
+    @Test
+    void eineAngegebeneUngueltigeDateiUeberspringtDenSchluesselbund() throws Exception {
+        Path datei = datei("ungueltig-test-token", "rw-------");
+        AtomicInteger aufrufe = new AtomicInteger();
+        KlassifizierungsToken.SchluesselbundLesen schluesselbund = mandant -> {
+            aufrufe.incrementAndGet();
+            return Optional.of("test-schluesselbund-token");
+        };
+
+        assertThatThrownBy(() -> KlassifizierungsToken.lesen("beispiel", datei, schluesselbund,
+                tmp.resolve("standard-token")))
+                .isInstanceOf(KlassifizierungsToken.Ungueltig.class)
+                .hasMessageContaining("kein gültiges API-Token");
+        assertThat(aufrufe).hasValue(0);
+    }
+
+    @Test
+    void ohneDateiangabeVerwendetZuerstDenSchluesselbundUndDannDieStandarddatei() throws Exception {
+        Path standard = datei("test-standard-token", "rw-------");
+        AtomicInteger aufrufe = new AtomicInteger();
+        KlassifizierungsToken.SchluesselbundLesen schluesselbund = mandant -> {
+            aufrufe.incrementAndGet();
+            return Optional.empty();
+        };
+
+        assertThat(KlassifizierungsToken.lesen("beispiel", null, schluesselbund, standard))
+                .isEqualTo("test-standard-token");
+        assertThat(aufrufe).hasValue(1);
+
+        assertThat(KlassifizierungsToken.lesen("beispiel", null,
+                mandant -> Optional.of("test-schluesselbund-token"),
+                standard))
+                .isEqualTo("test-schluesselbund-token");
     }
 
     @Test

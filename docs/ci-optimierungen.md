@@ -1,7 +1,7 @@
 # Offene CI-Optimierungen
 
-Stand 25.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
-Messbasis: Die Backend-Tests laufen in zwei Shards; Messwerte vom 14.12.2026 stehen unter Abschnitt B.
+Stand 29.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
+Die Messwerte in den Abschnitten B bis E sind historische Momentaufnahmen; der spätere Gruppenausgleich steht in E.
 
 ## A. `RealmExportKeycloakTest` beschleunigen
 - **Stand:** #1213 ist auf `main`. Die PWA-Tests verwenden getrennte
@@ -220,7 +220,7 @@ geänderten Klassen zusammen 331,527 s CI-Testzeit. Im grünen PR-Lauf
 | `GeschaeftsjahrStartfehlerTest` | 36,734 s | 9,888 s |
 | `MandantKommandoStartfehlerTest` | 37,104 s | 12,235 s |
 
-**Offen im Auftrag ci-testprofile** (Stand 25.12.2026):
+**Damals offen im Auftrag ci-testprofile** (Stand 25.12.2026; Umsetzungen stehen im Nachtrag und in E):
 1. **Dev-Services-Container über Profilwechsel behalten (Auftrag «ci-container», 26.12.2026): nicht umgesetzt.**
    Die offizielle [Quarkus-Dokumentation zu Datenbank-Dev-Services](https://quarkus.io/guides/databases-dev-services#reuse)
    sagt: Innerhalb eines Testlaufs werden Container nur bei unveränderter Dev-Services-Konfiguration wiederverwendet;
@@ -505,11 +505,34 @@ Klassen waren grün. Die CI-Einsparung eines Starts ist noch nicht mit einem Nac
    23:00, bei den Shards bei 7:45 bis 8:23; Maxima reichten bis 31:37. Das ist der grösste mögliche Hebel, falls die
    Zeit tatsächlich durch verfügbare Runner und nicht durch `needs`-Abhängigkeiten entsteht. Der Gewinn kann nicht
    aus dieser Stichprobe isoliert werden; die Wartezeit ist nur eine Obergrenze.
-2. **Gruppe 4 ausgleichen:** mediane Laufzeit 19:07 gegenüber 11:36 für Gruppe 5. Eine messwertgestützte
-   Verschiebung von Startklassen könnte den kritischen Gruppenjob theoretisch um bis rund 3:45 senken; das braucht
-   neue Klassenmessungen und den Vollständigkeitsnachweis, ohne Tests wegzulassen.
+2. **Gruppe 4 ausgleichen:** umgesetzt im Auftrag ci-gruppen durch messwertgestützte Verschiebung von Startklassen;
+   die Herleitung und erwartete Laufzeit stehen unten.
 3. **Build- und Image-Vorbereitung wiederverwenden:** der Build-Job selbst dauerte median 3:31 (maximal 4:14);
    Docker-Image-Bau dauerte median 0:56. Cache- oder Artefakt-Wiederverwendung kann höchstens diesen Anteil
    einsparen und ist voraussichtlich kleiner als die Runner-Wartezeit.
 
-Diese Vorschläge sind nur beschrieben; in diesem Auftrag wurden keine Workflow-Dateien geändert.
+### Umsetzung Auftrag ci-gruppen (28.12.2026)
+
+In den sieben erfolgreichen Läufen lag der Median von `gruppe-4` bei 19:07 und von `gruppe-5` bei 11:36. Für die
+Zuordnung wurden die Klassenzeiten aus dem erfolgreichen Lauf
+[52163279924](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52163279924) verwendet (Surefire-Attribut
+`testsuite.time`, inklusive Start). Die folgenden vier Klassen wechseln von `start-4` nach `start-5`:
+
+| Testklasse | Gemessene Zeit |
+| --- | ---: |
+| `VerarbeitenHandlerTest` | 103.92 s |
+| `MandantKommandoTest` | 96.73 s |
+| `SicherungFristNullStartTest` | 16.63 s |
+| `VerarbeitungResilienzTest` | 7.43 s |
+| **Summe** | **224.71 s** |
+
+`VerarbeitenHandlerTest` und `VerarbeitungResilienzTest` bleiben zusammen, da sie dieselbe klassenspezifische
+Testressource mit `MATCHING_RESOURCES` verwenden. Die Testfälle bleiben unverändert. Aus den Gruppenmedianen und der
+gemessenen Klassensumme ergibt sich als Rechenprojektion `gruppe-4` mit etwa 15:22 und `gruppe-5` mit etwa 15:21; der
+kritische Gruppenjob könnte damit rund 3:45 kürzer werden. Das ist keine Nachher-Messung: Die Klassenzeiten stammen
+aus einem Lauf, die Gruppenmediane aus sieben, und die Klassensumme überträgt sich wegen Start- und Runner-Streuung
+nicht exakt auf die Jobmediane. `StartGruppenTest` prüft die einmalige Startgruppenzuordnung; «Backend-Tests
+vollständig» prüft weiterhin, dass jede Testklasse in genau einem Job läuft. Es wurden keine Tests entfernt oder
+deaktiviert.
+
+An `.github/workflows/` wurde nichts geändert.

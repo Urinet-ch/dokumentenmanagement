@@ -18,6 +18,7 @@ import { Subscription, map, switchMap } from 'rxjs';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { WarteSperre429 } from '../gemeinsam/retry-after';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { ChatBewertung } from './chat-bewertung';
 import {
@@ -35,6 +36,7 @@ import {
   dokumentLink,
   fehlerText,
   istDatenstand,
+  LAUFEND_BIS_SEKUNDEN,
   tag,
   werkzeugHinweis,
   wissenLink,
@@ -76,6 +78,7 @@ export class Chat {
   protected readonly anmeldung = inject(AnmeldungService);
 
   protected readonly texte = TEXTE.chat;
+  protected readonly texteHttp = TEXTE.httpFehler;
   protected readonly modusTexte = TEXTE.chatModus;
   protected readonly neuLadenText = TEXTE.eingangskorb.neuLaden;
   protected readonly tag = tag;
@@ -110,6 +113,8 @@ export class Chat {
   protected readonly hinweis = signal<string | null>(null);
   protected readonly eingabe = signal('');
   protected readonly fehler = signal<string | null>(null);
+  protected readonly retrySperre = new WarteSperre429();
+  protected readonly retryNach = this.retrySperre.restzeit;
   protected readonly analyseFehler = signal<string | null>(null);
   protected readonly analyseSendet = signal<string | null>(null);
   protected readonly steuerinteraktion = signal(false);
@@ -121,7 +126,11 @@ export class Chat {
 
   protected readonly sendenMoeglich = computed(() => {
     const frage = this.eingabe().trim();
-    return !this.laeuft() && !this.laedt() && frage.length > 0 && frage.length <= FRAGE_MAX;
+    return this.retryNach() === null
+      && !this.laeuft()
+      && !this.laedt()
+      && frage.length > 0
+      && frage.length <= FRAGE_MAX;
   });
   /** Noch kein Text und kein Werkzeug-Hinweis: «Antwort wird vorbereitet …». */
   protected readonly wartet = computed(
@@ -144,6 +153,7 @@ export class Chat {
       this.liste?.unsubscribe();
       this.analyse?.unsubscribe();
       this.analyseStatus?.unsubscribe();
+      this.retrySperre.stoppen();
     });
     this.listeLaden();
     // Wissen während der Sitzung abgeschaltet (Spec 04, Req 22.5): ein offenes Gespräch im Modus WISSEN schliessen
@@ -204,6 +214,7 @@ export class Chat {
     if (!this.sendenMoeglich()) {
       return;
     }
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     const frage = this.eingabe().trim();
     this.feldSetzen('');
     this.fehler.set(null);
@@ -249,6 +260,7 @@ export class Chat {
     if (this.laeuft()) {
       return;
     }
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laden?.unsubscribe();
     this.laedt.set(false);
     this.gespraechId.set(null);
@@ -265,6 +277,7 @@ export class Chat {
     if (this.laeuft()) {
       return;
     }
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laden?.unsubscribe();
     this.fehler.set(null);
     this.laedt.set(true);
@@ -353,20 +366,33 @@ export class Chat {
    */
   private gescheitert(frage: string, fehler: ChatFehler): void {
     const text = fehlerText(fehler, new Date());
+    const begrenzt = fehler.art === 'ZU_VIELE';
     const antwort = this.nachrichten().at(-1);
     if (antwort && antwort.inhalt === '' && antwort.quellen.length === 0) {
       this.nachrichten.update((liste) => liste.slice(0, -2));
       if (this.eingabe() === '') {
         this.feldSetzen(frage);
       }
-      this.fehler.set(text);
+      this.fehler.set(begrenzt ? null : text);
     } else {
-      this.antwortAendern((n) => ({ ...n, status: 'FEHLER', fehler: text }));
+      this.antwortAendern((n) => ({ ...n, status: 'FEHLER', fehler: begrenzt ? null : text }));
     }
     if (fehler.art === 'NICHT_GEFUNDEN') {
       this.gespraechId.set(null);
     }
     this.beenden();
+    if (fehler.art === 'ZU_VIELE') {
+      this.wartenNach429(fehler, text);
+    }
+  }
+
+  private wartenNach429(fehler: ChatFehler, meldung: string): void {
+    const gestartet = this.retrySperre.starten(
+      fehler.sekunden ?? LAUFEND_BIS_SEKUNDEN,
+      meldung,
+      TEXTE.httpFehler.zuVieleEnde,
+    );
+    if (!gestartet) this.fehler.set(meldung);
   }
 
   private beenden(): void {

@@ -3,9 +3,12 @@ package ch.urinet.archiv.protokoll;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.datatable.DataTable;
@@ -28,9 +31,11 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,14 +49,132 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class ProtokollEinsichtSchritte {
 
     private static final String PFAD = "/api/v1/protokoll";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Inject
     Instance<AgroalDataSource> datenbank;
 
     private final Map<String, Long> stand = new HashMap<>();
+    private final Map<String, String> auskunftKennungen = new HashMap<>();
+    private final Map<Long, String> protokollHashes = new HashMap<>();
     private Instant start;
     private Instant ende;
     private Response antwort;
+    private Response antwortFremderMandant;
+
+    @Angenommen("Protokolleinträge von «{word}» und «{word}» sind angelegt")
+    public void auskunftEintraege(String betroffenePerson, String anderePerson) throws SQLException {
+        String person = UUID.randomUUID().toString();
+        String andere = UUID.randomUUID().toString();
+        auskunftKennungen.put(betroffenePerson, person);
+        auskunftKennungen.put(anderePerson, andere);
+        String schema = schema("urinet");
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            try (PreparedStatement einfuegen = verbindung.prepareStatement(
+                    "insert into " + schema + ".benutzer_verzeichnis "
+                            + "(benutzer, name, rolle, gueltig_von, anlass) "
+                            + "values (?, ?, 'MITARBEITER', clock_timestamp(), 'ANLAGE')")) {
+                einfuegen.setString(1, person);
+                einfuegen.setString(2, "Synthetische Auskunftsperson");
+                einfuegen.executeUpdate();
+                einfuegen.setString(1, andere);
+                einfuegen.setString(2, "Andere synthetische Person");
+                einfuegen.executeUpdate();
+            }
+            try (PreparedStatement einfuegen = verbindung.prepareStatement(
+                    "insert into " + schema + ".zugriff_protokoll (benutzer, rolle, aktion, ip) "
+                            + "values (?, 'MITARBEITER', ?, ?::inet)")) {
+                einfuegen.setString(1, person);
+                einfuegen.setString(2, "ANZEIGEN");
+                einfuegen.setString(3, "192.0.2.42");
+                einfuegen.executeUpdate();
+                einfuegen.setString(1, person);
+                einfuegen.setString(2, "HERUNTERLADEN");
+                einfuegen.setString(3, "192.0.2.42");
+                einfuegen.executeUpdate();
+                einfuegen.setString(1, andere);
+                einfuegen.setString(2, "ANZEIGEN");
+                einfuegen.setString(3, "198.51.100.8");
+                einfuegen.executeUpdate();
+            }
+        }
+    }
+
+    @Angenommen("Webseiten-Erfassungseinträge für «{word}» und «{word}» sind angelegt")
+    public void webseitenAuskunftEintraege(String betroffenePerson, String anderePerson) throws SQLException {
+        String person = UUID.randomUUID().toString();
+        String andere = UUID.randomUUID().toString();
+        String token = "token:" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        auskunftKennungen.put(betroffenePerson, person);
+        auskunftKennungen.put(anderePerson, andere);
+        auskunftKennungen.put("webseiten-token", token);
+        String schema = schema("urinet");
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            try (PreparedStatement einfuegen = verbindung.prepareStatement(
+                    "insert into " + schema + ".benutzer_verzeichnis "
+                            + "(benutzer, name, rolle, gueltig_von, anlass) "
+                            + "values (?, ?, 'GESCHAEFTSSTELLE', clock_timestamp(), 'ANLAGE')")) {
+                einfuegen.setString(1, person);
+                einfuegen.setString(2, "Synthetische Webseiten-Bearbeitung");
+                einfuegen.executeUpdate();
+                einfuegen.setString(1, andere);
+                einfuegen.setString(2, "Andere synthetische Webseiten-Bearbeitung");
+                einfuegen.executeUpdate();
+            }
+            try (PreparedStatement einfuegen = verbindung.prepareStatement(
+                    "insert into " + schema + ".zugriff_protokoll "
+                            + "(benutzer, aktion, ip, bearbeiter) values (?, ?, ?::inet, ?)")) {
+                einfuegen.setString(1, token);
+                einfuegen.setString(2, "ERFASSEN");
+                einfuegen.setString(3, "192.0.2.42");
+                einfuegen.setString(4, person);
+                einfuegen.executeUpdate();
+                einfuegen.setString(1, token);
+                einfuegen.setString(2, "ERFASSEN");
+                einfuegen.setString(3, "198.51.100.8");
+                einfuegen.setString(4, andere);
+                einfuegen.executeUpdate();
+            }
+        }
+    }
+
+    @Angenommen("ein Webseiten-Erfassungseintrag für «{word}» ohne Verzeichniseintrag ist angelegt")
+    public void webseitenAuskunftOhneVerzeichniseintrag(String betroffenePerson) throws SQLException {
+        String person = UUID.randomUUID().toString();
+        auskunftKennungen.put(betroffenePerson, person);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into " + schema("urinet") + ".zugriff_protokoll "
+                             + "(benutzer, aktion, bearbeiter) values (?, 'ERFASSEN', ?)")) {
+            einfuegen.setString(1, "token:" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+            einfuegen.setString(2, person);
+            einfuegen.executeUpdate();
+        }
+    }
+
+    @Angenommen("die Hashes der vorhandenen Protokollzeilen von «{word}» sind gemerkt")
+    public void protokollHashesMerken(String mandant) throws Exception {
+        protokollHashes.clear();
+        String sql = "select id, zeit, benutzer, rolle, aktion, dokument_id::text as dokument_id, ip::text as ip, "
+                + "details::text as details from " + schema(mandant) + ".zugriff_protokoll order by id";
+        try (Connection verbindung = datenbank.get().getConnection(); Statement abfrage = verbindung.createStatement();
+             ResultSet zeile = abfrage.executeQuery(sql)) {
+            while (zeile.next()) {
+                Map<String, Object> werte = new LinkedHashMap<>();
+                werte.put("id", zeile.getLong("id"));
+                werte.put("zeit", zeile.getObject("zeit", OffsetDateTime.class));
+                werte.put("benutzer", zeile.getString("benutzer"));
+                werte.put("rolle", zeile.getString("rolle"));
+                werte.put("aktion", zeile.getString("aktion"));
+                werte.put("dokument_id", zeile.getString("dokument_id"));
+                werte.put("ip", zeile.getString("ip"));
+                String details = zeile.getString("details");
+                werte.put("details", details == null ? null : JSON.readValue(details, new TypeReference<Object>() { }));
+                protokollHashes.put(zeile.getLong("id"),
+                        ProtokollZeilenSerialisierung.sha256(ProtokollHash.ZUGRIFF_PROTOKOLL, werte));
+            }
+        }
+    }
 
     @Angenommen("der Stand des Benutzerverzeichnisses von «{word}» ist gemerkt")
     public void merken(String mandant) throws SQLException {
@@ -164,6 +287,37 @@ public class ProtokollEinsichtSchritte {
         antwort = als(benutzer).header("X-Real-Ip", ip).when().get(PFAD);
     }
 
+    @Wenn("«{word}» den Protokollexport für «{word}» abruft")
+    public void auskunft(String akteur, String betroffenePerson) {
+        String kennung = auskunftKennungen.get(betroffenePerson);
+        if (kennung == null) {
+            kennung = Testanmeldung.sub(betroffenePerson);
+        }
+        antwort = als(akteur).contentType("application/json").body(Map.of("benutzer", kennung))
+                .when().post(PFAD + "/auskunft");
+        if ("inhaber-vhf-gsk".equals(betroffenePerson)) {
+            antwortFremderMandant = antwort;
+        }
+    }
+
+    @Wenn("«{word}» den Protokollexport mit einer zufälligen, nicht existierenden Kennung abruft")
+    public void auskunftMitZufaelligerKennung(String akteur) {
+        antwort = als(akteur).contentType("application/json")
+                .body(Map.of("benutzer", UUID.randomUUID().toString()))
+                .when().post(PFAD + "/auskunft");
+    }
+
+    @Wenn("«{word}» den Protokollexport ohne Kennung abruft")
+    public void auskunftOhneKennung(String akteur) {
+        antwort = als(akteur).contentType("application/json").body("{}").when().post(PFAD + "/auskunft");
+    }
+
+    @Wenn("«{word}» den Protokollexport mit Kennung der Länge {int} abruft")
+    public void auskunftLaenge(String akteur, int laenge) {
+        antwort = als(akteur).contentType("application/json").body(Map.of("benutzer", "x".repeat(laenge)))
+                .when().post(PFAD + "/auskunft");
+    }
+
     @Wenn("«{word}» den Austritt von «{word}» erfasst")
     public void austritt(String benutzer, String person) {
         austrittKennung(benutzer, Testanmeldung.sub(person));
@@ -206,7 +360,8 @@ public class ProtokollEinsichtSchritte {
                     var details = new ObjectMapper().readTree(zeile.getString(4));
                     assertThat(details.size()).isEqualTo(1);
                     var einsicht = details.path("protokollEinsicht");
-                    assertThat(einsicht.size()).isEqualTo(7);
+                    assertThat(einsicht.size()).isEqualTo(8);
+                    assertThat(einsicht.path("export").isBoolean()).isTrue();
                     if (gelesen == anzahl) {
                         assertThat(einsicht.path("treffer").asLong()).isEqualTo(treffer);
                         assertThat(einsicht.path("seite").asInt()).isZero();
@@ -217,6 +372,24 @@ public class ProtokollEinsichtSchritte {
                     }
                 }
                 assertThat(gelesen).isEqualTo(anzahl);
+            }
+        }
+    }
+
+    @Dann("das Protokoll von «{word}» kennzeichnet den Export ohne die Kennung von «{word}»")
+    public void exportKennzeichnung(String mandant, String betroffenePerson) throws Exception {
+        String kennung = auskunftKennungen.get(betroffenePerson);
+        assertThat(kennung).isNotNull();
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select details::text from " + schema(mandant)
+                        + ".zugriff_protokoll where aktion = 'PROTOKOLL_EINSICHT' and zeit >= ? "
+                        + "order by id desc limit 1")) {
+            abfrage.setObject(1, start.atOffset(java.time.ZoneOffset.UTC));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                var details = new ObjectMapper().readTree(zeile.getString(1));
+                assertThat(details.path("protokollEinsicht").path("export").asBoolean()).isTrue();
+                assertThat(details.toString()).doesNotContain(kennung);
             }
         }
     }
@@ -247,6 +420,45 @@ public class ProtokollEinsichtSchritte {
     @Dann("antwortet das Archiv auf die Einsicht mit Status {int} und Fehlercode «{word}»")
     public void fehlercode(int status, String fehlercode) {
         assertThat(ProblemDetails.pruefen(antwort, status)).isEqualTo(fehlercode);
+    }
+
+    @Dann("antwortet das Archiv auf die Einsicht gleich wie für eine Kennung aus dem fremden Mandanten")
+    public void antwortWieFremderMandant() {
+        assertThat(antwortFremderMandant).isNotNull();
+        assertThat(antwort.statusCode()).isEqualTo(antwortFremderMandant.statusCode());
+        assertThat(ProblemDetails.pruefen(antwort, 404))
+                .isEqualTo(ProblemDetails.pruefen(antwortFremderMandant, 404));
+    }
+
+    @Dann("die Auskunft kann die Benutzer- und Bearbeiterindizes verwenden")
+    public void auskunftKannBeideIndizesVerwenden() throws SQLException {
+        String sql = "explain (costs off) select id from " + schema("urinet")
+                + ".zugriff_protokoll where benutzer = ? or bearbeiter = ?";
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            boolean autocommit = verbindung.getAutoCommit();
+            verbindung.setAutoCommit(false);
+            try {
+                try (Statement einstellung = verbindung.createStatement()) {
+                    einstellung.execute("set local enable_seqscan = off");
+                }
+                try (PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+                    String kennung = UUID.randomUUID().toString();
+                    abfrage.setString(1, kennung);
+                    abfrage.setString(2, kennung);
+                    try (ResultSet zeile = abfrage.executeQuery()) {
+                        List<String> plan = new ArrayList<>();
+                        while (zeile.next()) {
+                            plan.add(zeile.getString(1));
+                        }
+                        assertThat(String.join("\n", plan))
+                                .contains("zugriff_protokoll_benutzer_ix", "zugriff_protokoll_bearbeiter_ix");
+                    }
+                }
+            } finally {
+                verbindung.rollback();
+                verbindung.setAutoCommit(autocommit);
+            }
+        }
     }
 
     /** Neueste zuerst; leere Zelle heisst {@code null}; Benutzer als Name des Testbenutzers. */
@@ -288,6 +500,41 @@ public class ProtokollEinsichtSchritte {
                 assertThat(ist.get("ip")).as("ip %d", i).isEqualTo(ip);
             }
         }
+    }
+
+    @Dann("enthält der Auskunftsexport für «{word}» nur die passenden Einträge:")
+    public void auskunftseintraege(String betroffenePerson, DataTable tabelle) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.getHeader("Content-Disposition"))
+                .isEqualTo("attachment; filename=\"protokoll-auskunft.json\"");
+        assertThat(antwort.getHeader("Cache-Control")).isEqualTo("no-store");
+        List<Map<String, Object>> eintraege = antwort.jsonPath().getList("");
+        List<Map<String, String>> erwartet = tabelle.asMaps();
+        assertThat(eintraege).hasSize(erwartet.size());
+        String kennung = auskunftKennungen.get(betroffenePerson);
+        for (int i = 0; i < erwartet.size(); i++) {
+            Map<String, Object> ist = eintraege.get(i);
+            Map<String, String> soll = erwartet.get(i);
+            String benutzer = soll.get("benutzer") == null ? kennung
+                    : auskunftKennungen.getOrDefault(soll.get("benutzer"), soll.get("benutzer"));
+            assertThat(ist.get("benutzer")).isEqualTo(benutzer);
+            if (soll.containsKey("bearbeiter")) {
+                assertThat(ist.get("bearbeiter")).isEqualTo(soll.get("bearbeiter") == null ? null
+                        : auskunftKennungen.getOrDefault(soll.get("bearbeiter"), soll.get("bearbeiter")));
+            }
+            assertThat(ist.get("name")).isEqualTo(soll.get("name") == null ? "Synthetische Auskunftsperson"
+                    : soll.get("name"));
+            assertThat(ist.get("rolle")).isEqualTo(soll.get("rolle"));
+            assertThat(ist.get("aktion")).isEqualTo(soll.get("aktion"));
+            assertThat(ist.get("ip")).isEqualTo(soll.get("ip"));
+        }
+    }
+
+    @Dann("die gespeicherten Zeilen des Zugriffsprotokolls von «{word}» behalten ihre Hashes")
+    public void protokollHashesUnveraendert(String mandant) throws Exception {
+        Map<Long, String> vorher = Map.copyOf(protokollHashes);
+        protokollHashesMerken(mandant);
+        assertThat(protokollHashes).containsAllEntriesOf(vorher);
     }
 
     /**

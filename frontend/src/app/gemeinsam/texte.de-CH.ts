@@ -185,8 +185,8 @@ export const TEXTE = {
     ueberspringen: 'Überspringen',
     anleitung: 'In der Anleitung lesen',
     erneut: 'Einführung erneut zeigen',
-    abgeschlossen: 'Einführung abgeschlossen. Sie finden sie jederzeit unter ‹Hilfe›.',
-    uebersprungen: 'Einführung übersprungen. Sie finden sie jederzeit unter ‹Hilfe›.',
+    abgeschlossen: 'Einführung abgeschlossen. Sie finden sie jederzeit unter «Hilfe».',
+    uebersprungen: 'Einführung übersprungen. Sie finden sie jederzeit unter «Hilfe».',
     willkommen: (name: string) => `Willkommen im ${name}`,
     rolle: (rolle: string) =>
       `Hier legen Sie Dokumente einmal ab und finden sie danach in Sekunden wieder, immer mit Quelle. Sie sind als «${rolle}» angemeldet; die App zeigt Ihnen nur die Bereiche, die Ihre Rolle nutzen darf.`,
@@ -852,12 +852,17 @@ export const TEXTE = {
     nichtGefunden:
       'Die angeforderten Daten sind nicht mehr vorhanden. Bitte laden Sie die Seite neu.',
     konflikt: 'Die Daten wurden inzwischen geändert. Bitte laden Sie die aktuelle Version neu.',
+    eingabenUngueltig: 'Die Eingaben wurden nicht angenommen. Bitte prüfen Sie Ihre Angaben.',
     zuViele: (sekunden: number | null) =>
       sekunden === null
         ? 'Zu viele Anfragen. Bitte später erneut versuchen.'
         : sekunden === 0
           ? 'Zu viele Anfragen. Bitte versuchen Sie es erneut.'
-          : `Zu viele Anfragen. Bitte in ${sekunden} Sekunden erneut versuchen.`,
+          : `Zu viele Anfragen. Bitte in ${sekunden} ${sekunden === 1 ? 'Sekunde' : 'Sekunden'} erneut versuchen.`,
+    zuVieleBeginn: 'Zu viele Anfragen. Bitte warten Sie, bevor Sie erneut versuchen.',
+    warteCountdown: (sekunden: number) =>
+      `Noch ${sekunden} ${sekunden === 1 ? 'Sekunde' : 'Sekunden'}.`,
+    zuVieleEnde: 'Die Wartezeit ist vorbei. Sie können es erneut versuchen.',
     server: 'Das Archiv ist vorübergehend nicht erreichbar. Bitte versuchen Sie es erneut.',
     allgemein: 'Die Anfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.',
   },
@@ -1140,6 +1145,20 @@ export const TEXTE = {
     onlineVorschlag: 'Online-Vorschlag',
     wartetAufLokalenVorschlag: (zeitpunkt: string) =>
       `wartet auf lokalen Vorschlag · bereitgestellt am ${zeitpunkt}`,
+    lokaleZustaende: {
+      WARTET: 'wartet auf lokalen Vorschlag',
+      OHNE_ERGEBNIS: 'lokal ohne Ergebnis – Online-Vorschlag möglich',
+      ONLINE_ANGEFORDERT: 'Online-Vorschlag angefordert',
+      LOKAL_VORBEREITET: 'lokal vorbereitet',
+    },
+    lokalerZustandGeaendert: (titel: string, zustand: string) =>
+      `Lokale Klassifizierung für «${titel}»: ${zustand}.`,
+    onlineVorschlagEingetroffen: (titel: string) =>
+      `Für «${titel}» liegt ein Online-Vorschlag vor.`,
+    lokalerZustandNichtVerfuegbar: 'lokaler Klassifizierungsstatus nicht mehr verfügbar',
+    lokaleKlassifizierungZuruecksetzen: 'Lokale Klassifizierung zurücksetzen',
+    lokaleKlassifizierungZurueckgesetzt: (titel: string) =>
+      `Lokale Klassifizierung für «${titel}» zurückgesetzt.`,
     steuerVorschlaege: 'Steuer-Vorschläge',
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',
@@ -2681,7 +2700,9 @@ export const TEXTE = {
     unvollstaendig: 'Diese Antwort wurde nicht fertig.',
     neuBeginnen: 'Die nächste Frage beginnt ein neues Gespräch ohne den Verlauf oben.',
     zuViele: (uhrzeit: string) =>
-      `Du hast in dieser Stunde 100 Fragen gestellt. Ab ${uhrzeit} geht es weiter.`,
+      `Sie haben in dieser Stunde 100 Fragen gestellt. Ab ${uhrzeit} geht es weiter.`,
+    zuVieleOhneRetryAfter:
+      'Der Chat hat keine Wartezeit angegeben. Die App wartet vorsichtshalber 5 Sekunden, bevor Sie erneut senden können.',
     laufend:
       'Es läuft noch eine andere Frage. Bitte warten Sie, bis sie beantwortet ist, und senden Sie dann erneut.',
     fehler: {
@@ -3004,7 +3025,7 @@ export const TEXTE = {
     inhalt: 'Inhalt der Anleitung',
     verzeichnis: 'Abschnitte',
     rolle: (rolle: string) =>
-      `Sie sind als ‹${rolle}› angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.`,
+      `Sie sind als «${rolle}» angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.`,
     abgemeldet: 'Nach der Anmeldung sehen Sie die Anleitung für alle Bereiche Ihrer Rolle.',
   },
   chatModus: {

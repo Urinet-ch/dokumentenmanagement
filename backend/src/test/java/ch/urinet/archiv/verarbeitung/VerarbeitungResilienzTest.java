@@ -1,9 +1,12 @@
 package ch.urinet.archiv.verarbeitung;
 
+import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.Ablageort;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
@@ -20,6 +23,7 @@ import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrErgebnis;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import ch.urinet.archiv.verarbeitung.domain.WerkzeugNichtErreichbar;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
@@ -65,7 +69,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Fehlerpfade von VERARBEITEN mit synthetischen Dokumenten (Req 5.4, 5.6 und 5.7). */
 @QuarkusTest
-@Tag("start-4")
+@Tag("start-5")
 @WithTestResource(value = WerkzeugImageTestRessource.class, scope = TestResourceScope.MATCHING_RESOURCES)
 class VerarbeitungResilienzTest {
 
@@ -105,6 +109,12 @@ class VerarbeitungResilienzTest {
                 s.setString(2, id.toString());
                 s.executeUpdate();
             }
+        }
+        try (Connection c = datenquelle.get().getConnection();
+             PreparedStatement mail = c.prepareStatement(
+                     "delete from m_urinet.mail_eingang where dokument_ids && ?")) {
+            mail.setArray(1, c.createArrayOf("uuid", dokumentIds.toArray(UUID[]::new)));
+            mail.executeUpdate();
         }
         AuftragRestPruefung.keineNeuen(datenquelle.get(), auftraegeVorher);
     }
@@ -467,6 +477,178 @@ class VerarbeitungResilienzTest {
         auftraege.aendern(auftrag, "nicht_vor = now()");
         starten(worker(ablage, schnell)).get(30, TimeUnit.SECONDS);
         assertFertig(id, auftrag, original);
+    }
+
+    @Test
+    void voruebergehenderSpeicherausfallLaesstAuftragOffenUndErlaubtWiederholung() throws Exception {
+        UUID id = dokument();
+        List<String> original = original(id);
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        AtomicInteger lesungen = new AtomicInteger();
+        AblagePort einmalGestoert = AblagePort.class.cast(Proxy.newProxyInstance(
+                AblagePort.class.getClassLoader(), new Class<?>[]{AblagePort.class}, (proxy, methode, argumente) -> {
+                    if (methode.getName().equals("lesenEingang") && lesungen.getAndIncrement() == 0) {
+                        throw new FachFehler(Fehlercode.SPEICHER_NICHT_ERREICHBAR);
+                    }
+                    try {
+                        return methode.invoke(ablage, argumente);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                }));
+
+        starten(worker(einmalGestoert, ocr)).get(30, TimeUnit.SECONDS);
+
+        assertThat(lesungen).hasValue(1);
+        assertUnvollstaendig(id, original);
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+        auftraege.aendern(auftrag, "nicht_vor = now()");
+        starten(worker(ablage, ocr)).get(5, TimeUnit.MINUTES);
+
+        assertFertig(id, auftrag, original);
+        assertThat(lesungen).hasValue(1);
+    }
+
+    @Test
+    void voruebergehenderWerkzeugausfallLaesstOriginalUndErlaubtWiederholung() throws Exception {
+        UUID id = dokument();
+        List<String> original = original(id);
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        AtomicInteger aufrufe = new AtomicInteger();
+        OcrPort einmalGestoert = werkzeugEinmalGestoert(aufrufe);
+
+        starten(worker(ablage, einmalGestoert)).get(30, TimeUnit.SECONDS);
+
+        assertThat(aufrufe).hasValue(1);
+        assertUnvollstaendig(id, original);
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+        auftraege.aendern(auftrag, "nicht_vor = now()");
+        starten(worker(ablage, einmalGestoert)).get(5, TimeUnit.MINUTES);
+
+        assertFertig(id, auftrag, original);
+        assertThat(aufrufe).hasValue(2);
+    }
+
+    @Test
+    void mailNachAnnahmeBeiEinmaligemWerkzeugausfallWirdOhneDoppelVerarbeitet() throws Exception {
+        UUID id = dokument("EMAIL", "inhaber@example.invalid");
+        List<String> original = original(id);
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        assertThat(mailDokumente(id)).isOne();
+        assertThat(verarbeitenAuftraege(id)).isOne();
+
+        AtomicInteger aufrufe = new AtomicInteger();
+        OcrPort einmalGestoert = werkzeugEinmalGestoert(aufrufe);
+        starten(worker(ablage, einmalGestoert)).get(30, TimeUnit.SECONDS);
+
+        assertThat(aufrufe).hasValue(1);
+        assertUnvollstaendig(id, original);
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+        assertThat(mailDokumente(id)).isOne();
+        assertThat(verarbeitenAuftraege(id)).isOne();
+
+        auftraege.aendern(auftrag, "nicht_vor = now()");
+        starten(worker(ablage, einmalGestoert)).get(5, TimeUnit.MINUTES);
+
+        assertFertig(id, auftrag, original);
+        assertThat(mailDokumente(id)).isOne();
+        assertThat(verarbeitenAuftraege(id)).isOne();
+        assertThat(aufrufe).hasValue(2);
+
+        UUID kontrolle = dokument("EMAIL", "inhaber@example.invalid");
+        long kontrolleAuftrag = hilfe.einreihen(MANDANT, kontrolle);
+        List<String> kontrollOriginal = original(kontrolle);
+        starten(worker(ablage, ocr)).get(5, TimeUnit.MINUTES);
+        assertFertig(kontrolle, kontrolleAuftrag, kontrollOriginal);
+        assertThat(mailDokumente(kontrolle)).isOne();
+        assertThat(verarbeitenAuftraege(kontrolle)).isOne();
+    }
+
+    @Test
+    void datenbankfehlerNachGesperrterArchivkopieWirdOhneDoppeldateiWiederholt() throws Exception {
+        UUID id = anlegen(MANDANT, "SCAN", "ARCHIVIERUNG", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+                "application/pdf", OcrTestdateien.textPdf("Synthetischer Archivierungsfehler"))));
+        auftraege.ausfuehren("update m_urinet.dokument set art = 'LOHNABRECHNUNG', bestaetigt = now(), "
+                + "bestaetigt_von = 'test', geschaeftsjahr = 2026, pdfa_fehlt = true where id = '" + id + "'");
+        List<String> original = original(id);
+        long auftrag = auftraege.rohEinreihen(MANDANT, ArchivierenHandler.TYP,
+                "{\"" + ArchivierenHandler.DOKUMENT_ID + "\":\"" + id + "\"}");
+        String archivSchluessel = DateiSchluessel.original(VerarbeitungTestHilfe.JAHR, id, 1, "pdf")
+                .pfad(Ablageort.ARCHIV);
+        String suffix = UUID.randomUUID().toString().replace("-", "");
+        String funktion = "archivierung_dbfehler_" + suffix;
+        String trigger = funktion + "_trigger";
+
+        try (Connection steuerung = datenquelle.get().getConnection();
+             Statement sql = steuerung.createStatement()) {
+            sql.execute("create function public." + funktion + "() returns trigger language plpgsql as $$ begin "
+                    + "if new.id = '" + id + "'::uuid and new.status = 'ARCHIVIERT' then "
+                    + "raise exception 'synthetischer Datenbankfehler'; end if; return new; end $$");
+            try {
+                sql.execute("create trigger " + trigger + " before update of status on m_urinet.dokument "
+                        + "for each row execute function public." + funktion + "()");
+                starten(worker(archivieren)).get(30, TimeUnit.SECONDS);
+            } finally {
+                sql.execute("drop trigger if exists " + trigger + " on m_urinet.dokument");
+                sql.execute("drop function if exists public." + funktion + "()");
+            }
+        }
+
+        List<String> ersteArchivkopie = hilfe.versionen(MANDANT, archivSchluessel);
+        assertThat(ersteArchivkopie).hasSize(1);
+        String archivVersion = ersteArchivkopie.getFirst().substring(archivSchluessel.length() + 1);
+        assertThat(TestAblage.gesperrt(MANDANT, archivSchluessel, archivVersion)).isTrue();
+        assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "ARCHIVIERUNG");
+        assertThat(original(id)).isEqualTo(original);
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+
+        auftraege.aendern(auftrag, "nicht_vor = now()");
+        starten(worker(archivieren)).get(30, TimeUnit.SECONDS);
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FERTIG");
+        assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "ARCHIVIERT");
+        assertThat(hilfe.versionen(MANDANT, archivSchluessel)).containsExactlyElementsOf(ersteArchivkopie);
+        assertThat(hilfe.versionen(MANDANT, VerarbeitungTestHilfe.eingangOrdner(id))).isEmpty();
+        assertThat(TestAblage.gesperrt(MANDANT, archivSchluessel, archivVersion)).isTrue();
+    }
+
+    private OcrPort werkzeugEinmalGestoert(AtomicInteger aufrufe) {
+        return new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung)
+                    throws InterruptedException {
+                if (aufrufe.getAndIncrement() == 0) {
+                    throw new WerkzeugNichtErreichbar("Werkzeugdienst nicht erreichbar",
+                            new IOException("synthetische Störung"));
+                }
+                return ocr.verarbeiten(eingabe, verwertung);
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) throws InterruptedException {
+                return ocr.layoutText(pdf, zeitgrenze);
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung)
+                    throws InterruptedException {
+                return ocr.seitenbilder(pdf, render, verwertung);
+            }
+        };
+    }
+
+    private long mailDokumente(UUID id) throws SQLException {
+        return ((Number) auftraege.wertAus("select count(*) from m_urinet.mail_eingang where '" + id
+                + "'::uuid = any(dokument_ids)")).longValue();
+    }
+
+    private long verarbeitenAuftraege(UUID id) throws SQLException {
+        return ((Number) auftraege.wertAus("select count(*) from public.auftrag where mandant = 'urinet' "
+                + "and typ = 'VERARBEITEN' and nutzlast->>'dokumentId' = '" + id + "'")).longValue();
     }
 
     private int wartendeSitzung(Connection verbindung, int schluessel1, int schluessel2,

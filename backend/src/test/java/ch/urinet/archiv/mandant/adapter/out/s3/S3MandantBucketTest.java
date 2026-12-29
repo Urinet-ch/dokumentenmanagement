@@ -2,6 +2,7 @@ package ch.urinet.archiv.mandant.adapter.out.s3;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.S3Client;
 
@@ -32,6 +33,9 @@ class S3MandantBucketTest {
     }
 
     @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-30")
     void bucketPolicyVerweigertDenBypassFuerAlleObjekteUndErlaubtNichts() throws Exception {
         JsonNode anweisungen = new ObjectMapper().readTree(S3MandantBucket.policy("archiv-probe")).path("Statement");
 

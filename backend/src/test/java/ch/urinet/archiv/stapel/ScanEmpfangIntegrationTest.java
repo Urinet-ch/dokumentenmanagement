@@ -34,6 +34,7 @@ import org.apache.sshd.sftp.client.SftpClientFactory;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import software.amazon.awssdk.services.s3.S3Client;
 
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -57,6 +58,7 @@ class ScanEmpfangIntegrationTest {
     @Inject AuftragTestHilfe auftraege;
     @Inject MandantBucket buckets;
     @Inject AblagePort ablage;
+    @Inject S3Client s3;
     @Inject ScanPdfPort pruefung;
     @Inject AbgleichAlarmQuelle alarmQuelle;
     @Inject Instance<AgroalDataSource> datenbank;
@@ -132,6 +134,67 @@ class ScanEmpfangIntegrationTest {
         } finally {
             loeschen(a, idA);
             loeschen(b, idB);
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-24")
+    void datenbankabbruchNachAblageLaesstScanWiederaufnehmenOhneDoppeltenStapel() throws Exception {
+        auftraege.vorbereiten();
+        MandantCode mandant = new MandantCode("urinet");
+        buckets.einrichten(mandant.bucket(bucketPraefix));
+        Path datei = Files.createDirectories(temp.resolve("scan-urinet/stapel")).resolve("wiederaufnahme.pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new PDPage());
+            pdf.save(datei.toFile());
+        }
+        String sha = pruefung.pruefsumme(datei).sha256();
+        UUID stapelId = id(mandant, sha);
+        String funktion = "mf24_fehler_" + UUID.randomUUID().toString().replace("-", "");
+        String trigger = "mf24_trigger_" + UUID.randomUUID().toString().replace("-", "");
+        ddl("create function " + mandant.schema() + "." + funktion + "() returns trigger language plpgsql as $$ "
+                + "begin if new.id = '" + stapelId + "'::uuid then "
+                + "raise exception 'synthetic MF-24 database interruption'; end if; return new; end $$");
+        ddl("create trigger " + trigger + " before insert on " + mandant.schema() + ".stapel "
+                + "for each row execute function " + mandant.schema() + "." + funktion + "()");
+        try {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> annehmen(mandant, ScanProfil.STAPEL, datei))
+                    .isInstanceOf(java.util.concurrent.ExecutionException.class);
+            Path beansprucht;
+            try (var dateien = Files.walk(temp.resolve(".worker"))) {
+                beansprucht = dateien.filter(Files::isRegularFile).findFirst().orElseThrow();
+            }
+            assertThat(datei).doesNotExist();
+            assertThat(beansprucht).exists();
+            assertThat(wert("select count(*) from " + mandant.schema() + ".stapel where id = ?", stapelId))
+                    .isZero();
+            assertThat(wert("select count(*) from public.auftrag where typ = 'STAPEL_ANALYSE' "
+                    + "and nutzlast ->> 'stapelId' = ?", stapelId.toString())).isZero();
+            assertThat(stapelVersionen(mandant, stapelId)).isEqualTo(1);
+
+            ddl("drop trigger " + trigger + " on " + mandant.schema() + ".stapel");
+            annehmen(mandant, ScanProfil.STAPEL, beansprucht);
+
+            assertThat(beansprucht).doesNotExist();
+            assertThat(wert("select count(*) from " + mandant.schema()
+                    + ".stapel where id = ? and sha256 = ?", stapelId, sha)).isEqualTo(1);
+            assertThat(wert("select count(*) from public.auftrag where typ = 'STAPEL_ANALYSE' "
+                    + "and nutzlast ->> 'stapelId' = ?", stapelId.toString())).isEqualTo(1);
+            assertThat(wert("select count(*) from " + mandant.schema()
+                    + ".zugriff_protokoll where aktion = 'STAPEL_EMPFANGEN' and details ->> 'grund' = ?",
+                    "Stapel " + stapelId)).isEqualTo(1);
+            assertThat(stapelVersionen(mandant, stapelId)).isEqualTo(1);
+            Path abweichend = Files.writeString(temp.resolve("abweichend.pdf"), "anderer synthetischer Inhalt");
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                    () -> ablage.ablegenStapelEingang(mandant, stapelId, abweichend))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(stapelVersionen(mandant, stapelId)).isEqualTo(1);
+        } finally {
+            ddl("drop trigger if exists " + trigger + " on " + mandant.schema() + ".stapel");
+            ddl("drop function if exists " + mandant.schema() + "." + funktion + "()");
+            loeschen(mandant, stapelId);
         }
     }
 
@@ -282,10 +345,26 @@ class ScanEmpfangIntegrationTest {
         }
     }
 
+    private long stapelVersionen(MandantCode mandant, UUID stapelId) {
+        String key = ch.urinet.archiv.ablage.domain.StapelSchluessel.eingang(stapelId);
+        return java.util.stream.StreamSupport.stream(
+                        s3.listObjectVersionsPaginator(b -> b.bucket(mandant.bucket(bucketPraefix)).prefix(key))
+                                .spliterator(), false)
+                .flatMap(seite -> seite.versions().stream())
+                .filter(version -> version.key().equals(key))
+                .count();
+    }
+
     private void ausfuehren(String sql, Object parameter) throws Exception {
         try (Connection c = datenbank.get().getConnection(); PreparedStatement s = c.prepareStatement(sql)) {
             s.setObject(1, parameter);
             s.executeUpdate();
+        }
+    }
+
+    private void ddl(String sql) throws Exception {
+        try (Connection c = datenbank.get().getConnection(); var statement = c.createStatement()) {
+            statement.execute(sql);
         }
     }
 
