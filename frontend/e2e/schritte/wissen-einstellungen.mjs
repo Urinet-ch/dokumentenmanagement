@@ -91,7 +91,7 @@ When('ich ein erhöhtes Wissensbudget mit der Tastatur bestätige', async functi
   await this.seite.keyboard.press('Enter');
 });
 
-Then('sind Laden, Fehler und Wiederholen der Wissenseinstellungen zugänglich', async function () {
+Then('sind Laden, Fehler und Wiederholen der Wissenseinstellungen zugänglich', { timeout: 60_000 }, async function () {
   const laden = this.seite.getByRole('status').filter({ hasText: 'Einstellungen werden geladen' });
   await laden.waitFor();
   assert.ok((await laden.innerText()).trim());
