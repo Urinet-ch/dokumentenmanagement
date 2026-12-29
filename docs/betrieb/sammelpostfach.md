@@ -11,8 +11,8 @@ Das Passwort wird wie beim bestehenden Mail-Kommando vor dem Quarkus-Start von d
 nicht in Argumente, Konfigurationsdateien oder Protokolle. Mit `archiv mail sammelpostfach abschalten` wird der Abruf
 deaktiviert; gespeicherte Nachrichtenkennungen bleiben dabei erhalten.
 
-Der Abruf läuft im bestehenden Zehn-Minuten-Takt über IMAP mit TLS. Das Sammelkonto darf nicht zugleich als Postfach
-eines Mandanten eingerichtet sein. Die bisherigen Zulassungslisten der Mandanten werden beim Datenbank-Update in eine
+Der Abruf läuft über IMAP mit TLS im Takt von `archiv.mail.intervall` (Standard zehn Minuten). Das Sammelkonto darf
+nicht zugleich als Postfach eines Mandanten eingerichtet sein. Die bisherigen Zulassungslisten der Mandanten werden beim Datenbank-Update in eine
 globale Zuordnung übernommen. Eine Adresse kann höchstens einem Mandanten zugeordnet sein; eine kollidierende
 Übernahme wird abgebrochen.
 
@@ -32,5 +32,5 @@ Ein Rollback von Changeset 235 ist nur ohne Sammelpostfach-Konfiguration und ohn
 Vor einem Rollback nach einem Abruf müssen diese Voraussetzungen geprüft und die Auswirkungen auf die erneute
 Verarbeitung berücksichtigt werden; gespeicherte Kennungen dürfen nicht unbedacht entfernt werden.
 
-Die Pflege der Zulassungslisten über die Mandanten-Einstellungen ist Aufgabe 38.2 und nicht Bestandteil dieses
-Backend-Schritts. Bis dahin gelten die vorhandenen Zulassungslisten und die dafür verfügbaren Admin-Abläufe.
+Der Inhaber pflegt die Zulassungsliste in den Mandanten-Einstellungen unter «E-Mail-Eingang». Änderungen werden
+protokolliert; eine bereits einem anderen Mandanten zugeordnete Adresse wird abgelehnt.

@@ -922,7 +922,8 @@ vor einem Rückwechsel berücksichtigen.
 ## Sperrprüfung der Restore-Probe
 
 Nach der Wiederherstellung von Datenbank und Bucket prüft dieses Kommando die Objektversionen unabhängig vom
-Dokument-Prüflauf. `archiv sicherung sperren-pruefen` läuft im kurzlebigen Dienst `api`:
+Dokument-Prüflauf. Die automatisierte Probe führt diese Prüfung im Dienst `restore` aus;
+der entsprechende Kommandoaufruf lautet:
 
 ```sh
 archiv sicherung sperren-pruefen --mandant <code> [--stichprobe <0..50>]
@@ -941,22 +942,27 @@ im wegwerfbaren Probe-Bucket zulässig.
 Das Kommando gibt JSON mit Zählern und betroffenen Dokument-IDs beziehungsweise Manifest-Daten aus, keine
 Objektschlüssel oder Dateinamen. Abweichungen: `SPERRE_FEHLT` (keine aktive Soll-Sperre), `MODUS_ABWEICHEND`,
 `SPERRE_ZU_KURZ`, `OBJEKT_FEHLT` (Datenbankeintrag ohne Bucket-Version), `OBJEKT_UEBERZAEHLIG` (Bucket-Version ohne
-Datenbankeintrag) und `LOESCHEN_MOEGLICH`. `SPERRE_FEHLT` bedeutet, dass ein Objekt mit Sperrpflicht keine aktive
-Sperre hat. Exit-Codes: `0` keine Abweichung, `1` Abweichung gefunden, `2` ungültiger Aufruf, unbekannter/inaktiver
+Datenbankeintrag) und `LOESCHEN_MOEGLICH`. Beim Abgleich der ursprünglichen Sperren in der automatisierten Probe
+kommen `ORIGINAL_OHNE_SPERRE`, `ORIGINAL_ZU_KURZ` und `ORIGINAL_MODUS_ABWEICHEND` hinzu. `SPERRE_FEHLT` bedeutet,
+dass ein Objekt mit Sperrpflicht keine aktive Sperre hat. Exit-Codes: `0` keine Abweichung, `1` Abweichung gefunden,
+`2` ungültiger Aufruf, unbekannter/inaktiver
 Mandant oder falsches Bucketpräfix, `3` Zugriffsfehler auf Datenbank oder Bucket beziehungsweise sonstiger technischer
 Fehler.
 
 ## Prüflauf der Restore-Probe
 
-Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker im kurzlebigen Dienst `api` aus:
+Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker im Dienst `restore` aus.
+Der entsprechende Kommandoaufruf lautet:
 
 ```sh
 archiv sicherung prueflauf --mandant <code>
 ```
 
-Das Kommando ist nur in Stufe P zulässig und verlängert keine Sperren. Es gibt eine Lauf-ID und Zähler als JSON aus.
+In Stufe P verlängert der Prüflauf keine Sperren. Das Kommando gibt eine Lauf-ID und Zähler als JSON aus.
 Exit `0` bedeutet keine Abweichung, `1` eine Abweichung und `3` einen technischen Fehler; ein ungültiger Aufruf
-endet mit `2`. Der Repo-Stand enthält inzwischen einen maintenance-Workflow und dokumentierte grüne Workflow-Statusläufe. Diese
+endet mit `2`. Ausserhalb der Probe verwendet derselbe Aufruf den manuellen Prüflauf mit Bericht und
+gegebenenfalls Sperrverlängerung; dafür gilt der [manuelle Bedienweg](./betrieb/prueflauf-von-hand.md).
+Der Repo-Stand enthält inzwischen einen maintenance-Workflow und dokumentierte grüne Workflow-Statusläufe. Diese
 Läufe belegen für sich weder den geplanten Rhythmus noch Backup, `check` und Restore aus der Zweitkopie oder alle
 Fehlerfälle. Der vollständige Betriebsnachweis und die regelmässige Ausführung bleiben offen.
 

@@ -77,7 +77,8 @@ und Inhaber sowie Infra informieren. Fehlender Manifest- oder Prüfsummennachwei
 
 **Wiederanlauf:** Zuerst getrennt gemäss [Wiederherstellung](../wiederherstellung.md) prüfen: manifestbestätigte
 Sicherung, vollständige Exportkette, Anmeldung, Sperren und Prüflauf. Für eine echte Wiederherstellung entscheidet
-der Inhaber nach Prüfung des Zielwegs; ein vollständiger Neuaufbau ist dort nicht beschrieben. Vor Nutzerzugriff
+der Inhaber nach Prüfung des Zielwegs; der beschriebene Neuaufbau ist noch nicht vollständig freigegeben oder
+durchgespielt. Fehlende Voraussetzungen verhindern die Fortsetzung. Vor Nutzerzugriff
 auch spätere Löschfolgen prüfen; das [Verfahren dazu](./loeschfolgen-nach-restore.md) ist noch ein Entwurf.
 Fehlende Nachweise oder ein ungeklärter Ablauf verhindern die Freigabe. **Nie:** Ein
 teilweise beschriebenes Ziel erneut verwenden oder produktive Sperren verkürzen. **Dokumentation:** Anzahl

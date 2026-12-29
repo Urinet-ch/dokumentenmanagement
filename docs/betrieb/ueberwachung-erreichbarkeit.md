@@ -12,8 +12,10 @@ wurde nicht gewählt.
 - Die Anwendung überwacht fachliche Befunde und eigene Betriebszustände. Diese
   interne Überwachung kann einen vollständigen Ausfall der Anwendung nicht
   selbst melden.
-- Fällt nur der Anmeldedienst aus, bleibt die Health der App grün. Dies ist die
-  bekannte Lücke der bewusst nicht extern überwachten Anmeldung.
+- Fällt der Anmeldedienst aus, kann die Liveness der App weiterhin `UP` melden;
+  sie belegt weder die Bereitschaft noch eine funktionierende Anmeldung. Die
+  interne Readiness prüft den Anmeldedienst und meldet bei einem Ausfall `DOWN`.
+  Eine eigene externe Prüfung der Anmeldung bleibt bewusst ausgeschlossen.
 - Der Deploy prüft beim Ausrollen die Health und öffentlichen Antworten beider
   Hosts sowie die Health weiterer Apps. Ein fehlgeschlagener Deploy wird
   ebenfalls gemeldet. Diese Prüfungen ersetzen keine laufende Überwachung
