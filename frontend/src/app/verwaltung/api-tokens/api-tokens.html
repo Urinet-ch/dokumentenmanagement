@@ -4,7 +4,7 @@
   <p>{{ texte.einleitung }}</p>
 </div>
 @if (geheimnis()) {
-  <div class="karte" role="status">
+  <div class="karte geheimnis-karte" role="status">
     <p #geheimnisHinweis tabindex="-1">{{ texte.einmalig }}</p>
     <code data-test="geheimnis">{{ geheimnis() }}</code>
     <button mat-button type="button" (click)="geheimnisSchliessen()">{{ texte.geheimnisSchliessen }}</button>

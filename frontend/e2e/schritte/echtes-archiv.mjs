@@ -452,7 +452,7 @@ Then('bleibt das Geheimnis nach zweimal Enter angezeigt und ist vollständig kop
   const geheimnis = this.seite.locator('[data-test=geheimnis]');
   const wert = await geheimnis.textContent();
   assert.ok(wert?.startsWith('ua_'));
-  const hinweis = this.seite.locator('.karte[role=status] p[tabindex="-1"]');
+  const hinweis = this.seite.locator('.geheimnis-karte p[tabindex="-1"]');
   assert.equal(await hinweis.evaluate((element) => element === document.activeElement), true);
   for (let i = 0; i < 2; i++) {
     await this.seite.keyboard.press('Enter');
@@ -464,9 +464,11 @@ Then('bleibt das Geheimnis nach zweimal Enter angezeigt und ist vollständig kop
     return {
       seite: bereiche.every((bereich) => bereich.scrollWidth <= bereich.clientWidth),
       geheimnis: element.scrollWidth <= element.clientWidth,
+      breite: document.documentElement.clientWidth,
+      seitenbreiten: bereiche.map((bereich) => [bereich.scrollWidth, bereich.clientWidth]),
     };
   });
-  assert.equal(masse.seite, true, 'Geheimnis-Ansicht hat horizontalen Überlauf');
+  assert.equal(masse.seite, true, `Geheimnis-Ansicht hat horizontalen Überlauf: ${JSON.stringify(masse)}`);
   assert.equal(masse.geheimnis, true, 'Geheimnis ist horizontal abgeschnitten');
   assert.deepEqual(await axeBefunde(this.seite), []);
   await this.kontext.grantPermissions(['clipboard-read', 'clipboard-write'], {

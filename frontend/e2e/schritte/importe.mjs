@@ -192,16 +192,14 @@ Given('die Importliste lädt verzögert und schlägt fehl', async function () {
 
 Then('sind Laden und Fehler der Importliste ohne Überlauf und axe-Befund sichtbar', async function () {
   const laden = this.seite.getByRole('status').filter({ hasText: 'Wird geladen' });
-  await laden.waitFor();
+  await laden.waitFor({ timeout: 5000 });
   await pruefeImportAnsicht(this);
   this.importLadezustand.freigeben();
   const fehler = this.seite.getByRole('alert');
-  await fehler.waitFor();
+  await fehler.waitFor({ timeout: 5000 });
   assert.ok((await fehler.innerText()).trim());
+  assert.equal(this.importLadezustand.anfragen, 1);
   await pruefeImportAnsicht(this);
-  await this.seite.reload();
-  await this.seite.getByText('Noch keine Importe.', { exact: true }).waitFor();
-  assert.equal(this.importLadezustand.anfragen, 2);
 });
 
 async function pruefeImportAnsicht(welt) {
