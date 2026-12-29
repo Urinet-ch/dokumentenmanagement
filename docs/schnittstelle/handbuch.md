@@ -522,7 +522,7 @@ Datei-Endpunkte liefert nur `405` und `Allow: GET`, ohne Antwortkörper.
 | 403 | `MANDANT_FEHLT` | Der Mandant des Schlüssels ist nicht nutzbar (zum Beispiel deaktiviert). Betreiber kontaktieren; nicht wiederholen. |
 | 403 | `WISSEN_NICHT_FREIGESCHALTET` | Nur beim Wissenschat: Betreiber muss die Funktion für den Mandanten freischalten. |
 | 404 | `NICHT_GEFUNDEN` | Dokument oder Zuordnung als nicht verfügbar behandeln, ohne Existenz eines geschützten Dokuments anzudeuten. |
-| 405 | – | `HEAD` auf einem Datei-Endpunkt liefert `Allow: GET` und keinen Antwortkörper; für andere Methoden nur das im Vertrag angegebene HTTP-Verb verwenden. |
+| 405 | `ANFRAGE_UNGUELTIG` | Nur das im Vertrag angegebene HTTP-Verb verwenden. Ausnahme: `HEAD` auf einem Datei-Endpunkt liefert `Allow: GET` ohne Antwortkörper und damit ohne Fehlercode. |
 | 409 | `REFERENZ_VERGEBEN`, `STATUS_KONFLIKT`, `BELEGNUMMER_VERGEBEN`, `DUBLETTE_OFFEN`, `DUBLETTE_PRUEFUNG_AUSSTEHEND` oder `FRIST_ABGELAUFEN` | Konflikt gemäss betroffener Erfassungsaktion beheben; aktuellen Status laden und nicht unverändert wiederholen. |
 | 410 | `CURSOR_ABGELAUFEN` | Den lokalen Cache verwerfen und den Änderungs-Feed ohne `seit` neu initialisieren. |
 | 412 | `VERSION_KONFLIKT` | Dokument neu laden und die Änderung mit dem aktuellen `ETag` erneut prüfen. |
