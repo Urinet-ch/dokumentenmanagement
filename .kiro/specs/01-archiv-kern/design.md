@@ -375,10 +375,10 @@ Modus «nur Tailnet»: ausserhalb des Tailnets zählt er die Verweigerung und an
 Protokolleintrag. Ist der Schalter aus, leitet er die Anfrage an die Authentisierung weiter. Er hält seine Entscheidung
 zum Zugangsweg an der Anfrage fest; `KlassifizierungsZugangsfilter` verwendet sie mit
 `@ServerRequestFilter(preMatching = true)` vor der Ressourcenauswahl. Ausserhalb des Tailnets folgt unabhängig von
-Methode, Medientyp, Pfaduntereintrag und Token-Scope 401 mit denselben Kopfzeilen, auch bei `HEAD`. Zu grosse Anfragen erhalten zuvor 413. Nicht kanonische
+Methode, Medientyp, Pfaduntereintrag und Token-Scope 401 mit denselben Kopfzeilen, auch bei `HEAD`; der Körper wird dafür nicht gelesen. Zu grosse Anfragen erhalten zuvor 413. Nicht kanonische
 Pfade erhalten über Tailnet 404. `ZugangFilter` prüft den hinterlegten Zugangsweg für Klassifizierungstokens erneut.
 Gültige, abgewiesene Tokens werden begrenzt im Mandantenschema ihres Token-Claims protokolliert, mit der nach
-Vertrauensregeln aufgelösten und gekürzten Quelladresse; andere Verweigerungen speichern sie ungekürzt. Die
+Vertrauensregeln aufgelösten und gekürzten Quelladresse. Die
 Aktualisierung von «zuletzt verwendet» wird für diese Pfade bis zu
 dieser Prüfung aufgeschoben und erfolgt nur bei erreichtem Tailnet-Weg. `ZugangFilter` bindet anschliessend jede
 Operation an `@ErlaubtScope(KLASSIFIZIEREN)`; Lese-, Import- und andere Tokens antworten über Tailnet weiterhin 403.

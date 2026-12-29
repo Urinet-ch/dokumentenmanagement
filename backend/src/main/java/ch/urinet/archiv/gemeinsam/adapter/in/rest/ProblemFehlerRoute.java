@@ -49,6 +49,12 @@ import java.util.Optional;
 @ApplicationScoped
 public class ProblemFehlerRoute {
 
+    /**
+     * Merkmal an der Anfrage: Sie wird nach der Anmeldung in jedem Fall abgewiesen. Ihr Körper wird darum nicht gelesen,
+     * damit die Antwort nicht von der Anmeldung abhängt.
+     */
+    public static final String WIRD_ABGEWIESEN = ProblemFehlerRoute.class.getName() + ".wirdAbgewiesen";
+
     static final String API = "/api/*";
     static final String PUBLIC = "/public/*";
     static final String NOCHMALS_NACH_SEKUNDEN = "1";
@@ -223,7 +229,7 @@ public class ProblemFehlerRoute {
     }
 
     void chunkedBegrenzen(RoutingContext kontext) {
-        if (hatEigeneGrenze(kontext)) {
+        if (hatEigeneGrenze(kontext) || Boolean.TRUE.equals(kontext.get(WIRD_ABGEWIESEN))) {
             kontext.next();
             return;
         }

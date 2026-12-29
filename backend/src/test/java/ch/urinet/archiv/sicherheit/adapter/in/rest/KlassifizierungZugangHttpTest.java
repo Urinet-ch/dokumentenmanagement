@@ -11,6 +11,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.net.Socket;
 import java.net.URI;
@@ -24,6 +25,8 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -68,6 +71,9 @@ class KlassifizierungZugangHttpTest {
                 zustand.veroeffentlichen(new ZugangEinstellung(original.version(), schalter,
                         original.ausnahmeWebseiten(), Optional.empty(), original.geaendertAm()));
                 abweisungenSindGleich(arten);
+                if (!schalter) {
+                    abweisungenOhneLaengeSindGleich(arten);
+                }
                 for (boolean tailnet : List.of(false, true)) {
                     for (String pfad : List.of("/api/v1/klassifizierung/abholen",
                             "/api/v1/klassifizierung%2Fabholen",
@@ -124,6 +130,41 @@ class KlassifizierungZugangHttpTest {
                     assertThat(antwort).as("%s %s, %s", methode, pfad, token.name()).isEqualTo(erste);
                 }
             }
+        }
+    }
+
+    /** Auch ein Körper ohne Längenangabe, der nie endet, ändert die Abweisung nicht und verzögert sie nicht. */
+    private void abweisungenOhneLaengeSindGleich(List<Token> arten) throws Exception {
+        String erste = null;
+        for (Token token : arten) {
+            String antwort = antwortOhneLaenge(token.wert()).replaceAll(UUID_MUSTER, "<id>");
+            erste = erste == null ? antwort : erste;
+            assertThat(antwort).as("ohne Längenangabe, %s", token.name()).startsWith("HTTP/1.1 401 ")
+                    .isEqualTo(erste);
+        }
+    }
+
+    private String antwortOhneLaenge(String token) throws Exception {
+        try (Socket socket = new Socket(basis.getHost(), basis.getPort())) {
+            socket.setSoTimeout(10000);
+            String kopf = "POST /api/v1/klassifizierung/abholen HTTP/1.1\r\nHost: localhost\r\n"
+                    + "Content-Type: application/json\r\nTransfer-Encoding: chunked\r\n"
+                    + "X-Archiv-Erwarteter-Mandant: urinet\r\n"
+                    + (token.isEmpty() ? "" : "Authorization: Bearer " + token + "\r\n");
+            socket.getOutputStream().write((kopf + "\r\n2\r\n{}\r\n").getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            var eingabe = socket.getInputStream();
+            var antwort = new ByteArrayOutputStream();
+            while (!antwort.toString(StandardCharsets.US_ASCII).endsWith("\r\n\r\n")) {
+                int zeichen = eingabe.read();
+                assertThat(zeichen).as("Antwort endet vor den Kopfzeilen").isNotNegative();
+                antwort.write(zeichen);
+            }
+            Matcher laenge = Pattern.compile("(?i)content-length: ([0-9]+)")
+                    .matcher(antwort.toString(StandardCharsets.US_ASCII));
+            assertThat(laenge.find()).isTrue();
+            antwort.write(eingabe.readNBytes(Integer.parseInt(laenge.group(1))));
+            return antwort.toString(StandardCharsets.UTF_8);
         }
     }
 

@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemFehlerRoute;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
@@ -88,6 +89,7 @@ public class ZugangRouteFilter {
                     return;
                 }
                 anfrage.headers().remove(ZUGANGSWEG);
+                kontext.put(ProblemFehlerRoute.WIRD_ABGEWIESEN, true);
                 kontext.addHeadersEndHandler(ignoriert -> abweisungVereinheitlichen(anfrage.response()));
             } else if (!pfad.equals(rohPfad) || !KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
                 ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
