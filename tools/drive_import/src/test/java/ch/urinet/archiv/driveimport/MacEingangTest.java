@@ -403,7 +403,7 @@ class MacEingangTest {
         String bereinigterDateiname = "Abgelehnt .pdf";
         Path datei = datei("Rechnungen", dateiname);
         antwort(422, "{\"status\":422,\"fehlercode\":\"PFLICHTFELD_FEHLT\","
-                + "\"detail\":\"" + bereinigterDateiname + ": Synthetischer Ablehnungsgrund\"}");
+                + "\"detail\":\"" + dateiname + ", " + bereinigterDateiname + ": Synthetischer Ablehnungsgrund\"}");
         ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()),
                 TokenDatei.lesen(tokenDatei), dauer -> { });
         MacEingang dienst = new MacEingang(wurzel, new MacEingang.Einstellungen(Map.of(), 1), client,
