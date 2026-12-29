@@ -1268,11 +1268,14 @@ public class KiVorschlagSchritte {
     @Angenommen("ein Beleg als gescanntes PDF mit «{}» und einem Swiss QR Code über CHF {word} mit Adresstyp K")
     public void qrPdfMitAdresstypK(String text, String betrag) throws Exception {
         String[] zeilen = spc(betrag).split("\n", -1);
-        // Aufbau nach Adresstyp K: zwei Adresszeilen, Postleitzahl und Ort leer (Zahlungsempfänger und Zahlungspflichtiger).
         for (int typ : new int[]{4, 20}) {
+            String ersteAdresszeile = String.join(" ", zeilen[typ + 2], zeilen[typ + 3]);
+            String zweiteAdresszeile = String.join(" ", zeilen[typ + 4], zeilen[typ + 5]);
+            assertThat(ersteAdresszeile).isNotBlank();
+            assertThat(zweiteAdresszeile).isNotBlank();
             zeilen[typ] = "K";
-            zeilen[typ + 2] = zeilen[typ + 2] + " " + zeilen[typ + 3];
-            zeilen[typ + 3] = zeilen[typ + 4] + " " + zeilen[typ + 5];
+            zeilen[typ + 2] = ersteAdresszeile;
+            zeilen[typ + 3] = zweiteAdresszeile;
             zeilen[typ + 4] = "";
             zeilen[typ + 5] = "";
         }
