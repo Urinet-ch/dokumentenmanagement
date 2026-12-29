@@ -119,6 +119,7 @@ Funktionalität: Werkzeuge des Chat-Agenten: Suche, Dokument, Fristen (Aufgabe 7
       | frage          | partner   | art | neueste | treffer       | hinweis |
       | Gondelrevision | Quellwald |     | true    | U_NORMAL, U_ALT |         |
 
+  @req-5.2 @mf-02
   Szenario: Fremde, unsichtbare, unbekannte und ungültige IDs ergeben gleich «nicht gefunden» und werden verweigert protokolliert
     Angenommen der Stand des Chat-Protokolls von «urinet» ist gemerkt
     Dann antwortet dokument_zeigen für «mitarbeiter-urinet» bei diesen IDs gleich mit «{"fehler":"nicht gefunden: ID unbekannt, zuerst dokumente_suchen verwenden"}»:
@@ -135,6 +136,23 @@ Funktionalität: Werkzeuge des Chat-Agenten: Suche, Dokument, Fristen (Aufgabe 7
       | mitarbeiter-urinet | MITARBEITER | VERWEIGERT | U_OFFEN_FREMD | A2    | NICHT_GEFUNDEN | CHAT  |
       | mitarbeiter-urinet | MITARBEITER | VERWEIGERT | {unbekannt}   | A2    | NICHT_GEFUNDEN | CHAT  |
       | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |               | A2    | NICHT_GEFUNDEN | CHAT  |
+
+  @req-5.2 @mf-02 @mf-02-gegenrichtung
+  Szenario: Das Chat-Werkzeug unterscheidet im zweiten Mandanten fremde und unbekannte Dokumente nicht
+    Angenommen der Stand des Chat-Protokolls von «vhf-gsk» ist gemerkt
+    Dann antwortet dokument_zeigen für «geschaeftsstelle-vhf-gsk» bei diesen IDs gleich mit «{"fehler":"nicht gefunden: ID unbekannt, zuerst dokumente_suchen verwenden"}»:
+      | id          | grund           |
+      | U_NORMAL    | anderer Mandant |
+      | {unbekannt} | keine solche ID |
+    Wenn «geschaeftsstelle-vhf-gsk» im Chat das Dokument «V_NORMAL» zeigen lässt
+    Dann zeigt die Antwort diese Werte:
+      | feld  | wert                       |
+      | titel | Revision Gondel Vereinsbus |
+    Und das Chat-Protokoll von «vhf-gsk» hat diese neuen Einträge:
+      | benutzer                 | rolle           | aktion     | dokument    | grund | fehlercode     | kanal |
+      | geschaeftsstelle-vhf-gsk | GESCHAEFTSSTELLE | VERWEIGERT | U_NORMAL    | A2    | NICHT_GEFUNDEN | CHAT  |
+      | geschaeftsstelle-vhf-gsk | GESCHAEFTSSTELLE | VERWEIGERT | {unbekannt} | A2    | NICHT_GEFUNDEN | CHAT  |
+      | geschaeftsstelle-vhf-gsk | GESCHAEFTSSTELLE | ANZEIGEN   | V_NORMAL    |       |                | CHAT  |
 
   Szenario: dokument_zeigen liefert Metadaten, Inhalt höchstens 4'000 Zeichen und schreibt ANZEIGEN mit Kanal Chat
     Angenommen im Mandanten «urinet» liegt das Chat-Dokument «U_LANG» mit 5000 Zeichen Text
