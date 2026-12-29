@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Prüft Verweise, Konfigurationsschlüssel und Skriptoptionen in Betriebsdokumenten."""
+"""Prüft statisch erkennbare Verweise, Konfigurationsschlüssel und Skriptoptionen.
+
+Die Erkennung folgt festen Java- und Dokumentmustern; sie wertet weder Java vollständig aus noch löst sie dynamische
+Konfigurationsnamen, zusammengesetzte Aufrufe oder zur Laufzeit erzeugte Optionen auf.
+"""
 
 import html
 import re

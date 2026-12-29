@@ -122,6 +122,26 @@ class PanacheKlassifizierungTest {
     }
 
     @Test
+    void trockenlaufAbholungBeeinflusstDieReihenfolgeDerFolgeabholung() throws Exception {
+        UUID zuerst = dokumentAnlegen("urinet", "application/pdf");
+        UUID danach = dokumentAnlegen("urinet", "application/pdf");
+
+        try {
+            List<Abholung> trockenlauf = imMandant("urinet",
+                    () -> klassifizierung.abholen("trockenlauf-token", 1, 6)).abholungen();
+            assertThat(trockenlauf).extracting(Abholung::dokumentId).containsExactly(zuerst);
+            assertThat(imMandant("urinet", () -> klassifizierung.freigeben(
+                    "trockenlauf-token", trockenlauf.getFirst().sperre(), false))).isTrue();
+
+            List<Abholung> folge = imMandant("urinet",
+                    () -> klassifizierung.abholen("folge-token", 1, 6)).abholungen();
+            assertThat(folge).extracting(Abholung::dokumentId).containsExactly(danach);
+        } finally {
+            abholungenLoeschen("urinet", List.of("trockenlauf-token", "folge-token"));
+        }
+    }
+
+    @Test
     void abholungBegrenztVolltextMitDerselbenPromptKuerzung() throws Exception {
         UUID dokument = dokumentAnlegen("urinet", "application/pdf");
         String volltext = "Anfang ".repeat(2_000) + "Mitte " + "Ende ".repeat(2_000);

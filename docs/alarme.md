@@ -207,6 +207,16 @@ Ablehnungen je Webseiten-Schlüssel stehen sowohl in `archiv_webseite_grenze_abg
 `archiv_anfragelimit_abgelehnt_total`; die beiden Zähler dürfen dafür nicht addiert werden. Dasselbe gilt für
 Ablehnungen je Lese-Token in `archiv_lese_token_grenze_abgelehnt_total`.
 
+`archiv_dokumente` und `archiv_eingangskorb` zeigen den Bestand nach Dokumentstatus; die `archiv_klassifizierung_*`-
+Kennzahlen beschreiben Teilmengen und Abläufe der lokalen Klassifizierung. Sie sind keine Ersatzwerte und dürfen nicht
+zu den Bestandskennzahlen addiert werden. Insbesondere zählt `archiv_klassifizierung_wartend` nur bereitgestellte
+Dokumente ohne Vorschlag oder Bestätigung, während `archiv_eingangskorb` zusätzlich Fehlerzustände umfasst.
+
+`archiv_oeffentliche_fragen_abgebrochen_oder_gescheitert_total` zählt Fehler und Abbrüche erst nach Beginn eines
+öffentlichen Chat- oder Wissenschat-Streams. Vor dem Stream abgewiesene Fragen, insbesondere HTTP 429 bei Budget- oder
+Limitgrenzen, zählen dort nicht; dafür sind die Ablehnungszähler mit ihrem festen Grund massgeblich. Diese Zähler
+können dieselbe Ablehnung abbilden und dürfen nicht addiert werden.
+
 Die Kennzahlen des Speichers sind je JVM (API und Worker getrennt), die Zähler der KI-Felder gehören dem Prozess, der
 den Vorschlag bestätigt.
 

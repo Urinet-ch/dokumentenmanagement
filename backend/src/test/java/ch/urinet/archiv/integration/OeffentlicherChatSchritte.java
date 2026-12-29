@@ -221,7 +221,9 @@ public class OeffentlicherChatSchritte {
                         assertAll("Mandant zurücksetzen",
                                 () -> ausfuehren("delete from " + schema(mandant) + ".oeffentliche_frage"),
                                 () -> ausfuehren("delete from " + schema(mandant)
-                                        + ".ki_verbrauch where zweck = 'CHAT'")))),
+                                        + ".ki_verbrauch where zweck = 'CHAT'"),
+                                () -> assertThat(zahl("select count(*) from " + schema(mandant)
+                                        + ".oeffentliche_frage")).isZero()))),
                 () -> {
                     dokumente.clear();
                     reihen.clear();
