@@ -4,13 +4,12 @@ import ch.urinet.archiv.sicherheit.application.ApiTokenPruefung;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Grund;
 import ch.urinet.archiv.sicherheit.application.QuellAdresse;
-import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
-import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.core.http.HttpServerRequest;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -23,39 +22,38 @@ public class KlassifizierungsZugangsfilter {
 
     private final SecurityIdentity identitaet;
     private final KlassifizierungsZugangsverweigerung verweigerung;
-    private final TailnetWeg tailnetWeg;
     private final QuellAdresse quellAdresse;
     private final ApiTokenPruefung apiTokenPruefung;
     private final Instance<HttpServerRequest> httpAnfrage;
 
     public KlassifizierungsZugangsfilter(SecurityIdentity identitaet,
                                          KlassifizierungsZugangsverweigerung verweigerung,
-                                         TailnetWeg tailnetWeg, QuellAdresse quellAdresse,
+                                         QuellAdresse quellAdresse,
                                          ApiTokenPruefung apiTokenPruefung,
                                          Instance<HttpServerRequest> httpAnfrage) {
         this.identitaet = identitaet;
         this.verweigerung = verweigerung;
-        this.tailnetWeg = tailnetWeg;
         this.quellAdresse = quellAdresse;
         this.apiTokenPruefung = apiTokenPruefung;
         this.httpAnfrage = httpAnfrage;
     }
 
     @ServerRequestFilter(preMatching = true)
-    public void pruefen(ContainerRequestContext anfrage) {
-        String pfad = anfrage.getUriInfo().getPath();
-        if (!ZugangRouteFilter.klassifizierungspfad(pfad.startsWith("/") ? pfad : "/" + pfad)
-                && !ZugangRouteFilter.klassifizierungspfad(anfrage.getUriInfo().getRequestUri().getRawPath())) {
+    public void pruefen(ContainerRequestContext anfrage, RoutingContext kontext) {
+        ZugangRouteFilter.Entscheidung entscheidung = kontext.get(ZugangRouteFilter.ENTSCHEIDUNG);
+        if (entscheidung == null) {
+            throw new AuthenticationFailedException("Zugang abgelehnt");
+        }
+        if (!entscheidung.klassifizierung()) {
             return;
         }
         HttpServerRequest http = httpAnfrage.get();
         String peer = http.remoteAddress() == null ? null : http.remoteAddress().hostAddress();
-        boolean tailnet = tailnetWeg.istTailnet(peer, http.headers().getAll(TailnetIdentitaet.ZUGANGSWEG));
-        if (!tailnet) {
+        if (!entscheidung.tailnet()) {
             if (!identitaet.isAnonymous()) {
                 verweigerung.verweigert(principal(), Optional.ofNullable(
                                 identitaet.getAttribute(TokenIdentitaet.MANDANT)),
-                        ZugangRouteFilter.pfadklasse(pfad.startsWith("/") ? pfad : "/" + pfad), Grund.TAILNET,
+                        entscheidung.pfadklasse(), Grund.TAILNET,
                         quellAdresse.aufloesen(peer, http.getHeader("X-Real-Ip")));
             }
             throw new AuthenticationFailedException("Zugang abgelehnt");

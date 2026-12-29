@@ -54,10 +54,8 @@ public class ApiTokenAuthMechanism implements HttpAuthenticationMechanism {
         SocketAddress peer = kontext.request().remoteAddress();
         Optional<String> absender = quelle.aufloesen(peer == null ? null : peer.hostAddress(),
                 kontext.request().headers().get(REAL_IP));
-        String pfad = kontext.normalizedPath();
-        String rohPfad = ZugangRouteFilter.rohPfad(kontext.request().uri());
-        boolean klassifizierung = ZugangRouteFilter.klassifizierungspfad(pfad)
-                || ZugangRouteFilter.klassifizierungspfad(rohPfad);
+        ZugangRouteFilter.Entscheidung entscheidung = kontext.get(ZugangRouteFilter.ENTSCHEIDUNG);
+        boolean klassifizierung = entscheidung == null || entscheidung.klassifizierung();
         ApiTokenAnfrage anfrage = new ApiTokenAnfrage(token.get(), absender, klassifizierung);
         HttpSecurityUtils.setRoutingContextAttribute(anfrage, kontext);
         return anbieter.authenticate(anfrage);

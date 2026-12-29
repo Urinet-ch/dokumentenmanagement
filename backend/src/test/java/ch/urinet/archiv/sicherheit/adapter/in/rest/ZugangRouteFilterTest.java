@@ -205,7 +205,7 @@ class ZugangRouteFilterTest {
     }
 
     @Test
-    void klassifizierungsPfadeWerdenZurAuthentisierungWeitergereicht() throws Exception {
+    void nichtKanonischeKlassifizierungspfadeWerdenImTailnetAbgewiesen() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
         List<String> pfade = List.of(
                 "/api/v1/klassifizierung%2Fabholen",
@@ -216,8 +216,9 @@ class ZugangRouteFilterTest {
         for (String pfad : pfade) {
             assertThat(abrufen(port, pfad, List.of(), null).statusCode()).isEqualTo(200);
         }
-        assertThat(abrufen(port, "/api/v1/klassifizierung%2Fabholen", List.of("tailnet"), null).statusCode())
-                .isEqualTo(200);
+        for (String pfad : pfade) {
+            assertThat(abrufen(port, pfad, List.of("tailnet"), null).statusCode()).as(pfad).isEqualTo(404);
+        }
     }
 
     @Test

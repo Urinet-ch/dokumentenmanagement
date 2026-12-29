@@ -25,6 +25,8 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.wissen.application.Wissenspfade;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.ext.web.RoutingContext;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
@@ -76,17 +78,20 @@ public class ZugangFilter {
     private final TokenWiderruf tokenWiderruf;
     private final Wissensfreischaltung wissen;
     private final LeseTokenSicht leseSicht;
+    private final Instance<RoutingContext> routenKontext;
     private static final Map<Method, Boolean> WISSENSPFAD = new ConcurrentHashMap<>();
 
     @Inject
     public ZugangFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung, Berechtigung berechtigung,
-                        TokenWiderruf tokenWiderruf, Wissensfreischaltung wissen, LeseTokenSicht leseSicht) {
+                        TokenWiderruf tokenWiderruf, Wissensfreischaltung wissen, LeseTokenSicht leseSicht,
+                        Instance<RoutingContext> routenKontext) {
         this.identitaet = identitaet;
         this.aufloesung = aufloesung;
         this.berechtigung = berechtigung;
         this.tokenWiderruf = tokenWiderruf;
         this.wissen = wissen;
         this.leseSicht = leseSicht;
+        this.routenKontext = routenKontext;
     }
 
     @ServerRequestFilter
@@ -103,6 +108,12 @@ public class ZugangFilter {
         Object scope = identitaet.getAttribute(TokenIdentitaet.SCOPE);
         if (LeseToken.ist(scope)) {
             zugangswegPruefen(anfrage.getHeaders().get(ZUGANGSWEG_HEADER), benutzerId, aktion, berechtigung);
+        }
+        if (scope == ApiTokenScope.KLASSIFIZIEREN) {
+            ZugangRouteFilter.Entscheidung entscheidung = routenKontext.get().get(ZugangRouteFilter.ENTSCHEIDUNG);
+            if (entscheidung == null || !entscheidung.tailnet()) {
+                berechtigung.apiTokenZugangswegVerweigert(benutzerId, aktion);
+            }
         }
         MandantCode mandant = null;
         try {

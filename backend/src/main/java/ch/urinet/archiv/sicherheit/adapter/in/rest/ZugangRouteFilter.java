@@ -1,5 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAntwort;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
@@ -27,6 +29,11 @@ public class ZugangRouteFilter {
     private static final String SWAGGER_UI = "/q/swagger-ui";
     private static final String VERWALTUNG = "/api/v1/verwaltung/zugang";
     private static final String KLASSIFIZIERUNG = "/api/v1/klassifizierung";
+    public static final String ENTSCHEIDUNG = ZugangRouteFilter.class.getName() + ".entscheidung";
+    private static final Pattern KLASSIFIZIERUNGS_PFAD = Pattern.compile(
+            "^/api/v1/klassifizierung/(?:abholen|"
+                    + "[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
+                    + "(?:/seiten/[0-9]+|/vorschlag)?)$");
     private static final Pattern KLASSIFIZIERUNGS_SEITE = Pattern.compile(
             "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}/seiten/[0-9]+$");
     private static final Pattern KLASSIFIZIERUNGS_VORSCHLAG = Pattern.compile(
@@ -40,6 +47,9 @@ public class ZugangRouteFilter {
     private final ZugangZustandCache zustand;
     private final TailnetWeg tailnetWeg;
     private final ZugangKennzahlen kennzahlen;
+
+    public record Entscheidung(boolean klassifizierung, boolean tailnet, Pfadklasse pfadklasse) {
+    }
 
     public ZugangRouteFilter(ZugangZustandCache zustand, TailnetWeg tailnetWeg, ZugangKennzahlen kennzahlen) {
         this.zustand = zustand;
@@ -61,8 +71,10 @@ public class ZugangRouteFilter {
             });
         }
         String rohPfad = rohPfad(anfrage.uri());
-        if (klassifizierungspfad(pfad) || klassifizierungspfad(rohPfad)) {
-            boolean tailnet = tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG));
+        boolean klassifizierung = klassifizierungspfad(pfad) || klassifizierungspfad(rohPfad);
+        boolean tailnet = tailnetWeg.istTailnet(peer(anfrage), anfrage.headers().getAll(ZUGANGSWEG));
+        kontext.put(ENTSCHEIDUNG, new Entscheidung(klassifizierung, tailnet, pfadklasse(pfad)));
+        if (klassifizierung) {
             if (!tailnet) {
                 kennzahlen.verweigert();
                 if (zustand.nurTailnet()) {
@@ -71,6 +83,12 @@ public class ZugangRouteFilter {
                     return;
                 }
                 anfrage.headers().remove(ZUGANGSWEG);
+            } else if (!pfad.equals(rohPfad) || !KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
+                ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
+                kontext.response().setStatusCode(problem.status())
+                        .putHeader("Content-Type", ProblemAntwort.MEDIENTYP)
+                        .putHeader("Cache-Control", NO_STORE).end(problem.json());
+                return;
             }
             kontext.next();
             return;
@@ -85,7 +103,7 @@ public class ZugangRouteFilter {
         }
         var einstellung = zustand.stand();
         String peer = peer(anfrage);
-        if (tailnetWeg.istTailnet(peer, anfrage.headers().getAll(ZUGANGSWEG))) {
+        if (tailnet) {
             kontext.next();
             return;
         }

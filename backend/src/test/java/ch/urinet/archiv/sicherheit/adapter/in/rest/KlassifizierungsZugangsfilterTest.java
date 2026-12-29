@@ -5,7 +5,6 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Grund;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.QuellAdresse;
-import ch.urinet.archiv.sicherheit.application.TailnetWeg;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import io.quarkus.security.AuthenticationFailedException;
@@ -13,6 +12,7 @@ import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.core.MultiMap;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.core.net.SocketAddress;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Response;
@@ -63,7 +63,8 @@ class KlassifizierungsZugangsfilterTest {
                 var filter = filter(identitaet(tokenart), protokollierte);
 
                 AuthenticationFailedException fehler = assertThrows(AuthenticationFailedException.class,
-                        () -> filter.pruefen(anfrage(anfrageart)), "%s bei %s".formatted(tokenart, anfrageart));
+                        () -> filter.pruefen(anfrage(anfrageart), kontext(anfrageart)),
+                        "%s bei %s".formatted(tokenart, anfrageart));
                 Response response = abbildung.nichtAngemeldet(fehler);
                 HttpAntwort antwort = new HttpAntwort(response.getStatus(), (String) response.getEntity(),
                         response.getHeaderString("Content-Type"), response.getHeaderString("WWW-Authenticate"),
@@ -90,6 +91,15 @@ class KlassifizierungsZugangsfilterTest {
                 .containsOnly(Pfadklasse.ABHOLEN, Pfadklasse.ANDERER_PFAD);
     }
 
+    @Test
+    void fehlenderEntscheidWirdAbgewiesen() {
+        var filter = filter(identitaet(Tokenart.GUELTIG_PASSEND), new ArrayList<>());
+        RoutingContext kontext = proxy(RoutingContext.class, (methode, args) -> null);
+        assertThrows(AuthenticationFailedException.class,
+                () -> filter.pruefen(anfrage(new Anfrageart("POST", "/api/v1/klassifizierung/abholen",
+                        "application/json")), kontext));
+    }
+
     private static KlassifizierungsZugangsfilter filter(SecurityIdentity identitaet,
                                                          List<Verweigerung> protokollierte) {
         var quelle = new QuellAdresse(List.of("127.0.0.1/32"));
@@ -105,7 +115,13 @@ class KlassifizierungsZugangsfilterTest {
         return new KlassifizierungsZugangsfilter(identitaet,
                 (principal, mandant, pfad, grund, adresse) ->
                         protokollierte.add(new Verweigerung(principal, mandant, pfad, grund, adresse)),
-                new TailnetWeg(quelle), quelle, null, instance);
+                quelle, null, instance);
+    }
+
+    private static RoutingContext kontext(Anfrageart anfrageart) {
+        var entscheidung = new ZugangRouteFilter.Entscheidung(true, false,
+                ZugangRouteFilter.pfadklasse(anfrageart.pfad()));
+        return proxy(RoutingContext.class, (methode, args) -> methode.getName().equals("get") ? entscheidung : null);
     }
 
     private static SecurityIdentity identitaet(Tokenart tokenart) {

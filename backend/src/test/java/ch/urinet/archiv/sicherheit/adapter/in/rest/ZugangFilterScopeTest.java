@@ -28,8 +28,10 @@ import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.ext.web.RoutingContext;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.MultivaluedHashMap;
@@ -63,7 +65,22 @@ class ZugangFilterScopeTest {
     private static ZugangFilter testFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung,
                                            Berechtigung berechtigung, TokenWiderruf tokenWiderruf,
                                            Wissensfreischaltung wissen, LeseTokenSicht leseSicht) {
-        return new ZugangFilter(identitaet, aufloesung, berechtigung, tokenWiderruf, wissen, leseSicht);
+        return testFilter(identitaet, aufloesung, berechtigung, tokenWiderruf, wissen, leseSicht,
+                new ZugangRouteFilter.Entscheidung(true, true, null));
+    }
+
+    private static ZugangFilter testFilter(SecurityIdentity identitaet, MandantAufloesung aufloesung,
+                                           Berechtigung berechtigung, TokenWiderruf tokenWiderruf,
+                                           Wissensfreischaltung wissen, LeseTokenSicht leseSicht,
+                                           ZugangRouteFilter.Entscheidung entscheidung) {
+        RoutingContext kontext = (RoutingContext) Proxy.newProxyInstance(RoutingContext.class.getClassLoader(),
+                new Class<?>[]{RoutingContext.class}, (proxy, methode, args) -> methode.getName().equals("get")
+                        ? entscheidung : null);
+        @SuppressWarnings("unchecked")
+        Instance<RoutingContext> instanz = (Instance<RoutingContext>) Proxy.newProxyInstance(
+                Instance.class.getClassLoader(), new Class<?>[]{Instance.class},
+                (proxy, methode, args) -> methode.getName().equals("get") ? kontext : null);
+        return new ZugangFilter(identitaet, aufloesung, berechtigung, tokenWiderruf, wissen, leseSicht, instanz);
     }
 
     private final List<Optional<Aktion>> verweigert = new ArrayList<>();
@@ -167,6 +184,10 @@ class ZugangFilterScopeTest {
     private final UUID sichtbar = UUID.randomUUID();
 
     private ZugangFilter leseFilter(ApiTokenScope scope) {
+        return leseFilter(scope, new ZugangRouteFilter.Entscheidung(true, true, null));
+    }
+
+    private ZugangFilter leseFilter(ApiTokenScope scope, ZugangRouteFilter.Entscheidung entscheidung) {
         return testFilter(tokenIdentitaet(scope),
                 new MandantAufloesung(null, () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")),
                         code -> Optional.of("m_urinet")),
@@ -175,7 +196,19 @@ class ZugangFilterScopeTest {
                 keinWiderruf(), ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein(), (benutzer, id) -> {
                     gepruefteSicht.add(benutzer);
                     return sichtbar.equals(id);
-                });
+                }, entscheidung);
+    }
+
+    @Test
+    void klassifizierungVerlangtHinterlegtenTailnetEntscheid() throws NoSuchMethodException {
+        Method abholen = KlassifizierungResource.class.getDeclaredMethod("abholen", String.class);
+        for (ZugangRouteFilter.Entscheidung entscheidung : java.util.Arrays.asList(
+                null, new ZugangRouteFilter.Entscheidung(true, false, null))) {
+            assertThatThrownBy(() -> leseFilter(ApiTokenScope.KLASSIFIZIEREN, entscheidung)
+                    .pruefen(ressource(abholen), anfrage("POST", null)))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ANGEMELDET));
+        }
     }
 
     @Test

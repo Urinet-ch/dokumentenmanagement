@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.auth;
 
+import ch.urinet.archiv.sicherheit.adapter.in.rest.ZugangRouteFilter;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.identity.IdentityProviderManager;
@@ -131,6 +132,8 @@ class ApiTokenAuthMechanismTest {
         return proxy(RoutingContext.class, (methode, args) -> switch (methode) {
             case "request" -> anfrage;
             case "normalizedPath" -> pfad;
+            case "get" -> new ZugangRouteFilter.Entscheidung(
+                    pfad.startsWith("/api/v1/klassifizierung/"), false, null);
             default -> null;
         });
     }
