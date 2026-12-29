@@ -1,7 +1,8 @@
 # Handbuch für Entwickler von Webseiten
 
 Dieses Handbuch beschreibt die serverseitige Anbindung einer Webseite an die
-Webseiten-Schnittstelle des Archivs. Der verbindliche Vertrag ist
+lesenden und erfassenden Endpunkte der Webseiten-Schnittstelle des Archivs.
+Der verbindliche Vertrag ist
 [public-v1.yaml](./public-v1.yaml). Bei Abweichungen gilt der Vertrag; er wird
 je Hauptversion versioniert.
 
@@ -14,8 +15,8 @@ Webseite: nie in JavaScript, HTML, eine App oder in den Browser-Speicher.
 Jeder Schlüssel ist an genau eine Webseite und einen Mandanten gebunden. Der
 Mandant kommt aus dem Schlüssel, nicht aus einem Pfad, Query-Parameter oder
 Header. Ein Schlüssel mit Scope `webseite-lesen` darf nur lesen und chatten;
-`webseite-erfassung` darf nur erfassen. Dieses Handbuch behandelt vor allem den
-Lesezugang; für die Erfassung gilt ebenfalls der Schnittstellenvertrag.
+`webseite-erfassung` darf nur erfassen. Lese- und Erfassungs-Endpunkte werden
+nicht mit dem jeweils anderen Scope aufgerufen.
 
 Das Archiv protokolliert Lesezugriffe ohne den Besucher-Hash aus
 `X-Archiv-Client`. Die IP des Webseiten-Besuchers wird nie übermittelt oder
@@ -265,7 +266,7 @@ behandelt; der Plugin-Code muss für eine neue Art angepasst werden.
 ```sh
 curl --get 'https://archiv.example.invalid/public/v1/aenderungen' \
   --header "Authorization: Bearer $ARCHIV_LESE_SCHLUESSEL" \
-  --data-urlencode 'seit=<CURSOR>' \
+  --data-urlencode 'seit=djEuMS4x' \
   --data-urlencode 'max=100'
 ```
 
@@ -279,7 +280,7 @@ curl --get 'https://archiv.example.invalid/public/v1/aenderungen' \
       "zeit": "2025-03-01T10:00:00Z"
     }
   ],
-  "cursor": "v1.1.1"
+  "cursor": "djEuMS4x"
 }
 ```
 
@@ -403,7 +404,7 @@ event: text
 data: {"delta":"Ich habe ein passendes Merkblatt gefunden."}
 
 event: quellen
-data: [{"dokumentId":"00000000-0000-4000-8000-000000000001","titel":"Probe-Merkblatt","reihe":{"code":"MERKBLATT","name":"Merkblatt"},"ausgabe":"1","jahr":2026,"fundstelle":{"seite":"3"}}]
+data: [{"dokumentId":"00000000-0000-4000-8000-000000000001","titel":"Probe-Merkblatt","reihe":{"code":"MERKBLATT","name":"Merkblatt"},"ausgabe":"1","jahr":2026,"fundstelle":{"seite":3}}]
 
 event: fertig
 data: {"gespraechId":"00000000-0000-4000-8000-000000000002","hinweis":"Antworten werden automatisch aus Verbandsdokumenten erstellt. Massgebend sind die verlinkten Originaldokumente; für verbindliche Auskünfte wenden Sie sich bitte an die Geschäftsstelle."}
@@ -473,29 +474,68 @@ Arbeitsspeicher; erkannte Kontaktangaben werden vor dem Merken entfernt.
 Das bestehende WordPress-Plugin nutzt den Archivchat; eine Anbindung an diesen
 Wissenschat ist nicht Teil dieser Umsetzung.
 
+### Erfassung über Webseiten-Schlüssel
+
+Alle folgenden Routen benötigen `Authorization: Bearer <ERFASSUNGS_SCHLUESSEL>`
+mit dem Scope `webseite-erfassung`. `X-Archiv-Zugriff` und
+`X-Archiv-Client` gehören nicht zu diesen Aufrufen. `X-Archiv-Bearbeiter` ist
+bei den unten genannten Aktionen erforderlich; die Kennung muss zuvor mit
+`PUT /public/v1/erfassung/bearbeiter/{kennung}` gemeldet worden sein. Änderungen
+mit `If-Match` müssen den ETag des zuletzt gelesenen Dokuments unverändert
+zurücksenden. Der Archiv-Dateiname wird weder angenommen noch ausgegeben.
+
+| Endpunkt | Parameter und Anfrage | Erfolg |
+| --- | --- | --- |
+| `PUT /public/v1/erfassung/bearbeiter/{kennung}` | Pfad `kennung`: 1–64 Zeichen aus `A–Z`, `a–z`, Ziffern, `. _ : @ -`; JSON `{ "name": "…" }`, Name 1–200 Zeichen. | `204` |
+| `POST /public/v1/erfassung/dokumente` | Header `X-Archiv-Bearbeiter`; Multipart mit genau einem Dateiteil `datei`, Pflichttext `referenz` (1–100 Zeichen) und optionalem Text `hinweis` (höchstens 1'000 Zeichen). Keine URL oder weiteren Teile; Datei höchstens 50 MiB. | `202` für neu angelegt, `200` für idempotenten Upload oder Dublette. Bei einem zugeordneten Dokument kommen `Location` und `ETag`. |
+| `GET /public/v1/erfassung/dokumente` | Ohne `referenz`: Filter `status`, `reihe`, `jahr`, `veroeffentlicht` (`true`/`false`) und `q` (höchstens 200 Zeichen); `seite` ab 0 (Standard 0), `groesse` 1–100 (Standard 20). Mit `referenz` (1–100 Zeichen) nur den Status dieser Webseiten-Referenz abrufen; keine weiteren Filter kombinieren. `dateiname` ist nicht unterstützt und ergibt 400. | `200`, Liste oder Status; beim Status mit `ETag`. |
+| `GET /public/v1/erfassung/dokumente/{id}` | UUID `id`; Header `X-Archiv-Bearbeiter`. | `200`, Details ohne Dateiname und mit `ETag`. |
+| `PATCH /public/v1/erfassung/dokumente/{id}` | UUID `id`; `If-Match` und `X-Archiv-Bearbeiter`; JSON-Felder: `art`, `titel`, `datum`, `partnerId`, `projekt`, `tags`, `vertraulichkeit`, `geschaeftsjahr`, `belegnummer`, `richtung`, `betrag`, `waehrung`, `faelligkeit`, `qrReferenz`, `konto`, `gueltigAb`, `gueltigBis`, `kuendigungsfrist`, `naechsteFrist`, `zusatz` und `grund`. `personBenutzer`, `dateiname`, `zusatz.veroeffentlicht` und unbekannte Felder sind unzulässig; `zusatz` ersetzt die bisherigen Formularfelder. Bei archivierten Dokumenten ist `grund` Pflicht. | `200`, geänderte Details und neuer `ETag`. |
+| `GET /public/v1/erfassung/eingangskorb` | `seite` ab 0 (Standard 0); `groesse` 1–100 (Standard 20). | `200`, Liste ohne Dateinamen. |
+| `GET /public/v1/erfassung/dokumentarten` | Keine Parameter. | `200`, aktive Dokumentarten samt Formularfeldern. |
+| `POST /public/v1/erfassung/dokumente/{id}/bestaetigen` | UUID `id`; `If-Match` und `X-Archiv-Bearbeiter`; JSON-Felder: `personBenutzer`, `art`, `titel`, `datum`, `partnerId`, `projekt`, `tags`, `vertraulichkeit`, `geschaeftsjahr`, `belegnummer`, `richtung`, `betrag`, `waehrung`, `faelligkeit`, `qrReferenz`, `konto`, `gueltigAb`, `gueltigBis`, `kuendigungsfrist`, `naechsteFrist`, `zusatz`, `ohnePdfa` und `fristAbgelaufenAkzeptiert`. `dateiname`, `zusatz.veroeffentlicht`, unbekannte Felder und `probeBewertungen` sind unzulässig. Pflichtfelder und Zusatzfelder hängen von der Dokumentart ab. | `202`, Archivierung eingereiht, Details und neuer `ETag`. |
+| `GET /public/v1/erfassung/dokumente/{id}/datei` | UUID `id`; Header `X-Archiv-Bearbeiter`; kein `Range`. | `200`, Dateistream (PDF/A, sonst erstes Original); kein Speicher-Link. `HEAD` wird mit `405` abgelehnt. |
+| `POST /public/v1/erfassung/dokumente/{id}/veroeffentlichen` | UUID `id`; `If-Match` und `X-Archiv-Bearbeiter`; kein Anfragekörper. | `200`, veröffentlichtes Dokument und neuer `ETag`. |
+| `POST /public/v1/erfassung/dokumente/{id}/zurueckziehen` | UUID `id`; `If-Match` und `X-Archiv-Bearbeiter`; kein Anfragekörper. | `200`, zurückgezogenes Dokument und neuer `ETag`. Das Dokument wird nicht gelöscht. |
+| `POST /public/v1/erfassung/dokumente/{id}/wiederholen` | UUID `id`; `If-Match` und `X-Archiv-Bearbeiter`; kein Anfragekörper. | `202`, Auftrag eingereiht und neuer `ETag`. |
+| `GET /public/v1/erfassung/aenderungen` | Optional `seit` (Cursor unverändert weiterreichen) und `max` 1–500 (Standard 100). Der Feed verwendet die Stufe des Schlüssels und ignoriert `X-Archiv-Zugriff` sowie `X-Archiv-Client`; ein Cursor nach der Aufbewahrungsfrist von 90 Tagen ergibt 410. | `200`, Änderungen mit Dokument-ID, Referenz, Status, Fehlercode, Version und Zeit sowie nächstem Cursor. |
+
+Die genauen Antwortfelder, Fehlerantworten und JSON-Schemata stehen im
+[Vertrag](./public-v1.yaml). Bei `If-Match`-Aktionen sind fehlender ETag
+(`428 VERSION_FEHLT`) und ein inzwischen veralteter ETag
+(`412 VERSION_KONFLIKT`) unterschiedliche Fälle.
+
 ## 5. Fehler und Wiederholung
 
-Fehler sind Problem Details nach RFC 9457 mit dem Medientyp
-`application/problem+json`. Ausgewertet wird `fehlercode`, nicht der deutsche
-Text. Die Antwort enthält `type`, `title`, `status`, `detail`, `instance` und
-`fehlercode`; Titel und Detail sind feste Texte und enthalten keine
-Anfragewerte oder internen Angaben.
+Fehlerantworten mit Fehlercode sind Problem Details nach RFC 9457 mit dem
+Medientyp `application/problem+json`. Ausgewertet wird `fehlercode`, nicht der
+deutsche Text. Die Antwort enthält `type`, `title`, `status`, `detail`,
+`instance` und `fehlercode`; Titel und Detail sind feste Texte und enthalten
+keine Anfragewerte oder internen Angaben. Ausnahme: `HEAD` auf einem der
+Datei-Endpunkte liefert nur `405` und `Allow: GET`, ohne Antwortkörper.
 
 | HTTP | Fehlercode | Behandlung auf der Webseite |
 | --- | --- | --- |
-| 400 | `ANFRAGE_UNGUELTIG` | Anfrage korrigieren; den gesendeten Wert nicht ungeprüft anzeigen. |
+| 400 | `ANFRAGE_UNGUELTIG`, `METADATEN_ZU_LANG` | Anfrage korrigieren; den gesendeten Wert nicht ungeprüft anzeigen. |
 | 401 | `NICHT_ANGEMELDET` | `WWW-Authenticate: Bearer`; Schlüsselkonfiguration prüfen und Betreiber kontaktieren. Die Antwort unterscheidet fehlende, falsche, abgelaufene und widerrufene Schlüssel nicht. |
-| 403 | `NICHT_ERLAUBT` | Scope und angeforderte Stufe prüfen; keine Wiederholung ohne Änderung. |
+| 403 | `NICHT_ERLAUBT`, `ESKALATION_VERBOTEN` | Scope und angeforderte Stufe prüfen; keine Wiederholung ohne Änderung. |
 | 403 | `MANDANT_FEHLT` | Der Mandant des Schlüssels ist nicht nutzbar (zum Beispiel deaktiviert). Betreiber kontaktieren; nicht wiederholen. |
+| 403 | `WISSEN_NICHT_FREIGESCHALTET` | Nur beim Wissenschat: Betreiber muss die Funktion für den Mandanten freischalten. |
 | 404 | `NICHT_GEFUNDEN` | Dokument oder Zuordnung als nicht verfügbar behandeln, ohne Existenz eines geschützten Dokuments anzudeuten. |
-| 405 | `ANFRAGE_UNGUELTIG` | Nur das im Vertrag angegebene HTTP-Verb verwenden; Datei-Streams unterstützen zum Beispiel kein `HEAD`. |
+| 405 | `ANFRAGE_UNGUELTIG` | Nur das im Vertrag angegebene HTTP-Verb verwenden. Ausnahme: `HEAD` auf einem Datei-Endpunkt liefert `Allow: GET` ohne Antwortkörper und damit ohne Fehlercode. |
+| 409 | `REFERENZ_VERGEBEN`, `STATUS_KONFLIKT`, `BELEGNUMMER_VERGEBEN`, `DUBLETTE_OFFEN`, `DUBLETTE_PRUEFUNG_AUSSTEHEND` oder `FRIST_ABGELAUFEN` | Konflikt gemäss betroffener Erfassungsaktion beheben; aktuellen Status laden und nicht unverändert wiederholen. |
 | 410 | `CURSOR_ABGELAUFEN` | Den lokalen Cache verwerfen und den Änderungs-Feed ohne `seit` neu initialisieren. |
+| 412 | `VERSION_KONFLIKT` | Dokument neu laden und die Änderung mit dem aktuellen `ETag` erneut prüfen. |
+| 413 | `DATEI_ZU_GROSS` | Datei oder Anfragekörper verkleinern; die Höchstgrenze für einen einzelnen Webseiten-Upload beträgt 50 MiB. |
+| 415 | `DATEITYP_UNBEKANNT` oder `MEDIENTYP_FALSCH` | Unterstützten Datei- beziehungsweise Anfrage-Medientyp senden. |
+| 422 | `DATEI_UNGUELTIG`, `PFLICHTFELD_FEHLT`, `PARTNER_UNBEKANNT`, `ZUSATZ_UNGUELTIG`, `KLASSIFIKATION_UNGUELTIG` oder `REGEL_VERLETZT` | Datei, Pflichtfelder, Partnerangabe und zur Dokumentart passende Zusatzfelder und Klassifikationen korrigieren. |
+| 428 | `VERSION_FEHLT` | Beim Ändern, Bestätigen, Veröffentlichen, Zurückziehen oder Wiederholen den zuletzt gelieferten `ETag` als `If-Match` mitsenden. |
 | 429 | `ZU_VIELE_ANFRAGEN` | `Retry-After` (Sekunden) abwarten. Bei lesenden Endpunkten bis dahin nur einen bewusst serverseitig zwischengespeicherten Inhalt derselben Stufe anzeigen. |
 | 429 | `BUDGET` | Gilt für den Chat und enthält kein `Retry-After`; zeige «Der Chatbot ist ausgelastet – die Suche funktioniert weiterhin.» |
-| 503 | `UEBERLASTET` | `Retry-After` abwarten und dann erneut versuchen. |
-| 503 | `SPEICHER_NICHT_ERREICHBAR` | Betrifft Datei-Aufrufe. `Retry-After` abwarten. |
-| 503 | `SPEICHERPLATZ_FEHLT` | Upload wegen temporär fehlendem Speicherplatz abgelehnt. `Retry-After: 30` abwarten und dann erneut versuchen. |
 | 500 | `INTERNER_FEHLER` | Nicht wiederholen, bis die Ursache geklärt ist; die Fehler-ID aus `instance` dem Betreiber melden. |
+| 503 | `UEBERLASTET` | `Retry-After` abwarten und dann erneut versuchen. |
+| 503 | `SPEICHER_NICHT_ERREICHBAR` | Betrifft Datei-Aufrufe und Uploads; `Retry-After` abwarten. |
+| 503 | `SPEICHERPLATZ_FEHLT` | Upload wegen temporär fehlendem Speicherplatz abgelehnt; `Retry-After: 30` abwarten und dann erneut versuchen. |
 
 Bei `ZU_VIELE_ANFRAGEN` kann `grund` den begrenzten Bereich nennen. Im Chat
 stehen insbesondere `STUNDENLIMIT` und `LAEUFT`, beim Lesen `ANFRAGEN` und

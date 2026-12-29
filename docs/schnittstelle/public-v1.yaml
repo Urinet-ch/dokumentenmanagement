@@ -5,8 +5,9 @@ info:
   description: |
     Vertrag der Webseiten-Schnittstelle unter `/public/v1` (Hauptversion 1), gleich für jede Webseite
     (Spec 03, Requirement 11, ADR-014). Endpunkte kommen additiv mit den Aufgaben, die sie bauen; diese Fassung
-    beschreibt Anmeldung, Fehler, Header und Versionierung sowie die lesenden Endpunkte (Liste, Suche, Details,
-    Datei-Link, Filter, Umleitung) und den Änderungs-Feed (Lese- und Erfassungs-Schlüssel).
+    beschreibt Anmeldung, Fehler, Header und Versionierung sowie lesende Endpunkte (Liste, Suche, Details, Datei-Link,
+    Filter, Umleitung und Änderungs-Feed) und Erfassungs-Endpunkte (Bearbeiter melden, Upload, Liste und Status,
+    Dokumentarten, Details, Metadaten ändern, bestätigen, Datei abrufen, veröffentlichen, zurückziehen und wiederholen).
 
     Lesen:
     - **Stufe der Anfrage.** Der Header `X-Archiv-Zugriff` (`oeffentlich`, `mitglieder`, `vorstand`; fehlt er, gilt
@@ -889,8 +890,10 @@ paths:
   /public/v1/erfassung/dokumente/{id}/datei:
     get:
       summary: "Datei zur Prüfung streamen, nie eine Speicher-URL"
-      description: "PDF/A, sonst erstes Original. HEAD ist 405 ohne Stream und Protokoll.\
-        \ Kein Range."
+      description: |
+        PDF/A, sonst erstes Original. HEAD ist 405 mit `Allow: GET`, ohne Stream und Protokoll. Kein Range.
+        Der Content-Type entspricht bei bekannten, unterstützten Dateiendungen dem Medientyp, sonst
+        `application/octet-stream`.
       tags:
       - "Webseite Erfassung"
       parameters:
@@ -1380,11 +1383,21 @@ components:
           x-erweiterbar: true
           enum:
             - ANFRAGE_UNGUELTIG
+            - METADATEN_ZU_LANG
             - NICHT_ANGEMELDET
             - MANDANT_FEHLT
             - NICHT_ERLAUBT
+            - ESKALATION_VERBOTEN
+            - WISSEN_NICHT_FREIGESCHALTET
             - NICHT_GEFUNDEN
+            - STATUS_KONFLIKT
             - REFERENZ_VERGEBEN
+            - BELEGNUMMER_VERGEBEN
+            - DUBLETTE_OFFEN
+            - DUBLETTE_PRUEFUNG_AUSSTEHEND
+            - FRIST_ABGELAUFEN
+            - VERSION_KONFLIKT
+            - VERSION_FEHLT
             - CURSOR_ABGELAUFEN
             - ZU_VIELE_ANFRAGEN
             - BUDGET
@@ -1392,6 +1405,11 @@ components:
             - DATEITYP_UNBEKANNT
             - MEDIENTYP_FALSCH
             - DATEI_UNGUELTIG
+            - PFLICHTFELD_FEHLT
+            - PARTNER_UNBEKANNT
+            - ZUSATZ_UNGUELTIG
+            - KLASSIFIKATION_UNGUELTIG
+            - REGEL_VERLETZT
             - INTERNER_FEHLER
             - UEBERLASTET
             - SPEICHERPLATZ_FEHLT
@@ -1907,7 +1925,7 @@ components:
         seite:
           type: integer
           format: int32
-          description: Nummer dieser Seite, ab 1
+          description: Nummer dieser Seite, ab 0
         proSeite:
           type: integer
           format: int32
