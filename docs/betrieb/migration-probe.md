@@ -36,6 +36,14 @@ andere Sperren werden während des Aufrufs periodisch aus `pg_locks` beobachtet 
 stärkste Sperre erfasst wurde. Pro Schema wird zusätzlich ein Liquibase-Aufruf ohne ausstehende Changesets als
 Leerlaufwert gemessen.
 
+Der Abgleich mit vorhandenen Mandanten-Migrationen bestätigt die Ableitung für `250-stapel-dateiname`
+(Spalte und Constraint), `254-klassifizierung-ohne-ergebnis` und `255-chat-budget-alarm-schluessel` (Constraints)
+sowie `262-manifest-append-only` (Spalten und Constraint). Für diese SQL-Änderungen weist der Bericht
+`AccessExclusiveLock` mit `sperre_herleitung: SQL` aus; das ist eine Ableitung aus der Anweisung, keine
+Laufzeit-Stichprobe. Andere Änderungstypen, etwa über Liquibase-XML beschriebene Operationen, werden während der
+Migration aus `pg_locks` erfasst. Der Test `tools/test_migration_probe.py` prüft die genannten vorhandenen SQL-
+Changesets gegen die Ableitung.
+
 Die JSON-Ausgabe enthält Ref-Namen, Zeilenzahlen, Laufzeiten, Sperrherleitung und Leerlaufwerte; sie enthält keine
 Dokumentinhalte. Die Probe prüft ausserdem Prüfsummen gemeinsamer Spalten vor und nach Vorwärtsmigration,
 Rückweg und Wiederholung. Abweichende Bestandszeilen, fehlende Zieldaten, ein fehlgeschlagener Migrationslauf

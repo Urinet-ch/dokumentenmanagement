@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -42,6 +43,31 @@ class MigrationProbeTest {
             "ApplicationName=archiv-migration-probe-lock-sampler");
     private static final ClassLoaderResourceAccessor RESOURCES =
             new ClassLoaderResourceAccessor(MigrationProbeTest.class.getClassLoader());
+
+    @Test
+    void sperrenmessungBeendetSamplerUndBehaltStaerksteSperre() throws Exception {
+        CountDownLatch ersteMessung = new CountDownLatch(1);
+        AtomicInteger messungen = new AtomicInteger();
+        SperrenMessung sperren = new SperrenMessung(() -> {
+            messungen.incrementAndGet();
+            ersteMessung.countDown();
+        });
+
+        sperren.start();
+        assertThat(ersteMessung.await(2, TimeUnit.SECONDS)).isTrue();
+        long start = System.nanoTime();
+        sperren.stop();
+        long stopDauerMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        int nachStop = messungen.get();
+        TimeUnit.MILLISECONDS.sleep(60);
+
+        assertThat(stopDauerMillis).isLessThan(1_500);
+        assertThat(messungen.get()).isEqualTo(nachStop);
+        sperren.sperreBeobachtet("RowExclusiveLock");
+        sperren.sperreBeobachtet("AccessExclusiveLock");
+        sperren.sperreBeobachtet("AccessShareLock");
+        assertThat(sperren.strongestLockMode()).isEqualTo("AccessExclusiveLock");
+    }
 
     public static class ProbeProfil implements QuarkusTestProfile {
         @Override
@@ -158,6 +184,7 @@ class MigrationProbeTest {
 
     private static final class SperrenMessung {
         private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        private final Runnable messung;
         private final AtomicInteger samples = new AtomicInteger();
         private final AtomicInteger granted = new AtomicInteger();
         private final AtomicInteger waiting = new AtomicInteger();
@@ -166,8 +193,16 @@ class MigrationProbeTest {
         private final AtomicReference<String> strongestLockMode =
                 new AtomicReference<>("nicht erfasst");
 
+        SperrenMessung() {
+            this.messung = this::probe;
+        }
+
+        SperrenMessung(Runnable messung) {
+            this.messung = messung;
+        }
+
         void start() {
-            scheduler.scheduleAtFixedRate(this::probe, 0, 20, TimeUnit.MILLISECONDS);
+            scheduler.scheduleAtFixedRate(messung, 0, 20, TimeUnit.MILLISECONDS);
         }
 
         private void probe() {
@@ -212,14 +247,18 @@ class MigrationProbeTest {
                 try (ResultSet row = statement.executeQuery(staerksteSperre)) {
                     if (row.next()) {
                         String mode = row.getString(1);
-                        strongestLockMode.updateAndGet(current ->
-                                sperrstufe(mode) > sperrstufe(current) ? mode : current);
+                        sperreBeobachtet(mode);
                     }
                 }
             } catch (SQLException e) {
                 failure.compareAndSet(null,
                         new IllegalStateException("PostgreSQL-Sperren konnten nicht gemessen werden", e));
             }
+        }
+
+        private void sperreBeobachtet(String mode) {
+            strongestLockMode.updateAndGet(current ->
+                    sperrstufe(mode) > sperrstufe(current) ? mode : current);
         }
 
         void stop() throws InterruptedException {
