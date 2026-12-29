@@ -32,13 +32,15 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
 ## Ausgabe und Exit-Codes
 Die Ausgabe enthält nur Zähler, keine QR-Werte und keine Dokument-IDs:
 ```
-QR-Empfänger: <n> Dokumente geprüft, <m> ergänzt, <k> nicht lesbar.
+QR-Empfänger: <n> Dokumente geprüft, <m> ergänzt, <k> nicht lesbar, <f> Fristabläufe beim QR-Leser.
 ```
 - `geprüft`: Kandidaten, deren PDF/A gelesen wurde. Ohne gültigen QR-Code mit Empfänger wird nichts ergänzt; solche
   Dokumente werden bei einem späteren Lauf erneut geprüft.
 - `nicht lesbar`: Schlüssel unbekannt oder abweichend, Prüfsumme abweichend, PDF/A fehlt im Objektspeicher, oder die
   Darstellung scheitert am Werkzeug, an der Zeitgrenze oder an einer Grenze (Seiten, Pixel, Ressourcen). Das Dokument
   wird übersprungen, der Lauf geht weiter.
+- `Fristabläufe beim QR-Leser`: Der QR-Leser hat wegen der Zeitgrenze nicht alle Seiten geprüft. Bereits gefundene
+  Codes bleiben erhalten; der Exit-Code ändert sich dadurch nicht.
 - Abbruch statt «nicht lesbar»: volle Platte oder Netzabbruch beim Kopieren, Ein-/Ausgabe im Arbeitsverzeichnis,
   Objektspeicher gestört, Werkzeugdienst nicht erreichbar oder weist den Auftrag ab, Werkzeug nicht startbar.
   Die Fehlerzeile nennt den Klassennamen und bei Fachfehlern zusätzlich den Fehlercode, aber keine Fehlerdetails.
