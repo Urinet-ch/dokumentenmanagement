@@ -93,11 +93,27 @@ describe('API-Token-Übersicht', () => {
     expect(element.querySelector('[data-test=token]')).toBeNull();
   });
 
+  it('kündigt Laden und Fehler an', async () => {
+    const antwort = new Subject<ApiToken[]>();
+    await starten([], antwort);
+    expect(
+      [...element.querySelectorAll('[role=status]')].some((status) =>
+        status.textContent?.includes(TEXTE.apiTokens.laden),
+      ),
+    ).toBe(true);
+    antwort.error(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.apiTokens.fehlerLaden);
+  });
+
   it('stellt erst mit bestätigtem Umfang ein Token aus und zeigt das Geheimnis einmal', async () => {
     await starten([]);
-    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    const ausloeser = knopf(element, TEXTE.apiTokens.tokenAusstellen);
+    ausloeser.click();
     fixture.detectChanges();
+    await fixture.whenStable();
     const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    expect(document.activeElement).toBe(name);
     const datum = element.querySelector<HTMLInputElement>('#neuer-ablauf')!;
     name.value = 'Synthetisch';
     name.dispatchEvent(new Event('input'));
@@ -115,8 +131,14 @@ describe('API-Token-Übersicht', () => {
       name: 'Synthetisch', scope: 'lesen', gueltigBis: datum.min, umfangBestaetigt: true,
     });
     expect(element.querySelector('[data-test=geheimnis]')?.textContent).toContain('synthetisches-geheimnis');
-    knopf(element, TEXTE.apiTokens.geheimnisSchliessen).click();
     fixture.detectChanges();
+    await fixture.whenStable();
+    const geheimnisSchliessen = knopf(element, TEXTE.apiTokens.geheimnisSchliessen);
+    expect(document.activeElement).toBe(geheimnisSchliessen);
+    geheimnisSchliessen.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(knopf(element, TEXTE.apiTokens.tokenAusstellen));
     expect(element.textContent).not.toContain('synthetisches-geheimnis');
   });
 

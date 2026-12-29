@@ -22,6 +22,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -40,6 +42,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -77,6 +81,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -122,6 +128,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |
@@ -141,6 +149,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
 
     Beispiele:
       | breite | schema |
+      | 320    | hell   |
+      | 320    | dunkel |
       | 375    | hell   |
       | 375    | dunkel |
       | 1280   | hell   |

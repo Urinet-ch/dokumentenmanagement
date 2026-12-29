@@ -40,7 +40,7 @@
 }
 
 @if (!antwort() && !fehler()) {
-  <p>{{ texte.laden }}</p>
+  <p role="status">{{ texte.laden }}</p>
 }
 
 @if (status() === 'ZUORDNUNG_NOETIG') {

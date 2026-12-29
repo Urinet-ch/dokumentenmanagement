@@ -17,6 +17,7 @@ import {
   statusSetzen,
   weiterleiten,
 } from '../hilfen/echtes-backend.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const OHNE_NAMEN = 'ohne Namen';
 const EINGANGSKORB_TITEL = 'Rechnung Bürobedarf';
@@ -375,10 +376,14 @@ Then('hat die PWA die API-Tokens nicht abgerufen', async function () {
   assert.equal(await this.seite.getByRole('menuitem', { name: /Token widerrufen|Ablaufdatum ändern/ }).count(), 0);
 });
 
-When('ich ein Lese-Token zur Ausstellung vorbereite', async function () {
+When('ich ein Lese-Token mit der Tastatur zur Ausstellung vorbereite', async function () {
   this.leseTokenName = `E2E Lesen ${randomUUID()}`;
-  await this.seite.getByRole('button', { name: 'API-Token ausstellen', exact: true }).click();
-  await this.seite.getByLabel('Name', { exact: true }).fill(this.leseTokenName);
+  const ausloeser = this.seite.getByRole('button', { name: 'API-Token ausstellen', exact: true });
+  await perTabErreichen(this.seite, ausloeser);
+  await this.seite.keyboard.press('Enter');
+  const name = this.seite.getByLabel('Name', { exact: true });
+  await perTabErreichen(this.seite, name);
+  await this.seite.keyboard.type(this.leseTokenName);
   const ablauf = this.seite.getByLabel('Gültig bis einschliesslich');
   await ablauf.fill(await ablauf.getAttribute('min'));
 });
@@ -389,9 +394,13 @@ Then('ist die Ausstellung bis zur ausdrücklichen Bestätigung gesperrt', async 
   assert.ok(umfang.includes('alle Dokumente') && umfang.includes('PERSONAL') && umfang.includes('Eingangskorb'));
 });
 
-When('ich den Umfang des Lese-Tokens bestätige und es ausstelle', async function () {
-  await this.seite.getByLabel('Umfang und Ablaufdatum ausdrücklich bestätigen').check();
-  await this.seite.getByRole('button', { name: 'Lese-Token ausstellen', exact: true }).click();
+When('ich den Umfang des Lese-Tokens mit der Tastatur bestätige und es ausstelle', async function () {
+  const umfang = this.seite.getByLabel('Umfang und Ablaufdatum ausdrücklich bestätigen');
+  await umfang.focus();
+  await this.seite.keyboard.press('Space');
+  const ausstellen = this.seite.getByRole('button', { name: 'Lese-Token ausstellen', exact: true });
+  await perTabErreichen(this.seite, ausstellen);
+  await this.seite.keyboard.press('Enter');
   await this.seite.locator('[data-test=geheimnis]').waitFor();
 });
 

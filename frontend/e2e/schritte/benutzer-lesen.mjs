@@ -307,6 +307,9 @@ When('ich die Sperrung bestätige', async function () {
 
 Then('wird die Einladung bestätigt, ohne Passwort oder Link anzuzeigen', async function () {
     await this.seite.getByText('Die Person erhält eine Einladung per E-Mail und richtet ihr Passwort und die Zwei-Faktor-Anmeldung selbst ein.', { exact: true }).waitFor();
+    const status = this.seite.locator('app-benutzer-einladen').getByRole('status');
+    await status.waitFor();
+    assert.ok((await status.innerText()).trim(), 'Einladungsstatus wird nicht angekündigt');
     assert.equal(this.benutzerEinladungen.length, 1);
     assert.equal(this.benutzerEinladungen[0].email, 'probe@example.invalid');
     const formular = this.seite.locator('app-benutzer-einladen');

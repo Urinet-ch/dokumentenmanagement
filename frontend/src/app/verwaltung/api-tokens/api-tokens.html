@@ -7,7 +7,7 @@
   <div class="karte" role="status">
     <p>{{ texte.einmalig }}</p>
     <code data-test="geheimnis">{{ geheimnis() }}</code>
-    <button mat-button type="button" (click)="geheimnis.set(null)">{{ texte.geheimnisSchliessen }}</button>
+    <button #geheimnisSchliessenKnopf mat-button type="button" (click)="geheimnisSchliessen()">{{ texte.geheimnisSchliessen }}</button>
   </div>
 } @else if (ausstellungOffen()) {
   <div class="karte ausstellung">
@@ -29,7 +29,7 @@
       </label>
     </fieldset>
     <label for="neuer-name">{{ texte.name }}</label>
-    <input id="neuer-name" type="text" maxlength="100" [value]="neuerName()"
+    <input #ausstellungName id="neuer-name" type="text" maxlength="100" [value]="neuerName()"
            (input)="neuerName.set(eingabe($event))" />
     <label for="neuer-ablauf">{{ texte.ablaufdatumEingeben }}</label>
     <input id="neuer-ablauf" type="date" [min]="heute"
@@ -49,7 +49,7 @@
             (click)="ausstellungSchliessen()">{{ texte.abbrechen }}</button>
   </div>
 } @else {
-  <button mat-flat-button type="button" (click)="ausstellungOffen.set(true)">{{ texte.tokenAusstellen }}</button>
+  <button #ausstellungAusloeser mat-flat-button type="button" (click)="ausstellungOeffnen()">{{ texte.tokenAusstellen }}</button>
 }
 <p class="meldung" role="status" aria-live="polite">{{ meldung() }}</p>
 @if (fehler()) {
@@ -57,7 +57,7 @@
 }
 @if (tokens() === null) {
   @if (!fehler()) {
-    <p>{{ texte.laden }}</p>
+    <p role="status">{{ texte.laden }}</p>
   } @else {
     <button mat-button type="button" data-test="erneut-laden" (click)="laden()">
       {{ neuLaden }}

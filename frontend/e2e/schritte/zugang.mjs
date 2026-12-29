@@ -2,6 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { axeBefunde } from './gemeinsam.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const PFAD = '/api/v1/verwaltung/zugang';
 
@@ -50,8 +51,45 @@ Given('die Zugangseinstellung liefert synthetische Daten', async function () {
   );
 });
 
-When('ich die Zugangsbeschränkung einschalte', async function () {
-  await this.seite.getByRole('checkbox', { name: 'Nur über das Tailnet erreichbar' }).check();
+Given('die Zugangseinstellung lädt verzögert und schlägt fehl', async function () {
+  let freigeben;
+  const warten = new Promise((resolve) => { freigeben = resolve; });
+  this.zugang = {
+    stand: { nurTailnet: false, ausnahmeWebseiten: true },
+    etag: '"1"',
+    anfragen: 0,
+    freigeben,
+  };
+  await this.seite.route((url) => url.pathname === PFAD, async (route) => {
+    if (route.request().method() !== 'GET') return route.fulfill({ status: 405 });
+    this.zugang.anfragen++;
+    if (this.zugang.anfragen === 1) {
+      await warten;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ fehlercode: 'INTERNER_FEHLER' }),
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      headers: { ETag: this.zugang.etag },
+      contentType: 'application/json',
+      body: JSON.stringify(this.zugang.stand),
+    });
+  });
+});
+
+When('ich die Zugangsbeschränkung mit der Tastatur einschalte', async function () {
+  const checkbox = this.seite.getByRole('checkbox', { name: 'Nur über das Tailnet erreichbar' });
+  await checkbox.focus();
+  await this.seite.keyboard.press('Space');
+});
+
+When('ich die Änderungen mit der Tastatur speichern möchte', async function () {
+  const speichern = this.seite.getByRole('button', { name: 'Änderungen speichern' });
+  await perTabErreichen(this.seite, speichern);
+  await this.seite.keyboard.press('Enter');
 });
 
 When('ich die Änderungen speichern möchte', async function () {
@@ -89,16 +127,41 @@ Then('nennt die Zugangsbestätigung die Folgen und Webseiten-Ausnahme', async fu
       exact: true,
     })
     .waitFor();
-  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
-  assert.equal(this.zugang.aenderungen.length, 0);
-
-  await this.seite.getByRole('button', { name: 'Änderungen speichern' }).click();
+  await this.seite.waitForFunction(() => document.querySelector('[role=dialog]')?.contains(document.activeElement));
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  const speichern = this.seite.getByRole('button', { name: 'Änderungen speichern' });
+  await this.seite.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await this.seite.waitForFunction((element) => document.activeElement === element, await speichern.elementHandle());
+  await this.seite.keyboard.press('Enter');
   const zweiteBestaetigung = this.seite.getByRole('dialog');
-  await zweiteBestaetigung.getByRole('button', { name: 'Bestätigen und speichern' }).click();
-  await this.seite.getByText('Die Zugangseinstellung wurde gespeichert.').waitFor();
+  const bestaetigen = zweiteBestaetigung.getByRole('button', { name: 'Bestätigen und speichern' });
+  await bestaetigen.waitFor();
+  await perTabErreichen(this.seite, bestaetigen);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('status').filter({ hasText: 'Die Zugangseinstellung wurde gespeichert.' }).waitFor();
   assert.deepEqual(this.zugang.aenderungen, [
     { nurTailnet: true, ausnahmeWebseiten: true, bestaetigt: true },
   ]);
+});
+
+Then('sind Laden, Fehler und Wiederholen zugänglich', async function () {
+  const laden = this.seite.getByRole('status').filter({ hasText: 'Zugangseinstellung wird geladen' });
+  await laden.waitFor();
+  assert.ok((await laden.innerText()).trim());
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  this.zugang.freigeben();
+  const fehler = this.seite.getByRole('alert');
+  await fehler.waitFor();
+  assert.ok((await fehler.innerText()).trim());
+  assert.deepEqual(await axeBefunde(this.seite), []);
+  const erneut = fehler.getByRole('button');
+  await erneut.waitFor();
+  await perTabErreichen(this.seite, erneut);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('heading', { name: 'Zugang' }).waitFor();
+  await fehler.waitFor({ state: 'hidden' });
+  assert.equal(this.zugang.anfragen, 2);
 });
 
 Then('nennt Impressum und Hilfe DB-IP und CC BY 4.0', async function () {

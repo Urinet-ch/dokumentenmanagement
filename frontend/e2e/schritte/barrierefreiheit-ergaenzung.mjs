@@ -122,7 +122,7 @@ Then(/^ist das Farbschema der aktuellen Ansicht «(hell|dunkel)»$/, async funct
   await farbschemaSetzen(this.seite, schema === 'hell' ? 'light' : 'dark');
 });
 
-async function perTabErreichen(seite, ziel) {
+export async function perTabErreichen(seite, ziel) {
   await seite.evaluate(() => document.activeElement.blur());
   for (let i = 0; i < 80; i++) {
     await seite.keyboard.press('Tab');

@@ -4,6 +4,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 
 const PFAD = '/api/v1/importe';
 const KANDIDATEN = { 'Muster Garage AG': randomUUID(), 'Muster Garage GmbH': randomUUID() };
@@ -193,7 +194,7 @@ Given(/^die Import-Schnittstelle ist eine Attrappe (ohne|mit) bekannter? Zuordnu
   );
 });
 
-async function hochladen(welt, name, kopfzeile, vollexport) {
+async function hochladen(welt, name, kopfzeile, vollexport, mitTastatur = false) {
   const imp = attrappe(welt);
   imp.kopfzeile = kopfzeile.split(';');
   imp.vorschlag = Object.fromEntries(
@@ -201,12 +202,36 @@ async function hochladen(welt, name, kopfzeile, vollexport) {
   );
   const inhalt = [kopfzeile, ...ZEILEN.map((zeile) => zeile.werte.join(';'))].join('\r\n') + '\r\n';
   const seite = welt.seite;
-  await seite.getByRole('heading', { name: 'CSV-Import aus 21.CRM' }).waitFor();
-  await seite.locator('[data-test=art]').selectOption('kontakt');
   const checkbox = seite.getByRole('checkbox', { name: 'Vollexport (alle Kontakte aus 21.CRM)' });
-  await (vollexport ? checkbox.check() : checkbox.uncheck());
-  await seite.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(inhalt, 'utf8') });
-  await seite.getByRole('button', { name: 'Hochladen', exact: true }).click();
+  await seite.getByRole('heading', { name: 'CSV-Import aus 21.CRM' }).waitFor();
+  if (mitTastatur) {
+    const art = seite.locator('[data-test=art]');
+    await perTabErreichen(seite, art);
+    await seite.keyboard.press('Tab');
+    assert.equal(
+      await checkbox.evaluate((element) => element === document.activeElement || element.contains(document.activeElement)),
+      true,
+      'Vollexport-Checkbox folgt nicht auf die Importart in der Tastaturreihenfolge',
+    );
+    if (vollexport !== await checkbox.isChecked()) await seite.keyboard.press('Space');
+    assert.equal(await checkbox.isChecked(), vollexport);
+  } else {
+    await seite.locator('[data-test=art]').selectOption('kontakt');
+  }
+  if (mitTastatur) {
+    const dateiwahl = seite.getByRole('button', { name: 'CSV-Datei wählen', exact: true });
+    const dateidialog = seite.waitForEvent('filechooser');
+    await perTabErreichen(seite, dateiwahl);
+    await seite.keyboard.press('Enter');
+    await (await dateidialog).setFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(inhalt, 'utf8') });
+    const hochladen = seite.getByRole('button', { name: 'Hochladen', exact: true });
+    await perTabErreichen(seite, hochladen);
+    await seite.keyboard.press('Enter');
+  } else {
+    await checkbox.setChecked(vollexport);
+    await seite.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(inhalt, 'utf8') });
+    await seite.getByRole('button', { name: 'Hochladen', exact: true }).click();
+  }
   await seite.waitForURL((url) => url.pathname.startsWith('/importe/'));
 }
 
@@ -214,6 +239,13 @@ When(
   /^ich die Kontakt-Datei «(.+)» mit der Kopfzeile «(.+)» (als Vollexport )?hochlade$/,
   async function (name, kopfzeile, vollexport) {
     await hochladen(this, name, kopfzeile, !!vollexport);
+  },
+);
+
+When(
+  /^ich die Kontakt-Datei «(.+)» mit der Kopfzeile «(.+)» (als Vollexport )?mit der Tastatur hochlade$/,
+  async function (name, kopfzeile, vollexport) {
+    await hochladen(this, name, kopfzeile, !!vollexport, true);
   },
 );
 
