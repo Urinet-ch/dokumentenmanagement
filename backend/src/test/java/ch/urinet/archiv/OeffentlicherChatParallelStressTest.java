@@ -24,7 +24,7 @@ import java.util.Map;
 @QuarkusTestResource(TsaTestRessource.class)
 @QuarkusTestResource(KiWireMock.class)
 @WithTestResource(value = WerkzeugImageTestRessource.class, scope = TestResourceScope.MATCHING_RESOURCES)
-@EnabledIfSystemProperty(named = "archiv.chat.parallel-stress", matches = "true")
+@EnabledIfSystemProperty(named = "chat.parallel-stress", matches = "true")
 @CucumberOptions(features = "classpath:features", glue = "ch.urinet.archiv", tags = "@chat-parallel-stress")
 public class OeffentlicherChatParallelStressTest extends CucumberQuarkusTest {
 
