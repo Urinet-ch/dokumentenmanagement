@@ -32,6 +32,14 @@ Funktionalität: Ablage im Object Storage
     Und unter «archiv/» liegt keine Datei
     Und das Original liegt unverändert im Eingang
 
+  @req-6.5 @infra-ablage-testaufraeumen
+  Szenario: Eine gesperrte Archivdatei lässt sich ohne Bypass weder löschen noch verkürzen
+    Angenommen ein Dokument mit Original im Eingang
+    Wenn die Anwendung das Dokument einer Art mit gesetzlicher Pflicht bis «31.12.2036» archiviert
+    Dann hat jede archivierte Datei eine Versions-ID und ist in GOVERNANCE gesperrt
+    Und die Anwendung kann die Datei weder löschen noch die Sperre verkürzen
+    Und kein S3-Aufruf der Anwendung hat den Bypass-Header gesendet
+
   @req-6.9 @infra-ablage-testaufraeumen
   Szenario: Ein unbefristetes Dokument einer Art mit gesetzlicher Pflicht wird 10 Jahre gesperrt
     Angenommen ein Dokument mit Original im Eingang

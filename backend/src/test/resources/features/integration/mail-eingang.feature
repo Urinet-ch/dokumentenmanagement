@@ -172,6 +172,26 @@ Funktionalität: E-Mail-Eingang
     Und «mail_eingang» von «urinet» führt die Mail als «ERFASST» mit diesem Dokument
     Und liegt die Mail im Ordner «Archiviert» und der Posteingang ist leer
 
+  @req-1.5 @req-1.6 @infra-scan-eingang-ssh-rsa
+  Szenario: Nach einem Ablagefehler beim zweiten Anhang wird die Mail ohne Teilergebnis erneut erfasst
+    Angenommen im Postfach liegt eine Mail von «inhaber@example.invalid» vom «13.11.2026 10:15» mit dem Betreff «Zwei Anhänge» und diesen Anhängen:
+      | name             | typ |
+      | Rechnung_42.pdf  | pdf |
+      | Quittung.pdf     | pdf |
+    Und der Object Storage fällt nach dem ersten erfolgreich abgelegten Anhang aus
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann führt «mail_eingang» von «urinet» die Mail nicht, zur Mail gibt es kein Dokument, und sie liegt noch im Posteingang
+    Und hat der fehlgeschlagene Mail-Eingang keine Teilablage zurückgelassen
+    Angenommen der Object Storage ist wieder erreichbar
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann hat das Archiv im Mandanten «urinet» zur Mail diese Dokumente mit Quelle «EMAIL» angelegt:
+      | dateiname       | hinweis                                                                         |
+      | Rechnung_42.pdf | E-Mail; Von: inhaber@example.invalid; Datum: 13.11.2026 10:15; Betreff: Zwei Anhänge |
+      | Quittung.pdf    | E-Mail; Von: inhaber@example.invalid; Datum: 13.11.2026 10:15; Betreff: Zwei Anhänge |
+    Und jedes dieser Dokumente steht unbestätigt als «PERSONAL» in «NEU» mit einem Auftrag «VERARBEITEN»
+    Und «mail_eingang» von «urinet» führt die Mail als «ERFASST» mit diesen Dokumenten
+    Und liegt die Mail im Ordner «Archiviert» und der Posteingang ist leer
+
   @req-1.4 @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Fehlen die Ordner, legt das Archiv sie an
     Angenommen das Postfach von «urinet» hat weder «Archiviert» noch «Quarantaene»

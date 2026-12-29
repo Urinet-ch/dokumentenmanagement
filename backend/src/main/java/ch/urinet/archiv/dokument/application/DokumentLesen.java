@@ -204,6 +204,21 @@ public class DokumentLesen {
             }
         }
 
+        Map<UUID, Map<String, Object>> regelWerte = new HashMap<>();
+        List<RegelPruefung.DokumentWerte> regelDokumente = new ArrayList<>();
+        for (Dokument dokument : dokumente) {
+            if (dokument.art() == null) {
+                continue;
+            }
+            Map<String, Object> werte = RegelMetadaten.aus(dokument,
+                    klassifikationsWerte.getOrDefault(dokument.id(), Map.of()),
+                    regelPruefung.zusatzWerte(dokument.zusatz()));
+            regelWerte.put(dokument.id(), werte);
+            regelDokumente.add(new RegelPruefung.DokumentWerte(dokument.id(), dokument.art(), werte));
+        }
+        Map<UUID, List<RegelPruefung.Warnung>> regelWarnungen =
+                regelPruefung.warnungenJeSeite(regeln, regelDokumente);
+
         List<UUID> dublettenPruefen = dokumente.stream()
                 .filter(d -> DokumentStatus.EINGANGSKORB_STATUS.contains(d.status()) && d.art() != null
                         && !eigeneArten.contains(d.art()))
@@ -223,10 +238,7 @@ public class DokumentLesen {
                         && fristfeldLeer(dokument, aufbewahrung.feld())) {
                     warnungen.add(new Warnung(Warnung.FRISTBEZUG_FEHLT, null));
                 }
-                var werte = RegelMetadaten.aus(dokument,
-                        klassifikationsWerte.getOrDefault(dokument.id(), Map.of()),
-                        regelPruefung.zusatzWerte(dokument.zusatz()));
-                regelPruefung.warnungen(regeln, dokument.art(), werte, dokument.id()).forEach(w ->
+                regelWarnungen.getOrDefault(dokument.id(), List.of()).forEach(w ->
                         warnungen.add(new Warnung(w.code(), null, w.meldung())));
             }
             if (DokumentStatus.EINGANGSKORB_STATUS.contains(dokument.status()) && dokument.art() != null

@@ -65,6 +65,27 @@ class SicherungEmpfaengerTest {
     @Test
     @Tag("spec-01")
     @Tag("req-16.8")
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-42")
+    void verschluesselungsaufrufNutztGetrennteEmpfaenger() throws Exception {
+        String skript = Files.readString(GemeinsamSchritte.REPO.resolve("deploy/backup/taeglich.sh"));
+        int start = skript.indexOf("verschluesseln() {");
+        int ende = skript.indexOf("\n}", start);
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(ende).isGreaterThan(start);
+
+        String funktion = skript.substring(start, ende);
+        assertThat(funktion).contains("\"$ARCHIV_AGE_BIN\" --encrypt",
+                "--recipient \"$ARCHIV_AGE_EMPFAENGER_SICHERUNG\"",
+                "--recipient \"$ARCHIV_AGE_EMPFAENGER_PROBE\"",
+                "--output \"$verschluesselt/$dateiname.age\" \"$quelle\"",
+                "rm -f -- \"$quelle\"");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("req-16.8")
     void ohneBeideEmpfaengerBeginntDerExportNicht(@TempDir Path temp) throws Exception {
         Path compose = Files.createFile(temp.resolve("compose.yml"));
         Path ausgabe = temp.resolve("sicherung");

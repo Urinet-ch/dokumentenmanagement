@@ -59,6 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 abstract class MandantenIsolationIT {
 
     private record DokumentFall(String benutzer, UUID eigeneId, UUID fremdeId) { }
+    private record DokumentSchreibaktion(String suffix, String methode, String body) { }
     private record ApiFehler(String type, String title, String detail, String fehlercode) { }
 
     @Inject
@@ -507,6 +508,76 @@ abstract class MandantenIsolationIT {
             if (vhfDokument != null) {
                 Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhfDokument));
             }
+        }
+    }
+
+    @Test
+    @Tag("spec-13")
+    @Tag("req-5.2")
+    @Tag("mf-09")
+    void weitereDokumentschreibaktionenWerdenOhneWirkungAbgewiesen() throws Exception {
+        String schema = new MandantCode("urinet").schema();
+        long protokollStand;
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select coalesce(max(id), 0) from " + schema + ".zugriff_protokoll");
+             ResultSet zeile = abfrage.executeQuery()) {
+            zeile.next();
+            protokollStand = zeile.getLong(1);
+        }
+        UUID dokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben("urinet", "PROJEKTDOKUMENT", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        try {
+            String inhaber = Testanmeldung.token("inhaber-urinet");
+            var vorher = given().auth().oauth2(inhaber).get("/api/v1/dokumente/" + dokument)
+                    .then().statusCode(200).extract().response();
+            String etag = vorher.header("ETag");
+            String stand = vorher.asString();
+            List<DokumentSchreibaktion> aktionen = List.of(
+                    new DokumentSchreibaktion("/bestaetigen", "POST", "{\"bestaetigung\":true}"),
+                    new DokumentSchreibaktion("/verwerfen", "POST", "{\"grund\":\"Probenotiz\"}"),
+                    new DokumentSchreibaktion("/wiederholen", "POST", null),
+                    new DokumentSchreibaktion("/ki-vorschlag", "POST", null),
+                    new DokumentSchreibaktion("/wissensquelle", "POST", null),
+                    new DokumentSchreibaktion("/wissensquelle", "DELETE", null),
+                    new DokumentSchreibaktion("/wissen-ingest", "POST", "{}"));
+
+            for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet")) {
+                String token = Testanmeldung.token(benutzer);
+                for (DokumentSchreibaktion aktion : aktionen) {
+                    var anfrage = given().auth().oauth2(token).header("If-Match", etag);
+                    if (aktion.body() != null) {
+                        anfrage.contentType("application/json").body(aktion.body());
+                    }
+                    var antwort = anfrage.request(aktion.methode(),
+                            "/api/v1/dokumente/" + dokument + aktion.suffix());
+                    assertThat(antwort.statusCode())
+                            .as("%s %s für %s", aktion.methode(), aktion.suffix(), benutzer).isEqualTo(403);
+                    assertThat(antwort.asString()).doesNotContain("Probenotiz", stand);
+                }
+            }
+
+            List<String> verweigerungsDetails = new java.util.ArrayList<>();
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement abfrage = verbindung.prepareStatement(
+                         "select details::text from " + schema
+                                 + ".zugriff_protokoll where id > ? and aktion = 'VERWEIGERT'")) {
+                abfrage.setLong(1, protokollStand);
+                try (ResultSet zeilen = abfrage.executeQuery()) {
+                    while (zeilen.next()) {
+                        verweigerungsDetails.add(zeilen.getString(1));
+                    }
+                }
+            }
+            assertThat(verweigerungsDetails).isNotEmpty()
+                    .allSatisfy(details -> assertThat(details).doesNotContain("Probenotiz"));
+
+            var nachher = given().auth().oauth2(inhaber).get("/api/v1/dokumente/" + dokument)
+                    .then().statusCode(200).extract().response();
+            assertThat(nachher.header("ETag")).isEqualTo(etag);
+            assertThat(nachher.asString()).isEqualTo(stand);
+        } finally {
+            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(dokument));
         }
     }
 

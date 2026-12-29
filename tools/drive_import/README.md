@@ -16,9 +16,11 @@ mvn -B -ntp -f tools/drive_import/pom.xml verify
 
 Der `inhaber` stellt ein API-Token mit Scope `import` aus (`POST /api/v1/api-tokens`); dafür ist eine frische
 Passkey-Anmeldung erforderlich. Alternativ stellt das Betreiber-Kommando das Token ohne Step-up aus. Sowohl der echte Import als
-auch der Trockenlauf brauchen das Token: Der Trockenlauf fragt den Archivbestand nach Prüfsummen ab und meldet den
-Quelllauf samt Zählern zurück. Das Werkzeug liest das Token nur aus einer Datei, nie aus einer Umgebungsvariable,
-und schreibt es nie in die Ausgabe.
+auch der Trockenlauf brauchen das Token: Beide fragen vor dem Lauf den Archivbestand in Batches nach Prüfsummen ab
+und melden den Quelllauf samt Zählern zurück. Im echten Lauf zählen vorab erkannte Dateien im Schlussbericht als
+«schon vorhanden» und stehen nicht unter «Nicht übernommen»; die Abschlussmeldung des Quelllaufs berücksichtigt sie
+zusätzlich. Das Werkzeug liest das Token nur aus einer Datei, nie aus einer Umgebungsvariable, und schreibt es nie
+in die Ausgabe.
 
 ```sh
 mkdir -p ~/.config/urinet-archiv
@@ -76,14 +78,39 @@ bereits vorhandene Zuordnung aber nicht. Angenommene Dateien und Dubletten lande
 gültigem `Retry-After` wird abgewartet und danach mit der aktuellen Fassung fortgesetzt; auch eine Frist über einer
 Stunde wird eingehalten, ohne den Hintergrunddienst zu blockieren. Fehlt die Wartezeit, bleibt die Datei mindestens
 eine Stunde unverändert im Eingangsordner. Bei 5xx, Netzfehlern oder unbestätigten Antworten bleibt sie ebenfalls
-liegen und wird später erneut versucht.
-Nach fünf fehlgeschlagenen Versuchen zeigt `eingang status` die Anzahl vorübergehend fehlgeschlagener Dateien;
+liegen und wird später erneut versucht. Ein lokaler Dateifehler hält nur diese Datei zurück; die übrigen werden weiter
+verarbeitet. Nach fünf fehlgeschlagenen Versuchen zeigt `eingang status` die Anzahl vorübergehend fehlgeschlagener Dateien;
 der Dienst versucht sie weiter. Versteckte Dateien, `hochgeladen/`,
 `fehler/` sowie Dateien mit den Endungen `.download`, `.crdownload` und `.part` werden ignoriert. Der Dienst löscht
 keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle. Bei HTTP 401 oder 403
-hält der Mac-Eingang den ganzen Lauf an; die Dateien bleiben im Eingangsordner und werden nicht nach `fehler/`
-verschoben. Die Meldung nennt den HTTP-Status und den Exit-Code 6, aber keine Tokenwerte. Token und Scope `import`
-prüfen, danach den Dienst neu starten.
+hält der Mac-Eingang die Dateiübertragung an; die Dateien bleiben im Eingangsordner und werden nicht nach `fehler/`
+verschoben. `eingang status` zeigt «läuft» und zusätzlich «angehalten» mit HTTP-Status; der Hinweis fordert dazu auf,
+Token-Datei und Scope `import` zu prüfen. Vor jedem neuen Zugangsversuch liest der laufende Dienst die Token-Datei
+erneut. Fehlt sie, ist sie leer oder ungültig, meldet der Dienst das klar und wartet weiter, anfangs eine Minute,
+danach mit wachsendem Abstand bis höchstens einer Stunde. Nach dem Ersetzen durch ein gültiges Token ist kein
+Neustart nötig; Zugangsdaten werden nie ausgegeben. Ein abgelehntes Token erzeugt keine launchd-Neustartschleife.
+Unerwartet beendete Prozesse startet launchd automatisch neu und drosselt schnelle Neustarts.
+`eingang status` unterscheidet einen eingerichteten von einem laufenden Dienst.
+
+### Bestehende Installation aktualisieren
+
+Nach einem neuen Build denselben Einrichtungsbefehl erneut ausführen. Die vorhandene `eingang.properties` bleibt dabei
+erhalten:
+
+```sh
+java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang einrichten
+```
+
+Danach den geladenen Dienst entladen und mit der neu geschriebenen Plist wieder laden:
+
+```sh
+launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/ch.urinet.archiv-eingang.plist"
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/ch.urinet.archiv-eingang.plist"
+java -jar tools/drive_import/target/drive-import-1.0.0.jar eingang status
+```
+
+Ein abgelehnter Zugang bleibt als angehaltener Zustand sichtbar, bis der laufende Dienst nach dem erneuten Lesen der
+Token-Datei eine gültige Archivantwort erhält. Nach dem Ersetzen der Datei ist kein Neuladen des Dienstes nötig.
 
 ## Aufruf
 
@@ -122,8 +149,7 @@ das Bytekontingent die Dauer; Upload- und Verarbeitungszeit kommen hinzu.
 
 Exit-Codes: `0` alles übertragen oder schon vorhanden, `1` mindestens eine Datei abgelehnt, `2` Aufruf oder
 Token-Datei ungültig, `3` Lauf abgebrochen (Token abgelehnt, 401/403, auch ohne Fehlercode), `4` eine gültige
-Kontingentwartezeit fehlt oder überschreitet die eingestellte Obergrenze. Der Unterbefehl `eingang starten` verwendet
-bei HTTP 401 oder 403 den eigenen Exit-Code `6`.
+Kontingentwartezeit fehlt oder überschreitet die eingestellte Obergrenze.
 
 Bei HTTP 429 zeigt das Werkzeug eine Fortschrittsmeldung ohne Dateinamen, wartet nach `Retry-After` und fährt mit
 derselben Datei fort. Eine Unterbrechung mit Ctrl+C oder SIGTERM schliesst den Quelllauf als abgebrochen ab; die
@@ -132,7 +158,8 @@ gestartet werden. Überschreitet die
 gemeldete Wartezeit `--max-wartezeit` oder fehlt sie, hält das Werkzeug mit Exit-Code 4 an, ohne die Datei als
 abgelehnt zu zählen. Erhöhe bei Bedarf die Obergrenze, z. B. `--max-wartezeit PT2H`, und starte den Import erneut.
 Bei 5xx und Netzwerkfehlern bleiben es höchstens fünf Versuche. Ein zweiter Lauf über denselben Ordner ist
-unschädlich: Dateien, die schon im Archiv liegen, zählen als «schon vorhanden» (Req 12.4).
+unschädlich: Das Werkzeug fragt vorhandene Prüfsummen zuerst ab, zählt Dateien, die bereits im Archiv liegen, als
+«schon vorhanden» und lädt sie nicht erneut hoch (Req 12.4). Diese Dateien stehen nicht unter «Nicht übernommen».
 
 Wurde der Prozess hart beendet (z. B. Stromausfall oder `SIGKILL`), kann er den Quelllauf nicht selbst abschliessen.
 Mit einer berechtigten Archiv-Rolle die letzten Läufe der Quelle lesen und einen noch laufenden Lauf anhand seiner ID
@@ -173,10 +200,13 @@ Jede Datei bekommt den Hinweis `Drive-Import; Ordner: <pfad>`, dazu erkannte Mus
 Alles, was nicht übertragen wurde, steht mit Pfad und Grund unter «Nicht übernommen», auch Dateien, die das Archiv
 abgelehnt hat (z. B. zu gross, Dateityp unbekannt).
 
-Jeder Aufruf startet einen Quelllauf. Beim Trockenlauf berechnet das Werkzeug lokale SHA-256-Prüfsummen und fragt
-das Archiv in Batches von höchstens 1'000 ab; es lädt keine Dokumentdateien hoch. Der Schlussbericht enthält die
-Quelllauf-ID und die vom Archiv bestätigten Zähler. Ein echter Lauf übergibt die Quelllauf-ID bei jedem Upload und
-meldet beim Abschluss übersprungene Dateien und Meldungen.
+Jeder Aufruf startet einen Quelllauf. Beim Trockenlauf und vor einem echten Lauf berechnet das Werkzeug lokale
+SHA-256-Prüfsummen und fragt das Archiv in Batches von höchstens 1'000 ab; der Trockenlauf lädt keine
+Dokumentdateien hoch. Ändert sich eine Datei nach der Vorprüfung, fragt das Werkzeug ihre neue Prüfsumme nochmals ab;
+scheitert diese Nachfrage, zählt es die Datei als abgelehnt und fährt mit den übrigen Dateien fort. 401 und 403
+brechen den Lauf mit Exit-Code 3 ab. Der Schlussbericht enthält die Quelllauf-ID und die vom Archiv bestätigten
+Zähler. Ein echter Lauf übergibt die Quelllauf-ID bei jedem Upload; der Abschluss berücksichtigt auch Dateien,
+die vor dem Upload als «schon vorhanden» erkannt wurden.
 
 ## VHF/GSK-Altbestand (Aufgabe 10.5)
 
@@ -236,7 +266,7 @@ das Werkzeug Grösse, `format`, Hülle (`sha256`, `modell`, `felder`) und SHA-25
   Server- und Lokalzähler ab; der Lauf meldet «Die Zähler des Archivs weichen von den lokalen Zählern ab» und endet
   mit Exit-Code 1, auch wenn keine Datei doppelt gespeichert wurde.
 - Wiederholbar: Dubletten gelten als `SCHON_VORHANDEN`; ein erneuter Lauf nach Abbruch überträgt nur den Rest.
-- Bereits vorhandene Prüfsummen zählen im echten Quelllauf als übersprungen. Antwort 422
+- Vorab erkannte Prüfsummen zählen in der lokalen Ausgabe als «schon vorhanden». Antwort 422
   (z. B. `VORSCHLAG_UNGUELTIG`): Eintrag abgelehnt, Lauf geht weiter. Bei 429 wartet das Werkzeug wie beim
   Drive-Import nach `Retry-After` und fährt fort; fehlt der Wert oder übersteigt er `--max-wartezeit`, hält der Lauf
   an und schliesst den Quelllauf ab (Exit-Code 4), ohne Original oder Vorschlag zu verschieben oder zu löschen.

@@ -53,7 +53,7 @@ Funktionalität: Einmaliger Import des Google-Drive-Altbestands
     Und ist im Mandanten «urinet» keine Datei des Ordners gespeichert
     Angenommen ein Token vom Scope «generator» für «urinet» liegt in einer Datei mit Rechten 600
     Wenn der Drive-Import den Ordner «UriNet» ins Archiv lädt
-    Dann endet der Drive-Import mit Exit-Code 1
+    Dann endet der Drive-Import mit Exit-Code 3
     Und meldet der Drive-Import «403 NICHT_ERLAUBT»
     Und ist im Mandanten «urinet» keine Datei des Ordners gespeichert
     Und enthält die Ausgabe des Drive-Imports das Token nicht

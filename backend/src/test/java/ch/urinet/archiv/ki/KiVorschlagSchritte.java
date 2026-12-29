@@ -2026,6 +2026,11 @@ public class KiVorschlagSchritte {
         assertThat(hilfe.auftragStatus("KI_VORSCHLAG", id)).containsExactly(status);
     }
 
+    @Dann("für den Beleg gibt es genau einen Auftrag «KI_VORSCHLAG»")
+    public void genauEinKiVorschlagAuftrag() throws Exception {
+        assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).hasSize(1);
+    }
+
     @Dann("der Dokumentstatus und der Hinweis kennzeichnen den unvollständigen Vorschlag")
     public void unvollstaendigerVorschlag() throws Exception {
         Map<String, Object> dokument = hilfe.kiVorschlag(MANDANT, id);

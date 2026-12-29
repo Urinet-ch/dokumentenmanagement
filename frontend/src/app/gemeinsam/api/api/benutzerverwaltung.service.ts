@@ -65,10 +65,10 @@ export class BenutzerverwaltungService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1BenutzerAntraegeAntragIdAblehnenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1BenutzerAntraegeAntragIdAblehnenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1BenutzerAntraegeAntragIdAblehnenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1BenutzerAntraegeAntragIdAblehnenPost(antragId: string, body: Blob, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1BenutzerAntraegeAntragIdAblehnenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1BenutzerAntraegeAntragIdAblehnenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1BenutzerAntraegeAntragIdAblehnenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1BenutzerAntraegeAntragIdAblehnenPost(antragId: string, body: Blob, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (antragId === null || antragId === undefined) {
             throw new Error('Required parameter antragId was null or undefined when calling apiV1BenutzerAntraegeAntragIdAblehnenPost.');
         }
@@ -85,7 +85,6 @@ export class BenutzerverwaltungService extends BaseService {
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -142,10 +141,10 @@ export class BenutzerverwaltungService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1BenutzerAntraegeAntragIdBestaetigenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1BenutzerAntraegeAntragIdBestaetigenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1BenutzerAntraegeAntragIdBestaetigenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1BenutzerAntraegeAntragIdBestaetigenPost(antragId: string, body: Blob, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1BenutzerAntraegeAntragIdBestaetigenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1BenutzerAntraegeAntragIdBestaetigenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1BenutzerAntraegeAntragIdBestaetigenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1BenutzerAntraegeAntragIdBestaetigenPost(antragId: string, body: Blob, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (antragId === null || antragId === undefined) {
             throw new Error('Required parameter antragId was null or undefined when calling apiV1BenutzerAntraegeAntragIdBestaetigenPost.');
         }
@@ -162,7 +161,6 @@ export class BenutzerverwaltungService extends BaseService {
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -219,10 +217,10 @@ export class BenutzerverwaltungService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1BenutzerAntraegeAntragIdZurueckziehenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1BenutzerAntraegeAntragIdZurueckziehenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1BenutzerAntraegeAntragIdZurueckziehenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1BenutzerAntraegeAntragIdZurueckziehenPost(antragId: string, body: Blob, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1BenutzerAntraegeAntragIdZurueckziehenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1BenutzerAntraegeAntragIdZurueckziehenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1BenutzerAntraegeAntragIdZurueckziehenPost(antragId: string, body: Blob, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1BenutzerAntraegeAntragIdZurueckziehenPost(antragId: string, body: Blob, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (antragId === null || antragId === undefined) {
             throw new Error('Required parameter antragId was null or undefined when calling apiV1BenutzerAntraegeAntragIdZurueckziehenPost.');
         }
@@ -239,7 +237,6 @@ export class BenutzerverwaltungService extends BaseService {
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);

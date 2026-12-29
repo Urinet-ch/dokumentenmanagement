@@ -122,6 +122,7 @@ public class MailSchritte {
     private final List<String> sammelpostfachMessageIds = new ArrayList<>();
     private final List<String> sammelpostfachAbsender = new ArrayList<>();
     private final List<String> deaktivierteTestMandanten = new ArrayList<>();
+    private List<String> eingangVersionenVorher = List.of();
     private TestPostfach sammelpostfach;
     private byte[] letztesPdf;
     private byte[] logo;
@@ -890,9 +891,21 @@ public class MailSchritte {
         S3Stoerung.ab(0, S3Stoerung.Art.NETZ);
     }
 
+    @Angenommen("der Object Storage fällt nach dem ersten erfolgreich abgelegten Anhang aus")
+    public void ablageFaelltNachErstemAnhangAus() {
+        eingangVersionenVorher = TestAblage.versionen("urinet", "eingang/");
+        S3Stoerung.ab(1, S3Stoerung.Art.NETZ);
+    }
+
     @Angenommen("der Object Storage ist wieder erreichbar")
     public void ablageWieder() {
         S3Stoerung.aus();
+    }
+
+    @Dann("hat der fehlgeschlagene Mail-Eingang keine Teilablage zurückgelassen")
+    public void keineTeilablage() {
+        assertThat(TestAblage.versionen("urinet", "eingang/"))
+                .containsExactlyInAnyOrderElementsOf(eingangVersionenVorher);
     }
 
     @Dann("führt «mail_eingang» von «{word}» die Mail nicht, zur Mail gibt es kein Dokument, und sie liegt noch im Posteingang")

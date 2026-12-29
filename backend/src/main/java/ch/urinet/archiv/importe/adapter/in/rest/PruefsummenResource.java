@@ -19,6 +19,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -72,6 +73,8 @@ public class PruefsummenResource {
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = AntwortDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: mehr als 1'000 oder keine gültige SHA-256")
+    @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: Prüfgrenze für API-Tokens erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public AntwortDto abfragen(AnfrageDto anfrage,
                                @HeaderParam("X-Real-Ip") @Parameter(hidden = true) String ip) {
         List<String> vorhanden = verwaltung.pruefsummen(anfrage == null ? null : anfrage.sha256(), benutzer()).stream()

@@ -41,9 +41,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
-/** Schritte zu Req 6.2, 6.3, 6.4, 6.9, 6.12 und 14.6: der Ablage-Port der Anwendung gegen MinIO oder Ceph RGW. */
+/** Schritte zum Ablage-Port der Anwendung gegen MinIO oder Ceph RGW. */
 public class AblageSchritte {
 
     private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -53,6 +54,9 @@ public class AblageSchritte {
 
     @Inject
     AblageService service;
+
+    @Inject
+    S3Client anwendung;
 
     @ConfigProperty(name = "archiv.ablage.bucket-praefix")
     String praefix;
@@ -174,6 +178,27 @@ public class AblageSchritte {
             assertThat(gesperrt(datei.schluessel(), datei.versionId())).contains(ObjectLockRetentionMode.GOVERNANCE);
             assertThat(datei.sperreBis()).isPresent();
         }
+    }
+
+    @Und("die Anwendung kann die Datei weder löschen noch die Sperre verkürzen")
+    public void archivschutz() {
+        AbgelegteDatei datei = archiviert.dateien().getFirst();
+        Instant vorher = verwaltung.getObjectRetention(b -> b.bucket(bucket).key(datei.schluessel())
+                .versionId(datei.versionId())).retention().retainUntilDate();
+        assertThatThrownBy(() -> anwendung.deleteObject(b -> b.bucket(bucket).key(datei.schluessel())
+                .versionId(datei.versionId()))).isInstanceOf(S3Exception.class);
+        assertThatThrownBy(() -> anwendung.putObjectRetention(b -> b.bucket(bucket).key(datei.schluessel())
+                .versionId(datei.versionId()).retention(r -> r.mode(ObjectLockRetentionMode.GOVERNANCE)
+                        .retainUntilDate(Instant.now().plus(Duration.ofHours(1))))))
+                .isInstanceOf(S3Exception.class);
+        Instant nachher = verwaltung.getObjectRetention(b -> b.bucket(bucket).key(datei.schluessel())
+                .versionId(datei.versionId())).retention().retainUntilDate();
+        assertThat(nachher).isEqualTo(vorher);
+    }
+
+    @Und("kein S3-Aufruf der Anwendung hat den Bypass-Header gesendet")
+    public void keinBypass() {
+        assertThat(KeinBypassInterceptor.gesendetAusserSelbsttest()).isEmpty();
     }
 
     @Und("keine archivierte Datei ist gesperrt")

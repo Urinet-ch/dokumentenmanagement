@@ -20,6 +20,7 @@ import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -29,6 +30,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -158,6 +160,33 @@ class ExportJahrHandlerTest {
         assertThat(erfolgreich.geschlossen).isTrue();
         assertThat(speichern.fertigAufrufe).isEqualTo(1);
         assertThat(ablage.lebenszyklusAufrufe).hasValue(2);
+        assertThat(mails).hasValue(1);
+    }
+
+    @Test
+    void datenbankfehlerNachDateiabschlussErneutAusfuehrbar() throws Exception {
+        SpeichernStub speichern = new SpeichernStub(Optional.of(export(ExportStatus.OFFEN)));
+        speichern.fertigEinmalFehler = true;
+        ExportzielStub ersteDatei = new ExportzielStub(false, "v1");
+        ExportzielStub zweiteDatei = new ExportzielStub(false, "v2");
+        AblageAufruf ablage = zielFolge(ersteDatei, zweiteDatei);
+        AtomicInteger mails = new AtomicInteger();
+        ExportJahrHandler handler = handler(speichern, ablage.port, Stufe.B, mails);
+
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag(nutzlast(EXPORT_ID))))
+                .isInstanceOf(PersistenceException.class)
+                .hasMessage("synthetischer Datenbankfehler");
+        assertThat(ersteDatei.abgeschlossen).isTrue();
+        assertThat(ersteDatei.geschlossen).isTrue();
+        assertThat(speichern.fertigeDateien).isEmpty();
+        assertThat(mails).hasValue(0);
+
+        handler.ausfuehren(auftrag(nutzlast(EXPORT_ID)));
+
+        assertThat(speichern.fertigAufrufe).isEqualTo(2);
+        assertThat(ersteDatei.datei.schluessel()).isEqualTo(zweiteDatei.datei.schluessel());
+        assertThat(ersteDatei.datei.versionId()).isNotEqualTo(zweiteDatei.datei.versionId());
+        assertThat(speichern.fertigeDateien).containsExactly(zweiteDatei.datei);
         assertThat(mails).hasValue(1);
     }
 
@@ -356,6 +385,8 @@ class ExportJahrHandlerTest {
     private static final class SpeichernStub extends ExportSpeichern {
         private final Optional<Export> export;
         private int fertigAufrufe;
+        private final List<AbgelegteDatei> fertigeDateien = new ArrayList<>();
+        private boolean fertigEinmalFehler;
         private boolean fertigErgebnis = true;
         private UUID fehlerExportId;
         private UUID fehlerId;
@@ -375,6 +406,11 @@ class ExportJahrHandlerTest {
         @Override
         public boolean fertig(Auftrag auftrag, Export export, AbgelegteDatei zip, int anzahl) {
             fertigAufrufe++;
+            if (fertigEinmalFehler) {
+                fertigEinmalFehler = false;
+                throw new PersistenceException("synthetischer Datenbankfehler");
+            }
+            fertigeDateien.add(zip);
             return fertigErgebnis;
         }
 
@@ -389,11 +425,18 @@ class ExportJahrHandlerTest {
 
     private static final class ExportzielStub implements Exportziel {
         private final TestStrom strom;
+        private final String versionId;
+        private AbgelegteDatei datei;
         private boolean abgeschlossen;
         private boolean geschlossen;
 
         private ExportzielStub(boolean schreibfehler) {
+            this(schreibfehler, "v1");
+        }
+
+        private ExportzielStub(boolean schreibfehler, String versionId) {
             strom = new TestStrom(schreibfehler);
+            this.versionId = versionId;
         }
 
         @Override
@@ -404,8 +447,9 @@ class ExportJahrHandlerTest {
         @Override
         public AbgelegteDatei abschliessen() {
             abgeschlossen = true;
-            return new AbgelegteDatei("exporte/" + EXPORT_ID + ".zip", "v1", "a".repeat(64), 100,
+            datei = new AbgelegteDatei("exporte/" + EXPORT_ID + ".zip", versionId, "a".repeat(64), 100,
                     Optional.empty());
+            return datei;
         }
 
         @Override

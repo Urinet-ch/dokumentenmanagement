@@ -125,6 +125,8 @@ public class ApiTokenResource {
     @APIResponse(responseCode = "201", description = "Angelegt",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = ApiTokenErstelltDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "422", description = "PFLICHTFELD_FEHLT")
     public Response erstellen(ApiTokenNeuDto neu) {
         MandantCode mandant = mandant();
         passkey.pruefen();
@@ -161,6 +163,9 @@ public class ApiTokenResource {
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Ablaufdatum eines API-Tokens setzen")
     @APIResponse(responseCode = "204", description = "Ablaufdatum gesetzt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "API_TOKEN_ABGELAUFEN")
+    @APIResponse(responseCode = "422", description = "PFLICHTFELD_FEHLT")
     public void gueltigBisSetzen(
             @PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId,
             @RequestBody(description = "Neues Ablaufdatum, gültig bis einschliesslich dieses Tages")
@@ -181,6 +186,8 @@ public class ApiTokenResource {
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Ablaufdatum eines API-Tokens entfernen")
     @APIResponse(responseCode = "204", description = "Ablaufdatum entfernt")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "API_TOKEN_ABGELAUFEN")
     public void gueltigBisEntfernen(
             @PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId) {
         MandantCode mandant = mandant();
@@ -194,6 +201,7 @@ public class ApiTokenResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "API-Token widerrufen", description = "Wirkt sofort; fremde oder unbekannte IDs → 404.")
     @APIResponse(responseCode = "204", description = "Widerrufen")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public void widerrufen(@PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId) {
         verwaltung.widerrufen(mandant(), tokenId, Optional.of(identitaet.getPrincipal().getName()));
     }

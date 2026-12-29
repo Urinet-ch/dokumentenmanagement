@@ -118,6 +118,10 @@ public class ProtokollResource {
     @RolesAllowed("inhaber")
     @Operation(summary = "Zugriffsprotokoll durchsuchen",
             description = "Neueste zuerst; alle Filter mit «und». Ungültige Parameter → 400 ANFRAGE_UNGUELTIG.")
+    @APIResponse(responseCode = "200", description = "Zugriffsprotokollseite",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = ProtokollSeiteDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Filter oder Pagingwert ungültig")
     public ProtokollSeiteDto suchen(
             @QueryParam("von") @Parameter(description = "Zeitpunkt ab (inklusive), ISO 8601 in UTC",
                     schema = @Schema(type = SchemaType.STRING, format = "date-time")) String von,
@@ -170,6 +174,7 @@ public class ProtokollResource {
     @APIResponse(responseCode = "200", description = "Auskunftsexport", content = @Content(
             mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(type = SchemaType.ARRAY, implementation = ProtokollEintragDto.class)))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "404", description = "Kennung im eigenen Mandanten unbekannt")
     public Response auskunft(@RequestBody(description = "Kennung der Person, deren Protokolleinträge als benutzer "
             + "oder Webseiten-Bearbeiter exportiert werden.") ProtokollAuskunftAnfrageDto anfrageDto) {
@@ -192,6 +197,8 @@ public class ProtokollResource {
             description = "Beendet die Zuordnung der Kennung mit einer neuen Zeile (gültig bis jetzt). Unbekannte "
                     + "Kennung → 404; schon beendet oder API-Token (Widerruf über A14) → 409.")
     @APIResponse(responseCode = "204", description = "Austritt erfasst")
+    @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Austritt bereits erfasst")
     public void austritt(@PathParam("benutzer") String benutzer) {
         aufloesung.pruefen();
         einsicht.austritt(benutzer, Optional.of(identitaet.getPrincipal().getName()));

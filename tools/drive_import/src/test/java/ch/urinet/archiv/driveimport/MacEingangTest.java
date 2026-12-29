@@ -9,20 +9,26 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
@@ -95,6 +101,27 @@ class MacEingangTest {
                 .willReturn(aResponse().withStatus(status)
                         .withHeader("Content-Type", status >= 400 ? "application/problem+json" : "application/json")
                         .withBody(inhalt)));
+    }
+
+    private void tokenSchreiben(String token) {
+        try {
+            Files.writeString(tokenDatei, token, StandardCharsets.UTF_8);
+            Files.setPosixFilePermissions(tokenDatei, PosixFilePermissions.fromString("rw-------"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void tokenLoeschen() {
+        try {
+            Files.delete(tokenDatei);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private Path hochgeladen(Path basis, String dateiname) {
+        return basis.resolve("hochgeladen").resolve(YearMonth.now().toString()).resolve(dateiname);
     }
 
     private void scannen(MacEingang dienst, Path datei) throws IOException, InterruptedException {
@@ -194,6 +221,62 @@ class MacEingangTest {
     }
 
     @Test
+    void versuchtNachJedemEndgueltigenErgebnisNurDasVerschiebenErneut() throws Exception {
+        record Fall(String name, int status, String inhalt, boolean abgelehnt) { }
+        List<Fall> faelle = List.of(
+                new Fall("Angenommen.pdf", 202, "[{\"datei\":\"Angenommen.pdf\",\"status\":\"NEU\"}]", false),
+                new Fall("Dublette.pdf", 202, "[{\"datei\":\"Dublette.pdf\",\"status\":\"DUBLETTE\"}]", false),
+                new Fall("ZuGross.pdf", 413,
+                        "{\"status\":413,\"fehlercode\":\"DATEI_ZU_GROSS\",\"detail\":\"Zu gross\"}", true),
+                new Fall("FalscherTyp.pdf", 415,
+                        "{\"status\":415,\"fehlercode\":\"DATEITYP_UNBEKANNT\",\"detail\":\"Falscher Typ\"}", true),
+                new Fall("Ungueltig.pdf", 422,
+                        "{\"status\":422,\"fehlercode\":\"PFLICHTFELD_FEHLT\",\"detail\":\"Ungueltig\"}", true));
+
+        for (Fall fall : faelle) {
+            archiv.resetAll();
+            Path basis = temporaer.resolve("endgueltig-" + fall.name());
+            Path ordner = basis.resolve("Rechnungen");
+            Files.createDirectories(ordner);
+            Path datei = ordner.resolve(fall.name());
+            Files.writeString(datei, "%PDF-1.4\nsynthetisch\n%%EOF\n", StandardCharsets.UTF_8);
+            antwort(fall.status(), fall.inhalt());
+            AtomicInteger verschiebeVersuche = new AtomicInteger();
+            MacEingang.DateiVerschieber verschieber = (quelle, ziel) -> {
+                if (verschiebeVersuche.getAndIncrement() == 0) {
+                    throw new IOException("synthetisch gescheitert");
+                }
+                Files.move(quelle, ziel);
+            };
+            ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()),
+                    TokenDatei.lesen(tokenDatei), dauer -> { });
+            MacEingang dienst = new MacEingang(basis, new MacEingang.Einstellungen(Map.of(), 1), client,
+                    Clock.fixed(START, ZoneId.of("Europe/Zurich")), dauer -> { },
+                    new PrintWriter(aus, true), new PrintWriter(fehler, true),
+                    (quelle, ziel) -> Files.copy(quelle, ziel, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                            java.nio.file.LinkOption.NOFOLLOW_LINKS),
+                    verschieber, () -> client);
+
+            dienst.scannen(START);
+            dienst.scannen(START.plusSeconds(1));
+            assertThat(datei).exists();
+            archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            dienst.scannen(START.plusSeconds(10));
+            archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            dienst.scannen(START.plusSeconds(11));
+
+            assertThat(verschiebeVersuche).hasValue(2);
+            archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            if (fall.abgelehnt()) {
+                assertThat(basis.resolve("Rechnungen/fehler").resolve(fall.name())).exists();
+                assertThat(basis.resolve("Rechnungen/fehler").resolve(fall.name() + ".grund.txt")).exists();
+            } else {
+                assertThat(basis.resolve("hochgeladen/2026-11").resolve(fall.name())).exists();
+            }
+        }
+    }
+
+    @Test
     void haeltBei401Und403AnUndLaesstAlleDateienUnveraendert() throws Exception {
         for (int status : List.of(401, 403)) {
             archiv.resetAll();
@@ -210,11 +293,123 @@ class MacEingangTest {
             assertThat(wurzel.resolve("Rechnungen/fehler")).doesNotExist();
             archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
             assertThat(aus.toString() + fehler).doesNotContain(AUTH);
+            StringWriter statusAusgabe = new StringWriter();
+            MacEingang.status(wurzel, temporaer.resolve("config"), temporaer.resolve("agent"),
+                    new PrintWriter(statusAusgabe, true));
+            assertThat(statusAusgabe.toString()).contains("Mac-Eingang: angehalten", "HTTP " + status)
+                    .doesNotContain(AUTH);
         }
     }
 
     @Test
-    void macBefehlGibtEigenenExitCodeBeiAbgelehntemTokenZurueck() throws Exception {
+    void verarbeitetWeitereDateienTrotzEinesLokalenDateifehlers() throws Exception {
+        Path erste = datei("Rechnungen", "A-Fehler.pdf");
+        Path zweite = datei("Rechnungen", "B-Funktioniert.pdf");
+        antwort(202, "[{\"datei\":\"B-Funktioniert.pdf\",\"status\":\"NEU\"}]");
+        MacEingang.DateiKopierer kopierer = (quelle, ziel) -> {
+            if (quelle.getFileName().toString().equals("A-Fehler.pdf")) {
+                throw new IOException("synthetischer Dateifehler");
+            }
+            Files.copy(quelle, ziel, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        };
+        MacEingang dienst = dienst(wurzel, 1, Map.of(), kopierer);
+
+        dienst.scannen(START);
+        dienst.scannen(START.plusSeconds(1));
+
+        assertThat(erste).exists();
+        assertThat(wurzel.resolve("hochgeladen/2026-11/B-Funktioniert.pdf")).exists();
+        archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+        assertThat(fehler.toString()).contains("Eine Datei konnte nicht verarbeitet werden")
+                .doesNotContain("synthetischer Dateifehler", AUTH);
+    }
+
+    @Test
+    void verschiebtNachUploadfehlerOhneErneutenUploadMitWachsendemAbstand() throws Exception {
+        Path erste = datei("Rechnungen", "A-Blockiert.pdf");
+        Path zweite = datei("Rechnungen", "B-Funktioniert.pdf");
+        Path hochgeladen = wurzel.resolve("hochgeladen");
+        Files.createDirectories(hochgeladen);
+        Path blockierung = hochgeladen.resolve("2026-11");
+        Files.writeString(blockierung, "synthetische Blockierung");
+        antwort(202, "[{\"datei\":\"Beleg.pdf\",\"status\":\"NEU\"}]");
+        MacEingang dienst = dienst(1, Map.of());
+
+        dienst.scannen(START);
+        dienst.scannen(START.plusSeconds(1));
+        assertThat(erste).exists();
+        assertThat(zweite).exists();
+        archiv.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+        assertThat(fehler.toString()).contains("Archiv-Ergebnis ist endgültig", "wachsendem Abstand");
+
+        dienst.scannen(START.plusSeconds(10));
+        assertThat(erste).exists();
+        assertThat(zweite).exists();
+        archiv.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+
+        dienst.scannen(START.plusSeconds(11));
+        dienst.scannen(START.plusSeconds(30));
+        archiv.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+        dienst.scannen(START.plusSeconds(31));
+        dienst.scannen(START.plusSeconds(70));
+        assertThat(erste).exists();
+        assertThat(zweite).exists();
+        archiv.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+
+        Files.delete(blockierung);
+        dienst.scannen(START.plusSeconds(71));
+
+        assertThat(wurzel.resolve("hochgeladen/2026-11/A-Blockiert.pdf")).exists();
+        assertThat(wurzel.resolve("hochgeladen/2026-11/B-Funktioniert.pdf")).exists();
+        archiv.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+    }
+
+    @Test
+    void geaenderterInhaltNachAngenommenemUploadWirdNeuUebertragen() throws Exception {
+        Path datei = datei("Rechnungen", "Aendernd.pdf");
+        Path hochgeladen = wurzel.resolve("hochgeladen");
+        Files.createDirectories(hochgeladen);
+        Files.writeString(hochgeladen.resolve("2026-11"), "synthetische Blockierung");
+        antwort(202, "[{\"datei\":\"Aendernd.pdf\",\"status\":\"NEU\"}]");
+        MacEingang dienst = dienst(1, Map.of());
+
+        dienst.scannen(START);
+        dienst.scannen(START.plusSeconds(1));
+        Files.writeString(datei, "%PDF-1.4\nneue synthetische Fassung\n%%EOF\n", StandardCharsets.UTF_8);
+        dienst.scannen(START.plusSeconds(2));
+        dienst.scannen(START.plusSeconds(3));
+
+        assertThat(datei).exists();
+        List<String> anfragen = archiv.getAllServeEvents().stream()
+                .map(ereignis -> ereignis.getRequest().getBodyAsString()).toList();
+        assertThat(anfragen).hasSize(2)
+                .anyMatch(inhalt -> inhalt.contains("synthetisch")
+                        && !inhalt.contains("neue synthetische Fassung"))
+                .anyMatch(inhalt -> inhalt.contains("neue synthetische Fassung"));
+    }
+
+    @Test
+    void loeschtAngehaltenenZustandNachErfolgreichemZugang() throws Exception {
+        Path datei = datei("Rechnungen", "Zugang.pdf");
+        antwort(401, "");
+        MacEingang dienst = dienst(1, Map.of());
+        dienst.scannen(START);
+        assertThatCode(() -> dienst.scannen(START.plusSeconds(60))).isInstanceOf(IOException.class);
+
+        archiv.resetAll();
+        antwort(202, "[{\"datei\":\"Zugang.pdf\",\"status\":\"NEU\"}]");
+        dienst.scannen(START.plusSeconds(120));
+
+        assertThat(datei).doesNotExist();
+        StringWriter statusAusgabe = new StringWriter();
+        MacEingang.status(wurzel, temporaer.resolve("config"), temporaer.resolve("agent"),
+                new PrintWriter(statusAusgabe, true));
+        assertThat(statusAusgabe.toString()).doesNotContain("Mac-Eingang: angehalten", "HTTP 401");
+    }
+
+    @Test
+    void macBefehlLaeuftBeiAbgelehntemTokenMitAutomatischerPruefungWeiter() throws Exception {
         String altesHome = System.getProperty("user.home");
         Path home = temporaer.resolve("home");
         Path konfiguration = home.resolve(".config/urinet-archiv/eingang.properties");
@@ -224,8 +419,21 @@ class MacEingangTest {
         Files.createDirectories(macWurzel.resolve("Rechnungen"));
         Path datei = macWurzel.resolve("Rechnungen/Beleg.pdf");
         Files.writeString(datei, "%PDF-1.4\nsynthetisch\n%%EOF\n", StandardCharsets.UTF_8);
-        antwort(401, "");
+        String neuesToken = String.join("", "ua", "_", "987654321098", "_", "B".repeat(43));
+        archiv.stubFor(post(urlPathEqualTo("/api/v1/dokumente"))
+                .inScenario("zugang")
+                .whenScenarioStateIs(com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED)
+                .willSetStateTo("gueltig")
+                .willReturn(aResponse().withStatus(401)));
+        archiv.stubFor(post(urlPathEqualTo("/api/v1/dokumente"))
+                .inScenario("zugang")
+                .whenScenarioStateIs("gueltig")
+                .willReturn(aResponse().withStatus(202).withHeader("Content-Type", "application/json")
+                        .withBody("[{\"datei\":\"Beleg.pdf\",\"status\":\"NEU\"}]")));
         AtomicInteger warten = new AtomicInteger();
+        Path launchAgent = temporaer.resolve("agent.plist");
+        Files.writeString(launchAgent, "synthetische plist");
+        StringWriter statusWaehrendLauf = new StringWriter();
         try {
             System.setProperty("user.home", home.toString());
 
@@ -233,18 +441,120 @@ class MacEingangTest {
                     Map.of(), dauer -> {
                         if (warten.getAndIncrement() == 0) {
                             Thread.sleep(1100);
+                        } else if (warten.get() == 2) {
+                            assertThat(dauer).isEqualTo(Duration.ofMinutes(1));
+                            MacEingang.status(macWurzel, temporaer.resolve("config"), launchAgent,
+                                    new PrintWriter(statusWaehrendLauf, true));
+                            tokenSchreiben(neuesToken);
                         } else {
                             throw new InterruptedException("Begrenzung des Tests");
                         }
                     }, "eingang", "starten", "--ordner", macWurzel.toString(),
                     "--token-datei", tokenDatei.toString(), "--archiv", archiv.baseUrl());
 
-            assertThat(code).isEqualTo(6);
-            assertThat(datei).exists();
+            assertThat(code).as(aus.toString() + fehler.toString()).isZero();
+            assertThat(datei).doesNotExist();
+            assertThat(hochgeladen(macWurzel, "Beleg.pdf"))
+                    .as(aus.toString() + fehler.toString()).exists();
             assertThat(macWurzel.resolve("Rechnungen/fehler")).doesNotExist();
             assertThat((aus.toString() + fehler).toLowerCase(java.util.Locale.ROOT))
-                    .contains("token", "import").doesNotContain(AUTH);
-            archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+                    .contains("token", "import", "nächster prüfversuch", "neu gelesen")
+                    .doesNotContain(AUTH, neuesToken);
+            assertThat(statusWaehrendLauf.toString())
+                    .contains("Mac-Eingang: angehalten (HTTP 401)", "Token-Datei neu", "wartet er weiter",
+                            "kein Neustart nötig");
+            List<String> tokenHeader = archiv.getAllServeEvents().stream()
+                    .map(event -> event.getRequest().getHeader("Authorization")).toList();
+            assertThat(tokenHeader).containsExactlyInAnyOrder("Bearer " + AUTH, "Bearer " + neuesToken);
+            assertThat(archiv.getAllServeEvents()).anySatisfy(event -> {
+                assertThat(event.getRequest().getHeader("Authorization")).isEqualTo("Bearer " + AUTH);
+                assertThat(event.getResponse().getStatus()).isEqualTo(401);
+            }).anySatisfy(event -> {
+                assertThat(event.getRequest().getHeader("Authorization")).isEqualTo("Bearer " + neuesToken);
+                assertThat(event.getResponse().getStatus()).isEqualTo(202);
+            });
+        } finally {
+            if (altesHome == null) {
+                System.clearProperty("user.home");
+            } else {
+                System.setProperty("user.home", altesHome);
+            }
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    void wartetBeiFehlenderOderLeererTokenDateiBisEinNeuesTokenVorliegt() throws Exception {
+        String altesHome = System.getProperty("user.home");
+        String neuesToken = String.join("", "ua", "_", "987654321098", "_", "C".repeat(43));
+        try {
+            for (int zugangsStatus : List.of(401, 403)) {
+                for (boolean leer : List.of(false, true)) {
+                    archiv.resetAll();
+                    Files.writeString(tokenDatei, AUTH, StandardCharsets.UTF_8);
+                    String suffix = zugangsStatus + (leer ? "-leer" : "-fehlt");
+                    Path home = temporaer.resolve("home-" + suffix);
+                    Path konfiguration = home.resolve(".config/urinet-archiv/eingang.properties");
+                    Files.createDirectories(konfiguration.getParent());
+                    Files.writeString(konfiguration, "stabilitaet-sekunden=1\n");
+                    Path macWurzel = temporaer.resolve("Mac-Eingang-" + suffix);
+                    Files.createDirectories(macWurzel.resolve("Rechnungen"));
+                    Path datei = macWurzel.resolve("Rechnungen/Beleg.pdf");
+                    Files.writeString(datei, "%PDF-1.4\nsynthetisch\n%%EOF\n", StandardCharsets.UTF_8);
+                    archiv.stubFor(post(urlPathEqualTo("/api/v1/dokumente"))
+                            .inScenario("zugang")
+                            .whenScenarioStateIs(com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED)
+                            .willSetStateTo("gueltig")
+                            .willReturn(aResponse().withStatus(zugangsStatus)));
+                    archiv.stubFor(post(urlPathEqualTo("/api/v1/dokumente"))
+                            .inScenario("zugang")
+                            .whenScenarioStateIs("gueltig")
+                            .willReturn(aResponse().withStatus(202).withHeader("Content-Type", "application/json")
+                                    .withBody("[{\"datei\":\"Beleg.pdf\",\"status\":\"NEU\"}]")));
+                    AtomicInteger warten = new AtomicInteger();
+                    StringWriter ausgabe = new StringWriter();
+                    StringWriter fehlerausgabe = new StringWriter();
+                    System.setProperty("user.home", home.toString());
+
+                    int code = DriveImport.ausfuehren(new PrintWriter(ausgabe, true),
+                            new PrintWriter(fehlerausgabe, true), Map.of(), dauer -> {
+                                switch (warten.getAndIncrement()) {
+                                    case 0 -> Thread.sleep(1100);
+                                    case 1 -> {
+                                        assertThat(dauer).isEqualTo(Duration.ofMinutes(1));
+                                        if (leer) {
+                                            tokenSchreiben("");
+                                        } else {
+                                            tokenLoeschen();
+                                        }
+                                    }
+                                    case 2 -> {
+                                        assertThat(dauer).isEqualTo(Duration.ofMinutes(2));
+                                        tokenSchreiben(neuesToken);
+                                    }
+                                    default -> throw new InterruptedException("Begrenzung des Tests");
+                                }
+                            }, "eingang", "starten", "--ordner", macWurzel.toString(),
+                            "--token-datei", tokenDatei.toString(), "--archiv", archiv.baseUrl());
+
+                    assertThat(code).as(ausgabe.toString() + fehlerausgabe.toString()).isZero();
+                    assertThat(datei).as(ausgabe.toString() + fehlerausgabe.toString() + " HTTP statuses="
+                            + archiv.getAllServeEvents().stream().map(event -> event.getResponse().getStatus()).toList())
+                            .doesNotExist();
+                    assertThat(hochgeladen(macWurzel, "Beleg.pdf"))
+                            .as(ausgabe.toString() + fehlerausgabe.toString() + archiv.getAllServeEvents()).exists();
+                    assertThat(fehlerausgabe.toString()).contains("Token-Datei fehlt, ist leer oder ungültig");
+                    assertThat(ausgabe.toString() + fehlerausgabe.toString()).doesNotContain(AUTH, neuesToken);
+                    assertThat(archiv.getAllServeEvents()).anySatisfy(event -> {
+                        assertThat(event.getRequest().getHeader("Authorization")).isEqualTo("Bearer " + AUTH);
+                        assertThat(event.getResponse().getStatus()).isEqualTo(zugangsStatus);
+                    }).anySatisfy(event -> {
+                        assertThat(event.getRequest().getHeader("Authorization")).isEqualTo("Bearer " + neuesToken);
+                        assertThat(event.getResponse().getStatus()).isEqualTo(202);
+                    });
+                    Thread.interrupted();
+                }
+            }
         } finally {
             if (altesHome == null) {
                 System.clearProperty("user.home");
@@ -574,9 +884,10 @@ class MacEingangTest {
                 "https://archiv.example.invalid");
 
         String inhalt = Files.readString(plist);
-        assertThat(inhalt).contains("<key>RunAtLoad</key>", "<true/>", "<key>KeepAlive</key>",
-                "<key>SuccessfulExit</key>", "eingang", "starten", tokenDatei.toString(),
-                "StandardOutPath", "StandardErrorPath")
+        assertThat(inhalt).contains("<key>RunAtLoad</key>", "<true/>",
+                "<key>KeepAlive</key>\n  <dict>\n    <key>SuccessfulExit</key>\n    <false/>\n  </dict>",
+                "<key>ThrottleInterval</key>", "<integer>30</integer>", "eingang", "starten",
+                tokenDatei.toString(), "StandardOutPath", "StandardErrorPath")
                 .doesNotContain(AUTH);
         assertThat(Files.readString(konfiguration)).contains("stabilitaet-sekunden=30");
 
@@ -584,6 +895,95 @@ class MacEingangTest {
         MacEingang.einrichten(eingang, konfiguration, plist, logs, java, jar, tokenDatei,
                 "https://archiv.example.invalid");
         assertThat(Files.readString(konfiguration)).contains("Rechnungen=andere-quelle\n");
+    }
+
+    @Test
+    void statusUnterscheidetEingerichtetenUndLaufendenDienst() throws Exception {
+        Path eingang = temporaer.resolve("status-eingang");
+        Path konfiguration = temporaer.resolve("status-config/eingang.properties");
+        Path launchAgent = temporaer.resolve("status-agent.plist");
+        Files.createDirectories(eingang.resolve(".mac-eingang-status"));
+        Files.writeString(launchAgent, "synthetische plist");
+        Path laufstatus = eingang.resolve(".mac-eingang-status/laeuft");
+        Files.createFile(laufstatus);
+
+        StringWriter status = new StringWriter();
+        MacEingang.status(eingang, konfiguration, launchAgent, new PrintWriter(status, true));
+        assertThat(status.toString()).contains("Mac-Eingang: eingerichtet");
+
+        try (FileChannel kanal = FileChannel.open(laufstatus, StandardOpenOption.READ, StandardOpenOption.WRITE);
+             FileLock sperre = kanal.lock()) {
+            status.getBuffer().setLength(0);
+            MacEingang.status(eingang, konfiguration, launchAgent, new PrintWriter(status, true));
+            assertThat(status.toString()).contains("Mac-Eingang: läuft");
+        }
+    }
+
+    @Test
+    void prueftAbgelehntenZugangAutomatischMitWachsendemAbstandErneut() throws Exception {
+        Path datei = datei("Rechnungen", "Zugang.pdf");
+        archiv.stubFor(post(urlPathEqualTo("/api/v1/dokumente"))
+                .inScenario("zugang")
+                .whenScenarioStateIs(com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED)
+                .willSetStateTo("gueltig")
+                .willReturn(aResponse().withStatus(401)));
+        archiv.stubFor(post(urlPathEqualTo("/api/v1/dokumente"))
+                .inScenario("zugang")
+                .whenScenarioStateIs("gueltig")
+                .willReturn(aResponse().withStatus(202).withHeader("Content-Type", "application/json")
+                        .withBody("[{\"datei\":\"Zugang.pdf\",\"status\":\"NEU\"}]")));
+        AtomicReference<Instant> jetzt = new AtomicReference<>(START);
+        Clock uhr = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneId.of("Europe/Zurich");
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return jetzt.get();
+            }
+        };
+        Path launchAgent = temporaer.resolve("agent.plist");
+        Files.writeString(launchAgent, "synthetische plist");
+        StringWriter statusWaehrendLauf = new StringWriter();
+        AtomicInteger warten = new AtomicInteger();
+        DriveImport.Warten warte = dauer -> {
+            switch (warten.getAndIncrement()) {
+                case 0 -> {
+                    assertThat(dauer).isEqualTo(Duration.ofSeconds(5));
+                    jetzt.set(START.plusSeconds(2));
+                }
+                case 1 -> {
+                    assertThat(dauer).isEqualTo(Duration.ofMinutes(1));
+                    MacEingang.status(wurzel, temporaer.resolve("config"), launchAgent,
+                            new PrintWriter(statusWaehrendLauf, true));
+                    jetzt.set(START.plusSeconds(63));
+                }
+                default -> throw new InterruptedException("synthetisches Ende");
+            }
+        };
+        ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()), TokenDatei.lesen(tokenDatei), warte);
+        MacEingang dienst = new MacEingang(wurzel, new MacEingang.Einstellungen(Map.of(), 1), client, uhr,
+                warte, new PrintWriter(aus, true), new PrintWriter(fehler, true));
+
+        try {
+            dienst.starten();
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertThat(datei).doesNotExist();
+        assertThat(wurzel.resolve("hochgeladen/2026-11/Zugang.pdf")).exists();
+        archiv.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+        assertThat(statusWaehrendLauf.toString())
+                .contains("Mac-Eingang: läuft", "Mac-Eingang: angehalten (HTTP 401)");
+        assertThat(fehler.toString()).contains("Nächster Prüfversuch in 1 Minute");
     }
 
     @Test
