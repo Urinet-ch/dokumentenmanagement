@@ -357,13 +357,16 @@ class WachsendeListenAbfragenTest {
     @Test
     @Order(7)
     void vollstaendigkeitsberichtBleibtBeiWachsendemBestandGebundelt() throws Exception {
-        vollstaendigkeitsDokumenteAnlegen(5);
+        long vorher = belegeImLueckenbericht();
+        vollstaendigkeitsDokumenteAnlegen(1, 5);
+        assertThat(belegeImLueckenbericht()).isEqualTo(vorher + 5);
         MessungVollstaendigkeit fuenf = vollstaendigkeitBericht();
-        vollstaendigkeitsDokumenteAnlegen(45);
+        vollstaendigkeitsDokumenteAnlegen(6, 45);
+        assertThat(belegeImLueckenbericht()).isEqualTo(vorher + 50);
         MessungVollstaendigkeit fuenfzig = vollstaendigkeitBericht();
 
         assertThat(fuenf.jahr()).isEqualTo(2026);
-        assertThat(fuenf.kategorien()).isGreaterThanOrEqualTo(0);
+        assertThat(fuenf.kategorien()).isPositive();
         assertThat(fuenfzig.jahr()).isEqualTo(2026);
         assertThat(fuenfzig.kategorien()).isEqualTo(fuenf.kategorien());
         assertThat(fuenf.abfragen()).isPositive().isEqualTo(fuenfzig.abfragen());
@@ -395,7 +398,8 @@ class WachsendeListenAbfragenTest {
         MessungSteuerHistorie historieFuenf = steuerHistorie(dokumentHistorieFuenf, markierungHistorieFuenf);
         MessungSteuerHistorie historieFuenfzig = steuerHistorie(dokumentHistorieFuenfzig, markierungHistorieFuenfzig);
         assertThat(historieFuenf.versionen()).containsExactly(1, 2, 3, 4, 5);
-        assertThat(historieFuenfzig.versionen()).hasSize(50).containsSubsequence(1, 2, 3, 4, 5);
+        assertThat(historieFuenfzig.versionen())
+                .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, 50).boxed().toList());
         assertThat(historieFuenf.abfragen()).isPositive().isEqualTo(historieFuenfzig.abfragen());
         LOG.infof("Listenabfragen Steuermarkierungshistorie: 5=%d, 50=%d",
                 historieFuenf.abfragen(), historieFuenfzig.abfragen());
@@ -717,19 +721,35 @@ class WachsendeListenAbfragenTest {
                 Long.parseLong(antwort.getHeader(ListenAbfragenMessFilter.ANZAHL_HEADER)));
     }
 
-    private void vollstaendigkeitsDokumenteAnlegen(int anzahl) throws SQLException {
+    /** Ausgangsrechnungen mit Nummer: nur sie erfasst die Folgenregel des Mandanten. */
+    private void vollstaendigkeitsDokumenteAnlegen(int abNummer, int anzahl) throws SQLException {
         for (int i = 0; i < anzahl; i++) {
             UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(URINET.wert(),
-                    "PROJEKTDOKUMENT", "NORMAL", true, "probe", null, "ARCHIVIERT"));
+                    "AUSGANGSRECHNUNG", "NORMAL", true, "probe", null, "ARCHIVIERT"));
             urinetDokumente.add(id);
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement aktualisieren = verbindung.prepareStatement(
-                         "update " + URINET.schema() + ".dokument set datum = date '2026-01-01', "
+                         "update " + URINET.schema() + ".dokument set datum = date '2026-01-01', geschaeftsjahr = 2026, "
                                  + "archiviert = clock_timestamp() where id = ?")) {
                 aktualisieren.setObject(1, id);
                 aktualisieren.executeUpdate();
             }
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement finanz = verbindung.prepareStatement("insert into " + URINET.schema()
+                         + ".dokument_finanz (dokument_id, belegnummer, betrag, waehrung) values (?, ?, 1.00, 'CHF')")) {
+                finanz.setObject(1, id);
+                finanz.setString(2, "2026-%03d".formatted(abNummer + i));
+                finanz.executeUpdate();
+            }
         }
+    }
+
+    /** Der Vollständigkeitsbericht nennt keine Belegzahl; der Lückenbericht beruht auf derselben Abfrage und nennt sie. */
+    private long belegeImLueckenbericht() {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .queryParam("geschaeftsjahr", 2026).get("/api/v1/berichte/luecken");
+        antwort.then().statusCode(200);
+        return antwort.jsonPath().getLong("kategorien.belege.sum()");
     }
 
     private MessungVollstaendigkeit vollstaendigkeitBericht() {
