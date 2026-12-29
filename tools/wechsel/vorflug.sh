@@ -42,8 +42,11 @@ benoetigte_vars=$(grep -o 'vars\.[A-Z0-9_]*' "$workflow" | sed 's/vars\.//' | so
 
 lesen() { "$gh_bin" "$@" 2>/dev/null; }
 hat_secrets=$( { lesen secret list ${repo_args[@]+"${repo_args[@]}"}; lesen secret list --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}; } | namen_aus)
-hat_repo_vars=$(lesen variable list ${repo_args[@]+"${repo_args[@]}"} | namen_aus)
-hat_vars=$( { lesen variable list ${repo_args[@]+"${repo_args[@]}"}; lesen variable list --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}; } | namen_aus)
+repo_vars=$(lesen variable list ${repo_args[@]+"${repo_args[@]}"}) || { echo "FEHLT: Repo-Variablen nicht lesbar." >&2; exit 2; }
+umgebungs_vars=$(lesen variable list --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}) || { echo "FEHLT: Umgebungsvariablen nicht lesbar." >&2; exit 2; }
+hat_repo_vars=$(namen_aus <<< "$repo_vars")
+hat_umgebungs_vars=$(namen_aus <<< "$umgebungs_vars")
+hat_vars=$(printf '%s\n%s\n' "$hat_repo_vars" "$hat_umgebungs_vars" | sort -u)
 [[ -n $hat_secrets ]] || { echo "FEHLT: GitHub-Secrets nicht lesbar (gh angemeldet? Rechte?)." >&2; exit 2; }
 
 for name in $benoetigte_secrets; do
@@ -61,21 +64,27 @@ for name in $benoetigte_vars; do
 done
 
 # Werte nicht geheimer Variablen prüfen (nur Urteil, kein Wert in der Ausgabe)
-wert() { lesen variable get "$1" ${repo_args[@]+"${repo_args[@]}"}; }
-aktiv=$(wert DEPLOY_AKTIV)
+wert() {
+  if [[ $1 != DEPLOY_AKTIV ]] && grep -Fxq "$1" <<< "$hat_umgebungs_vars"; then
+    lesen variable get "$1" --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}
+  elif grep -Fxq "$1" <<< "$hat_repo_vars"; then
+    lesen variable get "$1" ${repo_args[@]+"${repo_args[@]}"}
+  fi
+}
+aktiv=$(wert DEPLOY_AKTIV) || melden FEHLT "Wert DEPLOY_AKTIV" "nicht lesbar; Berechtigungen prüfen."
 if [[ -n $aktiv && $aktiv != true ]]; then
   melden FEHLT "Wert DEPLOY_AKTIV" "muss aktiviert sein, sonst überspringt GitHub den Deploy."
 fi
-sicherung=$(wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV)
+sicherung=$(wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV) || melden FEHLT "Wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV" "nicht lesbar; Berechtigungen prüfen."
 if [[ -n $sicherung && $sicherung != true && $sicherung != false ]]; then
   melden FEHLT "Wert ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV" "muss ein gültiger boolescher Wert sein."
 fi
-gj=$(wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM)
+gj=$(wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM) || melden FEHLT "Wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM" "nicht lesbar; Berechtigungen prüfen."
 if [[ -n $gj ]]; then
   if [[ $gj =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ ]]; then melden OK "Wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM" "gültige Mandantenliste."
   else melden FEHLT "Wert ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM" "keine gültige kommagetrennte Mandantenliste (Kleinbuchstaben, kein Leerzeichen)."; fi
 fi
-scan=$(wert ARCHIV_SCAN_MANDANTEN)
+scan=$(wert ARCHIV_SCAN_MANDANTEN) || melden FEHLT "Wert ARCHIV_SCAN_MANDANTEN" "nicht lesbar; Berechtigungen prüfen."
 if [[ -n $scan ]]; then
   if [[ $scan =~ ^scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*(,scan-[a-z0-9]+(-[a-z0-9]+)*=[a-z0-9]+(-[a-z0-9]+)*)*$ ]]
   then melden OK "Wert ARCHIV_SCAN_MANDANTEN" "gültige Zuordnung (Schlüsselzeilen je Benutzer prüft der Deploy)."

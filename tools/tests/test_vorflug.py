@@ -41,35 +41,54 @@ class VorflugTest(unittest.TestCase):
         self.compose = self.root / "compose.yml"
         self.compose.write_text("services:\n  api:\n    environment:\n      ARCHIV_STUFE: B\n", encoding="utf-8")
 
-    def gh(self, secrets, variablen, werte, umgebungsvariablen=()):
+    def gh(self, secrets, variablen, werte, umgebungsvariablen=(), umgebungswerte=None, fehlerhafte_werte=(),
+           listenfehler=None):
         stub = self.root / "gh"
-        zeilen = ["#!/usr/bin/env bash"]
+        umgebungsvariablen = sorted(set(umgebungsvariablen) | set(umgebungswerte or {}))
+        zeilen = ["#!/usr/bin/env bash", '[[ $* == *"-R beispiel/repo"* ]] || exit 1']
         zeilen.append('case "$1 $2" in')
         zeilen.append("  'secret list') " + (f"printf '%s\\t{SECRET_TESTWERT}\\n' " + " ".join(f"'{s}'" for s in secrets) if secrets else ":") + " ;;")
-        if umgebungsvariablen:
-            zeilen.append(f"  'variable list') if [[ $* == *--env* ]]; then printf '%s\\t{LISTEN_TESTWERT}\\n' "
-                          + " ".join(umgebungsvariablen) + f"; else printf '%s\\t{LISTEN_TESTWERT}\\n' " + " ".join(variablen) + "; fi ;;")
-        zeilen.append("  'variable list') " + (f"printf '%s\\t{LISTEN_TESTWERT}\\n' " + " ".join(f"'{v}'" for v in variablen) if variablen else ":") + " ;;")
-        zeilen.append("  'variable get') case \"$3\" in")
+        umgebungsliste = (f"printf '%s\\t{LISTEN_TESTWERT}\\n' " + " ".join(umgebungsvariablen)
+                          if umgebungsvariablen else ":")
+        repoliste = (f"printf '%s\\t{LISTEN_TESTWERT}\\n' " + " ".join(f"'{v}'" for v in variablen)
+                     if variablen else ":")
+        if listenfehler == "umgebung":
+            umgebungsliste = "exit 1"
+        elif listenfehler == "repo":
+            repoliste = "exit 1"
+        zeilen.append(f"  'variable list') if [[ $* == *--env* ]]; then {umgebungsliste}; else {repoliste}; fi ;;")
+        zeilen.append("  'variable get') if [[ $* == *--env* ]]; then")
+        zeilen.append('    [[ $4 == --env && $5 == test-umgebung ]] || exit 1')
+        zeilen.append('    case "$3" in')
+        for name in fehlerhafte_werte:
+            zeilen.append(f"      {name}) exit 1 ;;")
+        for name, wert in (umgebungswerte or {}).items():
+            zeilen.append(f"      {name}) printf '%s' '{wert}' ;;")
+        zeilen.append("      *) exit 1 ;; esac")
+        zeilen.append('    else case "$3" in')
         for name, wert in werte.items():
             zeilen.append(f"    {name}) printf '%s' '{wert}' ;;")
-        zeilen.append("    *) ;; esac ;;")
+        zeilen.append("    *) exit 1 ;; esac; fi ;;")
         zeilen.append("esac")
         stub.write_text("\n".join(zeilen) + "\n", encoding="utf-8")
         stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
         return stub
 
-    def laufen(self, secrets=None, variablen=None, werte=None, compose=None, umgebungsvariablen=(), workflow=None):
+    def laufen(self, secrets=None, variablen=None, werte=None, compose=None, umgebungsvariablen=(), workflow=None,
+               umgebungswerte=None, fehlerhafte_werte=(), listenfehler=None):
         stub = self.gh(SECRETS if secrets is None else secrets, VARS if variablen is None else variablen,
-                       WERTE if werte is None else werte, umgebungsvariablen)
+                       WERTE if werte is None else werte, umgebungsvariablen, umgebungswerte, fehlerhafte_werte,
+                       listenfehler)
         env = dict(os.environ, VORFLUG_GH=str(stub), VORFLUG_COMPOSE=str(compose or self.compose))
         if workflow is not None:
             env["VORFLUG_WORKFLOW"] = str(workflow)
-        erg = subprocess.run(["bash", str(SKRIPT)], env=env, capture_output=True, text=True)
+        erg = subprocess.run(["bash", str(SKRIPT), "--umgebung", "test-umgebung", "--repo", "beispiel/repo"],
+                             env=env, capture_output=True, text=True)
         for zeile in erg.stdout.splitlines():
             if zeile.startswith(("OK:", "HINWEIS:", "FEHLT:")):
                 self.assertRegex(zeile, r"^(OK|HINWEIS|FEHLT): .+ – \S.+$")
-        for wert in set((WERTE if werte is None else werte).values()) | {SECRET_TESTWERT, LISTEN_TESTWERT}:
+        for wert in (set((WERTE if werte is None else werte).values())
+                     | set((umgebungswerte or {}).values()) | {SECRET_TESTWERT, LISTEN_TESTWERT}):
             if wert:
                 self.assertNotIn(wert, erg.stdout + erg.stderr)
         return erg
@@ -99,10 +118,10 @@ class VorflugTest(unittest.TestCase):
     def test_schalter_nur_in_der_umgebung_faellt_durch(self):
         ohne = {name: wert for name, wert in WERTE.items() if name != "DEPLOY_AKTIV"}
         erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"], werte=ohne,
-                          umgebungsvariablen=["DEPLOY_AKTIV"])
+                          umgebungswerte={"DEPLOY_AKTIV": "true"})
         self.assertEqual(erg.returncode, 1)
         self.assertIn("FEHLT: Repo-Variable DEPLOY_AKTIV", erg.stdout)
-        erg = self.laufen(umgebungsvariablen=["ARCHIV_SCAN_MANDANTEN"])
+        erg = self.laufen(umgebungswerte={"ARCHIV_SCAN_MANDANTEN": "scan-test=test"})
         self.assertEqual(erg.returncode, 0, erg.stdout)
 
     def test_betriebswerte_sind_pflichtsecrets_und_keine_variablen(self):
@@ -123,6 +142,50 @@ class VorflugTest(unittest.TestCase):
                 self.assertEqual(erg.returncode, 1, erg.stdout)
                 self.assertIn(f"FEHLT: Wert {name}", erg.stdout)
                 self.assertNotIn(wert, erg.stdout)
+
+    def test_ungueltiger_umgebungswert_ueberdeckt_gueltigen_repo_wert(self):
+        erg = self.laufen(umgebungswerte={"ARCHIV_SCAN_MANDANTEN": "ungueltiger-testwert"})
+        self.assertEqual(erg.returncode, 1, erg.stdout + erg.stderr)
+        self.assertIn("FEHLT: Wert ARCHIV_SCAN_MANDANTEN", erg.stdout)
+
+    def test_gueltiger_umgebungswert_ueberdeckt_ungueltigen_repo_wert(self):
+        erg = self.laufen(werte=dict(WERTE, ARCHIV_SCAN_MANDANTEN="ungueltiger-testwert"),
+                          umgebungswerte={"ARCHIV_SCAN_MANDANTEN": "scan-test=test"})
+        self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+        self.assertIn("OK: Wert ARCHIV_SCAN_MANDANTEN", erg.stdout)
+
+    def test_repo_wert_gilt_wenn_umgebungswert_fehlt(self):
+        erg = self.laufen(werte=dict(WERTE, ARCHIV_SCAN_MANDANTEN="ungueltiger-testwert"))
+        self.assertEqual(erg.returncode, 1, erg.stdout + erg.stderr)
+        self.assertIn("FEHLT: Wert ARCHIV_SCAN_MANDANTEN", erg.stdout)
+
+    def test_leerer_umgebungswert_ueberdeckt_repo_wert(self):
+        erg = self.laufen(werte=dict(WERTE, ARCHIV_SCAN_MANDANTEN="ungueltiger-testwert"),
+                          umgebungswerte={"ARCHIV_SCAN_MANDANTEN": ""})
+        self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+        self.assertNotIn("FEHLT: Wert ARCHIV_SCAN_MANDANTEN", erg.stdout)
+
+    def test_nicht_lesbarer_umgebungswert_faellt_durch(self):
+        erg = self.laufen(umgebungsvariablen=["ARCHIV_SCAN_MANDANTEN"],
+                          fehlerhafte_werte=["ARCHIV_SCAN_MANDANTEN"])
+        self.assertEqual(erg.returncode, 1, erg.stdout + erg.stderr)
+        self.assertIn("FEHLT: Wert ARCHIV_SCAN_MANDANTEN – nicht lesbar", erg.stdout)
+
+    def test_nicht_lesbare_variablenlisten_brechen_ab(self):
+        for ebene, meldung in (("repo", "Repo-Variablen"), ("umgebung", "Umgebungsvariablen")):
+            with self.subTest(ebene=ebene):
+                erg = self.laufen(listenfehler=ebene)
+                self.assertEqual(erg.returncode, 2, erg.stdout + erg.stderr)
+                self.assertIn(f"{meldung} nicht lesbar", erg.stderr)
+
+    def test_deploy_aktiv_wird_nur_im_repo_gelesen(self):
+        for repo_wert, umgebungswert, code in (("true", "nein", 0), ("nein", "true", 1)):
+            with self.subTest(repo_wert=repo_wert):
+                erg = self.laufen(werte=dict(WERTE, DEPLOY_AKTIV=repo_wert),
+                                  umgebungswerte={"DEPLOY_AKTIV": umgebungswert})
+                self.assertEqual(erg.returncode, code, erg.stdout + erg.stderr)
+                if code:
+                    self.assertIn("FEHLT: Wert DEPLOY_AKTIV", erg.stdout)
 
     def test_wert_des_alarm_empfaengers_ist_nur_hinweis(self):
         erg = self.laufen()
@@ -168,7 +231,9 @@ class VorflugTest(unittest.TestCase):
         self.assertEqual(erg.returncode, 2)
 
     def test_unbekannte_option(self):
-        erg = subprocess.run(["bash", str(SKRIPT), "--x"], capture_output=True, text=True)
+        stub = self.gh(SECRETS, VARS, WERTE)
+        env = dict(os.environ, VORFLUG_GH=str(stub))
+        erg = subprocess.run(["bash", str(SKRIPT), "--x"], env=env, capture_output=True, text=True)
         self.assertEqual(erg.returncode, 2)
 
 
