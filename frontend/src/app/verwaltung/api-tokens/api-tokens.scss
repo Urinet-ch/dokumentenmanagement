@@ -1,6 +1,7 @@
 // Gestaltung nach Prototyp (docs/oberflaeche/prototyp.html, V['api-tokens']): Tokens als Tabelle in einer Karte
 :host {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   max-width: 72rem;
   min-width: 0;
