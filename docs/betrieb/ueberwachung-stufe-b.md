@@ -159,12 +159,12 @@ richten keine Alarme ein und ersetzen keine unabhängige Prüfung der laufenden 
    Prüfung fehlgeschlagen. Die Antwort kann interne Details enthalten und gehört nicht ins Repo.
 
    ```sh
-   docker exec "$(docker ps -q --filter label=com.docker.compose.project=archiv --filter label=com.docker.compose.service=api)" bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3' | grep -E '^HTTP/|^archiv_(auftraege|dokumente|eingangskorb|jvm_speicher_prozent|ki_feld_)|^mail_versand_(konfiguriert|anmeldung_ok|letzter_erfolg_sekunden)'
+   docker exec "$(docker ps -q --filter label=com.docker.compose.project=archiv --filter label=com.docker.compose.service=api)" bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /q/metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3' | grep -E '^HTTP/|^archiv_(auftraege|dokumente|eingangskorb|jvm_speicher_prozent|ki_(feld_|lokal_feld_))|^mail_versand_(konfiguriert|anmeldung_ok|letzter_erfolg_sekunden)'
    ```
 
    Erwartet: HTTP 200 und nach dem Erhebungstakt Reihen für jeden aktiven Mandanten und die JVM-Pools mit Maximum.
-   KI-Feldreihen entstehen erst beim ersten Zählen; fehlen sie danach, Erhebung prüfen. Ein Teilresultat oder HTTP 200
-   allein beweist weder Vollständigkeit noch Abrufbarkeit durch das Monitoring.
+   KI-Feldreihen entstehen je Herkunft erst beim ersten Zählen; fehlen sie danach, Erhebung prüfen. Ein Teilresultat
+   oder HTTP 200 allein beweist weder Vollständigkeit noch Abrufbarkeit durch das Monitoring.
 
 4. Öffentliche Abschirmung getrennt prüfen:
 
@@ -207,12 +207,14 @@ isolierte Verfahren mit synthetischen Daten durchführen und keine produktiven D
    Entscheid. Wie prüfen: Ereignisse und ausgefallene Messung synthetisch einspielen; keine fremden Namen festhalten.
 7. **Abschluss.** Zu installieren: unabhängiger Alarmweg mit Verantwortlichkeit und Eskalation. Nachweis: Zeitpunkt,
    geprüfter Commit, Zustellung, Ergebnisse und Verweis auf Betriebsnachweise ausserhalb des Repos. Wie prüfen:
-   alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen. Erst nach allen Nachweisen darf Fabian 31.5 abhaken.
+   alle obigen Fälle sowie Rückkehr zum Normalzustand durchgehen.
 8. **Postfachquote.** Zu prüfen: Quote und verfügbaren Speicher jedes eingerichteten Mail-Postfachs beim Anbieter;
    Schwellen, Empfänger und Alarmweg festlegen. Nachweis: synthetische Prüfung der Schwellen und Zustellung.
    Eine fehlende Quote oder Zustellungsbestätigung gilt nicht als geprüft.
 
-Solange Einrichtung oder Nachweise fehlen, bleibt 31.5 offen. Die verschobenen Alarme für fehlgeschlagene Aufträge verhindern den Wechsel nicht, müssen aber vor den ersten echten Belegen belegt sein.
+**Stand 21.12.2026:** 31.5 ist für das Go erfüllt; nicht eigens ausgelöste Alarmfälle sind als Restrisiko bis 31.03.2027
+angenommen (Fabian, 21.12.2026; `.kiro/specs/01-archiv-kern/tasks.md`, 31.5). Ein oben fehlender Nachweis gilt damit
+nicht als erbracht.
 
 ## Testmail für die Auftragsüberwachung
 

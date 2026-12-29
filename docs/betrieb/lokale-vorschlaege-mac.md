@@ -145,18 +145,17 @@ java -Dquarkus.profile=werkzeug \
   in die Vorschlagsdatei geschrieben. Erlaubt sind 1 bis 100 ASCII-Zeichen: Das erste Zeichen muss ein Buchstabe oder
   eine Ziffer sein; danach sind Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich, Schrägstrich, Doppelpunkt, `@`
   und `+` erlaubt (zum Beispiel `name:7b` oder `name@q4_k_m`). Dieselbe Regel gilt beim Lesen und Schreiben der Datei
-  sowie beim Zurückschreiben ins Archiv. Andere Werte werden mit einer Meldung abgelehnt. Pfade dürfen für die obigen
-  Aufrufe keine Leerzeichen enthalten.
-- Je Original entsteht daneben `<voller Dateiname>.vorschlag.json` (Format `urinet-vorschlag-v1`, höchstens 64 KiB,
-  Rechte 600).
-- Die Ausgabe nennt nur laufende Nummer und Status (geschrieben, übersprungen, ohne Ergebnis, Fehler), nie Dateinamen
-  oder Werte.
+  sowie beim Zurückschreiben ins Archiv. Andere Werte werden mit einer Meldung abgelehnt.
+- Bei erfolgreicher Auswertung entsteht neben dem Original `<voller Dateiname>.vorschlag.json` (Format
+  `urinet-vorschlag-v1`, höchstens 64 KiB, Rechte 600). Nicht unterstützte Dateien werden nicht ausgewertet.
+- Die Ausgabe nennt je ausgewertetem Original die laufende Nummer und den Status sowie am Schluss die Zähler
+  einschliesslich nicht unterstützter Dateien, nie Dateinamen oder Werte.
 - «Renderfrist erreicht» zeigt an, dass QR-Code oder Seitenbild fehlen können. Zum erneuten Auswerten die betroffene
   Vorschlagsdatei nach eigener Prüfung entfernen; das Original bleibt erhalten.
 - Eine vorhandene Vorschlagsdatei mit passender Prüfsumme wird übersprungen; der Lauf ist wiederholbar. Nach einem
   Abbruch genügt es, das Kommando erneut zu starten.
-- Exit-Code 0: alles ausgewertet oder übersprungen. 1: mindestens ein Original ohne Ergebnis oder mit Fehler, oder
-  eine Voraussetzung fehlt. 3: technischer Fehler.
+- Exit-Code 0: alle unterstützten Originale ausgewertet oder übersprungen. 1: mindestens ein Original ohne Ergebnis
+  oder mit Fehler, oder eine Voraussetzung fehlt. 2: falscher Aufruf. 3: technischer Fehler.
 - Steuervorschläge enthält die Datei nie, auch wenn der Mandant Steuerkategorien aktiv hat; nachbearbeitet wird erst
   im Archiv.
 
@@ -213,22 +212,25 @@ in diese Anleitung oder ins Repository.
    Das Profil `werkzeug` ist nur im gepackten JAR mit `LaunchMode.NORMAL` zulässig. Entwicklungs- und Teststarts
    verweigern ein produktives Token oder eine nichtlokale Archivadresse. Das Werkzeug fragt standardmässig alle zwei
    Minuten ab; das Intervall ist über
-   `archiv.klassifizierung.intervall` konfigurierbar. Vor jedem Abholen prüft das Werkzeug LM Studio mit
-   `GET /v1/models` und prüft den Portbesitzer; bei einem Fehler holt es keine Dokumente und versucht es im nächsten
-   Durchgang erneut. Die Abholgrenze pro Token beträgt standardmässig sechs Abfragen je Minute; sie zählt auch leere
-   Antworten. Das Archiv liefert je Token insgesamt höchstens fünf offene Sperren gleichzeitig. Erreicht das Token
+   `archiv.klassifizierung.intervall` konfigurierbar. Vor jedem Abholen prüft das Werkzeug den Portbesitzer und,
+   ausser im Trockenlauf, LM Studio mit `GET /v1/models`; bei einem Fehler holt es keine Dokumente und versucht es im
+   nächsten Durchgang erneut. Bei `--einmal` oder `--trockenlauf` endet der Aufruf stattdessen mit einem Fehler.
+   Die Abholgrenze pro Token beträgt standardmässig sechs Abfragen je Minute; sie zählt auch leere Antworten.
+   Das Archiv liefert je Token insgesamt höchstens fünf offene Sperren gleichzeitig. Erreicht das Token
    die Abholgrenze, ist die Antwort leer.
    `--einmal` führt nur eine Abfrage aus. `--trockenlauf` holt bereitgestellte Einträge ab, ruft kein Modell auf,
    schreibt keinen Vorschlag zurück und gibt jede Sperre wieder frei. Mit aktivem `archiv.ki.stub` bricht das Werkzeug
    vor Tokenzugriff und Abholung ab.
    Die Abholung legt trotzdem Sperren an. Da das Archiv bei der Reihenfolge auch die bisherigen Sperren je Dokument
    berücksichtigt, kann ein Trockenlauf die Reihenfolge einer späteren Abholung verändern.
-4. Ist das Archiv nicht erreichbar, versucht es nach dem Intervall erneut. Ist LM Studio nach erfolgreicher
+4. Ist das Archiv nicht erreichbar, versucht es im Dauerbetrieb nach dem Intervall erneut; mit `--einmal` oder
+   `--trockenlauf` endet der Aufruf mit einem Fehler. Ist LM Studio nach erfolgreicher
    Bereitschaftsprobe während der Klassifizierung nicht mehr erreichbar, wird die aktuelle Sperre freigegeben.
    Antwortet nur ein Aufruf nicht, folgt das nächste Dokument; ist der Modellport geschlossen, gibt das Werkzeug auch die
-   übrigen Sperren frei. In beiden Fällen versucht es nach dem Intervall erneut. Ein Modellresultat
+   übrigen Sperren frei. Im Dauerbetrieb versucht es in beiden Fällen nach dem Intervall erneut; mit `--einmal` endet
+   der Aufruf mit einem Fehler. Ein Modellresultat
    ohne Ergebnis gibt ebenfalls nur die aktuelle Sperre frei; danach wird das nächste Dokument bearbeitet.
-   `KEIN_ZUGANG` und `KEINE_ART` beenden den Durchgang. Bei HTTP 409 `DOKUMENT_GEAENDERT` oder
+   `KEIN_ZUGANG` und `KEINE_ART` beenden das Werkzeug. Bei HTTP 409 `DOKUMENT_GEAENDERT` oder
    `SPERRE_UNGUELTIG` wird die aktuelle Sperre übersprungen und das nächste Dokument bearbeitet. Reicht die
    verbleibende Sperrzeit für ein weiteres Dokument nicht mehr, gibt das Werkzeug dessen Sperre und alle übrigen noch
    nicht bearbeiteten Sperren frei, ohne das Modell aufzurufen. Bei `VERSION_ABWEICHEND` werden die Sperren
