@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * {@code archiv vorschlag auswerten <mandant> <ordner>}: wertet die Originale eines Ordners lokal aus und legt neben
@@ -35,7 +36,10 @@ import java.util.Optional;
 public class VorschlagKommando {
 
     public static final String AUFRUF = "Aufruf: archiv vorschlag auswerten <code> <ordner> --modell <modellname>";
+    static final String MODELLNAME_FEHLER = "Der Modellname muss 1 bis 100 ASCII-Zeichen enthalten "
+            + "(Buchstaben, Ziffern, Punkt, Unterstrich, Bindestrich oder Schrägstrich).";
     static final String SYNTHETISCH = "synthetisch";
+    private static final Pattern MODELLNAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/-]{0,99}");
 
     private final LokaleVorschlagAuswertung auswertung;
     private final MandantRegister register;
@@ -76,10 +80,7 @@ public class VorschlagKommando {
     }
 
     static boolean modellErlaubt(String modell) {
-        String name = modell.strip();
-        return !name.isEmpty() && name.codePointCount(0, name.length()) <= 100
-                && name.codePoints().noneMatch(cp -> Character.isISOControl(cp)
-                || cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE);
+        return modell != null && MODELLNAME.matcher(modell).matches();
     }
 
     /** Nur das Profil {@code lokal} im Dev-Modus oder {@code werkzeug} im gepackten JAR. */
@@ -101,6 +102,11 @@ public class VorschlagKommando {
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+        if (argumente.size() == 5 && "auswerten".equals(argumente.getFirst())
+                && "--modell".equals(argumente.get(3)) && !modellErlaubt(argumente.get(4))) {
+            fehler.println(MODELLNAME_FEHLER);
+            return 2;
+        }
         Optional<Aufruf> aufruf = lesen(argumente);
         if (aufruf.isEmpty()) {
             fehler.println(AUFRUF);
