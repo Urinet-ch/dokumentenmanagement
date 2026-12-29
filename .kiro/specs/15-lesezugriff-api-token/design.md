@@ -30,8 +30,11 @@ der Inhaber. Kein eigener Lesepfad, kein eigener Datenzugriff; KI nur in der hyb
 unter denselben Mandanten-, Tailnet-, Suchgrenzen- und Protokollregeln wie die übrigen Lese-Endpunkte.
 Diese enge Freigabe ändert nicht den Ausschluss von Kontaktänderungen und sonstigen Kontakte-Endpunkten.
 
-## Bestandsaufnahme
-| Baustein | Bestand und Fundstelle | Folge für Spec 15 |
+## Bestandsaufnahme (Ausgangsbestand vor Spec 15)
+Die linke Spalte hält den Bestand vor der Umsetzung von Spec 15 fest; die beschlossene Umsetzung und der aktuelle
+Codezustand stehen in den Abschnitten «Umsetzung».
+
+| Baustein | Bestand vor Spec 15 und Fundstelle | Folge für Spec 15 |
 | --- | --- | --- |
 | Token-Scopes | `ApiTokenScope` kennt `GENERATOR`, `IMPORT`, `WEBSEITE_LESEN`, `WEBSEITE_ERFASSUNG`; jeder Scope trägt eine Identitätsrolle `api-token:<code>` für `@RolesAllowed`. Spec 01, 2.5 und ADR-009 (Req 2.5) legen fest: Token nur an den Endpunkten ihres Scopes, sonst 403. | Neuer Wert `LESEN` mit Rolle `api-token:lesen`. Keine Keycloak-Rolle; Sichtbarkeit wie `inhaber` (unten). |
 | Scope-Freischaltung | `@ErlaubtScope` an der Methode, zusätzlich zu `@ErfordertAktion`; `EndpunktWaechterTest` erlaubt die Annotation nur an einer festen Liste von Endpunkten. `@ErlaubtScope` nimmt heute genau einen Scope an. | Liste um die Lese-Endpunkte erweitern; die Annotation muss mehrere Scopes zulassen oder eine eigene `@ErlaubtLesen` erhalten (technische Wahl in 50.1). |
@@ -84,7 +87,7 @@ Mac (Abfrage-Skript) ── HTTPS, Authorization: Bearer <Lese-Token> ──▶ 
 | `GET /api/v1/dokumente/{id}/datei` | ja | nur `pdfa` und `original`, nur `ansicht=download`, immer Stream |
 | `GET /api/v1/dokumentarten` | ja | keine |
 | `GET /api/v1/kontakte/treffer?suche=<text>` | ja | nur `id`, `name`, `vorname`, `uid`, `ort`, `kategorie`; aktive Kontakte, höchstens 25 |
-| alle übrigen, auch `/public/`, Eingangskorb-Liste, Chat, Wissen, Export, Steuer | nein | 403 `VERWEIGERT` |
+| alle übrigen, auch `/public/`, Eingangskorb-Liste, Chat, Wissen, Export, Steuer | nein | 403 `NICHT_ERLAUBT`; im Zugriffsprotokoll `VERWEIGERT` |
 
 Die Kontaktabfrage verwendet die bestehende Kontakt-Suche im Mandantenschema und A6 für angemeldete Benutzer.
 Antwortfelder werden über einen eigenen DTO begrenzt; sie enthalten weder E-Mail, Telefon, IBAN noch Adresse.
@@ -108,7 +111,7 @@ erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szena
   schreibenden Scopes (`GET` statt `POST`, A2 bzw. `@AlleArchivRollen` statt A1, Inhaber-Sicht und Prüfung der Dokument-ID im Filter);
   `@ErlaubtScope` bleibt einwertig, damit eine Methode nie zugleich für `lesen` und einen schreibenden Scope
   offen ist. Der `ZugangFilter` lässt `lesen` nie über `@ErlaubtScope` zu, und `EndpunktWaechterTest` führt
-  die vollständige Liste der vier Lese-Endpunkte, verlangt dort `api-token:lesen` in `@RolesAllowed` und
+  die vollständige Liste der fünf Lese-Endpunkte, verlangt dort `api-token:lesen` in `@RolesAllowed` und
   verbietet es überall sonst.
 - Sichtbarkeit: Die Ressourcen bilden das Token mit `LeseToken.benutzer` auf die Sichtregel der Rolle
   `inhaber` ab; Listen, Treffer, Zähler, Facetten, Auszüge und Dateinamen laufen damit durch dieselben
