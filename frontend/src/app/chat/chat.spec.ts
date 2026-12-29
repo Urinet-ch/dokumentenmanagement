@@ -410,6 +410,13 @@ describe('Chat (Req 6.1–6.3)', () => {
       await vi.advanceTimersByTimeAsync(2_000);
       fixture.detectChanges();
       expect(knopf(t.senden)!.disabled).toBe(false);
+      sendenKnopf().click();
+      port.fragen_.at(-1)!.strom.error(new ChatFehler('VERBINDUNG'));
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
+      expect(element.querySelector('.gespraech > [role=alert]')?.textContent).toBe(
+        fehlerText(new ChatFehler('VERBINDUNG'), new Date()),
+      );
     } finally {
       vi.useRealTimers();
     }

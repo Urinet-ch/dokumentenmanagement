@@ -305,6 +305,7 @@ export class Suche {
       this.wissenAusstehend = anfrage;
       return;
     }
+    this.wissenSperre.abgelaufeneMeldungLoeschen();
     this.wissenAusstehend = undefined;
     this.wissenLaufend?.unsubscribe();
     this.wissenTreffer.set([]);
@@ -369,6 +370,7 @@ export class Suche {
   }
 
   private sucheDokument(anfrage: Suchanfrage, fokus: boolean): void {
+    this.dokumentSperre.abgelaufeneMeldungLoeschen();
     this.dokumentAusstehend = null;
     this.fehler.set(null);
     this.wiederholbar.set(false);

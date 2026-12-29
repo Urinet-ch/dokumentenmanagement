@@ -15,6 +15,7 @@ describe('retryAfterSekunden', () => {
         const sperre = new WarteSperre429();
         const meldungen: (string | null)[] = [];
         expect(sperre.starten(3, 'Sperre beginnt', 'Sperre beendet')).toBe(true);
+        sperre.abgelaufeneMeldungLoeschen();
         meldungen.push(sperre.meldung());
         expect(sperre.restzeit()).toBe(3);
 
@@ -28,6 +29,8 @@ describe('retryAfterSekunden', () => {
           'Sperre beginnt',
           'Sperre beendet',
         ]);
+        sperre.abgelaufeneMeldungLoeschen();
+        expect(sperre.meldung()).toBeNull();
         sperre.stoppen();
       } finally {
         vi.useRealTimers();

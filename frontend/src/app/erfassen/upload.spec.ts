@@ -283,6 +283,27 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
       port.antwort.next({ typ: 'fertig', ergebnisse: [{ datei: 'warten.pdf', status: 'NEU', id: 'd-2' }] });
       fixture.detectChanges();
       expect(port.aufrufe).toHaveLength(2);
+      expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
+      expect(ergebnisse()).toEqual([`✓ ${TEXTE.upload.angenommen}`]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('zeigt nach abgelaufener 429-Sperre einen späteren Serverfehler', async () => {
+    await waehlen(pdf('warten.pdf'));
+    knopf(TEXTE.upload.hochladen).click();
+    vi.useFakeTimers();
+    try {
+      port.antwort.next({ typ: 'fehler', fehler: { status: 429, retryAfter: 1 } });
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      port.antwort = new Subject();
+      knopf(TEXTE.upload.erneutHochladen).click();
+      port.antwort.next({ typ: 'fehler', fehler: { status: 503 } });
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.httpFehler.server);
     } finally {
       vi.useRealTimers();
     }

@@ -396,27 +396,28 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     expect(speicher.inhalt.size).toBe(1);
   });
 
-  it('wiederholt einen 429-Upload nicht automatisch, sondern erst nach manueller Aktion', async () => {
+  it('wartet bei 429 nach Retry-After, zählt keinen Fehlversuch und sendet danach erneut', async () => {
     vi.useFakeTimers();
     try {
       anmeldung.als('u1');
-      online.set(true);
       upload.antworten.push({ art: 'abgelehnt', status: 429, retryAfter: 60 });
       await schlange.hinzufuegen([seite()], new Date());
+      await schlange.hinzufuegen([seite()], new Date());
+      await schlange.hinzufuegen([seite()], new Date());
+      online.set(true);
       await ruhig();
       expect(upload.gesendet).toHaveLength(1);
-      expect(schlange.fehlerhaft()[0]).toMatchObject({
-        zustand: 'fehlerhaft',
-        fehlversuche: 0,
-        meldung: TEXTE.httpFehler.zuViele(null),
-      });
-      await vi.advanceTimersByTimeAsync(60_000);
+      expect(schlange.eintraege()).toHaveLength(3);
+      expect(schlange.eintraege().every((eintrag) => eintrag.zustand === 'wartet' && eintrag.fehlversuche === 0)).toBe(true);
+      expect(schlange.fehlerhaft()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(59_000);
       await ruhig();
       expect(upload.gesendet).toHaveLength(1);
-
-      await schlange.wiederholen(schlange.fehlerhaft()[0].id);
+      await vi.advanceTimersByTimeAsync(2_000);
       await ruhig();
-      expect(upload.gesendet).toHaveLength(2);
+      expect(upload.gesendet).toHaveLength(4);
+      expect(new Set(upload.gesendet).size).toBe(3);
+      expect(schlange.fehlerhaft()).toEqual([]);
       expect(speicher.inhalt.size).toBe(0);
     } finally {
       vi.useRealTimers();

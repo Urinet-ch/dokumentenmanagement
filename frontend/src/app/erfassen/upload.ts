@@ -143,6 +143,7 @@ export class Upload {
     if (this.laeuft() || this.retryNach() !== null || this.dateien().length === 0) {
       return;
     }
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laeuft.set(true);
     this.prozent.set(0);
     this.gesamtFehler.set(null);

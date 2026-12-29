@@ -571,6 +571,9 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
         await fixture.whenStable();
         expect(port.anfragen).toHaveLength(anfragenVorher + 1);
         expect(port.anfragen.at(-1)).toMatchObject({ q: 'Miete' });
+        await antworten(ergebnis(treffer({ titel: 'Mietvertrag' })));
+        expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
+        expect(element.querySelector('[data-test=treffer]')?.textContent).toContain('Mietvertrag');
       } finally {
         vi.useRealTimers();
       }
@@ -747,6 +750,32 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
       }
     });
 
+    it('zeigt nach abgelaufener Wissenssperre wieder erfolgreiche Treffer', async () => {
+      port.wissenManuell = true;
+      eingeben('q', 'Miete');
+      await absenden();
+      vi.useFakeTimers();
+      try {
+        port.wissensAntworten.at(-1)!.error(new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '1' }),
+        }));
+        await vi.advanceTimersByTimeAsync(1_000);
+        fixture.detectChanges();
+        element.querySelector<HTMLElement>('[data-test="wissen-429-meldung"]')!
+          .parentElement!.querySelector<HTMLButtonElement>('button')!.click();
+        port.wissensAntworten.at(-1)!.next({
+          treffer: [{ id: 'w1', pfad: 'miete', titel: 'Mietwissen' }],
+          degradiert: false,
+        });
+        fixture.detectChanges();
+        expect(element.querySelector('[data-test="wissen-429-meldung"]')).toBeNull();
+        expect(element.querySelector('[data-test=wissens-treffer]')?.textContent).toContain('Mietwissen');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('hält Wissens- und Dokumentsperren getrennt und beendet ihre Meldungen je einzeln', async () => {
       port.wissenManuell = true;
       eingeben('q', 'Miete');
@@ -766,7 +795,7 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
           TEXTE.httpFehler.zuVieleBeginn,
         );
         expect(element.querySelector('[data-test="wissen-429-meldung"]')?.textContent).toBe(
-          TEXTE.httpFehler.zuVieleBeginn,
+          `${TEXTE.suche.wissenFehler} ${TEXTE.httpFehler.zuVieleBeginn}`,
         );
 
         await vi.advanceTimersByTimeAsync(2_000);
@@ -776,7 +805,7 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
         );
         expect(element.querySelector('[data-test="429-countdown"]')).toBeNull();
         expect(element.querySelector('[data-test="wissen-429-meldung"]')?.textContent).toBe(
-          TEXTE.httpFehler.zuVieleBeginn,
+          `${TEXTE.suche.wissenFehler} ${TEXTE.httpFehler.zuVieleBeginn}`,
         );
         expect(element.querySelector('[data-test="wissen-429-countdown"]')?.textContent).toContain(
           TEXTE.httpFehler.warteCountdown(2),
@@ -785,7 +814,7 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
         await vi.advanceTimersByTimeAsync(2_000);
         fixture.detectChanges();
         expect(element.querySelector('[data-test="wissen-429-meldung"]')?.textContent).toBe(
-          TEXTE.httpFehler.zuVieleEnde,
+          `${TEXTE.suche.wissenFehler} ${TEXTE.httpFehler.zuVieleEnde}`,
         );
         expect(element.querySelector('[data-test="wissen-429-countdown"]')).toBeNull();
       } finally {

@@ -281,7 +281,7 @@
         @if (wissenLaeuft()) {
           <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.wissenLaeuft" />
         } @else if (wissenSperre.meldung(); as meldung) {
-          <p class="hinweis gefahr" role="alert" data-test="wissen-429-meldung">{{ meldung }}</p>
+          <p class="hinweis gefahr" role="alert" data-test="wissen-429-meldung">{{ texte.wissenFehler }} {{ meldung }}</p>
           @if (wissenWiederholbar()) {
             <button
               mat-stroked-button

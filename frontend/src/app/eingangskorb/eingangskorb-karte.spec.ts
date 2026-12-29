@@ -1763,10 +1763,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       vi.useRealTimers();
       erneut.click();
       http.expectOne('/api/v1/dokumente/d1/wiederholen').flush(null, {
-        status: 202,
-        statusText: 'Accepted',
+        status: 503,
+        statusText: 'Unavailable',
       });
       await fixture.whenStable();
+      expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
+      expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(TEXTE.httpFehler.server);
       expect(veraltet).toEqual([]);
     } finally {
       vi.useRealTimers();

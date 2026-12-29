@@ -214,6 +214,7 @@ export class Chat {
     if (!this.sendenMoeglich()) {
       return;
     }
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     const frage = this.eingabe().trim();
     this.feldSetzen('');
     this.fehler.set(null);
@@ -275,6 +276,7 @@ export class Chat {
     if (this.laeuft()) {
       return;
     }
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laden?.unsubscribe();
     this.fehler.set(null);
     this.laedt.set(true);

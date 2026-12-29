@@ -61,4 +61,8 @@ export class WarteSperre429 {
     this.lauf?.unsubscribe();
     this.lauf = undefined;
   }
+
+  abgelaufeneMeldungLoeschen(): void {
+    if (this.restzeit() === null) this.meldung.set(null);
+  }
 }
