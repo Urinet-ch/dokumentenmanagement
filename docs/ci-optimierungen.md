@@ -1,7 +1,7 @@
 # Offene CI-Optimierungen
 
-Stand 25.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
-Messbasis: Die Backend-Tests laufen in zwei Shards; Messwerte vom 14.12.2026 stehen unter Abschnitt B.
+Stand 29.12.2026. Nachrangige Arbeit: nur angehen, wenn keine geeignete Aufgabe für die Produktivstellung offen ist.
+Die Messwerte in den Abschnitten B bis E sind historische Momentaufnahmen; der spätere Gruppenausgleich steht in E.
 
 ## A. `RealmExportKeycloakTest` beschleunigen
 - **Stand:** #1213 ist auf `main`. Die PWA-Tests verwenden getrennte
@@ -220,7 +220,7 @@ geänderten Klassen zusammen 331,527 s CI-Testzeit. Im grünen PR-Lauf
 | `GeschaeftsjahrStartfehlerTest` | 36,734 s | 9,888 s |
 | `MandantKommandoStartfehlerTest` | 37,104 s | 12,235 s |
 
-**Offen im Auftrag ci-testprofile** (Stand 25.12.2026):
+**Damals offen im Auftrag ci-testprofile** (Stand 25.12.2026; Umsetzungen stehen im Nachtrag und in E):
 1. **Dev-Services-Container über Profilwechsel behalten (Auftrag «ci-container», 26.12.2026): nicht umgesetzt.**
    Die offizielle [Quarkus-Dokumentation zu Datenbank-Dev-Services](https://quarkus.io/guides/databases-dev-services#reuse)
    sagt: Innerhalb eines Testlaufs werden Container nur bei unveränderter Dev-Services-Konfiguration wiederverwendet;

@@ -25,18 +25,18 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Umgesetzt (#1876); Nachprüfung offen. |
 | Spec 09, 29.14 | Bericht B18 | Auswertung im lokalen Werkzeug. | Gepacktes JAR und gemeinsame Start-/Modellport-Prüfungen umgesetzt; unabhängige Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Umgesetzt (#1854); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Umgesetzt; Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Umgesetzt (#1895); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-07 (`Hinweis`): Reihenfolge von Sperre und Abholantwort. | In PR #1908 geprüft: Kandidaten werden vor der Antwort in derselben Abhol-Transaktion gesperrt; konkurrierende Sperren werden übersprungen. Kein weiterer durch die Spec gedeckter Änderungsbedarf. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-08 (`Hinweis`): Temporäre Daten auf dem Mac. | In PR #1908 geprüft: bestehendes Arbeitsverzeichnis und Lauf-Unterordner haben Rechte 700 und werden bereinigt; Tests ergänzen Erfolg, Fehler und Abbruch. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-09 (`Hinweis`): Prüfhinweise bei lokalen Vorschlägen. | In PR #1908 geprüft: lokale Herkunft wird ausgewiesen, unsichere Felder erhalten «bitte prüfen»; Bestätigung bleibt menschlich. Bestehende UI-Tests decken dies ab. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-10 (`Hinweis`): Datenumfang im Bedrohungsmodell. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Behebung mit PR #1854 eingereicht. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-12 (`tief`): Sperrfrist je Dokument im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-13 (`mittel`): Feldschutz des Partners beim lokalen Vorschlag. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-14 (`tief`): Protokollierung abgelehnter Rückschreibungen und abgelaufener Sperren. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-15 (`tief`): Schutzwirkung des Schlüsselbunds im Werkzeugkonto. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Behebung mit PR #1854 eingereicht. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Umgesetzt (#1854); Nachprüfung offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-17 (`Hinweis`): Zeichensatz der Modellangabe. | In PR #1908 ergänzt: eine gemeinsame Domain-Regel für Kommando, Dateilesen/-schreiben und REST-Rückschreiben; unzulässige API-Dateien bleiben bei `VORSCHLAG_UNGUELTIG`. Tests decken gültige Varianten, ungültige Werte und die Sperrfreigabe ab. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-18 (`Hinweis`): Prüfung der Archivadresse im Mac-Werkzeug. | In PR #1908 abgesichert: Schema, Host und Zugangsdaten werden geprüft; lokale HTTP-Adressen bleiben für Tests zulässig. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
@@ -150,3 +150,116 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | CI-Lauf 47664191167 | `features/chat/chat-auswertung.feature`, Szenario «Export mit genau 5000 Bewertungen bleibt innerhalb der Grenze» | Im Job Backend-Gruppe (gruppe-1) lief der Export-Aufruf im ersten Versuch in einen `Read timed out`; der zweite Versuch desselben Heads war grün. | Erledigt 08.12.2026: Das 5'000er-Fixture enthielt keine Benutzerfrage. Die korrelierte Exportabfrage suchte deshalb für jede Antwort rückwärts durch die vorherigen Nachrichten derselben Unterhaltung. Eine synthetische Frage vor den Antworten erhält die 5'000 Bewertungen und bildet den realen Datenfluss ab, ohne einen künstlichen quadratischen Suchpfad. |
 | CI-Lauf 47693943024 | `features/verwaltung/benutzer-verwalten.feature`, Szenario «Ein Benutzername bleibt nach vollständigem Mandantenabbau gesperrt» | Die zufällige Mandantenkennung kam im UUID-Teil des `instance`-Felds vor und löste einen Fehlalarm in der Prüfung auf Datenleck aus; der zweite Versuch desselben Heads war grün. | Erledigt 08.12.2026: `instance` ist eine zufällige Fehler-UUID und kein Feld für Benutzerdaten. Der Test prüft die tatsächliche frühere Mandantenkennung und Benutzerdaten nur in `type`, `title`, `detail` und `fehlercode`, nicht in `instance`. |
 | CI-Lauf 47681150371 | `backend/src/test/java/ch/urinet/archiv/steuer/adapter/in/rest/SteuerExportResourceTest.java` | Der Zugriffsprotokoll-Test erwartete die synthetische Client-IP `192.0.2.17/32`, erhielt im ersten Versuch aber `null`; der zweite Versuch desselben Heads war grün. | Erledigt 08.12.2026: Die Suche allein nach der zufälligen Jahreszahl konnte ältere append-only Auditzeilen anderer Tests treffen, die keine Client-IP hatten. Die Abfrage ist jetzt auf neue Protokoll-IDs und den Datenbank-Zeitpunkt des Teststarts sowie den aktuellen Benutzer und das Jahr begrenzt; die IP-Assertion bleibt bestehen. |
+
+## Offene Kann-Punkte aus Reviews seit 27.12.2026
+
+Vorschläge sind noch nicht beschlossen. Änderungen von Verhalten oder Anforderungen brauchen gegebenenfalls einen Entscheid.
+Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprüfung bleibt offen.
+
+| PR | Datei | Vorschlag | Status |
+| --- | --- | --- | --- |
+| #1796 | `KlassifizierungKommandoTest.java` | Mehrere Dokumente und einen Fehler auf einer späteren Seite testen. | Offen. |
+| #1796 | `KlassifizierungKommando.java` | Grenzen der Seiten und Antworten prüfen. | Offen; Sicherheitsprüfung. |
+| #1796 | `KlassifizierungKommando.java` | Eigentümervergleich prüfen. | Offen; Sicherheitsprüfung. |
+| #1800 | `MandantenIsolationTest.java` | Status abgewiesener fremder Schreibversuche zusätzlich prüfen. | Offen; Sicherheitsnachweis. |
+| #1805 | `QrEmpfaengerNachberechnen.java` | Fristablauf des QR-Lesers getrennt ausweisen. | Offen. |
+| #1805 | `QrEmpfaengerNachberechnen.java` | Bereits ohne Ergebnis geprüfte Dokumente erkennbar machen. | Offen; Verhalten gegebenenfalls entscheiden. |
+| #1805 | `QrEmpfaengerNachberechnenKommandoTest.java` | Speicherfehler in der Form des Ablageadapters testen. | Offen. |
+| #1806, #1821 | `JdbcMandantBudgetStandTest.java` | Zeitabhängigen Alarmtest mit festem Datum absichern. | Offen. |
+| #1806 | `JdbcMandantBudget.java` | Behandlung des Tageswechsels bei parallelem Verbrauch prüfen. | Offen; Sicherheitsprüfung. |
+| #1806 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Adressvarianten im Test ergänzen. | Offen; Sicherheitsnachweis. |
+| #1806 | `Fehlercode.java` | Meldung für interne Budgets auf Verständlichkeit prüfen. | Offen; Produkttext gegebenenfalls entscheiden. |
+| #1808 | `JdbcDokumentUeberwachung.java` | Zeitraum des Durchschnitts prüfen und gegebenenfalls begrenzen. | Offen; fachliche Auslegung prüfen. |
+| #1808 | `UeberwachungSchritte.java` | Weitere Zustände der lokalen Klassifizierung prüfen. | Offen. |
+| #1808 | `UeberwachungSchritte.java` | Aufräumen um den Ausfallalarm ergänzen. | Offen. |
+| #1808 | `JdbcDokumentUeberwachung.java` | Doppelt geführte Konstante absichern oder zusammenführen. | Offen. |
+| #1808 | `docs/alarme.md` | Verhältnis alter und neuer Kennzahlen erläutern. | Offen. |
+| #1808 | `MailInhaberBenachrichtigung.java` | Betreff für mehrere Mandanten prüfen. | Offen. |
+| #1809 | `PanacheDokumentVerarbeitung.java` | Alten Herkunftspfad nach der Übergangszeit prüfen. | Offen. |
+| #1809 | `KlassifizierungVerwalten.java` | Bezeichnung des Protokolldetails auf Konsistenz prüfen. | Offen; Kompatibilität beachten. |
+| #1814 | `OeffentlicherSuchauszugSql.java` | Trennung benachbarter Textfragmente verbessern. | Offen. |
+| #1814 | `OeffentlicheAbfragen.java` | Leere Auszüge einheitlich behandeln. | Offen; Vertrag beachten. |
+| #1814 | `OeffentlicherChatSchritte.java` | Mandantenschema beim Aufräumen mitführen. | Offen. |
+| #1814 | `PanacheOeffentlicheDokumente.java` | Grenzen des Suchauszugs bei späteren Treffern dokumentieren. | Offen. |
+| #1815 | `OeffentlicheFragen.java` | Freigabe bei fehlgeschlagenem Thread-Start prüfen. | Offen; Sicherheitsnachweis. |
+| #1815 | `OeffentlicheChatPlaetzeTakt.java` | Zustand vor erfolgreicher erster Aufteilung sichtbar machen. | Offen; Sicherheitsnachweis. |
+| #1815 | `JdbcWebseitenMandanten.java` | Zeitbegrenzung der Abfrage prüfen. | Offen. |
+| #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Bereinigung bei Multisite prüfen. | Offen. |
+| #1816 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Test für Datenbankfehler ergänzen. | Offen; Sicherheitsnachweis. |
+| #1816 | `wordpress/urinet-archiv-plugin/urinet-archiv.php` | Mindestversion von WordPress mit verwendeten Funktionen abgleichen. | Offen. |
+| #1816 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Prozessweite Testkonstante isoliert prüfen. | Offen. |
+| #1816 | `wordpress/urinet-archiv-plugin/includes/class-client.php` | Weiterleitungsprüfung untersuchen. | Offen; Sicherheitsprüfung. |
+| #1816 | `wordpress/urinet-archiv-plugin/README.md` | Grenzen der Proxy-Konfiguration erläutern. | Offen; Sicherheitsprüfung. |
+| #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Verwaiste Download-Optionen bei Deinstallation prüfen. | Offen. |
+| #1818 | `OeffentlicheFragenKennzahl.java` | Initialisierung der Kennzahl prüfen. | Offen. |
+| #1818 | `docs/alarme.md` | Umfang der gezählten Ablehnungen erläutern. | Offen. |
+| #1822 | `.github/dependabot.yml` | Aufteilung der Spike-Abhängigkeiten bei Verdrängung anderer Updates prüfen. | Bedingt offen. |
+| #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Offen. |
+| #1839 | `docs/betrieb/protokoll-personendaten.md` | Angaben zu weiteren Personen vervollständigen. | Offen. |
+| #1839 | `protokoll-einsicht.feature` | Weitere Fehler- und Mandantenfälle ergänzen. | Offen; Sicherheitsnachweis. |
+| #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Offen. |
+| #1840 | `spikes/golden-lauf` | Bei einem künftigen Prompt-Vergleich zuerst die Referenz mit dem neuen Image messen. | Bedingt offen. |
+| #1841 | `MeldungExportWaechterTest.java` | Parserfehler vor fehlenden Ergebnissen melden. | Offen. |
+| #1849 | `BenutzerZugangZuruecksetzenTest.java` | Fehler bei der Vorbereitung der Sperre testen. | Offen. |
+| #1849 | `BenutzerZugangZuruecksetzenTest.java` | Rücksetzen eines gesperrten Kontos gegen Keycloak prüfen. | Offen. |
+| #1854 | `KlassifizierungKommando.java` | Abhängigkeit der Fristprüfung von der Gerätezeit prüfen. | Offen; Schnittstellenänderung gegebenenfalls entscheiden. |
+| #1854 | `docs/betrieb/lokale-vorschlaege-mac.md` | Einfluss des Trockenlaufs auf die Reihenfolge erläutern. | Offen. |
+| #1858 | `eingangskorb-lokal-vorbereitet.md` | Formulierung zum ausbleibenden Ergebnis vereinfachen. | Offen. |
+| #1858 | `PanacheKlassifizierungTest.java` | Zwischenzustände bei Freigabe und Zurücksetzen prüfen. | Offen. |
+| #1858 | `eingangskorb-karte.ts` | Zustandsprüfung auf Redundanz prüfen. | Offen. |
+| #1861 | `ListenAbfragenTest.java` | Testdatenanlage je Methode auf das Nötige begrenzen. | Offen. |
+| #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Tastaturprüfung passend benennen oder weitere Links prüfen. | Offen. |
+| #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Fokus nach Bestätigung während der Anfrage prüfen. | Offen. |
+| #1863 | `KiVorschlagSchritte.java` | QR-Beispiele mit vollständiger alternativer Adressform ergänzen. | Offen. |
+| #1865 | `frontend/e2e/schritte/passkey.mjs` | Vergleich von Browser- und Identitätsdienstzeit robuster prüfen. | Offen. |
+| #1866 | `.kiro/specs/01-archiv-kern/design.md` | Zahl der erfassten Historientabellen vereinheitlichen. | Offen. |
+| #1870 | `PrueflaufAbbauSchutzRollbackWacheTest.java` | Rollback-Nachweise um weitere Fälle ergänzen. | Offen; Sicherheitsnachweis. |
+| #1870 | `JdbcPrueflaufRegisterTest.java` | Wiederholbarkeit auf wiederverwendeter Testdatenbank prüfen. | Offen. |
+| #1871 | `DriveImportSchritte.java` | Erwartete Dokumentzahl präzise prüfen. | Offen. |
+| #1871 | `DriveImportSchritte.java` | Wiederaufnahme nach verlorener Upload-Antwort dauerhaft testen. | Offen. |
+| #1871 | `DriveImportSchritte.java` | Sonderfälle einzeln mit Grund und Verarbeitungsergebnis prüfen. | Offen. |
+| #1872 | `frontend/src/app/start/start-aenderung.guard.ts` | Unnötigen Export prüfen. | Offen. |
+| #1872 | `frontend/src/app` | Provider-Zuordnung zusätzlich in Komponententests prüfen. | Offen. |
+| #1872 | `frontend/src/app/gemeinsam/texte.de-CH.ts` | Zentrale Textdatei weiter aufteilen. | Offen. |
+| #1875 | `frontend/src/app/hilfe/anleitung-abschnitte.spec.ts` | Prüfung auf Mailtexte und zitierte Bedienelemente erweitern. | Offen. |
+| #1876 | `KlassifizierungKommando.java` | Meldung beim Ausfall der Portprüfung an den tatsächlichen Ablauf anpassen. | Offen. |
+| #1876 | `KlassifizierungKommando.java` | Werkzeugaufrufe und Testmodus prüfen. | Offen; Sicherheitsprüfung. |
+| #1877 | `ProtokollEinsichtSchritte.java` | Webseiten-Bearbeiter ohne Verzeichniseintrag testen. | Offen. |
+| #1880 | `MigrationProbeTest.java` | Messung geordnet beenden und Sperrmodus erfassen. | Offen. |
+| #1880 | `tools/migration_probe.py` | Fehlerausgabe fehlgeschlagener Unterbefehle sichtbar machen. | Offen. |
+| #1881 | `MetadatenExtraktion.java` | Portprüfung vor einer Modellwiederholung testen. | Offen. |
+| #1882 | `SecretPruefung.java` | Quelle der wirksamen Profile mit den übrigen Startprüfungen abgleichen. | Offen; Sicherheitsnachweis. |
+| #1883 | `docs/betrieb/migration-probe.md` | Erfasste Sperrmodi bei weiteren Migrationen prüfen. | Offen. |
+| #1885 | `docs/schnittstelle/handbuch.md` | Nicht leeren Suchbegriff erläutern. | Offen. |
+| #1885 | `docs/schnittstelle/handbuch.md` | Umgang mit unbekannter Feed-Art erläutern. | Offen. |
+| #1886 | `DriveImportTest.java` | Abbruch über ein Signal in einem eigenen Prozess testen. | Offen. |
+| #1886 | `DriveImport.java` | Zählung beim Zugangsabbruch auf Verständlichkeit prüfen. | Offen; Verhalten gegebenenfalls entscheiden. |
+| #1886 | `tools/drive_import/README.md` | Wiederholungs- und Ausfallverhalten verständlich erläutern. | Offen. |
+| #1889 | `tools/README.md` | Neues Hilfsskript im Werkzeugverzeichnis aufführen. | Offen. |
+| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Offen. |
+| #1890 | `.kiro/specs/03-zweiter-mandant/design.md` | Budgetherleitung bei nächster Änderung zentralisieren und verlinken. | Bedingt offen. |
+| #1891 | `FrageBereinigung.java` | Grenze der Bereinigung im Kommentar erläutern. | Offen; Sicherheitsnachweis. |
+| #1892 | `docs/ci-optimierungen.md` | Projektion nach mehreren Läufen durch Messwerte ergänzen. | Offen. |
+| #1893 | `DriveImport.java` | Ergebnis bei Zugangsabbruch zu Beginn des Quelllaufs prüfen. | Offen. |
+| #1893 | `DriveImport.java` | Geänderte Dateien zwischen Prüfsumme und Upload prüfen. | Offen. |
+| #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Konfiguration der Protokollbegrenzung separat prüfen. | Offen; Sicherheitsnachweis. |
+| #1895 | `KlassifizierungZugangHttpTest.java` | Protokollprüfung für den zweiten Mandanten ergänzen. | Offen; Sicherheitsnachweis. |
+| #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Unterdrückte Einträge sichtbar zählen. | Offen; Sicherheitsprüfung. |
+| #1895 | `ZugangRouteFilterTest.java` | Testnamen an die geprüfte Antwort anpassen. | Offen. |
+| #1907 | `PanacheDokumentSuche.java` | Finanz-Join über ein ausdrückliches Filtermerkmal bestimmen. | Offen. |
+| #1907 | `docs/spikes/suche-plan-grossbestand.md` | Ergebnistext um Dubletten-Kandidaten ergänzen. | Offen. |
+| #1909 | `suche.spec.ts`; `eingangskorb-karte.spec.ts` | Echtzeit-Warteprüfungen durch Testuhr ersetzen. | Offen. |
+| #1909 | `frontend/src/app` | Wiederholte Wartefunktion zusammenführen. | Offen. |
+| #1909 | `suche.ts` | Automatische Nachholung und Fokus nach Wartezeit verständlich gestalten. | Offen; UX gegebenenfalls entscheiden. |
+| #1910 | `frontend/e2e/schritte/echtes-archiv.mjs`; `zugang.mjs` | Erreichbarkeit der Kontrollkästchen per Tab prüfen. | Offen. |
+| #1910 | `frontend/e2e/schritte/importe.mjs` | Überlaufprüfung auf innere Elemente erweitern. | Offen. |
+| #1910 | `frontend/e2e/schritte` | Ansage der Ladetexte mit Screenreader prüfen. | Offen. |
+| #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Einstellungen und Betreffmethoden dokumentieren. | Offen. |
+| #1911 | `tools/pruefe_betriebsverweise.py` | Doppelte Meldung für fehlenden Alarm vermeiden. | Offen. |
+| #1912 | `EndpunktWaechterTest.java` | Übrige automatisch dokumentierte Fehlerantworten prüfen. | Offen. |
+| #1915 | `MacEingangTest.java` | Symbolische Links im Arbeitsordner ausdrücklich testen. | Offen. |
+| #1925 | `docs/wiederherstellung.md` | Hinweis auf die Meldung bei abgelehntem Stand prüfen. | Offen. |
+| #1927 | `frontend/e2e/schritte/hilfe-offline.mjs` | Lesenden IndexedDB-Test ohne feste Versionsannahme prüfen. | Offen. |
+| #1928 | `ChatModellClientPoolingTest.java` | Zeitgrenze des Tests auf Robustheit unter Last prüfen. | Offen; keine Prüfung lockern. |
+| #1928 | `ChatModellClientPoolingTest.java` | Grund der Client-Identitätsprüfung erläutern. | Offen. |
+| #1930 | `AbfragenRest4ListenTest.java` | Nicht in der SQL-Messung enthaltene Aufrufe des Identitätsdienstes dokumentieren. | Offen. |
