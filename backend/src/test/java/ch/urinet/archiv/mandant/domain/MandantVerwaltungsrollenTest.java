@@ -2,6 +2,7 @@ package ch.urinet.archiv.mandant.domain;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -28,5 +29,17 @@ class MandantVerwaltungsrollenTest {
             assertThatThrownBy(() -> new MandantVerwaltungsrollen(rollen))
                     .isInstanceOf(IllegalArgumentException.class);
         }
+    }
+
+    @Test
+    void rollenwerteBleibenNachDerKonstruktionUnveraenderlich() {
+        List<String> quelle = new ArrayList<>(List.of("inhaber"));
+        MandantVerwaltungsrollen rollen = new MandantVerwaltungsrollen(quelle);
+
+        quelle.add("unbekannt");
+
+        assertThat(rollen.werte()).containsExactly("inhaber");
+        assertThatThrownBy(() -> rollen.werte().add("treuhaender"))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 }
