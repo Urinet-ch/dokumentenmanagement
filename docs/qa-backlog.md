@@ -254,7 +254,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1909 | `frontend/src/app` | Wiederholte Wartefunktion zusammenführen. | Offen. |
 | #1909 | `suche.ts` | Automatische Nachholung der Suche verständlich anzeigen. | Offen; UX gegebenenfalls entscheiden. |
 | #1909 | `suche.ts` | Fokus nach automatischer Nachholung prüfen. | Offen; UX gegebenenfalls entscheiden. |
-| #1910 | `frontend/e2e/schritte/echtes-archiv.mjs`; `zugang.mjs` | Erreichbarkeit der Kontrollkästchen per Tab prüfen. | Offen. |
+| #1910 | `frontend/e2e/schritte`; `zugang.mjs` | Erreichbarkeit der Kontrollkästchen im echten Archiv und beim Zugang per Tab prüfen. | Offen. |
 | #1910 | `frontend/e2e/schritte/importe.mjs` | Überlaufprüfung auf innere Elemente erweitern. | Offen. |
 | #1910 | `frontend/e2e/schritte` | Ansage der Ladetexte mit Screenreader prüfen. | Offen. |
 | #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Einstellungen dokumentieren. | Offen. |
