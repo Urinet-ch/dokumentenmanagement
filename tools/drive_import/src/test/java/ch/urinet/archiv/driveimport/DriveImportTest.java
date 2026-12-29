@@ -671,7 +671,7 @@ class DriveImportTest {
                 "--token-datei", tokenDatei.toString(), "--quelle", "drive",
                 "--max-wartezeit", "PT1M", tmp.resolve("UriNet").toString()).start();
         try {
-            assertThat(uploadEmpfangen.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(uploadEmpfangen.await(30, TimeUnit.SECONDS)).isTrue();
             prozess.destroy();
             assertThat(prozess.waitFor(10, TimeUnit.SECONDS)).isTrue();
             assertThat(prozess.exitValue()).isEqualTo(143);

@@ -71,7 +71,7 @@ class MigrationProbeBerichtTest(unittest.TestCase):
         )
 
     def test_vier_mandanten_changesets_enthalten_alter_table(self):
-        repository = Path(__file__).resolve().parents[1]
+        repository = Path(__file__).resolve().parents[2]
         for changeset in (
             "250-stapel-dateiname",
             "254-klassifizierung-ohne-ergebnis",

@@ -29,7 +29,9 @@ Er enthält nicht Einträge, in denen eine Person nur in den Protokolldetails er
 Lese-Tokens (`token:<id>`) oder Zeilen ihres Benutzerverzeichnisses. Die Protokolldetails können weitere Personen
 betreffen, etwa die Kennung und Rolle eines Verwaltungsziels (`ziel`, `rolleAlt`, `rolleNeu`), den Halter eines
 API-Tokens (`halter`) oder ein Tailnet-Login (`tailnetLogin`). Auch Dokument- und IP-Angaben können Rückschlüsse auf
-weitere Personen erlauben. Der Inhaber prüft die Details vor der Weitergabe.
+weitere Personen erlauben. Kontakt-IDs in `kontakte` können auf Personen verweisen; Änderungen an der
+Fachkonfiguration können in `konfiguration.aenderungen` alte und neue Werte enthalten. Der Inhaber prüft die Details
+vor der Weitergabe.
 
 ## Austritt und Aufbewahrung
 

@@ -234,6 +234,7 @@ async function pruefeInnereImportbereiche(seite) {
         };
       });
   });
+  assert.ok(bereiche.length > 0, 'Keine sichtbaren Importbereiche gefunden');
   for (const bereich of bereiche) {
     assert.ok(
       bereich.links >= -1 && bereich.rechts <= bereich.breite + 1 && bereich.scroll <= bereich.sichtbar,

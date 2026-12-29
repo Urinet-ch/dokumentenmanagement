@@ -3,6 +3,7 @@
 // Java-Szenarien (features/produktivimport/trennblaetter.feature). Alle Daten sind synthetisch.
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 import { ohneUeberlaufUndAxe } from './mein-konto.mjs';
 
@@ -73,8 +74,13 @@ Then(/^hat das Archiv diese Trennblätter erhalten «(.+)»$/, async function (e
 
 Then(/^lädt der Browser das PDF «(.+)» herunter$/, async function (name) {
   const tb = attrappe(this);
-  for (let i = 0; i < 100 && !tb.download; i++) {
-    await this.seite.waitForTimeout(100);
+  if (!tb.download) {
+    try {
+      await once(this.seite, 'download', { signal: AbortSignal.timeout(10_000) });
+    } catch (fehler) {
+      if (fehler.name !== 'AbortError') throw fehler;
+      throw new Error('Das Trennblatt-PDF wurde innerhalb von 10 Sekunden nicht heruntergeladen', { cause: fehler });
+    }
   }
   assert.ok(tb.download, 'kein Download');
   assert.equal(tb.download.suggestedFilename(), name);

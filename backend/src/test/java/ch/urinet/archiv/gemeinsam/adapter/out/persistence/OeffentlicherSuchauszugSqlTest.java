@@ -44,6 +44,13 @@ class OeffentlicherSuchauszugSqlTest {
         assertThat(suchauszug(volltext, "SpätTreffer")).doesNotContain("SpätTreffer");
     }
 
+    @Test
+    void trefferKnappVorDerVolltextgrenzeBleibtSichtbar() throws SQLException {
+        String volltext = "Füllwort ".repeat(2_220) + "Grenztreffer ";
+
+        assertThat(suchauszug(volltext, "Grenztreffer")).contains("Grenztreffer");
+    }
+
     private String suchauszug(String volltext) throws SQLException {
         return suchauszug(volltext, "Seilbahn");
     }
