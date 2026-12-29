@@ -52,6 +52,13 @@ class WissenIngestSchaetzungTest {
     }
 
     @Test
+    void seitenAnDerAbschnittsgrenzeBleibenZusammen() {
+        var schaetzung = WissenIngestSchaetzung.schaetzen("AAA\fBBBBBBB\f", 2, null, null, false, grenzen, 20);
+
+        assertThat(schaetzung.abschnitte()).isEqualTo(1);
+    }
+
+    @Test
     void wiederholungSchaetztNurDenAngefordertenAbschnitt() {
         var schaetzung = WissenIngestSchaetzung.abschnittSchaetzen("AAA\fBBB\fCCC\f", 3, null, null,
                 1, grenzen.abschnittZeichen(), false, grenzen, 20);
