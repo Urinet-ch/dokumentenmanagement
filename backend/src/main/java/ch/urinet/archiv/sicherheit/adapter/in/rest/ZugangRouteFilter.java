@@ -36,7 +36,6 @@ public class ZugangRouteFilter {
     private static final String VERWALTUNG = "/api/v1/verwaltung/zugang";
     private static final String KLASSIFIZIERUNG = "/api/v1/klassifizierung";
     public static final String ENTSCHEIDUNG = ZugangRouteFilter.class.getName() + ".entscheidung";
-    private static final String ABWEISUNG_HANDLER = ZugangRouteFilter.class.getName() + ".abweisungHandler";
     private static final Pattern KLASSIFIZIERUNGS_PFAD = Pattern.compile(
             "^/api/v1/klassifizierung/(?:abholen|"
                     + "[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
@@ -92,17 +91,14 @@ public class ZugangRouteFilter {
                     return;
                 }
                 anfrage.headers().remove(ZUGANGSWEG);
-                if (!Boolean.TRUE.equals(kontext.get(ABWEISUNG_HANDLER))) {
-                    kontext.put(ABWEISUNG_HANDLER, true);
-                    kontext.addHeadersEndHandler(ignoriert -> {
-                        HttpServerResponse antwort = anfrage.response();
-                        if (Boolean.TRUE.equals(kontext.get(ProblemFehlerRoute.WIRD_ABGEWIESEN))
-                                && antwort.getStatusCode() == 401) {
-                            kennzahlen.verweigert();
-                            abweisungVereinheitlichen(antwort);
-                        }
-                    });
-                }
+                kontext.addHeadersEndHandler(ignoriert -> {
+                    HttpServerResponse antwort = anfrage.response();
+                    if (Boolean.TRUE.equals(kontext.get(ProblemFehlerRoute.WIRD_ABGEWIESEN))
+                            && antwort.getStatusCode() == 401) {
+                        kennzahlen.verweigert();
+                        abweisungVereinheitlichen(antwort);
+                    }
+                });
             } else if (!pfad.equals(rohPfad) || !KLASSIFIZIERUNGS_PFAD.matcher(rohPfad).matches()) {
                 ProblemAntwort problem = ProblemAntwort.fuer(Fehlercode.NICHT_GEFUNDEN);
                 kontext.response().setStatusCode(problem.status())

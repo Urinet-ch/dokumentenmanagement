@@ -132,21 +132,48 @@ class ZugangRouteFilterTest {
     }
 
     @Test
-    void entscheidungWirdNachInternerWeiterleitungErneutErmittelt() throws Exception {
+    @Tag("req-9.1")
+    void abweisungWirdNachWeiterleitungZwischenKlassifizierungspfadenEinmalGezähltUndVereinheitlicht()
+            throws Exception {
         int port = startenMitWeiterleitung(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)),
-                "/q/health/live", "/api/v1/klassifizierung/abholen", true);
+                "/api/v1/klassifizierung/abholen",
+                "/api/v1/klassifizierung/00000000-0000-0000-0000-000000000000/vorschlag", true);
 
-        assertThat(abrufen(port, "/q/health/live", List.of(), null).statusCode()).isEqualTo(401);
+        HttpResponse<String> weitergeleitet = abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null);
+        assertThat(weitergeleitet.statusCode()).isEqualTo(401);
         assertThat(kennzahl).isEqualTo(1);
+
+        HttpResponse<String> direkt = abrufen(port,
+                "/api/v1/klassifizierung/00000000-0000-0000-0000-000000000000/vorschlag", List.of(), null);
+        assertThat(direkt.statusCode()).isEqualTo(401);
+        assertThat(kennzahl).isEqualTo(2);
+        for (String kopf : List.of("Content-Length", "Content-Type", "WWW-Authenticate", "Connection")) {
+            assertThat(weitergeleitet.headers().firstValue(kopf))
+                    .as("Kopfzeile %s nach der Weiterleitung", kopf)
+                    .isEqualTo(direkt.headers().firstValue(kopf));
+        }
     }
 
     @Test
-    void weitergeleiteteAnfrageWirdNichtAlsAbweisungGezählt() throws Exception {
+    void weitergeleiteteAnfrageZaehltNichtAlsAbweisung() throws Exception {
         int port = startenMitWeiterleitung(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)),
                 "/api/v1/klassifizierung/abholen", "/api/v1/dokumentarten", false);
 
         assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null).statusCode()).isEqualTo(200);
         assertThat(kennzahl).isZero();
+    }
+
+    @Test
+    @Tag("req-9.1")
+    void klassifizierungsAntwortenMit400Oder413ZaehlenNichtAlsZugangssperre() throws Exception {
+        for (int status : List.of(400, 413)) {
+            int port = startenMitKlassifizierungsAntwort(List.of("127.0.0.1/32"),
+                    Optional.of(einstellung(false, false)), status);
+
+            assertThat(abrufen(port, "/api/v1/klassifizierung/abholen", List.of(), null).statusCode())
+                    .isEqualTo(status);
+            assertThat(kennzahl).isZero();
+        }
     }
 
     @Test
@@ -316,17 +343,22 @@ class ZugangRouteFilterTest {
     }
 
     private int starten(List<String> proxyNetze, Optional<ZugangEinstellung> stand, boolean notaus) throws Exception {
-        return starten(proxyNetze, stand, notaus, null, null, false);
+        return starten(proxyNetze, stand, notaus, null, null, 200);
     }
 
     private int startenMitWeiterleitung(List<String> proxyNetze, Optional<ZugangEinstellung> stand,
                                         String von, String nach, boolean authentisierungAbweisen)
             throws Exception {
-        return starten(proxyNetze, stand, false, von, nach, authentisierungAbweisen);
+        return starten(proxyNetze, stand, false, von, nach, authentisierungAbweisen ? 401 : 200);
+    }
+
+    private int startenMitKlassifizierungsAntwort(List<String> proxyNetze, Optional<ZugangEinstellung> stand,
+                                                   int status) throws Exception {
+        return starten(proxyNetze, stand, false, null, null, status);
     }
 
     private int starten(List<String> proxyNetze, Optional<ZugangEinstellung> stand, boolean notaus,
-                        String weiterleitungVon, String weiterleitungNach, boolean authentisierungAbweisen)
+                        String weiterleitungVon, String weiterleitungNach, int klassifizierungsStatus)
             throws Exception {
         if (vertx == null) {
             vertx = Vertx.vertx();
@@ -354,8 +386,8 @@ class ZugangRouteFilterTest {
             weitergereichterZugangsweg = kontext.request().headers().get(TailnetIdentitaet.ZUGANGSWEG);
             weitergereicht++;
             ZugangRouteFilter.Entscheidung entscheidung = kontext.get(ZugangRouteFilter.ENTSCHEIDUNG);
-            if (authentisierungAbweisen && entscheidung.klassifizierung() && !entscheidung.tailnet()) {
-                kontext.response().setStatusCode(401).end();
+            if (entscheidung.klassifizierung() && !entscheidung.tailnet() && klassifizierungsStatus != 200) {
+                kontext.response().setStatusCode(klassifizierungsStatus).end();
                 return;
             }
             kontext.response().setStatusCode(200).end("ok");
