@@ -90,6 +90,24 @@ class KlassifizierungVerwaltenTest {
     }
 
     @Test
+    void abgelaufeneSperreVerwendetDenGueltigenFehlercode() {
+        Port port = new Port();
+        UUID dokumentId = UUID.randomUUID();
+        port.abgelaufeneSperren = List.of(new AbgelaufeneSperre("token-id", dokumentId));
+        List<ZugriffEintrag> eintraege = new ArrayList<>();
+        KonfigurationLesen konfiguration = () -> new Konfiguration(1,
+                new Konfiguration.Einstellungen("12-31", null, null, null, null, null, null,
+                        new Konfiguration.ErstklassifizierungEinstellungen("lokal-zuerst")), List.of());
+
+        verwalten(port, null, protokoll(eintraege), konfiguration).abholen("token-id", "urinet");
+
+        assertThat(eintraege).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.details().grund()).isEqualTo("LOKALE_KLASSIFIZIERUNG");
+            assertThat(eintrag.details().fehlercode()).isEqualTo(Fehlercode.SPERRE_UNGUELTIG.name());
+        });
+    }
+
+    @Test
     void erwarteterMandantMussMitMandantDesTokensUebereinstimmen() {
         List<ZugriffEintrag> eintraege = new ArrayList<>();
 
@@ -241,10 +259,16 @@ class KlassifizierungVerwaltenTest {
 
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,
                                                        ZugriffProtokoll protokoll) {
+        return verwalten(port, datei, protokoll, null);
+    }
+
+    private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,
+                                                       ZugriffProtokoll protokoll,
+                                                       KonfigurationLesen konfiguration) {
         MandantCode code = new MandantCode("urinet");
         MandantAufloesung mandant = new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(code), c -> Optional.of(c.schema()));
-        return new KlassifizierungVerwalten(port, null, mandant, null, datei, null, protokoll,
+        return new KlassifizierungVerwalten(port, konfiguration, mandant, null, datei, null, protokoll,
                 (mandantCode, grenze) -> { }, 6);
     }
 
@@ -280,6 +304,7 @@ class KlassifizierungVerwaltenTest {
         private boolean vorschlaegeGespeichert;
         private boolean sperreAufgehoben;
         private AbholErgebnis abholErgebnis = new AbholErgebnis(List.of(), Optional.empty());
+        private List<AbgelaufeneSperre> abgelaufeneSperren = List.of();
 
         @Override
         public AbholErgebnis abholen(String tokenId, int anzahl, int maxAbholungenProMinute) {
@@ -288,7 +313,7 @@ class KlassifizierungVerwaltenTest {
 
         @Override
         public List<AbgelaufeneSperre> abgelaufeneSperrenAktualisieren() {
-            return List.of();
+            return abgelaufeneSperren;
         }
 
         @Override

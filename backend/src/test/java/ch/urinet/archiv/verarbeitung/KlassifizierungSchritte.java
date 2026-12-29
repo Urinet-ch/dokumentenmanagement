@@ -500,12 +500,13 @@ public class KlassifizierungSchritte {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement("select details::text from " + SCHEMA
                      + ".zugriff_protokoll where benutzer = ? and dokument_id = ? and aktion = 'AENDERN' "
-                     + "and details::text like '%SPERRE_ABGELAUFEN%'")) {
+                     + "and details->>'grund' = 'LOKALE_KLASSIFIZIERUNG' "
+                     + "and details->>'fehlercode' in ('SPERRE_ABGELAUFEN', 'SPERRE_UNGUELTIG')")) {
             abfrage.setString(1, ApiToken.principal(tokenIds.get("mac")));
             abfrage.setObject(2, dokument);
             try (ResultSet zeile = abfrage.executeQuery()) {
                 assertThat(zeile.next()).isTrue();
-                assertThat(zeile.getString(1)).contains("LOKALE_KLASSIFIZIERUNG", "SPERRE_ABGELAUFEN")
+                assertThat(zeile.getString(1)).contains("LOKALE_KLASSIFIZIERUNG", "SPERRE_UNGUELTIG")
                         .doesNotContain("synthetischer", "Volltext", "pdf");
             }
         }

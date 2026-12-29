@@ -364,6 +364,10 @@ Then('hat die PWA noch keinen Filter gesendet', async function () {
 
 Then(/^hat die PWA den Protokollfilter in Europe\/Zurich gesendet$/, async function () {
   await aufAbfrage(this, (a) => a.parameter.has('aktion'), 'gefilterte Anfrage');
+  const p = protokoll(this);
+  const eintraege = this.seite.locator('[data-test=eintrag]');
+  await eintraege.filter({ hasText: p.bisTag.name }).waitFor();
+  await eintraege.filter({ hasText: p.folgetag.name }).waitFor({ state: 'detached' });
   const anfrage = protokollAbfragen(this).at(-1);
   assert.deepEqual(Object.fromEntries(anfrage.parameter), {
     aktion: 'ANZEIGEN',
