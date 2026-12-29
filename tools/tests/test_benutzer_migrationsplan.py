@@ -40,7 +40,7 @@ class MigrationsplanTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as ordner:
             pfad = Path(ordner) / "eingabe.json"
             pfad.write_text(json.dumps([benutzer(mandanten=[])]), encoding="utf-8")
-            skript = Path(__file__).with_name("benutzer_migrationsplan.py")
+            skript = Path(__file__).resolve().parents[1] / "benutzer_migrationsplan.py"
             ergebnis = subprocess.run([sys.executable, str(skript), str(pfad)], capture_output=True, text=True)
             self.assertEqual(ergebnis.returncode, 1)
             self.assertTrue(json.loads(ergebnis.stdout)["benutzer"][0]["konflikte"])

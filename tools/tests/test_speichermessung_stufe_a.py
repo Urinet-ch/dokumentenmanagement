@@ -11,11 +11,11 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-HIER = Path(__file__).resolve().parent
-sys.path.insert(0, str(HIER))
+LAST = Path(__file__).resolve().parents[1] / "last"
+sys.path.insert(0, str(LAST))
 
-import speicherauswertung_stufe_a as auswertung
-import speichermessung_stufe_a as messung
+import speicherauswertung_stufe_a as auswertung  # noqa: E402
+import speichermessung_stufe_a as messung  # noqa: E402
 
 IDS = ["a" * 12, "b" * 12, "c" * 12]
 

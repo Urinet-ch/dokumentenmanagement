@@ -238,7 +238,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1886 | `DriveImport.java` | Zählung beim Zugangsabbruch auf Verständlichkeit prüfen. | Offen; Verhalten gegebenenfalls entscheiden. |
 | #1886 | `tools/drive_import/README.md` | Wiederholungs- und Ausfallverhalten verständlich erläutern. | Offen. |
 | #1889 | `tools/README.md` | Neues Hilfsskript im Werkzeugverzeichnis aufführen. | Offen. |
-| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Offen. |
+| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Umgesetzt (#1948) |
 | #1890 | `.kiro/specs/03-zweiter-mandant/design.md` | Budgetherleitung bei nächster Änderung zentralisieren und verlinken. | Bedingt offen. |
 | #1891 | `FrageBereinigung.java` | Grenze der Bereinigung im Kommentar erläutern. | Offen; Sicherheitsnachweis. |
 | #1892 | `docs/ci-optimierungen.md` | Projektion nach mehreren Läufen durch Messwerte ergänzen. | Offen. |
