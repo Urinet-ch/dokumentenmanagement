@@ -133,6 +133,17 @@ class DokumentartPruefungTest {
     }
 
     @Test
+    void reserviertesFeldKannNichtAlsKiFeldVorgeschlagenWerden() {
+        for (String feld : List.of("zugriff", "veroeffentlicht")) {
+            schemaFelder = Set.of(feld);
+            assertThatThrownBy(() -> pruefung.pruefen(ART, List.of(feld)))
+                    .isInstanceOfSatisfying(ch.urinet.archiv.gemeinsam.domain.FachFehler.class,
+                            fehler -> assertThat(fehler.code())
+                                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.KONFIGURATION_UNGUELTIG));
+        }
+    }
+
+    @Test
     void reservierteFelderMuessenGueltigSein() {
         reservierteFelderGueltig = false;
         assertThatThrownBy(() -> pruefung.pruefen(ART))

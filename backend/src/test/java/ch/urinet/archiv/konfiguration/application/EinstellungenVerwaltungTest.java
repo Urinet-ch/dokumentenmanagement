@@ -80,6 +80,14 @@ class EinstellungenVerwaltungTest {
         assertThat(grenzen).isZero();
     }
 
+    @Test
+    void ungueltigerBestaetigungsschluesselWirdAuchOhneAenderungAbgelehnt() {
+        assertThatThrownBy(() -> verwaltung.aendern(7, vorher -> eingabe(12), bestaetigt("unbekannt"), "test"))
+                .isInstanceOf(KonfigurationUngueltig.class);
+
+        assertThat(schreibvorgaenge).isZero();
+    }
+
     private static EinstellungenVerwaltung.Eingabe eingabe(int monate) {
         return new EinstellungenVerwaltung.Eingabe(einstellungen(monate), List.of());
     }
