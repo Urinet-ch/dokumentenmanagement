@@ -237,6 +237,7 @@ async function accessToken(welt) {
     code,
     `Keycloak lieferte keinen Autorisierungscode (OIDC-Fehler: ${welt.passkey.callbackFehler ?? 'keiner'}; Callback-Felder: ${callbackFelder})`,
   );
+  const tokenAnfrageBeginn = performance.now();
   const antwort = await fetch(`${welt.passkey.realm}/protocol/openid-connect/token`, {
     method: 'POST',
     body: new URLSearchParams({
@@ -249,7 +250,13 @@ async function accessToken(welt) {
   });
   await pruefeAntwort(antwort, 200, 'Access-Token beziehen');
   const token = (await antwort.json()).access_token;
+  welt.passkey.tokenAnfrageBeginn = tokenAnfrageBeginn;
   return JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+}
+
+async function naechsteAnmeldesekunde() {
+  // Zwei Zeitpunkte im selben Sekundenraster trennen, ohne Browser- und Keycloak-Uhr zu vergleichen.
+  await new Promise((weiter) => setTimeout(weiter, 1100));
 }
 
 async function passkeyAnmelden(welt) {
@@ -347,10 +354,7 @@ When(
   { timeout: 90_000 },
   async function () {
     this.passkey.vorher = this.passkey.claims.auth_time;
-    await this.seite.waitForFunction(
-      (authTime) => Math.floor(Date.now() / 1000) > authTime,
-      this.passkey.vorher,
-    );
+    await naechsteAnmeldesekunde();
     await this.seite.goto(anmeldeUrl(this, this.seite, { prompt: 'login', max_age: '0' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
     await callbackWarten(this);
@@ -363,11 +367,7 @@ When(
   { timeout: 90_000 },
   async function () {
     // Wie die PWA: bestehende Sitzung (Passwort und TOTP), nur acr_values; Keycloak verlangt allein den Passkey.
-    const authSekunde = Math.floor(Date.now() / 1000);
-    await this.seite.waitForFunction(
-      (sekunde) => Math.floor(Date.now() / 1000) > sekunde,
-      authSekunde,
-    );
+    await naechsteAnmeldesekunde();
     await this.seite.goto(anmeldeUrl(this, this.seite, { acr_values: '2' }));
     await this.seite.locator('#authenticateWebAuthnButton').click();
     await callbackWarten(this);
@@ -408,7 +408,10 @@ Then('meldet das Access-Token der gewöhnlichen Anmeldung nicht die Passkey-Stuf
 Then('enthält das Access-Token die Passkey-Stufe und eine frische Anmeldezeit', function () {
   assert.equal(this.passkey.claims.acr, '2');
   assert.ok(Number.isInteger(this.passkey.claims.auth_time));
-  assert.ok(Math.abs(Date.now() / 1000 - this.passkey.claims.auth_time) < 30);
+  assert.ok(Number.isInteger(this.passkey.claims.iat));
+  const alter = this.passkey.claims.iat - this.passkey.claims.auth_time
+    + (performance.now() - this.passkey.tokenAnfrageBeginn) / 1000;
+  assert.ok(alter >= 0 && alter < 30);
 });
 
 Then('erhält er ein Access-Token mit auth_time', function () {

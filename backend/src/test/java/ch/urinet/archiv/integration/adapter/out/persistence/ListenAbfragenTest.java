@@ -599,7 +599,8 @@ class ListenAbfragenTest {
 
     private void dokumentdatenAnlegen(int archivAnzahl, int eingangAnzahl) throws Exception {
         if (kontaktIds.isEmpty()) {
-            kontakteAnlegen(1);
+            // Verschiedene Kontakte je Dokument, sonst bliebe eine Einzelabfrage je Kontakt unbemerkt.
+            kontakteAnlegen(Math.min(50, Math.max(archivAnzahl, eingangAnzahl)));
         }
         if (!klassifikationAngelegt) {
             klassifikationAnlegen();

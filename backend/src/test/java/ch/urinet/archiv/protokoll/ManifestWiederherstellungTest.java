@@ -398,6 +398,7 @@ class ManifestWiederherstellungTest {
         auftraege.abarbeiten();
         assertThat(auftraege.zeile(folgeauftrag).status()).isEqualTo("FERTIG");
         assertThat(manifestdaten(mandant)).containsExactly(ersterTag, folgetag, dritterTag);
+        assertThat(manifestZeitstempel(mandant, dritterTag, "haupt")).isEqualTo(1);
         assertThat(manifestZeitstempel(mandant, dritterTag, "zweit")).isEqualTo(1);
         assertThat(TsaTestRessource.zweitDienst503Anfragen() - ausfaelleVorher).isEqualTo(1);
         List<String> objektpfade = TestAblage.versionen(mandant.wert(), "manifest/").stream()
@@ -1122,17 +1123,6 @@ class ManifestWiederherstellungTest {
                 daten.add(ergebnis.getObject(1, LocalDate.class));
             }
             return daten;
-        }
-    }
-
-    private int manifestZeitstempel(MandantCode mandant, LocalDate datum) throws Exception {
-        try (Connection verbindung = datenbank.getConnection(); PreparedStatement p = verbindung.prepareStatement(
-                "select count(*) from " + mandant.schema() + ".manifest_zeitstempel where datum = ?")) {
-            p.setObject(1, datum);
-            try (ResultSet ergebnis = p.executeQuery()) {
-                ergebnis.next();
-                return ergebnis.getInt(1);
-            }
         }
     }
 
