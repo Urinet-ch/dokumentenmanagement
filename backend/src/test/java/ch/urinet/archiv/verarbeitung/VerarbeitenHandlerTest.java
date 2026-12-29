@@ -338,10 +338,11 @@ class VerarbeitenHandlerTest {
             long frist = start + TimeUnit.SECONDS.toNanos(3);
             boolean erneuert = false;
             while (!erneuert && System.nanoTime() < frist) {
+                // Vor der Abfrage messen: Ohne Erneuerung ist das Alter mindestens so gross, auch bei langsamer Datenbank.
+                long mindestalter = alterVorher + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
                 Long alter = auftraege.zeile(auftrag).lebenszeichenAlterMs();
                 assertThat(alter).isNotNull();
-                long erwartetesAlter = alterVorher + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-                erneuert = alter + 50 < erwartetesAlter;
+                erneuert = alter + 50 < mindestalter;
                 if (!erneuert) {
                     TimeUnit.MILLISECONDS.sleep(25);
                 }
