@@ -107,13 +107,35 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
     Wenn «mitarbeiter-urinet» den Protokollexport für «betroffene-person» abruft
     Dann antwortet das Archiv auf die Einsicht mit Status 403
 
+  @req-10.5
+  Szenario: Ein Webseiten-Bearbeiter ohne Verzeichniseintrag erhält keinen Protokollexport
+    Angenommen ein Webseiten-Erfassungseintrag für «bearbeiter-ohne-verzeichnis» ohne Verzeichniseintrag ist angelegt
+    Wenn «inhaber-urinet» den Protokollexport für «bearbeiter-ohne-verzeichnis» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+    Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag für die Aktion «PROTOKOLL_EINSICHT»
+
+  @req-10.5
+  Szenario: Ein Webseiten-Bearbeiter aus einem anderen Mandanten erhält keinen Protokollexport
+    Angenommen Webseiten-Erfassungseinträge für «web-bearbeiter» und «anderer-web-bearbeiter» sind angelegt
+    Wenn «inhaber-vhf-gsk» den Protokollexport für «web-bearbeiter» abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+
   @req-2.19
   Szenario: Ein Benutzer aus einem fremden Mandanten ergibt beim Protokollexport 404
     Wenn «inhaber-urinet» den Protokollexport für «inhaber-vhf-gsk» abruft
     Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
     Wenn «inhaber-urinet» den Protokollexport mit einer zufälligen, nicht existierenden Kennung abruft
     Dann antwortet das Archiv auf die Einsicht gleich wie für eine Kennung aus dem fremden Mandanten
-    Und die Auskunft kann die Benutzer- und Bearbeiterindizes verwenden
+
+  @req-10.5
+  Szenario: Die Auskunft kann die Benutzer- und Bearbeiterindizes verwenden
+    Dann die Auskunft kann die Benutzer- und Bearbeiterindizes verwenden
+
+  @req-10.5
+  Szenario: Eine fehlende Kennung ergibt keinen Protokollexport
+    Wenn «inhaber-urinet» den Protokollexport ohne Kennung abruft
+    Dann antwortet das Archiv auf die Einsicht mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
+    Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag für die Aktion «PROTOKOLL_EINSICHT»
 
   @req-10.5
   Szenariogrundriss: Ungültige Kennungen ergeben keinen Protokollexport

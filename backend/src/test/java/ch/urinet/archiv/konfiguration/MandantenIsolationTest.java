@@ -381,15 +381,20 @@ abstract class MandantenIsolationIT {
                 assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), "", "PATCH",
                         "{\"titel\":\"Fremder Schreibversuch\",\"grund\":\"Isolationsprobe\"}", fremdeEtag))
                         .isEqualTo(404);
-                dokumentIsolationPruefen(token, fall.fremdeId(), "/bestaetigen", "POST",
-                        "{\"bestaetigung\":true}", fremdeEtag);
-                dokumentIsolationPruefen(token, fall.fremdeId(), "/verwerfen", "POST",
-                        "{\"grund\":\"Isolationsprobe\"}", fremdeEtag);
-                dokumentIsolationPruefen(token, fall.fremdeId(), "/wiederholen", "POST", null, fremdeEtag);
-                dokumentIsolationPruefen(token, fall.fremdeId(), "/ki-vorschlag", "POST", null, fremdeEtag);
-                dokumentIsolationPruefen(token, fall.fremdeId(), "/wissensquelle", "POST", null, null);
-                dokumentIsolationPruefen(token, fall.fremdeId(), "/wissensquelle", "DELETE", null, null);
-                dokumentIsolationPruefen(token, fall.fremdeId(), "/wissen-ingest", "POST", "{}", null);
+                assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), "/bestaetigen", "POST",
+                        "{\"bestaetigung\":true}", fremdeEtag)).isEqualTo(404);
+                assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), "/verwerfen", "POST",
+                        "{\"grund\":\"Isolationsprobe\"}", fremdeEtag)).isEqualTo(404);
+                assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), "/wiederholen", "POST", null,
+                        fremdeEtag)).isEqualTo(404);
+                assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), "/ki-vorschlag", "POST", null,
+                        fremdeEtag)).isEqualTo(404);
+                assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), "/wissensquelle", "POST", null,
+                        null)).isEqualTo(404);
+                assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), "/wissensquelle", "DELETE", null,
+                        null)).isEqualTo(404);
+                assertThat(dokumentIsolationPruefen(token, fall.fremdeId(), "/wissen-ingest", "POST", "{}",
+                        null)).isEqualTo(404);
                 var nachher = given().auth().oauth2(fremderToken)
                         .get("/api/v1/dokumente/" + fall.fremdeId())
                         .then().statusCode(200).extract().response();
