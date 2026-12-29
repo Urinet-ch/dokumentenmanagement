@@ -718,6 +718,7 @@ class ManifestWiederherstellungTest {
         MandantCode mandant = mandant("mf-restore-a", ersterTag);
         UUID fehlendesDokument = archiviertesDokument(mandant, ersterTag);
         long ersteZeile = benutzerVerzeichniszeile(mandant, ersterTag);
+        long altformatZeile = benutzerVerzeichniszeile(mandant, ersterTag.plusDays(1));
         long letzteZeile = benutzerVerzeichniszeile(mandant, letzterTag);
 
         ManifestSpeichern.Sammlung ersteSammlung = sammeln(mandant, ManifestFenster.fuer(ersterTag, null), Map.of());
@@ -752,9 +753,13 @@ class ManifestWiederherstellungTest {
 
         assertThat(ergebnis.tage()).hasSize(3);
         assertThat(ergebnis.tage().getFirst().fehlendeDateien()).isEqualTo(1);
+        assertThat(ergebnis.tage().get(1).tabellen().keySet())
+                .containsExactlyInAnyOrderElementsOf(ProtokollHash.BESTEHENDE_TABELLEN);
         assertThat(manifestdaten(mandant)).containsExactly(ersterTag, ersterTag.plusDays(1), letzterTag);
-        assertThat(protokollBlattZeilen(mandant, ersteZeile, letzteZeile))
-                .containsExactlyInAnyOrderEntriesOf(Map.of(ersteZeile, 1, letzteZeile, 1));
+        assertThat(letzteSammlung.blaetter().get(ProtokollHash.BENUTZER_VERZEICHNIS))
+                .extracting(ManifestDaten.Blatt::zeileId).contains(altformatZeile);
+        assertThat(protokollBlattZeilen(mandant, ersteZeile, altformatZeile, letzteZeile))
+                .containsExactlyInAnyOrderEntriesOf(Map.of(ersteZeile, 1, altformatZeile, 1, letzteZeile, 1));
     }
 
     private ManifestSpeichern.Sammlung sammeln(MandantCode mandant, ManifestFenster fenster,
@@ -895,12 +900,14 @@ class ManifestWiederherstellungTest {
 
     private Map<Long, Integer> protokollBlattZeilen(MandantCode mandant, long... zeilen) throws Exception {
         Map<Long, Integer> anzahl = new LinkedHashMap<>();
+        String parameter = String.join(", ", java.util.Collections.nCopies(zeilen.length, "?"));
         try (Connection verbindung = datenbank.getConnection();
                 PreparedStatement p = verbindung.prepareStatement("select zeile_id, count(*) from " + mandant.schema()
-                        + ".protokoll_blatt where tabelle = 'benutzer_verzeichnis' and zeile_id in (?, ?) "
+                        + ".protokoll_blatt where tabelle = 'benutzer_verzeichnis' and zeile_id in (" + parameter + ") "
                         + "group by zeile_id")) {
-            p.setLong(1, zeilen[0]);
-            p.setLong(2, zeilen[1]);
+            for (int i = 0; i < zeilen.length; i++) {
+                p.setLong(i + 1, zeilen[i]);
+            }
             try (ResultSet r = p.executeQuery()) {
                 while (r.next()) {
                     anzahl.put(r.getLong(1), r.getInt(2));
