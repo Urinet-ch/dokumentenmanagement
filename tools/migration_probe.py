@@ -244,10 +244,8 @@ def run_liquibase_probe(
         details = bericht.read_text(encoding="utf-8")[-8000:] if bericht.exists() else ""
         ausgabe = result.stdout[-8000:]
         fehlerausgabe = result.stderr[-4000:]
-        raise RuntimeError(
-            f"Liquibase-Probe fehlgeschlagen (Exit {result.returncode}):\n"
-            f"{subprocess_fehlerausgabe(details + '\n' + fehlerausgabe, ausgabe)}"
-        )
+        diagnose = subprocess_fehlerausgabe(f"{details}\n{fehlerausgabe}", ausgabe)
+        raise RuntimeError(f"Liquibase-Probe fehlgeschlagen (Exit {result.returncode}):\n{diagnose}")
     messzeilen = "\n".join(
         line for line in result.stdout.splitlines()
         if METRIC_PREFIX in line or NOOP_PREFIX in line or "MIGRATION_PROBE_COUNT|" in line
