@@ -41,12 +41,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Einmalige Abfrageplan-Messung mit 20'000 synthetischen Dokumenten. Nur mit
- * {@code mvn -Dtest=SuchePlanLeistungTest -Darchiv.suche-plan=true
+ * {@code mvn -Dtest=SuchePlanLeistungTest -Dsuche-plan=true
  * -Dquarkus.datasource.devservices.db-name=archiv_suche_plan test} aktivieren. Quarkus Dev Services stellt die
  * wegwerfbare PostgreSQL-Testdatenbank bereit.
  */
 @QuarkusTest
-@EnabledIfSystemProperty(named = "archiv.suche-plan", matches = "true")
+@EnabledIfSystemProperty(named = "suche-plan", matches = "true")
 class SuchePlanLeistungTest {
 
     private static final MandantCode MANDANT = new MandantCode("urinet");

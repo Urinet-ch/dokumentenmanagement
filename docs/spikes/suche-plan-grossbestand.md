@@ -15,22 +15,22 @@ Die Tabelle zeigt die gemessene Dauer und PostgreSQL-Shared-Blöcke
 Ausgeführt wurde:
 
 ```sh
-mvn -Dtest=SuchePlanLeistungTest -Darchiv.suche-plan=true \
+mvn -Dtest=SuchePlanLeistungTest -Dsuche-plan=true \
   -Dquarkus.datasource.devservices.db-name=archiv_suche_plan test
 ```
 
 | Abfrage | Dauer (ms) | Blöcke (Hit/Read) | Seq Scan auf grosser Tabelle |
 | --- | ---: | ---: | --- |
-| Volltextsuche | 1.687 | 938/0 | — |
-| Filterkombination | 0.154 | 24/0 | — |
-| Dokumentliste | 17.977 | 3236/0 | `dokument` |
-| Eingangskorb, Seite | 1.349 | 2314/0 | — |
-| Eingangskorb, Anzahl | 0.981 | 2314/0 | — |
-| Offene Fristen | 3.973 | 3314/0 | `dokument` |
-| Offene Fristen, temporärer Probeindex | 3.769 | 3116/9 | `dokument` |
-| Datei-Dublette | 0.012 | 4/0 | — |
-| Dubletten-Kandidaten | 1.817 | 3088/0 | — |
-| `EINDEUTIG`-Regel, Seite | 2.538 | 3086/0 | — |
+| Volltextsuche | 1.553 | 938/0 | — |
+| Filterkombination | 0.150 | 24/0 | — |
+| Dokumentliste | 17.602 | 3236/0 | `dokument` |
+| Eingangskorb, Seite | 1.258 | 2314/0 | — |
+| Eingangskorb, Anzahl | 0.897 | 2314/0 | — |
+| Offene Fristen | 3.647 | 3314/0 | `dokument` |
+| Offene Fristen, temporärer Probeindex | 3.139 | 3116/9 | `dokument` |
+| Datei-Dublette | 0.011 | 4/0 | — |
+| Dubletten-Kandidaten | 1.575 | 3088/0 | — |
+| `EINDEUTIG`-Regel, Seite | 2.408 | 3086/0 | — |
 
 ## Ergebnis und Änderungen
 
@@ -43,7 +43,7 @@ Join für die sichtbaren Treffer bleibt bestehen; bei Betrags-, Richtungs- oder
 Belegnummernfiltern wird der bisherige Join im Treffer-CTE beibehalten.
 
 Im neuen Plan entfällt der Sequential Scan auf `dokument_finanz`; die Messung
-ging auf 1.687 ms und 938/0 Blöcke zurück. Die Ergebnisprüfung für eine exakte
+ging auf 1.553 ms und 938/0 Blöcke zurück. Die Ergebnisprüfung für eine exakte
 Belegnummer und die bestehenden Suchtests bleiben grün. Die übrigen
 Abfragepläne rechtfertigten keine sichere reine SQL-Umschreibung. Die Scans
 auf `dokument` bei ungefilterter Dokumentliste und Fristen bleiben bestehen.
@@ -53,7 +53,7 @@ Die Zeitwerte sind einzelne Planmessungen und keine Leistungszusage.
 
 Ein nur in der wegwerfbaren Testdatenbank angelegter Index
 `dokument_finanz(faelligkeit, dokument_id)` senkte den Fristenplan von
-3.973 ms und 3314/0 auf 3.769 ms und 3116/9 Blöcke. Der Sequential Scan auf
+3.647 ms und 3314/0 auf 3.139 ms und 3116/9 Blöcke. Der Sequential Scan auf
 `dokument` blieb. Das ist ein kleiner, einmalig gemessener Vorteil; vor einem
 Schemaentscheid müsste er mit wiederholten Läufen und repräsentativer
 Produktionsverteilung bestätigt werden. Es wurde kein produktiver Index und
