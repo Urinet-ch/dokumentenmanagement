@@ -17,20 +17,32 @@
    vollständige Kette mit Inventar in einem neuen, leeren Ziel mit Versionierung und Object Lock wiederherstellen,
    ohne `--kappen`. Weder Teilstände fortsetzen noch Produktionsdaten mit einer lokalen Übung oder einem regulären
    Deploy überschreiben.
-5. Vor der ersten Übernahme zuerst alle Mandanten im Trockenlauf prüfen und anhand der Tagesausgaben die
-   abweichungsfreien Anfangstage bestimmen. Diese Anfangstage für alle Mandanten mit dem normalen Manifestlauf
-   festhalten; der erwartete Abbruch am ersten abweichenden Tag ist kein anderer Fehler. Danach für jeden
-   `archiv manifest wiederherstellen`-Aufruf zuerst `--trockenlauf` ausführen und prüfen, erst dann denselben Aufruf
-   mit `--uebernehmen`: höchstens sieben Tage je Aufruf, immer derselbe ursprüngliche `--stand`. Zwischen
-   Teilaufrufen keinen normalen Manifestlauf starten; App und Worker angehalten lassen. `--neue-wiederherstellung`
-   nur bei einem neuen Restore aus einem Dump verwenden, der nach einer früheren Übernahme erstellt wurde.
-   Abweichungen, unvollständige Tage und andere Fehler stoppen den Ablauf. Nach allen Teilaufrufen Dienste starten,
-   bei älterer wiederhergestellter Zugangs-Version die API neu starten, den vorgesehenen Prüflauf je Mandant
-   ausführen sowie Register, Bestand, Sperren, Zeitstempel und spätere Löschfolgen prüfen. Anmeldung, Dokumentzahlen,
-   Beispieldokumente, Zusatzdienste, Alarmierung, Sicherung und Überwachung ebenfalls prüfen. Nur den freigegebenen
-   Deploy-Workflow mit gültigem CI-Nachweis verwenden; bei Fehler oder fehlender Health-Prüfung Zugriffe geschlossen
-   halten. Erst nach dokumentierter Prüfung aller Voraussetzungen und ausdrücklicher Freigabe Produktionszugriffe
-   öffnen; Details stehen unter [Reihenfolge](#reihenfolge) und
+5. Vor der ersten Übernahme alle Mandanten im Trockenlauf prüfen und anhand der Tagesausgaben je Mandant die
+   abweichungsfreien Anfangstage bestimmen. Diese Tage für alle Mandanten mit dem normalen Manifestlauf festhalten:
+   App beziehungsweise Worker dafür vorübergehend starten, den Lauf abwarten und vor der ersten Übernahme wieder
+   anhalten. Eingänge und Nutzerzugriffe dabei geschlossen halten.
+   Der erwartete Abbruch am ersten abweichenden Tag markiert das Ende der Anfangstage; andere Fehler sind zu klären.
+   Danach für jeden Mandanten den letzten Datenbank-Manifesttag neu ermitteln; dieser aktualisierte Stand gilt für
+   dessen erste Übernahme.
+6. Für jeden `archiv manifest wiederherstellen`-Aufruf zuerst `--trockenlauf` ausführen und die Tagesausgabe prüfen.
+   Gemeldeten Datenverlust oder Abweichungen je Tag mit Dokument-IDs, Soll und Ist im Vorfallprotokoll festhalten
+   und prüfen, ob ein neuerer Sicherungsstand den Verlust vermeidet. Falls ja, nicht übernehmen, sondern mit diesem
+   Stand ab Schritt 3 in einem neuen, leeren Ziel beginnen. Sonst erst weiterfahren, wenn die Ursache bekannt ist und
+   der Notfallkontakt die Übernahme im Protokoll freigegeben hat; das Programm fragt nicht nach.
+   Bei Ablehnung, unvollständigem Tag, technischem Fehler oder ungeklärtem Befund stoppen und klären.
+7. Nach geprüftem Trockenlauf denselben Aufruf mit `--uebernehmen` ausführen; höchstens sieben Tage je Aufruf.
+   Schritte 6 und 7 je Aufruf wiederholen. Ab der ersten Übernahme für alle Teilaufrufe desselben Mandanten
+   denselben ursprünglichen `--stand` verwenden und mit dem unmittelbar nächsten Tag fortfahren.
+   Zwischen Teilaufrufen keinen normalen Manifestlauf starten;
+   App und Worker angehalten lassen. `--neue-wiederherstellung` nur bei einem neuen Restore aus einem Dump verwenden,
+   der nach einer früheren Übernahme erstellt wurde.
+8. Nach allen Teilaufrufen aller Mandanten Dienste starten; bei älterer wiederhergestellter Zugangs-Version die API
+   neu starten. Den vorgesehenen Prüflauf je Mandant ausführen sowie Register, Bestand, Sperren, Zeitstempel und spätere
+   Löschfolgen prüfen.
+9. Anmeldung, Dokumentzahlen, Beispieldokumente, Zusatzdienste, Alarmierung, Sicherung und Überwachung ebenfalls
+   prüfen. Nur den freigegebenen Deploy-Workflow mit gültigem CI-Nachweis verwenden; bei Fehler oder fehlender
+   Health-Prüfung Zugriffe geschlossen halten. Erst nach dokumentierter Prüfung aller Voraussetzungen und
+   ausdrücklicher Freigabe Produktionszugriffe öffnen; Details stehen unter [Reihenfolge](#reihenfolge) und
    [Manifest-Abgleich bei intaktem Bucket](#manifest-abgleich-bei-intaktem-bucket).
 
 Diese Anleitung ist für den produktiven Ablauf erst teilweise freigegeben.
@@ -869,6 +881,8 @@ markiert das Ende der abweichungsfreien Anfangstage.
 Andere Fehler des normalen Laufs sind zu klären. Sobald die erste Übernahme für irgendeinen
 Mandanten erfolgt ist, bis zum Abschluss aller Teilaufrufe keinen normalen Manifestlauf starten;
 App und Worker bleiben angehalten.
+Bei gemeldetem Datenverlust oder gemeldeter Datenabweichung zuerst einen neueren Sicherungsstand prüfen und die
+Freigabe des Notfallkontakts einholen, siehe Schritt 6 unter [Reihenfolge im Ernstfall](#reihenfolge-im-ernstfall).
 Bei einer anderen Ablehnung oder einem technischen Fehler stoppen und klären. Nur nach Prüfung des
 Trockenlaufs denselben Aufruf mit `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage
 wieder mit dem unmittelbar nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage
