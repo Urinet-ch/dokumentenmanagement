@@ -25,6 +25,12 @@ Ohne den Schalter und mit konfigurierter Datenbank prüft das Werkzeug zusätzli
 zwischen Datenbank, Ablage und Folgemanifest ist ein Fehler. Ist die Datenbank konfiguriert, aber nicht erreichbar,
 endet das Werkzeug mit Exit 3, statt still auf die schwächere Prüfung auszuweichen.
 
+Der signierte Manifestinhalt umfasst inzwischen zusätzliche SHA-256-Wurzeln für append-only-Protokolltabellen.
+Ältere Manifeste ohne diese Wurzeln bleiben gültig und werden nicht umgeschrieben. Bei einer Wiederherstellung
+fehlender Datenbankeinträge werden die neu abgedeckten Tabellen mit der damaligen Wurzel abgeglichen; fehlen sie im
+alten Manifest, müssen sie im betroffenen Fenster leer sein. Andernfalls wird die Übernahme abgelehnt. Der Übergang
+zwischen altem und erweitertem Inhalt ist mit synthetischen Daten in `ManifestWiederherstellungTest` abgedeckt.
+
 Gestartet wird das Werkzeug mit derselben Konfiguration wie das Archiv. Im Profil `prod` verlangt die Startprüfung
 weiterhin die Secret-Dateien aus `archiv.secrets.pflicht`. Ausserhalb des Servers braucht es darum eine eigene
 Konfiguration mit Lesezugriff auf den Bucket; eine solche Revisions-Konfiguration ist noch nicht vorbereitet. Auf der

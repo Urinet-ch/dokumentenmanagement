@@ -1,5 +1,18 @@
 # Wiederherstellung
 
+## Reihenfolge im Ernstfall
+
+1. Notfallkontakt informieren, den Vorfall protokollieren und neue Eingänge sowie Schreibvorgänge nach dem
+   freigegebenen Stilllegungsverfahren anhalten lassen. Sicherungsstände nicht verändern oder ausdünnen.
+2. Einen Sicherungsstand auswählen und Herkunft, Manifestnachweis und Prüfsummen vollständig prüfen. Bei fehlendem
+   Nachweis stoppen; eine erfolgreiche Workflow-Anzeige genügt nicht.
+3. Datenbanken, Realm und Bucket zuerst in einem getrennten, leeren Ziel wiederherstellen. Keine Produktionsdaten mit
+   einer lokalen Übung oder einem regulären Deploy überschreiben.
+4. Manifestkette, Register, Bestand und Sperren prüfen und je Mandant den vorgesehenen Prüflauf ausführen.
+5. Erst nach dokumentierter Prüfung aller Voraussetzungen und ausdrücklicher Freigabe Dienste, Eingänge und
+   Nutzerzugriffe öffnen. Für den produktiven Restore sind die unten bezeichneten Übergänge und Prüfwege teilweise
+   noch nicht freigegeben; bis dahin nicht in Produktion fortfahren.
+
 ## Welcher Fall?
 
 | Fall | Abschnitt | Wer |
@@ -261,7 +274,11 @@ improvisieren und nicht freigeben.
    `2` oder `3`, fehlende Tage oder ein nicht verstandener Befund sperren die Wiederherstellung.
    `--ohne-datenbank` prüft Signatur und Zeitstempel aus der Ablage, nicht gegen die im Dump
    festgehaltenen Datenbankmanifeste. Der Befehl ist im App-Quelltext und in
-   [Manifest-Schlüssel](manifest-schluessel.md) belegt; seine Ausführung mit einer aus der Zweitkopie
+   [Manifest-Schlüssel](manifest-schluessel.md) belegt. Ältere Manifeste ohne die später ergänzten Protokollwurzeln
+   bleiben signaturprüfbar; beim Wiederherstellen fehlender Datenbankeinträge müssen neu abgedeckte Tabellen für das
+   betreffende Fenster leer sein, sonst wird die Übernahme abgelehnt. Die Übergänge zwischen altem und erweitertem
+   Manifestinhalt sind mit synthetischen Daten in `ManifestWiederherstellungTest` geprüft. Die Ausführung mit einer
+   aus der Zweitkopie
    bereitgestellten Ablage ist nicht als produktiver Ablauf getestet.
 9. **Registerabgleich und getrenntes Ziel – fachkundige Hilfe.** Voraussetzung: Schritt 8 und ein
    unabhängig nachgewiesener späterer Datenbankstand mit den Registereinträgen des gewählten Laufs.

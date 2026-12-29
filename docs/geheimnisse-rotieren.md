@@ -50,13 +50,6 @@ direkt auf dem Server, sondern über GitHub-Secret und Deploy.
    **[offen:** ob und wie lange auf der Zielumgebung, siehe 19.1 und 19.3**]**.
 Vorbereitet, aber nicht nachgewiesen: die Rotationsprobe ist Teil der manuellen Abnahme 21.6 und liegt beim Betreiber.
 
-**Stufe-A-Stand (25.11.2026):** `keycloak_verwaltung_secret`, `keycloak_smtp_passwort` und `namenssperre_salz` sind im
-Deploy eingerichtet; der Dienstkonto-Zugriff und der Keycloak-Mailversand wurden geprüft. Das belegt die Einrichtung,
-nicht einen Secret-Wechsel. Die interne Verbindung mit korrektem Issuer, die automatische Ablaufzeit einer Secret-Überlappung
-und die Rotationsprobe sind weiterhin offen (19.3, 21.6). Passkey-Realm und Ereignis-Probe sind keine Rotation; die
-kopierbaren Vorlagen und deren Stufe-A-Nachweis stehen in
-[deploy/infomaniak/keycloak/README.md](../deploy/infomaniak/keycloak/README.md).
-
 **Keycloak-SMTP (`KEYCLOAK_SMTP_PASSWORT`)** und **Archiv-SMTP**: Passwort beim Postfach ändern, GitHub-Secret aktualisieren,
 deployen. **[offen:** Reihenfolge zwischen Postfach und Deploy (Übergang ohne Mailversand) ist nicht belegt.**]**
 
@@ -64,14 +57,12 @@ deployen. **[offen:** Reihenfolge zwischen Postfach und Deploy (Übergang ohne M
 `archiv_api_token_pepper` ausschliesslich dem Dienst `api` bereitgestellt. Er muss als UTF-8 mindestens 32 und höchstens
 4096 Byte umfassen; ausserhalb dieser Grenzen bricht der Start ab. Den Wert mit einem kryptografisch sicheren
 Zufallsgenerator erzeugen und beispielsweise als Base64 kodieren; keinen Wert in Protokollen oder im Repository ablegen.
-Vor dem ersten Ausrollen gilt die Reihenfolge: Deploy-PR #1127 mergen, GitHub-Secret `ARCHIV_API_TOKEN_PEPPER` setzen
-(bereits gesetzt), danach diesen PR ausrollen.
-Ein Wechsel macht alle mit dem bisherigen
+Die Deploy-Prüfung verlangt das GitHub-Secret als Datei. Ein Wechsel macht alle mit dem bisherigen
 Pepper erzeugten HMAC-Prüfwerte ungültig; bestehende API-Tokens einschliesslich Lese-Tokens (Spec 15, 2.6,
 Entscheid Fabian 22.12.2026) und Webseiten-Schlüssel müssen neu ausgestellt und bei den Clients umgestellt werden.
 Lese-Tokens werden nach Spec 15, Requirement 2 neu ausgestellt und im Schlüsselbund oder als Rückfall in einer Datei
 mit Rechten 600 abgelegt. Vor dem Wechsel sind betroffene Clients einzuplanen; eine Überlappung der Pepper-Werte
-gibt es nicht. Der Deploy-Workflow muss das GitHub-Secret als Datei bereitstellen (PR #1127).
+gibt es nicht. Ein konkreter Rotationstest ist nicht belegt.
 
 **Alle weiteren Zeilen** der Tabelle: nur der oben genannte Wechselweg; Details und Nachweise stehen nicht fest.
 

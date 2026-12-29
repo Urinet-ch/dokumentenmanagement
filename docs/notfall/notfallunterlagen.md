@@ -5,16 +5,27 @@
 > Wiederaufbau ohne Verfügbarkeit des Inhabers. Diese Prüfliste belegt weder vorhandene Zugänge noch
 > Betriebsbereitschaft. Sicherung mit Zweitkopie, Restore-Probe und Hash-Spiegel sind separat zu belegen.
 
+## Kurzablauf im Ernstfall
+
+1. Vorfall und betroffene Komponente festhalten; den Notfallkontakt über den geschützten Kontaktweg verständigen.
+2. Neue Eingänge und Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren anhalten lassen. Keine Sicherung
+   ausdünnen und keine Daten oder Schlüssel überschreiben.
+3. Herkunft, Manifestnachweis und Prüfsummen des gewählten Sicherungsstands prüfen. Bei einer Abweichung oder einem
+   fehlenden Nachweis stoppen und eskalieren.
+4. Eine Wiederherstellung nur im getrennten, leeren Ziel und nach der freigegebenen
+   [Wiederherstellungsanleitung](../wiederherstellung.md) beginnen. Produktivzugriffe erst nach dokumentiertem Prüflauf
+   und ausdrücklicher Freigabe öffnen.
+
 ## Zweck und erste Schritte
 
 Diese Anleitung unterstützt den im Formular bezeichneten Notfallkontakt bei Ausfall, Datenverlust oder Verdacht
 auf kompromittierte Zugänge. Der Treuhänder meldet den Vorfall an diesen Kontakt; Kontaktweg und Stellvertretung
 stehen ausschliesslich im geschützten Formular. Der Notfallkontakt übernimmt Schlüsselverwaltung, Koordination
 und Betriebsfreigabe. Der Ablauf darf nicht vom Inhaber oder dessen Geräten, Konten oder Erreichbarkeit abhängen.
-Vor jedem Restore werden Sicherungsdateien und ihre Prüfsummen anhand eines gültigen Manifests geprüft.
-Wiederherstellungen erfolgen zuerst in einer getrennten Umgebung, Sperren werden anhand des Inventars gesetzt
-und geprüft; die Freigabe folgt erst nach erfolgreichem Prüflauf und vollständigen Betriebsnachweisen. Übungen
-verwenden ausschliesslich synthetische Daten. (Spec 01, Req 16.2–16.3, 16.7;
+Vor jedem Restore sind Sicherungsdateien und ihre Prüfsummen anhand eines gültigen Manifests zu prüfen.
+Wiederherstellungen erfolgen zuerst in einer getrennten Umgebung. Der vollständige produktive Sperrabgleich
+ist noch offen; eine Freigabe setzt dessen Nachweis, einen erfolgreichen Prüflauf und vollständige
+Betriebsnachweise voraus. Übungen verwenden ausschliesslich synthetische Daten. (Spec 01, Req 16.2–16.3, 16.7;
 [Wiederherstellungsanleitung](../wiederherstellung.md))
 
 Bei jedem Vorfall: Datum/Zeit und betroffene Systemkomponente festhalten, den Ersatzkontakt aus dem privaten

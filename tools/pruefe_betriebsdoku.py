@@ -30,7 +30,14 @@ def dokumente(root):
         for ordner in ("docs/betrieb", "docs/abnahme")
         for pfad in (root / ordner).glob("*.md")
     ]
-    dateien.extend(("docs/anleitung-verwaltung.md", "docs/alarme.md"))
+    dateien.extend(pfad for pfad in (
+        "docs/anleitung-verwaltung.md",
+        "docs/alarme.md",
+        "docs/wiederherstellung.md",
+        "docs/notfall/notfallunterlagen.md",
+        "docs/manifest-schluessel.md",
+        "docs/geheimnisse-rotieren.md",
+    ) if (root / pfad).is_file())
     return tuple(sorted(dateien))
 
 
@@ -71,6 +78,115 @@ def kommandos(root):
     return {aufruf for aufruf in result if aufruf[0] in gruppen}
 
 
+ALARM_BETREFF_CODE = {
+    "Fehlgeschlagene Aufträge": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailAuftragAlarm.java",
+        "UriNet Archiv: Fehlgeschlagene Aufträge",
+    ),
+    "Dokument <id> hängt in <STATUS>": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        '"UriNet Archiv: Dokument "',
+    ),
+    "Lokale Klassifizierung seit 24 Stunden ohne Rückschreibung": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "UriNet Archiv: Lokale Klassifizierung seit 24 Stunden ohne Rückschreibung",
+    ),
+    "Manifest <JJJJ-MM-TT> für <mandant> FEHLT": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        '"UriNet Archiv: Manifest "',
+    ),
+    "Sicherung <code> FEHLT": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        '"UriNet Archiv: Sicherung "',
+    ),
+    "Speicher der <API/Worker/API und Worker> knapp": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailSpeicherAlarm.java",
+        '"UriNet Archiv: Speicher der "',
+    ),
+    "Mail-Eingang: Quarantäne-Rate erreicht": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "Quarantäne-Rate erreicht",
+    ),
+    "SFTP-Sitzungskontingent erreicht": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "UriNet Archiv: SFTP-Sitzungskontingent erreicht",
+    ),
+    "Scan-Eingang Speicher knapp": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailSpeicherAlarm.java",
+        '"UriNet Archiv: Scan-Eingang Speicher "',
+    ),
+    "Alarm der Benutzerverwaltung": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "UriNet Archiv: Alarm der Benutzerverwaltung",
+    ),
+    "Neuer Passkey eingerichtet": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "UriNet Archiv: Neuer Passkey eingerichtet",
+    ),
+    "Lesezugriff prüfen": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "UriNet Archiv: Lesezugriff prüfen",
+    ),
+    "Abweichung in der Benutzerverwaltung": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "UriNet Archiv: Abweichung in der Benutzerverwaltung",
+    ),
+    "Zugangseinstellung geändert": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "Zugangseinstellung geändert",
+    ),
+    "Notfallzugang gesetzt": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "Notfallzugang gesetzt",
+    ),
+    "Budget des öffentlichen Chats": (
+        "backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/mail/MailInhaberBenachrichtigung.java",
+        "UriNet Archiv: Budget des öffentlichen Chats",
+    ),
+}
+
+
+def alarmnamen(root=REPO):
+    root = Path(root).resolve()
+    datei = root / "docs/alarme.md"
+    if not datei.is_file():
+        return []
+    text = datei.read_text(encoding="utf-8")
+    if "## Alarmmeldungen" not in text:
+        return []
+    quellpfade = {pfad for pfad, _ in ALARM_BETREFF_CODE.values()}
+    fehlende_quellen = sorted(pfad for pfad in quellpfade if not (root / pfad).is_file())
+    if fehlende_quellen:
+        return [f"Alarm-Quelltext fehlt: {pfad}." for pfad in fehlende_quellen]
+
+    in_tabelle = False
+    genannte = []
+    for zeile in text.splitlines():
+        if zeile == "## Alarmmeldungen":
+            in_tabelle = True
+            continue
+        if in_tabelle and (not zeile.startswith("|") or zeile.startswith("| ---")):
+            if genannte:
+                break
+            continue
+        if in_tabelle and zeile.startswith("|"):
+            zellen = zeile.split("|")
+            if len(zellen) > 2:
+                treffer = re.match(r"\s*`([^`]+)`", zellen[1])
+                if treffer:
+                    genannte.append(treffer.group(1))
+
+    erwartet = set(ALARM_BETREFF_CODE)
+    befunde = [f"Alarmname in docs/alarme.md fehlt: {name}." for name in sorted(erwartet - set(genannte))]
+    befunde.extend(f"Alarmname ohne Code-Zuordnung in docs/alarme.md: {name}."
+                   for name in sorted(set(genannte) - erwartet))
+    for name in sorted(erwartet & set(genannte)):
+        quellpfad, snippet = ALARM_BETREFF_CODE[name]
+        if snippet not in (root / quellpfad).read_text(encoding="utf-8"):
+            befunde.append(f"Alarmbetreff in docs/alarme.md stimmt nicht mit {quellpfad} überein: {name}.")
+    return befunde
+
+
 def pruefen(root=REPO):
     root = Path(root).resolve()
     dateien = dokumente(root)
@@ -105,6 +221,8 @@ def pruefen(root=REPO):
             for name in VARIABLE.findall(zeile):
                 if name not in namen:
                     hinweise.append((datei, nummer, f"Hinweis: {name} nicht in Deploy-Workflow oder Compose gefunden."))
+    for befund in alarmnamen(root):
+        fehler.append(("docs/alarme.md", 1, f"Fehler: {befund}"))
     return sorted(set(fehler)), sorted(set(hinweise))
 
 
