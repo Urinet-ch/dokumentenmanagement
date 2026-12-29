@@ -31,10 +31,12 @@ Fehlt der gespeicherte Konfigurationsstand, bleibt die aktuelle Compose-Datei
 samt Konfiguration bestehen und der Rollback setzt nur die Image-Tags zurück.
 Fehlt das Haupt-Vorgängerimage, bricht der Rollback ab. Fehlt ein
 Dienst-Vorgängerimage, bleibt dessen aktuelles Image bestehen und das Skript
-meldet dies. Bei einem zweiten Rollback werden die Images und – sofern ein
-vorheriger Konfigurationsstand gespeichert wurde – die Konfiguration, die vor
-dem ersten Rollback aktiv war, wiederhergestellt. Ohne gespeicherten
-Konfigurationsstand werden erneut nur die Image-Tags zurückgesetzt.
+meldet dies. Mit gespeichertem Konfigurationsstand tauscht der Rollback Images
+und Konfiguration aus; ein zweiter Rollback stellt deshalb den vor dem ersten
+aktiven Stand wieder her. Ohne gespeicherten Stand bleiben die
+Vorgänger-Tags unverändert: Ein zweiter Rollback setzt wieder dasselbe
+Vorgängerimage und führt nicht zum neueren Stand zurück; dafür ist ein Deploy
+nötig.
 
 Compose erstellt die Container mit der jeweils aktiven Compose-Datei neu.
 **Wichtig: Datenbank, Schemaänderungen und Volumes werden in keinem Fall
