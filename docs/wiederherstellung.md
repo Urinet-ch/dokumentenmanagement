@@ -28,7 +28,7 @@
    Gemeldeten Datenverlust oder Abweichungen je Tag mit Dokument-IDs, Soll und Ist im Vorfallprotokoll festhalten
    und prüfen, ob ein neuerer Sicherungsstand den Verlust vermeidet. Falls ja, nicht übernehmen, sondern mit diesem
    Stand ab Schritt 3 in einem neuen, leeren Ziel beginnen. Sonst erst weiterfahren, wenn die Ursache bekannt ist und
-   der Notfallkontakt die Übernahme im Protokoll freigegeben hat; das Programm fragt nicht nach.
+   der Inhaber (nicht erreichbar: der Notfallkontakt) die Übernahme im Protokoll freigegeben hat; das Programm fragt nicht nach.
    Bei Ablehnung, unvollständigem Tag, technischem Fehler oder ungeklärtem Befund stoppen und klären.
 7. Nach geprüftem Trockenlauf denselben Aufruf mit `--uebernehmen` ausführen; höchstens sieben Tage je Aufruf.
    Schritte 6 und 7 je Aufruf wiederholen. Ab der ersten Übernahme für alle Teilaufrufe desselben Mandanten
@@ -81,7 +81,10 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
 ## Wiederaufbau auf einer neuen VPS
 
 **Anlass und Verantwortung:** Der im privaten Notfallformular bezeichnete Notfallkontakt übernimmt den Ablauf,
-verwendet den dort verwahrten Notfallsatz und entscheidet über die Betriebsfreigabe. Der Inhaber ist keine Voraussetzung.
+verwendet den dort verwahrten Notfallsatz und führt die Schritte aus. Über Wiederanlauf und Betriebsfreigabe
+entscheidet der Inhaber; ist er nicht erreichbar, entscheidet der Notfallkontakt (entschieden von Fabian am 29.12.2026).
+Das gilt für jede Freigabe in dieser Anleitung. Der Ablauf setzt die Erreichbarkeit des Inhabers nicht voraus;
+im Protokoll festhalten, wer entschieden hat und wie der Inhaber zu erreichen versucht wurde.
 Die Zielzeit beträgt **einen Arbeitstag** ab Entscheid bis Health UP mit den Daten der letzten Sicherung
 (Spec 01, Req 16.31); sie ist ein Ziel, kein gemessener Nachweis. Die neue VPS ist ein Ersatz im Notfall, keine
 Änderung des regulären Plattformentscheids
@@ -363,7 +366,7 @@ improvisieren und nicht freigeben.
     Überwachung gemäss Infrastruktur-Anleitung gesund. **Abbruch:** Fehlender Übergang, fehlgeschlagener
     Workflow, Rollback oder Health nicht UP: Eingänge und Nutzerzugriff geschlossen halten, Ursache
     klären; kein manueller Compose-Start als Ersatz.
-13. **Abschluss und Freigabe – Notfallkontakt.** Voraussetzung: Schritt 12 bestanden und alle
+13. **Abschluss und Freigabe – Inhaber, sonst Notfallkontakt.** Voraussetzung: Schritt 12 bestanden und alle
     Zusatzdienste gemäss folgendem Absatz geprüft. Die Anmeldung für jede benötigte Rolle und jeden Mandanten
     mit den im privaten Formular bezeichneten Testzugängen im Browser prüfen. Dokumentzahl mit dem gesicherten
     Nachweis vergleichen und je Mandant ausgewählte Dokumente öffnen und auf Lesbarkeit prüfen. Fehlende
@@ -883,7 +886,7 @@ Andere Fehler des normalen Laufs sind zu klären. Sobald die erste Übernahme f�
 Mandanten erfolgt ist, bis zum Abschluss aller Teilaufrufe keinen normalen Manifestlauf starten;
 App und Worker bleiben angehalten.
 Bei gemeldetem Datenverlust oder gemeldeter Datenabweichung zuerst einen neueren Sicherungsstand prüfen und die
-Freigabe des Notfallkontakts einholen, siehe Schritt 6 unter [Reihenfolge im Ernstfall](#reihenfolge-im-ernstfall).
+Freigabe des Inhabers (nicht erreichbar: des Notfallkontakts) einholen, siehe Schritt 6 unter [Reihenfolge im Ernstfall](#reihenfolge-im-ernstfall).
 Bei einer anderen Ablehnung oder einem technischen Fehler stoppen und klären. Nur nach Prüfung des
 Trockenlaufs denselben Aufruf mit `--uebernehmen` statt `--trockenlauf` ausführen. Für weitere Tage
 wieder mit dem unmittelbar nächsten Tag und einem Trockenlauf beginnen; je Aufruf höchstens sieben Tage

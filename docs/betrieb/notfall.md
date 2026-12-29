@@ -9,7 +9,8 @@ sind massgeblich.
 
 `<Kontaktweg>`, `<Zuständigkeit>`, `<Betriebsinventar>` und `<Verwahrungsort>` stehen ausschliesslich in den
 geschützten Betriebs- und Notfallunterlagen ausserhalb des Repos. Die entscheidende Rolle ist der Inhaber;
-Infra und die Sicherheitsverantwortlichen unterstützen über den freigegebenen Kontaktweg. Unbesetzte Rollen
+ist er nicht erreichbar, entscheidet der im privaten Notfallformular bezeichnete Notfallkontakt
+(entschieden von Fabian am 29.12.2026). Infra und die Sicherheitsverantwortlichen unterstützen über den freigegebenen Kontaktweg. Unbesetzte Rollen
 oder fehlende Wege sind vor einer Freigabe zu klären, nicht zu erraten.
 
 ## Für jedes Szenario
@@ -24,7 +25,8 @@ oder fehlende Wege sind vor einer Freigabe zu klären, nicht zu erraten.
   umgehen oder verkürzen und keine Daten eigenmächtig löschen oder überschreiben.
 - **Dokumentation:** Im öffentlichen Nachweis ausschliesslich Zähler festhalten, keine Einzelfalldaten. Geschützte
   Betriebsnachweise und Kontaktwege liegen unter `<Verwahrungsort>`; keine Rohprotokolle ins Repo übernehmen.
-- **Wiederanlauf:** Erst nach Klärung und Freigabe durch den Inhaber; Prüfungen und gegebenenfalls Rauchtest
+- **Wiederanlauf:** Erst nach Klärung und Freigabe durch den Inhaber oder, wenn er nicht erreichbar ist, durch den
+  Notfallkontakt; das gilt für alle Szenarien unten. Prüfungen und gegebenenfalls Rauchtest
   ersetzen keine Freigabe für echte Belege.
 
 ## Archiv nicht erreichbar
@@ -77,7 +79,7 @@ und Inhaber sowie Infra informieren. Fehlender Manifest- oder Prüfsummennachwei
 
 **Wiederanlauf:** Zuerst getrennt gemäss [Wiederherstellung](../wiederherstellung.md) prüfen: manifestbestätigte
 Sicherung, vollständige Exportkette, Anmeldung, Sperren und Prüflauf. Für eine echte Wiederherstellung entscheidet
-der Inhaber nach Prüfung des Zielwegs; der beschriebene Neuaufbau ist noch nicht vollständig freigegeben oder
+der Inhaber (nicht erreichbar: der Notfallkontakt) nach Prüfung des Zielwegs; der beschriebene Neuaufbau ist noch nicht vollständig freigegeben oder
 durchgespielt. Fehlende Voraussetzungen verhindern die Fortsetzung. Vor Nutzerzugriff
 auch spätere Löschfolgen prüfen; das [Verfahren dazu](./loeschfolgen-nach-restore.md) ist noch ein Entwurf.
 Fehlende Nachweise oder ein ungeklärter Ablauf verhindern die Freigabe. **Nie:** Ein
@@ -93,7 +95,7 @@ nachgewiesen voraussetzen.
 betroffene Zugänge nicht weiterverwenden und weitere Schritte über den freigegebenen Sicherheitsweg koordinieren.
 Nachweise geschützt erhalten.
 
-**Wiederanlauf:** Erst nach Entscheid des Inhabers und Prüfung durch die Sicherheitsverantwortlichen; nötige
+**Wiederanlauf:** Erst nach Entscheid des Inhabers (nicht erreichbar: des Notfallkontakts) und Prüfung durch die Sicherheitsverantwortlichen; nötige
 Schlüsselmassnahmen nach den [Notfallunterlagen](../notfall/notfallunterlagen.md). **Nie:** Verdachtsdetails,
 Zugangsdaten oder Rohprotokolle öffentlich machen. **Dokumentation:** Anzahl gemeldeter und geklärter Vorgänge.
 
@@ -131,7 +133,7 @@ Anmeldung getrennt prüfen. **Nie:** Zertifikatsprüfung umgehen oder Zugangsdat
 **Sofortmassnahme und Eskalation:** Wechsel und weitere Eingänge stoppen, keine weiteren Löschungen ausführen;
 Inhaber und Infra informieren. Bei unklarem Schreibschutz keinen Deploy oder Probelauf starten.
 
-**Wiederanlauf:** Inhaber entscheidet anhand des tatsächlichen Stands über Korrektur oder Wiederherstellung;
+**Wiederanlauf:** Der Inhaber (nicht erreichbar: der Notfallkontakt) entscheidet anhand des tatsächlichen Stands über Korrektur oder Wiederherstellung;
 [Deploy und Rollback](./deploy-rollback.md) und die Übersicht der [Rückwege beim Wechsel](./rueckweg-wechsel.md)
 beachten. Ein Image-Rollback stellt weder Compose noch Daten oder Schema zurück. Nach Eingang echter Belege nicht
 auf Stufe A mit verkürzten Sperren zurückschalten. **Nie:**
