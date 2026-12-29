@@ -522,9 +522,12 @@ flowchart LR
   wie der Jahresexport). Frontmatter mit SnakeYAML; `index.md` mit `okf_version: "0.2"` und Abschnitten je Typ
   (`* [Titel](pfad.md) - Beschreibung`), `log.md` mit `# Update Log`, Datumsüberschriften `## JJJJ-MM-TT` und
   Einträgen `* **Ingest**: …`, neueste zuerst.
-- `generated: {by, at}`, `verified: [{by, at}]`, `sources[].resource` als URN bzw. Pfad (Requirement 17.2),
-  `last_modified` = Dokumentdatum. Links im Inhalt `/<pfad>` → `/<pfad>.md` (OKF §6.1), Fussnoten-Labels unverändert
-  (Requirement 17.2). Inhaber sieht alle Seiten; der Export enthält deshalb alle aktuellen Seiten.
+- `generated: {by, at}`, `verified: [{by, at}]`, `sources[].resource` als URN bzw. Pfad (Requirement 17.2).
+  `last_modified` ist bei Dokumentquellen der Änderungszeitpunkt des Dokuments, bei Seitenquellen der
+  Freigabezeitpunkt der Seite. Links im Inhalt `/<pfad>` → `/<pfad>.md` (OKF §6.1), Fussnoten-Labels unverändert
+  (Requirement 17.2). Das ZIP enthält zusätzlich `paket.yaml`, je Seite `erzeugt_von` und `basis_version` und je
+  Dokumentquelle `sha256`, `seite` und `auszug` für den Import nach Requirement 19.23. Inhaber sieht alle Seiten;
+  der Export enthält deshalb alle aktuellen Seiten.
 - `OkfKonformitaetTest` (JUnit) parst jedes Bundle aus den Testdaten nach OKF §11/§12 und prüft, dass jeder interne
   Link auf eine Datei im Bundle zeigt (Requirement 17.3).
 
