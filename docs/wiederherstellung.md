@@ -6,17 +6,35 @@
    unverändert aufbewahren. Noch nichts überschreiben oder ausdünnen.
 2. Notfallkontakt informieren und neue Eingänge sowie Schreibvorgänge nach dem freigegebenen Stilllegungsverfahren
    anhalten lassen; Sicherungsstände unverändert bewahren.
-3. Sicherungsstand, Herkunft, Manifestnachweis und Prüfsummen prüfen. Bei Abweichung oder fehlendem Nachweis stoppen
-   und eskalieren; eine erfolgreiche Workflow-Anzeige genügt nicht.
-4. Bei intaktem Bucket diesen unverändert lassen und den Manifest-Abgleich durchführen. Bei verlorenem Bucket nur in
-   einem getrennten, leeren Ziel wiederherstellen; keine Produktionsdaten mit einer lokalen Übung oder einem regulären
+3. Sicherungsstand aus dem freigegebenen Weg beziehen und Herkunft, vollständige Kette, Manifestnachweis,
+   Prüfsummen sowie Registerzuordnung unabhängig prüfen. Ziel und Deploy-Übergang nur nach freigegebenem Verfahren
+   vorbereiten. Fehlt ein abgeschottetes Ziel, ein unabhängiger Registerabgleich oder der produktive Sperrabgleich,
+   stoppen und eskalieren; nicht improvisieren. Eine erfolgreiche Workflow-Anzeige genügt nicht. Lokale Übungen
+   verwenden nur synthetische Daten und sind kein Produktionsnachweis.
+4. Datenbanken und Realm immer in einem getrennten, neuen Ziel mit leeren Datenbanken wiederherstellen. Einen Dump
+   ausschliesslich in eine leere Datenbank einspielen, nie in eine bestehende; bestehende Realms nicht überschreiben.
+   Erst danach den Bucket behandeln: Bei intaktem Bucket diesen unverändert lassen; bei verlorenem Bucket die
+   vollständige Kette mit Inventar in einem neuen, leeren Ziel mit Versionierung und Object Lock wiederherstellen,
+   ohne `--kappen`. Weder Teilstände fortsetzen noch Produktionsdaten mit einer lokalen Übung oder einem regulären
    Deploy überschreiben.
-5. Für jeden Aufruf von `archiv manifest wiederherstellen` zuerst `--trockenlauf` ausführen und das Ergebnis prüfen;
-   erst danach denselben Aufruf mit `--uebernehmen` ausführen. Manifestkette, Register, Bestand und Sperren prüfen
-   und je Mandant den vorgesehenen Prüflauf ausführen. Dienste, Eingänge und Nutzerzugriffe erst nach dokumentierter
-   Prüfung aller Voraussetzungen und ausdrücklicher Freigabe öffnen.
+5. Vor der ersten Übernahme zuerst alle Mandanten im Trockenlauf prüfen und anhand der Tagesausgaben die
+   abweichungsfreien Anfangstage bestimmen. Diese Anfangstage für alle Mandanten mit dem normalen Manifestlauf
+   festhalten; der erwartete Abbruch am ersten abweichenden Tag ist kein anderer Fehler. Danach für jeden
+   `archiv manifest wiederherstellen`-Aufruf zuerst `--trockenlauf` ausführen und prüfen, erst dann denselben Aufruf
+   mit `--uebernehmen`: höchstens sieben Tage je Aufruf, immer derselbe ursprüngliche `--stand`. Zwischen
+   Teilaufrufen keinen normalen Manifestlauf starten; App und Worker angehalten lassen. `--neue-wiederherstellung`
+   nur bei einem neuen Restore aus einem Dump verwenden, der nach einer früheren Übernahme erstellt wurde.
+   Abweichungen, unvollständige Tage und andere Fehler stoppen den Ablauf. Nach allen Teilaufrufen Dienste starten,
+   bei älterer wiederhergestellter Zugangs-Version die API neu starten, den vorgesehenen Prüflauf je Mandant
+   ausführen sowie Register, Bestand, Sperren, Zeitstempel und spätere Löschfolgen prüfen. Anmeldung, Dokumentzahlen,
+   Beispieldokumente, Zusatzdienste, Alarmierung, Sicherung und Überwachung ebenfalls prüfen. Nur den freigegebenen
+   Deploy-Workflow mit gültigem CI-Nachweis verwenden; bei Fehler oder fehlender Health-Prüfung Zugriffe geschlossen
+   halten. Erst nach dokumentierter Prüfung aller Voraussetzungen und ausdrücklicher Freigabe Produktionszugriffe
+   öffnen; Details stehen unter [Reihenfolge](#reihenfolge) und
+   [Manifest-Abgleich bei intaktem Bucket](#manifest-abgleich-bei-intaktem-bucket).
 
 Diese Anleitung ist für den produktiven Ablauf erst teilweise freigegeben.
+Bis zum Abschluss der Wiederherstellung und Freigabe nicht in Produktion fortfahren.
 
 ## Welcher Fall?
 

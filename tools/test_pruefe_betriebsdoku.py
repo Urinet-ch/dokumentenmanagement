@@ -122,6 +122,27 @@ class BetriebsdokuTest(unittest.TestCase):
         self.assertIn("Alarm in docs/alarme.md fehlt: Dokument <> hängt bei <>.", fehler)
         self.assertIn("Alarm in docs/alarme.md fehlt: Neuer Alarm.", fehler)
         self.assertIn("Alarm ohne Code-Betreff in docs/alarme.md: Dokument <> hängt in <>.", fehler)
+        self.assertEqual(1, fehler.count("Alarm in docs/alarme.md fehlt: Neuer Alarm."))
+
+    def test_alarmpruefung_erkennt_betreffmethode_mit_neuem_namen(self):
+        self.schreiben("docs/alarme.md", """\
+## Alarmmeldungen
+
+| Alarm |
+| --- |
+""")
+        self.schreiben(pruefung.MAIL / "NeuerAusloeser.java", """
+            class NeuerAusloeser {
+                private static String meldungsBetreff() {
+                    return "UriNet Archiv: Neuer Auslöser";
+                }
+            }
+        """)
+
+        self.assertEqual(
+            ["Alarm in docs/alarme.md fehlt: Neuer Auslöser."],
+            pruefung.alarmnamen(self.root),
+        )
 
 
 if __name__ == "__main__":

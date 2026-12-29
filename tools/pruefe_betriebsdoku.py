@@ -81,7 +81,7 @@ def kommandos(root):
 
 
 JAVA_STRING = re.compile(r'"(?:\\.|[^"\\])*"')
-BETREFF_METHOD = re.compile(r"\bString\s+betreff\s*\((?P<parameter>[^)]*)\)\s*\{")
+STRING_METHOD = re.compile(r"\bString\s+(?P<name>[A-Za-z_]\w*)\s*\((?P<parameter>[^)]*)\)\s*\{")
 
 
 def _java_block_end(text, start):
@@ -220,18 +220,19 @@ def _java_betreff(expr):
     return resultat
 
 
-def _betreff_methoden(text):
+def _betreff_methoden(text, dateiname):
     methoden = []
-    for treffer in BETREFF_METHOD.finditer(text):
+    for treffer in STRING_METHOD.finditer(text):
+        name = treffer.group("name").lower()
+        if name != "betreff" and not name.endswith("betreff") and not dateiname.endswith("Alarm.java"):
+            continue
         start = text.find("{", treffer.start(), treffer.end())
         ende = _java_block_end(text, start)
         methoden.append((treffer.group("parameter"), text[start + 1:ende], start, ende + 1))
     return methoden
 
 
-def _betreff_aus_methode(parameter, body, dateiname):
-    if "Befund" not in parameter and not dateiname.endswith("Alarm.java"):
-        return []
+def _betreff_aus_methode(body):
     switch = re.search(r"\breturn\s+switch\b", body)
     ausdruecke = []
     if switch:
@@ -335,9 +336,9 @@ def _code_betreffe(root):
     betreffe = set()
     for datei in dateien:
         text = datei.read_text(encoding="utf-8")
-        methoden = _betreff_methoden(text)
-        for parameter, body, _, _ in methoden:
-            betreffe.update(_betreff_aus_methode(parameter, body, datei.name))
+        methoden = _betreff_methoden(text, datei.name)
+        for _, body, _, _ in methoden:
+            betreffe.update(_betreff_aus_methode(body))
         if datei.name == "MailInhaberBenachrichtigung.java":
             betreffe.update(_stoerungs_betreffe(text))
         if not datei.name.endswith("Alarm.java"):
@@ -410,9 +411,6 @@ def alarmnamen(root=REPO):
     befunde = [f"Alarm in docs/alarme.md fehlt: {name}." for name in sorted(erwartet - dokumentiert)]
     befunde.extend(f"Alarm ohne Code-Betreff in docs/alarme.md: {name}."
                    for name in sorted(dokumentiert - erwartet))
-    undokumentiert = quellen - alarme - weitere_mails
-    befunde.extend(f"Betreff aus Code fehlt in docs/alarme.md: {name}."
-                   for name in sorted(undokumentiert))
     return befunde
 
 
