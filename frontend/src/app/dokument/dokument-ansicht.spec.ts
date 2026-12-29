@@ -1192,6 +1192,23 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(port.bilder).toEqual([2, 3]);
   });
 
+  it('bestellt den Seitenabruf beim Wechsel auf eine andere Vorschauseite ab', async () => {
+    schmaleAnsicht();
+    port.dokument = of({ ...DOKUMENT, seiten: 3 });
+    let abmeldungen = 0;
+    port.bild = new Observable(() => () => abmeldungen++);
+    fixture = TestBed.createComponent(DokumentAnsicht);
+    fixture.componentRef.setInput('id', 'd1');
+    fixture.componentRef.setInput('seite', '2');
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('seite', '3');
+    await fixture.whenStable();
+
+    expect(port.bilder).toEqual([2, 3]);
+    expect(abmeldungen).toBe(1);
+  });
+
   it('hängt die angeforderte Seite an den PDF-Vorschaulink', async () => {
     fixture = TestBed.createComponent(DokumentAnsicht);
     fixture.componentRef.setInput('id', 'd1');
