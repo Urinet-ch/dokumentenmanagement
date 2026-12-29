@@ -11,8 +11,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.Socket;
 import java.net.URI;
@@ -38,6 +36,8 @@ class KlassifizierungZugangHttpTest {
     @Inject AgroalDataSource datenbank;
     @Inject Clock uhr;
     @TestHTTPResource URI basis;
+
+    private static final String UUID_MUSTER = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 
     private record Token(String name, String wert, boolean passend) {
     }
@@ -67,11 +67,16 @@ class KlassifizierungZugangHttpTest {
             for (boolean schalter : List.of(false, true)) {
                 zustand.veroeffentlichen(new ZugangEinstellung(original.version(), schalter,
                         original.ausnahmeWebseiten(), Optional.empty(), original.geaendertAm()));
+                abweisungenSindGleich(arten);
                 for (boolean tailnet : List.of(false, true)) {
                     for (String pfad : List.of("/api/v1/klassifizierung/abholen",
                             "/api/v1/klassifizierung%2Fabholen",
                             "/api/v1/klassifizierung/%2e%2e/klassifizierung/abholen",
                             "/api/v1/klassifizierung;segment/abholen",
+                            "/api/v1/%6blassifizierung/abholen",
+                            "/api/v1/./klassifizierung/abholen",
+                            "/api/v1//klassifizierung/abholen",
+                            "/api/v1/dokumente/../klassifizierung/abholen",
                             "/api/v1/klassifizierung/unbekannt/weiter")) {
                         for (Token token : arten) {
                             int erwartet = !tailnet ? (schalter ? 403 : 401)
@@ -105,7 +110,29 @@ class KlassifizierungZugangHttpTest {
         }
     }
 
+    /** Ausserhalb des Tailnets hängt die ganze Antwort (Status, Kopfzeilen, Körper) nicht vom Token ab. */
+    private void abweisungenSindGleich(List<Token> arten) throws Exception {
+        for (String methode : List.of("HEAD", "GET", "POST", "OPTIONS")) {
+            for (String pfad : List.of("/api/v1/klassifizierung/abholen", "/api/v1/%6blassifizierung/abholen",
+                    "/api/v1/klassifizierung/11111111-1111-4111-8111-111111111111/seiten/1",
+                    "/api/v1/klassifizierung/unbekannt/weiter")) {
+                String erste = null;
+                for (Token token : arten) {
+                    String antwort = antwort(methode, pfad, "application/json", token.wert(), false)
+                            .replaceAll(UUID_MUSTER, "<id>");
+                    erste = erste == null ? antwort : erste;
+                    assertThat(antwort).as("%s %s, %s", methode, pfad, token.name()).isEqualTo(erste);
+                }
+            }
+        }
+    }
+
     private int aufrufen(String methode, String pfad, String medientyp, String token, boolean tailnet)
+            throws Exception {
+        return Integer.parseInt(antwort(methode, pfad, medientyp, token, tailnet).split(" ")[1]);
+    }
+
+    private String antwort(String methode, String pfad, String medientyp, String token, boolean tailnet)
             throws Exception {
         try (Socket socket = new Socket(basis.getHost(), basis.getPort())) {
             socket.setSoTimeout(30000);
@@ -121,10 +148,9 @@ class KlassifizierungZugangHttpTest {
             OutputStream ausgabe = socket.getOutputStream();
             ausgabe.write((String.join("\r\n", kopf) + "\r\n\r\n{}").getBytes(StandardCharsets.US_ASCII));
             ausgabe.flush();
-            String status = new BufferedReader(new InputStreamReader(socket.getInputStream(),
-                    StandardCharsets.US_ASCII)).readLine();
-            assertThat(status).isNotNull();
-            return Integer.parseInt(status.split(" ")[1]);
+            String antwort = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(antwort).startsWith("HTTP/1.1 ");
+            return antwort;
         }
     }
 }
