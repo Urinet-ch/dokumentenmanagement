@@ -19,7 +19,9 @@ import java.util.UUID;
  * Dokumente für den öffentlichen Chatbot (Spec 03, Aufgabe 11.3): jede Abfrage mit dem festen Filter
  * ({@link FesterFilter}) und den Stufen aus dem {@link Lesezugriff}, nie mit der Sicht der App. Das SQL entsteht aus
  * festen Stücken, jeder Wert wird gebunden. Ausgegeben werden Titel, Reihe, Ausgabe, Jahr, Seitenzahl und beim Suchen
- * ein Auszug ausschliesslich aus dem Volltext; {@code zusatz.jahr} zählt nur als ganze Zahl.
+ * ein Auszug ausschliesslich aus den ersten 20'000 Zeichen des Volltexts. Treffer dahinter bleiben unsichtbar; innerhalb
+ * dieses Präfixes liefert PostgreSQL höchstens zwei Fragmente mit je 8 bis 20 Wörtern. {@code zusatz.jahr} zählt nur
+ * als ganze Zahl.
  */
 @ApplicationScoped
 @Transactional(Transactional.TxType.MANDATORY)

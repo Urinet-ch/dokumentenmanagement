@@ -162,7 +162,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1796 | `KlassifizierungKommando.java` | Grenzen der Seiten und Antworten prüfen. | Offen; Sicherheitsprüfung. |
 | #1796 | `KlassifizierungKommando.java` | Eigentümervergleich prüfen. | Offen; Sicherheitsprüfung. |
 | #1800 | `MandantenIsolationTest.java` | Status abgewiesener fremder Schreibversuche zusätzlich prüfen. | Umgesetzt (#1946). |
-| #1805 | `QrEmpfaengerNachberechnen.java` | Fristablauf des QR-Lesers getrennt ausweisen. | Offen. |
+| #1805 | `QrEmpfaengerNachberechnen.java` | Fristablauf des QR-Lesers getrennt ausweisen. | Umgesetzt (#1965) |
 | #1805 | `QrEmpfaengerNachberechnen.java` | Bereits ohne Ergebnis geprüfte Dokumente erkennbar machen. | Offen; Verhalten gegebenenfalls entscheiden. |
 | #1805 | `QrEmpfaengerNachberechnenKommandoTest.java` | Speicherfehler in der Form des Ablageadapters testen. | Umgesetzt (#1939) |
 | #1806, #1821 | `JdbcMandantBudgetStandTest.java` | Zeitabhängigen Alarmtest mit festem Datum absichern. | Umgesetzt (#1939) |
@@ -176,14 +176,14 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1808 | `docs/alarme.md` | Verhältnis alter und neuer Kennzahlen erläutern. | Umgesetzt (#1943) |
 | #1808 | `MailInhaberBenachrichtigung.java` | Betreff für mehrere Mandanten prüfen. | Offen. |
 | #1809 | `PanacheDokumentVerarbeitung.java` | Alten Herkunftspfad nach der Übergangszeit prüfen. | Offen. |
-| #1809 | `KlassifizierungVerwalten.java` | Bezeichnung des Protokolldetails auf Konsistenz prüfen. | Offen; Kompatibilität beachten. |
-| #1814 | `OeffentlicherSuchauszugSql.java` | Trennung benachbarter Textfragmente verbessern. | Offen. |
+| #1809 | `KlassifizierungVerwalten.java` | Bezeichnung des Protokolldetails auf Konsistenz prüfen. | Umgesetzt (#1965); alte Einträge bleiben unverändert lesbar. |
+| #1814 | `OeffentlicherSuchauszugSql.java` | Trennung benachbarter Textfragmente verbessern. | Umgesetzt (#1965) |
 | #1814 | `OeffentlicheAbfragen.java` | Leere Auszüge einheitlich behandeln. | Offen; Vertrag beachten. |
 | #1814 | `OeffentlicherChatSchritte.java` | Mandantenschema beim Aufräumen mitführen. | Umgesetzt (#1943) |
 | #1814 | `PanacheOeffentlicheDokumente.java` | Grenzen des Suchauszugs bei späteren Treffern dokumentieren. | Umgesetzt (#1943) |
 | #1815 | `OeffentlicheFragen.java` | Freigabe bei fehlgeschlagenem Thread-Start prüfen. | Offen; Sicherheitsnachweis. |
 | #1815 | `OeffentlicheChatPlaetzeTakt.java` | Zustand vor erfolgreicher erster Aufteilung sichtbar machen. | Offen; Sicherheitsnachweis. |
-| #1815 | `JdbcWebseitenMandanten.java` | Zeitbegrenzung der Abfrage prüfen. | Offen. |
+| #1815 | `JdbcWebseitenMandanten.java` | Zeitbegrenzung der Abfrage prüfen. | Umgesetzt (#1965) |
 | #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Bereinigung bei Multisite prüfen. | Umgesetzt (#1940). |
 | #1816 | `wordpress/urinet-archiv-plugin/tests/GrundgeruestTest.php` | Test für Datenbankfehler ergänzen. | Umgesetzt (#1940). |
 | #1816 | `wordpress/urinet-archiv-plugin/urinet-archiv.php` | Mindestversion von WordPress mit verwendeten Funktionen abgleichen. | Umgesetzt (#1940). |
@@ -194,7 +194,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1818 | `OeffentlicheFragenKennzahl.java` | Initialisierung der Kennzahl prüfen. | Umgesetzt (#1943) |
 | #1818 | `docs/alarme.md` | Umfang der gezählten Ablehnungen erläutern. | Umgesetzt (#1943) |
 | #1822 | `.github/dependabot.yml` | Aufteilung der Spike-Abhängigkeiten bei Verdrängung anderer Updates prüfen. | Bedingt offen. |
-| #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Offen. |
+| #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Umgesetzt (#1965); der Personenexport materialisiert sämtliche Treffer. |
 | #1839 | `docs/betrieb/protokoll-personendaten.md` | Angaben zu weiteren Personen vervollständigen. | Offen. |
 | #1839 | `protokoll-einsicht.feature` | Weitere Fehler- und Mandantenfälle ergänzen. | Umgesetzt (#1946). |
 | #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Umgesetzt (#1946). |
@@ -238,7 +238,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1886 | `DriveImport.java` | Zählung beim Zugangsabbruch auf Verständlichkeit prüfen. | Umgesetzt (#1942) |
 | #1886 | `tools/drive_import/README.md` | Wiederholungs- und Ausfallverhalten verständlich erläutern. | Umgesetzt (#1942) |
 | #1889 | `tools/README.md` | Neues Hilfsskript im Werkzeugverzeichnis aufführen. | Umgesetzt (#1942) |
-| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Geprüft (#1942): Die CI führt `tools/test_migration_probe.py` nicht aus; offen. |
+| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Umgesetzt (#1948); `test_migration_probe.py` folgt. |
 | #1890 | `.kiro/specs/03-zweiter-mandant/design.md` | Budgetherleitung bei nächster Änderung zentralisieren und verlinken. | Bedingt offen. |
 | #1891 | `FrageBereinigung.java` | Grenze der Bereinigung im Kommentar erläutern. | Offen; Sicherheitsnachweis. |
 | #1892 | `docs/ci-optimierungen.md` | Projektion nach mehreren Läufen durch Messwerte ergänzen. | Offen. |
@@ -248,7 +248,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1895 | `KlassifizierungZugangHttpTest.java` | Protokollprüfung für den zweiten Mandanten ergänzen. | Umgesetzt (#1946). |
 | #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Unterdrückte Einträge sichtbar zählen. | Offen; Sicherheitsprüfung. |
 | #1895 | `ZugangRouteFilterTest.java` | Testnamen an die geprüfte Antwort anpassen. | Umgesetzt (#1946). |
-| #1907 | `PanacheDokumentSuche.java` | Finanz-Join über ein ausdrückliches Filtermerkmal bestimmen. | Offen. |
+| #1907 | `PanacheDokumentSuche.java` | Finanz-Join über ein ausdrückliches Filtermerkmal bestimmen. | Umgesetzt (#1965) |
 | #1907 | `docs/spikes/suche-plan-grossbestand.md` | Ergebnistext um Dubletten-Kandidaten ergänzen. | Umgesetzt (#1945). |
 | #1909 | `suche.spec.ts`; `eingangskorb-karte.spec.ts` | Echtzeit-Warteprüfungen durch Testuhr ersetzen. | Umgesetzt (#1938); Testuhr bereits auf `main`. |
 | #1909 | `frontend/src/app` | Wiederholte Wartefunktion zusammenführen. | Umgesetzt (#1938). |

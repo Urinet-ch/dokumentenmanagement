@@ -31,7 +31,7 @@ angelegt (siehe [Go-Checkliste privater Mandant](./privater-mandant-go.md)).
 
 ```sh
 python3 tools/benutzer_migrationsplan.py /pfad/zur/synthetischen-liste.json
-python3 -m unittest tools/test_benutzer_migrationsplan.py
+python3 -m unittest tools/tests/test_benutzer_migrationsplan.py
 ```
 
 Der Plan unterscheidet bestehenden Zugang abgleichen, Anlage prüfen und ungeklärten Zielzustand. Mandanten,

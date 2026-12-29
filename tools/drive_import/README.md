@@ -217,11 +217,14 @@ abgelehnt hat (z. B. zu gross, Dateityp unbekannt).
 
 Jeder Aufruf startet einen Quelllauf. Beim Trockenlauf und vor einem echten Lauf berechnet das Werkzeug lokale
 SHA-256-Prüfsummen und fragt das Archiv in Batches von höchstens 1'000 ab; der Trockenlauf lädt keine
-Dokumentdateien hoch. Ändert sich eine Datei nach der Vorprüfung, fragt das Werkzeug ihre neue Prüfsumme nochmals ab;
-scheitert diese Nachfrage, zählt es die Datei als abgelehnt und fährt mit den übrigen Dateien fort. 401 und 403
-brechen den Lauf mit Exit-Code 3 ab. Der Schlussbericht enthält die Quelllauf-ID und die vom Archiv bestätigten
-Zähler. Ein echter Lauf übergibt die Quelllauf-ID bei jedem Upload; der Abschluss berücksichtigt auch Dateien,
-die vor dem Upload als «schon vorhanden» erkannt wurden.
+Dokumentdateien hoch. Kann das Archiv den Quelllauf nicht starten, werden keine Dateien hochgeladen und es gibt
+keinen Quelllauf-Zählerbericht; 401 und 403 beenden den Befehl mit Exit-Code 3, andere Ablehnungen mit Exit-Code 1.
+Ändert sich eine Datei nach der Vorprüfung, fragt das Werkzeug ihre neue Prüfsumme nochmals ab. Ist sie noch nicht
+im Archiv, wird der geänderte Dateiinhalt hochgeladen; ist die Prüfsumme schon vorhanden, wird die Datei
+übersprungen. Scheitert die erneute Nachfrage, zählt es die Datei als abgelehnt und fährt mit den übrigen Dateien
+fort. 401 und 403 brechen den gestarteten Lauf mit Exit-Code 3 ab. Der Schlussbericht enthält die Quelllauf-ID und
+die vom Archiv bestätigten Zähler. Ein echter Lauf übergibt die Quelllauf-ID bei jedem Upload; der Abschluss
+berücksichtigt auch Dateien, die vor dem Upload als «schon vorhanden» erkannt wurden.
 
 ## VHF/GSK-Altbestand (Aufgabe 10.5)
 

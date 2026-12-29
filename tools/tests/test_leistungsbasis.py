@@ -5,7 +5,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from leistungsbasis import auswerten
+LAST = Path(__file__).resolve().parents[1] / "last"
+sys.path.insert(0, str(LAST))
+
+from leistungsbasis import auswerten  # noqa: E402
 
 
 class AuswertungTest(unittest.TestCase):
@@ -35,7 +38,8 @@ class AuswertungTest(unittest.TestCase):
                 for ablauf in ("suche", "eingangskorb", "dokument", "chat"):
                     writer.writerow((ablauf, "true", "12"))
                     writer.writerow((ablauf, "false", "0"))
-            lauf = subprocess.run([sys.executable, str(Path(__file__).with_name("leistungsbasis.py")), str(roh)],
+            skript = LAST / "leistungsbasis.py"
+            lauf = subprocess.run([sys.executable, str(skript), str(roh)],
                                   check=True, text=True, capture_output=True)
             self.assertIn("kein Abnahmenachweis", lauf.stdout)
             with (Path(ordner) / "leistungsbasis.csv").open(encoding="utf-8", newline="") as datei:

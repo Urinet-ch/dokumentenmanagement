@@ -221,6 +221,8 @@ in diese Anleitung oder ins Repository.
    `--einmal` führt nur eine Abfrage aus. `--trockenlauf` holt bereitgestellte Einträge ab, ruft kein Modell auf,
    schreibt keinen Vorschlag zurück und gibt jede Sperre wieder frei. Mit aktivem `archiv.ki.stub` bricht das Werkzeug
    vor Tokenzugriff und Abholung ab.
+   Die Abholung legt trotzdem Sperren an. Da das Archiv bei der Reihenfolge auch die bisherigen Sperren je Dokument
+   berücksichtigt, kann ein Trockenlauf die Reihenfolge einer späteren Abholung verändern.
 4. Ist das Archiv nicht erreichbar, versucht es nach dem Intervall erneut. Ist LM Studio nach erfolgreicher
    Bereitschaftsprobe während der Klassifizierung nicht mehr erreichbar, wird die aktuelle Sperre freigegeben.
    Antwortet nur ein Aufruf nicht, folgt das nächste Dokument; ist der Modellport geschlossen, gibt das Werkzeug auch die

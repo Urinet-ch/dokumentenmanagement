@@ -20,7 +20,7 @@ Betriebs-, Sicherheits- oder Go-Nachweis.
 | Mandantentrennung | Der direkte Abruf des jeweils fremden Dokuments wurde in beiden Richtungen abgewiesen. | Dokument-API: je 404 |
 | Vorflug gegen Attrappen | Bestanden, neun Tests. | `tools/tests/vorflug-test.sh` |
 | Realm-Abgleich | Der Abgleich des lokalen Testrealms mit dem Betriebs-Soll meldete fünf Abweichungen und Exit 1; der Testrealm ist kein Betriebsrealm. Der Attrappentest bestand. | `deploy/infomaniak/keycloak/realm-abgleich-vorlage.sh` und `deploy/infomaniak/keycloak/test/realm-abgleich-vorlage-test.sh` |
-| Rauchtest gegen Attrappen | Bestanden, elf Tests. | `tools/test_rauchtest_go.py` |
+| Rauchtest gegen Attrappen | Bestanden, elf Tests. | `tools/tests/test_rauchtest_go.py` |
 | Rauchtest gegen Teststack | Nicht bestanden: Der lokale Stack bietet kein HTTPS; die Probe verlangt einen HTTPS-Ursprung. | `tools/rauchtest_go.py`, Exit 1 |
 
 Die Anlage lief im Testprofil bei laufender lokaler API, nicht im Betriebsweg

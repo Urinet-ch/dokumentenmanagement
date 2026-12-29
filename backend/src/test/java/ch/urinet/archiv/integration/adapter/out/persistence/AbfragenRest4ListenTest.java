@@ -72,6 +72,8 @@ class AbfragenRest4ListenTest {
         assertThat(fuenf.status()).containsOnly("AKTIV");
         assertThat(fuenfzig.ids()).containsExactlyElementsOf(fuenfzigIds);
         assertThat(fuenfzig.status()).containsOnly("AKTIV");
+        // Nur Archiv-SQL: Benutzer suchen und je Benutzer Rollen, Zugangsdaten, Google-Verknüpfung
+        // und Anmeldesperre beim Identitätsdienst zählen nicht; hier läuft dieser als Stub.
         assertThat(fuenf.abfragen()).isPositive().isEqualTo(fuenfzig.abfragen());
         LOG.infof("Listenabfragen Benutzer: Einträge 5/50, SQL %d/%d",
                 fuenf.abfragen(), fuenfzig.abfragen());

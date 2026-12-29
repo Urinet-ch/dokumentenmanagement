@@ -138,6 +138,20 @@ public class ProtokollEinsichtSchritte {
         }
     }
 
+    @Angenommen("ein Webseiten-Erfassungseintrag für «{word}» ohne Verzeichniseintrag ist angelegt")
+    public void webseitenAuskunftOhneVerzeichniseintrag(String betroffenePerson) throws SQLException {
+        String person = UUID.randomUUID().toString();
+        auskunftKennungen.put(betroffenePerson, person);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into " + schema("urinet") + ".zugriff_protokoll "
+                             + "(benutzer, aktion, bearbeiter) values (?, 'ERFASSEN', ?)")) {
+            einfuegen.setString(1, "token:" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+            einfuegen.setString(2, person);
+            einfuegen.executeUpdate();
+        }
+    }
+
     @Angenommen("die Hashes der vorhandenen Protokollzeilen von «{word}» sind gemerkt")
     public void protokollHashesMerken(String mandant) throws Exception {
         protokollHashes.clear();
@@ -291,6 +305,11 @@ public class ProtokollEinsichtSchritte {
         antwort = als(akteur).contentType("application/json")
                 .body(Map.of("benutzer", UUID.randomUUID().toString()))
                 .when().post(PFAD + "/auskunft");
+    }
+
+    @Wenn("«{word}» den Protokollexport ohne Kennung abruft")
+    public void auskunftOhneKennung(String akteur) {
+        antwort = als(akteur).contentType("application/json").body("{}").when().post(PFAD + "/auskunft");
     }
 
     @Wenn("«{word}» den Protokollexport mit Kennung der Länge {int} abruft")

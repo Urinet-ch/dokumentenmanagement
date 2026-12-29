@@ -348,7 +348,8 @@ public class KlassifizierungKommando {
                 Path verzeichnis = null;
                 try {
                     if (!modellPortPruefung.gehoertDemBenutzer(modellUrl)) {
-                        fehler.println("Modellport gehört nicht zum eigenen Benutzerkonto; Dokument wird übersprungen.");
+                        fehler.println("Modellport gehört nicht zum eigenen Benutzerkonto; "
+                                + "die aktuelle Abfrage wird abgebrochen und alle Sperren freigegeben.");
                         modellNichtBereit = true;
                         break;
                     }
