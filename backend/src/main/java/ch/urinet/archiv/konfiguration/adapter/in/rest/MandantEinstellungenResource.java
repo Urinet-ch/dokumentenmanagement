@@ -38,6 +38,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -164,7 +165,8 @@ public class MandantEinstellungenResource {
     @ErfordertAktion(Aktion.A20)
     @RolesAllowed("inhaber")
     @Consumes({"application/merge-patch+json", MediaType.APPLICATION_JSON})
-    @Operation(summary = "Änderung der Einstellungen vorschauen")
+    @Operation(summary = "Änderung der Einstellungen vorschauen",
+            extensions = @Extension(name = "x-urinet-hide-auto-400", value = "true"))
     @RequestBody(required = true, content = {
             @Content(mediaType = "application/merge-patch+json", schema = @Schema(implementation = Einstellungen.class)),
             @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = Einstellungen.class))})
@@ -188,7 +190,8 @@ public class MandantEinstellungenResource {
     @ErfordertAktion(Aktion.A20)
     @RolesAllowed("inhaber")
     @Consumes(MediaType.APPLICATION_JSON)
-    @Operation(summary = "Einstellungen einer Gruppe oder Version zurücksetzen")
+    @Operation(summary = "Einstellungen einer Gruppe oder Version zurücksetzen",
+            extensions = @Extension(name = "x-urinet-hide-auto-400", value = "true"))
     @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(implementation = ZuruecksetzenDto.class)))
     @APIResponse(responseCode = "200", description = "Zurückgesetzt oder unveränderter Stand",
