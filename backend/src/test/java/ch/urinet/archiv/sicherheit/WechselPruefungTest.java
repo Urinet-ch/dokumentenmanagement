@@ -19,14 +19,13 @@ class WechselPruefungTest {
 
     @Test
     void synthetischePruefungenLaufenInDerCi() throws IOException, InterruptedException {
-        Path repository = Path.of("..").toAbsolutePath().normalize();
-        Path tests = repository.resolve("tools").resolve("tests");
+        Path wurzel = Path.of("..").toAbsolutePath().normalize();
         Path ausgabe = temporaer.resolve("ausgabe.txt");
-        ProcessBuilder builder = new ProcessBuilder("python3", "-m", "unittest", "discover", "-s", tests.toString(),
-                "-p", "test_wechsel_pruefen.py").redirectErrorStream(true).redirectOutput(ausgabe.toFile());
-        builder.directory(repository.toFile());
+        ProcessBuilder builder = new ProcessBuilder("python3", "-m", "unittest", "tools/tests/test_wechsel_pruefen.py")
+                .directory(wurzel.toFile()).redirectErrorStream(true).redirectOutput(ausgabe.toFile());
         builder.environment().put("PYTHONDONTWRITEBYTECODE", "1");
         pruefeProzess(builder.start(), ausgabe, Duration.ofSeconds(120));
+        assertThat(Files.readString(ausgabe, StandardCharsets.UTF_8)).containsPattern("Ran [1-9]\\d* tests?");
     }
 
     @Test
