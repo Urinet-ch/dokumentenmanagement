@@ -222,28 +222,28 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1872 | `frontend/src/app` | Provider-Zuordnung zusätzlich in Komponententests prüfen. | Offen. |
 | #1872 | `frontend/src/app/gemeinsam/texte.de-CH.ts` | Zentrale Textdatei weiter aufteilen. | Offen. |
 | #1875 | `frontend/src/app/hilfe/anleitung-abschnitte.spec.ts` | Prüfung auf Mailtexte und zitierte Bedienelemente erweitern. | Offen. |
-| #1876 | `KlassifizierungKommando.java` | Meldung beim Ausfall der Portprüfung an den tatsächlichen Ablauf anpassen. | Umgesetzt (#1942) |
+| #1876 | `KlassifizierungKommando.java` | Meldung beim Ausfall der Portprüfung an den tatsächlichen Ablauf anpassen. | Offen. |
 | #1876 | `KlassifizierungKommando.java` | Werkzeugaufrufe prüfen. | Offen; Sicherheitsprüfung. |
 | #1876 | `KlassifizierungKommando.java` | Verhalten im Testmodus prüfen. | Offen; Sicherheitsprüfung. |
 | #1877 | `ProtokollEinsichtSchritte.java` | Webseiten-Bearbeiter ohne Verzeichniseintrag testen. | Offen. |
-| #1880 | `MigrationProbeTest.java` | Messung geordnet beenden. | Umgesetzt (#1942) |
-| #1880 | `MigrationProbeTest.java` | Sperrmodus bei der Messung erfassen. | Umgesetzt (#1942) |
-| #1880 | `tools/migration_probe.py` | Fehlerausgabe fehlgeschlagener Unterbefehle sichtbar machen. | Umgesetzt (#1942) |
+| #1880 | `MigrationProbeTest.java` | Messung geordnet beenden. | Offen. |
+| #1880 | `MigrationProbeTest.java` | Sperrmodus bei der Messung erfassen. | Offen. |
+| #1880 | `tools/migration_probe.py` | Fehlerausgabe fehlgeschlagener Unterbefehle sichtbar machen. | Offen. |
 | #1881 | `MetadatenExtraktion.java` | Portprüfung vor einer Modellwiederholung testen. | Umgesetzt (dieser PR) |
 | #1882 | `SecretPruefung.java` | Quelle der wirksamen Profile mit den übrigen Startprüfungen abgleichen. | Offen; Sicherheitsnachweis. |
-| #1883 | `docs/betrieb/migration-probe.md` | Erfasste Sperrmodi bei weiteren Migrationen prüfen. | Umgesetzt (#1942) |
+| #1883 | `docs/betrieb/migration-probe.md` | Erfasste Sperrmodi bei weiteren Migrationen prüfen. | Offen. |
 | #1885 | `docs/schnittstelle/handbuch.md` | Nicht leeren Suchbegriff erläutern. | Offen. |
 | #1885 | `docs/schnittstelle/handbuch.md` | Umgang mit unbekannter Feed-Art erläutern. | Offen. |
-| #1886 | `DriveImportTest.java` | Abbruch über ein Signal in einem eigenen Prozess testen. | Umgesetzt (#1942) |
-| #1886 | `DriveImport.java` | Zählung beim Zugangsabbruch auf Verständlichkeit prüfen. | Umgesetzt (#1942) |
-| #1886 | `tools/drive_import/README.md` | Wiederholungs- und Ausfallverhalten verständlich erläutern. | Umgesetzt (#1942) |
-| #1889 | `tools/README.md` | Neues Hilfsskript im Werkzeugverzeichnis aufführen. | Umgesetzt (#1942) |
-| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Geprüft (#1942): Die CI führt `tools/test_migration_probe.py` nicht aus; offen. |
+| #1886 | `DriveImportTest.java` | Abbruch über ein Signal in einem eigenen Prozess testen. | Offen. |
+| #1886 | `DriveImport.java` | Zählung beim Zugangsabbruch auf Verständlichkeit prüfen. | Offen; Verhalten gegebenenfalls entscheiden. |
+| #1886 | `tools/drive_import/README.md` | Wiederholungs- und Ausfallverhalten verständlich erläutern. | Offen. |
+| #1889 | `tools/README.md` | Neues Hilfsskript im Werkzeugverzeichnis aufführen. | Offen. |
+| #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Offen. |
 | #1890 | `.kiro/specs/03-zweiter-mandant/design.md` | Budgetherleitung bei nächster Änderung zentralisieren und verlinken. | Bedingt offen. |
 | #1891 | `FrageBereinigung.java` | Grenze der Bereinigung im Kommentar erläutern. | Offen; Sicherheitsnachweis. |
 | #1892 | `docs/ci-optimierungen.md` | Projektion nach mehreren Läufen durch Messwerte ergänzen. | Offen. |
-| #1893 | `DriveImport.java` | Ergebnis bei Zugangsabbruch zu Beginn des Quelllaufs prüfen. | Umgesetzt (#1942) |
-| #1893 | `DriveImport.java` | Geänderte Dateien zwischen Prüfsumme und Upload prüfen. | Umgesetzt (#1942) |
+| #1893 | `DriveImport.java` | Ergebnis bei Zugangsabbruch zu Beginn des Quelllaufs prüfen. | Offen. |
+| #1893 | `DriveImport.java` | Geänderte Dateien zwischen Prüfsumme und Upload prüfen. | Offen. |
 | #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Konfiguration der Protokollbegrenzung separat prüfen. | Offen; Sicherheitsnachweis. |
 | #1895 | `KlassifizierungZugangHttpTest.java` | Protokollprüfung für den zweiten Mandanten ergänzen. | Offen; Sicherheitsnachweis. |
 | #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Unterdrückte Einträge sichtbar zählen. | Offen; Sicherheitsprüfung. |
