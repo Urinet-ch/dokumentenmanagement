@@ -4,9 +4,12 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.VerzeichnisEintrag;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Driven Port: Tabelle {@code benutzer_verzeichnis} eines Mandanten (Req 10.10), nur Lesen und Einfügen. Ohne
@@ -20,6 +23,15 @@ public interface BenutzerVerzeichnis {
     /** Der zuletzt bekannte, für Personen lesbare Name der stabilen Kennung. */
     default Optional<String> anzeigename(Optional<MandantCode> mandant, String benutzer) {
         return letzter(mandant, benutzer).flatMap(VerzeichnisEintrag::name);
+    }
+
+    /** Die zuletzt bekannten, für Personen lesbaren Namen der angegebenen Kennungen. */
+    default Map<String, String> anzeigenamen(Optional<MandantCode> mandant, Set<String> benutzer) {
+        Map<String, String> namen = new HashMap<>();
+        for (String kennung : benutzer) {
+            anzeigename(mandant, kennung).ifPresent(name -> namen.put(kennung, name));
+        }
+        return Map.copyOf(namen);
     }
 
     /** Fügt eine Zeile ein; {@code zeit} und, wo nicht angegeben, {@code gueltig_von} setzt die Datenbank. */

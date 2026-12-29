@@ -17,8 +17,11 @@ import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -96,6 +99,31 @@ public class JdbcBenutzerVerzeichnis implements BenutzerVerzeichnis {
                 liste.add(eintrag(zeile));
             }
             return liste;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Benutzerverzeichnis nicht lesbar", e);
+        }
+    }
+
+    @Override
+    public Map<String, String> anzeigenamen(Optional<MandantCode> mandant, Set<String> benutzer) {
+        if (benutzer.isEmpty()) {
+            return Map.of();
+        }
+        String sql = "select distinct on (benutzer) benutzer, name from " + schema(mandant)
+                + ".benutzer_verzeichnis where benutzer = any (?) order by benutzer, id desc";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setArray(1, verbindung.createArrayOf("text", benutzer.toArray()));
+            Map<String, String> namen = new HashMap<>();
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                while (zeile.next()) {
+                    String name = zeile.getString("name");
+                    if (name != null) {
+                        namen.put(zeile.getString("benutzer"), name);
+                    }
+                }
+            }
+            return Map.copyOf(namen);
         } catch (SQLException e) {
             throw new IllegalStateException("Benutzerverzeichnis nicht lesbar", e);
         }
