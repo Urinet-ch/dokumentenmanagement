@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SteuerMarkierungTest {
@@ -57,6 +58,30 @@ class SteuerMarkierungTest {
     }
 
     @Test
+    void steuerjahrUndVersionHabenGueltigeInklusiveGrenzen() {
+        assertThatCode(() -> markierung(1, 1, new BigDecimal("1.00"), "inhaber")).doesNotThrowAnyException();
+        assertThatCode(() -> markierung(1, 9999, new BigDecimal("1.00"), "inhaber")).doesNotThrowAnyException();
+        assertThatThrownBy(() -> markierung(1, 0, new BigDecimal("1.00"), "inhaber"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> markierung(1, 10000, new BigDecimal("1.00"), "inhaber"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> markierung(0, 2026, new BigDecimal("1.00"), "inhaber"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void betragMitGenauZweiDezimalstellenUndKleinenCentwertenIstZulaessig() {
+        assertThat(markierung(1, 2026, new BigDecimal("0.01"), "inhaber").betrag())
+                .isEqualByComparingTo("0.01");
+    }
+
+    @Test
+    void benutzerkennungDarfNichtNurAusLeerzeichenBestehen() {
+        assertThatThrownBy(() -> markierung(1, 2026, new BigDecimal("1.00"), " "))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void aenderungEinerBestaetigtenMarkierungErzeugtNeuenVorschlag() {
         SteuerMarkierung bestaetigt = neu(SteuerBetragQuelle.DOKUMENT, false, null)
                 .statusSetzen(SteuerMarkierungStatus.BESTAETIGT, "inhaber", ZEIT.plusSeconds(1));
@@ -87,5 +112,11 @@ class SteuerMarkierungTest {
     private SteuerMarkierung neu(SteuerBetragQuelle quelle, boolean teilbetrag, String begruendung) {
         return SteuerMarkierung.neu(UUID.randomUUID(), DOKUMENT, 2026, KATEGORIE, new BigDecimal("1234.50"),
                 "CHF", quelle, teilbetrag, begruendung, "inhaber", ZEIT);
+    }
+
+    private SteuerMarkierung markierung(int version, int jahr, BigDecimal betrag, String benutzer) {
+        return new SteuerMarkierung(UUID.randomUUID(), DOKUMENT, version, jahr, KATEGORIE,
+                SteuerMarkierungStatus.VORGESCHLAGEN, null, betrag, "CHF", SteuerBetragQuelle.DOKUMENT,
+                false, null, benutzer, ZEIT);
     }
 }
