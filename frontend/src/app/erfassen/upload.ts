@@ -18,6 +18,7 @@ import { Subscription } from 'rxjs';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { retryAfterCountdown } from '../gemeinsam/retry-after';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { UploadErgebnis, UploadFehler, UploadPort } from './upload-port';
 import { UploadFortschritt, UploadUnterbrochen, uploadInhaber } from './upload-fortschritt';
@@ -54,6 +55,7 @@ export class Upload {
   private readonly injector = inject(Injector);
   protected readonly hilfe = inject(HilfeLeiste);
   private laufend?: Subscription;
+  private retryWarte?: Subscription;
 
   protected readonly texte = TEXTE.upload;
   protected readonly hilfeTexte = TEXTE.hilfe;
@@ -62,6 +64,7 @@ export class Upload {
   protected readonly dateien = signal<readonly File[]>([]);
   protected readonly zusammenfassenGewaehlt = signal(false);
   protected readonly laeuft = signal(false);
+  protected readonly retryNach = signal<number | null>(null);
   protected readonly prozent = signal(0);
   protected readonly ergebnisse = signal<readonly UploadErgebnis[] | null>(null);
   protected readonly gesamtFehler = signal<string | null>(null);
@@ -86,7 +89,10 @@ export class Upload {
   private readonly ergebnisUeberschrift = viewChild<ElementRef<HTMLElement>>('ergebnisUeberschrift');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.laufend?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.laufend?.unsubscribe();
+      this.retryWarte?.unsubscribe();
+    });
   }
 
   protected auswaehlen(): void {
@@ -126,6 +132,8 @@ export class Upload {
   }
 
   protected neu(): void {
+    this.retryWarte?.unsubscribe();
+    this.retryNach.set(null);
     this.dateien.set([]);
     this.ergebnisse.set(null);
     this.gesamtFehler.set(null);
@@ -133,9 +141,10 @@ export class Upload {
   }
 
   protected hochladen(): void {
-    if (this.laeuft() || this.dateien().length === 0) {
+    if (this.laeuft() || this.retryNach() !== null || this.dateien().length === 0) {
       return;
     }
+    this.retryWarte?.unsubscribe();
     this.laeuft.set(true);
     this.prozent.set(0);
     this.gesamtFehler.set(null);
@@ -152,13 +161,20 @@ export class Upload {
           this.beenden();
         } else {
           this.gesamtFehler.set(gesamtMeldung(ereignis.fehler));
+          if (ereignis.fehler.status === 429) {
+            this.wartenNach429(ereignis.fehler.retryAfter ?? null);
+          }
           this.beenden();
         }
       },
       error: (fehler: unknown) => {
+        const problem = uploadProblem(fehler);
         this.gesamtFehler.set(fehler instanceof UploadUnterbrochen
           ? TEXTE.upload.fortschrittUnterbrochen
-          : gesamtMeldung(uploadProblem(fehler)));
+          : gesamtMeldung(problem));
+        if (problem.status === 429) {
+          this.wartenNach429(problem.retryAfter ?? null);
+        }
         this.beenden();
       },
     });
@@ -178,6 +194,20 @@ export class Upload {
     }
     this.gesamtFehler.set(null);
     this.dateien.update((liste) => [...liste, ...Array.from(neue)]);
+  }
+
+  private wartenNach429(sekunden: number | null): void {
+    if (sekunden === 0) {
+      return;
+    }
+    const wartezeit = Math.max(sekunden ?? 1, this.retryNach() ?? 0);
+    this.retryWarte?.unsubscribe();
+    this.retryNach.set(wartezeit);
+    this.gesamtFehler.set(TEXTE.httpFehler.zuViele(wartezeit));
+    this.retryWarte = retryAfterCountdown(wartezeit).subscribe((rest) => {
+      this.retryNach.set(rest || null);
+      this.gesamtFehler.set(TEXTE.httpFehler.zuViele(rest));
+    });
   }
 }
 

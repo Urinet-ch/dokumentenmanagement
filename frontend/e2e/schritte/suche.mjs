@@ -119,6 +119,53 @@ When(/^ich nach «(.+)» suche$/, async function (begriff) {
   await antwort;
 });
 
+When(/^ich nach «(.+)» suche und das Archiv mit HTTP 429 antwortet$/, async function (begriff) {
+  await sucheBereit(this);
+  this.suche.vor429 = this.suche.anfragen.length;
+  this.suche.retryAfterNaechsteSuche = 3;
+  const feld = this.seite.getByRole('searchbox', { name: 'Suchbegriff' });
+  await feld.fill(begriff);
+  const antwort = this.seite.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET'
+      && url.pathname === '/api/v1/dokumente'
+      && url.searchParams.get('q') === begriff
+      && response.status() === 429;
+  });
+  await feld.press('Enter');
+  await antwort;
+  await this.seite.locator('[data-test=fehler]').waitFor();
+});
+
+Then('behält die Suche den Begriff und wartet vor dem Wiederholen', async function () {
+  assert.equal(await this.seite.getByRole('searchbox', { name: 'Suchbegriff' }).inputValue(), 'Miete');
+  assert.equal(await this.seite.locator('[data-test=fehler]').innerText(), 'Zu viele Anfragen. Bitte in 3 Sekunden erneut versuchen.');
+  assert.equal(await this.seite.locator('[data-test=wiederholen]').isDisabled(), true);
+  assert.equal(this.suche.anfragen.length, this.suche.vor429 + 1);
+});
+
+When('ich nach Ablauf der Wartezeit die Suche wiederhole', async function () {
+  const erneut = this.seite.locator('[data-test=wiederholen]');
+  await this.seite.waitForFunction(() => {
+    const button = document.querySelector('[data-test=wiederholen]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  const antwort = this.seite.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET'
+      && url.pathname === '/api/v1/dokumente'
+      && url.searchParams.get('q') === 'Miete'
+      && response.status() === 200;
+  });
+  await erneut.click();
+  await antwort;
+});
+
+Then('wird die Suchanfrage genau einmal wiederholt', function () {
+  assert.equal(this.suche.anfragen.length, this.suche.vor429 + 2);
+  assert.equal(this.suche.anfragen.at(-1)?.get('q'), 'Miete');
+});
+
 When('ich die Filter setze und suche:', async function (tabelle) {
   await sucheBereit(this);
   await filterOeffnen(this.seite);

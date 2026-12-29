@@ -23,6 +23,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import {
   Observable,
   Subject,
+  Subscription,
   catchError,
   distinctUntilChanged,
   map,
@@ -47,6 +48,7 @@ import {
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { httpFehlerText } from '../gemeinsam/http-fehler';
+import { retryAfterCountdown } from '../gemeinsam/retry-after';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -260,6 +262,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private vertraulichkeitGewaehlt = false;
   private zurueck: Modus = 'ansicht';
   private readonly suche = new Subject<string>();
+  private retryWarte?: Subscription;
+  protected readonly retryNach = signal<number | null>(null);
 
   schuetztEntwurf(): boolean {
     return this.modus() !== 'ansicht' || this.entwurfWiederhergestellt();
@@ -813,6 +817,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.retryWarte?.unsubscribe();
     const url = this.vorschauUrl();
     if (url) {
       URL.revokeObjectURL(url);
@@ -1414,6 +1419,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     zusatz: Zusatz = {},
     benutzerId = '',
   ): void {
+    if (this.laeuft() || this.retryNach() !== null) return;
     this.laeuft.set(true);
     this.fehler.set('');
     this.konfliktNeuLaden.set(false);
@@ -1442,7 +1448,22 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
           );
         }
         this.fehlerBehandeln(aktionFehler, zusatz);
+        if (aktionFehler.status === 429) {
+          this.wartenNach429(aktionFehler.retryAfter ?? null);
+        }
       },
+    });
+  }
+
+  private wartenNach429(sekunden: number | null): void {
+    if (sekunden === 0) return;
+    const wartezeit = Math.max(sekunden ?? 1, this.retryNach() ?? 0);
+    this.retryWarte?.unsubscribe();
+    this.retryNach.set(wartezeit);
+    this.fehler.set(TEXTE.httpFehler.zuViele(wartezeit));
+    this.retryWarte = retryAfterCountdown(wartezeit).subscribe((rest) => {
+      this.retryNach.set(rest || null);
+      this.fehler.set(TEXTE.httpFehler.zuViele(rest));
     });
   }
 

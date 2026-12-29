@@ -30,8 +30,9 @@ import { Dokumentart, Kontakt, Suchtreffer, WissensIndexZeile } from '../gemeins
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { AnzeigeTitel, TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { betrag, datum } from '../gemeinsam/format';
-import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { httpFehlerMeldung, httpRetryAfterSekunden } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
+import { retryAfterCountdown } from '../gemeinsam/retry-after';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { SucheZustand } from './suche-zustand';
@@ -104,6 +105,8 @@ export class Suche {
   protected readonly wissenWiederholbar = signal(false);
   private wissenAnfrage?: Suchanfrage;
   private wissenLaufend?: Subscription;
+  private retryWarte?: Subscription;
+  protected readonly retryNach = signal<number | null>(null);
 
   protected readonly darfKontakte = computed(() => this.anmeldung.darf('A6'));
   /** Wissensseiten in den Treffern nur bei freigeschaltetem Wissen (Spec 04, Req 22.5); bis geladen keine. */
@@ -165,6 +168,7 @@ export class Suche {
       partner.unsubscribe();
       this.laufend?.unsubscribe();
       this.wissenLaufend?.unsubscribe();
+      this.retryWarte?.unsubscribe();
     });
     // Begriff aus der Suche in der Kopfzeile (`/suche?q=`): ersetzt die übrigen Filter und sucht sofort
     let ausKopfzeile = false;
@@ -268,16 +272,17 @@ export class Suche {
   }
 
   protected wiederholen(): void {
-    if (this.fehlerAnfrage) {
+    if (this.retryNach() === null && this.fehlerAnfrage) {
       this.senden(this.fehlerAnfrage, true);
     }
   }
 
   protected wissenWiederholen(): void {
-    if (this.wissenAnfrage) this.wissenSuchen(this.wissenAnfrage);
+    if (this.retryNach() === null && this.wissenAnfrage) this.wissenSuchen(this.wissenAnfrage);
   }
 
   private wissenSuchen(anfrage: Suchanfrage): void {
+    if (this.retryNach() !== null) return;
     this.wissenLaufend?.unsubscribe();
     this.wissenAnfrage = anfrage;
     this.wissenTreffer.set([]);
@@ -299,6 +304,9 @@ export class Suche {
         this.wissenLaeuft.set(false);
         const status = fehler instanceof HttpErrorResponse ? fehler.status : 0;
         this.wissenWiederholbar.set(status === 0 || status === 429 || status >= 500);
+        if (status === 429) {
+          this.wartenNach429(fehler, (text) => this.wissenFehler.set(text));
+        }
       },
     });
   }
@@ -320,6 +328,9 @@ export class Suche {
   }
 
   private senden(anfrage: Suchanfrage, fokus: boolean): void {
+    if (this.retryNach() !== null) return;
+    this.retryWarte?.unsubscribe();
+    this.retryNach.set(null);
     this.wissenSuchen(anfrage);
     this.fehler.set(null);
     this.wiederholbar.set(false);
@@ -343,7 +354,23 @@ export class Suche {
         // 400/401/403/404 liefern beim selben Request wieder dasselbe: «Erneut versuchen» nur bei vorübergehenden Fehlern
         const status = fehler instanceof HttpErrorResponse ? fehler.status : 0;
         this.wiederholbar.set(status === 0 || status === 429 || status >= 500);
+        if (status === 429) {
+          this.wartenNach429(fehler, (text) => this.fehler.set(text));
+        }
       },
+    });
+  }
+
+  private wartenNach429(fehler: unknown, meldungSetzen: (text: string) => void): void {
+    const sekunden = httpRetryAfterSekunden(fehler);
+    if (sekunden === 0) return;
+    const wartezeit = Math.max(sekunden ?? 1, this.retryNach() ?? 0);
+    this.retryWarte?.unsubscribe();
+    this.retryNach.set(wartezeit);
+    meldungSetzen(TEXTE.httpFehler.zuViele(wartezeit));
+    this.retryWarte = retryAfterCountdown(wartezeit).subscribe((rest) => {
+      this.retryNach.set(rest || null);
+      meldungSetzen(TEXTE.httpFehler.zuViele(rest));
     });
   }
 }

@@ -119,7 +119,12 @@
         {{ texte.alsEinDokument }}
       </mat-checkbox>
       <p id="zusammenfassen-hinweis" class="gedaempft">{{ texte.alsEinDokumentHinweis }}</p>
-      <button mat-flat-button type="button" (click)="hochladen()" [disabled]="laeuft() || dateien().length === 0">
+      <button
+        mat-flat-button
+        type="button"
+        (click)="hochladen()"
+        [disabled]="laeuft() || retryNach() !== null || dateien().length === 0"
+      >
         {{ gesamtFehler() ? texte.erneutHochladen : texte.hochladen }}
       </button>
     </section>

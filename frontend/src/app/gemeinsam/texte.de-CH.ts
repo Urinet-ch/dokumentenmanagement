@@ -852,12 +852,13 @@ export const TEXTE = {
     nichtGefunden:
       'Die angeforderten Daten sind nicht mehr vorhanden. Bitte laden Sie die Seite neu.',
     konflikt: 'Die Daten wurden inzwischen geändert. Bitte laden Sie die aktuelle Version neu.',
+    eingabenUngueltig: 'Die Eingaben wurden nicht angenommen. Bitte prüfen Sie Ihre Angaben.',
     zuViele: (sekunden: number | null) =>
       sekunden === null
         ? 'Zu viele Anfragen. Bitte später erneut versuchen.'
         : sekunden === 0
           ? 'Zu viele Anfragen. Bitte versuchen Sie es erneut.'
-          : `Zu viele Anfragen. Bitte in ${sekunden} Sekunden erneut versuchen.`,
+          : `Zu viele Anfragen. Bitte in ${sekunden} ${sekunden === 1 ? 'Sekunde' : 'Sekunden'} erneut versuchen.`,
     server: 'Das Archiv ist vorübergehend nicht erreichbar. Bitte versuchen Sie es erneut.',
     allgemein: 'Die Anfrage konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.',
   },

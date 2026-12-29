@@ -18,6 +18,7 @@ import { Subscription, map, switchMap } from 'rxjs';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { retryAfterCountdown } from '../gemeinsam/retry-after';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { ChatBewertung } from './chat-bewertung';
 import {
@@ -35,6 +36,7 @@ import {
   dokumentLink,
   fehlerText,
   istDatenstand,
+  LAUFEND_BIS_SEKUNDEN,
   tag,
   werkzeugHinweis,
   wissenLink,
@@ -110,6 +112,7 @@ export class Chat {
   protected readonly hinweis = signal<string | null>(null);
   protected readonly eingabe = signal('');
   protected readonly fehler = signal<string | null>(null);
+  protected readonly retryNach = signal<number | null>(null);
   protected readonly analyseFehler = signal<string | null>(null);
   protected readonly analyseSendet = signal<string | null>(null);
   protected readonly steuerinteraktion = signal(false);
@@ -121,7 +124,11 @@ export class Chat {
 
   protected readonly sendenMoeglich = computed(() => {
     const frage = this.eingabe().trim();
-    return !this.laeuft() && !this.laedt() && frage.length > 0 && frage.length <= FRAGE_MAX;
+    return this.retryNach() === null
+      && !this.laeuft()
+      && !this.laedt()
+      && frage.length > 0
+      && frage.length <= FRAGE_MAX;
   });
   /** Noch kein Text und kein Werkzeug-Hinweis: «Antwort wird vorbereitet …». */
   protected readonly wartet = computed(
@@ -135,6 +142,7 @@ export class Chat {
   private liste?: Subscription;
   private analyse?: Subscription;
   private analyseStatus?: Subscription;
+  private retryWarte?: Subscription;
 
   constructor() {
     // Seite verlassen bricht eine laufende Frage ab (die Anfrage wird beendet)
@@ -144,6 +152,7 @@ export class Chat {
       this.liste?.unsubscribe();
       this.analyse?.unsubscribe();
       this.analyseStatus?.unsubscribe();
+      this.retryWarte?.unsubscribe();
     });
     this.listeLaden();
     // Wissen während der Sitzung abgeschaltet (Spec 04, Req 22.5): ein offenes Gespräch im Modus WISSEN schliessen
@@ -367,6 +376,21 @@ export class Chat {
       this.gespraechId.set(null);
     }
     this.beenden();
+    if (fehler.art === 'ZU_VIELE') {
+      this.wartenNach429(fehler);
+    }
+  }
+
+  private wartenNach429(fehler: ChatFehler): void {
+    const sekunden = fehler.sekunden
+      ?? (fehler.grund === 'LAEUFT' ? LAUFEND_BIS_SEKUNDEN : 3600);
+    if (sekunden <= 0) return;
+    const wartezeit = Math.max(sekunden, this.retryNach() ?? 0);
+    this.retryWarte?.unsubscribe();
+    this.retryNach.set(wartezeit);
+    this.retryWarte = retryAfterCountdown(wartezeit).subscribe((rest) => {
+      this.retryNach.set(rest || null);
+    });
   }
 
   private beenden(): void {

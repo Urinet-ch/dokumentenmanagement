@@ -347,7 +347,7 @@
               mat-flat-button
               type="button"
               data-fokus="rueckfragePdfa"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="rueckfrageJa()"
             >
               {{ texte.rueckfragePdfaJa }}
@@ -371,7 +371,7 @@
               mat-flat-button
               type="button"
               data-fokus="rueckfrageFrist"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="rueckfrageJa()"
             >
               {{ texte.rueckfrageFristJa }}
@@ -403,7 +403,7 @@
           ></textarea>
           <p class="nebentext" [id]="d.id + '-grund-hinweis'">{{ texte.grundHinweis }}</p>
           <div class="knoepfe">
-            <button mat-flat-button class="gefahr" type="submit" [disabled]="laeuft()">
+            <button mat-flat-button class="gefahr" type="submit" [disabled]="laeuft() || retryNach() !== null">
               {{ texte.verwerfenJa }}
             </button>
             <button mat-button type="button" [disabled]="laeuft()" (click)="schliessen()">
@@ -867,7 +867,7 @@
             <button
               mat-flat-button
               type="submit"
-              [disabled]="laeuft() || partnerNeuOffen() || k.status !== 'ok'"
+              [disabled]="laeuft() || retryNach() !== null || partnerNeuOffen() || k.status !== 'ok'"
             >
               {{ laeuft() ? texte.bestaetigenLaeuft : texte.bestaetigen }}
             </button>
@@ -916,7 +916,7 @@
             <button
               mat-flat-button
               type="button"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="wiederholen()"
               [attr.aria-describedby]="'titel-' + d.id"
             >
@@ -932,7 +932,7 @@
               mat-stroked-button
               type="button"
               data-test="lokale-klassifizierung-zuruecksetzen"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="lokaleKlassifizierungZuruecksetzen()"
               [attr.aria-describedby]="'titel-' + d.id"
             >
@@ -945,7 +945,7 @@
               [class.online-vorschlag-fallback]="ohneLokalesErgebnis()"
               type="button"
               data-test="online-vorschlag-anfordern"
-              [disabled]="laeuft()"
+              [disabled]="laeuft() || retryNach() !== null"
               (click)="kiVorschlagNeuAnfordern()"
               [attr.aria-describedby]="'titel-' + d.id"
             >

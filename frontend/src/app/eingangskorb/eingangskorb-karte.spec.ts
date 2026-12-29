@@ -1729,21 +1729,49 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     },
   );
 
-  it('zeigt bei 429 Retry-After an und erlaubt das Wiederholen', async () => {
+  it('sperrt bei 429 ohne Retry-After kurz und erlaubt danach das Wiederholen', async () => {
     await zeigen(dokument({ status: 'FEHLER', fehler: 'OCR fehlgeschlagen' }));
     await klicken(T.erneutVerarbeiten);
-    await antworten(
-      '/api/v1/dokumente/d1/wiederholen',
-      null,
-      429,
-      'Too Many Requests',
-      new HttpHeaders({ 'Retry-After': '42' }),
-    );
+    http.expectOne('/api/v1/dokumente/d1/wiederholen').flush(null, {
+      status: 429,
+      statusText: 'Too Many Requests',
+    });
+    fixture.detectChanges();
     expect(element.querySelector('[role=alert]')?.textContent).toContain(
-      TEXTE.httpFehler.zuViele(42),
+      TEXTE.httpFehler.zuViele(1),
     );
-    expect(knoepfe()).toContain(T.erneutVerarbeiten);
+    const erneut = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === T.erneutVerarbeiten,
+    )!;
+    expect(erneut.disabled).toBe(true);
+    erneut.click();
+    http.expectNone('/api/v1/dokumente/d1/wiederholen');
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    fixture.detectChanges();
+    expect(erneut.disabled).toBe(false);
+    erneut.click();
+    http.expectOne('/api/v1/dokumente/d1/wiederholen').flush(null, {
+      status: 202,
+      statusText: 'Accepted',
+    });
+    await fixture.whenStable();
     expect(veraltet).toEqual([]);
+  });
+
+  it('sendet eine Wiederholung bei Doppelklick nur einmal', async () => {
+    await zeigen(dokument({ status: 'FEHLER', fehler: 'OCR fehlgeschlagen' }));
+    const erneut = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === T.erneutVerarbeiten,
+    )!;
+    erneut.click();
+    erneut.click();
+    const anfragen = http.match({
+      method: 'POST',
+      url: '/api/v1/dokumente/d1/wiederholen',
+    });
+    expect(anfragen).toHaveLength(1);
+    anfragen[0].flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
   });
 
   it('verwirft nur mit Grund nach Rückfrage (Req 8.5)', async () => {

@@ -212,7 +212,7 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     [404, TEXTE.httpFehler.nichtGefunden, null],
     [409, TEXTE.httpFehler.konflikt, null],
     [412, TEXTE.httpFehler.konflikt, null],
-    [429, TEXTE.httpFehler.zuViele(42), 42],
+    [422, TEXTE.httpFehler.eingabenUngueltig, null],
     [503, TEXTE.httpFehler.server, null],
   ])('zeigt bei HTTP %s eine verständliche Meldung und behält die Datei', async (status, erwartet, retryAfter) => {
     await waehlen(pdf('wiederholen.pdf'));
@@ -228,6 +228,60 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     await fixture.whenStable();
     expect(port.aufrufe).toHaveLength(2);
     expect(element.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('wartet bei HTTP 429 die vorgegebene Retry-After-Zeit ab und behält die Datei', async () => {
+    await waehlen(pdf('warten.pdf'));
+    vi.useFakeTimers();
+    try {
+      knopf(TEXTE.upload.hochladen).click();
+      port.antwort.next({ typ: 'fehler', fehler: { status: 429, retryAfter: 2 } });
+      fixture.detectChanges();
+
+      const erneut = knopf(TEXTE.upload.erneutHochladen);
+      expect(erneut.disabled).toBe(true);
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.httpFehler.zuViele(2));
+      expect(namen()).toEqual(['warten.pdf']);
+      erneut.click();
+      expect(port.aufrufe).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      expect(erneut.disabled).toBe(true);
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      expect(erneut.disabled).toBe(false);
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.httpFehler.zuViele(0));
+
+      port.antwort = new Subject();
+      erneut.click();
+      port.antwort.next({ typ: 'fertig', ergebnisse: [{ datei: 'warten.pdf', status: 'NEU', id: 'd-2' }] });
+      fixture.detectChanges();
+      expect(port.aufrufe).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sperrt einen HTTP-429-Retry kurz, auch ohne Retry-After', async () => {
+    await waehlen(pdf('warten.pdf'));
+    vi.useFakeTimers();
+    try {
+      knopf(TEXTE.upload.hochladen).click();
+      port.antwort.next({ typ: 'fehler', fehler: { status: 429 } });
+      fixture.detectChanges();
+
+      const erneut = knopf(TEXTE.upload.erneutHochladen);
+      expect(erneut.disabled).toBe(true);
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.httpFehler.zuViele(1));
+      expect(namen()).toEqual(['warten.pdf']);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      fixture.detectChanges();
+      expect(erneut.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('beginnt mit «Weitere Dateien erfassen» eine neue Liste', async () => {

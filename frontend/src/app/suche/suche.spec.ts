@@ -499,18 +499,12 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
 
     it.each([
       [0, TEXTE.httpFehler.verbindung],
-      [429, TEXTE.httpFehler.zuViele(42)],
       [503, TEXTE.httpFehler.server],
     ] as const)('zeigt HTTP %s verständlich an und erlaubt das Wiederholen', async (status, erwartet) => {
       eingeben('q', 'Miete');
       await absenden();
       const index = port.antworten.length - 1;
-      port.antworten[index].error(
-        new HttpErrorResponse({
-          status,
-          headers: status === 429 ? new HttpHeaders({ 'Retry-After': '42' }) : undefined,
-        }),
-      );
+      port.antworten[index].error(new HttpErrorResponse({ status }));
       await fixture.whenStable();
       expect(element.querySelector('[data-test=fehler]')!.textContent).toBe(erwartet);
       expect(element.querySelector('[aria-busy=true]')).toBeNull();
@@ -527,6 +521,7 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
       [404, TEXTE.httpFehler.nichtGefunden],
       [409, TEXTE.httpFehler.konflikt],
       [412, TEXTE.httpFehler.konflikt],
+      [422, TEXTE.httpFehler.eingabenUngueltig],
     ] as const)('zeigt HTTP %s verständlich an, ohne «Erneut versuchen» (derselbe Request scheitert wieder)', async (status, erwartet) => {
       eingeben('q', 'Miete');
       await absenden();
@@ -534,6 +529,57 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
       await fixture.whenStable();
       expect(element.querySelector('[data-test=fehler]')!.textContent).toBe(erwartet);
       expect(element.querySelector('[data-test=wiederholen]')).toBeNull();
+    });
+
+    it('behält Suchfilter und wartet bei HTTP 429 vor dem erneuten Senden', async () => {
+      eingeben('q', 'Miete');
+      await absenden();
+      const anfragenVorher = port.anfragen.length;
+      port.antworten.at(-1)!.error(
+        new HttpErrorResponse({
+          status: 429,
+          headers: new HttpHeaders({ 'Retry-After': '1' }),
+        }),
+      );
+      fixture.detectChanges();
+
+      const erneut = element.querySelector<HTMLButtonElement>('[data-test=wiederholen]')!;
+      expect(element.querySelector<HTMLInputElement>('[name=q]')!.value).toBe('Miete');
+      expect(element.querySelector('[data-test=fehler]')!.textContent).toBe(TEXTE.httpFehler.zuViele(1));
+      expect(erneut.disabled).toBe(true);
+      erneut.click();
+      expect(port.anfragen).toHaveLength(anfragenVorher);
+
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      fixture.detectChanges();
+      expect(erneut.disabled).toBe(false);
+      expect(element.querySelector('[data-test=fehler]')!.textContent).toBe(TEXTE.httpFehler.zuViele(0));
+
+      erneut.click();
+      await fixture.whenStable();
+      expect(port.anfragen).toHaveLength(anfragenVorher + 1);
+      expect(port.anfragen.at(-1)).toMatchObject({ q: 'Miete' });
+    });
+
+    it('sperrt eine 429-Wiederholung kurz, auch ohne Retry-After', async () => {
+      eingeben('q', 'Miete');
+      await absenden();
+      vi.useFakeTimers();
+      try {
+        port.antworten.at(-1)!.error(new HttpErrorResponse({ status: 429 }));
+        fixture.detectChanges();
+
+        const erneut = element.querySelector<HTMLButtonElement>('[data-test=wiederholen]')!;
+        expect(element.querySelector<HTMLInputElement>('[name=q]')!.value).toBe('Miete');
+        expect(erneut.disabled).toBe(true);
+        expect(element.querySelector('[data-test=fehler]')!.textContent).toBe(TEXTE.httpFehler.zuViele(1));
+
+        await vi.advanceTimersByTimeAsync(1_000);
+        fixture.detectChanges();
+        expect(erneut.disabled).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('sendet beim Umschalten die zuletzt gesendete Anfrage im neuen Modus ab Seite 0', async () => {

@@ -186,6 +186,55 @@ When('ich hochlade', async function () {
   await this.seite.getByRole('button', { name: 'Hochladen', exact: true }).click();
 });
 
+When('ich hochlade und der erste Versuch wird begrenzt', async function () {
+  const datei = [...zustand(this).inhalte.keys()].at(-1);
+  assert.ok(datei, 'keine ausgewählte Testdatei');
+  const rateLimit = { versuche: 0 };
+  this.upload.rateLimit = rateLimit;
+  await this.seite.route('**/api/v1/dokumente', async (route) => {
+    if (route.request().method() !== 'POST') {
+      return route.fallback();
+    }
+    rateLimit.versuche++;
+    if (rateLimit.versuche === 1) {
+      return route.fulfill({
+        status: 429,
+        headers: { 'content-type': 'application/problem+json', 'retry-after': '3' },
+        body: JSON.stringify({ status: 429, fehlercode: 'ZU_VIELE_ANFRAGEN' }),
+      });
+    }
+    return route.fulfill({
+      status: 202,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify([{ datei, status: 'NEU', id: randomUUID() }]),
+    });
+  });
+  await this.seite.getByRole('button', { name: 'Hochladen', exact: true }).click();
+  await this.seite.getByRole('alert').waitFor();
+});
+
+Then('bleibt die Datei erhalten und der Upload wartet', async function () {
+  assert.deepEqual(await this.seite.locator('.datei-name').allInnerTexts(), [...zustand(this).inhalte.keys()]);
+  assert.equal(await this.seite.getByRole('alert').innerText(), 'Zu viele Anfragen. Bitte in 3 Sekunden erneut versuchen.');
+  assert.equal(await this.seite.getByRole('button', { name: 'Erneut hochladen', exact: true }).isDisabled(), true);
+  assert.equal(this.upload.rateLimit.versuche, 1);
+});
+
+When('ich nach der Wartezeit erneut hochlade', async function () {
+  const erneut = this.seite.getByRole('button', { name: 'Erneut hochladen', exact: true });
+  await this.seite.waitForFunction(() => {
+    const button = [...document.querySelectorAll('app-upload button')].find((e) => e.textContent?.trim() === 'Erneut hochladen');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  await erneut.click();
+});
+
+Then('endet der zweite Upload erfolgreich', async function () {
+  await ergebnisAbwarten(this);
+  assert.equal(this.upload.rateLimit.versuche, 2);
+  assert.equal(await this.seite.locator('[data-test=ergebnis]').count(), 1);
+});
+
 Then(/^sehe ich die Dateien «(.+)» in dieser Reihenfolge$/, async function (liste) {
   const erwartet = liste.split(', ');
   let namen = [];
