@@ -40,10 +40,10 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
 - `domain/Klassifikation`, `KlassifikationWert`, `ArtKlassifikation(klassifikation, pflicht, standardWert)`.
 - `domain/Regel` – versiegelte Typen `PflichtWenn`, `Eindeutig`, `Folge`, `Erwartet`; je Typ ein Record mit seinen
   Parametern (keine Ausdruckssprache, Req 5.7).
-- `domain/KonfigurationsVergleich` – Diff zweier Abbilder: hinzugefügt, geändert (alt/neu je Attribut),
-  deaktiviert, entfernt; je Element die Zahl betroffener Dokumente über `DokumentZaehlerPort`.
-- `application/KonfigurationVerwaltung` – `aktuelle()`, `version(n)`, `versionen()`, `vergleichen(datei)`,
-  `pruefen(datei)`, `einspielen(datei, quelle, wer, grund)`, `exportieren()`. Einspielen: Prüfen → Vergleichen →
+- `application/KonfigurationVerwaltung` – aktuelle Konfiguration und Versionen sowie
+  Versionsänderungen und Cache. `application/KonfigurationsdateiVerwaltung` übernimmt `exportieren()`,
+  `pruefen(datei)`, `vergleichen(datei)` und `einspielen(datei, wer, grund, bestaetigt)`; die Diff-Einträge
+  sind dort als `DiffEintrag` modelliert. Einspielen: Prüfen → Vergleichen →
   (kein Unterschied: Ende ohne Version, Req 1.3, 6.5) → Anwenden in **einer** Transaktion → Version anfügen →
   Protokoll; ein Fehler in einem Schritt rollt alles zurück (Req 1.3, 6.3).
 - `application/RegelPruefung` – `pruefe(dokument, alt, art, konfiguration)` → `List<Regelbefund>` (Code, Schwere,
@@ -55,7 +55,8 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
 - `application/Lueckenbericht` – `FOLGE` und `ERWARTET` je Art und Zeitraum; liefert fehlende Nummern bzw.
   Zeiträume ohne Dokument. Recht nach Req 5.4. Nutzer: Spec 02 `vollstaendigkeit`, Spec 03 Altbestandsbericht (4.2).
 - `application/Funktionen` – `finanzVerfuegbar()` nach Req 8.8; Spec 02 und der Jahresexport fragen hier.
-- `adapter/in/rest/KonfigurationResource`, `KlassifikationResource`, `RegelResource`, `KiTexteResource`.
+- REST-Adapter: `KonfigurationsdateiResource`, `KonfigurationVersionResource`, `MandantEinstellungenResource`,
+  `KlassifikationResource`, `ArtKlassifikationResource`, `RegelResource` und `FunktionenResource`.
 - `adapter/in/kommando/KonfigurationKommando` – Admin-Kommando über `ArchivMain` wie `mandant anlegen` (ohne
   HTTP-Server); im Betrieb auf demselben Weg ausgelöst wie `archiv mandant anlegen` (Spec 03, 1.1).
 - `adapter/out/persistence/…` – Panache-Repositories im Mandanten-Schema (`@Table` ohne Schema, wie
@@ -114,7 +115,7 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   30 gelieferten Dokumente wie `gesamt`, auch beim Rückfall; keine Volltextbedingung schliesst semantische Treffer
   nachträglich aus. Sicht und sämtliche Filter werden bei der Zählung erneut geprüft. Im Modus `volltext` bleibt
   die bisherige Zählung über alle Treffer mit Auslassen des eigenen Klassifikationsfilters unverändert.
-  Der Rollback des noch nicht gemergten Changesets 055 stellt unter PostgreSQL 17 die generierte
+  Der Rollback des Changesets 055 stellt unter PostgreSQL 17 die generierte
   `volltext_tsv`-Spalte und beide GIN-Indizes neu her; ausschliesslich abgeleitete Suchdaten werden ersetzt.
   Die Vorwärtsmigration und ihre Prüfsumme bleiben unverändert. Ein Liquibase-Test prüft Bestand, zwei Schemas,
   den Rollback und anschliessendes erneutes Migrieren.
@@ -198,8 +199,8 @@ auf diese Auswertung; der Probelauf setzt die Freigabe niemals selbst.
 
 Beginn, Grenzen, Erreichen der Höchstzahl, Ablauf und Abbruch werden mit Lauf-ID und Betreiber bzw. Systemaktion
 protokolliert, ohne Dokumentinhalte oder Feldwerte. Bewertungen und Vorschläge unterliegen den bestehenden
-Mandanten- und Dokumentrechten. Die Migration ist additiv und rückwärtskompatibel; Changeset **229** ist dafür
-vorgemerkt und bei Umsetzung auf Verfügbarkeit zu prüfen. Vor einem Rollback auf eine Version ohne Probelauf zuerst
+Mandanten- und Dokumentrechten. Die Migration ist additiv und rückwärtskompatibel; Changeset **229**
+(`ki-probelauf`) setzt den Lauf um. Vor einem Rollback auf eine Version ohne Probelauf zuerst
 den Lauf beenden und laufende Aufrufe und Probe-Aufträge abarbeiten bzw. sicher beenden; danach erzeugt die alte
 Version bei weiterhin `kiFreigegeben = false` keine weiteren KI-Vorschläge. Das Betreiberkommando
 `archiv mandant ki-probelauf bereinigen <code>` zählt markierte Vorschläge je Mandant und setzt sie nur mit
@@ -438,11 +439,12 @@ Umsetzung 17.6 (Nachbesserung Review PR #304):
   nächsten Konfigurationsänderung (das Abbild liest sie aus der Tabelle `regel`, die erhalten bleibt); es gehen keine
   Daten verloren, und die Seed-Regeln von `urinet` haben nur Schwere `WARNUNG`.
 
-## Data Models (neu, `db/mandant`)
-Changeset-Nummern: die nächste freie Nummer in `db/mandant/changesets/` zum Zeitpunkt der Aufgabe; unten nur die
-Namen.
+## Data Models (`db/mandant`)
+Die Tabellen und Änderungen liegen in den Changesets 037 (`konfiguration_version` und Versionsbezug),
+038 (Protokollaktion), 040 (Dokumentart-Konfiguration), 042 (Fristbezüge), 045 (Klassifikationen),
+046 (Regeln) und 048 (KI-Texte).
 ```
--- <nnn>-dokumentart-konfiguration
+-- Changeset 040 dokumentart-konfiguration
 alter table dokumentart add selbst_ausgestellt boolean not null default false,
                         add belegnummer_muster text[] not null default '{}',
                         add fremdbeleg_art text null references dokumentart(code),
@@ -455,9 +457,10 @@ alter table dokumentart add selbst_ausgestellt boolean not null default false,
 -- Changeset 234: add qr_referenz_muster text null; bestehende Mandanten und Arten bleiben unverändert.
 -- neuer Check für aufbewahrung_ab mit BELEGDATUM und FELD (alter Check entfernt);
 -- (aufbewahrung_ab = 'FELD') = (aufbewahrung_feld is not null)
+-- Changeset 048-ki-texte
 ki_texte(id int pk check (id = 1), rolle text not null, feldregeln text not null, ki_freigegeben boolean not null)
 
--- <nnn>-klassifikation
+-- Changeset 045-klassifikation
 klassifikation(code text pk, name text not null, beschreibung text null, mehrfach boolean not null,
                ki_vorschlag boolean not null, suchfilter boolean not null, oeffentlich_filter boolean not null,
                aktiv boolean not null default true)
@@ -473,13 +476,13 @@ dokument_klassifikation(dokument_id uuid references dokument(id), klassifikation
                         foreign key (klassifikation, wert) references klassifikation_wert)
 -- Index (klassifikation, wert) für Filter und Facetten
 
--- <nnn>-regel
+-- Changeset 046-regel
 regel(code text pk, art text null references dokumentart(code), typ text not null
       check (typ in ('PFLICHT_WENN','EINDEUTIG','FOLGE','ERWARTET')), parameter jsonb not null,
       schwere text not null check (schwere in ('FEHLER','WARNUNG')), meldung text not null,
       aktiv boolean not null default true)
 
--- <nnn>-konfiguration-version
+-- Changeset 037-konfiguration-version
 konfiguration_version(version int pk, zeit timestamptz not null, wer text not null, grund text null,
                       quelle text not null check (quelle in ('APP','DATEI','SEED','KOMMANDO','MIGRATION')),
                       inhalt jsonb not null, sha256 char(64) not null)
@@ -487,7 +490,7 @@ konfiguration_version(version int pk, zeit timestamptz not null, wer text not nu
 -- archiv_owner; Tabelle in LiquibaseMandantDatenbank.NUR_EINFUEGEN aufnehmen (wie das Zugriffsprotokoll)
 alter table dokument add konfiguration_version int null references konfiguration_version(version);
 
--- <nnn>-protokoll-konfiguration
+-- Changeset 038-protokoll-konfiguration
 -- Check der Protokollaktionen neu mit zusätzlich KONFIGURATION_AENDERN (wie 004-protokoll-regel-aendern)
 ```
 Die Migration (Req 9.1) weist bestehenden Dokumenten und Dokumentversionen Version 1 zu und legt den Snapshot aus
@@ -495,9 +498,9 @@ Dokumentarten und Mandanteneinstellungen an (Quelle `MIGRATION`). Soweit ein Ein
 besteht, übernimmt sie daraus die Einstellungen. Bei der Erstprovisionierung ist der Mandant während der
 Schema-Migration noch nicht im öffentlichen Register; Version 1 verwendet dann die dokumentierten Standardwerte.
 BEFORE-INSERT-Trigger setzen bei neuen Dokumenten die aktuelle Konfigurationsversion und übernehmen sie bei einer
-Dokumentversion vom Dokument. Die Trigger qualifizieren die Tabellen über das Schema der betroffenen Zeile. Spätere
-Changesets dieser Spec, die Bestand ergänzen (z. B. die Regeln von `urinet` mit dem Changeset `<nnn>-regel`), legen je
-eine weitere Version mit Quelle `MIGRATION` an.
+Dokumentversion vom Dokument. Die Trigger qualifizieren die Tabellen über das Schema der betroffenen Zeile.
+Changeset 046 (`046-regel`) ergänzt die Regeln von `urinet` und legt dafür eine weitere Version mit Quelle
+`MIGRATION` an.
 `public.mandant.eigene_arten` bleibt als Spalte bestehen (bestehende Changesets bleiben unverändert), wird aber nicht
 mehr gelesen; ein späteres Changeset kann sie entfernen.
 
