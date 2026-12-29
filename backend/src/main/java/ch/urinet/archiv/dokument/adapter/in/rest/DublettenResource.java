@@ -106,6 +106,7 @@ public class DublettenResource {
                     kandidaten.add(d.kandidatId());
                 });
         Map<UUID, UUID> hauptfassungen = dubletten.hauptfassungsIds(kandidaten);
+        dokumenteLaden.addAll(kandidaten);
         dokumenteLaden.addAll(hauptfassungen.values());
         Map<UUID, Dokument> dokumente = dubletten.dokumente(dokumenteLaden);
         return offene.stream().map(d -> dto(d, dokumentId, sichtbar, dokumente, hauptfassungen)).toList();

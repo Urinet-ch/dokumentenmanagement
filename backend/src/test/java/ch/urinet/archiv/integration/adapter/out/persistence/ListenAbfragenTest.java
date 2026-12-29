@@ -305,14 +305,37 @@ class ListenAbfragenTest {
     }
 
     @Test
+    void dublettenlisteBleibtBeiFamilieOhneHauptfassungLesbar() throws Exception {
+        UUID haupt = archivDokumente.getFirst();
+        UUID kandidat = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT"));
+        UUID fassung = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
+                MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT"));
+        archivDokumente.add(kandidat);
+        archivDokumente.add(fassung);
+        dublettenRegel = "listenprobe_ohne_hauptfassung_" + lauf;
+        familieOhneHauptfassungSetzen(kandidat, fassung);
+        dubletteAnlegen(MANDANT, haupt, kandidat);
+
+        List<Map<String, Object>> antwort = dublettenAntwort(inhaberToken, haupt);
+
+        assertThat(antwort).singleElement().satisfies(eintrag -> {
+            assertThat(eintrag.get("kandidatId")).isEqualTo(kandidat.toString());
+            assertThat(eintrag.get("entscheidKandidatId")).isEqualTo(kandidat.toString());
+        });
+    }
+
+    @Test
     void beziehungslisteLaedtSichtbarkeitGebundeltUndBleibtMandantengetrennt() throws Exception {
         if (!mandantVorhanden(MANDANT_ZWEI.wert())) {
             provisionierung.anlegen(MANDANT_ZWEI.wert(), null, null);
         }
         UUID haupt = archivDokumente.getFirst();
+        UUID unsichtbar = archivDokumente.get(1);
         UUID zusaetzlich = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(
                 MANDANT.wert(), null, "NORMAL", true, benutzer, null, "ARCHIVIERT"));
         archivDokumente.add(zusaetzlich);
+        vertraulichkeitSetzen(unsichtbar, "PERSONAL", "anderer-benutzer");
         dublettenRegel = "listenprobe_beziehung_" + lauf;
 
         beziehungenAnzahlSetzen(50);
@@ -330,7 +353,12 @@ class ListenAbfragenTest {
         List<Map<String, Object>> inhaberListe = beziehungenAntwort(inhaberToken, haupt);
         List<Map<String, Object>> mitarbeiterListe =
                 beziehungenAntwort(Testanmeldung.token("mitarbeiter-urinet"), haupt);
-        assertThat(inhaberListe).isEqualTo(mitarbeiterListe);
+        assertThat(inhaberListe).hasSize(50);
+        assertThat(mitarbeiterListe).hasSize(49);
+        assertThat(inhaberListe).anySatisfy(eintrag ->
+                assertThat(eintrag.values()).contains(unsichtbar.toString()));
+        assertThat(mitarbeiterListe).noneSatisfy(eintrag ->
+                assertThat(eintrag.values()).contains(unsichtbar.toString()));
         assertThat(inhaberListe).allSatisfy(eintrag -> assertThat(eintrag.get("typ")).isEqualTo("ANHANG"));
 
         UUID fremderHaupt = testDokument(MANDANT_ZWEI.wert(), "BULLETIN", "NORMAL", true,
@@ -874,6 +902,37 @@ class ListenAbfragenTest {
             beziehung.setObject(3, hauptfassung);
             beziehung.setString(4, dublettenRegel);
             beziehung.executeUpdate();
+        }
+    }
+
+    private void familieOhneHauptfassungSetzen(UUID kandidat, UUID fassung) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement haupt = verbindung.prepareStatement(
+                     "update " + MANDANT.schema() + ".dokument set hauptfassung = false where id = ?");
+             PreparedStatement beziehung = verbindung.prepareStatement("insert into " + MANDANT.schema()
+                     + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                     + "values (?, ?, ?, 'FASSUNG', ?)")) {
+            haupt.setObject(1, kandidat);
+            haupt.executeUpdate();
+            haupt.setObject(1, fassung);
+            haupt.executeUpdate();
+            beziehung.setObject(1, UUID.randomUUID());
+            beziehung.setObject(2, kandidat);
+            beziehung.setObject(3, fassung);
+            beziehung.setString(4, dublettenRegel);
+            beziehung.executeUpdate();
+        }
+    }
+
+    private void vertraulichkeitSetzen(UUID dokument, String vertraulichkeit, String personBenutzer)
+            throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + MANDANT.schema()
+                     + ".dokument set vertraulichkeit = ?, person_benutzer = ? where id = ?")) {
+            aendern.setString(1, vertraulichkeit);
+            aendern.setString(2, personBenutzer);
+            aendern.setObject(3, dokument);
+            aendern.executeUpdate();
         }
     }
 
