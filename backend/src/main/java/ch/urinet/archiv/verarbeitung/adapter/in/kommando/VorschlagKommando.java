@@ -95,7 +95,7 @@ public class VorschlagKommando {
         return profilErlaubt(profile, modus) && (modus == LaunchMode.NORMAL || SYNTHETISCH.equals(datenbestand));
     }
 
-    /** Nur {@code http://127.0.0.1:<port>…}. */
+    /** Nur {@code http://127.0.0.1:<port>/v1}. */
     static boolean adresseLokal(String url) {
         return KlassifizierungKommando.modellAdresseLokal(url);
     }
@@ -134,7 +134,7 @@ public class VorschlagKommando {
             return 1;
         }
         if (!adresseLokal(basisUrl)) {
-            fehler.println("Die Modelladresse muss «127.0.0.1» mit einem festgelegten Port verwenden; "
+            fehler.println("Die Modelladresse muss die Form «http://127.0.0.1:<port>/v1» haben; "
                     + "es wurde nichts ausgewertet.");
             return 1;
         }
