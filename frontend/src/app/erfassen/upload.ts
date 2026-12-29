@@ -161,7 +161,7 @@ export class Upload {
         } else {
           if (ereignis.fehler.status === 429) {
             this.gesamtFehler.set(
-              this.wartenNach429(ereignis.fehler.retryAfter ?? null)
+              this.retrySperre.standardStarten(ereignis.fehler.retryAfter ?? null)
                 ? null
                 : TEXTE.httpFehler.zuViele(0),
             );
@@ -175,7 +175,7 @@ export class Upload {
         const problem = uploadProblem(fehler);
         if (problem.status === 429) {
           this.gesamtFehler.set(
-            this.wartenNach429(problem.retryAfter ?? null)
+            this.retrySperre.standardStarten(problem.retryAfter ?? null)
               ? null
               : TEXTE.httpFehler.zuViele(0),
           );
@@ -205,13 +205,6 @@ export class Upload {
     this.dateien.update((liste) => [...liste, ...Array.from(neue)]);
   }
 
-  private wartenNach429(sekunden: number | null): boolean {
-    return this.retrySperre.starten(
-      sekunden ?? 1,
-      TEXTE.httpFehler.zuVieleBeginn,
-      TEXTE.httpFehler.zuVieleEnde,
-    );
-  }
 }
 
 function istBild(datei: File): boolean {

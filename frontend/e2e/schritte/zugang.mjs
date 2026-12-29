@@ -82,8 +82,13 @@ Given('die Zugangseinstellung lädt verzögert und schlägt fehl', async functio
 
 When('ich die Zugangsbeschränkung mit der Tastatur einschalte', async function () {
   const checkbox = this.seite.getByRole('checkbox', { name: 'Nur über das Tailnet erreichbar' });
+  const ausnahme = this.seite.getByRole('checkbox', {
+    name: 'Webseiten-Schnittstelle ausserhalb des Tailnets erreichbar lassen',
+  });
   await perTabErreichen(this.seite, checkbox);
   await this.seite.keyboard.press('Space');
+  await this.seite.keyboard.press('Tab');
+  assert.equal(await ausnahme.evaluate((element) => element === document.activeElement), true);
 });
 
 When('ich die Änderungen mit der Tastatur speichern möchte', async function () {
