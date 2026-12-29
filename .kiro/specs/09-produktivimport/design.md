@@ -545,7 +545,9 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   selben Upload: neu, Dublette nach Prüfsumme, abgelehnt als Fehler; neue Dokumente erhalten `quelle_lauf_id` und bei
   `MAC_EINGANG` und `ORDNER` die Quelle `ORDNER`, bei `GMAIL_LABEL` `GMAIL`.
 - Abschluss: Beim Trockenlauf meldet das Werkzeug alle Zähler (sie müssen aufgehen, ohne fachliche Dubletten), beim
-  echten Lauf zählt der Server und das Werkzeug ergänzt nur übersprungene Dateien und Meldungen.
+  echten Lauf zählt der Server; das Werkzeug berücksichtigt vorab als vorhanden erkannte Prüfsummen zusätzlich in
+  der Abschlussmeldung des Quelllaufs. Im lokalen Schlussbericht zählen sie als «schon vorhanden», getrennt von
+  übersprungenen Dateien.
 - Prüfsummen-Abfrage: A1 und Scope `import`, höchstens 1'000, nur nicht verworfene Originale nicht verworfener
   Dokumente und nicht verworfene Stapel-Originale, Antwort nur `vorhanden` ohne IDs. Ein Benutzer erfährt nur von
   Dokumenten, die er sieht (dasselbe Prädikat `SichtregelSql` wie Suche und Listen, also auch `PERSONAL` und
@@ -573,6 +575,12 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   benötigt ebenfalls ein Import-Token: Er berechnet SHA-256 lokal, fragt vorhandene Prüfsummen in Batches zu höchstens
   1'000 ab, lädt keine PDF-Dateien hoch und schliesst den Lauf mit den Zählern ab. Der Bericht enthält Lauf-ID und
   serverseitig bestätigte Zähler.
+- **Nachtrag vom 28.12.2026 (Wiederaufnahme):** Auch ein echter Drive-Import fragt vor dem Quelllauf die lokalen
+  SHA-256-Prüfsummen über denselben Endpunkt in Batches zu höchstens 1'000 ab und überspringt Dateien, die der
+  Endpunkt als vorhanden meldet. Der Endpunkt zählt nur nicht verworfene Dokumente und Stapel; darum entsteht keine
+  lokale «erledigt»-Datei, die eine zwischenzeitlich verworfene Datei fälschlich auslässt. Uploads, die ein
+  unterbrochener Lauf bereits angenommen hat, werden beim nächsten Lauf ohne erneuten Datei-Upload erkannt. Wird eine
+  Datei während der Vorprüfung geändert, wird ihre aktuelle Prüfsumme nochmals abgefragt.
 - `archiv_client.py` hat einen getrennten Aufruf `--import-quelle <quellcode> [--trocken] <pdf>` und die Funktion
   `quelle_importieren`; der bestehende Generator-Aufruf samt Scope `generator` bleibt unverändert. Auch der
   Quellen-Trockenlauf fragt die Prüfsumme ab und meldet seine Zähler an den Quelllauf.

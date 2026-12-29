@@ -33,6 +33,7 @@ final class Bericht {
     private final int gefunden;
     private int uebertragen;
     private int schonVorhanden;
+    private int vorabVorhanden;
     private int uebersprungen;
     private int abgelehnt;
     private final List<String> pdfExport = new ArrayList<>();
@@ -68,6 +69,11 @@ final class Bericht {
         schonVorhanden++;
     }
 
+    void vorabSchonVorhanden() {
+        schonVorhanden++;
+        vorabVorhanden++;
+    }
+
     void googleFormat(String pfad) {
         uebersprungen++;
         pdfExport.add(pfad);
@@ -97,6 +103,10 @@ final class Bericht {
 
     int uebersprungen() {
         return uebersprungen;
+    }
+
+    int uebersprungenFuerQuelllauf() {
+        return uebersprungen + vorabVorhanden;
     }
 
     int abgelehnt() {
@@ -141,6 +151,10 @@ final class Bericht {
             aus.println("Abgelehnt:       " + abgelehnt);
             aus.println("Kontrolle: " + gefunden + " = " + uebertragen + " + " + schonVorhanden + " + "
                     + uebersprungen + " + " + abgelehnt + (gehtAuf() ? " (geht auf)" : " (GEHT NICHT AUF)"));
+            if (vorabVorhanden > 0) {
+                aus.println("Vor dem Upload erkannte Prüfsummen zählen hier als «schon vorhanden»; für den "
+                        + "Archiv-Quelllauf werden sie als «übersprungen» gemeldet.");
+            }
         }
         aus.flush();
     }
