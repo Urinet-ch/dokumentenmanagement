@@ -3232,7 +3232,7 @@ export const TEXTE = {
     blaetter: 'Blätter',
     summeHinweis: (max: number) =>
       `Höchstens ${max} Blätter je PDF. Jedes Blatt hat zwei gleiche Seiten.`,
-    zuViele: 'Das sind mehr als 100 Blätter. Bitte erstellen Sie mehrere PDF.',
+    zuViele: 'Das sind mehr als 100 Blätter. Bitte erstellen Sie mehrere PDF-Dateien.',
     anzahlUngueltig: 'Bitte geben Sie je Zeile eine ganze Zahl von 0 bis 100 ein.',
     druckhinweis: 'Beidseitig auf farbiges Papier drucken. Ein Blatt lässt sich wiederverwenden.',
     erstellen: 'PDF herunterladen',
