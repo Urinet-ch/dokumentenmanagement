@@ -21,9 +21,10 @@ Eine JSON-Datei **ausserhalb des Repositorys** mit ausschliesslich erfundenen Da
 ]
 ```
 
-`kennung` muss mit `synthetisch-` beginnen; Namen, E-Mail-Adressen, Passwörter und weitere Felder sind nicht
-zulässig. `mandanten` und `rollen` sind Listen; `vorhanden`, `totp` und `passkey` sind `true`, `false` oder `null`
-(unbekannt). Die vier Archiv-Rollen sind `inhaber`, `mitarbeiter`, `treuhaender` und `geschaeftsstelle`.
+`kennung` muss mit `synthetisch-` beginnen, gefolgt von einem bis 60 Kleinbuchstaben, Ziffern, Punkten,
+Unterstrichen oder Bindestrichen. Namen, E-Mail-Adressen, Passwörter und weitere Felder sind nicht
+zulässig. `mandanten` und `rollen` sind Listen nicht leerer Texte; `vorhanden`, `totp` und `passkey` sind `true`,
+`false` oder `null` (unbekannt). Die vier Archiv-Rollen sind `inhaber`, `mitarbeiter`, `treuhaender` und `geschaeftsstelle`.
 Ein Keycloak-Benutzer hat genau einen `mandant`-Wert. Benutzer oder Rollen werden nicht zwischen Mandanten
 verschoben; dieselbe Person benötigt je Mandant ein separates Konto mit eigener Kennung und Einladung.
 Der erste Inhaber des privaten Mandanten wird über das Betreiberkommando und nicht über diesen Migrationsplan
@@ -48,5 +49,5 @@ nicht aufgrund dieses Plans neu angelegt. Vorgehen, geschützter Abgleich und de
 Inhaber stehen im [Migrationsentwurf](../benutzer-migration-entwurf.md) und in der
 [Verwaltungsanleitung](../anleitung-verwaltung.md). Bei Unklarheit stoppen und den tatsächlichen Zustand geschützt
 prüfen. Die Übernahme schreibt append-only Verzeichniszeilen; sie nicht löschen. Eine Datenbank-Wiederherstellung
-ist ein gesonderter Betriebsentscheid mit Risiko für spätere Änderungen, kein automatischer Rückfall. 21.2 und 21.6
-bleiben bis zum Betriebsnachweis offen.
+ist ein gesonderter Betriebsentscheid mit Risiko für spätere Änderungen, kein automatischer Rückfall. Der
+[Betriebsnachweis](../abnahme/verwaltung.md) für 21.2 auf Stufe A ist bestanden; die Abnahme 21.6 bleibt offen.
