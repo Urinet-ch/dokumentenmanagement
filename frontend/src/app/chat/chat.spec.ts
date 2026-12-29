@@ -422,19 +422,14 @@ describe('Chat (Req 6.1–6.3)', () => {
     }
   });
 
-  it('verwendet ohne Retry-After fünf Sekunden und behält die Erklärung nach «Neues Gespräch»', async () => {
+  it('löscht nach Ablauf die Meldung bei «Neues Gespräch» und behält die aktive Sperrerklärung', async () => {
     await senden('Frage ohne Serverwartezeit');
     vi.useFakeTimers();
     try {
       port.fragen_.at(-1)!.strom.error(new ChatFehler('ZU_VIELE', null, 'STUNDENLIMIT'));
       fixture.detectChanges();
 
-      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
-        t.zuVieleOhneRetryAfter,
-      );
-      expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
-        TEXTE.httpFehler.warteCountdown(5),
-      );
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(t.zuVieleOhneRetryAfter);
       expect(knopf(t.senden)!.disabled).toBe(true);
 
       knopf(t.neuesGespraech)!.click();
@@ -442,8 +437,17 @@ describe('Chat (Req 6.1–6.3)', () => {
       expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
         t.zuVieleOhneRetryAfter,
       );
+
       await vi.advanceTimersByTimeAsync(5_000);
       fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-countdown"]')).toBeNull();
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+        TEXTE.httpFehler.zuVieleEnde,
+      );
+
+      knopf(t.neuesGespraech)!.click();
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
       expect(knopf(t.senden)!.disabled).toBe(false);
     } finally {
       vi.useRealTimers();
@@ -671,6 +675,35 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(element.querySelector('.gespraech > [role=alert]')!.textContent).toBe(
       t.fehler['NICHT_GEFUNDEN'],
     );
+  });
+
+  it('zeigt einen Ladefehler trotz aktiver Sperre und behält die Sperrmeldung bei erfolgreichem Laden', async () => {
+    await senden('Frage während der Sperre');
+    vi.useFakeTimers();
+    try {
+      port.fragen_.at(-1)!.strom.error(new ChatFehler('ZU_VIELE', 5, 'LAEUFT'));
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(t.laufend);
+
+      port.verlauf.set('g1', [
+        { rolle: 'ASSISTENT', inhalt: 'Geladen', quellen: [], status: 'OK', zeit: '' },
+      ]);
+      (element.querySelectorAll('[data-test=gespraech]')[0] as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(t.laufend);
+      expect(element.querySelectorAll('[role=alert]:not([data-test="429-meldung"])')).toHaveLength(0);
+
+      (element.querySelectorAll('[data-test=gespraech]')[1] as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(t.laufend);
+      expect(
+        [...element.querySelectorAll('[role=alert]:not([data-test="429-meldung"])')].map(
+          (meldung) => meldung.textContent,
+        ),
+      ).toContain(t.fehler['NICHT_GEFUNDEN']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lädt die Liste nach jeder beendeten Frage neu', async () => {

@@ -155,7 +155,8 @@
 
     @if (retrySperre.meldung(); as meldung) {
       <p class="fehler" role="alert" data-test="429-meldung">{{ meldung }}</p>
-    } @else if (fehler()) {
+    }
+    @if (fehler()) {
       <p class="fehler" role="alert">{{ fehler() }}</p>
     }
     @if (retryNach() !== null) {

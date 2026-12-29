@@ -260,6 +260,7 @@ export class Chat {
     if (this.laeuft()) {
       return;
     }
+    this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laden?.unsubscribe();
     this.laedt.set(false);
     this.gespraechId.set(null);
