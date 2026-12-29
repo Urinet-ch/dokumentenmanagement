@@ -207,7 +207,7 @@ class ZugangRouteFilterTest {
 
     @Test
     @Tag("req-6.3")
-    void schalterPrueftDieKlassifizierungstabelleVorDerWeiterleitung() throws Exception {
+    void schalterWeistKlassifizierungAbOderReichtSieWeiter() throws Exception {
         ApiToken bekannt = ApiToken.neu(new SecureRandom());
         ApiToken fremd = ApiToken.neu(new SecureRandom());
         List<TokenProbe> tokens = List.of(
