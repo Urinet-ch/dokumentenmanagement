@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Prüft Betriebsdokumente auf Verweise, Admin-Kommandos und Variablennamen."""
+"""Prüft Betriebsdokumente auf Verweise, Admin-Kommandos, Variablennamen und Alarmbetreffe.
+
+Die Alarmprüfung ist eine statische Näherung: Sie liest String-Rückgaben aus String-Methoden namens ``betreff`` oder
+mit diesem Suffix, aus ``*Alarm.java`` sowie aus dem bekannten ``mailStoerung``-Aufruf. Andere Methodennamen,
+indirekte oder dynamisch zusammengesetzte Betreffe kann sie nicht sicher ableiten.
+"""
 
 import json
 import re

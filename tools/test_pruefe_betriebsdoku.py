@@ -97,7 +97,7 @@ class BetriebsdokuTest(unittest.TestCase):
         self.assertTrue(fehler)
         self.assertTrue(all("Alarm-Quelltext fehlt:" in fehlertext for fehlertext in fehler))
 
-    def test_alarmpruefung_meldet_neuen_betreff_und_geaenderten_suffix(self):
+    def test_alarmpruefung_meldet_fehlenden_betreff_genau_einmal_und_geaenderten_suffix(self):
         self.schreiben("docs/alarme.md", """\
 ## Alarmmeldungen
 
