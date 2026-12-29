@@ -45,6 +45,14 @@ class ManifestFensterTest {
     }
 
     @Test
+    void bisAmTagesbeginnLiegtAusserhalbDesFensters() {
+        LocalDate tag = LocalDate.of(2026, 1, 10);
+
+        assertThatThrownBy(() -> new ManifestFenster(tag, null, tag.atStartOfDay(ManifestFenster.ZUERICH).toInstant()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void schlussfensterKannAmExportzeitpunktEndenUndDasFolgefensterSchliesstNahtlosAn() {
         LocalDate tag = LocalDate.of(2026, 1, 10);
         Instant exportzeit = Instant.parse("2026-01-10T12:30:00Z");
