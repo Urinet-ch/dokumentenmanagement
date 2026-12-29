@@ -4,6 +4,7 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -33,12 +34,14 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+@Timeout(value = 30, unit = TimeUnit.SECONDS)
 class MacEingangTest {
 
     private static final String AUTH = String.join("", "ua", "_", "123456789012", "_", "A".repeat(43));
@@ -396,9 +399,11 @@ class MacEingangTest {
 
     @Test
     void meldetZielUndGrundWennNotizNachVerschiebenNichtGeschriebenWird() throws Exception {
-        Path datei = datei("Rechnungen", "Abgelehnt.pdf");
+        String dateiname = "Abgelehnt\u202E.pdf";
+        String bereinigterDateiname = "Abgelehnt .pdf";
+        Path datei = datei("Rechnungen", dateiname);
         antwort(422, "{\"status\":422,\"fehlercode\":\"PFLICHTFELD_FEHLT\","
-                + "\"detail\":\"Abgelehnt.pdf: Synthetischer Ablehnungsgrund\"}");
+                + "\"detail\":\"" + bereinigterDateiname + ": Synthetischer Ablehnungsgrund\"}");
         ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()),
                 TokenDatei.lesen(tokenDatei), dauer -> { });
         MacEingang dienst = new MacEingang(wurzel, new MacEingang.Einstellungen(Map.of(), 1), client,
@@ -413,12 +418,12 @@ class MacEingangTest {
         dienst.scannen(START);
         dienst.scannen(START.plusSeconds(1));
 
-        Path ziel = wurzel.resolve("Rechnungen/fehler/Abgelehnt.pdf");
+        Path ziel = wurzel.resolve("Rechnungen/fehler").resolve(dateiname);
         assertThat(datei).doesNotExist();
         assertThat(ziel).exists();
-        assertThat(ziel.resolveSibling("Abgelehnt.pdf.grund.txt")).doesNotExist();
+        assertThat(ziel.resolveSibling(dateiname + ".grund.txt")).doesNotExist();
         assertThat(fehler.toString()).contains("Synthetischer Ablehnungsgrund")
-                .doesNotContain(ziel.toString(), "Abgelehnt.pdf", "synthetischer Notizfehler");
+                .doesNotContain(ziel.toString(), dateiname, bereinigterDateiname, "synthetischer Notizfehler");
         archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
     }
 
@@ -635,6 +640,38 @@ class MacEingangTest {
         assertThat(zugangszustand).doesNotExist();
         archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente/pruefsummen")));
         archiv.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+    }
+
+    @Test
+    void behaeltAngehaltenenZustandBeiBestaetigtemUnveraendertemTokenSolangeDateiWartet() throws Exception {
+        Path datei = datei("Rechnungen", "Wartet.pdf");
+        antwort(401, "");
+        Path statusordner = wurzel.resolve(".mac-eingang-status");
+        zugangAntwort(200);
+        ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()),
+                TokenDatei.lesen(tokenDatei), dauer -> { });
+        MacEingang dienst = new MacEingang(wurzel, new MacEingang.Einstellungen(Map.of(), 1), client,
+                Clock.fixed(START, ZoneId.of("Europe/Zurich")),
+                dauer -> { throw new InterruptedException("synthetischer Testabschluss"); },
+                new PrintWriter(aus, true), new PrintWriter(fehler, true),
+                () -> new ArchivClient(URI.create(archiv.baseUrl()), TokenDatei.lesen(tokenDatei), dauer -> { }));
+
+        dienst.scannen(START);
+        assertThatCode(() -> dienst.scannen(START.plusSeconds(1))).isInstanceOf(IOException.class);
+        Path zugangszustand = statusordner.resolve("angehalten");
+        assertThat(zugangszustand).exists();
+
+        try {
+            dienst.starten();
+        } finally {
+            Thread.interrupted();
+        }
+
+        assertThat(zugangszustand).exists();
+        assertThat(datei).exists();
+        archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+        archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente/pruefsummen"))
+                .withHeader("Authorization", equalTo("Bearer " + AUTH)));
     }
 
     @Test
