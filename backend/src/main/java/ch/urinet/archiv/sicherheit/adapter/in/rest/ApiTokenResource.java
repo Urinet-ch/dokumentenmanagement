@@ -35,7 +35,10 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * API-Tokens des eigenen Mandanten verwalten (A14, nur {@code inhaber}; Req 2.5, 2.20). Der Mandant kommt nur aus der
@@ -109,9 +112,14 @@ public class ApiTokenResource {
     @Operation(summary = "API-Tokens des Mandanten auflisten (ohne Geheimnis)")
     public List<ApiTokenDto> liste() {
         MandantCode mandant = mandant();
-        return verwaltung.liste(mandant).stream().map(client -> ApiTokenDto.aus(client,
-                client.halter().map(halter -> benutzerVerzeichnis.anzeigename(mandant, halter)
-                                .filter(name -> !name.isBlank()).orElse(halter))
+        List<ApiClient> clients = verwaltung.liste(mandant);
+        Set<String> halter = clients.stream().flatMap(client -> client.halter().stream()).collect(Collectors.toSet());
+        Map<String, String> namen = benutzerVerzeichnis.anzeigenamen(mandant, halter);
+        return clients.stream().map(client -> ApiTokenDto.aus(client, client.halter()
+                        .map(kennung -> {
+                            String name = namen.get(kennung);
+                            return name == null || name.isBlank() ? kennung : name;
+                        })
                         .orElse(null)))
                 .toList();
     }
