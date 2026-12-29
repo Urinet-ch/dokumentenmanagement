@@ -559,10 +559,11 @@ abstract class MandantenIsolationIT {
             }
 
             List<ProtokollVerweigerung> verweigerungen = new java.util.ArrayList<>();
+            List<String> verweigerungsDetails = new java.util.ArrayList<>();
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement abfrage = verbindung.prepareStatement(
-                         "select benutzer, rolle, details->>'grund', details->>'fehlercode' from " + schema
-                                 + ".zugriff_protokoll where id > ? and aktion = 'VERWEIGERT' "
+                         "select benutzer, rolle, details->>'grund', details->>'fehlercode', details::text "
+                                 + "from " + schema + ".zugriff_protokoll where id > ? and aktion = 'VERWEIGERT' "
                                  + "and dokument_id = ? order by id")) {
                 abfrage.setLong(1, protokollStand);
                 abfrage.setObject(2, dokument);
@@ -570,6 +571,7 @@ abstract class MandantenIsolationIT {
                     while (zeilen.next()) {
                         verweigerungen.add(new ProtokollVerweigerung(
                                 zeilen.getString(1), zeilen.getString(2), zeilen.getString(3), zeilen.getString(4)));
+                        verweigerungsDetails.add(zeilen.getString(5));
                     }
                 }
             }
@@ -581,6 +583,8 @@ abstract class MandantenIsolationIT {
                                     aktion, "NICHT_ERLAUBT")))
                     .toList();
             assertThat(verweigerungen).containsExactlyInAnyOrderElementsOf(erwarteteVerweigerungen);
+            assertThat(verweigerungsDetails)
+                    .allSatisfy(details -> assertThat(details).doesNotContain("Probenotiz"));
 
             var nachher = given().auth().oauth2(inhaber).get("/api/v1/dokumente/" + dokument)
                     .then().statusCode(200).extract().response();
