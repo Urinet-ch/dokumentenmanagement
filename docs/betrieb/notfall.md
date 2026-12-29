@@ -137,8 +137,8 @@ beachten. Ein Rollback kann eine gespeicherte vorherige Compose-Konfiguration
 wiederherstellen, sofern der Zielhost den Infra-Stand aus
 Urinet-ch/infomaniak-vps#55 installiert hat; ohne gespeicherten Stand bleibt
 die aktuelle Konfiguration bestehen. Ob der Zielhost diesen Stand hat, muss
-vor dem Rollback bestätigt werden. Daten
-und Schema werden dabei nicht zurückgesetzt. Nach Eingang echter Belege nicht
+vor dem Rollback bestätigt werden. Daten und Schema werden dabei nicht
+zurückgesetzt. Nach Eingang echter Belege nicht
 auf Stufe A mit verkürzten Sperren zurückschalten. **Nie:**
 Bereits gelöschte Testdaten als wiederhergestellt annehmen oder produktive Dateien und Versionen verwerfen.
 **Dokumentation:** Anzahl abgebrochener und bestandener Prüfschritte.

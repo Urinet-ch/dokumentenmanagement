@@ -36,6 +36,7 @@ separat von Hand gestartet, der Tag folgt nach Deploy und Nachprüfung.
    Urinet-ch/infomaniak-vps#55 installiert hat und ein vorheriger Stand
    gespeichert ist; dies vor der Ausführung bestätigen. Datenbank, Schema und
    Volumes werden nicht zurückgesetzt; eine Wiederherstellung ist ein separates
-   Verfahren. Für den Rückweg auf den letzten erfolgreichen Stand die Voraussetzungen und Grenzen
+   Verfahren. Für den Rückweg auf den letzten erfolgreichen Stand die
+   Voraussetzungen und Grenzen
    in [Deploy und Rollback](./deploy-rollback.md) beachten und danach erneut
    Bereitschaft und Prüfungen nachweisen.

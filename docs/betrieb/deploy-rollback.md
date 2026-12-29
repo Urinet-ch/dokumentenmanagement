@@ -107,8 +107,7 @@ Infra-Stand aus Urinet-ch/infomaniak-vps#55 installiert hat und ein vorheriger
 Konfigurationsstand gespeichert ist. Mit beiden Voraussetzungen wird die
 vorherige Compose-Datei vor dem Rollback geprüft und wiederhergestellt; bei
 einer Ablehnung bleibt der Zustand unverändert. Fehlt eine der Voraussetzungen,
-bleibt die aktuelle
-Compose-Datei bestehen. Sie kann dann weiterhin einen Befehl oder Dienst
+bleibt die aktuelle Compose-Datei bestehen. Sie kann dann weiterhin einen Befehl oder Dienst
 verlangen, den das alte Image nicht kennt; der Rollback kann deshalb
 fehlschlagen. In diesem Fall einen geeigneten erfolgreichen, von `main`
 gestarteten Deploy-Lauf ermitteln und nach den obigen Voraussetzungen dessen
