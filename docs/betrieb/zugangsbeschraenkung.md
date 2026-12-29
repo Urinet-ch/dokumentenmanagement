@@ -54,8 +54,9 @@ verweisen hierher. Er beschreibt den vorgesehenen Ablauf, er belegt keinen geüb
 (Probe «Notaus trocken geübt» unter Aufgabe 54.7).
 
 ### Notfallvariablen
-Alle Variablen gehören zur GitHub-Umgebung `produktion`. Hier stehen nur Namen und Zweck; Werte,
-Quellbereiche und Betriebswerte stehen nie im Repository.
+Die Schalter sind Variablen der GitHub-Umgebung `produktion`; die Quellbereiche werden dort als
+Secret hinterlegt. Hier stehen nur Namen und Zweck; Werte, Quellbereiche und Betriebswerte stehen
+nie im Repository.
 
 | Variable | Zulässig | Zweck |
 | --- | --- | --- |
