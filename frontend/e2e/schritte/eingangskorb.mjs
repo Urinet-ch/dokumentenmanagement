@@ -858,6 +858,8 @@ When(
 );
 
 When(/^ich beim Eintrag «([^»]+)» auf «([^»]+)» tippe$/, async function (titel, knopf) {
+  const dokument = this.archiv.eintraege.find((eintrag) => eintrag.titel === titel);
+  this.letzteEingangskorbAktion = { titel, status: dokument?.status };
   await tippen(this, eintrag(this, titel).getByRole('button', { name: knopf, exact: true }));
 });
 
@@ -1129,12 +1131,18 @@ async function aktionPruefen(welt, titel, was, felder = {}) {
   const aktion = { bestätigt: 'bestaetigen', verworfen: 'verwerfen', wiederholt: 'wiederholen' }[
     was
   ];
+  const archivierungFehler =
+    welt.letzteEingangskorbAktion?.titel === titel &&
+    welt.letzteEingangskorbAktion.status === 'ARCHIVIERUNG_FEHLER';
   const erfolg = {
-    bestätigt: 'bestätigt, wird archiviert.',
-    verworfen: 'verworfen.',
-    wiederholt: 'wird erneut verarbeitet.',
+    bestätigt: `«${titel}» bestätigt, wird archiviert.`,
+    verworfen: `«${titel}» verworfen.`,
+    wiederholt:
+      archivierungFehler
+        ? `Archivierung von «${titel}» wird wiederholt.`
+        : `«${titel}» wird erneut verarbeitet.`,
   }[was];
-  await welt.seite.locator('[data-test=meldung]').getByText(`«${titel}» ${erfolg}`, { exact: true }).waitFor();
+  await welt.seite.locator('[data-test=meldung]').getByText(erfolg, { exact: true }).waitFor();
   const treffer = () =>
     welt.archiv.aktionen.find((a) => a.titel === titel && a.aktion === aktion && !a.abgelehnt);
   await warten(() => Boolean(treffer()), `«${titel}» nicht ${was}`);
