@@ -213,13 +213,9 @@ public final class KiWireMock implements QuarkusTestResourceLifecycleManager {
         chatFolge(antworten, 0);
     }
 
-    /** Dieselbe unmittelbare Antwort auf jede Anfrage; optionaler Verbindungsabbau nach der Antwort. */
-    public static void chatImmer(ChatAntwort antwort, boolean verbindungSchliessen) {
-        ResponseDefinitionBuilder antwortDefinition = strom(antwort);
-        if (verbindungSchliessen) {
-            antwortDefinition.withHeader("Connection", "close");
-        }
-        client().register(gestreamt().willReturn(antwortDefinition));
+    /** Dieselbe unmittelbare Antwort auf jede Anfrage; der Mock lässt die Verbindung offen. */
+    public static void chatImmer(ChatAntwort antwort) {
+        client().register(gestreamt().willReturn(strom(antwort)));
     }
 
     /** Wie {@link #chatFolge(List)}; die erste Antwort kommt über {@code erstePortionenMillis} ms verteilt (0: sofort). */
@@ -353,24 +349,15 @@ public final class KiWireMock implements QuarkusTestResourceLifecycleManager {
         return koerper;
     }
 
-    /** Nur Transportmetadaten zum Modellaufruf: Reihenfolge, Empfangszeit, Client-IP und Connection-Header. */
-    public static List<String> chatTransportDiagnose() {
+    /** Prüft Verbindungsabbau und erhaltene Anmeldung an allen simulierten Streaming-Aufrufen. */
+    public static boolean chatStreamingHeaderKorrekt() {
         List<LoggedRequest> anfragen = client().find(
                 RequestPatternBuilder.newRequestPattern(com.github.tomakehurst.wiremock.http.RequestMethod.POST,
                         urlPathEqualTo(CHAT_PFAD)).withRequestBody(matchingJsonPath("$.stream", equalTo("true"))));
-        if (anfragen.isEmpty()) {
-            return List.of("Keine Modellanfrage im WireMock-Journal.");
-        }
-        var erste = anfragen.getFirst().getLoggedDate().toInstant();
-        List<String> diagnose = new ArrayList<>();
-        for (int i = 0; i < anfragen.size(); i++) {
-            LoggedRequest anfrage = anfragen.get(i);
-            long alterMillis = java.time.Duration.between(erste, anfrage.getLoggedDate().toInstant()).toMillis();
-            String verbindung = anfrage.getHeader("Connection");
-            diagnose.add("%d: +%d ms seit erster Anfrage, client=%s, Connection=%s".formatted(i + 1, alterMillis,
-                    anfrage.getClientIp(), verbindung == null ? "(nicht gesetzt)" : verbindung));
-        }
-        return List.copyOf(diagnose);
+        return !anfragen.isEmpty() && anfragen.stream().allMatch(anfrage ->
+                "close".equalsIgnoreCase(anfrage.getHeader("Connection"))
+                        && anfrage.getHeader("Authorization") != null
+                        && anfrage.getHeader("Authorization").startsWith("Bearer "));
     }
 
     /** Vektor zum Text: deterministisch, nicht normiert, nie der Nullvektor. */

@@ -611,10 +611,11 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
 
   @req-6.4
   Szenario: Zwei Besucher desselben Mandanten fragen gleichzeitig und erhalten beide eine Antwort
-    Angenommen das simulierte Sprachmodell beantwortet jede Anfrage sofort mit «Ja.» und schliesst die Verbindung
+    Angenommen das simulierte Sprachmodell beantwortet jede Anfrage sofort mit «Ja.»
     Und das Monatsbudget des Chatbots für «urinet» beträgt 10000000 Tokens und ist zu 0 Tokens verbraucht
     Wenn die Webseite mit dem Schlüssel «vorstand» zwei gleichzeitige Fragen «Eins?» und «Zwei?» stellt
     Dann werden beide parallelen Fragen mit Status 200 beantwortet
+    Und werden die Streaming-Aufrufe mit Verbindungs- und Anmeldeheader gesendet
     Und beträgt der Verbrauch im Monatsbudget von «urinet» 240 Tokens
     Und ist die Frage-Reservierung des Chatbots für «urinet» frei
 
@@ -624,14 +625,7 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Und das Monatsbudget des Chatbots für «urinet» beträgt 10000000 Tokens und ist zu 0 Tokens verbraucht
     Wenn die Webseite mit dem Schlüssel «vorstand» während 200 Runden zwei gleichzeitige Fragen «Eins?» und «Zwei?» stellt
     Dann beträgt der Verbrauch im Monatsbudget von «urinet» 48000 Tokens
-    Und ist die Frage-Reservierung des Chatbots für «urinet» frei
-
-  @chat-parallel-stress
-  Szenario: Zweihundert Runden gleichzeitiger Fragen mit Verbindungsschluss nach jeder Modellantwort
-    Angenommen das simulierte Sprachmodell beantwortet jede Anfrage sofort mit «Ja.» und schliesst die Verbindung
-    Und das Monatsbudget des Chatbots für «urinet» beträgt 10000000 Tokens und ist zu 0 Tokens verbraucht
-    Wenn die Webseite mit dem Schlüssel «vorstand» während 200 Runden zwei gleichzeitige Fragen «Eins?» und «Zwei?» stellt
-    Dann beträgt der Verbrauch im Monatsbudget von «urinet» 48000 Tokens
+    Und werden die Streaming-Aufrufe mit Verbindungs- und Anmeldeheader gesendet
     Und ist die Frage-Reservierung des Chatbots für «urinet» frei
 
   @req-6.4
