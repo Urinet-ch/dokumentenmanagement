@@ -194,10 +194,17 @@ class VorschlagKommandoTest {
 
     @Test
     void erkenntNurLokaleAdressenUndProfile() {
+        assertThat(VorschlagKommando.adresseLokal("http://127.0.0.1:1234")).isFalse();
+        assertThat(VorschlagKommando.adresseLokal("http://127.0.0.1:1234/")).isFalse();
+        assertThat(VorschlagKommando.adresseLokal("http://127.0.0.1:1234/andere")).isFalse();
+        assertThat(VorschlagKommando.adresseLokal("http://127.0.0.1:1234/v1/x")).isFalse();
+        assertThat(VorschlagKommando.adresseLokal("http://127.0.0.1:1234/v%31")).isFalse();
         assertThat(VorschlagKommando.adresseLokal("http://localhost:1234/v1")).isFalse();
         assertThat(VorschlagKommando.adresseLokal("http://127.0.0.1:1234/v1")).isTrue();
         assertThat(VorschlagKommando.adresseLokal("https://api.infomaniak.com/1/v1")).isFalse();
+        assertThat(VorschlagKommando.adresseLokal("http://modell.example:1234/v1")).isFalse();
         assertThat(VorschlagKommando.adresseLokal("http://localhost.example/v1")).isFalse();
+        assertThat(VorschlagKommando.adresseLokal("http://127.0.0.1/v1")).isFalse();
         assertThat(VorschlagKommando.adresseLokal("http://user@localhost/v1")).isFalse();
         assertThat(VorschlagKommando.adresseLokal(null)).isFalse();
         assertThat(VorschlagKommando.profilErlaubt(List.of("lokal"))).isTrue();

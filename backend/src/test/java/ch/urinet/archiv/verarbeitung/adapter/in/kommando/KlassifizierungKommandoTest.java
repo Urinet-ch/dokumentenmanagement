@@ -544,7 +544,13 @@ class KlassifizierungKommandoTest {
     @Test
     void lehntNichtLokaleModelladressenUndUnsichereArchivAdressenAb() {
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1:1234/v1")).isTrue();
+        assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1:1234")).isFalse();
+        assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1:1234/")).isFalse();
+        assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1:1234/andere")).isFalse();
+        assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1:1234/v1/x")).isFalse();
+        assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1:1234/v%31")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://localhost:1234/v1")).isFalse();
+        assertThat(KlassifizierungKommando.modellAdresseLokal("http://modell.example:1234/v1")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://localhost.evil:1234")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://127.0.0.1@evil.example")).isFalse();
         assertThat(KlassifizierungKommando.modellAdresseLokal("http://[::1]:1234")).isFalse();

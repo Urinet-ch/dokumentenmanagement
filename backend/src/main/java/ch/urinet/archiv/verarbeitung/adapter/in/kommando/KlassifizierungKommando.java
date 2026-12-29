@@ -165,7 +165,7 @@ public class KlassifizierungKommando {
             URI uri = URI.create(adresse == null ? "" : adresse.strip());
             return "http".equalsIgnoreCase(uri.getScheme()) && "127.0.0.1".equals(uri.getHost())
                     && uri.getUserInfo() == null && uri.getPort() > 0 && uri.getPort() <= 65535
-                    && uri.getQuery() == null && uri.getFragment() == null;
+                    && "/v1".equals(uri.getRawPath()) && uri.getQuery() == null && uri.getFragment() == null;
         } catch (IllegalArgumentException | NullPointerException e) {
             return false;
         }
@@ -257,7 +257,7 @@ public class KlassifizierungKommando {
             return 1;
         }
         if (!modellAdresseLokal(modellUrl)) {
-            fehler.println("Die Modelladresse muss «127.0.0.1» mit einem festgelegten Port verwenden.");
+            fehler.println("Die Modelladresse muss die Form «http://127.0.0.1:<port>/v1» haben.");
             return 1;
         }
         if (kiStub) {
