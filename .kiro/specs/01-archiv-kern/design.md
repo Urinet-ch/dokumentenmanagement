@@ -1599,7 +1599,8 @@ bis auch die vollständige Freigabe und unabhängige Bereitstellung des spätere
 - Offline-Warteschlange (Req 4.4–4.6, 4.8): IndexedDB (`idb`), Eintrag mit Seiten (Original + Arbeitsfassung), `fehlversuche` und `zustand`. Senden bei `online`, beim Start der App, nach der Anmeldung und nach dem Erfassen; kein Background Sync (siehe Umsetzung 3.7).
   - 202, auch mit `DUBLETTE` → Eintrag löschen.
   - Netzwerkfehler oder 5xx bei `navigator.onLine === true` → `fehlversuche + 1`, nach 3 «fehlerhaft» mit manueller Wiederholung. Versuche im Offline-Zustand zählen nicht.
-  - 4xx ausser 401 → sofort «fehlerhaft» mit der Meldung des Servers; 401 → neu anmelden, der Eintrag bleibt.
+  - 4xx ausser 401 und 429 → sofort «fehlerhaft» mit der Meldung des Servers; 401 → neu anmelden, der Eintrag bleibt;
+    429 → der Eintrag bleibt wartend, kein Fehlversuch, nächster Versuch nach `Retry-After`, sonst nach 30 s.
 - Eingangskorb: Kennzeichen für `pdfa_fehlt`, «Frist abgelaufen», Warnung `BELEGNUMMER_BEKANNT` und «bitte prüfen»; bei `FEHLER` Fehlertext mit «erneut verarbeiten» und «verwerfen», bei `ARCHIVIERUNG_FEHLER` «Archivierung wiederholen» (Req 8.7). Aktionen ohne Recht werden nicht angezeigt; die API prüft trotzdem.
 - Titel-Platzhalter (Req 8.11, 14.9, 14.10; ergänzt 13.11.2026, entschieden von Fabian): Eine reine Funktion `anzeigeTitel(titel, vorschlagTitel, dateiname)` liefert `{text, platzhalter}`; Eingangskorb-Karte (mit Vorschlag), Trefferliste und Dokumentansicht (ohne Vorschlag) nutzen sie. Reihenfolge: Titel des Dokuments, dann (nur im Eingangskorb) Titel des Vorschlags, dann der Dateiname als Platzhalter, sonst «Ohne Titel» wie bisher. Darstellung des Platzhalters (Startwert, Texte in `texte.de-CH.ts`): «Ohne Titel · <Dateiname>», der Dateiname kursiv; für Screenreader «Ohne Titel, Dateiname <Dateiname>». Lange Namen in einer Zeile mit Auslassungszeichen und vollem Namen im `title`-Attribut, ohne waagrechtes Scrollen bei 375 px (Req 8.4). Der Name wird nur als Text gesetzt, nie über `innerHTML`, und isoliert in `<bdi>` (bzw. mit `dir="auto"`), damit Zeichen von rechts nach links die Leserichtung des umgebenden Texts «Ohne Titel · …» nicht ändern. Die Karte füllt das Feld `titel` im Formular und im Körper der Bestätigung nie mit dem Dateinamen; ist `titel` Pflichtfeld der Art (z. B. `KORRESPONDENZ`), meldet das Bestätigen wie bisher 422 `PFLICHTFELD_FEHLT`. Dasselbe gilt für «Metadaten bearbeiten» in der Dokumentansicht (`PATCH`, Recht A6, Req 14.10): Das Feld `titel` startet mit dem gespeicherten Titel oder leer, der Körper von `PATCH` enthält den Dateinamen nie als `titel`. Erfolgsmeldungen und Rückfragen, die das Dokument benennen (z. B. `erfolgBestaetigt`, `erfolgVerworfen`, `erfolgWiederholt`, `erfolgArchivierung` in `eingangskorb-karte.ts`, Rückfrage zum Verwerfen nach Req 8.5), nutzen `anzeigeTitel(…).text` und kennzeichnen den Platzhalter gleich. Die Dokumentansicht zeigt in jedem Status eine Zeile «Dateiname», wenn `dateiname` gesetzt ist.
 - API-Client aus OpenAPI generiert (`openapi-generator`, typescript-angular).
@@ -1751,8 +1752,9 @@ bis auch die vollständige Freigabe und unabhängige Bereitstellung des spätere
     der Arbeitsfassungen «… Seite n.jpg». Bewertung (`bewerten`, reine Funktion): 202 mit `NEU` oder `DUBLETTE` →
     löschen; ein Ergebnis `ABGELEHNT` → fehlerhaft mit der Meldung des Archivs; Netzwerkfehler oder 5xx online →
     Fehlversuch, nächster Versuch nach 30 s × Fehlversuche, beim Wechsel auf online sofort; offline zählt nicht;
-    nach 3 Fehlversuchen fehlerhaft mit «Erneut versuchen» (setzt die Fehlversuche zurück); 4xx ausser 401 → sofort
-    fehlerhaft mit `detail` bzw. Text zum `fehlercode`; 401 → «Sitzung abgelaufen», der Eintrag bleibt und geht nach
+    nach 3 Fehlversuchen fehlerhaft mit «Erneut versuchen» (setzt die Fehlversuche zurück); 4xx ausser 401 und 429 →
+    sofort fehlerhaft mit `detail` bzw. Text zum `fehlercode`; 429 → wartet nach `Retry-After` (sonst 30 s), ohne
+    Fehlversuch; 401 → «Sitzung abgelaufen», der Eintrag bleibt und geht nach
     der Anmeldung hoch. `navigator.storage.persist()` bittet den Browser, die Daten nicht zu räumen. Die Antwort des
     Archivs (Status, `fehlercode`, `detail`, Ergebnisse) liest für die Warteschlange und die Upload-Seite dieselbe
     Funktion `uploadProblem` (`erfassen/upload-problem.ts`).
