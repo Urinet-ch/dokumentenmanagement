@@ -209,6 +209,20 @@ public class KlassifizierungSchritte {
         }
     }
 
+    @Dann("ist für das zweite Dokument kein lokaler Vorschlag gespeichert")
+    public void keinVorschlagFuerZweitesDokumentGespeichert() throws SQLException {
+        UUID dokumentId = UUID.fromString((String) letzteAbholung.get(1).get("dokumentId"));
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select lokaler_vorschlag from " + SCHEMA + ".dokument where id = ?")) {
+            abfrage.setObject(1, dokumentId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getObject(1)).isNull();
+            }
+        }
+    }
+
     @Angenommen("das Klassifizierungstoken «{word}» ist ausgestellt")
     public void tokenAusstellen(String name) {
         var erstellt = tokens.erstellen(MANDANT, "Probe " + name, "klassifizieren",
@@ -559,6 +573,21 @@ public class KlassifizierungSchritte {
         antwort = vorschlagZurueckschreiben(name, letzteAbholung.getFirst());
     }
 
+    @Wenn("das Klassifizierungstoken «{word}» einen Vorschlag mit erlaubter Modellangabe zurückschreibt")
+    public void vorschlagMitErlaubtemModellZurueckschreiben(String name) throws Exception {
+        antwort = vorschlagZurueckschreiben(name, letzteAbholung.getFirst(), "name@q4_k_m");
+    }
+
+    @Wenn("das Klassifizierungstoken «{word}» einen Vorschlag mit unzulässiger Modellangabe zurückschreibt")
+    public void vorschlagMitUnerlaubtemModellZurueckschreiben(String name) throws Exception {
+        antwort = vorschlagZurueckschreiben(name, letzteAbholung.get(1), "name?bad");
+    }
+
+    @Dann("wurde der Klassifizierungsvorschlag angenommen")
+    public void vorschlagAngenommen() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+    }
+
     @Wenn("ein Mensch den Titel vor der ersten Abholung ändert")
     public void titelVorAbholungAendern() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
@@ -847,6 +876,12 @@ public class KlassifizierungSchritte {
         assertThat(antwort.jsonPath().getString("fehlercode")).isEqualTo(fehlercode);
     }
 
+    @Dann("antwortet der Klassifizierungs-Endpunkt mit 422 «{word}»")
+    public void vorschlagUngueltig(String fehlercode) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(422);
+        assertThat(antwort.jsonPath().getString("fehlercode")).isEqualTo(fehlercode);
+    }
+
     @Dann("ist kein lokaler Vorschlag gespeichert")
     public void keinVorschlagGespeichert() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
@@ -986,12 +1021,17 @@ public class KlassifizierungSchritte {
     }
 
     private Response vorschlagZurueckschreiben(String name, Map<String, Object> abholung) throws Exception {
+        return vorschlagZurueckschreiben(name, abholung, "lokal-test");
+    }
+
+    private Response vorschlagZurueckschreiben(String name, Map<String, Object> abholung, String modell)
+            throws Exception {
         UUID sperre = UUID.fromString((String) abholung.get("sperre"));
         String vorschlag = "{\"promptVersion\":\"" + ErfassungPrompt.VERSION + "\","
                 + "\"schemaVersion\":\"" + Vorschlagsdatei.FORMAT + "\","
                 + "\"konfigurationVersion\":" + abholung.get("konfigurationVersion") + ","
                 + "\"vorschlag\":{\"format\":\"" + Vorschlagsdatei.FORMAT + "\",\"sha256\":\""
-                + abholung.get("sha256") + "\",\"modell\":\"lokal-test\",\"felder\":{"
+                + abholung.get("sha256") + "\",\"modell\":\"" + modell + "\",\"felder\":{"
                 + "\"titel\":{\"wert\":\"Lokaler Vorschlag\",\"sicherheit\":0.95}}}}";
         return tokenAnfrage(name).contentType("application/json").body(vorschlag)
                 .when().put("/api/v1/klassifizierung/" + sperre + "/vorschlag");

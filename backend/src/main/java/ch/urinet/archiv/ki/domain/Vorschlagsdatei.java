@@ -7,11 +7,17 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Transportform eines Rohvorschlags; die Prüfung des JSON erfolgt beim Lesen. */
 public record Vorschlagsdatei(String sha256, String modell, Map<String, Wert> felder) {
     public static final String FORMAT = "urinet-vorschlag-v1";
     public static final int MAX_BYTES = 64 * 1024;
+    private static final Pattern MODELLNAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/:@+-]{0,99}");
+
+    public static boolean modellnameZulaessig(String modell) {
+        return modell != null && MODELLNAME.matcher(modell).matches();
+    }
 
     public record Wert(Object wert, BigDecimal sicherheit) {
         @Override
