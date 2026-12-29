@@ -98,7 +98,7 @@ class AbfragenRest5ListenTest {
     }
 
     @Test
-    void kontakteUndTrefferWachsenOhneMehrAbfragenUndBleibenMandantengetrennt() {
+    void kontakteUndTrefferWachsenOhneMehrAbfragenUndBleibenMandantengetrennt() throws SQLException {
         List<String> fuenfIds = kontakteAnlegen(URINET, kontaktMarker, 0, 5);
         List<String> vhfIds = kontakteAnlegen(VHF_GSK, kontaktMarker, 0, 1);
         kontakteListe("inhaber-urinet", kontaktMarker);
@@ -377,14 +377,38 @@ class AbfragenRest5ListenTest {
         return new ArrayList<>(eintraege).reversed();
     }
 
-    private static void pruefeGebundelt(String liste, Messung fuenf, Messung fuenfzig) {
-        LOG.infof("Listenabfragen %s: Bestand/Lieferung 5=%d/%d, 50=%d/%d; SQL 5/50=%d/%d",
+    private void pruefeGebundelt(String liste, Messung fuenf, Messung fuenfzig) throws SQLException {
+        long gegenprobeFuenf = fuenf.abfragen() + nplusEinsAbfragen(fuenf.geliefert());
+        long gegenprobeFuenfzig = fuenfzig.abfragen() + nplusEinsAbfragen(fuenfzig.geliefert());
+        LOG.infof("Listenabfragen %s: Bestand/Lieferung 5=%d/%d, 50=%d/%d; SQL 5/50=%d/%d; "
+                        + "Gegenprobe N+1 5/50=%d/%d (rot)",
                 liste, fuenf.bestand(), fuenf.geliefert(), fuenfzig.bestand(), fuenfzig.geliefert(),
-                fuenf.abfragen(), fuenfzig.abfragen());
+                fuenf.abfragen(), fuenfzig.abfragen(), gegenprobeFuenf, gegenprobeFuenfzig);
         assertThat(fuenfzig.geliefert()).as("%s: Antwort wächst mit dem Bestand", liste)
                 .isGreaterThan(fuenf.geliefert());
         assertThat(fuenf.abfragen()).as("%s: SQL-Abfragen bei 5 Einträgen", liste).isPositive()
                 .isEqualTo(fuenfzig.abfragen());
+        assertThat(gegenprobeFuenfzig).as("%s: zusätzliche Abfrage je Eintrag macht die Gegenprobe rot", liste)
+                .isGreaterThan(gegenprobeFuenf);
+    }
+
+    private long nplusEinsAbfragen(long eintraege) throws SQLException {
+        ListenAbfragenMessung.direkteAbfrageStarten();
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            for (long i = 0; i < eintraege; i++) {
+                try (PreparedStatement abfrage = verbindung.prepareStatement("select 1");
+                     var zeile = abfrage.executeQuery()) {
+                    if (!zeile.next()) {
+                        throw new SQLException("Gegenprobe-Abfrage lieferte kein Ergebnis");
+                    }
+                }
+            }
+            long abfragen = ListenAbfragenMessung.direkteAbfrageAnzahl();
+            assertThat(abfragen).isEqualTo(eintraege);
+            return abfragen;
+        } finally {
+            ListenAbfragenMessung.direkteAbfrageBeenden();
+        }
     }
 
     private boolean mandantVorhanden(String code) throws SQLException {
