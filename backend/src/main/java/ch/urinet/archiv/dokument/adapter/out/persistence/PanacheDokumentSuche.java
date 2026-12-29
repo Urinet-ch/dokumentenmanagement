@@ -208,13 +208,15 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         }
         parameter.put("groesse", a.groesse());
         parameter.put("start", a.seite() * a.groesse());
+        boolean mitFinanzJoin = a.betragVon() != null || a.betragBis() != null || a.richtung() != null
+                || a.belegnummer() != null;
         String ordnung = a.wirksameSortierung() == Sortierung.RELEVANZ ? RELEVANZ : DATUM;
         String familienOrdnung = "belegtreffer desc, hauptfassung desc, "
                 + (a.wirksameSortierung() == Sortierung.RELEVANZ ? "rang desc, eingang desc, id desc" : DATUM);
         return """
                 with roh as materialized (
                     select d.id, d.datum, d.eingang, d.hauptfassung, %s as rang, %s as belegtreffer, %s as familie
-                    from dokument d left join dokument_finanz f on f.dokument_id = d.id
+                    from dokument d %s
                     where %s
                 ), gruppiert as (
                     select roh.*, row_number() over (partition by familie order by %s) as nr from roh
@@ -238,8 +240,10 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
                 ) s on true
                 order by %s""".formatted(
                 mitBegriff ? "ts_rank_cd(" + vektor + ", " + TSQ + ")" : "cast(0 as real)",
-                mitBegriff ? "coalesce(f.belegnummer = :begriff, false)" : "false",
+                mitBegriff ? "exists (select 1 from dokument_finanz f where f.dokument_id = d.id "
+                        + "and f.belegnummer = :begriff)" : "false",
                 SuchFilter.familie(regel),
+                mitFinanzJoin ? "left join dokument_finanz f on f.dokument_id = d.id" : "",
                 String.join("\n      and ", bedingungen),
                 familienOrdnung,
                 ordnung,
