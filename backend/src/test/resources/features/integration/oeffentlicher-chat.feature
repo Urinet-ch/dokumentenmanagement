@@ -611,18 +611,7 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
 
   @req-6.4
   Szenario: Zwei Besucher desselben Mandanten fragen gleichzeitig und erhalten beide eine Antwort
-    Angenommen das simulierte Sprachmodell antwortet nacheinander:
-      | antwort | art  | inhalt | argumente | tokens |
-      | 1       | text | Ja.    |           | 100/20 |
-    Und das Monatsbudget des Chatbots für «urinet» beträgt 10000000 Tokens und ist zu 0 Tokens verbraucht
-    Wenn die Webseite mit dem Schlüssel «vorstand» zwei gleichzeitige Fragen «Eins?» und «Zwei?» stellt
-    Dann werden beide parallelen Fragen mit Status 200 beantwortet
-    Und beträgt der Verbrauch im Monatsbudget von «urinet» 240 Tokens
-    Und ist die Frage-Reservierung des Chatbots für «urinet» frei
-
-  @req-6.4
-  Szenario: Zwei Besucher erhalten Antworten, wenn der Modell-Mock die Verbindung nach der Antwort schliesst
-    Angenommen das simulierte Sprachmodell schliesst die Verbindung nach jeder Antwort
+    Angenommen das simulierte Sprachmodell beantwortet jede Anfrage sofort mit «Ja.» und schliesst die Verbindung
     Und das Monatsbudget des Chatbots für «urinet» beträgt 10000000 Tokens und ist zu 0 Tokens verbraucht
     Wenn die Webseite mit dem Schlüssel «vorstand» zwei gleichzeitige Fragen «Eins?» und «Zwei?» stellt
     Dann werden beide parallelen Fragen mit Status 200 beantwortet
