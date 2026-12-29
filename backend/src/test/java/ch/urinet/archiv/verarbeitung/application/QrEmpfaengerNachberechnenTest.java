@@ -164,7 +164,18 @@ class QrEmpfaengerNachberechnenTest {
                 ocr(() -> { }), qrLeser, 3, Duration.ofMinutes(1), 1_000_000, tmp.resolve("arbeit"));
 
         assertThat(nachberechnen.ausfuehren(new MandantCode("probe")))
-                .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 0, 1, 1));
+                .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 0, 0, 1));
+    }
+
+    @Test
+    void lesbaresDokumentOhneQrCodeZaehltNichtAlsNichtLesbar() throws Exception {
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat(new UUID(0, 13))));
+        QrEmpfaengerNachberechnen nachberechnen = new QrEmpfaengerNachberechnen(daten, ablage(PDFA),
+                ocr(() -> { }), (dokument, seiten, ende) -> Optional.empty(), 3, Duration.ofMinutes(1), 1_000_000,
+                tmp.resolve("arbeit"));
+
+        assertThat(nachberechnen.ausfuehren(new MandantCode("probe")))
+                .isEqualTo(new QrEmpfaengerNachberechnen.Ergebnis(1, 0, 0, 0));
     }
 
     @Test

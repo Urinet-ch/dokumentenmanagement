@@ -90,9 +90,7 @@ public class QrEmpfaengerNachberechnen {
                     if (lesung.fristAbgelaufen()) {
                         qrLeserFristAbgelaufen++;
                     }
-                    if (lesung.daten().isEmpty()) {
-                        nichtLesbar++;
-                    } else if (dokumente.qrDatenErgaenzen(kandidat, lesung.daten().get())) {
+                    if (lesung.daten().isPresent() && dokumente.qrDatenErgaenzen(kandidat, lesung.daten().get())) {
                         ergaenzt++;
                     }
                 }
