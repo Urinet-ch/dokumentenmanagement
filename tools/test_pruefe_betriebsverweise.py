@@ -50,16 +50,25 @@ class BetriebsverweiseTest(unittest.TestCase):
                        "archiv.test.einstellung=wert\n")
         self.schreiben("backend/src/main/java/test/TestConfig.java", """
             @ConfigProperty(name = "archiv.test.injektion")
+            private static final String METRIK = "archiv.test.kennzahl";
+            private static final String KONFIGURATION = "archiv.test.symbol";
+            config.getOptionalValue("archiv.test.abfrage", String.class);
+            config.getOptionalValue(KONFIGURATION, String.class);
         """)
         self.schreiben(
             "docs/betrieb/konfiguration.md",
             "`archiv.test.einstellung` `archiv.test.injektion` "
+            "`archiv.test.abfrage` `archiv.test.symbol` `archiv.test.kennzahl` "
             "`archiv.test.unbekannt` `archiv.test.*`\n",
         )
 
         self.assertEqual(
-            [("docs/betrieb/konfiguration.md", 1, "archiv.test.unbekannt",
-              "Einstellung nicht in application.properties oder als ConfigProperty gefunden.")],
+            [
+                ("docs/betrieb/konfiguration.md", 1, "archiv.test.kennzahl",
+                 "Einstellung nicht in application.properties oder als ConfigProperty gefunden."),
+                ("docs/betrieb/konfiguration.md", 1, "archiv.test.unbekannt",
+                 "Einstellung nicht in application.properties oder als ConfigProperty gefunden."),
+            ],
             pruefe_konfigurationsschluessel(self.root),
         )
 

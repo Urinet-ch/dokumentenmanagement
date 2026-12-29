@@ -204,7 +204,6 @@ public class DokumentLesen {
             }
         }
 
-        Map<UUID, Map<String, Object>> regelWerte = new HashMap<>();
         List<RegelPruefung.DokumentWerte> regelDokumente = new ArrayList<>();
         for (Dokument dokument : dokumente) {
             if (dokument.art() == null) {
@@ -213,7 +212,6 @@ public class DokumentLesen {
             Map<String, Object> werte = RegelMetadaten.aus(dokument,
                     klassifikationsWerte.getOrDefault(dokument.id(), Map.of()),
                     regelPruefung.zusatzWerte(dokument.zusatz()));
-            regelWerte.put(dokument.id(), werte);
             regelDokumente.add(new RegelPruefung.DokumentWerte(dokument.id(), dokument.art(), werte));
         }
         Map<UUID, List<RegelPruefung.Warnung>> regelWarnungen =
