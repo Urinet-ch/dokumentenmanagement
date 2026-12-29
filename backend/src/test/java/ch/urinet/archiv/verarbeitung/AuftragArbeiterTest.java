@@ -567,8 +567,11 @@ class AuftragArbeiterTest {
         hilfe.aendern(id, "versuche = 2");
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             starten(worker, 1);
-            // Zeitgrenze des Hooks 1 s: abgebrochen und als gescheitert gezählt, der Thread läuft weiter
-            Thread.sleep(2_300);
+            long frist = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!log.volltext().contains("Nachbearbeitung endet seit dem Abbruch nicht und gilt als hängend")
+                    && System.nanoTime() < frist) {
+                TimeUnit.MILLISECONDS.sleep(25);
+            }
             assertThat(log.volltext()).containsPattern("Fehler [0-9a-f-]{36}, Nachbearbeitung endet seit dem Abbruch "
                     + "nicht und gilt als hängend");
         }
