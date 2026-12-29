@@ -3,7 +3,7 @@
 # docker build -f backend/src/main/docker/Dockerfile.jvm -t urinet-archiv backend
 
 # Gemeinsame, minimale JVM-Basis für App und Werkzeug-Dienst. Das App-Image enthält keine OCR-Werkzeuge.
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd AS basis
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb AS basis
 
 # Der Paketmirror ist auf den GitHub-Runnern gelegentlich sehr langsam (26.11.2026: 70 kB/s, Download 16 Minuten); in der
 # Zwischenzeit löscht er veraltete Sicherheits-Pakete (404 auf libtiff6), und der Build bricht ab. Darum die Schleife:
