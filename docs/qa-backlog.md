@@ -194,7 +194,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1818 | `OeffentlicheFragenKennzahl.java` | Initialisierung der Kennzahl prüfen. | Umgesetzt (#1943) |
 | #1818 | `docs/alarme.md` | Umfang der gezählten Ablehnungen erläutern. | Umgesetzt (#1943) |
 | #1822 | `.github/dependabot.yml` | Aufteilung der Spike-Abhängigkeiten bei Verdrängung anderer Updates prüfen. | Bedingt offen. |
-| #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Umgesetzt (#1965); der Personenexport materialisiert sämtliche Treffer. |
+| #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Gemessen (#1965): Der Export hält alle Treffer im Speicher; Umbau offen. |
 | #1839 | `docs/betrieb/protokoll-personendaten.md` | Angaben zu weiteren Personen vervollständigen. | Offen. |
 | #1839 | `protokoll-einsicht.feature` | Weitere Fehler- und Mandantenfälle ergänzen. | Umgesetzt (#1946). |
 | #1839 | `protokoll-einsicht.feature` | Prüfung der Indexnutzung als eigenes Szenario ausweisen. | Umgesetzt (#1946). |
