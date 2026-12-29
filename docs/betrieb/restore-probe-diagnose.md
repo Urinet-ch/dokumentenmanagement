@@ -17,8 +17,9 @@ Voraussetzungen, Negativtests und Abbruch stehen in den [Restore-Nachweisen](../
 4. Die Probe stellt Datenbanken und Realm wieder her und testet die Anmeldung; anschliessend bereinigt `restore` vor der
    Prüfung des Probe-Buckets abgelaufene und ungesperrte Versionen ohne Legal Hold sowie Löschmarken, stellt die
    Bucket-Kette wieder her und prüft die Sperren.
-5. Die Probe führt den Prüflauf aus; Ergebnis und Alarm enthalten nur IDs und Zähler. Die API wird beim Ende
-   wieder gestartet. Nach einem Schreibstopp gilt der zusätzliche Schutz aus dem
+5. Die Probe führt den Prüflauf aus; Ergebnis und Alarm enthalten nur IDs und Zähler. Wurde versucht, die API
+   anzuhalten, versucht das Gate beim Abschluss, sie wieder zu starten. Schlägt das fehl, ist der Lauf
+   fehlerhaft und der Dienstzustand zu klären. Nach einem Schreibstopp gilt der zusätzliche Schutz aus dem
    [Wechseldrehbuch](./wechsel-stufe-b.md#reihenfolge-nach-tagen).
 6. Nach Abschluss oder Abbruch werden die Dienste beendet und die projektspezifischen Datenvolumes entfernt:
    `docker compose --project-name archiv-probe --file deploy/probe/compose.yml down --remove-orphans --volumes`.
@@ -46,7 +47,7 @@ Voraussetzungen, Negativtests und Abbruch stehen in den [Restore-Nachweisen](../
 `bash tools/probe-lokal.sh` erzeugt synthetische Dumps, einen Probe-Realm, Inventare und Bucket-Teile über den
 lokalen Sicherungslauf und startet danach die unveränderte `deploy/probe/compose.yml` mit
 `tools/probe-lokal.override.yml`. Docker, Java 25, Maven, `age`, `age-keygen`, OpenSSL, Python 3, `curl` und `tar`
-müssen lokal verfügbar sein. Der Lauf baut die Images aus dem aktuellen Worktree und benötigt abhängig von Cache
+und `jq` müssen lokal verfügbar sein. Der Lauf baut die Images aus dem aktuellen Worktree und benötigt abhängig von Cache
 und Docker-Leistung mehrere Minuten. Die synthetische Sammlung richtet sich nach der Quellstufe der Probe-Compose:
 für B verwendet sie die regulären Aufbewahrungsfristen.
 
