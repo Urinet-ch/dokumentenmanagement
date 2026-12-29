@@ -7,6 +7,7 @@ import org.eclipse.microprofile.openapi.models.Operation;
 
 import java.util.LinkedHashMap;
 
+/** Entfernt bei markierten Operationen jede 400-Antwort, auch eine später bewusst dokumentierte. */
 @OpenApiFilter(stages = {OpenApiFilter.RunStage.BUILD, OpenApiFilter.RunStage.RUNTIME_STARTUP})
 public class OpenApiFehlerFilter implements OASFilter {
     private static final String AUTOMATISCHE_400_AUSBLENDEN = "x-urinet-hide-auto-400";
