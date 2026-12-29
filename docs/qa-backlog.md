@@ -172,15 +172,15 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1808 | `JdbcDokumentUeberwachung.java` | Zeitraum des Durchschnitts prüfen und gegebenenfalls begrenzen. | Offen; fachliche Auslegung prüfen. |
 | #1808 | `UeberwachungSchritte.java` | Weitere Zustände der lokalen Klassifizierung prüfen. | Umgesetzt (dieser PR) |
 | #1808 | `UeberwachungSchritte.java` | Aufräumen um den Ausfallalarm ergänzen. | Umgesetzt (dieser PR) |
-| #1808 | `JdbcDokumentUeberwachung.java` | Doppelt geführte Konstante absichern oder zusammenführen. | Umgesetzt (dieser PR) |
-| #1808 | `docs/alarme.md` | Verhältnis alter und neuer Kennzahlen erläutern. | Umgesetzt (dieser PR) |
+| #1808 | `JdbcDokumentUeberwachung.java` | Doppelt geführte Konstante absichern oder zusammenführen. | Offen. |
+| #1808 | `docs/alarme.md` | Verhältnis alter und neuer Kennzahlen erläutern. | Offen. |
 | #1808 | `MailInhaberBenachrichtigung.java` | Betreff für mehrere Mandanten prüfen. | Offen. |
 | #1809 | `PanacheDokumentVerarbeitung.java` | Alten Herkunftspfad nach der Übergangszeit prüfen. | Offen. |
 | #1809 | `KlassifizierungVerwalten.java` | Bezeichnung des Protokolldetails auf Konsistenz prüfen. | Offen; Kompatibilität beachten. |
 | #1814 | `OeffentlicherSuchauszugSql.java` | Trennung benachbarter Textfragmente verbessern. | Offen. |
 | #1814 | `OeffentlicheAbfragen.java` | Leere Auszüge einheitlich behandeln. | Offen; Vertrag beachten. |
-| #1814 | `OeffentlicherChatSchritte.java` | Mandantenschema beim Aufräumen mitführen. | Umgesetzt (dieser PR) |
-| #1814 | `PanacheOeffentlicheDokumente.java` | Grenzen des Suchauszugs bei späteren Treffern dokumentieren. | Umgesetzt (dieser PR) |
+| #1814 | `OeffentlicherChatSchritte.java` | Mandantenschema beim Aufräumen mitführen. | Offen. |
+| #1814 | `PanacheOeffentlicheDokumente.java` | Grenzen des Suchauszugs bei späteren Treffern dokumentieren. | Offen. |
 | #1815 | `OeffentlicheFragen.java` | Freigabe bei fehlgeschlagenem Thread-Start prüfen. | Offen; Sicherheitsnachweis. |
 | #1815 | `OeffentlicheChatPlaetzeTakt.java` | Zustand vor erfolgreicher erster Aufteilung sichtbar machen. | Offen; Sicherheitsnachweis. |
 | #1815 | `JdbcWebseitenMandanten.java` | Zeitbegrenzung der Abfrage prüfen. | Offen. |
@@ -191,8 +191,8 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1816 | `wordpress/urinet-archiv-plugin/includes/class-client.php` | Weiterleitungsprüfung untersuchen. | Offen; Sicherheitsprüfung. |
 | #1816 | `wordpress/urinet-archiv-plugin/README.md` | Grenzen der Proxy-Konfiguration erläutern. | Offen; Sicherheitsprüfung. |
 | #1816 | `wordpress/urinet-archiv-plugin/uninstall.php` | Verwaiste Download-Optionen bei Deinstallation prüfen. | Offen. |
-| #1818 | `OeffentlicheFragenKennzahl.java` | Initialisierung der Kennzahl prüfen. | Umgesetzt (dieser PR) |
-| #1818 | `docs/alarme.md` | Umfang der gezählten Ablehnungen erläutern. | Umgesetzt (dieser PR) |
+| #1818 | `OeffentlicheFragenKennzahl.java` | Initialisierung der Kennzahl prüfen. | Offen. |
+| #1818 | `docs/alarme.md` | Umfang der gezählten Ablehnungen erläutern. | Offen. |
 | #1822 | `.github/dependabot.yml` | Aufteilung der Spike-Abhängigkeiten bei Verdrängung anderer Updates prüfen. | Bedingt offen. |
 | #1839 | `JdbcProtokollAbfrage.java` | Exportausgabe auf Streaming prüfen. | Offen. |
 | #1839 | `docs/betrieb/protokoll-personendaten.md` | Angaben zu weiteren Personen vervollständigen. | Offen. |
@@ -203,8 +203,8 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1849 | `BenutzerZugangZuruecksetzenTest.java` | Fehler bei der Vorbereitung der Sperre testen. | Umgesetzt (dieser PR) |
 | #1849 | `BenutzerZugangZuruecksetzenTest.java` | Rücksetzen eines gesperrten Kontos gegen Keycloak prüfen. | Offen. |
 | #1854 | `KlassifizierungKommando.java` | Abhängigkeit der Fristprüfung von der Gerätezeit prüfen. | Offen; Schnittstellenänderung gegebenenfalls entscheiden. |
-| #1854 | `docs/betrieb/lokale-vorschlaege-mac.md` | Einfluss des Trockenlaufs auf die Reihenfolge erläutern. | Umgesetzt (dieser PR) |
-| #1858 | `eingangskorb-lokal-vorbereitet.md` | Formulierung zum ausbleibenden Ergebnis vereinfachen. | Umgesetzt (dieser PR) |
+| #1854 | `docs/betrieb/lokale-vorschlaege-mac.md` | Einfluss des Trockenlaufs auf die Reihenfolge erläutern. | Offen. |
+| #1858 | `eingangskorb-lokal-vorbereitet.md` | Formulierung zum ausbleibenden Ergebnis vereinfachen. | Offen. |
 | #1858 | `PanacheKlassifizierungTest.java` | Zwischenzustände bei Freigabe und Zurücksetzen prüfen. | Umgesetzt (dieser PR) |
 | #1858 | `eingangskorb-karte.ts` | Zustandsprüfung auf Redundanz prüfen. | Offen. |
 | #1861 | `ListenAbfragenTest.java` | Testdatenanlage je Methode auf das Nötige begrenzen. | Offen. |
@@ -212,7 +212,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1862 | `frontend/e2e/schritte/barrierefreiheit-ergaenzung.mjs` | Fokus nach Bestätigung während der Anfrage prüfen. | Umgesetzt (dieser PR). |
 | #1863 | `KiVorschlagSchritte.java` | QR-Beispiele mit vollständiger alternativer Adressform ergänzen. | Offen. |
 | #1865 | `frontend/e2e/schritte/passkey.mjs` | Vergleich von Browser- und Identitätsdienstzeit robuster prüfen. | Umgesetzt (dieser PR). |
-| #1866 | `.kiro/specs/01-archiv-kern/design.md` | Zahl der erfassten Historientabellen vereinheitlichen. | Umgesetzt (dieser PR) |
+| #1866 | `.kiro/specs/01-archiv-kern/design.md` | Zahl der erfassten Historientabellen vereinheitlichen. | Offen. |
 | #1870 | `PrueflaufAbbauSchutzRollbackWacheTest.java` | Rollback-Nachweise um weitere Fälle ergänzen. | Offen; Sicherheitsnachweis. |
 | #1870 | `JdbcPrueflaufRegisterTest.java` | Wiederholbarkeit auf wiederverwendeter Testdatenbank prüfen. | Offen. |
 | #1871 | `DriveImportSchritte.java` | Erwartete Dokumentzahl präzise prüfen. | Umgesetzt (dieser PR) |
@@ -257,9 +257,9 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1910 | `frontend/e2e/schritte`; `zugang.mjs` | Erreichbarkeit der Kontrollkästchen im echten Archiv und beim Zugang per Tab prüfen. | Umgesetzt (dieser PR). |
 | #1910 | `frontend/e2e/schritte/importe.mjs` | Überlaufprüfung auf innere Elemente erweitern. | Umgesetzt (dieser PR). |
 | #1910 | `frontend/e2e/schritte` | Ansage der Ladetexte mit Screenreader prüfen. | Offen. |
-| #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Einstellungen dokumentieren. | Umgesetzt (dieser PR) |
-| #1911 | `tools/pruefe_betriebsdoku.py` | Grenzen der Erkennung von Betreffmethoden dokumentieren. | Umgesetzt (dieser PR) |
-| #1911 | `tools/pruefe_betriebsdoku.py` | Doppelte Meldung für fehlenden Alarm vermeiden. | Umgesetzt (dieser PR) |
+| #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Einstellungen dokumentieren. | Offen. |
+| #1911 | `tools/pruefe_betriebsverweise.py` | Grenzen der Erkennung von Betreffmethoden dokumentieren. | Offen. |
+| #1911 | `tools/pruefe_betriebsverweise.py` | Doppelte Meldung für fehlenden Alarm vermeiden. | Offen. |
 | #1912 | `EndpunktWaechterTest.java` | Übrige automatisch dokumentierte Fehlerantworten prüfen. | Offen. |
 | #1915 | `MacEingangTest.java` | Symbolische Links im Arbeitsordner ausdrücklich testen. | Offen. |
 | #1925 | `docs/wiederherstellung.md` | Hinweis auf die Meldung bei abgelehntem Stand prüfen. | Offen. |
