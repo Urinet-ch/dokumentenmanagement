@@ -19,7 +19,8 @@ public final class SzenarienShards {
      */
     public static final String AUSGENOMMEN =
             "not @browser and not @sicherung and not @mandant-bericht and not @wissen-sichtbarkeit"
-                    + " and not @google-oidc and not @wordpress and not @MandantenIsolationIT";
+                    + " and not @google-oidc and not @wordpress and not @MandantenIsolationIT"
+                    + " and not @chat-parallel-stress";
 
     /** Tag-Ausdruck, der Shard 1 von Shard 2 trennt. */
     public static final String ABGRENZUNG = "@spec-01 or @chat-auswertung";

@@ -2,6 +2,7 @@ package ch.urinet.archiv.gemeinsam;
 
 import ch.urinet.archiv.GoogleAnmeldungSzenarienTest;
 import ch.urinet.archiv.MandantenIsolationSammelpostfachTest;
+import ch.urinet.archiv.OeffentlicherChatParallelStressTest;
 import ch.urinet.archiv.SzenarienRest2Test;
 import ch.urinet.archiv.SzenarienRestTest;
 import ch.urinet.archiv.SzenarienShards;
@@ -18,6 +19,7 @@ import io.cucumber.tagexpressions.Expression;
 import io.cucumber.tagexpressions.TagExpressionParser;
 import io.quarkiverse.cucumber.CucumberOptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -119,6 +121,34 @@ class SzenarienShardTest {
         List<List<String>> steuerChat = szenarien.stream().filter(tags -> tags.contains("@steuer-chat")).toList();
 
         assertThat(steuerChat).isNotEmpty().allMatch(chatRunner::evaluate).noneMatch(markierungenRunner::evaluate);
+    }
+
+    @Test
+    void parallelerChatStresslaufIstNurOptIn() throws IOException {
+        List<List<String>> szenarien = szenarien(FEATURES);
+        List<List<String>> stress = szenarien.stream()
+                .filter(tags -> tags.contains("@chat-parallel-stress")).toList();
+        assertThat(stress).hasSize(2);
+        assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.AUSGENOMMEN)::evaluate);
+        assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.SHARD_1)::evaluate);
+        assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate);
+        assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate);
+        assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.SHARD_4)::evaluate);
+        assertThat(stress).noneMatch(TagExpressionParser.parse(SzenarienShards.SHARD_5)::evaluate);
+        assertThat(stress).allMatch(TagExpressionParser.parse(
+                OeffentlicherChatParallelStressTest.class.getAnnotation(CucumberOptions.class).tags())::evaluate);
+        assertThat(OeffentlicherChatParallelStressTest.class.getAnnotation(EnabledIfSystemProperty.class))
+                .isNotNull();
+
+        List<List<String>> normalerNachweis = szenarien.stream()
+                .filter(tags -> tags.contains("@oeffentlicher-chat") && tags.contains("@req-6.4")
+                        && !tags.contains("@chat-parallel-stress")).toList();
+        assertThat(normalerNachweis).isNotEmpty();
+        assertThat(normalerNachweis).allMatch(tags -> TagExpressionParser.parse(SzenarienShards.SHARD_1)
+                .evaluate(tags) || TagExpressionParser.parse(SzenarienShards.SHARD_2).evaluate(tags)
+                || TagExpressionParser.parse(SzenarienShards.SHARD_3).evaluate(tags)
+                || TagExpressionParser.parse(SzenarienShards.SHARD_4).evaluate(tags)
+                || TagExpressionParser.parse(SzenarienShards.SHARD_5).evaluate(tags));
     }
 
     @Test

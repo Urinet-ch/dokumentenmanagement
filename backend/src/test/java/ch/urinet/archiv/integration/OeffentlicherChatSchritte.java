@@ -1,6 +1,7 @@
 package ch.urinet.archiv.integration;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
 import ch.urinet.archiv.ki.domain.oeffentlich.ChatBudgetGrenzen;
@@ -35,6 +36,8 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -153,6 +156,7 @@ public class OeffentlicherChatSchritte {
     private String fremderLink;
     private String markerKlassifikation;
     private String markerSchema;
+    private LogMitschnitt chatLog;
 
     private record Dokument(String mandant, UUID id, String titel) {
     }
@@ -238,6 +242,12 @@ public class OeffentlicherChatSchritte {
                     paralleleAntworten = List.of();
                     markerKlassifikation = null;
                     markerSchema = null;
+                },
+                () -> {
+                    if (chatLog != null) {
+                        chatLog.close();
+                        chatLog = null;
+                    }
                 });
     }
 
@@ -325,6 +335,21 @@ public class OeffentlicherChatSchritte {
                 KiWireMock.ChatAntwort.werkzeuge(100, 10, new KiWireMock.ChatAufruf("wissen_seite_zeigen_oeffentlich",
                         "{\"pfad\":" + quote(wissenPfad) + "}")),
                 KiWireMock.ChatAntwort.text("Fortgesetzte synthetische Antwort.", 20, 5)), "Fortsetzung-2071");
+    }
+
+    @Angenommen("das simulierte Sprachmodell schliesst die Verbindung nach jeder Antwort")
+    public void modellSchliesstVerbindung() {
+        KiWireMock.chatImmer(KiWireMock.ChatAntwort.text("Ja.", 100, 20), true);
+    }
+
+    @Angenommen("das simulierte Sprachmodell beantwortet jede Anfrage sofort mit «{}»")
+    public void modellAntwortetSofort(String text) {
+        KiWireMock.chatImmer(KiWireMock.ChatAntwort.text(text, 100, 20), false);
+    }
+
+    @Angenommen("das simulierte Sprachmodell beantwortet jede Anfrage sofort mit «{}» und schliesst die Verbindung")
+    public void modellAntwortetSofortUndSchliesst(String text) {
+        KiWireMock.chatImmer(KiWireMock.ChatAntwort.text(text, 100, 20), true);
     }
 
     @Angenommen("das simulierte Sprachmodell liest diese öffentliche Wissensseite und verzögert die Schlussantwort")
@@ -686,13 +711,23 @@ public class OeffentlicherChatSchritte {
         letzterSchluessel = name;
         letzterClient = "parallel";
         letzteStufe = "oeffentlich";
-        CountDownLatch bereit = new CountDownLatch(2);
-        CountDownLatch start = new CountDownLatch(1);
-        CompletableFuture<Response> eins = paralleleFrage(name, "parallel-eins", frageEins, bereit, start);
-        CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-zwei", frageZwei, bereit, start);
-        assertThat(bereit.await(10, TimeUnit.SECONDS)).as("beide Fragen warten am Start").isTrue();
-        start.countDown();
-        paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+        chatLog = LogMitschnitt.starten();
+        try (ExecutorService ausfuehrung = Executors.newFixedThreadPool(2)) {
+            CountDownLatch bereit = new CountDownLatch(2);
+            CountDownLatch start = new CountDownLatch(1);
+            CompletableFuture<Response> eins = paralleleFrage(name, "parallel-eins", frageEins,
+                    bereit, start, ausfuehrung);
+            CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-zwei", frageZwei,
+                    bereit, start, ausfuehrung);
+            try {
+                assertThat(bereit.await(10, TimeUnit.SECONDS)).as("beide Fragen warten am Start").isTrue();
+                start.countDown();
+                paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+            } catch (Exception | AssertionError e) {
+                diagnostizierenParallelenChat(e);
+                throw e;
+            }
+        }
     }
 
     @Wenn("die Webseite mit dem Schlüssel «{word}» während {int} Runden zwei gleichzeitige Fragen «{}» und «{}» stellt")
@@ -700,27 +735,37 @@ public class OeffentlicherChatSchritte {
             throws Exception {
         letzterSchluessel = name;
         letzteStufe = "oeffentlich";
-        for (int i = 0; i < wiederholungen; i++) {
-            CountDownLatch bereit = new CountDownLatch(2);
-            CountDownLatch start = new CountDownLatch(1);
-            CompletableFuture<Response> eins = paralleleFrage(name, "parallel-" + i + "-eins",
-                    frageEins, bereit, start);
-            CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-" + i + "-zwei",
-                    frageZwei, bereit, start);
-            assertThat(bereit.await(10, TimeUnit.SECONDS)).as("Runde " + (i + 1) + ": beide Fragen warten").isTrue();
-            start.countDown();
-            paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
-            assertThat(paralleleAntworten).as("Runde " + (i + 1)).hasSize(2).allSatisfy(r -> {
-                assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
-                assertThat(r.asString()).contains("fertig").doesNotContain("fehler");
-            });
+        chatLog = LogMitschnitt.starten();
+        try (ExecutorService ausfuehrung = Executors.newFixedThreadPool(2)) {
+            try {
+                for (int i = 0; i < wiederholungen; i++) {
+                    CountDownLatch bereit = new CountDownLatch(2);
+                    CountDownLatch start = new CountDownLatch(1);
+                    CompletableFuture<Response> eins = paralleleFrage(name, "parallel-" + i + "-eins",
+                            frageEins, bereit, start, ausfuehrung);
+                    CompletableFuture<Response> zwei = paralleleFrage(name, "parallel-" + i + "-zwei",
+                            frageZwei, bereit, start, ausfuehrung);
+                    assertThat(bereit.await(10, TimeUnit.SECONDS))
+                            .as("Runde " + (i + 1) + ": beide Fragen warten").isTrue();
+                    start.countDown();
+                    paralleleAntworten = List.of(eins.get(60, TimeUnit.SECONDS), zwei.get(60, TimeUnit.SECONDS));
+                    assertThat(paralleleAntworten).as("Runde " + (i + 1)).hasSize(2).allSatisfy(r -> {
+                        assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+                        assertThat(r.asString()).contains("fertig").doesNotContain("fehler");
+                    });
+                }
+                assertThat(KiWireMock.chatAnfragen()).as("Modell-Aufrufe über alle Runden")
+                        .hasSize(wiederholungen * 2);
+            } catch (Exception | AssertionError e) {
+                diagnostizierenParallelenChat(e);
+                throw e;
+            }
         }
-        assertThat(KiWireMock.chatAnfragen()).as("Modell-Aufrufe über alle Runden")
-                .hasSize(wiederholungen * 2);
     }
 
     private CompletableFuture<Response> paralleleFrage(String name, String client, String frage,
-                                                       CountDownLatch bereit, CountDownLatch start) {
+                                                       CountDownLatch bereit, CountDownLatch start,
+                                                       ExecutorService ausfuehrung) {
         return CompletableFuture.supplyAsync(() -> {
             bereit.countDown();
             try {
@@ -733,7 +778,7 @@ public class OeffentlicherChatSchritte {
             }
             return anfrage(name, "oeffentlich", client).body("{\"frage\":" + quote(frage) + "}")
                     .when().post(PFAD);
-        });
+        }, ausfuehrung);
     }
 
     @Wenn("die Webseite ohne Schlüssel fragt: «{}»")
@@ -1081,10 +1126,37 @@ public class OeffentlicherChatSchritte {
 
     @Dann("werden beide parallelen Fragen mit Status 200 beantwortet")
     public void paralleleFragenBeantwortet() {
-        assertThat(paralleleAntworten).hasSize(2).allSatisfy(r -> {
-            assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
-            assertThat(r.asString()).contains("fertig").doesNotContain("fehler");
-        });
+        try {
+            assertThat(paralleleAntworten).hasSize(2).allSatisfy(r -> {
+                assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+                assertThat(r.asString()).contains("fertig").doesNotContain("fehler");
+            });
+        } catch (AssertionError e) {
+            diagnostizierenParallelenChat(e);
+            throw e;
+        }
+    }
+
+    private void diagnostizierenParallelenChat(Throwable fehler) {
+        String protokoll = bereinigen(chatLog == null ? "(kein Logmitschnitt)" : chatLog.volltext());
+        StringWriter ausnahme = new StringWriter();
+        fehler.printStackTrace(new PrintWriter(ausnahme));
+        System.err.println("Diagnose des parallelen öffentlichen Chats (nur bei Fehlschlag):");
+        System.err.println("Modellanfragen, älteste zuerst: " + KiWireMock.chatTransportDiagnose());
+        System.err.println("Das Request-Journal zeigt Zeitabstand, Client-IP und Connection-Header, aber keine "
+                + "Socket-ID oder das tatsächliche TCP-Verbindungsalter; Wiederverwendung ist damit nicht beweisbar.");
+        System.err.println("Anwendungslogs (Schlüsselwerte entfernt; die Anwendung protokolliert hier nur die "
+                + "Ursachenklasse, keine vollständige Transport-Ausnahmekette):\n" + protokoll);
+        System.err.println("Testausnahme samt Stacktrace-Kette (Schlüsselwerte entfernt):\n"
+                + bereinigen(ausnahme.toString()));
+    }
+
+    private String bereinigen(String text) {
+        String bereinigt = text;
+        for (String token : schluessel.values()) {
+            bereinigt = bereinigt.replace(token, "[Schlüssel entfernt]");
+        }
+        return bereinigt.replaceAll("(?i)(Bearer\\s+)[^\\s,;]+", "$1[entfernt]");
     }
 
     @Dann("trägt die Chatbot-Antwort den Header «{word}»")
