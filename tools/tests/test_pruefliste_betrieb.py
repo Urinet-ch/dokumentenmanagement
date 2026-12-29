@@ -14,7 +14,7 @@ from tools import pruefliste_betrieb as pb
 from tools import pruefliste_container as pc
 from tools import pruefliste_routen as pr
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CHECKLISTE = ROOT / "docs/sicherheit/pruefliste-betrieb.md"
 
 
