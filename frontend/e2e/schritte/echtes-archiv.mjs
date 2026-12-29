@@ -181,14 +181,16 @@ Given(
       'generator',
     );
     const genutzt = await apiTokenAnlegen('inhaber', mandant, `E2E genutzt ${kennung}`, 'import');
+    const dritter = await apiTokenAnlegen('inhaber', mandant, `E2E dritter ${kennung}`, 'generator');
     assert.ok(nie.id && nie.token, 'ungenutztes Test-Token unvollständig');
     assert.ok(genutzt.id && genutzt.token, 'genutztes Test-Token unvollständig');
+    assert.ok(dritter.id && dritter.token, 'drittes Test-Token unvollständig');
     assert.equal(
       await apiTokenVerwenden(genutzt.token),
       202,
       'Test-Token konnte nicht verwendet werden',
     );
-    this.apiTokens = { nie, genutzt };
+    this.apiTokens = { nie, genutzt, dritter };
   },
 );
 
@@ -258,6 +260,7 @@ Then(/^steht «(.+)» im Archiv im Status «(.+)» ohne Titel$/, async function 
 Then('sehe ich das nie genutzte API-Token vor dem genutzten', async function () {
   const zeilen = this.seite.locator('[data-test=token]');
   await zeilen.first().waitFor();
+  assert.ok((await zeilen.count()) >= 3, 'Die Tokenliste enthält weniger als drei synthetische Tokens');
   const namen = await zeilen.locator('bdi').allTextContents();
   const positionNie = namen.indexOf(this.apiTokens.nie.name);
   const positionGenutzt = namen.indexOf(this.apiTokens.genutzt.name);
@@ -267,6 +270,40 @@ Then('sehe ich das nie genutzte API-Token vor dem genutzten', async function () 
   const ungenutzt = zeilen.filter({ hasText: this.apiTokens.nie.name });
   assert.ok((await ungenutzt.innerText()).includes('Nie genutzt'));
   assert.ok((await ungenutzt.innerText()).includes('Aktiv'));
+});
+
+Then('scrollt die Tokenliste innerhalb ihres Rahmens, ohne dass die Seite seitlich scrollt', async function () {
+  await this.seite.locator('.tabelle-rahmen').waitFor();
+  await this.seite.locator('mat-sidenav-content').waitFor();
+  const masse = await this.seite.evaluate(() => {
+    const rahmen = document.querySelector('.tabelle-rahmen');
+    const bereiche = [document.documentElement, document.querySelector('mat-sidenav-content')]
+      .map((element) => ({
+        name: element.matches('html') ? 'Seite' : 'mat-sidenav-content',
+        scroll: element.scrollWidth,
+        sichtbar: element.clientWidth,
+      }));
+    const tabelle = {
+      scroll: rahmen.scrollWidth,
+      sichtbar: rahmen.clientWidth,
+      links: rahmen.scrollLeft,
+    };
+    rahmen.scrollLeft = rahmen.scrollWidth;
+    tabelle.scrollt = rahmen.scrollLeft > tabelle.links;
+    rahmen.scrollLeft = 0;
+    return { bereiche, tabelle };
+  });
+  for (const bereich of masse.bereiche) {
+    assert.ok(
+      bereich.scroll <= bereich.sichtbar,
+      `${bereich.name} hat horizontalen Überlauf: ${bereich.scroll} px > ${bereich.sichtbar} px`,
+    );
+  }
+  assert.ok(
+    masse.tabelle.scroll > masse.tabelle.sichtbar,
+    'Die Token-Tabelle ist nicht innerhalb ihres Rahmens scrollbar',
+  );
+  assert.equal(masse.tabelle.scrollt, true, 'Der Tabellenrahmen lässt sich nicht horizontal scrollen');
 });
 
 Then('ist das Token-Aktionsmenü mit Tastatur und ohne Sichtbefund zugänglich', async function () {
@@ -458,13 +495,16 @@ Then('bleibt das Geheimnis nach zweimal Enter angezeigt und ist vollständig kop
     await this.seite.keyboard.press('Enter');
     assert.equal(await geheimnis.textContent() === wert, true, 'Enter hat das Geheimnis geschlossen');
   }
+  await this.seite.locator('mat-sidenav-content').waitFor();
   const masse = await this.seite.evaluate(() => {
     const element = document.querySelector('[data-test=geheimnis]');
     const karte = element.closest('.geheimnis-karte');
+    const inhalt = document.querySelector('mat-sidenav-content');
     const elementRechteck = element.getBoundingClientRect();
     const karteRechteck = karte.getBoundingClientRect();
     return {
       seite: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      appInhalt: inhalt.scrollWidth <= inhalt.clientWidth,
       geheimnis: element.scrollWidth <= element.clientWidth
         && elementRechteck.left >= 0
         && elementRechteck.right <= window.innerWidth
@@ -478,6 +518,7 @@ Then('bleibt das Geheimnis nach zweimal Enter angezeigt und ist vollständig kop
     };
   });
   assert.equal(masse.seite, true, 'Die Seite hat horizontalen Überlauf');
+  assert.equal(masse.appInhalt, true, 'Der App-Inhalt hat horizontalen Überlauf');
   assert.equal(masse.geheimnis, true, `Geheimnis ist horizontal abgeschnitten: ${JSON.stringify(masse.bereiche)}`);
   assert.deepEqual(await axeBefunde(this.seite), []);
   await this.kontext.grantPermissions(['clipboard-read', 'clipboard-write'], {

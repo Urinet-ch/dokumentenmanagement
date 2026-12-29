@@ -21,17 +21,23 @@ Funktionalität: API-Tokens in der PWA
     Dann ist die Passkey-Anmeldung noch nicht abgeschlossen
 
   @req-2.5
-  Szenario: Inhaber sieht die Nutzung und widerruft ein API-Token
+  Szenariogrundriss: Inhaber sieht die Nutzung und widerruft ein API-Token bei <breite> Pixeln
     Angenommen die PWA spricht mit dem Archiv im Testmodus
-    Und ein Bildschirm mit 375 Pixel Breite
+    Und ein Bildschirm mit <breite> Pixel Breite
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und im Mandanten «urinet» gibt es ein nie genutztes und ein einmal genutztes API-Token
     Und ich im Menü «API-Tokens» wähle
     Dann sehe ich das nie genutzte API-Token vor dem genutzten
+    Und scrollt die Tokenliste innerhalb ihres Rahmens, ohne dass die Seite seitlich scrollt
     Und ragt nichts über den Bildschirm hinaus
     Wenn ich die Aktionen des genutzten API-Tokens öffne
     Und ich das genutzte API-Token mit Bestätigung widerrufe
     Dann das API-Token ist widerrufen und erhält bei Verwendung HTTP 401
+
+    Beispiele:
+      | breite |
+      | 320    |
+      | 375    |
 
   @req-2.5
   Szenario: Inhaber stellt nach Bestätigung des Umfangs ein Generator-Token aus

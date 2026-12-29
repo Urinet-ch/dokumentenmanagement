@@ -439,11 +439,21 @@ Then(/^ist der Knopf «(.+)» gesperrt$/, async function (name) {
 });
 
 Then('ragt nichts über den Bildschirm hinaus', async function () {
-  const { breite, inhalt } = await this.seite.evaluate(() => ({
-    breite: window.innerWidth,
-    inhalt: document.documentElement.scrollWidth,
-  }));
-  assert.ok(inhalt <= breite, `Inhalt ${inhalt} px breiter als der Bildschirm ${breite} px`);
+  await this.seite.locator('mat-sidenav-content').waitFor();
+  const bereiche = await this.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
+      .map((element) => ({
+        name: element.matches('html') ? 'Seite' : 'mat-sidenav-content',
+        scroll: element.scrollWidth,
+        sichtbar: element.clientWidth,
+      })),
+  );
+  for (const bereich of bereiche) {
+    assert.ok(
+      bereich.scroll <= bereich.sichtbar,
+      `${bereich.name} hat horizontalen Überlauf: ${bereich.scroll} px > ${bereich.sichtbar} px`,
+    );
+  }
 });
 
 Then('hat die PWA die Import-Schnittstelle nicht aufgerufen', async function () {
