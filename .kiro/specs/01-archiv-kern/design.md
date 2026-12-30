@@ -1953,7 +1953,10 @@ mandant(code text pk, name text, schema_name text unique, bucket text, domain te
         geschaeftsjahr_ende char(5) default '12-31',   -- MM-TT (Req 9.6)
         eigene_arten text[],    -- Arten, die der Mandant selbst ausstellt (Req 8.9, 11.3); ab Spec 05 nicht mehr gelesen (Spec 05, Req 2.2)
         kennungen jsonb,        -- {uid, ibans[]} des Mandanten (Req 7.5)
-        aktiv bool, erstellt timestamptz)
+        aktiv bool, erstellt timestamptz, verwaltung_rollen text[] not null,
+        deaktiviert_am timestamptz, vollexport_bestaetigt uuid, abbau_wer text,
+        abbau_grund text, abbau_abgeschlossen bool not null,
+        wissen_freigeschaltet bool not null)
 auftrag(id bigserial pk, mandant text fk not null, typ text, nutzlast jsonb, status text,   -- OFFEN|LAEUFT|FERTIG|FEHLER; not null ab 2.5
         versuche int default 0, nicht_vor timestamptz, fehler text,
         erstellt timestamptz, gestartet timestamptz, lebenszeichen timestamptz, beendet timestamptz,
@@ -1962,13 +1965,15 @@ auftrag(id bigserial pk, mandant text fk not null, typ text, nutzlast jsonb, sta
   index (status, nicht_vor), index (status, lebenszeichen),
   index (beendet) where status = 'FEHLER' and nachbearbeitet is null,
   check (nutzlast is null or jsonb_typeof(nutzlast) = 'object')
-api_client(id text pk, mandant text fk, name text, scope text,   -- generator|import
-           geheimnis_hash text, aktiv bool, erstellt timestamptz, zuletzt timestamptz)
+api_client(id text pk, mandant text fk, name text, scope text,   -- generator|import|lesen|klassifizieren|webseite-lesen|webseite-erfassung
+           geheimnis_hash text, aktiv bool, erstellt timestamptz, zuletzt timestamptz,
+           gueltig_bis timestamptz null, webseite text null, hoechste_stufe text null,
+           absender_pruefen bool not null default false, halter text null)
 sicherung_export(id uuid pk, art text, mandant text null fk, sha256 varchar(64), erstellt timestamptz)
   -- global (db|keycloak|realm|schluessel) oder mandantenspezifisch (bucket|inventar), nur Einfügen
 ```
 
-### Schema je Mandant `m_<code>`
+### Schema je Mandant `m_<code>` (Bindestriche als Unterstrich, z. B. `m_vhf_gsk`)
 ```sql
 -- Liquibase-Changelog db/mandant
 dokumentart(code text pk, name text, beschreibung text null,   -- Abgrenzung für den KI-Prompt (2.1)
@@ -1985,10 +1990,11 @@ dokumentart(code text pk, name text, beschreibung text null,   -- Abgrenzung fü
 kontakt(id uuid pk, crm_id text unique null, typ text, name text, vorname text,
         name_normalisiert text, strasse text, plz text, ort text, email text, telefon text,
         uid text, iban text, kategorie text, quelle text, nicht_im_export bool,
-        abaninja_uuid text null, erstellt timestamptz, geaendert timestamptz, version int)
+        abaninja_uuid text null, erstellt timestamptz, geaendert timestamptz, version int,
+        aktiv bool not null default true, inaktiv_seit timestamptz null,
+        zusammengefuehrt_in uuid null fk kontakt(id))
   index gin (name_normalisiert public.gin_trgm_ops), index (lower(email)), index (uid), index (iban)
 -- Req 17 ergänzt (Aufgabe 4.11, Changeset db/mandant ab 026, nächste freie Nummer vor dem Push prüfen):
---   aktiv bool not null default true, inaktiv_seit timestamptz null, zusammengefuehrt_in uuid null fk kontakt(id);
 --   check (aktiv = (inaktiv_seit is null)), check (zusammengefuehrt_in is null or not aktiv),
 --   check (zusammengefuehrt_in <> id); import_zeile.ergebnis zusätzlich INAKTIV, import_lauf.inaktiv int null
 
@@ -2012,6 +2018,12 @@ dokument(id uuid pk, art text fk null, titel text, datum date, eingang timestamp
          pdfa_fehlt bool default false,  -- Req 5.9
          seiten int, volltext text, volltext_tsv tsvector generated stored,
          ki_vorschlag jsonb, ki_sicherheit jsonb, hinweis text,
+         ki_partner_id uuid null, konfiguration_version int fk konfiguration_version(version),
+         stapel_id uuid null fk stapel(id), stapel_von int null, stapel_bis int null,
+         quelle_lauf_id uuid null fk quelle_lauf(id), dateiname_regel jsonb null,
+         hauptfassung bool not null default true, text_simhash bigint null,
+         lokaler_vorschlag text null, lokales_modell varchar(100) null, lokaler_vorschlag_am timestamptz null,
+         lokal_bereitgestellt_am timestamptz null, qr_daten jsonb null,
          dateiname text null,    -- Name der empfangenen Datei, Herkunftsangabe, 1–255 Zeichen, nie geloggt
                                  -- (Req 3.9–3.14; ergänzt 13.11.2026, entschieden von Fabian; «Dateiname»)
          zusatz jsonb,           -- freie Zusatzfelder gemäss dokumentart.zusatz_schema
@@ -2045,17 +2057,19 @@ dokument_vertrag(dokument_id uuid pk fk, gueltig_ab date, gueltig_bis date,
                  kuendigungsfrist text, naechste_frist date)
 
 dokument_version(id bigserial pk, dokument_id uuid fk, version int, daten jsonb,
-                 geaendert_von text, zeit timestamptz, grund text)
+                 geaendert_von text, zeit timestamptz, grund text,
+                 konfiguration_version int fk konfiguration_version(version), bearbeiter text null)
   -- INSERT-only: Trigger BEFORE UPDATE OR DELETE → RAISE EXCEPTION; archiv_app nur INSERT/SELECT
 
-ki_beispiel(id bigserial pk, partner_id uuid null, art text, eingabe_auszug text,
-            korrektur jsonb, iban text null, uid text null, email text null, muster text null,
-            zeit timestamptz)
-  index(iban), index(uid), index(email), index(muster), index(zeit)
-  -- umgesetzt (Aufgabe 3.3, Changeset 016): iban, uid, email, muster als text[] mit GIN-Index, ohne eingabe_auszug,
-  -- dazu dokument_id (NOT NULL, ohne FK); die Sicht kommt aus dem Dokument; dokument.ki_partner_id
-  -- (siehe «Umsetzung (Aufgabe 3.3)»)
-ki_verbrauch(id bigserial pk, zweck text, modell text, tokens_ein int, tokens_aus int, zeit timestamptz)
+ki_beispiel(id bigserial pk, partner_id uuid null, art text, korrektur jsonb,
+            iban text[] not null default '{}', uid text[] not null default '{}',
+            email text[] not null default '{}', muster text[] not null default '{}',
+            dokument_id uuid not null, zeit timestamptz)
+  index gin(iban), gin(uid), gin(email), gin(muster), index(zeit), index(dokument_id)
+  -- umgesetzt (Aufgabe 3.3, Changeset 016): ohne eingabe_auszug und ohne Fremdschlüssel auf dokument_id;
+  -- die Sicht kommt aus dem Dokument; dokument.ki_partner_id (siehe «Umsetzung (Aufgabe 3.3)»)
+ki_verbrauch(id bigserial pk, zweck text, modell text, tokens_ein int, tokens_aus int, zeit timestamptz,
+             ingest_entwurf_id uuid null fk wissens_entwurf(id))
   -- zweck: Spec 04 ergänzt WISSEN_INGEST, WISSEN_LINT, WISSEN_EMBEDDING (Monatsbericht nach Zweck, Spec 03, 8.1;
   -- Monatsbudget der Wissensbasis, Spec 04, 13.6); Spec 02, Aufgabe 6.3 ergänzt EMBEDDING (Embeddings der Abschnitte
   -- archivierter Dokumente, eine Zeile je Request an das Embedding-Modell, tokens_aus 0); Spec 02, Aufgabe 6.4 ergänzt
@@ -2067,12 +2081,14 @@ ki_verbrauch(id bigserial pk, zweck text, modell text, tokens_ein int, tokens_au
 
 import_zuordnung(art text pk, spalten jsonb, kopf_hash text, geaendert timestamptz)
 import_lauf(id uuid pk, art text, vollexport bool, dateiname text, sha256 text, zeichensatz text,
-            trennzeichen char,
+            trennzeichen char, kopfzeile jsonb, zuordnung jsonb,
             zeilen int, neu int, geaendert int, unveraendert int, dubletten int, fehler int,
             status text,   -- VORSCHAU_AUSSTEHEND|ZUORDNUNG_NOETIG|VORSCHAU|UEBERNOMMEN|ABGEBROCHEN
-            benutzer text, erstellt timestamptz, uebernommen timestamptz)
+            benutzer text, erstellt timestamptz, uebernommen timestamptz, uebernommen_von text,
+            angelegt int, aktualisiert int, ausgelassen int, gekennzeichnet int, inaktiv int null)
 import_zeile(lauf_id uuid fk, nr int, daten jsonb, ergebnis text, kontakt_id uuid null,
-             kandidaten uuid[], meldung text, primary key (lauf_id, nr))
+             kandidaten uuid[], meldung text, schluessel bigint[], entscheid text null,
+             entscheid_kontakt uuid null, primary key (lauf_id, nr))
 -- Aufgabe 4.1: import_lauf.kopfzeile jsonb (Spaltennamen für den Zuordnungsdialog); import_zeile.daten = {"werte": […]}
 -- (Rohwerte der Zeile, null bei Feld über der Feldgrenze); ergebnis null = noch offen, zusätzlich UEBERSPRUNGEN
 -- («Ist gelöscht = true»; übersprungene Zeilen werden gezählt, nicht als Spalte gespeichert); kontakt_id ohne
@@ -2098,7 +2114,8 @@ manifest_zeitstempel(datum date fk, dienst text, gen_time timestamptz, token byt
   -- Req 15.11: mindestens eine Zeile je gültiges Manifest; bisher tsa_token bytea not null in manifest
   -- (geändert 12.11.2026, vorgeschlagen 12.11.2026, entschieden mit dem Merge von PR #86; noch kein Changeset)
 
-alarm(schluessel text pk, erstmals timestamptz, gemeldet timestamptz null, erledigt timestamptz null)
+alarm(schluessel text pk, erstmals timestamptz, gemeldet timestamptz null, erledigt timestamptz null,
+      anspruch_bis timestamptz null)
   -- Changeset 012 (Aufgabe 5.6): gemeldet null bis zum Versand der Mail; dazu dokument.status_seit (Trigger)
 ```
 
