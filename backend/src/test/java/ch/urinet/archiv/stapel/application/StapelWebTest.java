@@ -165,6 +165,59 @@ class StapelWebTest {
                 spaeterSichtbar.dokumente().getFirst().id(), spaeterSichtbar.dokumente().getLast().id()));
     }
 
+    @Test
+    void treuhaenderLiestEinenStapelNurBeiVollstaendigSichtbarenDokumenten() {
+        UUID stapelId = UUID.randomUUID();
+        UUID sichtbar = UUID.randomUUID();
+        UUID gesperrt = UUID.randomUUID();
+        StapelWebSpeicher.Protokoll protokoll = protokoll(stapelId, sichtbar, gesperrt);
+        java.util.concurrent.atomic.AtomicBoolean alleSichtbar = new java.util.concurrent.atomic.AtomicBoolean(true);
+        Sichtbarkeit sichtbarkeit = new Sichtbarkeit() {
+            @Override
+            public boolean sichtbar(Benutzer benutzer, UUID dokumentId) {
+                throw new AssertionError("Die Sammelprüfung muss verwendet werden");
+            }
+
+            @Override
+            public Set<UUID> sichtbareDokumentIds(Benutzer benutzer, Collection<UUID> dokumentIds) {
+                return dokumentIds.stream()
+                        .filter(id -> alleSichtbar.get() || id.equals(sichtbar))
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            }
+        };
+        StapelWebSpeicher speicher = new StapelWebSpeicher() {
+            @Override
+            public List<Zusammenfassung> listen(Optional<String> status) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<Protokoll> lesen(UUID id) {
+                return id.equals(stapelId) ? Optional.of(protokoll) : Optional.empty();
+            }
+
+            @Override
+            public List<Protokoll> lesenAlle(Collection<UUID> ids) {
+                throw new AssertionError("Unerwartete Sammelabfrage");
+            }
+
+            @Override
+            public void aktion(UUID id, AuftragAktion aktion) {
+                throw new AssertionError("Unerwartete Aktion");
+            }
+        };
+        Konfiguration privat = new Konfiguration(1, null, List.of(), List.of(), List.of(),
+                Konfiguration.KiTexte.LEER, List.of(),
+                new SteuerKonfiguration(SteuerMandantenart.PRIVAT, false, List.of()));
+        StapelWeb stapelWeb = new StapelWeb(speicher, null, null, null, sichtbarkeit, null, () -> privat,
+                Path.of("."));
+        Benutzer treuhaender = new Benutzer("synthetischer-treuhaender", Rolle.TREUHAENDER);
+
+        assertThat(stapelWeb.lesen(stapelId, treuhaender)).contains(protokoll);
+        alleSichtbar.set(false);
+        assertThat(stapelWeb.lesen(stapelId, treuhaender)).isEmpty();
+    }
+
     private static StapelWebSpeicher.Protokoll unvollstaendig(StapelWebSpeicher.Protokoll protokoll) {
         StapelWebSpeicher.Zusammenfassung stapel = protokoll.stapel();
         StapelWebSpeicher.Zusammenfassung unvollstaendig = new StapelWebSpeicher.Zusammenfassung(stapel.id(),
