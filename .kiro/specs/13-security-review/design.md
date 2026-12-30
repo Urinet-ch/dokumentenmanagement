@@ -155,18 +155,24 @@ Prüfbereich, Stufe und Status dokumentiert.
 | Bedrohungsmodell | Datenflüsse und Vertrauensgrenzen, je Grenze STRIDE, daraus Prüffragen und Missbrauchsfälle | alle |
 | Inventar | Aus JAX-RS-Annotationen und Rechte-Markierungen erzeugt; gegen die Rechtematrix geprüft | B1, B3, B4 |
 | Manueller Code-Review | Je Bereich die Pfade von der Eingabe bis zur Wirkung lesen; Checkliste aus ASVS; Zweitlesung für B1, B3, B5, B8 | alle |
-| Statische Analyse | SpotBugs mit FindSecBugs; Semgrep mit lokal abgelegten Regeln (Java, TypeScript, PHP, Python) | B3, B5, B7, B9, B10, B15 |
-| Abhängigkeiten und Images | OSV-Scanner oder Trivy (Wahl in Aufgabe 42.5 nach Probe, im PR begründet) für Maven, npm, Composer, Python und die gebauten Images; SBOM im Format CycloneDX | B12 |
+| Statische Analyse | SpotBugs mit FindSecBugs; Semgrep mit eigenen Regeln im Repository und Sicherheitsregeln aus einem auf Commit fixierten Regelwerk (Java, TypeScript, JavaScript, PHP, Python) | B3, B5, B7, B9, B10, B15 |
+| Abhängigkeiten und Images | OSV-Scanner für Maven, npm, Composer, Python und die gebauten Images; SBOM im Format CycloneDX | B12 |
 | Konfigurations-Review | `realm-export.json`, Compose-Dateien, Dockerfiles, Workflows, Liquibase-Rechte und Trigger, `application.properties` je Profil | B2, B8, B11, B12, B13 |
 | Dynamische Prüfung lokal | ZAP-Baseline und angemeldeter API-Scan je Rolle gegen den isolierten Teststack; Angriffs-Tests | B1 bis B7, B9 |
 | Prüfung im Betrieb | Prüfliste Betrieb, passive ZAP-Baseline gegen Staging | B10, B11, B13 |
 
-### Geplanter Workflow (4.3 bis 4.5)
-Eigene Datei `.github/workflows/sicherheit.yml`, Auslöser `schedule` (täglich), `workflow_dispatch` und `push` auf `main`
-mit Pfadfilter auf Abhängigkeitsdateien (`**/pom.xml`, `**/package-lock.json`, `composer.lock`, `requirements*.txt`) und
-Dockerfiles. `permissions: contents: read`. Werkzeuge in fester Version mit Prüfsumme bzw. Digest; Schwachstellen-Daten
-dürfen geladen werden, Code und Befunde verlassen den Runner nicht. Der Lauf ist kein Teil von `ci.yml` und zählt nicht
-zum Deploy-Nachweis; rot wird er nur bei Stufe «hoch» oder «kritisch». `ci-fehler.yml` nimmt ihn unter «workflows» auf.
+### Workflow (4.3 bis 4.5)
+Der eigene Workflow `.github/workflows/sicherheit.yml` läuft täglich, manuell über `workflow_dispatch` und bei
+Änderungen an Abhängigkeiten oder Dockerfiles auf `main`. Pull Requests lösen ihn nur bei Änderungen unter
+`tools/sicherheit/` oder an der Workflow-Datei selbst aus; Abhängigkeits-Pull-Requests bleiben bei der CI.
+`permissions: contents: read`. Werkzeuge sind mit fester Version und Prüfsumme, Digest oder Commit fixiert;
+Schwachstellen-Daten und das Regelwerk dürfen geladen werden, Code und Befunde verlassen den Runner nicht. Als Artefakt
+wird nur die SBOM abgelegt. Der Lauf ist kein Teil von `ci.yml` und zählt nicht zum Deploy-Nachweis. `ci-fehler.yml`
+überwacht ihn unter «workflows».
+Der Lauf wird rot bei Abhängigkeiten der Stufe «hoch» oder «kritisch» oder bei fehlenden Ergebnissen; bei Images nur
+bei «hoch» oder «kritisch» mit Korrektur in derselben Version des Ökosystems. Auch eigene Semgrep-Regeln mit
+Schweregrad ERROR, SpotBugs-Rang 1–4, ungültige Ausnahmen und leere oder unvollständige Ergebnisse lassen ihn rot
+enden.
 Bei den Images zählt dafür nur eine Lücke, für die es in derselben Version des Ökosystems eine Korrektur gibt
 (`fixed` in einem Eintrag `affected` mit gleichem Paket und gleichem Ökosystem, z. B. «Debian:13», «Ubuntu:24.04»; die
 Datensätze nennen auch Korrekturen anderer Versionen wie Debian 12 und 14, Ubuntu 26.04 oder Ubuntu Pro, die nicht zählen,
@@ -241,7 +247,11 @@ docs/sicherheit/
 ├── bedrohungsmodell.md       Requirement 1.1
 ├── endpunkt-inventar.md      Requirement 2 (erzeugt)
 ├── pruefliste-betrieb.md     Requirement 6
-└── review-2026-12.md         Bericht, Requirement 8.1 (Befunde nur in Kurzform)
+├── review-2026-12.md         Bericht, Requirement 8.1 (Befunde nur in Kurzform)
+├── abschlussbericht-2026-12.md        freigegebener Abschlussbericht
+├── abnahme-44-7-entscheidungsblatt.md Entscheidungsblatt zur Abnahme
+├── mittel-entscheid-2026-12.md        Entscheidvorlage zu Befunden «mittel»
+└── regressionstests-2026-12.md        Zuordnung der Regressionstests
 ```
 Privat, nicht in diesem Repo (E8): `Urinet-ch/ai-entwicklung`, `sicherheit/urinet-archiv/review-2026-12-befunde.md`
 mit dem Klartext der Befunde.
