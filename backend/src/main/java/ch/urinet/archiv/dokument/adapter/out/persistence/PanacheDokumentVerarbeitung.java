@@ -299,11 +299,13 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 + (onlineErsetzen
                         ? ", partner_id = case when " + PARTNER_AUS_KI + " then :partner else partner_id end, "
                                 + "partner_name = case when " + PARTNER_AUS_KI + " then :partnerName "
-                                + "else partner_name end, ki_partner_id = :partner"
+                                + "else partner_name end, ki_partner_id = case when " + PARTNER_AUS_KI
+                                + " then :partner else ki_partner_id end"
                         : partnerId == null ? "" : ", partner_name = case when " + PARTNER_AUS_KI
                                 + " then :partnerName else partner_name end, partner_id = case when "
                                 + PARTNER_AUS_KI + " then :partner else partner_id end, "
-                                + "ki_partner_id = :partner")
+                                + "ki_partner_id = case when " + PARTNER_AUS_KI
+                                + " then :partner else ki_partner_id end")
                 + " where id = :id and status in ('VERARBEITUNG', 'EINGANGSKORB') and bestaetigt is null "
                 + (onlineErsetzen
                         ? "and (ki_vorschlag is null or (lokaler_vorschlag is not null and lokales_modell is not null "
