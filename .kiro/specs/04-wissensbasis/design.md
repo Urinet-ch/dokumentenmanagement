@@ -1304,21 +1304,8 @@ wissens_einstellung(id int pk default 1, budget_tokens int, lint_budget_tokens i
   `quelle-geprueft` läuft über `@ErfordertAktion` vor den Sperren; nur die Sichtbarkeit der Seite wird nach der
   Zeilensperre geprüft.
 
-### Umsetzung 17.1 (Requirement 20)
-Changeset `070-wissensquelle-markierung` ergänzt im Mandantenschema:
-
-```sql
-wissensquelle_markierung(dokument_id uuid not null references dokument,
-                         markiert_von text not null, markiert_am timestamptz not null,
-                         beendet_am timestamptz null, beendet_von text null)
-  check ((beendet_am is null and beendet_von is null)
-         or (beendet_am is not null and beendet_von is not null
-             and length(trim(beendet_von)) > 0 and beendet_am >= markiert_am))
-  unique(dokument_id) where beendet_am is null
-```
-
-Die Migration legt für bisherige Dokumente der Art `WISSENSQUELLE` die aktive Markierung an, wechselt die Art zu
-`PROJEKTDOKUMENT` und entfernt anschliessend die nicht mehr verwendete Art.
+Die mit Requirement 20 ergänzte Tabelle `wissensquelle_markierung` und die Migration der bisherigen Art stehen unter
+«Wissensquelle als Markierung (Requirement 20)»; massgebend ist das Changeset `070-wissensquelle-markierung`.
 
 ## Error Handling
 - KI nicht erreichbar oder Zeitüberschreitung: Teilauftrag zählt als Fehlversuch (3 Versuche, Backoff nach Spec 01).
@@ -1340,7 +1327,7 @@ Die Migration legt für bisherige Dokumente der Art `WISSENSQUELLE` die aktive M
 - Embedding- oder Reranker-Ausfall: Suche nach Volltext mit `degradiert=true`; Freigabe bleibt gültig, der Auftrag
   `WISSEN_EMBEDDING` wird wiederholt.
 - Neue Fehlercodes: `KEINE_WISSENSQUELLE`, `ENTWURF_BEFUND`, `VERTRAULICHKEIT_ZU_TIEF`, `VERTRAULICHKEIT_UNGUELTIG`,
-  `ANALYSE_NICHT_MOEGLICH`; sonst Codes aus Spec 01 (`STATUS_KONFLIKT`, `VERSION_KONFLIKT`, `VERSION_FEHLT`,
+  `ANALYSE_NICHT_MOEGLICH`, `PAKET_UNGUELTIG`, `WISSEN_NICHT_FREIGESCHALTET`; sonst Codes aus Spec 01 (`STATUS_KONFLIKT`, `VERSION_KONFLIKT`, `VERSION_FEHLT`,
   `NICHT_ERLAUBT`, `NICHT_GEFUNDEN`, `PFLICHTFELD_FEHLT`) und `BUDGET` (Spec 03).
 - Import (Requirement 19): 422 `PAKET_UNGUELTIG` (neuer Code: Format, Grenzen, Pfade, YAML, `paket.yaml`, falscher Mandant,
   Zeitgrenze, `erzeugt_mit: cloud` mit `INTERN`; Problem Details mit Liste von Codes und Pfaden, nie Inhalte); 413
@@ -1348,10 +1335,8 @@ Die Migration legt für bisherige Dokumente der Art `WISSENSQUELLE` die aktive M
   aus Spec 01. Befunde an einer Änderung (`QUELLE_UNBEKANNT`, `AUSZUG_*` u. a.) sind kein Fehler des Imports, sondern
   sperren erst das Annehmen (422 `ENTWURF_BEFUND`). `PAKET_UNGUELTIG` trägt Aufgabe 15.6 in die abschliessende Liste von Spec 01
   und das Enum `Fehlercode` ein (FehlercodeSpecTest), nicht dieser Spec-PR.
-- Nicht freigeschaltetes Wissen: HTTP 403 `WISSEN_NICHT_FREIGESCHALTET`; laufende Wissensaufträge enden bei Abschaltung
-  mit dem Grund `WISSEN_AUSGESCHALTET` (Requirement 22.6, 22.9).
-- Neue Fehlercodes: `WISSEN_NICHT_FREIGESCHALTET` (403) zusätzlich zu `KEINE_WISSENSQUELLE`, `ENTWURF_BEFUND`,
-  `VERTRAULICHKEIT_ZU_TIEF`, `VERTRAULICHKEIT_UNGUELTIG`, `ANALYSE_NICHT_MOEGLICH` (422) und `PAKET_UNGUELTIG` (422).
+- Nicht freigeschaltetes Wissen: HTTP 403 `WISSEN_NICHT_FREIGESCHALTET`; laufende und wartende Wissensaufträge
+  enden bei Abschaltung mit dem Grund `WISSEN_AUSGESCHALTET` (Requirement 22.6, 22.9).
 
 ## Testing Strategy
 Jedes Kriterium ohne Nachweis-Vermerk hat ein Cucumber-Szenario mit Tag `@req-<x.y>` (tech.md). Die Features
