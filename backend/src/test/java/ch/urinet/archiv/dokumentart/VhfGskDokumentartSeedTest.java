@@ -15,6 +15,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class VhfGskDokumentartSeedTest {
 
     @Test
+    void bulletinFachgebietHatDieVorgesehenenWerte() throws IOException {
+        JsonNode arten = lesen("src/main/resources/seed/vhf-gsk/konfiguration.json").path("arten");
+        JsonNode eigenschaften = finde(arten, "BULLETIN").path("zusatzSchema").path("properties");
+        assertThat(texte(eigenschaften.path("fachgebiet").path("enum")))
+                .containsExactly("Bad", "Eis", "Technik", "Recht", "Allgemein");
+    }
+
+    @Test
     void seedEnthaeltVerbandsartenOhneFinanzartenUndMitReserviertenFeldern() throws IOException {
         JsonNode seed;
         try (var inhalt = Files.newInputStream(Path.of("src/main/resources/seed/vhf-gsk/konfiguration.json"))) {
