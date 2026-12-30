@@ -282,6 +282,20 @@ describe('AnmeldungService (Req 2.1)', () => {
     expect(dienst.darf('A2')).toBe(false);
   });
 
+  it('hat bei mehreren Mandanten im Token keine Rechte', async () => {
+    const adresse = await anmeldungStarten();
+    const rueckruf = dienst.rueckrufVerarbeiten(
+      new URLSearchParams({ code: 'c', state: adresse.searchParams.get('state')! }),
+    );
+    http.expectOne(TOKEN_URL).flush({
+      access_token: jwt({ sub: 'u', mandant: ['urinet', 'vhf-gsk'], realm_access: { roles: ['inhaber'] } }),
+      id_token: idToken(adresse),
+    });
+    await rueckruf;
+    expect(dienst.benutzer()?.mandant).toBeNull();
+    expect(dienst.darf('A2')).toBe(false);
+  });
+
   it('meldet bei Keycloak ab und verwirft die Tokens', async () => {
     await anmelden();
     speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
@@ -321,6 +335,22 @@ describe('AnmeldungService (Req 2.1)', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(dienst.zustand()).toBe('abgelaufen');
     expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
+  });
+
+  it('verwirft eine verspätete Erneuerungsantwort nach dem Abmelden', async () => {
+    vi.useFakeTimers();
+    await anmelden(60);
+    await vi.advanceTimersByTimeAsync(30_000);
+    const erneuerung = http.expectOne(TOKEN_URL);
+    dienst.abmelden();
+    erneuerung.flush({
+      access_token: jwt({ sub: 'u-1', mandant: 'urinet', realm_access: { roles: ['inhaber'] }, neu: true }),
+      refresh_token: 'refresh-2',
+      expires_in: 60,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(dienst.zustand()).toBe('abgemeldet');
+    expect(dienst.accessToken()).toBeNull();
   });
 
   it('wiederholt die Erneuerung bei Netzfehlern, solange das Token gilt', async () => {

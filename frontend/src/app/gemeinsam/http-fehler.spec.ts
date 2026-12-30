@@ -13,6 +13,7 @@ describe('httpFehlerMeldung', () => {
     [412, TEXTE.httpFehler.konflikt],
     [422, TEXTE.httpFehler.eingabenUngueltig],
     [429, TEXTE.httpFehler.zuViele(null)],
+    [500, TEXTE.httpFehler.server],
     [503, TEXTE.httpFehler.server],
   ])('ordnet Status %s verständlich zu', (status, erwartet) => {
     expect(httpFehlerText(status)).toBe(erwartet);
