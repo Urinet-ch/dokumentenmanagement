@@ -6,7 +6,7 @@ synthetischen Dokumenten, Fake-Keycloak und Chat-Attrappe. Sie greift nicht auf 
 Sprachmodell zu. Der Object Storage ist ebenfalls eine Attrappe; die Laufzeiten enthalten keine echten
 Keycloak-, S3- oder Modellaufrufe.
 
-Voraussetzungen: Docker, Java 25, Maven, Python 3 und das bereits lokal vorhandene Image
+Voraussetzungen: Docker, Java 25, Maven, Python 3, `uuidgen` und das bereits lokal vorhandene Image
 `pgvector/pgvector:0.8.7-pg17-trixie`. Im eigenen Worktree ausführen:
 
 ```sh
@@ -16,7 +16,8 @@ bash tools/last/wissenssuche.sh --freigabe --leistungsbasis
 Der Lauf legt 5'000 synthetische Dokumente an, davon 250 im Eingangskorb. Er misst je 20 gleichzeitig gestartete
 HTTP-Anfragen für Volltextsuche, Eingangskorb, Dokumentmetadaten und Chat. Für den Chat zählen Zeit bis zum ersten
 vollständig empfangenen Text-Ereignis und ein vollständig abgeschlossener SSE-Strom; das Sprachmodell ist eine
-Attrappe. Container und dessen eigenes Volume werden nach dem Lauf entfernt. Andere Container oder Volumes werden
+Attrappe. Die gemeldete Chatdauer endet beim ersten Text-Ereignis; der vollständige Strom ist eine Erfolgsbedingung,
+keine zweite Zeitmessung. Container und dessen eigenes Volume werden nach dem Lauf entfernt. Andere Container oder Volumes werden
 nicht gelöscht. Falls die Bereinigung scheitert, nennt das Skript die betroffenen IDs.
 
 Das Skript schreibt `backend/target/leistungsbasis-roh.csv` mit Einzelproben sowie
@@ -25,6 +26,8 @@ auf der Konsole enthält dieselbe Zusammenfassung. Die Perzentile verwenden Near
 Anfragen; bei ausschliesslich fehlgeschlagenen Anfragen bleiben sie leer. Auch die Fehlerquote muss beurteilt werden:
 Ein schneller Fehler ist keine schnelle erfolgreiche Antwort. HTTP-Fehler und fehlende SSE-Abschlüsse zählen als
 Fehler. Bei einem fehlgeschlagenen Messlauf ist eine ältere Zusammenfassungsdatei kein Ergebnis des neuen Laufs.
+Die Rohdatei wird erst zu Beginn des Tests entfernt; schlägt schon die Vorbereitung fehl, kann auch sie noch
+von einem früheren Lauf stammen.
 Die Such- und Eingangskorbantworten müssen Treffer enthalten, die Dokumentantwort die erwartete ID.
 Die 20 Testbenutzer haben je eigene Einträge im Eingangskorb. Die standardmässigen Gleichzeitigkeitsgrenzen
 des Chats bleiben aktiv; HTTP 429 wird als Fehler gezählt.

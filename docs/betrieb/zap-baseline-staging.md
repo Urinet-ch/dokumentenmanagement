@@ -46,8 +46,9 @@ mkdir -m 700 "$ausgabe"
 **Erfolg:** `mkdir` endet ohne Fehler und das Verzeichnis war neu. **Fehler:** abbrechen;
 insbesondere ein bereits existierendes Verzeichnis nicht überschreiben oder wiederverwenden.
 
-Die Architektur-Digests entsprechen dem ZAP-Image in
-`tools/sicherheit/zap-baseline-lokal.sh`. Bei einer anderen Architektur abbrechen.
+Die Architektur-Digests entsprechen dem Image für die lokalen OpenAPI-Scans in
+`tools/sicherheit/zap-baseline-lokal.sh`; der zusätzliche lokale Baseline-Lauf
+verwendet dagegen das Tag `stable`. Bei einer anderen Architektur abbrechen.
 
 ```sh
 case "$(docker info --format '{{.Architecture}}')" in
