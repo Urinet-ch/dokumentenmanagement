@@ -16,11 +16,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /** Gemeinsame Schritte der Tests zur Auftragsschlange: einreihen wie der Worker, abarbeiten, Zeilen lesen. */
 @ApplicationScoped
@@ -109,6 +112,28 @@ public class AuftragTestHilfe {
                         z.getBoolean(8), z.getObject(9) == null ? null : z.getLong(9));
             }
         }
+    }
+
+    /** Wartet mit Obergrenze auf einen erwarteten Zeilenzustand. */
+    public Zeile wartenBis(long id, Predicate<Zeile> bedingung, Duration obergrenze)
+            throws SQLException, InterruptedException {
+        Objects.requireNonNull(bedingung);
+        Objects.requireNonNull(obergrenze);
+        long ende = System.nanoTime() + obergrenze.toNanos();
+        Zeile letzte;
+        do {
+            letzte = zeile(id);
+            if (bedingung.test(letzte)) {
+                return letzte;
+            }
+            long verbleibend = ende - System.nanoTime();
+            if (verbleibend <= 0) {
+                break;
+            }
+            TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(25), verbleibend));
+        } while (true);
+        throw new AssertionError("Auftrag " + id + " erreichte den erwarteten Zustand innert " + obergrenze
+                + "; letzter Zustand: " + letzte);
     }
 
     /** Wert eines SQL-Ausdrucks über die Zeile des Auftrags, z. B. {@code nachbearbeitung_versuche}. */

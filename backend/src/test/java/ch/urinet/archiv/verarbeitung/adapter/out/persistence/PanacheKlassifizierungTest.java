@@ -383,10 +383,11 @@ class PanacheKlassifizierungTest {
                 assertThat(oeffnen.executeUpdate()).isEqualTo(1);
             }
             var abholung = CompletableFuture.supplyAsync(() -> abholen("urinet", "token"));
-            Thread.sleep(500);
+            boolean blockiert = wartetAufKandidatenAbfrage(andere, Duration.ofSeconds(10));
             andere.commit();
 
             assertThat(abholung.get(30, TimeUnit.SECONDS)).isEmpty();
+            assertThat(blockiert).as("Die Kandidatenabfrage wartet auf den uncommitteten Sperrkonflikt").isTrue();
         }
         assertThat(sperrStatus("urinet", fremd)).isEqualTo("OFFEN");
     }
@@ -534,6 +535,35 @@ class PanacheKlassifizierungTest {
                 return zeile.getString(1);
             }
         }
+    }
+
+    private boolean wartetAufKandidatenAbfrage(Connection blockierendeVerbindung, Duration obergrenze)
+            throws SQLException, InterruptedException {
+        int blockierendePid;
+        try (var abfrage = blockierendeVerbindung.createStatement();
+             ResultSet zeile = abfrage.executeQuery("select pg_backend_pid()")) {
+            zeile.next();
+            blockierendePid = zeile.getInt(1);
+        }
+
+        long ende = System.nanoTime() + obergrenze.toNanos();
+        try (Connection beobachter = datenbank.getConnection();
+             PreparedStatement abfrage = beobachter.prepareStatement("""
+                     select exists (select 1 from pg_stat_activity
+                         where query like 'with kandidaten as%'
+                             and ? = any(pg_blocking_pids(pid)))
+                     """)) {
+            abfrage.setInt(1, blockierendePid);
+            while (System.nanoTime() < ende) {
+                try (ResultSet zeile = abfrage.executeQuery()) {
+                    if (zeile.next() && zeile.getBoolean(1)) {
+                        return true;
+                    }
+                }
+                TimeUnit.MILLISECONDS.sleep(25);
+            }
+        }
+        return false;
     }
 
     private Duration sperrRest(String mandant, UUID id) throws SQLException {
