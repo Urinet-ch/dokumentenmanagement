@@ -143,19 +143,20 @@ public class UeberwachungSchritte {
                 () -> assertAll("Dokumentalarme entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
                         ausfuehren("delete from " + schema(ort) + ".alarm where starts_with(schluessel, ?)",
                                 "dokument:" + ort.id() + ":"))),
+                () -> assertAll("Klassifizierungssperren entfernen", dokumente.values().stream().<Executable>map(ort ->
+                        () -> ausfuehren("delete from " + schema(ort)
+                                + ".klassifizierung_sperre where dokument_id = ?", ort.id()))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
                 () -> {
                     if (lokaleAlarmSzenarioVorbereitet) {
+                        // Kandidaten zuerst entfernen, damit nachfolgende Läufe den Alarm nicht neu anlegen.
                         ausfuehren("delete from " + new MandantCode("urinet").schema()
                                         + ".alarm where schluessel = ?",
                                 LOKALE_KLASSIFIZIERUNG_AUSFALL.schluessel());
                         assertThat(lokalerAlarmAnzahl()).isZero();
                     }
                 },
-                () -> assertAll("Klassifizierungssperren entfernen", dokumente.values().stream().<Executable>map(ort ->
-                        () -> ausfuehren("delete from " + schema(ort)
-                                + ".klassifizierung_sperre where dokument_id = ?", ort.id()))),
-                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
-                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
                 () -> kiVerbrauchEintraege.forEach(id -> assertAll("KI-Verbrauch entfernen",
                         () -> ausfuehren("delete from " + new MandantCode("urinet").schema()
                                 + ".ki_verbrauch where id = ?", id))),

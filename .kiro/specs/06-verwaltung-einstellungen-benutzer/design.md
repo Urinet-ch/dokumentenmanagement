@@ -212,16 +212,19 @@ backend/src/main/java/ch/urinet/archiv/
 
 ### Vorgänge und Protokoll (Absicht und Abschluss)
 Ein Vorgang mit Wirkung in Keycloak lässt sich nicht in der Datenbank-Transaktion zurückrollen. Darum:
-1. Prüfungen in Reihenfolge: Anmeldung, Recht (A20 bis A23), Step-up, `If-Match`, Rate (aus dem Protokoll gezählt),
-   Formregeln, Ziel im Mandanten (404), Eskalationsschutz (403), Statusautomat und letzter Inhaber (409).
+1. Anmeldung und Recht (A20 bis A23), bei geschützten Aktionen Step-up und gegebenenfalls `If-Match` prüfen.
+   Formregeln und weitere Prüfungen hängen vom Vorgang ab; Ziel im Mandanten (404), Eskalationsschutz (403),
+   Statusautomat und letzter Inhaber (409) werden vor der externen Wirkung geprüft.
 2. Vorgangssperre des Mandanten holen (`public.verwaltung_vorgang`, ein Eintrag je Mandant, Ablauf nach 15 s); belegt:
    409 `STATUS_KONFLIKT`.
-3. Transaktion 1: Protokolleintrag `phase=ANGEFRAGT` (mit `vorgangId`); Commit. Scheitert er: 500, Keycloak wird nicht
-   aufgerufen (Spec 01, 10.8).
+3. Unter der Sperre werden vorgangsspezifische Prüfungen vorgenommen oder wiederholt; Transaktion 1 prüft die Rate anhand des
+   Protokolls und schreibt `phase=ANGEFRAGT` (mit `vorgangId`); Commit. Scheitert das Schreiben, wird Keycloak nicht
+   schreibend aufgerufen (Spec 01, 10.8).
 4. Aufrufe an Keycloak (mit Zeitgrenze); bei Fehler Kompensation (z. B. neu angelegten Benutzer entfernen).
 5. Transaktion 2: Protokolleintrag `phase=ABGESCHLOSSEN` oder `FEHLGESCHLAGEN` (bzw. `UNKLAR`, wenn die Kompensation
    scheitert, ungewiss ist oder fehlt; `FEHLGESCHLAGEN` und `UNKLAR` tragen das `ziel` aus dem Ergebnis der Arbeit, bei
-   der Anlage also den neuen Keycloak-`sub`), Benutzerverzeichnis (`ANLAGE`, `AUSTRITT`), `benutzer_status`, Antrag, Token-Widerruf.
+   der Anlage also den neuen Keycloak-`sub`), Benutzerverzeichnis (`ANLAGE`, `AUSTRITT`), `benutzer_status` und Antrag.
+   Der Token-Widerruf wird in einer eigenen Transaktion gesetzt; der Zeitpunkt hängt vom Vorgang ab.
    Die Kompensation meldet `GEKLAERT` nur, wenn der Ausgangszustand wiederhergestellt ist und keine verspätete externe
    Wirkung mehr eintreffen kann. Nur dann wird `FEHLGESCHLAGEN` mit Freigabe der Sperre transaktional geschrieben;
    bei Ungewissheit, Fehler oder Fristablauf bleibt der Vorgang `UNKLAR` gesperrt.
@@ -233,8 +236,8 @@ Ein Vorgang mit Wirkung in Keycloak lässt sich nicht in der Datenbank-Transakti
    übernommen; die Datenbanktransaktion wird zurückgerollt und der Vorgang als ungeklärt behandelt.
    Die bestehende Überwachung meldet `UNKLAR` und abgelaufene `ANGEFRAGT`-Vorgänge je Mandant mit der Vorgangs-ID;
    bei gescheitertem Mailversand versucht sie es beim nächsten Takt erneut.
-Der Abgleich (täglich, beim Start des Workers) findet Einträge `ANGEFRAGT` ohne Abschluss nach 5 Minuten, liest den
-Zustand in Keycloak und schreibt den Abschluss `UNKLAR` mit Alarm; er ändert nie etwas in Keycloak.
+Der Abgleich (täglich und, falls konfiguriert, beim Start des Workers) findet Einträge `ANGEFRAGT` ohne Abschluss nach
+5 Minuten, liest die Realm-Benutzer und schreibt den Abschluss `UNKLAR` mit Alarm; er ändert nie etwas in Keycloak.
 
 Ein `UNKLAR`-Vorgang bleibt gesperrt, bis ein Betreiber ihn explizit klärt. `archiv verwaltung vorgang pruefen
 --mandant <code>` listet Sperren mit ID, Phase, Art, Ziel-Kennung und Alter ohne Personendaten. `klaeren` akzeptiert
@@ -253,6 +256,8 @@ Für den Protokollgrund sind ausschliesslich die festen Kategorien `SICHERHEIT`,
 `KORREKTUR` und `SONSTIGES` zulässig. So können Namen, E-Mail-Adressen und Geheimnisse nicht durch Freitext ins
 append-only Protokoll gelangen. Die Kategorie muss beim Vorgang explizit gewählt werden; Freitext wird nicht
 automatisch umgedeutet. Die Verwaltungsendpunkte binden die Eingaben und Pflichtprüfung an.
+
+Die unten erwähnten Aufgaben 19.10 und 19.11 sind umgesetzt; Step-up und Antragsbestätigung sind verfügbar.
 
 #### Umsetzung (Aufgabe 19.6, 24.11.2026)
 - Die ursprünglich offenen Anbindungen sind mit 19.7, 19.8, 20.2 und 21.1 umgesetzt: `ANLAGE` und `AUSTRITT`
@@ -280,17 +285,19 @@ steht `EMAIL_AENDERN`. Das Protokoll nennt ausschliesslich die betroffenen Felde
 ### Statusautomat
 | Von \ Aktion | einladen | sperren | entsperren | deaktivieren | reaktivieren | löschen | Zugang zurücksetzen |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `EINGELADEN` | erneut senden | ja | – | ja | – | – | ja |
+| `EINGELADEN` | erneut senden | – | – | ja | – | – | ja |
 | `AKTIV` | – | ja | – | ja | – | – | ja |
 | `GESPERRT` | – | – | ja | ja | – | – | ja (wird `EINGELADEN`, hebt die Sperre auf; 3.19) |
 | `DEAKTIVIERT` | – | – | – | – | ja (wird `EINGELADEN`) | ja, nach Frist | – |
 `AKTIV` entsteht nur, wenn der Benutzer den Ablauf der Einladung beendet hat (Keycloak: keine erforderlichen Aktionen mehr
-offen). Der Status ergibt sich aus Keycloak (`enabled`, erforderliche Aktionen, Zugangsdaten) und `benutzer_status`
+offen). Der Status ergibt sich aus Keycloak (`enabled`, erforderliche Aktionen) und `benutzer_status`
 (Art der Sperre, Grund, seit). Eine Sperre durch fehlgeschlagene Anmeldungen (Keycloak, 5 Fehlversuche) zeigt die
-Verwaltung als «vorübergehend gesperrt»; «Entsperren» hebt sie auf (3.8), ebenso «Zugang zurücksetzen» bei `GESPERRT` (3.19).
+Verwaltung zusätzlich als «vorübergehend gesperrt»; «Entsperren» hebt sie auch bei `AKTIV` oder `EINGELADEN` auf (3.8),
+ebenso «Zugang zurücksetzen» bei `GESPERRT` (3.19).
 
 ### Token-Widerruf
-`public.token_widerruf(benutzer, ab)`: Das Archiv setzt `ab` = jetzt nach der Wirkung in Keycloak (Requirement 4.9).
+`public.token_widerruf(benutzer, ab)`: Das Archiv setzt `ab` = jetzt; beim Erneuern des Zugangs vor der Wirkung in
+Keycloak, bei anderen Vorgängen je nach Ablauf (Requirement 4.9).
 `ZugangFilter` lehnt nach der Rollenprüfung jedes Access-Token einer Benutzeranmeldung mit `iat` < `ab` mit 401
 `NICHT_ANGEMELDET` ab; die Abfrage ist ein Primärschlüssel-Zugriff mit Zwischenspeicher von höchstens
 `archiv.verwaltung.widerruf-cache` (Standard 3 s, höchstens 5 s). Zeilen älter als 1 Tag räumt der Worker ab (die
@@ -305,8 +312,8 @@ Richtung): Lesen, sperren, deaktivieren, Einladung erneut senden. `StepUp` liest
 `archiv.verwaltung.step-up-gueltigkeit` (Standard `PT5M`, höchstens `PT15M`) oder fehlt der Claim, antwortet das Archiv mit
 401 `STEP_UP_NOETIG` und `WWW-Authenticate: Bearer error="insufficient_user_authentication", error_description="…", max_age="300"`
 (Muster RFC 9470). Die App leitet mit `max_age=0` und `prompt=login` zu Keycloak; der Browser-Flow
-`browser-totp-pflicht` verlangt dann Passwort und TOTP (der Cookie-Zweig greift bei `prompt=login` nicht; Nachweis im
-Test gegen echtes Keycloak).
+`browser-totp-pflicht` verlangt dann Passwort und TOTP oder einen Passkey (der Cookie-Zweig greift bei `prompt=login`
+nicht; Nachweis im Test gegen echtes Keycloak).
 `StepUpMitAuthTime` prüft den Claim des Benutzer-JWTs; fehlende, ungültige, zukünftige oder zu alte Werte verlangen die
 erneute Anmeldung. Die Gültigkeit muss in ganzen Sekunden positiv und höchstens 15 Minuten sein. `StepUpAusstehend`
 bleibt als einfacher Testadapter verfügbar; der produktive `StepUpMitAuthTime` ist der `@DefaultBean`.
@@ -325,15 +332,18 @@ bleibt als einfacher Testadapter verfügbar; der produktive `StepUpMitAuthTime` 
 Entscheid Fabian 21.11.2026: zusätzlicher Anmeldeweg, ersetzt Passwort und TOTP; Passwort plus TOTP bleibt; Admin setzt zurück;
 Step-up per Passkey; Google unverändert. Der Browser-Flow des Realms bietet zusätzlich die Anmeldung mit Passkey (WebAuthn
 passwordless, auffindbarer Schlüssel, Benutzerverifikation «required», Attestation «none», Unterstützung der Anmeldung per
-Vorschlag im Feld Benutzername) und fällt auf `browser-totp-pflicht` (Passwort plus TOTP) zurück. Der unten dokumentierte
-Spike prüft die verfügbaren Token-Claims; der Nachweis für die Anmeldeart beim Step-up bleibt offen. Die Einrichtung geschieht in
+Vorschlag im Feld Benutzername); Passwort plus TOTP bleibt als Rückfall im selben Browser-Flow. Der unten dokumentierte
+Spike prüft die verfügbaren Token-Claims. Die Einrichtung geschieht in
 der Kontoverwaltung von Keycloak (Theme 20.8: deutsche Texte); das Archiv bekommt dafür keine eigene Oberfläche, nur Anzeige
 («Passkey eingerichtet», Anzahl) und die Admin-Aktion entfernt Passkeys als Teil von «Zugang zurücksetzen» (REST,
 Step-up, Protokoll ohne Gerätedaten). Der Adapter liest die Zahl über die Admin-API (Credentials des Benutzers, Typ
 `webauthn-passwordless`) und gibt keine Schlüsselkennungen weiter. Die Relying-Party-ID ist die
 Domain der App und eine Betriebsangabe (Platzhalter im Export). Tests: virtueller Authenticator gegen ein Wegwerf-Keycloak
 (Einrichten, Anmelden, Step-up, Entfernen, Zurücksetzen); echte Geräte bei der Inbetriebnahme (Fabian).
-Der End-zu-End-Nachweis des Step-up im Archiv-Backend folgt nach Aufgabe 19.10; Aufgabe 24.1 prüft die Token-Ebene.
+Das Passkey-Szenario prüft die erneuerte `auth_time` auf Token-Ebene; ein durchgängiger Passkey-Step-up bis zur
+geschützten Backend-Aktion ist damit nicht belegt.
+Die historische Umsetzung 24.2 ist durch Aufgabe 46.61 überholt: Der Zugang wird immer vollständig zurückgesetzt,
+ohne Passkey-Option; der Endpunkt akzeptiert nur einen leeren JSON-Körper.
 
 #### Umsetzung (Aufgabe 24.1, 21.11.2026)
 - Keycloak 26.8.2 bietet Passkeys im bestehenden `auth-username-password-form` mit bedingter UI an. Der anschliessende
@@ -464,21 +474,21 @@ Alle Pfade unter `/api/v1`; JSON; Fehler als Problem Details; Mandant nur aus de
 | Methode | Pfad | Zweck | Recht | Step-up |
 | --- | --- | --- | --- | --- |
 | GET | `/rollen` | Rollen des Mandanten mit Beschreibung und Rechte-Übersicht je Rolle | A21 | nein |
-| GET | `/benutzer?q=&seite=&groesse=` | Liste des Mandanten (höchstens 50) | A21 | nein |
-| GET | `/benutzer/{id}` | Detail mit Status, TOTP, Google, `ETag` | A21 | nein |
+| GET | `/benutzer?q=&seite=&groesse=&passkey=` | Liste des Mandanten (höchstens 50), Passkey-Filter `ja` oder `nein` | A21 | nein |
+| GET | `/benutzer/{id}` | Detail mit Status, TOTP, Google, Passkey-Anzahl, `ETag` | A21 | nein |
 | GET | `/benutzer/{id}/rechte` | Rechte-Übersicht aus der Rechtematrix | A21 | nein |
 | POST | `/benutzer` | anlegen und einladen: `{benutzername, email, vorname, nachname, rolle}` → 201 | A22 und A23 | ja |
 | PATCH | `/benutzer/{id}` | `{email, vorname, nachname}`; `If-Match` | A22 | ja bei E-Mail |
-| PUT | `/benutzer/{id}/rolle` | `{rolle}`; `If-Match` | A23 | ja |
+| PUT | `/benutzer/{id}/rolle` | `{rolle}`; `If-Match`; 204 oder 202 bei Antrag | A23 | ja |
 | POST | `/benutzer/{id}/einladung` | Einladung erneut senden | A22 | nein |
 | POST | `/benutzer/{id}/sperren` | `{grund}` | A22 | nein |
 | POST | `/benutzer/{id}/entsperren` | | A22 | ja |
 | POST | `/benutzer/{id}/deaktivieren` | `{grund}` | A22 | nein |
 | POST | `/benutzer/{id}/reaktivieren` | | A22 | ja |
-| POST | `/benutzer/{id}/zugang-zuruecksetzen` | `If-Match` (3.19) | A22 | ja |
+| POST | `/benutzer/{id}/zugang-zuruecksetzen` | leerer Körper; `If-Match` (3.19) | A22 | ja |
 | DELETE | `/benutzer/{id}/google-verknuepfung` | WO O.8 | A22 | ja |
 | GET | `/benutzer/{id}/loeschvorschau` | Zahl Protokolleinträge und Dokumente mit Verweis | A22 | nein |
-| POST | `/benutzer/{id}/loeschen` | `{grund}` | A22 | ja |
+| POST | `/benutzer/{id}/loeschen` | `{grund}`; 204 oder 202 bei Antrag | A22 | ja |
 | GET | `/benutzer/antraege` | offene Anträge (Vier-Augen) | A21 | nein |
 | POST | `/benutzer/antraege/{id}/bestaetigen`, `/ablehnen`, `/zurueckziehen` | durch einen zweiten Inhaber bzw. den Antragsteller | A23 | ja bei bestätigen |
 Jede Methode trägt `@ErfordertAktion(Aktion.A2x)`; `EndpunktWaechterTest` erzwingt das und verbietet an diesen Pfaden
