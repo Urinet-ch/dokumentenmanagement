@@ -61,6 +61,8 @@ Funktionalität: Scan-Eingang per SFTP
     Und ist der Scan «instabil.pdf» noch im Eingang und nicht übernommen
     Wenn der Worker weitere 30 Sekunden später abruft
     Dann ist der Scan «instabil» im Mandanten «urinet» als Profil «stapel» gespeichert
+    Und bleibt die temporäre Datei «unfertig.tmp» im Eingang
+    Und bleibt die temporäre Datei «.temporaer.pdf» im Eingang
 
   @req-2.3
   Szenario: SHA-256 wird protokolliert, das Stapel-Original abgelegt und die Analyse eingereiht
