@@ -1279,7 +1279,7 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
 | Methode | Pfad | Zweck | Antworten |
 | --- | --- | --- | --- |
 | POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 400 `ANFRAGE_UNGUELTIG`, 401, 403, 413, 429 `ZU_VIELE_ANFRAGEN` |
-| GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 400 `ANFRAGE_UNGUELTIG`, 401, 403, 404 `NICHT_GEFUNDEN`, 409 `SPERRE_UNGUELTIG`, 413, 429 `ZU_VIELE_ANFRAGEN` |
+| GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7), höchstens bis `archiv.ki.render-seiten-max`; `letzte` liefert bei längeren Dokumenten zusätzlich die letzte Seite, wie beim Online-Weg | 200, 400 `ANFRAGE_UNGUELTIG`, 401, 403, 404 `NICHT_GEFUNDEN`, 409 `SPERRE_UNGUELTIG`, 413, 429 `ZU_VIELE_ANFRAGEN` |
 | PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 400 `ANFRAGE_UNGUELTIG`, 401, 403, 409 `SPERRE_UNGUELTIG` / `DOKUMENT_GEAENDERT` / `VERSION_ABWEICHEND`, 413, 422 `VORSCHLAG_UNGUELTIG`, 429 `ZU_VIELE_ANFRAGEN` |
 | DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 401, 403, 404 `NICHT_GEFUNDEN`, 413, 429 `ZU_VIELE_ANFRAGEN` |
 | POST | `/api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen` | Klassifizierung im Zustand `OHNE_ERGEBNIS` mit A10 zurücksetzen; bei offenem oder laufendem Online-Auftrag ausgeschlossen; protokolliert als `WIEDERHOLEN` | 204, 403, 404 |

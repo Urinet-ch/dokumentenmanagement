@@ -1,10 +1,15 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.rest;
 
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Abholung;
+import ch.urinet.archiv.verarbeitung.application.KlassifizierungVerwalten;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import org.junit.jupiter.api.Test;
 
+import java.io.InputStream;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +33,32 @@ class KlassifizierungResourceTest {
         assertThat(darueber.letzteSeiteAnhaengen()).isTrue();
         assertThat(textweg.seiten()).isEqualTo(3);
         assertThat(textweg.letzteSeiteAnhaengen()).isFalse();
+    }
+
+    @Test
+    void seitenwertLetzteLaedtDieZusaetzlicheSeiteUndZahlenDieNummerierte() {
+        List<String> aufrufe = new ArrayList<>();
+        KlassifizierungVerwalten verwalten = new KlassifizierungVerwalten(null, null, null, null, null, null, null,
+                null, 6, 3) {
+            @Override
+            public InputStream seiteLaden(String tokenId, UUID sperreId, int nummer) {
+                aufrufe.add(tokenId + " " + nummer);
+                return InputStream.nullInputStream();
+            }
+
+            @Override
+            public InputStream letzteSeiteLaden(String tokenId, UUID sperreId) {
+                aufrufe.add(tokenId + " letzte");
+                return InputStream.nullInputStream();
+            }
+        };
+        var identitaet = QuarkusSecurityIdentity.builder().setPrincipal(() -> "token:abcdefghijkl").build();
+        KlassifizierungResource resource = new KlassifizierungResource(verwalten, identitaet, new ObjectMapper(), 3);
+
+        assertThat(resource.seite(UUID.randomUUID(), "2").getStatus()).isEqualTo(200);
+        assertThat(resource.seite(UUID.randomUUID(), "letzte").getStatus()).isEqualTo(200);
+
+        assertThat(aufrufe).containsExactly("abcdefghijkl 2", "abcdefghijkl letzte");
     }
 
     private static Abholung abholung(String mime, int seiten) {

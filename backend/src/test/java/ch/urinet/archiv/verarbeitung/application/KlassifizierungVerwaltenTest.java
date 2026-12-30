@@ -283,7 +283,7 @@ class KlassifizierungVerwaltenTest {
     }
 
     @Test
-    void letzteSeiteIstBeiDokumentenUnterDerRendergrenzeKeineZusaetzlicheSeite() throws Exception {
+    void letzteSeiteIstBeiDokumentenBisZurRendergrenzeKeineZusaetzlicheSeite() throws Exception {
         Port port = new Port();
         UUID dokumentId = UUID.randomUUID();
         port.sperre = Optional.of(new Sperre(UUID.randomUUID(), dokumentId, "OFFEN", true, 1, 1,
@@ -293,6 +293,12 @@ class KlassifizierungVerwaltenTest {
                 vorschauablage(geleseneSeiten), 3);
 
         verwalten.seiteLaden("token", port.sperre.orElseThrow().id(), 2).close();
+        assertThatThrownBy(() -> verwalten.letzteSeiteLaden("token", port.sperre.orElseThrow().id()))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+
+        port.sperre = Optional.of(new Sperre(UUID.randomUUID(), dokumentId, "OFFEN", true, 1, 1,
+                "EINGANGSKORB", false, false, "a".repeat(64), "image/jpeg", 3));
         assertThatThrownBy(() -> verwalten.letzteSeiteLaden("token", port.sperre.orElseThrow().id()))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
