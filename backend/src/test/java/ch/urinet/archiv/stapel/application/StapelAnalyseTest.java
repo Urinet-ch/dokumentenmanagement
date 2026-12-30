@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ class StapelAnalyseTest {
     private final Speicher speicher = new Speicher();
     private int analysen;
     private String kopieHash = "a".repeat(64);
+    private long kopieGroesse = 10;
 
     @Test
     void analysiertNurNachPruefsummenvergleichUndIstIdempotent() throws Exception {
@@ -53,6 +55,29 @@ class StapelAnalyseTest {
     }
 
     @Test
+    void falscheGroesseWirdNichtAnalysiert() {
+        kopieGroesse = 11;
+
+        assertThatThrownBy(() -> analyse().ausfuehren(auftrag)).isInstanceOf(IllegalStateException.class);
+        assertThat(analysen).isZero();
+        assertThat(speicher.ergebnis).isNull();
+    }
+
+    @Test
+    void arbeitsdateiWirdAuchBeiFehlerAufgeraeumt() throws Exception {
+        analyse().ausfuehren(auftrag);
+        try (var dateien = Files.list(temp.resolve("stapel"))) {
+            assertThat(dateien).isEmpty();
+        }
+
+        kopieHash = "b".repeat(64);
+        assertThatThrownBy(() -> analyse().ausfuehren(auftrag)).isInstanceOf(IllegalStateException.class);
+        try (var dateien = Files.list(temp.resolve("stapel"))) {
+            assertThat(dateien).isEmpty();
+        }
+    }
+
+    @Test
     void zeitgrenzenMeldungWirdWertefreiInsStapelprotokollUebernommen() {
         UUID fehlerId = UUID.randomUUID();
 
@@ -67,7 +92,8 @@ class StapelAnalyseTest {
                     if (!methode.getName().equals("sicherungsKopie")) {
                         throw new UnsupportedOperationException(methode.getName());
                     }
-                    return new Kopie(kopieHash, 10);
+                    assertThat(args[0]).isEqualTo(auftrag.mandant());
+                    return new Kopie(kopieHash, kopieGroesse);
                 });
         SeitenAnalysePort seiten = (datei, schwelle) -> {
             analysen++;

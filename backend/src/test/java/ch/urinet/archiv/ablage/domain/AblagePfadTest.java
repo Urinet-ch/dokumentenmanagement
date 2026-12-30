@@ -49,4 +49,12 @@ class AblagePfadTest {
         assertThatThrownBy(() -> DateiSchluessel.original(2000, ID, 1, "a".repeat(11)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void stapelSchluesselAkzeptiertDieGrenzenDesEmpfangsjahrs() {
+        assertThatCode(() -> new StapelSchluessel(2000, ID)).doesNotThrowAnyException();
+        assertThatCode(() -> new StapelSchluessel(9999, ID)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> new StapelSchluessel(1999, ID)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new StapelSchluessel(10000, ID)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

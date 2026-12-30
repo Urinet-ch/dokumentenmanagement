@@ -46,6 +46,12 @@ class StapelAbschlussTest {
             dok(StapelEntscheid.Stand.ARCHIVIERT, true, LocalDate.of(2037, 12, 31)), dok(StapelEntscheid.Stand.VERWORFEN, true, null)));
     private RuntimeException ablageFehler;
     private Sperrvorgabe vorgabe;
+    private String kopieSha = SHA;
+
+    @Test
+    void stapelOriginalLiegtUnterDemEingangsschluessel() {
+        assertThat(StapelSchluessel.eingang(STAPEL)).isEqualTo("eingang/stapel/" + STAPEL + ".pdf");
+    }
 
     @Test
     void archiviertKopiertHaeltFestUndLoeschtDenEingangErstDanach() throws Exception {
@@ -124,6 +130,27 @@ class StapelAbschlussTest {
         assertThatThrownBy(() -> handler().ausfuehren(auftrag())).isSameAs(ablageFehler);
         assertThat(schritte).containsExactly("sperren", "laden", "beginnen " + ARCHIV, "archivieren " + ARCHIV,
                 "freigeben");
+    }
+
+    @Test
+    void falschePruefsummeDerArchivkopieVerhindertAbschlussUndLoeschen() {
+        kopieSha = "b".repeat(64);
+
+        assertThatThrownBy(() -> handler().ausfuehren(auftrag()))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("unerwarteter Datei");
+        assertThat(schritte).containsExactly("sperren", "laden", "beginnen " + ARCHIV, "archivieren " + ARCHIV,
+                "freigeben");
+    }
+
+    @Test
+    void fehlendeEingangsversionWirdVorDerArchivierungAbgelehnt() {
+        speicher = new Speicher(new StapelAbschlussPort.Stand(STAPEL, StapelStatus.GETRENNT, SHA, 10,
+                StapelSchluessel.eingang(STAPEL), Optional.empty(), EMPFANGEN, Optional.empty(), Optional.empty(),
+                null, false, null, List.of(dok(StapelEntscheid.Stand.ARCHIVIERT, true, null))));
+
+        assertThatThrownBy(() -> handler().ausfuehren(auftrag()))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("ohne Original");
+        assertThat(schritte).containsExactly("sperren", "laden", "freigeben");
     }
 
     @Test
@@ -227,6 +254,7 @@ class StapelAbschlussTest {
         AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{AblagePort.class}, (proxy, methode, argumente) -> switch (methode.getName()) {
                     case "archivierenStapel" -> {
+                        assertThat(argumente[0]).isEqualTo(MANDANT);
                         StapelSchluessel schluessel = (StapelSchluessel) argumente[1];
                         schritte.add("archivieren " + schluessel.archiv());
                         assertThat(argumente[2]).isEqualTo("v-eingang");
@@ -235,9 +263,10 @@ class StapelAbschlussTest {
                         if (ablageFehler != null) {
                             throw ablageFehler;
                         }
-                        yield new AbgelegteDatei(schluessel.archiv(), "v-archiv", SHA, 10, Optional.of(SPERRE));
+                        yield new AbgelegteDatei(schluessel.archiv(), "v-archiv", kopieSha, 10, Optional.of(SPERRE));
                     }
                     case "loeschenStapelEingang" -> {
+                        assertThat(argumente[0]).isEqualTo(MANDANT);
                         assertThat(argumente[1]).isEqualTo(STAPEL);
                         schritte.add("loeschen");
                         yield null;
@@ -245,6 +274,7 @@ class StapelAbschlussTest {
                     default -> throw new UnsupportedOperationException(methode.getName());
                 });
         return new StapelAbschluss(speicher, ablage, (mandant, id) -> {
+            assertThat(mandant).isEqualTo(MANDANT);
             assertThat(id).isEqualTo(STAPEL);
             schritte.add("sperren");
             return () -> schritte.add("freigeben");
