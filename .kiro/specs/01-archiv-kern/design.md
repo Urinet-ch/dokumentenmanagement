@@ -109,8 +109,8 @@ nach Req 16.11. — QA
 ## Overview
 Ein Quarkus-Dienst (Java 25) in zwei Laufarten: **API** (REST für Web-App, Handy-App, Generatoren
 und Drive-Import; liefert die Angular-PWA über Quinoa im selben Artefakt aus) und **Worker**
-(Verarbeitung aus der Auftragsschlange). Er läuft hinter Traefik, zuerst auf der bestehenden Infomaniak-VPS
-(Stufe A, nur Testdaten), ab dem Wechsel vor der Übernahme in Welle 5 auf einer eigenen Infomaniak-VPS (Stufe B).
+(Verarbeitung aus der Auftragsschlange). Er läuft hinter Traefik zuerst auf der bestehenden Infomaniak-VPS
+(Stufe A, nur Testdaten); nach den Gates aus Welle 31 wird dieselbe VPS produktiv betrieben (Stufe B).
 Daten liegen pro Mandant in einem eigenen PostgreSQL-Schema und einem eigenen Bucket im Infomaniak
 Object Storage (eigenes Public-Cloud-Projekt). Die PWA dient für Erfassung, Eingangskorb, Suche,
 Import und Verwaltung.
@@ -146,11 +146,11 @@ flowchart TB
     DEP["Deploy-Workflow<br/>Images · Bundle · Health-Prüfung"]
     SIC["Sicherungs-Workflow<br/>maintenance-Muster · restic"]
   end
-  subgraph VPS["Infomaniak-VPS, Schweiz<br/>Stufe A bestehend · Stufe B eigene"]
+  subgraph VPS["Infomaniak-VPS, Schweiz<br/>Stufe A Testbetrieb · Stufe B Produktivbetrieb (dieselbe VPS)"]
     TR["Traefik<br/>TLS · X-Real-Ip"]
     KC["Keycloak<br/>archiv-auth.apps.urinet.ch"]
-    API["Quarkus API + PWA über Quinoa<br/>archiv.apps.urinet.ch"]
-    WRK["Quarkus Worker<br/>OCRmyPDF · ZXing"]
+    APP["Quarkus API + Worker<br/>PWA über Quinoa · archiv.rolle=api,worker"]
+    WERK["Werkzeug-Dienst<br/>OCRmyPDF · Tesseract · img2pdf · libheif"]
     PG[("PostgreSQL<br/>public · Schema je Mandant · Keycloak-DB")]
     EXP["Sicherungs-Export<br/>age an Sicherungs- und Probe-Schlüssel"]
     PRB["Restore-Probe archiv-probe<br/>nur Stufe B · Stufe P · ohne Traefik"]
@@ -168,16 +168,15 @@ flowchart TB
   PWA -->|HTTPS| TR
   GEN -->|"API-Token generator"| TR
   CLI -->|"API-Token import"| TR
-  TR --> API
+  TR --> APP
   TR --> KC
   PWA -.->|OIDC PKCE| KC
-  API --> PG
-  API --> S3
-  WRK --> PG
-  WRK --> S3
-  WRK --> AI
-  WRK --> TSA
-  WRK --> TSA2
+  APP --> PG
+  APP --> S3
+  APP --> AI
+  APP --> TSA
+  APP --> TSA2
+  APP --> WERK
   KC --> PG
   PG --> EXP
   S3 --> EXP
@@ -188,11 +187,11 @@ flowchart TB
   PRB --> S3P
 ```
 
-API und Worker sind dasselbe Artefakt; `archiv.rolle=api|worker` schaltet REST-Endpunkte bzw.
-den Auftrags-Poller ein. Aus einem Build entstehen zwei Images: `archiv` (API mit PWA) und
-`archiv-worker` (zusätzlich `ocrmypdf`, `tesseract-ocr-deu`, `img2pdf`, `libheif-examples`,
-`ghostscript`, `poppler-utils`). In Stufe A laufen beide Rollen in einem Container
-(`archiv.rolle=api,worker`, Image `archiv-worker`, weil es die OCR-Werkzeuge enthält).
+API und Worker sind dasselbe Quarkus-Artefakt; `archiv.rolle=api`, `worker` oder beide aktiviert REST-Endpunkte
+bzw. den Auftrags-Poller. In Stufe A und B laufen beide Rollen im selben Archiv-Container
+(`archiv.rolle=api,worker`, Image `archiv`). Das App-Image enthält die API und die PWA über Quinoa,
+aber keine OCR-Werkzeuge. Ein separates Werkzeug-Image (`archiv:werkzeuge-current`, Dockerfile-Ziel
+`werkzeuge`) führt den dauerhaften Werkzeug-Dienst mit OCRmyPDF, Tesseract, img2pdf, libheif, Ghostscript und Poppler aus.
 
 ### Betrieb auf der VPS (Req 16.1, 16.4, 16.10, P1)
 - `deploy/infomaniak/compose.yml` mit den Diensten `archiv-api`, `archiv-worker`, `archiv-db` (PostgreSQL 17 mit `pgvector`), `archiv-keycloak` und `archiv-sicherung` (täglicher Export, siehe «Sicherung»); in Stufe A ohne eigenen Dienst `archiv-worker` (siehe «Stufen»). Limits, `cap_drop: ALL`, `no-new-privileges` und numerische uid gemäss Compose-Policy (tech.md); die Fremd-Images werden unter dem App-Namen als `archiv:db-…` und `archiv:kc-…` umgetaggt (bis Aufgabe 1.9 hier `archiv-db:<version>` und `archiv-keycloak:<version>`; geändert nach der Policy «mehrere Images je App» des Infra-Repos) und im Infra-Repo der VPS eingetragen.
@@ -1632,7 +1631,15 @@ mit mehrtägigen und gebrochenen Manifestketten; 31.17 bleibt offen,
 bis auch die vollständige Freigabe und unabhängige Bereitstellung des späteren Dumps belegt sind.
 
 ### Frontend
-- Routen: `/erfassen`, `/eingangskorb`, `/suche`, `/dokument/:id`, `/importe`, `/importe/:id`, `/verwaltung/dokumentarten`, `/verwaltung/protokoll`, `/verwaltung/api-tokens`; Spec 02 ergänzt `/chat` (Spec 02, Aufgabe 7.4; Recht wie A2, Menüpunkt erst mit Aufgabe 7.4, Teil b).
+- Routen gemäss App-Router: `/`, `/nicht-gefunden`, `/anmeldung`, `/hilfe`, `/impressum`, `/konto`, `/erfassen`,
+  `/trennblaetter`, `/eingangskorb`, `/stapel`, `/stapel/:id`, `/suche`, `/wissensbasis/einstellungen`, `/wissen`,
+  `/wissen/log`, `/wissen/ueberblick`, `/wissen/entwuerfe`, `/wissen/entwuerfe/import`, `/wissen/entwuerfe/meine`,
+  `/wissen/entwuerfe/meine/:id`, `/wissen/entwuerfe/:id`, `/wissen/:ordner/:name`, `/dokument/:id`, `/kontakte`,
+  `/kontakte/:id`, `/quellen`, `/steuer`, `/vollstaendigkeit`, `/importe`, `/importe/:id`,
+  `/verwaltung/einstellungen`, `/verwaltung/einstellungen/zugang`, `/verwaltung/benutzer`,
+  `/verwaltung/benutzer/:id`, `/verwaltung/dokumentarten`, `/verwaltung/protokoll`, `/verwaltung/api-tokens`,
+  `/chat`, `/chat/auswertung` und `/export`. `/chat` ergänzt Spec 02 (Aufgabe 7.4; Recht wie A2, Menüpunkt erst
+  mit Aufgabe 7.4, Teil b).
 - Dokumentansicht `/dokument/:id` (Spec 04 ergänzt): Abschnitt «In der Wissensbasis verwendet» (Spec 04, Req 15.4) und Routenparameter `/dokument/:id?seite=n`, der das Dokument auf PDF-Seite n öffnet (Spec 04, Req 16.2). Dazu
   `/dokument/:id?art=<code>` aus dem Eingangskorb: öffnet das Formular einmal mit dieser Art als Artwechsel (Abschnitt
   «Art nur im KI-Vorschlag (Folge Review #106)» unter «Umsetzung (Aufgabe 3.6, Eingangskorb-Oberfläche)»).
@@ -2281,7 +2288,7 @@ decken Kriterien von `[Frontend]`-Aufgaben ab, für Kriterien abgehakter `[Backe
 (Review PR #44).
 
 Entwicklungsumgebung (Aufgabe 1.2): In `dev` und in Tests starten PostgreSQL 17 mit pgvector
-(`pgvector/pgvector:0.8.7-pg17-trixie`) und Keycloak (`quay.io/keycloak/keycloak:26.8.2-3`, Realm aus
+(`pgvector/pgvector:0.8.7-pg17-trixie`) und Keycloak (`quay.io/keycloak/keycloak:26.8.4-2`, Realm aus
 `deploy/keycloak/realm-test.json`) als Dev Services der Extensions, MinIO und Mailpit als Compose Dev Services aus
 `backend/compose-devservices.yml` (statt Testcontainers, weil Compose dev und Tests mit einer Datei abdeckt; entschieden
 von Fabian am 09.11.2026). Das Keycloak-Deploy-Image übernimmt diese Distribution, baut und startet sie aber wie das
@@ -2312,7 +2319,7 @@ Start migriert bzw. geprüft sind (`SchemaBereitschaftCheck`, ergänzt 13.11.202
 | Unit | JUnit (Jupiter 6, über die Quarkus-BOM), AssertJ | Normalisierung, Fristberechnung, Belegnummer-Muster, Swiss-QR-Parser, Beispielvorauswahl, CSV-Erkennung, Manifest-Fenster (Zeitumstellung), Kanonisierung und Signatur, `DokumentartSeedTest`, `DateiName` (ergänzt 13.11.2026, entschieden von Fabian) |
 | Integration | `@QuarkusTest`, Dev Services PostgreSQL + Keycloak, MinIO (Object Lock, Versionierung) und Mailpit als Compose Dev Services, WireMock (AI, TSA) | Mandantentrennung (immer zwei Mandanten), Dubletten-Index mit verworfenen Dokumenten, `belegnummer_eigen` (Generator-Dokument in `FEHLER` verwerfen, korrigiert neu senden → 202, Req 11.11), INSERT-only-Trigger, 404 vor 403, Protokoll in derselben Transaktion, Sperre setzen und verlängern, gesperrte Version ohne Bypass-Header weder löschbar noch verkürzbar, Manifest in COMPLIANCE auch mit Bypass-Header nicht löschbar (Test-Bucket ohne Bucket Policy, sonst greift deren Deny [T 6c]), kein S3-Aufruf der Anwendung sendet `x-amz-bypass-governance-retention` (Request-Interceptor, Req 6.5), Provisionierung setzt die Bucket Policy mit Deny auf `s3:BypassGovernanceRetention`, verwaiste Aufträge, Hilfsfunktion `archiv_dateiname_text` (JUnit `ArchivDateinameTextTest` gegen PostgreSQL der Dev Services; ergänzt 13.11.2026, entschieden von Fabian) |
 | Architektur | ArchUnit | Schichten `domain` → nichts, `application` → `domain`, `adapter` → `application`/`domain`; Fachbereiche nur über `application` (structure.md); kein Zugriff auf `public`-Tabellen aus Mandanten-Code ausser `auftrag`; keine `double`-Beträge; kein `System.getenv` für Secrets; keine Verwendung von `bypassGovernanceRetention` im Produktionscode (Testklassen ausgenommen, `ImportOption.DoNotIncludeTests`; ergänzend zum Request-Interceptor, Req 6.5) |
-| Worker | Testcontainer mit Worker-Image | OCR auf 5 synthetischen PDFs/Fotos, signiertes und verschlüsseltes PDF, Arbeitsfassung als Quelle, Zeitgrenze, PDF/A-Validierung mit veraPDF |
+| Worker | Separater Werkzeug-Dienst-Testcontainer aus dem Dockerfile-Ziel `werkzeuge` (`WerkzeugImageTestRessource`) | OCR auf 5 synthetischen PDFs/Fotos, signiertes und verschlüsseltes PDF, Arbeitsfassung als Quelle, Zeitgrenze, PDF/A-Validierung mit veraPDF |
 | Leistung | Lastskripte `tools/last/` auf derselben VPS im getrennten Messprojekt, `archiv.stufe=A` und Mess-Mandant `last`, Budget der Stufe B, Aufgabe 31.6; darf nach dem Start folgen (Entscheid Fabian 11.12.2026), in Stufe A nur Funktion (Req 16.16, 16.26) | Req 3.2, 5.5 (p95), 14.3 (p95) unter den Messbedingungen dieser Kriterien, je 20 Aufwärmanfragen; Messpunkt Server |
 | Speicherbudget Stufe A | Messung in Aufgabe 1.10 mit synthetischen Belegen | Spitzenverbrauch je Dienst gegen das Budget aus `tech.md`, Health und Speicher der anderen Apps (Req 16.18) |
 | KI-Qualität | `GoldenDatensatzIT`, nur manuell gestartet, Daten aus `ARCHIV_GOLDEN_DIR` ausserhalb des Repos, echter AI-Aufruf | Bericht je Feld, getrennt nach Abstimmungs- (30) und Prüfteil (20); Gate ≥ 18/20 und Req 0.9 (Nachweis manuell) |
