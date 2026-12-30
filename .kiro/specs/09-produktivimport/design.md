@@ -513,7 +513,7 @@ Umsetzung (Aufgabe 27.5, 28.11.2026):
 - Quellentypen: `GENERATOR`, `DRIVE`, `ORDNER`, `MAC_EINGANG`, `GMAIL_LABEL`, `CRM_CSV`, `SCAN`.
 - Seed `urinet` (nur allgemeine Quellen, 10.2): `generatoren` (GENERATOR), `drive` (DRIVE), `mac-ordner` (MAC_EINGANG), `gmail` (GMAIL_LABEL, ohne Zugang), `crm-csv` (CRM_CSV, Lauf verweist auf `import_lauf`), `papier` (SCAN). Weitere Quellen (`<quelle-bank>`, `<quelle-projekt>`, `<buchhaltung-downloads>`) legt Fabian im Register an.
 - Zuordnung von Uploads: Formularfeld `quelllauf` (ID) oder `quelle` (Code; der Server ordnet dem offenen Lauf zu oder legt einen Lauf `AUTOMATISCH` je Tag an). Scan-Eingang und Gmail setzen den Lauf intern. Kein eigener Header, damit `ZugangFilter` und OpenAPI unverändert bleiben.
-- Zähler werden beim Erfassen serverseitig hochgezählt, fachliche Dubletten beim Entscheid. Trockenlauf: Werkzeuge rechnen SHA-256 lokal, fragen die Prüfsummen-Abfrage und melden die Zähler beim Abschluss.
+- Zähler werden beim Erfassen serverseitig hochgezählt, fachliche Dubletten beim Lesen aus den Dokumenten des Quelllaufs mit `hauptfassung = false` berechnet. So bleiben abgeschlossene Läufe nach Entscheiden und Hauptfassungswechseln korrekt; bestehende Entscheide werden ohne Rückbefüllung mitgezählt. Trockenlauf: Werkzeuge rechnen SHA-256 lokal, fragen die Prüfsummen-Abfrage und melden die Zähler beim Abschluss.
 - `dokument.quelle`: Mac-Eingang setzt `ORDNER` (über den Quelllauf, nicht über das Token), Gmail `GMAIL`.
 
 | Methode | Pfad | Zweck | Recht / Scope |

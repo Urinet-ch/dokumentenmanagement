@@ -84,6 +84,10 @@ public class GeneratorSchritte {
     private record Ort(String mandant, UUID id) {
     }
 
+    private record TestQuelllauf(String mandant, String quelle, UUID id, UUID vorherigerLauf, UUID dokumentId,
+                                 boolean quelleNeu) {
+    }
+
     @Inject
     Instance<AgroalDataSource> datenbank;
 
@@ -101,6 +105,7 @@ public class GeneratorSchritte {
     private final Map<String, String> tokenJeMandant = new HashMap<>();
     private final List<String> tokenIds = new ArrayList<>();
     private final List<Ort> kontakte = new ArrayList<>();
+    private final List<TestQuelllauf> dublettenQuelllaeufe = new ArrayList<>();
     private final Set<String> clientPdfs = new LinkedHashSet<>();
     private String mandant;
     private Response antwort;
@@ -117,6 +122,7 @@ public class GeneratorSchritte {
     private String fremdeDublettenBelegnummer;
     private String dublettenAltName;
     private String dublettenNeuName;
+    private String dublettenWechselName;
     private UUID dublettenId;
     private UUID bestaetigungsDokument;
     private String bestaetigungsStatus;
@@ -159,6 +165,19 @@ public class GeneratorSchritte {
                         }
                     }
                 },
+                () -> assertAll("Dubletten-Quellläufe entfernen",
+                        dublettenQuelllaeufe.stream().<Executable>map(lauf -> () -> {
+                            String schema = schema(lauf.mandant());
+                            ausfuehren("update " + schema + ".dokument set quelle_lauf_id = null where id = ?",
+                                    lauf.dokumentId());
+                            ausfuehren("update " + schema + ".quelle set letzter_lauf = ? "
+                                            + "where code = ? and letzter_lauf = ?",
+                                    lauf.vorherigerLauf(), lauf.quelle(), lauf.id());
+                            ausfuehren("delete from " + schema + ".quelle_lauf where id = ?", lauf.id());
+                            if (lauf.quelleNeu()) {
+                                ausfuehren("delete from " + schema + ".quelle where code = ?", lauf.quelle());
+                            }
+                        })),
                 this::dokumenteAufraeumen,
                 () -> {
                     if (generatorLauf != null) {
@@ -343,6 +362,59 @@ public class GeneratorSchritte {
         antwort = senden(given().header("Authorization", "Bearer " + tokenJeMandant.get(mandant)),
                 dublettenNeuName, neu);
         neu(dublettenNeuName);
+    }
+
+    @Angenommen("die Quellläufe der Dubletten sind vorbereitet")
+    public void dublettenQuelllaeufeVorbereiten() throws SQLException {
+        quelllaufAnlegen(mandant, "drive", ort(dublettenAltName).id(), false, true);
+        Ort fremdesDokument = new Ort("vhf-gsk",
+                verarbeitung.anlegen("vhf-gsk", "UPLOAD", "ARCHIVIERT", List.of()));
+        dokumente.put("Quelllauf anderes Mandat", fremdesDokument);
+        quelllaufAnlegen("vhf-gsk", "test-dublette", fremdesDokument.id(), true, false);
+    }
+
+    @Dann("zeigt der Quelllauf des alten Dublettenkandidaten {int} fachliche Dubletten")
+    public void dublettenZaehlerPruefen(int erwartet) {
+        assertThat(zaehlerFachlich(mandant, "drive", dublettenQuelllaeufe.getFirst().id()))
+                .isEqualTo(erwartet);
+    }
+
+    @Dann("zeigt der Quelllauf des anderen Mandanten {int} fachliche Dubletten")
+    public void fremderDublettenZaehlerPruefen(int erwartet) {
+        TestQuelllauf fremderLauf = dublettenQuelllaeufe.getLast();
+        assertThat(zaehlerFachlich(fremderLauf.mandant(), fremderLauf.quelle(), fremderLauf.id()))
+                .isEqualTo(erwartet);
+    }
+
+    @Dann("bleibt der Zähler nach einem wiederholten Entscheid bei 1")
+    public void wiederholterEntscheidZaehlerPruefen() {
+        zweiterEntscheidAbgelehnt();
+        assertThat(zaehlerFachlich(mandant, "drive", dublettenQuelllaeufe.getFirst().id())).isEqualTo(1);
+    }
+
+    @Wenn("der Inhaber die Hauptfassung zum Quelllauf-Dokument zurückwechselt")
+    public void hauptfassungZumQuelllaufDokumentZurueckwechseln() throws SQLException {
+        dublettenWechselName = "dubletten-hauptfassung-wechsel-" + UUID.randomUUID();
+        UUID wechselDokument = verarbeitung.anlegen(mandant, "UPLOAD", "ARCHIVIERT", List.of());
+        dokumente.put(dublettenWechselName, new Ort(mandant, wechselDokument));
+        dublettenId = UUID.randomUUID();
+        ausfuehren("insert into " + schema(mandant)
+                        + ".dublette (id, dokument_id, kandidat_id, stufe, regel) "
+                        + "values (?, ?, ?, 'SICHER', 'TEST')",
+                dublettenId, ort(dublettenAltName).id(), wechselDokument);
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .contentType(ContentType.JSON)
+                .body(Map.of("aktion", "HAUPTFASSUNG_WECHSELN", "grund", "Synthetischer Dublettentest"))
+                .when().post("/api/v1/dubletten/" + dublettenId + "/entscheiden");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+    }
+
+    @Dann("bleibt die Nebenfassung ohne Quelllauf ungezählt")
+    public void nebenfassungOhneQuelllaufUngezaehlt() throws SQLException {
+        Map<String, Object> nebenfassung = zeile(ort(dublettenWechselName), "quelle_lauf_id, hauptfassung");
+        assertThat(nebenfassung.get("quelle_lauf_id")).isNull();
+        assertThat(nebenfassung.get("hauptfassung")).isEqualTo(false);
+        assertThat(zaehlerFachlich(mandant, "drive", dublettenQuelllaeufe.getFirst().id())).isZero();
     }
 
     @Dann("wird ein sicherer Dublettentreffer mit Hauptfassungswechsel vorgeschlagen")
@@ -1181,6 +1253,40 @@ public class GeneratorSchritte {
         String sha = VerarbeitungTestHilfe.sha256(pdfs.get(pdf));
         return abfragen("select dokument_id::text from " + schema(code) + ".dokument_datei where sha256 = ? "
                 + "and rolle = 'ORIGINAL'", sha);
+    }
+
+    private void quelllaufAnlegen(String code, String quelle, UUID dokumentId, boolean quelleNeu,
+                                  boolean hauptfassung) throws SQLException {
+        String schema = schema(code);
+        List<String> vorhandenerLauf = abfragen("select letzter_lauf::text from " + schema
+                + ".quelle where code = ?", quelle);
+        UUID vorherigerLauf = vorhandenerLauf.isEmpty() || vorhandenerLauf.getFirst() == null
+                ? null : UUID.fromString(vorhandenerLauf.getFirst());
+        if (quelleNeu) {
+            ausfuehren("insert into " + schema + ".quelle (id, code, name, typ) values (?, ?, ?, 'DRIVE')",
+                    UUID.randomUUID(), quelle, "Synthetische Quelle " + quelle);
+        }
+        UUID quelleId = UUID.fromString(abfragen("select id::text from " + schema
+                + ".quelle where code = ?", quelle).getFirst());
+        UUID laufId = UUID.randomUUID();
+        ausfuehren("insert into " + schema + ".quelle_lauf "
+                        + "(id, quelle_id, art, status, gefunden, neu, gestartet, beendet) "
+                        + "values (?, ?, 'ECHT', 'FERTIG', 1, 1, clock_timestamp(), clock_timestamp())",
+                laufId, quelleId);
+        ausfuehren("update " + schema + ".dokument set quelle_lauf_id = ?, hauptfassung = ? where id = ?",
+                laufId, hauptfassung, dokumentId);
+        ausfuehren("update " + schema + ".quelle set letzter_lauf = ? where id = ?", laufId, quelleId);
+        dublettenQuelllaeufe.add(new TestQuelllauf(code, quelle, laufId, vorherigerLauf, dokumentId, quelleNeu));
+    }
+
+    private int zaehlerFachlich(String mandantCode, String quelle, UUID laufId) {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandantCode))
+                .when().get("/api/v1/quellen/" + quelle + "/laeufe");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        List<String> ids = antwort.jsonPath().getList("id", String.class);
+        int index = ids.indexOf(laufId.toString());
+        assertThat(index).as("Der vorbereitete Quelllauf ist im Register sichtbar").isNotNegative();
+        return antwort.jsonPath().getInt("[" + index + "].zaehler.dubletteFachlich");
     }
 
     private Ort ort(String name) {

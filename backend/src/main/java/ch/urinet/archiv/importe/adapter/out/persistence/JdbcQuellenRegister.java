@@ -78,7 +78,8 @@ public class JdbcQuellenRegister implements QuellenRegister {
                       where l.quelle_id = q.id
                         and (l.art = 'TROCKEN' or l.status <> 'FERTIG'
                           or l.gefunden <> l.neu or l.neu = 0 or l.dublette_pruefsumme <> 0
-                          or l.dublette_fachlich <> 0 or l.uebersprungen <> 0 or l.fehler <> 0
+                          or exists (select 1 from dokument d where d.quelle_lauf_id = l.id and not d.hauptfassung)
+                          or l.uebersprungen <> 0 or l.fehler <> 0
                           or l.meldungen <> cast('[]' as jsonb)
                           or exists (select 1 from gmail_anhang_ablehnung a where a.lauf_id = l.id)
                           or l.neu <> (select count(*) from dokument d where d.quelle_lauf_id = l.id)
@@ -282,7 +283,9 @@ public class JdbcQuellenRegister implements QuellenRegister {
                       where l.quelle_id = q.id
                         and (l.art = 'TROCKEN' or l.status <> 'FERTIG'
                           or l.gefunden <> l.neu or l.neu = 0 or l.dublette_pruefsumme <> 0
-                          or l.dublette_fachlich <> 0 or l.uebersprungen <> 0 or l.fehler <> 0
+                          or exists (select 1 from %1$s.dokument d
+                              where d.quelle_lauf_id = l.id and not d.hauptfassung)
+                          or l.uebersprungen <> 0 or l.fehler <> 0
                           or l.meldungen <> cast('[]' as jsonb)
                           or exists (select 1 from %1$s.gmail_anhang_ablehnung a where a.lauf_id = l.id)
                           or l.neu <> (select count(*) from %1$s.dokument d where d.quelle_lauf_id = l.id)
@@ -395,7 +398,9 @@ public class JdbcQuellenRegister implements QuellenRegister {
 
     private static String laufSpalten(String schema) {
         return "l.id, l.quelle_id, q.code, l.art, l.status, l.gefunden, l.neu, "
-                + "l.dublette_pruefsumme, l.dublette_fachlich, l.uebersprungen, l.fehler, "
+                + "l.dublette_pruefsumme, (select count(*)::int from " + schema
+                + ".dokument quelllauf_d where quelllauf_d.quelle_lauf_id = l.id and not quelllauf_d.hauptfassung), "
+                + "l.uebersprungen, l.fehler, "
                 + "(l.meldungen || coalesce((select jsonb_agg('Gmail: ' || a.anzahl || "
                 + "' abgelehnt, Grund ' || a.grund || '. Bitte die Nachricht im Gmail-Label prüfen.' "
                 + "order by a.grund) from "

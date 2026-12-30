@@ -2,13 +2,15 @@
 @spec-09
 Funktionalität: Fachliche Dubletten und Hauptfassung
 
-  @req-11.1 @req-11.2 @req-11.3 @req-11.4 @req-11.5 @req-11.6 @req-11.7 @req-11.9 @req-11.10
+  @req-10.3 @req-11.1 @req-11.2 @req-11.3 @req-11.4 @req-11.5 @req-11.6 @req-11.7 @req-11.9 @req-11.10
   Szenario: Alias wird erkannt, bessere Quelle vorgeschlagen und Hauptfassung versioniert gewechselt
     Angenommen der Generator ist bereit
     Und der Generator von «urinet» hat ein API-Token
     Und im Mandanten «urinet» gibt es den CRM-Kontakt «Synthetischer Dublettenpartner» mit der crmId «K-SYNTH-DUBLETTE-295»
     Und der Dublettentest hat einen Alias zu einer synthetischen Rechnungsnummer
     Wenn der Generator legt beide Dublettenkandidaten ab
+    Und die Quellläufe der Dubletten sind vorbereitet
+    Dann zeigt der Quelllauf des alten Dublettenkandidaten 0 fachliche Dubletten
     Und der Worker die Generator-Aufträge abarbeitet
     Dann wird ein sicherer Dublettentreffer mit Hauptfassungswechsel vorgeschlagen
     Und sind Alias und Dublettenentscheid vom anderen Mandanten getrennt
@@ -17,6 +19,12 @@ Funktionalität: Fachliche Dubletten und Hauptfassung
     Und verweigert das Archiv die Bestätigung mit DUBLETTE_OFFEN
     Wenn der Inhaber den Hauptfassungswechsel entscheidet
     Dann sind die Hauptfassungen und Metadatenversionen korrekt gespeichert
+    Und zeigt der Quelllauf des alten Dublettenkandidaten 1 fachliche Dubletten
+    Und zeigt der Quelllauf des anderen Mandanten 1 fachliche Dubletten
+    Und bleibt der Zähler nach einem wiederholten Entscheid bei 1
+    Wenn der Inhaber die Hauptfassung zum Quelllauf-Dokument zurückwechselt
+    Dann zeigt der Quelllauf des alten Dublettenkandidaten 0 fachliche Dubletten
+    Und bleibt die Nebenfassung ohne Quelllauf ungezählt
 
   @req-11.1 @req-11.2 @req-11.10
   Szenario: KI-Vorschläge werden verglichen und ein verzögerter Vergleich sperrt die Bestätigung

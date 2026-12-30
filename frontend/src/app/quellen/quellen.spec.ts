@@ -11,13 +11,13 @@ import { QuellenSeite } from './quellen';
 const LAUF: Quelllauf = {
   id: 'lauf-1',
   quelle: 'drive',
-  art: Quelllauf.ArtEnum.Trocken,
+  art: Quelllauf.ArtEnum.Echt,
   status: Quelllauf.StatusEnum.Fertig,
   zaehler: {
     gefunden: 8,
     neu: 3,
     dublettePruefsumme: 2,
-    dubletteFachlich: 0,
+    dubletteFachlich: 1,
     uebersprungen: 2,
     fehler: 1,
   },
@@ -87,6 +87,11 @@ describe('Quellen-Seite', () => {
     expect(element.textContent).toContain(QUELLE.name);
     expect(element.textContent).toContain(TEXTE.quellen.zaehler['gefunden']);
     expect(element.textContent).toContain('8');
+    const kopf = [...element.querySelectorAll('thead th')].findIndex(
+      (feld) => feld.textContent?.trim() === TEXTE.quellen.zaehler['dubletteFachlich'],
+    );
+    const ersteZeile = element.querySelector('tbody tr')?.querySelectorAll('td');
+    expect(ersteZeile?.[kopf]?.textContent?.trim()).toBe('1');
     expect(element.textContent).toContain(TEXTE.quellen.laeufe);
     expect(element.textContent).not.toContain(TEXTE.quellen.bearbeiten);
     expect(element.textContent).not.toContain(TEXTE.quellen.trockenStarten);
