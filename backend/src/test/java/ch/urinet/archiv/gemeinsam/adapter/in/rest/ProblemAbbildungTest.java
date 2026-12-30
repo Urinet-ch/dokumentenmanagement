@@ -140,6 +140,14 @@ class ProblemAbbildungTest {
     }
 
     @Test
+    void speicherplatzfehlerEnthaeltDieVorgeschriebeneWartezeit() {
+        try (Response antwort = abbildung.fachFehler(new FachFehler(Fehlercode.SPEICHERPLATZ_FEHLT))) {
+            assertThat(antwort.getStatus()).isEqualTo(503);
+            assertThat(antwort.getHeaderString("Retry-After")).isEqualTo("30");
+        }
+    }
+
+    @Test
     void anfragelimitMeldungenSindJeGrundGedrosselt() {
         AnfragelimitEreignisMelder melder = new AnfragelimitEreignisMelder(new SimpleMeterRegistry());
         try (LogMitschnitt log = LogMitschnitt.starten()) {
