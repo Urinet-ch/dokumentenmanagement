@@ -246,6 +246,15 @@ describe('Metadaten bearbeiten: Änderung (Req 10.1)', () => {
     });
   });
 
+  it('akzeptiert einen Grund mit genau 1000 Zeichen', () => {
+    const d = DOKUMENT();
+    const start = formularAus(d);
+    const grund = 'x'.repeat(1000);
+    expect(aenderungAus(d, start, { ...start, titel: 'Neu', grund }, kontext())).toEqual({
+      aenderung: { titel: 'Neu', grund },
+    });
+  });
+
   it('meldet, wenn nichts geändert ist', () => {
     const d = DOKUMENT();
     const start = formularAus(d);
@@ -281,6 +290,14 @@ describe('Metadaten bearbeiten: Änderung (Req 10.1)', () => {
       'betrag',
       'waehrung',
     ]);
+  });
+
+  it('sendet eine geänderte Währung in Grossbuchstaben', () => {
+    const d = DOKUMENT();
+    const start = formularAus(d);
+    expect(
+      aenderungAus(d, start, { ...start, waehrung: 'usd', grund: 'Korrektur' }, kontext()),
+    ).toEqual({ aenderung: { waehrung: 'USD', grund: 'Korrektur' } });
   });
 
   it('sendet Finanzfelder nur, wenn die Art die Gruppe hat', () => {
