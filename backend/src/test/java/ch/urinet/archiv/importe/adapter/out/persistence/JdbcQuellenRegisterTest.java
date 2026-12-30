@@ -134,6 +134,37 @@ class JdbcQuellenRegisterTest {
     }
 
     @Test
+    void fachlicheDubletteZaehltAuchNachEinemKeinDuplikatEntscheidDesselbenDokuments() throws Exception {
+        UUID laufId = UUID.randomUUID();
+        UUID dokumentId = UUID.randomUUID();
+        UUID dubletteEins = UUID.randomUUID();
+        UUID dubletteZwei = UUID.randomUUID();
+        String code = "kein-duplikat-" + UUID.randomUUID().toString().substring(0, 8);
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                QuarkusTransaction.begin();
+                try {
+                    fixtureFachlicheDublette("urinet", code, laufId, dokumentId, UUID.randomUUID(), UUID.randomUUID(),
+                            dubletteEins, dubletteZwei, "ECHT");
+                    try (Connection connection = datenbank.getConnection();
+                         PreparedStatement update = connection.prepareStatement("update m_urinet.dublette "
+                                 + "set status = 'ENTSCHIEDEN', aktion = 'KEIN_DUPLIKAT' where id = ?")) {
+                        update.setObject(1, dubletteEins);
+                        update.executeUpdate();
+                    }
+                    entscheideFixtureDubletteAktuell("urinet", dubletteZwei, dokumentId);
+                    assertThat(zaehler("urinet", laufId).dubletteFachlich()).isEqualTo(1);
+                    return null;
+                } catch (Exception e) {
+                    throw new IllegalStateException("Zähler nach «kein Duplikat» konnte nicht geprüft werden", e);
+                } finally {
+                    QuarkusTransaction.rollback();
+                }
+            })).get(30, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
     void gleichzeitigeDublettenentscheideZaehlenEinDokumentNurEinmal() throws Exception {
         UUID laufId = UUID.randomUUID();
         UUID dokumentId = UUID.randomUUID();
@@ -144,12 +175,12 @@ class JdbcQuellenRegisterTest {
         String code = "parallel-" + UUID.randomUUID().toString().substring(0, 8);
         fixtureFachlicheDublette("urinet", code, laufId, dokumentId, kandidatEins, kandidatZwei,
                 dubletteEins, dubletteZwei, "ECHT", "OFFEN", false);
-        CountDownLatch beideEntscheideVorbereitet = new CountDownLatch(2);
+        CountDownLatch ersterGezaehlt = new CountDownLatch(1);
         try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
             CompletableFuture<Void> erster = CompletableFuture.runAsync(() -> parallelEntscheiden(
-                    dubletteEins, dokumentId, beideEntscheideVorbereitet), threads);
+                    dubletteEins, dokumentId, ersterGezaehlt, true), threads);
             CompletableFuture<Void> zweiter = CompletableFuture.runAsync(() -> parallelEntscheiden(
-                    dubletteZwei, dokumentId, beideEntscheideVorbereitet), threads);
+                    dubletteZwei, dokumentId, ersterGezaehlt, false), threads);
             CompletableFuture.allOf(erster, zweiter).get(30, TimeUnit.SECONDS);
             assertThat(zaehler("urinet", laufId).dubletteFachlich()).isEqualTo(1);
         } finally {
@@ -1123,19 +1154,25 @@ class JdbcQuellenRegisterTest {
         register.dubletteFachlichEntschieden(dokumentId, dubletteId);
     }
 
-    private void entscheideFixtureDubletteParallel(UUID dubletteId, UUID dokumentId, CountDownLatch beide)
-            throws Exception {
+    private void entscheideFixtureDubletteParallel(UUID dubletteId, UUID dokumentId, CountDownLatch ersterGezaehlt,
+                                                   boolean erster) throws Exception {
         kontext.mit(new MandantCode("urinet"), () -> QuarkusTransaction.requiringNew().run(() -> {
-            beide.countDown();
             try {
-                if (!beide.await(10, TimeUnit.SECONDS)) {
-                    throw new IllegalStateException("Gleichzeitige Entscheide wurden nicht vorbereitet");
+                if (erster) {
+                    register.dubletteFachlichEntschieden(dokumentId, dubletteId);
+                    ersterGezaehlt.countDown();
+                    // Der zweite Entscheid trifft auf die noch offene Transaktion des ersten.
+                    TimeUnit.SECONDS.sleep(1);
+                } else {
+                    if (!ersterGezaehlt.await(10, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Erster Dublettenentscheid nicht gezählt");
+                    }
+                    register.dubletteFachlichEntschieden(dokumentId, dubletteId);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException("Gleichzeitiger Dublettenentscheid unterbrochen", e);
             }
-            register.dubletteFachlichEntschieden(dokumentId, dubletteId);
             try (Connection connection = datenbank.getConnection();
                  PreparedStatement update = connection.prepareStatement(
                          "update m_urinet.dublette set status = 'ENTSCHIEDEN', aktion = 'FASSUNG' where id = ?")) {
@@ -1147,9 +1184,9 @@ class JdbcQuellenRegisterTest {
         }));
     }
 
-    private void parallelEntscheiden(UUID dubletteId, UUID dokumentId, CountDownLatch beide) {
+    private void parallelEntscheiden(UUID dubletteId, UUID dokumentId, CountDownLatch ersterGezaehlt, boolean erster) {
         try {
-            entscheideFixtureDubletteParallel(dubletteId, dokumentId, beide);
+            entscheideFixtureDubletteParallel(dubletteId, dokumentId, ersterGezaehlt, erster);
         } catch (Exception e) {
             throw new java.util.concurrent.CompletionException(e);
         }
