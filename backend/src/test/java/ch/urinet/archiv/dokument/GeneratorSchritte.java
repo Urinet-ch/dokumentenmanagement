@@ -109,7 +109,10 @@ public class GeneratorSchritte {
     private String clientZustand;
     private String clientId;
     private String clientImportToken;
+    private String generatorImportToken;
     private UUID generatorLauf;
+    private UUID quelllaufDubletteId;
+    private UUID quelllaufDubletteDokument;
     private JsonNode nachlaufAntwort;
     private String dublettenAlias;
     private String dublettenBelegnummer;
@@ -679,11 +682,54 @@ public class GeneratorSchritte {
     public void generatorQuelllauf() {
         ApiTokenVerwaltung.Erstellt erstellt = tokens.erstellen(mandant, "Probe Generator Quelllauf", "import");
         tokenIds.add(erstellt.token().id());
+        generatorImportToken = erstellt.token().text();
         Response laufAntwort = given().header("Authorization", "Bearer " + erstellt.token().text())
                 .contentType(ContentType.JSON).body(Map.of("art", "ECHT")).when()
                 .post("/api/v1/quellen/generatoren/laeufe");
         assertThat(laufAntwort.statusCode()).as(laufAntwort.asString()).isEqualTo(201);
         generatorLauf = UUID.fromString(laufAntwort.jsonPath().getString("id"));
+    }
+
+    @Angenommen("zwei synthetische Quelldokumente liegen als Dublette vor")
+    public void quelldokumenteAlsDublette() throws SQLException {
+        String erstes = "quelllauf-dublette-erstes-" + UUID.randomUUID();
+        String zweites = "quelllauf-dublette-zweites-" + UUID.randomUUID();
+        UUID erstesId = inQuelllaufHochladen(erstes);
+        UUID zweitesId = inQuelllaufHochladen(zweites);
+        quelllaufDubletteDokument = zweitesId;
+        quelllaufDubletteId = UUID.randomUUID();
+        ausfuehren("update " + schema(mandant)
+                        + ".dokument set art = 'OFFERTE', status = 'EINGANGSKORB', vertraulichkeit = 'NORMAL', "
+                        + "bestaetigt = now() "
+                        + "where id in (?, ?)",
+                erstesId, zweitesId);
+        ausfuehren("insert into " + schema(mandant)
+                        + ".dublette (id, dokument_id, kandidat_id, stufe, regel) "
+                        + "values (?, ?, ?, 'SICHER', 'TEST')",
+                quelllaufDubletteId, zweitesId, erstesId);
+    }
+
+    @Wenn("der Quelllauf abgeschlossen wird")
+    public void quelllaufAbschliessen() {
+        Response antwort = given().header("Authorization", "Bearer " + generatorImportToken)
+                .contentType(ContentType.JSON).body(Map.of("uebersprungen", 0, "meldungen", List.of()))
+                .when().post("/api/v1/quellen/laeufe/" + generatorLauf + "/abschliessen");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+    }
+
+    @Wenn("der Inhaber den Quelllauf-Dublettentreffer als «{word}» entscheidet")
+    public void quelllaufDubletteEntscheiden(String aktion) {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .contentType(ContentType.JSON)
+                .body(Map.of("aktion", aktion, "grund", "Synthetischer Quelllauf-Dublettentest"))
+                .when().post("/api/v1/dubletten/" + quelllaufDubletteId + "/entscheiden");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+    }
+
+    @Dann("hat der Quelllauf {int} fachliche Dubletten gezählt")
+    public void quelllaufDubletteGezahlt(int anzahl) throws SQLException {
+        assertThat(abfragen("select dublette_fachlich::text from " + schema(mandant)
+                + ".quelle_lauf where id = ?", generatorLauf)).containsExactly(Integer.toString(anzahl));
     }
 
     @Angenommen("das Skript hat ein API-Token vom Scope «import»")
@@ -1169,6 +1215,17 @@ public class GeneratorSchritte {
     private byte[] pdf(String pdf) {
         return pdfs.computeIfAbsent(pdf, n -> OcrTestdateien.textPdf("Synthetischer Generator-Beleg " + n,
                 "Kennung " + UUID.randomUUID()));
+    }
+
+    private UUID inQuelllaufHochladen(String name) {
+        Response antwort = given().header("Authorization", "Bearer " + generatorImportToken)
+                .multiPart("dateien", name + ".pdf", pdf(name), "application/pdf")
+                .multiPart("quelllauf", generatorLauf.toString())
+                .when().post("/api/v1/dokumente");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);
+        UUID id = UUID.fromString(antwort.jsonPath().getString("[0].id"));
+        dokumente.put(name, new Ort(mandant, id));
+        return id;
     }
 
     private Response senden(RequestSpecification anfrage, String pdf, String metadaten) {

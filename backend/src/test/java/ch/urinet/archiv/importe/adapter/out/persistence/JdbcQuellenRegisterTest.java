@@ -49,7 +49,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -74,6 +76,118 @@ class JdbcQuellenRegisterTest {
     @Inject MailEingangRegister mailRegister;
     @Inject GmailNachrichtVerarbeiten gmail;
     @Inject Verschluesselung verschluesselung;
+
+    @Test
+    void fachlicheDubletteZaehltJeDokumentEinmalImAbgeschlossenenLaufUndNurImMandanten() throws Exception {
+        UUID laufId = UUID.randomUUID();
+        UUID dokumentId = UUID.randomUUID();
+        UUID kandidatEins = UUID.randomUUID();
+        UUID kandidatZwei = UUID.randomUUID();
+        UUID dubletteEins = UUID.randomUUID();
+        UUID dubletteZwei = UUID.randomUUID();
+        UUID trockenLauf = UUID.randomUUID();
+        UUID trockenDokument = UUID.randomUUID();
+        UUID trockenKandidat = UUID.randomUUID();
+        UUID trockenDublette = UUID.randomUUID();
+        UUID ohneLaufDokument = UUID.randomUUID();
+        UUID ohneLaufKandidat = UUID.randomUUID();
+        UUID ohneLaufDublette = UUID.randomUUID();
+        String code = "dublette-" + UUID.randomUUID().toString().substring(0, 8);
+
+        for (String mandant : List.of("urinet", "vhf-gsk")) {
+            if (!imRegister(mandant)) {
+                provisionierung.anlegen(mandant, null, null);
+            }
+        }
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                QuarkusTransaction.begin();
+                try {
+                    for (String mandant : List.of("urinet", "vhf-gsk")) {
+                        fixtureFachlicheDublette(mandant, code, laufId, dokumentId, kandidatEins, kandidatZwei,
+                                dubletteEins, dubletteZwei, "ECHT");
+                    }
+                    fixtureFachlicheDublette("urinet", code + "-trocken", trockenLauf, trockenDokument,
+                            trockenKandidat, null, trockenDublette, null, "TROCKEN");
+                    fixtureFachlicheDubletteOhneLauf("urinet", ohneLaufDokument, ohneLaufKandidat, ohneLaufDublette);
+
+                    entscheideFixtureDubletteAktuell("urinet", dubletteEins, dokumentId);
+                    entscheideFixtureDubletteAktuell("urinet", dubletteZwei, dokumentId);
+                    entscheideFixtureDubletteAktuell("urinet", trockenDublette, trockenDokument);
+                    entscheideFixtureDubletteAktuell("urinet", ohneLaufDublette, ohneLaufDokument);
+                    assertThat(zaehler("urinet", laufId).dubletteFachlich()).isEqualTo(1);
+                    assertThat(zaehler("urinet", laufId).gehtAuf()).isTrue();
+                    assertThat(zaehler("vhf-gsk", laufId).dubletteFachlich()).isZero();
+                    assertThat(zaehler("urinet", trockenLauf).dubletteFachlich()).isZero();
+                    assertThat(zaehler("urinet", trockenLauf).gehtAuf()).isTrue();
+                    UUID quellId = quelleId("urinet", code);
+                    assertThat(register.eindeutigSichtbareQuellen(sichtregel())).doesNotContain(quellId);
+                    assertThat(register.sichtbareLaeufe(code, sichtregel(), 10)).isEmpty();
+                    return null;
+                } catch (Exception e) {
+                    throw new IllegalStateException("Fachliche Dublettenzähler konnten nicht geprüft werden", e);
+                } finally {
+                    QuarkusTransaction.rollback();
+                }
+            })).get(30, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void fachlicheDubletteZaehltAuchNachEinemKeinDuplikatEntscheidDesselbenDokuments() throws Exception {
+        UUID laufId = UUID.randomUUID();
+        UUID dokumentId = UUID.randomUUID();
+        UUID dubletteEins = UUID.randomUUID();
+        UUID dubletteZwei = UUID.randomUUID();
+        String code = "kein-duplikat-" + UUID.randomUUID().toString().substring(0, 8);
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                QuarkusTransaction.begin();
+                try {
+                    fixtureFachlicheDublette("urinet", code, laufId, dokumentId, UUID.randomUUID(), UUID.randomUUID(),
+                            dubletteEins, dubletteZwei, "ECHT");
+                    try (Connection connection = datenbank.getConnection();
+                         PreparedStatement update = connection.prepareStatement("update m_urinet.dublette "
+                                 + "set status = 'ENTSCHIEDEN', aktion = 'KEIN_DUPLIKAT' where id = ?")) {
+                        update.setObject(1, dubletteEins);
+                        update.executeUpdate();
+                    }
+                    entscheideFixtureDubletteAktuell("urinet", dubletteZwei, dokumentId);
+                    assertThat(zaehler("urinet", laufId).dubletteFachlich()).isEqualTo(1);
+                    return null;
+                } catch (Exception e) {
+                    throw new IllegalStateException("Zähler nach «kein Duplikat» konnte nicht geprüft werden", e);
+                } finally {
+                    QuarkusTransaction.rollback();
+                }
+            })).get(30, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void gleichzeitigeDublettenentscheideZaehlenEinDokumentNurEinmal() throws Exception {
+        UUID laufId = UUID.randomUUID();
+        UUID dokumentId = UUID.randomUUID();
+        UUID kandidatEins = UUID.randomUUID();
+        UUID kandidatZwei = UUID.randomUUID();
+        UUID dubletteEins = UUID.randomUUID();
+        UUID dubletteZwei = UUID.randomUUID();
+        String code = "parallel-" + UUID.randomUUID().toString().substring(0, 8);
+        fixtureFachlicheDublette("urinet", code, laufId, dokumentId, kandidatEins, kandidatZwei,
+                dubletteEins, dubletteZwei, "ECHT", "OFFEN", false);
+        CountDownLatch ersterGezaehlt = new CountDownLatch(1);
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            CompletableFuture<Void> erster = CompletableFuture.runAsync(() -> parallelEntscheiden(
+                    dubletteEins, dokumentId, ersterGezaehlt, true), threads);
+            CompletableFuture<Void> zweiter = CompletableFuture.runAsync(() -> parallelEntscheiden(
+                    dubletteZwei, dokumentId, ersterGezaehlt, false), threads);
+            CompletableFuture.allOf(erster, zweiter).get(30, TimeUnit.SECONDS);
+            assertThat(zaehler("urinet", laufId).dubletteFachlich()).isEqualTo(1);
+        } finally {
+            bereinigeFachlicheDublette(code, laufId, dokumentId, kandidatEins, kandidatZwei,
+                    dubletteEins, dubletteZwei);
+        }
+    }
 
     @Test
     void quellenAenderungIstMandantengetrenntUndMitProtokollAtomar() throws Exception {
@@ -929,6 +1043,220 @@ class JdbcQuellenRegisterTest {
     private <T> T in(ExecutorService thread, String mandant, Callable<T> arbeit) throws Exception {
         return thread.submit(() -> kontext.mit(new MandantCode(mandant),
                 () -> QuarkusTransaction.requiringNew().call(arbeit))).get(30, TimeUnit.SECONDS);
+    }
+
+    private void fixtureFachlicheDublette(String mandant, String code, UUID laufId, UUID dokumentId,
+                                          UUID kandidatEins, UUID kandidatZwei, UUID dubletteEins, UUID dubletteZwei,
+                                          String art) throws Exception {
+        fixtureFachlicheDublette(mandant, code, laufId, dokumentId, kandidatEins, kandidatZwei,
+                dubletteEins, dubletteZwei, art, "OFFEN", true);
+    }
+
+    private void fixtureFachlicheDublette(String mandant, String code, UUID laufId, UUID dokumentId,
+                                          UUID kandidatEins, UUID kandidatZwei, UUID dubletteEins, UUID dubletteZwei,
+                                          String art, String status) throws Exception {
+        fixtureFachlicheDublette(mandant, code, laufId, dokumentId, kandidatEins, kandidatZwei, dubletteEins,
+                dubletteZwei, art, status, true);
+    }
+
+    private void fixtureFachlicheDublette(String mandant, String code, UUID laufId, UUID dokumentId,
+                                          UUID kandidatEins, UUID kandidatZwei, UUID dubletteEins, UUID dubletteZwei,
+                                          String art, String status, boolean archiviert) throws Exception {
+        String schema = new MandantCode(mandant).schema();
+        try (Connection connection = datenbank.getConnection()) {
+            try (PreparedStatement quelle = connection.prepareStatement(
+                    "insert into " + schema + ".quelle (id, code, name, typ, geaendert) "
+                            + "values (?, ?, 'Synthetische Probe', 'GENERATOR', now())");
+                 PreparedStatement lauf = connection.prepareStatement(
+                         "insert into " + schema + ".quelle_lauf (id, quelle_id, art, status, gefunden, neu, "
+                                 + "gestartet, beendet) values (?, ?, ?, 'FERTIG', ?, ?, now(), now())");
+                 PreparedStatement dokument = connection.prepareStatement(
+                         "insert into " + schema + ".dokument (id, quelle, vertraulichkeit, erstellt_von, status, "
+                                 + "bestaetigt, bestaetigt_von, quelle_lauf_id) values (?, 'UPLOAD', 'NORMAL', "
+                                 + "'test', case when ? then 'ARCHIVIERT' else 'EINGANGSKORB' end, "
+                                 + "case when ? then now() else null end, case when ? then 'test' else null end, ?)");
+                 PreparedStatement dublette = connection.prepareStatement(
+                         "insert into " + schema + ".dublette (id, dokument_id, kandidat_id, stufe, regel, status) "
+                                 + "values (?, ?, ?, 'SICHER', 'TEST', ?)")) {
+                quelle.setObject(1, UUID.nameUUIDFromBytes((schema + code).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                quelle.setString(2, code);
+                quelle.executeUpdate();
+
+                lauf.setObject(1, laufId);
+                lauf.setObject(2, UUID.nameUUIDFromBytes((schema + code).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                lauf.setString(3, art);
+                lauf.setInt(4, "TROCKEN".equals(art) ? 0 : 1);
+                lauf.setInt(5, "TROCKEN".equals(art) ? 0 : 1);
+                lauf.executeUpdate();
+
+                dokument.setObject(1, dokumentId);
+                dokument.setBoolean(2, archiviert);
+                dokument.setBoolean(3, archiviert);
+                dokument.setBoolean(4, archiviert);
+                dokument.setObject(5, laufId);
+                dokument.executeUpdate();
+                for (UUID kandidat : new HashSet<>(List.of(kandidatEins,
+                        kandidatZwei == null ? kandidatEins : kandidatZwei))) {
+                    dokument.setObject(1, kandidat);
+                    dokument.setBoolean(2, false);
+                    dokument.setBoolean(3, false);
+                    dokument.setBoolean(4, false);
+                    dokument.setNull(5, java.sql.Types.OTHER);
+                    dokument.executeUpdate();
+                }
+
+                dublette.setObject(1, dubletteEins);
+                dublette.setObject(2, dokumentId);
+                dublette.setObject(3, kandidatEins);
+                dublette.setString(4, status);
+                dublette.executeUpdate();
+                if (dubletteZwei != null) {
+                    dublette.setObject(1, dubletteZwei);
+                    dublette.setObject(2, dokumentId);
+                    dublette.setObject(3, kandidatZwei);
+                    dublette.setString(4, status);
+                    dublette.executeUpdate();
+                }
+            }
+        }
+    }
+
+    private void fixtureFachlicheDubletteOhneLauf(String mandant, UUID dokumentId, UUID kandidatId, UUID dubletteId)
+            throws Exception {
+        String schema = new MandantCode(mandant).schema();
+        try (Connection connection = datenbank.getConnection();
+             PreparedStatement dokument = connection.prepareStatement(
+                     "insert into " + schema + ".dokument (id, quelle, erstellt_von, status) "
+                             + "values (?, 'UPLOAD', 'test', 'EINGANGSKORB')");
+             PreparedStatement dublette = connection.prepareStatement(
+                     "insert into " + schema + ".dublette (id, dokument_id, kandidat_id, stufe, regel, status) "
+                             + "values (?, ?, ?, 'SICHER', 'TEST', 'OFFEN')")) {
+            for (UUID id : List.of(dokumentId, kandidatId)) {
+                dokument.setObject(1, id);
+                dokument.executeUpdate();
+            }
+            dublette.setObject(1, dubletteId);
+            dublette.setObject(2, dokumentId);
+            dublette.setObject(3, kandidatId);
+            dublette.executeUpdate();
+        }
+    }
+
+    private void entscheideFixtureDubletteAktuell(String mandant, UUID dubletteId, UUID dokumentId) throws Exception {
+        register.dubletteFachlichEntschieden(dokumentId, dubletteId);
+        try (Connection connection = datenbank.getConnection();
+             PreparedStatement update = connection.prepareStatement(
+                     "update " + new MandantCode(mandant).schema()
+                             + ".dublette set status = 'ENTSCHIEDEN', aktion = 'FASSUNG' where id = ?")) {
+            update.setObject(1, dubletteId);
+            update.executeUpdate();
+        }
+        register.dubletteFachlichEntschieden(dokumentId, dubletteId);
+    }
+
+    private void entscheideFixtureDubletteParallel(UUID dubletteId, UUID dokumentId, CountDownLatch ersterGezaehlt,
+                                                   boolean erster) throws Exception {
+        kontext.mit(new MandantCode("urinet"), () -> QuarkusTransaction.requiringNew().run(() -> {
+            try {
+                if (erster) {
+                    register.dubletteFachlichEntschieden(dokumentId, dubletteId);
+                    ersterGezaehlt.countDown();
+                    // Der zweite Entscheid trifft auf die noch offene Transaktion des ersten.
+                    TimeUnit.SECONDS.sleep(1);
+                } else {
+                    if (!ersterGezaehlt.await(10, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Erster Dublettenentscheid nicht gezählt");
+                    }
+                    register.dubletteFachlichEntschieden(dokumentId, dubletteId);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Gleichzeitiger Dublettenentscheid unterbrochen", e);
+            }
+            try (Connection connection = datenbank.getConnection();
+                 PreparedStatement update = connection.prepareStatement(
+                         "update m_urinet.dublette set status = 'ENTSCHIEDEN', aktion = 'FASSUNG' where id = ?")) {
+                update.setObject(1, dubletteId);
+                update.executeUpdate();
+            } catch (java.sql.SQLException e) {
+                throw new IllegalStateException("Dublettenentscheid nicht gespeichert", e);
+            }
+        }));
+    }
+
+    private void parallelEntscheiden(UUID dubletteId, UUID dokumentId, CountDownLatch ersterGezaehlt, boolean erster) {
+        try {
+            entscheideFixtureDubletteParallel(dubletteId, dokumentId, ersterGezaehlt, erster);
+        } catch (Exception e) {
+            throw new java.util.concurrent.CompletionException(e);
+        }
+    }
+
+    private Zaehler zaehler(String mandant, UUID laufId) throws Exception {
+        String sql = "select gefunden, neu, dublette_pruefsumme, dublette_fachlich, uebersprungen, fehler "
+                + "from " + new MandantCode(mandant).schema() + ".quelle_lauf where id = ?";
+        try (Connection connection = datenbank.getConnection(); PreparedStatement select = connection.prepareStatement(sql)) {
+            select.setObject(1, laufId);
+            try (ResultSet row = select.executeQuery()) {
+                assertThat(row.next()).isTrue();
+                return new Zaehler(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4), row.getInt(5),
+                        row.getInt(6));
+            }
+        }
+    }
+
+    private UUID quelleId(String mandant, String code) throws Exception {
+        try (Connection connection = datenbank.getConnection();
+             PreparedStatement select = connection.prepareStatement(
+                     "select id from " + new MandantCode(mandant).schema() + ".quelle where code = ?")) {
+            select.setString(1, code);
+            try (ResultSet row = select.executeQuery()) {
+                assertThat(row.next()).isTrue();
+                return row.getObject(1, UUID.class);
+            }
+        }
+    }
+
+    private static Sichtregel sichtregel() {
+        return new Sichtregel("synthetische-treuhand", Sichtregel.Unbestaetigt.KEINE,
+                true, true, Sichtregel.Personal.ALLE, false, null, true);
+    }
+
+    private void bereinigeFachlicheDublette(String code, UUID laufId, UUID dokumentId, UUID kandidatEins,
+                                            UUID kandidatZwei, UUID dubletteEins, UUID dubletteZwei) throws Exception {
+        bereinigeFachlicheDublette(code, laufId, dokumentId, kandidatEins, kandidatZwei, dubletteEins, dubletteZwei,
+                "m_urinet");
+    }
+
+    private void bereinigeFachlicheDublette(String code, UUID laufId, UUID dokumentId, UUID kandidatEins,
+                                            UUID kandidatZwei, UUID dubletteEins, UUID dubletteZwei, String schema)
+            throws Exception {
+        try (Connection connection = datenbank.getConnection()) {
+            for (UUID id : List.of(dubletteEins, dubletteZwei == null ? dubletteEins : dubletteZwei)) {
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "delete from " + schema + ".dublette where id = ?")) {
+                    delete.setObject(1, id);
+                    delete.executeUpdate();
+                }
+            }
+            for (UUID id : List.of(dokumentId, kandidatEins, kandidatZwei == null ? kandidatEins : kandidatZwei)) {
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "delete from " + schema + ".dokument where id = ?")) {
+                    delete.setObject(1, id);
+                    delete.executeUpdate();
+                }
+            }
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "delete from " + schema + ".quelle_lauf where id = ?")) {
+                delete.setObject(1, laufId);
+                delete.executeUpdate();
+            }
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "delete from " + schema + ".quelle where code = ?")) {
+                delete.setString(1, code);
+                delete.executeUpdate();
+            }
+        }
     }
 
     private boolean imRegister(String code) throws Exception {

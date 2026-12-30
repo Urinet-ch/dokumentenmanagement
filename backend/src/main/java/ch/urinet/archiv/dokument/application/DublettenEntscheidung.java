@@ -6,6 +6,7 @@ import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.PflichtfelderFehlen;
+import ch.urinet.archiv.importe.application.quelle.QuellenRegister;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -26,12 +27,14 @@ public class DublettenEntscheidung {
     private final DublettenRepository dubletten;
     private final DokumentRepository dokumente;
     private final DokumentVerwerfen verwerfen;
+    private final QuellenRegister quellen;
 
     public DublettenEntscheidung(DublettenRepository dubletten, DokumentRepository dokumente,
-                                 DokumentVerwerfen verwerfen) {
+                                 DokumentVerwerfen verwerfen, QuellenRegister quellen) {
         this.dubletten = dubletten;
         this.dokumente = dokumente;
         this.verwerfen = verwerfen;
+        this.quellen = quellen;
     }
 
     public List<Dublette> offeneFuerDokument(UUID dokumentId) {
@@ -62,6 +65,9 @@ public class DublettenEntscheidung {
         Dokument dokument = dokumente.finden(dublette.dokumentId(), Sichtregel.fuer(benutzer))
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
 
+        if (aktion != DubletteAktion.KEIN_DUPLIKAT) {
+            quellen.dubletteFachlichEntschieden(dokument.id(), dubletteId);
+        }
         switch (aktion) {
             case KEIN_DUPLIKAT -> dubletten.entscheiden(dubletteId, aktion, benutzer.id(), text);
             case FASSUNG, UNTERSCHRIEBEN, ANHANG -> {

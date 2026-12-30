@@ -56,6 +56,22 @@ Funktionalität: Fachliche Dubletten und Hauptfassung
     Dann ist das Dokument mit Grund verworfen und die Dublettenbeziehung gespeichert
     Und ein zweiter Dublettenentscheid ergibt DUBLETTE_STATUS
 
+  @req-10.3 @req-11.6
+  Szenariogrundriss: Ein fachlicher Entscheid zählt beim abgeschlossenen Quelllauf
+    Angenommen der Generator ist bereit
+    Und der Generator von «urinet» hat ein API-Token
+    Und es gibt einen offenen Generator-Quelllauf
+    Und zwei synthetische Quelldokumente liegen als Dublette vor
+    Wenn der Quelllauf abgeschlossen wird
+    Und der Inhaber den Quelllauf-Dublettentreffer als «<aktion>» entscheidet
+    Dann hat der Quelllauf <anzahl> fachliche Dubletten gezählt
+
+    Beispiele:
+      | aktion         | anzahl |
+      | FASSUNG        | 1      |
+      | VERWERFEN      | 1      |
+      | KEIN_DUPLIKAT  | 0      |
+
   @req-11.3
   Szenario: Aliasse bilden keine Ketten
     Angenommen der Generator ist bereit
