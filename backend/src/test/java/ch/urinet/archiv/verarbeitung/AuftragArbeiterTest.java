@@ -44,9 +44,14 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -178,8 +183,7 @@ class AuftragArbeiterTest {
         long id = einreihen("urinet", TestHandler.STUR);
         starten(worker, 1);
 
-        // Zeitgrenze 1 s: der Handler wurde unterbrochen, läuft aber weiter
-        Thread.sleep(1_300);
+        assertThat(TestHandler.aufSturUnterbrechungWarten()).as("Zeitgrenze hat den Handler unterbrochen").isTrue();
         AuftragTestHilfe.Zeile zeile = hilfe.zeile(id);
         assertThat(zeile.status()).isEqualTo("LAEUFT");
         assertThat(zeile.versuche()).isZero();
@@ -208,7 +212,7 @@ class AuftragArbeiterTest {
         einreihen("urinet", TestHandler.STUR);
         long ok = einreihen("urinet", TestHandler.OK);
         starten(worker, 1);
-        Thread.sleep(1_300);
+        assertThat(TestHandler.aufSturUnterbrechungWarten()).as("Zeitgrenze hat den Handler unterbrochen").isTrue();
 
         assertThat(worker.abholen()).isEmpty();
         assertThat(hilfe.zeile(ok).status()).isEqualTo("OFFEN");
@@ -436,13 +440,12 @@ class AuftragArbeiterTest {
         AuftragArbeiter worker = arbeiter(stoerbar, 1);
         long stur = einreihen("urinet", TestHandler.STUR);
         long ok = einreihen("urinet", TestHandler.OK);
-        starten(worker, 1);
-        Thread.sleep(1_300);
-
-        assertThat(worker.abholen()).isEmpty();
-        assertThat(hilfe.zeile(ok).status()).isEqualTo("OFFEN");
-
         try (LogMitschnitt log = LogMitschnitt.starten()) {
+            starten(worker, 1);
+            assertThat(TestHandler.aufSturUnterbrechungWarten())
+                    .as("Zeitgrenze hat den Handler unterbrochen").isTrue();
+            assertThat(worker.abholen()).isEmpty();
+            assertThat(hilfe.zeile(ok).status()).isEqualTo("OFFEN");
             TestHandler.sturFreigeben();
             warten();
             assertThat(log.volltext()).containsPattern("Fehler [0-9a-f-]{36}, Ergebnis nicht gespeichert");
@@ -459,19 +462,19 @@ class AuftragArbeiterTest {
         AuftragArbeiter worker = arbeiter(schlange, 1);
         long id = einreihen("urinet", TestHandler.STUR);
         long ok = einreihen("urinet", TestHandler.OK);
-        try (LogMitschnitt log = LogMitschnitt.starten()) {
+        try (LogMitschnitt log = LogMitschnitt.starten();
+             LogSignal signal = new LogSignal("gilt als hängend")) {
             starten(worker, 1);
-            // hängend nach 2 × Zeitgrenze (1 s)
-            Thread.sleep(2_500);
+            assertThat(signal.warten()).as("Worker hat den hängenden Handler erkannt").isTrue();
             assertThat(log.volltext()).containsPattern("Fehler [0-9a-f-]{36}, Handler endet seit dem Abbruch nicht "
                     + "und gilt als hängend");
         }
         AuftragTestHilfe.Zeile zeile = hilfe.zeile(id);
         assertThat(zeile.status()).isEqualTo("LAEUFT");
         assertThat(zeile.versuche()).isZero();
-        // keine Lebenszeichen mehr: der Aufräumer gibt nach einer weiteren Zeitgrenze frei
-        Thread.sleep(1_200);
-        assertThat(hilfe.zeile(id).lebenszeichenAlterMs()).isGreaterThan(1_000L);
+        zeile = hilfe.wartenBis(id, aktuell -> aktuell.lebenszeichenAlterMs() != null
+                && aktuell.lebenszeichenAlterMs() > 1_000L, Duration.ofSeconds(5));
+        assertThat(zeile.lebenszeichenAlterMs()).isGreaterThan(1_000L);
         assertThat(aufraeumen.aufraeumen()).isEqualTo(1);
         zeile = hilfe.zeile(id);
         assertThat(zeile.status()).isEqualTo("OFFEN");
@@ -500,9 +503,12 @@ class AuftragArbeiterTest {
         AuftragArbeiter worker = arbeiter(schlange, 2);
         AuftragAufraeumen aufraeumer = new AuftragAufraeumen(schlange, verzeichnis, worker);
         long id = einreihen("urinet", TestHandler.STUR);
-        starten(worker, 1);
-        // hängend nach 2 × Zeitgrenze (1 s), danach keine Lebenszeichen: der Aufräumer gibt frei
-        Thread.sleep(3_700);
+        try (LogSignal signal = new LogSignal("gilt als hängend")) {
+            starten(worker, 1);
+            assertThat(signal.warten()).as("Worker hat den hängenden Handler erkannt").isTrue();
+        }
+        hilfe.wartenBis(id, zeile -> zeile.lebenszeichenAlterMs() != null
+                && zeile.lebenszeichenAlterMs() > 1_000L, Duration.ofSeconds(5));
         assertThat(aufraeumer.aufraeumen()).isEqualTo(1);
         hilfe.aendern(id, "nicht_vor = null");
 
@@ -1001,6 +1007,42 @@ class AuftragArbeiterTest {
     private void warten() throws Exception {
         for (CompletableFuture<Void> lauf : laeufe) {
             lauf.get(30, TimeUnit.SECONDS);
+        }
+    }
+
+    private static final class LogSignal implements AutoCloseable {
+        private final CountDownLatch gefunden = new CountDownLatch(1);
+        private final Logger wurzel = Logger.getLogger("");
+        private final Handler mithoerer;
+
+        private LogSignal(String text) {
+            mithoerer = new Handler() {
+                @Override
+                public void publish(LogRecord eintrag) {
+                    if (eintrag.getMessage() != null && eintrag.getMessage().contains(text)) {
+                        gefunden.countDown();
+                    }
+                }
+
+                @Override
+                public void flush() {
+                }
+
+                @Override
+                public void close() {
+                }
+            };
+            mithoerer.setLevel(Level.ALL);
+            wurzel.addHandler(mithoerer);
+        }
+
+        private boolean warten() throws InterruptedException {
+            return gefunden.await(10, TimeUnit.SECONDS);
+        }
+
+        @Override
+        public void close() {
+            wurzel.removeHandler(mithoerer);
         }
     }
 

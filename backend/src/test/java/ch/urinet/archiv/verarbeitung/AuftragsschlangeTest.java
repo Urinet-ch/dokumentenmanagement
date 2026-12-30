@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -118,15 +119,14 @@ class AuftragsschlangeTest {
     void zeitgrenzeBrichtAbUndLebenszeichenLaufenMit() throws Exception {
         long id = hilfe.einreihen("urinet", TestHandler.HAENGT);
         CompletableFuture<Void> lauf = hilfe.einenStarten();
-        // Lebenszeichen alle 200 ms, Zeitgrenze 1 s
-        Thread.sleep(600);
-        assertThat(hilfe.zeile(id).status()).isEqualTo("LAEUFT");
-        assertThat(hilfe.zeile(id).lebenszeichenNachStart()).isTrue();
+        AuftragTestHilfe.Zeile zeile = hilfe.wartenBis(id,
+                AuftragTestHilfe.Zeile::lebenszeichenNachStart, Duration.ofSeconds(5));
+        assertThat(zeile.status()).isEqualTo("LAEUFT");
 
         lauf.get(10, TimeUnit.SECONDS);
 
         assertThat(TestHandler.UNTERBROCHEN).contains(id);
-        AuftragTestHilfe.Zeile zeile = hilfe.zeile(id);
+        zeile = hilfe.zeile(id);
         assertThat(zeile.status()).isEqualTo("OFFEN");
         assertThat(zeile.versuche()).isEqualTo(1);
         assertThat(zeile.fehler()).matches("zeitgrenze " + FEHLER_ID);

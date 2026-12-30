@@ -9,9 +9,11 @@ import org.junit.jupiter.api.Test;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,8 +37,7 @@ class JdbcTokenWiderrufTest {
                 einfuegen.setObject(2, ab.atOffset(java.time.ZoneOffset.UTC));
                 einfuegen.executeUpdate();
             }
-            Thread.sleep(100);
-            assertThat(tokenWiderruf.widerrufen(benutzer, ausgestellt)).isTrue();
+            wartenBisWiderrufen(benutzer, ausgestellt);
             assertThat(tokenWiderruf.widerrufen(benutzer, ab)).isFalse();
             assertThat(tokenWiderruf.widerrufen(benutzer, ab.plusSeconds(1))).isFalse();
         } finally {
@@ -71,5 +72,19 @@ class JdbcTokenWiderrufTest {
             loeschen.setString(1, benutzer);
             loeschen.executeUpdate();
         }
+    }
+
+    private void wartenBisWiderrufen(String benutzer, Instant ausgestellt) throws InterruptedException {
+        long ende = System.nanoTime() + Duration.ofSeconds(6).toNanos();
+        while (System.nanoTime() < ende) {
+            if (tokenWiderruf.widerrufen(benutzer, ausgestellt)) {
+                return;
+            }
+            long verbleibend = ende - System.nanoTime();
+            if (verbleibend > 0) {
+                TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(20), verbleibend));
+            }
+        }
+        assertThat(tokenWiderruf.widerrufen(benutzer, ausgestellt)).isTrue();
     }
 }

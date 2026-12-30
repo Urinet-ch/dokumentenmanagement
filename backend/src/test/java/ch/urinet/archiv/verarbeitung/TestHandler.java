@@ -75,6 +75,7 @@ public final class TestHandler {
     public static final AtomicInteger HOOK_STUR_HOECHSTENS = new AtomicInteger();
     private static volatile CountDownLatch sturFreigabe = new CountDownLatch(1);
     private static volatile CountDownLatch gestartet = new CountDownLatch(1);
+    private static volatile CountDownLatch sturUnterbrochen = new CountDownLatch(1);
 
     /** Schema ({@code current_schema()}), Hibernate-Tenant und Backend-Prozess der Verbindung. */
     public record Sicht(String schema, Object tenant, int pid) {
@@ -87,6 +88,7 @@ public final class TestHandler {
         sturFreigeben();
         sturFreigabe = new CountDownLatch(1);
         gestartet = new CountDownLatch(1);
+        sturUnterbrochen = new CountDownLatch(1);
         SCHEMAS.clear();
         NACH_LETZTEM.clear();
         NACH_LETZTEM_FEHLER.clear();
@@ -112,6 +114,10 @@ public final class TestHandler {
 
     public static boolean aufStartWarten() throws InterruptedException {
         return gestartet.await(10, TimeUnit.SECONDS);
+    }
+
+    public static boolean aufSturUnterbrechungWarten() throws InterruptedException {
+        return sturUnterbrochen.await(10, TimeUnit.SECONDS);
     }
 
     static Sicht sicht(EntityManager em) {
@@ -281,6 +287,7 @@ public final class TestHandler {
             } catch (InterruptedException e) {
                 // wie blockierendes I/O, das den Interrupt nicht beachtet
                 unterbrochen = true;
+                sturUnterbrochen.countDown();
             }
         }
         return unterbrochen;
