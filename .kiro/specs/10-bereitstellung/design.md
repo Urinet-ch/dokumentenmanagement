@@ -6,6 +6,8 @@ Zielbild für neue Archiv-VPS mit einem oder mehreren Kunden, entschieden von Fa
 weder Code noch Infrastruktur. Die Umsetzung beginnt frühestens im Januar 2027. Die bestehende Urinet-VPS und ihre
 anderen Apps bleiben unverändert; insbesondere erfolgt keine implizite Migration, kein DNS-Wechsel und kein
 Umbau des bestehenden Heimserver-Relais.
+Die Abschnitte zum Zielbild beschreiben den geplanten Zustand und sind keine Aussage, dass eine Bereitstellung für
+mehrere Archiv-VPS bereits implementiert ist.
 
 Die Zielsetzung «per Knopfdruck» bedeutet einen freigegebenen Workflow oder ein Skript mit einer kurzen
 Checkliste. Providerbestellungen, DNS, das Offline-Verwahren privater Schlüssel und das Setzen notwendiger Secrets
