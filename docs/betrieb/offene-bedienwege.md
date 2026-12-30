@@ -55,6 +55,7 @@ Für den Wechsel genügt der Stufe-A-Lauf für `urinet` vom 15.12. (Entscheid Fa
 private Restore-Abdeckung sind durch die Stufe-B-Probe vom 17.12. belegt; deren Umfang und Grenzen stehen im
 [Laufprotokoll](./restore-probe-lauf-2026-12.md). Offene Ergänzungen zu 31.4 sowie Alarme für fehlgeschlagene
 Aufträge 31.5 bleiben vor echten Belegen erforderlich; bis zum Alarm täglich manuell prüfen. Leistungsmessung
-31.6 darf nach dem Start folgen.
-Die übrigen geltenden Wechselvoraussetzungen einschliesslich Spec 09, 29.10 bleiben bestehen. Die abschliessende
+31.6 darf nach dem Start folgen, ist aber vor der Öffnung des Scan-Eingangs vorgesehen.
+Die übrigen geltenden Wechselvoraussetzungen bleiben bestehen. Spec 09, 29.10 ist vor der Scan-Nutzung erforderlich,
+nicht vor dem Start von Upload und Mail nach dem gesonderten Go. Die abschliessende
 Freigabe und Systemprüfungen liegen bei Fabian. Alle Aufgaben bleiben bis zum jeweiligen Nachweis offen.

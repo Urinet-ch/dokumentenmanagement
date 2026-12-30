@@ -19,7 +19,8 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
   Der Werkzeugdienst wird auch von der OCR belegt.
 - **Arbeitsverzeichnis:** `archiv.qr-empfaenger.arbeitsverzeichnis`, Standard
   `${archiv.arbeit.verzeichnis}/qr-empfaenger`. Im Container (Benutzer ohne Home, Dateisystem `read_only`) liegt es
-  damit im Volume «arbeit». Jede PDF/A liegt dort nur während ihrer Prüfung (Rechte 700/600) und wird danach gelöscht.
+  damit im Volume «arbeit». Für die Prüfung wird die PDF/A dort mit Rechten 700/600 abgelegt und anschliessend
+  gelöscht; bei einem unvorhergesehenen Prozessabbruch ist die Bereinigung nicht zugesichert.
 - Je Mandant ein Aufruf. Der Lauf arbeitet ausschliesslich im Schema dieses Mandanten.
 
 ## Was geprüft wird
@@ -32,7 +33,7 @@ sudo docker compose --project-directory <compose-verzeichnis> -f <compose-datei>
   gelesenen Daten ersetzt; andere Einträge auf derselben Ebene in `qr_daten` bleiben erhalten.
 
 ## Ausgabe und Exit-Codes
-Die Ausgabe enthält nur Zähler, keine QR-Werte und keine Dokument-IDs:
+Die Ergebniszeile enthält nur Zähler, keine QR-Werte und keine Dokument-IDs:
 ```
 QR-Empfänger: <n> Dokumente geprüft, <m> ergänzt, <k> nicht lesbar, <f> Fristabläufe beim QR-Leser.
 ```
@@ -46,6 +47,7 @@ QR-Empfänger: <n> Dokumente geprüft, <m> ergänzt, <k> nicht lesbar, <f> Frist
 - Abbruch statt «nicht lesbar»: volle Platte oder Netzabbruch beim Kopieren, Ein-/Ausgabe im Arbeitsverzeichnis,
   Objektspeicher gestört, Werkzeugdienst nicht erreichbar oder weist den Auftrag ab, Werkzeug nicht startbar.
   Die Fehlerzeile nennt den Klassennamen und bei Fachfehlern zusätzlich den Fehlercode, aber keine Fehlerdetails.
+  Für einen nicht angelegten oder inaktiven Mandanten nennt die Fehlermeldung den eingegebenen Mandantencode.
 
 | Exit | Bedeutung |
 | --- | --- |

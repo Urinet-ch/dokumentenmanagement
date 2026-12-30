@@ -11,4 +11,6 @@ berücksichtigt. Die Pflichtwerte für die Compose-Interpolation werden im
 Bundle bereitgestellt.
 
 Für bis zu 500 MB Eingabe ist die Werkzeug-Dateigrenze 1 GiB; für Eingaben, Zwischen- und Ergebnisdateien zusammen
-gilt 4 GiB pro Auftrag. Diese Grenzen betreffen Plattenplatz, nicht das unveränderte Speicherbudget des Dienstes.
+gilt 4 GiB pro Auftrag. Der Dienst prüft das Arbeitsverzeichnis vor, während und nach dem Werkzeuglauf; die
+Gesamtgrenze ist kein dauerhaft durchgesetztes Plattenkontingent. Diese Grenzen betreffen Plattenplatz, nicht das
+unveränderte Speicherbudget des Dienstes.

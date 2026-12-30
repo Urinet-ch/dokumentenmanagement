@@ -18,15 +18,19 @@ Der JSON-Body enthält die Kennung:
 
 Der Endpunkt verlangt Rolle `inhaber` und Aktion A13. Er liefert chronologisch geordnet nur Zeilen, deren `benutzer`
 oder `bearbeiter` exakt der Kennung im Anfragekörper entspricht. Jede Zeile enthält `benutzer` und `bearbeiter`
-(`bearbeiter` ist bei normalen Benutzeraktionen leer), den zugehörigen Namen und die Rolle zur Zeit des Eintrags
-(bei einem Treffer über `bearbeiter` aus dessen Verzeichniszeile), Aktion, Zeitpunkt, Dokument-ID, IP-Adresse und
+(`bearbeiter` ist bei normalen Benutzeraktionen leer), soweit vorhanden den zugehörigen Namen und die Rolle,
+Aktion, Zeitpunkt, Dokument-ID, IP-Adresse und
 Protokolldetails. Der Export selbst wird als `PROTOKOLL_EINSICHT` mit
 `protokollEinsicht.export=true` protokolliert; der Filterwert wird nicht gespeichert. Eine im eigenen Mandanten
 unbekannte Kennung – auch eine Kennung aus einem anderen Mandanten – ergibt 404. Andere Rollen erhalten 403.
+Name und Rolle stammen aus dem Verzeichnisstand zum Eintrag; fehlt ein früherer Verzeichnisstand, wird die erste
+vorhandene Verzeichniszeile verwendet. Bei Treffern über `bearbeiter` gilt dessen Verzeichniszeile; sonst hat eine
+im Protokolleintrag gespeicherte Rolle Vorrang.
 
 Der Export ist ein technischer Auszug aus dem Zugriffsprotokoll, keine vollständige DSG-Auskunft über alle Datenorte.
-Er enthält nicht Einträge, in denen eine Person nur in den Protokolldetails erwähnt wird, Zugriffe der Person über
-Lese-Tokens (`token:<id>`) oder Zeilen ihres Benutzerverzeichnisses. Die Protokolldetails können weitere Personen
+Er enthält nicht Einträge, in denen eine Person nur in den Protokolldetails erwähnt wird, automatisch zugeordnete
+Zugriffe über Lese-Tokens (`token:<id>`) oder Zeilen ihres Benutzerverzeichnisses. Eine bekannte Tokenkennung kann
+separat abgefragt werden, wenn sie im Benutzerverzeichnis des Mandanten steht. Die Protokolldetails können weitere Personen
 betreffen, etwa die Kennung und Rolle eines Verwaltungsziels (`ziel`, `rolleAlt`, `rolleNeu`), den Halter eines
 API-Tokens (`halter`) oder ein Tailnet-Login (`tailnetLogin`). Auch Dokument- und IP-Angaben können Rückschlüsse auf
 weitere Personen erlauben. Kontakt-IDs in `kontakte` können auf Personen verweisen; Änderungen an der
