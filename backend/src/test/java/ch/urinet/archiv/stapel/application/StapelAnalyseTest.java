@@ -30,6 +30,8 @@ class StapelAnalyseTest {
     private final Speicher speicher = new Speicher();
     private int analysen;
     private String kopieHash = "a".repeat(64);
+    private long kopieGroesse = 10;
+    private MandantCode kopieMandant;
 
     @Test
     void analysiertNurNachPruefsummenvergleichUndIstIdempotent() throws Exception {
@@ -53,6 +55,20 @@ class StapelAnalyseTest {
     }
 
     @Test
+    void abweichendeGroesseWirdNichtAnalysiert() {
+        kopieGroesse = 11;
+        assertThatThrownBy(() -> analyse().ausfuehren(auftrag)).isInstanceOf(IllegalStateException.class);
+        assertThat(analysen).isZero();
+        assertThat(speicher.ergebnis).isNull();
+    }
+
+    @Test
+    void laedtDasOriginalImMandantenDesAuftrags() throws Exception {
+        analyse().ausfuehren(auftrag);
+        assertThat(kopieMandant).isEqualTo(auftrag.mandant());
+    }
+
+    @Test
     void zeitgrenzenMeldungWirdWertefreiInsStapelprotokollUebernommen() {
         UUID fehlerId = UUID.randomUUID();
 
@@ -67,7 +83,8 @@ class StapelAnalyseTest {
                     if (!methode.getName().equals("sicherungsKopie")) {
                         throw new UnsupportedOperationException(methode.getName());
                     }
-                    return new Kopie(kopieHash, 10);
+                    kopieMandant = (MandantCode) args[0];
+                    return new Kopie(kopieHash, kopieGroesse);
                 });
         SeitenAnalysePort seiten = (datei, schwelle) -> {
             analysen++;

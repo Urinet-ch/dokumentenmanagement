@@ -82,7 +82,8 @@ public class CsvUebernehmenSpeichern {
                         .filter(z -> z.ergebnis() == Ergebnis.UNVERAENDERT && z.kontaktId() != null)
                         .map(ImportZeile::kontaktId).toList());
                 for (ImportZeile zeile : block) {
-                    zaehlung.zaehlen(inaktiv.contains(zeile.kontaktId()) && zeile.ergebnis() == Ergebnis.UNVERAENDERT
+                    zaehlung.zaehlen(zeile.ergebnis() == Ergebnis.UNVERAENDERT && zeile.kontaktId() != null
+                            && inaktiv.contains(zeile.kontaktId())
                             ? Ausgang.AUSGELASSEN : kontakt(zeile, zuordnung, entscheide.get(zeile.nr())));
                     if (zeile.werte() == null) {
                         ohneWerte = true;
