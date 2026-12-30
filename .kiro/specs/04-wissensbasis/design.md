@@ -944,7 +944,9 @@ Einträge mit Seiten- bzw. Entwurfs-ID statt Dokument-ID, wie der Jahresexport (
 
 ### Frontend (`frontend/src/app/wissen/`)
 - Routen: `/wissen` (Index, Filter, Suche), `/wissen/ueberblick`, `/wissen/:ordner/:name` (Seite), `/wissen/log`,
-  `/wissen/entwuerfe`, `/wissen/entwuerfe/:id` (Diff und Aktionen). Angular standalone, Signals, OnPush.
+  `/wissen/entwuerfe`, `/wissen/entwuerfe/:id` (Diff und Aktionen), `/wissen/entwuerfe/import`,
+  `/wissen/entwuerfe/meine`, `/wissen/entwuerfe/meine/:id` und `/wissensbasis/einstellungen`. Angular standalone,
+  Signals, OnPush.
 - Seite: gerendertes HTML vom Server wird ohne `[innerHTML]` in sichere Textknoten und interne Links umgewandelt;
   Quellenliste mit Chips zum Dokument (`/dokument/:id?seite=n`); Banner für Hinweise. Der Index liefert den Hinweis
   `quellePruefen` und filtert auf Wunsch nach einer Dokument-ID, jeweils unter demselben Sichtbarkeitsfilter wie
@@ -1082,6 +1084,12 @@ wie bisher drin. Req 1.4 weisen Ingest (`ingest.feature`), Freigabe (`quelldokum
 | Code | Name | Gruppen | Pflichtfelder | Zusatz | Vertraulichkeit | Aufbewahrung | `gesetzliche_pflicht` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `WISSENSQUELLE` | Wissensquelle | `frei` | `titel`, `datum` | `herausgeber` (Text, optional) | `NORMAL` | unbefristet | nein |
+
+**Aktueller Stand (Requirement 20):** Die Dokumentart und der Seed-Teil
+`seed/_alle/dokumentarten-wissen.json` sind entfernt. Changeset `070-wissensquelle-markierung` migriert bestehende
+Dokumente der Art `WISSENSQUELLE` zur Art `PROJEKTDOKUMENT` und markiert sie; neue Mandanten erhalten die Art nicht.
+`KonfigurationWissensquelleSeedTest` prüft, dass die Seeds die Art nicht mehr enthalten und ein Seed mit der Art
+abgelehnt wird. Die Beschreibung oben und Umsetzung 13.2 bleiben der ausdrücklich historische Stand vor Requirement 20.
 
 ## Data Models (neu in `m_<code>`, Liquibase-Changelog `db/mandant`)
 ```sql
@@ -1307,6 +1315,9 @@ wissens_einstellung(id int pk default 1, budget_tokens int, lint_budget_tokens i
   `quelle-geprueft` läuft über `@ErfordertAktion` vor den Sperren; nur die Sichtbarkeit der Seite wird nach der
   Zeilensperre geprüft.
 
+Die mit Requirement 20 ergänzte Tabelle `wissensquelle_markierung` und die Migration der bisherigen Art stehen unter
+«Wissensquelle als Markierung (Requirement 20)»; massgebend ist das Changeset `070-wissensquelle-markierung`.
+
 ## Error Handling
 - KI nicht erreichbar oder Zeitüberschreitung: Teilauftrag zählt als Fehlversuch (3 Versuche, Backoff nach Spec 01).
   Danach Entwurf `FEHLER` mit Hinweis «Die Wissensquelle konnte nicht verarbeitet werden. Sie ist archiviert; der
@@ -1327,7 +1338,7 @@ wissens_einstellung(id int pk default 1, budget_tokens int, lint_budget_tokens i
 - Embedding- oder Reranker-Ausfall: Suche nach Volltext mit `degradiert=true`; Freigabe bleibt gültig, der Auftrag
   `WISSEN_EMBEDDING` wird wiederholt.
 - Neue Fehlercodes: `KEINE_WISSENSQUELLE`, `ENTWURF_BEFUND`, `VERTRAULICHKEIT_ZU_TIEF`, `VERTRAULICHKEIT_UNGUELTIG`,
-  `ANALYSE_NICHT_MOEGLICH`; sonst Codes aus Spec 01 (`STATUS_KONFLIKT`, `VERSION_KONFLIKT`, `VERSION_FEHLT`,
+  `ANALYSE_NICHT_MOEGLICH`, `PAKET_UNGUELTIG`, `WISSEN_NICHT_FREIGESCHALTET`; sonst Codes aus Spec 01 (`STATUS_KONFLIKT`, `VERSION_KONFLIKT`, `VERSION_FEHLT`,
   `NICHT_ERLAUBT`, `NICHT_GEFUNDEN`, `PFLICHTFELD_FEHLT`) und `BUDGET` (Spec 03).
 - Import (Requirement 19): 422 `PAKET_UNGUELTIG` (neuer Code: Format, Grenzen, Pfade, YAML, `paket.yaml`, falscher Mandant,
   Zeitgrenze, `erzeugt_mit: cloud` mit `INTERN`; Problem Details mit Liste von Codes und Pfaden, nie Inhalte); 413
@@ -1335,6 +1346,8 @@ wissens_einstellung(id int pk default 1, budget_tokens int, lint_budget_tokens i
   aus Spec 01. Befunde an einer Änderung (`QUELLE_UNBEKANNT`, `AUSZUG_*` u. a.) sind kein Fehler des Imports, sondern
   sperren erst das Annehmen (422 `ENTWURF_BEFUND`). `PAKET_UNGUELTIG` trägt Aufgabe 15.6 in die abschliessende Liste von Spec 01
   und das Enum `Fehlercode` ein (FehlercodeSpecTest), nicht dieser Spec-PR.
+- Nicht freigeschaltetes Wissen: HTTP 403 `WISSEN_NICHT_FREIGESCHALTET`; laufende und wartende Wissensaufträge
+  enden bei Abschaltung mit dem Grund `WISSEN_AUSGESCHALTET` (Requirement 22.6, 22.9).
 
 ## Testing Strategy
 Jedes Kriterium ohne Nachweis-Vermerk hat ein Cucumber-Szenario mit Tag `@req-<x.y>` (tech.md). Die Features
