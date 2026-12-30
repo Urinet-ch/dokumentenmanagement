@@ -3,6 +3,7 @@ package ch.urinet.archiv.gemeinsam;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -10,13 +11,61 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BrowserBackendBereitschaftTest {
+    @Test
+    void wartetBeiVerbindungssperreBisMinioErreichbarIst() throws Exception {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        var server = new AtomicReference<HttpServer>();
+        Object schloss = new Object();
+        CountDownLatch bereit = new CountDownLatch(1);
+        ScheduledExecutorService terminplaner = Executors.newSingleThreadScheduledExecutor();
+        Runnable starten = () -> {
+            synchronized (schloss) {
+                if (server.get() == null) {
+                    HttpServer bereitgestellterServer;
+                    try {
+                        bereitgestellterServer = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
+                    } catch (IOException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    bereitgestellterServer.createContext("/minio/health/ready", austausch -> {
+                        austausch.sendResponseHeaders(200, -1);
+                        austausch.close();
+                    });
+                    bereitgestellterServer.start();
+                    server.set(bereitgestellterServer);
+                    bereit.countDown();
+                }
+            }
+        };
+        var startauftrag = terminplaner.schedule(starten, 600, TimeUnit.MILLISECONDS);
+        long beginn = System.nanoTime();
+        try {
+            MinioBereitschaft.warten(URI.create("http://127.0.0.1:" + port), Duration.ofSeconds(5));
+            assertThat(bereit.await(0, TimeUnit.MILLISECONDS)).isTrue();
+            assertThat(Duration.ofNanos(System.nanoTime() - beginn)).isGreaterThanOrEqualTo(Duration.ofMillis(500));
+        } finally {
+            startauftrag.cancel(false);
+            terminplaner.shutdownNow();
+            terminplaner.awaitTermination(1, TimeUnit.SECONDS);
+            HttpServer bereitgestellterServer = server.get();
+            if (bereitgestellterServer != null) {
+                bereitgestellterServer.stop(0);
+            }
+        }
+    }
+
     @Test
     void wartetBisMinioBereitIst() throws Exception {
         AtomicInteger anfragen = new AtomicInteger();
@@ -27,7 +76,7 @@ class BrowserBackendBereitschaftTest {
         });
         server.start();
         try {
-            BrowserBackendTest.aufMinioWarten(endpoint(server), Duration.ofSeconds(5));
+            MinioBereitschaft.warten(endpoint(server), Duration.ofSeconds(5));
             assertThat(anfragen).hasValue(3);
         } finally {
             server.stop(0);
@@ -43,7 +92,7 @@ class BrowserBackendBereitschaftTest {
         });
         server.start();
         try {
-            assertThatThrownBy(() -> BrowserBackendTest.aufMinioWarten(endpoint(server), Duration.ofMillis(400)))
+            assertThatThrownBy(() -> MinioBereitschaft.warten(endpoint(server), Duration.ofMillis(400)))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("Objektspeicher MinIO innerhalb der Frist nicht bereit")
                     .hasNoCause();
@@ -58,7 +107,7 @@ class BrowserBackendBereitschaftTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
         }
-        assertThatThrownBy(() -> BrowserBackendTest.aufMinioWarten(URI.create("http://127.0.0.1:" + port),
+        assertThatThrownBy(() -> MinioBereitschaft.warten(URI.create("http://127.0.0.1:" + port),
                 Duration.ofMillis(400)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Objektspeicher MinIO innerhalb der Frist nicht bereit")
@@ -69,7 +118,7 @@ class BrowserBackendBereitschaftTest {
     void begrenztAuchWartenAufEineAntwort() throws Exception {
         try (ServerSocket socket = new ServerSocket(0)) {
             long start = System.nanoTime();
-            assertThatThrownBy(() -> BrowserBackendTest.aufMinioWarten(
+            assertThatThrownBy(() -> MinioBereitschaft.warten(
                     URI.create("http://127.0.0.1:" + socket.getLocalPort()), Duration.ofMillis(400)))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("Objektspeicher MinIO innerhalb der Frist nicht bereit");
@@ -93,7 +142,7 @@ class BrowserBackendBereitschaftTest {
             });
             try {
                 long start = System.nanoTime();
-                assertThatThrownBy(() -> BrowserBackendTest.aufMinioWarten(
+                assertThatThrownBy(() -> MinioBereitschaft.warten(
                         URI.create("http://127.0.0.1:" + socket.getLocalPort()), Duration.ofMillis(400)))
                         .isInstanceOf(IllegalStateException.class);
                 assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
