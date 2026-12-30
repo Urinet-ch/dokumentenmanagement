@@ -70,7 +70,36 @@ class SicherungBucketExportTest {
         });
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         export.zuwachs(MANDANT, LAUF_ID, version -> true, ausgabe);
-        assertThat(leseObjekte(ausgabe.toByteArray())).noneMatch(s -> s.startsWith("steuer-mappen/"));
+        assertThat(leseObjekte(ausgabe.toByteArray()))
+                .noneMatch(s -> s.startsWith("steuer-mappen/") || s.startsWith("archiv/geloescht@"));
+    }
+
+    @Test
+    void objektzeitBleibtImSicherungsstromErhalten() throws Exception {
+        Eintrag eintrag = eintrag("archiv/a", "a1", false, "synthetisch", null);
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+
+        new SicherungBucketExport(ablage(List.of(eintrag))).zuwachs(MANDANT, LAUF_ID, version -> true, ausgabe);
+
+        BucketExportLeser leser = new BucketExportLeser(new ByteArrayInputStream(ausgabe.toByteArray()));
+        assertThat(leser.naechstes().orElseThrow().lastModified()).isEqualTo(eintrag.version().lastModified());
+    }
+
+    @Test
+    void abweichendeGroesseBrichtVorDemNaechstenObjektAb() throws Exception {
+        Eintrag original = eintrag("archiv/a", "a1", false, "synthetisch", null);
+        Eintrag falsch = new Eintrag(original.version(), original.sperre(), original.groesse() + 1,
+                original.sha256(), original.schreiben());
+        Eintrag zweites = eintrag("archiv/b", "b1", false, "zweites", null);
+        Eintrag darfNichtKopiertWerden = new Eintrag(zweites.version(), zweites.sperre(), zweites.groesse(),
+                zweites.sha256(), ziel -> {
+                    throw new AssertionError("Das zweite Objekt darf nicht kopiert werden");
+                });
+
+        assertThatThrownBy(() -> new SicherungBucketExport(ablage(List.of(falsch, darfNichtKopiertWerden)))
+                .zuwachs(MANDANT, LAUF_ID, version -> true, new ByteArrayOutputStream()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Objektgrösse");
     }
 
     @Test
