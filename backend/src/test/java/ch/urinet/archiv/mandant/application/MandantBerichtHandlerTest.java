@@ -29,6 +29,7 @@ class MandantBerichtHandlerTest {
 
             @Override
             public Optional<Eintrag> lesen(YearMonth angefragt) {
+                assertThat(angefragt).isEqualTo(monat);
                 return Optional.ofNullable(eintrag);
             }
 
@@ -41,10 +42,13 @@ class MandantBerichtHandlerTest {
 
             @Override
             public void mailVersandt(YearMonth angefragt) {
+                assertThat(angefragt).isEqualTo(monat);
                 eintrag = new Eintrag(eintrag.bericht(), true);
             }
         };
         MandantBerichtDaten daten = (code, fenster) -> {
+            assertThat(code).isEqualTo(mandant);
+            assertThat(fenster.monat()).isEqualTo(monat);
             erhebungen.incrementAndGet();
             return bericht;
         };

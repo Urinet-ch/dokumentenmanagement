@@ -22,6 +22,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /** Pflichtfelder beim Bestätigen (Req 8.3, 2.22), ohne Quarkus. */
@@ -72,6 +73,9 @@ class DokumentBestaetigenTest {
                 "x".repeat(Bestaetigung.TITEL_MAX), "x".repeat(Bestaetigung.PARTNER_MAX),
                 List.of("x".repeat(Bestaetigung.TAG_MAX))))
                 .doesNotThrowAnyException();
+        assertThatCode(() -> DokumentBestaetigen.textlaengenPruefen("Titel", null,
+                java.util.Collections.nCopies(Bestaetigung.TAGS_MAX, "tag")))
+                .doesNotThrowAnyException();
 
         assertThat(catchThrowableOfType(FachFehler.class,
                 () -> DokumentBestaetigen.textlaengenPruefen(
@@ -85,6 +89,10 @@ class DokumentBestaetigenTest {
                 () -> DokumentBestaetigen.textlaengenPruefen("Titel", null,
                         java.util.Collections.nCopies(Bestaetigung.TAGS_MAX + 1, "x"))).code())
                 .isEqualTo(Fehlercode.METADATEN_ZU_LANG);
+        assertThatThrownBy(() -> DokumentBestaetigen.textlaengenPruefen("Titel", null,
+                List.of("x".repeat(Bestaetigung.TAG_MAX + 1))))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.METADATEN_ZU_LANG));
     }
 
     private static Bestaetigung bestaetigung(String titel, BigDecimal betrag) {
@@ -101,6 +109,39 @@ class DokumentBestaetigenTest {
                 bestaetigung("Probe", null), stand(Set.of()))).doesNotThrowAnyException();
         assertThat(DokumentBestaetigen.fehlendePflichtfelder(art, bestaetigung("Probe", null), Set.of()))
                 .containsExactly("zusatz.sitzung");
+    }
+
+    @Test
+    void ungueltigeRichtungWirdAbgelehnt() {
+        assertUngueltig(bestaetigungMitWerten(null, "UNBEKANNT", null, null));
+    }
+
+    @Test
+    void ungueltigeWaehrungWirdAbgelehnt() {
+        assertUngueltig(bestaetigungMitWerten(null, null, null, "CH1"));
+    }
+
+    @Test
+    void geschaeftsjahrMussInnerhalbDerGrenzenLiegen() {
+        assertUngueltig(bestaetigungMitWerten(1899, null, null, null));
+        assertUngueltig(bestaetigungMitWerten(3000, null, null, null));
+        assertThatCode(() -> DokumentBestaetigen.werte(bestaetigungMitWerten(1900, null, null, null)))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> DokumentBestaetigen.werte(bestaetigungMitWerten(2999, null, null, null)))
+                .doesNotThrowAnyException();
+    }
+
+    private static void assertUngueltig(Bestaetigung eingabe) {
+        assertThatThrownBy(() -> DokumentBestaetigen.werte(eingabe))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+    }
+
+    private static Bestaetigung bestaetigungMitWerten(Integer geschaeftsjahr, String richtung, BigDecimal betrag,
+                                                       String waehrung) {
+        return new Bestaetigung("SPENDE", "Probe", LocalDate.of(2026, 3, 10), null, null, List.of(), "NORMAL",
+                null, geschaeftsjahr, null, richtung, betrag, waehrung, null, null, null, null, null, null, null,
+                false, false);
     }
 
     private static Stand stand(Set<String> zusatz) {

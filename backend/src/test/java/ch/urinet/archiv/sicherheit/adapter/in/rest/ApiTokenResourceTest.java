@@ -112,6 +112,14 @@ class ApiTokenResourceTest {
         MandantAufloesung mandant = new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of(code.schema()));
         ApiTokenResource resource = new ApiTokenResource(verwaltung, mandant, identitaet, null, passkey);
+        ApiTokenResource frischerPasskey = new ApiTokenResource(verwaltung, mandant, identitaet, null, passkey());
+        assertThatThrownBy(() -> frischerPasskey.gueltigBisSetzen("probe", null))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.PFLICHTFELD_FEHLT));
+        assertThatThrownBy(() -> frischerPasskey.gueltigBisSetzen("probe",
+                new ApiTokenResource.ApiTokenAblaufDto(null)))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.PFLICHTFELD_FEHLT));
         assertThatThrownBy(() -> resource.gueltigBisSetzen("probe",
                 new ApiTokenResource.ApiTokenAblaufDto(LocalDate.of(2027, 12, 1))))
                 .isInstanceOfSatisfying(Verweigerung.class,

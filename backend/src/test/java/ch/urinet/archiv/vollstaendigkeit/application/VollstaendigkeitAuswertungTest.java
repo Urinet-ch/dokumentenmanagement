@@ -96,6 +96,7 @@ class VollstaendigkeitAuswertungTest {
                 }, luecke -> "synthetische-kennung");
 
         assertThat(ausgabe.vollstaendig()).isTrue();
+        assertThat(ausgabe.geschaeftsjahr()).isEqualTo(2026);
         assertThat(aufrufe[0]).isEqualTo(1);
         assertThat(ausgabe.kategorien()).singleElement().satisfies(kategorie ->
                 assertThat(kategorie.luecken()).hasSize(2).allSatisfy(luecke -> {
@@ -110,6 +111,31 @@ class VollstaendigkeitAuswertungTest {
             assertThat(new PDFTextStripper().getText(dokument)).contains(id.toString(), "2026-01", GRUND.text())
                     .doesNotContain(interneGruppe);
         }
+    }
+
+    @Test
+    void ordnetLueckenNurDerPassendenRegelUndArtZu() {
+        var bericht = new Lueckenbericht.BerichtIntern(2026, List.of(
+                kategorie("regel-a", "ART_A", "2026-01"),
+                kategorie("regel-a", "ART_B", "2026-02"),
+                kategorie("regel-b", "ART_A", "2026-03")), 0);
+
+        var ausgabe = VollstaendigkeitAuswertung.bericht(bericht, ERFUELLT, Map.of(),
+                gruppe -> UUID.randomUUID(), VollstaendigkeitAuswertung.Schluessel::fehlend);
+
+        assertThat(ausgabe.kategorien()).hasSize(3);
+        assertThat(ausgabe.kategorien().get(0).luecken())
+                .extracting(VollstaendigkeitBerichtDaten.Luecke::wert).containsExactly("2026-01");
+        assertThat(ausgabe.kategorien().get(1).luecken())
+                .extracting(VollstaendigkeitBerichtDaten.Luecke::wert).containsExactly("2026-02");
+        assertThat(ausgabe.kategorien().get(2).luecken())
+                .extracting(VollstaendigkeitBerichtDaten.Luecke::wert).containsExactly("2026-03");
+    }
+
+    private static Lueckenbericht.KategorieIntern kategorie(String regel, String art, String fehlend) {
+        var kategorie = new Lueckenbericht.Kategorie(Lueckenbericht.Regel.ERWARTET, art, "MONAT",
+                null, 0, null, 1, List.of(reihe(1, fehlend)));
+        return new Lueckenbericht.KategorieIntern(kategorie, regel, List.of("gruppe"));
     }
 
     private static Lueckenbericht.Reihe reihe(long anzahl, String fehlend) {
