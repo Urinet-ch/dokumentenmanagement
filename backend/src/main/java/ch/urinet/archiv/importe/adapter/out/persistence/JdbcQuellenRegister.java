@@ -335,6 +335,34 @@ public class JdbcQuellenRegister implements QuellenRegister {
     }
 
     @Override
+    public void dubletteFachlichEntschieden(UUID dokumentId, UUID dubletteId) {
+        String schema = schema();
+        UUID laufId;
+        try (Connection verbindung = verbindung();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select quelle_lauf_id from " + schema + ".dokument where id = ? for update")) {
+            abfrage.setObject(1, dokumentId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next() || zeile.getObject(1, UUID.class) == null) {
+                    return;
+                }
+                laufId = zeile.getObject(1, UUID.class);
+            }
+        } catch (SQLException e) {
+            throw fehler("Quelllauf des Dublettendokuments nicht gelesen", e);
+        }
+
+        ausfuehren("update " + schema + ".quelle_lauf l set dublette_fachlich = dublette_fachlich + 1 "
+                        + "where l.id = ? and l.art <> 'TROCKEN' "
+                        + "and exists (select 1 from " + schema + ".dublette d where d.id = ? "
+                        + "and d.dokument_id = ? and d.status = 'OFFEN') "
+                        + "and not exists (select 1 from " + schema + ".dublette vorher "
+                        + "where vorher.dokument_id = ? and vorher.id <> ? and vorher.status = 'ENTSCHIEDEN' "
+                        + "and vorher.aktion <> 'KEIN_DUPLIKAT')",
+                List.of(laufId, dubletteId, dokumentId, dokumentId, dubletteId));
+    }
+
+    @Override
     public Set<String> vorhandenePruefsummen(Collection<String> sha256, Optional<Sichtregel> sicht,
                                               boolean stapelEinsehbar) {
         // dasselbe Prädikat wie Suche und Listen (SichtregelSql), benannte Parameter als Platzhalter der Reihe nach
