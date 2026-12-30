@@ -23,6 +23,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -100,11 +102,39 @@ class AenderungFeedTest {
         }
     }
 
-    private String cursor() {
+    private String cursor() throws SQLException {
+        horizontAbwarten();
         return imMandanten(() -> feed.lesen(schluessel(Zugriffsstufe.VORSTAND), Optional.empty(), 100).cursor().kodieren());
     }
 
-    private FeedSeite<LeseAenderung> lesen(Zugriffsstufe stufe, String seit) {
+    private FeedSeite<LeseAenderung> lesen(Zugriffsstufe stufe, String seit) throws SQLException {
+        horizontAbwarten();
+        return sofortLesen(stufe, seit);
+    }
+
+    /**
+     * Der Feed gibt nur Einträge unterhalb der ältesten offenen Transaktion aus (Req 14.3). Auch eine fremde, etwa die
+     * eines Hintergrundjobs, hält ihn kurz an; darum hier warten, bis alle abgeschlossenen Einträge lesbar sind.
+     */
+    private void horizontAbwarten() throws SQLException {
+        Instant ende = Instant.now().plusSeconds(10);
+        try (Connection verbindung = datenquelle.getConnection(); PreparedStatement befehl = verbindung.prepareStatement(
+                "select not exists (select 1 from m_urinet.webseite_aenderung "
+                        + "where xid >= pg_snapshot_xmin(pg_current_snapshot()))")) {
+            while (true) {
+                try (ResultSet z = befehl.executeQuery()) {
+                    z.next();
+                    if (z.getBoolean(1)) {
+                        return;
+                    }
+                }
+                assertThat(Instant.now()).as("Horizont des Feeds rückt nach").isBefore(ende);
+                LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
+            }
+        }
+    }
+
+    private FeedSeite<LeseAenderung> sofortLesen(Zugriffsstufe stufe, String seit) {
         return imMandanten(() -> feed.lesen(schluessel(stufe), Optional.of(seit), 500));
     }
 
@@ -263,7 +293,7 @@ class AenderungFeedTest {
                 ausfuehren("update m_urinet.dokument set version = version + 1 where id = ?", b);
                 ausfuehren("update m_urinet.dokument set version = version + 1 where id = ?", c);
 
-                FeedSeite<LeseAenderung> waehrend = lesen(Zugriffsstufe.VORSTAND, start);
+                FeedSeite<LeseAenderung> waehrend = sofortLesen(Zugriffsstufe.VORSTAND, start);
                 assertThat(waehrend.eintraege()).as("nichts vor dem Ende der offenen Transaktion").isEmpty();
 
                 AenderungFeedPort.Horizont horizont = port.horizont();
