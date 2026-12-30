@@ -3,6 +3,7 @@ package ch.urinet.archiv.startseite.domain;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /** Stabile Element-IDs der Schnellansicht; die Reihenfolge ist zugleich die Katalogreihenfolge. */
@@ -28,22 +29,34 @@ public enum StartseitenElement {
     VERWALTUNG_API_TOKENS("verwaltung-api-tokens", "verwaltung", "A14"),
     QUELLEN("quellen", "verwaltung", "A27");
 
-    private static final LocalDate BESTAND_EINGEFUEHRT = LocalDate.of(2026, 12, 6);
-
     private final String id;
     private final String gruppe;
     private final String aktion;
+    private final LocalDate eingefuehrt;
     private final boolean entfernt;
 
     StartseitenElement(String id, String gruppe, String aktion) {
-        this(id, gruppe, aktion, false);
+        this(id, gruppe, aktion, Einfuehrungsdaten.BESTAND_EINGEFUEHRT, false);
+    }
+
+    StartseitenElement(String id, String gruppe, String aktion, LocalDate eingefuehrt) {
+        this(id, gruppe, aktion, eingefuehrt, false);
     }
 
     StartseitenElement(String id, String gruppe, String aktion, boolean entfernt) {
+        this(id, gruppe, aktion, Einfuehrungsdaten.BESTAND_EINGEFUEHRT, entfernt);
+    }
+
+    StartseitenElement(String id, String gruppe, String aktion, LocalDate eingefuehrt, boolean entfernt) {
         this.id = id;
         this.gruppe = gruppe;
         this.aktion = aktion;
+        this.eingefuehrt = Objects.requireNonNull(eingefuehrt);
         this.entfernt = entfernt;
+    }
+
+    private static final class Einfuehrungsdaten {
+        private static final LocalDate BESTAND_EINGEFUEHRT = LocalDate.of(2026, 12, 6);
     }
 
     public String id() {
@@ -59,7 +72,7 @@ public enum StartseitenElement {
     }
 
     public LocalDate eingefuehrt() {
-        return BESTAND_EINGEFUEHRT;
+        return eingefuehrt;
     }
 
     public boolean entfernt() {

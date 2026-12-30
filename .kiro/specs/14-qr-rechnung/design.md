@@ -90,6 +90,8 @@ und `\\` sind Maskierungen im Wert. Ein unbekanntes Tag wird übergangen.
 | `/31/` bis `/33/` | MWST-Datum, -Sätze, Einfuhrsteuer | nicht übernommen (2.5) |
 | `/40/` | Konditionen `Skonto:Tage`, mehrere mit `;` | Fälligkeit = Belegdatum + Tage des Eintrags mit Skonto `0` (2.2, 2.3) |
 
+Eine Kondition über 3650 Tage in `/40/` wird übergangen (Requirement 2.6, `Rechnungsinformationen.java`).
+
 Beispiel aus der Syntaxdefinition: `//S1/10/10201409/11/190512/20/1400.000-53/30/106017086/31/180508/32/7.7/40/2:10;0:30`
 ergibt Belegnummer `10201409`, Belegdatum 12.05.2019, UID `CHE-106.017.086` und Fälligkeit 11.06.2019.
 

@@ -92,6 +92,25 @@ describe('Startseitenlayout (Req 1.1, 1.3, 2.2, 3.4, 7.2)', () => {
     ).toEqual(['chat', 'quellen']);
     expect(layout.sichtbar.find((kachel) => kachel.punkt.element === 'quellen')?.neu).toBe(true);
     expect(layout.sichtbar.find((kachel) => kachel.punkt.element === 'chat')?.neu).toBe(false);
+
+    const erneutGespeichert = startseiteLayout(
+      [punkt('suche'), punkt('quellen'), punkt('chat')],
+      { ...stand, geaendertAm: '2026-12-06T11:00:00Z' },
+      'inhaber',
+      heute,
+    );
+    expect(erneutGespeichert.sichtbar.find((kachel) => kachel.punkt.element === 'quellen')?.neu).toBe(false);
+  });
+
+  it('schliesst den 60. Kalendertag ein', () => {
+    const amRand: StartseiteDto = {
+      angepasst: true,
+      geaendertAm: '2026-10-06T12:00:00Z',
+      elemente: [],
+      katalog: [{ id: 'quellen', eingefuehrt: '2026-10-07' }],
+    };
+    const nachRand = startseiteLayout([punkt('quellen')], amRand, 'inhaber', heute);
+    expect(nachRand.sichtbar[0].neu).toBe(true);
   });
 
   it('liefert einen Leerzustand, wenn alle sichtbaren Elemente ausgeblendet sind', () => {
