@@ -17,6 +17,9 @@ def namen(muster):
 
 
 def wert_ausgegeben(wert, ausgabe):
+    # «ein» und «aus» stehen auch in Wörtern der festen Texte; alle anderen Werte dürfen nirgends vorkommen
+    if wert not in ("ein", "aus"):
+        return wert in ausgabe
     return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(wert)}(?![A-Za-z0-9_])", ausgabe))
 
 
