@@ -5,6 +5,7 @@ Aufruf: python3 -m unittest tools/test_archiv_client.py
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import socket
@@ -185,6 +186,12 @@ class ArchivClientTest(unittest.TestCase):
         with socket.socket() as frei:
             frei.bind(("127.0.0.1", 0))
             return f"http://127.0.0.1:{frei.getsockname()[1]}"
+
+    def test_pruefsumme_beruecksichtigt_auch_blockgrenzen(self):
+        inhalt = b"a" * (1024 * 1024) + b"letztes Byte"
+        pdf = self.ausgabe / "pruefsumme.pdf"
+        pdf.write_bytes(inhalt)
+        self.assertEqual(archiv_client._sha256(pdf), hashlib.sha256(inhalt).hexdigest())
 
     def test_req_11_12_ersetzt_zeichen_nach_req_3_10_im_dateinamen(self):
         faelle = {

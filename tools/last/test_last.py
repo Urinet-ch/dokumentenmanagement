@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import random
 import struct
 import subprocess
 import sys
@@ -274,6 +275,25 @@ class SkriptTest(unittest.TestCase):
              patch("sys.stdout", new_callable=io.StringIO):
             self.assertEqual(suche.main(), 1)
 
+    def test_upload_p95_genau_an_der_grenze_bestanden(self):
+        with patch.object(upload, "token_lesen", return_value="token"), \
+             patch.object(upload, "hochladen", return_value=(202, 2.0)), \
+             patch.object(sys, "argv", ["upload.py", "--url", self.url, "--anzahl", "1",
+                                        "--parallel", "1", "--groesse", "2000"]), \
+             patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(upload.main(), 0)
+
+    def test_suche_lehnt_null_anfragen_vor_der_messung_ab(self):
+        lauf = self.starten("suche.py", "--url", self.url, "--anzahl", "0", "--parallel", "1",
+                            "--ohne-bestandsabfrage")
+        self.assertEqual(lauf.returncode, 2)
+        self.assertEqual(Server.anfragen, [])
+
+    def test_suche_filteranfrage_ist_wiederholbar(self):
+        parameter = suche.parameter(3, ["synthetisch"], random.Random(143))
+        self.assertEqual(parameter["datumVon"], "2024-01-01")
+        self.assertEqual(parameter, suche.parameter(3, ["synthetisch"], random.Random(143)))
+
     def test_suche_zaehlt_aufwaermen_nicht(self):
         lauf = self.starten("suche.py", "--url", self.url, "--anzahl", "6", "--parallel", "2", "--aufwaermen", "4",
                             "--grenze", "30", "--json")
@@ -398,6 +418,13 @@ class AuswertungTest(unittest.TestCase):
                 pfad.write_text("lauf,status,dauer_s\n" + zeilen, encoding="utf-8")
                 with self.assertRaises(ValueError):
                     auswertung.auswerten(pfad)
+
+    def test_nulldauer_ist_gueltig(self):
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = Path(ordner) / "werte.csv"
+            pfad.write_text("lauf,status,dauer_s\n1,ok,0\n", encoding="utf-8")
+            wert = auswertung.auswerten(pfad)
+            self.assertEqual((wert["p50_s"], wert["p95_s"], wert["fehler"]), (0, 0, 0))
 
 
 if __name__ == "__main__":
