@@ -245,6 +245,13 @@ public class ScanEingangSchritte {
         hashes.put(name, worker.sha256(lokal));
     }
 
+    @Wenn("die Datei «{}» liegt direkt im Scan-Eingang im Profil «{word}»")
+    public void temporaereDateiDirektAblegen(String name, String profil) throws IOException {
+        Path ziel = verzeichnis.resolve("eingang/scan-urinet").resolve(profil).resolve(name);
+        Files.write(ziel, INHALT);
+        hochgeladeneDateien.put(name, ziel);
+    }
+
     @Wenn("«{word}» die Datei «{}» hochzuladen versucht")
     public void hochladenVersuchen(String benutzer, String pfad) {
         try {
