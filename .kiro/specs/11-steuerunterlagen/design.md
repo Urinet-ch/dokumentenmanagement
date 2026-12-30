@@ -20,7 +20,7 @@ Steuerregeln und Perioden werden nicht aus einem Kanton oder einer Steuer-Softwa
 
 | Baustein | Bestand und Fundstelle | Folge für Spec 11 |
 | --- | --- | --- |
-| Mandanten | Produkt-Steering führt `urinet` und `vhf-gsk`; die Seeds unter `backend/src/main/resources/seed/` enthalten nur `urinet` und `vhf-gsk`. README «Mandant anlegen» provisionsiert Mandanten einzeln. Eine natürliche Person ist nicht als eigener Mandant angelegt. | Private Unterlagen erhalten einen eigenen Mandanten mit eigener Schema-, Bucket-, Konfigurations- und Benutzerzuordnung; KI-Freigabe durch Stichprobe und Aufbewahrungsregeln nach Spec 05 berücksichtigen. |
+| Mandanten | Produkt-Steering führt `urinet` und `vhf-gsk`; das Repository enthält zusätzlich einen vollständigen privaten Seed sowie `seed/vorlagen/steuer-privat.json`. Mandanten werden einzeln provisioniert; ein Seed allein trägt keinen Mandanten ins Laufzeitregister ein. | Private Unterlagen erhalten einen eigenen Mandanten mit eigener Schema-, Bucket-, Konfigurations- und Benutzerzuordnung; KI-Freigabe durch Stichprobe und Aufbewahrungsregeln nach Spec 05 berücksichtigen. |
 | Dokumentarten | Spec 01 Req 9 führt Arten je Mandant; Spec 05 erweitert sie mit `selbst_ausgestellt`, KI-Hinweisen und Zusatzfeldern. `seed/urinet/konfiguration.json` enthält unter anderem Arten für Bank, Behörde, Lohn und Versicherung. | Für Steuerunterlagen bestehende Dokumente wiederverwenden. Keine neue Dokumentart für jede einzelne Steuerkategorie voraussetzen. |
 | Datum, Partner und Betrag | `dokument.datum` und `dokument.partner_id` sowie `dokument_finanz.betrag NUMERIC(12,2)`, `waehrung`, Belegnummer und Richtung bilden vorhandene Finanzdaten ab (Spec 01 design.md); nach Spec 05, 8.8 nur für Arten der Gruppe `finanz`. | Übersicht kann Belegfelder anzeigen; ohne `finanz` ist kein Dokumentbetrag vorausgesetzt. Manuelle Beträge, Teilbeträge und Korrekturen sind mit Pflichtbegründung zulässig. |
 | Tags und Klassifikationen | Spec 01 führt freie `dokument.tags`; Spec 05 bietet versionierte, je Mandant konfigurierbare Klassifikationen mit flacher Werteliste. | Tags bleiben freie Suchbegriffe und sind keine Steuermarkierungen: Sie tragen weder Steuerjahr noch Status, angesetzten Betrag oder Historie. Kategorienkatalog in die Konfiguration nach Spec-05-Mechanik integrieren. |
@@ -28,15 +28,15 @@ Steuerregeln und Perioden werden nicht aus einem Kanton oder einer Steuer-Softwa
 | Eingangskorb | Spec 01 Req 8 zeigt Vorschläge und unsichere Felder; A6/A7 der Matrix steuern Korrektur und Bestätigung. Nicht bestätigte Dokumente gelten als `PERSONAL` (Req 2.21). | Steuerwerte im bestehenden Prüffluss bestätigen lassen. Die Steuerfunktion darf `PERSONAL` weder lockern noch eine unbestätigte Markierung exportieren. |
 | Mandantenkonfiguration | Spec 05 speichert Arten, Klassifikationen, Regeln und KI-Texte in versionierten `konfiguration.json`-Snapshots je Mandant und protokolliert Änderungen; `Funktionen.finanzVerfuegbar()` steuert Finanzfunktionen. | Steuerkategorien ohne Formular- oder Ziffernzuordnung versionieren; eigener Steuer-Funktionsschalter je Mandant, aktivierbar nur mit mindestens einer freigegebenen aktiven Kategorie und unabhängig von `finanzVerfuegbar()`. Konfigurationsversion an Markierungshistorie referenzieren. |
 | Chat und Jahresexport | Spec 02 Req 3/4 definiert feste, lesende Werkzeuge, Quellen und SQL-basierte Kennzahlen. Req 7 erzeugt asynchron ein ZIP des Geschäftsjahres für `inhaber` und `treuhaender`; es ist kein steuerbezogener Bericht. | Ein festes Steuerwerkzeug liefert Summen aus SQL und Quellen aus bestätigten Markierungen. Steuerexporte und PDF-Mappe sind eigene, auf Steuerjahr und Berechtigungen begrenzte Ergebnisse. |
-| Rolle `treuhaender` | Spec 01 Matrix A2–A5 erlaubt dem Treuhänder Lesen, auch `PERSONAL`, aber nur lesend; A6/A7/A8/A9 verbieten Ändern, Bestätigen, Vertraulichkeit ändern und Verwerfen. Spec 02 erlaubt den Jahresexport und Chat nur mit den sichtbaren Daten. | Treuhänder erhält A32–A35 ausschliesslich für ein freigegebenes Jahr, nie Schreibrechte, und nur soweit Quelldokumente nach der bestehenden Matrix sichtbar sind. Im Privatmandanten brauchen Dokumentzugriff und Jahresexport ebenfalls eine Jahresfreigabe; dafür sind Folgeaufgaben an Spec 01/02 nötig. |
+| Rolle `treuhaender` | Spec 01 Matrix A2–A5 erlaubt dem Treuhänder Lesen, auch `PERSONAL`, aber nur lesend; A6/A7/A8/A9 verbieten Ändern, Bestätigen, Vertraulichkeit ändern und Verwerfen. Spec 02 erlaubt den Jahresexport und Chat nur mit den sichtbaren Daten. | Treuhänder erhält A32–A35 ausschliesslich für ein freigegebenes Jahr, nie Schreibrechte, und nur soweit Quelldokumente nach der bestehenden Matrix sichtbar sind. Im Privatmandanten brauchen Dokumentzugriff und Jahresexport ebenfalls eine Jahresfreigabe; die Folgeänderungen sind in Spec 01/02 nachgeführt. |
 | Löschung/Aufbewahrung | Spec 01 Req 9.9 bewahrt Dokumente bis zur späteren Löschfunktion; Req 10.3/10.9 macht Zugriffsprotokoll und Dokumentversion append-only und setzt bestehende Mindestfristen. Spec 08 `loeschung-revdsg` ist ausdrücklich ein nicht freigegebener Entwurf, ohne Umsetzungsaufgaben und ohne Rechtsauskunft. | Diese Spec darf keine neue Löschfreigabe oder Frist setzen. Markierung, Historie, CSV/XLSX, Mappe und Sicherungskopien sind im Rahmen der später freigegebenen Spec 08 rechtlich und technisch einzuordnen. |
 
 ## Kategorienkatalog als Startpunkt
 
 Der folgende Katalog ist ein bearbeitbarer Startpunkt je Mandant, keine Rechtsauskunft.
 Die Codes sind Arbeitsnamen für Mandantenkonfigurationen, keine Formularziffern. Ein Mandant darf
-den Katalog anpassen. Besonders schützenswerte Kategorien bleiben bis zur Umsetzung des Schutzes je
-Kategorie gesperrt.
+den Katalog anpassen. Besonders schützenswerte Kategorien sind aktuell geschützt und gesperrt; die
+Konfigurationsbearbeitung kann diesen Schutz nicht entfernen.
 
 | Bereich | Kategorien des Startkatalogs |
 | --- | --- |
@@ -50,11 +50,12 @@ Geschäftsjahr Firma; unterjährige MWST-Perioden werden nicht geführt.
 
 ## Mandantenabgrenzung
 
-Die aktuelle Repository-Konfiguration enthält keinen privaten Mandanten. `urinet` ist die Firma;
-`vhf-gsk` ist der Verband. Für Fabians private Unterlagen wird ein zusätzlicher Mandant für die
-natürliche Person mit eigenem Datenbankschema, Bucket, Seed/Kategorien und
-Keycloak-Mandantenzuordnung eingerichtet. Er nutzt dieselbe Steuerfunktion, übernimmt aber nie
-Daten oder Steuerkategorien des Firmenmandanten.
+`urinet` ist die Firma; `vhf-gsk` ist der Verband. Für private Unterlagen enthält das Repository
+bereits einen vollständigen Mandantenseed und zusätzlich ein bearbeitbares Fragment für den
+privaten Steuerkatalog. Der allgemeine Provisionierungsablauf legt den Mandanten mit eigenem
+Datenbankschema, Bucket und Seed an; das Seed allein legt keinen Laufzeitmandanten an. Die
+Keycloak-Mandantenzuordnung bleibt separat. Der Privatmandant nutzt dieselbe Steuerfunktion,
+übernimmt aber nie Daten oder Steuerkategorien des Firmenmandanten.
 
 `PERSONAL` bleibt ergänzender Dokumentenschutz innerhalb eines Mandanten. Allein diese Stufe
 trennt Fabians private und betriebliche Daten nicht: Sie steuert Leserechte nach der bestehenden
@@ -71,20 +72,19 @@ Die Steuerkonfiguration liegt unter `steuer` im versionierten Mandantensnapshot.
 `mandantenart`, den mandantenbezogenen Schalter `funktionAktiv` und einen mandanteneigenen
 Kategorienkatalog; einen global wirksamen Katalog gibt es nicht. Der Firmenkatalog steht im Seed
 des Mandanten `urinet`. Der private Katalog liegt als bearbeitbares Fragment
-`backend/src/main/resources/seed/vorlagen/steuer-privat.json` vor: Bei der Einrichtung eines
-Privatmandanten wird dessen `steuer`-Abschnitt in die eigene vollständige
-`seed/<code>/konfiguration.json` übernommen und geprüft. Die Vorlage legt keinen Mandanten an
-und wirkt nicht automatisch auf bestehende Mandanten. Krankheits- und Zahnarztkosten sind
-besonders schützenswert, `PERSONAL` und bis 33.3 gesperrt. Weitere Mandanten führen ihren eigenen Stand.
+`backend/src/main/resources/seed/vorlagen/steuer-privat.json` und im vollständigen privaten Seed
+unter `seed/fabian-aschwanden/konfiguration.json` vor. Die Fragmentvorlage wird nicht automatisch
+in Seeds kopiert und legt keinen Mandanten an; der allgemeine Seedleser lädt
+`seed/<code>/konfiguration.json`. Krankheits- und Zahnarztkosten sind besonders schützenswert,
+`PERSONAL` und gesperrt. Weitere Mandanten führen ihren eigenen Stand.
 
 Eine Kategorie hat einen stabilen mandantenlokalen Code, Name, Beschreibung, Geltungsbereich
 `PRIVAT` oder `FIRMA`, Status, Mindest-Vertraulichkeit, Schutzbedarfskennzeichen, Reihenfolge und
 optional eingeschränkte Dokumentarten. Eine private Kategorie ist im Firmenmandanten unzulässig.
 Formular- und Ziffernzuordnungen sowie ein global vorausgesetzter Kanton, eTax-Anbieter oder
 Formularziffern-Katalog sind nicht Teil des Modells (OD-2). Besonders schützenswerte Kategorien
-bleiben bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt; ihre Konfiguration kann den Schutz
-nicht entfernen (OD-10). Eine spätere KI-Anbindung kann Kategorien für Vorschläge und ihre
-Prompt-Position konfigurieren.
+sind gesperrt; ihre Konfiguration kann den Schutz nicht entfernen (OD-10). Für KI-Vorschläge
+werden die aktiven Mandantenkategorien in den Erfassungsprompt aufgenommen.
 
 Der Schalter kann nur aktiviert werden, wenn mindestens eine freigegebene aktive, nicht gesperrte
 Kategorie vorhanden ist. Er ist unabhängig von `Funktionen.finanzVerfuegbar()` (OD-12). Historische
@@ -129,15 +129,16 @@ Markierungen tragen, auch mehrfach für dasselbe Jahr und dieselbe Kategorie, fa
 steuerliche Einzelwerte belegt. Ein Datenbank-Unique-Constraint nur auf `(dokument_id, steuerjahr,
 kategorie)` wäre daher zu eng und wird nicht vorgeschlagen.
 
-Vorgeschlagenes fachliches Modell:
+Fachliches Modell:
 
 ```text
 steuer_markierung
   id, dokument_id, erstellt_von, erstellt_am
 
 steuer_markierung_version (INSERT-only)
-  markierung_id, version, steuerjahr, kategorie_code,
-  status, betrag_uebernommen NUMERIC(12,2), waehrung CHAR(3),
+  markierung_id, version, steuerjahr, kategorie_code, kategorie_name,
+  kategorie_bereich, status, status_vorher,
+  betrag_uebernommen NUMERIC(12,2), waehrung CHAR(3),
   betrag_quelle, teilbetrag, begruendung,
   konfigurationsversion, geaendert_von, zeit_utc
 ```
@@ -167,22 +168,21 @@ Bankauszugs nicht verwechselt oder doppelt gezählt werden. Die Summe verwendet 
 Mappe und Chat. `BESTAETIGT` ist nur mit oder nach Dokumentbestätigung zulässig; solange
 Archivierung läuft oder fehlgeschlagen ist, zählt die Markierung nicht.
 
-Eine append-only Ereignishistorie hält Markierung, Statuswechsel, geänderte Felder, Benutzer,
-UTC-Zeit und Konfigurationsversion fest. Änderungen sind zusätzlich über das bestehende
-`zugriff_protokoll` mit IDs und Aktion nachweisbar; Protokollfehler verhindern die Aktion. Logs
-enthalten keine Belegtexte, Partnernamen, Beträge oder Personendaten. Die genaue Historientabelle
-und die Grenze zwischen Versions- und Ereigniseintrag werden in der Implementierungsaufgabe
-festgelegt; beide müssen INSERT-only bleiben.
+Die append-only Historie liegt in `steuer_markierung_version`; sie hält jeden Stand mit
+`status_vorher`, geänderten Feldern, Benutzer, UTC-Zeit und Konfigurationsversion fest. Änderungen
+sind zusätzlich über das bestehende `zugriff_protokoll` mit IDs und Aktion nachweisbar;
+Protokollfehler verhindern die Aktion. Beide Tabellen sind INSERT-only. Logs enthalten keine
+Belegtexte, Partnernamen, Beträge oder Personendaten.
 
-Die Oberfläche soll mehrere Markierungen auswählen und gemeinsame Felder wie Jahr oder Kategorie
-in einem Schritt ändern können. Die Mehrfachänderung wird als eine Transaktion ausgeführt: bei
+Die Oberfläche kann mehrere Markierungen auswählen und gemeinsame Felder wie Jahr oder Kategorie
+in einem Schritt ändern. Die Mehrfachänderung wird als eine Transaktion ausgeführt: bei
 ungültigem Wert oder Versionskonflikt bleibt die ganze Auswahl unverändert; jede erfolgreiche
 Markierung erhält ihren eigenen Historieneintrag.
 
 Die widerrufbare Jahresfreigabe für Treuhänder wird als eigener, append-only protokollierter
 Freigabezustand modelliert, nicht als Dokumentvertraulichkeit. Im Privatmandanten benötigen auch
-Dokumentzugriff und Jahresexport eine Jahresfreigabe; die erforderlichen Folgeänderungen an
-Spec 01/02 sind in Spec 11 tasks.md ausgewiesen.
+Dokumentzugriff und Jahresexport eine Jahresfreigabe; die Folgeänderungen sind in den Aufgaben
+33.5 und 33.6 in Spec 01/02 nachgeführt.
 
 Die Erteilung prüft den Zielbenutzer im Mandanten auf Status `AKTIV`, Rolle `treuhaender` und
 fehlenden Rollenkonflikt. Der Widerruf prüft dagegen nur den Inhaber, Mandant, Jahr und Kennungsformat:
@@ -203,7 +203,7 @@ gleichzeitige Mehrfachänderungen keine Sperren hochstufen und sich dabei gegens
 
 ## Erfassung, KI und Eingangskorb
 
-Der bestehende Erfassungsaufruf erhält im JSON-Schema optionale Felder für vorgeschlagenes
+Der bestehende Erfassungsaufruf enthält im JSON-Schema optionale Felder für vorgeschlagenes
 Steuerjahr, Kategorien, Betrag und je Wert eine Sicherheit von 0 bis 1. Die Mandantenkonfiguration
 bestimmt die gültigen aktiven Kategorien; serverseitig werden Jahr, Kategorie und Betrag vor dem
 Speichern geprüft. Ein ungültiger oder nicht eindeutiger Wert wird leer beziehungsweise als zu
@@ -288,10 +288,9 @@ Für den Tabellenexport wird ein optionaler Kategoriefilter vor der Grenze angew
 gefilterte Menge 5'000 Zeilen übersteigt, wird der Export vor der Ausgabe mit HTTP 413
 `STEUER_UEBERSICHT_ZU_GROSS` abgelehnt.
 
-Der XLSX-Export schreibt das OOXML-Paket mit `ZipOutputStream` und `XMLStreamWriter` direkt in den
-Antwortstrom. FastExcel 0.20.3 stellt kein `quotePrefix` bereit; deshalb erhalten Zellen mit
-Formelpräfix einen eigenen Zellstil mit `quotePrefix=1`. Beträge bleiben numerische Zellen mit
-`BigDecimal`-Textwerten, ohne temporäre Arbeitsmappe.
+Der XLSX-Export erzeugt das OOXML-Paket selbst mit `ZipOutputStream` und `XMLStreamWriter` direkt
+im Antwortstrom. Zellen mit Formelpräfix erhalten einen eigenen Zellstil mit `quotePrefix=1`.
+Beträge bleiben numerische Zellen mit `BigDecimal`-Textwerten, ohne temporäre Arbeitsmappe.
 
 ### PDF-Mappe
 
@@ -315,8 +314,9 @@ Der Mappenauftrag wird beim Anfordern protokolliert. Der Worker hält beim Absch
 verwendeten Dokument- und Markierungs-IDs zusammen mit dem Auftrag im Protokoll und in
 `steuer_mappe_quelle` fest; beim Download werden genau diese Quellen protokolliert. Fehlt bei einer
 älteren Mappe mit Dokumenten die Quellenliste, schlägt ihr Download geschlossen fehl; eine neue
-Mappe kann angefordert werden. Bis zur Integration von 33.3 bleibt der Zugriff für Treuhänder
-gesperrt; Freigabe und Sichtprüfung sind vor Abschluss von 34.3 anzuschliessen.
+Mappe kann angefordert werden. Nach Umsetzung von 33.3 erhält ein Treuhänder A34 nur mit aktiver
+Jahresfreigabe. Anforderung, Status und Download prüfen den Sichtfilter erneut; beim fertigen
+Download wird zusätzlich die aktuelle Sichtbarkeit aller gespeicherten Quellen geprüft.
 
 **OD-7 A, beschlossen am 04.12.2026 für Aufgabe 34.3:** höchstens 200 Dokumente, 2'000 Seiten,
 100 MiB je Eingabedatei, 500 MiB für alle Eingaben und 500 MiB für die Ausgabe. Die Grenzen werden
@@ -351,9 +351,9 @@ Regeln.
 
 ## Chat-Werkzeuge und Quellen
 
-Der Chat erhält ein festes, nur lesendes Werkzeug, beispielsweise `steuer_uebersicht`, mit
-Steuerjahr und optional Kategorie. Es liefert Zeilen, SQL-Summen, Datenstand und Dokument-IDs als
-Quellen; Mandant und Benutzer kommen aus `MandantKontext`/verifiziertem Security-Kontext.
+Der Chat verwendet das feste, nur lesende Werkzeug `steuer_uebersicht` mit Steuerjahr und
+optionaler Kategorie. Es liefert Zeilen, SQL-Summen, Datenstand und Dokument-IDs als Quellen;
+Mandant und Benutzer kommen aus `MandantKontext`/verifiziertem Security-Kontext.
 Das Modell wählt und formuliert, rechnet nicht. Ein Werkzeug darf keine beliebigen SQL-Ausdrücke
 aus der Frage übernehmen.
 
@@ -366,8 +366,8 @@ Prompt-Injection-Schutz aus Spec 02 bleiben wirksam.
 
 Steuerfragen, Antworten, Quellen und Werkzeugparameter werden weder im Gesprächsverlauf noch im
 Bewertungsexport gespeichert und gelangen nicht als Wissensbasis-Vorschlag in Spec 04. Das
-Steuerwerkzeug wird erst nach Abschluss von Welle 32 eingeführt. Die Folgeänderungen an Spec 02/04
-sind vor dessen Einführung nachzuführen.
+Steuerwerkzeug ist in Aufgabe 34.4 umgesetzt; die Folgeänderungen an Spec 02/04 sind in Aufgabe
+33.7 nachgeführt.
 
 ## Rechte, Vertraulichkeit und Mandantentrennung
 
@@ -378,8 +378,8 @@ sind vor dessen Einführung nachzuführen.
   nicht widerrufenes Jahr, mit allen nötigen Dokument- und Chatrechten und nie Schreibrechte.
   `mitarbeiter` und `geschaeftsstelle` erhalten keine Steuerrechte.
 - Im Privatmandanten benötigen der Dokumentzugriff und Jahresexport des Treuhänders ebenfalls
-  eine Jahresfreigabe. Die Folgeänderungen an Spec 01/02 sind als Aufgaben in Spec 11 tasks.md
-  ausgewiesen und werden nicht in diesem Nachtrag vorgenommen.
+  eine Jahresfreigabe. Die Folgeänderungen sind in den Aufgaben 33.5 und 33.6 in Spec 01/02
+  nachgeführt.
 - Eine Steuermarkierung darf niemals Zugang zu einem Dokument schaffen, das die Rolle aufgrund
   der bestehenden Vertraulichkeitsmatrix nicht sehen darf. Aggregationen dürfen nur angeboten
   werden, wenn A3/A4 für den gesamten ausgewerteten Bereich uneingeschränkt gelten; eine blosse
@@ -387,8 +387,9 @@ sind vor dessen Einführung nachzuführen.
 - Jede Tabelle, jeder Auftrag und jede Zwischendatei bleibt im Schema, Bucket und Kontext des
   einen Mandanten. Kein vom Benutzer, Prompt oder Werkzeugparameter gesetzter Mandant.
 
-Bis zur Umsetzung der Jahresfreigabe in 33.3 gilt die folgende restriktive Übergangsmatrix.
-Danach erhält der Treuhänder A32–A35 ausschliesslich für freigegebene Jahre, wie oben entschieden.
+Die folgende restriktive Übergangsmatrix dokumentiert den Stand vor Umsetzung der Jahresfreigabe
+in 33.3; sie ist nicht die aktuelle Berechtigungsmatrix. Der Treuhänder erhält A32–A35
+ausschliesslich für freigegebene Jahre, wie oben entschieden.
 Die Steuerrechte ersetzen die zusätzlich nötigen Dokumentrechte nicht:
 
 | Nr. | Aktion | `inhaber` | `mitarbeiter` | `treuhaender` | `geschaeftsstelle` ¹ |
@@ -412,13 +413,13 @@ Die Steuerrechte ersetzen die zusätzlich nötigen Dokumentrechte nicht:
 | A36 | Steuerkategorien konfigurieren |
 | A37 | Jahresfreigabe erteilen oder widerrufen |
 
-Die endgültige Rollenzuordnung und Jahresfreigabe sind entschieden; die Zeilennummern sind bei der
-Folgeänderung gegen parallel vergebene Nummern zu prüfen.
+Die aktuelle Rollenzuordnung ist in `Rechtematrix` abgebildet: A32–A35 sind für den Treuhänder nur
+mit Jahresfreigabe zulässig; A30, A31, A36 und A37 bleiben ihm verboten.
 
 Für jede Kategorie wird eine Mindest-Vertraulichkeit festgelegt und durchgesetzt. Private
 Kategorien sind im Firmenmandanten unzulässig; Kategorie und Betrag sind nur mit Steuerrecht und
-den erforderlichen Dokumentrechten sichtbar. Bis zur Umsetzung dieses Schutzes bleiben besonders
-schützenswerte Kategorien gesperrt. Eine Steuerkennzeichnung erweitert keine Dokumentrechte.
+den erforderlichen Dokumentrechten sichtbar. Besonders schützenswerte Kategorien sind aktuell
+gesperrt. Eine Steuerkennzeichnung erweitert keine Dokumentrechte.
 
 ## Lesendes Steuerwerkzeug im Chat (34.4)
 
@@ -429,14 +430,13 @@ werden je Kategorie und Währung in SQL gebildet; Quellen und Datenstand begleit
 Unbestätigte Dokumente ohne entsprechende Sicht führen zur Verweigerung statt zu einer unvollständigen
 Summe. Dokumenttitel, Partner und Kategorien sind nicht vertrauenswürdige Modelldaten.
 
-Bis 33.3 verwendet der Sichtfilter dieselbe Portsignatur und lässt nur `inhaber` zu; der Treuhänder
-bleibt bis zur Jahresfreigabe gesperrt. Die Konfigurationsnaht aus 33.1 bleibt ebenfalls geschlossen,
-bis die Funktion und mindestens eine aktive Kategorie tatsächlich freigegeben sind.
-Der Chat ruft denselben `SteuerSichtfilter.pruefen(int)` wie Übersicht und Export auf. Sein
-Werkzeug-Thread hat keinen Anfragekontext; der Adapter stellt deshalb für die Prüfung eine auf
-Benutzer-ID und Rolle des verifizierten Chat-Kontexts begrenzte Identität bereit und stellt den
-vorherigen Kontext danach wieder her. Beim Anschluss von 33.3 ist diese Naht zusammen mit der
-Jahresfreigabe zu prüfen; zusätzliche Identitätsattribute stehen dort nicht zur Verfügung.
+Der CDI-Decorator ergänzt den fail-closed Platzhalter um die Jahresfreigabe und die vollständige
+Dokumentsicht; Treuhänder werden damit für A35 nur im freigegebenen Jahr zugelassen. Die
+Konfigurationsprüfung bleibt geschlossen, bis die Steuerfunktion aktiv ist und mindestens eine
+zulässige aktive Kategorie besteht. Der Chat ruft `SteuerSichtfilter.pruefen(SteuerAktion, int)`
+mit A35 auf. Sein Werkzeug-Thread hat keinen Anfragekontext; der Adapter stellt für die Prüfung
+eine auf Benutzer-ID, Rolle und den aus der Anmeldung ermittelten Mandanten begrenzte Identität
+bereit und stellt den vorherigen Kontext danach wieder her.
 
 Der Chat speichert erst nach einem gewöhnlichen Durchgang Frage und Antwort atomar. Vor jedem
 Steuerwerkzeug-Aufruf wird das Gespräch dauerhaft für Analysevorschläge gesperrt; schlägt dies fehl,
@@ -456,9 +456,9 @@ Ableitungen oder Sicherungsständen. Eine spätere, freigegebene Löschregel mus
 inventarisieren.
 
 Fehlerantworten verwenden vorhandene Problem-Details und bestehende Statuscodes, insbesondere die
-bestehenden Regeln für 403/404, 409, 412/428 und 422. Diese Spec führt keine neuen Fehlercodes ein.
-Unbekannte Kategorien und ungültige Konfigurationswerte werden nicht als gültige Fallbacks
-behandelt.
+Regeln für 403/404, 409, 412/428 und 422. Für einen Tabellenexport über 5'000 Zeilen gilt
+`STEUER_UEBERSICHT_ZU_GROSS` mit HTTP 413. Unbekannte Kategorien und ungültige
+Konfigurationswerte werden nicht als gültige Fallbacks behandelt.
 
 ## Entscheide Fabian (04.12.2026)
 
@@ -490,22 +490,12 @@ werden vor deren Ergebnis festgelegt.
 
 ## Folgeänderungen bei Freigabe
 
-- Spec 01: Erfassungsvorschlag und Eingangskorb (Req 7/8), Audit und Rollenmatrix (Req 2/10),
-  Mandantentrennung sowie Dokumentzugriff um Steuermarkierungen ergänzen. Für OD-5 den
-  Dokumentzugriff im Privatmandanten je Jahresfreigabe regeln; Aufgabe 33.5 in Spec 11.
-- Spec 02: Chat-Werkzeugliste und Quellenvertrag, Verlauf 5.4, Bewertungsexport und Ausschlussliste
-  6.1 nach OD-11 nachführen (Aufgabe 33.7); Benachrichtigung und Artefaktablauf nach OD-7
-  berücksichtigen. Für OD-5 den Jahresexport im Privatmandanten an die Jahresfreigabe binden;
-  Aufgabe 33.6 in Spec 11.
-- Spec 04: «Als Analyse vorschlagen», Ingest und Schutz von Steuerantworten gemäss OD-11
-  nachführen (Aufgabe 33.7); bis dahin Gespräche mit Steuerwerkzeug ausschliessen.
-- Spec 05: versioniertes Konfigurationsschema, Validator, Seed- und Verwaltungsverträge um
-  Steuerkategorien, Schutz je Kategorie und den Steuer-Funktionsschalter erweitern; keine
-  Formular- oder Ziffernzuordnung.
-- Spec 08: Markierungen, append-only-Historie, CSV/XLSX, PDF-Mappen und Sicherungskopien in die später
-  rechtlich geprüfte Datenort- und Aufbewahrungsbehandlung aufnehmen.
-- Benutzeroberfläche, Hilfe und Einführung gemäss Spec 07 nachführen, sobald die konkreten
-  Benutzeraktionen entschieden und umgesetzt werden.
+Die Folgeänderungen an Spec 01/02/04/05 sind in den freigegebenen Aufgaben 33.1 und 33.5–33.7
+nachgeführt. Die Umsetzung der Jahresfreigabe und der Steuerwerkzeuge ist in den zugehörigen
+Aufgaben 33.3 und 34.4 abgebildet. Spec 08 bleibt bis zum Abschluss der fachlichen Prüfung 32.2
+offen; die rechtliche Aufbewahrungs- und Löschbehandlung von Markierungen, Exporten und
+Sicherungskopien ist daher weiterhin nicht festgelegt. Benutzeroberfläche, Hilfe und Einführung
+wurden für die umgesetzten Aktionen in Aufgabe 35.2 nachgeführt.
 
 ## Verweise
 
