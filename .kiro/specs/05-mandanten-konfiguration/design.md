@@ -305,8 +305,9 @@ Felder sind ungültig. Beim Export setzt das Archiv `basisVersion` auf die aktue
 `kiFreigegeben` stammt aus der Live-Tabelle `ki_texte` und wird in den aktuellen Versions-Snapshot und Export
 übernommen. Beim Einspielen wird der Wert nur geprüft; weicht er vom Live-Wert ab, lehnt das Archiv die Datei ab und
 bewahrt beim Speichern den Live-Wert (Req 6.6). Nur der Seed und `ki-freigeben` setzen ihn. Weder der
-Mandantenseed noch eine Konfigurationsversion enthält `WISSENSQUELLE`; eine eingespielte Datei mit dieser Art wird
-mit `DOKUMENTART_ENTFALLEN` abgelehnt (Spec 04, Req 20.8–20.9).
+Mandantenseed noch die aktuelle Konfigurationsversion enthält `WISSENSQUELLE` (Changeset 070; ältere Versionen
+bleiben unverändert); eine eingespielte Datei mit dieser Art wird mit `DOKUMENTART_ENTFALLEN` abgelehnt (Spec 04,
+Req 20.8–20.9).
 Die optionale Art-Eigenschaft `qr_referenz_muster` heisst in der Konfigurationsdatei `qrReferenzMuster`; sie wird wie
 `belegnummer_muster` importiert, exportiert und geprüft. Sie ist kein Prompt- oder Antwortschemafeld (Spec 14, Req 8.3).
 
