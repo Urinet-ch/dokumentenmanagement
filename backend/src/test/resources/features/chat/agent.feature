@@ -39,7 +39,7 @@ Funktionalität: Chat-Agent und Systemprompt (Aufgabe 7.2)
     Und nennt «fertig» 250 Tokens ein und 50 Tokens aus
     Und nennen die Quellen im Stream genau die Dokumente «Revision Gondel Nord»
 
-  @req-3.7
+  @req-3.1 @req-3.7
   Szenario: Jede Anfrage bietet nur die Werkzeuge des Kontexts an, mit Namen und Beschreibung, ohne Mandant und Benutzer
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art  | inhalt        | argumente | tokens |
@@ -268,6 +268,30 @@ Funktionalität: Chat-Agent und Systemprompt (Aufgabe 7.2)
     | mitarbeiter-urinet | Revision Gondel Nord                                                | Beratung Gondelrevision \| Arztrechnung Gondelrevision \| Vereinsbus |
     | treuhaender-urinet | Revision Gondel Nord \| Beratung Gondelrevision \| Arztrechnung Gondelrevision | Vereinsbus                                  |
     | inhaber-vhf-gsk    | Revision Gondel Vereinsbus                                          | Revision Gondel Nord \| Beratung Gondelrevision                 |
+
+  @req-5.2
+  Szenariogrundriss: Die Chat-Suche liefert jeder Rolle nur die sichtbaren Belege
+    Angenommen im Mandanten «urinet» liegen diese Chat-Dokumente:
+      | name           | titel                            | art              | datum      | vertraulichkeit | bestaetigt | erfasser           | person                 | status     | text                 |
+      | U_PERSONAL_MA  | Lohn Gondelrevision Mitarbeitende | LOHNABRECHNUNG   | 2071-03-31 | PERSONAL        | ja         | inhaber-urinet     | mitarbeiter-urinet     | ARCHIVIERT | Lohn Gondelrevision  |
+    Und im Mandanten «vhf-gsk» liegen diese Chat-Dokumente:
+      | name           | titel                             | datum      | vertraulichkeit | bestaetigt | erfasser                 | person                    | status     | text                 |
+      | V_INTERN       | Interne Gondelrevision            | 2071-03-10 | INTERN          | ja         | geschaeftsstelle-vhf-gsk |                           | ARCHIVIERT | Gondelrevision      |
+      | V_PERSONAL     | Persönliche Gondelrevision        | 2071-03-11 | PERSONAL        | ja         | geschaeftsstelle-vhf-gsk | geschaeftsstelle-vhf-gsk  | ARCHIVIERT | Gondelrevision      |
+    Und das simulierte Sprachmodell antwortet nacheinander:
+      | antwort | art      | inhalt  | argumente                              | tokens |
+      | 1       | werkzeug | dokumente_suchen | {"frage":"Gondelrevision","anzahl":10} | 10/1 |
+      | 2       | text     | Fertig. |                                        | 20/2 |
+    Wenn «<benutzer>» dem Agenten die Frage «Welche Belege gibt es zur Gondelrevision?» stellt
+    Dann enthält ein Werkzeugergebnis der Anfrage 2 «<sichtbar>»
+    Und enthält kein Werkzeugergebnis der Anfrage 2 «<unsichtbar>»
+
+  Beispiele:
+    | benutzer           | sichtbar                                                                                         | unsichtbar                                                                                                     |
+    | inhaber-urinet     | Revision Gondel Nord \| Beratung Gondelrevision \| Arztrechnung Gondelrevision \| Lohn Gondelrevision Mitarbeitende | Vereinsbus \| Interne Gondelrevision \| Persönliche Gondelrevision |
+    | mitarbeiter-urinet | Revision Gondel Nord \| Lohn Gondelrevision Mitarbeitende                                         | Beratung Gondelrevision \| Arztrechnung Gondelrevision \| Vereinsbus \| Interne Gondelrevision \| Persönliche Gondelrevision |
+    | treuhaender-urinet | Revision Gondel Nord \| Beratung Gondelrevision \| Arztrechnung Gondelrevision \| Lohn Gondelrevision Mitarbeitende | Vereinsbus \| Interne Gondelrevision \| Persönliche Gondelrevision |
+    | geschaeftsstelle-vhf-gsk | Revision Gondel Vereinsbus \| Interne Gondelrevision \| Persönliche Gondelrevision            | Revision Gondel Nord \| Beratung Gondelrevision \| Arztrechnung Gondelrevision \| Lohn Gondelrevision Mitarbeitende |
 
   @req-5.2 @mf-02 @mf-08 @mf-26
   Szenariogrundriss: Der Chat-Agent gibt für nicht sichtbare Dokumente keine Inhalte weiter

@@ -148,6 +148,17 @@ Funktionalität: Hybridsuche (Spec 02, Aufgabe 6.4)
     Und erhielt der Reranker nur Texte von «H_VHF»
 
   @req-2.5
+  Szenario: Die Geschäftsstelle sieht die Vertraulichkeitsstufen des eigenen Mandanten
+    Angenommen im Mandanten «vhf-gsk» liegen diese Hybrid-Dokumente:
+      | name       | art      | vertraulichkeit | bestaetigt | erfasser                 | person                    | status     | text              | abschnitte |
+      | V_NORMAL   | BULLETIN | NORMAL          | ja         | geschaeftsstelle-vhf-gsk |                           | ARCHIVIERT | Police normal     | 0.1        |
+      | V_INTERN   | BULLETIN | INTERN          | ja         | geschaeftsstelle-vhf-gsk |                           | ARCHIVIERT | Police intern     | 0.1        |
+      | V_PERSONAL | BULLETIN | PERSONAL        | ja         | geschaeftsstelle-vhf-gsk | geschaeftsstelle-vhf-gsk | ARCHIVIERT | Police personal   | 0.1        |
+    Dann finden die Benutzer hybrid mit dem Suchbegriff "Police" diese Dokumente, und der Reranker erhält nur deren Texte:
+      | benutzer                 | treffer                         | grund                       |
+      | geschaeftsstelle-vhf-gsk | V_NORMAL, V_INTERN, V_PERSONAL | alle Vertraulichkeitsstufen |
+
+  @req-2.5
   Szenario: Ohne gültigen Mandanten antwortet die Hybridsuche mit 403 ohne Aufruf eines Modells
     Dann antwortet die Hybridsuche für «ohne-mandant» mit Status 403 und Fehlercode «MANDANT_FEHLT»
     Und antwortet die Hybridsuche für «unbekannt-mandant» mit Status 403 und Fehlercode «MANDANT_FEHLT»

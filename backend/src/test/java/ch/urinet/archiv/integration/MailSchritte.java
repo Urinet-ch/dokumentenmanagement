@@ -489,6 +489,14 @@ public class MailSchritte {
                 "mail-auth; dmarc=fail header.from=example.invalid");
     }
 
+    @Angenommen("im Postfach liegt eine Mail von «{}» mit DMARC-pass für «{}»")
+    public void mailMitAbweichendemHeaderFrom(String von, String headerFrom) throws Exception {
+        letztesPdf = Testdateien.pdf();
+        zustellen(nachricht(von, "Synthetische Nachricht", null, "Siehe Anhang.",
+                List.of(new Teil("synthetisch.pdf", letztesPdf, "application/pdf"))), neueId(),
+                "mail-auth; dmarc=pass header.from=" + headerFrom);
+    }
+
     @Angenommen("im Postfach liegt eine Mail von «{}» mit Prüfergebnissen in mehreren Köpfen")
     public void mailMitMehrerenPruefergebnissen(String von) throws Exception {
         letztesPdf = Testdateien.pdf();
