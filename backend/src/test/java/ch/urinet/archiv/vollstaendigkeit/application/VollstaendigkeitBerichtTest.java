@@ -72,4 +72,45 @@ class VollstaendigkeitBerichtTest {
                     assertThat(l.begruendung().text()).isEqualTo("Nicht angefallen");
                 }));
     }
+
+    @Test
+    void verwendetDasAngeforderteGeschaeftsjahr() {
+        int[] abgefragtesJahr = {0};
+        Lueckenbericht.Intern luecken = new Lueckenbericht.Intern() {
+            @Override
+            public Bericht erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
+                return new Bericht(jahr, List.of(), 0);
+            }
+
+            @Override
+            public BerichtIntern erstellenIntern(MandantCode mandant, int jahr, Sichtregel sicht) {
+                abgefragtesJahr[0] = jahr;
+                return new BerichtIntern(jahr, List.of(), 0);
+            }
+        };
+        VollstaendigkeitBegruendungen begruendungen = new VollstaendigkeitBegruendungen() {
+            @Override
+            public List<Eintrag> aktive(int jahr) {
+                return List.of();
+            }
+
+            @Override
+            public boolean anlegen(Schluessel schluessel, String text, String benutzer) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean zurueckziehen(Schluessel schluessel) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        var dienst = new VollstaendigkeitBericht(luecken, sicht -> new VollstaendigkeitBestand.Stand(0, 0, true, 0),
+                begruendungen, () -> new byte[32], new HmacVollstaendigkeitIdentitaet());
+
+        var bericht = dienst.erstellen(new MandantCode("urinet"), 2026,
+                Sichtregel.fuer(new Benutzer("testbenutzer", Rolle.INHABER)));
+
+        assertThat(abgefragtesJahr).containsExactly(2026);
+        assertThat(bericht.geschaeftsjahr()).isEqualTo(2026);
+    }
 }
