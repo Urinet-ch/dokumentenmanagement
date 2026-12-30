@@ -20,23 +20,23 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 15, 51.4 | Bericht B16 | SR-B16-10 (`Hinweis`): Vollständigkeit der Proxy-Policy. | Offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-06 (`tief`): Benachrichtigung bei Ausstellung eines Lese-Tokens. | Nachgeprüft, bestanden. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-04 (`tief`): Zuordnung von Tailnet-Abrufen. | Repo-Teil nachgeprüft, bestanden; Infra-Anteil offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-01 (`hoch` nach Abgleich, erste Lesung `mittel`): Betriebsart des Mac-Werkzeugs. | Umgesetzt (#1876); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-02 (`mittel`): Absicherung des lokalen Modellendpunkts. | Umgesetzt (#1876); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Umgesetzt (#1876); Nachprüfung offen. |
-| Spec 09, 29.14 | Bericht B18 | Auswertung im lokalen Werkzeug. | Gepacktes JAR und gemeinsame Start-/Modellport-Prüfungen umgesetzt; unabhängige Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Umgesetzt (#1854); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Umgesetzt (#1895); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-01 (`hoch` nach Abgleich, erste Lesung `mittel`): Betriebsart des Mac-Werkzeugs. | Behoben (#1876, #1881, #1882); nachgeprüft 30.12.2026. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-02 (`mittel`): Absicherung des lokalen Modellendpunkts. | Behoben (#1876); nachgeprüft 28.12.2026, bestätigt 30.12.2026. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-03 (`mittel`): Begrenzung und Erkennung von Abholungen. | Behoben (#1876); nachgeprüft 28.12.2026, bestätigt 30.12.2026. |
+| Spec 09, 29.14 | Bericht B18 | Auswertung im lokalen Werkzeug. | Umgesetzt (#1881); Startprüfungen nachgeprüft 30.12.2026. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-04 (`tief`): Pfadprüfung der Klassifizierungsendpunkte. | Behoben (#1854); nachgeprüft 30.12.2026. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-05 (`tief`): Protokollierung abgewiesener Klassifizierungszugriffe. | Behoben (#1895); nachgeprüft 30.12.2026. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-06 (`tief`): Mandantenabgleich im Mac-Werkzeug. | Behoben (#1854); nachgeprüft 30.12.2026. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-07 (`Hinweis`): Reihenfolge von Sperre und Abholantwort. | In PR #1908 geprüft: Kandidaten werden vor der Antwort in derselben Abhol-Transaktion gesperrt; konkurrierende Sperren werden übersprungen. Kein weiterer durch die Spec gedeckter Änderungsbedarf. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-08 (`Hinweis`): Temporäre Daten auf dem Mac. | In PR #1908 geprüft: bestehendes Arbeitsverzeichnis und Lauf-Unterordner haben Rechte 700 und werden bereinigt; Tests ergänzen Erfolg, Fehler und Abbruch. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-09 (`Hinweis`): Prüfhinweise bei lokalen Vorschlägen. | In PR #1908 geprüft: lokale Herkunft wird ausgewiesen, unsichere Felder erhalten «bitte prüfen»; Bestätigung bleibt menschlich. Bestehende UI-Tests decken dies ab. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-10 (`Hinweis`): Datenumfang im Bedrohungsmodell. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Umgesetzt (#1854); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-12 (`tief`): Sperrfrist je Dokument im Mac-Werkzeug. | Umgesetzt (#1854); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-13 (`mittel`): Feldschutz des Partners beim lokalen Vorschlag. | Umgesetzt (#1854); Nachprüfung offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-14 (`tief`): Protokollierung abgelehnter Rückschreibungen und abgelaufener Sperren. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-11 (`mittel`): Fortschritt der Warteschlange bei scheiternden Dokumenten. | Behoben (#1854); nachgeprüft 30.12.2026. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-12 (`tief`): Sperrfrist je Dokument im Mac-Werkzeug. | Behoben (#1854); nachgeprüft 30.12.2026. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-13 (`mittel`): Feldschutz des Partners beim lokalen Vorschlag. | Behoben (#1854); nachgeprüft 30.12.2026. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-14 (`tief`): Protokollierung abgelehnter Rückschreibungen und abgelaufener Sperren. | Behoben (#1854); nachgeprüft 30.12.2026. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-15 (`tief`): Schutzwirkung des Schlüsselbunds im Werkzeugkonto. | Offen. |
-| Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Umgesetzt (#1854); Nachprüfung offen. |
+| Spec 09, 18.18 | Bericht B18 | SR-B18-16 (`tief`): Begrenzung des Datenumfangs zum Mac. | Teilweise behoben (#1854); Nachprüfung 30.12.2026, Restpunkt offen. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-17 (`Hinweis`): Zeichensatz der Modellangabe. | In PR #1908 ergänzt: eine gemeinsame Domain-Regel für Kommando, Dateilesen/-schreiben und REST-Rückschreiben; unzulässige API-Dateien bleiben bei `VORSCHLAG_UNGUELTIG`. Tests decken gültige Varianten, ungültige Werte und die Sperrfreigabe ab. |
 | Spec 09, 18.18 | Bericht B18 | SR-B18-18 (`Hinweis`): Prüfung der Archivadresse im Mac-Werkzeug. | In PR #1908 abgesichert: Schema, Host und Zugangsdaten werden geprüft; lokale HTTP-Adressen bleiben für Tests zulässig. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
