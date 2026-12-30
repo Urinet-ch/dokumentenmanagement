@@ -41,7 +41,8 @@ flowchart LR
   BR --> SEITE
 ```
 
-Kein Pfeil führt zum Server ausser dem Laden der statischen Dateien, die der Service Worker mit der App holt.
+Die Hilfe ergänzt keinen API-Endpunkt: Der Lader holt nur statische Dateien derselben Origin, die der Service Worker
+vorab lädt. `BrandingService` ist der bereits vom App-Rahmen verwendete gemeinsame Dienst.
 
 ## Entscheide
 
@@ -84,8 +85,9 @@ Alle Punkte sind vorgeschlagen am 21.11.2026 und gelten als entschieden mit dem 
   `try/catch` wie beim Farbschema (`farbschema.ts`).
 - `version` ist die Version der Einführung (`EINFUEHRUNG_VERSION = 1`). Eine höhere Version zeigt die Einführung **nicht**
   erneut an (Hinweise «Was ist neu» sind nicht Teil der Spec); die Zahl hält nur fest, welche Fassung jemand gesehen hat.
-- Der Dienst `EinfuehrungVermerk` (root) hält zusätzlich die Vermerke dieser Sitzung im Arbeitsspeicher; der aktuelle
-  Schritt liegt im Dienst `Einfuehrung` und überlebt die Navigation innerhalb der App, nicht das Neuladen (Requirement 3.6).
+- Der Dienst `EinfuehrungVermerk` (root) hält zusätzlich die Vermerke dieser Sitzung und den aktuellen Schritt
+  (`fortschritt`) im Arbeitsspeicher. Der Schritt überlebt die Navigation innerhalb der App, nicht das Neuladen
+  (Requirement 3.6).
 
 **Vor- und Nachteile des Vermerks im Browser (E1):**
 
@@ -156,45 +158,28 @@ Verhalten (z. B. «bestätigen») müssen der umgesetzten App entsprechen (Requi
 
 ## Hilfe-Katalog (Requirements 5, 6)
 
-`frontend/src/app/hilfe/hilfe-katalog.ts`, eine Liste in Lesereihenfolge. Felder: `anker`, `titel` (aus `texte.de-CH.ts`),
-`datei` (`/anleitung/<anker>.md`), `eltern` (Anker oder leer), `bedingung` (`{ eine: Aktion[]; ohne?: Aktion[] }` oder leer
-= allgemein), `pfade` (Präfixe der App für die Kontext-Zuordnung), `abgemeldet` (auch ohne Anmeldung sichtbar).
+`frontend/src/app/hilfe/hilfe-katalog.ts` ist die eine Liste in Lesereihenfolge. `datei` ist jeweils
+`/anleitung/<anker>.md`; `titel` kommt aus `TEXTE.hilfe.abschnitte` (ausser `chat-auswertung`, dessen Titel aus
+`TEXTE.chat.auswertung.titel` kommt). Die Gruppentitel kommen aus `TEXTE.hilfe.gruppen`. `bedingung` ist
+`{ eine: Aktion[]; ohne?: Aktion[] }`; fehlt sie, ist der Eintrag für jede angemeldete Rolle sichtbar. `pfade` sind
+Präfixe für die Kontext-Zuordnung. `abgemeldet` erlaubt die Anzeige ohne Rolle; `zugang` verlangt zusätzlich die
+Zugangsberechtigung des Kontos.
 
-| Anker                      | Titel                              | Eltern           | Bedingung         | Pfade                       | abgemeldet |
-| -------------------------- | ---------------------------------- | ---------------- | ----------------- | --------------------------- | ---------- |
-| `erste-schritte`           | Erste Schritte                     | –                | allgemein         | `/`                         | ja         |
-| `erste-schritte-passkey`   | Mit Passkey anmelden               | `erste-schritte` | allgemein         | –                           | –          |
-| `erste-schritte-konto`     | Mein Konto                         | `erste-schritte` | allgemein         | `/konto`                    | –          |
-| `startseite`               | Startseite anpassen                | –                | alle Rollen       | `/`                         | –          |
-| `erfassen`                 | Erfassen                           | –                | A1                | `/erfassen`                 | –          |
-| `erfassen-handy`           | Mit dem Handy fotografieren        | `erfassen`       | A1                | –                           | –          |
-| `erfassen-dateien`         | Dateien hochladen                  | `erfassen`       | A1                | –                           | –          |
-| `erfassen-offline`         | Ohne Netz erfassen                 | `erfassen`       | A1                | –                           | ja         |
-| `eingangskorb`             | Eingangskorb                       | –                | A5                | `/eingangskorb`             | –          |
-| `eingangskorb-scanqualitaet` | Scanqualität prüfen               | `eingangskorb`   | A5                | –                           | –          |
-| `eingangskorb-bestaetigen` | Prüfen, korrigieren und bestätigen | `eingangskorb`   | A7                | –                           | –          |
-| `eingangskorb-eigene`      | Ihre erfassten Dokumente verfolgen | `eingangskorb`   | A1 ohne A7        | –                           | –          |
-| `suche`                    | Suche                              | –                | A2                | `/suche`                    | –          |
-| `suche-wissen`             | Wissen in der Suche                | `suche`          | A15               | –                           | –          |
-| `chat`                     | Chat                               | –                | A2                | `/chat`                     | –          |
-| `chat-bewerten`            | Antworten bewerten                 | `chat`           | A2                | –                           | –          |
-| `chat-wissen`              | Wissen im Chat                     | `chat`           | A15               | –                           | –          |
-| `dokument`                 | Dokumentansicht                    | –                | A2                | `/dokument`                 | –          |
-| `dokument-aendern`         | Angaben ändern                     | `dokument`       | A6                | –                           | –          |
-| `kontakte`                 | Kontakte                           | –                | A6                | `/kontakte`                 | –          |
-| `wissen`                   | Wissen                             | –                | A15               | `/wissen`                   | –          |
-| `wissen-entwuerfe`         | Wissensentwürfe                    | `wissen`         | A17               | `/wissen/entwuerfe`         | –          |
-| `importe`                  | Importe                            | –                | A12               | `/importe`                  | –          |
-| `vollstaendigkeit`         | Vollständigkeit                    | –                | volle Berichtssicht | `/vollstaendigkeit`       | –          |
-| `jahresexport`             | Jahresexport                       | –                | `EXPORT`          | `/export`                   | –          |
-| `verwaltung`               | Verwaltung                         | –                | A11, A13 oder A14 | –                           | –          |
-| `verwaltung-dokumentarten` | Dokumentarten                      | `verwaltung`     | A11               | `/verwaltung/dokumentarten` | –          |
-| `verwaltung-protokoll`     | Zugriffsprotokoll                  | `verwaltung`     | A13               | `/verwaltung/protokoll`     | –          |
-| `verwaltung-api-tokens`    | API-Tokens                         | `verwaltung`     | A14               | `/verwaltung/api-tokens`    | –          |
-| `probleme`                 | Wenn etwas nicht klappt            | –                | allgemein         | `/nicht-gefunden`           | ja         |
+| Gruppe | Einträge in Lesereihenfolge; nicht genannte Felder (`eltern`, `bedingung`, `pfade`, `abgemeldet`, `zugang`) fehlen |
+| --- | --- |
+| `einstieg` | `erste-schritte` (`pfade: /, /anmeldung`; `abgemeldet`); `erste-schritte-passkey` (`eltern: erste-schritte`); `erste-schritte-geraet-verloren` (`eltern: erste-schritte`; `abgemeldet`); `erste-schritte-konto` (`eltern: erste-schritte`; `pfade: /konto`); `startseite` (`pfade: /`) |
+| `erfassen` | `erfassen` (`bedingung: A1`; `pfade: /erfassen`); `erfassen-handy` (`eltern: erfassen`; `bedingung: A1`); `erfassen-dateien` (`eltern: erfassen`; `bedingung: A1`); `erfassen-offline` (`eltern: erfassen`; `bedingung: A1`; `abgemeldet`); `erfassen-trennblaetter` (`eltern: erfassen`; `bedingung: A1`; `pfade: /trennblaetter`) |
+| `pruefen` | `eingangskorb` (`bedingung: A5`; `pfade: /eingangskorb`); `eingangskorb-lokal-vorbereitet` (`eltern: eingangskorb`; `bedingung: A5`); `eingangskorb-scanqualitaet` (`eltern: eingangskorb`; `bedingung: A5`); `eingangskorb-bestaetigen` (`eltern: eingangskorb`; `bedingung: A7`); `eingangskorb-probe` (`eltern: eingangskorb`; `bedingung: A7`); `eingangskorb-eigene` (`eltern: eingangskorb`; `bedingung: A1 ohne A7`); `stapel` (`bedingung: A25`; `pfade: /stapel`) |
+| `suchen` | `suche` (`bedingung: A2`; `pfade: /suche`); `suche-wissen` (`eltern: suche`; `bedingung: A15`); `chat` (`bedingung: A2`; `pfade: /chat`); `chat-bewerten` (`eltern: chat`; `bedingung: A2`); `chat-wissen` (`eltern: chat`; `bedingung: A15`); `chat-auswertung` (`eltern: chat`; `bedingung: A24`; `pfade: /chat/auswertung`); `chat-steuer` (`eltern: chat`; `bedingung: A2`) |
+| `dokumente` | `dokument` (`bedingung: A2`; `pfade: /dokument`); `dokument-aendern` (`eltern: dokument`; `bedingung: A6`); `kontakte` (`bedingung: A6`; `pfade: /kontakte`); `wissen` (`bedingung: A15`; `pfade: /wissen, /wissen/entwuerfe/meine, /wissensbasis`); `wissen-entwuerfe` (`eltern: wissen`; `bedingung: A17`; `pfade: /wissen/entwuerfe`); `wissen-quellen` (`eltern: wissen`; `bedingung: A16`) |
+| `importe` | `importe` (`bedingung: A12`; `pfade: /importe`); `quellen` (`bedingung: A27`; `pfade: /quellen`); `vollstaendigkeit` (`bedingung: VOLLSTAENDIGKEIT`; `pfade: /vollstaendigkeit`) |
+| `steuern` | `steuer` (`bedingung: A32`; `pfade: /steuer`); `jahresexport` (`bedingung: EXPORT`; `pfade: /export`); `jahresexport-steuer` (`eltern: jahresexport`; `bedingung: EXPORT`) |
+| `verwaltung` | `verwaltung` (`bedingung: A11, A13 oder A14`; `pfade: /verwaltung/benutzer, /verwaltung/einstellungen`); `verwaltung-zugang` (`eltern: verwaltung`; `bedingung: A14`; `pfade: /verwaltung/einstellungen/zugang`; `zugang`); `verwaltung-dokumentarten` (`eltern: verwaltung`; `bedingung: A11`; `pfade: /verwaltung/dokumentarten`); `verwaltung-mail` (`eltern: verwaltung`; `bedingung: A20`; `pfade: /verwaltung/einstellungen`); `verwaltung-erstklassifizierung` (`eltern: verwaltung`; `bedingung: A20`; `pfade: /verwaltung/einstellungen`); `verwaltung-steuerkategorien` (`eltern: verwaltung`; `bedingung: A11`; `pfade: /verwaltung/einstellungen`); `verwaltung-protokoll` (`eltern: verwaltung`; `bedingung: A13`; `pfade: /verwaltung/protokoll`); `verwaltung-api-tokens` (`eltern: verwaltung`; `bedingung: A14`; `pfade: /verwaltung/api-tokens`); `verwaltung-steuer` (`eltern: verwaltung`; `bedingung: A11`) |
+| `probleme` | `probleme` (`pfade: /nicht-gefunden`; `abgemeldet`) |
 
-- Ein Unterabschnitt erscheint nur, wenn auch sein Abschnitt erscheint. Ein Abschnitt mit Unterabschnitten hat eine
-  eigene, kurze Datei (Einleitung).
+Ein Unterabschnitt erscheint für eine angemeldete Rolle nur, wenn auch sein Abschnitt erscheint. Ohne Rolle wird nur
+`abgemeldet: ja` berücksichtigt; ein solcher Unterabschnitt ohne sichtbaren Elternabschnitt wird an seiner Stelle als
+eigener Abschnitt gezeigt. Ein Abschnitt mit Unterabschnitten hat eine eigene, kurze Datei (Einleitung).
 - Spec 04 ergänzt (Spec 04, Req 22.5, Entscheid Fabian 28.11.2026): Die Abschnitte `wissen`, `wissen-entwuerfe` und
   `wissen-quellen` sowie der Satz zu ‹Wissen› im Einführungsschritt 4 erscheinen nur, wenn Wissen für den Mandanten
   freigeschaltet ist (`wissenVerfuegbar`); bis die Funktionen geladen sind oder wenn die Abfrage scheitert, fehlen sie.
@@ -203,19 +188,19 @@ Verhalten (z. B. «bestätigen») müssen der umgesetzten App entsprechen (Requi
   (Bedingung A15), weil die Markdown-Teilmenge keine bedingten Blöcke kennt (Review PR #751).
 - Die Bedingungen entsprechen den Aktionen der Menüpunkte in `MENUE` (z. B. Kontakte A6, Wissensentwürfe A17), damit
   Menü, Einführung und Anleitung dasselbe zeigen; `hilfe-katalog.spec.ts` vergleicht beide für jeden Pfad, den beide
-  kennen.
-- Neue Seiten bringen ihren Eintrag mit (Pflegeregel). Für Spec 06 sind das voraussichtlich `verwaltung-einstellungen`
-  (A20, A19 oder A11) und `verwaltung-benutzer` (A21); das Frontend kennt A20 bis A23 erst mit Spec 06, Aufgabe 20.5 bzw.
-  20.6, darum stehen sie hier nicht.
+  kennen. Ohne freigeschaltetes Wissen werden Aktionen A15 bis A19 zusätzlich ausgeblendet.
+- Neue Seiten bringen ihren Eintrag mit (Pflegeregel). Die Verwaltungsseite ist im aktuellen Katalog über `verwaltung`
+  den Pfaden `/verwaltung/benutzer` und `/verwaltung/einstellungen` zugeordnet; einzelne Unterbereiche haben eigene
+  Einträge. Einen separaten Anker `verwaltung-benutzer` gibt es nicht.
 - Inhalt des Abschnitts `probleme` (Entwurf): Anmeldung abgelaufen, «Nicht gefunden», Upload fehlerhaft, keine Rolle
   zugeordnet, Seite veraltet («Neue Version verfügbar»); Ansprechperson neutral «die Person, die Ihren Zugang
   eingerichtet hat», weil `vhf-gsk` keinen Inhaber hat (Spec 06, Open Points, entschieden 20.11.2026).
 
 ## Markdown-Teilmenge und Darstellung (Requirement 7)
 
-**Befund Wissensseite:** Das Frontend hat heute keinen Markdown-Renderer. Die Wissensbasis wandelt Markdown im Backend mit
-commonmark-java um (`wissen/domain/WissensMarkdown.java`, Abhängigkeit `org.commonmark` 0.32.0 in `backend/pom.xml`) und
-liefert `inhaltHtml`. Die Wissensseite liest dieses HTML mit `DOMParser` in einen Baum aus erlaubten Elementen
+**Befund Wissensseite:** Die Wissensseite verwendet keinen Markdown-Renderer im Frontend. Die Wissensbasis wandelt
+Markdown im Backend mit commonmark-java um (`wissen/domain/WissensMarkdown.java`, Abhängigkeit `org.commonmark` 0.33.0
+in `backend/pom.xml`) und liefert `inhaltHtml`. Die Wissensseite liest dieses HTML mit `DOMParser` in einen Baum aus erlaubten Elementen
 (`wissen/wissen-text.ts`, Typ `Textteil`, Positivliste der Elemente, Links nur auf Wissensseiten) und stellt ihn mit einem
 rekursiven `ng-template` nur über Interpolation dar (`wissen-seite.html`, `textbaum`). Wiederverwendbar sind also der Typ
 `Textteil` und das Muster der Darstellung, nicht der Renderer selbst: Er läuft auf dem Server, braucht Anmeldung und Netz.
@@ -234,7 +219,7 @@ Aufgabe 22.1).
 | `> **Hinweis:** …` bzw. `> **Achtung:** …`                                 | `hinweis` (`info` bzw. `warnung`) | Baustein `.hinweis` mit Symbol                                                                               |
 | `[Text](/pfad)`                                                            | `link` mit `pfad`                 | `routerLink`, schliesst die Leiste                                                                           |
 | `[Text](#anker)`                                                           | `abschnitt` mit `anker`           | wechselt den Inhalt der Leiste bzw. springt auf `/hilfe`                                                     |
-| `{name}`, `{rolle}`                                                        | `text`                            | Name aus dem Branding bzw. Bezeichnung der Rolle                                                             |
+| `{name}`, `{rolle}`                                                        | `platzhalter`                     | Name aus dem Branding bzw. Bezeichnung der Rolle; wird erst bei der Darstellung interpoliert                 |
 | alles andere (HTML, Bilder, Tabellen, Codeblöcke, Fussnoten, andere Links) | `text`                            | wörtlich als Text; `anleitung-inhalt.spec.ts` meldet es als Fehler                                           |
 
 Der Parser arbeitet zeilenweise ohne reguläre Ausdrücke mit Rückverfolgung (kein ReDoS bei langen Zeilen) und begrenzt
@@ -243,18 +228,22 @@ eine Datei auf 32 KiB; darüber gilt der Fehlerfall 7.6.
 ## Hilfe-Leiste und Seite `/hilfe` (Requirements 4, 5)
 
 - **Leiste:** zweiter `mat-sidenav` mit `position="end"` und `mode="over"` im bestehenden `mat-sidenav-container` von
-  `app.html` (Fokusfalle, Escape und Abdunklung bringt Angular Material mit), `role="dialog"`, Name «Hilfe». Inhalt in
-  `@defer (when hilfeOffen())`. Dienst `HilfeLeiste` (root) mit `oeffnen(anker, ausloeser)`, `schliessen()`, `anker` als Signal; der
-  Knopf in der Kopfzeile ruft `oeffnen()` mit dem Kontext, die Links «So funktioniert es» (Requirement 4.6) und «In der
-  Anleitung lesen» (Einführung) mit festem Anker.
-- **Kontext:** `hilfeKontext(url, rolle, katalog)` nimmt aus dem Katalog die Einträge mit `pfade`, wählt mit `aktiverPfad` den längsten
-  passenden Pfad und gibt den Anker nur zurück, wenn der Eintrag für die Rolle sichtbar ist (Requirement 4.3).
+  `app.html`; die darin verzögert geladene Ansicht (`@defer (when hilfe.offen())`) enthält den Dialog mit dem Namen
+  «Hilfe». Angular Material stellt Fokusfalle, Escape und Abdunklung bereit; der App-Rahmen setzt den darunterliegenden
+  Inhalt auf `inert`. Dienst `HilfeLeiste` (root) mit `oeffnen(anker, ausloeser)`, `schliessen()`, `anker` als Signal;
+  der Knopf in der Kopfzeile ruft `oeffnen()` mit dem Kontext, die Links «So funktioniert es» (Requirement 4.6) und
+  «In der Anleitung lesen» (Einführung) mit festem Anker.
+- **Kontext:** `hilfeKontext(url, rolle, katalog, abgemeldetOffline, wissen, zugang)` nimmt aus dem Katalog die Einträge
+  mit `pfade`, wählt mit `aktiverPfad` den längsten passenden Pfad und gibt den Anker nur zurück, wenn der Eintrag
+  sichtbar ist. Auf der Startseite wählt `?anpassen` den Eintrag `startseite`; ohne Anmeldung und offline kann
+  `/erfassen` auf `erfassen-offline` zeigen (Requirement 4.3).
 - **Seite:** Route `hilfe` mit `loadComponent`, ohne `canActivate`, Titel über `titel(TEXTE.hilfe.titel)` wie die anderen
   Routen. Inhaltsverzeichnis als `nav` mit Links `routerLink="/hilfe" [fragment]="anker"`. Weil der Inhalt in
   `mat-sidenav-content` scrollt und nicht im Fenster, hilft `anchorScrolling` des Routers nicht: Die Seite hört auf
-  `ActivatedRoute.fragment`, ruft `scrollIntoView({ block: 'start' })` auf der Überschrift auf und setzt den Fokus mit
-  `focus({ preventScroll: true })` (Überschriften mit `tabindex="-1"`). Unbekannter oder verborgener Anker: Anfang der
-  Seite, keine Meldung (Requirement 5.2).
+  `ActivatedRoute.fragment` und wartet, bis alle sichtbaren Abschnitte geladen sind. Danach ruft sie
+  `scrollIntoView({ block: 'start' })` auf der Überschrift auf und setzt den Fokus mit `focus({ preventScroll: true })`
+  (Katalogüberschriften mit `tabindex="-1"`). Unbekannter oder verborgener Anker: Anfang der Seite, keine Meldung
+  (Requirement 5.2).
 - **Layout:** einspaltig bis etwa 1100 px, darüber Raster mit Inhaltsverzeichnis links (`position: sticky`); Abschnitte als
   `.karte`, Unterabschnitte als `h3` in der Karte ihres Abschnitts.
 - **Gruppen:** Benannte `group`-Elemente statt zusätzlicher Region-Landmarks; in der Leiste steht die Überschrift des
@@ -262,7 +251,8 @@ eine Datei auf 32 KiB; darüber gilt der Fehlerfall 7.6.
   Verzeichnisse sind mindestens 44 px hoch. Der selbständige Prototyp hält seine Gruppentitel synchron zu `texte.de-CH.ts`;
   ein Katalogtest prüft den Gleichstand.
 - **Abgemeldet:** dieselbe Leiste und Seite; der Filter lässt nur Einträge mit `abgemeldet: ja` durch und zeigt den
-  Hinweis aus Requirement 6.3.
+  Hinweis aus Requirement 6.3. Ohne Rolle erscheint ein so markierter Unterabschnitt (`erfassen-offline`) selbständig,
+  falls sein übergeordneter Abschnitt ausgeblendet ist.
 
 ## Offline und Aktualisierung (Requirement 8)
 
@@ -304,7 +294,7 @@ Neue Fehlercodes der API gibt es nicht.
 - Einführung: `section` mit `aria-labelledby` auf die Überschrift des Schritts; «Schritt n von m» als Text; Knöpfe als
   `button`; Fokuswechsel nach jedem Schritt auf die Überschrift (`tabindex="-1"`); Abschluss und Überspringen melden über
   einen `role="status"`-Bereich; keine Bewegung ohne `prefers-reduced-motion: no-preference`.
-- Kopfzeile: Knopf mit `aria-expanded`, `aria-controls` auf die Leiste und Namen «Hilfe» bzw. «Hilfe zu <Abschnitt>».
+- Kopfzeile: Knopf mit `aria-expanded`, `aria-controls` auf die Leiste und zugänglichem Namen «Hilfe».
 - Leiste: Dialog mit Namen, Fokusfalle, Escape, Fokusrückgabe; Überschrift `h2`.
 - Seite: eine `h1` im Seitenkopf, Abschnitte `h2`, Unterabschnitte `h3`; Inhaltsverzeichnis mit `aria-current` für den
   zuletzt angesprungenen Abschnitt.
@@ -324,22 +314,25 @@ Neue Fehlercodes der API gibt es nicht.
 
 ## Testing Strategy
 
-- **Vitest** (Frontend, `ng test`): `hilfe-katalog.spec.ts` (Dateien, Anker, Bedingungen, Routen, Gleichlauf mit `MENUE`),
-  `anleitung-markdown.spec.ts` (jede Zeile der Teilmenge, fremde Links, HTML als Text, Grenze 32 KiB, lange Zeilen ohne
-  Zeitüberschreitung), `anleitung-inhalt.spec.ts` (alle Dateien: Teilmenge ohne Fehler, kein «ß», keine Anführungszeichen
-  „…“ und "…", keine Muster von E-Mail, Telefon, IBAN, keine externen Links, Summe höchstens 200 KiB),
-  `einfuehrung-vermerk.spec.ts` (Hash, 20 Einträge, Fehlerfälle), `einfuehrung-schritte.spec.ts` (vier Rollen × sechs
-  Schritte gegen die Tabelle in Requirement 2.2), `hilfe-kontext.spec.ts` (Zuordnung und Sichtbarkeit).
-- **Browser-Szenarien** (`@spec-07 @browser`, Cucumber.js mit Playwright gegen den Prod-Build und die Attrappen aus
-  `frontend/e2e/hilfen/`): `einfuehrung.feature`, `hilfe-leiste.feature`, `hilfe-seite.feature`, `hilfe-offline.feature`
-  (Service Worker wie in `erfassen.mjs`, dann `setOffline`), `hilfe-barrierefreiheit.feature` (axe wie in
-  `wissen-import.mjs`, 375 und 1280 px, hell und dunkel), `hilfe-datenschutz.feature` (Aufzeichnung der Anfragen).
-  Szenariogrundrisse mit den vier Rollen; `geschaeftsstelle` im Mandanten `vhf-gsk`.
-- **Prüfung des Spec-Tags (Auftrag):** Kein Code begrenzt den Tag auf `@spec-01` bis `@spec-06`. `ReqAbdeckung` liest
-  `@spec-(\d{2})` und ordnet über die Nummer am Anfang des Ordnernamens (`07-…`) zu; `SzenarienShards` trennt nur
-  `@spec-01` (Shard 1) vom Rest (Shard 2), und `SzenarienShardTest` prüft den Fall `@spec-07` schon; `frontend/cucumber.mjs`
-  filtert nur `@browser`. Nur der Text in `tech.md` nannte `@spec-01` bis `@spec-06`; er ist in diesem PR auf `@spec-07`
-  erweitert. Aufgabe 23.5 belegt das mit dem ersten grünen Lauf, der Szenarien mit `@spec-07` enthält (Requirement 10.2).
+- **Vitest** (Frontend, `ng test`): `hilfe-katalog.spec.ts` (Dateien, Anker, Titel, Gruppen, Eltern, Bedingungen,
+  Routen, Gleichlauf mit `MENUE` und Prototyp), `hilfe-sichtbar.spec.ts` (Rollen, freigeschaltetes Wissen und
+  abgemeldete Anzeige), `anleitung-markdown.spec.ts` (Markdown-Teilmenge, interne Ziele, Grenze 32 KiB, lange Zeilen),
+  `anleitung-inhalt.spec.ts` (alle Dateien, Sprache, externe Ziele, Datenmuster und Summe höchstens 200 KiB),
+  `anleitung-lader.spec.ts` (Ladefehler, HTML-Fallback und Wiederholen), `anleitung-text.spec.ts` (Interpolieren und
+  Darstellung), `anleitung-abschnitte.spec.ts` (Katalogreihenfolge und sichtbare Abschnittslinks),
+  `einfuehrung-vermerk.spec.ts` (Hash, 20 Einträge, Speicherfehler, Benutzerwechsel), `einfuehrung-schritte.spec.ts`
+  (vier Rollen und optionale Wissens-/Steuerzweige), `hilfe-kontext.spec.ts` (Pfadzuordnung, Rolle, Offline- und
+  Mandantenfunktionen), `hilfe-leiste.spec.ts`, `hilfe-leiste-verzeichnis.spec.ts` und `hilfe-seite.spec.ts`
+  (Leiste, Verzeichnis, Navigation und Fokus).
+- **Browser-Szenarien** (`@spec-07 @browser`, Cucumber.js mit Playwright; gemeinsame Feature-Dateien unter
+  `backend/src/test/resources/features/hilfe/`, Hilfsbausteine unter `frontend/e2e/hilfen/`):
+  `einfuehrung-start.feature`, `einfuehrung-vermerk.feature`, `hilfe-leiste.feature`, `hilfe-seite-pwa.feature`,
+  `hilfe-kontextlinks.feature`, `hilfe-offline.feature`, `hilfe-qualitaet.feature`, `anleitung-pwa.feature`,
+  `anleitung-abschnitte.feature`, `anleitung-suche-wissen.feature` und `anleitung-bestand-verwaltung.feature`.
+  Die Szenarien decken die vier Rollen ab; `geschaeftsstelle` wird im Mandanten `vhf-gsk` geprüft.
+- **Szenariozuordnung:** `ReqAbdeckung` liest `@spec-(\d{2})` und ordnet Feature-Dateien über die Spec-Nummer im
+  Ordnernamen zu. `SzenarienShards` teilt die Browser-Szenarien zwischen `@spec-01`/`@spec-06` und den übrigen
+  Spec-Tags; `frontend/cucumber.mjs` wählt `@browser and not @flaky` und wiederholt fehlgeschlagene Szenarien einmal.
 - **Abnahme:** `docs/abnahme/hilfe.md` (Aufgabe 23.6).
 
 ## Folgeänderungen
@@ -354,7 +347,7 @@ Neue Fehlercodes der API gibt es nicht.
 | `frontend/src/app/gemeinsam/symbol.ts`                               | Symbol `hilfe` am Ende von `SYMBOLE`                                                                                                                              | Aufgabe 22.3                                                                                |
 | `docs/oberflaeche/prototyp.html`                                     | Ansichten Hilfe-Leiste, Seite `/hilfe` und Einführung mit erfundenen, gekennzeichneten Beispieldaten (Leitfaden, «Neue Seite ohne Vorbild»)                       | Aufgaben 22.2, 22.3, 23.2 (nicht in diesem PR: eine HTML-Datei erzwingt den vollen CI-Lauf) |
 | `docs/anleitung-geschaeftsstelle.md`, `docs/anleitung-verwaltung.md` | Bedienung in die App, Verweis auf `/hilfe` (Requirement 7.7)                                                                                                      | Aufgabe 22.7 bzw. Spec 06, Aufgabe 21.5                                                     |
-| Spec 06                                                              | keine Textänderung; die Pflegeregel in `tech.md` gilt auch für die Aufgaben 20.5 bis 20.7 und 21.5 (Abschnitte `verwaltung-einstellungen`, `verwaltung-benutzer`) | –                                                                                           |
+| Spec 06                                                              | keine Textänderung; die Pflegeregel in `tech.md` gilt auch für die Aufgaben 20.5 bis 20.7 und 21.5. Im aktuellen Katalog ordnet `verwaltung` `/verwaltung/benutzer` und `/verwaltung/einstellungen` zu; `verwaltung-benutzer` ist kein eigener Anker. | –                                                                                           |
 | `.kiro/steering/product.md`                                          | keine: die Tabelle «Phasen und Specs» führt nur die Phasen 0 bis 4, nicht die Specs 05 bis 07                                                                     | –                                                                                           |
 
 ## Abgelehnte Optionen
