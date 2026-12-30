@@ -10,6 +10,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantVollexportDaten;
 import ch.urinet.archiv.mandant.application.MandantVollexportSchreiber;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.wissen.application.WissenOkfExportPort;
 import io.agroal.api.AgroalDataSource;
@@ -81,6 +82,68 @@ public class WissenExportSchritte {
     private UUID dokumentId;
     private Response antwort;
     private byte[] vollexport;
+    private long protokollStand;
+    private UUID unbekannteExportId;
+    private Response unbekannterExportAbruf;
+
+    @Wenn("der Inhaber einen unbekannten Wissensexport abruft")
+    public void unbekanntenExportAbrufen() throws SQLException {
+        protokollStand = protokollStandLesen();
+        unbekannteExportId = UUID.randomUUID();
+        unbekannterExportAbruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/wissensbasis/exporte/" + unbekannteExportId).andReturn();
+    }
+
+    @Dann("wird die unbekannte Export-ID mit 404 beantwortet und genau einmal als verweigert protokolliert")
+    public void unbekannterExportIstEinmalVerweigert() throws SQLException {
+        assertThat(ProblemDetails.pruefen(unbekannterExportAbruf, 404)).isEqualTo("NICHT_GEFUNDEN");
+        assertThat(verweigerungenSeit(Testanmeldung.sub("inhaber-urinet"), "NICHT_GEFUNDEN"))
+                .isEqualTo(1);
+    }
+
+    @Dann("eine ungültige Export-ID wird ebenfalls als 404 protokolliert")
+    public void ungueltigeExportIdIstVerweigert() throws SQLException {
+        Response verweigert = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/wissensbasis/exporte/ungueltige-id").andReturn();
+        assertThat(ProblemDetails.pruefen(verweigert, 404)).isEqualTo("NICHT_GEFUNDEN");
+        assertThat(verweigerungenSeit(Testanmeldung.sub("inhaber-urinet"), "NICHT_GEFUNDEN"))
+                .isEqualTo(2);
+    }
+
+    @Dann("ein Mitarbeiter erhält bei einem Exportabruf genau einen verweigerten Protokolleintrag")
+    public void mitarbeiterExportIstEinmalVerweigert() throws SQLException {
+        Response verweigert = given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
+                .when().get("/api/v1/wissensbasis/exporte/" + unbekannteExportId).andReturn();
+        assertThat(verweigert.statusCode()).isEqualTo(403);
+        assertThat(verweigerungenSeit(Testanmeldung.sub("mitarbeiter-urinet"), "NICHT_ERLAUBT"))
+                .isEqualTo(1);
+    }
+
+    private long protokollStandLesen() throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement sql = c.prepareStatement("select coalesce(max(id), 0) from m_urinet.zugriff_protokoll");
+             ResultSet rs = sql.executeQuery()) {
+            assertThat(rs.next()).isTrue();
+            return rs.getLong(1);
+        }
+    }
+
+    private long verweigerungenSeit(String benutzer, String fehlercode) throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement sql = c.prepareStatement("""
+                     select count(*) from m_urinet.zugriff_protokoll
+                     where id > ? and benutzer = ? and aktion = 'VERWEIGERT'
+                       and details->>'grund' = 'A19' and details->>'fehlercode' = ?
+                     """)) {
+            sql.setLong(1, protokollStand);
+            sql.setString(2, benutzer);
+            sql.setString(3, fehlercode);
+            try (ResultSet rs = sql.executeQuery()) {
+                assertThat(rs.next()).isTrue();
+                return rs.getLong(1);
+            }
+        }
+    }
 
     @Angenommen("eine synthetische freigegebene Wissensseite ist vorhanden")
     public void seiteAnlegen() throws Exception {

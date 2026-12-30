@@ -1068,7 +1068,7 @@ export class WissensbasisService extends BaseService {
      * Wissensentwurf abrufen
      * A17 sieht Fassungen und Diffs; A18 nur Status, Entscheide und Gründe eigener Analysen.
      * @endpoint get /api/v1/wissensentwuerfe/{id}
-     * @param id 
+     * @param id ID des Entwurfs
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

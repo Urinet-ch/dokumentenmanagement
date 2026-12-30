@@ -15671,12 +15671,14 @@
         "description" : "A17 sieht Fassungen und Diffs; A18 nur Status, Entscheide und Gründe eigener Analysen.",
         "tags" : [ "Wissensbasis" ],
         "parameters" : [ {
+          "description" : "ID des Entwurfs",
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "name" : "id",
           "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
+          "required" : true
         } ],
         "responses" : {
           "200" : {

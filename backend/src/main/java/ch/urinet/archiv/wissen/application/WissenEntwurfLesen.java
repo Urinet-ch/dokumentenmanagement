@@ -30,6 +30,10 @@ public class WissenEntwurfLesen {
         this.berechtigung = berechtigung;
     }
 
+    public void nichtGefunden(Benutzer benutzer) {
+        berechtigung.wissensseitenAktion(benutzer, Aktion.A17, false);
+    }
+
     @Transactional
     public List<ListenEintrag> liste(Benutzer benutzer, String status) {
         boolean voll = Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A17).zugaenglich();
@@ -48,7 +52,11 @@ public class WissenEntwurfLesen {
         Optional<String> vorschlagender = kopf.filter(k -> "ANALYSE".equals(k.anlass()))
                 .map(WissenEntwurfLesenRepository.Kopf::erstelltVon);
         Berechtigung.Wissensentwurfszugriff zugriff = berechtigung.wissensentwurfLesen(benutzer, vorschlagender);
-        WissenEntwurfLesenRepository.Kopf entwurf = kopf.orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        if (kopf.isEmpty()) {
+            nichtGefunden(benutzer);
+        }
+        WissenEntwurfLesenRepository.Kopf entwurf =
+                kopf.orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         if (zugriff == Berechtigung.Wissensentwurfszugriff.NUR_STATUS_ENTSCHEID_GRUND) {
             return new StatusAnsicht(entwurf.id(), entwurf.status(), repository.entscheidungen(id));
         }

@@ -1,6 +1,7 @@
 package ch.urinet.archiv.wissen;
 
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.sicherheit.ProblemDetails;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Dann;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +41,51 @@ public class WissenManuellerEntwurfSchritte {
     private int status;
     private Response antwort;
     private List<Long> vorherZaehler;
+    private long protokollStand;
+    private Response unbekannterEntwurf;
+
+    @Wenn("der Inhaber einen unbekannten Wissensentwurf abruft")
+    public void unbekanntenEntwurfAbrufen() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select coalesce(max(id), 0) from m_urinet.zugriff_protokoll");
+             ResultSet zeile = abfrage.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            protokollStand = zeile.getLong(1);
+        }
+        unbekannterEntwurf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/wissensentwuerfe/" + UUID.randomUUID()).andReturn();
+    }
+
+    @Dann("wird der unbekannte Entwurf mit 404 und einem verweigerten Protokolleintrag beantwortet")
+    public void unbekannterEntwurfIstVerweigert() throws SQLException {
+        assertThat(ProblemDetails.pruefen(unbekannterEntwurf, 404)).isEqualTo("NICHT_GEFUNDEN");
+        assertThat(verweigerungenSeit(Testanmeldung.sub("inhaber-urinet"))).isEqualTo(1);
+    }
+
+    @Dann("eine ungültige Entwurfs-ID wird ebenfalls als verweigerter 404 protokolliert")
+    public void ungueltigeEntwurfsIdIstVerweigert() throws SQLException {
+        Response verweigert = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/wissensentwuerfe/ungueltige-id").andReturn();
+        assertThat(ProblemDetails.pruefen(verweigert, 404)).isEqualTo("NICHT_GEFUNDEN");
+        assertThat(verweigerungenSeit(Testanmeldung.sub("inhaber-urinet"))).isEqualTo(2);
+    }
+
+    private long verweigerungenSeit(String benutzer) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("""
+                     select count(*) from m_urinet.zugriff_protokoll
+                     where id > ? and benutzer = ? and rolle = 'INHABER' and aktion = 'VERWEIGERT'
+                       and details->>'grund' = 'A17' and details->>'fehlercode' = 'NICHT_GEFUNDEN'
+                     """)) {
+            abfrage.setLong(1, protokollStand);
+            abfrage.setString(2, benutzer);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getLong(1);
+            }
+        }
+    }
 
     @Wenn("der Inhaber einen manuellen Wissensentwurf ohne Titel anlegt")
     public void inhaberLegtEntwurfAn() {

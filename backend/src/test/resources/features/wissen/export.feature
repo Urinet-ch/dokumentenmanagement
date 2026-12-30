@@ -39,6 +39,14 @@ Funktionalität: Export der Wissensbasis
     Wenn der Inhaber einen Wissensexport anfordert und ausführen lässt
     Dann ist der Download 24 Stunden ab Fertigstellung gültig und seine Prüfsumme protokolliert
 
+  @req-14.4
+  Szenario: Ein unbekannter OKF-Export wird als verweigerter Zugriff protokolliert
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Wenn der Inhaber einen unbekannten Wissensexport abruft
+    Dann wird die unbekannte Export-ID mit 404 beantwortet und genau einmal als verweigert protokolliert
+    Und eine ungültige Export-ID wird ebenfalls als 404 protokolliert
+    Und ein Mitarbeiter erhält bei einem Exportabruf genau einen verweigerten Protokolleintrag
+
   @req-18.5
   Szenario: Ein Export ist für andere Rollen und Mandanten nicht abrufbar
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt

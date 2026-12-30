@@ -71,8 +71,29 @@ public class WissenIngestSchritte {
     private Response antwort;
     private UUID entwurfId;
     private Long kiVerbrauchId;
+    private long protokollStand;
     private List<Integer> gleichzeitigeWiederholungen;
     private IngestAuftragszahl auftraegeVorWiederholung;
+
+    @Wenn("der Inhaber einen unbekannten Ingest-Abschnitt wiederholt")
+    public void unbekanntenAbschnittWiederholen() throws SQLException {
+        protokollStand = ((Number) zeile("select coalesce(max(id), 0) as id "
+                + "from m_urinet.zugriff_protokoll").get("id")).longValue();
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
+                .body(Map.of()).when().post("/api/v1/wissensentwuerfe/" + UUID.randomUUID()
+                        + "/abschnitte/1/wiederholen");
+    }
+
+    @Dann("wird die Wiederholung mit 404 und einem verweigerten Protokolleintrag beantwortet")
+    public void unbekannterAbschnittIstVerweigert() throws SQLException {
+        assertThat(ProblemDetails.pruefen(antwort, 404)).isEqualTo("NICHT_GEFUNDEN");
+        long verweigerungen = ((Number) zeile("""
+                select count(*) as anzahl from m_urinet.zugriff_protokoll
+                where id > ? and benutzer = ? and rolle = 'INHABER' and aktion = 'VERWEIGERT'
+                  and details->>'grund' = 'A17' and details->>'fehlercode' = 'NICHT_GEFUNDEN'
+                """, protokollStand, Testanmeldung.sub("inhaber-urinet")).get("anzahl")).longValue();
+        assertThat(verweigerungen).isEqualTo(1);
+    }
 
     @After
     public void aufraeumen() {

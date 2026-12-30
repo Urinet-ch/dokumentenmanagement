@@ -16,6 +16,12 @@ Funktionalität: Start eines Ingests einer Wissensquelle
     Wenn «treuhaender-urinet» den Ingest für «BELEG» startet
     Dann antwortet der Ingest-Endpunkt mit Status 403
 
+  @req-14.4
+  Szenario: Die Wiederholung eines unbekannten Ingest-Abschnitts wird protokolliert
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Wenn der Inhaber einen unbekannten Ingest-Abschnitt wiederholt
+    Dann wird die Wiederholung mit 404 und einem verweigerten Protokolleintrag beantwortet
+
   @req-5.3 @req-5.8 @req-13.3 @req-13.7 @req-1.4
   Szenario: Alle vier Ingest-Teilaufträge erstellen einen Entwurf
     Angenommen im Mandanten «urinet» liegt die archivierte Wissensquelle «QUELLE» mit Vertraulichkeit «NORMAL» und 2 Seiten
