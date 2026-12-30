@@ -304,6 +304,30 @@ class OkfExportDatenTest {
     }
 
     @Test
+    void exportiertMehrAls200SeitenAusDerDatenbank() throws Exception {
+        MandantCode code = new MandantCode("urinet");
+        if (!vorhanden(code)) {
+            provisionierung.anlegen(code.wert(), null, null);
+        }
+        List<UUID> ids = java.util.stream.IntStream.range(0, 201).mapToObj(n -> UUID.randomUUID()).toList();
+        try {
+            for (UUID id : ids) {
+                seite(code, id, "konzepte/export-" + id);
+            }
+            List<String> namen = dateinamen(exportieren(code));
+            for (UUID id : ids) {
+                assertThat(namen.stream().filter(name -> name.equals("konzepte/export-" + id + ".md")))
+                        .hasSize(1);
+            }
+            assertThat(namen).contains("paket.yaml", "index.md", "log.md");
+        } finally {
+            for (UUID id : ids) {
+                loeschen(code, id);
+            }
+        }
+    }
+
+    @Test
     void veralteteHuelleErhoehtKontextstufeUndPersonaldokumentBrichtAb() throws Exception {
         MandantCode code = new MandantCode("urinet");
         if (!vorhanden(code)) {

@@ -32,6 +32,8 @@ Cloud-Modell geben. Im Zweifel: lokales Modell.
 2. Dieselben PDFs wie im produktiven Archiv hochladen und als `WISSENSQUELLE` bestätigen; der Ingest läuft mit LM Studio.
 3. Entwürfe lokal prüfen und annehmen, dann unter Wissen den **OKF-Export** auslösen (Recht A19).
 4. Das ZIP ist bereits ein Wissenspaket (`paket.yaml`, `sha256` je Quelle).
+   Überschreitet der Export die Importgrenzen für Seitenzahl oder Gesamtgrösse, kann er nicht in einem Stück
+   wieder importiert werden.
 
 ## 4. Weg B: beliebige Werkzeuge (auch für bestehende Seiten)
 1. Arbeitsordner anlegen. Für Änderungen an vorhandenen Seiten zuerst im produktiven Archiv einen OKF-Export machen und

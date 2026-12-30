@@ -29,13 +29,10 @@ import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/** Schreibt aktuelle Wissensseiten als OKF- und importierbares Wissenspaket, ohne Dokumentdateien. */
+/** Schreibt aktuelle Wissensseiten als OKF-Paket, ohne Dokumentdateien. */
 public final class OkfSchreiber {
-    private static final long MAX_ZIP = 10L * 1024 * 1024;
-    private static final long MAX_ENTPACKT = 20L * 1024 * 1024;
     private static final int MAX_DATEI = 128 * 1024;
     private static final int MAX_FRONTMATTER = 16 * 1024;
-    private static final int MAX_SEITEN = 200;
 
     public record Dokument(UUID id, String sha256, String titel, Instant geaendert) {
     }
@@ -65,8 +62,7 @@ public final class OkfSchreiber {
                 throw new IllegalArgumentException("Ungültige Herkunft des Wissenspakets");
             }
             pfade = Set.copyOf(pfade);
-            if (pfade.size() > MAX_SEITEN
-                    || pfade.stream().anyMatch(pfad -> !WissensMarkdown.gueltigerSeitenpfad(pfad))) {
+            if (pfade.stream().anyMatch(pfad -> !WissensMarkdown.gueltigerSeitenpfad(pfad))) {
                 throw new IllegalArgumentException("Ungültiger Seitenpfad im Wissenspaket");
             }
         }
@@ -284,10 +280,9 @@ public final class OkfSchreiber {
         private final ZipOutputStream zip;
         private final ByteArrayOutputStream datei = new ByteArrayOutputStream();
         private String name;
-        private long gesamtGroesse;
 
         private PaketZip(OutputStream ziel) {
-            zip = new ZipOutputStream(new BegrenzteAusgabe(ziel), StandardCharsets.UTF_8);
+            zip = new ZipOutputStream(new NichtSchliessend(ziel), StandardCharsets.UTF_8);
         }
 
         private void beginnen(String name) {
@@ -297,9 +292,8 @@ public final class OkfSchreiber {
 
         private void schreiben(String text) throws IOException {
             byte[] daten = text.getBytes(StandardCharsets.UTF_8);
-            gesamtGroesse += daten.length;
-            if ((long) datei.size() + daten.length > MAX_DATEI || gesamtGroesse > MAX_ENTPACKT) {
-                throw new IOException("Wissenspaket überschreitet die Importgrössengrenzen");
+            if ((long) datei.size() + daten.length > MAX_DATEI) {
+                throw new IOException("Datei des Wissenspakets überschreitet die Grössengrenze");
             }
             datei.write(daten);
         }
@@ -339,33 +333,6 @@ public final class OkfSchreiber {
         @Override
         public void close() throws IOException {
             zip.close();
-        }
-    }
-
-    private static final class BegrenzteAusgabe extends FilterOutputStream {
-        private long groesse;
-
-        private BegrenzteAusgabe(OutputStream ziel) {
-            super(new NichtSchliessend(ziel));
-        }
-
-        @Override
-        public void write(int wert) throws IOException {
-            pruefen(1);
-            out.write(wert);
-        }
-
-        @Override
-        public void write(byte[] daten, int offset, int laenge) throws IOException {
-            pruefen(laenge);
-            out.write(daten, offset, laenge);
-        }
-
-        private void pruefen(int laenge) throws IOException {
-            groesse += laenge;
-            if (groesse > MAX_ZIP) {
-                throw new IOException("Wissenspaket überschreitet die zulässige ZIP-Grösse");
-            }
         }
     }
 

@@ -11,6 +11,13 @@ Funktionalität: Export der Wissensbasis
     Wenn der Inhaber einen Wissensexport anfordert und ausführen lässt
     Dann enthält das ZIP die Seite mit OKF-Frontmatter sowie Index und Log
 
+  @req-17.1
+  Szenario: Mehr als 200 aktuelle Wissensseiten werden exportiert
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und 201 synthetische freigegebene Wissensseiten sind vorhanden
+    Wenn der Inhaber einen Wissensexport anfordert und ausführen lässt
+    Dann enthält das ZIP jede dieser Seiten genau einmal sowie Index, Log und Paketkopf
+
   @req-17.2
   Szenario: Quellen und interne Links werden als Verweise exportiert
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt

@@ -74,6 +74,7 @@ public class WissenExportSchritte {
     private UUID seitenId;
     private String seitenPfad;
     private UUID referenzId;
+    private final List<UUID> vieleSeiten = new java.util.ArrayList<>();
     private final List<UUID> fremdeSeiten = new java.util.ArrayList<>();
     private final List<String> fremdePfade = new java.util.ArrayList<>();
     private String referenzPfad;
@@ -95,6 +96,26 @@ public class WissenExportSchritte {
             sql.setObject(1, seitenId);
             sql.setString(2, seitenPfad);
             sql.executeUpdate();
+        }
+    }
+
+    @Angenommen("201 synthetische freigegebene Wissensseiten sind vorhanden")
+    public void vieleSeitenAnlegen() throws Exception {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement sql = c.prepareStatement("""
+                     insert into m_urinet.wissensseite
+                     (id,pfad,typ,titel,beschreibung,vertraulichkeit,inhalt,version,erzeugt_von,erzeugt_am,
+                      freigegeben_von,freigegeben_am)
+                     values (?,?,'Konzept','Probe','Beschreibung','NORMAL','Probetext',1,'probe',now(),'probe',now())
+                     """)) {
+            for (int i = 0; i < 201; i++) {
+                UUID id = UUID.randomUUID();
+                vieleSeiten.add(id);
+                sql.setObject(1, id);
+                sql.setString(2, "konzepte/export-" + id);
+                sql.addBatch();
+            }
+            sql.executeBatch();
         }
     }
 
@@ -223,6 +244,21 @@ public class WissenExportSchritte {
         assertThat(kopf.get("status")).isEqualTo("stable");
         assertThat(frontmatter(dateien.get("index.md")).get("okf_version")).isEqualTo("0.2");
         assertThat(dateien.get("log.md")).contains("# Update Log");
+    }
+
+    @Dann("enthält das ZIP jede dieser Seiten genau einmal sowie Index, Log und Paketkopf")
+    public void vieleSeitenPruefen() throws Exception {
+        List<String> namen = new java.util.ArrayList<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(download()))) {
+            for (var eintrag = zip.getNextEntry(); eintrag != null; eintrag = zip.getNextEntry()) {
+                namen.add(eintrag.getName());
+            }
+        }
+        assertThat(vieleSeiten).hasSize(201);
+        for (UUID id : vieleSeiten) {
+            assertThat(namen.stream().filter(name -> name.equals("konzepte/export-" + id + ".md"))).hasSize(1);
+        }
+        assertThat(namen).contains("index.md", "log.md", "paket.yaml");
     }
 
     @Dann("enthält das ZIP URN und Seitenpfad statt Dokumentdateien und schreibt den Markdown-Link um")
@@ -369,6 +405,8 @@ public class WissenExportSchritte {
                 this::exportLoeschen,
                 () -> assertAll("Seiten entfernen", Stream.of(seitenId, referenzId).filter(Objects::nonNull)
                         .<Executable>map(id -> () -> seiteLoeschen("m_urinet", id))),
+                () -> assertAll("Weitere Seiten entfernen", vieleSeiten.stream().<Executable>map(id -> () ->
+                        seiteLoeschen("m_urinet", id))),
                 () -> assertAll("Fremde Seiten entfernen", fremdeSeiten.stream().<Executable>map(id -> () ->
                         seiteLoeschen("m_vhf_gsk", id))),
                 () -> {

@@ -32,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -95,8 +96,8 @@ public class OkfExportDaten implements WissenOkfExportPort {
             for (Quelleneintrag quelle : eintrag.getValue()) {
                 if (quelle.dokumentId() != null) {
                     dokumenteJeSeite.computeIfAbsent(eintrag.getKey(), k -> new HashSet<>()).add(quelle.dokumentId());
-                    dokumentStufen.put(quelle.dokumentId(), dokumentStufe(c, quelle.dokumentId()));
                     if (!dokumente.containsKey(quelle.dokumentId())) {
+                        dokumentStufen.put(quelle.dokumentId(), dokumentStufe(c, quelle.dokumentId()));
                         dokumente.put(quelle.dokumentId(), dokument(c, quelle.dokumentId()));
                     }
                 } else {
@@ -115,41 +116,80 @@ public class OkfExportDaten implements WissenOkfExportPort {
                 new OkfSchreiber.Seitenverweis(s.id(), s.pfad(), s.titel(), s.freigegebenAm())));
         Map<UUID, OkfSchreiber.Dokument> exportDokumente = Map.copyOf(dokumente);
         Map<UUID, OkfSchreiber.Seitenverweis> exportVerweise = Map.copyOf(verweise);
-        List<OkfSchreiber.Seite> ausgabe = new ArrayList<>();
-        for (Wissensseite s : seiten.values()) {
-            WissensStufe stufe = graph.wirksameStufe(s.id(), graph.dokumente(s.id()))
-                    .hoechste(gespeicherteHuelle.stufen().getOrDefault(s.id(), WissensStufe.NORMAL))
-                    .hoechste(WissensStufe.valueOf(s.vertraulichkeit().name()));
-            if (!gespeicherteHuelle.dokumente().getOrDefault(s.id(), Set.of())
-                    .containsAll(graph.dokumente(s.id()))) {
-                stufe = WissensStufe.INTERN;
-            }
-            Wissensseite aktuell = new Wissensseite(s.id(), s.pfad(), s.typ(), s.titel(), s.beschreibung(), s.tags(),
-                    s.status(), s.veraltetAb(), quellen.getOrDefault(s.id(), List.of()),
-                    Wissensseite.Vertraulichkeit.valueOf(stufe.name()), s.inhalt(), s.version(), s.erzeugtVon(),
-                    s.erzeugtAm(), s.freigegebenVon(), s.freigegebenAm(), s.quellePruefen(), s.widerspruchOffen(),
-                    s.wissensquelleId());
-            ausgabe.add(new OkfSchreiber.Seite(aktuell, exportDokumente, exportVerweise));
-        }
         Set<String> pfade = seiten.values().stream().map(Wissensseite::pfad).collect(Collectors.toUnmodifiableSet());
         OkfSchreiber.Paket paket = new OkfSchreiber.Paket(mandant, "urinet-archiv", "lokal",
                 Instant.now(), instanz, pfade);
-        try (PreparedStatement sql = c.prepareStatement("select zeit, aktion, seiten from wissens_log "
-                + "order by zeit desc, id desc")) {
-            sql.setFetchSize(100);
-            try (ResultSet rs = sql.executeQuery()) {
-                OkfSchreiber.schreiben(paket, ausgabe, () -> logIterator(rs, seiten), ziel);
+        try (PreparedStatement seitenSql = c.prepareStatement("select id, inhalt from wissensseite order by pfad");
+             PreparedStatement logSql = c.prepareStatement("select zeit, aktion, seiten from wissens_log "
+                     + "order by zeit desc, id desc")) {
+            seitenSql.setFetchSize(32);
+            logSql.setFetchSize(100);
+            try (ResultSet seitenRs = seitenSql.executeQuery(); ResultSet logRs = logSql.executeQuery()) {
+                OkfSchreiber.schreiben(paket,
+                        () -> seitenIterator(seitenRs, seiten, quellen, graph, gespeicherteHuelle,
+                                exportDokumente, exportVerweise),
+                        () -> logIterator(logRs, seiten), ziel);
             }
         }
     }
 
+    private Iterator<OkfSchreiber.Seite> seitenIterator(ResultSet rs, Map<UUID, Wissensseite> seiten,
+            Map<UUID, List<Quelleneintrag>> quellen, WissensGraph graph, Huelle huelle,
+            Map<UUID, OkfSchreiber.Dokument> dokumente, Map<UUID, OkfSchreiber.Seitenverweis> verweise) {
+        return new Iterator<>() {
+            private boolean geladen;
+            private boolean vorhanden;
+
+            @Override
+            public boolean hasNext() {
+                if (!geladen) {
+                    try {
+                        vorhanden = rs.next();
+                        geladen = true;
+                    } catch (SQLException e) {
+                        throw new IllegalStateException("Wissensseiten für Export nicht lesbar", e);
+                    }
+                }
+                return vorhanden;
+            }
+
+            @Override
+            public OkfSchreiber.Seite next() {
+                if (!hasNext()) {
+                    throw new NoSuchElementException();
+                }
+                try {
+                    Wissensseite s = Objects.requireNonNull(seiten.get(rs.getObject(1, UUID.class)));
+                    Set<UUID> quellDokumente = graph.dokumente(s.id());
+                    WissensStufe stufe = graph.wirksameStufe(s.id(), quellDokumente)
+                            .hoechste(huelle.stufen().getOrDefault(s.id(), WissensStufe.NORMAL))
+                            .hoechste(WissensStufe.valueOf(s.vertraulichkeit().name()));
+                    if (!huelle.dokumente().getOrDefault(s.id(), Set.of()).containsAll(quellDokumente)) {
+                        stufe = WissensStufe.INTERN;
+                    }
+                    Wissensseite aktuell = new Wissensseite(s.id(), s.pfad(), s.typ(), s.titel(), s.beschreibung(),
+                            s.tags(), s.status(), s.veraltetAb(), quellen.getOrDefault(s.id(), List.of()),
+                            Wissensseite.Vertraulichkeit.valueOf(stufe.name()), rs.getString(2), s.version(),
+                            s.erzeugtVon(), s.erzeugtAm(), s.freigegebenVon(), s.freigegebenAm(), s.quellePruefen(),
+                            s.widerspruchOffen(), s.wissensquelleId());
+                    return new OkfSchreiber.Seite(aktuell, dokumente, verweise);
+                } catch (SQLException e) {
+                    throw new IllegalStateException("Wissensseite für Export nicht lesbar", e);
+                } finally {
+                    geladen = false;
+                }
+            }
+        };
+    }
+
     private Map<UUID, Wissensseite> seiten(Connection c) throws SQLException {
         Map<UUID, Wissensseite> seiten = new LinkedHashMap<>();
+        // Der Inhalt wird erst beim Schreiben über den separaten Cursor gelesen.
         try (Statement sql = c.createStatement(); ResultSet rs = sql.executeQuery("""
-                select id, pfad, typ, titel, beschreibung, tags, status, veraltet_ab, vertraulichkeit, inhalt,
+                select id, pfad, typ, titel, beschreibung, tags, status, veraltet_ab, vertraulichkeit, null::text,
                        version, erzeugt_von, erzeugt_am, freigegeben_von, freigegeben_am, quelle_pruefen,
                        widerspruch_offen, wissensquelle_id
-                from wissensseite order by pfad limit 201
+                from wissensseite order by pfad
                 """)) {
             while (rs.next()) {
                 UUID id = rs.getObject(1, UUID.class);
@@ -169,9 +209,6 @@ public class OkfExportDaten implements WissenOkfExportPort {
                     tags.free();
                 }
             }
-        }
-        if (seiten.size() > 200) {
-            throw new IllegalStateException("Wissensbasis überschreitet die Importgrenze von 200 Seiten");
         }
         return seiten;
     }

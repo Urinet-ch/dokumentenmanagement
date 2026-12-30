@@ -153,7 +153,7 @@ class ArchitekturTest {
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#schreiben",
                     sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
                             "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
-                            "c.setSchema(schema);", "wissens_log")),
+                            "c.setSchema(schema);", "wissens_log", "wissensseite")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#gespeicherteHuelle",
                     sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
                             "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
