@@ -43,7 +43,8 @@ bricht den Deploy ab. Die Schalter sind Variablen der Umgebung `produktion`, die
 Anmeldevariante ein Geheimnis derselben Umgebung (Betriebswert). Mit Variante führt «Bundle schnüren»
 die Overrides zur `compose.yml` des Bundles zusammen und schreibt `ARCHIV_LANDSPERRE=aus`
 beziehungsweise die geprüften Quellbereiche in die `.env` des Bundles; die Compose-Policy der VPS
-prüft das Ergebnis. Die Notfallvariante soll im Lauf als Warnung erscheinen (Aufgabe 53.7). Die
+prüft das Ergebnis. Die Notfallvariante erscheint im Lauf als Warnung; Aufgabe 53.7 insgesamt
+bleibt offen. Die
 Alarmierung `ZUGANG_NOTFALL` ist mit 54.2 umgesetzt: Bei aktivem Notfallschalter protokolliert jeder
 API-Start den Zustand; je Schalter wird bis zur Rückstellung höchstens eine Mail ausgelöst. Ein
 weiterer Deploy mit unverändert gesetztem Schalter löst keine neue Mail aus. Die Anmeldevariante

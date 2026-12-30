@@ -1,7 +1,8 @@
 # Vorflug-Prüfung vor dem Deploy
 
-`tools/wechsel/vorflug.sh` prüft lesend, ob der Deploy-Workflow alles vorfindet, was er braucht. Es ändert
-nichts und gibt keine Secret- oder Variablenwerte aus, nur Urteile mit festen Begründungen je Name.
+`tools/wechsel/vorflug.sh` prüft lesend referenzierte Secret- und Variablennamen sowie ausgewählte
+Variablenwerte und die Compose-Stufe. Es ändert nichts und gibt keine Secret- oder Variablenwerte
+aus, nur Urteile mit festen Begründungen je Name. Es prüft nicht alle Deploy-Voraussetzungen.
 
 ```sh
 tools/wechsel/vorflug.sh --repo Urinet-ch/dokumentenmanagement
@@ -9,7 +10,10 @@ tools/wechsel/vorflug.sh --repo Urinet-ch/dokumentenmanagement
 
 Voraussetzung: `gh` angemeldet mit Leserecht auf Secrets und Variablen des Repos (Namen).
 Die Liste der benötigten Secrets und Variablen liest das Skript aus
-`.github/workflows/infomaniak-deploy.yml`; sie bleibt damit automatisch aktuell.
+`.github/workflows/infomaniak-deploy.yml` anhand der dort referenzierten Namen. Welche Namen optional
+sind, ist dagegen im Skript festgelegt und muss bei Workflow-Änderungen gesondert nachgeführt werden.
+Ohne `--repo` gilt das aktuelle Repo; mit `--umgebung <name>` lässt sich die Umgebung wählen,
+sonst gilt `produktion`.
 Bei der Werteprüfung hat die gewählte Umgebung Vorrang vor dem Repo; nur wenn dort keine Variable
 gesetzt ist, gilt der Repo-Wert. Ausnahme: `DEPLOY_AKTIV` wird ausschliesslich im Repo gelesen,
 weil die Job-Bedingung keine Umgebungsvariablen kennt. Ist ein vorhandener Wert nicht lesbar,
@@ -21,7 +25,7 @@ meldet der Vorflug `FEHLT`; sind die Variablenlisten nicht lesbar, endet er mit 
 | `ARCHIV_DATA_KEY_VORHER` nicht gesetzt | `HINWEIS` (nur bei Datenschlüssel-Rotation nötig) |
 | Pflicht-Variable fehlt | `FEHLT`, Exit 1 |
 | Optionale Variable fehlt (Scan-Zuordnung, Geschäftsjahr-Liste, Sicherungsüberwachung) | `HINWEIS` |
-| `DEPLOY_AKTIV` fehlt als Repo-Variable oder ist nicht `true` | `FEHLT` (GitHub überspringt den Deploy sonst) |
+| `DEPLOY_AKTIV` fehlt als Repo-Variable oder hat einen anderen Wert als `true` | `FEHLT` (GitHub überspringt den Deploy sonst); einen leeren Wert meldet der Vorflug nicht, der Deploy läuft auch dann nicht |
 | `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` weder `true` noch `false` | `FEHLT` |
 | `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` keine gültige kommagetrennte Mandantenliste | `FEHLT` |
 | `ARCHIV_SCAN_MANDANTEN` ungültige Zuordnung | `FEHLT` (die Schlüsselzeilen je Benutzer prüft der Deploy selbst, das Secret ist nicht lesbar) |

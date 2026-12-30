@@ -8,6 +8,10 @@ Commit `0e64706c35a4e9a4baf91e311390420de8e00fe8`. Die lokale Migrationsprobe ve
 Commit mit dem Probe-Ziel `02de2ea61d0436b6d0976602a7c30375b360434e` (ausgehend von `origin/main`
 `c58958d35`). Es wurde weder ein Deploy noch eine Verbindung zum Zielsystem ausgeführt.
 
+Die Angaben zu Änderungen und Messungen beziehen sich auf dieses Probe-Ziel, nicht automatisch
+auf einen späteren Release-Commit. Seither wurden unter anderem Basisimage-Digests und das
+Werkzeugprofil geändert; vor dem nächsten Deploy den gewählten Commit erneut vergleichen.
+
 ## Datenbankänderungen
 
 Die folgenden elf Liquibase-Changesets kommen seit dem Vergleichsstand hinzu. Public-Changesets
@@ -186,7 +190,7 @@ wechselt von `3.5.4` auf `3.6.0`.
 5. Erst nach erfolgreichem Archiv-Deploy und Funktionsprüfung das Mac-Werkzeug aktualisieren:
    LaunchAgent stoppen, den **gleichen Quellcommit wie das Archiv** auf dem Mac bauen (`mvn
    package` im Verzeichnis `backend`) und das gesamte Verzeichnis `target/quarkus-app/` ersetzen,
-   nicht nur `quarkus-run.jar`. Danach lokal mit `--einmal` prüfen und den LaunchAgent erst dann
+   nicht nur `quarkus-run.jar`. Danach lokal mit `--einmal --trockenlauf` prüfen und den LaunchAgent erst dann
    wieder starten. Manueller Aufruf und LaunchAgent dürfen nie gleichzeitig laufen. Build- und
    Startdetails stehen in der [Mac-Anleitung](./lokale-vorschlaege-mac.md).
 

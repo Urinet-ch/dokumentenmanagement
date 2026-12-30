@@ -45,7 +45,8 @@ Schritte ausgeführt haben. Ein grüner Lauf mit allen Jobs `skipped` ist kein C
 ist der erwartete Umfang «Änderungsart» plus «Spec-Prüfungen»; bei Codeänderungen müssen auch die vorgesehenen
 Build-, Frontend-, Backend- und Browser-Prüfungen gelaufen sein. Eine wegen `nur-spec` übersprungene Gruppe ist nur
 dann erwartungsgemäss, wenn «Änderungsart» den reinen Spec-Lauf korrekt bestimmt hat. Ein `workflow_dispatch` ist nie ein reiner
-Spec-Lauf und führt die vollständigen Prüfungen aus.
+Spec-Lauf und führt die vollständigen Prüfungen aus. Der separate Workflow für Secret-Scan und Leitplanken
+ist auch bei reinen Spec-Änderungen zu prüfen.
 
 Vor dem Merge dieselbe Prüfung für den aktuellen PR-Head wiederholen und in der PR-Ansicht verifizieren, dass die
 Läufe diesem Head zugeordnet sind und nicht bloss älteren Commits. Nur wenn für den Ready-PR am aktuellen Head
