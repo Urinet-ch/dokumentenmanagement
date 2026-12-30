@@ -74,6 +74,13 @@ describe('MailAbsender', () => {
     fixture.detectChanges();
     expect(element.querySelector('[role=alert]')?.textContent).toContain('Adresse kann nicht zugelassen werden');
     expect(feld.value).toBe('probe@example.invalid');
+    const hinzufuegen = [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('hinzufügen'))!;
+    expect(hinzufuegen.disabled).toBe(false);
+    expect(feld.disabled).toBe(false);
+    hinzufuegen.click();
+    http.expectOne(pfad).flush(null);
+    http.expectOne(pfad).flush({ mandant: 'probe', sammeladresse: null, adressen: ['probe@example.invalid'] });
   });
 
   it('bietet nach einem fehlgeschlagenen Neuladen einen erneuten Abruf an', () => {
