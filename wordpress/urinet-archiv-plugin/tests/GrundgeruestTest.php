@@ -445,6 +445,32 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$this->assertNotEmpty( get_settings_errors( Urinet_Archiv_Einstellungen::OPTION ) );
 	}
 
+	public function test_cache_dauer_haelt_beide_grenzen_ein(): void {
+		$alt = Urinet_Archiv_Einstellungen::werte();
+		foreach ( array( array( '1', 1 ), array( '1440', 1440 ) ) as $fall ) {
+			$GLOBALS['wp_settings_errors'] = array();
+			$neu                           = Urinet_Archiv_Einstellungen::validieren(
+				array(
+					'url'           => 'https://example.invalid',
+					'cache_minuten' => $fall[0],
+				)
+			);
+			$this->assertSame( $fall[1], $neu['cache_minuten'] );
+			$this->assertSame( array(), get_settings_errors( Urinet_Archiv_Einstellungen::OPTION ) );
+		}
+		foreach ( array( '0', '1441' ) as $ungueltig ) {
+			$GLOBALS['wp_settings_errors'] = array();
+			$neu                           = Urinet_Archiv_Einstellungen::validieren(
+				array(
+					'url'           => 'https://example.invalid',
+					'cache_minuten' => $ungueltig,
+				)
+			);
+			$this->assertSame( $alt, $neu );
+			$this->assertNotEmpty( get_settings_errors( Urinet_Archiv_Einstellungen::OPTION ) );
+		}
+	}
+
 	public function test_stufen_und_cache_sind_getrennt(): void {
 		$aufrufe = array();
 		update_option( Urinet_Archiv_Feed::LESE_OK, time() );
@@ -1138,6 +1164,11 @@ PHP;
 		$url_gueltig = new ReflectionMethod( Urinet_Archiv_Client::class, 'download_url_gueltig' );
 		$url_gueltig->setAccessible( true );
 		$this->assertTrue( $url_gueltig->invoke( null, 'https://files.example.invalid/dokument?token=synthetisch' ) );
+		$basis_url = 'https://files.example.invalid/';
+		$url_8192  = $basis_url . str_repeat( 'x', 8192 - strlen( $basis_url ) );
+		$url_8193  = $basis_url . str_repeat( 'x', 8193 - strlen( $basis_url ) );
+		$this->assertTrue( $url_gueltig->invoke( null, $url_8192 ) );
+		$this->assertFalse( $url_gueltig->invoke( null, $url_8193 ) );
 		foreach ( array(
 			'http://files.example.invalid/dokument',
 			'https://user:pass@files.example.invalid/dokument',
@@ -1354,6 +1385,38 @@ PHP;
 		$this->assertStringNotContainsString( 'veraltet', wp_json_encode( $antwort ) );
 	}
 
+	public function test_feed_fehler_invalidiert_cache_und_loescht_lesezeitpunkt(): void {
+		update_option(
+			Urinet_Archiv_Feed::CACHE_VERSION,
+			array(
+				'oeffentlich' => 0,
+				'mitglieder'  => 0,
+				'vorstand'    => 0,
+			)
+		);
+		update_option( Urinet_Archiv_Feed::LESE_CURSOR, 'cursor-alt' );
+		update_option( Urinet_Archiv_Feed::LESE_OK, time() - 600 );
+		delete_transient( 'urinet_archiv_feed_wartezeit' );
+		$mock = static fn() => new WP_Error( 'http_request_failed', 'synthetischer Ausfall' );
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		try {
+			Urinet_Archiv_Feed::abrufen();
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+		}
+
+		$this->assertSame(
+			array(
+				'oeffentlich' => 1,
+				'mitglieder'  => 1,
+				'vorstand'    => 1,
+			),
+			get_option( Urinet_Archiv_Feed::CACHE_VERSION )
+		);
+		$this->assertFalse( get_option( Urinet_Archiv_Feed::LESE_OK, false ) );
+		$this->assertNotFalse( get_transient( 'urinet_archiv_feed_wartezeit' ) );
+	}
+
 	public function test_erfassungsformular_nutzt_dokumentart_schema_und_sperrt_oeffentlich(): void {
 		$werte                           = Urinet_Archiv_Einstellungen::werte();
 		$werte['erfassung_schluessel']   = Urinet_Archiv_Einstellungen::verschluesseln( 'synthetisch-erfassung' );
@@ -1492,6 +1555,18 @@ PHP;
 			),
 			$daten['zusatz']
 		);
+	}
+
+	public function test_upload_groesse_haelt_50_mib_grenze_ein(): void {
+		$pruefen = new ReflectionMethod( Urinet_Archiv_Erfassung::class, 'datei_groesse_gueltig' );
+		$pruefen->setAccessible( true );
+		$grenze = Urinet_Archiv_Erfassung::MAX_DATEI_BYTES;
+
+		$this->assertTrue( $pruefen->invoke( null, $grenze, $grenze ) );
+		$this->assertFalse( $pruefen->invoke( null, $grenze + 1, $grenze + 1 ) );
+		$this->assertFalse( $pruefen->invoke( null, 0, 0 ) );
+		$this->assertFalse( $pruefen->invoke( null, false, 0 ) );
+		$this->assertFalse( $pruefen->invoke( null, $grenze, $grenze - 1 ) );
 	}
 
 	public function test_liste_nutzt_oeffentliche_filter_und_seitennavigation(): void {
