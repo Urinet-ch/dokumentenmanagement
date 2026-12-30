@@ -92,6 +92,40 @@ class SicherheitsHeaderRouteTest {
     }
 
     @Test
+    void sicherheitsheaderSindGesetztUndResourcePolicyIstPfadbezogen() throws Exception {
+        Vertx vertx = Vertx.vertx();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            Router router = Router.router(vertx);
+            new SicherheitsHeaderRoute(new SmallRyeConfigBuilder().build()).einrichten(router);
+            router.route().handler(k -> k.response().putHeader("Content-Type", "text/plain").end("Antwort"));
+            int port = vertx.createHttpServer().requestHandler(router).listen(0)
+                    .toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS).actualPort();
+
+            HttpResponse<String> privat = antwort(client, port, "/intern");
+            assertThat(privat.headers().firstValue("Content-Security-Policy"))
+                    .hasValueSatisfying(wert -> assertThat(wert).contains("default-src 'self'").doesNotContain("*"));
+            assertThat(privat.headers().firstValue("Referrer-Policy"))
+                    .contains("strict-origin-when-cross-origin");
+            assertThat(privat.headers().firstValue("X-Frame-Options")).contains("DENY");
+            assertThat(privat.headers().firstValue("Permissions-Policy"))
+                    .contains("camera=(self), microphone=(), geolocation=(), payment=(), usb=()");
+            assertThat(privat.headers().firstValue("Cross-Origin-Opener-Policy")).contains("same-origin");
+            assertThat(privat.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+            assertThat(privat.headers().firstValue("Cross-Origin-Resource-Policy")).contains("same-origin");
+
+            HttpResponse<String> oeffentlich = antwort(client, port, "/public/v1/artikel");
+            assertThat(oeffentlich.headers().firstValue("Cross-Origin-Resource-Policy")).isEmpty();
+        } finally {
+            vertx.close().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+        }
+    }
+
+    private static HttpResponse<String> antwort(HttpClient client, int port, String pfad) throws Exception {
+        URI uri = new URI("http", null, InetAddress.getLoopbackAddress().getHostAddress(), port, pfad, null, null);
+        return client.send(HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
     void contentSecurityPolicyBeschraenktRessourcenAufArchivUndIdentitaetsdienst() {
         String richtlinie = SicherheitsHeaderRoute.contentSecurityPolicy(
                 Optional.of("https://auth.example.invalid/realms/archiv"));
