@@ -6,6 +6,7 @@ import ch.urinet.archiv.wissen.domain.Seitentyp;
 import ch.urinet.archiv.wissen.domain.Wissensseite;
 import ch.urinet.archiv.wissen.domain.WissensMarkdown;
 import ch.urinet.archiv.wissen.domain.paket.WissensPaketLeser;
+import ch.urinet.archiv.wissen.domain.paket.WissensPaketException;
 import org.commonmark.node.Link;
 import org.commonmark.node.Node;
 import org.commonmark.parser.Parser;
@@ -29,10 +30,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipInputStream;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIOException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OkfKonformitaetTest {
     private static final Instant ZEIT = Instant.parse("2026-01-02T03:04:05Z");
@@ -40,6 +44,78 @@ class OkfKonformitaetTest {
     private static final UUID QUELLSEITE = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID KONZEPT = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final String HASH = "a".repeat(64);
+
+    @Test
+    void exportiert201SeitenEinmalImportLehntSieWeiterhinAb() throws Exception {
+        List<OkfSchreiber.Seite> seiten = IntStream.range(0, 201)
+                .mapToObj(n -> exportseite(n, "Text")).toList();
+        Set<String> pfade = seiten.stream().map(s -> s.seite().pfad()).collect(Collectors.toSet());
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        OkfSchreiber.schreiben(paket(pfade, "lokal"), seiten, List.of(), ausgabe);
+        Map<String, String> dateien = zip(ausgabe.toByteArray());
+        Set<String> erwartet = pfade.stream().map(p -> p + ".md").collect(Collectors.toSet());
+        erwartet.addAll(Set.of("index.md", "log.md", "paket.yaml"));
+        assertThat(dateien.keySet()).containsExactlyInAnyOrderElementsOf(erwartet);
+        assertThatThrownBy(() -> new WissensPaketLeser().lesen(ausgabe.toByteArray()))
+                .isInstanceOfSatisfying(WissensPaketException.class,
+                        e -> assertThat(e.code()).isEqualTo(WissensPaketException.Code.GRENZE));
+    }
+
+    @Test
+    void exportiertMehrAlsDieBisherigeEntpackteGesamtgroesse() throws Exception {
+        byte[] zufall = new byte[2048];
+        new java.util.Random(1).nextBytes(zufall);
+        String inhalt = java.util.Base64.getEncoder().encodeToString(zufall).repeat(40);
+        List<OkfSchreiber.Seite> seiten = IntStream.range(0, 195)
+                .mapToObj(n -> exportseite(n, inhalt)).toList();
+        Set<String> pfade = seiten.stream().map(s -> s.seite().pfad()).collect(Collectors.toSet());
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        OkfSchreiber.schreiben(paket(pfade, "lokal"), seiten, List.of(), ausgabe);
+        assertThat(ausgabe.size()).isLessThan(10 * 1024 * 1024);
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(ausgabe.toByteArray()))) {
+            long entpackt = 0;
+            while (zip.getNextEntry() != null) {
+                entpackt += zip.transferTo(java.io.OutputStream.nullOutputStream());
+            }
+            assertThat(entpackt).isGreaterThan(20L * 1024 * 1024);
+        }
+    }
+
+    @Test
+    void exportiertMehrAlsDieBisherigeZipGesamtgroesse() throws Exception {
+        byte[] zufall = new byte[85_000];
+        new java.util.Random(2).nextBytes(zufall);
+        String inhalt = java.util.Base64.getEncoder().encodeToString(zufall);
+        List<OkfSchreiber.Seite> seiten = IntStream.range(0, 130)
+                .mapToObj(n -> exportseite(n, inhalt)).toList();
+        Set<String> pfade = seiten.stream().map(s -> s.seite().pfad()).collect(Collectors.toSet());
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        OkfSchreiber.schreiben(paket(pfade, "lokal"), seiten, List.of(), ausgabe);
+        assertThat(ausgabe.size()).isGreaterThan(10 * 1024 * 1024);
+    }
+
+    @Test
+    void indexUndLogDuerfenGroesserSeinAlsEineSeite() throws Exception {
+        List<OkfSchreiber.Seite> seiten = IntStream.range(0, 4_000)
+                .mapToObj(n -> exportseite(n, "Text")).toList();
+        Set<String> pfade = seiten.stream().map(s -> s.seite().pfad()).collect(Collectors.toSet());
+        List<OkfSchreiber.Logzeile> log = IntStream.range(0, 4_000)
+                .mapToObj(n -> new OkfSchreiber.Logzeile(ZEIT.minusSeconds(n), "Ingest", "Synthetischer Eintrag " + n))
+                .toList();
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        OkfSchreiber.schreiben(paket(pfade, "lokal"), seiten, log, ausgabe);
+        Map<String, String> dateien = zip(ausgabe.toByteArray());
+        assertThat(dateien.get("index.md").length()).isGreaterThan(128 * 1024);
+        assertThat(dateien.get("index.md")).contains("/konzepte/seite-0.md", "/konzepte/seite-3999.md");
+        assertThat(dateien.get("log.md").length()).isGreaterThan(128 * 1024);
+        assertThat(dateien.get("log.md")).contains("Synthetischer Eintrag 0\n", "Synthetischer Eintrag 3999\n");
+    }
+
+    private static OkfSchreiber.Seite exportseite(int n, String inhalt) {
+        Wissensseite seite = seite(new UUID(0, n + 1), "konzepte/seite-" + n, Seitentyp.KONZEPT,
+                "Seite " + n, inhalt, List.of(), null, Wissensseite.Vertraulichkeit.NORMAL);
+        return new OkfSchreiber.Seite(seite, Map.of(), Map.of());
+    }
 
     @Test
     void paketEnthaeltOkfFrontmatterQuellenLinksUndImportangaben() throws Exception {
@@ -135,11 +211,7 @@ class OkfKonformitaetTest {
     }
 
     @Test
-    void importgrenzenWerdenVorEinerUnbrauchbarenAusgabeErzwungen() throws Exception {
-        Set<String> zuViele = java.util.stream.IntStream.range(0, 201)
-                .mapToObj(n -> "konzepte/seite-" + n).collect(java.util.stream.Collectors.toSet());
-        assertThatIllegalArgumentException().isThrownBy(() -> paket(zuViele, "lokal"));
-
+    void dateiFrontmatterUndKompressionsgrenzenBleibenErhalten() throws Exception {
         Wissensseite langerTitel = seite(KONZEPT, "konzepte/probe", Seitentyp.KONZEPT, "x".repeat(17_000),
                 "Text", List.of(), null, Wissensseite.Vertraulichkeit.NORMAL);
         assertThatIllegalArgumentException().isThrownBy(() -> OkfSchreiber.schreiben(
@@ -147,9 +219,9 @@ class OkfKonformitaetTest {
                 List.of(new OkfSchreiber.Seite(langerTitel, Map.of(), Map.of())), List.of(),
                 new ByteArrayOutputStream()));
 
+        OkfSchreiber.Seite zuGrosseSeite = exportseite(0, "x".repeat(128 * 1024));
         assertThatIOException().isThrownBy(() -> OkfSchreiber.schreiben(
-                paket(Set.of(), "lokal"), List.of(),
-                List.of(new OkfSchreiber.Logzeile(ZEIT, "Ingest", "x".repeat(128 * 1024))),
+                paket(Set.of(zuGrosseSeite.seite().pfad()), "lokal"), List.of(zuGrosseSeite), List.of(),
                 new ByteArrayOutputStream()));
 
         Wissensseite starkKomprimierbar = seite(KONZEPT, "konzepte/probe", Seitentyp.KONZEPT, "Konzept",
@@ -182,7 +254,8 @@ class OkfKonformitaetTest {
         Map<String, String> dateien = new LinkedHashMap<>();
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(daten), StandardCharsets.UTF_8)) {
             for (var eintrag = zip.getNextEntry(); eintrag != null; eintrag = zip.getNextEntry()) {
-                dateien.put(eintrag.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+                assertThat(dateien.put(eintrag.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8)))
+                        .as("Doppelter ZIP-Eintrag %s", eintrag.getName()).isNull();
             }
         }
         return dateien;
