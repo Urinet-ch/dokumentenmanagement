@@ -41,6 +41,7 @@ Funktionalität: Protokoll und Grenzen für Lese-Tokens (Aufgaben 50.4, 50.5 und
     Und hat das Zugriffsprotokoll von «urinet» für das Lese-Token «mac» 1 Eintrag/Einträge «ANZEIGEN» für «P_INTERN»
     Und hat das Zugriffsprotokoll von «urinet» für das Lese-Token «mac» 1 Eintrag/Einträge «HERUNTERLADEN» für «P_NORMAL»
     Und ist jeder Eintrag des Lese-Tokens «mac» im Zugriffsprotokoll von «urinet» ohne Rolle und mit IP-Spalte
+    Und sind die Anzeige- und Datei-Einträge des Lese-Tokens «mac» in «urinet» mit Adresse «192.0.2.41» protokolliert
 
   @req-6.1 @req-6.2 @req-3.7
   Szenario: Lässt sich das Protokoll nicht schreiben, erhält das Lese-Token weder Treffer noch Metadaten noch Datei

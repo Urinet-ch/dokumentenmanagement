@@ -56,6 +56,13 @@ Funktionalität: Lese-Tokens ausstellen und verwalten
     Wenn das Token «verwaltung» die Tokens auflistet
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 401 und Fehlercode «NICHT_ANGEMELDET»
 
+  @req-2.5
+  Szenario: Die Verwaltungsliste enthält die letzte Verwendung
+    Angenommen für «urinet» gibt es das Lese-Token «verwendung»
+    Und das Lese-Token «verwendung» die Dokumentarten liest
+    Und «inhaber-urinet» die Lese-Tokens auflistet
+    Dann enthält die Verwaltungsliste das Lese-Token «verwendung» mit Halter, Ablauf und letzter Verwendung
+
   @req-2.3
   Szenario: Ablauf wird bei jeder Anfrage geprüft
     Wenn «inhaber-urinet» das Lese-Token «ablauf» mit Ablauf «morgen» und Bestätigung true anlegt
