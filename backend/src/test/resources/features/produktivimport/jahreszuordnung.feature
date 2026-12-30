@@ -52,6 +52,20 @@ Funktionalität: Jahreszuordnung nach Belegdatum
       | datum          | 2026-12-17 |
       | geschaeftsjahr | 2026       |
 
+  @req-16.5 @req-16.8
+  Szenario: Der Generator nimmt nach dem Stichtag einen Beleg mit früherem Datum an
+    Angenommen der Generator ist bereit
+    Und der Generator von «urinet» hat ein API-Token
+    Wenn der Generator die PDF «GEN_ALT_DATUM» mit diesen Metadaten sendet:
+      """
+      { "art": "QUITTUNG", "titel": "Probe", "datum": "2026-03-10",
+        "finanz": {"richtung": "AUSGABE", "betrag": "12.00", "waehrung": "CHF"} }
+      """
+    Dann antwortet der Generator mit 202 und dem neuen Dokument «GEN_ALT_DATUM»
+    Und hat das Generator-Dokument «GEN_ALT_DATUM» diese Werte:
+      | datum          | 2026-03-10 |
+      | geschaeftsjahr | 2026       |
+
   @req-16.8
   Szenario: Ein Beleg mit Datum 2026 wird auch bei Eingang 2027 dem Geschäftsjahr 2026 zugeordnet
     Angenommen im Mandanten «urinet» liegt das Dokument «SPÄT» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
