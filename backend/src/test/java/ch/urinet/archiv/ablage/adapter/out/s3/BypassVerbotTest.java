@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -75,6 +76,16 @@ class BypassVerbotTest {
         try (S3Client s3 = client(true)) {
             assertThatThrownBy(() -> s3.deleteObject(b -> b.bucket("b").key("k").versionId("v")
                     .overrideConfiguration(c -> c.putHeader(BypassVerbot.HEADER, "false"))))
+                    .isInstanceOf(IllegalStateException.class).hasMessageContaining(BypassVerbot.HEADER);
+        }
+    }
+
+    @Test
+    void uploadMitGesetztemHeaderWirdVorNetzaufrufAbgelehnt() {
+        try (S3Client s3 = client(true)) {
+            assertThatThrownBy(() -> s3.putObject(
+                    b -> b.bucket("b").key("k").overrideConfiguration(c -> c.putHeader(BypassVerbot.HEADER, "false")),
+                    RequestBody.fromString("synthetische Datei")))
                     .isInstanceOf(IllegalStateException.class).hasMessageContaining(BypassVerbot.HEADER);
         }
     }
