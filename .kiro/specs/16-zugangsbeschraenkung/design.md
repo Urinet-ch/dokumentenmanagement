@@ -43,8 +43,8 @@ Client ──HTTPS──▶ Traefik websecure ── Router des Archivs
                       ▼
         api (Quarkus): ZugangRouteFilter (Vert.x, vor JAX-RS und statischen Dateien)
                       │  Schalter «nur Tailnet» aus? ─▶ weiter
-                      │  ein: Tailnet-Weg? (X-Real-Ip in Tailnet-Bereich von fester Traefik-Adresse,
-                      │       oder X-Archiv-Zugangsweg: tailnet) ─▶ weiter, sonst 403 neutral
+                      │  ein: Tailnet-Weg? (X-Archiv-Zugangsweg: tailnet vom vertrauenswürdigen Proxy)
+                      │       ─▶ weiter, sonst 403 neutral
                       │  Ausnahmen: /q/health/live und ausdrücklich definierte Betriebspfade,
                       │             /public/ wenn Ausnahme gesetzt
                       ▼
@@ -174,8 +174,10 @@ Router der App gesperrt) und Beobachtung der nächsten Erneuerung.
   `ausnahmeWebseiten`, `bestaetigt: true` und `If-Match`. Recht: Inhaber des Betreiber-Mandanten
   (Konfiguration `archiv.zugang.betreiber-mandant`, OD-7). Step-up wie Spec 15 (403
   `ZWEITER_FAKTOR_NOETIG`); ohne Bestätigung 400 `ANFRAGE_UNGUELTIG`; Einschalten nicht über den
-  Tailnet-Weg 409 `ZUGANG_NICHT_TAILNET`. Ausschalten ist von überall zulässig, wo die Anfrage
-  durchkommt.
+  Tailnet-Weg 409 `ZUGANG_NICHT_TAILNET`. Fehlendes `If-Match` ergibt 428 `VERSION_FEHLT`, eine
+  abweichende Version 412 `VERSION_KONFLIKT`; bei einem Speicherfehler folgt 503
+  `SPEICHER_NICHT_ERREICHBAR`. Lesen und Ändern liefern bei Erfolg 200 mit starkem ETag. Ausschalten
+  ist von überall zulässig, wo die Anfrage durchkommt.
 - Wirkung: `ZugangRouteFilter` als Vert.x-Routenfilter vor JAX-RS und vor den statischen Dateien der
   PWA, damit auch die Web-App-Hülle gesperrt ist. Er liest den Zustand aus einem Speicherwert, den
   eine Änderung sofort setzt und ein Abgleich mit der Datenbank alle 5 Sekunden nachführt (Wirkfrist
@@ -223,9 +225,11 @@ Ernstfall-Restore noch dessen bestehende Freigaben und Ablauf.
   und API sperren. Begrenzt durch Drossel, Schutz gegen Durchprobieren, Passkey und TOTP im Realm.
 - Harte Variante: Deploy-Variable `ARCHIV_ANMELDUNG_NUR_TAILNET` ersetzt am Router `archiv-auth`
   `geo-ch@file` durch eine Quellsperre auf die Tailnet-Bereiche (feste Form in der Policy).
-  Voraussetzung: Das Backend bezieht Discovery und Schlüssel des Realms intern statt über den
-  öffentlichen Anmelde-Host (heute zeigt `quarkus.oidc.auth-server-url` auf den öffentlichen Host;
-  der Weg vom Backend dorthin ist für Spec 16 zu messen, Aufgabe 53.4).
+  Die Compose-Variante dafür ist vorhanden; ihre Auswahl im Deploy bleibt Teil der offenen Aufgabe
+  53.7. Voraussetzung für den Anmelde-Host ist erfüllt: Im Produktionsprofil bezieht das Backend
+  die OIDC-Schlüssel intern bei deaktivierter Discovery; der öffentliche Issuer bleibt zur
+  Tokenprüfung konfiguriert. Die Erreichbarkeit des internen Wegs auf der VPS bleibt in Aufgabe 53.4
+  nachzuweisen.
 
 ### Webseiten-Schnittstelle
 Das Plugin ruft das Archiv nur serverseitig aus dem Webhosting auf, auch für den Chatbot und für
@@ -238,10 +242,11 @@ bisher.
 ### Vorsignierte Adressen (OD-8)
 Downloads der Web-App laufen über vorsignierte Adressen direkt beim Object Storage, an Traefik vorbei.
 Eine solche Adresse entsteht nur nach angemeldeter, zugelassener Anfrage, gilt höchstens 5 Minuten
-und wäre in dieser Zeit auch aus dem Ausland nutzbar. Entschieden 24.12.2026 (Fabian, OD-8): Restrisiko annehmen und im Modus
-«nur Tailnet» die Ausgabe auf den geschützten Stream umstellen (wie Lese-Token), damit der Modus auch
-die Dateien umfasst. Ob der Object Storage Bedingungen auf Quelladressen kennt, ist nicht Teil dieser
-Spec.
+und wäre in dieser Zeit auch aus dem Ausland nutzbar. Lese-Token und Treuhänder im Privatmandanten
+erhalten unabhängig davon einen geschützten Stream. Entschieden 24.12.2026 (Fabian, OD-8):
+Restrisiko annehmen und im Modus «nur Tailnet» die Ausgabe auf den geschützten Stream umstellen,
+damit der Modus auch die Dateien umfasst. Ob der Object Storage Bedingungen auf Quelladressen kennt,
+ist nicht Teil dieser Spec.
 
 ### Antwort an gesperrte Clients (OD-3)
 Traefik antwortet bei `ipAllowList` mit 403 und dem Text `Forbidden` (Klartext). Eine eigene Seite
