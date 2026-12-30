@@ -49,10 +49,12 @@ Funktionalität: Scan-Eingang per SFTP
     Wenn «scan-urinet» lädt den Scan «ruhig» im Profil «stapel» hoch
     Und «scan-urinet» lädt den Scan «instabil» im Profil «stapel» hoch
     Und «scan-urinet» die Datei «/stapel/unfertig.tmp» hochlädt
+    Und die Datei «.temporaer.pdf» liegt direkt im Scan-Eingang im Profil «stapel»
     Und der Worker den Scan-Eingang beobachtet
     Und sich der Scan «instabil» vor Ablauf der Ruhezeit verändert
     Dann ist der Scan «ruhig.pdf» noch im Eingang und nicht übernommen
     Und bleibt die temporäre Datei «unfertig.tmp» im Eingang
+    Und bleibt die temporäre Datei «.temporaer.pdf» im Eingang
     Wenn der Worker nach 30 Sekunden erneut abruft
     Dann ist der Scan «ruhig» im Mandanten «urinet» als Profil «stapel» gespeichert
     Und ist der Scan «ruhig.pdf» aus dem Eingang entfernt
