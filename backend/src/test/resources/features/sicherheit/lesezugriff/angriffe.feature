@@ -95,6 +95,11 @@ Funktionalität: Missbrauchsfälle für Lese-Tokens (Aufgabe 51.3, design.md «P
   Szenario: Ohne gültiges Merkmal des Zugangswegs liefert kein Lese-Endpunkt Daten
     Dann erhält das Lese-Token «mac» ohne gültigen Zugangsweg an keinem Lese-Endpunkt Daten, mit Dokument «L_NORMAL»
 
+  @req-8.2
+  Szenario: Die Lese-API-Anfrage wird direkt beantwortet
+    Wenn das Lese-Token «mac» die Dokumentarten mit Herkunft «https://cross-origin.example.invalid» liest
+    Dann erhält die Anfrage eine direkte Antwort ohne Zusatzfreigabe
+
   @req-8.1 @req-2.3
   Szenario: SR-B16-01 Einheitliche Antwort des öffentlichen Zugangswegs
     Angenommen für «urinet» gibt es das Lese-Token «widerrufen»

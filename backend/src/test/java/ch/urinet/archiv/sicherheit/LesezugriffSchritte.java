@@ -115,6 +115,7 @@ public class LesezugriffSchritte {
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
     private final Map<String, Long> protokollStand = new HashMap<>();
     private Response antwort;
+    private Response leseTokenListe;
     private String letzteAnfrage;
 
     /**
@@ -534,9 +535,64 @@ public class LesezugriffSchritte {
                 .isZero();
     }
 
+    @Dann("sind die Anzeige- und Datei-Einträge des Lese-Tokens «{word}» in «{word}» mit Adresse «{}» protokolliert")
+    public void protokollMitAdresse(String token, String mandant, String adresse) throws SQLException {
+        List<String> aktionen = new ArrayList<>();
+        List<String> ips = new ArrayList<>();
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select aktion, host(ip) as ip from "
+                        + new MandantCode(mandant).schema()
+                        + ".zugriff_protokoll where benutzer = ? and aktion in ('ANZEIGEN', 'HERUNTERLADEN') "
+                        + "and dokument_id is not null")) {
+            abfrage.setString(1, tokens.principal(token));
+            try (ResultSet zeilen = abfrage.executeQuery()) {
+                while (zeilen.next()) {
+                    aktionen.add(zeilen.getString("aktion"));
+                    ips.add(zeilen.getString("ip"));
+                }
+            }
+        }
+        assertThat(aktionen).containsExactlyInAnyOrder("ANZEIGEN", "HERUNTERLADEN");
+        assertThat(ips).containsExactly(adresse, adresse);
+    }
+
     @Wenn("das Lese-Token «{word}» die Dokumentarten liest")
     public void dokumentarten(String token) {
         antwort = mitToken(token).when().get(DOKUMENTARTEN);
+    }
+
+    @Wenn("«{word}» die Lese-Tokens auflistet")
+    public void leseTokensAuflisten(String benutzer) {
+        leseTokenListe = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get("/api/v1/api-tokens");
+    }
+
+    @Dann("enthält die Verwaltungsliste das Lese-Token «{word}» mit Halter, Ablauf und letzter Verwendung")
+    public void leseTokenListeMitLetzterVerwendung(String name) {
+        assertThat(leseTokenListe.statusCode()).isEqualTo(200);
+        List<Map<String, Object>> eintraege = leseTokenListe.jsonPath().getList("");
+        assertThat(eintraege).filteredOn(e -> tokens.id(name).equals(e.get("id"))).singleElement()
+                .satisfies(e -> {
+                    assertThat(e).containsEntry("scope", "lesen");
+                    assertThat(e.get("halter")).isNotNull();
+                    assertThat(e.get("gueltigBis")).isNotNull();
+                    assertThat(e.get("zuletzt")).isNotNull();
+                });
+    }
+
+    @Wenn("das Lese-Token «{word}» die Dokumentarten mit Herkunft «{}» liest")
+    public void dokumentartenMitHerkunft(String token, String herkunft) {
+        antwort = mitToken(token).redirects().follow(false).header("Origin", herkunft)
+                .when().get(DOKUMENTARTEN);
+    }
+
+    @Dann("erhält die Anfrage eine direkte Antwort ohne Zusatzfreigabe")
+    public void direkteAntwortOhneZusatzfreigabe() {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.header("Location")).isNull();
+        assertThat(antwort.header("Access-Control-Allow-Origin")).isNull();
+        assertThat(antwort.header("Access-Control-Allow-Credentials")).isNull();
+        assertThat(antwort.header("Access-Control-Allow-Methods")).isNull();
+        assertThat(antwort.header("Access-Control-Allow-Headers")).isNull();
     }
 
     @Wenn("das Lese-Token «{word}» die Dokumentarten ohne Zugangsweg liest")
