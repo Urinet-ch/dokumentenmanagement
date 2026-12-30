@@ -1,5 +1,6 @@
 package ch.urinet.archiv.kontakt.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import org.junit.jupiter.api.Test;
@@ -49,10 +50,13 @@ class KontaktListeParameterTest {
 
     @Test
     void ifMatchMitZuGrosserVersionsnummerIstEinVersionskonflikt() {
-        assertThat(KontaktResource.version("\"2147483647\"")).isEqualTo(Integer.MAX_VALUE);
-        assertThatThrownBy(() -> KontaktResource.version("\"2147483648\""))
+        assertThat(Versionskopf.version("\"2147483647\"")).isEqualTo(Integer.MAX_VALUE);
+        assertThatThrownBy(() -> Versionskopf.version("\"2147483648\""))
                 .isInstanceOfSatisfying(FachFehler.class,
                         f -> assertThat(f.code()).isEqualTo(Fehlercode.VERSION_KONFLIKT));
+        assertThatThrownBy(() -> Versionskopf.version(null))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        f -> assertThat(f.code()).isEqualTo(Fehlercode.VERSION_FEHLT));
     }
 
     private static void abgelehnt(Runnable aufruf) {

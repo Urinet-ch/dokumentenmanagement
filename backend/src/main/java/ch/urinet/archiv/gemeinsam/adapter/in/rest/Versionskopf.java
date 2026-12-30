@@ -7,7 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class Versionskopf {
-    private static final Pattern VERSION = Pattern.compile("^\"(\\d{1,9})\"$");
+    private static final Pattern VERSION = Pattern.compile("^\"(\\d+)\"$");
 
     private Versionskopf() {
     }
@@ -20,6 +20,10 @@ public final class Versionskopf {
         if (!treffer.matches()) {
             throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
         }
-        return Integer.parseInt(treffer.group(1));
+        try {
+            return Integer.parseInt(treffer.group(1));
+        } catch (NumberFormatException e) {
+            throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
+        }
     }
 }
