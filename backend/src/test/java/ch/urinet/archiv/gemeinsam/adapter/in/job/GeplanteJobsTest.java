@@ -160,6 +160,32 @@ class GeplanteJobsTest {
                 .singleElement().asString().contains(TaktUeberPort.class.getName() + ".takt()");
     }
 
+    @Test
+    void cronJobsNutzenZuercherZeitUndMandantentakteUeberspringenUeberlappungen() {
+        JavaClasses klassen = new ClassFileImporter()
+                .withImportOption(new ImportOption.DoNotIncludeTests())
+                .importPackages("ch.urinet.archiv");
+        List<JavaMethod> methoden = klassen.stream()
+                .flatMap(klasse -> klasse.getMethods().stream())
+                .filter(methode -> methode.isAnnotatedWith(Scheduled.class))
+                .toList();
+        List<Scheduled> cronZeitplaene = methoden.stream()
+                .map(methode -> methode.reflect().getAnnotation(Scheduled.class))
+                .filter(zeitplan -> !zeitplan.cron().isBlank())
+                .toList();
+
+        assertThat(cronZeitplaene).isNotEmpty()
+                .allSatisfy(zeitplan -> assertThat(zeitplan.timeZone()).isEqualTo("Europe/Zurich"));
+        List<JavaMethod> mandantenZeitplaene = methoden.stream()
+                .filter(GeplanteJobsTest::erreichtMandantKontext)
+                .toList();
+        assertThat(mandantenZeitplaene).isNotEmpty();
+        for (JavaMethod methode : mandantenZeitplaene) {
+            assertThat(methode.reflect().getAnnotation(Scheduled.class).concurrentExecution())
+                    .as(methode.getFullName()).isEqualTo(Scheduled.ConcurrentExecution.SKIP);
+        }
+    }
+
     interface Port {
         void arbeiten();
     }

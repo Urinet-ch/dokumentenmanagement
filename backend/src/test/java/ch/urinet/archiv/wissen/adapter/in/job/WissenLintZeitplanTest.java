@@ -18,4 +18,9 @@ class WissenLintZeitplanTest {
         assertThat(WissenLintZeitplan.faellig("0 30 9 ? * MON", Instant.parse("2026-07-06T07:30:01Z")))
                 .contains(Instant.parse("2026-07-06T07:30:00Z"));
     }
+
+    @Test
+    void einLaufGenauEineMinuteAltIstNichtMehrFaellig() {
+        assertThat(WissenLintZeitplan.faellig("0 0 4 ? * SUN", Instant.parse("2026-01-04T03:01:00Z"))).isEmpty();
+    }
 }

@@ -30,6 +30,15 @@ class FeedHorizontUeberwachungTest {
     }
 
     @Test
+    void warntErstNachUeberschreitenDerGrenze() {
+        ueberwachung.beobachten(100, 110, T0);
+
+        assertThat(ueberwachung.beobachten(100, 112, T0.plus(Duration.ofMinutes(10)))).isEmpty();
+        assertThat(ueberwachung.beobachten(100, 115, T0.plus(Duration.ofMinutes(10)).plusNanos(1)))
+                .contains(Duration.ofMinutes(10).plusNanos(1));
+    }
+
+    @Test
     void eineRuhigeDatenbankOhneOffeneTransaktionIstKeinStillstand() {
         ueberwachung.beobachten(100, 100, T0);
 
