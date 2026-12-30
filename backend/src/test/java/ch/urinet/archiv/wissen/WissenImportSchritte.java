@@ -314,6 +314,13 @@ public class WissenImportSchritte {
         antwort.then().statusCode(201);
         entwurf = UUID.fromString(antwort.jsonPath().getString("entwurfId"));
         entscheiden(entwurf, 1, 0, "annehmen", "{}").then().statusCode(204);
+        assertThat(anzahl("select count(*) from m_urinet.wissens_aenderung "
+                + "where entwurf_id = ? and nr = 1 and status = 'ANGENOMMEN'", entwurf)).isEqualTo(1);
+        assertThat(anzahl("select count(*) from m_urinet.wissens_aenderung "
+                + "where entwurf_id = ? and nr = 2 and status = 'OFFEN'", entwurf)).isEqualTo(1);
+        assertThat(anzahl("select count(*) from m_urinet.wissensseite where pfad = ?", zweite)).isZero();
+        assertThat(anzahl("select count(*) from m_urinet.wissens_log where entwurf_id = ? and aktion = 'IMPORT'",
+                entwurf)).isZero();
         entscheiden(entwurf, 2, 0, "annehmen", "{}").then().statusCode(204);
         antwort = post(paket("lokal", "NORMAL", seite(pfad, sha, "Seite 1", 1L, "Geänderte Aussage."),
                 seite(zweite, sha, "Seite 1", 1L, "Aussage."),
