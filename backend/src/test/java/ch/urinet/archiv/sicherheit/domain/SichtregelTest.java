@@ -35,6 +35,14 @@ class SichtregelTest {
     }
 
     @Test
+    void jahresfreigabeSchraenktAuchSonstUmfassendeSichtEin() {
+        Sichtregel regel = new Sichtregel("t", Sichtregel.Unbestaetigt.ALLE, true, true,
+                Sichtregel.Personal.ALLE, false, null, true);
+
+        assertThat(regel.uneingeschraenkt()).isFalse();
+    }
+
+    @Test
     void webseitenSichtSiehtNurNormalBestaetigtMitDenStufenOhneEingangskorb() {
         Sichtregel regel = Sichtregel.fuerWebseite(new Sichtregel.Webseite(java.util.List.of("oeffentlich", "mitglieder"), null, null));
         assertThat(regel.webseite().stufen()).containsExactly("oeffentlich", "mitglieder");

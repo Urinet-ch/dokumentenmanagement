@@ -64,6 +64,17 @@ class CsvVorschauHandlerTest {
     }
 
     @Test
+    void verarbeitetAuchDieErsteZeileDesNaechstenBlocks() throws Exception {
+        repository.stapel = 2;
+
+        handler.ausfuehren(auftrag);
+
+        assertThat(repository.geschrieben).containsExactly(2, 3, 4);
+        assertThat(repository.lauf.status()).isEqualTo(LaufStatus.VORSCHAU);
+        assertThat(repository.lauf.vorschau()).isEqualTo(new ImportLauf.Zaehler(3, 0, 0, 0, 0, 0));
+    }
+
+    @Test
     void eineNeueZuordnungWaehrendDesLaufsBrichtDenAuftragOhneSchreibenAb() throws Exception {
         repository.nachBloecken = 1;
         repository.stapel = 2;
