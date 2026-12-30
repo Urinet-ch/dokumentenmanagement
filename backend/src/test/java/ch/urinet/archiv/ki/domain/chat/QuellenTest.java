@@ -98,6 +98,18 @@ class QuellenTest {
     }
 
     @Test
+    void doppelteDokumentIdMitAnderemTitelBleibtNurEinmalMitErstemTitel() {
+        UUID id = new UUID(0, 1);
+        var zuerst = new ChatEreignis.QuellDokument(id, "Erster Titel");
+        var spaeter = new ChatEreignis.QuellDokument(id, "Anderer Titel");
+
+        assertThat(Quellen.aus(List.of(
+                ergebnis("dokument_zeigen", List.of(zuerst), Optional.empty()),
+                ergebnis("dokument_zeigen", List.of(spaeter), Optional.empty()))))
+                .containsExactly(new Quelle.Dokument(id, "Erster Titel"));
+    }
+
+    @Test
     void doppelteTrefferZaehlenNichtZurGrenze() {
         List<Quelle> quellen = Quellen.aus(List.of(
                 ergebnis("dokumente_suchen", List.of(dok(1), dok(1), dok(2), dok(2), dok(3), dok(4), dok(5), dok(6)),

@@ -53,4 +53,11 @@ class ChatGrenzenTest {
                     f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
         }
     }
+
+    @Test
+    void frageGrenzeZaehltUnicodeZeichenStattUtf16Einheiten() {
+        assertThat(ChatFragen.frage("😀".repeat(2000))).hasSize(4000);
+        assertThatThrownBy(() -> ChatFragen.frage("😀".repeat(2001)))
+                .isInstanceOf(FachFehler.class);
+    }
 }

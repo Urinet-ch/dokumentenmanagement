@@ -84,6 +84,16 @@ class ChunkerTest {
     }
 
     @Test
+    void absatzAnDerGrenzeWirdNichtUnnoetigGeteilt() {
+        String text = "x ".repeat(Chunker.MAX_ABSATZ / 2 - 1) + "xx";
+        assertThat(text).hasSize(Chunker.MAX_ABSATZ);
+
+        assertThat(Chunker.zerlegen(quelle(text, null, false)))
+                .singleElement()
+                .satisfies(chunk -> assertThat(inhalt(chunk)).isEqualTo(text));
+    }
+
+    @Test
     void wortOhneLeerraumWirdHartGeteiltOhneSurrogatZuTrennen() {
         String ohneLeerraum = "a".repeat(Chunker.MAX_ABSATZ - 1) + "😀" + "b".repeat(100);
         List<Chunk> chunks = Chunker.zerlegen(quelle(ohneLeerraum, null, false));
