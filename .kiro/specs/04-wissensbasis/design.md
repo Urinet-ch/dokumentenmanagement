@@ -434,11 +434,12 @@ Weitere Befunde und Hinweise beim Paketimport stehen in der Tabelle unter «Impo
 ### Chat-Werkzeuge (Ergänzung zu `ArchivWerkzeuge`, Spec 02)
 | Werkzeug | Parameter | Rückgabe |
 | --- | --- | --- |
-| `wissen_index` | `frage?`, `typ?`, `anzahl≤50` (nur mit `frage`) | Zeilen `{pfad, titel, typ, beschreibung, hinweise[], link}`; ohne `frage` höchstens 200 Zeilen nach Typ und Titel |
-| `wissen_seite_zeigen` | `pfad` | `{pfad, titel, typ, inhalt ≤ werkzeug-max-zeichen (bei Kürzung Hinweis GEKUERZT), quellen (immer vollständig):[{schluessel, dokumentId, titel, seiten, link}\|{schluessel, seite, link}], stand, freigegebenVon, hinweise[]}` |
+| `wissen_index` | `frage?`, `typ?`, `anzahl≤50` (nur mit `frage`) | `{treffer:[{pfad, titel, typ, beschreibung, vertraulichkeit, hinweise[], link}], degradiert, hinweis?}`; ohne `frage` höchstens 200 Zeilen nach Typ und Titel |
+| `wissen_seite_zeigen` | `pfad` | `{pfad, titel, typ, inhalt ≤ werkzeug-max-zeichen (bei Kürzung Hinweis GEKUERZT), quellen (immer vollständig):[{schluessel, dokumentId, titel, seiten, link, anzahl}\|{schluessel, titel, seite, link, anzahl}], stand, freigegebenVon, vertraulichkeit, hinweise[], link}` |
 
-- Beide Werkzeuge laufen über `WissenSichtbarkeit` mit Mandant und Benutzer aus `SecurityIdentity`/`MandantKontext`
-  und liefern nur freigegebene Fassungen (Requirement 8.6, 11.4).
+- Beide Werkzeuge verwenden den im Laufregister hinterlegten `WerkzeugKontext` für Mandant und Benutzer;
+  `MandantKontext` setzt den Mandanten für die Ausführung. Die Sichtprüfung liefert nur freigegebene Fassungen
+  (Requirement 8.6, 11.4).
 - Ergänzung des Systemprompts: «Bei Fragen nach Regeln, Abläufen oder Fachwissen zuerst `wissen_index`, dann
   `wissen_seite_zeigen`, Belege bei Bedarf mit `dokument_zeigen` prüfen; Hinweise VERALTET, ABGELAUFEN,
   WIDERSPRUCH und QUELLE_PRUEFEN nennen; Zahlen nur aus `kennzahl`.»
@@ -905,6 +906,7 @@ Gerät hat es geschrieben). Das Archiv vertraut dem Paket nichts ausser Text:
 | GET | `/wissensseiten/{id}` und `?pfad=` | Seite mit gerenderten Fussnoten, ETag (A15) |
 | GET | `/wissensseiten/{id}/versionen`, `/versionen/{n}`, `/diff?von=&bis=` | Versionen (A15, Sichtbarkeit je Version) |
 | GET | `/wissensseiten/{id}/eingehend` | eingehende Links (A15) |
+| GET/POST | `/wissensseiten/{id}/webseitenfreigabe` | Webseitenfreigabe lesen (A15) bzw. setzen (A16) |
 | POST | `/wissensseiten/{id}/quelle-geprueft` | Hinweis «Quelle prüfen» bestätigen, `If-Match` (A17) |
 | GET | `/wissensbasis/log?vor=` | Log, seitenweise (A15) |
 | POST | `/dokumente/{id}/wissen-ingest {seiteVon?, seiteBis?}` | Ingest starten (A16) |
@@ -921,8 +923,8 @@ Gerät hat es geschrieben). Das Archiv vertraut dem Paket nichts ausser Text:
 | POST | `/wissensentwuerfe/{id}/aenderungen/{nr}/neu-erzeugen` | veraltete Änderung neu erzeugen (A17) |
 | POST | `/wissensbasis/lint` | Lint starten (A17) |
 | POST | `/wissensbasis/embeddings` | Nachberechnung der Seiten-Embeddings einreihen (A17), 202 |
-| POST | `/wissensbasis/exporte`, GET `/wissensbasis/exporte/{id}` | OKF-Export (A19, nur `inhaber`) |
-| GET/PUT | `/wissensbasis/einstellungen` | Budgets (je Ingest, Lint, Monat), Lint-Zeitplan (A19, nur `inhaber`) |
+| POST | `/wissensbasis/exporte`, GET `/wissensbasis/exporte/{id}` | OKF-Export anfordern (202) bzw. herunterladen (A19, nur `inhaber`) |
+| GET/PUT | `/wissensbasis/einstellungen` | Budgets (je Ingest, Lint, Monat), Lint-Zeitplan (A19, nur `inhaber`); PUT mit `If-Match` |
 
 ### Zugriffsprotokoll (Ergänzung zur Tabelle in Spec 01, design.md)
 Einträge mit Seiten- bzw. Entwurfs-ID statt Dokument-ID, wie der Jahresexport (Spec 02, design.md):
@@ -932,9 +934,11 @@ Einträge mit Seiten- bzw. Entwurfs-ID statt Dokument-ID, wie der Jahresexport (
 | `WISSEN_ANZEIGEN` | `GET /wissensseiten/{id}`, `/wissensseiten?pfad=…`, `/versionen/{n}`, `/diff`, `/eingehend`, `GET /wissensentwuerfe/{id}` |
 | `WISSEN_ANNEHMEN` | `…/annehmen` (Seite, Entwurf, Basisversion, neue Version) |
 | `WISSEN_VERWERFEN` | `…/verwerfen` (mit Grund) |
-| `WISSEN_INGEST` | `POST /dokumente/{id}/wissen-ingest` (mit Dokument-ID) |
+| `WISSEN_INGEST` | `POST /dokumente/{id}/wissen-ingest` (mit Dokument-ID), Wiederholung eines Ingest-Abschnitts |
 | `WISSEN_LINT` | `POST /wissensbasis/lint` |
 | `WISSEN_IMPORT` | `POST /wissensentwuerfe/import` (Entwurf, SHA-256 des ZIP, Zahl Seiten) |
+| `WISSENSQUELLE_MARKIERT` | `POST /dokumente/{id}/wissensquelle` |
+| `WISSENSQUELLE_ENTFERNT` | `DELETE /dokumente/{id}/wissensquelle` |
 | `EXPORTIEREN` | `POST /wissensbasis/exporte`, `GET /wissensbasis/exporte/{id}` (mit Export-ID und SHA-256) |
 | `VERWEIGERT` | jede 403/404 an den obigen Endpunkten |
 
@@ -1034,9 +1038,16 @@ design.md); Lebenszeichen, Wiederholung und Aufräumen wie dort:
 | `WISSEN_EMBEDDING_ALLE` | 30 min je Teilauftrag (500 Seiten) |
 | `WISSEN_EXPORT` | 15 min |
 
-`ki_verbrauch.zweck` erhält die Werte `WISSEN_INGEST`, `WISSEN_LINT`, `WISSEN_EMBEDDING`.
+`ki_verbrauch.zweck` erhält die Werte `WISSEN_INGEST`, `WISSEN_LINT`, `WISSEN_EMBEDDING` und
+`WISSEN_CHAT` (Requirement 21.7).
 
 Nachtrag Spec 06 (18.11.2026, Vorschlag, [offen: Entscheid Fabian im PR von Spec 06]): Die Werte `budget-tokens`, `lint-budget-tokens`, `monatsbudget-tokens` und `lint-zeitplan` je Mandant (A19, `/wissensbasis/einstellungen`) sollen nach der gemeinsamen Mechanik der Konfiguration (Spec 05: Version, `If-Match`, Protokoll `KONFIGURATION_AENDERN`) geführt werden, mit den Grenzen in Spec 06, design.md «Inventar der Einstellungen» (Spec 06, 2.13, Aufgabe 20.3). Bis zum Entscheid gilt diese Spec unverändert.
+
+Die mandantenspezifischen Budgets und der Lint-Zeitplan werden über die gemeinsame Konfiguration verwaltet.
+Der Zeitplan besteht dort aus Wochentag und Stunde; die bestehende Wissensschnittstelle stellt ihn als
+Cron-Ausdruck dar. `archiv.wissen.lint-budget-tokens`, `archiv.wissen.lint-zeitplan` und
+`archiv.wissen.lint-paare` haben ihre oben genannten Startwerte im Code, auch wenn sie nicht in
+`application.properties` stehen.
 
 ### Dokumentart (Seed-Teil dieser Spec)
 **Historischer Stand:** Die nachfolgende Beschreibung des Seeds und seiner Umsetzung gilt vor Requirement 20.
