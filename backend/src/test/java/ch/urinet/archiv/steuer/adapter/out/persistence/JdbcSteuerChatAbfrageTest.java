@@ -55,6 +55,10 @@ class JdbcSteuerChatAbfrageTest {
                 .containsEntry("kategorie", injection)
                 .containsEntry("maxTreffer", 50)
                 .containsEntry("alle", false);
+        assertThat(sql.get(1)).contains("order by version desc limit 1",
+                "where v.status = 'BESTAETIGT' and d.status = 'ARCHIVIERT'",
+                "where :alle or stand.verborgen = 0",
+                "order by kategorie_code, waehrung, id limit :maxTreffer");
     }
 
     private static <T> T proxy(Class<T> typ, Aufruf aufruf) {
