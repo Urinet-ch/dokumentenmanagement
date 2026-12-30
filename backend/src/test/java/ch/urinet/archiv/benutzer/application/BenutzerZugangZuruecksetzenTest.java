@@ -50,8 +50,11 @@ class BenutzerZugangZuruecksetzenTest {
     private boolean speicherFehler;
     private boolean stepUpFehlt;
     private boolean widerrufFehlerNachVersand;
+    private boolean widerrufFehlerBeimZweiten;
     private boolean sitzungsFehlerNachVersand;
     private boolean statusSpeicherFehler;
+    private boolean einladungGespeichert;
+    private int widerrufe;
     private String vorbereitungsFehler = "";
     private boolean aktivOhneVermerk;
     private String ziel;
@@ -117,8 +120,8 @@ class BenutzerZugangZuruecksetzenTest {
 
         zuruecksetzen(ziel);
 
-        assertThat(aufrufe).containsExactly("aktiv:false", "fehlversuche", "aktiv:false", "zugangsdaten",
-                "aktiv:true", "versand", "vermerk:entfernt");
+        assertThat(aufrufe).containsExactly("widerruf:1", "aktiv:false", "fehlversuche", "aktiv:false",
+                "zugangsdaten", "aktiv:true", "versand", "widerruf:2", "vermerk:entfernt");
         assertThat(status(ziel)).isEqualTo(BenutzerStatus.EINGELADEN);
         assertThat(protokoll).extracting(ProtokollDetails.Verwaltung::phase)
                 .containsExactly(Verwaltungsphase.ANGEFRAGT, Verwaltungsphase.ABGESCHLOSSEN);
@@ -130,7 +133,9 @@ class BenutzerZugangZuruecksetzenTest {
     void aktivesKontoBehaeltDenBisherigenAblaufOhneAngabeZurSperre() {
         zuruecksetzen(ziel);
 
-        assertThat(aufrufe).containsExactly("aktiv:false", "zugangsdaten", "aktiv:true", "versand");
+        assertThat(aufrufe).containsExactly("widerruf:1", "aktiv:false", "zugangsdaten", "aktiv:true",
+                "versand", "widerruf:2");
+        assertThat(einladungGespeichert).isTrue();
         assertThat(protokoll.getLast().vorherGesperrt()).isNull();
     }
 
@@ -151,7 +156,7 @@ class BenutzerZugangZuruecksetzenTest {
 
         assertThatThrownBy(() -> zuruecksetzen(ziel)).isInstanceOf(FachFehler.class);
 
-        assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+        assertThat(aufrufe).endsWith("versand", "widerruf:2", "aktiv:false", "sitzungen", "widerruf:3");
         bleibtGesperrt();
     }
 
@@ -161,9 +166,23 @@ class BenutzerZugangZuruecksetzenTest {
 
         assertThatThrownBy(() -> zuruecksetzen(ziel)).isInstanceOf(FachFehler.class);
 
-        assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+        assertThat(aufrufe).endsWith("versand", "widerruf:2", "aktiv:false", "sitzungen", "widerruf:3");
         assertThat(identitaet.benutzerLesen(MANDANT.wert(), ziel).aktiv()).isFalse();
         assertThat(status(ziel)).isEqualTo(BenutzerStatus.GESPERRT);
+    }
+
+    @Test
+    void weitererWiderrufGehoertZumAbschluss() {
+        widerrufFehlerBeimZweiten = true;
+
+        assertThatThrownBy(() -> zuruecksetzen(ziel))
+                .isInstanceOf(FachFehler.class);
+
+        assertThat(aufrufe).containsExactly("widerruf:1", "aktiv:false", "zugangsdaten", "aktiv:true",
+                "versand", "widerruf:2", "aktiv:false", "sitzungen", "widerruf:3");
+        assertThat(einladungGespeichert).isFalse();
+        assertThat(identitaet.benutzerLesen(MANDANT.wert(), ziel).aktiv()).isFalse();
+        assertThat(protokoll.getLast().phase()).isEqualTo(Verwaltungsphase.UNKLAR);
     }
 
     @Test
@@ -181,7 +200,7 @@ class BenutzerZugangZuruecksetzenTest {
                     "Vorgang " + vorgangId + " (ZUGANG_ZURUECKSETZEN): Kompensationsschritt TOKEN_WIDERRUF "
                             + "fehlgeschlagen (FachFehler).");
             assertThat(log.volltext()).doesNotContain(ziel);
-            assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+            assertThat(aufrufe).endsWith("versand", "widerruf:2", "aktiv:false", "sitzungen", "widerruf:3");
             bleibtGesperrt();
         }
     }
@@ -204,7 +223,7 @@ class BenutzerZugangZuruecksetzenTest {
                     "Vorgang " + vorgangId + " (ZUGANG_ZURUECKSETZEN): Kompensationsschritt TOKEN_WIDERRUF "
                             + "fehlgeschlagen (FachFehler).");
             assertThat(log.volltext()).doesNotContain(ziel);
-            assertThat(aufrufe).endsWith("versand", "aktiv:false", "sitzungen", "widerruf");
+            assertThat(aufrufe).endsWith("versand", "widerruf:2", "aktiv:false", "sitzungen", "widerruf:3");
             bleibtGesperrt();
         }
     }
@@ -218,7 +237,7 @@ class BenutzerZugangZuruecksetzenTest {
             assertThatThrownBy(() -> zuruecksetzen(ziel)).hasMessage("synthetischer Vorbereitungsfehler");
 
             assertThat(aufrufe).doesNotContain("versand", "zugangsdaten", "aktiv:true");
-            assertThat(aufrufe.getLast()).isEqualTo("aktiv:false");
+            assertThat(aufrufe).endsWith("aktiv:false", "widerruf:2");
             bleibtGesperrt();
             vorbereitungsFehler = "";
         }
@@ -343,6 +362,8 @@ class BenutzerZugangZuruecksetzenTest {
         identitaet.aktivieren(MANDANT.wert(), id, false);
         vermerke.put(id, eintrag(BenutzerStatus.GESPERRT));
         aufrufe.clear();
+        widerrufe = 0;
+        einladungGespeichert = false;
     }
 
     private static BenutzerStatusSpeicher.Eintrag eintrag(BenutzerStatus status) {
@@ -398,6 +419,7 @@ class BenutzerZugangZuruecksetzenTest {
             if (speicherFehler) {
                 throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
             }
+            einladungGespeichert = true;
         }, AKTIVITAET, vorgang, transaktionen, new Berechtigung(null, (benutzer, rolle, aktion, dokument, grund) -> { }), () -> {
             if (stepUpFehlt) {
                 throw new StepUpNoetig(300);
@@ -414,8 +436,12 @@ class BenutzerZugangZuruecksetzenTest {
 
             @Override
             public void setzen(String benutzer, Instant ab) {
+                int aufruf = ++widerrufe;
+                aufrufe.add("widerruf:" + aufruf);
+                if (aufruf == 2 && widerrufFehlerBeimZweiten) {
+                    throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+                }
                 if (aufrufe.contains("versand")) {
-                    aufrufe.add("widerruf");
                     if (widerrufFehlerNachVersand) {
                         throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
                     }

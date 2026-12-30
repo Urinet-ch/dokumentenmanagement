@@ -608,6 +608,7 @@ class RealmExportKeycloakTest {
                     Set.of(IdentitaetsDienst.ErforderlicheAktion.VERIFY_EMAIL,
                             IdentitaetsDienst.ErforderlicheAktion.UPDATE_PASSWORD,
                             IdentitaetsDienst.ErforderlicheAktion.CONFIGURE_TOTP), java.time.Duration.ofDays(1));
+            tokenWiderruf.setzen(id, Instant.now());
             List<String> ids = given().queryParam("query", "to:einladung@example.invalid")
                     .get(ExportKeycloak.mailpitUrl + "/api/v1/search")
                     .then().statusCode(200).extract().jsonPath().getList("messages.ID");
@@ -681,7 +682,16 @@ class RealmExportKeycloakTest {
                     .then().statusCode(200).extract().jsonPath().getString("Text")).toList())
                     .anySatisfy(text -> assertThat(text).contains("90 Minuten"));
         } finally {
-            loeschen("/users/" + id);
+            try {
+                loeschen("/users/" + id);
+            } finally {
+                try (Connection verbindung = datenbank.getConnection();
+                     PreparedStatement widerrufLoeschen = verbindung.prepareStatement(
+                             "delete from public.token_widerruf where benutzer = ?")) {
+                    widerrufLoeschen.setString(1, id);
+                    widerrufLoeschen.executeUpdate();
+                }
+            }
         }
     }
 
