@@ -636,6 +636,8 @@ class KlassifizierungKommandoTest {
                 io.quarkus.runtime.LaunchMode.TEST)).isTrue();
         assertThat(KlassifizierungKommando.startErlaubt(local, TOKEN, List.of("test"),
                 io.quarkus.runtime.LaunchMode.TEST)).isTrue();
+        assertThat(KlassifizierungKommando.startErlaubt(local, PRODUKTIVES_TOKEN, List.of("test"),
+                io.quarkus.runtime.LaunchMode.TEST)).isFalse();
         assertThat(KlassifizierungKommando.startErlaubt(local, PRODUKTIVES_TOKEN, List.of("lokal"),
                 io.quarkus.runtime.LaunchMode.DEVELOPMENT)).isFalse();
         assertThat(KlassifizierungKommando.startErlaubt(remote, TOKEN, List.of("lokal"),

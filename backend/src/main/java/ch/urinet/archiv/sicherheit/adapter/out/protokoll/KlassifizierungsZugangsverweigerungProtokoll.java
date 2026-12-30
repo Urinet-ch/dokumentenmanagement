@@ -10,6 +10,8 @@ import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsprotokollGrenze;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.Optional;
@@ -22,17 +24,21 @@ import java.util.regex.Pattern;
 public class KlassifizierungsZugangsverweigerungProtokoll implements KlassifizierungsZugangsverweigerung {
 
     private static final Pattern PRINCIPAL = Pattern.compile("^token:([a-z0-9]{12})$");
+    static final String METRIK_UNTERDRUECKT = "archiv.klassifizierung.zugangsprotokoll.unterdrueckt";
 
     private final ZugriffProtokoll protokoll;
     private final ProtokollFehlerMelder protokollFehler;
     private final KlassifizierungsZugangsprotokollGrenze grenze;
+    private final Counter unterdrueckt;
 
     public KlassifizierungsZugangsverweigerungProtokoll(ZugriffProtokoll protokoll,
                                                         ProtokollFehlerMelder protokollFehler,
-                                                        KlassifizierungsZugangsprotokollGrenze grenze) {
+                                                        KlassifizierungsZugangsprotokollGrenze grenze,
+                                                        MeterRegistry registry) {
         this.protokoll = protokoll;
         this.protokollFehler = protokollFehler;
         this.grenze = grenze;
+        unterdrueckt = Counter.builder(METRIK_UNTERDRUECKT).register(registry);
     }
 
     @Override
@@ -47,6 +53,7 @@ public class KlassifizierungsZugangsverweigerungProtokoll implements Klassifizie
         }
         String tokenId = treffer.group(1);
         if (!grenze.darfProtokollieren(tokenId)) {
+            unterdrueckt.increment();
             return;
         }
         ProtokollDetails details = new ProtokollDetails("LOKALE_KLASSIFIZIERUNG", null, grund.name())
