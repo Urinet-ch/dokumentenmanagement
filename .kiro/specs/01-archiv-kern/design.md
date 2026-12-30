@@ -410,19 +410,27 @@ Operation an `@ErlaubtScope(KLASSIFIZIEREN)`; Lese-, Import- und andere Tokens a
 | Methode | Pfad | Zweck und Antworten | Recht |
 | --- | --- | --- | --- |
 | POST | `/klassifizierung/abholen` | höchstens fünf bereitgestellte Dokumente sperren; 200 mit leerer Liste, wenn der aktuelle Mandantenmodus nicht `lokal-zuerst` ist oder nichts bereitsteht; sonst Volltext, Swiss-QR-Werte, Prüfsumme, Versionen und Konfigurationsstand. Kein Original; Seitenbilder nur beim Bildweg über den Seiten-Endpunkt | Scope `klassifizieren` |
-| GET | `/klassifizierung/{sperre}/seiten/{nr}` | PNG einer gerenderten Seite, nur bei gültiger Sperre und Bildweg; 404 ausserhalb des Bildwegs oder bei unbekannter Seite, 409 bei ungültiger Sperre | Scope `klassifizieren` |
-| PUT | `/klassifizierung/{sperre}/vorschlag` | Vorschlag nach 17.1/17.2 prüfen und als Rohvorschlag speichern; 202 mit Folgeauftrag, 409 bei ungültiger Sperre, Dokumentänderung oder abweichender Prompt-/Schemaversion, 422 `VORSCHLAG_UNGUELTIG` | Scope `klassifizieren` |
-| DELETE | `/klassifizierung/{sperre}` | offene Sperre dieses Tokens freigeben, z. B. wenn das lokale Modell nicht erreichbar ist; 204, 404 bei unbekannter, abgelaufener oder fremder Sperre | Scope `klassifizieren` |
+| GET | `/klassifizierung/{sperre}/seiten/{nr}` | PNG einer gerenderten Seite, nur bei gültiger Sperre und Bildweg; 400 `ANFRAGE_UNGUELTIG` bei ungültiger Seitennummer, 404 ausserhalb des Bildwegs oder bei unbekannter Seite, 409 bei ungültiger Sperre | Scope `klassifizieren` |
+| PUT | `/klassifizierung/{sperre}/vorschlag` | Vorschlag nach 17.1/17.2 prüfen und als Rohvorschlag speichern; 202 mit Folgeauftrag, 400 `ANFRAGE_UNGUELTIG`, 409 bei ungültiger Sperre, Dokumentänderung oder abweichender Prompt-/Schemaversion, 422 `VORSCHLAG_UNGUELTIG` | Scope `klassifizieren` |
+| DELETE | `/klassifizierung/{sperre}` | offene Sperre dieses Tokens freigeben, z. B. wenn das lokale Modell nicht erreichbar ist; optional `?ohneErgebnis=true` für eine ausdrückliche Freigabe ohne Ergebnis; 204, 404 bei unbekannter, abgelaufener oder fremder Sperre | Scope `klassifizieren` |
 
 Für alle vier Operationen: 401 bei fehlender Anmeldung oder ausserhalb des Tailnets bei ausgeschaltetem Schalter;
-403 bei falschem Scope oder neutral ausserhalb des Tailnets im Modus «nur Tailnet»; 413 bei zu grosser Anfrage.
+403 bei falschem Scope oder neutral ausserhalb des Tailnets im Modus «nur Tailnet»; 413 bei zu grosser Anfrage;
+429 `ZU_VIELE_ANFRAGEN` mit `Retry-After`, wenn die API-Token-Prüfung begrenzt wird. Der Mac fragt standardmässig alle
+zwei Minuten ab (`archiv.klassifizierung.intervall=PT2M`). Je Token sind höchstens fünf offene Sperren zulässig und
+standardmässig sechs Abholungen pro Minute (`archiv.klassifizierung.abholungen-pro-minute=6`); das Limit umfasst auch
+leere Antworten. Bei Erreichen einer dieser Grenzen liefert `/abholen` eine leere Liste (HTTP 200), protokolliert den
+Grund und erhöht `archiv.klassifizierung.grenze.erreicht`.
 
-Sperren laufen nach zehn Minuten ab und werden nie verlängert; jede Abholung liefert höchstens fünf Dokumente. Nach drei
-abgelaufenen Sperren wird das Dokument nicht mehr bereitgestellt und im Eingangskorb als «lokale Klassifizierung
-gescheitert» gekennzeichnet. Eine abweichende Konfigurationsversion wird angenommen; der Folgeauftrag bearbeitet den
-Vorschlag nach 17.2 mit der aktuellen Konfiguration. Abholen und Zurückschreiben erhalten je einen append-only
-Zugriffsprotokoll-Eintrag mit Token-ID und Dokument-ID, nie mit Text, QR-Werten oder Vorschlagsinhalt. Das Archiv ruft
-für die lokale Nachbearbeitung kein Sprachmodell auf.
+Sperren laufen nach zehn Minuten ab und werden nie verlängert. Erst nach drei ausdrücklichen Freigaben mit
+`OHNE_ERGEBNIS` wird das Dokument nicht mehr bereitgestellt; abgelaufene Sperren zählen nicht. Im Eingangskorb lautet
+der Zustand «lokal ohne Ergebnis – Online-Vorschlag möglich». Benutzer mit Recht A10 können ihn über
+`POST /eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen` zurücksetzen (204; 403 ohne Recht, 404 bei fehlendem
+Dokument oder falschem Zustand); ein offener oder laufender Online-Auftrag verhindert das Zurücksetzen. Eine
+abweichende Konfigurationsversion wird angenommen; der Folgeauftrag bearbeitet den Vorschlag nach 17.2 mit der
+aktuellen Konfiguration. Abholen und Zurückschreiben erhalten je einen append-only Zugriffsprotokoll-Eintrag mit
+Token-ID und Dokument-ID, nie mit Text, QR-Werten oder Vorschlagsinhalt. Das Archiv ruft für die lokale
+Nachbearbeitung kein Sprachmodell auf.
 
 Umsetzung Aufgabe 56.3: Public Changeset 249 ergänzt den Scope und verlangt für solche Tokens `gueltig_bis`; Mandanten-
 Changeset 253 legt die Sperrtabelle an. Das OpenAPI-Verzeichnis `frontend/openapi/` beschreibt die vier Operationen
@@ -919,7 +927,7 @@ Dev Services, Ablage und OCR laufen ebenfalls nur auf dem Entwicklerrechner (Req
 # Dev-Stub von KiPort für das Sprachmodell aus (Schalter per Konfiguration, nicht per Build-Profil)
 %dev.archiv.ki.stub=true
 %lokal.archiv.ki.stub=false
-# echter OCR-Adapter (OCRmyPDF als lokales Docker-Image wie in Aufgabe 0.5), damit das
+# echter OCR-Adapter; OCRmyPDF wird aus dem lokalen PATH aufgerufen, damit das
 # Sprachmodell den echten Volltext erhält (Req 7.1)
 %dev.archiv.ocr.stub=true
 %lokal.archiv.ocr.stub=false
@@ -952,7 +960,7 @@ Dev Services, Ablage und OCR laufen ebenfalls nur auf dem Entwicklerrechner (Req
 | Profil | Schema | Host |
 | --- | --- | --- |
 | alle | `https` | `api.infomaniak.com` (Pfad aus der Kontoübersicht, nicht geprüft) |
-| `lokal`, `werkzeug` | `http` | `127.0.0.1` (Port frei; die Werkzeuge verlangen einen ausdrücklichen Port) |
+| `lokal`; gepacktes Werkzeugkommando (`werkzeug,prod`, `archiv.rolle=kommando`) | `http` | `127.0.0.1` (Port frei; die Werkzeuge verlangen einen ausdrücklichen Port) |
 | `test` (WireMock) | `http` | `127.0.0.1`, nur mit dem Port, den die WireMock-Testressource beim Start setzt; Port 1234 (LM Studio) immer abgelehnt |
 
 - Ist der zugehörige Stub aktiv (`archiv.ki.stub=true`, z. B. in `dev`; Reranker in `lokal`), entfällt
@@ -1051,10 +1059,10 @@ sequenceDiagram
   end
   API->>W: Auftrag CSV_VORSCHAU
   W->>DB: Zeilen abgleichen (ID → E-Mail → Name+PLZ)
-  W->>DB: import_zeile (NEU/GEAENDERT/UNVERAENDERT/DUBLETTE/FEHLER)
+  W->>DB: import_zeile (NEU/GEAENDERT/UNVERAENDERT/DUBLETTE/FEHLER/UEBERSPRUNGEN/INAKTIV)
   UI->>API: GET /importe/{id}
   F->>UI: Dubletten entscheiden, «Übernehmen»
-  UI->>API: POST /importe/{id}/uebernehmen {entscheide}
+  UI->>API: POST /importe/{id}/uebernehmen {dublettenEntscheide}
   API->>W: Auftrag CSV_UEBERNEHMEN
   W->>DB: eine Transaktion: insert/update kontakt, Protokoll
 ```
@@ -1067,7 +1075,8 @@ sequenceDiagram
 | POST | `/importe/{id}/uebernehmen` | `{dublettenEntscheide: {zeile: "NEU"\|"ZUSAMMENFUEHREN:<kontaktId>"\|"UEBERSPRINGEN"}}` | A12 |
 | GET | `/importe` | Liste der Läufe | A12 |
 | GET | `/kontakte?q=` | Kontakte suchen (Partnerauswahl), nur aktive (Req 17.12) | A6 |
-| POST/PATCH | `/kontakte` | Kontakt manuell anlegen/ändern; inaktiver Kontakt → 409 `STATUS_KONFLIKT` (Req 17.16) | A12 |
+| POST | `/kontakte` | Kontakt manuell anlegen | A12 |
+| PATCH | `/kontakte/{kontaktId}` | Kontakt ändern; inaktiver Kontakt → 409 `STATUS_KONFLIKT` (Req 17.16) | A12 |
 | GET | `/kontakte/liste?q=&status=&quelle=&nichtImExport=&seite=&groesse=` | Liste der Kontakte mit Gesamtzahl (Req 17.1, 17.2) | A6 |
 | GET | `/kontakte/{id}` | Stammdaten, Status, Zusammenführung, `ETag` (Req 17.3) | A6 |
 | GET | `/kontakte/{id}/verweise` | Zahl der Verweise für die Rückfrage (Req 17.17) | A12 |
