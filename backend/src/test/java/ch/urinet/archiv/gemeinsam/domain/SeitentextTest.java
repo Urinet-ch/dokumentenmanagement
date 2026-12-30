@@ -24,10 +24,25 @@ class SeitentextTest {
     }
 
     @Test
+    void leereErsteSeiteBleibt() {
+        assertThat(Seitentext.von("\feins").orElseThrow().seiten()).containsExactly("", "eins");
+    }
+
+    @Test
+    void letzterTrennerErzeugtBeiEinseitigemTextKeineZusatzseite() {
+        assertThat(Seitentext.von("eins\f").orElseThrow().seiten()).containsExactly("eins");
+    }
+
+    @Test
     void seitenNurBeiPassenderZahl() {
         assertThat(Seitentext.von("eins\fzwei\f", 2)).isPresent();
         assertThat(Seitentext.von("eins\fzwei\f", 3)).isEmpty();
         assertThat(Seitentext.von("eins\fzwei\f", null)).isEmpty();
+    }
+
+    @Test
+    void zuVieleSeitenPassenNichtZuDerErwartetenZahl() {
+        assertThat(Seitentext.von("eins\fzwei\fdrei", 2)).isEmpty();
     }
 
     // Plausibilität der Fundstelle (Spec 03, Req 5.7): Seite liegt in 1 bis dokument.seiten
