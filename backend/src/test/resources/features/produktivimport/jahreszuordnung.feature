@@ -53,7 +53,7 @@ Funktionalität: Jahreszuordnung nach Belegdatum
       | geschaeftsjahr | 2026       |
 
   @req-16.5 @req-16.8
-  Szenario: Der Generator nimmt nach dem Stichtag einen Beleg mit früherem Datum an
+  Szenario: Der Generator nimmt einen Beleg mit älterem Belegdatum an und ordnet ihn dessen Jahr zu
     Angenommen der Generator ist bereit
     Und der Generator von «urinet» hat ein API-Token
     Wenn der Generator die PDF «GEN_ALT_DATUM» mit diesen Metadaten sendet:
