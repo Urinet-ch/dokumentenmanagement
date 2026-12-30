@@ -14,7 +14,10 @@ separat von Hand gestartet, der Tag folgt nach Deploy und Nachprüfung.
 2. **PR und Freigabe:** Versionsänderung und Changelog gegen `main` prüfen.
    Nach Fabians Freigabe den PR regulär prüfen und erst bei grüner CI mergen.
    Den Merge-Commit auf `main` und dessen vollständigen grünen CI-Lauf abwarten;
-   ein grüner PR-Lauf allein genügt nicht.
+   ein grüner PR-Lauf allein genügt nicht. Für diese Release-Freigabe bleibt
+   der vollständige Lauf erforderlich; der automatische Deploy-Nachweis kann
+   bei reinen Spec-Änderungen unter seinen Bedingungen den Nachweis des
+   Vorgängers übernehmen.
 3. **Deploy:** Den Workflow `infomaniak-deploy.yml` von Hand auf `main`
    starten und sein Ergebnis beobachten. Der Ziel-Commit muss auf `main` liegen
    und den vollständigen grünen CI-Nachweis tragen.

@@ -22,7 +22,7 @@ keine Tokens, Client-Secrets oder personenbezogenen Angaben ins Repository schre
    `bash <vorlagenpfad>/full-scope-abschalten-vorlage.sh --snapshot <snapshot-datei> --ausfuehren`.
    Die Vorlage prüft zuerst, ob `roles` bei beiden und `kc-admin-api` bei `archiv-verwaltung` als Default-Scope
    zugeordnet sind. Fehlt eine Zuordnung, bricht sie ohne Snapshot und vor jeder Zuordnung oder Änderung von Full Scope
-   ab. Danach sichert sie beide Clients und ergänzt fehlende Realm-Rollen und die drei
+   ab. Danach sichert sie beide Clients und ergänzt die fehlenden, in der Vorlage festgelegten Realm-Rollen und die drei
    `realm-management`-Rollen, fragt mit `ABSCHALTEN` nach der Bestätigung und liest nach jeder Änderung den
    Wert zur Kontrolle zurück. Bei Abbruch oder Fehler:
    einen vorhandenen Snapshot aufbewahren, Zustand prüfen und mit neuem Snapshot-Pfad wiederholen; einzelne Änderungen können bereits

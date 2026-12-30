@@ -5,4 +5,7 @@ und pip sowie die Basis-Images der Dockerfiles einschliesslich des OCR-Spikes. D
 `backend/compose-devservices.yml` bleiben ebenfalls erfasst.
 
 Die Ergänzungen folgen den bereits konfigurierten Update-Intervallen, Gruppen und expliziten Major-Ausnahmen in
-`.github/dependabot.yml`. Dependabot-Änderungen werden vor der Übernahme wie andere Codeänderungen geprüft.
+`.github/dependabot.yml`: Die Prüfung läuft wöchentlich; neue Versionen werden frühestens sieben Tage nach
+Erscheinen vorgeschlagen, ausgenommen Sicherheitsupdates. Dependabot-Änderungen werden vor der Übernahme wie andere
+Codeänderungen geprüft. Die Basis-Images von PostgreSQL und Keycloak stehen zusätzlich in den Dev-Services-Einstellungen;
+bei einem Update ist dort der Gleichstand nachzuziehen, den `DeployImagesTest` prüft.

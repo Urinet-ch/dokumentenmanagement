@@ -6,7 +6,7 @@ Benutzer noch Rollen oder Mandanten. Der Plan ist kein Abgleich mit Keycloak und
 
 ## Eingabe und Aufruf
 
-Eine JSON-Datei **ausserhalb des Repositorys** mit ausschliesslich erfundenen Daten erstellen:
+Eine JSON-Datei **ausserhalb des Repositorys** mit einer nicht leeren Liste und ausschliesslich erfundenen Daten erstellen:
 
 ```json
 [
