@@ -39,6 +39,7 @@ export function startseiteLayout(
   const gespeicherte = stand?.angepasst ? stand.elemente : standardElemente(rolle, menuepunkte);
   const zustaende = new Map(gespeicherte.map((element) => [element.id, element]));
   const neuGrenze = new Date(heute);
+  neuGrenze.setUTCHours(0, 0, 0, 0);
   neuGrenze.setUTCDate(neuGrenze.getUTCDate() - 60);
   const sichtbar = menuepunkte.map((punkt) => {
     const zustand = zustaende.get(punkt.element);
