@@ -107,6 +107,7 @@ class ScanEingangTaktTest {
                 Optional.of("scan-urinet=urinet"), Duration.ofNanos(1), ".*\\.part", 1);
 
         takt.einmal();
+        takt.einmal();
 
         assertThat(datei).exists();
         assertThat(alarmZaehler[0]).isZero();
