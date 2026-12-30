@@ -19,6 +19,10 @@ Anwendung. Patches für dieses Repository lassen sich einzeln und kumulativ mit
 Die beiden Restore-Patches zielen auf das Wartungs-Repository. Ihre
 Workflow-Dateien liegen ausserhalb dieses Repositories.
 
+Die Angaben zur Anwendbarkeit in der Tabelle beziehen sich auf den oben genannten
+Stand. Die aktuelle Prüfung meldet für `betriebsendpunkte-workflow.diff` einen
+Konflikt mit dem Bestandsstand; vor einer Anwendung den Patch neu prüfen.
+
 ## Werkzeugtests in der CI
 
 Der Vorschlag, den Prüflisten-Regressionstest direkt im Job «Betriebsverweise und

@@ -51,12 +51,17 @@ Zugriffstrennung zwischen Mandanten. Die Gegenprobe zur Verwaltungsisolation lie
 Der Realm und die Clients sind gemeinsam, separate Benutzerkonten und Mandantenwerte bleiben getrennt.
 
 - **Exit 0:** Alle aufgeführten Punkte stimmen überein.
-- **Exit 1:** Mindestens ein Punkt weicht ab. Der Vergleich wurde vollständig durchgeführt.
-- **Exit 2:** Ungültiger Aufruf; Argumente korrigieren.
-- **Exit 3:** Abbruch, zum Beispiel bei fehlender Realm-Erreichbarkeit, ungültiger Soll-Datei,
+- **Exit 1:** Bei ausgegebenen Vergleichsergebnissen weicht mindestens ein Punkt ab. Der Vergleich wurde
+  vollständig durchgeführt. Das vorgeschaltete Anmeldeskript kann jedoch ebenfalls mit Exit 1 abbrechen;
+  dann liegt kein Vergleich vor. Fehlermeldung und Ausgabe beachten.
+- **Exit 2:** Ungültiger Aufruf oder fehlende Vorlagendatei; Argumente und Pfad korrigieren.
+- **Exit 3:** Gemeldeter Abbruch des Abgleichs, zum Beispiel bei fehlender Realm-Erreichbarkeit, ungültiger Soll-Datei,
   fehlendem `ARCHIV_BASIS_URL` für enthaltene Platzhalter oder einer nicht auswertbaren Antwort.
   Es liegt kein vollständiger Vergleich vor. Anmeldung, Erreichbarkeit, Leserechte, Eingabedatei
   und benötigte Werkzeuge prüfen und erneut ausführen.
+
+Auch andere Fehler des Containers oder eines Hilfsprogramms können den Aufruf abbrechen. Ohne vollständig
+ausgegebene Vergleichsergebnisse liegt kein vollständiger Vergleich vor.
 
 Eine Abweichung ist nicht automatisch ein Fehler: Insbesondere kann SMTP bewusst im Betrieb
 nachgerüstet worden sein, obwohl die Realm-Datei keine SMTP-Werte enthält. Freigegebenen
