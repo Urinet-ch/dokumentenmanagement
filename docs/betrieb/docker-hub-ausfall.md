@@ -35,12 +35,13 @@ indirekt auch den CI-Nachweis für einen neuen Deploy.
 | `deploy/infomaniak/keycloak/Dockerfile`, CI `docker` und Deploy | `eclipse-temurin:25.0.5.1_2-jdk-noble` und JRE wie oben, je SHA-256-Digest | CI und Deploy |
 | `deploy/infomaniak/db/Dockerfile`, Deploy | `pgvector/pgvector:0.8.7-pg17-trixie`, SHA-256-Digest | Deploy; zusätzlich indirekt durch die CI |
 | `backend/src/main/resources/application.properties`, PostgreSQL-Dev-Service | `pgvector/pgvector:0.8.7-pg17-trixie`, nur Tag | CI: Backend, Browser und Ceph-Tests; Deploy indirekt |
-| `backend/compose-devservices.yml`, Compose-Dev-Service | `axllent/mailpit:v1.35.0`, SHA-256-Digest | CI: Backend, Browser und gegebenenfalls Ceph; Deploy indirekt |
+| `backend/compose-devservices.yml`, Compose-Dev-Service | `axllent/mailpit:v1.35.1`, SHA-256-Digest | CI: Backend, Browser und gegebenenfalls Ceph; Deploy indirekt |
 | `backend/src/test/java/ch/urinet/archiv/sicherheit/ExportKeycloak.java` | `axllent/mailpit:v1.33.1` und `curlimages/curl:8.23.0`, je SHA-256-Digest | CI bei den betreffenden Tests; Deploy indirekt |
 | Testcontainers, von Quarkus-Dev-Services sowie Backend- und SFTP-Tests genutzt | Hilfsimages für Aufräumen, Startprüfung und Host-Zugriff, insbesondere `testcontainers/ryuk`, `alpine` und `alpine/socat`; Tags aus der jeweiligen Bibliotheksversion, keine Pins im Repository | CI je nach Testpfad; Deploy indirekt |
 | `docker/setup-buildx-action` in CI `backend` und `gruppen` | `moby/buildkit:buildx-stable-1`, Standard des `docker-container`-Treibers; kein Digest im Workflow | CI; Deploy indirekt. Der Action-SHA pinnt nicht das BuildKit-Image |
 | CI `wordpress`, wp-env 12.4.1 und `.wp-env.json` | `mariadb:lts`, `wordpress:php8.2` und `wordpress:cli-php8.2`; nur Tags, von wp-env für Entwicklungs- und Testdienste verwendet | CI `wordpress` und damit Testvollständigkeit; Deploy indirekt |
 | `.github/scripts/lade-devservices-images.sh` in `backend` und `gruppen` | liest PostgreSQL, Keycloak, MinIO und Mailpit aus den genannten Konfigurationen; keine eigenen Versionen | Vorladen allein blockiert nicht: Fehler werden unterdrückt; die späteren Starts können CI blockieren |
+| Sicherheitslauf `sicherheit.yml`, Job `images` | baut die Deploy-Images aus denselben Dockerfiles ohne Cache | Der Sicherheitslauf kann beim Image-Bezug scheitern |
 
 Der BuildKit-Cache `type=gha` und der Maven-Cache ersetzen weder den
 BuildKit-Start noch alle Image-Pulls. Die Dev-Service- und Testcontainers-Images
@@ -53,7 +54,7 @@ MariaDB per Compose. Die Tags sind im npm-Paket vorgegeben und nicht durch
 den npm-Lockfile als Image-Digest fixiert. phpMyAdmin ist in der aktuellen
 Konfiguration nicht aktiviert und wird daher nicht bezogen.
 
-Zur Abgrenzung: Keycloak (`quay.io/keycloak/keycloak:26.8.3-0`, Dev-Service
+Zur Abgrenzung: Keycloak (`quay.io/keycloak/keycloak:26.8.4-2`, Dev-Service
 nur Tag, Dockerfile mit Digest), MinIO (`cgr.dev/chainguard/minio:latest`
 mit Digest) und Ceph (`quay.io/ceph/ceph`, mit Digest) kommen nicht von Docker
 Hub. Ihre Ausfälle bleiben unabhängig davon möglich. `deploy/backup/test/restore-compose.yml`
@@ -62,6 +63,7 @@ pgvector-Digest; die Shelltests im CI-Job `build` sind dagegen Mock-Tests.
 Die Compose-Aliase `archiv:*` stehen für gebaute oder bereitgestellte Images
 und sind keine zusätzlichen Docker-Hub-Basisimages. Die übrigen Workflows
 `secret-scan.yml` und `ci-fehler.yml` deklarieren keinen Docker-Hub-Imagebezug.
+Der Golden-Synthesizer hat inzwischen einen eigenen Testjob in `ci.yml`.
 
 ## Optionen
 
