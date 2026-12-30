@@ -1,6 +1,16 @@
 import { routes } from '../app.routes';
 import { Aktion, Rolle } from '../gemeinsam/anmeldung/rechte';
+import { MENUE } from '../gemeinsam/navigation';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { FRAGE_MAX } from '../chat/chat-logik';
+import { MAX_GROESSE } from '../importe/import-logik';
+import {
+  MAX_AUFNAHME_BYTES,
+  MAX_AUFNAHME_SEITEN,
+  MAX_BILD_PIXEL,
+} from '../erfassen/handy/aufnahme-grenzen';
+import { WARTESCHLANGE_MAX_ALTER_TAGE } from '../erfassen/handy/warteschlange/warteschlange.service';
+import { MAX_BLAETTER, TITEL_MAX } from '../trennblaetter/trennblaetter-logik';
 import { Anleitungsteil, anleitungMarkdown } from './anleitung-markdown';
 import { istAppPfad } from './app-pfade';
 import {
@@ -478,6 +488,33 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(apiTokens).not.toContain('Bis zur Freischaltung der Lese-Endpunkte');
   });
 
+  it('nennt bei jedem Menüpunkt die aktuelle Bezeichnung aus der App', () => {
+    for (const punkt of MENUE) {
+      const eintrag = HILFE_KATALOG.find((hilfe) => hilfe.pfade?.includes(punkt.pfad));
+      expect(eintrag, punkt.pfad).toBeDefined();
+      expect(lesen(`public/anleitung/${eintrag!.anker}.md`), punkt.pfad).toContain(punkt.text);
+    }
+  });
+
+  it('gleicht Hilfsangaben zu Grenzwerten mit den UI-Grenzen ab', () => {
+    const handy = lesen('public/anleitung/erfassen-handy.md');
+    expect(lesen('public/anleitung/erfassen-dateien.md')).toContain(TEXTE.upload.einleitung);
+    expect(handy).toContain(`höchstens ${MAX_AUFNAHME_SEITEN} Seiten`);
+    expect(handy).toContain(`${MAX_AUFNAHME_BYTES / (1024 * 1024)} MiB`);
+    expect(handy).toContain(`${MAX_BILD_PIXEL / 1_000_000} Megapixel`);
+    expect(lesen('public/anleitung/erfassen-offline.md')).toContain(
+      `${WARTESCHLANGE_MAX_ALTER_TAGE} Tage`,
+    );
+    expect(lesen('public/anleitung/erfassen-trennblaetter.md')).toContain(`${TITEL_MAX} Zeichen`);
+    expect(lesen('public/anleitung/erfassen-trennblaetter.md')).toContain(
+      `${MAX_BLAETTER} Blätter`,
+    );
+    expect(lesen('public/anleitung/importe.md')).toContain(`${MAX_GROESSE / (1024 * 1024)} MiB`);
+    expect(lesen('public/anleitung/chat.md').replace(/['’]/g, '')).toContain(
+      `höchstens ${FRAGE_MAX} Zeichen`,
+    );
+  });
+
   it('beschreibt die Einschränkungen von Steuerbewertung und Scan-Eingang', () => {
     expect(lesen('public/anleitung/chat-steuer.md')).toContain(
       'Ein Freitextfeld gibt es hier nicht.',
@@ -538,7 +575,9 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     const text = dateien.map((datei) => lesen(datei)).join('\n');
 
     expect(text).not.toContain('ß');
-    expect(text).not.toMatch(/\b(?:du|dir|dich|dein(?:e|en|em|er|es)?|euch|euer(?:e|en|em|er|es)?)\b/i);
+    expect(text).not.toMatch(
+      /\b(?:du|dir|dich|dein(?:e|en|em|er|es)?|euch|euer(?:e|en|em|er|es)?)\b/i,
+    );
   });
 
   it('hält die Protokollmeldung in der Anleitung mit der App synchron', () => {
