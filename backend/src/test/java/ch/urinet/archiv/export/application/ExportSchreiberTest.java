@@ -218,6 +218,13 @@ class ExportSchreiberTest {
     }
 
     @Test
+    void seitengroesseNullWirdAbgelehnt() {
+        assertThatThrownBy(() -> new ExportSchreiber(belege(List.of(), List.of()), quelle(), 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Seitengrösse");
+    }
+
+    @Test
     void fehlerBeimBerichtBrichtDenExportAb() {
         var fehler = new ExportVollstaendigkeit.Dateien(out -> {
             throw new IOException("synthetischer Fehler");

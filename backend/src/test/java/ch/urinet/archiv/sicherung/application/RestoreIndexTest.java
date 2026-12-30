@@ -84,4 +84,17 @@ class RestoreIndexTest {
                     .hasMessageContaining("Der Restore-Index ist unvollständig oder ungültig");
         }
     }
+
+    @Test
+    void vollstaendigerIndexOhneMandantenWirdAbgelehnt() {
+        String nurAllgemein = "db\t-\t-\t" + hash('a') + "\n"
+                + "keycloak\t-\t-\t" + hash('b') + "\n"
+                + "realm\t-\t-\t" + hash('c') + "\n"
+                + "schluessel\t-\t-\t" + hash('d') + "\n";
+
+        assertThatThrownBy(() -> RestoreIndex.lesen(new StringReader(nurAllgemein)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> RestoreIndex.lesenBucket(new StringReader("")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }
