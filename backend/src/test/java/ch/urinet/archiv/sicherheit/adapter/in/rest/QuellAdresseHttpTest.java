@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantFehler;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.sicherheit.LeseTokenTestbestand;
+import ch.urinet.archiv.sicherheit.application.ZugangZustandCache;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -54,6 +55,9 @@ class QuellAdresseHttpTest {
     @Inject
     LeseTokenTestbestand tokens;
 
+    @Inject
+    ZugangZustandCache zugangZustand;
+
     private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     @BeforeEach
@@ -102,6 +106,41 @@ class QuellAdresseHttpTest {
 
         assertThat(client.send(anfrage, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(403);
         assertThat(protokollierteAdressen(stand, benutzer)).containsExactly("127.0.0.1/32");
+    }
+
+    @Test
+    @Tag("spec-16")
+    @Tag("req-4.3")
+    void nichtVertrauenswuerdigerPeerKannTailnetNichtMitQuelladressenkopfVortaeuschen() throws Exception {
+        zugangEinschalten(true);
+        try {
+            URI endpoint = URI.create("http://127.0.0.1:" + basis.getPort() + "/api/v1/dokumentarten");
+            HttpRequest anfrage = HttpRequest.newBuilder(endpoint)
+                    .header("X-Archiv-Zugangsweg", "tailnet")
+                    .header("X-Real-Ip", "192.0.2.1")
+                    .GET().build();
+
+            HttpResponse<String> antwort = client.send(anfrage, HttpResponse.BodyHandlers.ofString());
+
+            assertThat(antwort.statusCode()).isEqualTo(403);
+            assertThat(antwort.body()).isEqualTo("Forbidden");
+            assertThat(antwort.headers().firstValue("Content-Type")).contains("text/plain");
+            assertThat(antwort.headers().firstValue("Cache-Control")).contains("no-store");
+            assertThat(antwort.headers().firstValue("Set-Cookie")).isEmpty();
+        } finally {
+            zugangEinschalten(false);
+        }
+    }
+
+    private void zugangEinschalten(boolean nurTailnet) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update public.zugang_einstellung set nur_tailnet = ?, ausnahme_webseiten = false, "
+                             + "version = version + 1 where id = 1")) {
+            aendern.setBoolean(1, nurTailnet);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        zugangZustand.abgleichen();
     }
 
     private long letzterEintrag() throws SQLException {

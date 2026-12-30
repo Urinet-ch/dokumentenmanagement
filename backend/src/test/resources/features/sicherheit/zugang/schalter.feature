@@ -27,6 +27,28 @@ Funktionalität: Zugangseinstellung «nur Tailnet»
     Wenn «inhaber-urinet» die Zugangseinstellung abfragt
     Dann ist der Zugangszustand «nurTailnet» «false» und «ausnahmeWebseiten» «true»
 
+  @req-6.2
+  Szenario: Ausschalten verlangt ebenfalls eine frische Passkey-Anmeldung
+    Wenn «inhaber-urinet» den Zugang mit Passkey über Tailnet einschaltet
+    Wenn «inhaber-urinet» schaltet den Zugang ohne Passkey aus
+    Dann ist die Zugangsantwort HTTP 403 mit Fehlercode «ZWEITER_FAKTOR_NOETIG»
+    Wenn «inhaber-urinet» die Zugangseinstellung abfragt
+    Dann ist der Zugangszustand «nurTailnet» «true» und «ausnahmeWebseiten» «true»
+
+  @req-6.2
+  Szenario: Auch die Webseiten-Ausnahme kann nicht ohne frische Passkey-Anmeldung geändert werden
+    Wenn «inhaber-urinet» ändert die Webseiten-Ausnahme ohne Passkey
+    Dann ist die Zugangsantwort HTTP 403 mit Fehlercode «ZWEITER_FAKTOR_NOETIG»
+    Wenn «inhaber-urinet» die Zugangseinstellung abfragt
+    Dann ist der Zugangszustand «nurTailnet» «false» und «ausnahmeWebseiten» «true»
+
+  @req-6.6
+  Szenario: Einschalten ohne ausdrückliche Bestätigung ändert die Einstellung nicht
+    Wenn «inhaber-urinet» den Zugang mit Passkey über Tailnet ohne Bestätigung einschaltet
+    Dann ist die Zugangsantwort HTTP 400 mit Fehlercode «ANFRAGE_UNGUELTIG»
+    Wenn «inhaber-urinet» die Zugangseinstellung abfragt
+    Dann ist der Zugangszustand «nurTailnet» «false» und «ausnahmeWebseiten» «true»
+
   @req-4.1 @req-4.3 @req-5.1 @req-5.3 @req-6.3 @req-8.1 @req-8.2 @req-8.3
   Szenario: Das Tailnet-Merkmal steuert den Zugang unabhängig vom Standort
     Wenn «inhaber-urinet» den Zugang mit Passkey über Tailnet einschaltet

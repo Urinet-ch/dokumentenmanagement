@@ -55,13 +55,9 @@ class ZugangRouteFilterTest {
     void fehlenderZustandSperrtMitNeutralerAntwort() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.empty());
 
-        HttpResponse<String> antwort = abrufen(port, "/app.js", List.of(), null);
-
-        assertThat(antwort.statusCode()).isEqualTo(403);
-        assertThat(antwort.body()).isEqualTo("Forbidden");
-        assertThat(antwort.headers().firstValue("Content-Type")).contains("text/plain");
-        assertThat(antwort.headers().firstValue("Cache-Control")).contains("no-store");
-        assertThat(antwort.headers().firstValue("Set-Cookie")).isEmpty();
+        for (String pfad : List.of("/", "/index.html", "/app.js", "/api/v1/dokumentarten", "/public/v1/chat")) {
+            assertNeutral(abrufen(port, pfad, List.of(), null));
+        }
     }
 
     @Test

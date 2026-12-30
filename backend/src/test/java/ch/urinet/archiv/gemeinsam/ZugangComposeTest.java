@@ -91,6 +91,42 @@ class ZugangComposeTest {
     }
 
     @Test
+    @Tag("req-2.4")
+    @Tag("req-4.1")
+    void archivComposeVerweistNurAufDieFesteFileMiddleware() throws IOException {
+        for (String datei : List.of(
+                "compose.yml", "compose.land-sperre-aus.yml", "compose.anmeldung-nur-tailnet.yml")) {
+            Map<?, ?> services = map(compose(datei).get("services"));
+            for (Object dienst : services.values()) {
+                Object roheLabels = map(dienst).get("labels");
+                if (roheLabels == null) {
+                    continue;
+                }
+                map(roheLabels).forEach((schluessel, wert) -> {
+                    String label = String.valueOf(schluessel);
+                    assertThat(label).doesNotStartWith("traefik.http.middlewares.geo-ch.");
+                    assertThat(label).doesNotContain(".ipallowlist.ipstrategy.");
+                    if (label.contains(".ipallowlist.sourcerange")) {
+                        assertThat(label).isIn(
+                                "traefik.http.middlewares.archiv-api-tailnet-quelle.ipallowlist.sourcerange",
+                                "traefik.http.middlewares.archiv-auth-tailnet-quelle.ipallowlist.sourcerange",
+                                "traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange");
+                    }
+                    if (label.endsWith(".middlewares")) {
+                        for (String middleware : String.valueOf(wert).split(",")) {
+                            if (middleware.contains("@file")) {
+                                assertThat(middleware.trim()).isEqualTo("geo-ch@file");
+                            }
+                        }
+                    } else {
+                        assertThat(String.valueOf(wert)).doesNotContain("@file");
+                    }
+                });
+            }
+        }
+    }
+
+    @Test
     @Tag("req-7.2")
     void anmeldeHostKannAufTailnetQuellenBegrenztWerden() throws IOException {
         Map<String, Map<String, String>> standard = routerLabels("compose.yml");
