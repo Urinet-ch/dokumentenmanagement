@@ -129,7 +129,7 @@ public class ZugangSchritte {
 
     @Wenn("«{word}» die Zugangseinstellung abfragt")
     public void zugangAbfragen(String benutzer) {
-        antwort = anfrage(benutzer, false).get(ZUGANG);
+        antwort = anfrage(benutzer, true).get(ZUGANG);
     }
 
     @Wenn("«{word}» die API ohne Tailnet-Merkmal und mit Quelladressenkopf aufruft")
