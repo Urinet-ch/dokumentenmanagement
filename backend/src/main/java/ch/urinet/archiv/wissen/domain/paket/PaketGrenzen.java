@@ -20,4 +20,8 @@ public record PaketGrenzen(int zipBytes, int entpacktBytes, int dateiBytes, int 
         return new PaketGrenzen(10 * 1024 * 1024, 20 * 1024 * 1024, 128 * 1024, 2 * 1024 * 1024,
                 16 * 1024, 200, 205, 4, 100, 5, Duration.ofSeconds(60));
     }
+
+    public int dateiGrenze(String zipName) {
+        return zipName.equals("index.md") || zipName.equals("log.md") ? uebersichtBytes : dateiBytes;
+    }
 }
