@@ -23,8 +23,10 @@ repo_args=()
 [[ -z $repo ]] || repo_args=(-R "$repo")
 
 # Optional: leer oder nicht gesetzt ist zulässig (Standardwert im Deploy)
-OPTIONAL_SECRETS=" ARCHIV_DATA_KEY_VORHER "
-OPTIONAL_VARS=" ARCHIV_SCAN_MANDANTEN ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV "
+OPTIONAL_SECRETS=" ARCHIV_DATA_KEY_VORHER ARCHIV_TAILNET_BEREICHE "
+OPTIONAL_VARS=" ARCHIV_SCAN_MANDANTEN ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV ARCHIV_LANDSPERRE ARCHIV_ANMELDUNG_NUR_TAILNET ARCHIV_NUR_TAILNET_NOTAUS "
+# Schon prüfen, obwohl der Deploy-Workflow diese Variable noch nicht referenziert.
+VORAB_OPTIONALE_VARS=" ARCHIV_NUR_TAILNET_NOTAUS "
 
 fehler=0
 melden() {
@@ -39,6 +41,9 @@ namen_aus() { # stdin: Ausgabe von gh secret/variable list (Name in Spalte 1; Ze
 benoetigte_secrets=$(grep -o 'secrets\.[A-Z0-9_]*' "$workflow" | sed 's/secrets\.//' | sort -u)
 benoetigte_vars=$(grep -o 'vars\.[A-Z0-9_]*' "$workflow" | sed 's/vars\.//' | sort -u)
 [[ -n $benoetigte_secrets ]] || { echo "FEHLT: Keine Secrets im Workflow gefunden (Format geändert?)." >&2; exit 2; }
+for name in $VORAB_OPTIONALE_VARS; do
+  benoetigte_vars=$(printf '%s\n%s\n' "$benoetigte_vars" "$name" | sort -u)
+done
 
 lesen() { "$gh_bin" "$@" 2>/dev/null; }
 hat_secrets=$( { lesen secret list ${repo_args[@]+"${repo_args[@]}"}; lesen secret list --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}; } | namen_aus)
@@ -49,9 +54,26 @@ hat_umgebungs_vars=$(namen_aus <<< "$umgebungs_vars")
 hat_vars=$(printf '%s\n%s\n' "$hat_repo_vars" "$hat_umgebungs_vars" | sort -u)
 [[ -n $hat_secrets ]] || { echo "FEHLT: GitHub-Secrets nicht lesbar (gh angemeldet? Rechte?)." >&2; exit 2; }
 
+wert() {
+  if [[ $1 != DEPLOY_AKTIV ]] && grep -Fxq "$1" <<< "$hat_umgebungs_vars"; then
+    lesen variable get "$1" --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}
+  elif grep -Fxq "$1" <<< "$hat_repo_vars"; then
+    lesen variable get "$1" ${repo_args[@]+"${repo_args[@]}"}
+  fi
+}
+
 for name in $benoetigte_secrets; do
   if grep -qx "$name" <<< "$hat_secrets"; then melden OK "Secret $name" "vorhanden."
-  elif [[ $OPTIONAL_SECRETS == *" $name "* ]]; then melden HINWEIS "Secret $name" "nicht gesetzt (optional; nur bei Datenschlüssel-Rotation)."
+  elif [[ $name == ARCHIV_TAILNET_BEREICHE ]]; then
+    anmeldung=$(wert ARCHIV_ANMELDUNG_NUR_TAILNET) || anmeldung=""
+    if [[ $anmeldung == ein ]]; then
+      melden FEHLT "Secret $name" "fehlt; bei aktiver Anmeldevariante erforderlich."
+    else
+      melden HINWEIS "Secret $name" "nicht gesetzt (nur bei aktiver Anmeldevariante nötig)."
+    fi
+  elif [[ $name == ARCHIV_DATA_KEY_VORHER ]]; then
+    melden HINWEIS "Secret $name" "nicht gesetzt (optional; nur bei Datenschlüssel-Rotation)."
+  elif [[ $OPTIONAL_SECRETS == *" $name "* ]]; then melden HINWEIS "Secret $name" "nicht gesetzt (optional)."
   else melden FEHLT "Secret $name" "fehlt; der Deploy bricht ab."; fi
 done
 for name in $benoetigte_vars; do
@@ -64,13 +86,6 @@ for name in $benoetigte_vars; do
 done
 
 # Werte nicht geheimer Variablen prüfen (nur Urteil, kein Wert in der Ausgabe)
-wert() {
-  if [[ $1 != DEPLOY_AKTIV ]] && grep -Fxq "$1" <<< "$hat_umgebungs_vars"; then
-    lesen variable get "$1" --env "$umgebung" ${repo_args[@]+"${repo_args[@]}"}
-  elif grep -Fxq "$1" <<< "$hat_repo_vars"; then
-    lesen variable get "$1" ${repo_args[@]+"${repo_args[@]}"}
-  fi
-}
 aktiv=$(wert DEPLOY_AKTIV) || melden FEHLT "Wert DEPLOY_AKTIV" "nicht lesbar; Berechtigungen prüfen."
 if [[ -n $aktiv && $aktiv != true ]]; then
   melden FEHLT "Wert DEPLOY_AKTIV" "muss aktiviert sein, sonst überspringt GitHub den Deploy."
@@ -90,6 +105,19 @@ if [[ -n $scan ]]; then
   then melden OK "Wert ARCHIV_SCAN_MANDANTEN" "gültige Zuordnung (Schlüsselzeilen je Benutzer prüft der Deploy)."
   else melden FEHLT "Wert ARCHIV_SCAN_MANDANTEN" "ungültige Zuordnung (erwartet scan-<name>=<mandant>[,…])."; fi
 fi
+for name in ARCHIV_LANDSPERRE ARCHIV_ANMELDUNG_NUR_TAILNET ARCHIV_NUR_TAILNET_NOTAUS; do
+  if grep -qx "$name" <<< "$hat_vars"; then
+    schalter=$(wert "$name") || { melden FEHLT "Wert $name" "nicht lesbar; Berechtigungen prüfen."; continue; }
+    case "$schalter" in
+      ""|ein|aus) melden OK "Wert $name" "gültiger Schalter." ;;
+      *) melden FEHLT "Wert $name" "muss leer sein oder einem gültigen Schalter entsprechen." ;;
+    esac
+    if [[ $name == ARCHIV_LANDSPERRE && $schalter == aus ]] ||
+       [[ $name == ARCHIV_NUR_TAILNET_NOTAUS && $schalter == ein ]]; then
+      melden HINWEIS "Notfallvariante $name" "ist gesetzt; nach dem Notfall zurückstellen."
+    fi
+  fi
+done
 # Betriebswerte als Secrets sind nicht lesbar; ihr Format prüft der Deploy, bevor er auf den Server zugreift
 for name in ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE ARCHIV_SFTP_ALLOWED_CIDRS ARCHIV_ALARM_EMPFAENGER_URINET; do
   melden HINWEIS "Wert $name" "als Secret nicht lesbar; das Format prüft der Deploy."
