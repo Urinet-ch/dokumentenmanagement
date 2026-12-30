@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.health;
 
+import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import io.smallrye.health.SmallRyeHealthReporter;
 import io.vertx.ext.web.Router;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -30,10 +31,14 @@ public class OeffentlicheLivenessRoute {
                                 .putHeader("Content-Type", "application/json")
                                 .end("{\"status\":\"" + (bereit ? "UP" : "DOWN") + "\",\"checks\":[]}");
                     }, fehler -> {
-                        LOG.error("Liveness-Prüfung fehlgeschlagen", fehler);
+                        protokolliereFehler(fehler);
                         kontext.response().setStatusCode(503).putHeader("Content-Type", "application/json")
                                 .end("{\"status\":\"DOWN\",\"checks\":[]}");
                     }));
         }
+    }
+
+    static void protokolliereFehler(Throwable fehler) {
+        LOG.errorf("Liveness-Prüfung fehlgeschlagen: ursache=%s", Ursachen.kette(fehler));
     }
 }

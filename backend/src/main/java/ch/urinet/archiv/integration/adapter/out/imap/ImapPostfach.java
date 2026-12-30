@@ -198,8 +198,8 @@ public class ImapPostfach implements PostfachPort {
         try {
             Folder eingang = store.getFolder("INBOX");
             eingang.open(Folder.READ_WRITE);
-            Folder zielArchiviert = ordner(store, archiviert);
-            Folder zielQuarantaene = ordner(store, quarantaene);
+            Folder zielArchiviert = ordner(store, archiviert, "archiviert");
+            Folder zielQuarantaene = ordner(store, quarantaene, "quarantaene");
             Message[] nachrichten = eingang.getMessages();
             if (nachrichten.length == 0) {
                 eingang.close(false);
@@ -576,24 +576,24 @@ public class ImapPostfach implements PostfachPort {
     }
 
     /** Ordner {@code name}, sonst unter dem persönlichen Namensraum; fehlt er, legt das Archiv ihn an. */
-    private static Folder ordner(Store store, String name) throws MessagingException {
+    private static Folder ordner(Store store, String name, String kennung) throws MessagingException {
         Folder ordner = store.getFolder(name);
         if (ordner.exists()) {
-            return abonnieren(ordner, name);
+            return abonnieren(ordner, kennung);
         }
         Folder[] namensraum = store.getPersonalNamespaces();
         if (namensraum.length > 0 && !namensraum[0].getFullName().isEmpty()) {
             Folder darunter = store.getFolder(namensraum[0].getFullName() + namensraum[0].getSeparator() + name);
             if (darunter.exists()) {
-                return abonnieren(darunter, name);
+                return abonnieren(darunter, kennung);
             }
             ordner = darunter;
         }
         if (!ordner.create(Folder.HOLDS_MESSAGES)) {
             throw new MessagingException("Ordner nicht angelegt");
         }
-        LOG.infof("Mail-Eingang: IMAP-Ordner %s angelegt", name);
-        return abonnieren(ordner, name);
+        LOG.infof("Mail-Eingang: IMAP-Ordner %s angelegt", kennung);
+        return abonnieren(ordner, kennung);
     }
 
     private static Folder abonnieren(Folder ordner, String name) {

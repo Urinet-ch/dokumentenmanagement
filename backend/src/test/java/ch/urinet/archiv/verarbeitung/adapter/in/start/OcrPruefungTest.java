@@ -1,10 +1,12 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.start;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrEinstellungen;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Path;
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -37,5 +39,18 @@ class OcrPruefungTest {
     @Test
     void fehlendeWerkzeugeWerdenGenannt() {
         assertThat(OcrPruefung.fehlendeWerkzeuge("/gibt/es/nicht")).containsExactlyElementsOf(OcrPruefung.WERKZEUGE);
+    }
+
+    @Test
+    void fehlendeWerkzeugeProtokollierenKeinePfadwerte(@TempDir Path ordner) {
+        String pfad = ordner.resolve("SYNTHETISCHER_BENUTZER_4712").toString();
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            OcrPruefung.fehlendeWerkzeugeMelden(pfad);
+
+            assertThat(log.volltext())
+                    .contains("OCR-Werkzeuge fehlen im PATH (1 Verzeichnisse)", "ocrmypdf")
+                    .doesNotContain(pfad, "SYNTHETISCHER_BENUTZER_4712");
+        }
     }
 }

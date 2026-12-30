@@ -53,12 +53,17 @@ public class OcrPruefung {
                 }
                 WerkzeugDienstPruefung.pruefen(ocr);
             } else if (ocr.werkzeugDienst().isEmpty()) {
-                List<String> fehlend = fehlendeWerkzeuge(ocr.pfad());
-                if (!fehlend.isEmpty()) {
-                    LOG.warnf("OCR-Werkzeuge fehlen im PATH (%s): %s; Verarbeitung scheitert bis zum Worker-Image",
-                            ocr.pfad(), String.join(", ", fehlend));
-                }
+                fehlendeWerkzeugeMelden(ocr.pfad());
             }
+        }
+    }
+
+    static void fehlendeWerkzeugeMelden(String pfad) {
+        List<String> fehlend = fehlendeWerkzeuge(pfad);
+        if (!fehlend.isEmpty()) {
+            long verzeichnisse = Arrays.stream(pfad.split(":")).filter(s -> !s.isBlank()).count();
+            LOG.warnf("OCR-Werkzeuge fehlen im PATH (%d Verzeichnisse): %s; Verarbeitung scheitert bis zum Worker-Image",
+                    verzeichnisse, String.join(", ", fehlend));
         }
     }
 

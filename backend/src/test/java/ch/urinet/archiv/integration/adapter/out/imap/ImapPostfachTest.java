@@ -316,6 +316,26 @@ class ImapPostfachTest {
     }
 
     @Test
+    void loggtFuerImapOrdnerNurDieKennung() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        String archiviert = "SYNTHETISCHES_ORDNERLABEL_4711";
+        String quarantaene = "SYNTHETISCHES_ORDNERLABEL_4712";
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            postfach(archiviert, quarantaene).abrufen(zugang, test.passwort(), 10, n -> Ziel.ARCHIVIERT);
+
+            String imapLog = log.eintraege().stream()
+                    .filter(eintrag -> ImapPostfach.class.getName().equals(eintrag.getLoggerName()))
+                    .map(log::nachricht)
+                    .reduce("", (links, rechts) -> links + "\n" + rechts);
+            assertThat(imapLog)
+                    .contains("IMAP-Ordner archiviert angelegt", "IMAP-Ordner quarantaene angelegt")
+                    .doesNotContain(archiviert, quarantaene);
+        }
+    }
+
+    @Test
     void gmailAbrufBeachtetStartdatumUndMaxJeLauf() throws Exception {
         TestPostfach test = TestPostfach.neu();
         String label = "Gmail";
@@ -970,7 +990,11 @@ class ImapPostfachTest {
     }
 
     private ImapPostfach postfach() {
-        return new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+        return postfach("Archiviert", "Quarantaene");
+    }
+
+    private ImapPostfach postfach(String archiviert, String quarantaene) {
+        return new ImapPostfach(Duration.ofSeconds(10), archiviert, quarantaene,
                 Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
                 60_000_000L, Duration.ofHours(1), 100 * 1024, Clock.systemUTC());
     }
