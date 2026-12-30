@@ -80,6 +80,21 @@ describe('Kontakte: Detail (Req 17.3, 17.4, 17.6)', () => {
     expect(el('inaktiv-hinweis')).toBeNull();
   });
 
+  it('verwirft eine verspätete Antwort nach einem Kontaktwechsel', async () => {
+    await oeffnen('k1');
+    const alteAntwort = port.lesenAntworten[0];
+
+    await harness.navigateByUrl('/kontakte/k2');
+    await harness.fixture.whenStable();
+    await laden({ ...DETAIL, id: 'k2', name: 'Neuer Kontakt' });
+
+    alteAntwort.next({ ...DETAIL, name: 'Alter Kontakt' });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(text('wert-name')).toBe('Neuer Kontakt');
+  });
+
   it('zeigt leere Felder als Strich und Namen mit Markup nur als Text', async () => {
     await oeffnen();
     await laden({
