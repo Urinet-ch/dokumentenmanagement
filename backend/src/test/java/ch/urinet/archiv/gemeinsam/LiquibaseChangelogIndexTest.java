@@ -1,8 +1,12 @@
 package ch.urinet.archiv.gemeinsam;
 
+import liquibase.Liquibase;
+import liquibase.database.Database;
+import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -21,6 +25,29 @@ class LiquibaseChangelogIndexTest {
     private static final Path DB = Path.of("src/main/resources/db");
     private static final Pattern INCLUDE = Pattern.compile("<include file=\"([^\"]+\\.xml)\"");
     private static final Pattern CHANGESET = Pattern.compile("<changeSet\\s+id=\"([^\"]+)\"");
+    private static final String HISTORISCHE_AUSNAHME =
+            "Bereits gemergte Changesets dürfen wegen ihrer Liquibase-Prüfsumme nicht ergänzt werden; "
+                    + "falls ein Rückbau nötig wird, braucht es ein neues Gegen-Changeset.";
+    private static final Set<String> ROLLBACK_AUSNAHMEN = Set.of(
+            "public:001-mandant", "public:002-auftrag", "public:003-api-client", "public:004-mandant-checks",
+            "public:006-auftrag-nachbearbeitet", "public:006-auftrag-nutzlast-objekt", "public:008-pg-trgm",
+            "public:009-pgvector", "public:011-sicherung-export", "public:013-mandant-abbau",
+            "public:040-mandant-verwaltung-rollen", "public:041-verwaltung-vorgang",
+            "public:042-verwaltung-vorgang-phase",
+            "mandant:001-dokumentart", "mandant:002-zugriff-protokoll", "mandant:004-protokoll-regel-aendern",
+            "mandant:005-dokument", "mandant:006-kontakt", "mandant:007-import", "mandant:008-import-abgleich",
+            "mandant:009-import-uebernahme", "mandant:010-benutzer-verzeichnis", "mandant:011-prueflauf",
+            "mandant:012-ueberwachung", "mandant:013-ki-verbrauch", "mandant:014-manifest",
+            "mandant:015-dokument-dateiname", "mandant:016-ki-beispiel", "mandant:017-integration-mail",
+            "mandant:018-mail-eingang", "mandant:019-export", "mandant:021-chunk",
+            "mandant:022-dokument-ki-partner-nachtrag", "mandant:025-prueflauf-manifest", "mandant:026-kontakt-pflegen",
+            "mandant:029-export-fehlerart", "mandant:035-mandant-vollexport", "mandant:037-konfiguration-version",
+            "mandant:038-protokoll-konfiguration", "mandant:040-dokumentart-konfiguration", "mandant:042-fristbezuege",
+            "mandant:043-wissen-datenmodell", "mandant:044-wissensquelle-bestand", "mandant:046-regel",
+            "mandant:048-ki-texte", "mandant:048-ki-texte-version", "mandant:053-wissen-quellenrevision",
+            "mandant:056-wissens-export", "mandant:057-wissens-import", "mandant:060-verwaltung-protokoll",
+            "mandant:080-chat-kontextnachweis"
+    );
 
     @Test
     void letzteZwanzigChangesetsHabenEindeutigeLiquibaseIdsUndNummern() throws IOException {
@@ -42,6 +69,27 @@ class LiquibaseChangelogIndexTest {
                     .toList()).as("Nummern, die in verschiedenen Dateien von db/%s wiederverwendet werden", scope)
                     .isEmpty();
         }
+    }
+
+    @Test
+    void jedesChangesetHatRollbackOderBegruendeteBestandsausnahme() throws Exception {
+        Set<String> ohneRollback = new HashSet<>();
+        Database datenbank = postgresDatenbank();
+        ClassLoaderResourceAccessor ressourcen = new ClassLoaderResourceAccessor();
+
+        for (String scope : List.of("public", "mandant")) {
+            String changelog = "db/" + scope + "/changelog.xml";
+            Liquibase liquibase = new Liquibase(changelog, ressourcen, datenbank);
+            for (var changeset : liquibase.getDatabaseChangeLog().getChangeSets()) {
+                if (!changeset.supportsRollback(datenbank)) {
+                    ohneRollback.add(scope + ":" + changeset.getId());
+                }
+            }
+        }
+
+        assertThat(ROLLBACK_AUSNAHMEN)
+                .as("Historische Ausnahmen: %s", HISTORISCHE_AUSNAHME)
+                .containsExactlyInAnyOrderElementsOf(ohneRollback);
     }
 
     @Test
@@ -104,6 +152,21 @@ class LiquibaseChangelogIndexTest {
             vorher = nummer;
         }
         return List.copyOf(abstiege);
+    }
+
+    private static Database postgresDatenbank() {
+        return (Database) Proxy.newProxyInstance(Database.class.getClassLoader(), new Class<?>[]{Database.class},
+                (proxy, methode, argumente) -> {
+                    if (methode.getName().equals("getShortName")) {
+                        return "postgresql";
+                    }
+                    return switch (methode.getReturnType().getName()) {
+                        case "boolean" -> false;
+                        case "int" -> 0;
+                        case "long" -> 0L;
+                        default -> null;
+                    };
+                });
     }
 
     private record Changeset(String nummer, String id, String datei) {
