@@ -2049,7 +2049,7 @@ dokument_vertrag(dokument_id uuid pk fk, gueltig_ab date, gueltig_bis date,
 
 dokument_version(id bigserial pk, dokument_id uuid fk, version int, daten jsonb,
                  geaendert_von text, zeit timestamptz, grund text,
-                 konfiguration_version int, bearbeiter text null)
+                 konfiguration_version int fk konfiguration_version(version), bearbeiter text null)
   -- INSERT-only: Trigger BEFORE UPDATE OR DELETE → RAISE EXCEPTION; archiv_app nur INSERT/SELECT
 
 ki_beispiel(id bigserial pk, partner_id uuid null, art text, korrektur jsonb,
