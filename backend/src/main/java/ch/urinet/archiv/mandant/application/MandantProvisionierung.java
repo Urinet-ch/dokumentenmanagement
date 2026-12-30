@@ -106,10 +106,7 @@ public class MandantProvisionierung {
                             + "(Name, Geschäftsjahresende oder Verwaltungsrollen)");
         }
         Konfiguration konfigurationFuerMandant = new Konfiguration(seedKonfiguration.version(),
-                new Konfiguration.Einstellungen(ende.wert(), seedKonfiguration.einstellungen().kennungen(),
-                        seedKonfiguration.einstellungen().branding(), seedKonfiguration.einstellungen().chat(),
-                        seedKonfiguration.einstellungen().webseitenChat(), seedKonfiguration.einstellungen().wissen(),
-                        seedKonfiguration.einstellungen().stapel()),
+                seedKonfiguration.einstellungen().mitGeschaeftsjahrEnde(ende.wert()),
                 seedKonfiguration.arten(), seedKonfiguration.klassifikationen(), seedKonfiguration.regeln(),
                 seedKonfiguration.kiTexte(), seedKonfiguration.dateinamenRegeln(), seedKonfiguration.steuer());
         datenbank.schemaAnlegen(mandantCode.schema());
