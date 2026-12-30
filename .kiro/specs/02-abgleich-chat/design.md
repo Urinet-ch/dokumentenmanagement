@@ -6,11 +6,11 @@ Phase 2 fügt dem bestehenden Quarkus-Dienst vier Bausteine hinzu: E-Mail-Eingan
 Jahresexport (`export`). Die AbaNinja-Anbindung (`integration/abaninja`) **entfällt** (Konzept-Entscheid E1 = nein,
 vorgeschlagen 15.11.2026, entschieden mit dem Merge des Spec-PR); der Abschnitt «AbaNinja» unten und alles, was ihn nennt, bleibt als Entwurf stehen und wird nicht umgesetzt.
 
-Jeder Baustein folgt der hexagonalen Gliederung aus `structure.md`: Scheduler und Auftrags-Handler
-unter `adapter/in/job`, REST unter `adapter/in/rest`; IMAP, Infomaniak AI (Embeddings, Reranker,
-Sprachmodell) und AbaNinja liegen hinter Driven Ports in `application` mit Implementierung und
-Dev-Stub unter `adapter/out`. Schemaänderungen kommen als neue Liquibase-Changesets in `db/mandant`
-bzw. `db/public`.
+Jeder umgesetzte Baustein folgt der hexagonalen Gliederung aus `structure.md`: Scheduler und
+Auftrags-Handler unter `adapter/in/job`, REST unter `adapter/in/rest`; IMAP und Infomaniak AI
+(Embeddings, Reranker, Sprachmodell) liegen hinter Driven Ports in `application` mit Implementierung
+und Dev-Stub unter `adapter/out`. Schemaänderungen kommen als neue Liquibase-Changesets in
+`db/mandant` bzw. `db/public`.
 
 ```mermaid
 flowchart LR
@@ -108,7 +108,8 @@ flowchart LR
   4. Top 30 an Reranker (`RerankerClient`, REST gemäss Spike: `POST /2/ai/{product_id}/cohere/v2/rerank` mit `model`, `query`, `documents`, `top_n`; Antwort `results[].index` und `relevance_score`, Skala je Modell verschieden), Top k zurück.
   5. Ausfall von 2 oder 4 → nur Volltext, Ergebnis mit `degradiert=true`.
   Volltext und Vektor verwenden denselben Sichtbarkeitsfilter wie die Volltextsuche (Spec 01, 2.3 und 2.6), angewendet vor der Verdichtung und dem Reranker.
-- REST: `GET /api/v1/dokumente?q=…&modus=hybrid` (Standard ab Phase 2: `hybrid`).
+- REST: `GET /api/v1/dokumente?q=…&modus=hybrid`; ohne `modus` gilt `volltext`. Die Web-App sendet
+  `hybrid` ausdrücklich als Standard für Suchen mit Suchbegriff.
 - Hybrid als Standard in der Web-App (Req 2.7, 2.8; entschieden von Fabian am 14.11.2026; Backend in Aufgabe 6.4, PWA in Aufgabe 6.6):
   - Modus `hybrid`: höchstens 30 Treffer (`k` = 30, die vom Reranker sortierten), Reihenfolge des Rerankers, ohne Gesamtzahl und ohne Blättern; Filter nach Spec 01, Req 14.2 gelten wie in der Volltextsuche, vor Verdichtung und Reranker. Ohne `q` und mit `sortierung=DATUM` gibt es keinen Modus `hybrid` (Req 2.7); die genaue Antwortform (z. B. `gesamt` leer, `seite`/`groesse` im Modus `hybrid` abgelehnt) legt Aufgabe 6.4 fest und führt OpenAPI und den generierten Client nach.
   - Modus `volltext`: unverändert nach Spec 01 (`PanacheDokumentSuche`, Sortierung, Blättern, Gesamtzahl, Req 14.3). Die PWA sendet den Modus immer ausdrücklich; damit bleiben bestehende Clients und die Szenarien von Spec 01, Aufgabe 4.5 unberührt (Vorschlag 14.11.2026: ohne `modus` gilt in der API weiterhin `volltext`, bisher «Standard ab Phase 2: `hybrid`»; entschieden mit dem Merge dieses Spec-PR).
@@ -457,29 +458,59 @@ Requirement 10.9; eine zweite Gesprächshistorie wird nicht angelegt.
   Transaktion mit dem aktuellen Schlüssel. Bereits aktuelle Werte bleiben unverändert. Das Verfahren und der Rückweg
   stehen unter `docs/betrieb/datenschluessel-wechsel.md`.
 
-## Data Models (neu in `m_<code>`, Liquibase-Changelog `db/mandant`)
+## Data Models (Mandanten- und Public-Schema, Liquibase)
 ```sql
 chunk(id bigserial pk, dokument_id uuid fk, nr int, text text, seite_von int, seite_bis int, embedding halfvec(3584))
   -- Dimension gemäss Spike; Index: USING hnsw (embedding halfvec_cosine_ops)
   -- nur Dokumente; Embeddings der Wissensseiten liegen in wissensseite_chunk (Spec 04), nicht hier
 mail_eingang(message_id text pk, absender text, betreff text, status text, zeit timestamptz, dokument_ids uuid[],
-              absender_bestaetigt boolean, absender_pruefung_grund text, authserv_id text, dmarc_ergebnis text)
+              herkunft text, absender_bestaetigt boolean, absender_pruefung_grund text,
+              authserv_id text, dmarc_ergebnis text)
+  -- herkunft: POSTFACH|GMAIL_LABEL
 integration_mail(id int pk default 1, host text, port int, benutzer text, passwort_verschluesselt bytea,
-                 zugelassene_absender text[], aktiv bool)
-chat_gespraech(id uuid pk, benutzer text, titel text, erstellt timestamptz, geaendert timestamptz)
+                 zugelassene_absender text[], aktiv bool, fehler_in_folge int, geaendert timestamptz)
+  -- zugelassene_absender ist der migrierte Bestand; die aktuelle mandantenübergreifende Zulassung liegt in public.mail_absender
+chat_gespraech(id uuid pk, benutzer text, titel text, erstellt timestamptz, geaendert timestamptz,
+               modus text, verlauf_vollstaendig boolean)
+  -- modus: ARCHIV|WISSEN
 chat_nachricht(id bigserial pk, gespraech_id uuid fk, rolle text, inhalt text, werkzeuge jsonb,
-               quellen jsonb, tokens_ein int, tokens_aus int, zeit timestamptz)
+               quellen jsonb, tokens_ein int, tokens_aus int, status text, zeit timestamptz,
+               kontext_vollstaendig boolean, kontext_dokumente jsonb, zeit_bis_erster_text_ms bigint,
+               modellkennung text, systemprompt_version text)
+  -- rolle: BENUTZER|ASSISTENT; status: OK|FEHLER|ABGEBROCHEN nur bei Antworten
+  -- werkzeuge je Aufruf {name, parameter, dokumentIds, datenstand?}
+  -- ohne Inhalte; Löschung je Nachricht nach 12 Monaten
   -- ergänzt 14.11.2026 (Aufgabe 7.3, «Vertrag Welle 7»): + status text null (OK|FEHLER|ABGEBROCHEN, nur Antworten);
   -- werkzeuge je Aufruf {name, parameter, dokumentIds, datenstand?} ohne Inhalte; Löschung je Nachricht nach 12 Monaten
+chat_frage_limit(lauf_id uuid pk, benutzer text, zeit timestamptz, steuerantwort boolean)
+  -- steuerantwort ist NOT NULL DEFAULT false
+chat_bewertung(nachricht_id bigint fk, benutzer text, sterne smallint, grund text, freitext text,
+               erstellt timestamptz, geaendert timestamptz, pk (nachricht_id, benutzer))
+chat_bewertung_versuch(id bigserial pk, benutzer text, zeit timestamptz)
+chat_steuer_bewertung(lauf_id uuid pk, rolle text, kennzeichen text, sterne smallint, grund text,
+                      freitext text, zeit timestamptz)
 export(id uuid pk, geschaeftsjahr int, status text, s3_schluessel text, sha256 text, anzahl int,
-       benutzer text, erstellt timestamptz, fertig timestamptz)
-  -- umgesetzt in 6.5 (Changeset 019) zusätzlich: s3_version, groesse, rolle, fehler_id; status OFFEN|FERTIG|FEHLER
+       benutzer text, erstellt timestamptz, fertig timestamptz, s3_version text, groesse bigint,
+       rolle text, fehler_id uuid, fehler_art text)
+  -- status OFFEN|FERTIG|FEHLER
+  -- fehler_art: VERWAIST|ZEITGRENZE|FEHLGESCHLAGEN
+-- Die folgenden AbaNinja-Tabellen sind Entwurf und werden wegen E1 = nein nicht angelegt.
 integration_abaninja(id int pk default 1, account_uuid text, token_verschluesselt bytea,
                      webhook_geheimnis_verschluesselt bytea, aktiv bool, letzter_sync timestamptz, letzter_fehler text)
 belegnummer_alias(alias text pk, belegnummer text not null)
 webhook_ereignis(id text pk, typ text, zeit timestamptz, verarbeitet bool)
 abaninja_beleg(abaninja_uuid text pk, art text, belegnummer text, kontakt_id uuid, betrag numeric(12,2),
                faelligkeit date, status text, bezahlt_am date, dokument_id uuid null, geaendert timestamptz)
+```
+
+Das Sammelpostfach und seine globale Adress- und Message-ID-Zuordnung liegen im `public`-Schema:
+
+```sql
+public.sammelpostfach(id int pk default 1, host text, port int, benutzer text, passwort_verschluesselt bytea,
+                      aktiv boolean, geaendert timestamptz)
+public.mail_absender(adresse text pk, mandant_code text fk, erstellt timestamptz)
+public.mail_message_id(message_id_sha256 char(64) pk, absender text, mandant_code text, ziel text, zeit timestamptz)
+  -- ziel: NULL|ARCHIVIERT
 ```
 
 ## Bewertung von Chat-Antworten (Requirement 15, Entscheid Fabian 21.11.2026)
