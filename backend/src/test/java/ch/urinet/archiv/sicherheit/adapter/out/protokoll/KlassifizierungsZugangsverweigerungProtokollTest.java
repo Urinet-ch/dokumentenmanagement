@@ -9,6 +9,8 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsprotokollGrenze;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Grund;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
+import io.micrometer.core.instrument.Tag;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -26,10 +28,11 @@ class KlassifizierungsZugangsverweigerungProtokollTest {
     void schreibtTokenMandantQuelladresseGrundUndPfadklasse() {
         AtomicReference<ZugriffEintrag> geschrieben = new AtomicReference<>();
         AtomicReference<MandantCode> mandant = new AtomicReference<>();
+        var registry = new SimpleMeterRegistry();
         var melder = new KlassifizierungsZugangsverweigerungProtokoll(protokoll(geschrieben, mandant, false),
                 (fehlerId, benutzer, dokument, aktion, ursache) -> {
                     throw new AssertionError("Kein Protokollfehler erwartet");
-                }, new KlassifizierungsZugangsprotokollGrenze(6, 10, java.time.Clock.systemUTC()));
+                }, new KlassifizierungsZugangsprotokollGrenze(6, 10, java.time.Clock.systemUTC()), registry);
 
         melder.verweigert(Optional.of("token:" + TOKEN_ID), Optional.of("vhf-gsk"), Pfadklasse.ABHOLEN,
                 Grund.TAILNET, Optional.of("203.0.113.17"));
@@ -48,11 +51,12 @@ class KlassifizierungsZugangsverweigerungProtokollTest {
     @Test
     void protokolliertOhneTokenKennungNicht() {
         AtomicReference<ZugriffEintrag> geschrieben = new AtomicReference<>();
+        var registry = new SimpleMeterRegistry();
         var melder = new KlassifizierungsZugangsverweigerungProtokoll(protokoll(geschrieben, new AtomicReference<>(),
                 false),
                 (fehlerId, benutzer, dokument, aktion, ursache) -> {
                     throw new AssertionError("Kein Protokollfehler erwartet");
-                }, new KlassifizierungsZugangsprotokollGrenze(6, 10, java.time.Clock.systemUTC()));
+                }, new KlassifizierungsZugangsprotokollGrenze(6, 10, java.time.Clock.systemUTC()), registry);
 
         melder.verweigert(Optional.of("benutzer-ohne-token"), Optional.of("urinet"), Pfadklasse.ABHOLEN,
                 Grund.TAILNET, Optional.empty());
@@ -63,10 +67,11 @@ class KlassifizierungsZugangsverweigerungProtokollTest {
     @Test
     void protokollfehlerAendertDieVerweigerungNichtUndWirdGemeldet() {
         AtomicReference<UUID> fehlerId = new AtomicReference<>();
+        var registry = new SimpleMeterRegistry();
         var melder = new KlassifizierungsZugangsverweigerungProtokoll(
                 protokoll(new AtomicReference<>(), new AtomicReference<>(), true),
                 (id, benutzer, dokument, aktion, ursache) -> fehlerId.set(id),
-                new KlassifizierungsZugangsprotokollGrenze(6, 10, java.time.Clock.systemUTC()));
+                new KlassifizierungsZugangsprotokollGrenze(6, 10, java.time.Clock.systemUTC()), registry);
 
         melder.verweigert(Optional.of("token:" + TOKEN_ID), Optional.of("urinet"), Pfadklasse.ABHOLEN,
                 Grund.TAILNET, Optional.empty());
@@ -79,6 +84,7 @@ class KlassifizierungsZugangsverweigerungProtokollTest {
         AtomicReference<ZugriffEintrag> geschrieben = new AtomicReference<>();
         AtomicReference<MandantCode> mandant = new AtomicReference<>();
         AtomicInteger protokollierte = new AtomicInteger();
+        var registry = new SimpleMeterRegistry();
         var begrenztesProtokoll = new ZugriffProtokoll() {
             @Override
             public void schreiben(ZugriffEintrag eintrag) {
@@ -101,9 +107,9 @@ class KlassifizierungsZugangsverweigerungProtokollTest {
         var melder = new KlassifizierungsZugangsverweigerungProtokoll(begrenztesProtokoll,
                 (fehlerId, benutzer, dokument, aktion, ursache) -> {
                     throw new AssertionError("Kein Protokollfehler erwartet");
-                }, new KlassifizierungsZugangsprotokollGrenze(1, 10, java.time.Clock.systemUTC()));
+                }, new KlassifizierungsZugangsprotokollGrenze(1, 10, java.time.Clock.systemUTC()), registry);
 
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 3; i++) {
             melder.verweigert(Optional.of("token:" + TOKEN_ID), Optional.of("urinet"), Pfadklasse.ABHOLEN,
                     Grund.TAILNET, Optional.empty());
         }
@@ -111,6 +117,9 @@ class KlassifizierungsZugangsverweigerungProtokollTest {
         assertThat(protokollierte).hasValue(1);
         assertThat(mandant.get()).isEqualTo(new MandantCode("urinet"));
         assertThat(geschrieben.get()).isNotNull();
+        var zaehler = registry.get(KlassifizierungsZugangsverweigerungProtokoll.METRIK_UNTERDRUECKT).counter();
+        assertThat(zaehler.count()).isEqualTo(2);
+        assertThat(zaehler.getId().getTags()).extracting(Tag::getKey).isEmpty();
     }
 
     private static ZugriffProtokoll protokoll(AtomicReference<ZugriffEintrag> geschrieben,

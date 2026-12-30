@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.start;
 
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import ch.urinet.archiv.gemeinsam.application.WerkzeugBetriebsart;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
@@ -329,6 +330,15 @@ class SecretPruefungTest {
                 SecretPruefung.ADMIN_URL, ""));
 
         assertThatThrownBy(() -> api.getValue(DB_APP, String.class)).hasMessageContaining("archiv_api_token_pepper");
+    }
+
+    @Test
+    void secretPruefungUndAndereStartpruefungenLesenDieselbenWirksamenProfile() {
+        SmallRyeConfig config = builder("kommando", Map.of(), "werkzeug,prod")
+                .withProfile("werkzeug,prod").build();
+
+        assertThat(WerkzeugBetriebsart.profile(config.getValue("quarkus.profile", String.class)))
+                .containsExactlyInAnyOrderElementsOf(config.getProfiles());
     }
 
     @Test

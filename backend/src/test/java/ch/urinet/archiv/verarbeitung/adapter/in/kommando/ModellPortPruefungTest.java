@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -58,13 +59,46 @@ class ModellPortPruefungTest {
         assertThat(starts[0]).isEqualTo(1);
     }
 
+    @Test
+    void zeitueberschreitungBeendetDenLsofProzess() {
+        var prozess = new ProzessAttrappe("", 0, false);
+        var pruefung = new ModellPortPruefung(argumente -> {
+            assertThat(argumente).containsExactly(
+                    "lsof", "-nP", "-iTCP:1234", "-sTCP:LISTEN", "-F", "nL");
+            return prozess;
+        });
+
+        assertThat(pruefung.gehoertDemBenutzer("http://127.0.0.1:1234/v1")).isFalse();
+        assertThat(prozess.zwangsweiseBeendet()).isTrue();
+    }
+
+    @Test
+    void fehlendesLsofWirdAbgelehnt() {
+        var pruefung = new ModellPortPruefung(argumente -> {
+            throw new IOException("synthetischer Startfehler");
+        });
+
+        assertThat(pruefung.gehoertDemBenutzer("http://127.0.0.1:1234/v1")).isFalse();
+    }
+
     private static final class ProzessAttrappe extends Process {
         private final InputStream ausgabe;
         private final int status;
+        private final boolean rechtzeitigBeendet;
+        private boolean zwangsweiseBeendet;
 
         private ProzessAttrappe(String ausgabe, int status) {
+            this(ausgabe, status, true);
+        }
+
+        private ProzessAttrappe(String ausgabe, int status, boolean rechtzeitigBeendet) {
             this.ausgabe = new ByteArrayInputStream(ausgabe.getBytes(StandardCharsets.UTF_8));
             this.status = status;
+            this.rechtzeitigBeendet = rechtzeitigBeendet;
+        }
+
+        private boolean zwangsweiseBeendet() {
+            return zwangsweiseBeendet;
         }
 
         @Override
@@ -89,7 +123,7 @@ class ModellPortPruefungTest {
 
         @Override
         public boolean waitFor(long timeout, TimeUnit unit) {
-            return true;
+            return rechtzeitigBeendet;
         }
 
         @Override
@@ -103,6 +137,7 @@ class ModellPortPruefungTest {
 
         @Override
         public Process destroyForcibly() {
+            zwangsweiseBeendet = true;
             return this;
         }
 
