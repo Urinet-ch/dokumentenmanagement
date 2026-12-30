@@ -5,6 +5,8 @@ import ch.urinet.archiv.dokumentart.domain.Aufbewahrungsregel;
 import ch.urinet.archiv.dokumentart.domain.Dokumentart;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class DokumentartPruefungTest {
 
+    private enum Pruefweg { API, SEED, SEED_MIT_FELDER }
+
     private static final Dokumentart ART = new Dokumentart("SPENDE", "Spende", null, List.of(), List.of(),
             Dokumentart.OHNE_ZUSATZ, Vertraulichkeit.NORMAL, new Aufbewahrungsregel(10, AufbewahrungAb.GESCHAEFTSJAHR),
             false, true);
@@ -27,6 +31,7 @@ class DokumentartPruefungTest {
     private final List<String> aufrufe = new ArrayList<>();
     private Set<String> schemaFelder = Set.of();
     private boolean reservierteFelderGueltig = true;
+    private boolean datumsfeldGueltig = true;
     private final DokumentartPruefung pruefung = new DokumentartPruefung(new ZusatzSchemaPruefer() {
         @Override
         public Set<String> schemaPruefen(String schemaJson) {
@@ -74,7 +79,7 @@ class DokumentartPruefungTest {
 
         @Override
         public boolean datumsfeldGueltig(String schemaJson, String feld) {
-            throw new UnsupportedOperationException();
+            return datumsfeldGueltig;
         }
 
         @Override
@@ -150,5 +155,71 @@ class DokumentartPruefungTest {
                 .isInstanceOfSatisfying(ch.urinet.archiv.gemeinsam.domain.FachFehler.class,
                         fehler -> assertThat(fehler.code())
                                 .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.KONFIGURATION_UNGUELTIG));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Pruefweg.class)
+    void alleWegePruefenDieFristfelddefinition(Pruefweg weg) {
+        schemaFelder = Set.of("datum");
+        datumsfeldGueltig = false;
+        Dokumentart art = art(List.of("zusatz.datum"), new Aufbewahrungsregel(10, AufbewahrungAb.FELD, "datum"), null);
+
+        assertThatThrownBy(() -> pruefen(weg, art))
+                .isInstanceOfSatisfying(ch.urinet.archiv.gemeinsam.domain.FachFehler.class,
+                        fehler -> assertThat(fehler.code())
+                                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.KONFIGURATION_UNGUELTIG));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Pruefweg.class)
+    void alleWegePruefenObZusatzpflichtfelderImSchemaStehen(Pruefweg weg) {
+        Dokumentart art = art(List.of("zusatz.datum"),
+                new Aufbewahrungsregel(10, AufbewahrungAb.GESCHAEFTSJAHR), null);
+
+        assertThatThrownBy(() -> pruefen(weg, art))
+                .isInstanceOfSatisfying(ch.urinet.archiv.gemeinsam.domain.FachFehler.class,
+                        fehler -> assertThat(fehler.code())
+                                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.ZUSATZ_UNGUELTIG));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Pruefweg.class)
+    void alleWegePruefenReservierteFelder(Pruefweg weg) {
+        reservierteFelderGueltig = false;
+        assertThatThrownBy(() -> pruefen(weg, ART))
+                .isInstanceOfSatisfying(ch.urinet.archiv.gemeinsam.domain.FachFehler.class,
+                        fehler -> assertThat(fehler.code())
+                                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.KONFIGURATION_UNGUELTIG));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Pruefweg.class)
+    void alleWegePruefenDasQrReferenzmuster(Pruefweg weg) {
+        Dokumentart art = art(List.of(), new Aufbewahrungsregel(10, AufbewahrungAb.GESCHAEFTSJAHR), "^\\d+$");
+        assertThatThrownBy(() -> pruefen(weg, art))
+                .isInstanceOfSatisfying(ch.urinet.archiv.gemeinsam.domain.FachFehler.class,
+                        fehler -> assertThat(fehler.code())
+                                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.KONFIGURATION_UNGUELTIG));
+        assertThat(aufrufe).isEmpty();
+    }
+
+    @Test
+    void seedMitKiFeldernPrueftMitDerSeedFrist() {
+        pruefung.seedPruefen(ART, List.of());
+        assertThat(aufrufe).containsExactly("seedSchemaPruefen", "seedReservierteFelderGueltig");
+    }
+
+    private void pruefen(Pruefweg weg, Dokumentart art) {
+        switch (weg) {
+            case API -> pruefung.pruefen(art, List.of());
+            case SEED -> pruefung.seedPruefen(art);
+            case SEED_MIT_FELDER -> pruefung.seedPruefen(art, List.of());
+        }
+    }
+
+    private static Dokumentart art(List<String> pflichtfelder, Aufbewahrungsregel regel, String qrMuster) {
+        return new Dokumentart("SPENDE", "Spende", null, List.of("frei"), pflichtfelder,
+                Dokumentart.OHNE_ZUSATZ, Vertraulichkeit.NORMAL, regel, false, true,
+                false, List.of(), null, null, true, List.of(), null, 0, qrMuster);
     }
 }
