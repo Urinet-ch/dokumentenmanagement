@@ -1,5 +1,6 @@
 package ch.urinet.archiv.kontakt.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.kontakt.application.KontaktSeite;
@@ -61,8 +62,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Kontakte des eigenen Mandanten (design.md «Kontakt und Importe», «Kontakte ansehen und pflegen»): suchen für die
@@ -76,8 +75,6 @@ import java.util.regex.Pattern;
 @Produces(MediaType.APPLICATION_JSON)
 public class KontaktResource {
 
-    // nur ein starkes ETag passt (RFC 9110, If-Match vergleicht stark)
-    private static final Pattern VERSION = Pattern.compile("^\"(\\d+)\"$");
     private static final int TEXT_MAX = 200;
     private static final int PLZ_MAX = 20;
     private static final int TELEFON_MAX = 50;
@@ -418,7 +415,7 @@ public class KontaktResource {
                                     String inhalt) {
         aufloesung.pruefen();
         UUID id = id(kontaktId);
-        int version = version(ifMatch);
+        int version = Versionskopf.version(ifMatch);
         ZusammenfuehrenDto anfrage = lesen(inhalt, ZusammenfuehrenDto.class, false);
         String grund = grund(anfrage.grund(), true);
         if (anfrage.ziel() == null) {
@@ -453,7 +450,7 @@ public class KontaktResource {
                             String inhalt) {
         aufloesung.pruefen();
         UUID id = id(kontaktId);
-        int version = version(ifMatch);
+        int version = Versionskopf.version(ifMatch);
         InaktivDto anfrage = lesen(inhalt, InaktivDto.class, true);
         return antwort(Response.ok(), verwaltung.inaktivSetzen(id, version,
                 anfrage == null ? null : grund(anfrage.grund(), false)));
@@ -476,7 +473,7 @@ public class KontaktResource {
                           @HeaderParam(HttpHeaders.IF_MATCH) @Parameter(required = true) String ifMatch) {
         aufloesung.pruefen();
         UUID id = id(kontaktId);
-        return antwort(Response.ok(), verwaltung.aktivSetzen(id, version(ifMatch)));
+        return antwort(Response.ok(), verwaltung.aktivSetzen(id, Versionskopf.version(ifMatch)));
     }
 
     @POST
@@ -517,7 +514,7 @@ public class KontaktResource {
                             KontaktAngabenDto aenderung) {
         aufloesung.pruefen();
         UUID id = id(kontaktId);
-        int version = version(ifMatch);
+        int version = Versionskopf.version(ifMatch);
         if (aenderung == null) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
@@ -533,25 +530,6 @@ public class KontaktResource {
             return UUID.fromString(text);
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
-        }
-    }
-
-    /**
-     * Fehlt If-Match → 428; alles, was kein starkes ETag {@code "<version>"} ist (auch {@code *}, {@code W/"…"} oder
-     * eine Zahl ohne Anführungszeichen), passt nie → 412.
-     */
-    static int version(String ifMatch) {
-        if (ifMatch == null || ifMatch.isBlank()) {
-            throw new FachFehler(Fehlercode.VERSION_FEHLT);
-        }
-        Matcher treffer = VERSION.matcher(ifMatch.strip());
-        if (!treffer.matches()) {
-            throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
-        }
-        try {
-            return Integer.parseInt(treffer.group(1));
-        } catch (NumberFormatException e) {
-            throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
         }
     }
 

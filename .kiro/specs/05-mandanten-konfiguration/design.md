@@ -52,8 +52,9 @@ Req 20.8–20.9 entfernt und wird vom aktuellen Code abgelehnt.
 - `application/RegelPruefung` – `pruefen(art, werte, vorher, dokumentId)` → `List<Warnung>`; verletzte
   `FEHLER`-Regeln werfen `RegelVerletzt`, und der Leseweg liefert Verstösse als Warnungen. Der Schreibweg prüft
   `PFLICHT_WENN` und `EINDEUTIG`; mit `vorher` erkennt er, ob eine Änderung Regelfelder berührt (Req 5.3).
-  Aufgerufen von Bestätigen (Spec 01, Aufgabe 3.4), Metadaten ändern (Aufgabe 3.5), Generator (Aufgabe 4.7) und
-  Drive-Import (Aufgabe 4.8). `EINDEUTIG` fragt über `RegelDatenPort` mit vorbereiteter Abfrage (Feldnamen aus der
+  Direkt aufgerufen von `DokumentBestaetigen`, `DokumentAendern`, `DokumentGenerator` und `DokumentLesen` (Warnungen
+  im Leseweg). Der Drive-Import (Aufgabe 4.8) lädt über `POST /api/v1/dokumente` hoch und ruft `RegelPruefung` nicht
+  direkt auf. `EINDEUTIG` fragt über `RegelDatenPort` mit vorbereiteter Abfrage (Feldnamen aus der
   geprüften Konfiguration, Werte als Parameter) nach bestätigten Dokumenten mit denselben Werten; die Meldung nennt
   nie eine Dokument-ID (wie Spec 01, Requirement 3.4).
 - `ki/application/chat/Lueckenbericht` – Driving Port für den Lückenbericht. `ki/adapter/out/chat/KonfigurierteLuecken`

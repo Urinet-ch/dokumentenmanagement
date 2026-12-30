@@ -489,6 +489,7 @@ chat_bewertung(nachricht_id bigint fk, benutzer text, sterne smallint, grund tex
 chat_bewertung_versuch(id bigserial pk, benutzer text, zeit timestamptz)
 chat_steuer_bewertung(lauf_id uuid pk, rolle text, kennzeichen text, sterne smallint, grund text,
                       freitext text, zeit timestamptz)
+  -- Changeset 191 sperrt freitext mit CHECK (freitext is null); nullable bleibt es für den Rollback.
 export(id uuid pk, geschaeftsjahr int, status text, s3_schluessel text, sha256 text, anzahl int,
        benutzer text, erstellt timestamptz, fertig timestamptz, s3_version text, groesse bigint,
        rolle text, fehler_id uuid, fehler_art text)

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.importe.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.importe.application.quelle.QuellenVerwaltung;
@@ -46,8 +47,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Quellenregister und Quellläufe (Spec 09, Requirement 10, design.md Abschnitt 5): ansehen mit A27, pflegen mit A28.
@@ -59,7 +58,6 @@ import java.util.regex.Pattern;
 @Produces(MediaType.APPLICATION_JSON)
 public class QuellenResource {
 
-    private static final Pattern VERSION = Pattern.compile("^\"(\\d{1,9})\"$");
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final QuellenVerwaltung verwaltung;
@@ -203,7 +201,7 @@ public class QuellenResource {
     public Response aendern(@PathParam("code") String code,
                             @HeaderParam(HttpHeaders.IF_MATCH) @Parameter(required = true) String ifMatch,
                             AendernDto aenderung) {
-        int version = version(ifMatch);
+        int version = Versionskopf.version(ifMatch);
         if (aenderung == null) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
@@ -302,18 +300,6 @@ public class QuellenResource {
 
     private Optional<String> benutzer() {
         return identitaet.isAnonymous() ? Optional.empty() : Optional.ofNullable(identitaet.getPrincipal().getName());
-    }
-
-    /** Fehlt If-Match → 428; alles ausser einem starken ETag {@code "<version>"} → 412 (wie bei Kontakten). */
-    static int version(String ifMatch) {
-        if (ifMatch == null || ifMatch.isBlank()) {
-            throw new FachFehler(Fehlercode.VERSION_FEHLT);
-        }
-        Matcher treffer = VERSION.matcher(ifMatch.strip());
-        if (!treffer.matches()) {
-            throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
-        }
-        return Integer.parseInt(treffer.group(1));
     }
 
     private static UUID uuid(String text) {
