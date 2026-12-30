@@ -180,6 +180,12 @@ class AufbewahrungTest {
                 ende("12-31"), HEUTE)).isEqualTo(new Aufbewahrung(LocalDate.of(3009, 12, 31), false));
     }
 
+    @Test
+    void unteresGeschaeftsjahrIstNochGueltig() {
+        assertThat(Aufbewahrung.berechne(ZEHN_GJ, null, null, Aufbewahrung.GESCHAEFTSJAHR_MIN, null,
+                ende("12-31"), HEUTE)).isEqualTo(new Aufbewahrung(LocalDate.of(1910, 12, 31), true));
+    }
+
     private static MonthDay ende(String mmTt) {
         return MonthDay.parse("--" + mmTt);
     }

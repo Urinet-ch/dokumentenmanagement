@@ -70,6 +70,7 @@ Funktionalität: Kontakte und Partner-Abgleich
       | 0        |
       | "0       |
       | 0"       |
+      | "2147483648" |
 
   @req-2.18
   Szenariogrundriss: Angaben bis zur Höchstlänge werden übernommen

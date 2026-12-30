@@ -77,7 +77,7 @@ import java.util.regex.Pattern;
 public class KontaktResource {
 
     // nur ein starkes ETag passt (RFC 9110, If-Match vergleicht stark)
-    private static final Pattern VERSION = Pattern.compile("^\"(\\d{1,9})\"$");
+    private static final Pattern VERSION = Pattern.compile("^\"(\\d+)\"$");
     private static final int TEXT_MAX = 200;
     private static final int PLZ_MAX = 20;
     private static final int TELEFON_MAX = 50;
@@ -548,7 +548,11 @@ public class KontaktResource {
         if (!treffer.matches()) {
             throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
         }
-        return Integer.parseInt(treffer.group(1));
+        try {
+            return Integer.parseInt(treffer.group(1));
+        } catch (NumberFormatException e) {
+            throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
+        }
     }
 
     /** Leer oder nur Leerraum heisst ohne Suchbegriff; über 200 Zeichen oder mit Steuerzeichen → 400. */

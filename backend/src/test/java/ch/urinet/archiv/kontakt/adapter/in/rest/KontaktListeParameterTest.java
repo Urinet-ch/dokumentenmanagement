@@ -47,6 +47,14 @@ class KontaktListeParameterTest {
         abgelehnt(() -> KontaktResource.grund("x".repeat(1001), false));
     }
 
+    @Test
+    void ifMatchMitZuGrosserVersionsnummerIstEinVersionskonflikt() {
+        assertThat(KontaktResource.version("\"2147483647\"")).isEqualTo(Integer.MAX_VALUE);
+        assertThatThrownBy(() -> KontaktResource.version("\"2147483648\""))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        f -> assertThat(f.code()).isEqualTo(Fehlercode.VERSION_KONFLIKT));
+    }
+
     private static void abgelehnt(Runnable aufruf) {
         assertThatThrownBy(aufruf::run).isInstanceOfSatisfying(FachFehler.class,
                 f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
