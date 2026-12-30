@@ -133,6 +133,23 @@ class KeycloakAdminAdapterTest {
     }
 
     @Test
+    void sperreAufhebenWirdUeberDenAdapterAusgefuehrt() {
+        tokenAntwort();
+        benutzerStub("benutzer-1", "urinet");
+        String sperre = "/admin/realms/urinet-archiv/attack-detection/brute-force/users/benutzer-1";
+        server.stubFor(delete(urlPathEqualTo(sperre)).willReturn(aResponse().withStatus(204)));
+        var adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+
+        assertThatThrownBy(() -> adapter.sperreAufheben("vhf-gsk", "benutzer-1"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        server.verify(0, deleteRequestedFor(urlPathEqualTo(sperre)));
+
+        adapter.sperreAufheben("urinet", "benutzer-1");
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(sperre)));
+    }
+
+    @Test
     void abgelehntesDienstkontoWirdAls502Abgebildet() {
         server.stubFor(post(urlPathEqualTo(TOKEN)).willReturn(aResponse().withStatus(401)
                 .withBody("{\"error_description\":\"Client not found: synthetic private detail\"}")));
