@@ -277,7 +277,7 @@ Funktionalität: Chat-Agent und Systemprompt (Aufgabe 7.2)
     Und im Mandanten «vhf-gsk» liegen diese Chat-Dokumente:
       | name           | titel                             | datum      | vertraulichkeit | bestaetigt | erfasser                 | person                    | status     | text                 |
       | V_INTERN       | Interne Gondelrevision            | 2071-03-10 | INTERN          | ja         | geschaeftsstelle-vhf-gsk |                           | ARCHIVIERT | Gondelrevision      |
-      | V_PERSONAL     | Persönliche Gondelrevision        | 2071-03-11 | PERSONAL        | ja         | geschaeftsstelle-vhf-gsk | geschaeftsstelle-vhf-gsk  | ARCHIVIERT | Gondelrevision      |
+      | V_PERSONAL     | Persönliche Gondelrevision        | 2071-03-11 | PERSONAL        | ja         | geschaeftsstelle-vhf-gsk | inhaber-vhf-gsk           | ARCHIVIERT | Gondelrevision      |
     Und das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art      | inhalt  | argumente                              | tokens |
       | 1       | werkzeug | dokumente_suchen | {"frage":"Gondelrevision","anzahl":10} | 10/1 |

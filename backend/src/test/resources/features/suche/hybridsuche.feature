@@ -153,7 +153,7 @@ Funktionalität: Hybridsuche (Spec 02, Aufgabe 6.4)
       | name       | art      | vertraulichkeit | bestaetigt | erfasser                 | person                    | status     | text              | abschnitte |
       | V_NORMAL   | BULLETIN | NORMAL          | ja         | geschaeftsstelle-vhf-gsk |                           | ARCHIVIERT | Police normal     | 0.1        |
       | V_INTERN   | BULLETIN | INTERN          | ja         | geschaeftsstelle-vhf-gsk |                           | ARCHIVIERT | Police intern     | 0.1        |
-      | V_PERSONAL | BULLETIN | PERSONAL        | ja         | geschaeftsstelle-vhf-gsk | geschaeftsstelle-vhf-gsk | ARCHIVIERT | Police personal   | 0.1        |
+      | V_PERSONAL | BULLETIN | PERSONAL        | ja         | geschaeftsstelle-vhf-gsk | inhaber-vhf-gsk          | ARCHIVIERT | Police personal   | 0.1        |
     Dann finden die Benutzer hybrid mit dem Suchbegriff "Police" diese Dokumente, und der Reranker erhält nur deren Texte:
       | benutzer                 | treffer                         | grund                       |
       | geschaeftsstelle-vhf-gsk | V_NORMAL, V_INTERN, V_PERSONAL | alle Vertraulichkeitsstufen |
