@@ -88,12 +88,8 @@ flowchart LR
 | Hinweis `ABSCHNITT_FEHLT` | Pflichtabschnitte nach Requirement 2.8 |
 | Hinweis `HOEHERE_STUFE_VORHANDEN` | geplanter Pfad von einer Seite höherer Vertraulichkeit belegt (Requirement 5.12), nur für A17 sichtbar |
 | Hinweis `STUFE_STEIGT` | Annahme erhöht die wirksame Vertraulichkeit der Seite dauerhaft (Requirement 6.8) |
-| `QUELLE_UNBEKANNT` | Paketquelle lässt sich über ihre Prüfsumme keinem Dokument zuordnen |
-| `AUSZUG_FEHLT` | Paket-Dokumentquelle enthält keinen wörtlichen Auszug |
-| `AUSZUG_NICHT_PRUEFBAR` | Auszug einer Paket-Dokumentquelle kann mangels prüfbarem Quelltext nicht geprüft werden |
-| `CLOUD_STUFE_UNZULAESSIG` | Paket nennt Cloud-Erarbeitung für eine intern eingestufte Quelle |
-| Hinweis `BASIS_UNBEKANNT` | Paket-Basisversion fehlt, ist unbekannt oder lässt sich nicht zur aktuellen Instanz zuordnen |
-| Hinweis `STUFE_IGNORIERT` | Die aus den aufgelösten Quellen ermittelte Stufe weicht von der Paketangabe ab |
+
+Weitere Befunde und Hinweise beim Paketimport stehen in der Tabelle unter «Import-Dienst (`WissensImport`, …)».
 
 - Seitenangaben: Der Volltext aus Spec 01 (`pdftotext`) trennt Seiten mit `\f`. Spec 04 setzt voraus, dass
   `dokument.volltext` diese Trenner unverändert speichert (Folgeänderung Spec 01, design.md, `VERARBEITEN`).
