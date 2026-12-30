@@ -94,6 +94,23 @@ class OkfKonformitaetTest {
         assertThat(ausgabe.size()).isGreaterThan(10 * 1024 * 1024);
     }
 
+    @Test
+    void indexUndLogDuerfenGroesserSeinAlsEineSeite() throws Exception {
+        List<OkfSchreiber.Seite> seiten = IntStream.range(0, 4_000)
+                .mapToObj(n -> exportseite(n, "Text")).toList();
+        Set<String> pfade = seiten.stream().map(s -> s.seite().pfad()).collect(Collectors.toSet());
+        List<OkfSchreiber.Logzeile> log = IntStream.range(0, 4_000)
+                .mapToObj(n -> new OkfSchreiber.Logzeile(ZEIT.minusSeconds(n), "Ingest", "Synthetischer Eintrag " + n))
+                .toList();
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        OkfSchreiber.schreiben(paket(pfade, "lokal"), seiten, log, ausgabe);
+        Map<String, String> dateien = zip(ausgabe.toByteArray());
+        assertThat(dateien.get("index.md").length()).isGreaterThan(128 * 1024);
+        assertThat(dateien.get("index.md")).contains("/konzepte/seite-0.md", "/konzepte/seite-3999.md");
+        assertThat(dateien.get("log.md").length()).isGreaterThan(128 * 1024);
+        assertThat(dateien.get("log.md")).contains("Synthetischer Eintrag 0\n", "Synthetischer Eintrag 3999\n");
+    }
+
     private static OkfSchreiber.Seite exportseite(int n, String inhalt) {
         Wissensseite seite = seite(new UUID(0, n + 1), "konzepte/seite-" + n, Seitentyp.KONZEPT,
                 "Seite " + n, inhalt, List.of(), null, Wissensseite.Vertraulichkeit.NORMAL);
@@ -202,9 +219,9 @@ class OkfKonformitaetTest {
                 List.of(new OkfSchreiber.Seite(langerTitel, Map.of(), Map.of())), List.of(),
                 new ByteArrayOutputStream()));
 
+        OkfSchreiber.Seite zuGrosseSeite = exportseite(0, "x".repeat(128 * 1024));
         assertThatIOException().isThrownBy(() -> OkfSchreiber.schreiben(
-                paket(Set.of(), "lokal"), List.of(),
-                List.of(new OkfSchreiber.Logzeile(ZEIT, "Ingest", "x".repeat(128 * 1024))),
+                paket(Set.of(zuGrosseSeite.seite().pfad()), "lokal"), List.of(zuGrosseSeite), List.of(),
                 new ByteArrayOutputStream()));
 
         Wissensseite starkKomprimierbar = seite(KONZEPT, "konzepte/probe", Seitentyp.KONZEPT, "Konzept",

@@ -529,7 +529,8 @@ flowchart LR
   Dokumentquelle `sha256`, `seite` und `auszug` für den Import nach Requirement 19.23. Inhaber sieht alle Seiten;
   der Export enthält deshalb alle aktuellen Seiten.
 - Entscheid Fabian 29.12.2026 (Requirement 17.1): Seitenzahl und Gesamtgrösse nach Requirement 19.6 gelten nur beim
-  Import. Der Export läuft darüber hinaus; die Grenzen je Datei und für das Frontmatter bleiben.
+  Import. Der Export läuft darüber hinaus; die Grenzen je Seitendatei und für das Frontmatter bleiben, `index.md`
+  und `log.md` haben beim Export keine Grössengrenze.
 - `OkfKonformitaetTest` (JUnit) parst jedes Bundle aus den Testdaten nach OKF §11/§12 und prüft, dass jeder interne
   Link auf eine Datei im Bundle zeigt (Requirement 17.3).
 

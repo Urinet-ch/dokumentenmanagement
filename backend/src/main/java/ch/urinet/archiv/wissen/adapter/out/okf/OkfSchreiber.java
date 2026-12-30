@@ -114,7 +114,7 @@ public final class OkfSchreiber {
                 throw new IllegalArgumentException("Cloud-Paket darf keine interne Kontextstufe haben");
             }
             datei(zip, "paket.yaml", yaml(paketkopf(paket, stufe)));
-            datei(zip, "index.md", index(index));
+            uebersicht(zip, "index.md", index(index));
             log(zip, log);
             zip.finish();
         }
@@ -220,7 +220,7 @@ public final class OkfSchreiber {
     }
 
     private static void log(PaketZip zip, Iterable<Logzeile> zeilen) throws IOException, InterruptedException {
-        zip.beginnen("log.md");
+        zip.beginnenOhneGrenze("log.md");
         zip.schreiben("# Update Log\n");
         LocalDate letzterTag = null;
         Instant letzteZeit = null;
@@ -270,6 +270,13 @@ public final class OkfSchreiber {
         zip.ende();
     }
 
+    /** Index und Log wachsen mit der Wissensbasis und haben darum keine Grössengrenze (Req 17.1); Seiten behalten sie. */
+    private static void uebersicht(PaketZip zip, String name, String inhalt) throws IOException {
+        zip.beginnenOhneGrenze(name);
+        zip.schreiben(inhalt);
+        zip.ende();
+    }
+
     private static void unterbrochen() throws InterruptedException {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("OKF-Export unterbrochen");
@@ -280,6 +287,7 @@ public final class OkfSchreiber {
         private final ZipOutputStream zip;
         private final ByteArrayOutputStream datei = new ByteArrayOutputStream();
         private String name;
+        private boolean begrenzt;
 
         private PaketZip(OutputStream ziel) {
             zip = new ZipOutputStream(new NichtSchliessend(ziel), StandardCharsets.UTF_8);
@@ -287,12 +295,18 @@ public final class OkfSchreiber {
 
         private void beginnen(String name) {
             this.name = name;
+            begrenzt = true;
             datei.reset();
+        }
+
+        private void beginnenOhneGrenze(String name) {
+            beginnen(name);
+            begrenzt = false;
         }
 
         private void schreiben(String text) throws IOException {
             byte[] daten = text.getBytes(StandardCharsets.UTF_8);
-            if ((long) datei.size() + daten.length > MAX_DATEI) {
+            if (begrenzt && (long) datei.size() + daten.length > MAX_DATEI) {
                 throw new IOException("Datei des Wissenspakets überschreitet die Grössengrenze");
             }
             datei.write(daten);
