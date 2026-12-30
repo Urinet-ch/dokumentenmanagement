@@ -154,6 +154,24 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_archiv_anfragen_begrenzen_zeit_und_antwortgroesse(): void {
+		$anfrage = null;
+		$mock    = static function ( $preempt, $args ) use ( &$anfrage ) {
+			$anfrage = $args;
+			return new WP_Error( 'http_request_failed', 'Synthetischer Zeitüberschritt.' );
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		try {
+			$antwort = Urinet_Archiv_Client::lesen( 'dokumente' );
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+		}
+		$this->assertWPError( $antwort );
+		$this->assertSame( 30, $anfrage['timeout'] );
+		$this->assertSame( 1048576, $anfrage['limit_response_size'] );
+		$this->assertStringNotContainsString( 'Zeitüberschritt', $antwort->get_error_message() );
+	}
+
 	public function test_verschluesselung_und_keine_ausgabe_des_schluessels(): void {
 		$werte = Urinet_Archiv_Einstellungen::werte();
 		$this->assertStringNotContainsString( $this->token, $werte['lese_schluessel'] );
@@ -178,6 +196,59 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 			$this->assertStringNotContainsString( $this->token, $html );
 		} finally {
 			remove_role( 'synthetische_rolle' );
+		}
+	}
+
+	/**
+	 * WordPress terminates wp_send_json_error() outside an AJAX request.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_einstellungsseite_und_speichern_verweigern_nichtadministratoren(): void {
+		if ( ! defined( 'DOING_AJAX' ) ) {
+			define( 'DOING_AJAX', true );
+		}
+		$vorher         = Urinet_Archiv_Einstellungen::werte();
+		$wp_die_handler = static function () {
+			return static function ( $meldung, $titel, $argumente ) {
+				throw new RuntimeException( 'wp_die', (int) ( $argumente['response'] ?? 0 ) );
+			};
+		};
+		$status_codes   = array();
+		$status_filter  = static function ( $kopf, $code ) use ( &$status_codes ) {
+			$status_codes[] = $code;
+			return $kopf;
+		};
+		$mitglied       = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		wp_set_current_user( $mitglied );
+		add_filter( 'wp_die_handler', $wp_die_handler );
+		add_filter( 'wp_die_ajax_handler', $wp_die_handler );
+		add_filter( 'wp_die_json_handler', $wp_die_handler );
+		add_filter( 'status_header', $status_filter, 10, 2 );
+		ob_start();
+		try {
+			try {
+				Urinet_Archiv_Einstellungen::seite();
+				$this->fail( 'Die Einstellungsseite darf für Mitglieder nicht ausgegeben werden.' );
+			} catch ( RuntimeException $fehler ) {
+				$this->assertSame( 'wp_die', $fehler->getMessage() );
+			}
+
+			try {
+				Urinet_Archiv_Einstellungen::speichern();
+				$this->fail( 'Mitglieder dürfen Einstellungen nicht speichern.' );
+			} catch ( RuntimeException $fehler ) {
+				$this->assertSame( 'wp_die', $fehler->getMessage() );
+			}
+			$this->assertContains( 403, $status_codes );
+			$this->assertSame( $vorher, Urinet_Archiv_Einstellungen::werte() );
+		} finally {
+			ob_end_clean();
+			remove_filter( 'wp_die_handler', $wp_die_handler );
+			remove_filter( 'wp_die_ajax_handler', $wp_die_handler );
+			remove_filter( 'wp_die_json_handler', $wp_die_handler );
+			remove_filter( 'status_header', $status_filter, 10 );
 		}
 	}
 
@@ -533,6 +604,92 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		} finally {
 			remove_filter( 'pre_http_request', $mock, 10 );
 		}
+	}
+
+	public function test_suche_cache_trennt_parameter_und_schluessel(): void {
+		$aufrufe = array();
+		update_option( Urinet_Archiv_Feed::LESE_OK, time() );
+		$mock = static function ( $preempt, $args, $url ) use ( &$aufrufe ) {
+			parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $parameter );
+			$aufrufe[] = $parameter;
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode(
+					array(
+						'treffer'    => array( $parameter['q'] ?? '' ),
+						'degradiert' => false,
+					)
+				),
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		try {
+			$erste = Urinet_Archiv_Client::lesen(
+				'suche',
+				array(
+					'q'    => 'erstes',
+					'jahr' => '2026',
+				)
+			);
+			$this->assertSame( 'erstes', $erste['treffer'][0] );
+			$gleich = Urinet_Archiv_Client::lesen(
+				'suche',
+				array(
+					'jahr' => '2026',
+					'q'    => 'erstes',
+				)
+			);
+			$this->assertSame( 'erstes', $gleich['treffer'][0] );
+			$andere = Urinet_Archiv_Client::lesen(
+				'suche',
+				array(
+					'q'    => 'zweites',
+					'jahr' => '2026',
+				)
+			);
+			$this->assertSame( 'zweites', $andere['treffer'][0] );
+
+			$werte                    = Urinet_Archiv_Einstellungen::werte();
+			$werte['lese_schluessel'] = Urinet_Archiv_Einstellungen::verschluesseln( 'synthetisch-neuer-leseschluessel' );
+			update_option( Urinet_Archiv_Einstellungen::OPTION, $werte );
+			$neuer_schluessel = Urinet_Archiv_Client::lesen(
+				'suche',
+				array(
+					'q'    => 'erstes',
+					'jahr' => '2026',
+				)
+			);
+			$this->assertSame( 'erstes', $neuer_schluessel['treffer'][0] );
+			$this->assertCount( 3, $aufrufe );
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+		}
+	}
+
+	public function test_oeffentlicher_suchcache_verwendet_eingestellte_cache_dauer(): void {
+		global $wpdb;
+
+		$werte                  = Urinet_Archiv_Einstellungen::werte();
+		$werte['cache_minuten'] = 7;
+		update_option( Urinet_Archiv_Einstellungen::OPTION, $werte );
+		update_option( Urinet_Archiv_Feed::LESE_OK, time() );
+		$mock = static fn() => array(
+			'response' => array( 'code' => 200 ),
+			'body'     => '{"treffer":[],"degradiert":false}',
+			'headers'  => array(),
+		);
+		add_filter( 'pre_http_request', $mock );
+		try {
+			$this->assertIsArray( Urinet_Archiv_Client::lesen( 'suche', array( 'q' => 'synthetisch-cache-ttl' ) ) );
+		} finally {
+			remove_filter( 'pre_http_request', $mock );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$ablauf = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id DESC LIMIT 1", '_transient_timeout_ua_%' ) );
+		$this->assertIsNumeric( $ablauf );
+		$this->assertGreaterThanOrEqual( time() + 419, (int) $ablauf );
+		$this->assertLessThanOrEqual( time() + 421, (int) $ablauf );
 	}
 
 	public function test_lesewege_teilen_besucher_slots_und_downloads_haben_eigene(): void {
@@ -1242,6 +1399,35 @@ PHP;
 		$this->assertSame( 2, $aufrufe );
 	}
 
+	public function test_unerwartete_http_statuscodes_werden_abgelehnt_und_maskiert(): void {
+		$status  = 201;
+		$mock    = static function () use ( &$status ) {
+			return array(
+				'response' => array( 'code' => $status ),
+				'body'     => '{"detail":"interne Antwort"}',
+				'headers'  => array(),
+			);
+		};
+		$grenzen = static fn() => array(
+			'lesen' => 100,
+			'suche' => 100,
+		);
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		add_filter( 'urinet_archiv_rategrenzen', $grenzen );
+		try {
+			foreach ( array( 201, 206, 302, 500 ) as $http_status ) {
+				$status  = $http_status;
+				$antwort = Urinet_Archiv_Client::lesen( 'dokumente' );
+				$this->assertWPError( $antwort );
+				$this->assertSame( $http_status, $antwort->get_error_data()['status'] );
+				$this->assertStringNotContainsString( 'interne Antwort', $antwort->get_error_message() );
+			}
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+			remove_filter( 'urinet_archiv_rategrenzen', $grenzen );
+		}
+	}
+
 	public function test_nicht_erreichbares_archiv_liefert_freundlichen_fehler(): void {
 		$mock = static function () {
 			return new WP_Error( 'http_request_failed', 'interne technische Angaben' );
@@ -1269,6 +1455,82 @@ PHP;
 		$this->assertWPError( Urinet_Archiv_Client::lesen( 'suche' ) );
 		remove_filter( 'pre_http_request', $mock, 10 );
 		$this->assertSame( 2, $aufrufe );
+	}
+
+	public function test_leere_und_unvollstaendige_antworten_werden_abgelehnt_und_nicht_gecacht(): void {
+		$aufrufe = 0;
+		$koerper = array(
+			'',
+			'',
+			'{}',
+			'{}',
+			'{"eintraege":[],"seite":0,"proSeite":20}',
+			'{"eintraege":[],"seite":0,"proSeite":20}',
+			'{"eintraege":"ungültig","seite":0,"proSeite":20,"gesamt":0}',
+			'{"eintraege":[],"seite":"0","proSeite":20,"gesamt":0}',
+			'{"reihen":[]}',
+			'{"reihen":[],"klassifikationen":"ungültig"}',
+			'{"treffer":[]}',
+			'{"treffer":[],"degradiert":"false"}',
+		);
+		$mock    = static function () use ( &$aufrufe, $koerper ) {
+			++$aufrufe;
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => $koerper[ $aufrufe - 1 ] ?? '',
+				'headers'  => array(),
+			);
+		};
+		$grenzen = static fn() => array(
+			'lesen' => 100,
+			'suche' => 100,
+		);
+		add_filter( 'pre_http_request', $mock, 10, 3 );
+		add_filter( 'urinet_archiv_rategrenzen', $grenzen );
+		try {
+			$pfade = array( 'dokumente', 'dokumente', 'dokumente', 'dokumente', 'dokumente', 'dokumente', 'dokumente', 'dokumente', 'filter', 'filter', 'suche', 'suche' );
+			foreach ( $pfade as $pfad ) {
+				$antwort = Urinet_Archiv_Client::lesen( $pfad, 'suche' === $pfad ? array( 'q' => 'synthetisch' ) : array() );
+				$this->assertWPError( $antwort );
+				$this->assertSame( 'archiv_antwort', $antwort->get_error_code() );
+			}
+			$this->assertSame( 12, $aufrufe );
+		} finally {
+			remove_filter( 'pre_http_request', $mock, 10 );
+			remove_filter( 'urinet_archiv_rategrenzen', $grenzen );
+		}
+	}
+
+	public function test_client_lehnt_leere_json_antwort_ab(): void {
+		$mock = static fn() => array(
+			'response' => array( 'code' => 200 ),
+			'body'     => '',
+			'headers'  => array(),
+		);
+		add_filter( 'pre_http_request', $mock );
+		try {
+			$antwort = Urinet_Archiv_Client::anfrage( 'lesen', 'GET', 'dokumente' );
+		} finally {
+			remove_filter( 'pre_http_request', $mock );
+		}
+		$this->assertWPError( $antwort );
+		$this->assertSame( 'archiv_antwort', $antwort->get_error_code() );
+	}
+
+	public function test_details_lehnt_leere_antwortobjekte_ab(): void {
+		$mock = static fn() => array(
+			'response' => array( 'code' => 200 ),
+			'body'     => '{}',
+			'headers'  => array(),
+		);
+		add_filter( 'pre_http_request', $mock );
+		try {
+			$antwort = Urinet_Archiv_Client::details( '11111111-2222-4333-8444-555555555555' );
+		} finally {
+			remove_filter( 'pre_http_request', $mock );
+		}
+		$this->assertWPError( $antwort );
+		$this->assertSame( 'archiv_antwort', $antwort->get_error_code() );
 	}
 
 	public function test_problem_details_verwendet_feste_meldung_statt_detail(): void {
