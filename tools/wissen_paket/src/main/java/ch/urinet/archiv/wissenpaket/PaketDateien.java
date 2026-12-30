@@ -50,8 +50,7 @@ final class PaketDateien {
                 if (!Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS))
                     throw new WissensPaketException(WissensPaketException.Code.PFAD, name);
                 byte[] daten;
-                int dateigrenze = name.equals("index.md") || name.equals("log.md")
-                        ? G.uebersichtBytes() : G.dateiBytes();
+                int dateigrenze = G.dateiGrenze(name);
                 try (InputStream in = Files.newInputStream(datei, LinkOption.NOFOLLOW_LINKS)) {
                     daten = in.readNBytes(dateigrenze + 1);
                 }
