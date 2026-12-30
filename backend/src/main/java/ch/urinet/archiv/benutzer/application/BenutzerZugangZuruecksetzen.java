@@ -125,6 +125,7 @@ public class BenutzerZugangZuruecksetzen {
                         sperreVorbereiten(mandant, akteur, id);
                     }
                     var erledigt = identitaet.zugangErneuern(mandant.wert(), id, aktionen, gueltigkeit);
+                    tokenWiderruf.setzen(id, Instant.now());
                     erneuerung.set(erledigt);
                     return erledigt;
                 }, fehler -> {

@@ -297,8 +297,10 @@ Verwaltung zusätzlich als «vorübergehend gesperrt»; «Entsperren» hebt sie 
 ebenso «Zugang zurücksetzen» bei `GESPERRT` (3.19).
 
 ### Token-Widerruf
-`public.token_widerruf(benutzer, ab)`: Das Archiv setzt `ab` = jetzt; beim Erneuern des Zugangs vor der Wirkung in
-Keycloak, bei anderen Vorgängen je nach Ablauf (Requirement 4.9).
+`public.token_widerruf(benutzer, ab)`: Das Archiv setzt `ab` = jetzt. Beim Erneuern des Zugangs setzt es den Widerruf
+vor der Keycloak-Wirkung und erneut nach deren erfolgreichem Abschluss; schlägt der zweite Widerruf fehl, scheitert der
+Vorgang und die Kompensation deaktiviert das Konto, beendet Sitzungen und versucht den Widerruf erneut. Bei anderen
+Vorgängen hängt der Zeitpunkt vom Ablauf ab (Requirement 4.9).
 `ZugangFilter` lehnt nach der Rollenprüfung jedes Access-Token einer Benutzeranmeldung mit `iat` < `ab` mit 401
 `NICHT_ANGEMELDET` ab; die Abfrage ist ein Primärschlüssel-Zugriff mit Zwischenspeicher von höchstens
 `archiv.verwaltung.widerruf-cache` (Standard 3 s, höchstens 5 s). Zeilen älter als 1 Tag räumt der Worker ab (die
@@ -1375,7 +1377,7 @@ Hilfsmittel für die Probe aus Req 10.7. Die Abnahme von 24.3 ist erfolgt (Fabia
   zeigt dann einen Fehlerhinweis statt der Erfolgsmeldung.
 
 ## Umsetzung (Aufgabe 46.61, 09.12.2026)
-- **Zugang erneuern:** Zurücksetzen und Reaktivieren verwenden denselben Keycloak-Ablauf: Konto zuerst deaktivieren, PWA-Sitzungen und -Einwilligung widerrufen, die Google-Verknüpfung lösen, alle Credential-Typen löschen und die Einrichtungsaktionen setzen. Keycloak stellt den Einmal-Link nur für aktive Konten aus; darum wird das Konto erst nach dem Entfernen der alten Anmeldewege aktiviert und direkt danach die Einladung ausgelöst. Schlägt ein Schritt fehl, wird die Sperre erneut gesetzt und der Fehler weitergegeben. Der Anwendungs-Token-Widerruf wird vor der Keycloak-Wirkung gesetzt.
+- **Zugang erneuern:** Zurücksetzen und Reaktivieren verwenden denselben Keycloak-Ablauf: Konto zuerst deaktivieren, PWA-Sitzungen und -Einwilligung widerrufen, die Google-Verknüpfung lösen, alle Credential-Typen löschen und die Einrichtungsaktionen setzen. Keycloak stellt den Einmal-Link nur für aktive Konten aus; darum wird das Konto erst nach dem Entfernen der alten Anmeldewege aktiviert und direkt danach die Einladung ausgelöst. Schlägt ein Schritt fehl, wird die Sperre erneut gesetzt und der Fehler weitergegeben. Der Anwendungs-Token-Widerruf wird vor der Keycloak-Wirkung und nach ihrem erfolgreichen Abschluss gesetzt; scheitert der zweite Widerruf, greift die Kompensation.
 - **Oberfläche und Vertrag:** Der Dialog nennt die vollständige Entfernung; es gibt keine Passkey-Option. Der Endpunkt akzeptiert nur einen leeren JSON-Körper. Protokolliert wird weiterhin ausschliesslich die Zahl entfernter Passkeys.
 - **Nachweis:** `KeycloakAdminAdapterTest`, `RealmExportKeycloakTest`, `features/verwaltung/benutzer-verwalten.feature`, `features/verwaltung/benutzer-lesen-pwa.feature` und gezielte Frontend-Komponententests.
 

@@ -19,6 +19,7 @@ import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Vergaberegeln;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +32,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @ApplicationScoped
 public class BenutzerStatusAendern {
+    private static final Logger LOG = Logger.getLogger(BenutzerStatusAendern.class);
+
     public enum Vorgang { SPERREN, ENTSPERREN, DEAKTIVIEREN, REAKTIVIEREN }
 
     private final IdentitaetsDienst identitaet;
@@ -133,13 +136,22 @@ public class BenutzerStatusAendern {
                             aktionen.addAll(Set.of(IdentitaetsDienst.ErforderlicheAktion.UPDATE_PASSWORD,
                                     IdentitaetsDienst.ErforderlicheAktion.CONFIGURE_TOTP));
                             tokenWiderruf.setzen(id, Instant.now());
-                            versendetAm.set(identitaet.zugangErneuern(mandant.wert(), id, aktionen, gueltigkeit)
-                                    .einladungSeit());
+                            var erneuerung = identitaet.zugangErneuern(mandant.wert(), id, aktionen, gueltigkeit);
+                            tokenWiderruf.setzen(id, Instant.now());
+                            versendetAm.set(erneuerung.einladungSeit());
                         }
                     }
                     return ziel;
                 }, fehler -> {
-                    tokenWiderruf.setzen(id, Instant.now());
+                    if (vorgang == Vorgang.REAKTIVIEREN) {
+                        trotzFehler(fehler, "KONTO_DEAKTIVIEREN",
+                                () -> identitaet.aktivieren(mandant.wert(), id, false));
+                        trotzFehler(fehler, "SITZUNGEN_BEENDEN",
+                                () -> identitaet.sitzungenBeenden(mandant.wert(), id));
+                        trotzFehler(fehler, "TOKEN_WIDERRUF", () -> tokenWiderruf.setzen(id, Instant.now()));
+                    } else {
+                        tokenWiderruf.setzen(id, Instant.now());
+                    }
                     return VerwaltungVorgang.Kompensation.UNKLAR;
                 }, ignoriert -> {
                     if (vorgang == Vorgang.SPERREN || vorgang == Vorgang.DEAKTIVIEREN) {
@@ -158,6 +170,18 @@ public class BenutzerStatusAendern {
                     }
                 }, ignoriert -> eintrag(akteur, ip, vorgangId, ziel, vorgang, kategorie,
                         ProtokollDetails.Verwaltungsphase.ABGESCHLOSSEN));
+    }
+
+    private static void trotzFehler(RuntimeException ursache, String schrittName, Runnable schritt) {
+        try {
+            schritt.run();
+        } catch (RuntimeException e) {
+            LOG.warnf("Kompensationsschritt %s der Benutzerstatusänderung fehlgeschlagen (%s).", schrittName,
+                    e.getClass().getSimpleName());
+            if (e != ursache) {
+                ursache.addSuppressed(e);
+            }
+        }
     }
 
     private void austritt(IdentitaetsDienst.Benutzer benutzer, Benutzer akteur) {
