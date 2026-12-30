@@ -915,6 +915,9 @@ Die Tabelle nennt die aktuell im Code verwendeten Einstellungen ohne das Präfix
 | qualitaet.aktiv | false | Option Q3 |
 | qualitaet.dpi-schwelle | 290 | DPI-Schwelle der optionalen Scanqualitätsprüfung |
 | qualitaet.zeichen-schwelle | 20 | Zeichenschwelle der optionalen Scanqualitätsprüfung |
+| klassifizierung.intervall | PT2M | Abfrageintervall des lokalen Klassifizierungswerkzeugs |
+| klassifizierung.abholungen-pro-minute | 6 | Höchstzahl der Abholungen je Token und Minute; mindestens 1 |
+| klassifizierung.arbeitsverzeichnis | `${user.home}/.cache/urinet-archiv/arbeit` | Arbeitsverzeichnis des Klassifizierungswerkzeugs |
 
 Die Rasterung der Seitenanalyse ist im Code auf 150 DPI festgelegt; die Leerseitenprüfung lässt
 einen Rand von 5 % aus. Die Leerseitenschwelle ist die mandantenweite Einstellung
@@ -1042,8 +1045,8 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 
 ## Lokal vorbereitete Vorschläge (17.12.2026)
 
-**Status: entschieden, noch nicht umgesetzt.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er gehört zu
-Requirement 17.
+**Status: umgesetzt (Aufgaben 29.12 bis 29.14).** Der erste Einsatz mit echten Belegen bleibt Aufgabe 29.15 und
+dem Gate 30.1 vorbehalten. Dieser Abschnitt gehört zu Requirement 17.
 
 **Entscheide Fabian vom 17.12.2026 (#1484):**
 
@@ -1142,13 +1145,12 @@ So scheitert ein Upload nicht, wenn ein Feld zwischen Export und Import entfernt
 Andere Verluste gibt es nicht: Aus der Datei entsteht im Archiv derselbe `Rohvorschlag` wie aus der Modellantwort. Ein
 Test vergleicht beide, auch für einen Mandanten mit aktiven Steuerkategorien.
 
-**Verarbeitung:** Der geprüfte Vorschlag wird mit dem Dokument gespeichert (neues Changeset, Nummer bei Beginn der
-Umsetzung), nie in der Nutzlast eines Auftrags. `KiVorschlagHandler` liest Text und Swiss QR Code wie heute und übergibt
-den Rohvorschlag an `VorschlagNachbearbeitung`, statt `KiPort` aufzurufen; danach folgt der `DateinamenAbgleich`.
-`ki_verbrauch` erhält keinen Eintrag. Das gilt auch ohne KI-Freigabe des Mandanten, weil diese Freigabe den
-Modellaufruf des Archivs regelt. Dafür sind zwei Stellen anzupassen, die die Freigabe heute vorher prüfen:
-`VerarbeitungSpeichern` (reiht ohne Freigabe keinen Auftrag `KI_VORSCHLAG` ein) und `MetadatenExtraktion` (bricht ohne
-Freigabe vor der Nachbearbeitung ab). Ohne mitgelieferten Vorschlag bleibt beides wie heute.
+**Verarbeitung:** Der geprüfte Vorschlag wird mit dem Dokument in den Spalten `lokaler_vorschlag` und `lokales_modell`
+gespeichert (Changeset 232), nie in der Nutzlast eines Auftrags. `KiVorschlagHandler` liest Text und Swiss QR Code wie
+heute und wendet den Rohvorschlag über `MetadatenExtraktion.lokalVorschlagen` und `VorschlagNachbearbeitung` ohne
+`KiPort` an; danach folgt der `DateinamenAbgleich`. `ki_verbrauch` erhält keinen Eintrag. `VerarbeitungSpeichern` reiht
+bei einem mitgelieferten Vorschlag den Auftrag auch ohne KI-Freigabe ein; ohne mitgelieferten Vorschlag bleibt das
+bisherige Verhalten unverändert.
 
 **Fehler und Wiederholung:** Status- und Versionsschutz des `KiVorschlagHandler` gelten unverändert: Hat ein Benutzer das
 Dokument inzwischen geändert oder bestätigt, trägt der Handler nichts ein. Ein Fehlversuch verwendet beim nächsten Versuch
@@ -1220,10 +1222,11 @@ Bedrohungsmodell.
 - **PDF/A und Volltext lokal erzeugen und mitliefern:** das Archiv könnte die Fassung nicht mehr selbst verantworten.
 
 ## Klassifizierung lokal zuerst (26.12.2026)
-**Status: Grundsätze und Einzelheiten (OD-L1 bis OD-L10) entschieden von Fabian am 26.12.2026, noch nicht
-umgesetzt.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er gehört zu Requirement 18. Die Werte unten folgen
-den Entscheiden OD-L1 bis OD-L10 (Aufgabe 56.1, alle Empfehlungen übernommen); die Changeset-Nummer wird bei Beginn der
-Umsetzung vergeben.
+**Status: teilweise umgesetzt.** Die Aufgaben 56.2 bis 56.6 sind erledigt. Kennzahlen und 24-Stunden-Alarm sind im Code
+vorhanden; der vollständige Nachweis von Aufgabe 56.7 und die Abnahme von Aufgabe 56.8 sind noch offen.
+Mandantenmodus, Bereitstellung, Werkzeug und Kern der Klassifizierungs-API sind im Code vorhanden. Dieser Abschnitt
+gehört zu Requirement 18. Die Werte unten folgen den Entscheiden OD-L1 bis OD-L10 (Aufgabe 56.1, alle Empfehlungen
+übernommen).
 
 **Entscheide Fabian vom 26.12.2026:**
 
@@ -1275,10 +1278,10 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
 
 | Methode | Pfad | Zweck | Antworten |
 | --- | --- | --- | --- |
-| POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 400, 401, 403 |
-| GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 404, 409 |
-| PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 409, 422 `VORSCHLAG_UNGUELTIG` |
-| DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 404 |
+| POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 400 `ANFRAGE_UNGUELTIG`, 401, 403, 413, 429 `ZU_VIELE_ANFRAGEN` |
+| GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 400 `ANFRAGE_UNGUELTIG`, 401, 403, 404 `NICHT_GEFUNDEN`, 409 `SPERRE_UNGUELTIG`, 413, 429 `ZU_VIELE_ANFRAGEN` |
+| PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 400 `ANFRAGE_UNGUELTIG`, 401, 403, 409 `SPERRE_UNGUELTIG` / `DOKUMENT_GEAENDERT` / `VERSION_ABWEICHEND`, 413, 422 `VORSCHLAG_UNGUELTIG`, 429 `ZU_VIELE_ANFRAGEN` |
+| DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 401, 403, 404 `NICHT_GEFUNDEN`, 413, 429 `ZU_VIELE_ANFRAGEN` |
 | POST | `/api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen` | Klassifizierung im Zustand `OHNE_ERGEBNIS` mit A10 zurücksetzen; bei offenem oder laufendem Online-Auftrag ausgeschlossen; protokolliert als `WIEDERHOLEN` | 204, 403, 404 |
 
 Je Klassifizierungstoken gelten gleichzeitig höchstens fünf offene Sperren, auch über mehrere Abholungen hinweg.
@@ -1332,12 +1335,14 @@ sie erst beim Speichern ab, lädt er das Dokument neu und speichert einmal mit d
 bestätigt ist. Der Feldschutz bleibt die Grenze, wie beim lokalen Vorschlag (18.3). Andere Aufträge mit
 `dokumentVersion` (Spec 01, 8.15) verwerfen den Vorschlag weiterhin.
 
-**Datenmodell (Changeset-Nummer bei Beginn der Umsetzung):** Am Dokument Zeitpunkt der Bereitstellung und
-Herkunft des aktuellen Vorschlags (`LOKAL`, `ONLINE`; Requirement 17 führt `LOKAL` bereits ein). Eine Tabelle für
-Sperren mit Dokument, Token, Kennung, Ablauf und Status; höchstens eine offene Sperre je Dokument (eindeutiger Index);
-die Zahl der abgelaufenen Sperren und Freigaben nach `OHNE_ERGEBNIS` je Dokument für die Grenze nach OD-L5. Der Schalter «Erstklassifizierung» (`online` /
-`lokal-zuerst`, Standard `online`, umschaltbar nur durch `inhaber`; OD-L1) als Mandanten-Einstellung, eingetragen im
-Inventar von Spec 06, design.md.
+**Datenmodell:** Changeset 251 ergänzt den Zeitpunkt der Bereitstellung, 252 die QR-Daten, 253 die Sperrtabelle und 254
+den Sperrstatus `OHNE_ERGEBNIS`. Changeset 256 ergänzt den Zeitpunkt des lokalen Vorschlags und die Versuchsstand-View;
+259 ändert diese View so, dass abgelaufene Sperren nicht als erfolglose Versuche zählen. Changeset 260 ergänzt die
+Abholungszeitpunkte je Token für die konfigurierte Abholgrenze pro Minute (Standard: sechs). Die Tabelle
+`klassifizierung_sperre` bindet Sperren an Dokument und Token, speichert Kennung, Ablauf und Status und erzwingt
+höchstens eine offene Sperre je Dokument. Der Mandantenmodus «Erstklassifizierung» (`online` / `lokal-zuerst`,
+Standard `online`, umschaltbar nur durch `inhaber`; OD-L1) ist eine Mandanten-Einstellung im Inventar von Spec 06,
+design.md.
 
 **Umsetzung Aufgabe 56.2 (Changeset 251):** `dokument.lokal_bereitgestellt_am` belegt den Zeitpunkt, ab dem ein
 verarbeitetes Dokument im Mandantenmodus «lokal zuerst» ohne mitgelieferten Vorschlag bereitsteht. Der Status bleibt
