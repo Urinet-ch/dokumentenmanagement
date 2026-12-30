@@ -18,12 +18,13 @@ class VersionskopfTest {
     }
 
     @Test
-    void akzeptiertEineStarkeEtagnMitNeunstelligerVersion() {
+    void akzeptiertEinStarkesEtagBisZurIntegerObergrenze() {
         assertThat(Versionskopf.version(" \"999999999\" ")).isEqualTo(999999999);
+        assertThat(Versionskopf.version("\"2147483647\"")).isEqualTo(Integer.MAX_VALUE);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"*", "W/\"1\"", "\"1\", \"2\"", "\"1000000000\"", "\"abc\"", "1"})
+    @ValueSource(strings = {"*", "W/\"1\"", "\"1\", \"2\"", "\"2147483648\"", "\"abc\"", "1"})
     void ungueltigerEtagsLiefertVersionskonflikt(String ifMatch) {
         assertFehler(ifMatch, Fehlercode.VERSION_KONFLIKT);
     }
