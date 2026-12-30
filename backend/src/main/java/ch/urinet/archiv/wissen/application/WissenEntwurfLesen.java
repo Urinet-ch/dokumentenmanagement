@@ -52,11 +52,10 @@ public class WissenEntwurfLesen {
         Optional<String> vorschlagender = kopf.filter(k -> "ANALYSE".equals(k.anlass()))
                 .map(WissenEntwurfLesenRepository.Kopf::erstelltVon);
         Berechtigung.Wissensentwurfszugriff zugriff = berechtigung.wissensentwurfLesen(benutzer, vorschlagender);
-        if (kopf.isEmpty()) {
+        WissenEntwurfLesenRepository.Kopf entwurf = kopf.orElseThrow(() -> {
             nichtGefunden(benutzer);
-        }
-        WissenEntwurfLesenRepository.Kopf entwurf =
-                kopf.orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+            return new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        });
         if (zugriff == Berechtigung.Wissensentwurfszugriff.NUR_STATUS_ENTSCHEID_GRUND) {
             return new StatusAnsicht(entwurf.id(), entwurf.status(), repository.entscheidungen(id));
         }
