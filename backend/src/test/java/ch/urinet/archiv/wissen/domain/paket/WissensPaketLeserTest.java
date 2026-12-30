@@ -194,7 +194,7 @@ class WissensPaketLeserTest {
         }
         assertCode(zip, WissensPaketException.Code.DUPLIKAT);
         byte[] gueltig = zip(Map.of("paket.yaml", KOPF));
-        PaketGrenzen g = new PaketGrenzen(gueltig.length - 1, 200_000, 131_072, 16_384,
+        PaketGrenzen g = new PaketGrenzen(gueltig.length - 1, 200_000, 131_072, 2 * 1024 * 1024, 16_384,
                 200, 205, 4, 100, 5, Duration.ofSeconds(60));
         assertThatThrownBy(() -> new WissensPaketLeser(g).lesen(gueltig))
                 .isInstanceOfSatisfying(WissensPaketException.class,
@@ -255,6 +255,28 @@ class WissensPaketLeserTest {
                 WissensPaketException.Code.GRENZE);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"index.md", "log.md"})
+    void indexUndLogDuerfenGenauZweiMiBGrossSein(String pfad) throws Exception {
+        String inhalt = "x".repeat(2 * 1024 * 1024);
+        var paket = leser.lesen(zip(Map.of("paket.yaml", KOPF, pfad, inhalt), Deflater.NO_COMPRESSION));
+        assertThat(paket.hinweise()).contains(new WissensPaket.Hinweis(
+                WissensPaket.HinweisCode.DATEI_IGNORIERT, pfad));
+        assertCode(zip(Map.of("paket.yaml", KOPF, pfad, inhalt + "x"), Deflater.NO_COMPRESSION),
+                WissensPaketException.Code.GRENZE);
+    }
+
+    @Test
+    void nurIndexUndLogImWurzelordnerErhaltenDieGroessereGrenze() throws Exception {
+        String groesserAlsSeitengrenze = "x".repeat(131_073);
+        assertCode(zip(Map.of("paket.yaml", KOPF, "konzepte/log.md", groesserAlsSeitengrenze)),
+                WissensPaketException.Code.PFAD);
+        assertCode(zip(Map.of("paket.yaml", KOPF, "LOG.md", groesserAlsSeitengrenze)),
+                WissensPaketException.Code.PFAD);
+        assertCode(zip(Map.of("paket.yaml", KOPF, "./log.md", groesserAlsSeitengrenze)),
+                WissensPaketException.Code.PFAD);
+    }
+
     @Test void exaktesKompressionsverhaeltnis() throws Exception {
         byte[] exakt = HexFormat.of().parseHex("4b4c1c05a360148c82a10100");
         byte[] darueber = HexFormat.of().parseHex("4b4c1c05a360148c82210200");
@@ -281,9 +303,14 @@ class WissensPaketLeserTest {
 
     @Test void grenzenDuerfenNichtGelockertWerden() {
         assertThatIllegalArgumentException().isThrownBy(() -> new PaketGrenzen(10 * 1024 * 1024 + 1,
-                20 * 1024 * 1024, 131072, 16384, 200, 205, 4, 100, 5, Duration.ofSeconds(60)));
+                20 * 1024 * 1024, 131072, 2 * 1024 * 1024, 16384,
+                200, 205, 4, 100, 5, Duration.ofSeconds(60)));
         assertThatIllegalArgumentException().isThrownBy(() -> new PaketGrenzen(10 * 1024 * 1024,
-                20 * 1024 * 1024, 131072, 16384, 200, 205, 4, 100, 5, Duration.ofSeconds(61)));
+                20 * 1024 * 1024, 131072, 2 * 1024 * 1024, 16384,
+                200, 205, 4, 100, 5, Duration.ofSeconds(61)));
+        assertThatIllegalArgumentException().isThrownBy(() -> new PaketGrenzen(10 * 1024 * 1024,
+                20 * 1024 * 1024, 131072, 2 * 1024 * 1024 + 1, 16384,
+                200, 205, 4, 100, 5, Duration.ofSeconds(60)));
     }
 
     private void assertCode(byte[] zip, WissensPaketException.Code code) {

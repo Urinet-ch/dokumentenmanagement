@@ -91,6 +91,20 @@ class WissenPaketCliTest {
         assertThat(Files.exists(ausgabe)).isFalse();
     }
 
+    @Test void indexUndLogDuerfenImOrdnerBisZweiMiBGrossSein() throws Exception {
+        Path log = eingabe.resolve("log.md");
+        Files.writeString(log, "x".repeat(2 * 1024 * 1024));
+        assertThat(aufruf(bauen(ausgabe))).isZero();
+        assertThat(new WissensPaketLeser().lesen(Files.readAllBytes(ausgabe)).hinweise())
+                .extracting(hinweis -> hinweis.pfad()).contains("log.md");
+
+        Files.delete(ausgabe);
+        Files.writeString(log, "x".repeat(2 * 1024 * 1024 + 1));
+        assertThat(aufruf(bauen(ausgabe))).isEqualTo(1);
+        assertThat(text.toString()).contains("GRENZE");
+        assertThat(Files.exists(ausgabe)).isFalse();
+    }
+
     @Test void grosseGueltigeOrdnerWerdenOhneUnzulaessigesKompressionsverhaeltnisGepackt() throws Exception {
         String inhalt = Files.readString(eingabe.resolve("konzepte/test.md")) + "# " + "知".repeat(19_000) + "\n";
         for (int i = 0; i < 180; i++) Files.writeString(eingabe.resolve("konzepte/seite-" + i + ".md"), inhalt);

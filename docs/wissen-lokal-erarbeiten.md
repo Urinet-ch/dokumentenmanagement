@@ -33,9 +33,9 @@ Cloud-Modell geben. Im Zweifel: lokales Modell.
 3. Entwürfe lokal prüfen und annehmen, dann unter Wissen den **OKF-Export** auslösen (Recht A19).
 4. Das ZIP ist bereits ein Wissenspaket (`paket.yaml`, `sha256` je Quelle).
    Überschreitet der Export die Importgrenzen für Seitenzahl oder Gesamtgrösse, kann er nicht in einem Stück
-   wieder importiert werden. Die Grenze von 128 KiB je Datei prüft der Import auch bei `index.md` und `log.md`,
-   obwohl er sie sonst ignoriert. Ist eine davon grösser, vor dem Import beide aus dem ZIP entfernen; sie sind für
-   den Import nicht nötig.
+   wieder importiert werden. Die Wurzeldateien `index.md` und `log.md` dürfen je bis zu 2 MiB gross sein; der Import
+   ignoriert ihren Inhalt weiterhin. Ist eine davon grösser, vor dem Import nur diese Datei aus dem ZIP entfernen;
+   alle übrigen Importgrenzen gelten unverändert.
 
 ## 4. Weg B: beliebige Werkzeuge (auch für bestehende Seiten)
 1. Arbeitsordner anlegen. Für Änderungen an vorhandenen Seiten zuerst im produktiven Archiv einen OKF-Export machen und
