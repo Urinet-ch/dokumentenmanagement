@@ -61,14 +61,12 @@ nie im Repository.
 | Variable | Zulässig | Zweck |
 | --- | --- | --- |
 | `ARCHIV_LANDSPERRE` | leer oder `ein` (Standard), `aus` | `aus` wählt die Compose-Variante ohne `geo-ch@file` an den Archiv-Routern. Der Deploy-Lauf zeigt eine Warnung; die API protokolliert jeden Start und alarmiert mit `ZUGANG_NOTFALL`. Andere Werte brechen den Deploy ab. |
-| `ARCHIV_NUR_TAILNET_NOTAUS` | `aus` (Standard), `ein` | `ein` übersteuert beim API-Start den App-Schalter «nur Tailnet»; die Länder-Sperre bleibt davon unberührt. Jeder Start wird protokolliert und mit `ZUGANG_NOTFALL` alarmiert. Andere Werte verhindern den API-Start. |
+| `ARCHIV_NUR_TAILNET_NOTAUS` | leer oder `aus` (Standard), `ein` | `ein` übersteuert beim API-Start den App-Schalter «nur Tailnet»; die Länder-Sperre bleibt davon unberührt. Jeder Start wird protokolliert und mit `ZUGANG_NOTFALL` alarmiert. Andere Werte brechen den Deploy ab. |
 | `ARCHIV_ANMELDUNG_NUR_TAILNET` | leer oder `aus` (Standard), `ein` | Kein Notfallschalter: beschränkt den Anmelde-Host auf den Tailnet-Weg. Im Notfall nicht setzen; ein gesetzter Wert sperrt die Anmeldung von ausserhalb des Tailnets. |
 | `ARCHIV_TAILNET_BEREICHE` | Betriebswert | Quellbereiche der Anmeldevariante; nur zusammen mit `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` wirksam. |
 
-[offen: Der Deploy-Workflow übergibt `ARCHIV_NUR_TAILNET_NOTAUS` noch nicht an das Bundle; die
-Compose-Datei liest die Variable, «Bundle schnüren» schreibt sie aber nicht in die `.env`. Bis die
-Übergabe als Workflow-Änderung (Fabian, Aufgabe 53.7) gemergt ist, wirkt der App-Notaus über den
-Deploy-Weg nicht.]
+Der Deploy-Workflow übergibt beide Notfallschalter nur dann an das Bundle, wenn sie gesetzt sind, und
+zeigt je Schalter eine Warnung. Ohne Variable gilt der Standard.
 
 ### Fall A: im Ausland, Tailnet nicht verfügbar
 Voraussetzung: Der App-Schalter «nur Tailnet» ist aus. Ist er ein, zusätzlich Fall B anwenden.
@@ -90,7 +88,8 @@ Rechte und Token-Prüfung bleiben unverändert wirksam. Die Übersteuerung so ku
 ### Fall B: Modus «nur Tailnet» aktiv, Tailnet oder Passkey nicht verfügbar
 1. In der Umgebung `produktion` `ARCHIV_NUR_TAILNET_NOTAUS` auf `ein` setzen; im Ausland zusätzlich
    Fall A, Schritt 2, im selben Deploy.
-2. Deploy per `workflow_dispatch` auf `main` starten; danach die Mail `ZUGANG_NOTFALL` prüfen. Je
+2. Deploy per `workflow_dispatch` auf `main` starten. Der Lauf zeigt die Warnung zum Notaus; fehlt sie,
+   wurde die Variable nicht übernommen. Danach die Mail `ZUGANG_NOTFALL` prüfen. Je
    gesetztem Schalter kommt bis zur Rückstellung höchstens eine Mail; ein weiterer Deploy mit
    unverändertem Schalter löst keine neue aus.
 3. Den App-Schalter nicht durch eine direkte Serveränderung oder in der Datenbank zurücksetzen. Soll

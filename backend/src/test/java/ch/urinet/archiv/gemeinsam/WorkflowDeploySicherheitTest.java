@@ -183,7 +183,7 @@ class WorkflowDeploySicherheitTest {
                 .map(treffer -> treffer.group(1)).distinct().toList())
                 .containsExactlyInAnyOrder("DEPLOY_AKTIV", "ARCHIV_SCAN_MANDANTEN", "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV",
                         "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM", "ARCHIV_LANDSPERRE",
-                        "ARCHIV_ANMELDUNG_NUR_TAILNET");
+                        "ARCHIV_ANMELDUNG_NUR_TAILNET", "ARCHIV_NUR_TAILNET_NOTAUS");
     }
 
     @Test

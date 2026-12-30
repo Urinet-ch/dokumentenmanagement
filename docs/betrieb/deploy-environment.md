@@ -37,8 +37,8 @@ Die Standard-Compose-Datei behält die Länder-Sperre bei. `ARCHIV_LANDSPERRE=au
 separate Notfall-Variante ohne Länder-Sperre; ein solcher Deploy muss sichtbar gewarnt und als
 Notfall gemeldet werden. `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` wählt die separate Variante, welche
 den Anmeldezugang auf die in der Deploy-Konfiguration freigegebenen Tailnet-Bereiche begrenzt.
-Der Deploy-Workflow (Schritt «Zugangsvarianten», Aufgabe 53.7) lässt für beide Schalter nur `ein`
-oder `aus` zu; leer gilt als Standard (Länder-Sperre ein, Anmeldevariante aus), jeder andere Wert
+Der Deploy-Workflow (Schritt «Zugangsvarianten», Aufgabe 53.7) lässt für alle drei Schalter nur `ein`
+oder `aus` zu; leer gilt als Standard (Länder-Sperre ein, Anmeldevariante und Notaus aus), jeder andere Wert
 bricht den Deploy ab. Die Schalter sind Variablen der Umgebung `produktion`, die Quellbereiche der
 Anmeldevariante ein Geheimnis derselben Umgebung (Betriebswert). Mit Variante führt «Bundle schnüren»
 die Overrides zur `compose.yml` des Bundles zusammen und schreibt `ARCHIV_LANDSPERRE=aus`
@@ -57,7 +57,7 @@ Anmelde-Router zulässt.
 | `ARCHIV_LANDSPERRE` | Notfallübersteuerung der Länder-Sperre für einen freigegebenen Deploy. |
 | `ARCHIV_ANMELDUNG_NUR_TAILNET` | Option, den Anmeldezugang auf das Tailnet zu beschränken. |
 | `ARCHIV_TAILNET_BEREICHE` | Deploy-Konfiguration für die Quellbereiche der Anmeldevariante; nur Teilnetze des IPv4-Tailnet-Bereichs (wie die Compose-Policy auf der VPS). |
-| `ARCHIV_NUR_TAILNET_NOTAUS` | Notfallübersteuerung des App-Schalters beim Start (`ein`/`aus`). Die Compose-Datei liest sie; «Bundle schnüren» übergibt sie noch nicht (offen, Aufgabe 53.7). |
+| `ARCHIV_NUR_TAILNET_NOTAUS` | Notfallübersteuerung des App-Schalters beim Start (`ein`/`aus`). Bei `ein` schreibt «Bundle schnüren» sie in die `.env` des Bundles und der Lauf zeigt eine Warnung; leer gilt als `aus`, andere Werte brechen den Deploy ab. |
 | Zusatzbereiche | Werden ausschliesslich über den vorgesehenen Infra-Deploy verwaltet; Namen und Werte hier nicht festhalten. |
 
 Ablauf im Notfall, Rückstellung, Alarme und Geltungsbereich der Middleware:

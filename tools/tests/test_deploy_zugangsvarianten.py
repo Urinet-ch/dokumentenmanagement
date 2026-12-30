@@ -33,18 +33,26 @@ class ZugangsvariantenTest(unittest.TestCase):
     def test_ohne_variablen_bleibt_die_standardvariante(self):
         ergebnis, ausgabe = self.lauf()
         self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
-        self.assertEqual("landsperre=ein\nanmeldung_nur_tailnet=aus\n", ausgabe)
+        self.assertEqual("landsperre=ein\nanmeldung_nur_tailnet=aus\nnur_tailnet_notaus=aus\n", ausgabe)
         self.assertNotIn("::warning::", ergebnis.stdout)
 
     def test_notfallvariante_warnt(self):
         ergebnis, ausgabe = self.lauf(ARCHIV_LANDSPERRE="aus", ARCHIV_ANMELDUNG_NUR_TAILNET="ein")
         self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
-        self.assertEqual("landsperre=aus\nanmeldung_nur_tailnet=ein\n", ausgabe)
+        self.assertEqual("landsperre=aus\nanmeldung_nur_tailnet=ein\nnur_tailnet_notaus=aus\n", ausgabe)
         self.assertIn("::warning::Notfallvariante ARCHIV_LANDSPERRE=aus", ergebnis.stdout)
         self.assertIn("::notice::Anmelde-Host nur über den Tailnet-Weg", ergebnis.stdout)
 
+    def test_notaus_wird_uebergeben_und_warnt(self):
+        ergebnis, ausgabe = self.lauf(ARCHIV_NUR_TAILNET_NOTAUS="ein")
+        self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
+        self.assertEqual("landsperre=ein\nanmeldung_nur_tailnet=aus\nnur_tailnet_notaus=ein\n", ausgabe)
+        self.assertIn("::warning::Notfallvariante ARCHIV_NUR_TAILNET_NOTAUS=ein", ergebnis.stdout)
+        _, ausgabe = self.lauf(ARCHIV_NUR_TAILNET_NOTAUS="aus")
+        self.assertIn("nur_tailnet_notaus=aus\n", ausgabe)
+
     def test_ungueltige_werte_brechen_ab_ohne_wert_zu_nennen(self):
-        for name in ("ARCHIV_LANDSPERRE", "ARCHIV_ANMELDUNG_NUR_TAILNET"):
+        for name in ("ARCHIV_LANDSPERRE", "ARCHIV_ANMELDUNG_NUR_TAILNET", "ARCHIV_NUR_TAILNET_NOTAUS"):
             for wert in ("AUS", "nein", "aus\nX=1", "$(id)", " ein"):
                 with self.subTest(name=name, wert=wert):
                     ergebnis, ausgabe = self.lauf(**{name: wert})
@@ -57,7 +65,8 @@ class ZugangsvariantenTest(unittest.TestCase):
 
     def test_werte_nur_ueber_env(self):
         zeilen = [z for z in WORKFLOW.splitlines() if "vars.ARCHIV_LANDSPERRE" in z
-                  or "vars.ARCHIV_ANMELDUNG_NUR_TAILNET" in z or "secrets.ARCHIV_TAILNET_BEREICHE" in z]
+                  or "vars.ARCHIV_ANMELDUNG_NUR_TAILNET" in z
+                  or "vars.ARCHIV_NUR_TAILNET_NOTAUS" in z or "secrets.ARCHIV_TAILNET_BEREICHE" in z]
         self.assertTrue(zeilen)
         for zeile in zeilen:
             self.assertRegex(zeile, r"^ +[A-Z_]+: \$\{\{ (vars|secrets)\.[A-Z_]+ \}\}$")
@@ -93,6 +102,17 @@ class BundleComposeTest(unittest.TestCase):
             self.assertEqual(0, ergebnis.returncode, ergebnis.stderr)
             self.assertEqual((DEPLOY / "compose.yml").read_text(), (ordner / "bundle/compose.yml").read_text())
             self.assertFalse((ordner / "bundle/.env").exists())
+
+    def test_notaus_steht_nur_im_notfall_in_der_env(self):
+        for wert, erwartet in (("ein", "ARCHIV_NUR_TAILNET_NOTAUS=ein\n"), ("aus", None), ("", None)):
+            with self.subTest(wert=wert), tempfile.TemporaryDirectory() as temp:
+                ordner = self.ordner(temp)
+                ergebnis = self.lauf(ordner, ZUGANG_LANDSPERRE="ein", ZUGANG_ANMELDUNG_NUR_TAILNET="aus",
+                                     ZUGANG_NUR_TAILNET_NOTAUS=wert)
+                self.assertEqual(0, ergebnis.returncode, ergebnis.stderr)
+                self.assertEqual((DEPLOY / "compose.yml").read_text(), (ordner / "bundle/compose.yml").read_text())
+                env = ordner / "bundle/.env"
+                self.assertEqual(erwartet, env.read_text() if env.exists() else None)
 
     def test_ungueltige_tailnet_bereiche_brechen_ab(self):
         for wert in ("", "8.8.8.0/24", "100.64.0.0/10\nARCHIV_LANDSPERRE=aus", "${FREMD}"):

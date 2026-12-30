@@ -101,7 +101,8 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
     Warnung und Alarm bleiben bei Fabian; der konkrete Änderungsvorschlag steht im PR-Text.
   - Repo-Teil vorbereitet (Workflow, Review und Merge Fabian): Schritt «Zugangsvarianten» mit Prüfung und
     Warnung, Overrides und `.env` im Bundle, öffentliche Prüfung mit 403 als Hinweis;
-    `tools/tests/test_deploy_zugangsvarianten.py`. Offen: Alarm-Mail `ZUGANG_NOTFALL` (54.2), Prüfung
+    `tools/tests/test_deploy_zugangsvarianten.py`. Übergabe von `ARCHIV_NUR_TAILNET_NOTAUS` mit Prüfung und
+    Warnung ergänzt (Freigabe Fabian 30.12.2026). Offen: Prüfung
     der übrigen Pfade auf der VPS (Infra), Policy-Form der Anmeldevariante (Infra), externe Überwachung.
   - _Anforderungen: 11.1, 11.2_
   - _Abhängig von: 53.5_
@@ -158,8 +159,7 @@ der Smarthome-App (dort Spec 17) abgestimmt; Name und Mechanik ändern sich nur 
   - Umgesetzt in `docs/betrieb/zugangsbeschraenkung.md` («Notfallanleitung», «Alarme»,
     «Zusatzbereiche und Geltungsbereich der Middleware», «Protokolle und Aufbewahrung») mit Verweisen aus
     `docs/betrieb/deploy-environment.md` und `docs/notfall/notfallunterlagen.md`. Offen markiert:
-    Aufbewahrungsdauer des Traefik-Zugriffslogs (Infra), Übergabe von `ARCHIV_NUR_TAILNET_NOTAUS` im
-    Deploy-Workflow (53.7, Fabian).
+    Aufbewahrungsdauer des Traefik-Zugriffslogs (Infra).
   - _Anforderungen: 9.3, 10.4, 11.3, 11.4_
   - _Abhängig von: 53.5, 54.2_
 

@@ -467,6 +467,7 @@ jobs:
           # der Anmeldevariante sind Betriebswerte und darum ein Geheimnis (42.6, W1); «Bundle schnüren» prüft sie.
           ARCHIV_LANDSPERRE: ${{ vars.ARCHIV_LANDSPERRE }}
           ARCHIV_ANMELDUNG_NUR_TAILNET: ${{ vars.ARCHIV_ANMELDUNG_NUR_TAILNET }}
+          ARCHIV_NUR_TAILNET_NOTAUS: ${{ vars.ARCHIV_NUR_TAILNET_NOTAUS }}
         run: |
           umask 077
           case "${ARCHIV_LANDSPERRE:-ein}" in
@@ -485,7 +486,16 @@ jobs:
               ;;
             *) echo "::error::ARCHIV_ANMELDUNG_NUR_TAILNET darf nur ein oder aus sein; kein Deploy."; exit 1 ;;
           esac
-          printf 'landsperre=%s\nanmeldung_nur_tailnet=%s\n' "$landsperre" "$anmeldung" >> "$GITHUB_OUTPUT"
+          case "${ARCHIV_NUR_TAILNET_NOTAUS:-aus}" in
+            aus) notaus=aus ;;
+            ein)
+              notaus=ein
+              echo "::warning::Notfallvariante ARCHIV_NUR_TAILNET_NOTAUS=ein: Der Schalter «nur Tailnet» der Verwaltung wirkt nicht. Nach dem Notfall die Variable entfernen und erneut deployen."
+              ;;
+            *) echo "::error::ARCHIV_NUR_TAILNET_NOTAUS darf nur ein oder aus sein; kein Deploy."; exit 1 ;;
+          esac
+          printf 'landsperre=%s\nanmeldung_nur_tailnet=%s\nnur_tailnet_notaus=%s\n' "$landsperre" "$anmeldung" "$notaus" \
+            >> "$GITHUB_OUTPUT"
 
       - name: Bundle schnüren
         env:
@@ -527,6 +537,7 @@ jobs:
           # Spec 16: im Schritt «Zugangsvarianten» geprüft
           ZUGANG_LANDSPERRE: ${{ steps.zugang.outputs.landsperre }}
           ZUGANG_ANMELDUNG_NUR_TAILNET: ${{ steps.zugang.outputs.anmeldung_nur_tailnet }}
+          ZUGANG_NUR_TAILNET_NOTAUS: ${{ steps.zugang.outputs.nur_tailnet_notaus }}
           ARCHIV_TAILNET_BEREICHE: ${{ secrets.ARCHIV_TAILNET_BEREICHE }}
         run: |
           umask 077
@@ -592,6 +603,10 @@ jobs:
           # deploy-app.sh der VPS liest ARCHIV_LANDSPERRE aus der .env und lässt nur «aus» zu (Compose-Policy)
           if [ "${ZUGANG_LANDSPERRE:-}" = aus ]; then
             printf 'ARCHIV_LANDSPERRE=aus\n' >> bundle/.env
+          fi
+          # Ohne Notfall fehlt die Zeile, compose.yml setzt dann «aus»; die API prüft und protokolliert den Wert beim Start
+          if [ "${ZUGANG_NUR_TAILNET_NOTAUS:-}" = ein ]; then
+            printf 'ARCHIV_NUR_TAILNET_NOTAUS=ein\n' >> bundle/.env
           fi
           if [ "${ZUGANG_ANMELDUNG_NUR_TAILNET:-}" = ein ]; then
             python3 tools/pruefe_deploy_netze.py --tailnet
