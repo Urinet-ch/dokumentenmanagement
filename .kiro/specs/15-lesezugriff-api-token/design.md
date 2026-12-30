@@ -56,8 +56,12 @@ Codezustand stehen in den Abschnitten «Umsetzung».
 Mac (Abfrage-Skript) ── HTTPS, Authorization: Bearer <Lese-Token> ──▶ Zugangsweg im Tailnet (OD-1)
     └─ Token aus dem Schlüsselbund                                        │
                                                                           ▼
-                     ZugangFilter: Token prüfen (HMAC, Ablauf, Widerruf, Zugangsweg)
+                     ApiTokenIdentityProvider / ApiTokenPruefung:
+                                    Token prüfen (HMAC, Ablauf, Widerruf)
                                     │  Identität: Rolle api-token:lesen, Mandant, Halter
+                                    ▼
+                     ZugangFilter: Zugangsweg, Methode, Scope, Sichtbarkeit
+                                    │
                                     ▼
           Lese-Endpunkte der App (Dokumente, Dokumentarten, feldbeschränkte Kontakte) — dieselben Services
                                     │
@@ -100,8 +104,9 @@ Fehlercodes für ein Lese-Token (keine neuen Codes): 400 `ANFRAGE_UNGUELTIG` fü
 `NICHT_ERLAUBT` an jedem anderen Endpunkt und mit jeder anderen Methode als `GET` (auch `HEAD`); 404
 `NICHT_GEFUNDEN` für fremde, unbekannte, ungültige und verworfene IDs, ununterscheidbar; 429
 `ZU_VIELE_ANFRAGEN` mit `Retry-After` und `grund` `ANFRAGEN`, `SUCHE` oder `LAEUFT` (Grenzen je Token,
-seit 50.5) bzw. `SCHLUESSELPRUEFUNG` (Fehlversuche je Quelle); 500 `INTERNER_FEHLER`, wenn der
-Protokolleintrag nicht geschrieben werden kann. Ein Suchfilter `status=VERWORFEN` ergibt für das Token
+seit 50.5) bzw. `SCHLUESSELPRUEFUNG` (Fehlversuche je Quelle); 500 `INTERNER_FEHLER`, wenn das Pflichtprotokoll
+für einen erfolgreichen Anzeigen-, Download- oder Suchabruf nicht geschrieben werden kann. Ein Suchfilter
+`status=VERWORFEN` ergibt für das Token
 ein leeres Ergebnis ohne Aufruf der Modelle. Matrix-Parameter (`;x=y`) und ein Schrägstrich am Ende
 erreichen an den Lese-Pfaden dieselbe Methode mit derselben Sichtprüfung (Szenario in `lesen.feature`).
 
@@ -183,6 +188,8 @@ Abfrage-Skript brechen; die Cucumber-Szenarien von Spec 15 sichern das Verhalten
 - Entscheid Fabian 23.12.2026: Jede Änderung des Ablaufdatums (`PUT`/`DELETE .../gueltig-bis`: Verlängern,
   Verkürzen, Entfernen) verlangt dieselbe Passkey-Prüfung; die PWA öffnet die Änderung nach dem Step-up wieder.
   Jeder neu eingerichtete Passkey löst eine Alarm-Mail aus (Spec 06, Req 6.7).
+- Die Frist für den frischen Passkey-Nachweis steht in `archiv.api-token.passkey-gueltigkeit` (Startwert `PT5M`),
+  höchstens 15 Minuten.
 - A14 bleibt der Rolle `inhaber` vorbehalten. Beim Scope `lesen` verlangt die App eine
   ausdrückliche Bestätigung, die den Umfang nennt: alle Dokumente des Mandanten wie der Inhaber,
   auch `PERSONAL` und Eingangskorb, Ablaufdatum, nur im Tailnet nutzbar.
@@ -226,7 +233,7 @@ und gleichzeitige Streams begrenzen (Requirement 7.2, ADR-010).
   Benutzern; die Kosten sind damit in der bestehenden Auswertung sichtbar. Ein eigenes Budget je
   Token gibt es nicht.
 - Die Anzahl verschiedener Dokumente mit protokolliertem `HERUNTERLADEN` wird je Lese-Token und
-  UTC-Kalendertag gezählt. Ab `archiv.api-token.lesen.abrufe-warnung-schwelle` wird einmal pro Token
+  UTC-Kalendertag gezählt. Ab `archiv.api-token.lesen.abrufe-warnung-schwelle` (Startwert 100) wird einmal pro Token
   und Tag ein Alarm in die bestehende Inhaber-Benachrichtigung eingereiht. Der Alarm enthält nur
   Token-Kennung und Zeitpunkt. Der Scope wird aus `public.api_client` anhand Token-ID und Mandant
   abgeleitet, nicht aus früheren Alarmdetails. Fehlt ein passender Registereintrag oder stimmt der
@@ -292,8 +299,9 @@ Sachliche Folgen der Entscheide, die von der Empfehlung abweichen; sie sind in B
   sind Bestätigung, Protokolleintrag, Liste mit letzter Verwendung, Widerruf und die Bindung an das
   Tailnet.
 - **OD-12 (Grenzen wie Webseiten):** Die Werte sind auf eine Webseite mit vielen Besuchern ausgelegt.
-  Ein Token kann damit den sichtbaren Bestand in kurzer Zeit abziehen; erkennbar ist das nur im
-  Protokoll, nicht durch die Grenze.
+  Ein Token kann damit den sichtbaren Bestand in kurzer Zeit abziehen; die Grenze verhindert das nicht.
+  Erkennbar ist es im Protokoll und über die einmalige tägliche Inhaber-Benachrichtigung ab der
+  konfigurierten Zahl verschiedener Downloads.
 
 ## Folgeänderungen an bestehenden Dokumenten (Aufgabe 49.2)
 | Dokument | Änderung |
