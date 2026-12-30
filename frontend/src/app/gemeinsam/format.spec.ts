@@ -6,6 +6,7 @@ describe('Anzeigeformate (product.md «Sprache und Ton»)', () => {
     expect(betrag(1234567.891, null)).toBe("CHF 1'234'567.89");
     expect(betrag(-0.5, 'EUR')).toBe('EUR -0.50');
     expect(betrag(null)).toBe('');
+    expect(betrag(Number.NaN)).toBe('');
   });
 
   it('zeigt das Belegdatum ohne Zeitzonen-Verschiebung', () => {
