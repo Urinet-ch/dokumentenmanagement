@@ -31,6 +31,7 @@ export class StartseiteAnpassungService {
   private ladeTimer?: ReturnType<typeof setTimeout>;
   private spaetererStand: { stand: StartseiteDto; etag: string } | null = null;
   private folge = 0;
+  private benutzerfolge = 0;
   private anfrage?: Subscription;
   private ladeAbbrechen?: () => void;
 
@@ -56,6 +57,7 @@ export class StartseiteAnpassungService {
       untracked(() => this.fuer(schluessel, online));
     });
     inject(DestroyRef).onDestroy(() => {
+      this.benutzerfolge++;
       clearTimeout(this.ladeTimer);
       this.anfrage?.unsubscribe();
       this.ladeAbbrechen?.();
@@ -84,6 +86,7 @@ export class StartseiteAnpassungService {
   async speichern(elemente: StartseiteElement[]): Promise<StartseiteAktionsergebnis> {
     const etag = this.etagIntern();
     if (!this.bereit() || !etag || !this.online()) return 'nicht-verfuegbar';
+    const benutzerfolge = this.benutzerfolge;
     this.speichertIntern.set(true);
     try {
       const antwort = await firstValueFrom(
@@ -91,39 +94,46 @@ export class StartseiteAnpassungService {
           transferCache: false,
         }),
       );
+      if (benutzerfolge !== this.benutzerfolge) return 'nicht-verfuegbar';
       const neuerEtag = antwort.headers.get('ETag');
       if (!antwort.body || !neuerEtag) return 'fehler';
       this.standIntern.set(antwort.body);
       this.etagIntern.set(neuerEtag);
       return 'gespeichert';
     } catch (fehler) {
-      return this.mutationsfehler(fehler);
+      if (benutzerfolge !== this.benutzerfolge) return 'nicht-verfuegbar';
+      return this.mutationsfehler(fehler, benutzerfolge);
     } finally {
-      this.speichertIntern.set(false);
+      if (benutzerfolge === this.benutzerfolge) this.speichertIntern.set(false);
     }
   }
 
   async zuruecksetzen(): Promise<StartseiteAktionsergebnis> {
     const etag = this.etagIntern();
     if (!this.bereit() || !etag || !this.online()) return 'nicht-verfuegbar';
+    const benutzerfolge = this.benutzerfolge;
     this.speichertIntern.set(true);
     try {
       await firstValueFrom(
         this.api.apiV1IchStartseiteDelete(etag, 'response', false, { transferCache: false }),
       );
+      if (benutzerfolge !== this.benutzerfolge) return 'nicht-verfuegbar';
       const katalog = this.standIntern()?.katalog ?? [];
       this.standIntern.set({ angepasst: false, geaendertAm: null, elemente: [], katalog });
       this.etagIntern.set('"0"');
       return 'gespeichert';
     } catch (fehler) {
-      return this.mutationsfehler(fehler);
+      if (benutzerfolge !== this.benutzerfolge) return 'nicht-verfuegbar';
+      return this.mutationsfehler(fehler, benutzerfolge);
     } finally {
-      this.speichertIntern.set(false);
+      if (benutzerfolge === this.benutzerfolge) this.speichertIntern.set(false);
     }
   }
 
   private fuer(schluessel: string | null, online: boolean): void {
     if (schluessel !== this.schluessel) {
+      this.benutzerfolge++;
+      this.speichertIntern.set(false);
       this.anfrage?.unsubscribe();
       this.ladeAbbrechen?.();
       clearTimeout(this.ladeTimer);
@@ -216,13 +226,17 @@ export class StartseiteAnpassungService {
     });
   }
 
-  private async mutationsfehler(fehler: unknown): Promise<StartseiteAktionsergebnis> {
+  private async mutationsfehler(
+    fehler: unknown,
+    benutzerfolge: number,
+  ): Promise<StartseiteAktionsergebnis> {
     if (fehler instanceof HttpErrorResponse) {
       if (fehler.status === 412) {
         return (await this.abfragen()) ? 'konflikt' : 'fehler';
       }
       if (fehler.status === 403) {
         await this.anmeldung.rechteAktualisieren();
+        if (benutzerfolge !== this.benutzerfolge) return 'nicht-verfuegbar';
         void this.abfragen();
         return 'rechte';
       }
