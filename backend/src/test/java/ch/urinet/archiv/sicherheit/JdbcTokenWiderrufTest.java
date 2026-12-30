@@ -75,7 +75,7 @@ class JdbcTokenWiderrufTest {
     }
 
     private void wartenBisWiderrufen(String benutzer, Instant ausgestellt) throws InterruptedException {
-        long ende = System.nanoTime() + Duration.ofSeconds(6).toNanos();
+        long ende = System.nanoTime() + Duration.ofSeconds(2).toNanos();
         while (System.nanoTime() < ende) {
             if (tokenWiderruf.widerrufen(benutzer, ausgestellt)) {
                 return;

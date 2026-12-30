@@ -11,16 +11,16 @@ dem Sprachmodell; was er nicht sicher liefert, gilt nicht mehr als sicher.
 
 ## Bestandsaufnahme
 
-| Baustein | Bestand und Fundstelle | Folge für Spec 14 |
+| Baustein | Bestand vor Welle 47 | Stand heute |
 | --- | --- | --- |
-| Lesen | `ki/adapter/out/qr/ZxingQrLeser.java`: rendert Seiten (Spec 01, design.md «KI»), liest mit ZXing (`GenericMultipleBarcodeReader`, zwei Binarisierer, halbe Grösse als Rückfall) und gibt den **ersten** Code mit Kopf `SPC` zurück. | Lesen bleibt; der Leser liefert künftig alle unterschiedlichen Codes (Requirement 4). |
-| Zerlegen | `ki/domain/QrDaten.java`: Zeilen 3 (Konto), 5 (Name), 18 (Betrag), 19 (Währung), 27 (Referenztyp), 28 (Referenz); mindestens 31 Zeilen; Betrag mit Formatprüfung (`betragUngueltig`). Keine Prüfung von Konto, Referenz, Version, Codierung, Trailer; Zahlungspflichtiger und Rechnungsinformationen werden nicht gelesen. | Erweitern um Prüfung (Requirement 1), Zahlungspflichtigen (3) und Rechnungsinformationen (2). |
-| Prompt | `ErfassungPrompt.qr(…)`: IBAN, Betrag, Währung, Referenz und Zahlungsempfänger einzeilig im Prompt. | Unverändert für gültige Codes; ungültige gehen nicht mehr in den Prompt (1.6). |
-| Nachbearbeitung | `ki/domain/VorschlagNachbearbeitung.java`: Werte des Codes mit Sicherheit 1.0; Zahlungsempfänger nur bei fremden Belegen als Partner; Konto des Mandanten macht ihn zum Aussteller, fremdes Konto schliesst ihn aus und stuft eigene Arten nach `fremdbeleg_art` um (Grund `QR`); Regel E2 (Lieferantenbeleg ohne QR → Quittung); Regel A1 (Belegnummer ohne Muster höchstens 0.7). | Neue Schritte nach dem bestehenden QR-Schritt (Abschnitt «Ablauf»). |
-| Herkunft | `Vorschlag.herkunft` (Map Feld → Herkunft), bisher nur `DATEINAME` (`DateinamenAbgleich`). Das Frontend zeigt die Herkunft im Eingangskorb nicht an. | Neue Werte `QR` und `QR_S1`; Anzeige im Eingangskorb (Requirement 6). |
-| Dubletten | `dokument/application/DublettenPruefung.java`: Regeln `ART_BELEGNUMMER_PARTNER` (SICHER), `PARTNER_DATUM_BETRAG` (WAHRSCHEINLICH), `SIMHASH_5WORT_SHINGLE` (MOEGLICH). | Neue Regel `QR_KONTO_REFERENZ` (Requirement 5). |
-| Speicher Finanzdaten | `dokument_finanz.qr_referenz` und `konto` (beim Bestätigen aus der Eingabe). Das Konto des Codes ist im Vorschlag als `partnerIban` nur bei fremden Belegen vorhanden. | Die Dublettenregel braucht Konto und Referenz des Codes je Dokument: Abschnitt «Datenmodell». |
-| Testbelege | `tools/golden_synth/`: Lieferantenrechnungen mit QR (QR-IBAN mit QRR, ohne Betrag), eigene Rechnungen mit QR; erfundene Institutsnummern mit gültiger Prüfsumme. Keine Rechnungsinformationen S1. | Erweitern (7.5). |
+| Lesen | `ki/adapter/out/qr/ZxingQrLeser.java`: rendert Seiten (Spec 01, design.md «KI»), liest mit ZXing (`GenericMultipleBarcodeReader`, zwei Binarisierer, halbe Grösse als Rückfall) und gab den **ersten** Code mit Kopf `SPC` zurück. | Der Leser sammelt alle verschiedenen Codes in Seitenreihenfolge und wählt den ersten gültigen, sonst den ersten (Requirement 4). |
+| Zerlegen | `ki/domain/QrDaten.java`: las Zeilen 3 (Konto), 5 (Name), 18 (Betrag), 19 (Währung), 27 (Referenztyp), 28 (Referenz); mindestens 31 Zeilen; Betrag mit Formatprüfung (`betragUngueltig`). Konto, Referenz, Version, Codierung und Trailer wurden nicht geprüft; Zahlungspflichtiger und Rechnungsinformationen wurden nicht gelesen. | `QrDaten.parse` nutzt `QrPruefung` für Kopf, Feldlängen, Konto, Referenz und Betrag; gültige S1-Rechnungsinformationen werden zusätzlich gelesen (Requirements 1–2). |
+| Prompt | `ErfassungPrompt.qr(…)`: IBAN, Betrag, Währung, Referenz und Zahlungsempfänger einzeilig im Prompt. | Diese Werte gehen weiterhin nur bei einem gültigen Code in den Prompt; ungültige Codes werden ausgelassen (1.6). |
+| Nachbearbeitung | `ki/domain/VorschlagNachbearbeitung.java`: Werte des Codes mit Sicherheit 1.0; Zahlungsempfänger nur bei fremden Belegen als Partner; Konto des Mandanten macht ihn zum Aussteller, fremdes Konto schliesst ihn aus und stuft eigene Arten nach `fremdbeleg_art` um (Grund `QR`); Regel E2 (Lieferantenbeleg ohne QR → Quittung); Regel A1 (Belegnummer ohne Muster höchstens 0.7). | S1-Werte, Zahlungspflichtiger bei eigenen Belegen, Hinweise bei ungültigen oder mehreren Codes sowie der Vergleich der QRR werden in der beschriebenen Reihenfolge verarbeitet. |
+| Herkunft | `Vorschlag.herkunft` (Map Feld → Herkunft), zunächst nur `DATEINAME` (`DateinamenAbgleich`). Das Frontend zeigte die Herkunft im Eingangskorb nicht an. | `QR` und `QR_S1` kennzeichnen die Herkunft; das Frontend zeigt Herkunft und Prüfhinweise an (Requirement 6). |
+| Dubletten | `dokument/application/DublettenPruefung.java`: Regeln `ART_BELEGNUMMER_PARTNER` (SICHER), `PARTNER_DATUM_BETRAG` (WAHRSCHEINLICH), `SIMHASH_5WORT_SHINGLE` (MOEGLICH). | Die Regel `QR_KONTO_REFERENZ` vergleicht gültige QRR- und SCOR-Codes derselben Dokumentart (Requirement 5). |
+| Speicher Finanzdaten | `dokument_finanz.qr_referenz` und `konto` stammen beim Bestätigen aus der Eingabe. Das Konto des Codes lag im Vorschlag als `partnerIban` nur bei fremden Belegen vor. | Gültige Codewerte für die Dublettenprüfung stehen im Vorschlag unter `qrCode`; die Finanzfelder bleiben davon getrennt. |
+| Testbelege | `tools/golden_synth/`: Lieferantenrechnungen mit QR (QR-IBAN mit QRR, ohne Betrag), eigene Rechnungen mit QR; erfundene Institutsnummern mit gültiger Prüfsumme. Keine Rechnungsinformationen S1. | Der optionale Prüfsatz enthält nun S1, mehrere Codes, Adresstyp `K`, eine ungültige Referenz-Prüfziffer und einen Zahlungspflichtigen bei einer eigenen Rechnung (7.5). |
 
 ## Leitentscheide und Begründung
 
@@ -90,6 +90,8 @@ und `\\` sind Maskierungen im Wert. Ein unbekanntes Tag wird übergangen.
 | `/31/` bis `/33/` | MWST-Datum, -Sätze, Einfuhrsteuer | nicht übernommen (2.5) |
 | `/40/` | Konditionen `Skonto:Tage`, mehrere mit `;` | Fälligkeit = Belegdatum + Tage des Eintrags mit Skonto `0` (2.2, 2.3) |
 
+Eine Kondition über 3650 Tage in `/40/` wird übergangen (Requirement 2.6, `Rechnungsinformationen.java`).
+
 Beispiel aus der Syntaxdefinition: `//S1/10/10201409/11/190512/20/1400.000-53/30/106017086/31/180508/32/7.7/40/2:10;0:30`
 ergibt Belegnummer `10201409`, Belegdatum 12.05.2019, UID `CHE-106.017.086` und Fälligkeit 11.06.2019.
 
@@ -118,9 +120,10 @@ ergibt Belegnummer `10201409`, Belegdatum 12.05.2019, UID `CHE-106.017.086` und 
 
 ## Datenmodell
 
-Kein neues Changeset für die Requirements 1 bis 4 und 6: Der Vorschlag (`dokument.ki_vorschlag`, JSON) erhält ein
-Objekt `qr` mit `gueltig`, `grund`, `anzahl`, `konto`, `referenztyp` und `referenz` des massgebenden Codes. Name und
-Adresse des Zahlungspflichtigen gehören nicht dazu (3.3).
+Kein neues Changeset für die Requirements 1 bis 4 und 6: Im Vorschlag (`dokument.ki_vorschlag`, JSON) enthält `qr`
+den Prüfhinweis (`gueltig`, `grund`, `anzahl`) und `qrCode` die Werte des gültigen massgebenden Codes (`konto`,
+`referenztyp`, `referenz`, `betrag`, `waehrung`). Die Adresse des Zahlungspflichtigen gehört nicht dazu; nur sein
+Name kann bei einem eigenen Beleg als Partner vorgeschlagen werden (3.3).
 
 Umsetzung 47.3: Das Objekt `qr` entsteht nur bei einem ungültigen massgebenden Code und trägt `gueltig`, `grund` (Name
 des ersten Mangels) und `anzahl`; ein gültiger Code lässt den Vorschlag unverändert. Konto, Referenztyp und Referenz
@@ -214,33 +217,34 @@ ein Hinweis (Baustein Hinweis) oberhalb der Felder mit dem Text aus «Gründe».
 
 ## Datenschutz
 
-Gespeichert werden nur Werte, die heute schon im Vorschlag stehen, dazu Prüfergebnis, Anzahl, Konto, Referenztyp und
-Referenz. Die Adresse des Zahlungspflichtigen und die MWST-Angaben werden nicht gespeichert. Logs nur mit Dokument-ID,
-Anzahl und Grund (7.1).
+Im KI-Vorschlag werden QR-Prüfstatus, Anzahl und die gültigen QR-Werte gespeichert. Die Adresse des
+Zahlungspflichtigen und die MWST-Angaben werden nicht gespeichert. Logs nur mit Dokument-ID, Anzahl und Grund (7.1).
 
 ## Teststrategie
 
-- JUnit ohne Quarkus: `QrPruefungTest` (Prüfziffern mit Beispielen der IG, ISO 11649 und eCH-0097; je Grund ein
-  Gegenbeispiel; Adresstyp `K`; Länge), `RechnungsinformationenTest` (Beispiele der Syntaxdefinition, Maskierung,
-  unbekanntes Tag, fehlende Kondition 0 %), `VorschlagNachbearbeitungTest` (Reihenfolge der Schritte, Muster-Regeln
-  mit `/10/`, Zahlungspflichtiger nur bei eigenen Belegen, E-QR1, E-QR2, E-QR6; ungültiger Code: Wert der KI vorhanden
-  und leer, Lieferantenbeleg ohne IBAN und Fälligkeit bleibt, eigene Kennung im Text), `DublettenPruefungTest` (jede
-  Zeile der Stufentabelle, zwei Monatsrechnungen mit gleicher Referenz und gleichem Betrag, `NON`, verschiedene Art).
-- Cucumber `features/ki/qr-rechnung.feature` (`@spec-14`) gegen WireMock mit synthetischen Belegen aus
-  `tools/golden_synth/`: gültiger Code mit S1, ungültige Prüfziffer, zwei Codes, eigene Rechnung mit Zahlungspflichtigem,
-  Fremdbeleg mit Nummer im Muster des Mandanten; `features/ki/qr-dubletten.feature` für Requirement 5.
-- Browser (Cucumber.js und Playwright): Pille und Hinweis im Eingangskorb (6.1, 6.2).
+- JUnit ohne Quarkus: `QrPruefungTest` (Prüfziffern mit Beispielen der IG und ISO 11649; je Grund ein Gegenbeispiel;
+  Adresstyp `K`; Länge), `RechnungsinformationenTest` (Beispiele der Syntaxdefinition, Maskierung, UID-Prüfziffer nach
+  eCH-0097, unbekanntes Tag, fehlende Kondition 0 %), `VorschlagNachbearbeitungTest` (Reihenfolge der Schritte,
+  Muster-Regeln mit `/10/`, Zahlungspflichtiger nur bei eigenen Belegen, E-QR1, E-QR2, E-QR6; ungültiger Code: Wert der
+  KI vorhanden und leer, Lieferantenbeleg ohne IBAN und Fälligkeit bleibt, eigene Kennung im Text),
+  `DublettenPruefungTest` (jede Zeile der Stufentabelle, zwei Monatsrechnungen mit gleicher Referenz und gleichem
+  Betrag, `NON`, verschiedene Art).
+- Cucumber gegen WireMock mit synthetischen Belegen aus `tools/golden_synth/`: `features/ki/qr-rechnung.feature`
+  (`@spec-14`) deckt unter anderem S1, ungültige Prüfziffer, mehrere Codes, Zahlungspflichtigen und Dubletten ab;
+  `features/ki/qr-rechnungsnummer.feature` prüft Requirement 8.
+- Browser (Cucumber.js und Playwright), `features/ki/qr-eingangskorb-pwa.feature`: Pille und Hinweis im Eingangskorb
+  (6.1, 6.2).
 - Golden-Lauf manuell nach der Umsetzung (7.4); im Repo stehen nur die Zahlen des Ergebnisses.
 
-## Folgeänderungen (in den Aufgaben, nicht in diesem PR)
+## Nachgeführte Folgeänderungen
 
-- Spec 01, design.md «KI» und «Umsetzung (Aufgabe 3.2)»: Nachtrag, dass der Leser alle Codes liefert und
-  `QrPruefung` vor der Nachbearbeitung läuft (47.2, 47.6).
-- Spec 09, design.md «Fachliche Dubletten»: Regel `QR_KONTO_REFERENZ` (47.8).
-- Spec 05, design.md und Schema der Konfigurationsdatei: `qr_referenz_muster` (48.1).
-- `docs/sicherheit/bedrohungsmodell.md`: Missbrauchsfall aus «Sicherheit und Bedrohungsmodell» (47.3).
-- `frontend/public/anleitung/eingangskorb.md` und Hilfe-Katalog (47.9).
-- `docs/umsetzungsplan.md`: Zeile für Spec 14 (dieser PR).
+- Spec 01, design.md «KI» und «Umsetzung (Aufgabe 3.2)»: QR-Prüfung und mehrere Codes (`QrDaten`, `QrPruefung`,
+  `ZxingQrLeser`).
+- Spec 09, design.md «Fachliche Dubletten»: Regel `QR_KONTO_REFERENZ`.
+- Spec 05, design.md und Konfigurationsschema: `qr_referenz_muster`.
+- `docs/sicherheit/bedrohungsmodell.md`: Missbrauchsfall MF-45.
+- `frontend/public/anleitung/eingangskorb.md` und Hilfe-Katalog.
+- `docs/umsetzungsplan.md`: Spec-14-Eintrag.
 
 ## Abgelehnte Optionen
 

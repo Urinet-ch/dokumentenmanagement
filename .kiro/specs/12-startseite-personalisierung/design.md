@@ -67,8 +67,10 @@ jede ID genau einmal in `MENUE` vorkommt und jeder Menüpunkt eine ID hat (1.1);
 | `quellen` | `/quellen` | verwaltung | A27 | Bestand |
 
 «Bestand» bedeutet: Einführungsdatum = Release der Umsetzung, also nie «Neu» (7.2). Die Reihenfolge der Tabelle ist die
-Reihenfolge von `MENUE` und damit die Katalogreihenfolge. Ein künftiges Element bekommt beim Hinzufügen sein Datum; eine
-entfernte ID bleibt im Enum mit `entfernt = true` und dem Vermerk «entfernt», damit sie nie neu vergeben wird (1.2, 7.3).
+Reihenfolge von `MENUE` und damit die Katalogreihenfolge. Jedes Element führt sein Einführungsdatum im Enum; die
+Bestandselemente verwenden `BESTAND_EINGEFUEHRT`. Der Test führt die Bestandselemente als feste Liste und verlangt für
+jede weitere ID ein explizites Datum nach `BESTAND_EINGEFUEHRT`. Ein entferntes Element bleibt im Enum mit
+`entfernt = true` und dem Vermerk «entfernt», damit seine ID nie neu vergeben wird (1.2, 7.3).
 
 Die Sichtregel im Backend nutzt die vorhandenen Bausteine: `Rechtematrix` für die A-Nummern, die Rollenlisten von
 Jahresexport und Vollständigkeit aus deren Anwendungsdiensten (nicht kopiert, sondern als gemeinsame Konstante

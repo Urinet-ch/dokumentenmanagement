@@ -126,6 +126,8 @@ class SicherungWiederherstellungKommandoTest {
         assertThat(SicherungKommando.lesen(List.of("wiederherstellen", "--mandant", "probe", "--strom", "strom.bin")))
                 .isEmpty();
         assertThat(SicherungKommando.lesen(List.of("wiederherstellen", "--mandant", "probe", "--inventar",
+                "inventar.jsonl"))).isEmpty();
+        assertThat(SicherungKommando.lesen(List.of("wiederherstellen", "--mandant", "probe", "--inventar",
                 "inventar.jsonl", "--strom", "strom.bin", "--kappen", "--kappen"))).isEmpty();
     }
 

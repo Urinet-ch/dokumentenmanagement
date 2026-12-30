@@ -13,13 +13,25 @@ import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitRecht;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class StartseitenElementTest {
+    private static final LocalDate BESTAND_EINGEFUEHRT = LocalDate.of(2026, 12, 6);
+    private static final Set<StartseitenElement> BESTANDSELEMENTE = Set.of(
+            StartseitenElement.EINGANGSKORB, StartseitenElement.ERFASSEN, StartseitenElement.SUCHE,
+            StartseitenElement.CHAT, StartseitenElement.TRENNBLAETTER, StartseitenElement.STAPEL,
+            StartseitenElement.KONTAKTE, StartseitenElement.WISSEN, StartseitenElement.WISSEN_ENTWUERFE,
+            StartseitenElement.IMPORTE, StartseitenElement.STEUER, StartseitenElement.VOLLSTAENDIGKEIT,
+            StartseitenElement.JAHRESEXPORT, StartseitenElement.VERWALTUNG_EINSTELLUNGEN,
+            StartseitenElement.VERWALTUNG_BENUTZER, StartseitenElement.VERWALTUNG_DOKUMENTARTEN,
+            StartseitenElement.VERWALTUNG_PROTOKOLL, StartseitenElement.CHAT_AUSWERTUNG,
+            StartseitenElement.VERWALTUNG_API_TOKENS, StartseitenElement.QUELLEN);
 
     @Test
     void dtoUndOpenApiEntsprechenDemDomainKatalog() {
@@ -38,6 +50,17 @@ class StartseitenElementTest {
                 "verwaltung-einstellungen", "verwaltung-benutzer", "verwaltung-dokumentarten",
                 "verwaltung-protokoll", "chat-auswertung", "verwaltung-api-tokens", "quellen");
         assertThat(StartseitenElement.katalog()).extracting(StartseitenElement::id).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void bestandselementeBehaltenIhrDatumUndNeueElementeBrauchenEinSpaeteresDatum() {
+        for (StartseitenElement element : StartseitenElement.values()) {
+            if (BESTANDSELEMENTE.contains(element)) {
+                assertThat(element.eingefuehrt()).as(element.id()).isEqualTo(BESTAND_EINGEFUEHRT);
+            } else {
+                assertThat(element.eingefuehrt()).as(element.id()).isAfter(BESTAND_EINGEFUEHRT);
+            }
+        }
     }
 
     @Test

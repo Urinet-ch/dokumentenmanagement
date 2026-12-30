@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { BenutzerAnsicht, BenutzerverwaltungService, Rolle } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
@@ -83,6 +83,35 @@ describe('BenutzerListe', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(element.textContent).toContain('Test Person');
+  });
+
+  it('bestellt eine überholte Listenanfrage ab und zeigt nur die neue Antwort', async () => {
+    const alt = new Subject<BenutzerAnsicht[]>();
+    await starten(alt);
+    service.apiV1BenutzerGet.mockReturnValue(of([{ ...benutzer, vorname: 'Neu' }]));
+    element.querySelector<HTMLFormElement>('form[role=search]')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    alt.next([{ ...benutzer, vorname: 'Alt' }]);
+    fixture.detectChanges();
+
+    expect(alt.observed).toBe(false);
+    expect(element.textContent).toContain('Neu Person');
+    expect(element.textContent).not.toContain('Alt Person');
+  });
+
+  it('zeigt beim Neuladen statt der bisherigen Liste den Ladezustand', async () => {
+    await starten();
+    const antwort = new Subject<BenutzerAnsicht[]>();
+    service.apiV1BenutzerGet.mockReturnValue(antwort);
+    element.querySelector<HTMLFormElement>('form[role=search]')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(element.textContent).not.toContain('Test Person');
+    expect(element.querySelector(`mat-progress-bar[aria-label="${TEXTE.benutzer.laden}"]`)).not.toBeNull();
+    antwort.next([benutzer]);
+    fixture.detectChanges();
     expect(element.textContent).toContain('Test Person');
   });
 });

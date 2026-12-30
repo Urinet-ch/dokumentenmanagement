@@ -55,6 +55,50 @@ class SteuerUebersichtTest {
     }
 
     @Test
+    void ersteSeiteEnthaeltHundertZeilenUndErkenntWeitereErgebnisse() {
+        List<SteuerUebersichtAbfrage.Zeile> daten = java.util.stream.IntStream.range(0, 101)
+                .mapToObj(index -> zeile(UUID.randomUUID(), UUID.randomUUID(), 1))
+                .toList();
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien(true),
+                new SteuerAbfrageStub(jahr -> daten), null);
+
+        var seite = service.seite(2026, 0);
+
+        assertThat(seite.zeilen()).hasSize(SteuerUebersicht.SEITENGROESSE);
+        assertThat(seite.weitere()).isTrue();
+    }
+
+    @Test
+    void genauHundertZeilenMeldenKeineWeitereSeite() {
+        List<SteuerUebersichtAbfrage.Zeile> daten = java.util.stream.IntStream.range(0, 100)
+                .mapToObj(index -> zeile(UUID.randomUUID(), UUID.randomUUID(), 1))
+                .toList();
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien(true),
+                new SteuerAbfrageStub(jahr -> daten), null);
+
+        assertThat(service.seite(2026, 0).weitere()).isFalse();
+    }
+
+    @Test
+    void exportGrenzeErlaubtGenauFuenftausendZeilenUndLehntDieNaechsteAb() {
+        List<SteuerUebersichtAbfrage.Zeile> grenzmenge = java.util.stream.IntStream.range(0, 5_000)
+                .mapToObj(index -> zeile(UUID.randomUUID(), UUID.randomUUID(), 1))
+                .toList();
+        SteuerUebersicht bisGrenze = new SteuerUebersicht((aktion, jahr) -> { }, kategorien(true),
+                new SteuerAbfrageStub(jahr -> grenzmenge), null);
+        assertThat(bisGrenze.exportieren(2026, null)).hasSize(5_000);
+
+        List<SteuerUebersichtAbfrage.Zeile> ueberGrenze = java.util.stream.IntStream.range(0, 5_001)
+                .mapToObj(index -> zeile(UUID.randomUUID(), UUID.randomUUID(), 1))
+                .toList();
+        SteuerUebersicht darueber = new SteuerUebersicht((aktion, jahr) -> { }, kategorien(true),
+                new SteuerAbfrageStub(jahr -> ueberGrenze), null);
+        assertThatThrownBy(() -> darueber.exportieren(2026, null))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS));
+    }
+
+    @Test
     void mehrfachaenderungPrueftAuchDasAenderungsrechtFuerDasAusgangsjahr() {
         SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> {
             if (aktion == SteuerAktion.A30 && jahr == 2026) {
