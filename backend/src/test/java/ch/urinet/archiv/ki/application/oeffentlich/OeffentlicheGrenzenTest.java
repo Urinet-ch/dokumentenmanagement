@@ -91,6 +91,18 @@ class OeffentlicheGrenzenTest {
     }
 
     @Test
+    void frageGenauEineStundeAltIstNichtMehrImFenster() {
+        Uhr uhr = new Uhr();
+        OeffentlicheGrenzen g = grenzen(1, 600, 1, 4, 4, uhr);
+        Lesezugriff z = zugriff("w", "a".repeat(64));
+        frage(g, z);
+
+        uhr.vor(Duration.ofHours(1));
+
+        frage(g, z);
+    }
+
+    @Test
     void einAbgelehnterVersuchVerlaengertDieSperreNicht() {
         Uhr uhr = new Uhr();
         OeffentlicheGrenzen g = grenzen(1, 600, 1, 4, 4, uhr);
@@ -239,6 +251,15 @@ class OeffentlicheGrenzenTest {
             }
             assertThat(g.belegt()).isEqualTo(fall[0] * fall[1]).isLessThan(8);
         }
+    }
+
+    @Test
+    void aufteilungErhaeltDreiPlaetzeJeMandantBeiSiebenGesamtplaetzen() {
+        OeffentlicheGrenzen g = grenzen(20, 600, 1, 3, 7, new Uhr());
+        Set<MandantCode> mandanten = mandanten(2);
+
+        assertThat(g.aufteilen(mandanten)).isEqualTo(Lage.VOLL);
+        mandanten.forEach(mandant -> assertThat(belegen(g, mandant)).isEqualTo(3));
     }
 
     @Test
