@@ -907,6 +907,12 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
             return new Einstellungen(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, andere, stapel,
                     erstklassifizierung);
         }
+
+        /** Dieselben Einstellungen mit einem anderen Geschäftsjahresende. */
+        public Einstellungen mitGeschaeftsjahrEnde(String anderes) {
+            return new Einstellungen(anderes, kennungen, branding, chat, webseitenChat, wissen, stapel,
+                    erstklassifizierung);
+        }
     }
 
     public record ErstklassifizierungEinstellungen(String modus) {
