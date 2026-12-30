@@ -97,6 +97,16 @@ class CsvVorschauHandlerTest {
         assertThat(repository.lauf.status()).isEqualTo(LaufStatus.VORSCHAU_AUSSTEHEND);
     }
 
+    @Test
+    void geaenderterLaufWirdBeiAbschlussOhneFehlerAbgebrochen() throws Exception {
+        repository.abschlussNichtGefundenNachAbgleich = true;
+
+        handler.ausfuehren(auftrag);
+
+        assertThat(repository.geschrieben).containsExactly(2, 3, 4);
+        assertThat(repository.lauf.status()).isEqualTo(LaufStatus.VORSCHAU_AUSSTEHEND);
+    }
+
     private static AuftragSchlange schlange() {
         return (AuftragSchlange) Proxy.newProxyInstance(AuftragSchlange.class.getClassLoader(),
                 new Class<?>[]{AuftragSchlange.class}, (proxy, methode, argumente) -> {
@@ -120,6 +130,8 @@ class CsvVorschauHandlerTest {
         int nachBloecken = -1;
         int stapel = Integer.MAX_VALUE;
         int verloren = -1;
+        boolean abschlussNichtGefundenNachAbgleich;
+        boolean abschlussNichtGefunden;
         private int bloecke;
 
         Speicher(ImportLauf lauf) {
@@ -145,7 +157,7 @@ class CsvVorschauHandlerTest {
 
         @Override
         public Optional<ImportLauf> laufSperren(UUID id) {
-            return Optional.of(lauf);
+            return abschlussNichtGefunden ? Optional.empty() : Optional.of(lauf);
         }
 
         @Override
@@ -169,6 +181,9 @@ class CsvVorschauHandlerTest {
             if (++bloecke == nachBloecken) {
                 zeilen.replaceAll((nr, z) -> new ImportZeile(nr, z.werte(), Ergebnis.OFFEN, null));
                 lauf = lauf.mit(NEUE_ZUORDNUNG);
+            }
+            if (abschlussNichtGefundenNachAbgleich) {
+                abschlussNichtGefunden = true;
             }
         }
 
