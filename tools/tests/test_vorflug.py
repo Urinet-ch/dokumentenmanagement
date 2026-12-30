@@ -16,13 +16,42 @@ def namen(muster):
     return sorted(set(re.findall(muster, WORKFLOW.read_text(encoding="utf-8"))))
 
 
+def wert_ausgegeben(wert, ausgabe):
+    return bool(re.search(rf"(?<![A-Za-z0-9_]){re.escape(wert)}(?![A-Za-z0-9_])", ausgabe))
+
+
 SECRETS = namen(r"secrets\.([A-Z0-9_]+)")
 VARS = namen(r"vars\.([A-Z0-9_]+)")
+PFLICHT_SECRETS = {
+    "ARCHIV_ALARM_EMPFAENGER_URINET", "ARCHIV_API_TOKEN_PEPPER", "ARCHIV_DATA_KEY",
+    "ARCHIV_DB_APP", "ARCHIV_DB_OWNER", "ARCHIV_DB_POSTGRES", "ARCHIV_MANIFEST_KEY",
+    "ARCHIV_SFTP_ALLOWED_CIDRS", "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL",
+    "ARCHIV_SMTP_PASSWORT", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE", "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET", "INFOMANIAK_AI_TOKEN", "INFOMANIAK_ANDERE_APPS_HEALTH",
+    "INFOMANIAK_HOST", "INFOMANIAK_KNOWN_HOSTS", "INFOMANIAK_SSH_KEY", "KEYCLOAK_ADMIN",
+    "KEYCLOAK_DB", "KEYCLOAK_SMTP_PASSWORT", "KEYCLOAK_VERWALTUNG_SECRET",
+    "NAMENSSPERRE_SALZ", "S3_APP_ZUGANG_GEHEIMNIS", "S3_APP_ZUGANG_ID",
+}
+OPTIONALE_SECRETS = {"ARCHIV_DATA_KEY_VORHER", "ARCHIV_TAILNET_BEREICHE"}
+PFLICHT_VARS = {"DEPLOY_AKTIV"}
+OPTIONALE_VARS = {
+    "ARCHIV_SCAN_MANDANTEN", "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM",
+    "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV", "ARCHIV_LANDSPERRE",
+    "ARCHIV_ANMELDUNG_NUR_TAILNET", "ARCHIV_NUR_TAILNET_NOTAUS",
+}
+SCHALTER = (
+    "ARCHIV_LANDSPERRE",
+    "ARCHIV_ANMELDUNG_NUR_TAILNET",
+    "ARCHIV_NUR_TAILNET_NOTAUS",
+)
 WERTE = {
     "DEPLOY_AKTIV": "true",
     "ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV": "true",
     "ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM": "urinet,fabian-aschwanden",
     "ARCHIV_SCAN_MANDANTEN": "scan-urinet=urinet,scan-fabian=fabian-aschwanden",
+    "ARCHIV_LANDSPERRE": "",
+    "ARCHIV_ANMELDUNG_NUR_TAILNET": "",
+    "ARCHIV_NUR_TAILNET_NOTAUS": "",
 }
 SECRET_TESTWERT = "GEHEIMER_TESTWERT_XYZ"
 LISTEN_TESTWERT = "VARIABLEN_TESTWERT_XYZ"
@@ -90,7 +119,7 @@ class VorflugTest(unittest.TestCase):
         for wert in (set((WERTE if werte is None else werte).values())
                      | set((umgebungswerte or {}).values()) | {SECRET_TESTWERT, LISTEN_TESTWERT}):
             if wert:
-                self.assertNotIn(wert, erg.stdout + erg.stderr)
+                self.assertFalse(wert_ausgegeben(wert, erg.stdout + erg.stderr))
         return erg
 
     def test_alles_vorhanden_besteht_ohne_werte_in_der_ausgabe(self):
@@ -98,7 +127,27 @@ class VorflugTest(unittest.TestCase):
         self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
         self.assertIn("Vorflug bestanden", erg.stdout)
         for wert in set(WERTE.values()) | {"false"}:
-            self.assertNotIn(wert, erg.stdout + erg.stderr)
+            if wert:
+                self.assertFalse(wert_ausgegeben(wert, erg.stdout + erg.stderr))
+
+    def test_jeder_workflow_name_ist_als_pflicht_oder_optional_eingeordnet(self):
+        for art, gefunden, pflicht, optional in (
+            ("Secret", set(SECRETS), PFLICHT_SECRETS, OPTIONALE_SECRETS),
+            ("Variable", set(VARS), PFLICHT_VARS, OPTIONALE_VARS),
+        ):
+            with self.subTest(art=art):
+                nicht_eingeordnet = gefunden - pflicht - optional
+                mehrfach_eingeordnet = gefunden & pflicht & optional
+                self.assertFalse(
+                    nicht_eingeordnet,
+                    f"Workflow-{art} nicht als Pflicht oder optional eingeordnet: "
+                    f"{', '.join(sorted(nicht_eingeordnet))}",
+                )
+                self.assertFalse(
+                    mehrfach_eingeordnet,
+                    f"Workflow-{art} widersprüchlich als Pflicht und optional eingeordnet: "
+                    f"{', '.join(sorted(mehrfach_eingeordnet))}",
+                )
 
     def test_fehlendes_pflichtsecret_faellt_durch(self):
         erg = self.laufen(secrets=[s for s in SECRETS if s != "ARCHIV_DATA_KEY"])
@@ -109,6 +158,8 @@ class VorflugTest(unittest.TestCase):
         erg = self.laufen(secrets=[s for s in SECRETS if s != "ARCHIV_DATA_KEY_VORHER"])
         self.assertEqual(erg.returncode, 0, erg.stdout)
         self.assertIn("HINWEIS: Secret ARCHIV_DATA_KEY_VORHER", erg.stdout)
+        zeile = next(z for z in erg.stdout.splitlines() if "ARCHIV_DATA_KEY_VORHER" in z)
+        self.assertIn("nur bei Datenschlüssel-Rotation", zeile)
 
     def test_fehlende_pflichtvariable_faellt_durch(self):
         erg = self.laufen(variablen=[v for v in VARS if v != "DEPLOY_AKTIV"])
@@ -218,6 +269,117 @@ class VorflugTest(unittest.TestCase):
         erg = self.laufen(variablen=[v for v in VARS if v != "ARCHIV_SCAN_MANDANTEN"])
         self.assertEqual(erg.returncode, 0, erg.stdout)
         self.assertIn("HINWEIS: Variable ARCHIV_SCAN_MANDANTEN – nicht gesetzt", erg.stdout)
+
+    def test_fehlende_schalter_sind_hinweise(self):
+        for name in SCHALTER:
+            with self.subTest(name=name):
+                vorhandene = set(VARS) | set(SCHALTER)
+                vorhandene.discard(name)
+                werte = {key: value for key, value in WERTE.items() if key != name}
+                erg = self.laufen(variablen=sorted(vorhandene), werte=werte)
+                self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+                self.assertIn(f"HINWEIS: Variable {name} – nicht gesetzt", erg.stdout)
+
+    def test_schalter_akzeptieren_leer_ein_und_aus(self):
+        for name in SCHALTER:
+            for wert in ("", "ein", "aus"):
+                with self.subTest(name=name, wert=wert):
+                    variablen = set(VARS) | set(SCHALTER)
+                    erg = self.laufen(variablen=sorted(variablen), werte=dict(WERTE, **{name: wert}))
+                    self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+                    self.assertIn(f"OK: Wert {name} – gültiger Schalter.", erg.stdout)
+                    if wert:
+                        self.assertFalse(wert_ausgegeben(wert, erg.stdout + erg.stderr))
+
+    def test_ungueltige_schalterwerte_fallen_durch_ohne_wertausgabe(self):
+        for name in SCHALTER:
+            with self.subTest(name=name):
+                invalide = "ungueltiger-testwert"
+                variablen = set(VARS) | set(SCHALTER)
+                erg = self.laufen(variablen=sorted(variablen), werte=dict(WERTE, **{name: invalide}))
+                self.assertEqual(erg.returncode, 1, erg.stdout + erg.stderr)
+                self.assertIn(f"FEHLT: Wert {name}", erg.stdout)
+                self.assertNotIn(invalide, erg.stdout + erg.stderr)
+
+    def test_schalter_lesen_umgebungswert_vor_repo_wert(self):
+        for name in SCHALTER:
+            with self.subTest(name=name):
+                variablen = set(VARS) | set(SCHALTER)
+                repo_wert = "aus"
+                erg = self.laufen(
+                    variablen=sorted(variablen),
+                    werte=dict(WERTE, **{name: repo_wert}),
+                    umgebungswerte={name: "ein"},
+                )
+                self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+                self.assertIn(f"OK: Wert {name} – gültiger Schalter.", erg.stdout)
+
+                erg = self.laufen(
+                    variablen=sorted(variablen),
+                    werte=dict(WERTE, **{name: "ein"}),
+                    umgebungswerte={name: "ungueltiger-testwert"},
+                )
+                self.assertEqual(erg.returncode, 1, erg.stdout + erg.stderr)
+                self.assertIn(f"FEHLT: Wert {name}", erg.stdout)
+                self.assertNotIn("ungueltiger-testwert", erg.stdout + erg.stderr)
+
+    def test_tailnet_bereiche_sind_nur_mit_anmeldevariante_pflicht(self):
+        secrets = [s for s in SECRETS if s != "ARCHIV_TAILNET_BEREICHE"]
+        variablen = set(VARS) | set(SCHALTER)
+        for wert, status in (("ein", "FEHLT"), ("aus", "HINWEIS"), ("", "HINWEIS")):
+            with self.subTest(wert=wert):
+                erg = self.laufen(
+                    secrets=secrets,
+                    variablen=sorted(variablen),
+                    werte=dict(WERTE, ARCHIV_ANMELDUNG_NUR_TAILNET=wert),
+                )
+                self.assertEqual(erg.returncode, 1 if status == "FEHLT" else 0, erg.stdout + erg.stderr)
+                self.assertIn(f"{status}: Secret ARCHIV_TAILNET_BEREICHE", erg.stdout)
+                if status == "HINWEIS":
+                    zeile = next(z for z in erg.stdout.splitlines() if "ARCHIV_TAILNET_BEREICHE" in z)
+                    self.assertIn("nur bei aktiver Anmeldevariante nötig", zeile)
+                    self.assertNotIn("Datenschlüssel-Rotation", zeile)
+
+    def test_tailnet_bereiche_koennen_mit_und_ohne_anmeldevariante_vorhanden_sein(self):
+        variablen = set(VARS) | set(SCHALTER)
+        for wert in ("ein", "aus"):
+            with self.subTest(wert=wert):
+                erg = self.laufen(
+                    variablen=sorted(variablen),
+                    werte=dict(WERTE, ARCHIV_ANMELDUNG_NUR_TAILNET=wert),
+                )
+                self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+                self.assertIn("OK: Secret ARCHIV_TAILNET_BEREICHE", erg.stdout)
+
+    def test_anmeldevariante_beruecksichtigt_umgebungswert_vor_repo_wert(self):
+        secrets = [s for s in SECRETS if s != "ARCHIV_TAILNET_BEREICHE"]
+        variablen = set(VARS) | set(SCHALTER)
+        erg = self.laufen(
+            secrets=secrets,
+            variablen=sorted(variablen),
+            werte=dict(WERTE, ARCHIV_ANMELDUNG_NUR_TAILNET="aus"),
+            umgebungswerte={"ARCHIV_ANMELDUNG_NUR_TAILNET": "ein"},
+        )
+        self.assertEqual(erg.returncode, 1, erg.stdout + erg.stderr)
+        self.assertIn("FEHLT: Secret ARCHIV_TAILNET_BEREICHE", erg.stdout)
+
+        erg = self.laufen(
+            secrets=secrets,
+            variablen=sorted(variablen),
+            werte=dict(WERTE, ARCHIV_ANMELDUNG_NUR_TAILNET="ein"),
+            umgebungswerte={"ARCHIV_ANMELDUNG_NUR_TAILNET": "aus"},
+        )
+        self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+        self.assertIn("HINWEIS: Secret ARCHIV_TAILNET_BEREICHE", erg.stdout)
+
+    def test_aktive_notfallvarianten_werden_als_hinweis_gemeldet(self):
+        variablen = set(VARS) | set(SCHALTER)
+        for name, wert in (("ARCHIV_LANDSPERRE", "aus"), ("ARCHIV_NUR_TAILNET_NOTAUS", "ein")):
+            with self.subTest(name=name):
+                erg = self.laufen(variablen=sorted(variablen), werte=dict(WERTE, **{name: wert}))
+                self.assertEqual(erg.returncode, 0, erg.stdout + erg.stderr)
+                self.assertIn(f"HINWEIS: Notfallvariante {name}", erg.stdout)
+                self.assertFalse(wert_ausgegeben(wert, erg.stdout + erg.stderr))
 
     def test_andere_fehlende_pflichtvariable_faellt_durch(self):
         workflow = self.root / "workflow.yml"

@@ -24,7 +24,12 @@ meldet der Vorflug `FEHLT`; sind die Variablenlisten nicht lesbar, endet er mit 
 | Pflicht-Secret fehlt (Repo oder Umgebung `produktion`) | `FEHLT`, Exit 1 |
 | `ARCHIV_DATA_KEY_VORHER` nicht gesetzt | `HINWEIS` (nur bei Datenschlüssel-Rotation nötig) |
 | Pflicht-Variable fehlt | `FEHLT`, Exit 1 |
-| Optionale Variable fehlt (Scan-Zuordnung, Geschäftsjahr-Liste, Sicherungsüberwachung) | `HINWEIS` |
+| Optionale Variable fehlt (Scan-Zuordnung, Geschäftsjahr-Liste, Sicherungsüberwachung, Zugangsschalter) | `HINWEIS` |
+| `ARCHIV_LANDSPERRE`, `ARCHIV_ANMELDUNG_NUR_TAILNET`, `ARCHIV_NUR_TAILNET_NOTAUS` hat einen nichtleeren Wert ausser `ein` oder `aus` | `FEHLT`; leer gilt als Standard |
+| `ARCHIV_LANDSPERRE=aus` oder `ARCHIV_NUR_TAILNET_NOTAUS=ein` | `HINWEIS`: Notfallvariante ist gesetzt |
+| `ARCHIV_TAILNET_BEREICHE` nicht gesetzt, wenn `ARCHIV_ANMELDUNG_NUR_TAILNET=ein` | `FEHLT` |
+| `ARCHIV_TAILNET_BEREICHE` nicht gesetzt, wenn die Anmeldevariante nicht aktiv ist | `HINWEIS` |
+| `ARCHIV_TAILNET_BEREICHE` gesetzt | `OK` |
 | `DEPLOY_AKTIV` fehlt als Repo-Variable oder hat einen anderen Wert als `true` | `FEHLT` (GitHub überspringt den Deploy sonst); einen leeren Wert meldet der Vorflug nicht, der Deploy läuft auch dann nicht |
 | `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` weder `true` noch `false` | `FEHLT` |
 | `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` keine gültige kommagetrennte Mandantenliste | `FEHLT` |
