@@ -627,7 +627,7 @@ final class Urinet_Archiv_Erfassung {
 			return new WP_Error( 'datei_ungueltig', 'Bitte wählen Sie eine gültige Datei aus.' );
 		}
 		$laenge = filesize( $datei['tmp_name'] );
-		if ( false === $laenge || $laenge < 1 || $laenge > self::MAX_DATEI_BYTES || absint( $datei['size'] ) !== $laenge ) {
+		if ( ! self::datei_groesse_gueltig( $laenge, $datei['size'] ) ) {
 			return new WP_Error( 'datei_zu_gross', 'Die Datei darf höchstens 50 MiB gross sein.' );
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nur Ziffern werden akzeptiert und verglichen.
@@ -641,6 +641,13 @@ final class Urinet_Archiv_Erfassung {
 			'tmp_name' => $datei['tmp_name'],
 			'type'     => isset( $datei['type'] ) && is_string( $datei['type'] ) ? sanitize_mime_type( $datei['type'] ) : 'application/octet-stream',
 		);
+	}
+
+	private static function datei_groesse_gueltig( $laenge, $gemeldete_laenge ): bool {
+		return false !== $laenge
+			&& $laenge >= 1
+			&& $laenge <= self::MAX_DATEI_BYTES
+			&& absint( $gemeldete_laenge ) === $laenge;
 	}
 
 	private static function form_daten() {

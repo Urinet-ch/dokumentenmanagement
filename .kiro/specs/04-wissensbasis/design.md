@@ -52,12 +52,14 @@ flowchart LR
 ## Components and Interfaces
 
 ### Seitenmodell und Prüfung (`wissen/domain`)
-- `Wissensseite` (Pfad, Typ, Titel, Beschreibung, Schlagwörter, Status, `veraltetAb`, Vertraulichkeit, Inhalt,
-  Version, erzeugt, freigegeben, Hinweise) und `Quelleneintrag` (Schlüssel; entweder `dokumentId` mit
-  `seiteVon`/`seiteBis` und `auszug`, oder `quellSeiteId`; `seiteVon` darf nur in Entwürfen fehlen, Requirement 2.5). Typen und Ordner als Enum `Seitentyp`
+- `Wissensseite` (ID, Pfad, Typ, Titel, Beschreibung, Schlagwörter, Status, `veraltetAb`, Vertraulichkeit, Inhalt,
+  Version, Erzeuger und Freigeber mit Zeit, `quellePruefen`, `widerspruchOffen`, `wissensquelleId`,
+  `quellenRevision`) und `Quelleneintrag` (Schlüssel; entweder `dokumentId` mit `seiteVon`/`seiteBis` und
+  `auszug`, oder `quellSeiteId`; zusätzlich optional `sha256` für die Dokumentzuordnung beim Paketimport;
+  `seiteVon` darf nur in Entwürfen fehlen, Requirement 2.5). Typen und Ordner als Enum `Seitentyp`
   (Requirement 2.3).
 - Actors nach OKF: Menschen `human:<benutzer>`, KI `infomaniak/<modell>` (z. B. `infomaniak/mistral-small-4`),
-  Systemprozesse `process:wissen-lint` bzw. `process:wissen-ingest`.
+  importierte Erzeuger `extern:<akteur>` sowie Systemprozesse `process:wissen-lint` bzw. `process:wissen-ingest`.
 - `WissensMarkdown`: commonmark-java mit Footnotes-Extension, `escapeHtml(true)`, `sanitizeUrls(true)`. Derselbe
   Parser dient zum Prüfen und zum Darstellen, damit Prüfung und Anzeige nie auseinanderlaufen. Darstellung:
   Links `/pfad` → App-Route `/wissen/pfad`, Fussnoten → Quellenliste.
@@ -87,6 +89,8 @@ flowchart LR
 | Hinweis `HOEHERE_STUFE_VORHANDEN` | geplanter Pfad von einer Seite höherer Vertraulichkeit belegt (Requirement 5.12), nur für A17 sichtbar |
 | Hinweis `STUFE_STEIGT` | Annahme erhöht die wirksame Vertraulichkeit der Seite dauerhaft (Requirement 6.8) |
 
+Weitere Befunde und Hinweise beim Paketimport stehen in der Tabelle unter «Import-Dienst (`WissensImport`, …)».
+
 - Seitenangaben: Der Volltext aus Spec 01 (`pdftotext`) trennt Seiten mit `\f`. Spec 04 setzt voraus, dass
   `dokument.volltext` diese Trenner unverändert speichert (Folgeänderung Spec 01, design.md, `VERARBEITEN`).
   `Seitentext.von(volltext)` (`gemeinsam/domain`, umgesetzt mit Spec 02, Aufgabe 6.3, und von dort wiederverwendet)
@@ -95,7 +99,7 @@ flowchart LR
   `dokument.seiten` entspricht, gibt es keinen Ingest (Requirement 5.6).
 
 #### Umsetzung 13.4
-- `commonmark` und `commonmark-ext-footnotes` verwenden gemeinsam Version `0.32.0` (beide Artefakte in Maven Central
+- `commonmark` und `commonmark-ext-footnotes` verwenden gemeinsam Version `0.33.0` (beide Artefakte in Maven Central
   geprüft). `WissensMarkdown` wertet Fussnoten, Abschnitte, Aussagen und Links am selben CommonMark-Baum aus, den es
   darstellt. Rohes HTML wird escaped; externe oder ungültige Linkziele erhalten kein `href`, Bilder kein `src`.
 - Interne Linkziele sind nur `ueberblick` und `/<ordner>/<name>` aus den sechs festen Seitentypen; gespeichert wird
@@ -155,7 +159,7 @@ flowchart LR
   - Aufgabe 13.4 liefert die Links aus dem Inhalt als `Ergebnis.links`; das Schreiben nach `wissensseite_link`
     folgt mit der Freigabe (Schritt «Quelleneinträge, Links und Hüllen neu schreiben», Aufgabe 14.2).
   - Tika bringt `commonmark` mit `commonmark-ext-gfm-tables` und `-strikethrough` in Version `0.31.0` mit;
-    `dependencyManagement` hebt alle commonmark-Artefakte auf `${commonmark.version}` (`0.32.0`), damit keine
+    `dependencyManagement` hebt alle commonmark-Artefakte auf `${commonmark.version}` (`0.33.0`), damit keine
     gemischten Versionen auf dem Klassenpfad liegen.
 - Die allgemeine ArchUnit-Regel für framework-freie Domain-Typen bleibt bestehen; nur `WissensMarkdown` und seine
   inneren Typen dürfen zusätzlich von `org.commonmark` abhängen. Eine eigene ArchUnit-Regel hält diese Ausnahme eng.
@@ -222,6 +226,8 @@ flowchart LR
   Die archivierte Vertraulichkeit ist die Grenze für Personendaten: eine als `PERSONAL` eingestufte Quelle wird vor
   jedem KI-Aufruf abgelehnt. Es gibt keine automatische Erkennung von Personendaten in anders eingestuften
   Volltexten; deren korrekte Einstufung erfolgt bei der Dokumenterfassung.
+  Ein vom Erkennungsmuster erfasster Vertraulichkeitsvermerk im Volltext hebt die wirksame Quellstufe auf
+  `INTERN`; die so erzeugten Seitenvorschläge erhalten diese Stufe und der Dokumentdatensatz bleibt unverändert.
   Schätzung je Schritt mit Ein- und Ausgabe:
   `(Zeichen Text + Index + ueberblick + 2 × max-seiten × seite-max-zeichen + Anzahl Aufrufe × Systemprompt) / 3 × 1.3`
   Tokens. Ein WireMock-Szenario vergleicht die Schätzung mit `wissens_entwurf.tokens_*`.
@@ -367,7 +373,7 @@ flowchart LR
 ### Entwurf und Freigabe (`wissen/application`)
 - `DiffDienst`: zeilenbasiert über Markdown (java-diff-utils), dazu Felddiff (Titel, Beschreibung, Schlagwörter,
   Quelleneinträge). Widerspruchsblöcke und entfernte Fussnoten werden im Diff markiert.
-- `FreigabeDienst.annehmen(aenderungId, ifMatch, fassung?)`:
+- `FreigabeDienst.annehmen(benutzer, entwurfId, nummer, ifMatch, bearbeitung, stufe, grund, realIp)`:
   1. Rechte A17, ETag (428/412), Status `OFFEN`.
   2. Basisversion = aktuelle Version? Sonst `aenderung.status = VERALTET`, 412 (Requirement 6.6). «Neu erzeugen»
      reiht einen Teilauftrag `SEITE` gegen die aktuelle Version ein. Bei manuellen Entwürfen ohne Ingest-Quelle
@@ -495,7 +501,7 @@ flowchart LR
   einer Richtung, Befund `QUERVERWEIS_FEHLT`), `WissensPruefung` auf allen aktuellen Fassungen.
 - Kandidaten «veraltet» ohne KI (Requirement 10.3): Aussagen einer Seite, deren Quelldokument ein älteres
   Dokumentdatum hat als eine Wissensquelle, deren Quelle-Seite auf die Seite verlinkt oder mit ihr eine Quelle teilt.
-- Mit KI (Requirement 10.3, 10.4): Paare, die einander verlinken, eine Quelle teilen oder ≥ 2 Schlagwörter teilen,
+- Mit KI (Requirement 10.3, 10.4): Paare, die mindestens in einer Richtung verlinkt sind, eine Quelle teilen oder ≥ 2 Schlagwörter teilen,
   ohne Seiten mit `PERSONAL`-Dokument in der Hülle, nach letztem Prüfzeitpunkt und bei Gleichstand Paare mit
   `QUERVERWEIS_FEHLT` oder Kandidaten «veraltet» zuerst, höchstens `lint-paare`. Antwort `{widersprueche:[{seite, schluessel, gegenseite,
   gegenschluessel, text}], veraltet:[{seite, schluessel, neuere_quelle, text}], links:[{seite, ziel, text}]}`. Für
