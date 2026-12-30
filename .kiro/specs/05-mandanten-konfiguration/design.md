@@ -31,6 +31,9 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
 | KI-Modell, Schwellen `archiv.ki.*`, Aufbau des Prompts | Abnahme über Gate 0; konfigurierbar sind nur die Texte und Listen nach Req 8.1/8.2, ihre Stelle im Prompt ist fest. |
 | Seitentypen der Wissensbasis | Entscheid 09.11.2026 (Spec 04, 2.3); diese Spec ändert ihn nicht. |
 
+Der Eintrag zu `WISSENSQUELLE` hält den Entscheid vom 09.11.2026 fest; die Dokumentart wurde später durch Spec 04,
+Req 20.8–20.9 entfernt und wird vom aktuellen Code abgelehnt.
+
 ## Components and Interfaces
 
 ### Modul `konfiguration/`
@@ -46,15 +49,18 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   sind dort als `DiffEintrag` modelliert. Einspielen: Prüfen → Vergleichen →
   (kein Unterschied: Ende ohne Version, Req 1.3, 6.5) → Anwenden in **einer** Transaktion → Version anfügen →
   Protokoll; ein Fehler in einem Schritt rollt alles zurück (Req 1.3, 6.3).
-- `application/RegelPruefung` – `pruefe(dokument, alt, art, konfiguration)` → `List<Regelbefund>` (Code, Schwere,
-  Meldung); aufgerufen von Bestätigen (Spec 01, Aufgabe 3.4), Metadaten ändern (Aufgabe 3.5), Generator
-  (Aufgabe 4.7) und Drive-Import (Aufgabe 4.8). Mit `alt` erkennt sie, ob eine Änderung Felder einer Regel berührt
-  (Req 5.3). `EINDEUTIG` fragt über einen Port mit vorbereiteter Abfrage (Feldnamen nur aus der geprüften
-  Konfiguration, Werte als Parameter) nach bestätigten Dokumenten mit denselben Werten; die Meldung nennt nie eine
-  Dokument-ID (wie Spec 01, Requirement 3.4).
-- `application/Lueckenbericht` – `FOLGE` und `ERWARTET` je Art und Zeitraum; liefert fehlende Nummern bzw.
+- `application/RegelPruefung` – `pruefen(art, werte, vorher, dokumentId)` → `List<Warnung>`; verletzte
+  `FEHLER`-Regeln werfen `RegelVerletzt`, und der Leseweg liefert Verstösse als Warnungen. Der Schreibweg prüft
+  `PFLICHT_WENN` und `EINDEUTIG`; mit `vorher` erkennt er, ob eine Änderung Regelfelder berührt (Req 5.3).
+  Aufgerufen von Bestätigen (Spec 01, Aufgabe 3.4), Metadaten ändern (Aufgabe 3.5), Generator (Aufgabe 4.7) und
+  Drive-Import (Aufgabe 4.8). `EINDEUTIG` fragt über `RegelDatenPort` mit vorbereiteter Abfrage (Feldnamen aus der
+  geprüften Konfiguration, Werte als Parameter) nach bestätigten Dokumenten mit denselben Werten; die Meldung nennt
+  nie eine Dokument-ID (wie Spec 01, Requirement 3.4).
+- `ki/application/chat/Lueckenbericht` – Driving Port für den Lückenbericht. `ki/adapter/out/chat/KonfigurierteLuecken`
+  ermittelt mit den konfigurierten Regeln `FOLGE` und `ERWARTET` je Art und Zeitraum fehlende Nummern bzw.
   Zeiträume ohne Dokument. Recht nach Req 5.4. Nutzer: Spec 02 `vollstaendigkeit`, Spec 03 Altbestandsbericht (4.2).
-- `application/Funktionen` – `finanzVerfuegbar()` nach Req 8.8; Spec 02 und der Jahresexport fragen hier.
+- `application/Funktionen` – `finanzVerfuegbar()`, `steuerVerfuegbar()` und `steuerjahrExportVerfuegbar()`;
+  Spec 02 und der Jahresexport fragen die Finanzfunktion hier ab.
 - REST-Adapter: `KonfigurationsdateiResource`, `KonfigurationVersionResource`, `MandantEinstellungenResource`,
   `KlassifikationResource`, `ArtKlassifikationResource`, `RegelResource` und `FunktionenResource`.
 - `adapter/in/kommando/KonfigurationKommando` – Admin-Kommando über `ArchivMain` wie `mandant anlegen` (ohne
@@ -69,8 +75,10 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
   eine kleine Schnittstelle `Fristbezug.datum(dokument)` statt fester Parameter je Fall; Req 4.4 (leeres Feld) ergibt
   «unbefristet».
 - `mandant/` – `MandantProvisionierung` liest `seed/<code>/konfiguration.json` über den Port `KonfigurationSeed`
-  und spielt sie zusammen mit dem Seed-Teil `_alle` (Spec 04) als Version mit Quelle `SEED` ein, die auf Version 1
-  (Quelle `MIGRATION`) folgt (Req 1.6; Reihenfolge der Provisionierung siehe Spec 01 design.md «Mandant»); `SeedPruefung` ruft `Konfiguration.pruefen()` auf. Port `MandantEinstellungen` liefert
+  und spielt den vollständigen Mandantenseed als Version mit Quelle `SEED` ein, die auf Version 1
+  (Quelle `MIGRATION`) folgt (Req 1.6; Reihenfolge der Provisionierung siehe Spec 01 design.md «Mandant»).
+  Spec 04, Req 20.8–20.9, hat den gemeinsamen Seed für `WISSENSQUELLE` und die Dokumentart entfernt;
+  `SeedPruefung` ruft `Konfiguration.pruefen()` auf. Port `MandantEinstellungen` liefert
   `geschaeftsjahr_ende` und `kennungen` des aktuellen Mandanten (heute fehlt er, siehe Spec 01 `Aufbewahrung`).
 - `ki/` (Spec 01, Aufgabe 3.2) – `PromptBauer` setzt den festen Aufbau aus Spec 01 design.md zusammen und füllt ihn
   aus der Konfiguration: Rolle und Feldregeln aus den KI-Texten, Liste der Arten (`ki_vorschlag = ja`) mit
@@ -226,7 +234,7 @@ Eine alte Oberfläche darf Probevorschläge nicht als normale Vorschläge zur au
 | POST | `/konfiguration/pruefen`, `/konfiguration/vergleichen` | Datei im Body; Befunde bzw. Diff; ändert nichts | A11 |
 | PUT | `/konfiguration` | Datei einspielen; 200 mit neuer Version und Diff (bzw. ohne Version bei keinem Unterschied); 409 `KONFIGURATION_VERALTET`, 422 | A11 |
 | GET | `/berichte/luecken?geschaeftsjahr=` | Lückenbericht nach `FOLGE`/`ERWARTET`, Antwortform `VollstaendigkeitAbfrage.Antwort` (wie das Werkzeug `vollstaendigkeit`; bisher geplant `?art=&jahr=`: Parameter heisst wie beim Werkzeug, ohne Filter `art`, jede Kategorie nennt ihre Art); nur Rollen mit uneingeschränkter Sicht (Req 5.4); `@RolesAllowed` nennt alle Rollen (`@AlleArchivRollen`), der Endpunkt prüft die Sicht und meldet die Verweigerung (403 `NICHT_ERLAUBT`) ins Zugriffsprotokoll (Spec 01, Req 10.7) | `inhaber`, `treuhaender`, `geschaeftsstelle` |
-| GET | `/mandant/funktionen` | `{finanzVerfuegbar: bool, wissenVerfuegbar: bool}` (Req 8.8; Feldname so umgesetzt, Aufgabe 18.2; `wissenVerfuegbar` ergänzt Spec 04, Req 22.4, Aufgabe 25.1) | alle Rollen |
+| GET | `/mandant/funktionen` | `{finanzVerfuegbar: bool, wissenVerfuegbar: bool, steuerVerfuegbar: bool, steuerjahrExportVerfuegbar: bool, betreiberMandant: bool}` (`wissenVerfuegbar` ergänzt Spec 04, Req 22.4, Aufgabe 25.1; Steuerfunktionen und Betreiberkennzeichen gemäss aktuellem Endpunkt) | alle Rollen |
 
 Alle Änderungen einzelner Elemente verlangen `If-Match` mit der Konfigurationsversion (Req 7.6); jede Antwort trägt
 die neue Version als `ETag`. Bestehende Endpunkte: `POST/PATCH/DELETE /dokumentarten` nehmen die neuen Attribute an
@@ -281,7 +289,7 @@ separat angezeigt und bei einem Artwechsel nicht mitgesendet; sie bleiben nicht 
 archiv mandant konfiguration exportieren <code> [<datei>]
 archiv mandant konfiguration pruefen     <code> <datei>
 archiv mandant konfiguration vergleichen <code> <datei>
-archiv mandant konfiguration einspielen  <code> <datei> --wer <name> --grund <text>
+archiv mandant konfiguration einspielen  <code> <datei> --wer <name> --grund <text> [--bestaetigt <schluessel,…>]
 archiv mandant konfiguration ki-freigeben <code> --wer <name> --abnahme <verweis> [--angenommen <feld,...>]
 ```
 Nur für den Betreiber (Weg wie `archiv mandant anlegen`, kein HTTP). Exit-Code 0 nur bei Erfolg; `pruefen` und
@@ -296,9 +304,9 @@ am Anfang sind Kommentare; das Archiv ignoriert sie beim Einspielen und exportie
 Felder sind ungültig. Beim Export setzt das Archiv `basisVersion` auf die aktuelle Version; der Seed hat keine.
 `kiFreigegeben` stammt aus der Live-Tabelle `ki_texte` und wird in den aktuellen Versions-Snapshot und Export
 übernommen. Beim Einspielen wird der Wert nur geprüft; weicht er vom Live-Wert ab, lehnt das Archiv die Datei ab und
-bewahrt beim Speichern den Live-Wert (Req 6.6). Nur der Seed und `ki-freigeben` setzen ihn. Der Seed eines Mandanten enthält
-`WISSENSQUELLE` nicht; sie kommt aus dem Seed-Teil `_alle`, und Prüfung und Vergleich laufen über beide zusammen
-(Req 6.7, 9.2). Der Export enthält `WISSENSQUELLE` mit den Ergänzungen des Mandanten.
+bewahrt beim Speichern den Live-Wert (Req 6.6). Nur der Seed und `ki-freigeben` setzen ihn. Weder der
+Mandantenseed noch eine Konfigurationsversion enthält `WISSENSQUELLE`; eine eingespielte Datei mit dieser Art wird
+mit `DOKUMENTART_ENTFALLEN` abgelehnt (Spec 04, Req 20.8–20.9).
 Die optionale Art-Eigenschaft `qr_referenz_muster` heisst in der Konfigurationsdatei `qrReferenzMuster`; sie wird wie
 `belegnummer_muster` importiert, exportiert und geprüft. Sie ist kein Prompt- oder Antwortschemafeld (Spec 14, Req 8.3).
 
@@ -345,7 +353,8 @@ Beispiel (nur das Format; die Werte für `vhf-gsk` legt Spec 03 fest):
   Fristfeld (Req 4.2), `fremdbeleg_art` und `ohne_zahlungsdaten_art` (Req 2.8), `ki_felder` (Felder des
   Zusatz-Schemas).
 - Zusatz-Schemas und Pflichtfelder wie Spec 01, 9.5 (`ZusatzSchemaPruefer`), Muster nach Req 2.4, reservierte Felder
-  nach Req 2.7, `WISSENSQUELLE` nach Req 2.6, Parameternamen nach Req 8.6.
+  nach Req 2.7, Parameternamen nach Req 8.6. Eine Konfigurationsdatei mit der entfernten Art `WISSENSQUELLE` wird
+  mit Befund `DOKUMENTART_ENTFALLEN` abgelehnt (Spec 04, Req 20.9).
 - Die Zusatzfeldnamen `herkunft` und `bittePruefen` sind für KI-Vorschlagsmetadaten reserviert und dürfen nicht als
   Zusatzfelder einer Dokumentart definiert werden. Die Prüfung umfasst auch an der Wurzel wirkende Kombinatoren,
   Verweise und passende `patternProperties`; Felder innerhalb verschachtelter Objekte sind nicht betroffen.
@@ -442,7 +451,7 @@ Umsetzung 17.6 (Nachbesserung Review PR #304):
 ## Data Models (`db/mandant`)
 Die Tabellen und Änderungen liegen in den Changesets 037 (`konfiguration_version` und Versionsbezug),
 038 (Protokollaktion), 040 (Dokumentart-Konfiguration), 042 (Fristbezüge), 045 (Klassifikationen),
-046 (Regeln) und 048 (KI-Texte).
+046 (Regeln), 048 (KI-Texte) und 234 (`dokumentart.qr_referenz_muster`).
 ```
 -- Changeset 040 dokumentart-konfiguration
 alter table dokumentart add selbst_ausgestellt boolean not null default false,
@@ -607,7 +616,7 @@ und keine zusätzliche Transaktionslogik für einen bereits atomaren Schritt.
 ## Error Handling (neue Codes)
 | Status | Code | Wann |
 | --- | --- | --- |
-| 422 | `KONFIGURATION_UNGUELTIG` | Datei oder Element verletzt Schema oder Prüfungen; `befunde[]` mit `pfad`, `meldung` |
+| 422 | `KONFIGURATION_UNGUELTIG` | Datei oder Element verletzt Schema oder Prüfungen; `befunde[]` mit `pfad`, `code`, `meldung` |
 | 409 | `KONFIGURATION_IN_GEBRAUCH` | Löschen eines Elements mit Dokumenten |
 | 409 | `KONFIGURATION_VERALTET` | `basisVersion` ≠ aktuelle Version |
 | 422 | `KLASSIFIKATION_UNGUELTIG` | Werte am Dokument passen nicht zur Art (Req 3.5) |
@@ -619,7 +628,8 @@ Ebenso trägt die Aufgabe, die das Recht A11 erweitert, das in Spec 01, 2.6 und 
 (`RechtematrixSpecTest`); die Bezeichnung der Zeile A11 bleibt.
 
 ## Testing Strategy
-- JUnit: `Konfiguration.pruefen` (jede Prüfung ein Fall), `RegelPruefung` je Typ, `Lueckenbericht`,
+- JUnit: `Konfiguration.pruefen` (jede Prüfung ein Fall), `RegelPruefung` für `PFLICHT_WENN` und `EINDEUTIG`,
+  `RegelbasierteLueckenTest` für `FOLGE` und `ERWARTET`, `VollstaendigkeitAbfrageTest`,
   `KonfigurationsVergleich`, `Aufbewahrung` mit `BELEGDATUM` und `FELD`, `KonfigurationSeedTest` (Req 6.7),
   Rundlauf Export → Einspielen ergibt keine Version (Req 6.5), Zeichenvergleich von Prompt und Antwortschema mit und
   ohne `qr_referenz_muster` sowie Snapshot-Test der Nachbearbeitung für `urinet` (Req 8.3), Append-only der Versionen
@@ -675,9 +685,9 @@ Code kommen: Fehlercodes und A11 (siehe oben) sowie die Stammdaten-Tabelle (Aufg
   design.md: Stammdaten-Tabelle für `vhf-gsk` analog Spec 01, öffentlicher Filter unverändert; Aufgaben 10.2
   (Seed), 10.4 (Felder je Art aus Aufgabe 18.4), 11.2 und 11.5 (Filter nach Klassifikationen), 12.2 (Vollexport),
   12.3 (`MandantenIsolationIT`).
-- **Spec 04:** 1.1 und design.md «Seed-Teil» (die Ergänzung von `WISSENSQUELLE` für `vhf-gsk` kommt aus der
-  Konfiguration von `vhf-gsk`, nicht aus dem mandantenunabhängigen Seed-Teil; der Seed-Teil legt die Art an, wenn der
-  Code fehlt), 1.5 (fest `ki_vorschlag = nein`, Req 2.6), Aufgabe 13.2.
+- **Spec 04:** Req 20.8–20.9 entfernt `WISSENSQUELLE` als Dokumentart und den gemeinsamen Seed; Konfigurationen, die
+  die Art noch enthalten, werden mit `DOKUMENTART_ENTFALLEN` abgelehnt. Die bisherigen Kriterien 1.1–1.6 und 5.1
+  gelten gemäss Req 20.8 für markierte Dokumente statt für eine Dokumentart; Aufgabe 13.2.
 - **Steering:** structure.md «Belegnummern» (Werte von `urinet`, gepflegt in der Konfiguration; Ausgangsrechnung
   als `^(?<jahr>\d{4})-(?<nr>\d{3})$`), Modul
   `konfiguration/`, `seed/<code>/konfiguration.json`, `features/konfiguration/`; tech.md Spec-Tags `@spec-01` bis
