@@ -12,7 +12,7 @@ Funktionalität: Wissenspakete synchron und ohne KI als Entwurf importieren
     Wenn der Inhaber die importierte Änderung mit ihrem ETag annimmt
     Dann ist eine belegte Seite mit externer Provenienz und Import-Abschlusslog freigegeben
 
-  @req-19.9 @req-19.10 @req-19.17
+  @req-19.9 @req-19.10 @req-19.11 @req-19.17
   Szenario: Wissenspaket gegen die aktuellen Seiten abgleichen
     Dann unterscheidet der Import neue geänderte und unveränderte Seiten ohne Seitenbereichsfehler
 

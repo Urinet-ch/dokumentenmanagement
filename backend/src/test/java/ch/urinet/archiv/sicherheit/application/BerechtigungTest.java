@@ -4,11 +4,14 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,6 +80,37 @@ class BerechtigungTest {
         assertThatThrownBy(() -> mit(true).wissensseitenAktion(MITARBEITER, Aktion.A14, true))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Keine Wissensbasis-Aktion");
+    }
+
+    @Test
+    @Tag("req-12.1")
+    void wissensaktionenFolgenDerRechtematrixFuerAlleRollen() {
+        Map<Rolle, Set<Aktion>> erlaubt = Map.of(
+                Rolle.INHABER, Set.of(Aktion.A15, Aktion.A16, Aktion.A17, Aktion.A18, Aktion.A19),
+                Rolle.MITARBEITER, Set.of(Aktion.A15, Aktion.A18),
+                Rolle.TREUHAENDER, Set.of(Aktion.A15),
+                Rolle.GESCHAEFTSSTELLE, Set.of(Aktion.A15, Aktion.A16, Aktion.A17, Aktion.A18));
+        List<Aktion> wissensaktionen = List.of(Aktion.A15, Aktion.A16, Aktion.A17, Aktion.A18, Aktion.A19);
+        Berechtigung berechtigung = mit(true);
+
+        erlaubt.forEach((rolle, erlaubteAktionen) -> {
+            Benutzer benutzer = new Benutzer("probe-" + rolle.name().toLowerCase(), rolle);
+            wissensaktionen.forEach(aktion -> {
+                int verweigerungenVorher = gemeldet.size();
+                if (erlaubteAktionen.contains(aktion)) {
+                    assertThatCode(() -> berechtigung.wissensseitenAktion(benutzer, aktion, true))
+                            .as("%s für %s", aktion, rolle)
+                            .doesNotThrowAnyException();
+                    assertThat(gemeldet).hasSize(verweigerungenVorher);
+                } else {
+                    assertThatThrownBy(() -> berechtigung.wissensseitenAktion(benutzer, aktion, true))
+                            .as("%s für %s", aktion, rolle)
+                            .isInstanceOfSatisfying(Verweigerung.class,
+                                    v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+                    assertThat(gemeldet).hasSize(verweigerungenVorher + 1);
+                }
+            });
+        });
     }
 
     @Test
