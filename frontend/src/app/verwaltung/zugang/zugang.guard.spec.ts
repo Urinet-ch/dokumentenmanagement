@@ -41,6 +41,7 @@ describe('zugangGuard', () => {
     anmeldung.angemeldet.mockReset();
     anmeldung.benutzer.mockReset();
     funktionen.darfZugang.mockReset();
+    funktionen.bereit.mockReset().mockResolvedValue(undefined);
   });
 
   it('führt abgemeldete Personen zur Anmeldung mit Rücksprungziel', async () => {
@@ -67,5 +68,18 @@ describe('zugangGuard', () => {
     anmeldung.benutzer.mockReturnValue({ id: '1', rolle: 'mitarbeiter', mandant: 'anderer' });
     const andereRolle = await pruefen();
     expect(TestBed.inject(Router).serializeUrl(andereRolle as UrlTree)).toBe('/nicht-gefunden');
+  });
+
+  it('verwirft den Funktionsstand, wenn während des Ladens der Mandant wechselt', async () => {
+    let fertig!: () => void;
+    funktionen.bereit.mockReturnValue(new Promise<void>((resolve) => { fertig = resolve; }));
+    anmeldung.angemeldet.mockReturnValue(true);
+    anmeldung.benutzer.mockReturnValue({ id: '1', rolle: 'inhaber', mandant: 'erster' });
+    funktionen.darfZugang.mockReturnValue(true);
+    const pruefung = pruefen();
+    anmeldung.benutzer.mockReturnValue({ id: '1', rolle: 'inhaber', mandant: 'zweiter' });
+    fertig();
+    const ziel = await pruefung;
+    expect(TestBed.inject(Router).serializeUrl(ziel as UrlTree)).toBe('/nicht-gefunden');
   });
 });
