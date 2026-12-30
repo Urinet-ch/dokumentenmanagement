@@ -25,7 +25,7 @@ meldet der Vorflug `FEHLT`; sind die Variablenlisten nicht lesbar, endet er mit 
 | `ARCHIV_DATA_KEY_VORHER` nicht gesetzt | `HINWEIS` (nur bei Datenschlüssel-Rotation nötig) |
 | Pflicht-Variable fehlt | `FEHLT`, Exit 1 |
 | Optionale Variable fehlt (Scan-Zuordnung, Geschäftsjahr-Liste, Sicherungsüberwachung) | `HINWEIS` |
-| `DEPLOY_AKTIV` fehlt als Repo-Variable oder ist nicht leer und nicht `true` | `FEHLT` |
+| `DEPLOY_AKTIV` fehlt als Repo-Variable oder hat einen anderen Wert als `true` | `FEHLT` (GitHub überspringt den Deploy sonst); einen leeren Wert meldet der Vorflug nicht, der Deploy läuft auch dann nicht |
 | `ARCHIV_UEBERWACHUNG_SICHERUNG_AKTIV` weder `true` noch `false` | `FEHLT` |
 | `ARCHIV_MANDANT_GESCHAEFTSJAHR_FOLGT_BELEGDATUM` keine gültige kommagetrennte Mandantenliste | `FEHLT` |
 | `ARCHIV_SCAN_MANDANTEN` ungültige Zuordnung | `FEHLT` (die Schlüsselzeilen je Benutzer prüft der Deploy selbst, das Secret ist nicht lesbar) |
