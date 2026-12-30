@@ -37,8 +37,10 @@ class MicrometerZugangKennzahlenTest {
         MicrometerZugangKennzahlen kennzahlen = new MicrometerZugangKennzahlen(registry, cache);
 
         kennzahlen.verweigert();
-        assertThat(registry.get(MicrometerZugangKennzahlen.VERWEIGERT).tag("grund", "NUR_TAILNET")
-                .counter().count()).isEqualTo(1);
+        var verweigerungen = registry.get(MicrometerZugangKennzahlen.VERWEIGERT).counter();
+        assertThat(verweigerungen.getId().getTags())
+                .containsExactly(io.micrometer.core.instrument.Tag.of("grund", "NUR_TAILNET"));
+        assertThat(verweigerungen.count()).isEqualTo(1);
         assertThat(registry.get(MicrometerZugangKennzahlen.ZUSTAND).gauge().value()).isEqualTo(1);
 
         cache.veroeffentlichen(new ZugangEinstellung(2, false, true, Optional.empty(), Instant.EPOCH));

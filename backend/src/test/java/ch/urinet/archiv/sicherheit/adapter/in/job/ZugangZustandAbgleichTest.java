@@ -116,6 +116,32 @@ class ZugangZustandAbgleichTest {
         assertThat(cache.nurTailnet()).isFalse();
     }
 
+    @Test
+    @Tag("req-6.3")
+    void voruebergehenderLesefehlerHebtAktiveSperreNichtAuf() {
+        ZugangEinstellung gesperrt = einstellung(1, true);
+        ZugangEinstellungPort speicher = new ZugangEinstellungPort() {
+            @Override
+            public ZugangEinstellung lesen() {
+                throw new ZugangSpeicherfehler("Lesefehler", new IllegalStateException());
+            }
+
+            @Override
+            public Aenderung aendern(int erwarteteVersion, boolean nurTailnet, boolean ausnahmeWebseiten,
+                                     String benutzer) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        ZugangZustandCache cache = new ZugangZustandCache(speicher);
+        cache.veroeffentlichen(gesperrt);
+        ZugangZustandAbgleich abgleich = new ZugangZustandAbgleich(cache);
+
+        assertThatCode(abgleich::takt).doesNotThrowAnyException();
+
+        assertThat(cache.stand()).contains(gesperrt);
+        assertThat(cache.nurTailnet()).isTrue();
+    }
+
     private static ZugangEinstellung einstellung(int version, boolean nurTailnet) {
         return new ZugangEinstellung(version, nurTailnet, true, Optional.empty(), Instant.EPOCH);
     }

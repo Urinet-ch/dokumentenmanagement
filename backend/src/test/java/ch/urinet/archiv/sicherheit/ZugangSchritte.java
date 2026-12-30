@@ -90,6 +90,27 @@ public class ZugangSchritte {
         aendern(benutzer, false, false, true, true);
     }
 
+    @Wenn("«{word}» schaltet den Zugang ohne Passkey aus")
+    public void ohnePasskeyAusschalten(String benutzer) {
+        aendern(benutzer, false, true, false, true);
+    }
+
+    @Wenn("«{word}» ändert die Webseiten-Ausnahme ohne Passkey")
+    public void webseitenAusnahmeOhnePasskeyAendern(String benutzer) {
+        aendern(benutzer, false, false, false, false);
+    }
+
+    @Wenn("«{word}» den Zugang mit Passkey über Tailnet ohne Bestätigung einschaltet")
+    public void ohneBestaetigungEinschalten(String benutzer) {
+        Response stand = anfrage(benutzer, true).get(ZUGANG);
+        assertThat(stand.statusCode()).isEqualTo(200);
+        antwort = anfrageMitPasskey(benutzer, true)
+                .header("If-Match", stand.getHeader("ETag"))
+                .contentType("application/json")
+                .body(Map.of("nurTailnet", true, "ausnahmeWebseiten", true, "bestaetigt", false))
+                .put(ZUGANG);
+    }
+
     @Wenn("«{word}» den Zugang mit Passkey über Tailnet einschaltet")
     public void mitPasskeyEinschalten(String benutzer) {
         aendern(benutzer, true, true, true, true);
@@ -108,7 +129,7 @@ public class ZugangSchritte {
 
     @Wenn("«{word}» die Zugangseinstellung abfragt")
     public void zugangAbfragen(String benutzer) {
-        antwort = anfrage(benutzer, false).get(ZUGANG);
+        antwort = anfrage(benutzer, true).get(ZUGANG);
     }
 
     @Wenn("«{word}» die API ohne Tailnet-Merkmal und mit Quelladressenkopf aufruft")
