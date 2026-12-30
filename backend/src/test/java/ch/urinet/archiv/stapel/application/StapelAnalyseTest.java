@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +67,20 @@ class StapelAnalyseTest {
     void laedtDasOriginalImMandantenDesAuftrags() throws Exception {
         analyse().ausfuehren(auftrag);
         assertThat(kopieMandant).isEqualTo(auftrag.mandant());
+    }
+
+    @Test
+    void arbeitsdateiWirdAuchBeiFehlerAufgeraeumt() throws Exception {
+        analyse().ausfuehren(auftrag);
+        try (var dateien = Files.list(temp.resolve("stapel"))) {
+            assertThat(dateien).isEmpty();
+        }
+
+        kopieHash = "b".repeat(64);
+        assertThatThrownBy(() -> analyse().ausfuehren(auftrag)).isInstanceOf(IllegalStateException.class);
+        try (var dateien = Files.list(temp.resolve("stapel"))) {
+            assertThat(dateien).isEmpty();
+        }
     }
 
     @Test
