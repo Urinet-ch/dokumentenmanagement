@@ -77,6 +77,7 @@ public class WissenExportResource {
         try {
             exportId = UUID.fromString(id);
         } catch (IllegalArgumentException e) {
+            verwaltung.ungueltigeId(benutzer());
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         WissenExportVerwaltung.Abruf abruf = verwaltung.abrufen(benutzer(), mandant, exportId);

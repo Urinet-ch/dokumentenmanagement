@@ -2,8 +2,6 @@ package ch.urinet.archiv.wissen.application;
 
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.VorsignierteUrl;
-import ch.urinet.archiv.gemeinsam.domain.FachFehler;
-import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
@@ -61,8 +59,11 @@ public class WissenExportVerwaltung {
     @Transactional
     public Abruf abrufen(Benutzer benutzer, MandantCode mandant, UUID id) {
         berechtigung.aktion(benutzer, Aktion.A19);
-        WissenExportRepository.Export export = repository.laden(id)
-                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        Optional<WissenExportRepository.Export> gefunden = repository.laden(id);
+        if (gefunden.isEmpty()) {
+            berechtigung.wissensseitenAktion(benutzer, Aktion.A19, false);
+        }
+        WissenExportRepository.Export export = gefunden.orElseThrow();
         if (!export.herunterladbar(uhr.instant())) {
             return new Abruf(export, Optional.empty());
         }
@@ -70,5 +71,9 @@ public class WissenExportVerwaltung {
                 export.fertig().plus(Duration.ofHours(24)), "wissensexport-" + mandant.wert() + ".zip");
         protokoll.heruntergeladen(id, export.sha256());
         return new Abruf(export, Optional.of(url));
+    }
+
+    public void ungueltigeId(Benutzer benutzer) {
+        berechtigung.wissensseitenAktion(benutzer, Aktion.A19, false);
     }
 }

@@ -12563,11 +12563,13 @@ paths:
       tags:
       - Wissensbasis
       parameters:
-      - name: id
+      - description: ID des Entwurfs
+        schema:
+          type: string
+          format: uuid
+        name: id
         in: path
         required: true
-        schema:
-          $ref: "#/components/schemas/UUID"
       responses:
         "200":
           description: Entwurf mit Importherkunft für A17; nur Status für A18

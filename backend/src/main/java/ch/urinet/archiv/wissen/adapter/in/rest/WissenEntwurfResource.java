@@ -87,9 +87,18 @@ public class WissenEntwurfResource {
                     WissenEntwurfLesen.Vollansicht.class, WissenEntwurfLesen.StatusAnsicht.class})))
     @APIResponse(responseCode = "403", description = "Rolle darf den Entwurf nicht lesen")
     @APIResponse(responseCode = "404", description = "Entwurf nicht gefunden")
-    public Response lesen(@PathParam("id") UUID id) {
+    public Response lesen(@PathParam("id") @Parameter(description = "ID des Entwurfs",
+            schema = @Schema(format = "uuid")) String id) {
         mandant.pruefen();
-        return privat(lesen.lesen(benutzer(), id));
+        Benutzer benutzer = benutzer();
+        UUID entwurfId;
+        try {
+            entwurfId = UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            lesen.nichtGefunden(benutzer);
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+        return privat(lesen.lesen(benutzer, entwurfId));
     }
 
     @POST
@@ -109,7 +118,16 @@ public class WissenEntwurfResource {
     @APIResponse(responseCode = "429", description = "Ingest- oder Monatsbudget reicht nicht aus")
     public Response abschnittWiederholen(@PathParam("entwurfId") UUID entwurfId, @PathParam("nr") int nummer) {
         mandant.pruefen();
-        WissenIngestStarten.Ergebnis ergebnis = ingest.abschnittWiederholen(entwurfId, nummer, benutzer().id());
+        Benutzer benutzer = benutzer();
+        WissenIngestStarten.Ergebnis ergebnis;
+        try {
+            ergebnis = ingest.abschnittWiederholen(entwurfId, nummer, benutzer.id());
+        } catch (FachFehler fehler) {
+            if (fehler.code() == Fehlercode.NICHT_GEFUNDEN) {
+                lesen.nichtGefunden(benutzer);
+            }
+            throw fehler;
+        }
         return Response.accepted(new WissenIngestResource.AuftragDto(ergebnis.entwurfId(), ergebnis.status(),
                 ergebnis.geschaetzteTokens(), ergebnis.hinweis())).build();
     }
