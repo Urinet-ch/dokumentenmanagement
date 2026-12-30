@@ -11,6 +11,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugImageTestRessource;
+import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.ArchivierenHandler;
 import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
@@ -136,6 +137,45 @@ class VerarbeitungResilienzTest {
         assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
         auftraege.aendern(auftrag, "nicht_vor = now()");
         starten(worker(ablage, ocr)).get(5, TimeUnit.MINUTES);
+        assertFertig(id, auftrag, original);
+    }
+
+    @Test
+    void unterbrechungNachOcrRueckkehrVerhindertErgebnisCommit() throws Exception {
+        UUID id = dokument();
+        List<String> original = original(id);
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        OcrPort abgeschlossenesOcr = schnellesOcr();
+        OcrPort mitUnterbrechungNachRueckkehr = new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) throws InterruptedException {
+                T ergebnis = abgeschlossenesOcr.verarbeiten(eingabe, verwertung);
+                Thread.currentThread().interrupt();
+                return ergebnis;
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) throws InterruptedException {
+                return abgeschlossenesOcr.layoutText(pdf, zeitgrenze);
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung)
+                    throws InterruptedException {
+                return abgeschlossenesOcr.seitenbilder(pdf, render, verwertung);
+            }
+        };
+
+        starten(worker(ablage, mitUnterbrechungNachRueckkehr)).get(30, TimeUnit.SECONDS);
+
+        assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "VERARBEITUNG")
+                .containsEntry("s3_pdfa", null).containsEntry("volltext", null);
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+        assertThat(hilfe.versionen(MANDANT, VerarbeitungTestHilfe.pdfaSchluessel(id))).hasSize(1);
+
+        auftraege.ausfuehren("update public.auftrag set nicht_vor = now() where id = " + auftrag);
+        starten(worker(ablage, schnellesOcr())).get(30, TimeUnit.SECONDS);
         assertFertig(id, auftrag, original);
     }
 
@@ -799,6 +839,51 @@ class VerarbeitungResilienzTest {
                 Duration.ofSeconds(5), "A");
         arbeiter.add(worker);
         return worker;
+    }
+
+    private AuftragArbeiter worker(AuftragHandler testHandler, Duration zeitgrenze) {
+        var verzeichnis = new AuftragHandlerVerzeichnis(handler, config) {
+            @Override
+            public Set<AuftragTyp> typen() {
+                return Set.of(testHandler.typ());
+            }
+
+            @Override
+            public AuftragHandler handler(AuftragTyp typ) {
+                return testHandler;
+            }
+
+            @Override
+            public Duration zeitgrenze(AuftragTyp typ) {
+                return zeitgrenze;
+            }
+        };
+        var worker = new AuftragArbeiter(schlange, verzeichnis, kontext, 1, Duration.ofMillis(100),
+                Duration.ofSeconds(1), "A");
+        arbeiter.add(worker);
+        return worker;
+    }
+
+    @Test
+    void verarbeitungsZeitgrenzeSetztSofortFehlerOhneWiederholung() throws Exception {
+        AuftragHandler haengend = new AuftragHandler() {
+            @Override
+            public AuftragTyp typ() {
+                return VerarbeitenHandler.TYP;
+            }
+
+            @Override
+            public void ausfuehren(Auftrag auftrag) throws InterruptedException {
+                Thread.sleep(TimeUnit.SECONDS.toMillis(5));
+            }
+        };
+        UUID id = dokument();
+        long auftrag = hilfe.einreihen(MANDANT, id);
+
+        starten(worker(haengend, Duration.ofMillis(200))).get(10, TimeUnit.SECONDS);
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
     }
 
     private CompletableFuture<Void> starten(AuftragArbeiter worker) {
