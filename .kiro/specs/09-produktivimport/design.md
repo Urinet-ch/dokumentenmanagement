@@ -527,8 +527,8 @@ Umsetzung (Aufgabe 27.5, 28.11.2026):
 | GET | `/api/v1/quellen/{code}/laeufe` | Läufe | A27 |
 | POST | `/api/v1/dokumente/pruefsummen` | `{sha256:[…]}` (höchstens 1'000) → `{vorhanden:[…]}` ohne IDs | A1, Scope `import` |
 
-`EndpunktWaechterTest` erlaubt `@ErlaubtScope` heute nur an `POST` mit A1 auf dem Pfad des Scopes; die
-Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderung Spec 01, design.md).
+`EndpunktWaechterTest` führt die Prüfsummen-Abfrage sowie Start und Abschluss von Quellläufen als ausdrücklich
+gelistete Ausnahmen für den Scope `import` (Folgeänderung Spec 01, design.md).
 
 #### Umsetzung (Aufgabe 27.6, 28.11.2026)
 - Fachbereich `importe/` mit eigenen Unterpaketen `domain/quelle`, `application/quelle` (`QuellenVerwaltung`,
@@ -666,7 +666,7 @@ Korrespondenz ohne Anhang ist optional.
 ### 8. Dateinamen-Regeln und Nachlauf
 - Regeln je Mandant als neuer Abschnitt `dateinamenRegeln` der Konfigurationsdatei (Spec 05, Requirement 6, versioniert, Prüfung in `Konfiguration.pruefen`): `{nr, muster, art, felder:{belegnummer|periode|partner|person: gruppe}}`, erste passende gewinnt, ohne Gross-/Kleinschreibung, JDK-Regex mit Zeitgrenze. Regeln für inaktive Arten werden übersprungen und gelten nach deren Reaktivierung wieder.
 - Anwendung nur für Dokumente mit Token-Scope `import` (Drive-Import, Mac-Eingang), beim Erfassen; ohne passende Regel bleibt der Vorschlag unverändert. Das Ergebnis (Felder, Regel-Nr.) liegt am Dokument, damit Auftragsnutzlasten keinen Dateinamen tragen (Spec 01, 3.12). Der KI-Vorschlag übernimmt die Felder mit Sicherheit 1.0 und Herkunft `DATEINAME`; Prompt, Text und Bild bleiben unverändert.
-- Beispiel-Regeln `urinet` (Präfixe von Fabian bestätigt am 29.11.2026, Nummern nach den Mustern in `structure.md`): Ausgangsrechnung `^UriNet_Rechnung_(?<belegnummer>\d{4}-\d{3})_(?<partner>.+)\.pdf$`, Offerte `^UriNet_Offerte_(?<belegnummer>O-\d{4}-\d{3})_(?<partner>.+)\.pdf$`, Lohnabrechnung `^UriNet_Lohnabrechnung_(?<periode>\d{4}-\d{2})_(?<person>.+)\.pdf$`, Lieferantenbeleg `^(?<belegnummer>F\d{4})[_ ](?<partner>.+)\.pdf$`, Altbestand `^(?<belegnummer>R\d{4})[_ ](?<partner>.+)\.pdf$` (Belegnummer über Alias), Ausgangsrechnung ohne Präfix `^(?<belegnummer>\d{4}-\d{3})[_ ](?<partner>.+)\.pdf$`.
+- Beispiel-Regeln `urinet` (Präfixe von Fabian bestätigt am 29.11.2026, Nummern nach den Mustern in `structure.md`): Ausgangsrechnung `^UriNet_Rechnung_(?<belegnummer>\d{4}-\d{3})_(?<partner>.+)\.pdf$`, Offerte `^UriNet_Offerte_(?<belegnummer>O-\d{4}-\d{3})_(?<partner>.+)\.pdf$`, Lohnabrechnung `^UriNet_Lohnabrechnung_(?<periode>\d{4}-(?:0[1-9]|1[0-2]))_(?<person>.+)\.pdf$`, Lieferantenbeleg `^(?<belegnummer>F\d{4})[_ ](?<partner>.+)\.pdf$`, Altbestand `^(?<belegnummer>R\d{4})[_ ](?<partner>.+)\.pdf$` (Belegnummer über Alias), Ausgangsrechnung ohne Präfix `^(?<belegnummer>\d{4}-\d{3})[_ ](?<partner>.+)\.pdf$`.
 - Partner-Hinweis: Binde- und Unterstriche werden zu Leerzeichen, danach der normale Partner-Abgleich (Spec 01, 7.4).
 - `DateinamenAbgleich` nach der OCR: kommt die Belegnummer im Volltext nicht vor, Feld «bitte prüfen» (9.3).
 - Aliasse: Tabelle `belegnummer_alias` (A11), Startwerte `<alias-startwerte>` pflegt Fabian.
@@ -711,7 +711,7 @@ Korrespondenz ohne Anhang ist optional.
     Typ, aber nur soweit beide Dokumente der jeweiligen Beziehung für den Benutzer sichtbar und ohne Durchgang über
     unsichtbare Dokumente erreichbar sind. Verworfene Dubletten sind keine Fassungen oder Anhänge und erscheinen nicht
     in dieser Liste.
-- Bestehende Abfragen filtern `hauptfassung = true`: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht), Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`), Zähler der Suche.
+- Bestehende Auswertungen berücksichtigen nur Hauptfassungen: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht) und Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`). Die Suche zählt stattdessen sichtbare Belegfamilien und kann eine passende Nebenfassung anzeigen (siehe Umsetzung 29.7).
 
 #### Nachtrag (Spec 14, Aufgabe 47.8)
 - Regel `QR_KONTO_REFERENZ`: Zwei Dokumente derselben Art mit gleichem Konto und gleicher Referenz (QRR oder SCOR) aus
@@ -761,7 +761,7 @@ Korrespondenz ohne Anhang ist optional.
   unbestätigte Hauptfassung offenzulegen.
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
 - Kein neuer Regeltyp: `VollstaendigkeitBericht` holt die Lücken über den bestehenden Lückenbericht (Port in `ki/application`, heute `KonfigurierteLuecken` und `LueckenberichtResource`) und ergänzt drei feste Prüfungen: Quellen (Register), Eingangskorb (leer), Stapel (keiner `ANGEHALTEN`).
-- Konfiguration `urinet`: neue Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`), Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` aus `<startwerte-vollstaendigkeit>` (als neue Konfigurationsversion, Spec 05).
+- Konfiguration `urinet`: Die neuen Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`) sowie Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` folgen mit den offenen `<startwerte-vollstaendigkeit>` als neue Konfigurationsversion (Spec 05, Aufgabe 29.8a).
 - `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Die Lückenkennung wird aus Belegnummer bzw. `JJJJ-MM` und Gruppe abgeleitet.
 - PDF-Fassung mit PDFBox (Regel, Status, Lücken, Begründungen); im Jahresexport als `vollstaendigkeit.pdf` und `vollstaendigkeit.json`; Chat-Werkzeug `vollstaendigkeit` liest denselben Dienst.
 
