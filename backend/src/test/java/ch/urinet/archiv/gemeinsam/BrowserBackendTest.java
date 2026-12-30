@@ -26,9 +26,6 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,10 +41,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -136,7 +131,7 @@ class BrowserBackendTest {
         reranker.setzen(TestRerankerPort.Ersatz.STUB);
         chat.verhalten(TestChatAgent.Verhalten.ECHT, "");
         var config = ConfigProvider.getConfig();
-        aufMinioWarten(URI.create(config.getValue("quarkus.s3.endpoint-override", String.class)),
+        MinioBereitschaft.warten(URI.create(config.getValue("quarkus.s3.endpoint-override", String.class)),
                 Duration.ofSeconds(60));
         for (String code : List.of("urinet", "vhf-gsk", "fabian-aschwanden")) {
             if (!imRegister(code)) {
@@ -161,39 +156,6 @@ class BrowserBackendTest {
             chat.zuruecksetzen();
             Files.deleteIfExists(BEREIT);
             Files.deleteIfExists(STOPP);
-        }
-    }
-
-    static void aufMinioWarten(URI endpoint, Duration frist) throws InterruptedException {
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build();
-        long ende = System.nanoTime() + frist.toNanos();
-        while (true) {
-            long verbleibend = ende - System.nanoTime();
-            if (verbleibend <= 0) {
-                throw new IllegalStateException("Objektspeicher MinIO innerhalb der Frist nicht bereit");
-            }
-            HttpRequest anfrage = HttpRequest.newBuilder(endpoint.resolve("/minio/health/ready"))
-                    .timeout(Duration.ofNanos(Math.min(verbleibend, Duration.ofSeconds(1).toNanos())))
-                    .GET().build();
-            var antwort = client.sendAsync(anfrage, HttpResponse.BodyHandlers.discarding());
-            try {
-                if (antwort.get(Math.min(verbleibend, Duration.ofSeconds(1).toNanos()),
-                        TimeUnit.NANOSECONDS).statusCode() == 200) {
-                    return;
-                }
-            } catch (TimeoutException e) {
-                // MinIO kann während des Starts noch nicht antworten.
-            } catch (ExecutionException e) {
-                if (!(e.getCause() instanceof IOException)) {
-                    throw new IllegalStateException("Objektspeicher MinIO: Bereitschaftsprüfung fehlgeschlagen");
-                }
-            } finally {
-                antwort.cancel(true);
-            }
-            verbleibend = ende - System.nanoTime();
-            if (verbleibend > 0) {
-                TimeUnit.NANOSECONDS.sleep(Math.min(verbleibend, Duration.ofMillis(200).toNanos()));
-            }
         }
     }
 

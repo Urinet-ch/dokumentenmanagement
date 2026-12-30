@@ -1,5 +1,6 @@
 package ch.urinet.archiv.mandant;
 
+import ch.urinet.archiv.gemeinsam.MinioBereitschaft;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung;
 import ch.urinet.archiv.mandant.application.KonfigurationSeed;
 import ch.urinet.archiv.mandant.application.MandantBucket;
@@ -16,8 +17,11 @@ import jakarta.annotation.Priority;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.net.URI;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -54,7 +58,25 @@ public class MandantProvisionierungTestadapter extends MandantProvisionierung {
     @Override
     public Mandant anlegen(String code, String name, String geschaeftsjahresende,
                            Optional<MandantVerwaltungsrollen> rollen) {
+        aufMinioWarten();
         return aufFrischemThread(() -> super.anlegen(code, name, geschaeftsjahresende, rollen));
+    }
+
+    private static void aufMinioWarten() {
+        var config = ConfigProvider.getConfig();
+        URI endpoint = URI.create(config.getValue("quarkus.s3.endpoint-override", String.class));
+        boolean minioDevService = config.getOptionalValue("archiv.entwicklung.minio-port", Integer.class)
+                .filter(port -> "localhost".equals(endpoint.getHost()) && port == endpoint.getPort())
+                .isPresent();
+        if (!minioDevService) {
+            return;
+        }
+        try {
+            MinioBereitschaft.warten(endpoint, Duration.ofSeconds(60));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Warten auf den MinIO-Testdienst wurde unterbrochen", e);
+        }
     }
 
     /** Führt {@code aufgabe} auf einem frischen Plattform-Thread aus und gibt Fehler unverändert weiter. */
