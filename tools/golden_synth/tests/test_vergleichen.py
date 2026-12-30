@@ -121,6 +121,13 @@ class VergleichenTest(unittest.TestCase):
             vergleichen.main([str(self.ordner), "--schwelle", "geheimer-wert"])
         self.assertNotIn("geheim", err.getvalue())
 
+    def test_mehr_als_zwei_datensaetze_werden_abgelehnt(self):
+        code, ausgabe, fehler = self.ausgabe(self.ordner, self.ordner2, self.ordner)
+
+        self.assertEqual(code, 2)
+        self.assertEqual("", ausgabe)
+        self.assertIn("Eingabe ungültig", fehler)
+
 
 if __name__ == "__main__":
     unittest.main()
