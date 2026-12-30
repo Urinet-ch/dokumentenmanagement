@@ -83,6 +83,23 @@ class WissensfreischaltungTest {
     }
 
     @Test
+    void zwischenspeicherUndVergessenSindJeMandantGetrennt() {
+        register.put(URINET, true);
+        register.put(ANDERER, false);
+        Wissensfreischaltung freischaltung = freischaltung(Duration.ofSeconds(30));
+
+        assertThat(freischaltung.freigeschaltet(URINET)).isTrue();
+        assertThat(freischaltung.freigeschaltet(ANDERER)).isFalse();
+        register.put(URINET, false);
+        register.put(ANDERER, true);
+        freischaltung.vergessen(URINET);
+
+        assertThat(freischaltung.freigeschaltet(URINET)).isFalse();
+        assertThat(freischaltung.freigeschaltet(ANDERER)).isFalse();
+        assertThat(lesungen).hasValue(3);
+    }
+
+    @Test
     void unbekannterMandantUndLesefehlerGeltenAlsNichtFreigeschaltet() {
         Wissensfreischaltung freischaltung = freischaltung(Duration.ofSeconds(30));
         assertThat(freischaltung.freigeschaltet(ANDERER)).isFalse();
