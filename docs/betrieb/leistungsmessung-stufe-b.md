@@ -13,9 +13,11 @@ Nur synthetische Daten; keine VPS-Adressen, Schlüssel oder Rohberichte ins Repo
 Ablageadapter, `ARCHIV_KI_STUB=false` und die unabgeschwächte Startschutzprüfung.
 Im Seed bleibt die KI global nicht freigegeben; auch die synthetischen Arten
 haben keinen KI-Vorschlag. Das ist keine KI-Freigabe und erfordert keinen
-KI-Aufruf. Bei nicht freigegebener KI speichert `VERARBEITEN` PDF/A, OCR-Text
-und Vorschau und setzt das Dokument direkt auf `EINGANGSKORB`, ohne einen
-`KI_VORSCHLAG`-Auftrag einzureihen (`VerarbeitungSpeichern`, Req 5.5).
+KI-Aufruf. Ohne freigegebene KI, lokalen Vorschlag oder reservierten KI-Probelauf
+speichert `VERARBEITEN` PDF/A, OCR-Text und Vorschau und setzt das Dokument
+direkt auf `EINGANGSKORB`, ohne einen `KI_VORSCHLAG`-Auftrag einzureihen
+(`VerarbeitungSpeichern`, Req 5.5). Ein separater KI-Probelauf kann auch ohne
+globale Freigabe einen Folgeauftrag auslösen; die Exportprüfung schliesst ihn aus.
 Die Produktivcodeänderung korrigiert den URI-Filter des Mess-Histogramms: Der
 Micrometer-URI-Tag ist relativ zu `quarkus.rest.path=/api/v1` und lautet
 `/dokumente`; das fachliche Produktivverhalten bleibt unverändert.
@@ -24,9 +26,10 @@ Die Fotoauswertung misst ausschliesslich den serverseitigen Auftrag
 `VERARBEITEN` vom Start bis zum Abschluss. Ein Export ist nur gültig, wenn
 genau ein erfolgreicher Erstversuch vorliegt, die KI-Freigabe im Mandanten
 weiterhin aus ist, kein `KI_VORSCHLAG`-Auftrag für das Foto existiert und das
-Dokument mit vorhandener PDF/A-Fassung, Seitenzahl und nichtleerem OCR-Text im
-`EINGANGSKORB` liegt. Das Fotowerkzeug prüft nach dem Zeitstopp zusätzlich die
-lesbare Vorschau der ersten Seite. KI-Schritte sind ausdrücklich
+Dokument mit `pdfa_fehlt=false`, Seitenzahl und nichtleerem OCR-Text im
+`EINGANGSKORB` liegt. Das Fotowerkzeug prüft nach dem Zeitstopp zusätzlich den
+Medientyp, die PNG-Signatur und den Endmarker der Vorschau der ersten Seite;
+es dekodiert sie dabei nicht. KI-Schritte sind ausdrücklich
 **«nicht gemessen»**; sie werden weder durch einen Dev-Stub ersetzt noch
 abgezogen. Ein KI-Lauf oder Bildweg mit freigegebener KI ist ein separater,
 hier nicht enthaltener Nachweis.
@@ -91,7 +94,8 @@ Datei einen neuen geschützten Pfad verwenden.
    Nur den leeren Messmandanten und den zugehörigen separaten
    Bucket akzeptieren; sonst abbrechen. Synthetische Rollen und Token-Dateien
    bereitstellen. Details und Einschränkungen stehen im nächsten Abschnitt.
-3. Vor jeder Suchmessung den Bestand einmal erzeugen und prüfen:
+3. Vor dem ersten Suchblock den Bestand einmal erzeugen und prüfen; vor weiteren
+   Suchblöcken nur die Prüfung erneut ausführen:
 
    ```sh
    umask 077
@@ -345,6 +349,8 @@ python3 tools/last/bestand.py /ausserhalb/bestand.sql --mitarbeiter-sub <synthet
 docker compose -p archiv-last -f /messbundle/compose.yml exec -T db \
   psql -U postgres -d archiv -q < /ausserhalb/bestand.sql
 python3 tools/last/bestand.py /ausserhalb/pruefung.sql --nur-pruefung
+docker compose -p archiv-last -f /messbundle/compose.yml exec -T db \
+  psql -U postgres -d archiv -q < /ausserhalb/pruefung.sql
 ```
 
 Keine Betriebswerte in diese Beispielpfade einsetzen und committen. SQL bricht ab,
@@ -397,7 +403,7 @@ python3 tools/last/serverauswertung.py upload-klein /ausserhalb/vorher.prom \
   /ausserhalb/nachher.prom --fenster-s <gemessene-sekunden>
 ```
 
-Zweiter Uploadblock: 20 Aufwärm-Uploads, dann 50 PDFs zu 10'000'000 Bytes
+Zweiter Uploadblock: 20 Aufwärm-Uploads, dann 50 PDFs zu ungefähr 10'000'000 Bytes
 mit zwei parallelen Uploads; Auswertemodus `upload-gross`. Ziel Req 3.2:
 alle angenommenen Uploads im 2-s-Bucket (die Spec nennt hier kein p95).
 Auftragsfehler nach den Uploads ebenfalls prüfen; HTTP 202 allein ist keine
@@ -465,9 +471,10 @@ Serverzeit aus vorhandenen DB-Zeitstempeln: Start und Ende des einzelnen
 `VERARBEITEN`-Auftrags. Weil die KI im Messmandanten nicht freigegeben ist,
 gibt es keinen KI-Folgeauftrag und keine KI-Netzwartezeit; die Dauer enthält
 die vollständige Verarbeitung einschliesslich PDF/A, OCR, Vorschau und
-Abschlussarbeiten. Der Export verwirft Datensätze mit fehlender PDF/A-Fassung,
-leerer Textextraktion, fehlender Seitenzahl, KI-Freigabe oder einem
-KI-Folgeauftrag. Kein Abzug aus `ki_verbrauch`.
+Abschlussarbeiten. Der Export kennzeichnet Datensätze mit `pdfa_fehlt` ungleich
+`false`, leerer Textextraktion, fehlender Seitenzahl, KI-Freigabe oder einem
+KI-Folgeauftrag als Fehler; die Auswertung lehnt sie ab. Das Merkmal allein
+prüft nicht, ob die PDF/A-Datei im Speicher lesbar ist. Kein Abzug aus `ki_verbrauch`.
 
 ```sh
 # Die SQL-Prüfung bestätigt KI-Freigabe aus und genau einen VERARBEITEN-Auftrag.
@@ -486,9 +493,14 @@ freigegeben oder ein KI-Folgeauftrag vorhanden ist. Keine direkte Änderung
 der KI-Freigabe in der Datenbank.
 Für isolierte OCR-/Renderzeit liefern diese DB-Werte **keinen** separaten Messpunkt.
 
-Das dreiseitige PDF zusätzlich über die API erfassen und mit echtem KI-Bildweg
-bei Infomaniak verarbeiten lassen: KI-Stub dafür separat deaktivieren und
-den Mess-Token als Datei einhängen. Nicht in die Foto- oder Suchmessung mischen.
+Für den Bildweg zusätzlich drei unterschiedliche synthetische Fotos als ein
+Dokument erfassen und mit echtem KI-Bildweg bei Infomaniak verarbeiten lassen.
+Ein als Original hochgeladenes dreiseitiges Bild-PDF genügt dafür nicht: Der
+Bildweg richtet sich nach dem Medientyp des Originals, PDF zählt nicht als Bild.
+Die Vorlage hat den KI-Stub bereits deaktiviert;
+für diesen separaten Lauf sind die oben genannten KI-Vorschlagswerte und die
+KI-Freigabe erforderlich. Den Mess-Token als Datei einhängen. Nicht in die Foto-
+oder Suchmessung mischen.
 Seitenbild ja/nein, Renderdauer und `archiv.ki.render-zeitgrenze` im Bericht
 festhalten. **Offen:** automatisierte Erhebung der Renderdauer/des Bildweg-
 Ergebnisses und Hybridsuche mit echten Embeddings/Reranker (Spec 02, 2.6);
@@ -524,7 +536,7 @@ Tests ohne VPS:
 Mit `LAST_TEST_DB_IMAGE=<lokal-vorhandenes-pgvector-pg17-image>` läuft zusätzlich
 der SQL-Trockenlauf: eigene PostgreSQL-Instanz ohne Netz und veröffentlichte
 Ports, 50'000er-Bestand samt Prüfung und Foto-Auftragsexport. Er entfernt nur
-seinen Container und dessen anonymes Datenvolume; kein Image-Pull oder Prune.
+seinen Container und das eigens benannte Datenvolume; kein Image-Pull oder Prune.
 Compose wird nur normalisiert, HEIC dekodiert und das dreiseitige PDF gerendert.
 Lokale Generalprobe auf Mac 2 vom 03.12.2026 (PR #876): gepacktes Artefakt mit
 unveränderter Startschutzprüfung, synthetischer Mandant `last` und ein Foto mit

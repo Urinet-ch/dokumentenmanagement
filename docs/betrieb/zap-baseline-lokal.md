@@ -46,8 +46,8 @@ Zusätzlich zum unangemeldeten Scan prüft ZAP `/api/v1/*` getrennt mit je einem
 synthetisch signierten Fake-Keycloak-Token für `inhaber`, `mitarbeiter`, `treuhaender`
 und `geschaeftsstelle`. Jeder Testbenutzer trägt genau eine Rolle; der Testserver prüft
 vor dem Scan sowohl den Zugang zu einer gemeinsamen Route als auch die Beschränkung
-einer Inhaberroute. Die Testtokens gelten höchstens 45 Minuten, der Testserver beendet
-sich spätestens nach 40 Minuten.
+einer Inhaberroute. Die Testtokens gelten 45 Minuten; nach seiner Bereitschaft
+wartet der Testserver höchstens 40 Minuten auf den Abschluss der Scans.
 Der Webseiten-Vertrag wird zusätzlich je einmal mit einem neu erzeugten Lese-Schlüssel
 der Stufen `oeffentlich`, `mitglieder` und `vorstand` geprüft. Die Tokens und Schlüssel werden nur im wegwerfbaren Teststack erstellt, in einem temporären
 Arbeitsverzeichnis ausserhalb des Repositories gespeichert und vor der Ausgabe der ZAP-Berichte
@@ -59,7 +59,7 @@ Standardeingabe an den Scanner übergeben; auch dort wird sie mit Rechten 600
 als Scannerbenutzer angelegt.
 Sie werden weder ausgegeben noch in Repository-Dateien übernommen. Das Arbeitsverzeichnis
 wird beim Beenden des Skripts entfernt. Die Datenbank und die zugehörigen Container werden
-anschliessend entfernt; der Testserver stoppt spätestens nach 40 Minuten.
+anschliessend entfernt.
 
 Der Lauf ist ausschliesslich auf Loopback und das isolierte Docker-Netz beschränkt.
 Proxy-Umgebungsvariablen werden im ZAP-Container geleert. Die Authentisierungs-Ersetzung ist
@@ -87,15 +87,17 @@ eingestuft und wird nicht unterdrückt; siehe
 `webseite`, `app-inhaber`, `app-mitarbeiter`, `app-treuhaender`,
 `app-geschaeftsstelle`, `webseite-oeffentlich`,
 `webseite-mitglieder` und `webseite-vorstand` enthalten jeweils `bericht.json`,
-`bericht.md`, `bericht.html`, `zap.log` und `zap.out`. Das Unterverzeichnis
-`baseline-lokal` enthält die entsprechenden Baseline-Berichte. Berichte können synthetische
+`bericht.md`, `bericht.html` und `zap.log`; `zap.out` wird kopiert, falls verfügbar.
+Das Unterverzeichnis `baseline-lokal` enthält die drei Baseline-Berichte und `zap.log`,
+aber kein `zap.out`. Berichte können synthetische
 Anfrage- und Antwortdaten enthalten und gehören nicht ins Repo. Ergebnisse ausserhalb
 der Berichte nur aggregiert festhalten: ZAP-Regelnummer, Schweregrad und Anzahl der
 Befunde, ohne URLs mit IDs, Request-/Response-Inhalte, Zugangsdaten oder andere
 Nutzdaten.
 
-Exit-Code 0 bedeutet keine Warnung, 1 mindestens ein fehlgeschlagenes Kriterium,
-2 mindestens eine Warnung und höhere Werte einen Ausführungsfehler.
+Beim abgeschlossenen Scan bedeutet Exit-Code 0 keine Warnung, 1 mindestens ein fehlgeschlagenes Kriterium
+und 2 mindestens eine Warnung ohne fehlgeschlagenes Kriterium. Ein Ausführungsfehler kann ebenfalls
+Exit-Code 1 oder einen höheren Wert ergeben; die Meldung und Vollständigkeit des Laufs sind mit zu prüfen.
 Eine fehlende Berichtsdatei oder ein fehlerhafter Testserver gilt ebenfalls als Fehler.
 
 Der unangemeldete Scan prüft geschützte Funktionen nicht vollständig. Die

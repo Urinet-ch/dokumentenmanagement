@@ -29,7 +29,8 @@ Die weiteren Last- und Restore-Nachweise aus 5.11 ersetzt dieser Foto-Test nicht
 ## Ablauf
 
 Das Skript sendet standardmässig 20 Aufwärmläufe und danach 50 Fotos nacheinander. Jeweils JPEG, HEIC und
-einen Lauf mit Begleit-Scan erfassen. Beispiel mit Platzhaltern, Ausgabe ausserhalb des Repositories:
+einen Lauf mit Begleit-Scan erfassen. Das Abfrageintervall beträgt standardmässig 0.5 Sekunden, die
+Abfragezeitgrenze nach der Uploadantwort 600 Sekunden. Beispiel mit Platzhaltern, Ausgabe ausserhalb des Repositories:
 
 ```sh
 python3 tools/last/verarbeitung_foto.py --basis-url '<mess-url>' --foto /pfad/foto.jpg \
@@ -41,7 +42,7 @@ python3 tools/last/verarbeitung_foto.py --basis-url '<mess-url>' --foto /pfad/fo
 python3 tools/last/auswertung.py /pfad/ausserhalb-des-repos/jpeg.csv
 ```
 
-Der Begleit-Scan wird vor den Fotoläufen eingereiht und danach bis `EINGANGSKORB` abgefragt. Während der
+Der Begleit-Scan wird nach dem Aufwärmen vor den Messfotos eingereiht und danach bis `EINGANGSKORB` abgefragt. Während der
 Fotoläufe zählt das Skript, wie oft es den Scan im Zustand `VERARBEITUNG` beobachtet. Ohne beobachtete
 Überlappung endet der Begleitlauf mit Fehler: Das Abfrageintervall kann kurze Überlappungen übersehen.
 

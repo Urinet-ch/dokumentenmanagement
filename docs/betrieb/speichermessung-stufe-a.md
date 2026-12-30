@@ -63,7 +63,8 @@ führt diese Schritte nicht aus.
 
   Bei null oder mehreren Treffern nicht messen. Keine IDs aus einem anderen
   Docker-Kontext verwenden.
-- Für Aufgabe 31.3 zusätzlich `sftp` einzeln finden und prüfen:
+- Für Aufgabe 31.3 zusätzlich `sftp` und `werkzeuge` einzeln finden und prüfen;
+  die folgenden Befehle zeigen dies für `sftp`:
 
   ```sh
   docker ps --filter label=com.docker.compose.project=archiv \
@@ -72,7 +73,8 @@ führt diese Schritte nicht aus.
   docker stats --no-stream --format '{{.MemUsage}}' <sftp-id>
   ```
 
-  Der erste Befehl muss genau eine ID liefern. Speicherlimit und CPU-Limit
+  Für `werkzeuge` dieselben Befehle mit dem Dienstnamen `werkzeuge` und dessen
+  ID ausführen. Der erste Befehl muss je Dienst genau eine ID liefern. Speicherlimit und CPU-Limit
   gehören in die manuelle Gesamtsumme. `docker stats` liefert hier nur eine
   Stichprobe, keine Spitze; während jeder Messphase wiederholt abfragen und
   den höchsten Wert wie bei den drei anderen Diensten festhalten. IDs und
@@ -160,7 +162,7 @@ python3 tools/last/speicherauswertung_stufe_a.py \
 `fehler` oder `unbekannt`. `manuell` nur wählen, wenn alle beobachteten
 OOM-Ausfälle nachweislich manuell verursacht wurden; sonst bei einem
 nicht manuell verursachten OOM `ja` wählen. Unbekannte Angaben ergeben keinen
-Entwarnungsnachweis. Exit `0` bedeutet, dass die drei erfassten Dienste nach
+Entwarnungsnachweis; ein bereits erkanntes Abbruchkriterium hat Vorrang. Exit `0` bedeutet, dass die drei erfassten Dienste nach
 den im Skript hinterlegten Grenzwerten kein Abbruchkriterium auslösen; `1`
 bedeutet, dass eines erfüllt ist; `2` bedeutet ungeklärt oder fehlerhafte/
 unvollständige Eingabe. Das Programm erkennt OOM und Health-Ausfälle **nicht
