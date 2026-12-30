@@ -137,7 +137,7 @@ class PanacheKlassifizierungTest {
                 assertThat(zeile.next()).isTrue();
                 assertThat(zeile.getObject("partner_id", UUID.class)).isEqualTo(handPartner);
                 assertThat(zeile.getString("partner_name")).isEqualTo("Handgesetzter Partner");
-                assertThat(zeile.getObject("ki_partner_id", UUID.class)).isNull();
+                assertThat(zeile.getObject("ki_partner_id", UUID.class)).isEqualTo(onlinePartner);
             }
         }
     }

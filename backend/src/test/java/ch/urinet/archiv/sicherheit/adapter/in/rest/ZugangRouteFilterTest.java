@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
+import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.QuellAdresse;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
 import ch.urinet.archiv.sicherheit.application.TailnetWeg;
@@ -270,6 +271,8 @@ class ZugangRouteFilterTest {
         for (String seite : List.of("", "Letzte", "letzte/", "letzte/1", "letzte1", "1letzte", "erste", "letzt%65")) {
             assertThat(abrufen(port, seiten + seite, List.of("tailnet"), null).statusCode()).as(seite).isEqualTo(404);
         }
+        assertThat(ZugangRouteFilter.pfadklasse(seiten + "letzte")).isEqualTo(Pfadklasse.SEITE);
+        assertThat(ZugangRouteFilter.pfadklasse(seiten + "letzte1")).isEqualTo(Pfadklasse.ANDERER_PFAD);
     }
 
     @Test
