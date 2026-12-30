@@ -50,11 +50,13 @@ final class PaketDateien {
                 if (!Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS))
                     throw new WissensPaketException(WissensPaketException.Code.PFAD, name);
                 byte[] daten;
+                int dateigrenze = name.equals("index.md") || name.equals("log.md")
+                        ? G.uebersichtBytes() : G.dateiBytes();
                 try (InputStream in = Files.newInputStream(datei, LinkOption.NOFOLLOW_LINKS)) {
-                    daten = in.readNBytes(G.dateiBytes() + 1);
+                    daten = in.readNBytes(dateigrenze + 1);
                 }
                 gesamt += daten.length;
-                if (daten.length > G.dateiBytes() || gesamt > G.entpacktBytes())
+                if (daten.length > dateigrenze || gesamt > G.entpacktBytes())
                     throw new WissensPaketException(WissensPaketException.Code.GRENZE, name);
                 dateien.put(name, daten);
             }

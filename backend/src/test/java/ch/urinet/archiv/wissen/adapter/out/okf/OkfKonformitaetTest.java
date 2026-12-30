@@ -5,6 +5,7 @@ import ch.urinet.archiv.wissen.domain.Quelleneintrag;
 import ch.urinet.archiv.wissen.domain.Seitentyp;
 import ch.urinet.archiv.wissen.domain.Wissensseite;
 import ch.urinet.archiv.wissen.domain.WissensMarkdown;
+import ch.urinet.archiv.wissen.domain.paket.WissensPaket;
 import ch.urinet.archiv.wissen.domain.paket.WissensPaketLeser;
 import ch.urinet.archiv.wissen.domain.paket.WissensPaketException;
 import org.commonmark.node.Link;
@@ -109,6 +110,28 @@ class OkfKonformitaetTest {
         assertThat(dateien.get("index.md")).contains("/konzepte/seite-0.md", "/konzepte/seite-3999.md");
         assertThat(dateien.get("log.md").length()).isGreaterThan(128 * 1024);
         assertThat(dateien.get("log.md")).contains("Synthetischer Eintrag 0\n", "Synthetischer Eintrag 3999\n");
+    }
+
+    @Test
+    void eigenerExportMitLangemLogBleibtUnveraendertImportierbar() throws Exception {
+        OkfSchreiber.Seite seite = exportseite(0, "Inhalt der exportierten Seite.");
+        Set<String> pfade = Set.of(seite.seite().pfad());
+        List<OkfSchreiber.Logzeile> log = IntStream.range(0, 4_000)
+                .mapToObj(n -> new OkfSchreiber.Logzeile(ZEIT.minusSeconds(n), "Ingest",
+                        "Exportierter Eintrag " + n + " mit nachvollziehbarem Detailtext."))
+                .toList();
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        OkfSchreiber.schreiben(paket(pfade, "lokal"), List.of(seite), log, ausgabe);
+
+        Map<String, String> dateien = zip(ausgabe.toByteArray());
+        assertThat(dateien.get("log.md").getBytes(StandardCharsets.UTF_8)).hasSizeGreaterThan(128 * 1024);
+        var importiert = new WissensPaketLeser().lesen(ausgabe.toByteArray());
+
+        assertThat(importiert.seiten()).singleElement()
+                .satisfies(e -> assertThat(e.inhalt()).isEqualTo(seite.seite().inhalt()));
+        assertThat(importiert.hinweise()).contains(
+                new WissensPaket.Hinweis(WissensPaket.HinweisCode.DATEI_IGNORIERT, "index.md"),
+                new WissensPaket.Hinweis(WissensPaket.HinweisCode.DATEI_IGNORIERT, "log.md"));
     }
 
     private static OkfSchreiber.Seite exportseite(int n, String inhalt) {

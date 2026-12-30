@@ -29,12 +29,15 @@ public class TransaktionalerWissenPaketImport implements WissenPaketImport {
             @ConfigProperty(name = "archiv.wissen.import.max-zip-bytes", defaultValue = "10485760") int zip,
             @ConfigProperty(name = "archiv.wissen.import.max-entpackt-bytes", defaultValue = "20971520") int entpackt,
             @ConfigProperty(name = "archiv.wissen.import.max-datei-bytes", defaultValue = "131072") int datei,
+            @ConfigProperty(name = "archiv.wissen.import.max-uebersicht-bytes", defaultValue = "2097152")
+                    int uebersicht,
             @ConfigProperty(name = "archiv.wissen.import.max-seiten", defaultValue = "200") int seiten,
             @ConfigProperty(name = "archiv.wissen.import.max-tiefe", defaultValue = "4") int tiefe,
             @ConfigProperty(name = "archiv.wissen.import.max-kompression", defaultValue = "100") int kompression,
             @ConfigProperty(name = "archiv.wissen.import.zeitgrenze", defaultValue = "60s") Duration zeit) {
         this.importieren = importieren;
-        grenzen = new PaketGrenzen(zip, entpackt, datei, 16384, seiten, seiten + 5, tiefe, kompression, 5, zeit);
+        grenzen = new PaketGrenzen(zip, entpackt, datei, uebersicht, 16384,
+                seiten, seiten + 5, tiefe, kompression, 5, zeit);
         leser = new WissensPaketLeser(grenzen);
     }
 

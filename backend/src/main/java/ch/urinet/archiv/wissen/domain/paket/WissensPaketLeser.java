@@ -59,11 +59,14 @@ public final class WissensPaketLeser {
                     if (e == null || !e.getName().equals(m.name())) throw fehler(Code.ZIP_UNGUELTIG, "");
                     ByteArrayOutputStream inhalt = new ByteArrayOutputStream();
                     byte[] puffer = new byte[8192];
+                    int dateiGrenze = istUebersicht(m.name()) ? grenzen.uebersichtBytes() : grenzen.dateiBytes();
                     int n;
-                    while ((n = strom.read(puffer)) != -1) {
+                    while ((n = strom.read(puffer, 0,
+                            (int) Math.min(puffer.length, Math.max(1L, (long) dateiGrenze - inhalt.size() + 1))))
+                            != -1) {
                         zeit(deadlineNanos);
                         gesamt += n;
-                        if (gesamt > grenzen.entpacktBytes() || inhalt.size() + n > grenzen.dateiBytes())
+                        if (gesamt > grenzen.entpacktBytes() || inhalt.size() + n > dateiGrenze)
                             throw fehler(Code.GRENZE, m.pfad());
                         inhalt.write(puffer, 0, n);
                     }
@@ -182,6 +185,10 @@ public final class WissensPaketLeser {
         if (!dir && !s.equals("paket.yaml") && !s.equals("index.md") && !s.equals("log.md")
                 && !gueltigerSeitenverweis("/" + s)) throw fehler(Code.PFAD, "");
         return s;
+    }
+
+    private static boolean istUebersicht(String name) {
+        return name.equals("index.md") || name.equals("log.md");
     }
 
     private static int u16(byte[] b, int p) { return (b[p] & 255) | ((b[p + 1] & 255) << 8); }

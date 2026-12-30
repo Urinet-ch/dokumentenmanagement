@@ -536,8 +536,12 @@ Weitere Befunde und Hinweise beim Paketimport stehen in der Tabelle unter «Impo
   der Export enthält deshalb alle aktuellen Seiten.
 - Entscheid Fabian 29.12.2026 (Requirement 17.1): Seitenzahl und Gesamtgrösse nach Requirement 19.6 gelten nur beim
   Import. Der Export läuft darüber hinaus; die Grenzen je Seitendatei und für das Frontmatter bleiben, `index.md`
-  und `log.md` haben beim Export keine Grössengrenze. Der Import prüft die Dateigrenze weiterhin auch bei diesen
-  beiden Dateien; sind sie grösser, vor dem Import entfernen (`docs/wissen-lokal-erarbeiten.md`).
+  und `log.md` haben beim Export keine Grössengrenze. Entscheid Fabian 30.12.2026 (Requirement 19.6): Der Import
+  lässt die exakt im Wurzelverzeichnis benannten Dateien `index.md` und `log.md` bis je 2 MiB zu und ignoriert ihren
+  Inhalt weiterhin; die 128-KiB-Grenze bleibt für alle übrigen Dateien bestehen. Die separate, hart auf 2 MiB
+  begrenzte Konfiguration `archiv.wissen.import.max-uebersicht-bytes` wirkt nur beim Lesen dieser beiden ZIP-Einträge.
+  ZIP-Grösse, entpackte Gesamtgrösse, Seitenzahl, Eintragszahl, Kompressionsverhältnis und Pfadprüfungen bleiben
+  unverändert.
 - `OkfKonformitaetTest` (JUnit) parst jedes Bundle aus den Testdaten nach OKF §11/§12 und prüft, dass jeder interne
   Link auf eine Datei im Bundle zeigt (Requirement 17.3).
 
@@ -685,10 +689,12 @@ Prüfwerkzeug. Die Beispielpakete enthalten keine echten Belege oder Zugangsdate
 2. **Idempotenz:** `wissens_entwurf.paket_sha256` ist eindeutig; trifft die Prüfsumme, gilt 409 `STATUS_KONFLIKT` mit
    `entwurfId` (Requirement 19.17). Zahl offener Import-Entwürfe gegen `import.max-offen`.
 3. **Lesen (`WissensPaketLeser`, `wissen/domain/paket`, reine Java-Logik ohne Framework):** liest das ZIP nur im
-   Speicher (`ZipInputStream`, nie `ZipFile` und nie ein Dateisystem), zählt Bytes und Einträge, normalisiert und prüft
-   jeden Namen (NFC, kein absoluter Pfad, kein `..`, kein `\`, kein NUL oder Steuerzeichen, nur `[a-z0-9-]` und `/`,
-   Endung `.md` bzw. Name `paket.yaml`, höchstens 4 Ebenen, kein Duplikat nach Normalisierung; Prüfung des
-   normalisierten Pfads gegen die Wurzel, damit Zip-Slip auch ohne Entpacken ausgeschlossen ist), verwirft
+   Speicher (`ZipInputStream`, nie `ZipFile` und nie ein Dateisystem), zählt Bytes und Einträge, begrenzt jede Datei
+   bereits beim Lesen des Datenstroms (128 KiB allgemein, bis 2 MiB nur für die exakt im ZIP-Wurzelordner benannten
+   Einträge `index.md` und `log.md`), normalisiert und prüft jeden Namen (NFC, kein absoluter Pfad, kein `..`, kein `\`,
+   kein NUL oder Steuerzeichen, nur `[a-z0-9-]` und `/`, Endung `.md` bzw. Name `paket.yaml`, höchstens 4 Ebenen,
+   kein Duplikat nach Normalisierung; Prüfung des normalisierten Pfads gegen die Wurzel, damit Zip-Slip auch ohne
+   Entpacken ausgeschlossen ist), verwirft
    Verzeichniseinträge mit Inhalt, Symlinks (Unix-Modus aus dem Eintrag), verschlüsselte Einträge und
    Kompressionsverhältnisse über der Grenze, und bricht beim ersten Verstoss ab (`PAKET_UNGUELTIG` mit Codes und
    Pfaden). Das Frontmatter (zwischen den ersten beiden `---`-Zeilen, UTF-8, höchstens 16 KiB) liest SnakeYAML Engine
@@ -791,6 +797,7 @@ Nichts Weiteres: Quelle, Hülle, Links und Versionen entstehen beim Annehmen wie
 | `archiv.wissen.import.max-entpackt-bytes` | 20 MiB |
 | `archiv.wissen.import.max-seiten` | 200 (Seitendateien; Einträge insgesamt höchstens max-seiten + 5) |
 | `archiv.wissen.import.max-datei-bytes` | 128 KiB |
+| `archiv.wissen.import.max-uebersicht-bytes` | 2 MiB (nur `index.md` und `log.md` im Paketwurzelverzeichnis) |
 | `archiv.wissen.import.max-tiefe` | 4 Pfadebenen |
 | `archiv.wissen.import.max-kompression` | 100 (Verhältnis) |
 | `archiv.wissen.import.max-offen` | 5 offene Import-Entwürfe je Mandant |
