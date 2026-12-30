@@ -101,7 +101,7 @@ Image `archiv:sftp-…` nach dem Muster von `db` und `kc`) auf Basis Apache MINA
 - `SshServer` an einem Port über 1024 im Container (ohne Root), nur `SftpSubsystemFactory`; keine `ShellFactory`, keine `CommandFactory`, `RejectAllForwardingFilter`, Agent- und X11-Weiterleitung aus.
 - Anmeldung nur `PublickeyAuthenticator` gegen die autorisierten Schlüssel je Benutzer aus der Secret-Datei `archiv_sftp_schluessel` (eine Zeile `scan-<mandant> <typ> <schlüssel>`); kein `PasswordAuthenticator`, kein Keyboard-Interactive. Host-Schlüssel aus `archiv_sftp_hostkey` (nur lesen, nie erzeugen).
 - Wurzel je Benutzer über `VirtualFileSystemFactory` auf `/srv/eingang/scan-<mandant>`; die Unterordner `stapel`, `einzeln`, `glas` legt der Dienst beim Start an, `fehler` schreibt nur der Worker.
-- Ein `SftpFileSystemAccessor` bzw. `SftpEventListener` lässt nur `open` zum Schreiben neuer Dateien, `write`, `close`, `stat`/`lstat` und, falls der Spike es verlangt, `rename` innerhalb desselben Unterordners zu; `remove`, `rmdir`, `mkdir`, `symlink`, `link`, `setstat` auf fremde Dateien und Lesen fremder Dateien werden mit `SSH_FX_PERMISSION_DENIED` abgelehnt (Requirement 1.4).
+- Ein `SftpFileSystemAccessor` bzw. `SftpEventListener` erlaubt Verzeichnislisten, `stat`/`lstat` sowie `open` zum Schreiben neuer Dateien, `write` und `close`; `rename` ist derzeit gesperrt und darf nur freigegeben werden, falls der Spike es verlangt, dann ausschliesslich innerhalb desselben Unterordners. `remove`, `rmdir`, `mkdir`, `symlink`, `link`, `setstat` und das Lesen von Dateien werden mit `SSH_FX_PERMISSION_DENIED` abgelehnt (Requirement 1.4).
 - Verfahren: Standard sind die sicheren Voreinstellungen von MINA SSHD (Ed25519/ECDSA, curve25519, AES-GCM/ChaCha20). Ausschliesslich das vom Spike benötigte `ssh-rsa` mit SHA-1 darf über die feste Positivliste im README und in der Konfiguration des Dienstes freigeschaltet werden (Requirement 1.5); andere alte oder unbekannte Namen brechen den Start ab.
 - Sperre je Quelladresse und Benutzer: ausschliesslich fehlgeschlagene Schlüsselanmeldungen zählen; nach 5 Fehlschlägen in 10 Minuten wird das betroffene Paar 1 Stunde gesperrt. Verbindungen ohne Anmeldeversuch zählen nicht; dafür gelten die Grenze von höchstens 4 globalen gleichzeitigen SSH-Sitzungen (einschliesslich nicht angemeldeter Verbindungen) und die Leerlauf-Zeitgrenze von 2 Minuten. Die Sperre wird erst nach `Event.Authenticated` für das betreffende Paar zurückgesetzt. Hinter einem gemeinsamen TCP-Proxy ist die Quelladresse für alle Verbindungen gleich; die Trennung nach Benutzer verhindert, dass Fehlversuche für einen fremden Benutzernamen `scan-urinet` sperren. Fehlversuche für `scan-urinet` selbst können das Konto weiterhin sperren; der Zugang ist nur über das Tailnet freigegeben.
 - **Entscheid Fabian 25.12.2026:** Erfolgreiche SFTP-Sitzungen werden zusätzlich je konfiguriertem Benutzer in einem gleitenden Stundenfenster begrenzt. Der Standard beträgt 60 Sitzungen und ist über `ARCHIV_SFTP_MAX_SITZUNGEN_PRO_STUNDE` konfigurierbar; gezählt wird erst nach erfolgreicher Anmeldung. Eine abgelehnte Sitzung erhält einen neutralen Protokollgrund; die erste Ablehnung je Benutzer und Stunde erzeugt das gedrosselte JSON-Ereignis `sitzungskontingent_alarm` und atomar eine Markierung je Benutzer und Alarmfenster auf dem gemeinsamen Eingangs-Volume, ohne eine vorhandene Markierung zu überschreiben. Die Markierung enthält nur Benutzerkennung, Zeitpunkt und Kontingent. Das Backend übernimmt sie idempotent in den bestehenden App-Alarmweg, versendet nach Commit an den bestehenden Empfänger und entfernt die Markierung nach dem dauerhaften Vormerken; ein Versandfehler lässt den vorgemerkten Alarm für die bestehende Wiederholung bestehen. Der eigene Alarmtyp lautet `SFTP-Sitzungskontingent erreicht`; Alarmtyp und Mailtext sind neutral und enthalten keine Quelladresse oder Pfadangabe. Konfigurations- und Integrationstests decken Grenze, Benutzertrennung, Zeitablauf, Alarmdrosselung und Protokollierung ab; die Backend-Tests prüfen genau einen Alarm, Wiederholung nach Versandfehler und die entfernte Markierung.
@@ -113,7 +113,7 @@ Image `archiv:sftp-…` nach dem Muster von `db` und `kc`) auf Basis Apache MINA
   erscheinen im Log mit höchstens 64 Zeichen.
 - Uploads erscheinen erst nach erfolgreichem SFTP-Handle-Schliessen. Ein Kanal- oder Sitzungsabbruch sowie ein Schreibfehler verwirft die Teildatei; die Veröffentlichung erzeugt atomar einen neuen Endnamen ohne eine bestehende Datei zu ersetzen.
 - Log als JSON auf stdout: Anmeldung (Zeit, Benutzer, Quelladresse, Ergebnis) und je Datei Zeit, Benutzer, Unterordner, Grösse, Dateiname des Geräts (Requirement 1.7, Auslegung: der Name stammt vom Profil des Scanners und trägt nach 0.3 keinen Inhalt; der Worker loggt nur die Stapel-ID).
-- Compose: Dienst `sftp`, `read_only`, `tmpfs` nur klein, `cap_drop: ALL`, `no-new-privileges`, uid/gid wie `api` (gemeinsame Gruppe für das Volume), Volume `archiv_eingang` (flüchtig wie `archiv_arbeit`, ohne Eintrag für die Sicherung: was dort liegt, ist noch nicht übernommen), Netz `archiv_intern`, Healthcheck über einen Port-Test im Container. Limits: `mem_limit` 96m, Heap 48m, `cpus` 0.1 (E11, entschieden von Fabian am 28.11.2026; in Compose und Budget-Tests erst mit Aufgabe 28.3).
+- Compose: Dienst `sftp`, `read_only`, `tmpfs` nur klein, `cap_drop: ALL`, `no-new-privileges`, uid/gid wie `api` (gemeinsame Gruppe für das Volume), Volume `archiv_eingang` (flüchtig wie `archiv_arbeit`, ohne Eintrag für die Sicherung: was dort liegt, ist noch nicht übernommen), Netz `web-archiv`, Healthcheck über einen Port-Test im Container. Limits: `mem_limit` 96m, Heap 48m, `cpus` 0.1 (E11, entschieden von Fabian am 28.11.2026; in Compose und Budget-Tests erst mit Aufgabe 28.3).
 - **V1SFTP (19.12.2026):** Der Heap beträgt neu 20 MiB; die übrigen JVM-Speicherbereiche und das Übertragungsfenster sind ebenfalls begrenzt. Container- und Gesamtbudget bleiben unverändert. Der lokale Lasttest ist im README des Dienstes beschrieben.
 - Weg nach aussen (E10, entschieden von Fabian am 01.12.2026: Variante (c)); Varianten: **(a)** öffentlicher TCP-Eingang `sftp` in Traefik mit Quell-IP-Freigabe; **(b)** `ports:` im Dienst `sftp` (braucht Ausnahmen in `DeployHaertungTest`, `tools/pruefe_compose_konsistenz.py` und der Compose-Policy); **(c, ausgewählt)** Tailnet über Heimserver-Relais: die VPS veröffentlicht `SFTP_PORT` nur an `127.0.0.1`, `tailscale serve --tcp` reicht die Verbindung ins Tailnet, und ein gehärteter systemd-Relaisdienst auf dem Heimserver leitet sie an den Tailnet-DNS-Namen der VPS weiter. Die App-Compose bleibt ohne `ports:`; `ARCHIV_SFTP_ALLOWED_CIDRS=172.31.254.1/32` erlaubt ausschliesslich das Gateway des festgelegten Netzes `web-archiv`. Der Docker-Proxy ersetzt die Quelladresse; `gw_priority` legt das Gateway fest. Schlüssel-Anmeldung und die globale Sitzungsgrenze bleiben bestehen. **(d)** kein Eingang von aussen: Rückfall E6 (Scan per E-Mail an `<archiv-postfach>` oder Netzwerkordner auf dem Mac). Die VPS- und Heimserver-Änderungen richtet Fabian in den Infra-Repos ein; kein Agent greift auf Server zu oder rollt aus.
 - **Quelladress-Nachweis (02.12.2026):** Der isolierte Docker-Test im VPS-Repo verwendet dessen
@@ -207,8 +207,8 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   wiederaufnehmbar. Beim erneuten Versuch prüft der S3-Adapter die aktuelle Version unter dem deterministischen
   Stapelschlüssel auf Grösse und SHA-256 und verwendet sie bei Übereinstimmung wieder; bei abweichendem Inhalt bricht er
   ab, statt eine weitere Version anzulegen.
-- Der Worker entfernt Dateien in `fehler/` nicht automatisch; eine Aufbewahrungsfrist oder automatische Bereinigung
-  ist nicht Gegenstand dieser Aufgabe.
+- Der Takt bereinigt Dateien in `fehler/` nach der konfigurierten Aufbewahrungsfrist `archiv.scan.fehler.aufbewahrung`
+  (Standard `P30D`).
 - Rückfall E-Mail (2.10): `integration_mail` erhält die Spalte `scanner_absender text[]`; `MailErfassen` gibt Anhänge dieser Absender an `StapelEmpfang.annehmen` statt an den Upload-Weg. Die Grösse begrenzt weiter `archiv.mail.max-groesse`.
 
 ### 3. Stapelverarbeitung (`stapel/`)
@@ -229,7 +229,7 @@ stateDiagram-v2
 - PDF aus S3 in eine Temp-Datei, je Seite `PDFRenderer.renderImageWithDPI(i, 150, ImageType.GRAY)`, Bild nach der Seite freigeben (Requirement 2.9).
 - Der Renderer bricht bei Fehlern eines PDF-Operators ab; eine nicht dekodierbare Seite wird nie als `LEER` gewertet. JBIG2 wird mit `org.apache.pdfbox:jbig2-imageio` dekodiert. Für JPX (`JPXDecode`) wird absichtlich kein zusätzlicher Codec mitgeliefert; wenn PDFBox das Bild nicht dekodieren kann, bricht die Analyse mit einem unterscheidbaren Renderfehler ab.
 - PDFBox darf Quellbilder beim Rendern subsamplen. So werden A4-Farbscans mit 300 oder 600 dpi für die 150-dpi-Analyse ohne das vollständige hochauflösende Quellraster im Worker-Heap verarbeitet.
-- QR: ZXing `QRCodeReader` mit `TRY_HARDER` und `POSSIBLE_FORMATS=QR_CODE`, zweiter Versuch invertiert. Nur Inhalte mit Präfix `URINET-TRENN;` oder `URINET-ORDNER;` werden als Trenn- oder Deckblatt eingestuft; andere erkannte QR-Codes (einschliesslich Swiss QR) bleiben Inhalt (3.1). Der bestehende `ZxingQrLeser` (Swiss QR) bleibt unverändert; beide teilen nur die Bibliothek.
+- QR: ZXing `QRCodeMultiReader` mit `TRY_HARDER` und `POSSIBLE_FORMATS=QR_CODE`, beide Binarisierer sowie normale und invertierte Polarität. Nur Inhalte mit Präfix `URINET-TRENN;` oder `URINET-ORDNER;` werden als Trenn- oder Deckblatt eingestuft; andere erkannte QR-Codes (einschliesslich Swiss QR) bleiben Inhalt (3.1). Der bestehende `ZxingQrLeser` (Swiss QR) bleibt unverändert; beide teilen nur die Bibliothek.
 - Leer: Rand je 5 % abschneiden, Anteil der Pixel mit Grauwert unter 160; unter dem Schwellwert des Mandanten → `LEER`. Seiten mit einem erkannten QR-Code sind nie `LEER`.
 - Ergebnis je Seite in `stapel_seite` (Typ, QR-Inhalt, Tintenanteil und Kennzeichen `knapp_leer`).
 - Entscheid Fabian vom 30.11.2026: Die Leerschwelle bleibt unverändert bei 0,5 %. Als `LEER` eingestufte Seiten mit messbarem Tintenanteil grösser als 0 und unter der Schwelle erhalten `knapp_leer=true`. Sie bleiben aus dem Dokument entfernt; das Stapelprotokoll markiert sie als knapp leer. Die Anzeige im Stapelprotokoll folgt mit Aufgabe 28.10 (#813).
@@ -461,9 +461,9 @@ Umsetzung (Aufgabe 28.10):
 
 ### 4. Trennblatt-Generator (`stapel/`)
 - `POST /api/v1/trennblaetter` (A1) mit `{"blaetter":[{"typ":"TRENN","art":null,"anzahl":10},{"typ":"TRENN","art":"QUITTUNG","anzahl":5},{"typ":"ORDNER","titel":"Versicherungen","anzahl":1}]}` → `application/pdf`; höchstens 100 Blätter je Anfrage.
-- Je Blatt zwei A4-Seiten (Vorder- und Rückseite gleich): Überschrift «TRENNBLATT» bzw. «ORDNER», Art bzw. Titel in 36 pt, QR-Code 60 mm mittig (ZXing `QRCodeWriter`, Fehlerkorrektur M, Ruhezone 4 Module), unten «Beidseitig auf farbiges Papier drucken. Wiederverwendbar.»
+- Je Blatt zwei A4-Seiten (Vorder- und Rückseite gleich): Überschrift «TRENNBLATT» bzw. «ORDNER», Art bzw. Titel in 36 pt (bei mehr als drei Zeilen 30 bzw. 24 pt), QR-Code 60 mm mittig (ZXing `QRCodeWriter`, Fehlerkorrektur M, Ruhezone 4 Module), unten «Beidseitig auf farbiges Papier drucken. Wiederverwendbar.»
 - QR-Inhalte: `URINET-TRENN;v=1`, `URINET-TRENN;v=1;art=QUITTUNG`, `URINET-ORDNER;v=1;titel=Versicherungen%202026` (URL-kodiert, UTF-8).
-- Schrift: eingebettete Schrift aus dem Image (PDFBox `PDType0Font`), damit Umlaute und Guillemets sicher sind.
+- Schrift: eingebettete Schrift aus dem PDFBox-Artefakt (PDFBox `PDType0Font`), damit Umlaute und Guillemets sicher sind.
 - Frontend: Seite `/trennblaetter` in der Gruppe «Archiv» (Gestaltung nach `docs/oberflaeche/README.md`), Auswahl Art, Anzahl, Deckblatt-Titel; Download. Anleitung unter `frontend/public/anleitung/` (Spec 07, 7.5).
 
 Umsetzung (Aufgabe 27.5, 28.11.2026):
@@ -915,6 +915,9 @@ Die Tabelle nennt die aktuell im Code verwendeten Einstellungen ohne das Präfix
 | qualitaet.aktiv | false | Option Q3 |
 | qualitaet.dpi-schwelle | 290 | DPI-Schwelle der optionalen Scanqualitätsprüfung |
 | qualitaet.zeichen-schwelle | 20 | Zeichenschwelle der optionalen Scanqualitätsprüfung |
+| klassifizierung.intervall | PT2M | Abfrageintervall des lokalen Klassifizierungswerkzeugs |
+| klassifizierung.abholungen-pro-minute | 6 | Höchstzahl der Abholungen je Token und Minute; mindestens 1 |
+| klassifizierung.arbeitsverzeichnis | `${user.home}/.cache/urinet-archiv/arbeit` | Arbeitsverzeichnis des Klassifizierungswerkzeugs |
 
 Die Rasterung der Seitenanalyse ist im Code auf 150 DPI festgelegt; die Leerseitenprüfung lässt
 einen Rand von 5 % aus. Die Leerseitenschwelle ist die mandantenweite Einstellung
@@ -1042,8 +1045,8 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 
 ## Lokal vorbereitete Vorschläge (17.12.2026)
 
-**Status: entschieden, noch nicht umgesetzt.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er gehört zu
-Requirement 17.
+**Status: umgesetzt (Aufgaben 29.12 bis 29.14).** Der erste Einsatz mit echten Belegen bleibt Aufgabe 29.15 und
+dem Gate 30.1 vorbehalten. Dieser Abschnitt gehört zu Requirement 17.
 
 **Entscheide Fabian vom 17.12.2026 (#1484):**
 
@@ -1142,13 +1145,12 @@ So scheitert ein Upload nicht, wenn ein Feld zwischen Export und Import entfernt
 Andere Verluste gibt es nicht: Aus der Datei entsteht im Archiv derselbe `Rohvorschlag` wie aus der Modellantwort. Ein
 Test vergleicht beide, auch für einen Mandanten mit aktiven Steuerkategorien.
 
-**Verarbeitung:** Der geprüfte Vorschlag wird mit dem Dokument gespeichert (neues Changeset, Nummer bei Beginn der
-Umsetzung), nie in der Nutzlast eines Auftrags. `KiVorschlagHandler` liest Text und Swiss QR Code wie heute und übergibt
-den Rohvorschlag an `VorschlagNachbearbeitung`, statt `KiPort` aufzurufen; danach folgt der `DateinamenAbgleich`.
-`ki_verbrauch` erhält keinen Eintrag. Das gilt auch ohne KI-Freigabe des Mandanten, weil diese Freigabe den
-Modellaufruf des Archivs regelt. Dafür sind zwei Stellen anzupassen, die die Freigabe heute vorher prüfen:
-`VerarbeitungSpeichern` (reiht ohne Freigabe keinen Auftrag `KI_VORSCHLAG` ein) und `MetadatenExtraktion` (bricht ohne
-Freigabe vor der Nachbearbeitung ab). Ohne mitgelieferten Vorschlag bleibt beides wie heute.
+**Verarbeitung:** Der geprüfte Vorschlag wird mit dem Dokument in den Spalten `lokaler_vorschlag` und `lokales_modell`
+gespeichert (Changeset 232), nie in der Nutzlast eines Auftrags. `KiVorschlagHandler` liest Text und Swiss QR Code wie
+heute und wendet den Rohvorschlag über `MetadatenExtraktion.lokalVorschlagen` und `VorschlagNachbearbeitung` ohne
+`KiPort` an; danach folgt der `DateinamenAbgleich`. `ki_verbrauch` erhält keinen Eintrag. `VerarbeitungSpeichern` reiht
+bei einem mitgelieferten Vorschlag den Auftrag auch ohne KI-Freigabe ein; ohne mitgelieferten Vorschlag bleibt das
+bisherige Verhalten unverändert.
 
 **Fehler und Wiederholung:** Status- und Versionsschutz des `KiVorschlagHandler` gelten unverändert: Hat ein Benutzer das
 Dokument inzwischen geändert oder bestätigt, trägt der Handler nichts ein. Ein Fehlversuch verwendet beim nächsten Versuch
@@ -1220,10 +1222,11 @@ Bedrohungsmodell.
 - **PDF/A und Volltext lokal erzeugen und mitliefern:** das Archiv könnte die Fassung nicht mehr selbst verantworten.
 
 ## Klassifizierung lokal zuerst (26.12.2026)
-**Status: Grundsätze und Einzelheiten (OD-L1 bis OD-L10) entschieden von Fabian am 26.12.2026, noch nicht
-umgesetzt.** Dieser Abschnitt beschreibt keine vorhandene Funktion. Er gehört zu Requirement 18. Die Werte unten folgen
-den Entscheiden OD-L1 bis OD-L10 (Aufgabe 56.1, alle Empfehlungen übernommen); die Changeset-Nummer wird bei Beginn der
-Umsetzung vergeben.
+**Status: teilweise umgesetzt.** Die Aufgaben 56.2 bis 56.6 sind erledigt. Kennzahlen und 24-Stunden-Alarm sind im Code
+vorhanden; der vollständige Nachweis von Aufgabe 56.7 und die Abnahme von Aufgabe 56.8 sind noch offen.
+Mandantenmodus, Bereitstellung, Werkzeug und Kern der Klassifizierungs-API sind im Code vorhanden. Dieser Abschnitt
+gehört zu Requirement 18. Die Werte unten folgen den Entscheiden OD-L1 bis OD-L10 (Aufgabe 56.1, alle Empfehlungen
+übernommen).
 
 **Entscheide Fabian vom 26.12.2026:**
 
@@ -1275,10 +1278,10 @@ Aufgabe 55.1) steht nur ohne oder mit unvollständigem Vorschlag zur Verfügung.
 
 | Methode | Pfad | Zweck | Antworten |
 | --- | --- | --- | --- |
-| POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 400, 401, 403 |
-| GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 404, 409 |
-| PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 409, 422 `VORSCHLAG_UNGUELTIG` |
-| DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 404 |
+| POST | `/api/v1/klassifizierung/abholen` | bis zu 5 bereitgestellte Dokumente sperren und mit Eingaben liefern | 200 (auch leer), 400 `ANFRAGE_UNGUELTIG`, 401, 403, 413, 429 `ZU_VIELE_ANFRAGEN` |
+| GET | `/api/v1/klassifizierung/{sperre}/seiten/{nr}` | gerenderte Seite für den Bildweg, nur mit gültiger Sperre und nur beim Bildweg (OD-L7) | 200, 400 `ANFRAGE_UNGUELTIG`, 401, 403, 404 `NICHT_GEFUNDEN`, 409 `SPERRE_UNGUELTIG`, 413, 429 `ZU_VIELE_ANFRAGEN` |
+| PUT | `/api/v1/klassifizierung/{sperre}/vorschlag` | Rohvorschlag zurückschreiben | 202, 400 `ANFRAGE_UNGUELTIG`, 401, 403, 409 `SPERRE_UNGUELTIG` / `DOKUMENT_GEAENDERT` / `VERSION_ABWEICHEND`, 413, 422 `VORSCHLAG_UNGUELTIG`, 429 `ZU_VIELE_ANFRAGEN` |
+| DELETE | `/api/v1/klassifizierung/{sperre}` | Sperre freigeben, z. B. wenn LM Studio nicht antwortet; `?ohneErgebnis=true` kennzeichnet ein erfolgloses Modellresultat für OD-L5 | 204, 401, 403, 404 `NICHT_GEFUNDEN`, 413, 429 `ZU_VIELE_ANFRAGEN` |
 | POST | `/api/v1/eingangskorb/{id}/lokale-klassifizierung-zuruecksetzen` | Klassifizierung im Zustand `OHNE_ERGEBNIS` mit A10 zurücksetzen; bei offenem oder laufendem Online-Auftrag ausgeschlossen; protokolliert als `WIEDERHOLEN` | 204, 403, 404 |
 
 Je Klassifizierungstoken gelten gleichzeitig höchstens fünf offene Sperren, auch über mehrere Abholungen hinweg.
@@ -1332,12 +1335,14 @@ sie erst beim Speichern ab, lädt er das Dokument neu und speichert einmal mit d
 bestätigt ist. Der Feldschutz bleibt die Grenze, wie beim lokalen Vorschlag (18.3). Andere Aufträge mit
 `dokumentVersion` (Spec 01, 8.15) verwerfen den Vorschlag weiterhin.
 
-**Datenmodell (Changeset-Nummer bei Beginn der Umsetzung):** Am Dokument Zeitpunkt der Bereitstellung und
-Herkunft des aktuellen Vorschlags (`LOKAL`, `ONLINE`; Requirement 17 führt `LOKAL` bereits ein). Eine Tabelle für
-Sperren mit Dokument, Token, Kennung, Ablauf und Status; höchstens eine offene Sperre je Dokument (eindeutiger Index);
-die Zahl der abgelaufenen Sperren und Freigaben nach `OHNE_ERGEBNIS` je Dokument für die Grenze nach OD-L5. Der Schalter «Erstklassifizierung» (`online` /
-`lokal-zuerst`, Standard `online`, umschaltbar nur durch `inhaber`; OD-L1) als Mandanten-Einstellung, eingetragen im
-Inventar von Spec 06, design.md.
+**Datenmodell:** Changeset 251 ergänzt den Zeitpunkt der Bereitstellung, 252 die QR-Daten, 253 die Sperrtabelle und 254
+den Sperrstatus `OHNE_ERGEBNIS`. Changeset 256 ergänzt den Zeitpunkt des lokalen Vorschlags und die Versuchsstand-View;
+259 ändert diese View so, dass abgelaufene Sperren nicht als erfolglose Versuche zählen. Changeset 260 ergänzt die
+Abholungszeitpunkte je Token für die konfigurierte Abholgrenze pro Minute (Standard: sechs). Die Tabelle
+`klassifizierung_sperre` bindet Sperren an Dokument und Token, speichert Kennung, Ablauf und Status und erzwingt
+höchstens eine offene Sperre je Dokument. Der Mandantenmodus «Erstklassifizierung» (`online` / `lokal-zuerst`,
+Standard `online`, umschaltbar nur durch `inhaber`; OD-L1) ist eine Mandanten-Einstellung im Inventar von Spec 06,
+design.md.
 
 **Umsetzung Aufgabe 56.2 (Changeset 251):** `dokument.lokal_bereitgestellt_am` belegt den Zeitpunkt, ab dem ein
 verarbeitetes Dokument im Mandantenmodus «lokal zuerst» ohne mitgelieferten Vorschlag bereitsteht. Der Status bleibt
