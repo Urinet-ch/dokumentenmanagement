@@ -102,6 +102,19 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     expect(dienst.stand()).toBeNull();
   });
 
+  it('meldet eine Antwort ohne ETag als Ladefehler und sperrt die Bearbeitung', () => {
+    http.expectOne((request) => request.method === 'GET').flush(dto);
+    expect(dienst.geladen()).toBe(true);
+    expect(dienst.ladefehler()).toBe(true);
+    expect(dienst.bereit()).toBe(false);
+  });
+
+  it('bricht den laufenden Abruf beim Zerstören des Dienstes ab', () => {
+    const anfrage = http.expectOne((request) => request.method === 'GET');
+    TestBed.resetTestingModule();
+    expect(anfrage.cancelled).toBe(true);
+  });
+
   it('speichert ausschliesslich mit If-Match und übernimmt den neuen Stand', async () => {
     laden();
     const aenderung: StartseiteElement[] = [{ id: 'suche', zustand: 'FAVORIT', position: 1 }];
@@ -120,6 +133,57 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     await expect(ergebnis).resolves.toBe('gespeichert');
     expect(dienst.etag()).toBe('"1"');
     expect(dienst.stand()).toEqual(gespeichert);
+  });
+
+  it('übernimmt eine verspätete Speicherantwort nicht nach einem Benutzerwechsel', async () => {
+    laden();
+    const ergebnis = dienst.speichern([]);
+    const speichern = http.expectOne((request) => request.method === 'PUT');
+    benutzer.set({ id: 'u2', name: 'Zweit', mandant: 'm2', rolle: 'inhaber' });
+    TestBed.tick();
+    const neuerStand = { ...dto, angepasst: true };
+    http.expectOne((request) => request.method === 'GET')
+      .flush(neuerStand, { headers: { ETag: '"2"' } });
+
+    speichern.flush(dto, { headers: { ETag: '"1"' } });
+    await expect(ergebnis).resolves.toBe('nicht-verfuegbar');
+    expect(dienst.stand()).toEqual(neuerStand);
+    expect(dienst.etag()).toBe('"2"');
+  });
+
+  it('übernimmt ein verspätetes Zurücksetzen nicht nach einem Benutzerwechsel', async () => {
+    laden();
+    const ergebnis = dienst.zuruecksetzen();
+    const zuruecksetzen = http.expectOne((request) => request.method === 'DELETE');
+    benutzer.set({ id: 'u2', name: 'Zweit', mandant: 'm2', rolle: 'inhaber' });
+    TestBed.tick();
+    const neuerStand = { ...dto, angepasst: true };
+    http.expectOne((request) => request.method === 'GET')
+      .flush(neuerStand, { headers: { ETag: '"2"' } });
+
+    zuruecksetzen.flush(null, { status: 204, statusText: 'No Content' });
+    await expect(ergebnis).resolves.toBe('nicht-verfuegbar');
+    expect(dienst.stand()).toEqual(neuerStand);
+    expect(dienst.etag()).toBe('"2"');
+  });
+
+  it('ignoriert verspätete Fehler und behält den laufenden Speicherzustand des neuen Benutzers', async () => {
+    laden();
+    const alt = dienst.speichern([]);
+    const alteAnfrage = http.expectOne((request) => request.method === 'PUT');
+    benutzer.set({ id: 'u2', name: 'Zweit', mandant: 'm2', rolle: 'inhaber' });
+    TestBed.tick();
+    laden('"2"');
+    const neu = dienst.speichern([]);
+    const neueAnfrage = http.expectOne((request) => request.method === 'PUT');
+
+    alteAnfrage.flush({}, { status: 412, statusText: 'Conflict' });
+    await expect(alt).resolves.toBe('nicht-verfuegbar');
+    expect(dienst.speichert()).toBe(true);
+    http.expectNone((request) => request.method === 'GET');
+    neueAnfrage.flush(dto, { headers: { ETag: '"3"' } });
+    await expect(neu).resolves.toBe('gespeichert');
+    expect(dienst.speichert()).toBe(false);
   });
 
   it('meldet 412 als Konflikt und lädt den Stand neu', async () => {
@@ -174,6 +238,24 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     await expect(ergebnis).resolves.toBe('rechte');
     expect(rechteAktualisieren).toHaveBeenCalledOnce();
     laden('"2"');
+  });
+
+  it('startet nach verspäteter Rechteaktualisierung keinen zusätzlichen Abruf', async () => {
+    let fertig!: () => void;
+    rechteAktualisieren.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      fertig = resolve;
+    }));
+    laden();
+    const ergebnis = dienst.speichern([]);
+    http.expectOne((request) => request.method === 'PUT')
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    await Promise.resolve();
+    benutzer.set({ id: 'u2', name: 'Zweit', mandant: 'm2', rolle: 'inhaber' });
+    TestBed.tick();
+    laden('"2"');
+    fertig();
+    await expect(ergebnis).resolves.toBe('nicht-verfuegbar');
+    http.expectNone((request) => request.method === 'GET');
   });
 
   it('meldet einen Netzfehler beim Speichern', async () => {

@@ -52,4 +52,18 @@ describe('Wissensentwurfszähler', () => {
     expect(zaehler.anzahl()).toBe(0);
     expect(zaehler.fehler()).toBeNull();
   });
+
+  it('bricht den Abruf ab, wenn das Recht währenddessen entfällt', () => {
+    benutzer.set({ id: '2', rolle: 'inhaber', mandant: 'urinet' });
+    const zaehler = TestBed.inject(WissenEntwurfZaehler);
+    TestBed.tick();
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/wissensentwuerfe');
+
+    benutzer.set({ id: '2', rolle: 'mitarbeiter', mandant: 'urinet' });
+    TestBed.tick();
+
+    expect(anfrage.cancelled).toBe(true);
+    expect(zaehler.anzahl()).toBeNull();
+    http.expectNone('/api/v1/wissensentwuerfe');
+  });
 });
