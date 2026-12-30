@@ -87,6 +87,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `wissen.lintBudgetTokens` | `wissens_einstellung`, `archiv.wissen.lint-budget-tokens` | 10'000 bis 1'000'000, Standard 100'000 | nein | A19 | wie oben |
 | `wissen.monatsbudgetTokens` | `wissens_einstellung`, `archiv.wissen.monatsbudget-tokens` | 100'000 bis 20'000'000, Standard 1'000'000 | ja, wenn über dem Doppelten des Standards | A19 | Kosten des Betreibers; Erhöhung braucht Bestätigung |
 | `wissen.lintZeitplan` | `wissens_einstellung`, `archiv.wissen.lint-zeitplan` | Wochentag und Stunde (0 bis 23), Standard Sonntag 04:00 (Europe/Zurich) | nein | A19 | Zeitpunkt, keine Last-Grenze; freier Cron-Text bleibt (b), damit kein Mandant die Instanz mit Aufträgen belegt |
+| `stapel.leerSchwelleProzent` | `konfiguration_version.inhalt.einstellungen` (Spec 05) | 0.1 bis 3 Prozent, Standard 0.5 Prozent | nein | A20 | steuert je Mandant die Leerseiten-Schwelle; wirksam bei der Seitenanalyse, sobald die Stapelverarbeitung verfügbar ist |
 | `erstklassifizierung.modus` | `konfiguration_version.inhalt.einstellungen` (Spec 05) | `online` oder `lokal-zuerst`, Standard `online` | nein | A20 | entscheidet je Mandant, ob neue Dokumente automatisch online einen Vorschlag erhalten oder lokal bereitgestellt werden (Spec 09, Req 18; OD-L1) |
 | Dokumentarten, Klassifikationen, Regeln, KI-Texte | Spec 05 | wie Spec 05 | wie Spec 05 | A11 | schon eigene Mechanik in Spec 05; die Seite verweist nur dorthin |
 
@@ -382,7 +383,7 @@ verändert nie Keycloak.
 
 ## Einstellungen (Mechanik, Katalog, Schnittstelle)
 **Eine Mechanik.** Der Abschnitt `einstellungen` des Konfigurationsabbilds (Spec 05) wächst um `branding`, `chat`,
-`webseitenChat` und `wissen`; fehlt ein Wert, gilt der Standard des Katalogs.
+`webseitenChat`, `wissen`, `stapel` und `erstklassifizierung`; fehlt ein Wert, gilt der Standard des Katalogs.
 ```json
 "einstellungen": {
   "geschaeftsjahrEnde": "12-31",
@@ -391,7 +392,9 @@ verändert nie Keycloak.
   "chat": { "aufbewahrungMonate": null },
   "webseitenChat": { "aufbewahrungTage": null },
   "wissen": { "budgetTokens": null, "lintBudgetTokens": null, "monatsbudgetTokens": null,
-              "lintZeitplan": { "wochentag": null, "stunde": null } }
+              "lintZeitplan": { "wochentag": null, "stunde": null } },
+  "stapel": { "leerSchwelleProzent": null },
+  "erstklassifizierung": { "modus": null }
 }
 ```
 `null` heisst «Standard». Der Einstellungskatalog (`Einstellungskatalog`, Domain) ist die einzige Quelle: Er erzeugt den
@@ -548,6 +551,8 @@ mandant:                + verwaltung_rollen text[] not null default '{inhaber,mi
 verwaltung_vorgang(mandant text pk, vorgang_id uuid, bis timestamptz,
                    phase text)  -- Vorgangssperre (Lease); phase VORBEREITET -> ANGEFRAGT -> gelöscht oder UNKLAR (Changeset 042)
 token_widerruf(benutzer text pk, ab timestamptz)                                -- Zeile mit Upsert; Aufräumen nach 1 Tag
+benutzername_sperre(hash bytea pk, erstellt timestamptz not null default clock_timestamp())
+benutzername_sperre_status(id integer pk check (id = 1), pruefwert bytea not null)
 ```
 `db/mandant` je Mandant:
 ```
@@ -580,7 +585,7 @@ Enum `Fehlercode` ein (`FehlercodeSpecTest`); diese Spec ändert die Tabelle nic
 | 502 | `IDENTITAETSDIENST_FEHLER` | Keycloak antwortet unerwartet (4xx, auch 401 oder 403 des Dienstkontos); löst Alarm aus (Requirement 5.6) |
 | 503 | `IDENTITAETSDIENST_NICHT_ERREICHBAR` | Keycloak nicht erreichbar, Zeit überschritten, 5xx oder Schutzschalter offen; mit `Retry-After` (Requirement 5.5, 5.6) |
 Bestehende Codes: 401 `NICHT_ANGEMELDET`, 403 `NICHT_ERLAUBT`, 404 `NICHT_GEFUNDEN`, 409 `STATUS_KONFLIKT`, 412
-`VERSION_KONFLIKT`, 413, 415 `MEDIENTYP_FALSCH`, 422 `KONFIGURATION_UNGUELTIG`, 428 `VERSION_FEHLT`, 429
+`VERSION_KONFLIKT`, 413 `DATEI_ZU_GROSS`, 415 `MEDIENTYP_FALSCH`, 422 `KONFIGURATION_UNGUELTIG`, 428 `VERSION_FEHLT`, 429
 `ZU_VIELE_ANFRAGEN` (mit `grund = VERWALTUNG`), 503 `UEBERLASTET`.
 
 ## Bedrohungsmodell (Pflicht)
@@ -1242,6 +1247,7 @@ Hilfsmittel für die Probe aus Req 10.7. Die Abnahme von 24.3 ist erfolgt (Fabia
 - **Aufbau:** je Abschnitt eine Karte in der Reihenfolge Angaben zur Person, Anmeldung und Sicherheit, Darstellung, Hilfe
   und Einführung, Dieses Gerät, Abmelden. Bestehende Dienste weiterverwenden: `FarbschemaService` (kennt `system`,
   `hell`, `dunkel`), `kontoverwaltungUrl()`, Einführung (Spec 07), Warteschlange (Spec 01, Requirement 4), `abmelden()`.
+  Mit Mandant und Rolle bietet «Darstellung» zusätzlich «Startseite anpassen» (`/?anpassen`, Spec 12, Req 4.7).
 - **Kontoverwaltung:** Die Adressen der vier Einstiege werden aus dem Aussteller abgeleitet. Welche Pfade oder Keycloak-
   Aktionen die eingesetzte Version dafür anbietet, wird gegen ein Wegwerf-Keycloak geprüft und hier festgehalten; ein
   Einstieg ohne verlässliche Adresse führt auf die Startseite der Kontoverwaltung. Einschränkungen nach 11.5 gehören in
