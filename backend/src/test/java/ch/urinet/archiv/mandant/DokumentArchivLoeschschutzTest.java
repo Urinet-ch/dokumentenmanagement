@@ -90,6 +90,34 @@ class DokumentArchivLoeschschutzTest {
         }
     }
 
+    @Test
+    void direktesLoeschenArchivierterZeilenWirdVorUndNachAblaufDerFristAbgewiesen() throws Exception {
+        String schema = "frist_loeschschutz_" + UUID.randomUUID().toString().replace("-", "");
+        try (Connection verbindung = datenbank.getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement()) {
+                befehl.execute("create schema " + schema);
+                befehl.execute("create table " + schema
+                        + ".dokument (status text not null, aufbewahren_bis date not null)");
+                befehl.execute("set local search_path to " + schema);
+                for (String sql : changesetSql("193-dokument-archiviert-loeschschutz.xml")) {
+                    sqlAusfuehren(befehl, sql);
+                }
+                for (String sql : changesetSql("198-dokument-archiviert-truncate-schema.xml")) {
+                    sqlAusfuehren(befehl, sql);
+                }
+
+                // Der Schutz hängt am Status, nicht an der Frist: Auch nach deren Ablauf löscht kein direkter Befehl.
+                befehl.execute("insert into dokument values ('ARCHIVIERT', current_date + 1), "
+                        + "('ARCHIVIERT', current_date - 1)");
+                assertVerboten(verbindung, "delete from dokument where aufbewahren_bis > current_date");
+                assertVerboten(verbindung, "delete from dokument where aufbewahren_bis < current_date");
+            } finally {
+                verbindung.rollback();
+            }
+        }
+    }
+
     private static void assertVerboten(Connection verbindung, String sql) throws SQLException {
         Savepoint savepoint = verbindung.setSavepoint();
         try (Statement befehl = verbindung.createStatement()) {
