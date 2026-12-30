@@ -333,6 +333,9 @@ Then('kehrt der Fokus zum Statusdialog-Auslöser zurück und es wurde nichts ges
 });
 
 When('ich die Sperrung bestätige', async function () {
+    this.benutzerSperrAntwort = this.seite.waitForResponse((antwort) =>
+      antwort.request().method() === AKTIONSPFADE.sperren[0]
+      && new URL(antwort.url()).pathname === AKTIONSPFADE.sperren[1]);
     await this.seite.locator('#status-grund').selectOption({ index: 1 });
     await this.seite.getByRole('dialog').getByRole('button', { name: 'Bestätigen', exact: true }).click();
 });
@@ -358,7 +361,8 @@ Then('zeigt der Sperrdialog die Auswirkung und wartet auf die Bestätigung', asy
 });
 
 Then('wird die Sperrung erst nach der Bestätigung einmal gesendet', async function () {
-    await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
+    const antwort = await this.benutzerSperrAntwort;
+    assert.equal(antwort.status(), 204, 'Die Sperrung wurde nicht erfolgreich beantwortet');
     assert.deepEqual(this.benutzerAktionen.map(({ aktion, body }) => ({ aktion, body })),
       [{ aktion: 'sperren', body: { grund: 'SICHERHEIT' } }]);
 });
