@@ -55,6 +55,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -623,7 +624,8 @@ public class MailSchritte {
     @Dann("das Abonnieren von «{word}» wird nur als Warnung protokolliert")
     public void abonnierenWarnung(String name) {
         List<LogRecord> warnungen = mailEintraege().stream()
-                .filter(e -> log.nachricht(e).contains("IMAP-Ordner " + name + " konnte nicht abonniert werden"))
+                .filter(e -> log.nachricht(e).contains("IMAP-Ordner " + name.toLowerCase(Locale.ROOT)
+                        + " konnte nicht abonniert werden"))
                 .toList();
         assertThat(warnungen).hasSize(1);
         assertThat(warnungen.getFirst().getLevel()).isEqualTo(Level.WARNING);

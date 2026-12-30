@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.out.qr;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.ki.domain.QrDaten;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.ErfassungMandant;
@@ -213,9 +214,29 @@ class ZxingQrLeserTest {
     }
 
     @Test
-    void seitenangabeNenntDateinameUndStelleStattPdfSeite() {
+    void uebergrosseSeiteLoggtKeinenDateinamen(@TempDir Path ordner) throws Exception {
+        String dateiname = "SYNTHETISCHER_DATEINAME_4711.png";
+        Path seite = ordner.resolve(dateiname);
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_BYTE_GRAY), "png", seite.toFile());
+        UUID dokument = UUID.randomUUID();
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            new ZxingQrLeser(1).lesenMitFrist(dokument, List.of(seite), Instant.MAX);
+
+            String qrLog = log.eintraege().stream()
+                    .filter(eintrag -> ZxingQrLeser.class.getName().equals(eintrag.getLoggerName()))
+                    .map(log::nachricht)
+                    .reduce("", (links, rechts) -> links + "\n" + rechts);
+            assertThat(qrLog)
+                    .contains("gerenderte Seite 1 von 1", "Dokument " + dokument, "über 1 Pixeln")
+                    .doesNotContain(dateiname);
+        }
+    }
+
+    @Test
+    void seitenangabeNenntStelleOhneDateinamen() {
         List<Path> seiten = List.of(Path.of("/arbeit/lauf-1/seite-01.ppm"), Path.of("/arbeit/lauf-1/seite-12.ppm"));
 
-        assertThat(ZxingQrLeser.seitenangabe(seiten, 1)).contains("seite-12.ppm", "2 von 2").doesNotContain("/arbeit");
+        assertThat(ZxingQrLeser.seitenangabe(seiten, 1)).contains("2 von 2").doesNotContain("seite-12.ppm", "/arbeit");
     }
 }
