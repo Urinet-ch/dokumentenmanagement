@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.integration.FeedHorizontTesthilfe;
 import ch.urinet.archiv.ki.domain.Vektortext;
 import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
@@ -607,7 +608,8 @@ class WachsendeListenAbfragenTest {
         }
     }
 
-    private MessungFeed erfassungFeed(String token, String cursor) {
+    private MessungFeed erfassungFeed(String token, String cursor) throws SQLException {
+        FeedHorizontTesthilfe.warten(datenbank.get(), URINET);
         String messungId = UUID.randomUUID().toString();
         var anfrage = given().header(ListenAbfragenMessFilter.ANFRAGE_HEADER, messungId)
                 .header("Authorization", "Bearer " + token);

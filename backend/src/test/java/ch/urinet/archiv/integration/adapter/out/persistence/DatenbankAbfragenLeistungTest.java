@@ -1,6 +1,7 @@
 package ch.urinet.archiv.integration.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.integration.FeedHorizontTesthilfe;
 import ch.urinet.archiv.integration.application.webseite.AenderungFeedPort;
 import ch.urinet.archiv.integration.application.webseite.WebseitenLesePort;
 import ch.urinet.archiv.integration.domain.webseite.FeedCursor;
@@ -118,6 +119,7 @@ class DatenbankAbfragenLeistungTest {
             assertThat(dauer10).isLessThan(30_000);
             assertThat(dauer100).isLessThan(30_000);
 
+            FeedHorizontTesthilfe.warten(datenbank.get(), mandant);
             long startFeed = System.nanoTime();
             AenderungFeedPort.Lesung feed = imMandanten(mandant,
                     () -> aenderungFeed.lesen(new FeedCursor(0, 0), FEED_MAX, STUFEN));

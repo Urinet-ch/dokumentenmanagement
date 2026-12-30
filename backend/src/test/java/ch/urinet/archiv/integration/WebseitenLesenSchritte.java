@@ -5,6 +5,7 @@ import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.integration.FeedHorizontTesthilfe;
 import ch.urinet.archiv.integration.adapter.in.kommando.AlteLinksKommando;
 import ch.urinet.archiv.integration.application.webseite.AenderungFeedAufraeumen;
 import ch.urinet.archiv.integration.application.webseite.DateiPlaetze;
@@ -106,6 +107,7 @@ public class WebseitenLesenSchritte {
     }
 
     private final Map<String, String> schluessel = new HashMap<>();
+    private final Map<String, String> mandantJeSchluessel = new HashMap<>();
     private final List<String> tokenIds = new ArrayList<>();
     private final Map<String, Dok> dokumente = new LinkedHashMap<>();
     private final Set<String> mandantenMitReihen = new TreeSet<>();
@@ -189,6 +191,7 @@ public class WebseitenLesenSchritte {
                     dokumente.clear();
                     tokenIds.clear();
                     schluessel.clear();
+                    mandantJeSchluessel.clear();
                     cursor.clear();
                     mandantenMitReihen.clear();
                     mandantenMitKlassifikationen.clear();
@@ -200,6 +203,7 @@ public class WebseitenLesenSchritte {
         String text = verwaltung.erstellen(mandant, webseite, "lesen", stufe, false).token().text();
         tokenIds.add(ApiToken.lesen(text).orElseThrow().id());
         schluessel.put(name, text);
+        mandantJeSchluessel.put(name, mandant);
     }
 
     @Angenommen("der Webseiten-Erfassungszugang «{word}» der Webseite «{word}» im Mandanten «{word}» ist angelegt")
@@ -207,6 +211,7 @@ public class WebseitenLesenSchritte {
         String text = verwaltung.erstellen(mandant, webseite, "erfassung", null, false).token().text();
         tokenIds.add(ApiToken.lesen(text).orElseThrow().id());
         schluessel.put(name, text);
+        mandantJeSchluessel.put(name, mandant);
     }
 
     @Angenommen("im Mandanten «{word}» sind diese Reihen angelegt:")
@@ -1120,7 +1125,8 @@ public class WebseitenLesenSchritte {
     // ---- Änderungs-Feed (Aufgabe 11.9)
 
     @Angenommen("der Zugang «{word}» hat den Cursor «{word}» von «{}» gemerkt")
-    public void cursorMerken(String name, String marke, String pfad) {
+    public void cursorMerken(String name, String marke, String pfad) throws SQLException {
+        feedHorizontWarten(name);
         antwort = anfrage(name).when().get(pfad);
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(antwort.<List<Object>>path("eintraege")).isEmpty();
@@ -1204,21 +1210,22 @@ public class WebseitenLesenSchritte {
     }
 
     @Wenn("der Zugang «{word}» «{}» ab dem Cursor «{word}» abruft")
-    public void feedAb(String name, String pfad, String marke) {
+    public void feedAb(String name, String pfad, String marke) throws SQLException {
         feedAbrufen(name, pfad, marke, null, null);
     }
 
     @Wenn("der Zugang «{word}» «{}» ab dem Cursor «{word}» mit höchstens {int} Einträgen abruft")
-    public void feedAbMax(String name, String pfad, String marke, int max) {
+    public void feedAbMax(String name, String pfad, String marke, int max) throws SQLException {
         feedAbrufen(name, pfad, marke, max, null);
     }
 
     @Wenn("der Zugang «{word}» «{}» ab dem Cursor «{word}» mit der Stufe «{}» im Header abruft")
-    public void feedAbMitStufe(String name, String pfad, String marke, String stufe) {
+    public void feedAbMitStufe(String name, String pfad, String marke, String stufe) throws SQLException {
         feedAbrufen(name, pfad, marke, null, stufe);
     }
 
-    private void feedAbrufen(String name, String pfad, String marke, Integer max, String stufe) {
+    private void feedAbrufen(String name, String pfad, String marke, Integer max, String stufe) throws SQLException {
+        feedHorizontWarten(name);
         RequestSpecification spec = anfrage(name).queryParam("seit", cursor.get(marke));
         if (max != null) {
             spec = spec.queryParam("max", max);
@@ -1233,17 +1240,20 @@ public class WebseitenLesenSchritte {
     }
 
     @Wenn("der Zugang «{word}» «{}» mit dem Cursor-Text «{}» abruft")
-    public void feedMitText(String name, String pfad, String text) {
+    public void feedMitText(String name, String pfad, String text) throws SQLException {
+        feedHorizontWarten(name);
         antwort = anfrage(name).queryParam("seit", text).when().get(pfad);
     }
 
     @Wenn("der Zugang «{word}» «{}» mit höchstens «{}» Einträgen abruft")
-    public void feedMitMax(String name, String pfad, String max) {
+    public void feedMitMax(String name, String pfad, String max) throws SQLException {
+        feedHorizontWarten(name);
         antwort = anfrage(name).queryParam("max", max).when().get(pfad);
     }
 
     @Wenn("der Zugang «{word}» «{}» ohne Cursor abruft")
-    public void feedOhneCursor(String name, String pfad) {
+    public void feedOhneCursor(String name, String pfad) throws SQLException {
+        feedHorizontWarten(name);
         antwort = anfrage(name).when().get(pfad);
     }
 
@@ -1302,6 +1312,13 @@ public class WebseitenLesenSchritte {
     private RequestSpecification anfrage(String name) {
         assertThat(schluessel).containsKey(name);
         return given().header("Authorization", "Bearer " + schluessel.get(name)).urlEncodingEnabled(false);
+    }
+
+    private void feedHorizontWarten(String name) throws SQLException {
+        if (offeneFeedTransaktion == null) {
+            assertThat(mandantJeSchluessel).containsKey(name);
+            FeedHorizontTesthilfe.warten(datenbank.get(), new MandantCode(mandantJeSchluessel.get(name)));
+        }
     }
 
     /** Titel der Einträge ohne das Präfix «webtest-»; nur Testdokumente zählen. */
