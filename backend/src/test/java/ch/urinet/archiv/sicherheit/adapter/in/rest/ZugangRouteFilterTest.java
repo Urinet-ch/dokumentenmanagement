@@ -260,6 +260,19 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    void seitenrouteErlaubtNurNummernUndDieLetzteSeite() throws Exception {
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
+        String seiten = "/api/v1/klassifizierung/" + UUID.randomUUID() + "/seiten/";
+
+        for (String seite : List.of("1", "20", "letzte")) {
+            assertThat(abrufen(port, seiten + seite, List.of("tailnet"), null).statusCode()).as(seite).isEqualTo(200);
+        }
+        for (String seite : List.of("", "Letzte", "letzte/", "letzte/1", "letzte1", "1letzte", "erste", "letzt%65")) {
+            assertThat(abrufen(port, seiten + seite, List.of("tailnet"), null).statusCode()).as(seite).isEqualTo(404);
+        }
+    }
+
+    @Test
     void nichtKanonischeKlassifizierungspfadeWerdenImTailnetAbgewiesen() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
         List<String> pfade = List.of(

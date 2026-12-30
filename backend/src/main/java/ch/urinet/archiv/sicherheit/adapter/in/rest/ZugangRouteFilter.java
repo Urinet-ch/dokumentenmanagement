@@ -39,9 +39,9 @@ public class ZugangRouteFilter {
     private static final Pattern KLASSIFIZIERUNGS_PFAD = Pattern.compile(
             "^/api/v1/klassifizierung/(?:abholen|"
                     + "[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"
-                    + "(?:/seiten/[0-9]+|/vorschlag)?)$");
+                    + "(?:/seiten/(?:[0-9]+|letzte)|/vorschlag)?)$");
     private static final Pattern KLASSIFIZIERUNGS_SEITE = Pattern.compile(
-            "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}/seiten/[0-9]+$");
+            "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}/seiten/(?:[0-9]+|letzte)$");
     private static final Pattern KLASSIFIZIERUNGS_VORSCHLAG = Pattern.compile(
             "^/api/v1/klassifizierung/[0-9a-fA-F-]{36}/vorschlag$");
     private static final Pattern KLASSIFIZIERUNGS_FREIGABE = Pattern.compile(
