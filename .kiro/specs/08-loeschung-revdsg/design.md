@@ -14,7 +14,7 @@ Es gibt hier bewusst keine `tasks.md` und keine Implementierungsaufgaben. Erst n
 - Zugriffsprotokoll und `dokument_version` sind nach Req 10.3 nur anfügend. Req 10.9 setzt für Protokolle mindestens das Geschäftsjahresende plus zehn Jahre und schliesst bisher Löschen und Pseudonymisieren aus; `dokument_version` bleibt so lange wie das Dokument.
 - Das Manifest bindet Hashes von `zugriff_protokoll` und `dokument_version` (Spec 01, Req 15.1). Manifeste liegen unter `manifest/` mit COMPLIANCE-Sperre bis zur längsten enthaltenen Frist (Req 15.4). Ein Löschverfahren darf diese vorhandenen Manifeste nicht verändern oder ihre Sperre umgehen.
 - `wissensseite_version` ist INSERT-only. Spec 04, Req 15.5 verlangt bei Löschung einer Quelle «Quelle prüfen», lässt aber den Umgang mit früheren Seitenversionen ausdrücklich offen.
-- Spec 02, Req 3.4 speichert Gesprächsfragen, Werkzeugaufrufe, Quellen und Tokenangaben und löscht Gespräche nach 12 Monaten.
+- Spec 02, Req 5.4 speichert Gesprächsfragen, Werkzeugaufrufe, Quellen und Tokenangaben und löscht Gespräche nach 12 Monaten.
 - ADR-008 sichert Datenbank und Bucket verschlüsselt; Bucket-Zuwächse sind mit `--keep-tag` vom Ausdünnen ausgenommen. Der Eintrag am Ende von Spec 01 `design.md` nennt als möglichen Weg einen periodischen Vollexport mit neuem Tag und anschliessendes `forget` der alten Kette mit dem zweiten Schlüssel.
 
 ## Dateninventar für Prüfung und Ausführung
@@ -31,7 +31,7 @@ Jeder freigegebene Vorgang braucht vor dem Löschen ein Inventar je Mandant, Per
 | Gespräche | `chat_gespraech` und `chat_nachricht`: Fragen, Werkzeugparameter und Dokument-IDs, Quellen, Tokens, Antwortinhalt | Spec 02 verlangt Löschung nach 12 Monaten; Vorziehen oder inhaltsfreie Nachweise brauchen Entscheid und gegebenenfalls Spec-Nachzug. |
 | Protokolle und Nachweise | `zugriff_protokoll`, `dokument_version`, `wissens_log`, Manifestzeilen, Signaturen, Zeitstempel und Löschbeleg | Getrennt nach Aufbewahrungsfrist, Append-only-Regeln und Manifestbindung prüfen; kein stilles Umschreiben historischer Nachweise. |
 | Archivisches Benutzerverzeichnis | `benutzer_verzeichnis` je Mandant mit `benutzer` (Keycloak-`sub`, `token:<id>` oder `<webseite>/<bearbeiter>`), Name/Anzeigename, Rolle, Gültigkeitszeitraum und Anlass | Zugehörige Einträge anhand der `sub` bzw. des gespeicherten Bearbeiter-Schlüssels in Prüfung und Auskunft aufnehmen. Nach Spec 01, Req 10.10 INSERT-only und überlebt einen Neuaufbau von Keycloak; Aufbewahrung und eine allfällige spätere Minimierung brauchen einen Entscheid. |
-| Laufender Keycloak-Benutzerbestand | Aktuelle Benutzerkonten des Realm `urinet-archiv` mit `sub` und vorhandenen Identitätsattributen wie Benutzername, E-Mail, Vor- und Nachname, `mandant` und Rollen; Konten stehen nicht im Realm-Export | Passendes Konto anhand des stabilen `sub` in Prüfung und Auskunft aufnehmen. Kontolöschung bleibt vom Dokumentlöschlauf getrennt und folgt bis zu einem Entscheid dem Lebenszyklus aus Spec 06. Die Keycloak-Datenbank wird separat gesichert; Löschung aus dieser Sicherung folgt der gewählten Sicherungsvariante. |
+| Laufender Keycloak-Benutzerbestand | Aktuelle Benutzerkonten des Realm `urinet-archiv` mit `sub` und vorhandenen Identitätsattributen wie Benutzername, E-Mail, Vor- und Nachname, `mandant` und Rollen; die versionierte Realm-Konfiguration enthält keine laufenden Personen-Konten, der tägliche Realm-Export führt sie mit | Passendes Konto anhand des stabilen `sub` in Prüfung und Auskunft aufnehmen. Kontolöschung bleibt vom Dokumentlöschlauf getrennt und folgt bis zu einem Entscheid dem Lebenszyklus aus Spec 06. Die Keycloak-Datenbank wird separat gesichert; Löschung aus dieser Sicherung folgt der gewählten Sicherungsvariante. |
 | Persönliche Startseite | `startseite_anpassung` und `startseite_element` im Mandantenschema je Benutzerkennung `sub`, mit Element-IDs und Zustand `FAVORIT` (inklusive Position) oder `AUSGEBLENDET` (Spec 12) | Wird mit dem Benutzer gelöscht; keine Aufbewahrungspflicht (Spec 12, Requirements 8.2 und 8.4). |
 | Sicherungen | tägliche PostgreSQL-Exporte (Archiv und Keycloak), Bucket-Exporte, restic-Snapshots, Probe- und Wiederherstellungsstände | Sicherungen sind Kopien mit eigener Lebensdauer. Die inkrementellen Bucket-Zuwächse sind aktuell vom `forget` ausgenommen; deshalb reicht Löschen im Produktivbestand nicht. |
 
@@ -78,7 +78,7 @@ Zusätzliche Caches, temporäre Dateien, Analyse-/Exportdateien oder Kopien auss
 ### 4. Gespräche
 
 - **A — Bestehende 12 Monate unverändert anwenden:** Geringster Aufwand und kein Spec-Konflikt; ein gültiges früheres Begehren ändert den Zeitpunkt nicht.
-- **B — Bei freigegebenem Begehren früher vollständig löschen:** Stellt Inhalte und Quellenbezüge in den Mittelpunkt; muss Spec 02, Req 3.4, Löschjob, Fehlerbehandlung und Beleg aktualisieren.
+- **B — Bei freigegebenem Begehren früher vollständig löschen:** Stellt Inhalte und Quellenbezüge in den Mittelpunkt; muss Spec 02, Req 5.4, Löschjob, Fehlerbehandlung und Beleg aktualisieren.
 - **C — Inhalte früh löschen, nur inhaltsfreien Nachweis behalten:** Reduziert verbleibende Inhalte, bewahrt aber einen Nachweis; erfordert eine Entscheidung über IDs und die Dauer dieses Nachweises.
 
 **Empfehlung:** C als Entwurfsrichtung prüfen und die 12-Monats-Regel von Spec 02 nur nach ausdrücklichem Entscheid anpassen. Rechtsgrundlage und zulässiger Nachweis sind durch eine Fachperson zu prüfen.
@@ -132,7 +132,7 @@ Zusätzliche Caches, temporäre Dateien, Analyse-/Exportdateien oder Kopien auss
 - [Spec 01, Requirements 6.5, 9.3, 9.9, 10.3, 10.9 und 15](../01-archiv-kern/requirements.md)
 - [Spec 01, Open Points zu Wissensversionen, `ki_beispiel` und Sicherungen](../01-archiv-kern/design.md)
 - [Spec 04, Requirement 15.5 und append-only `wissensseite_version`](../04-wissensbasis/requirements.md)
-- [Spec 02, Requirement 3.4](../02-abgleich-chat/requirements.md)
+- [Spec 02, Requirement 5.4](../02-abgleich-chat/requirements.md)
 - [Spec 06, Identitätsquelle und Benutzerlebenszyklus](../06-verwaltung-einstellungen-benutzer/requirements.md), [Design](../06-verwaltung-einstellungen-benutzer/design.md)
 - [ADR-004: Zweistufige Ablage](../../../docs/adr/ADR-004-zweistufige-ablage.md), [ADR-007: Unveränderbarkeit](../../../docs/adr/ADR-007-unveraenderbarkeit-governance.md), [ADR-008: Sicherung](../../../docs/adr/ADR-008-sicherung-zweitkopie.md)
 - [Verfahrensbeschreibung](../../../docs/verfahrensbeschreibung.md)
