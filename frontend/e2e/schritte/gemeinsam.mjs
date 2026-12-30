@@ -34,16 +34,23 @@ export async function axeBefunde(seite, tags = WCAG_21_A_AA) {
 
 export async function darstellungAbwarten(seite) {
   await seite.evaluate(async () => {
+    const zweiBilder = () =>
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     await document.fonts.ready;
-    const animationen = document
-      .getAnimations({ subtree: true })
-      .filter(
-        (animation) =>
-          animation.playState === 'running' &&
-          animation.effect?.getComputedTiming().iterations !== Infinity,
-      );
-    await Promise.allSettled(animationen.map((animation) => animation.finished));
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    // Dialoge beginnen ihre Einblendung erst im nächsten Bild: zuerst Bilder abwarten, dann nach Animationen suchen,
+    // und wiederholen, bis keine mehr läuft. Sonst misst axe den Kontrast halb eingeblendeter Texte.
+    for (let runde = 0; runde < 20; runde++) {
+      await zweiBilder();
+      const animationen = document
+        .getAnimations({ subtree: true })
+        .filter(
+          (animation) =>
+            animation.playState === 'running' &&
+            animation.effect?.getComputedTiming().iterations !== Infinity,
+        );
+      if (animationen.length === 0) return;
+      await Promise.allSettled(animationen.map((animation) => animation.finished));
+    }
   });
 }
 
