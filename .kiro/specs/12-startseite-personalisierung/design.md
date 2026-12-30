@@ -1,9 +1,10 @@
 # Design Document — 12 Startseite pro Benutzer gestalten
 
 ## Status und Umfang
-Spec vom 06.12.2026 nach Fabians Auftrag vom selben Tag. Dieser PR ändert nur Dokumentation; er führt weder Tabelle,
-API, Oberfläche noch Rechte ein. Die Entscheide OE-1 bis OE-7 (Abschnitt «Entscheide») hat Fabian am 06.12.2026 nach
-Empfehlung getroffen (Aufgabe 39.1 erledigt); die Umsetzung kann beginnen.
+Spec vom 06.12.2026 nach Fabians Auftrag vom selben Tag. Der ursprüngliche Spec-PR änderte nur Dokumentation; die
+Tabellen, API und Oberfläche sind seither umgesetzt, ohne die Rechte zu ändern (Aufgaben 39–42). Die Entscheide OE-1 bis
+OE-7 (Abschnitt «Entscheide») hat Fabian am 06.12.2026 nach Empfehlung getroffen (Aufgabe 39.1 erledigt). Die manuelle
+Abnahme auf iPhone und Computer (Aufgabe 41.4) steht noch aus.
 
 Ziel: Jeder Benutzer gestaltet die Schnellansicht seiner Startseite selbst, indem er Elemente als Favorit nach oben holt
 oder ausblendet. Die Anpassung gilt geräteübergreifend, ändert nie Rechte und speichert nur Element-IDs.
@@ -11,16 +12,16 @@ oder ausblendet. Die Anpassung gilt geräteübergreifend, ändert nie Rechte und
 ## Bestandsaufnahme
 | Baustein | Bestand und Fundstelle | Folge für Spec 12 |
 | --- | --- | --- |
-| Startseite | `frontend/src/app/start/start.ts`: Seitenkopf mit Gruss (Zeilen 23–29), Einführung als Karte (35–63), Kacheln je Gruppe als `<section>` mit `<h3>` und `<ul class="kacheln">` (64–89), Hinweis «Kein Zugang» ohne Kacheln (90–95). Route `''` in `app.routes.ts:23`. | Die Kacheln sind die «Schnellansicht» des Auftrags; der Begriff kommt im Code bisher nicht vor. Struktur aus Überschriften und Listen bleibt (9.4). |
-| Auswahl der Kacheln | `start.ts:248–249` filtert `MENUE` mit `anmeldung.darf(aktion)` und blendet `/steuer` ohne `SteuerFunktion.verfuegbar()` aus; dieselbe Regel in `app.ts:84–85` für die Seitenleiste. `darf` (`anmeldung.service.ts:135–139`) prüft Anmeldung, Mandant, Rolle nach `rechte.ts` und für Wissensaktionen `wissenVerfuegbar` (`mandant-funktionen.ts:56`, aus `GET /api/v1/mandant/funktionen`). Steuer: `steuer-funktion.ts:19–21`, `GET /api/v1/steuer/uebersicht/verfuegbar`. | «Sichtbares Element» = genau diese Regel. Die Personalisierung setzt danach an und kann nur weglassen oder umordnen (Requirement 5). |
-| Menüpunkte | `frontend/src/app/gemeinsam/navigation.ts`: `Menuepunkt` (7–15) mit `pfad`, `text`, `aktion`, `gruppe`, `symbol`; `MENUE` (19–133) mit 20 Einträgen in den Gruppen `archiv`, `bestand`, `verwaltung`; `abschnitte()` (142–150). Beschreibungen je Pfad in `texte.de-CH.ts:107–124`. | Element-ID als neues Feld am Menüpunkt; der Pfad taugt nicht als ID (er kann sich ändern, 1.2). |
-| Hervorhebung | `start.ts:72` hebt den Eingangskorb mit wartenden Dokumenten hervor (`.funktion.hervor`), `start.ts:77–81` zeigt die Anzahl statt der Beschreibung (Spec 01, 8.6). | Gilt auch im Abschnitt «Favoriten» (2.6). Favoriten brauchen eine eigene, nicht nur farbliche Markierung (2.1). |
-| Persönliche Einstellungen heute | Nur im Browser: Farbschema (`gemeinsam/farbschema.ts:6`, `localStorage`-Schlüssel des Farbschemas), Einführungsvermerk (`hilfe/einfuehrung-vermerk-speicher.ts:5`, SHA-256 von Mandant und `sub`), Entwürfe des Eingangskorbs. «Lokale Einstellungen entfernen» löscht sie (`konto/lokale-einstellungen.ts:20–29`, Spec 06, 11.9). Spec 06, 11.12: Mein Konto speichert keine neuen Daten auf dem Server. Spec 07, design.md E1 (Zeile 52) wählte den Browser für den Vermerk und nennt eine Tabelle im Mandantenschema als spätere Alternative (Zeilen 99–109). | Es gibt keine serverseitige Benutzereinstellung, an die Spec 12 anknüpfen könnte; Spec 12 führt die erste ein (OE-1). Spec 06, 11.12 bleibt gültig, weil die Anpassung auf der Startseite stattfindet. |
+| Startseite | `frontend/src/app/start/start.ts`: Seitenkopf mit Gruss (Zeilen 45–50), Einführung als Karte (104–142), Kacheln je Gruppe als `<section>` mit `<h3>` und `<ul class="kacheln">` (168–197), Hinweis «Kein Zugang» ohne Kacheln (198–205). Route `''` in `app.routes.ts:16`. | Die Kacheln sind die «Schnellansicht» des Auftrags; der Begriff kommt im Code bisher nicht vor. Struktur aus Überschriften und Listen bleibt (9.4). |
+| Auswahl der Kacheln | `start.ts:426–430` filtert `MENUE` mit `anmeldung.darf(aktion)` und blendet `/steuer` ohne `SteuerFunktion.verfuegbar()` aus; dieselbe Regel in `app.ts:102–106` für die Seitenleiste. `darf` (`anmeldung.service.ts:136–139`) prüft Anmeldung, Mandant, Rolle nach `rechte.ts` und für Wissensaktionen `wissenVerfuegbar` (`mandant-funktionen.ts:57–61`, geladen mit `GET /api/v1/mandant/funktionen` in Zeile 176). Steuer: `steuer-funktion.ts:19–20,44`, `GET /api/v1/steuer/uebersicht/verfuegbar`. | «Sichtbares Element» = genau diese Regel. Die Personalisierung setzt danach an und kann nur weglassen oder umordnen (Requirement 5). |
+| Menüpunkte | `frontend/src/app/gemeinsam/navigation.ts`: `Menuepunkt` (9–17) mit `element`, `pfad`, `text`, `aktion`, `gruppe`, `symbol`; `MENUE` (22–186) mit 20 Einträgen in den Gruppen `archiv`, `bestand`, `verwaltung`; `abschnitte()` (195–203). Beschreibungen je Pfad in `texte.de-CH.ts:117–134`. | Das separate Feld `element` ist umgesetzt; der Pfad taugt weiterhin nicht als ID (er kann sich ändern, 1.2). |
+| Hervorhebung | `start.ts:211` hebt den Eingangskorb mit wartenden Dokumenten hervor (`.funktion.hervor`), `start.ts:218–221` zeigt die Anzahl statt der Beschreibung (Spec 01, 8.6). | Gilt auch im Abschnitt «Favoriten» (2.6). Favoriten brauchen eine eigene, nicht nur farbliche Markierung (2.1). |
+| Persönliche Einstellungen heute | Farbschema (`gemeinsam/farbschema.ts:6`, `localStorage`-Schlüssel des Farbschemas), Einführungsvermerk (`hilfe/einfuehrung-vermerk-speicher.ts:5`, SHA-256 von Mandant und `sub`), Entwürfe des Eingangskorbs und Startseiten-Anpassung. «Lokale Einstellungen entfernen» löscht weiterhin die lokalen Werte (`konto/lokale-einstellungen.ts:20–29`, Spec 06, 11.9). Die Anpassung liegt serverseitig im Mandantenschema; `StartseiteResource` bedient sie unter `/api/v1/ich/startseite`. Spec 06, 11.12: Mein Konto speichert keine neuen Daten auf dem Server. Spec 07, design.md E1 (Zeile 52) wählte den Browser für den Vermerk und nennt eine Tabelle im Mandantenschema als spätere Alternative (Zeilen 99–109). | Die Anpassung ist die erste serverseitige Benutzereinstellung (OE-1). Spec 06, 11.12 bleibt gültig, weil die Anpassung auf der Startseite stattfindet. |
 | Benutzer im Backend | `sicherheit/domain/Benutzer.java`: `id` ist der Keycloak-`sub`, nie der Benutzername. Je-Benutzer-Daten im Mandantenschema mit Spalte `benutzer text`, z. B. `benutzer_status` (Changeset `060-verwaltung-protokoll.xml`). | Gleiche Schlüsselwahl für die Anpassung. |
-| Benutzer löschen | `benutzer/application/BenutzerLoeschen.java:134–137` (`abschluss`): Token-Widerruf und `status.entfernen(id)` (`JdbcBenutzerStatus.java:76`, `delete from <schema>.benutzer_status`). Spec 06, 3.12 und design.md «Löschen und Datenschutz». | Die Anpassung wird an derselben Stelle gelöscht (8.2). |
-| Endpunkte ohne Rechtematrix-Zeile | `@AlleArchivRollen` (`sicherheit/application/AlleArchivRollen.java`) mit `@RolesAllowed` der vier Rollen, z. B. `FunktionenResource.java:46`; der Wächter `EndpunktWaechterTest` (Zeilen 62–67) verlangt diese Markierung. | Die neuen Endpunkte tragen `@AlleArchivRollen`; keine neue Aktion (5.5). |
+| Benutzer löschen | `benutzer/application/BenutzerLoeschen.java:134–137` (`abschluss`): Token-Widerruf und `status.entfernen(id)` (`JdbcBenutzerStatus.java:76`, `delete from <schema>.benutzer_status`). Spec 06, 3.12 und design.md «Löschen und Datenschutz». | `StartseitenAnpassungEntfernen` wird vom Benutzer-Löschablauf aufgerufen; dieser löscht die Anpassung vor dem Entfernen des Benutzerstatus (8.2). |
+| Endpunkte ohne Rechtematrix-Zeile | `@AlleArchivRollen` (`sicherheit/application/AlleArchivRollen.java`) mit `@RolesAllowed` der vier Rollen, z. B. `StartseiteResource.java:155–200`; der Wächter `EndpunktWaechterTest` (Test `jederEndpunktFragtDieRegelAb`, Zeile 300) verlangt eine explizite Markierung. | Die neuen Endpunkte tragen `@AlleArchivRollen`; keine neue Aktion (5.5). |
 | Optimistisches Locking | `tech.md`, Konventionen Backend; Kontakte: `If-Match` als `"<version>"` (`kontakte/http-kontakte.service.ts:18`), 412/428. Fehlercodes `VERSION_KONFLIKT` und `VERSION_FEHLT` in Spec 01, design.md (Zeilen 1966 und 1986), `ANFRAGE_UNGUELTIG` (1938), `NICHT_ERLAUBT` (1943), `MANDANT_FEHLT` (1942). | Kein neuer Fehlercode nötig; `FehlercodeSpecTest` bleibt unberührt. |
-| Liquibase | Mandantenschema `backend/src/main/resources/db/mandant/changesets/`, höchste Nummer auf `main` am 06.12.2026: `188`. | Nummer wird erst bei der Umsetzung vergeben (Platzhalter `<nnn>`). |
+| Liquibase | Mandantenschema `backend/src/main/resources/db/mandant/changesets/190-startseite-anpassung.xml`; das Changeset legt die beiden Startseitentabellen an. | Umsetzung mit Changeset 190; der Stand vom 06.12.2026 (`188`) war die damalige höchste Nummer auf `main`. |
 | Spec-Prüfungen | `ReqAbdeckung` (Aufgabenformat, `_Anforderungen: …_`, `@spec-NN`), `RechtematrixSpecTest` (Tabellen mit Kopf `| Nr. | Aktion |`). | Spec 12 hat keine Rechtematrix-Tabelle; Szenarien tragen `@spec-12`. |
 
 ## Leitentscheide und Begründung
@@ -68,8 +69,8 @@ jede ID genau einmal in `MENUE` vorkommt und jeder Menüpunkt eine ID hat (1.1);
 «Bestand» bedeutet: Einführungsdatum = Release der Umsetzung, also nie «Neu» (7.2). Die Reihenfolge der Tabelle ist die
 Reihenfolge von `MENUE` und damit die Katalogreihenfolge. Jedes Element führt sein Einführungsdatum im Enum; die
 Bestandselemente verwenden `BESTAND_EINGEFUEHRT`. Der Test führt die Bestandselemente als feste Liste und verlangt für
-jede weitere ID ein explizites Datum nach `BESTAND_EINGEFUEHRT`. Ein entferntes Element bleibt im Enum als `@Deprecated`
-mit dem Vermerk «entfernt», damit seine ID nie neu vergeben wird (1.2, 7.3).
+jede weitere ID ein explizites Datum nach `BESTAND_EINGEFUEHRT`. Ein entferntes Element bleibt im Enum mit
+`entfernt = true` und dem Vermerk «entfernt», damit seine ID nie neu vergeben wird (1.2, 7.3).
 
 Die Sichtregel im Backend nutzt die vorhandenen Bausteine: `Rechtematrix` für die A-Nummern, die Rollenlisten von
 Jahresexport und Vollständigkeit aus deren Anwendungsdiensten (nicht kopiert, sondern als gemeinsame Konstante
@@ -127,9 +128,8 @@ Struktur: `<h2 class="nur-screenreader">` wie heute, darunter je Abschnitt `<sec
   Knopfzeile. Upload-Reihenfolgeknöpfe in «Erfassen» verwenden dieselben Symbol-Pfeile und Tooltips.
 
 ## Datenmodell
-Neues Changeset im Mandantenschema, Datei `db/mandant/changesets/<nnn>-startseite-anpassung.xml`; `<nnn>` ist die nächste
-freie Nummer gegen `origin/main` zum Zeitpunkt der Umsetzung (am 06.12.2026 ist `188` die höchste, eine Nummer wird hier
-bewusst nicht reserviert). Rückwärtskompatibel: zwei neue Tabellen, keine Änderung an bestehenden.
+Das Changeset im Mandantenschema liegt unter `db/mandant/changesets/190-startseite-anpassung.xml`. Rückwärtskompatibel:
+zwei neue Tabellen, keine Änderung an bestehenden.
 
 ```sql
 create table startseite_anpassung (
@@ -192,8 +192,8 @@ Funktionsschalter gerade umgestellt), gilt die engere Menge.
 Neuer Fachbereich `ch.urinet.archiv.startseite`, hexagonal nach `structure.md`:
 
 - `domain`: `StartseitenElement` (Enum, Katalog), `ElementZustand`, `Startseitenanpassung` (Wert mit Prüfungen:
-  Duplikate, Positionen, Höchstzahl), `StandardFavoriten` (je `Rolle`). Framework-frei, JUnit ohne Quarkus.
-- `application`: `StartseiteLesen`, `StartseiteSpeichern`, `StartseiteZuruecksetzen`; Port `StartseitenSpeicher`
+  Duplikate, Positionen, Höchstzahl). Framework-frei, JUnit ohne Quarkus.
+- `application`: `StandardFavoriten` (je `Rolle`), `StartseiteLesen`, `StartseiteSpeichern`, `StartseiteZuruecksetzen`; Port `StartseitenSpeicher`
   (lesen, ersetzen mit erwarteter Version, löschen); Port `ElementSichtbarkeit` (Sichtregel für `Benutzer` im Mandanten,
   nutzt `Rechtematrix`, `Wissensfreischaltung`, Steuer-Funktionsschalter).
 - `adapter/in/rest`: `StartseiteResource` (ETag, Problem Details).
@@ -256,15 +256,16 @@ Fehlercode und Anfrage-ID; Element-Listen erscheinen dort nicht.
 | offline | letzter Stand dieser Sitzung, Bearbeiten gesperrt mit Begründung | 9.5 |
 
 ## Teststrategie
-- **JUnit (Domain):** Katalog eindeutig, IDs formal gültig, entfernte IDs gesperrt; Standard-Favoriten nur zulässige
-  Elemente je Rolle; `Startseitenanpassung` lehnt Duplikate, Lücken, Positionen ohne Favorit und Überlänge ab;
+- **JUnit (Domain):** Katalog-IDs, Katalogreihenfolge und Abgleich mit DTO/OpenAPI; Standard-Favoriten nur zulässige
+  Elemente je Rolle; `Startseitenanpassung` lehnt Duplikate, Lücken, Positionen ohne Favorit und mehr als 20 Elemente ab;
   Sichtregel aller 20 Elemente für vier Rollen × Schalter an/aus.
-- **JUnit (Persistenz):** Repository-Test mit zwei Mandanten (Regel aus `tech.md`), Versionierung, Kaskade beim
-  Zurücksetzen, Erhalt nicht sichtbarer Zustände (5.3), Entfernen unbekannter IDs (7.3), Löschung über
-  `PersoenlicheDatenEntfernen`; kein Protokolleintrag (8.3).
+- **JUnit (REST und Persistenz):** `StartseiteResourceTest` prüft ETags, Benutzer- und Mandantentrennung, Schema,
+  Erhalt nicht sichtbarer Zustände (5.3), Entfernen unbekannter IDs (7.3), ungültige Anfragen und unveränderte
+  Zugriffsprotokolle (8.3); `StartseiteLesenTest` prüft die Sichtbarkeitsfilterung.
 - **Cucumber (REST, `features/startseite/`, `@spec-12`):** je Kriterium `@req-x.y`; Gegenproben: Mitarbeiter setzt
   `verwaltung-benutzer` als Favorit → 403; Wissen nicht freigeschaltet → `wissen` fehlt in `GET`, `PUT` → 403; API-Token
-  → 403; zweiter Mandant sieht `"0"`; 412 bei veraltetem `If-Match`, 428 ohne.
+  → 403; zweiter Mandant sieht `"0"`; 412 bei veraltetem `If-Match`, 428 ohne; Deaktivieren/Reaktivieren erhält und
+  Löschen entfernt die Anpassung.
 - **Vitest:** Layout-Funktion (alle Zweige, «Neu», Leerzustand), Abgleich `MENUE` ↔ Enum, Bearbeitungsmodus (Tastatur,
   Fokus, Ansagen), Service (412, Fehler, Benutzerwechsel), Mein Konto (Link, `LokaleEinstellungen` unverändert), Hilfe-
   Katalog.
