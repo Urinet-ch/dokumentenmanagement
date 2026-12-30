@@ -1,5 +1,7 @@
 package ch.urinet.archiv.wissen.application;
 
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.Verweigerung;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -65,14 +67,34 @@ class WissenEntwurfLesenTest {
                 .containsExactly(false, false);
     }
 
+    @Test
+    void unbekannterListenstatusWirdVorDemLesenAbgelehnt() {
+        assertThatThrownBy(() -> lesen.liste(INHABER, "UNBEKANNT"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(repository.listeAufgerufen).isFalse();
+    }
+
+    @Test
+    void listenstatusWirdAnDasRepositoryWeitergegeben() {
+        lesen.liste(INHABER, "OFFEN");
+
+        assertThat(repository.listeAufgerufen).isTrue();
+        assertThat(repository.listenStatus).isEqualTo("OFFEN");
+    }
+
     private static final class Speicher implements WissenEntwurfLesenRepository {
         private Kopf kopf = new Kopf(ID, "ANALYSE", "OFFEN", MITARBEITER.id(), Instant.EPOCH, null, false, "Hinweis");
         private boolean inhaltGeladen;
         private boolean ohneQuellen;
+        private boolean listeAufgerufen;
+        private String listenStatus;
         private String eigenerAnalyseVorschlag;
 
         @Override
         public List<Kopf> liste(String status, String eigenerAnalyseVorschlag) {
+            listeAufgerufen = true;
+            listenStatus = status;
             this.eigenerAnalyseVorschlag = eigenerAnalyseVorschlag;
             return List.of(kopf);
         }
