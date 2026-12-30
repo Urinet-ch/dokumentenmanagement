@@ -34,7 +34,7 @@ class VerarbeitungSpeichernLokalZuerstTest {
     void lokalZuerstStelltOhneVorschlagBereitUndReihtKeinenKiAuftragEin() {
         var gespeichert = new AtomicReference<ErgebnisAufruf>();
         var auftraege = new ArrayList<AuftragTyp>();
-        var speichern = speichern("lokal-zuerst", true, false, gespeichert, auftraege);
+        var speichern = speichern("lokal-zuerst", true, false, gespeichert, auftraege, new ArrayList<>());
 
         assertThat(speichern.ergebnisSpeichern(AUFTRAG, DOKUMENT, ERGEBNIS, false)).isTrue();
 
@@ -46,7 +46,7 @@ class VerarbeitungSpeichernLokalZuerstTest {
     void onlineBleibtStandardUndReihtWieBisherDenKiAuftragEin() {
         var gespeichert = new AtomicReference<ErgebnisAufruf>();
         var auftraege = new ArrayList<AuftragTyp>();
-        var speichern = speichern(null, true, false, gespeichert, auftraege);
+        var speichern = speichern(null, true, false, gespeichert, auftraege, new ArrayList<>());
 
         assertThat(speichern.ergebnisSpeichern(AUFTRAG, DOKUMENT, ERGEBNIS, false)).isTrue();
 
@@ -58,7 +58,7 @@ class VerarbeitungSpeichernLokalZuerstTest {
     void lokalZuerstLaesstEinenMitgeliefertenVorschlagImBestehendenPfad() {
         var gespeichert = new AtomicReference<ErgebnisAufruf>();
         var auftraege = new ArrayList<AuftragTyp>();
-        var speichern = speichern("lokal-zuerst", false, true, gespeichert, auftraege);
+        var speichern = speichern("lokal-zuerst", false, true, gespeichert, auftraege, new ArrayList<>());
 
         assertThat(speichern.ergebnisSpeichern(AUFTRAG, DOKUMENT, ERGEBNIS, false)).isTrue();
 
@@ -66,9 +66,22 @@ class VerarbeitungSpeichernLokalZuerstTest {
         assertThat(auftraege).containsExactly(VerarbeitungSpeichern.KI_VORSCHLAG);
     }
 
+    @Test
+    void kiFolgeauftragTraegtDieGespeicherteDokumentversion() {
+        var gespeichert = new AtomicReference<ErgebnisAufruf>();
+        var auftraege = new ArrayList<AuftragTyp>();
+        var nutzlasten = new ArrayList<Nutzlast>();
+        var speichern = speichern(null, true, false, gespeichert, auftraege, nutzlasten);
+
+        assertThat(speichern.ergebnisSpeichern(AUFTRAG, DOKUMENT, ERGEBNIS, false)).isTrue();
+
+        assertThat(nutzlasten).hasSize(1);
+        assertThat(nutzlasten.getFirst().zahl(VerarbeitenHandler.DOKUMENT_VERSION).orElseThrow()).isEqualTo(2);
+    }
+
     private static VerarbeitungSpeichern speichern(String modus, boolean kiFreigegeben, boolean vorschlagVorhanden,
                                                     AtomicReference<ErgebnisAufruf> gespeichert,
-                                                    List<AuftragTyp> auftraege) {
+                                                    List<AuftragTyp> auftraege, List<Nutzlast> nutzlasten) {
         DokumentVerarbeitungPort dokumente = proxy(DokumentVerarbeitungPort.class, (proxy, methode, argumente) -> {
             if (methode.getName().equals("ergebnisSpeichern") && argumente.length == 4) {
                 gespeichert.set(new ErgebnisAufruf((DokumentStatus) argumente[2], (boolean) argumente[3]));
@@ -95,6 +108,7 @@ class VerarbeitungSpeichernLokalZuerstTest {
             @Override
             public long einreihen(AuftragTyp typ, Nutzlast nutzlast) {
                 auftraege.add(typ);
+                nutzlasten.add(nutzlast);
                 return auftraege.size();
             }
         };
