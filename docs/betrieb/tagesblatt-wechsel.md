@@ -151,7 +151,8 @@ sind, soweit nicht separat belegt, offen. Einrichtung, Einladungen und Anmeldung
 
 ## Nicht Teil dieses Go / noch zu klären
 
-- Die Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate.
+- Die Leistungsmessung 31.6 darf nach dem Start erfolgen und ist kein Wechsel- oder Go-Gate; sie ist vor der
+  Öffnung des Scan-Eingangs vorgesehen.
 - Echte Belege, normale Eingänge, Bestandsimport und die spätere B-Restore-Probe 31.9 brauchen
   ihre jeweils gesonderten Gates und Freigaben; das Go am 18.12. erteilt sie nicht.
 - Vollexport, ergänzende Sicherung und Restore-Probe beider Mandanten sind nachgewiesen; die Probe
