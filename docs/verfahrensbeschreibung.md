@@ -76,7 +76,9 @@ Einträge bleiben mindestens bis zum Ende des Geschäftsjahres ihres Eintrags pl
 pflichtigen oder gesperrten Dokumenten gegebenenfalls länger.
 
 Tägliche Manifeste enthalten Prüfsummen, Verkettung und Signatur. Ein unabhängiger Zeitstempel ist Pflicht; ein
-zweiter Dienst stempelt denselben Prüfwert. Ohne Zeitstempel gilt das Manifest als fehlend und löst einen Alarm aus.
+zweiter Dienst stempelt denselben Prüfwert. Fehlt nach den Wiederholungen nur einer der Zeitstempel, bleibt das
+Manifest mit dem anderen gültigen Zeitstempel erhalten; der fehlende Stempel wird im Prüfbericht ausgewiesen. Ohne
+gültigen Zeitstempel gilt das Manifest als fehlend und löst einen Alarm aus.
 Monatliche Prüfläufe gleichen Dateien, Datenbank und Manifeste ab. Die vorgesehene tägliche Sicherung umfasst
 Datenbanken, Anmeldung, Dateien und Manifest-Schlüssel und schreibt eine verschlüsselte Zweitkopie. Eine monatliche
 Restore-Probe prüft die Wiederherstellbarkeit. Einrichtung, regelmässiger Betrieb und vollständige
