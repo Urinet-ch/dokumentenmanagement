@@ -614,6 +614,7 @@ jobs:
           mvn -B -ntp -f backend/pom.xml test -Dtest=BrowserBackendTest -Darchiv.browser-backend=true \
             -Dsurefire.failIfNoSpecifiedTests=false -Dquarkus.quinoa.enabled=false \
             -Dquarkus.test.hang-detection-timeout=PT2H > "$RUNNER_TEMP/browser-backend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/browser-backend.pid"
           for _ in $(seq 1 900); do
             test -f backend/target/browser-backend.json && exit 0
             sleep 1
@@ -671,7 +672,19 @@ jobs:
         run: npx cucumber-js --tags "$CUCUMBER_TAGS"
       - name: Echtes Archiv beenden
         if: always()
-        run: touch backend/target/browser-backend.stop
+        # Auf das Prozessende warten: Sonst räumt das Archiv noch unter backend/target auf, während der Post-Schritt des
+        # Maven-Caches mit hashFiles alle Verzeichnisse durchsucht und an verschwundenen Dateien scheitern kann.
+        # Höchstens 60 s; ein hängendes Archiv macht den Job nicht rot, der Runner beendet es am Schluss.
+        run: |
+          mkdir -p backend/target
+          touch backend/target/browser-backend.stop
+          PID=$(cat "$RUNNER_TEMP/browser-backend.pid" 2> /dev/null || true)
+          test -n "$PID" || exit 0
+          for _ in $(seq 1 60); do
+            kill -0 "$PID" 2> /dev/null || exit 0
+            sleep 1
+          done
+          echo "::warning::Echtes Archiv nach 60 s noch nicht beendet"
 
   docker:
     name: Docker-Images (nur bauen)
