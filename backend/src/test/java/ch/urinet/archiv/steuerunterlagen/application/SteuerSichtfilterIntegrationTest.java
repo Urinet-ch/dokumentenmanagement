@@ -17,6 +17,7 @@ import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -40,6 +41,7 @@ class SteuerSichtfilterIntegrationTest {
     private boolean freigabe = true;
     private boolean dokumentSichtbar = true;
     private boolean dokumentBestaetigt = true;
+    private Set<UUID> unsichtbareDokumente = Set.of();
     private Vertraulichkeit mindeststufe = Vertraulichkeit.NORMAL;
     private String dokumentstufe = "NORMAL";
     private int batchFindenAufrufe;
@@ -100,6 +102,23 @@ class SteuerSichtfilterIntegrationTest {
     }
 
     @Test
+    @Tag("req-4.3")
+    @Tag("req-8.4")
+    void unsichtbareQuelleVerhindertTeilweiseSichtbareSteuerauswertung() {
+        filter(Set.of("inhaber"));
+        UUID sichtbaresDokument = UUID.randomUUID();
+        UUID unsichtbaresDokument = UUID.randomUUID();
+        unsichtbareDokumente = Set.of(unsichtbaresDokument);
+
+        assertThatThrownBy(() -> sichtpruefung.vollstaendigSichtbar(
+                new Benutzer("synthetisch", Rolle.INHABER), SteuerAktion.A32, 2025,
+                List.of(new SteuerSichtpruefung.Kandidat(2025, "SYNTHETISCH", sichtbaresDokument),
+                        new SteuerSichtpruefung.Kandidat(2025, "SYNTHETISCH", unsichtbaresDokument))))
+                .isInstanceOf(FachFehler.class);
+        assertThat(batchFindenAufrufe).isEqualTo(1);
+    }
+
+    @Test
     void gespeicherteMappenquellenWerdenNachAktuellerDokumentsichtGeprueft() {
         var filter = filter(Set.of("treuhaender"));
         assertThatCode(() -> filter.dokumentePruefen(2025, List.of(DOKUMENT_ID))).doesNotThrowAnyException();
@@ -145,6 +164,7 @@ class SteuerSichtfilterIntegrationTest {
             if (args[0] instanceof Collection<?>) {
                 batchFindenAufrufe++;
                 return dokumentSichtbar ? ((Collection<?>) args[0]).stream()
+                        .filter(id -> !unsichtbareDokumente.contains(id))
                         .map(id -> dokument((UUID) id)).toList() : List.of();
             }
             return dokumentSichtbar ? Optional.of(dokument()) : Optional.empty();
