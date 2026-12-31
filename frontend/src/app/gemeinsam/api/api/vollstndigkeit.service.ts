@@ -40,7 +40,7 @@ export class VollstndigkeitService extends BaseService {
     /**
      * Vollständigkeitsbericht für ein Geschäftsjahr
      * @endpoint get /api/v1/vollstaendigkeit
-     * @param geschaeftsjahr 
+     * @param geschaeftsjahr Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
@@ -108,7 +108,7 @@ export class VollstndigkeitService extends BaseService {
     /**
      * Begründung zurückziehen
      * @endpoint delete /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}
-     * @param jahr 
+     * @param jahr Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1
      * @param regel 
      * @param schluessel 
      * @param xRealIp 
@@ -178,7 +178,7 @@ export class VollstndigkeitService extends BaseService {
     /**
      * Lücke begründen
      * @endpoint put /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}
-     * @param jahr 
+     * @param jahr Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1
      * @param regel 
      * @param schluessel 
      * @param begruendungDto 

@@ -100,13 +100,15 @@ public class QuellenResource {
 
     @Schema(name = "Registerquelle", description = "Eintrag im Quellenregister (Spec 09, 10.1); das Geheimnis wird nie "
             + "zurückgegeben")
-    public record QuelleDto(@Schema(required = true) String code, @Schema(required = true) String name,
+    public record QuelleDto(@Schema(required = true, pattern = Quelle.CODE_MUSTER) String code,
+                            @Schema(required = true, minLength = 1, maxLength = Quelle.NAME_MAX) String name,
                             @Schema(required = true, enumeration = {"GENERATOR", "DRIVE", "ORDNER", "MAC_EINGANG",
                                     "GMAIL_LABEL", "CRM_CSV", "SCAN"}) String typ,
-                            @Schema(required = true, type = SchemaType.OBJECT) JsonNode konfiguration,
+                            @Schema(required = true, type = SchemaType.OBJECT,
+                                    description = Quelle.KONFIGURATION_BESCHREIBUNG) JsonNode konfiguration,
                             @Schema(required = true, enumeration = {"OFFEN", "LAEUFT", "ABGESCHLOSSEN", "LAUFEND"})
                             String status,
-                            @Schema(nullable = true) String bemerkung,
+                            @Schema(nullable = true, maxLength = Quelle.BEMERKUNG_MAX) String bemerkung,
                             @Schema(required = true) boolean geheimnisGesetzt,
                             @Schema(required = true, description = "Version für If-Match") int version,
                             @Schema(nullable = true) LaufDto letzterLauf) {
@@ -119,18 +121,20 @@ public class QuellenResource {
     }
 
     @Schema(name = "QuelleAnlegen")
-    public record AnlegenDto(@Schema(required = true, pattern = "^[a-z0-9][a-z0-9-]{0,39}$") String code,
-                             @Schema(required = true, maxLength = Quelle.NAME_MAX) String name,
+    public record AnlegenDto(@Schema(required = true, pattern = Quelle.CODE_MUSTER) String code,
+                             @Schema(required = true, minLength = 1, maxLength = Quelle.NAME_MAX) String name,
                              @Schema(required = true, enumeration = {"GENERATOR", "DRIVE", "ORDNER", "MAC_EINGANG",
                                      "GMAIL_LABEL", "CRM_CSV", "SCAN"}) String typ,
-                             @Schema(type = SchemaType.OBJECT) JsonNode konfiguration,
+                             @Schema(type = SchemaType.OBJECT, description = Quelle.KONFIGURATION_BESCHREIBUNG)
+                             JsonNode konfiguration,
                              @Schema(maxLength = Quelle.BEMERKUNG_MAX) String bemerkung) {
     }
 
     @Schema(name = "QuelleAendern", description = "Fehlende Felder bleiben; eine leere Bemerkung löscht sie")
     public record AendernDto(@Schema(enumeration = {"OFFEN", "LAEUFT", "ABGESCHLOSSEN", "LAUFEND"}) String status,
                              @Schema(maxLength = Quelle.BEMERKUNG_MAX) String bemerkung,
-                             @Schema(type = SchemaType.OBJECT) JsonNode konfiguration) {
+                             @Schema(type = SchemaType.OBJECT, description = Quelle.KONFIGURATION_BESCHREIBUNG)
+                             JsonNode konfiguration) {
     }
 
     @Schema(name = "QuelleGeheimnis")

@@ -750,7 +750,8 @@
                 "type" : "string"
               }
             },
-            "description" : "Werte nach Klassifikations-Code"
+            "maxProperties" : 50,
+            "description" : "Höchstens 50 Klassifikations-Codes mit höchstens 40 Zeichen, je höchstens 500 Werte zu je 40 Zeichen"
           },
           "probeBewertungen" : {
             "type" : [ "object", "null" ],
@@ -770,6 +771,8 @@
           "geschaeftsjahr" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
+            "maximum" : 2999,
+            "minimum" : 1900,
             "description" : "Fehlt es, schlägt das Archiv das Geschäftsjahr vor"
           },
           "belegnummer" : {
@@ -1534,7 +1537,9 @@
           },
           "geschaeftsjahr" : {
             "type" : [ "integer", "null" ],
-            "format" : "int32"
+            "format" : "int32",
+            "maximum" : 2999,
+            "minimum" : 1900
           },
           "belegnummer" : {
             "type" : [ "string", "null" ]
@@ -1608,7 +1613,8 @@
                 "type" : "string"
               }
             },
-            "description" : "Werte nach Klassifikations-Code; ersetzt die bisherigen vollständig"
+            "maxProperties" : 50,
+            "description" : "Höchstens 50 Klassifikations-Codes mit höchstens 40 Zeichen, je höchstens 500 Werte zu je 40 Zeichen; ersetzt die bisherigen vollständig"
           },
           "grund" : {
             "type" : [ "string", "null" ],
@@ -4158,6 +4164,8 @@
             "maxLength" : 1000
           },
           "konfiguration" : {
+            "description" : "JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen",
+            "type" : "object",
             "$ref" : "#/components/schemas/JsonObjekt"
           }
         }
@@ -4172,13 +4180,16 @@
           },
           "name" : {
             "type" : "string",
-            "maxLength" : 100
+            "maxLength" : 100,
+            "minLength" : 1
           },
           "typ" : {
             "type" : "string",
             "enum" : [ "GENERATOR", "DRIVE", "ORDNER", "MAC_EINGANG", "GMAIL_LABEL", "CRM_CSV", "SCAN" ]
           },
           "konfiguration" : {
+            "description" : "JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen",
+            "type" : "object",
             "$ref" : "#/components/schemas/JsonObjekt"
           },
           "bemerkung" : {
@@ -4445,16 +4456,21 @@
         "required" : [ "code", "name", "typ", "konfiguration", "status", "geheimnisGesetzt", "version" ],
         "properties" : {
           "code" : {
-            "type" : "string"
+            "type" : "string",
+            "pattern" : "^[a-z0-9][a-z0-9-]{0,39}$"
           },
           "name" : {
-            "type" : "string"
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
           },
           "typ" : {
             "type" : "string",
             "enum" : [ "GENERATOR", "DRIVE", "ORDNER", "MAC_EINGANG", "GMAIL_LABEL", "CRM_CSV", "SCAN" ]
           },
           "konfiguration" : {
+            "description" : "JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen",
+            "type" : "object",
             "$ref" : "#/components/schemas/JsonObjekt"
           },
           "status" : {
@@ -4462,7 +4478,8 @@
             "enum" : [ "OFFEN", "LAEUFT", "ABGESCHLOSSEN", "LAUFEND" ]
           },
           "bemerkung" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000
           },
           "geheimnisGesetzt" : {
             "type" : "boolean"
@@ -7695,14 +7712,15 @@
         "description" : "Liefert Lücken nur für Rollen mit uneingeschränkter Sicht auf alle Vertraulichkeitsstufen.",
         "tags" : [ "Berichte" ],
         "parameters" : [ {
-          "description" : "Geschäftsjahr (2000 bis zum nächsten Kalenderjahr)",
+          "description" : "Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1",
           "required" : true,
-          "name" : "geschaeftsjahr",
-          "in" : "query",
           "schema" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
+            "minimum" : 2000,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : "geschaeftsjahr",
+          "in" : "query"
         } ],
         "responses" : {
           "200" : {
@@ -14801,12 +14819,14 @@
         "summary" : "Vollständigkeitsbericht für ein Geschäftsjahr",
         "tags" : [ "Vollständigkeit" ],
         "parameters" : [ {
-          "name" : "geschaeftsjahr",
-          "in" : "query",
+          "description" : "Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1",
           "schema" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
+            "minimum" : 2000,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : "geschaeftsjahr",
+          "in" : "query"
         } ],
         "responses" : {
           "200" : {
@@ -14839,27 +14859,31 @@
         "summary" : "Begründung zurückziehen",
         "tags" : [ "Vollständigkeit" ],
         "parameters" : [ {
+          "description" : "Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1",
+          "schema" : {
+            "minimum" : 2000,
+            "format" : "int32",
+            "type" : "integer"
+          },
           "name" : "jahr",
           "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
+          "required" : true
         }, {
+          "schema" : {
+            "pattern" : "^[a-z][a-z0-9_]{0,62}$",
+            "type" : "string"
+          },
           "name" : "regel",
           "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
+          "required" : true
         }, {
+          "schema" : {
+            "pattern" : "^[0-9a-f]{64}$",
+            "type" : "string"
+          },
           "name" : "schluessel",
           "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
+          "required" : true
         }, {
           "name" : "X-Real-Ip",
           "in" : "header",
@@ -14886,27 +14910,31 @@
         "summary" : "Lücke begründen",
         "tags" : [ "Vollständigkeit" ],
         "parameters" : [ {
+          "description" : "Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1",
+          "schema" : {
+            "minimum" : 2000,
+            "format" : "int32",
+            "type" : "integer"
+          },
           "name" : "jahr",
           "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
+          "required" : true
         }, {
+          "schema" : {
+            "pattern" : "^[a-z][a-z0-9_]{0,62}$",
+            "type" : "string"
+          },
           "name" : "regel",
           "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
+          "required" : true
         }, {
+          "schema" : {
+            "pattern" : "^[0-9a-f]{64}$",
+            "type" : "string"
+          },
           "name" : "schluessel",
           "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
+          "required" : true
         }, {
           "name" : "X-Real-Ip",
           "in" : "header",

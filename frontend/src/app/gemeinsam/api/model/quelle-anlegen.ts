@@ -13,6 +13,9 @@ export interface QuelleAnlegen {
     code: string;
     name: string;
     typ: QuelleAnlegen.TypEnum;
+    /**
+     * JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen
+     */
     konfiguration?: object;
     bemerkung?: string;
 }
