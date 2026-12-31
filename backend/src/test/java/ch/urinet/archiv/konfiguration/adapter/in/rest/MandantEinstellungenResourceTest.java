@@ -32,9 +32,14 @@ import java.net.HttpURLConnection;
 import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -83,6 +88,63 @@ class MandantEinstellungenResourceTest {
             Response zurueck = patch(urinet, gespeichert.getHeader("ETag"),
                     "{\"stapel\":{\"leerSchwelleProzent\":" + (bisher == null ? "null" : bisher) + "}}");
             assertThat(zurueck.statusCode()).as(zurueck.asString()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void gleichzeitigeAenderungenMitGleichemEtagWerdenSerialisiert() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String inhaber = Testanmeldung.token("inhaber-urinet");
+        Response vorher = given().auth().oauth2(inhaber).get(PFAD);
+        assertThat(vorher.statusCode()).as(vorher.asString()).isEqualTo(200);
+        float vorherigerWert = vorher.jsonPath().getFloat(
+                "katalog.find { it.schluessel == 'stapel.leerSchwelleProzent' }.aktuellerWert");
+        String neuerWert = vorherigerWert == 0.75f ? "0.5" : "0.75";
+        String aenderung = "{\"stapel\":{\"leerSchwelleProzent\":" + neuerWert + "}}";
+        try {
+            try (Connection blocker = datenbank.getConnection()) {
+                blocker.setAutoCommit(false);
+                try (var schema = blocker.createStatement()) {
+                    schema.execute("set local search_path to m_urinet");
+                }
+                try (var sperre = blocker.prepareStatement(
+                        "select pg_advisory_xact_lock(hashtextextended(current_schema(), 0))");
+                     var zeile = sperre.executeQuery()) {
+                    assertThat(zeile.next()).isTrue();
+                }
+                try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+                    try {
+                        CountDownLatch gestartet = new CountDownLatch(2);
+                        CompletableFuture<Response> erster = CompletableFuture.supplyAsync(() -> {
+                            gestartet.countDown();
+                            return patch(inhaber, vorher.getHeader("ETag"), aenderung);
+                        }, threads);
+                        CompletableFuture<Response> zweiter = CompletableFuture.supplyAsync(() -> {
+                            gestartet.countDown();
+                            return patch(inhaber, vorher.getHeader("ETag"), aenderung);
+                        }, threads);
+                        assertThat(gestartet.await(10, TimeUnit.SECONDS)).isTrue();
+                        assertThat(wartenAufKonfigurationsSperrwartende(2)).isTrue();
+                        blocker.commit();
+                        blocker.setAutoCommit(true);
+                        List<Integer> status = List.of(erster.get(20, TimeUnit.SECONDS).statusCode(),
+                                zweiter.get(20, TimeUnit.SECONDS).statusCode());
+                        assertThat(status).containsExactlyInAnyOrder(200, 412);
+                    } finally {
+                        if (!blocker.getAutoCommit()) {
+                            blocker.rollback();
+                            blocker.setAutoCommit(true);
+                        }
+                    }
+                }
+            }
+        } finally {
+            Response aktuell = given().auth().oauth2(inhaber).get(PFAD);
+            Response wiederhergestellt = patch(inhaber, aktuell.getHeader("ETag"),
+                    "{\"stapel\":{\"leerSchwelleProzent\":" + vorherigerWert + "}}");
+            assertThat(wiederhergestellt.statusCode()).as(wiederhergestellt.asString()).isEqualTo(200);
         }
     }
 
@@ -443,6 +505,26 @@ class MandantEinstellungenResourceTest {
             anfrage.header("If-Match", etag);
         }
         return anfrage.patch(PFAD);
+    }
+
+    private boolean wartenAufKonfigurationsSperrwartende(int anzahl) throws Exception {
+        long ende = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        do {
+            try (Connection verbindung = datenbank.getConnection();
+                 var abfrage = verbindung.prepareStatement("""
+                         select count(*) from pg_stat_activity
+                         where pid <> pg_backend_pid() and state = 'active' and wait_event_type = 'Lock'
+                           and wait_event = 'advisory' and query ilike '%pg_advisory_xact_lock%'
+                         """);
+                 var zeile = abfrage.executeQuery()) {
+                zeile.next();
+                if (zeile.getInt(1) >= anzahl) {
+                    return true;
+                }
+            }
+            TimeUnit.MILLISECONDS.sleep(20);
+        } while (System.nanoTime() < ende);
+        return false;
     }
 
     private boolean imRegister(String code) throws Exception {
