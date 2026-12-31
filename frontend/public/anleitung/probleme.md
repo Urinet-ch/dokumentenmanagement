@@ -36,6 +36,9 @@ Es erscheint zum Beispiel «Für diese Aktion fehlt Ihnen das Recht.» oder «Si
 ## Die Daten wurden inzwischen geändert
 Es erscheint «Die Daten wurden inzwischen geändert. Bitte laden Sie die aktuelle Version neu.» oder eine ähnliche Meldung. Jemand hat dasselbe inzwischen geändert. Laden Sie den aktuellen Stand, prüfen Sie ihn und wiederholen Sie Ihre Änderung, falls sie noch nötig ist.
 
+## Die Aktion ist im aktuellen Zustand nicht möglich
+Es erscheint «Die Aktion ist im aktuellen Zustand nicht möglich. Bitte laden Sie die Seite neu und prüfen Sie Ihre Angaben.» Der Zustand passt nicht zur gewählten Aktion, zum Beispiel weil sie schon ausgeführt wurde. Laden Sie die Seite neu, prüfen Sie Ihre Angaben und wiederholen Sie die Aktion nur, falls sie noch nötig ist.
+
 ## Zu viele Anfragen
 Es erscheint «Zu viele Anfragen.» Das Archiv begrenzt, wie oft eine Aktion in kurzer Zeit möglich ist. Warten Sie die genannte Zeit ab und versuchen Sie es dann erneut.
 

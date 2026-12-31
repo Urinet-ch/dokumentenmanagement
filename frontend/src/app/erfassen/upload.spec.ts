@@ -226,7 +226,7 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     [403, TEXTE.httpFehler.keinZugriff, null],
     [404, TEXTE.httpFehler.nichtGefunden, null],
     [409, TEXTE.httpFehler.konflikt, null],
-    [412, TEXTE.httpFehler.konflikt, null],
+    [412, TEXTE.httpFehler.versionKonflikt, null],
     [422, TEXTE.httpFehler.eingabenUngueltig, null],
     [503, TEXTE.httpFehler.server, null],
   ])('zeigt bei HTTP %s eine verständliche Meldung und behält die Datei', async (status, erwartet, retryAfter) => {
