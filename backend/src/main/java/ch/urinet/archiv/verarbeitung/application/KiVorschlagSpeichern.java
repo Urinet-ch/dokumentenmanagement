@@ -196,7 +196,7 @@ public class KiVorschlagSpeichern {
         setzen(werte, Feld.QR_REFERENZ.schluessel(), v.qrReferenz());
         setzen(werte, Feld.VERTRAULICHKEIT.schluessel(), v.vertraulichkeit());
         if (!v.tags().isEmpty()) {
-            werte.put("tags", v.tags().stream().map(Nfc::text).toList());
+            werte.put("tags", Nfc.texte(v.tags()));
         }
         werte.putAll(v.dynamischeWerte());
         if (!v.herkunft().isEmpty() || online) {

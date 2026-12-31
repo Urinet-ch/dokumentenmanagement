@@ -113,8 +113,7 @@ public interface DokumentStatusPort {
             Objects.requireNonNull(bestaetigtVon, "bestaetigtVon");
             titel = Nfc.text(titel);
             partnerName = Nfc.text(partnerName);
-            tags = tags == null ? List.of() : tags.stream().map(Nfc::text).toList();
-            tags = List.copyOf(tags);
+            tags = Nfc.texte(tags);
             Objects.requireNonNull(finanz, "finanz");
             Objects.requireNonNull(vertrag, "vertrag");
             klassifikationen = klassifikationen == null ? Map.of()

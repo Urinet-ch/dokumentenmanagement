@@ -2,6 +2,7 @@ package ch.urinet.archiv.suche;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.dokument.application.DokumentStatusPort;
+import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -27,6 +28,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
@@ -52,6 +54,9 @@ class SucheOhneDateinameTest {
 
     @Inject
     DokumentStatusPort status;
+
+    @Inject
+    DokumentVerarbeitungPort verarbeitung;
 
     @Inject
     MandantKontext kontext;
@@ -183,6 +188,20 @@ class SucheOhneDateinameTest {
             worker.shutdown();
         }
         suchbareMetadatenPruefen();
+    }
+
+    @Test
+    void partnerAusDemKiAbgleichIstZusammengesetztSuchbar() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            assertThat(worker.submit(() -> kontext.mit(new MandantCode(MANDANT),
+                    () -> QuarkusTransaction.requiringNew().call(() -> verarbeitung.vorschlagSpeichern(id, 0,
+                            Map.of(), Map.of(), UUID.randomUUID(), "Mu\u0308ller"))))
+                    .get(30, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            worker.shutdown();
+        }
+        assertThat(suchen("M\u00fcller", false)).extracting(Suchtreffer::id).containsExactly(id);
     }
 
     private DokumentStatusPort.Bestaetigt metadaten() {

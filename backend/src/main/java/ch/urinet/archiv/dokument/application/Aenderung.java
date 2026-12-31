@@ -66,7 +66,7 @@ public record Aenderung(Set<String> gesetzt, String art, String titel, LocalDate
             titel = Nfc.text(titel);
         }
         if (gesetzt.contains(TAGS) && tags != null) {
-            tags = tags.stream().map(Nfc::text).toList();
+            tags = Nfc.texte(tags);
         }
         zusatzFelder = zusatzFelder == null ? Set.of() : Set.copyOf(zusatzFelder);
         klassifikationen = klassifikationen == null ? Map.of()

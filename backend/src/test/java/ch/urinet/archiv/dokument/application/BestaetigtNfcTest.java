@@ -15,7 +15,7 @@ class BestaetigtNfcTest {
     @Test
     void normalisiertSuchbareMetadatenBeiBestaetigungUndGenerator() {
         Bestaetigt daten = new Bestaetigt("BELEG", "Tu\u0308r", null, null, "Mu\u0308ller",
-                null, List.of("Gru\u0308n"), "NORMAL", null, "test", 2026,
+                null, List.of("Gru\u0308n", "Gr\u00fcn"), "NORMAL", null, "test", 2026,
                 LocalDate.of(2036, 12, 31), false, Optional.empty(), Optional.empty());
 
         assertThat(daten.titel()).isEqualTo("Tür");
