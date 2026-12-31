@@ -42,7 +42,7 @@ Funktionalität: Auftragsschlange
   @req-5.7
   Szenario: Ein laufender Auftrag gibt Lebenszeichen
     Angenommen im Mandanten «urinet» ist ein Auftrag «TEST_HAENGT» eingereiht
-    Wenn der Worker den Auftrag startet und 600 Millisekunden wartet
+    Wenn der Worker den Auftrag startet und innert 600 Millisekunden ein Lebenszeichen erwartet wird
     Dann ist der Auftrag 1 «LAEUFT» mit einem Lebenszeichen nach dem Start
 
   @req-5.7
