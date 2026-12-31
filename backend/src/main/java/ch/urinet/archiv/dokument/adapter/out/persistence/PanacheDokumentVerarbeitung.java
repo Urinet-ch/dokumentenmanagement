@@ -106,6 +106,9 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
     public OptionalInt ergebnisSpeichern(UUID id, Verarbeitungsergebnis ergebnis, DokumentStatus neuerStatus,
                                          boolean lokalBereitstellen) {
         zeitgrenze();
+        // PostgreSQL nimmt kein NUL in text an; pdftotext kann es aus kaputten Schriften liefern. Zuerst entfernen, sonst
+        // trennt es einen Buchstaben von seinem Zeichen darüber und die Normalisierung greift nicht
+        String volltext = Nfc.text(ergebnis.volltext().replace("\u0000", ""));
         List<?> zeilen = em().createNativeQuery("""
                         update dokument set sha256_pdfa = :sha256, s3_pdfa = :s3, s3_version_pdfa = :version,
                             pdfa_fehlt = :fehlt, fehler = :fehler, seiten = :seiten, volltext = :volltext,
@@ -124,8 +127,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 .setParameter("fehlt", ergebnis.pdfaFehlt())
                 .setParameter("fehler", ergebnis.pdfaFehlt() ? ergebnis.fehlertext() : null, String.class)
                 .setParameter("seiten", ergebnis.seiten(), Integer.class)
-                // PostgreSQL nimmt kein NUL in text an; pdftotext kann es aus kaputten Schriften liefern
-                .setParameter("volltext", ergebnis.volltext().replace("\u0000", ""))
+                .setParameter("volltext", volltext)
                 .setParameter("qrDaten", ergebnis.qrDaten().map(PanacheDokumentVerarbeitung::qrJson)
                         .orElse(null), String.class)
                 .setParameter("status", neuerStatus.name())
@@ -135,7 +137,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
         if (zeilen.isEmpty()) {
             return OptionalInt.empty();
         }
-        seitenvermerke.speichern(id, ergebnis.volltext());
+        seitenvermerke.speichern(id, volltext);
         return OptionalInt.of(((Number) zeilen.getFirst()).intValue());
     }
 
