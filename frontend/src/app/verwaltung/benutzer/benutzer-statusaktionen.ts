@@ -6,6 +6,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Observable } from 'rxjs';
 import { BenutzerAnsicht, BenutzerverwaltungService } from '../../gemeinsam/api';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { benutzerAktionsfehler } from './benutzer-aktionsfehler';
 import { BenutzerFortsetzen, BenutzerFortsetzung, istStepUp } from './benutzer-fortsetzung';
 import { BenutzerStatusAktion, BenutzerStatusdialog, BenutzerStatusdialogErgebnis } from './benutzer-statusdialog';
@@ -150,7 +151,7 @@ export class BenutzerStatusaktionen {
         anfrage = this.api.apiV1BenutzerBenutzerIdGoogleVerknuepfungDelete(id, {});
         break;
     }
-    anfrage.pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: () => {
         this.laufend.set(false);
         this.abgeschlossen.emit({ id, aktion });

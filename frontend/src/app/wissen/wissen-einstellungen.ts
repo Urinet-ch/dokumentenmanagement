@@ -7,6 +7,7 @@ import { WissenEinstellungen, WissenExport, WissensbasisService } from '../gemei
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { zeit } from '../importe/import-logik';
 
@@ -96,7 +97,7 @@ export class WissenEinstellungenSeite {
     this.erneuteAnmeldung.set(false);
     this.gespeichert.set(false);
     this.speichert.set(true);
-    this.api.apiV1WissensbasisEinstellungenPut(this.etag, eingabe, bestaetigt ? 'true' : undefined, 'response')
+    schreibanfrage(this.api.apiV1WissensbasisEinstellungenPut(this.etag, eingabe, bestaetigt ? 'true' : undefined, 'response'))
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (antwort) => {
         const uebernommen = this.antwortUebernehmen(antwort);
@@ -147,7 +148,7 @@ export class WissenEinstellungenSeite {
     this.export.set(null);
     this.exportFehler.set(null);
     this.startet.set(true);
-    this.api.apiV1WissensbasisExportePost().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    schreibanfrage(this.api.apiV1WissensbasisExportePost()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (exportInfo) => {
         this.startet.set(false);
         this.exportSetzen(exportInfo);

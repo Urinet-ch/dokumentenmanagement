@@ -7,6 +7,7 @@ import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { VollstndigkeitService } from '../gemeinsam/api/api/vollstndigkeit.service';
 import { VollstaendigkeitBerichtDaten } from '../gemeinsam/api/model/vollstaendigkeit-bericht-daten';
 import { zeitpunkt } from '../gemeinsam/format';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
 interface Begruendung {
@@ -208,9 +209,9 @@ export class VollstaendigkeitSeite implements OnInit {
     }
     this.aktionLaeuft.set(true);
     this.fehler.set(null);
-    this.api.apiV1VollstaendigkeitRegelJahrLueckenSchluesselPut(
+    schreibanfrage(this.api.apiV1VollstaendigkeitRegelJahrLueckenSchluesselPut(
       bericht.geschaeftsjahr, bearbeitung.regel, bearbeitung.schluessel, { text: bearbeitung.text },
-    ).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+    )).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: () => this.erfolgreich(),
       error: () => this.aktionsfehler(),
     });
@@ -228,7 +229,7 @@ export class VollstaendigkeitSeite implements OnInit {
     if (!this.darfBegruenden() || !bericht || this.rueckfrage() !== schluessel || this.aktionLaeuft()) return;
     this.aktionLaeuft.set(true);
     this.fehler.set(null);
-    this.api.apiV1VollstaendigkeitRegelJahrLueckenSchluesselDelete(bericht.geschaeftsjahr, regel, schluessel)
+    schreibanfrage(this.api.apiV1VollstaendigkeitRegelJahrLueckenSchluesselDelete(bericht.geschaeftsjahr, regel, schluessel))
       .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
         next: () => this.erfolgreich(),
         error: () => this.aktionsfehler(),

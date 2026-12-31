@@ -85,6 +85,22 @@ describe('Benutzerstatusaktionen', () => {
     expect([...element.querySelectorAll('button')].every((button) => !button.disabled)).toBe(true);
   });
 
+  it('lässt die Kontosperre nach dem Verlassen der Benutzeransicht fertig laufen', () => {
+    const antwort = new Subject<null>();
+    api.apiV1BenutzerBenutzerIdSperrenPost.mockReturnValue(antwort);
+    const { fixture, element } = starten();
+    const ergebnis = vi.fn();
+    fixture.componentInstance.abgeschlossen.subscribe(ergebnis);
+    klicken(element, TEXTE.benutzerStatusdialog.aktionen.sperren.titel);
+    geschlossen.next({ grund: 'AUSTRITT' });
+
+    fixture.destroy();
+    expect(antwort.observed).toBe(true);
+    antwort.next(null);
+    antwort.complete();
+    expect(ergebnis).not.toHaveBeenCalled();
+  });
+
   it('führt bei Abbruch oder Zielwechsel keine Aktion aus', () => {
     const { fixture, element } = starten();
     klicken(element, TEXTE.benutzerStatusdialog.aktionen.sperren.titel);

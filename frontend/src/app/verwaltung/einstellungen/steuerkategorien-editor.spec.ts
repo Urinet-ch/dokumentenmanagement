@@ -85,6 +85,23 @@ describe('SteuerkategorienEditor', () => {
     expect(element.querySelector('[role=status]')?.textContent).toContain('wurde gespeichert');
   });
 
+  it('lässt die Konfigurationsänderung nach dem Verlassen fertig speichern', () => {
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const name = element.querySelector<HTMLInputElement>('article.kategorie input')!;
+    name.value = 'Betrieblicher Aufwand';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('Steuerkonfiguration speichern'))!.click();
+    const anfrage = http.expectOne('/api/v1/konfiguration');
+
+    fixture.destroy();
+    expect(anfrage.cancelled).toBe(false);
+    anfrage.flush({ version: 4, geaendert: true, aenderungen: [] });
+    http.expectNone('/api/v1/konfiguration');
+  });
+
   it('nimmt neu gesetzten Schutz vor dem Speichern zurück, aber nicht gespeicherten Schutz', () => {
     const fixture = starten();
     const element = fixture.nativeElement as HTMLElement;

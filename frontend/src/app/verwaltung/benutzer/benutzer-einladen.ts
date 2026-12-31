@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { BenutzerverwaltungService, VerwaltungRolle } from '../../gemeinsam/api';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { benutzerAktionsfehler } from './benutzer-aktionsfehler';
 import { BenutzerFortsetzen, BenutzerFortsetzung, istStepUp } from './benutzer-fortsetzung';
 import {
@@ -115,7 +116,7 @@ export class BenutzerEinladen {
     this.feldfehler.set(befunde);
     if (Object.keys(befunde).length) return;
     this.laufend.set(true);
-    this.api.apiV1BenutzerPost(eingabe).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+    schreibanfrage(this.api.apiV1BenutzerPost(eingabe)).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: (antwort) => {
         this.laufend.set(false);
         if (!antwort.id) {

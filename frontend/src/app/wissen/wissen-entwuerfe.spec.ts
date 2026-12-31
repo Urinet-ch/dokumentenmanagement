@@ -82,6 +82,22 @@ describe('Wissensentwürfe', () => {
     expect(auffrischen).toHaveBeenCalledOnce();
   });
 
+  it('lässt die Abschnittswiederholung nach dem Verlassen des Entwurfs fertig laufen', async () => {
+    const fehlerhafteDaten = { ...daten,
+      ingestHinweise: ['Abschnitt 1, Seite 1, Aussage verworfen: ungültige Antwort.'],
+      abschnittFehler: [{ nummer: 1, seite: 1, verworfen: 1, behalten: 1, antwortUngueltig: false }],
+    };
+    const fixture = await zeigen(fehlerhafteDaten);
+    klicken(fixture.nativeElement, TEXTE.wissen.entwuerfe.abschnittWiederholen);
+    const request = http.expectOne('/api/v1/wissensentwuerfe/e1/abschnitte/1/wiederholen');
+
+    fixture.destroy();
+    expect(request.cancelled).toBe(false);
+    request.flush({ entwurfId: 'e1', status: 'IN_ARBEIT' });
+    http.expectNone('/api/v1/wissensentwuerfe/e1');
+    expect(auffrischen).not.toHaveBeenCalled();
+  });
+
   it('sendet genau eine Annahme erst nach Bestätigung mit dem angezeigten ETag', async () => {
     const fixture = await zeigen();
     klicken(fixture.nativeElement, TEXTE.wissen.entwuerfe.entscheiden);

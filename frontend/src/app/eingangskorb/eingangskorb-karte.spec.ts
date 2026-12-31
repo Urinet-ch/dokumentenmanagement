@@ -1951,6 +1951,16 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(erledigt).toEqual([T.erfolgWiederholt(T.ohneTitel)]);
   });
 
+  it('lässt die Wiederholung nach dem Verlassen der Karte fertig laufen', async () => {
+    await zeigen(dokument({ status: 'FEHLER', fehler: 'OCR fehlgeschlagen' }));
+    await klicken(T.erneutVerarbeiten);
+    const anfrage = http.expectOne('/api/v1/dokumente/d1/wiederholen');
+    fixture.destroy();
+    expect(anfrage.cancelled).toBe(false);
+    anfrage.flush(null, { status: 202, statusText: 'Accepted' });
+    expect(erledigt).toEqual([]);
+  });
+
   it('zeigt ohne Titel und Vorschlag den Dateinamen als Platzhalter und sendet ihn nie als Titel (Req 8.11)', async () => {
     await zeigen(dokument({ art: 'LIEFERANTENRECHNUNG', dateiname: 'Scan_Rechnung-2026.pdf' }));
     const titel = element.querySelector('h2')!;

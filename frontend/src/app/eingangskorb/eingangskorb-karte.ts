@@ -50,6 +50,7 @@ import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { httpFehlerText } from '../gemeinsam/http-fehler';
 import { WarteSperre429 } from '../gemeinsam/retry-after';
 import { Info } from '../gemeinsam/info';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EingangskorbEntwurfSpeicher } from './entwurf-speicher';
@@ -444,8 +445,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       begruendung: korrektur.begruendung.trim(),
     };
     this.steuerKorrekturLaeuft.set(index);
-    this.steuerApi
-      .apiV1DokumenteIdSteuerMarkierungenPost(this.id(), angaben)
+    schreibanfrage(this.steuerApi.apiV1DokumenteIdSteuerMarkierungenPost(this.id(), angaben))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (markierung) => {
@@ -1076,8 +1076,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     if (this.partnerNeuLaeuft() || !typ || !name || name !== this.partnerNeuGeprueft()) return;
     this.partnerNeuLaeuft.set(true);
     this.partnerNeuFehler.set('');
-    this.kontakte
-      .apiV1KontaktePost({ name, typ })
+    schreibanfrage(this.kontakte.apiV1KontaktePost({ name, typ }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (kontakt) => {
@@ -1424,7 +1423,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.laeuft.set(true);
     this.fehler.set('');
     this.konfliktNeuLaden.set(false);
-    aufruf.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(aufruf).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.laeuft.set(false);
         if (benutzerId) {

@@ -12,6 +12,7 @@ import { zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { WissenEntwurfZaehler } from './wissen-entwurf-zaehler';
 
 interface Kopf {
@@ -226,8 +227,8 @@ export class WissenEntwuerfe {
       this.bestaetigung = undefined;
       if (!ja) { this.sendet.set(false); return; }
       this.sendet.set(true);
-      this.aktionen.add(this.http.post(`/api/v1/wissensentwuerfe/${encodeURIComponent(id)}/aenderungen/${aenderung.nr}/${aktion}`,
-        aktion === 'neu-erzeugen' ? null : angaben, { headers: { 'If-Match': `"${aenderung.etag}"` } })
+      this.aktionen.add(schreibanfrage(this.http.post(`/api/v1/wissensentwuerfe/${encodeURIComponent(id)}/aenderungen/${aenderung.nr}/${aktion}`,
+        aktion === 'neu-erzeugen' ? null : angaben, { headers: { 'If-Match': `"${aenderung.etag}"` } }))
         .pipe(takeUntilDestroyed(this.destroy)).subscribe({
           next: () => { this.sendet.set(false); this.zaehler.auffrischen(); this.laden(); },
           error: (fehler: unknown) => {
@@ -280,8 +281,8 @@ export class WissenEntwuerfe {
       return;
     }
     this.sendet.set(true);
-    this.aktionen.add(this.http.post(`/api/v1/wissensentwuerfe/${encodeURIComponent(id)}`
-      + `/abschnitte/${abschnitt.nummer}/wiederholen`, null)
+    this.aktionen.add(schreibanfrage(this.http.post(`/api/v1/wissensentwuerfe/${encodeURIComponent(id)}`
+      + `/abschnitte/${abschnitt.nummer}/wiederholen`, null))
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next: () => {
           this.sendet.set(false);

@@ -15,6 +15,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { datum } from '../gemeinsam/format';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { map, Subscription } from 'rxjs';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
@@ -159,8 +160,7 @@ export class SteuerUebersicht implements OnInit {
     }
     this.mappeLaedt.set(true);
     this.mappeFehler.set(null);
-    this.http
-      .post<Mappe>(`/api/v1/steuerjahre/${jahr}/mappen`, null)
+    schreibanfrage(this.http.post<Mappe>(`/api/v1/steuerjahre/${jahr}/mappen`, null))
       .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe({
         next: (mappe) => {
@@ -405,8 +405,7 @@ export class SteuerUebersicht implements OnInit {
     this.meldung.set(null);
     this.laedt.set(true);
     this.speichert.set(true);
-    this.http
-      .patch(`/api/v1/steuer/uebersicht/${this.jahr()}/mehrfach`, {
+    schreibanfrage(this.http.patch(`/api/v1/steuer/uebersicht/${this.jahr()}/mehrfach`, {
         markierungen: ausgewaehlt.map((z) => ({
           dokumentId: z.dokumentId,
           markierungId: z.markierungId,
@@ -415,7 +414,7 @@ export class SteuerUebersicht implements OnInit {
         steuerjahr: jahr,
         kategorieCode: kategorie || null,
         begruendung,
-      })
+      }))
       .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe({
         next: () => {

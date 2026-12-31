@@ -56,6 +56,18 @@ describe('Kontakte: Inaktiv-Dialog (Req 17.6, 17.12, 17.17)', () => {
     expect(erledigt).toBe(1);
   });
 
+  it('lässt die Inaktivsetzung nach dem Verlassen des Dialogs fertig laufen', async () => {
+    const antwort = new Subject<unknown>();
+    port.aktionAntwort = () => antwort;
+    await klick('inaktiv-ausfuehren');
+
+    fixture.destroy();
+    expect(antwort.observed).toBe(true);
+    antwort.next(DETAIL);
+    antwort.complete();
+    expect(erledigt).toBe(0);
+  });
+
   it('sendet den Grund ohne Leerraum am Rand', async () => {
     await grund('  Falscher Eintrag  ');
     await klick('inaktiv-ausfuehren');

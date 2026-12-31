@@ -5,6 +5,7 @@ import { DokumentartenService } from '../gemeinsam/api/api/dokumentarten.service
 import { DokumenteService } from '../gemeinsam/api/api/dokumente.service';
 import { KontakteService } from '../gemeinsam/api/api/kontakte.service';
 import type { Dokument, DokumentAenderung, Dokumentart, Kontakt } from '../gemeinsam/api/model/models';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { DokumentDownloadAdresse, DokumentPort, Variante, Ansicht } from './dokument-port';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 
@@ -70,7 +71,7 @@ export class HttpDokumentService extends DokumentPort {
   }
 
   aendern(id: string, version: number, aenderung: DokumentAenderung): Observable<Dokument> {
-    return this.dokumente.apiV1DokumenteIdPatch(id, `"${version}"`, aenderung);
+    return schreibanfrage(this.dokumente.apiV1DokumenteIdPatch(id, `"${version}"`, aenderung));
   }
 
   kontakte(q: string): Observable<Kontakt[]> {

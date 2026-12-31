@@ -90,6 +90,26 @@ describe('HttpChatService (Spec 02, Aufgabe 7.4)', () => {
     anfrage.flush('event: fertig\ndata: {"gespraechId":"g7","tokens":1}\n\n');
   });
 
+  it('lässt das Anlegen eines Gesprächs und einer Analyse nach dem Abbestellen fertig laufen', async () => {
+    const gespraech = dienst.anlegen('ARCHIV').subscribe();
+    await Promise.resolve();
+    await Promise.resolve();
+    const anlegen = http.expectOne('/api/v1/chat/gespraeche');
+    gespraech.unsubscribe();
+    expect(anlegen.cancelled).toBe(false);
+    anlegen.flush({
+      id: 'g1', titel: 'Neues Gespräch', geaendert: '2026-11-24T00:00:00Z', modus: 'ARCHIV',
+    });
+
+    const analyse = dienst.analyseVorschlagen('nachricht-1').subscribe();
+    await Promise.resolve();
+    await Promise.resolve();
+    const vorschlagen = http.expectOne('/api/v1/wissensentwuerfe/analyse');
+    analyse.unsubscribe();
+    expect(vorschlagen.cancelled).toBe(false);
+    vorschlagen.flush({ id: '00000000-0000-4000-8000-000000000001' });
+  });
+
   it('liefert die Ereignisse aus den Teilantworten, sobald sie vollständig sind', async () => {
     const { ereignisse, ende, anfrage } = await fragen();
     kopf(anfrage);
