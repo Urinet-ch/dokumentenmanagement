@@ -10,7 +10,7 @@ describe('httpFehlerMeldung', () => {
     [403, TEXTE.httpFehler.keinZugriff],
     [404, TEXTE.httpFehler.nichtGefunden],
     [409, TEXTE.httpFehler.konflikt],
-    [412, TEXTE.httpFehler.konflikt],
+    [412, TEXTE.httpFehler.versionKonflikt],
     [422, TEXTE.httpFehler.eingabenUngueltig],
     [429, TEXTE.httpFehler.zuViele(null)],
     [500, TEXTE.httpFehler.server],
@@ -47,5 +47,7 @@ describe('httpFehlerMeldung', () => {
     expect(httpFehlerText(409)).toBe(TEXTE.httpFehler.konflikt);
     expect(TEXTE.httpFehler.konflikt).toContain('prüfen');
     expect(TEXTE.httpFehler.konflikt).not.toContain('erneut versuchen');
+    expect(httpFehlerText(412)).toContain('inzwischen geändert');
+    expect(httpFehlerText(412)).toContain('neu');
   });
 });

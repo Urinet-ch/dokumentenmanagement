@@ -46,8 +46,9 @@ export function httpFehlerText(status: number, retryAfter: number | null = null)
     case 404:
       return TEXTE.httpFehler.nichtGefunden;
     case 409:
-    case 412:
       return TEXTE.httpFehler.konflikt;
+    case 412:
+      return TEXTE.httpFehler.versionKonflikt;
     case 422:
       return TEXTE.httpFehler.eingabenUngueltig;
     case 429:

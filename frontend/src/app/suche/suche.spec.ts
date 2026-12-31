@@ -551,7 +551,7 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
       [403, TEXTE.httpFehler.keinZugriff],
       [404, TEXTE.httpFehler.nichtGefunden],
       [409, TEXTE.httpFehler.konflikt],
-      [412, TEXTE.httpFehler.konflikt],
+      [412, TEXTE.httpFehler.versionKonflikt],
       [422, TEXTE.httpFehler.eingabenUngueltig],
     ] as const)('zeigt HTTP %s verständlich an, ohne «Erneut versuchen» (derselbe Request scheitert wieder)', async (status, erwartet) => {
       eingeben('q', 'Miete');

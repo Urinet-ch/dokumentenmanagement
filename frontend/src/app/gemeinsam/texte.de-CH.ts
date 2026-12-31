@@ -854,7 +854,9 @@ export const TEXTE = {
     nichtGefunden:
       'Die angeforderten Daten sind nicht mehr vorhanden. Bitte laden Sie die Seite neu.',
     konflikt:
-      'Die Aktion ist im aktuellen Stand nicht möglich. Bitte prüfen Sie den aktuellen Stand und die Angaben.',
+      'Die Aktion ist im aktuellen Zustand nicht möglich. Bitte laden Sie die Seite neu und prüfen Sie Ihre Angaben.',
+    versionKonflikt:
+      'Die Daten wurden inzwischen geändert. Bitte laden Sie die aktuelle Version neu.',
     eingabenUngueltig: 'Die Eingaben wurden nicht angenommen. Bitte prüfen Sie Ihre Angaben.',
     zuViele: (sekunden: number | null) =>
       sekunden === null

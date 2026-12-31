@@ -363,7 +363,7 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     [403, TEXTE.httpFehler.keinZugriff],
     [404, TEXTE.httpFehler.nichtGefunden],
     [409, TEXTE.httpFehler.konflikt],
-    [412, TEXTE.httpFehler.konflikt],
+    [412, TEXTE.httpFehler.versionKonflikt],
     [429, TEXTE.httpFehler.zuViele(42)],
     [503, TEXTE.httpFehler.server],
   ] as const)('meldet HTTP %s ohne Dauerladen und bietet «Neu laden»', async (status, erwartet) => {
