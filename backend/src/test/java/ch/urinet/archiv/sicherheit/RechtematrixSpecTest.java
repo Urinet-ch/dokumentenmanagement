@@ -15,9 +15,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,7 +56,16 @@ class RechtematrixSpecTest {
     private static final Path PRODUKTIVIMPORT_REQUIREMENTS =
             Path.of("../.kiro/specs/09-produktivimport/requirements.md");
     private static final Path STEUER_DESIGN = Path.of("../.kiro/specs/11-steuerunterlagen/design.md");
+    private static final Path FRONTEND_RECHTE = Path.of("../frontend/src/app/gemeinsam/anmeldung/rechte.ts");
+    private static final Path FRONTEND_NAVIGATION = Path.of("../frontend/src/app/gemeinsam/navigation.ts");
     private static final Path MASCHINENLESBARE_MATRIX = Path.of("src/test/resources/rechtematrix.json");
+    private static final Pattern FRONTEND_AKTION_TYP =
+            Pattern.compile("export type Aktion\\s*=\\s*(.*?);", Pattern.DOTALL);
+    private static final Pattern FRONTEND_RECHTE_ZEILE =
+            Pattern.compile("(?m)^[ \\t]+(A\\d+|EXPORT|VOLLSTAENDIGKEIT): \\[([^\\]]*)]");
+    private static final Pattern FRONTEND_ROLLE = Pattern.compile("'([^']+)'");
+    private static final Pattern FRONTEND_MENUE_AKTION =
+            Pattern.compile("aktion: '(A\\d+|EXPORT|VOLLSTAENDIGKEIT)'");
     private static final Pattern ZEILE = Pattern.compile("^\\| (A\\d+) \\|.*");
     private static final Pattern TRENNZEILE = Pattern.compile("^\\|( --- \\|)+$");
     private static final List<String> KOPF = List.of("Nr.", "Aktion", "`inhaber`", "`mitarbeiter`", "`treuhaender`",
@@ -129,6 +143,55 @@ class RechtematrixSpecTest {
             assertThat(zelle.path("http")).as(aktion + " " + rolle.code() + " HTTP")
                     .isEqualTo(JSON.valueToTree(httpErgebnisse(ergebnis)));
         }));
+    }
+
+    @Test
+    void frontendAktionenUndRollenEntsprechenDerBackendRechtematrix() throws IOException {
+        String rechteText = Files.readString(FRONTEND_RECHTE);
+        Matcher typ = FRONTEND_AKTION_TYP.matcher(rechteText);
+        assertThat(typ.find()).as("Frontend-Aktionstyp").isTrue();
+        Set<String> typen = Arrays.stream(typ.group(1).split("\\s*\\|\\s*"))
+                .map(aktion -> aktion.replace("'", ""))
+                .filter(aktion -> !aktion.isBlank())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        Map<String, Set<String>> rollenNachAktion = new LinkedHashMap<>();
+        Matcher zeile = FRONTEND_RECHTE_ZEILE.matcher(rechteText);
+        while (zeile.find()) {
+            Set<String> rollen = new LinkedHashSet<>();
+            Matcher rolle = FRONTEND_ROLLE.matcher(zeile.group(2));
+            while (rolle.find()) {
+                rollen.add(rolle.group(1));
+            }
+            assertThat(rollenNachAktion.put(zeile.group(1), rollen))
+                    .as("Doppelte Frontend-Zuordnung für " + zeile.group(1)).isNull();
+        }
+
+        Set<String> erwarteteAktionen = Arrays.stream(Aktion.values()).map(Enum::name)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        erwarteteAktionen.addAll(List.of("EXPORT", "VOLLSTAENDIGKEIT"));
+        assertThat(typen).containsExactlyInAnyOrderElementsOf(erwarteteAktionen);
+        assertThat(rollenNachAktion.keySet()).containsExactlyInAnyOrderElementsOf(typen);
+
+        for (Aktion aktion : Aktion.values()) {
+            Set<String> erwarteteRollen = Arrays.stream(Rolle.values())
+                    .filter(rolle -> {
+                        Ergebnis ergebnis = Rechtematrix.ergebnis(rolle, aktion);
+                        return ergebnis != Ergebnis.VERBOTEN && ergebnis != Ergebnis.NICHT_SICHTBAR;
+                    })
+                    .map(Rolle::code)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            assertThat(rollenNachAktion.get(aktion.name())).as(aktion.toString()).isEqualTo(erwarteteRollen);
+        }
+        assertThat(rollenNachAktion.get("EXPORT")).containsExactlyInAnyOrder("inhaber", "treuhaender");
+        assertThat(rollenNachAktion.get("VOLLSTAENDIGKEIT"))
+                .containsExactlyInAnyOrder("inhaber", "treuhaender", "geschaeftsstelle");
+
+        Matcher menueAktion = FRONTEND_MENUE_AKTION.matcher(Files.readString(FRONTEND_NAVIGATION));
+        while (menueAktion.find()) {
+            assertThat(rollenNachAktion).as("Menüaktion ohne Rechtezuordnung")
+                    .containsKey(menueAktion.group(1));
+        }
     }
 
     @Test

@@ -7,7 +7,46 @@ export type Rolle = 'inhaber' | 'geschaeftsstelle' | 'mitarbeiter' | 'treuhaende
 const RANGFOLGE: readonly Rolle[] = ['inhaber', 'geschaeftsstelle', 'mitarbeiter', 'treuhaender'];
 
 // EXPORT: Jahresexport (Spec 02, Req 7.1, 7.5); A24: Chat-Auswertung (Spec 02, Req 15.5–15.8).
-export type Aktion = 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6' | 'A7' | 'A8' | 'A9' | 'A10' | 'A11' | 'A12' | 'A13' | 'A14' | 'A15' | 'A16' | 'A17' | 'A18' | 'A19' | 'A20' | 'A21' | 'A22' | 'A23' | 'A24' | 'A25' | 'A26' | 'A27' | 'A28' | 'A29' | 'A30' | 'A31' | 'A32' | 'A33' | 'A34' | 'A35' | 'A36' | 'A37' | 'EXPORT' | 'VOLLSTAENDIGKEIT';
+export type Aktion =
+  | 'A1'
+  | 'A2'
+  | 'A3'
+  | 'A4'
+  | 'A5'
+  | 'A6'
+  | 'A7'
+  | 'A8'
+  | 'A9'
+  | 'A10'
+  | 'A11'
+  | 'A12'
+  | 'A13'
+  | 'A14'
+  | 'A15'
+  | 'A16'
+  | 'A17'
+  | 'A18'
+  | 'A19'
+  | 'A20'
+  | 'A21'
+  | 'A22'
+  | 'A23'
+  | 'A24'
+  | 'A25'
+  | 'A26'
+  | 'A27'
+  | 'A28'
+  | 'A29'
+  | 'A30'
+  | 'A31'
+  | 'A32'
+  | 'A33'
+  | 'A34'
+  | 'A35'
+  | 'A36'
+  | 'A37'
+  | 'EXPORT'
+  | 'VOLLSTAENDIGKEIT';
 
 // Rollen, für die die Aktion nicht 403 ist (A2: alle Rollen; Einschränkungen nach Vertraulichkeit macht das Backend).
 const ERLAUBT: Record<Aktion, readonly Rolle[]> = {
@@ -42,10 +81,11 @@ const ERLAUBT: Record<Aktion, readonly Rolle[]> = {
   A29: ['inhaber'],
   A30: ['inhaber'],
   A31: ['inhaber'],
-  A32: ['inhaber'],
-  A33: ['inhaber'],
-  A34: ['inhaber'],
-  A35: ['inhaber'],
+  // Für Treuhänder prüft das Backend A32–A35 zusätzlich für das konkrete Jahr auf aktive Freigabe.
+  A32: ['inhaber', 'treuhaender'],
+  A33: ['inhaber', 'treuhaender'],
+  A34: ['inhaber', 'treuhaender'],
+  A35: ['inhaber', 'treuhaender'],
   A36: ['inhaber'],
   A37: ['inhaber'],
   EXPORT: ['inhaber', 'treuhaender'],
@@ -63,7 +103,13 @@ export function rolleAusRealmRollen(rollen: readonly unknown[] | undefined): Rol
 }
 
 /** Rechte der Wissensbasis (Spec 04, Req 12.1); sie wirken nur bei freigeschaltetem Wissen (Spec 04, Req 22.6). */
-export const WISSEN_AKTIONEN: ReadonlySet<Aktion> = new Set<Aktion>(['A15', 'A16', 'A17', 'A18', 'A19']);
+export const WISSEN_AKTIONEN: ReadonlySet<Aktion> = new Set<Aktion>([
+  'A15',
+  'A16',
+  'A17',
+  'A18',
+  'A19',
+]);
 
 export function darf(rolle: Rolle | null, aktion: Aktion): boolean {
   return rolle !== null && ERLAUBT[aktion].includes(rolle);

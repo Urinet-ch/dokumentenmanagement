@@ -19,6 +19,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -61,7 +63,10 @@ public class LueckenberichtResource {
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT")
     public VollstaendigkeitAbfrage.Antwort abrufen(
-            @Parameter(required = true, description = "Geschäftsjahr (2000 bis zum nächsten Kalenderjahr)")
+            @Parameter(required = true, description = "Geschäftsjahr ab "
+                    + VollstaendigkeitAbfrage.JAHR_MIN + " bis zum aktuellen Kalenderjahr + 1",
+                    schema = @Schema(type = SchemaType.INTEGER, format = "int32",
+                            minimum = "" + VollstaendigkeitAbfrage.JAHR_MIN))
             @QueryParam("geschaeftsjahr") Integer geschaeftsjahr) {
         Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow();
         Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(), rolle);

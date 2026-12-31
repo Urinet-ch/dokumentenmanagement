@@ -8,6 +8,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -18,20 +20,27 @@ public final class MinioBereitschaft {
     private static final Duration VERBINDUNGSFRIST = Duration.ofSeconds(1);
     private static final Duration PRUEFPAUSE = Duration.ofMillis(200);
 
+    /** Endpunkte nach abgelaufener Frist mit der vollständigen Meldung; sie scheitern im selben Prozess sofort. */
+    private static final Map<URI, String> AUSGEFALLEN = new ConcurrentHashMap<>();
+
     private MinioBereitschaft() {
     }
 
     public static void warten(URI endpoint, Duration frist) throws InterruptedException {
+        ausgefallenPruefen(endpoint);
         HttpClient client = HttpClient.newBuilder().connectTimeout(VERBINDUNGSFRIST).build();
         long ende = System.nanoTime() + frist.toNanos();
         String letzterBefund = "keine Antwort";
         while (true) {
             long verbleibend = ende - System.nanoTime();
             if (verbleibend <= 0) {
-                throw new IllegalStateException("Objektspeicher MinIO innerhalb der Frist nicht bereit"
+                String meldung = "Objektspeicher MinIO innerhalb der Frist nicht bereit"
                         + "; Endpunkt: " + endpunktOhneZugangsdaten(endpoint) + "; letzter Befund: " + letzterBefund
-                        + "; Container: " + containerZustand());
+                        + "; Container: " + containerZustand();
+                AUSGEFALLEN.putIfAbsent(endpoint, meldung);
+                throw new IllegalStateException(meldung);
             }
+            ausgefallenPruefen(endpoint);
             HttpRequest anfrage = HttpRequest.newBuilder(endpoint.resolve("/minio/health/ready"))
                     .timeout(Duration.ofNanos(Math.min(verbleibend, VERBINDUNGSFRIST.toNanos())))
                     .GET().build();
@@ -58,6 +67,13 @@ public final class MinioBereitschaft {
             if (verbleibend > 0) {
                 TimeUnit.NANOSECONDS.sleep(Math.min(verbleibend, PRUEFPAUSE.toNanos()));
             }
+        }
+    }
+
+    private static void ausgefallenPruefen(URI endpoint) {
+        String meldung = AUSGEFALLEN.get(endpoint);
+        if (meldung != null) {
+            throw new IllegalStateException(meldung);
         }
     }
 

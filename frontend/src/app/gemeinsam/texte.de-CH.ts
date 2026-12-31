@@ -8,6 +8,8 @@ export const TEXTE = {
     laden: 'Steuerübersicht wird geladen',
     jahrFehler: 'Das Steuerjahr ist ungültig. Bitte geben Sie ein Jahr von 1 bis 9999 ein.',
     ladeFehler: 'Die Steuerübersicht konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
+    jahrNichtErlaubt:
+      'Für dieses Steuerjahr fehlt Ihnen die Berechtigung. Treuhänder benötigen eine aktive Jahresfreigabe; wenden Sie sich an die Inhaberin oder den Inhaber oder wählen Sie ein anderes Jahr.',
     uebersichtZuGross:
       "Die Steuerübersicht enthält mehr als 5'000 Zeilen. Bitte wählen Sie eine Kategorie oder schränken Sie die Auswahl ein.",
     seitenhinweis: (seite: number) =>
@@ -205,7 +207,7 @@ export const TEXTE = {
     findenMitSteuer:
       'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle. Bei aktiver Steuerfunktion können Sie dort auch nach bestätigten Steuerunterlagen fragen. Wird das Steuerwerkzeug verwendet, wird der Durchgang nicht gespeichert.',
     steuerMitMappe:
-      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappe anfordern und herunterladen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
+      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappen anfordern und herunterladen. Als Treuhänder benötigen Sie dafür eine aktive Jahresfreigabe. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
     jahresexportTreuh:
       'Im Privatmandanten können Sie eigene Jahresexporte nur für Jahre mit aktiver Freigabe nutzen. Das ZIP enthält nur Dokumente, die Sie sehen dürfen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
     wissen: 'Unter «Wissen» finden Sie geprüftes Wissen aus Ihren Unterlagen.',

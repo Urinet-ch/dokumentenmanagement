@@ -15,6 +15,9 @@
 export interface QuelleAendern { 
     status?: QuelleAendern.StatusEnum;
     bemerkung?: string;
+    /**
+     * JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen
+     */
     konfiguration?: object;
 }
 export namespace QuelleAendern {
