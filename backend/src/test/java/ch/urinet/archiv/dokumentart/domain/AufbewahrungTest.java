@@ -39,8 +39,10 @@ class AufbewahrungTest {
 
     @ParameterizedTest(name = "Eingang {0} ohne Belegdatum → GJ {1}")
     @CsvSource({
+            "2026-12-31T22:30:00Z, 2026",
             // 31.12.2026 23:30 UTC ist in Zürich schon der 01.01.2027
             "2026-12-31T23:30:00Z, 2027",
+            "2027-01-01T00:30:00Z, 2027",
             "2026-12-31T22:59:59Z, 2026",
             "2026-12-31T23:00:00Z, 2027",
             "2026-06-30T21:59:59Z, 2026"})
@@ -209,14 +211,15 @@ class AufbewahrungTest {
     void feldWaehltNurDenKonfiguriertenDatumswertUndFehlendIstUnbefristet() {
         var regel = new Aufbewahrungsregel(10, AufbewahrungAb.FELD, "sitzungsdatum");
         var datum = LocalDate.of(2028, 2, 29);
-        assertThat(Aufbewahrung.berechne(regel, HEUTE, Instant.now(), 2025, HEUTE, ende("12-31"), HEUTE,
+        Instant eingang = Instant.parse("2026-11-10T12:00:00Z");
+        assertThat(Aufbewahrung.berechne(regel, HEUTE, eingang, 2025, HEUTE, ende("12-31"), HEUTE,
                 feld -> {
                     assertThat(feld).isEqualTo("sitzungsdatum");
                     return datum;
                 }).bis()).isEqualTo(LocalDate.of(2038, 2, 28));
-        assertThat(Aufbewahrung.berechne(regel, HEUTE, Instant.now(), 2025, HEUTE, ende("12-31"), HEUTE,
+        assertThat(Aufbewahrung.berechne(regel, HEUTE, eingang, 2025, HEUTE, ende("12-31"), HEUTE,
                 feld -> null)).isEqualTo(new Aufbewahrung(null, false));
-        assertThat(Aufbewahrung.berechne(regel, HEUTE, Instant.now(), 2025, HEUTE, ende("12-31"), HEUTE))
+        assertThat(Aufbewahrung.berechne(regel, HEUTE, eingang, 2025, HEUTE, ende("12-31"), HEUTE))
                 .isEqualTo(new Aufbewahrung(null, false));
     }
 

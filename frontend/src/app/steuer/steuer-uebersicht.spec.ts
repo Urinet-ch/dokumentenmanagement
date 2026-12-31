@@ -45,6 +45,12 @@ function antwort<
 }
 
 describe('Steuerübersicht', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-11-14T10:00:00Z'), toFake: ['Date'] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
   it('zeigt Laden, Leer, Fehler und ermöglicht den erneuten Abruf', () => {
     konfigurieren();
     const http = TestBed.inject(HttpTestingController);
@@ -70,14 +76,18 @@ describe('Steuerübersicht', () => {
     http.verify();
   });
 
-  it('setzt das Steuerjahr nach dem Zürcher Jahreswechsel', () => {
-    vi.useFakeTimers({ now: new Date('2026-12-31T23:00:00Z'), toFake: ['Date'] });
+  it.each([
+    ['2026-12-31T22:30:00Z', 2026],
+    ['2026-12-31T23:30:00Z', 2027],
+    ['2027-01-01T00:30:00Z', 2027],
+  ])('setzt das Steuerjahr zur Zürcher Zeit (%s)', (zeitpunkt, jahr) => {
+    vi.useFakeTimers({ now: new Date(zeitpunkt), toFake: ['Date'] });
     try {
       konfigurieren();
       const http = TestBed.inject(HttpTestingController);
       const fixture = TestBed.createComponent(SteuerUebersicht);
       fixture.detectChanges();
-      http.expectOne((req) => req.url === '/api/v1/steuer/uebersicht/2027').flush(antwort([]));
+      http.expectOne((req) => req.url === `/api/v1/steuer/uebersicht/${jahr}`).flush(antwort([]));
       http.verify();
       fixture.destroy();
     } finally {
