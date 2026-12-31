@@ -309,6 +309,35 @@ Funktionalität: Lesende Endpunkte der Webseiten-Schnittstelle (Aufgabe 11.2)
     Wenn der Webseiten-Lesezugang «oeffentlich» die Suche mit einem Begriff von 201 Zeichen aufruft
     Dann antwortet die Lese-Schnittstelle mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
 
+  @req-5.1
+  Szenariogrundriss: Ungewöhnliche Suchbegriffe ergeben keine Serverfehler
+    Wenn der Webseiten-Lesezugang «oeffentlich» «/public/v1/suche?q=<q>» mit der Stufe «oeffentlich» aufruft
+    Dann antwortet die Lese-Schnittstelle mit Status 200
+
+    Beispiele:
+      | q                                                                     |
+      | a                                                                     |
+      | %21%3F%2F                                                            |
+      | Rechnung%20%22offen                                                  |
+      | Zitronen-kuchen                                                      |
+      | 2026.001%2FF0003                                                     |
+      | CHF%201%27123.45                                                    |
+      | 31.12.2026                                                          |
+      | der%20die%20das                                                      |
+      | Gr%C3%BCezi%20cafe%CC%81                                             |
+      | a%3A%2A%20%26%20%21b%20%7C%20%28c%20%3C-%3E%20d%29                 |
+      | x%27%3B%20drop%20table%20dokument%3B%20--                           |
+
+  @req-5.1
+  Szenario: Reihe und Jahr gelten auch bei leerem Suchergebnis
+    Wenn der Webseiten-Lesezugang «oeffentlich» «/public/v1/suche?q=Zitronenkuchen&reihe=WEBTEST_MER&jahr=2024» mit der Stufe «oeffentlich» aufruft
+    Dann nennt die Antwort genau die Dokumente «»
+
+  @req-5.1
+  Szenario: Ein Suchbegriff von genau 200 Zeichen wird angenommen
+    Wenn der Webseiten-Lesezugang «oeffentlich» die Suche mit einem Begriff von 200 Zeichen aufruft
+    Dann antwortet die Lese-Schnittstelle mit Status 200
+
   @req-5.4 @req-13.1
   Szenario: Der Datei-Link eines öffentlichen Dokuments gilt höchstens 5 Minuten und wird mit gekürzter IP protokolliert
     Angenommen das Dokument «b1» hat eine Datei
@@ -409,6 +438,8 @@ Funktionalität: Lesende Endpunkte der Webseiten-Schnittstelle (Aufgabe 11.2)
     Wenn der Webseiten-Lesezugang «vorstand» das Dokument «x» mit der Stufe «vorstand» abruft
     Dann antwortet die Lese-Schnittstelle mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
     Wenn der Webseiten-Lesezugang «vorstand» «/public/v1/suche?q=Fremdmandant» mit der Stufe «vorstand» aufruft
+    Dann nennt die Antwort genau die Dokumente «»
+    Wenn der Webseiten-Lesezugang «vorstand» «/public/v1/suche?q=Fremdmandant&reihe=WEBTEST_VHF» mit der Stufe «vorstand» aufruft
     Dann nennt die Antwort genau die Dokumente «»
     Wenn der Webseiten-Lesezugang «vorstand» «/public/v1/dokumente?pro_seite=100&mandant=vhf-gsk» mit der Stufe «vorstand» aufruft
     Dann nennt die Antwort genau die Dokumente «b1,b2,b3,m1,v1,a1»
