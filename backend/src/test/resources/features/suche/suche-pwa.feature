@@ -26,7 +26,7 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Und zeigt der Treffer «Rechnung Vereinsfest Seedorf» die Belegnummer «2026-003» und den Betrag «CHF 1'234.50»
     Und steht «Seedorf» weder in der Adresse noch im Browser-Speicher
 
-  @req-14.1
+  @req-14.1 @responsive
   Szenario: Lange synthetische Suchwerte bleiben bei schmaler Ansicht lesbar
     Angenommen das Browserfenster ist 320 Pixel breit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet

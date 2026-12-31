@@ -61,10 +61,7 @@ async function ansichtMessen(seite) {
           Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
           Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1
         ) {
-          ueberschneidungen.push([
-            kennung(kopf[i]),
-            kennung(kopf[j]),
-          ]);
+          ueberschneidungen.push([kennung(kopf[i]), kennung(kopf[j])]);
         }
       }
     }
@@ -72,10 +69,33 @@ async function ansichtMessen(seite) {
       document.documentElement,
       document.querySelector('mat-sidenav-content'),
     ].filter(Boolean);
+    const seitwaerts = elemente
+      .map((element) => ({
+        name: kennung(element),
+        scrollBreite: element.scrollWidth,
+        ansichtsBreite: element.clientWidth,
+      }))
+      .filter(({ scrollBreite, ansichtsBreite }) => scrollBreite > ansichtsBreite);
+    const ausserhalb = [...document.body.querySelectorAll('*')]
+      .filter((element) => {
+        if (element.closest('mat-sidenav, .nur-screenreader, [aria-hidden="true"]')) return false;
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && rect.right > innerWidth + 1;
+      })
+      .map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          name: kennung(element),
+          links: Math.round(rect.left),
+          rechts: Math.round(rect.right),
+          breite: Math.round(rect.width),
+        };
+      })
+      .slice(0, 8);
     const abgeschnitten = [...document.body.querySelectorAll('*')]
       .filter((element) => {
         if (
-          !element.textContent.trim() ||
+          element.matches('mat-sidenav-container') ||
           element.closest('.nur-screenreader, [aria-hidden="true"]')
         ) {
           return false;
@@ -95,7 +115,8 @@ async function ansichtMessen(seite) {
       .map(kennung);
     return {
       breite: innerWidth,
-      seitwaerts: elemente.some((element) => element.scrollWidth > element.clientWidth),
+      seitwaerts,
+      ausserhalb,
       abgeschnitten,
       zuKlein: bedienflaechen
         .map((element) => {
@@ -127,10 +148,13 @@ export async function handyDarstellungPruefen(seite) {
         if (faktor === 2) await textgroesseSetzen(seite, faktor);
         await zweiBilderAbwarten(seite);
         const messung = await ansichtMessen(seite);
-        assert.equal(
+        assert.deepEqual(
           messung.seitwaerts,
-          false,
-          `${breite}px, Schrift ${faktor * 100}%: Seitenscrollen`,
+          [],
+          `${breite}px, Schrift ${faktor * 100}%: Seitenscrollen ${JSON.stringify({
+            elemente: messung.seitwaerts,
+            ausserhalb: messung.ausserhalb,
+          })}`,
         );
         assert.deepEqual(
           messung.abgeschnitten,
