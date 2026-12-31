@@ -1,4 +1,5 @@
 import { Aktion, Rolle, WISSEN_AKTIONEN, darf } from '../gemeinsam/anmeldung/rechte';
+import { MENUE } from '../gemeinsam/navigation';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { HILFE_KATALOG } from './hilfe-katalog';
 import { sichtbareAnker, sichtbareAbschnitte } from './hilfe-sichtbar';
@@ -60,6 +61,48 @@ describe('Einführung nach Rechten', () => {
     expect(schritt?.text).toBe(
       'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet. Prüfen und Bestätigen sind anderen Rollen vorbehalten.',
     );
+  });
+
+  it.each(['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'] as const)(
+    'prüft bei %s die für die Rolle vorgesehenen Bereiche und Hinweise',
+    (rolle) => {
+      const schritte = einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle);
+      const text = [
+        ...schritte.flatMap(({ titel, text, bereiche }) => [
+          titel,
+          text,
+          ...(bereiche ?? []).flatMap((bereich) => [bereich.text, bereich.beschreibung]),
+        ]),
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      for (const punkt of MENUE.filter(({ aktion }) => !darf(rolle, aktion))) {
+        expect(text, `${rolle}: ${punkt.text}`).not.toContain(punkt.text.toLowerCase());
+      }
+      // Ohne A7 nennt der Text nach design.md («Schritte der Einführung») höchstens, dass andere bestätigen.
+      const pruefen = schritte.filter(({ titel }) => titel === 'Prüfen und bestätigen');
+      expect(pruefen).toHaveLength(darf(rolle, 'A7') ? 1 : 0);
+    },
+  );
+
+  it('prüft die Einführungstexte', () => {
+    const text = (['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'] as const)
+      .flatMap((rolle) =>
+        einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle).flatMap(
+          ({ titel, text, bereiche }) => [
+            titel,
+            text,
+            ...(bereiche ?? []).flatMap((bereich) => [bereich.text, bereich.beschreibung]),
+          ],
+        ),
+      )
+      .join(' ');
+
+    expect(text).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+    expect(text).not.toMatch(/(?:\+|00)\d{2}[\s\d]{6,}/);
+    expect(text).not.toMatch(/\b0\d{2}[ /]?\d{3}[ ]?\d{2}[ ]?\d{2}\b/);
+    expect(text).not.toMatch(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,}/);
   });
 
   it('zeigt die Steuerübersicht nur bei Verfügbarkeit und Recht A32', () => {

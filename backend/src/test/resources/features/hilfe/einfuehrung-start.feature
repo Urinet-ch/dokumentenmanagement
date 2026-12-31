@@ -47,6 +47,12 @@ Funktionalität: Einführung auf der Startseite
   Szenario: Die Einführung erzeugt keine zusätzlichen API-Anfragen
     Dann sendet die Startseite mit Einführung dieselben API-Anfragen wie ohne Einführung
 
+  @req-3.7
+  Szenario: Die Einführung berücksichtigt reduzierte Bewegung
+    Angenommen ich bin als «mitarbeiter» im Mandanten «urinet» angemeldet
+    Und der Browser bevorzugt reduzierte Bewegung
+    Dann sind Übergänge und Animationen in der Einführung deaktiviert
+
   @req-3.2 @req-3.3 @req-3.7
   Szenario: Einführung mit Tastatur durchgehen und abschliessen
     Angenommen ich bin als «mitarbeiter» im Mandanten «urinet» angemeldet
