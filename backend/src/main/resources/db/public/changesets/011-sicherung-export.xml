@@ -4,7 +4,7 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <!-- Aufgabe 5.5b (Req 16.2, 16.8): Nachweise der Sicherungsexporte append-only festhalten. -->
+    <!-- Aufgabe 5.5, Teil b (Req 16.2, 16.8): Nachweise der Sicherungsexporte append-only festhalten. -->
     <changeSet id="011-sicherung-export" author="archiv">
         <createTable tableName="sicherung_export">
             <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">

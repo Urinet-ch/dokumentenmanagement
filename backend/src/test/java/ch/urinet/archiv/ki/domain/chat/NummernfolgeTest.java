@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Spec 02, Req 3.6 (Aufgabe 7.1c): fehlende Nummern einer Folge nach dem Belegnummer-Muster. */
+/** Spec 02, Req 3.6 (Aufgabe 7.1, Teil c): fehlende Nummern einer Folge nach dem Belegnummer-Muster. */
 class NummernfolgeTest {
 
     private static final Pattern MUSTER = Pattern.compile("^(?<jahr>\\d{4})-(?<nr>\\d{3})$");

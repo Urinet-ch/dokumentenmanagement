@@ -1,5 +1,5 @@
 # language: de
-# Chat freigeschaltet, durchgehend gegen das echte Archiv (Spec 02, Aufgabe 7.4b): Playwright
+# Chat freigeschaltet, durchgehend gegen das echte Archiv (Spec 02, Aufgabe 7.4, Teil b): Playwright
 # leitet die Anfragen der PWA an das Archiv im Testmodus weiter (BrowserBackendTest mit PostgreSQL, Keycloak, MinIO).
 # BrowserBackendTest schaltet den Chat dort auf den echten Agenten; das Sprachmodell ist der WireMock von KiWireMock
 # (gestreamter Tool-Call «dokument_zeigen», danach gestreamter Text). Kein Request an Infomaniak. Das Dokument ist

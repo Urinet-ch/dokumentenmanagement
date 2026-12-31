@@ -4,7 +4,7 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <!-- Spec 04, Aufgabe 14.1b: Teilauftragsfortschritt bleibt atomar mit dem Auftrag erhalten. -->
+    <!-- Spec 04, Aufgabe 14.1, Teil b: Teilauftragsfortschritt bleibt atomar mit dem Auftrag erhalten. -->
     <changeSet id="049-wissen-ingest-fortschritt" author="archiv">
         <sql>
             alter table wissens_entwurf

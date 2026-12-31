@@ -59,7 +59,7 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
     /*
      * Ohne Dateinamen (Req 3.13) treffen und ranken nur die Teile A–C. Bewusst ohne zusätzliches
      * "volltext_tsv @@ q" als Vorfilter: Bei einer Negation («-Wort») entschiede sonst der Dateiname mit. Den Ausdruck
-     * trägt der GIN-Index dokument_volltext_ohne_dateiname_ix (Changeset 028, Spec 02, Aufgabe 7.1a); er muss
+     * trägt der GIN-Index dokument_volltext_ohne_dateiname_ix (Changeset 028, Spec 02, Aufgabe 7.1, Teil a); er muss
      * wörtlich gleich bleiben, sonst greift der Index nicht.
      */
     private static final String OHNE_DATEINAME = "ts_filter(d.volltext_tsv, '{a,b,c}')";

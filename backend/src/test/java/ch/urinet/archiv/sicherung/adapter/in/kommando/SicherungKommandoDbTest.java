@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Kommando {@code festhalten} und Mandantenprüfung über Register und {@code JdbcSicherungExportSpeicher} gegen die
- * echte Datenbank (Aufgabe 5.5b; Req 16.2, 16.8). {@code sicherung_export} ist append-only, darum hat jeder Test eine
+ * echte Datenbank (Aufgabe 5.5, Teil b; Req 16.2, 16.8). {@code sicherung_export} ist append-only, darum hat jeder Test eine
  * eigene Prüfsumme und zählt nur seine Zeilen.
  */
 @QuarkusTest

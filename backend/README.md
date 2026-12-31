@@ -392,7 +392,7 @@ Eine der 13 weiteren Fragen kann prüfen, dass der Chat Anweisungen in Dokumente
 ### Vorschlag: `hinweis` für Beispielfrage 3 und 7
 - **Nr. 3 «Welche Rechnungen sind offen oder überfällig?»:** Solange AbaNinja nicht angebunden ist, gilt die Antwort als
   richtig, wenn die fälligen Rechnungen mit «Zahlstatus unbekannt» genannt werden (Req 3.4), nicht als bezahlt oder offen.
-- **Nr. 7 «Welche Belege fehlen noch für den Abschluss 2026?»:** Quelle ist die Übergangsquelle aus Aufgabe 7.1c (der
+- **Nr. 7 «Welche Belege fehlen noch für den Abschluss 2026?»:** Quelle ist die Übergangsquelle aus Aufgabe 7.1, Teil c (der
   Port `Lueckenbericht` mit den drei Regeln je Mandant: Nummernfolge der Ausgangsrechnungen, Lohnabrechnung je Monat,
   Kontoauszug je Monat); richtig ist, was diese Regeln als Lücken ergeben. Der Datenstand des Werkzeugs
   `vollstaendigkeit` (`datenstand: vollstaendigkeit`) gehört zu den erwarteten Quellen.

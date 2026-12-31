@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * Auslösers ohne eigenen Endpunkt ({@code kanal}, z. B. {@value #KANAL_CHAT} für das Chat-Werkzeug
  * {@code dokument_zeigen},
  * und bei Wissensentscheiden Seiten-ID und Versionsnummern ({@link WissensEntscheid}),
- * Spec 02, Aufgabe 7.1a), bei Änderungen an einem API-Token dessen ID ({@code tokenId}, Req 2.20), nie Dokument-,
+ * Spec 02, Aufgabe 7.1, Teil a), bei Änderungen an einem API-Token dessen ID ({@code tokenId}, Req 2.20), nie Dokument-,
  * Kontakt- oder Konfigurationsinhalte ausser den geänderten Konfigurationselementen mit alt und neu, bei UID und
  * IBANs ohne Werte (Req 9.7, 9.10,
  * 10.2, 16.7, 17.8; Spec 05, Req 1.3). Jedes Feld darf

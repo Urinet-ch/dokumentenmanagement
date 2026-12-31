@@ -17,7 +17,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Zugang des Chat-Modells (gemeinsam mit {@link KiModell}) und kein Request ohne Token (Spec 02, Aufgabe 7.2, Req 16.21). */
+/** Zugang des Chat-Modells (gemeinsam mit {@link KiModell}) und kein Request ohne Token (Spec 02, Aufgabe 7.2; Spec 01, Req 16.21). */
 class ChatModellTest {
 
     private static final String INFOMANIAK = "https://api.infomaniak.com/2/ai/123/openai/v1";

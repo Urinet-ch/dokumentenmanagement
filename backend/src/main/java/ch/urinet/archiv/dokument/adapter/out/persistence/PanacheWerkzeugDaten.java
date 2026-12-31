@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Abfragen der Chat-Werkzeuge (Spec 02, Aufgabe 7.1a) im Schema des Mandanten der laufenden Transaktion, jede mit dem
+ * Abfragen der Chat-Werkzeuge (Spec 02, Aufgabe 7.1, Teil a) im Schema des Mandanten der laufenden Transaktion, jede mit dem
  * {@link VertraulichkeitFilter} der {@link Sichtregel} (Req 5.2), auch in Gesamtzahl und Zahl der Dokumente. Das SQL
  * entsteht nur aus festen Stücken; jeder Wert wird gebunden. Fristdaten gehen als Text {@code JJJJ-MM-TT}, damit ein
  * ungültiges Datum in einem Zusatzfeld die Abfrage nicht abbricht (ISO-Text sortiert wie das Datum).

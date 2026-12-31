@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Ein Objekt grösser als der Heap der Speicher-Ausführung ({@code -Xmx64m}, pom.xml) wird über {@link S3Ablage} und
- * MinIO stromweise exportiert (Aufgabe 5.5b, Req 16.8). Ein {@code @QuarkusTest} startet unter {@code -Xmx64m} nicht,
+ * MinIO stromweise exportiert (Aufgabe 5.5, Teil b, Req 16.8). Ein {@code @QuarkusTest} startet unter {@code -Xmx64m} nicht,
  * deshalb läuft der Test im normalen Heap und belegt das Streaming über die Schreibgrösse: Kein einzelner Schreibaufruf
  * an die Senke ist grösser als 8 MiB (ein puffernder Export schriebe das Objekt in einem Stück). Der SHA-256-Trailer
  * wird gegen den Inhalt geprüft, der nie im Speicher steht.

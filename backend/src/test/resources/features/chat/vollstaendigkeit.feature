@@ -1,6 +1,6 @@
 # language: de
 @spec-02 @infra-export-mail-testaufraeumen
-Funktionalität: Werkzeug vollstaendigkeit: Lücken in Nummernfolgen und Monaten (Aufgabe 7.1c)
+Funktionalität: Werkzeug vollstaendigkeit: Lücken in Nummernfolgen und Monaten (Aufgabe 7.1, Teil c)
   Das Werkzeug «vollstaendigkeit» ist eine reine Java-Methode; die Szenarien rufen sie ohne Sprachmodell über CDI auf,
   jeden Aufruf in einem eigenen Thread ohne Anmeldung. Die Regeln je Mandant stehen in der Konfiguration (Übergang, bis
   Spec 05, 17.6 den Lückenbericht liefert): Nummernfolge der Ausgangsrechnungen, Lohnabrechnungen je Person und

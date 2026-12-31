@@ -61,7 +61,7 @@ import java.util.stream.Stream;
  * {@code EINGANGSKORB}), ohne Titel. Export- und Archivierungsanfragen führen den passenden Auftrag mit dem echten
  * Handler aus; andere Auftragstypen bleiben liegen.
  * <p>
- * Chat (Spec 02, Aufgabe 7.4b): Der Test schaltet den Chat auf den echten Agenten ({@code TestChatAgent.Verhalten.ECHT});
+ * Chat (Spec 02, Aufgabe 7.4, Teil b): Der Test schaltet den Chat auf den echten Agenten ({@code TestChatAgent.Verhalten.ECHT});
  * das Sprachmodell ist der WireMock von {@code KiWireMock}, dessen Adresse als {@code modell} in der Bereit-Datei steht.
  * Die Szenarien registrieren die gestreamten Antworten über die Admin-Schnittstelle des WireMock.
  * <p>
