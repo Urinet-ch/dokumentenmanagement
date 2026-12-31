@@ -39,6 +39,12 @@ class SperrfristTest {
                 .contains(Instant.parse("2036-12-31T23:00:00Z"));
         // Sommerzeit: 22:00 UTC
         assertThat(Sperrfrist.tagesende(LocalDate.of(2036, 6, 30))).isEqualTo(Instant.parse("2036-06-30T22:00:00Z"));
+        assertThat(Sperrfrist.tagesende(LocalDate.of(2027, 3, 28))).isEqualTo(Instant.parse("2027-03-28T22:00:00Z"));
+        assertThat(Sperrfrist.tagesende(LocalDate.of(2027, 10, 31))).isEqualTo(Instant.parse("2027-10-31T23:00:00Z"));
+        assertThat(Duration.between(LocalDate.of(2027, 3, 28).atStartOfDay(Sperrfrist.ZUERICH).toInstant(),
+                Sperrfrist.tagesende(LocalDate.of(2027, 3, 28)))).isEqualTo(Duration.ofHours(23));
+        assertThat(Duration.between(LocalDate.of(2027, 10, 31).atStartOfDay(Sperrfrist.ZUERICH).toInstant(),
+                Sperrfrist.tagesende(LocalDate.of(2027, 10, 31)))).isEqualTo(Duration.ofHours(25));
     }
 
     @Test

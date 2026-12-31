@@ -18,8 +18,11 @@ class ManifestFensterTest {
         LocalDate winter = LocalDate.of(2026, 10, 25);
         assertThat(dauer(sommer)).isEqualTo(Duration.ofHours(23));
         assertThat(dauer(winter)).isEqualTo(Duration.ofHours(25));
+        assertThat(dauer(LocalDate.of(2027, 3, 28))).isEqualTo(Duration.ofHours(23));
+        assertThat(dauer(LocalDate.of(2027, 10, 31))).isEqualTo(Duration.ofHours(25));
         assertThat(dauer(LocalDate.of(2026, 1, 10))).isEqualTo(Duration.ofHours(24));
         assertThat(ManifestFenster.bis(winter)).isEqualTo(Instant.parse("2026-10-25T23:00:00Z"));
+        assertThat(ManifestFenster.bis(LocalDate.of(2027, 10, 31))).isEqualTo(Instant.parse("2027-10-31T23:00:00Z"));
     }
 
     @Test
@@ -28,6 +31,10 @@ class ManifestFensterTest {
         assertThat(ManifestFenster.tag(Instant.parse("2026-10-25T01:30:00Z"))).isEqualTo(LocalDate.of(2026, 10, 25));
         assertThat(ManifestFenster.tag(Instant.parse("2026-10-25T22:59:59Z"))).isEqualTo(LocalDate.of(2026, 10, 25));
         assertThat(ManifestFenster.tag(Instant.parse("2026-10-25T23:00:00Z"))).isEqualTo(LocalDate.of(2026, 10, 26));
+        assertThat(ManifestFenster.tag(Instant.parse("2027-10-31T00:30:00Z"))).isEqualTo(LocalDate.of(2027, 10, 31));
+        assertThat(ManifestFenster.tag(Instant.parse("2027-10-31T01:30:00Z"))).isEqualTo(LocalDate.of(2027, 10, 31));
+        assertThat(ManifestFenster.tag(Instant.parse("2027-10-31T22:59:59Z"))).isEqualTo(LocalDate.of(2027, 10, 31));
+        assertThat(ManifestFenster.tag(Instant.parse("2027-10-31T23:00:00Z"))).isEqualTo(LocalDate.of(2027, 11, 1));
     }
 
     @Test

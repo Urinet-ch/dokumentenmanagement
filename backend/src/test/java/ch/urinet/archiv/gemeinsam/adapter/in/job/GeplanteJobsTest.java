@@ -1,5 +1,10 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.job;
 
+import com.cronutils.model.Cron;
+import com.cronutils.model.CronType;
+import com.cronutils.model.definition.CronDefinitionBuilder;
+import com.cronutils.model.time.ExecutionTime;
+import com.cronutils.parser.CronParser;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -20,11 +25,20 @@ import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.event.Observes;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
@@ -40,6 +54,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @AnalyzeClasses(packages = "ch.urinet.archiv", importOptions = ImportOption.DoNotIncludeTests.class)
 class GeplanteJobsTest {
+
+    private static final Pattern CRON_EINSTELLUNG = Pattern.compile("^\\$\\{([^}]+)}$");
 
     /** Wächter der Keycloak-Bereitschaft: liest keine Mandanten-Daten und soll die Selbstheilung nicht verzögern. */
     private static final String OIDC_WAECHTER = "ch.urinet.archiv.gemeinsam.adapter.in.health.OidcBereitschaftWaechter";
@@ -183,6 +199,80 @@ class GeplanteJobsTest {
         for (JavaMethod methode : mandantenZeitplaene) {
             assertThat(methode.reflect().getAnnotation(Scheduled.class).concurrentExecution())
                     .as(methode.getFullName()).isEqualTo(Scheduled.ConcurrentExecution.SKIP);
+        }
+    }
+
+    @Test
+    void taeglicheCronJobsLaufenAnDenZeitumstellungstagenEinmalZurOrtszeit() throws IOException {
+        Properties einstellungen = new Properties();
+        try (var stream = GeplanteJobsTest.class.getResourceAsStream("/application.properties")) {
+            assertThat(stream).isNotNull();
+            einstellungen.load(stream);
+        }
+
+        JavaClasses klassen = new ClassFileImporter()
+                .withImportOption(new ImportOption.DoNotIncludeTests())
+                .importPackages("ch.urinet.archiv");
+        List<JavaMethod> cronJobs = klassen.stream()
+                .flatMap(klasse -> klasse.getMethods().stream())
+                .filter(methode -> methode.isAnnotatedWith(Scheduled.class))
+                .filter(methode -> !methode.reflect().getAnnotation(Scheduled.class).cron().isBlank())
+                .toList();
+        int geprueftePlaene = 0;
+
+        for (JavaMethod methode : cronJobs) {
+            Scheduled zeitplan = methode.reflect().getAnnotation(Scheduled.class);
+            Matcher referenz = CRON_EINSTELLUNG.matcher(zeitplan.cron());
+            assertThat(referenz.matches()).as(methode.getFullName()).isTrue();
+            String ausdruck = einstellungen.getProperty(referenz.group(1));
+            assertThat(ausdruck).as(methode.getFullName()).isNotBlank();
+            if (!istTaeglicherCron(ausdruck)) {
+                continue;
+            }
+            geprueftePlaene++;
+            assertThat(zeitplan.timeZone()).as(methode.getFullName()).isEqualTo("Europe/Zurich");
+            Cron cron = new CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.QUARTZ))
+                    .parse(ausdruck);
+            cron.validate();
+            ZoneId zone = ZoneId.of(zeitplan.timeZone());
+
+            for (LocalDate tag : List.of(LocalDate.of(2027, 3, 28), LocalDate.of(2027, 10, 31))) {
+                Instant von = tag.atStartOfDay(zone).toInstant();
+                Instant bis = tag.plusDays(1).atStartOfDay(zone).toInstant();
+                List<Instant> termine = termine(cron, von, bis, zone);
+
+                assertThat(termine).as("%s am %s".formatted(methode.getFullName(), tag)).hasSize(1);
+                ZonedDateTime lokalerTermin = termine.getFirst().atZone(zone);
+                String[] felder = ausdruck.split("\\s+");
+                assertThat(lokalerTermin.getHour()).isEqualTo(Integer.parseInt(felder[2]));
+                assertThat(lokalerTermin.getMinute()).isEqualTo(Integer.parseInt(felder[1]));
+            }
+        }
+        assertThat(geprueftePlaene).isPositive();
+    }
+
+    private static boolean istTaeglicherCron(String ausdruck) {
+        String[] felder = ausdruck.split("\\s+");
+        return felder.length >= 6 && felder[3].equals("*") && felder[5].equals("?");
+    }
+
+    private static List<Instant> termine(Cron cron, Instant von, Instant bis, ZoneId zone) {
+        ExecutionTime ausfuehrung = ExecutionTime.forCron(cron);
+        List<Instant> termine = new ArrayList<>();
+        ZonedDateTime cursor = von.minusNanos(1).atZone(zone);
+        while (true) {
+            var naechster = ausfuehrung.nextExecution(cursor);
+            if (naechster.isEmpty()) {
+                return termine;
+            }
+            Instant termin = naechster.get().toInstant();
+            if (!termin.isBefore(bis)) {
+                return termine;
+            }
+            if (!termin.isBefore(von)) {
+                termine.add(termin);
+            }
+            cursor = naechster.get().plusNanos(1);
         }
     }
 
