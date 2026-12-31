@@ -10,7 +10,7 @@ describe('httpFehlerMeldung', () => {
     [403, TEXTE.httpFehler.keinZugriff],
     [404, TEXTE.httpFehler.nichtGefunden],
     [409, TEXTE.httpFehler.konflikt],
-    [412, TEXTE.httpFehler.konflikt],
+    [412, TEXTE.httpFehler.versionKonflikt],
     [422, TEXTE.httpFehler.eingabenUngueltig],
     [429, TEXTE.httpFehler.zuViele(null)],
     [500, TEXTE.httpFehler.server],
@@ -41,5 +41,13 @@ describe('httpFehlerMeldung', () => {
   it('fällt bei ungültigen oder unbekannten Fehlern auf eine verständliche Meldung zurück', () => {
     expect(httpFehlerMeldung(new Error('intern'))).toBe(TEXTE.httpFehler.allgemein);
     expect(httpFehlerMeldung(new HttpErrorResponse({ status: 400 }))).toBe(TEXTE.httpFehler.allgemein);
+  });
+
+  it('fordert bei einem Konflikt nicht pauschal zu einem erneuten Versuch auf', () => {
+    expect(httpFehlerText(409)).toBe(TEXTE.httpFehler.konflikt);
+    expect(TEXTE.httpFehler.konflikt).toContain('prüfen');
+    expect(TEXTE.httpFehler.konflikt).not.toContain('erneut versuchen');
+    expect(httpFehlerText(412)).toContain('inzwischen geändert');
+    expect(httpFehlerText(412)).toContain('neu');
   });
 });

@@ -117,7 +117,7 @@ describe('SteuerNachlaufVorschlaege', () => {
     await fixture.whenStable();
     knopf(TEXTE.dokument.steuerNachlaufBestaetigen).click();
     await fixture.whenStable();
-    expect(fixture.nativeElement.textContent).toContain(TEXTE.httpFehler.konflikt);
+    expect(fixture.nativeElement.textContent).toContain(TEXTE.httpFehler.versionKonflikt);
   });
 
   it('bietet die Prüfung ohne Bestätigungsrecht nicht an', async () => {
