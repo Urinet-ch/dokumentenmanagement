@@ -1757,6 +1757,25 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     },
   );
 
+  it('zeigt bei ungültiger Klassifikation einen verständlichen Text', async () => {
+    await zeigen({ ...MIT_VORSCHLAG, partnerId: 'k1' });
+    await klicken(T.aendern);
+    const titel = element.querySelector<HTMLInputElement>('#d1-titel')!;
+    titel.value = 'Bleibt';
+    titel.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await klicken(T.bestaetigen);
+    await antworten(
+      '/api/v1/dokumente/d1/bestaetigen',
+      { fehlercode: 'KLASSIFIKATION_UNGUELTIG' },
+      422,
+      'Unprocessable Entity',
+    );
+    expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(
+      T.fehlercode['KLASSIFIKATION_UNGUELTIG'],
+    );
+  });
+
   it('sperrt bei 429 ohne Retry-After kurz und erlaubt danach das Wiederholen', async () => {
     await zeigen(dokument({ status: 'FEHLER', fehler: 'OCR fehlgeschlagen' }));
     await klicken(T.erneutVerarbeiten);

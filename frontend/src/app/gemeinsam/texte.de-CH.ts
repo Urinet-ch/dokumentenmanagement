@@ -853,7 +853,8 @@ export const TEXTE = {
     keinZugriff: 'Sie sind für diese Aktion nicht berechtigt.',
     nichtGefunden:
       'Die angeforderten Daten sind nicht mehr vorhanden. Bitte laden Sie die Seite neu.',
-    konflikt: 'Die Daten wurden inzwischen geändert. Bitte laden Sie die aktuelle Version neu.',
+    konflikt:
+      'Die Aktion ist im aktuellen Stand nicht möglich. Bitte prüfen Sie den aktuellen Stand und die Angaben.',
     eingabenUngueltig: 'Die Eingaben wurden nicht angenommen. Bitte prüfen Sie Ihre Angaben.',
     zuViele: (sekunden: number | null) =>
       sekunden === null
@@ -1392,6 +1393,8 @@ export const TEXTE = {
         'Der gewählte Partner ist nicht mehr bekannt. Bitte einen anderen Partner wählen.',
       ANFRAGE_UNGUELTIG: 'Eine Angabe ist ungültig. Bitte die Angaben prüfen.',
       NICHT_ERLAUBT: 'Für diese Aktion fehlt Ihnen das Recht.',
+      KLASSIFIKATION_UNGUELTIG:
+        'Die Klassifikationen passen nicht zur Dokumentart. Bitte prüfen Sie die Werte.',
     } as Record<string, string>,
     fehlerVerbindung:
       'Keine Verbindung zum Archiv. Bitte prüfen Sie die Verbindung und versuchen Sie es erneut.',
@@ -1635,6 +1638,8 @@ export const TEXTE = {
         ZUSATZ_UNGUELTIG: 'Ein Zusatzfeld passt nicht zur Art. Bitte die Zusatzfelder prüfen.',
         ANFRAGE_UNGUELTIG: 'Eine Angabe ist ungültig. Bitte die Angaben prüfen.',
         NICHT_ERLAUBT: 'Für diese Änderung fehlt Ihnen das Recht.',
+        KLASSIFIKATION_UNGUELTIG:
+          'Die Klassifikationen passen nicht zur Dokumentart. Bitte prüfen Sie die Werte.',
       } as Record<string, string>,
       fehlerPflichtfelder: (felder: string) => `Bitte ergänzen: ${felder}.`,
     },

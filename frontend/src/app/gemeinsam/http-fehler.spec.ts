@@ -42,4 +42,10 @@ describe('httpFehlerMeldung', () => {
     expect(httpFehlerMeldung(new Error('intern'))).toBe(TEXTE.httpFehler.allgemein);
     expect(httpFehlerMeldung(new HttpErrorResponse({ status: 400 }))).toBe(TEXTE.httpFehler.allgemein);
   });
+
+  it('fordert bei einem Konflikt nicht pauschal zu einem erneuten Versuch auf', () => {
+    expect(httpFehlerText(409)).toBe(TEXTE.httpFehler.konflikt);
+    expect(TEXTE.httpFehler.konflikt).toContain('prüfen');
+    expect(TEXTE.httpFehler.konflikt).not.toContain('erneut versuchen');
+  });
 });
