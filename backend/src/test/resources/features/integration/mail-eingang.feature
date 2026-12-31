@@ -131,6 +131,16 @@ Funktionalität: E-Mail-Eingang
     Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «DMARC_NICHT_PASS» mit authserv-id «mail-auth» und DMARC «FAIL»
 
   @req-1.4
+  Szenario: Ein erfolgreicher DMARC-Nachweis für eine andere Absenderdomain kommt in die Quarantäne
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» mit DMARC-pass für «another.invalid»
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
+    Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+    Und «mail_eingang» von «urinet» speichert den Herkunftsnachweis «HEADER_FROM_ABWEICHEND» mit authserv-id «mail-auth» und DMARC «PASS»
+
+  @req-1.4
   Szenario: Ein positives Ergebnis in einem tieferen Kopf wird nicht verwendet
     Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
     Und im Postfach liegt eine Mail von «sender@example.invalid» mit Prüfergebnissen in mehreren Köpfen

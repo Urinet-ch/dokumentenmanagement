@@ -34,7 +34,8 @@ class VollstaendigkeitExportAdapterTest {
     @Test
     void beideDateienNutzenDenselbenBerichtUndLoeschenDieArbeitsdatei() throws Exception {
         var berichtsdaten = new VollstaendigkeitBerichtDaten(2026, new VollstaendigkeitBestand.Stand(0, 0, true, 0),
-                false, false, List.of(new VollstaendigkeitBerichtDaten.Kategorie("test", "ART", List.of())));
+                false, false, List.of(new VollstaendigkeitBerichtDaten.Kategorie("FOLGE", "AUSGANGSRECHNUNG",
+                        List.of(new VollstaendigkeitBerichtDaten.Luecke("folge:2026-003", null, "2026-003", null)))));
         AtomicBoolean lesend = new AtomicBoolean();
         WerkzeugDaten daten = (WerkzeugDaten) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{WerkzeugDaten.class}, (proxy, methode, args) -> {
@@ -69,7 +70,12 @@ class VollstaendigkeitExportAdapterTest {
         var ausPdf = new ByteArrayOutputStream();
         dateien.json().schreiben(ausJson);
         dateien.pdf().schreiben(ausPdf);
-        assertThat(json.readTree(ausJson.toByteArray()).path("geschaeftsjahr").asInt()).isEqualTo(2026);
+        var exportJson = json.readTree(ausJson.toByteArray());
+        assertThat(exportJson.path("geschaeftsjahr").asInt()).isEqualTo(2026);
+        assertThat(exportJson.path("kategorien").get(0).path("regel").asText()).isEqualTo("FOLGE");
+        assertThat(exportJson.path("kategorien").get(0).path("art").asText()).isEqualTo("AUSGANGSRECHNUNG");
+        assertThat(exportJson.path("kategorien").get(0).path("luecken").get(0).path("wert").asText())
+                .isEqualTo("2026-003");
         assertThat(ausPdf.toString()).isEqualTo("synthetisches PDF");
         try (var dateiliste = Files.list(arbeit)) {
             assertThat(dateiliste).isEmpty();
