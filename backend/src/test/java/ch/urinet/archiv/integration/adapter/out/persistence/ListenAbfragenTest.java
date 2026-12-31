@@ -380,6 +380,25 @@ class ListenAbfragenTest {
     }
 
     @Test
+    void dokumentseitenBleibenBeiGleichenSortierwertenLueckenlosUndBegrenzenPaging() throws Exception {
+        dokumentdatenAnlegen(5, 0);
+        sortiergleichstaendeSetzen(archivDokumente);
+        List<String> erwartet = dokumentIds(archivDokumente);
+
+        List<String> seiten = new ArrayList<>();
+        seiten.addAll(dokumentseite(0, 2, null));
+        seiten.addAll(dokumentseite(1, 2, null));
+        seiten.addAll(dokumentseite(2, 2, null));
+
+        assertThat(seiten).containsExactlyElementsOf(erwartet);
+        assertThat(dokumentseite(3, 2, null)).isEmpty();
+        assertThat(dokumentseite(0, 2, "ohne-treffer-" + lauf)).isEmpty();
+        given().auth().oauth2(inhaberToken).queryParam("status", "ARCHIVIERT")
+                .queryParam("geschaeftsjahr", steuerjahr).queryParam("groesse", 101)
+                .get("/api/v1/dokumente").then().statusCode(400);
+    }
+
+    @Test
     void eingangskorbHatBeiFuenfUndFuenfzigTreffernGleichVieleAbfragen() throws Exception {
         dokumentdatenAnlegen(0, 100);
         messenRessource(id -> eingangskorbAbfragen(id, 50));
@@ -791,6 +810,44 @@ class ListenAbfragenTest {
                 .when().get("/api/v1/dokumente");
         antwort.then().statusCode(200);
         return antwort;
+    }
+
+    private List<String> dokumentseite(int seite, int groesse, String q) {
+        var anfrage = given().auth().oauth2(inhaberToken).queryParam("status", "ARCHIVIERT")
+                .queryParam("geschaeftsjahr", steuerjahr).queryParam("sortierung", "DATUM")
+                .queryParam("seite", seite).queryParam("groesse", groesse);
+        if (q != null) {
+            anfrage.queryParam("q", q);
+        }
+        Response antwort = anfrage.get("/api/v1/dokumente");
+        antwort.then().statusCode(200);
+        return antwort.jsonPath().getList("treffer.id", String.class);
+    }
+
+    private void sortiergleichstaendeSetzen(List<UUID> dokumente) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update " + MANDANT.schema() + ".dokument set datum = ?, eingang = ? where id = any (?)")) {
+            aendern.setObject(1, LocalDate.of(steuerjahr, 1, 1), Types.DATE);
+            aendern.setObject(2, OffsetDateTime.parse("2999-12-31T23:59:59Z"), Types.TIMESTAMP_WITH_TIMEZONE);
+            aendern.setArray(3, verbindung.createArrayOf("uuid", dokumente.toArray()));
+            aendern.executeUpdate();
+        }
+    }
+
+    private List<String> dokumentIds(List<UUID> dokumente) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select id from " + MANDANT.schema() + ".dokument where id = any (?) order by id desc")) {
+            abfrage.setArray(1, verbindung.createArrayOf("uuid", dokumente.toArray()));
+            try (var zeilen = abfrage.executeQuery()) {
+                List<String> ids = new ArrayList<>();
+                while (zeilen.next()) {
+                    ids.add(zeilen.getObject(1, UUID.class).toString());
+                }
+                return ids;
+            }
+        }
     }
 
     private void pruefeDokumentverknuepfungen(Response antwort, String feld) {
