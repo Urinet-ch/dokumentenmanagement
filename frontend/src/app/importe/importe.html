@@ -67,7 +67,7 @@
   @if (listeFehler()) {
     <div class="hinweis gefahr" role="alert">
       <p>{{ listeFehler() }}</p>
-      <button mat-button type="button" data-test="importe-neu-laden" (click)="laden(seite())">
+      <button mat-button type="button" data-test="importe-neu-laden" (click)="laden(angefragteSeite)">
         {{ neuLaden }}
       </button>
     </div>

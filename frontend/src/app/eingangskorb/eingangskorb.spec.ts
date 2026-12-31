@@ -430,6 +430,33 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     expect(element.querySelector('[data-test=leer]')?.textContent).toContain(T.leer);
   });
 
+  it('entfernt eine bearbeitete und bestätigte Karte auch, wenn eine zweite Aktion ihre Abfrage ablöst', async () => {
+    await seite(0, [dokument('a', 'Bearbeitet'), dokument('b', 'Zweites')], 2);
+    const karten = element.querySelectorAll<HTMLElement>('app-eingangskorb-karte');
+    const klicken = async (karte: HTMLElement, text: string) => {
+      [...karte.querySelectorAll<HTMLButtonElement>('button')]
+        .find((button) => button.textContent?.trim() === text)!
+        .click();
+      await fixture.whenStable();
+    };
+    await klicken(karten[0], T.aendern);
+    await klicken(karten[0], T.bestaetigen);
+    const annahme = { status: 202, statusText: 'Accepted' };
+    http.expectOne('/api/v1/dokumente/a/bestaetigen').flush(null, annahme);
+    await fixture.whenStable();
+    const abgeloest = http.expectOne('/api/v1/eingangskorb?groesse=20&seite=0');
+    await klicken(karten[1], T.bestaetigen);
+    http.expectOne('/api/v1/dokumente/b/bestaetigen').flush(null, annahme);
+    await fixture.whenStable();
+    http
+      .expectOne('/api/v1/eingangskorb?groesse=20&seite=0')
+      .flush({ eintraege: [], gesamt: 0, seite: 0, groesse: 20, kiFreigegeben: true });
+    abgeloest.flush({ eintraege: [], gesamt: 0, seite: 0, groesse: 20, kiFreigegeben: true });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelectorAll('app-eingangskorb-karte')).toHaveLength(0);
+  });
+
   it('meldet auch einen Fehler beim Laden der Dokumentarten und ermöglicht das Wiederholen', async () => {
     fixture.componentInstance.ngOnInit();
     const listen = http.match('/api/v1/eingangskorb?groesse=20&seite=0');

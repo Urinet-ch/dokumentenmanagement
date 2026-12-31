@@ -123,6 +123,29 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     expect(element.textContent).not.toContain('alt.csv');
   });
 
+  it('behält beim Blättern Liste und Knopf und wiederholt nach einem Fehler die gewünschte Seite', async () => {
+    const eintraege = Array.from({ length: 20 }, (_, nr) => ({
+      id: `l${nr}`,
+      art: 'kontakt',
+      dateiname: `l${nr}.csv`,
+      zeilen: 1,
+      status: 'VORSCHAU',
+      erstellt: '2026-11-11T08:00:00Z',
+    }));
+    await starten(of({ eintraege, gesamt: 21 }));
+    const zweite = new Subject<unknown>();
+    service.apiV1ImporteGet.mockReset().mockReturnValue(zweite);
+    const weiter = knopf(TEXTE.importe.weiter);
+    weiter.click();
+    fixture.detectChanges();
+    expect(weiter.isConnected).toBe(true);
+
+    zweite.error(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('[data-test=importe-neu-laden]')!.click();
+    expect(service.apiV1ImporteGet).toHaveBeenLastCalledWith(20, 1);
+  });
+
   it('zeigt die bisherigen Läufe mit Status und Zählern', async () => {
     await starten();
     const lauf = element.querySelector('[data-test=lauf]')!;

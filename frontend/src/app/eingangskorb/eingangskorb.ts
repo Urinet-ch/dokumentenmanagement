@@ -68,6 +68,8 @@ export class Eingangskorb implements OnInit {
   protected readonly arten = signal<ReadonlyMap<string, Dokumentart>>(new Map());
   private seite = 0;
   private ladeAnfrage = 0;
+  /** Seit der letzten gültigen Antwort bearbeitete Dokumente: Ihre Karten schützen keinen Entwurf mehr. */
+  private readonly aktualisiert = new Set<string>();
 
   ngOnInit(): void {
     this.laden();
@@ -104,6 +106,7 @@ export class Eingangskorb implements OnInit {
 
   protected laden(weitere = false, aktualisiertId?: string, aktionsMeldung?: string): void {
     const anfrage = ++this.ladeAnfrage;
+    if (aktualisiertId) this.aktualisiert.add(aktualisiertId);
     const seite = weitere ? this.seite + 1 : 0;
     this.laedt.set(true);
     this.fehlerLaden.set(null);
@@ -121,11 +124,12 @@ export class Eingangskorb implements OnInit {
             ? new Set(
                 this.karten()
                   .filter(
-                    (karte) => karte.dokument().id !== aktualisiertId && karte.schuetztEntwurf(),
+                    (karte) => !this.aktualisiert.has(karte.dokument().id) && karte.schuetztEntwurf(),
                   )
                   .map((karte) => karte.dokument().id),
               )
             : new Set<string>();
+          this.aktualisiert.clear();
           const ansage = !weitere
             ? this.lokalerZustandswechsel(antwort.eintraege, bisherigeEintraege, geschuetzt)
             : null;
@@ -148,6 +152,7 @@ export class Eingangskorb implements OnInit {
         },
         error: (fehler: unknown) => {
           if (anfrage !== this.ladeAnfrage) return;
+          this.aktualisiert.clear();
           this.laedt.set(false);
           this.fehlerLaden.set(httpFehlerMeldung(fehler));
         },

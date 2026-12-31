@@ -28,6 +28,8 @@ export class Importe implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private laufend?: Subscription;
   private listenAnfrage = 0;
+  /** Zuletzt gewünschte Seite: «Neu laden» wiederholt sie nach einem Fehler. */
+  protected angefragteSeite = 0;
 
   protected readonly texte = TEXTE.importe;
   protected readonly neuLaden = TEXTE.eingangskorb.neuLaden;
@@ -108,7 +110,7 @@ export class Importe implements OnInit {
   protected laden(seite: number): void {
     const anfrage = ++this.listenAnfrage;
     this.listeFehler.set(null);
-    this.laeufe.set(null);
+    this.angefragteSeite = seite;
     this.importe
       .apiV1ImporteGet(SEITE, seite)
       .pipe(takeUntilDestroyed(this.destroyRef))
