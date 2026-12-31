@@ -80,6 +80,9 @@ class JdbcMandantBudgetStandTest {
         JdbcMandantBudget zweiterTag = budget(300, anteil,
                 Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), ZoneOffset.UTC), alarme);
 
+        // Echte Monate statt 1901: andere Tests rechnen mit der Systemuhr und können hier Zeilen hinterlassen
+        loeschen(monat, urinet);
+        loeschen(monat.plusMonths(1), urinet);
         try {
             ersterTag.verbrauchen(urinet, ohnePlatz(monat), 9);
             assertThat(ersterTag.reservieren(urinet).status())
@@ -110,6 +113,9 @@ class JdbcMandantBudgetStandTest {
         JdbcMandantBudget januarFrueh = budget(100, BigDecimal.ONE,
                 Clock.fixed(Instant.parse("2027-01-01T00:30:00Z"), ZoneOffset.UTC), alarme);
 
+        // Echte Monate statt 1901: andere Tests rechnen mit der Systemuhr und können hier Zeilen hinterlassen
+        loeschen(dezember, urinet);
+        loeschen(januar, urinet);
         try {
             endeDezember.verbrauchen(urinet, ohnePlatz(dezember), 100);
             assertThat(endeDezember.stand(urinet).monat()).isEqualTo(dezember);
