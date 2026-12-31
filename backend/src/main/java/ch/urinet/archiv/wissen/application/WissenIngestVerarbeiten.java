@@ -27,8 +27,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import java.text.Normalizer;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +44,8 @@ import java.util.regex.Pattern;
 
 @ApplicationScoped
 public class WissenIngestVerarbeiten {
+
+    private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
 
     private static final String SYSTEM_PROMPT = """
             Du pflegst die Wissensbasis. Antworte ausschliesslich mit dem verlangten JSON.
@@ -1280,10 +1284,15 @@ public class WissenIngestVerarbeiten {
         Wissensseite daten = new Wissensseite(m.id(), m.pfad(),
                 Seitentyp.vonDatenbankwert(m.typ()).orElse(null), m.titel(), m.beschreibung(), m.tags(),
                 veralten ? Wissensseite.Status.VERALTET : Wissensseite.Status.AKTIV,
-                veralten ? LocalDate.now() : null, fassung.quellen(), vertraulichkeit(stufe), fassung.inhalt(),
+                veralten ? heutigesDatum(Clock.systemUTC()) : null, fassung.quellen(), vertraulichkeit(stufe),
+                fassung.inhalt(),
                 m.version(), "KI:" + lauf.modell(), Instant.now(), null, null, false, false,
                 fassung.wissensquelleId());
         return daten;
+    }
+
+    static LocalDate heutigesDatum(Clock uhr) {
+        return LocalDate.now(uhr.withZone(ZUERICH));
     }
 
     private Fortschritt mitVorschlag(Fortschritt bisher, SeitenVorschlag vorschlag, int seite, String hinweis) {

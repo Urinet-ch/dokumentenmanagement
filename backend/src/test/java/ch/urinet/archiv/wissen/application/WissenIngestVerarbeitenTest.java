@@ -25,7 +25,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,6 +42,19 @@ class WissenIngestVerarbeitenTest {
 
     private static final UUID ENTWURF_ID = UUID.randomUUID();
     private static final UUID DOKUMENT_ID = UUID.randomUUID();
+
+    @Test
+    void heutigesDatumFolgtDerZuercherZeitAmJahreswechsel() {
+        Map<Instant, LocalDate> faelle = Map.of(
+                Instant.parse("2026-12-31T22:59:00Z"), LocalDate.of(2026, 12, 31),
+                Instant.parse("2026-12-31T23:00:00Z"), LocalDate.of(2027, 1, 1),
+                Instant.parse("2026-12-31T23:30:00Z"), LocalDate.of(2027, 1, 1),
+                Instant.parse("2026-12-31T23:59:00Z"), LocalDate.of(2027, 1, 1),
+                Instant.parse("2027-01-01T00:00:00Z"), LocalDate.of(2027, 1, 1),
+                Instant.parse("2027-01-01T00:30:00Z"), LocalDate.of(2027, 1, 1));
+        faelle.forEach((zeitpunkt, datum) -> assertThat(WissenIngestVerarbeiten.heutigesDatum(
+                Clock.fixed(zeitpunkt, ZoneOffset.UTC))).as(zeitpunkt.toString()).isEqualTo(datum));
+    }
 
     @Test
     void speichertGueltigeAntwortAuchWennSieDasIngestBudgetErreicht() throws InterruptedException {

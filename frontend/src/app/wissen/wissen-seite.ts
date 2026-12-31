@@ -15,10 +15,18 @@ import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { Textteil, wissenText } from './wissen-text';
 
+const DATUM_ZUERICH = new Intl.DateTimeFormat('en', {
+  timeZone: 'Europe/Zurich',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
 function heuteIso(): string {
-  const jetzt = new Date();
-  const zweistellig = (zahl: number) => String(zahl).padStart(2, '0');
-  return `${jetzt.getFullYear()}-${zweistellig(jetzt.getMonth() + 1)}-${zweistellig(jetzt.getDate())}`;
+  const teile = Object.fromEntries(
+    DATUM_ZUERICH.formatToParts(new Date()).map(({ type, value }) => [type, value]),
+  );
+  return `${teile['year']}-${teile['month']}-${teile['day']}`;
 }
 
 function klartext(teil: Textteil): string {
