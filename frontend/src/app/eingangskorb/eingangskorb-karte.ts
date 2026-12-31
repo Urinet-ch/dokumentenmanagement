@@ -926,7 +926,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       return false;
     }
     if (feld === 'betrag') {
-      const normalisiert = (betrag: string) => betrag.trim().replace(/'/g, '').replace(',', '.');
+      const normalisiert = (betrag: string) => betrag.trim().replace(/['’]/g, '').replace(',', '.');
       const aktuell = normalisiert(angezeigterWert);
       const vorgeschlagen = normalisiert(String(wert));
       return (
