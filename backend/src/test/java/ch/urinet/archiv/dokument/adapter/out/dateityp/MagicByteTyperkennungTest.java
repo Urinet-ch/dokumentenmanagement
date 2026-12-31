@@ -35,6 +35,15 @@ class MagicByteTyperkennungTest {
     }
 
     @Test
+    void pdfMitFalscherEndungWirdAmInhaltErkannt() throws IOException {
+        byte[] pdf = Testdateien.erzeugen("pdf");
+        Path pfad = Files.write(ordner.resolve("beleg.jpg"), pdf);
+
+        assertThat(erkennung.erkennen(pfad)).contains(Dateityp.PDF);
+        assertThat(Files.readAllBytes(pfad)).isEqualTo(pdf);
+    }
+
+    @Test
     void zipIstKeinErlaubterTyp() throws IOException {
         Path pfad = Files.write(ordner.resolve("notiz.pdf"), new byte[]{'P', 'K', 3, 4, 20, 0, 0, 0, 0, 0});
         assertThat(erkennung.erkennen(pfad)).isEmpty();
