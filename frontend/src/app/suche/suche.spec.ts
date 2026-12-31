@@ -135,6 +135,37 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
     expect(eintrag.querySelector('a')!.getAttribute('href')).toBe('/dokument/d1');
   });
 
+  it('zeigt den Ladezustand und verwirft Treffer einer veralteten Dokumentensuche', async () => {
+    expect(element.querySelector('[aria-busy=true]')).not.toBeNull();
+    expect(element.querySelector('mat-progress-bar')).not.toBeNull();
+
+    eingeben('q', 'neu');
+    await absenden();
+    await antworten(ergebnis(treffer({ titel: 'Neuer Treffer' })));
+    port.antworten[0].next(ergebnis(treffer({ titel: 'Veralteter Treffer' })));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-test=treffer]')?.textContent).toContain('Neuer Treffer');
+    expect(element.textContent).not.toContain('Veralteter Treffer');
+  });
+
+  it('blendet alte Treffer aus, wenn die Suche wegen fehlender Berechtigung abgelehnt wird', async () => {
+    await antworten(ergebnis(treffer({ titel: 'Vorher sichtbarer Treffer' })));
+    eingeben('q', 'nicht erlaubt');
+    await absenden();
+    port.antworten.at(-1)!.error(new HttpErrorResponse({ status: 403 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-test=fehler]')?.textContent).toBe(
+      TEXTE.httpFehler.keinZugriff,
+    );
+    expect(element.querySelector('[data-test=treffer]')).toBeNull();
+    expect(element.textContent).not.toContain('Vorher sichtbarer Treffer');
+    expect(element.querySelector('[data-test=wiederholen]')).toBeNull();
+  });
+
   it('zeigt Wissensseiten über Dokumenten und verwirft Antworten der vorherigen Suche', async () => {
     port.wissenManuell = true;
     eingeben('q', 'Miete');

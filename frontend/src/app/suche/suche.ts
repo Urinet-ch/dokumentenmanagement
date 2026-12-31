@@ -390,6 +390,10 @@ export class Suche {
         this.laeuft.set(false);
         // 400/401/403/404 liefern beim selben Request wieder dasselbe: «Erneut versuchen» nur bei vorübergehenden Fehlern
         const status = fehler instanceof HttpErrorResponse ? fehler.status : 0;
+        if (status === 401 || status === 403) {
+          this.ergebnis.set(null);
+          this.zustand.gesendet.set(null);
+        }
         this.wiederholbar.set(status === 0 || status === 429 || status >= 500);
         if (status === 429) {
           this.fehler.set(null);

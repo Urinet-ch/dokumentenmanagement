@@ -191,6 +191,8 @@ describe('Start', () => {
 describe('Startseitenbearbeitung', () => {
   const online = signal(true);
   const zeitueberschritten = signal(false);
+  const geladen = signal(true);
+  const ladefehler = signal(false);
   const einfuehrungBekannt = signal<boolean | null>(true);
   const stand = signal<StartseiteDto>({
     angepasst: false,
@@ -201,12 +203,16 @@ describe('Startseitenbearbeitung', () => {
   const speichern = vi.fn<(elemente: StartseiteElement[]) => Promise<StartseiteAktionsergebnis>>();
   const zuruecksetzen = vi.fn<() => Promise<'gespeichert' | 'konflikt'>>();
   const oeffnen = vi.fn();
+  const erneutLaden = vi.fn();
 
   beforeEach(() => {
     online.set(true);
     zeitueberschritten.set(false);
+    geladen.set(true);
+    ladefehler.set(false);
     einfuehrungBekannt.set(true);
     oeffnen.mockReset();
+    erneutLaden.mockReset();
     stand.set({
       angepasst: false,
       geaendertAm: null,
@@ -225,12 +231,13 @@ describe('Startseitenbearbeitung', () => {
           provide: StartseiteAnpassungService,
           useValue: {
             stand,
-            geladen: signal(true),
-            ladefehler: signal(false),
+            geladen,
+            ladefehler,
             speichert: signal(false),
             bereit: () => !zeitueberschritten(),
             zeitueberschritten,
             oeffnen,
+            erneutLaden,
             speichern,
             zuruecksetzen,
           },
@@ -278,6 +285,43 @@ describe('Startseitenbearbeitung', () => {
     anpassen.click();
     await fixture.whenStable();
     expect(element.querySelector('.einfuehrung')).toBeNull();
+  });
+
+  it('zeigt Laden, den leeren Startseitenzustand und bietet beim Ladefehler eine Wiederholung an', async () => {
+    geladen.set(false);
+    const fixture = TestBed.createComponent(Start);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('p[role=status][aria-live=polite]')?.textContent).toContain(
+      TEXTE.start.anpassen.laden,
+    );
+
+    stand.set({
+      angepasst: true,
+      geaendertAm: null,
+      elemente: MENUE.map((punkt) => ({
+        id: punkt.element,
+        zustand: 'AUSGEBLENDET',
+        position: null,
+      })),
+      katalog: MENUE.map((punkt) => ({ id: punkt.element, eingefuehrt: 'Bestand' })),
+    });
+    geladen.set(true);
+    fixture.detectChanges();
+    expect(element.querySelector('.leer')?.textContent).toContain(
+      TEXTE.start.anpassen.leerStartseite,
+    );
+
+    ladefehler.set(true);
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.start.anpassen.ladeFehler,
+    );
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes(TEXTE.start.anpassen.erneutLaden))!
+      .click();
+    expect(erneutLaden).toHaveBeenCalledOnce();
   });
 
   it('sendet lückenlose Positionen ab 1 nach Favorit setzen und nach unten', async () => {
