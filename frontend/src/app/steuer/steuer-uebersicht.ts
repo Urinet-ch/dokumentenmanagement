@@ -1,5 +1,14 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, DOCUMENT, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  DOCUMENT,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -68,9 +77,13 @@ export class SteuerUebersicht implements OnInit {
   protected readonly gruppe = TEXTE.menueGruppen.bestand;
   protected readonly datum = datum;
   protected readonly darfGemeinsamAendern = computed(() =>
-    (['A30', 'A6', 'A32', 'A2', 'A3', 'A4'] as const).every(aktion => this.anmeldung.darf(aktion)));
-  protected readonly darfMappe = computed(() => this.anmeldung.benutzer()?.rolle === 'inhaber'
-    && this.anmeldung.darf('A32') && this.anmeldung.darf('A34'));
+    (['A30', 'A6', 'A32', 'A2', 'A3', 'A4'] as const).every((aktion) =>
+      this.anmeldung.darf(aktion),
+    ),
+  );
+  protected readonly darfMappe = computed(
+    () => this.anmeldung.darf('A32') && this.anmeldung.darf('A34'),
+  );
   protected readonly mappe = signal<Mappe | null>(null);
   protected readonly mappeLaedt = signal(false);
   protected readonly mappeFehler = signal<string | null>(null);
@@ -80,14 +93,21 @@ export class SteuerUebersicht implements OnInit {
   private statusAbfrage?: Subscription;
   private pollingTimer?: ReturnType<typeof setTimeout>;
   private pollingAbfragen = 0;
-  protected readonly jahr = signal(Number(new Intl.DateTimeFormat('en', {
-    timeZone: 'Europe/Zurich', year: 'numeric',
-  }).format(new Date())));
+  protected readonly jahr = signal(
+    Number(
+      new Intl.DateTimeFormat('en', {
+        timeZone: 'Europe/Zurich',
+        year: 'numeric',
+      }).format(new Date()),
+    ),
+  );
   protected readonly zeilen = signal<readonly Zeile[] | null>(null);
   protected readonly summen = signal<readonly Summe[]>([]);
   protected readonly seite = signal(0);
   protected readonly weitere = signal(false);
   protected readonly laedt = signal(false);
+  protected readonly speichert = signal(false);
+  private ladeAbfrage?: Subscription;
   protected readonly fehler = signal<string | null>(null);
   protected readonly ausgewaehlt = signal<ReadonlySet<string>>(new Set());
   protected readonly neuesJahr = signal('');
@@ -102,8 +122,9 @@ export class SteuerUebersicht implements OnInit {
       gruppe.push(zeile);
       gruppen.set(schluessel, gruppe);
     }
-    return this.summen().map(summe => ({
-      summe, zeilen: gruppen.get(`${summe.kategorieCode}\u0000${summe.waehrung}`) ?? [],
+    return this.summen().map((summe) => ({
+      summe,
+      zeilen: gruppen.get(`${summe.kategorieCode}\u0000${summe.waehrung}`) ?? [],
     }));
   });
   protected readonly jahressummen = computed(() => {
@@ -115,7 +136,7 @@ export class SteuerUebersicht implements OnInit {
   ngOnInit(): void {
     this.zerstoert.onDestroy(() => this.pollingStoppen());
     this.laden();
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.zerstoert)).subscribe(parameter => {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.zerstoert)).subscribe((parameter) => {
       this.pollingStoppen();
       this.pollingAbfragen = 0;
       this.mappePollingBeendet.set(false);
@@ -138,15 +159,20 @@ export class SteuerUebersicht implements OnInit {
     }
     this.mappeLaedt.set(true);
     this.mappeFehler.set(null);
-    this.http.post<Mappe>(`/api/v1/steuerjahre/${jahr}/mappen`, null)
-      .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
-        next: mappe => {
+    this.http
+      .post<Mappe>(`/api/v1/steuerjahre/${jahr}/mappen`, null)
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe({
+        next: (mappe) => {
           this.mappeLaedt.set(false);
-          void this.router.navigate([], { relativeTo: this.route, queryParams: { mappe: mappe.id } });
+          void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { mappe: mappe.id },
+          });
         },
-        error: () => {
+        error: (fehler: unknown) => {
           this.mappeLaedt.set(false);
-          this.mappeFehler.set(this.texte.mappeAnfordernFehler);
+          this.mappeFehler.set(this.fehlertext(fehler, this.texte.mappeAnfordernFehler));
         },
       });
   }
@@ -170,15 +196,22 @@ export class SteuerUebersicht implements OnInit {
     const sequenz = ++this.statusSequenz;
     this.mappeLaedt.set(true);
     this.mappeFehler.set(null);
-    this.statusAbfrage = this.http.get<Mappe>(`/api/v1/steuer-mappen/${id}`)
-      .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
-        next: mappe => {
+    this.statusAbfrage = this.http
+      .get<Mappe>(`/api/v1/steuer-mappen/${id}`)
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe({
+        next: (mappe) => {
           this.mappeLaedt.set(false);
           if (sequenz !== this.statusSequenz) return;
-          if (!mappe || typeof mappe.id !== 'string' || mappe.id.toLowerCase() !== id.toLowerCase()
-            || !Number.isInteger(mappe.steuerjahr)
-            || mappe.steuerjahr < 1 || mappe.steuerjahr > 9999
-            || !['OFFEN', 'FERTIG', 'ABGELAUFEN', 'FEHLER'].includes(mappe.status)) {
+          if (
+            !mappe ||
+            typeof mappe.id !== 'string' ||
+            mappe.id.toLowerCase() !== id.toLowerCase() ||
+            !Number.isInteger(mappe.steuerjahr) ||
+            mappe.steuerjahr < 1 ||
+            mappe.steuerjahr > 9999 ||
+            !['OFFEN', 'FERTIG', 'ABGELAUFEN', 'FEHLER'].includes(mappe.status)
+          ) {
             this.mappeFehler.set(this.texte.mappeStatusFehler);
             return;
           }
@@ -217,9 +250,13 @@ export class SteuerUebersicht implements OnInit {
     if (!this.darfMappe() || !mappe || mappe.status !== 'FERTIG' || this.mappeLaedt()) return;
     this.mappeLaedt.set(true);
     this.mappeFehler.set(null);
-    this.http.get(`/api/v1/steuerjahre/${mappe.steuerjahr}/mappen/${mappe.id}/download`, { responseType: 'blob' })
-      .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
-        next: pdf => {
+    this.http
+      .get(`/api/v1/steuerjahre/${mappe.steuerjahr}/mappen/${mappe.id}/download`, {
+        responseType: 'blob',
+      })
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe({
+        next: (pdf) => {
           this.mappeLaedt.set(false);
           const url = URL.createObjectURL(pdf);
           const link = this.dokument.createElement('a');
@@ -240,6 +277,11 @@ export class SteuerUebersicht implements OnInit {
 
   protected jahrAendern(event: Event): void {
     if (event.target instanceof HTMLInputElement) {
+      if (this.speichert()) return;
+      // Eine späte Antwort darf keine Beträge des alten Jahres unter dem neuen zeigen.
+      this.ladeAbfrage?.unsubscribe();
+      this.laedt.set(false);
+      this.fehler.set(null);
       this.jahr.set(event.target.valueAsNumber);
       this.zeilen.set(null);
       this.summen.set([]);
@@ -260,37 +302,68 @@ export class SteuerUebersicht implements OnInit {
     this.fehler.set(null);
     this.ausgewaehlt.set(new Set());
     this.laedt.set(true);
-    this.http.get<Seite>(`/api/v1/steuer/uebersicht/${jahr}`, { params: { seite } })
-      .pipe(map(stand => {
-        const summeGueltig = (s: Summe) => !!s && !!s.kategorieCode && !!s.kategorieName
-          && /^[A-Z]{3}$/.test(s.waehrung)
-          && [s.kategorieSumme, s.jahresSumme].every(w => /^-?\d+\.\d{2}$/.test(w));
-        if (!stand || !Array.isArray(stand.zeilen) || !Array.isArray(stand.summen)
-          || stand.seite !== seite || typeof stand.weitere !== 'boolean'
-          || stand.summen.some(s => !summeGueltig(s))
-          || stand.zeilen.some(z => !z || !z.markierungId || !z.dokumentId
-          || !Number.isInteger(z.version) || z.version < 1 || !z.kategorieCode || !z.kategorieName
-          || !/^[A-Z]{3}$/.test(z.waehrung)
-          || ![z.betrag, z.kategorieSumme, z.jahresSumme].every(w => /^-?\d+\.\d{2}$/.test(w)))) {
-          throw new Error('Ungültiger Vertrag der Steuerübersicht');
-        }
-        return stand;
-      }), takeUntilDestroyed(this.zerstoert)).subscribe({
-        next: stand => {
+    this.ladeAbfrage = this.http
+      .get<Seite>(`/api/v1/steuer/uebersicht/${jahr}`, { params: { seite } })
+      .pipe(
+        map((stand) => {
+          const summeGueltig = (s: Summe) =>
+            !!s &&
+            !!s.kategorieCode &&
+            !!s.kategorieName &&
+            /^[A-Z]{3}$/.test(s.waehrung) &&
+            [s.kategorieSumme, s.jahresSumme].every((w) => /^-?\d+\.\d{2}$/.test(w));
+          if (
+            !stand ||
+            !Array.isArray(stand.zeilen) ||
+            !Array.isArray(stand.summen) ||
+            stand.seite !== seite ||
+            typeof stand.weitere !== 'boolean' ||
+            stand.summen.some((s) => !summeGueltig(s)) ||
+            stand.zeilen.some(
+              (z) =>
+                !z ||
+                !z.markierungId ||
+                !z.dokumentId ||
+                !Number.isInteger(z.version) ||
+                z.version < 1 ||
+                !z.kategorieCode ||
+                !z.kategorieName ||
+                !/^[A-Z]{3}$/.test(z.waehrung) ||
+                ![z.betrag, z.kategorieSumme, z.jahresSumme].every((w) => /^-?\d+\.\d{2}$/.test(w)),
+            )
+          ) {
+            throw new Error('Ungültiger Vertrag der Steuerübersicht');
+          }
+          return stand;
+        }),
+        takeUntilDestroyed(this.zerstoert),
+      )
+      .subscribe({
+        next: (stand) => {
           this.zeilen.set(stand.zeilen);
           this.summen.set(stand.summen);
           this.seite.set(stand.seite);
           this.weitere.set(stand.weitere);
           this.laedt.set(false);
         },
-        error: fehler => {
+        error: (fehler) => {
           this.laedt.set(false);
-          this.fehler.set(fehler instanceof HttpErrorResponse && fehler.status === 413
-            && fehler.error?.fehlercode === 'STEUER_UEBERSICHT_ZU_GROSS'
-            ? this.texte.uebersichtZuGross
-            : this.texte.ladeFehler);
+          this.fehler.set(
+            fehler instanceof HttpErrorResponse &&
+              fehler.status === 413 &&
+              fehler.error?.fehlercode === 'STEUER_UEBERSICHT_ZU_GROSS'
+              ? this.texte.uebersichtZuGross
+              : this.fehlertext(fehler, this.texte.ladeFehler),
+          );
         },
       });
+  }
+
+  /** 403 ist für Treuhänder ohne Jahresfreigabe der Normalfall (Spec 11, Req 8.3), kein vorübergehender Fehler. */
+  private fehlertext(fehler: unknown, standard: string): string {
+    return fehler instanceof HttpErrorResponse && fehler.status === 403
+      ? this.texte.jahrNichtErlaubt
+      : standard;
   }
 
   protected auswahlAendern(zeile: Zeile, event: Event): void {
@@ -310,13 +383,17 @@ export class SteuerUebersicht implements OnInit {
 
   protected gemeinsamAendern(): void {
     if (this.laedt()) return;
-    const ausgewaehlt = (this.zeilen() ?? []).filter(z => this.ausgewaehlt().has(z.markierungId));
+    const ausgewaehlt = (this.zeilen() ?? []).filter((z) => this.ausgewaehlt().has(z.markierungId));
     const jahrText = this.neuesJahr().trim();
     const kategorie = this.neueKategorie().trim();
     const begruendung = this.begruendung().trim();
     const jahr = jahrText ? Number(jahrText) : null;
-    if (!ausgewaehlt.length || ausgewaehlt.length > 100 || (!jahrText && !kategorie)
-      || (jahr !== null && (!Number.isInteger(jahr) || jahr < 1 || jahr > 9999))) {
+    if (
+      !ausgewaehlt.length ||
+      ausgewaehlt.length > 100 ||
+      (!jahrText && !kategorie) ||
+      (jahr !== null && (!Number.isInteger(jahr) || jahr < 1 || jahr > 9999))
+    ) {
       this.fehler.set(this.texte.auswahlFehler);
       return;
     }
@@ -327,27 +404,35 @@ export class SteuerUebersicht implements OnInit {
     this.fehler.set(null);
     this.meldung.set(null);
     this.laedt.set(true);
-    this.http.patch(`/api/v1/steuer/uebersicht/${this.jahr()}/mehrfach`, {
-      markierungen: ausgewaehlt.map(z => ({
-        dokumentId: z.dokumentId, markierungId: z.markierungId, etag: `"${z.version}"`,
-      })),
-      steuerjahr: jahr,
-      kategorieCode: kategorie || null,
-      begruendung,
-    }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
-      next: () => {
-        this.laedt.set(false);
-        this.neuesJahr.set('');
-        this.neueKategorie.set('');
-        this.begruendung.set('');
-        this.meldung.set(this.texte.geaendert);
-        this.laden();
-      },
-      error: () => {
-        this.laedt.set(false);
-        this.fehler.set(this.texte.aendernFehler);
-      },
-    });
+    this.speichert.set(true);
+    this.http
+      .patch(`/api/v1/steuer/uebersicht/${this.jahr()}/mehrfach`, {
+        markierungen: ausgewaehlt.map((z) => ({
+          dokumentId: z.dokumentId,
+          markierungId: z.markierungId,
+          etag: `"${z.version}"`,
+        })),
+        steuerjahr: jahr,
+        kategorieCode: kategorie || null,
+        begruendung,
+      })
+      .pipe(takeUntilDestroyed(this.zerstoert))
+      .subscribe({
+        next: () => {
+          this.laedt.set(false);
+          this.speichert.set(false);
+          this.neuesJahr.set('');
+          this.neueKategorie.set('');
+          this.begruendung.set('');
+          this.meldung.set(this.texte.geaendert);
+          this.laden();
+        },
+        error: () => {
+          this.laedt.set(false);
+          this.speichert.set(false);
+          this.fehler.set(this.texte.aendernFehler);
+        },
+      });
   }
 
   protected betrag(wert: string, waehrung: string): string {

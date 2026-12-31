@@ -8,8 +8,8 @@
 > Kopfzeile oder `/hilfe` zeigt die für Ihre Rolle sichtbaren Abschnitte.
 > Benutzer, Rollen, Einstellungen, Dokumentarten, Zugriffsprotokoll und API-Tokens stehen unter `/hilfe#verwaltung`;
 > Ihr Konto und Passkeys unter `/hilfe#erste-schritte-konto` und `/hilfe#erste-schritte-passkey`.
-> Die nur für Inhaber sichtbare «Chat-Auswertung» und «Steuerübersicht» sind unter `/hilfe#chat-auswertung` und
-> `/hilfe#steuer` beschrieben. Für «Stapel» und «Wissen» gelten `/hilfe#stapel` und `/hilfe#wissen` (Wissen nur,
+> Die nur für Inhaber sichtbare «Chat-Auswertung» ist unter `/hilfe#chat-auswertung` beschrieben, die «Steuerübersicht»
+> für Inhaber und Treuhänder mit aktiver Jahresfreigabe unter `/hilfe#steuer`. Für «Stapel» und «Wissen» gelten `/hilfe#stapel` und `/hilfe#wissen` (Wissen nur,
 > wenn es für den Mandanten freigeschaltet ist). Die Ausführung und Bestätigung von Rotationen sowie tatsächliche
 > Verwahrorte bleiben Betreiberaufgaben (siehe [Geheimnisse rotieren](geheimnisse-rotieren.md)).
 

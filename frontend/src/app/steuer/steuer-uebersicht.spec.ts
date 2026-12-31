@@ -6,27 +6,41 @@ import { BehaviorSubject } from 'rxjs';
 import axe from 'axe-core';
 import { mitFehlendemCanvas } from '../../../test/axe-testhilfe';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
-import { Aktion } from '../gemeinsam/anmeldung/rechte';
+import { AKTIONEN, Aktion, darf } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { SteuerUebersicht } from './steuer-uebersicht';
 
 const SCHREIBRECHTE: readonly Aktion[] = ['A30', 'A6', 'A32', 'A2', 'A3', 'A4'];
 
-function konfigurieren(rechte: ReadonlySet<Aktion> = new Set(SCHREIBRECHTE),
-  rolle = 'inhaber', parameter = new BehaviorSubject(convertToParamMap({}))): void {
+function konfigurieren(
+  rechte: ReadonlySet<Aktion> = new Set(SCHREIBRECHTE),
+  rolle = 'inhaber',
+  parameter = new BehaviorSubject(convertToParamMap({})),
+): void {
   TestBed.configureTestingModule({
     imports: [SteuerUebersicht],
     providers: [
-      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-      { provide: AnmeldungService, useValue: { darf: (aktion: Aktion) => rechte.has(aktion), benutzer: () => ({ rolle }) } },
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      {
+        provide: AnmeldungService,
+        useValue: { darf: (aktion: Aktion) => rechte.has(aktion), benutzer: () => ({ rolle }) },
+      },
       { provide: ActivatedRoute, useValue: { queryParamMap: parameter } },
     ],
   });
 }
 
-function antwort<T extends {
-  kategorieCode: string; kategorieName: string; waehrung: string; kategorieSumme: string; jahresSumme: string;
-}>(zeilen: T[], seite = 0, weitere = false) {
+function antwort<
+  T extends {
+    kategorieCode: string;
+    kategorieName: string;
+    waehrung: string;
+    kategorieSumme: string;
+    jahresSumme: string;
+  },
+>(zeilen: T[], seite = 0, weitere = false) {
   return { zeilen, summen: zeilen, seite, weitere };
 }
 
@@ -63,7 +77,7 @@ describe('Steuerübersicht', () => {
       const http = TestBed.inject(HttpTestingController);
       const fixture = TestBed.createComponent(SteuerUebersicht);
       fixture.detectChanges();
-      http.expectOne(req => req.url === '/api/v1/steuer/uebersicht/2027').flush(antwort([]));
+      http.expectOne((req) => req.url === '/api/v1/steuer/uebersicht/2027').flush(antwort([]));
       http.verify();
       fixture.destroy();
     } finally {
@@ -78,32 +92,49 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
     const element = fixture.nativeElement as HTMLElement;
     const jahr = element.querySelector<HTMLInputElement>('#steuerjahr')!;
     jahr.value = '2025';
     jahr.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    [...element.querySelectorAll('button')].find(b => b.textContent?.trim() === TEXTE.steuer.mappeAnfordern)!.click();
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === TEXTE.steuer.mappeAnfordern)!
+      .click();
     const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
     const post = http.expectOne('/api/v1/steuerjahre/2025/mappen');
     expect(post.request.method).toBe('POST');
     post.flush({ id });
-    expect(navigation).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { mappe: id } }));
+    expect(navigation).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { mappe: id } }),
+    );
     parameter.next(convertToParamMap({ mappe: id }));
     const status = http.expectOne(`/api/v1/steuer-mappen/${id}`);
-    status.flush({ id, steuerjahr: 2025, status: 'OFFEN', fortschrittDokumente: 1, anzahlDokumente: 2 });
+    status.flush({
+      id,
+      steuerjahr: 2025,
+      status: 'OFFEN',
+      fortschrittDokumente: 1,
+      anzahlDokumente: 2,
+    });
     fixture.detectChanges();
     expect(element.textContent).toContain('Steuermappe 2025: In Bearbeitung');
     expect(element.textContent).toContain('1 von 2');
     expect(element.textContent).not.toContain(TEXTE.steuer.mappeDownload);
-    [...element.querySelectorAll('button')].find(b => b.textContent?.trim() === TEXTE.steuer.mappeAktualisieren)!.click();
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === TEXTE.steuer.mappeAktualisieren)!
+      .click();
     http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ id, steuerjahr: 2025, status: 'FERTIG' });
     fixture.detectChanges();
     const erstellen = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mappe');
     const freigeben = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-    const klick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    [...element.querySelectorAll('button')].find(b => b.textContent?.trim() === TEXTE.steuer.mappeDownload)!.click();
+    const klick = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === TEXTE.steuer.mappeDownload)!
+      .click();
     const download = http.expectOne(`/api/v1/steuerjahre/2025/mappen/${id}/download`);
     expect(download.request.responseType).toBe('blob');
     vi.useFakeTimers();
@@ -119,24 +150,216 @@ describe('Steuerübersicht', () => {
     }
   });
 
-  it('sperrt die Mappenansicht ohne Inhaberrolle oder eines der beiden Rechte', () => {
+  it('sperrt die Mappenansicht, wenn A32 oder A34 fehlt', () => {
     for (const [rolle, rechte] of [
-      ['treuhaender', new Set<Aktion>(['A32', 'A34'])],
       ['inhaber', new Set<Aktion>(['A32'])],
       ['inhaber', new Set<Aktion>(['A34'])],
+      ['treuhaender', new Set<Aktion>(['A32'])],
+      ['treuhaender', new Set<Aktion>(['A34'])],
     ] as const) {
-      const parameter = new BehaviorSubject(convertToParamMap({ mappe: '288f8fb7-43dd-45d5-a040-9a9d8b8b8506' }));
+      const parameter = new BehaviorSubject(
+        convertToParamMap({ mappe: '288f8fb7-43dd-45d5-a040-9a9d8b8b8506' }),
+      );
       konfigurieren(rechte, rolle, parameter);
       const http = TestBed.inject(HttpTestingController);
       const fixture = TestBed.createComponent(SteuerUebersicht);
       fixture.detectChanges();
-      http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
-      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(TEXTE.steuer.mappeTitel);
-      http.expectNone(req => req.url.startsWith('/api/v1/steuer-mappen/'));
+      http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        TEXTE.steuer.mappeTitel,
+      );
+      http.expectNone((req) => req.url.startsWith('/api/v1/steuer-mappen/'));
       http.verify();
       fixture.destroy();
       TestBed.resetTestingModule();
     }
+  });
+
+  it('bietet Treuhändern die Mappe an und lässt die Jahresfreigabe vom Endpunkt prüfen', () => {
+    konfigurieren(new Set(['A32', 'A34']), 'treuhaender');
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain(TEXTE.steuer.mappeTitel);
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.steuer.mappeAnfordern)!
+      .click();
+
+    const jahr = element.querySelector<HTMLInputElement>('#steuerjahr')!.valueAsNumber;
+    const anfrage = http.expectOne(`/api/v1/steuerjahre/${jahr}/mappen`);
+    expect(anfrage.request.method).toBe('POST');
+    anfrage.flush({ fehlercode: 'NICHT_ERLAUBT' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.steuer.jahrNichtErlaubt);
+    expect(element.textContent).not.toContain(TEXTE.steuer.mappeAnfordernFehler);
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('erklärt Treuhändern ein Jahr ohne Freigabe, statt zum erneuten Versuch aufzufordern', () => {
+    konfigurieren(new Set(['A32', 'A34']), 'treuhaender');
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http
+      .expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+      .flush({ fehlercode: 'NICHT_ERLAUBT' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    const meldung = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role=alert]',
+    )?.textContent;
+    expect(meldung).toContain(TEXTE.steuer.jahrNichtErlaubt);
+    expect(meldung).not.toContain(TEXTE.steuer.ladeFehler);
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('zeigt Treuhändern nur freigegebene Jahre, ohne Schreibaktionen und nach Widerruf keine alten Werte', () => {
+    konfigurieren(new Set(AKTIONEN.filter((aktion) => darf('treuhaender', aktion))), 'treuhaender');
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const jahrfeld = element.querySelector<HTMLInputElement>('#steuerjahr')!;
+    const jahr = jahrfeld.valueAsNumber;
+    const anfrage = (wert: number) => http.expectOne(`/api/v1/steuer/uebersicht/${wert}?seite=0`);
+    const jahrWaehlen = (wert: number) => {
+      jahrfeld.value = String(wert);
+      jahrfeld.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const anzeigen = () => {
+      [...element.querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === TEXTE.steuer.anzeigen)!
+        .click();
+      fixture.detectChanges();
+    };
+    const zeile = {
+      markierungId: 'm1',
+      dokumentId: 'd1',
+      version: 2,
+      datum: '2026-01-03',
+      partner: 'Partner A',
+      kategorieCode: 'TEST',
+      kategorieName: 'Test',
+      betrag: '12.34',
+      waehrung: 'CHF',
+      kategorieSumme: '12.34',
+      jahresSumme: '12.34',
+    };
+    const erlaubt = (wert: number) => {
+      anfrage(wert).flush(antwort([zeile]));
+      fixture.detectChanges();
+      expect(element.textContent).toContain('CHF 12.34');
+      expect(element.querySelector('a[href="/dokument/d1"]')).not.toBeNull();
+      expect(element.textContent).not.toContain(TEXTE.steuer.jahrNichtErlaubt);
+    };
+    const verweigert = (wert: number) => {
+      anfrage(wert).flush(
+        { fehlercode: 'NICHT_ERLAUBT' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+      fixture.detectChanges();
+      expect(element.textContent).toContain(TEXTE.steuer.jahrNichtErlaubt);
+      expect(element.textContent).not.toContain('CHF 12.34');
+      expect(element.querySelector('table')).toBeNull();
+    };
+
+    erlaubt(jahr);
+    expect(element.querySelector('input[type=checkbox]')).toBeNull();
+    expect(element.querySelector('#neues-steuerjahr')).toBeNull();
+    expect(element.textContent).not.toContain(TEXTE.steuer.mehrfach);
+    expect(element.textContent).not.toContain(TEXTE.steuer.gemeinsamAendern);
+
+    jahrWaehlen(jahr - 1);
+    anzeigen();
+    verweigert(jahr - 1);
+    jahrWaehlen(jahr);
+    anzeigen();
+    erlaubt(jahr);
+    // Der Inhaber widerruft die Freigabe, während die Übersicht offen ist.
+    anzeigen();
+    verweigert(jahr);
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('bricht Laden und Blättern beim Jahreswechsel ab und sperrt das Jahr während der gemeinsamen Änderung', () => {
+    konfigurieren();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const jahrfeld = element.querySelector<HTMLInputElement>('#steuerjahr')!;
+    const jahr = jahrfeld.valueAsNumber;
+    const knopf = (text: string) =>
+      [...element.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+    const eingeben = (id: string, wert: string) => {
+      const feld = element.querySelector<HTMLInputElement>(id)!;
+      feld.value = wert;
+      feld.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const zeile = {
+      markierungId: 'm1',
+      dokumentId: 'd1',
+      version: 2,
+      datum: '2026-01-03',
+      partner: 'Partner A',
+      kategorieCode: 'TEST',
+      kategorieName: 'Test',
+      betrag: '12.34',
+      waehrung: 'CHF',
+      kategorieSumme: '12.34',
+      jahresSumme: '12.34',
+    };
+    const abfrage = (wert: number, seite = 0) =>
+      http.expectOne(`/api/v1/steuer/uebersicht/${wert}?seite=${seite}`);
+
+    // Jahreswechsel während des ersten Ladens
+    const alte = abfrage(jahr);
+    expect(jahrfeld.disabled).toBe(false);
+    eingeben('#steuerjahr', String(jahr - 1));
+    expect(alte.cancelled).toBe(true);
+    expect(element.querySelector('mat-progress-bar')).toBeNull();
+    expect(knopf(TEXTE.steuer.anzeigen).disabled).toBe(false);
+    knopf(TEXTE.steuer.anzeigen).click();
+    abfrage(jahr - 1).flush(antwort([zeile], 0, true));
+    fixture.detectChanges();
+    expect(element.textContent).toContain('CHF 12.34');
+
+    // Jahreswechsel während des Blätterns; danach beginnt das neue Jahr auf der ersten Seite
+    knopf(TEXTE.steuer.naechsteSeite).click();
+    fixture.detectChanges();
+    const naechste = abfrage(jahr - 1, 1);
+    eingeben('#steuerjahr', String(jahr));
+    expect(naechste.cancelled).toBe(true);
+    expect(element.textContent).not.toContain('CHF 12.34');
+    knopf(TEXTE.steuer.anzeigen).click();
+    abfrage(jahr).flush(antwort([zeile]));
+    fixture.detectChanges();
+
+    // Während der gemeinsamen Änderung bleibt das Jahr fest, danach lädt dasselbe Jahr neu
+    const auswahl = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    auswahl.checked = true;
+    auswahl.dispatchEvent(new Event('change'));
+    eingeben('#neue-steuerkategorie', 'NEU');
+    eingeben('#steuer-begruendung', 'Test');
+    knopf(TEXTE.steuer.gemeinsamAendern).click();
+    fixture.detectChanges();
+    const aenderung = http.expectOne(`/api/v1/steuer/uebersicht/${jahr}/mehrfach`);
+    expect(jahrfeld.disabled).toBe(true);
+    eingeben('#steuerjahr', String(jahr - 1));
+    expect(aenderung.cancelled).toBe(false);
+    aenderung.flush(null, { status: 204, statusText: 'No Content' });
+    abfrage(jahr).flush(antwort([zeile]));
+    fixture.detectChanges();
+    expect(jahrfeld.disabled).toBe(false);
+    http.verify();
+    fixture.destroy();
   });
 
   it('zeigt Fehler beim Status und erlaubt keinen Download abgelaufener Mappen', () => {
@@ -146,16 +369,28 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
-    http.expectOne(`/api/v1/steuer-mappen/${id}`).flush(null, { status: 404, statusText: 'Nicht gefunden' });
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    http
+      .expectOne(`/api/v1/steuer-mappen/${id}`)
+      .flush(null, { status: 404, statusText: 'Nicht gefunden' });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(TEXTE.steuer.mappeStatusFehler);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      TEXTE.steuer.mappeStatusFehler,
+    );
     parameter.next(convertToParamMap({ mappe: id }));
-    http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ id, steuerjahr: 2025, status: 'ABGELAUFEN' });
+    http
+      .expectOne(`/api/v1/steuer-mappen/${id}`)
+      .flush({ id, steuerjahr: 2025, status: 'ABGELAUFEN' });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(TEXTE.steuer.mappeDownload);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Steuermappe 2025: Abgelaufen');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(TEXTE.steuer.mappeAbgelaufen);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      TEXTE.steuer.mappeDownload,
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Steuermappe 2025: Abgelaufen',
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      TEXTE.steuer.mappeAbgelaufen,
+    );
     http.verify();
   });
 
@@ -166,18 +401,24 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
     for (const [status, text] of [
-      ['OFFEN', 'In Bearbeitung'], ['FERTIG', 'Bereit'],
-      ['ABGELAUFEN', 'Abgelaufen'], ['FEHLER', 'Fehlgeschlagen'],
+      ['OFFEN', 'In Bearbeitung'],
+      ['FERTIG', 'Bereit'],
+      ['ABGELAUFEN', 'Abgelaufen'],
+      ['FEHLER', 'Fehlgeschlagen'],
     ]) {
       http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({
-        id, steuerjahr: 2025, status, fehlermeldung: 'Belege einzeln herunterladen',
+        id,
+        steuerjahr: 2025,
+        status,
+        fehlermeldung: 'Belege einzeln herunterladen',
       });
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;
       expect(element.textContent).toContain(`Steuermappe 2025: ${text}`);
-      if (status === 'FEHLER') expect(element.textContent).toContain('Belege einzeln herunterladen');
+      if (status === 'FEHLER')
+        expect(element.textContent).toContain('Belege einzeln herunterladen');
       if (status !== 'FEHLER') parameter.next(convertToParamMap({ mappe: id }));
     }
     http.verify();
@@ -190,18 +431,24 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
     vi.useFakeTimers();
     try {
-      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ id, steuerjahr: 2025, status: 'OFFEN' });
+      http
+        .expectOne(`/api/v1/steuer-mappen/${id}`)
+        .flush({ id, steuerjahr: 2025, status: 'OFFEN' });
       vi.advanceTimersByTime(4_999);
       http.expectNone(`/api/v1/steuer-mappen/${id}`);
       vi.advanceTimersByTime(1);
-      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ id, steuerjahr: 2025, status: 'FERTIG' });
+      http
+        .expectOne(`/api/v1/steuer-mappen/${id}`)
+        .flush({ id, steuerjahr: 2025, status: 'FERTIG' });
       vi.advanceTimersByTime(10_000);
       http.expectNone(`/api/v1/steuer-mappen/${id}`);
       parameter.next(convertToParamMap({ mappe: id }));
-      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ id, steuerjahr: 2025, status: 'OFFEN' });
+      http
+        .expectOne(`/api/v1/steuer-mappen/${id}`)
+        .flush({ id, steuerjahr: 2025, status: 'OFFEN' });
       fixture.destroy();
       vi.advanceTimersByTime(10_000);
       http.expectNone(`/api/v1/steuer-mappen/${id}`);
@@ -213,14 +460,24 @@ describe('Steuerübersicht', () => {
 
   it('begrenzt das Polling und erlaubt danach eine manuelle Aktualisierung', () => {
     const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
-    konfigurieren(new Set(['A32', 'A34']), 'inhaber', new BehaviorSubject(convertToParamMap({ mappe: id })));
+    konfigurieren(
+      new Set(['A32', 'A34']),
+      'inhaber',
+      new BehaviorSubject(convertToParamMap({ mappe: id })),
+    );
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
     vi.useFakeTimers();
     try {
-      const offen = { id, steuerjahr: 2025, status: 'OFFEN', fortschrittDokumente: 0, anzahlDokumente: 1 };
+      const offen = {
+        id,
+        steuerjahr: 2025,
+        status: 'OFFEN',
+        fortschrittDokumente: 0,
+        anzahlDokumente: 1,
+      };
       http.expectOne(`/api/v1/steuer-mappen/${id}`).flush(offen);
       for (let i = 0; i < 60; i++) {
         vi.advanceTimersByTime(5_000);
@@ -231,7 +488,9 @@ describe('Steuerübersicht', () => {
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;
       expect(element.textContent).toContain(TEXTE.steuer.mappePollingBeendet);
-      [...element.querySelectorAll('button')].find(b => b.textContent?.trim() === TEXTE.steuer.mappeAktualisieren)!.click();
+      [...element.querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === TEXTE.steuer.mappeAktualisieren)!
+        .click();
       http.expectOne(`/api/v1/steuer-mappen/${id}`).flush(offen);
       vi.advanceTimersByTime(5_000);
       http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ ...offen, status: 'FEHLER' });
@@ -247,15 +506,31 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([{
-      markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
-      kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
-      kategorieSumme: '12.34', jahresSumme: '12.34',
-    }]));
+    http
+      .expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+      .flush(
+        antwort([
+          {
+            markierungId: 'm1',
+            dokumentId: 'd1',
+            version: 2,
+            datum: '2026-01-03',
+            partner: 'Partner A',
+            kategorieCode: 'TEST',
+            kategorieName: 'Test',
+            betrag: '12.34',
+            waehrung: 'CHF',
+            kategorieSumme: '12.34',
+            jahresSumme: '12.34',
+          },
+        ]),
+      );
     fixture.detectChanges();
-    const ergebnis = await mitFehlendemCanvas(() => axe.run(fixture.nativeElement as HTMLElement, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    }));
+    const ergebnis = await mitFehlendemCanvas(() =>
+      axe.run(fixture.nativeElement as HTMLElement, {
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+      }),
+    );
     expect(ergebnis.violations).toEqual([]);
     http.verify();
   });
@@ -265,11 +540,25 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([{
-      markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
-      kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
-      kategorieSumme: '12345678901234567.89', jahresSumme: '12345678901234567.89',
-    }]));
+    http
+      .expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+      .flush(
+        antwort([
+          {
+            markierungId: 'm1',
+            dokumentId: 'd1',
+            version: 2,
+            datum: '2026-01-03',
+            partner: 'Partner A',
+            kategorieCode: 'TEST',
+            kategorieName: 'Test',
+            betrag: '12.34',
+            waehrung: 'CHF',
+            kategorieSumme: '12345678901234567.89',
+            jahresSumme: '12345678901234567.89',
+          },
+        ]),
+      );
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain("CHF 12'345'678'901'234'567.89");
@@ -283,10 +572,23 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([{
-      markierungId: 'm1', dokumentId: 'd1', version: 2, kategorieCode: 'TEST', kategorieName: 'Test',
-      betrag: '12.34', waehrung: 'CHF', kategorieSumme: 'invalid', jahresSumme: '12.34',
-    }]));
+    http
+      .expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+      .flush(
+        antwort([
+          {
+            markierungId: 'm1',
+            dokumentId: 'd1',
+            version: 2,
+            kategorieCode: 'TEST',
+            kategorieName: 'Test',
+            betrag: '12.34',
+            waehrung: 'CHF',
+            kategorieSumme: 'invalid',
+            jahresSumme: '12.34',
+          },
+        ]),
+      );
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.ladeFehler);
@@ -299,13 +601,16 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(
-      { fehlercode: 'STEUER_UEBERSICHT_ZU_GROSS' },
-      { status: 413, statusText: 'Payload Too Large' },
-    );
+    http
+      .expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+      .flush(
+        { fehlercode: 'STEUER_UEBERSICHT_ZU_GROSS' },
+        { status: 413, statusText: 'Payload Too Large' },
+      );
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent)
-      .toContain(TEXTE.steuer.uebersichtZuGross);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent,
+    ).toContain(TEXTE.steuer.uebersichtZuGross);
     http.verify();
   });
 
@@ -314,13 +619,13 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(
-      { fehlercode: 'DATEI_ZU_GROSS' },
-      { status: 413, statusText: 'Payload Too Large' },
-    );
+    http
+      .expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+      .flush({ fehlercode: 'DATEI_ZU_GROSS' }, { status: 413, statusText: 'Payload Too Large' });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent)
-      .toContain(TEXTE.steuer.ladeFehler);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent,
+    ).toContain(TEXTE.steuer.ladeFehler);
     http.verify();
   });
 
@@ -330,13 +635,27 @@ describe('Steuerübersicht', () => {
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
     const erste = {
-      markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
-      kategorieCode: 'A', kategorieName: 'Kategorie A', betrag: '1.00', waehrung: 'CHF',
-      kategorieSumme: '5000.00', jahresSumme: '5001.00',
+      markierungId: 'm1',
+      dokumentId: 'd1',
+      version: 2,
+      datum: '2026-01-03',
+      partner: 'Partner A',
+      kategorieCode: 'A',
+      kategorieName: 'Kategorie A',
+      betrag: '1.00',
+      waehrung: 'CHF',
+      kategorieSumme: '5000.00',
+      jahresSumme: '5001.00',
     };
-    const zweite = { ...erste, markierungId: 'm2', dokumentId: 'd2', kategorieCode: 'B',
-      kategorieName: 'Kategorie B', kategorieSumme: '1.00' };
-    const laden = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
+    const zweite = {
+      ...erste,
+      markierungId: 'm2',
+      dokumentId: 'd2',
+      kategorieCode: 'B',
+      kategorieName: 'Kategorie B',
+      kategorieSumme: '1.00',
+    };
+    const laden = http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'));
     expect(laden.request.params.get('seite')).toBe('0');
     laden.flush({ zeilen: [erste], summen: [erste, zweite], seite: 0, weitere: true });
     fixture.detectChanges();
@@ -347,8 +666,9 @@ describe('Steuerübersicht', () => {
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change'));
     [...element.querySelectorAll('button')]
-      .find(button => button.textContent?.trim() === TEXTE.steuer.naechsteSeite)!.click();
-    const naechste = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
+      .find((button) => button.textContent?.trim() === TEXTE.steuer.naechsteSeite)!
+      .click();
+    const naechste = http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'));
     expect(naechste.request.params.get('seite')).toBe('1');
     naechste.flush({ zeilen: [zweite], summen: [erste, zweite], seite: 1, weitere: false });
     fixture.detectChanges();
@@ -363,13 +683,25 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    const laden = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
+    const laden = http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'));
     const url = laden.request.url;
-    laden.flush(antwort([{
-      markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
-      kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
-      kategorieSumme: '12.34', jahresSumme: '12.34',
-    }]));
+    laden.flush(
+      antwort([
+        {
+          markierungId: 'm1',
+          dokumentId: 'd1',
+          version: 2,
+          datum: '2026-01-03',
+          partner: 'Partner A',
+          kategorieCode: 'TEST',
+          kategorieName: 'Test',
+          betrag: '12.34',
+          waehrung: 'CHF',
+          kategorieSumme: '12.34',
+          jahresSumme: '12.34',
+        },
+      ]),
+    );
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -379,11 +711,14 @@ describe('Steuerübersicht', () => {
     kategorie.value = 'NEU';
     kategorie.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    const button = [...element.querySelectorAll('button')]
-      .find(b => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!;
+    const button = [...element.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern,
+    )!;
     button.click();
     fixture.detectChanges();
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.begruendungFehlt);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.steuer.begruendungFehlt,
+    );
     http.expectNone(`${url}/mehrfach`);
     const begruendung = element.querySelector<HTMLInputElement>('#steuer-begruendung')!;
     begruendung.value = 'Jahreskorrektur';
@@ -394,11 +729,15 @@ describe('Steuerübersicht', () => {
     expect(aendern.request.method).toBe('PATCH');
     expect(aendern.request.body).toEqual({
       markierungen: [{ dokumentId: 'd1', markierungId: 'm1', etag: '"2"' }],
-      steuerjahr: null, kategorieCode: 'NEU', begruendung: 'Jahreskorrektur',
+      steuerjahr: null,
+      kategorieCode: 'NEU',
+      begruendung: 'Jahreskorrektur',
     });
     aendern.flush(null, { status: 412, statusText: 'Konflikt' });
     fixture.detectChanges();
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.aendernFehler);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.steuer.aendernFehler,
+    );
     expect(checkbox.checked).toBe(true);
     http.verify();
   });
@@ -408,13 +747,25 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    const laden = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
+    const laden = http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'));
     const url = laden.request.url;
-    laden.flush(antwort([{
-      markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
-      kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
-      kategorieSumme: '12.34', jahresSumme: '12.34',
-    }]));
+    laden.flush(
+      antwort([
+        {
+          markierungId: 'm1',
+          dokumentId: 'd1',
+          version: 2,
+          datum: '2026-01-03',
+          partner: 'Partner A',
+          kategorieCode: 'TEST',
+          kategorieName: 'Test',
+          betrag: '12.34',
+          waehrung: 'CHF',
+          kategorieSumme: '12.34',
+          jahresSumme: '12.34',
+        },
+      ]),
+    );
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -425,25 +776,42 @@ describe('Steuerübersicht', () => {
     kategorie.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     [...element.querySelectorAll('button')]
-      .find(b => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!.click();
+      .find((b) => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!
+      .click();
     fixture.detectChanges();
     http.expectNone(`${url}/mehrfach`);
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.begruendungFehlt);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.steuer.begruendungFehlt,
+    );
     http.verify();
   });
 
   it('zeigt Mehrfachauswahl und gemeinsame Änderung nur mit allen Änderungs- und Leserechten', () => {
     for (const fehlend of SCHREIBRECHTE) {
-      const rechte = new Set(SCHREIBRECHTE.filter(aktion => aktion !== fehlend));
+      const rechte = new Set(SCHREIBRECHTE.filter((aktion) => aktion !== fehlend));
       konfigurieren(rechte);
       const http = TestBed.inject(HttpTestingController);
       const fixture = TestBed.createComponent(SteuerUebersicht);
       fixture.detectChanges();
-      http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([{
-        markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
-        kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
-        kategorieSumme: '12.34', jahresSumme: '12.34',
-      }]));
+      http
+        .expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+        .flush(
+          antwort([
+            {
+              markierungId: 'm1',
+              dokumentId: 'd1',
+              version: 2,
+              datum: '2026-01-03',
+              partner: 'Partner A',
+              kategorieCode: 'TEST',
+              kategorieName: 'Test',
+              betrag: '12.34',
+              waehrung: 'CHF',
+              kategorieSumme: '12.34',
+              jahresSumme: '12.34',
+            },
+          ]),
+        );
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;
       expect(element.querySelector('input[type=checkbox]')).toBeNull();

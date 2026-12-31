@@ -90,11 +90,17 @@ describe('Rechte (Req 2.2, 2.6)', () => {
     }
   });
 
-  it('zeigt ohne Jahresprüfung die Steueraktionen nur dem Inhaber', () => {
-    for (const aktion of ['A30', 'A31', 'A32', 'A33', 'A34', 'A35', 'A36', 'A37'] as const) {
+  it('erlaubt Steuer-Leserechte dem Treuhänder nur mit Jahresfreigabe (A32 bis A35)', () => {
+    for (const aktion of ['A32', 'A33', 'A34', 'A35'] as const) {
       expect(darf('inhaber', aktion)).toBe(true);
+      expect(darf('treuhaender', aktion)).toBe(true);
       expect(darf('mitarbeiter', aktion)).toBe(false);
+      expect(darf('geschaeftsstelle', aktion)).toBe(false);
+    }
+    for (const aktion of ['A30', 'A31', 'A36', 'A37'] as const) {
+      expect(darf('inhaber', aktion)).toBe(true);
       expect(darf('treuhaender', aktion)).toBe(false);
+      expect(darf('mitarbeiter', aktion)).toBe(false);
       expect(darf('geschaeftsstelle', aktion)).toBe(false);
     }
   });
