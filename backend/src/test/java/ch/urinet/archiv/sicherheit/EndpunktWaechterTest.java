@@ -267,6 +267,37 @@ public class EndpunktWaechterTest {
                         + "|exporte|eingangskorb|api-tokens|benutzer|konfiguration|protokoll|stapel|quellen).*"));
     }
 
+    @Test
+    void tokenScopesSindFuerJedeRouteExplizitErlaubtOderVerweigert() {
+        List<InventarEndpunkt> endpunkte = inventarEndpunkte();
+        Set<String> importEndpunkte = Stream.concat(
+                Stream.of("POST /api/v1" + SCOPE_PFAD.get(ApiTokenScope.IMPORT)),
+                IMPORT_AUSNAHMEN.keySet().stream().map(p -> "POST /api/v1" + p))
+                .collect(Collectors.toSet());
+        Map<ApiTokenScope, Set<String>> erwartet = Map.of(
+                ApiTokenScope.LESEN, LESE_ENDPUNKTE.keySet().stream()
+                        .map(p -> "GET /api/v1" + p).collect(Collectors.toSet()),
+                ApiTokenScope.IMPORT, importEndpunkte,
+                ApiTokenScope.GENERATOR, Set.of("POST /api/v1" + SCOPE_PFAD.get(ApiTokenScope.GENERATOR)),
+                ApiTokenScope.KLASSIFIZIEREN, KLASSIFIZIEREN_ENDPUNKTE.stream()
+                        .map(p -> p.replaceFirst("^(\\S+) /", "$1 /api/v1/"))
+                        .collect(Collectors.toSet()));
+
+        assertThat(erwartet.keySet()).containsExactlyInAnyOrder(
+                ApiTokenScope.LESEN, ApiTokenScope.IMPORT, ApiTokenScope.GENERATOR, ApiTokenScope.KLASSIFIZIEREN);
+        for (Map.Entry<ApiTokenScope, Set<String>> scope : erwartet.entrySet()) {
+            Set<String> erlaubt = endpunkte.stream()
+                    .filter(e -> scope.getKey() == ApiTokenScope.LESEN
+                            ? e.rechte().contains("Lese-Token")
+                            : e.rechte().contains("Scope "
+                                    + scope.getKey().name().toLowerCase(java.util.Locale.ROOT)))
+                    .map(e -> e.methode() + " " + e.pfad())
+                    .collect(Collectors.toSet());
+            assertThat(erlaubt).as("Routen mit Scope %s; alle übrigen sind dafür verweigert", scope.getKey())
+                    .containsExactlyInAnyOrderElementsOf(scope.getValue());
+        }
+    }
+
     private static String rechte(Method methode, ErfordertAktion aktion, ErlaubtScope scope,
             WebseitenZugang webseitenZugang) {
         List<String> teile = new ArrayList<>();
