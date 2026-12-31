@@ -1,5 +1,6 @@
 import { Dokument, DokumentAenderung, Dokumentart } from '../gemeinsam/api';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { zahlEingabeLesen } from '../gemeinsam/zahlformat';
 import { KlassifikationFeld } from './klassifikationen';
 
 /**
@@ -91,9 +92,6 @@ export const VERTRAG_FELDER = [
   'naechsteFrist',
 ] as const satisfies readonly TextFeld[];
 
-const BETRAG = /^-?\d{1,10}([.,]\d{1,2})?$/;
-const GANZZAHL = /^-?\d{1,15}$/;
-const ZAHL = /^-?\d{1,15}([.,]\d+)?$/;
 const WAEHRUNG = /^[A-Za-z]{3}$/;
 const JAHR = /^\d{4}$/;
 const GESCHAEFTSJAHR_MIN = 1900;
@@ -274,11 +272,6 @@ function tagsAus(wert: string): string[] {
     .filter((t) => t !== '');
 }
 
-function betragLesen(wert: string): number | null {
-  const roh = wert.trim().replace(/['’]/g, '');
-  return roh === '' ? null : Number(roh.replace(',', '.'));
-}
-
 /** Mengenvergleich je Code: Reihenfolge und leere Listen zählen nicht als Änderung. */
 export function gleicheKlassifikationen(
   links: Readonly<Record<string, readonly string[]>>,
@@ -296,9 +289,8 @@ function zusatzWert(feld: ZusatzFeld, wert: string): unknown {
   const roh = wert.trim();
   switch (feld.typ) {
     case 'zahl':
-      return Number(roh.replace(/'/g, '').replace(',', '.'));
     case 'ganzzahl':
-      return Number.parseInt(roh.replace(/'/g, ''), 10);
+      return zahlEingabeLesen(roh, feld.typ).wert;
     case 'janein':
       return roh === 'true';
     case 'mehrfach':
@@ -323,15 +315,14 @@ export function zusatzGueltig(feld: ZusatzFeld, wert: string, leerOk = false): b
       (feld.typ !== 'mehrfach' || eintraege.every((e) => feld.optionen.includes(e)))
     );
   }
-  const roh = wert.trim().replace(/'/g, '');
+  const roh = wert.trim();
   if (roh === '') {
     return true;
   }
   switch (feld.typ) {
     case 'zahl':
-      return ZAHL.test(roh);
     case 'ganzzahl':
-      return GANZZAHL.test(roh);
+      return zahlEingabeLesen(roh, feld.typ).gueltig;
     case 'janein':
       return roh === 'true' || roh === 'false';
     case 'auswahl':
@@ -404,10 +395,11 @@ export function aenderungAus(
         continue;
       }
       if (feld === 'betrag') {
-        if (!BETRAG.test(neu.betrag.trim().replace(/['’]/g, '')) && neu.betrag.trim() !== '') {
+        const betrag = zahlEingabeLesen(neu.betrag, 'betrag');
+        if (!betrag.gueltig) {
           felder.push('betrag');
         } else {
-          aenderung['betrag'] = betragLesen(neu.betrag);
+          aenderung['betrag'] = betrag.wert;
         }
       } else if (feld === 'waehrung') {
         if (!WAEHRUNG.test(neu.waehrung.trim())) {

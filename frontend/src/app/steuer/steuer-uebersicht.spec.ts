@@ -31,6 +31,31 @@ function antwort<T extends {
 }
 
 describe('Steuerübersicht', () => {
+  it('zeigt Laden, Leer, Fehler und ermöglicht den erneuten Abruf', () => {
+    konfigurieren();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector(`mat-progress-bar[aria-label="${TEXTE.steuer.laden}"]`)).not.toBeNull();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.steuer.leer);
+
+    element.querySelector<HTMLButtonElement>('button')!.click();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+      .flush({}, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.ladeFehler);
+
+    element.querySelector<HTMLButtonElement>('button')!.click();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(element.textContent).toContain(TEXTE.steuer.leer);
+    http.verify();
+  });
+
   it('setzt das Steuerjahr nach dem Zürcher Jahreswechsel', () => {
     vi.useFakeTimers({ now: new Date('2026-12-31T23:00:00Z'), toFake: ['Date'] });
     try {

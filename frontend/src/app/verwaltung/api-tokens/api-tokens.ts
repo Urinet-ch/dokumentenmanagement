@@ -68,6 +68,7 @@ export class ApiTokens implements OnInit {
 
   /** Nach dem Passkey-Step-up wieder zu öffnende Ablaufänderung (Token-ID und gewählter Wert, null = entfernen). */
   private ausstehenderAblauf: { id: string; datum: string | null } | null = null;
+  private ladeSequenz = 0;
 
   ngOnInit(): void {
     const fortsetzung = this.anmeldung.fortsetzungEntnehmen();
@@ -77,10 +78,12 @@ export class ApiTokens implements OnInit {
   }
 
   protected laden(): void {
+    const sequenz = ++this.ladeSequenz;
     this.fehler.set(null);
     this.tokens.set(null);
     this.apiTokens.apiV1ApiTokensGet().subscribe({
       next: (tokens) => {
+        if (sequenz !== this.ladeSequenz) return;
         this.ablaufWerte.set({});
         this.ablaufOffen.set(null);
         this.tokens.set(sortiereApiTokens(tokens));
@@ -96,7 +99,9 @@ export class ApiTokens implements OnInit {
           this.meldung.set(token ? this.texte.nichtMehrBearbeitbar : this.texte.nichtMehrVorhanden);
         }
       },
-      error: (fehler: unknown) => this.fehler.set(this.ladeFehlermeldung(fehler)),
+      error: (fehler: unknown) => {
+        if (sequenz === this.ladeSequenz) this.fehler.set(this.ladeFehlermeldung(fehler));
+      },
     });
   }
 

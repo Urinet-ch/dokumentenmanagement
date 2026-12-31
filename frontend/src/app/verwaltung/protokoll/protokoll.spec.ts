@@ -80,6 +80,33 @@ describe('Zugriffsprotokoll: Seite (Aufgabe 5.1)', () => {
     );
   });
 
+  it('zeigt Laden, Leer, Fehler und ermöglicht erneutes Anzeigen', async () => {
+    const ausstehend = new Subject<unknown>();
+    service.apiV1ProtokollGet
+      .mockReset()
+      .mockReturnValueOnce(ausstehend)
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of({ eintraege: [], gesamt: 0, seite: 0, groesse: 50 }));
+    fixture = TestBed.createComponent(Protokoll);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.protokoll.laden);
+
+    ausstehend.next({ eintraege: [], gesamt: 0, seite: 0, groesse: 50 });
+    ausstehend.complete();
+    await fixture.whenStable();
+    expect(element.textContent).toContain(TEXTE.protokoll.keineEintraege);
+
+    knopf(TEXTE.protokoll.anzeigen).click();
+    await fixture.whenStable();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.protokoll.fehlerAllgemein);
+
+    knopf(TEXTE.protokoll.anzeigen).click();
+    await fixture.whenStable();
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(element.textContent).toContain(TEXTE.protokoll.keineEintraege);
+  });
+
   it('fragt mit den Filtern ab (Zeitraum in Europe/Zurich, Bis-Tag eingeschlossen)', async () => {
     await eingeben('von', '2026-11-01');
     await eingeben('bis', '2026-11-12');

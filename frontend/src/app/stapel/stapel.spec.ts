@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { provideApi } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Rolle, darf } from '../gemeinsam/anmeldung/rechte';
+import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { Stapel } from './stapel';
 
 describe('Stapel', () => {
@@ -60,6 +61,46 @@ describe('Stapel', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  it('zeigt Laden, Berechtigungsfehler, Wiederholen und danach den Leerzustand', async () => {
+    fixture = TestBed.createComponent(Stapel);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.stapel.laden);
+
+    http.expectOne('/api/v1/stapel').flush(null, { status: 403, statusText: 'Forbidden' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('[data-test=fehler-liste]')?.textContent).toContain(
+      TEXTE.httpFehler.keinZugriff,
+    );
+
+    element.querySelector<HTMLButtonElement>('[data-test=fehler-liste] button')!.click();
+    http.expectOne('/api/v1/stapel').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('.liste .leer')?.textContent).toContain(TEXTE.stapel.leer);
+  });
+
+  it('verwirft eine verspätete Antwort der alten Stapelliste', async () => {
+    fixture = TestBed.createComponent(Stapel);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    const alt = http.expectOne('/api/v1/stapel');
+
+    element.querySelector<HTMLButtonElement>('.seitenkopf button')!.click();
+    fixture.detectChanges();
+    const neu = http.expectOne('/api/v1/stapel');
+    neu.flush([{ id: 'stapel-neu', status: 'ANGEHALTEN' }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    alt.flush([{ id: 'stapel-alt', status: 'ANGEHALTEN' }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('stapel-neu');
+    expect(element.textContent).not.toContain('stapel-alt');
+  });
 
   it('markiert knapp leere Seiten und zeigt die Vorschau, ohne Bearbeitungsaktionen für Treuhänder', async () => {
     await detailLaden();

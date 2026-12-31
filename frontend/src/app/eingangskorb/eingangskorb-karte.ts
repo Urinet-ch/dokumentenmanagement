@@ -74,6 +74,7 @@ import {
 } from '../dokument/klassifikationen';
 import { Listenfeld } from '../dokument/listenfeld';
 import { zeitpunkt } from '../gemeinsam/format';
+import { zahlEingabeLesen } from '../gemeinsam/zahlformat';
 import {
   AktionFehler,
   Entwurf,
@@ -926,14 +927,14 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       return false;
     }
     if (feld === 'betrag') {
-      const normalisiert = (betrag: string) => betrag.trim().replace(/['’]/g, '').replace(',', '.');
-      const aktuell = normalisiert(angezeigterWert);
-      const vorgeschlagen = normalisiert(String(wert));
+      const aktuell = zahlEingabeLesen(angezeigterWert, 'betrag');
+      const vorgeschlagen = zahlEingabeLesen(String(wert), 'betrag');
       return (
-        aktuell !== '' &&
-        betragGueltig(aktuell) &&
-        betragGueltig(vorgeschlagen) &&
-        Number(aktuell) === Number(vorgeschlagen)
+        aktuell.gueltig &&
+        aktuell.wert !== null &&
+        vorgeschlagen.gueltig &&
+        vorgeschlagen.wert !== null &&
+        aktuell.wert === vorgeschlagen.wert
       );
     }
     return angezeigterWert === String(wert);
@@ -1395,10 +1396,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       }
       switch (feld.typ) {
         case 'zahl':
-          body[feld.name] = Number(roh.replace(/'/g, '').replace(',', '.'));
-          break;
         case 'ganzzahl':
-          body[feld.name] = Number(roh.replace(/'/g, ''));
+          body[feld.name] = zahlEingabeLesen(roh, feld.typ).wert;
           break;
         case 'janein':
           body[feld.name] = roh === 'true';

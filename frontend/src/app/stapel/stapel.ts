@@ -62,6 +62,7 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
   protected readonly seiten = computed(() => this.protokoll()?.seiten ?? []);
   protected readonly dokumente = computed(() => this.protokoll()?.dokumente ?? []);
   private vorschauAnfrage = 0;
+  private listeAnfrage = 0;
   private protokollAnfrage = 0;
   private aktionAnfrage = 0;
 
@@ -81,6 +82,7 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
 
   ngOnDestroy(): void {
     this.protokollAnfrage++;
+    this.listeAnfrage++;
     this.vorschauAnfrage++;
     this.aktionAnfrage++;
     this.vorschauZuruecksetzen();
@@ -217,6 +219,7 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
   }
 
   private ladenListe(): void {
+    const anfrage = ++this.listeAnfrage;
     this.listeLaedt.set(true);
     this.listeFehler.set(null);
     this.api
@@ -224,10 +227,12 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (stapel) => {
+          if (anfrage !== this.listeAnfrage) return;
           this.stapel.set(stapel);
           this.listeLaedt.set(false);
         },
         error: (fehler: unknown) => {
+          if (anfrage !== this.listeAnfrage) return;
           this.listeFehler.set(httpFehlerMeldung(fehler));
           this.listeLaedt.set(false);
         },
