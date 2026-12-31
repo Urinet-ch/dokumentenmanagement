@@ -8,9 +8,12 @@ test('beachtet vorhandene und spätere passende Journaleinträge', async () => {
   const eintraege = ['vorhanden'];
   await journalWarten(ereignisse, () => eintraege.includes('vorhanden'), 'vorhanden');
   const warten = journalWarten(ereignisse, () => eintraege.includes('neu'), 'neu');
+  let fertig = false;
+  warten.then(() => (fertig = true));
   eintraege.push('anderer');
   ereignisse.emit('aenderung');
   await new Promise((weiter) => setImmediate(weiter));
+  assert.equal(fertig, false, 'ein anderer Eintrag beendet das Warten nicht');
   eintraege.push('neu');
   ereignisse.emit('aenderung');
   await warten;

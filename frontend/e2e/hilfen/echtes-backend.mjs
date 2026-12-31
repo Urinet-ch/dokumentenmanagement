@@ -416,6 +416,7 @@ export async function weiterleiten(welt, { passt = () => true, merken = async ()
         };
         zustand.anfragen.push(eintrag);
         eintraege.set(anfrage, eintrag);
+        zustand.ereignisse.emit('aenderung');
         if (!oeffentlichesBranding) {
           // Die PWA muss für geschützte Endpunkte das Token der Anmeldung senden; getauscht wird nur dieses.
           assert.equal(await anfrage.headerValue('authorization'), `Bearer ${welt.keycloak.accessToken}`);
