@@ -23,12 +23,12 @@ public interface AlarmSpeicher {
     void vormerken(MandantCode mandant, Befund befund);
 
     /**
-     * Beansprucht einen offenen, noch nicht gemeldeten Alarm; leer, wenn bereits ein Anspruch besteht. Für
-     * Verwaltungsalarme läuft ein Anspruch nach zehn Minuten ab und die Zustellung muss bestätigt werden.
+     * Beansprucht einen offenen, noch nicht gemeldeten Alarm; leer, wenn bereits ein Anspruch besteht. Der Anspruch
+     * läuft nach zehn Minuten ab und muss nach erfolgreicher Zustellung bestätigt werden.
      */
     Optional<Instant> beanspruchen(MandantCode mandant, Befund befund);
 
-    /** Bestätigt bei dauerhaft vorgemerkten Verwaltungsalarmen die Zustellung für den aktuellen Anspruch. */
+    /** Bestätigt die Zustellung für den aktuellen Anspruch. */
     void bestaetigen(MandantCode mandant, Befund befund, Instant anspruch);
 
     /**
