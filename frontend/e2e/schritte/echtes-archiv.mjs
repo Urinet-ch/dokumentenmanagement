@@ -439,7 +439,11 @@ Then('sind Laden, Fehler und Wiederholen der API-Token-Liste zugänglich', async
   const erneut = this.seite.getByRole('button', { name: 'Neu laden', exact: true });
   await perTabErreichen(this.seite, erneut);
   await this.seite.keyboard.press('Enter');
-  await this.seite.getByText('Es gibt keine API-Tokens.', { exact: true }).waitFor();
+  const leer = this.seite
+    .locator('p[aria-hidden="true"]')
+    .filter({ hasText: /^Es gibt keine API-Tokens\.$/ });
+  await leer.waitFor({ state: 'visible' });
+  assert.equal(await leer.count(), 1);
   assert.equal(this.apiTokenLadezustand.anfragen, 2);
 });
 
