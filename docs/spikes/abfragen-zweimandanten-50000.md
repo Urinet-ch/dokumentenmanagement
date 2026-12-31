@@ -20,6 +20,13 @@ wurden über die Anwendung provisioniert; die Bucketerstellung war für diese
 reine Datenbankmessung durch einen Stub ersetzt. Nach dem Befüllen erfolgte
 `VACUUM ANALYZE` der betroffenen Tabellen.
 
+Gegenüber dem Generator wurde dessen einzelner 50'000er-Bestand auf zwei
+Mandanten mit je 25'000 Dokumenten verteilt. Der Generator erzeugt nur
+Dokumente und Finanzdaten; für diese Messung kamen Kontakte, Originaldateien,
+Protokolleinträge und Quellen mit je einem Lauf hinzu, bei einem Mandanten auch
+die Seed-Quellen. Zudem wurden die Dokumente auf drei Eingangskorb-Status
+verteilt statt alle als `ARCHIVIERT` anzulegen.
+
 Gemessen wurde jeweils ein Aufwärmlauf und danach dreimal
 `EXPLAIN (ANALYZE, BUFFERS)` ohne parallele Anfragen und mit abgeschaltetem
 JIT. Die Werte sind PostgreSQL-Ausführungszeiten, keine HTTP-Antwortzeiten.
