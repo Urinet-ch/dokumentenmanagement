@@ -337,6 +337,20 @@ class ManifestPruefenTest {
     }
 
     @Test
+    void verspaetungsschwelleBleibtAnBeidenUmstellungstagenEine24StundenDauer() {
+        LocalDate fruehling = LocalDate.of(2027, 3, 28);
+        ablegen(fruehling, null, BEIDE, Duration.ofHours(24), List.of());
+        assertThat(pruefen(fruehling, fruehling).meldungen())
+                .as("genau 24 Stunden nach %s".formatted(fruehling)).isEmpty();
+
+        LocalDate herbst = LocalDate.of(2027, 10, 31);
+        ablegen(herbst, null, BEIDE, Duration.ofHours(24).plusSeconds(1), List.of());
+        assertThat(pruefen(herbst, herbst).meldungen())
+                .as("24 Stunden und eine Sekunde nach %s".formatted(herbst))
+                .hasSize(2).allMatch(m -> m.contains("verspätet"));
+    }
+
+    @Test
     void einAusDerListeAusgetragenerDienstWirdUeberDenVerweisDesFolgetagsWeiterGeprueft() {
         kette(2, BEIDE, Duration.ofMinutes(20));
         konfiguriert = List.of("haupt");
