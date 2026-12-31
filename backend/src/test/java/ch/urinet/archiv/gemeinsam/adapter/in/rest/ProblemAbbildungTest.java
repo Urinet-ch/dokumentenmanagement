@@ -79,6 +79,7 @@ class ProblemAbbildungTest {
     void fehlendeRessourceBleibtEinNichtGefundenFehler() {
         try (Response antwort = abbildung.framework(new NotFoundException())) {
             assertThat(antwort.getStatus()).isEqualTo(404);
+            assertThat(antwort.getHeaderString("Content-Disposition")).isNull();
             assertThat(antwort.getEntity()).asString().contains("\"fehlercode\":\"NICHT_GEFUNDEN\"");
         }
     }
