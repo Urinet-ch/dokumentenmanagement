@@ -356,6 +356,57 @@ describe('Metadaten bearbeiten: Änderung (Req 10.1)', () => {
     });
   });
 
+  it.each([
+    {
+      name: 'Dezimalzahl',
+      code: 'dezimal',
+      schemaTyp: 'number' as const,
+      gerade: "1'234,5",
+      typografisch: '1’234,5',
+      ungueltig: '1,2,3',
+      erwartet: 1234.5,
+    },
+    {
+      name: 'Ganzzahl',
+      code: 'anzahl',
+      schemaTyp: 'integer' as const,
+      gerade: "1'234",
+      typografisch: '1’234',
+      ungueltig: '12,5',
+      erwartet: 1234,
+    },
+  ])(
+    'prüft und wandelt $name mit beiden Tausenderapostrophen um',
+    ({ code, schemaTyp, gerade, typografisch, ungueltig, erwartet }) => {
+      const art = ART({
+        pflichtfelder: [],
+        zusatzSchema: { type: 'object', properties: { [code]: { type: schemaTyp } } },
+      });
+      const feld = zusatzFelder(art)[0];
+      const d = DOKUMENT({ zusatz: {} });
+      const start = formularAus(d);
+
+      expect(feld.typ).toBe(schemaTyp === 'integer' ? 'ganzzahl' : 'zahl');
+      expect(zusatzGueltig(feld, gerade)).toBe(true);
+      expect(zusatzGueltig(feld, typografisch)).toBe(true);
+      expect(zusatzGueltig(feld, ungueltig)).toBe(false);
+      expect(zusatzGueltig(feld, "'")).toBe(false);
+
+      for (const wert of [gerade, typografisch]) {
+        expect(
+          aenderungAus(
+            d,
+            start,
+            { ...start, zusatz: { [code]: wert }, grund: 'Korrektur' },
+            kontext({ art }),
+          ),
+        ).toEqual({
+          aenderung: { zusatz: { [code]: erwartet }, grund: 'Korrektur' },
+        });
+      }
+    },
+  );
+
   it('meldet ungültige Zusatzwerte mit Feldnamen', () => {
     const d = DOKUMENT();
     const start = formularAus(d);

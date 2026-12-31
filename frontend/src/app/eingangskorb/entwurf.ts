@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Bestaetigung, Bewertung, Dokument } from '../gemeinsam/api';
 import { retryAfterSekunden } from '../gemeinsam/retry-after';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { zahlEingabeLesen } from '../gemeinsam/zahlformat';
 
 /** Felder, die der Eingangskorb anzeigt und beim Bestätigen sendet; Texte so, wie sie im Formular stehen. */
 export interface Entwurf {
@@ -35,8 +36,6 @@ export interface AktionFehler {
 }
 
 type Vorschlag = Record<string, unknown>;
-
-const BETRAG = /^-?\d{1,10}([.,]\d{1,2})?$/;
 
 function text(wert: unknown): string {
   if (typeof wert === 'string') {
@@ -125,13 +124,12 @@ export function bittePruefen(dokument: Dokument, feld: EntwurfFeld): boolean {
 }
 
 export function betragGueltig(betrag: string): boolean {
-  const wert = betrag.trim().replace(/['’]/g, '');
-  return wert === '' || BETRAG.test(wert);
+  return zahlEingabeLesen(betrag, 'betrag').gueltig;
 }
 
 function betragLesen(betrag: string): number | null {
-  const wert = betrag.trim().replace(/['’]/g, '');
-  return wert === '' || !BETRAG.test(wert) ? null : Number(wert.replace(',', '.'));
+  const ergebnis = zahlEingabeLesen(betrag, 'betrag');
+  return ergebnis.gueltig ? ergebnis.wert : null;
 }
 
 const leerZuNull = (wert: string) => (wert.trim() === '' ? null : wert.trim());

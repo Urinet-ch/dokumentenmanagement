@@ -115,6 +115,20 @@ const VHF_ART: Dokumentart = {
   reihenfolge: 0,
 };
 
+const ZAHL_ART: Dokumentart = {
+  ...VHF_ART,
+  code: 'ZAHLEN',
+  name: 'Zahlen',
+  pflichtfelder: ['zusatz.dezimal', 'zusatz.anzahl'],
+  zusatzSchema: {
+    type: 'object',
+    properties: {
+      dezimal: { type: 'number' },
+      anzahl: { type: 'integer' },
+    },
+  },
+};
+
 const LIST_ART: Dokumentart = {
   ...VHF_ART,
   code: 'LIST',
@@ -1549,6 +1563,46 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await klicken(T.bestaetigen);
     http.expectNone({ method: 'PATCH', url: '/api/v1/dokumente/d1' });
     expect(element.textContent).toContain(T.zusatzUngueltig(feldName('zusatz.jahr')));
+  });
+
+  it('bestätigt typografische Tausenderapostrophe in Dezimal- und Ganzzahl-Zusatzfeldern als Zahlen', async () => {
+    await zeigen(dokument({ art: 'ZAHLEN' }), 'geschaeftsstelle', [ZAHL_ART]);
+    await klicken(T.bestaetigen);
+    for (const [feld, wert] of [
+      ['dezimal', '1’234,5'],
+      ['anzahl', '1’234'],
+    ]) {
+      const eingabe = element.querySelector<HTMLInputElement>(`#d1-zusatz-${feld}`)!;
+      eingabe.value = wert;
+      eingabe.dispatchEvent(new Event('input'));
+    }
+
+    await klicken(T.bestaetigen);
+    const patch = http.expectOne({ method: 'PATCH', url: '/api/v1/dokumente/d1' });
+    expect(patch.request.body.zusatz).toEqual({ dezimal: 1234.5, anzahl: 1234 });
+    patch.flush(dokument({ art: 'ZAHLEN', version: 4, zusatz: patch.request.body.zusatz }));
+    await fixture.whenStable();
+    const bestaetigung = http.expectOne('/api/v1/dokumente/d1/bestaetigen');
+    bestaetigung.flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+  });
+
+  it('weist ungültige Dezimal- und Ganzzahl-Zusatzfelder weiterhin ab', async () => {
+    await zeigen(dokument({ art: 'ZAHLEN' }), 'geschaeftsstelle', [ZAHL_ART]);
+    await klicken(T.bestaetigen);
+    for (const [feld, wert] of [
+      ['dezimal', '1,2,3'],
+      ['anzahl', '12,5'],
+    ]) {
+      const eingabe = element.querySelector<HTMLInputElement>(`#d1-zusatz-${feld}`)!;
+      eingabe.value = wert;
+      eingabe.dispatchEvent(new Event('input'));
+    }
+
+    await klicken(T.bestaetigen);
+    http.expectNone({ method: 'PATCH', url: '/api/v1/dokumente/d1' });
+    expect(element.querySelector('#d1-zusatz-dezimal')?.getAttribute('aria-invalid')).toBe('true');
+    expect(element.querySelector('#d1-zusatz-anzahl')?.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('zeigt dem Mitarbeiter keine Aktion (Req 2.6, A6–A10)', async () => {
