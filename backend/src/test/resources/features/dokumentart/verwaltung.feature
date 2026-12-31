@@ -325,11 +325,11 @@ Funktionalität: Dokumentarten verwalten
       | DELETE  | /api/v1/dokumentarten/KORRESPONDENZ  |
 
   # Entschieden von Fabian am 10.11.2026: Die Regel einer Art darf sich auch ändern, wenn sie schon Dokumente hat; sie
-  # wirkt auf neue Dokumente und Neuberechnungen. Die Wirkung auf bestehende Dokumente und Sperren folgt mit 2.3.
+  # wirkt auf neue Dokumente und Neuberechnungen. Das folgende Szenario prüft neue Dokumente und bestehende Sperren.
   # Entschieden von Fabian am 11.11.2026: Auch eine gesetzlich pflichtige Art darf gesenkt werden (`gesetzlichePflicht`
   # ja → nein, weniger als 10 Jahre); das Archiv verhindert das nicht, es protokolliert die Änderung nur.
   @req-9.10
-  Szenario: Die Regel einer Art mit Dokumenten lässt sich ändern, jede Regeländerung kommt mit alt und neu ins Protokoll (Teilnachweis bis 2.3)
+  Szenario: Die Regel einer Art mit Dokumenten lässt sich ändern, jede Regeländerung kommt mit alt und neu ins Protokoll
     Angenommen «inhaber-urinet» eine Dokumentart anlegt:
       """
       {"code": "PROBE_DA_REGEL", "name": "Regel", "vertraulichkeit": "NORMAL", "aufbewahrungJahre": 10,
@@ -364,6 +364,58 @@ Funktionalität: Dokumentarten verwalten
       | regel | aufbewahrungJahre | aufbewahrungAb | gesetzlichePflicht |
       | alt   | 6                 | GESCHAEFTSJAHR | false              |
       | neu   |                   |                | false              |
+
+  @req-9.10
+  Szenario: Eine Regeländerung gilt bei Neuberechnungen, verkürzt aber keine bestehende Sperre
+    Angenommen «inhaber-urinet» eine Dokumentart anlegt:
+      """
+      {"code": "PROBE_DA_REGEL", "name": "Regel", "vertraulichkeit": "NORMAL", "aufbewahrungJahre": 10,
+       "aufbewahrungAb": "GESCHAEFTSJAHR", "gesetzlichePflicht": true}
+      """
+    Und die Archivierung ist bereit
+    Und im Mandanten «urinet» liegt das Dokument «Q» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
+      Wenn «inhaber-urinet» das Dokument «Q» so bestätigt:
+      | art      | PROBE_DA_REGEL |
+      | titel    | Probe           |
+      | datum    | 2026-03-10      |
+      | richtung | AUSGABE         |
+      | betrag   | 12.00           |
+      | waehrung | CHF             |
+    Dann meldet das Archiv Status 202
+    Und hat das Dokument «Q» diese Werte:
+      | aufbewahren_bis | 2036-12-31 |
+    Wenn der Worker die Archivierung ausführt
+    Dann ist das Dokument «Q» im Status «ARCHIVIERT»
+    Und liegen alle Dateien von «Q» unter archiv/ mit Versions-ID und Sperre bis mindestens heute
+    Und die Sperren der Dateien von «Q» sind gemerkt
+    Wenn «inhaber-urinet» die Dokumentart «PROBE_DA_REGEL» ändert:
+      """
+      {"aufbewahrungJahre": 3, "gesetzlichePflicht": false, "grund": "Aufbewahrungsregel anpassen"}
+      """
+    Dann antwortet die Dokumentart-Verwaltung mit Status 200
+    Wenn «inhaber-urinet» das Dokument «Q» so ändert:
+      | datum          | 2025-03-10      |
+      | geschaeftsjahr | 2025            |
+      | grund          | Regel neu prüfen |
+    Dann meldet das Archiv Status 200
+    Und hat das Dokument «Q» diese Werte:
+      | aufbewahren_bis | 2036-12-31 |
+    Und sind die Sperren der Dateien von «Q» unverändert
+    Und hält das Zugriffsprotokoll für «Q» «SPERRE_KONFLIKT» von «inhaber-urinet» mit der Frist bisher «2036-12-31» und neu «2028-12-31» fest
+    Angenommen im Mandanten «urinet» liegt das Dokument «R» im Status «EINGANGSKORB», erfasst von «mitarbeiter-urinet»
+    Wenn «inhaber-urinet» das Dokument «R» so bestätigt:
+      | art      | PROBE_DA_REGEL |
+      | titel    | Probe           |
+      | datum    | 2026-03-10      |
+      | richtung | AUSGABE         |
+      | betrag   | 12.00           |
+      | waehrung | CHF             |
+    Dann meldet das Archiv Status 202
+    Und hat das Dokument «R» diese Werte:
+      | aufbewahren_bis | 2029-12-31 |
+    Wenn der Worker die Archivierung ausführt
+    Dann ist das Dokument «R» im Status «ARCHIVIERT»
+    Und liegen die Dateien von «R» unter archiv/ ohne Sperre
 
   @req-9.10
   Szenario: Ohne Änderung der Regel gibt es keinen Regeländerungseintrag (Gegenprobe)
