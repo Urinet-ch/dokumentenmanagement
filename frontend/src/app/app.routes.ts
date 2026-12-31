@@ -244,7 +244,7 @@ export const routes: Routes = [
     title: titel(TEXTE.menue.protokoll),
   },
   // Chat (Spec 02, Aufgabe 7.4): alle vier Rollen mit dem Recht wie A2 (Entscheid Fabian 14.11.2026); Menüpunkt «Chat»
-  // seit Aufgabe 7.4, Teil b (Backend 7.2, 7.3 gemergt)
+  // seit Aufgabe 7.4b (Backend 7.2, 7.3 gemergt)
   {
     path: 'chat/auswertung',
     loadComponent: () => import('./chat/chat-auswertung').then((m) => m.ChatAuswertung),

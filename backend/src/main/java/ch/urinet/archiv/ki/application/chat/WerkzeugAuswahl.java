@@ -23,8 +23,8 @@ import java.util.function.Predicate;
  * Welche Werkzeuge der Agent für eine Chat-Anfrage angeboten bekommt (Spec 02, Req 3.1, 4.2, 5.2; design.md «Chat-Agent»,
  * {@code ToolProvider} in Aufgabe 7.2). Immer {@value #DOKUMENTE_SUCHEN}, {@value #DOKUMENT_ZEIGEN} und
  * {@value #FRISTEN}; dazu {@value #KENNZAHL} und {@value #OFFENE_POSTEN} nur mit
- * {@link Funktionen#finanzVerfuegbar()} des Mandanten (Aufgabe 7.1, Teil b, Spec 05, Req 8.8); {@code vollstaendigkeit} nur für Rollen, die A3 und A4
- * uneingeschränkt sehen (Aufgabe 7.1, Teil c, {@link #vollstaendigkeitErlaubt}; für andere fehlt es in der Liste, Spec 05,
+ * {@link Funktionen#finanzVerfuegbar()} des Mandanten (Aufgabe 7.1b, Spec 05, Req 8.8); {@code vollstaendigkeit} nur für Rollen, die A3 und A4
+ * uneingeschränkt sehen (Aufgabe 7.1c, {@link #vollstaendigkeitErlaubt}; für andere fehlt es in der Liste, Spec 05,
  * Req 5.4). Im Modus {@link Chatmodus#WISSEN} nur {@value #WISSEN_INDEX} und {@value #WISSEN_SEITE_ZEIGEN}
  * (Spec 04, Requirement 21.2). Beide Wissenswerkzeuge nur, wenn Wissen für den Mandanten freigeschaltet ist (Spec 04,
  * Requirement 22.7); sonst bietet sie weder der Archivchat noch der Wissenschat an. Jede

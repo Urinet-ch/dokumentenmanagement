@@ -60,7 +60,7 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
- * Schritte zu Spec 02, Aufgabe 7.1, Teil c (Req 3.6, 4.2, 5.2): synthetische Dokumente per JDBC, das Werkzeug
+ * Schritte zu Spec 02, Aufgabe 7.1c (Req 3.6, 4.2, 5.2): synthetische Dokumente per JDBC, das Werkzeug
  * {@code vollstaendigkeit} direkt über CDI, jeder Aufruf in einem eigenen Thread ohne Anmeldung (wie bei den anderen
  * Werkzeug-Szenarien). Rolle und Mandant folgen aus dem Namen des Testbenutzers ({@code <rolle>-<mandant>}). Die Daten
  * liegen im Jahr 2003, damit sie nicht mit anderen Szenarien zusammenfallen und die Monate sicher abgeschlossen sind.

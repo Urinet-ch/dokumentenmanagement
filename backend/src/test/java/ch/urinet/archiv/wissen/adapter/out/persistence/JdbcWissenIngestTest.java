@@ -108,7 +108,7 @@ import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 
 /**
- * Lesen und Anlegen für den Ingest-Start (Spec 04, Aufgabe 14.1, Teil a) je Mandant: Jeder Mandant sieht nur Dokumente,
+ * Lesen und Anlegen für den Ingest-Start (Spec 04, Aufgabe 14.1a) je Mandant: Jeder Mandant sieht nur Dokumente,
  * Entwürfe und KI-Verbrauch seines Schemas (tech.md, Mandantentrennung in jedem Repository-Test).
  */
 @QuarkusTest

@@ -56,7 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * tech.md: Leistungsziele erst auf Stufe B mit 50'000 Dokumenten, Aufgabe 5.11); der Messwert steht in der Ausgabe und
  * in design.md. Die Variante ohne Dateinamen (Werkzeuge anderer Sprachmodelle, Spec 01, Req 3.13) misst dieselben Suchen
  * über den {@link SuchePort} und belegt mit {@code EXPLAIN}, dass der Ausdrucksindex aus Changeset 028 greift
- * (Spec 02, Aufgabe 7.1, Teil a).
+ * (Spec 02, Aufgabe 7.1a).
  */
 @QuarkusTest
 class SucheLeistungTest {

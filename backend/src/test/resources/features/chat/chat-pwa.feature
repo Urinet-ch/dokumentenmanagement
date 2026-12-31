@@ -3,7 +3,7 @@
 # (frontend/e2e/hilfen/chat-attrappe.mjs): Das Backend (7.2, 7.3) entsteht parallel. Die Attrappe folgt dem Vertrag aus
 # design.md «Vertrag Welle 7» und liefert den Strom Stück für Stück, absichtlich mitten in Ereignissen zerteilt. Die
 # Szenarien belegen nur die Oberfläche; Rechte, Sichtbarkeit, Protokoll (Req 4.3) und Rate-Limit belegt das Backend.
-# Den Menüpunkt schaltet Aufgabe 7.4, Teil b ein, darum öffnen die Szenarien die Seite über die Adresse. Alle Daten sind
+# Den Menüpunkt schaltet Aufgabe 7.4b ein, darum öffnen die Szenarien die Seite über die Adresse. Alle Daten sind
 # synthetisch.
 @spec-02 @browser @attrappe @infra-export-mail-testaufraeumen
 Funktionalität: Chat in der PWA

@@ -59,7 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
- * Schritte zu Spec 02, Aufgabe 7.1, Teil d (Req 3.1, 2.3, 2.5): das Werkzeug {@code dokumente_suchen} über CDI, jeder Aufruf in
+ * Schritte zu Spec 02, Aufgabe 7.1d (Req 3.1, 2.3, 2.5): das Werkzeug {@code dokumente_suchen} über CDI, jeder Aufruf in
  * einem eigenen Thread ohne Anmeldung, mit Hybridsuche. Embedding-Modell und Reranker sind WireMocks wie bei Aufgabe 6.4:
  * Die Frage ist {@code e0}, ein Abschnitt mit Abstand {@code t} liegt nahe bei ihr, der Reranker kehrt die Reihenfolge
  * um. Der Titel eines Dokuments ist sein Name; so lässt sich jeder Text an den Reranker einem Dokument zuordnen.

@@ -1,4 +1,4 @@
-// Schritte für den Chat gegen das echte Archiv (Spec 02, Aufgabe 7.4, Teil b): Das Sprachmodell ist der WireMock von
+// Schritte für den Chat gegen das echte Archiv (Spec 02, Aufgabe 7.4b): Das Sprachmodell ist der WireMock von
 // KiWireMock; die Antworten registriert das Szenario über dessen Admin-Schnittstelle (Adresse `modell` in
 // browser-backend.json). Alles synthetisch.
 import { After, Given, Then, When } from '@cucumber/cucumber';

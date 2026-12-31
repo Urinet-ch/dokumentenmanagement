@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 
 /**
  * Werkzeug {@code dokumente_suchen} (Spec 02, Req 3.1, 2.3, 2.5, 5.2; Spec 01, Req 3.13): mit {@code frage} und ohne
- * {@code neueste} die {@link HybridSuche} (Aufgabe 7.1, Teil d, {@code k = anzahl}), mit {@code neueste} und bei einem Fehler im
+ * {@code neueste} die {@link HybridSuche} (Aufgabe 7.1d, {@code k = anzahl}), mit {@code neueste} und bei einem Fehler im
  * Hybrid-Pfad die Volltextsuche über den {@link SuchePort}; beide ohne Dateinamen ({@code mitDateiname=false}), auch
  * nicht im Text an den Reranker. Sichtbar nach der {@link Sichtregel} des Kontexts, ohne Status alle
  * ausser {@code VERWORFEN} (wie die Suche der PWA). Ein Partnername löst {@link PartnerAufloesung} auf (exakt, Teilwort, Ähnlichkeit);

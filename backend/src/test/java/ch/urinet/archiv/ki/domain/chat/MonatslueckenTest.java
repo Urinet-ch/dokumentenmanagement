@@ -8,7 +8,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Spec 02, Req 3.6 (Aufgabe 7.1, Teil c): Monate ohne Dokument ab dem ersten Beleg bis zum letzten abgeschlossenen. */
+/** Spec 02, Req 3.6 (Aufgabe 7.1c): Monate ohne Dokument ab dem ersten Beleg bis zum letzten abgeschlossenen. */
 class MonatslueckenTest {
 
     private static final Monatsluecken.Spanne JAHR_2026 = Monatsluecken.monateDes(MonthDay.of(12, 31), 2026).orElseThrow();

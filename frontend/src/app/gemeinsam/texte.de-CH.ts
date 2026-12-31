@@ -2555,7 +2555,7 @@ export const TEXTE = {
     /** Kurzform als Pille in der Liste der Dokumentarten (Gestaltung nach Prototyp) */
     gebuev: 'GeBüV',
   },
-  /** Seite «Chat» (Spec 02, Aufgabe 7.4; Req 6.1–6.3, 4.3); Menüpunkt seit Aufgabe 7.4, Teil b. */
+  /** Seite «Chat» (Spec 02, Aufgabe 7.4; Req 6.1–6.3, 4.3); Menüpunkt seit Aufgabe 7.4b. */
   chat: {
     auswertung: {
       vorzeile: 'Chat',

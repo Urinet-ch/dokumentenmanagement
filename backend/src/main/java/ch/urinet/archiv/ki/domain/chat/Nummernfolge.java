@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 /**
  * Fehlende Nummern einer Folge (Spec 05, design.md «Regeltypen» {@code FOLGE} mit {@code muster: true}; Übergang in
- * Spec 02, Aufgabe 7.1, Teil c). Das Belegnummer-Muster hat die benannte Gruppe {@code nr} und optional {@code jahr}. Gezählt
+ * Spec 02, Aufgabe 7.1c). Das Belegnummer-Muster hat die benannte Gruppe {@code nr} und optional {@code jahr}. Gezählt
  * werden nur Belegnummern, die ganz auf das Muster passen (Altbestand mit anderer Form wird ignoriert) und, wenn das
  * Muster ein {@code jahr} hat, zum verlangten Jahr gehören. Fehlend sind die Nummern zwischen {@value #BEGINN} und der
  * höchsten vorhandenen.

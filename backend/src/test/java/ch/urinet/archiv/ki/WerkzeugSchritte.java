@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
- * Schritte zu Spec 02, Aufgabe 7.1, Teil a (Req 3.5, 5.1, 5.2): synthetische Dokumente per JDBC, die Werkzeuge direkt über CDI,
+ * Schritte zu Spec 02, Aufgabe 7.1a (Req 3.5, 5.1, 5.2): synthetische Dokumente per JDBC, die Werkzeuge direkt über CDI,
  * jeder Aufruf in einem eigenen Thread ohne Request-Kontext und Anmeldung. Der Kontext steht wie zu Beginn einer
  * Chat-Anfrage im {@link WerkzeugKontextRegister}; Rolle und Mandant folgen aus dem Namen des Testbenutzers
  * ({@code <rolle>-<mandant>}), die Benutzer-ID aus seiner Anmeldung.
@@ -639,7 +639,7 @@ public class WerkzeugSchritte {
         }
     }
 
-    // --- Finanzwerkzeuge (Aufgabe 7.1, Teil b) -------------------------------------------------------------------------------
+    // --- Finanzwerkzeuge (Aufgabe 7.1b) -------------------------------------------------------------------------------
 
     @Angenommen("im Mandanten «{word}» liegen diese Finanzbelege:")
     public void finanzbelegeAnlegen(String mandant, DataTable tabelle) throws SQLException {

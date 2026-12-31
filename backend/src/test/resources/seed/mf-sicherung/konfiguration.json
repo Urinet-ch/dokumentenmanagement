@@ -44,5 +44,5 @@
     }
   ],
   "regeln": [],
-  "_zweck": "Synthetischer Seed nur für Tests (Aufgabe 5.5, Teil b, features/protokoll/manifest.feature)"
+  "_zweck": "Synthetischer Seed nur für Tests (Aufgabe 5.5b, features/protokoll/manifest.feature)"
 }

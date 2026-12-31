@@ -10,7 +10,7 @@ import java.util.Set;
 
 /**
  * Monate ohne Dokument (Spec 05, design.md «Regeltypen» {@code ERWARTET} mit {@code je: MONAT}, ohne {@code ab}; Übergang
- * in Spec 02, Aufgabe 7.1, Teil c): vom ersten Monat mit einem Dokument bis zum letzten abgeschlossenen Monat, begrenzt auf die
+ * in Spec 02, Aufgabe 7.1c): vom ersten Monat mit einem Dokument bis zum letzten abgeschlossenen Monat, begrenzt auf die
  * ganzen Monate des Geschäftsjahres. Vor dem ersten Beleg wird nie eine Lücke behauptet.
  */
 public final class Monatsluecken {

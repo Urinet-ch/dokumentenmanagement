@@ -1,6 +1,6 @@
 # language: de
 @spec-02 @infra-export-mail-testaufraeumen
-Funktionalität: Werkzeuge des Chat-Agenten: Suche, Dokument, Fristen (Aufgabe 7.1, Teil a)
+Funktionalität: Werkzeuge des Chat-Agenten: Suche, Dokument, Fristen (Aufgabe 7.1a)
   Die Werkzeuge «dokumente_suchen», «dokument_zeigen» und «fristen» sind reine Java-Methoden; die Szenarien rufen sie
   ohne Sprachmodell über CDI auf, jeden Aufruf in einem eigenen Thread ohne Anmeldung (wie die Callbacks beim
   Streaming). Der Kontext (Mandant, Benutzer, Rolle, Sicht, IP) ist wie zu Beginn einer Chat-Anfrage im Register

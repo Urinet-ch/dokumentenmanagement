@@ -20,7 +20,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Spec 02, Req 3.6, 4.2, 5.2 (Aufgabe 7.1, Teil c): Prüfung der Rolle in der Methode, Grenzen, ausdrückliche Lücke. */
+/** Spec 02, Req 3.6, 4.2, 5.2 (Aufgabe 7.1c): Prüfung der Rolle in der Methode, Grenzen, ausdrückliche Lücke. */
 class VollstaendigkeitAbfrageTest {
 
     private static final MandantCode URINET = new MandantCode("urinet");
