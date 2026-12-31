@@ -6,6 +6,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -14,17 +16,26 @@ public final class MinioBereitschaft {
 
     private static final Duration VERBINDUNGSFRIST = Duration.ofSeconds(1);
     private static final Duration PRUEFPAUSE = Duration.ofMillis(200);
+    private static final String FRIST_ABGELAUFEN = "Objektspeicher MinIO innerhalb der Frist nicht bereit";
+    private static final Set<URI> AUSGEFALLENE_ENDPUNKTE = ConcurrentHashMap.newKeySet();
 
     private MinioBereitschaft() {
     }
 
     public static void warten(URI endpoint, Duration frist) throws InterruptedException {
+        if (AUSGEFALLENE_ENDPUNKTE.contains(endpoint)) {
+            throw new IllegalStateException(FRIST_ABGELAUFEN);
+        }
         HttpClient client = HttpClient.newBuilder().connectTimeout(VERBINDUNGSFRIST).build();
         long ende = System.nanoTime() + frist.toNanos();
         while (true) {
             long verbleibend = ende - System.nanoTime();
             if (verbleibend <= 0) {
-                throw new IllegalStateException("Objektspeicher MinIO innerhalb der Frist nicht bereit");
+                AUSGEFALLENE_ENDPUNKTE.add(endpoint);
+                throw new IllegalStateException(FRIST_ABGELAUFEN);
+            }
+            if (AUSGEFALLENE_ENDPUNKTE.contains(endpoint)) {
+                throw new IllegalStateException(FRIST_ABGELAUFEN);
             }
             HttpRequest anfrage = HttpRequest.newBuilder(endpoint.resolve("/minio/health/ready"))
                     .timeout(Duration.ofNanos(Math.min(verbleibend, VERBINDUNGSFRIST.toNanos())))
