@@ -15,6 +15,10 @@ Given(/^das Branding heisst «(.+)» und hat ein Logo$/, async function (name) {
   this.brandingLogo = logo;
 });
 
+Given('der Browser bevorzugt reduzierte Bewegung', async function () {
+  await this.seite.emulateMedia({ reducedMotion: 'reduce' });
+});
+
 async function einfuehrungsSchritte(seite, rolle, name) {
   const pfade = {
     'texte.de-CH': 'gemeinsam/texte.de-CH.ts',
@@ -149,12 +153,34 @@ Then(/^zeigt die Einführung «(Schritt \d+ von \d+)»(?: (ohne Zurück|mit Foku
   }
 });
 
+Then('sind Übergänge und Animationen in der Einführung deaktiviert', async function () {
+  const stil = await this.seite.locator('app-start .einfuehrung').evaluate((element) => {
+    const berechnet = getComputedStyle(element);
+    return { uebergang: berechnet.transitionProperty, animation: berechnet.animationName };
+  });
+  assert.equal(stil.uebergang, 'none');
+  assert.equal(stil.animation, 'none');
+});
+
+async function mitTastaturWaehlen(seite, knopf) {
+  await seite.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  for (let versuch = 0; versuch < 100; versuch++) {
+    await seite.keyboard.press('Tab');
+    if (await knopf.evaluate((element) => element === document.activeElement)) {
+      await seite.keyboard.press('Enter');
+      return;
+    }
+  }
+  assert.fail('Der Knopf ist mit der Tastatur nicht erreichbar.');
+}
+
 When(/^ich in der Einführung mit der Tastatur «(.+)» wähle$/, async function (name) {
   const karte = this.seite.locator('app-start .einfuehrung');
   const fortschritt = await karte.locator('p').first().innerText();
   const knopf = karte.getByRole('button', { name, exact: true });
-  await knopf.focus();
-  await this.seite.keyboard.press('Enter');
+  await mitTastaturWaehlen(this.seite, knopf);
   if (name === 'Weiter' || name === 'Zurück') {
     await this.seite.waitForFunction((alt) =>
       document.querySelector('app-start .einfuehrung p')?.textContent?.trim() !== alt, fortschritt);
@@ -166,7 +192,7 @@ When('ich die Einführung bis zum letzten Schritt durchgehe', async function () 
   const fortschritt = await karte.locator('p').first().innerText();
   const [, aktuell, gesamt] = fortschritt.match(/^Schritt (\d+) von (\d+)$/);
   for (let schritt = Number(aktuell) + 1; schritt <= Number(gesamt); schritt++) {
-    await karte.getByRole('button', { name: 'Weiter', exact: true }).click({ timeout: 5000 });
+    await mitTastaturWaehlen(this.seite, karte.getByRole('button', { name: 'Weiter', exact: true }));
     await karte.getByText(`Schritt ${schritt} von ${gesamt}`, { exact: true }).waitFor({ timeout: 5000 });
   }
   await karte.getByRole('button', { name: 'Fertig', exact: true }).waitFor();
