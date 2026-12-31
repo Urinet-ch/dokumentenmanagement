@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { ArtKlassifikation } from '../../gemeinsam/api/model/art-klassifikation';
@@ -351,6 +352,7 @@ function analysiereAntwort(wert: unknown): KonfigurationsdateiAnalyse | null {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Verwaltung implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly texte = TEXTE.verwaltung;
   protected readonly gruppe = TEXTE.menueGruppen.verwaltung;
   /** Bereiche der Seite: Das Segment zeigt einen davon, die anderen bleiben mit `hidden` im DOM. */
@@ -687,7 +689,7 @@ export class Verwaltung implements OnInit {
           body,
           'response',
         );
-    anfrage.subscribe({
+    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.speichernFrage.set(null);
@@ -717,7 +719,7 @@ export class Verwaltung implements OnInit {
       return;
     }
     this.beschaeftigt.set(true);
-    this.dokumentartenService.apiV1DokumentartenCodeDelete(code, etag, 'response').subscribe({
+    this.dokumentartenService.apiV1DokumentartenCodeDelete(code, etag, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -810,7 +812,7 @@ export class Verwaltung implements OnInit {
           etag,
           'response',
         );
-    anfrage.subscribe({
+    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -840,7 +842,7 @@ export class Verwaltung implements OnInit {
       return;
     }
     this.beschaeftigt.set(true);
-    this.konfigurationService.apiV1KlassifikationenCodeDelete(code, etag, 'response').subscribe({
+    this.konfigurationService.apiV1KlassifikationenCodeDelete(code, etag, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -914,7 +916,7 @@ export class Verwaltung implements OnInit {
             etag,
             'response',
           );
-    anfrage.subscribe({
+    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -955,7 +957,7 @@ export class Verwaltung implements OnInit {
     this.beschaeftigt.set(true);
     this.konfigurationService
       .apiV1KlassifikationenCodeWerteWertDelete(code, codeWert, etag, 'response')
-      .subscribe({
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (antwort) => {
           this.beschaeftigt.set(false);
           this.nachSchreiben(antwort);
@@ -1024,7 +1026,7 @@ export class Verwaltung implements OnInit {
             'response',
           );
     this.beschaeftigt.set(true);
-    anfrage.subscribe({
+    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -1056,7 +1058,7 @@ export class Verwaltung implements OnInit {
     this.beschaeftigt.set(true);
     this.konfigurationService
       .apiV1DokumentartenArtKlassifikationenCodeDelete(art, code, etag, 'response')
-      .subscribe({
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (antwort) => {
           this.beschaeftigt.set(false);
           this.nachSchreiben(antwort);
@@ -1188,7 +1190,7 @@ export class Verwaltung implements OnInit {
         grund,
       };
       this.beschaeftigt.set(true);
-      this.konfigurationService.apiV1RegelnPost(etag, payload, 'response').subscribe({
+      this.konfigurationService.apiV1RegelnPost(etag, payload, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: beiErfolg,
         error: beiFehler,
       });
@@ -1210,7 +1212,7 @@ export class Verwaltung implements OnInit {
     this.beschaeftigt.set(true);
     this.konfigurationService
       .apiV1RegelnCodePatch(bestehenderCode, etag, payload, 'response')
-      .subscribe({ next: beiErfolg, error: beiFehler });
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: beiErfolg, error: beiFehler });
   }
 
   protected versionAuswahlAendern(seite: 'alt' | 'neu', wert: number | null): void {
@@ -1234,7 +1236,7 @@ export class Verwaltung implements OnInit {
     forkJoin({
       alt: this.konfigurationService.apiV1KonfigurationVersionenNummerGet(alt, 'response'),
       neu: this.konfigurationService.apiV1KonfigurationVersionenNummerGet(neu, 'response'),
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ alt: vorher, neu: nachher }) => {
         this.beschaeftigt.set(false);
         const altInhalt = objekt(vorher.body)?.['inhalt'] ?? vorher.body;
@@ -1293,7 +1295,7 @@ export class Verwaltung implements OnInit {
     const lauf = this.dateiLeseLauf;
     this.konfigurationService
       .apiV1KonfigurationPruefenPost(this.dateiInhalt!, 'response')
-      .subscribe({
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (antwort) => {
           this.beschaeftigt.set(false);
           if (lauf !== this.dateiLeseLauf) {
@@ -1320,7 +1322,7 @@ export class Verwaltung implements OnInit {
     const lauf = this.dateiLeseLauf;
     this.konfigurationService
       .apiV1KonfigurationVergleichenPost(this.dateiInhalt!, 'response')
-      .subscribe({
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (antwort) => {
           this.beschaeftigt.set(false);
           if (lauf !== this.dateiLeseLauf) {
@@ -1372,7 +1374,7 @@ export class Verwaltung implements OnInit {
       return;
     }
     this.beschaeftigt.set(true);
-    this.konfigurationService.apiV1KonfigurationPut(this.dateiInhalt, grund, 'response').subscribe({
+    this.konfigurationService.apiV1KonfigurationPut(this.dateiInhalt, grund, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.etagAktualisieren(antwort);
@@ -1389,7 +1391,7 @@ export class Verwaltung implements OnInit {
 
   protected dateiExportieren(): void {
     this.beschaeftigt.set(true);
-    this.konfigurationService.apiV1KonfigurationGet('response').subscribe({
+    this.konfigurationService.apiV1KonfigurationGet('response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         const text =
@@ -1481,7 +1483,7 @@ export class Verwaltung implements OnInit {
       arten: this.dokumentartenService.apiV1DokumentartenGet('response'),
       klassifikationen: this.konfigurationService.apiV1KlassifikationenGet('response'),
       regeln: this.konfigurationService.apiV1RegelnGet('response'),
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ arten, klassifikationen, regeln }) => {
         const etags = new Set([arten, klassifikationen, regeln].map((a) => a.headers.get('ETag')));
         const [etag] = etags;
@@ -1545,7 +1547,7 @@ export class Verwaltung implements OnInit {
   }
 
   private ladeVersionen(): void {
-    this.konfigurationService.apiV1KonfigurationVersionenGet('response').subscribe({
+    this.konfigurationService.apiV1KonfigurationVersionenGet('response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.standPruefen(antwort);
         const liste = versionenListe(antwort.body);
@@ -1561,7 +1563,7 @@ export class Verwaltung implements OnInit {
   }
 
   private ladeZuordnungen(art: string): void {
-    this.konfigurationService.apiV1DokumentartenArtKlassifikationenGet(art, 'response').subscribe({
+    this.konfigurationService.apiV1DokumentartenArtKlassifikationenGet(art, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         if (this.ausgewaehlteArt() !== art) {
           return;

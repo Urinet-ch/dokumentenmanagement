@@ -79,6 +79,7 @@ export class ImportLaufSeite {
   private readonly injector = inject(Injector);
   private abfrage?: ReturnType<typeof setTimeout>;
   private anfrage?: Subscription;
+  private sendenAnfrage?: Subscription;
   private wartetSeit: number | null = null;
   private abfrageGestoert = false;
 
@@ -333,7 +334,8 @@ export class ImportLaufSeite {
   private senden(anfrage: Observable<ImportLauf>): void {
     this.sendet.set(true);
     this.fehler.set(null);
-    anfrage.subscribe({
+    this.sendenAnfrage?.unsubscribe();
+    this.sendenAnfrage = anfrage.subscribe({
       next: () => {
         this.sendet.set(false);
         this.bestaetigen.set(false);
@@ -417,5 +419,6 @@ export class ImportLaufSeite {
   private anhalten(): void {
     clearTimeout(this.abfrage);
     this.anfrage?.unsubscribe();
+    this.sendenAnfrage?.unsubscribe();
   }
 }

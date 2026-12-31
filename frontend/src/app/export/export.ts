@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -43,6 +44,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Export implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly exporte = inject(ExporteService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly mandantFunktionen = inject(MandantFunktionen);
@@ -89,7 +91,7 @@ export class Export implements OnInit {
   ];
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.beendet = true;
       clearTimeout(this.abfrage);
       this.listeSequenz++;
@@ -118,7 +120,7 @@ export class Export implements OnInit {
     this.laeuft.set(true);
     this.meldung.set(null);
     this.fehler.set(null);
-    this.exporte.apiV1ExportePost({ geschaeftsjahr: jahr }).subscribe({
+    this.exporte.apiV1ExportePost({ geschaeftsjahr: jahr }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.laeuft.set(false);
         this.meldung.set(this.texte.angefordert);
@@ -139,10 +141,10 @@ export class Export implements OnInit {
 
   protected herunterladen(eintrag: ExportEintrag): void {
     this.downloadFehler.set(null);
-    this.exporte.apiV1ExporteIdGet(eintrag.id).subscribe({
+    this.exporte.apiV1ExporteIdGet(eintrag.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (abruf) => {
         if (abruf.url === `/api/v1/exporte/${eintrag.id}/datei`) {
-          this.exporte.apiV1ExporteIdDateiGet(eintrag.id).subscribe({
+          this.exporte.apiV1ExporteIdDateiGet(eintrag.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: (zip) => this.zipSpeichern(eintrag, zip),
             error: (fehler: unknown) => this.downloadFehlerSetzen(eintrag, fehler),
           });
@@ -177,7 +179,7 @@ export class Export implements OnInit {
       this.listeLaedt.set(true);
       this.listeFehler.set(null);
     }
-    this.listenAnfrage = this.exporte.apiV1ExporteGet().subscribe({
+    this.listenAnfrage = this.exporte.apiV1ExporteGet().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (liste) => {
         if (sequenz !== this.listeSequenz) return;
         this.listeLaedt.set(false);

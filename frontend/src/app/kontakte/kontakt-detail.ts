@@ -94,10 +94,13 @@ export class KontaktDetailSeite {
   protected readonly nichtGefunden = computed(() => this.fehler()?.art === 'nichtGefunden');
   private readonly ueberschrift = viewChild<ElementRef<HTMLElement>>('ueberschrift');
   private laufend?: Subscription;
+  private aktionen = new Subscription();
 
   constructor() {
     const params = this.route.paramMap.pipe(map((p) => p.get('id') ?? '')).subscribe((id) => {
       this.id.set(id);
+      this.aktionen.unsubscribe();
+      this.aktionen = new Subscription();
       this.kontakt.set(null);
       this.erfolg.set(null);
       this.hinweis.set(false);
@@ -108,6 +111,7 @@ export class KontaktDetailSeite {
     inject(DestroyRef).onDestroy(() => {
       params.unsubscribe();
       this.laufend?.unsubscribe();
+      this.aktionen.unsubscribe();
     });
   }
 
@@ -194,7 +198,7 @@ export class KontaktDetailSeite {
     this.aktionFehler.set(null);
     this.erfolg.set(null);
     this.hinweis.set(false);
-    this.port.aktivieren(k.id, k.version ?? 0).subscribe({
+    this.aktionen.add(this.port.aktivieren(k.id, k.version ?? 0).subscribe({
       next: () => {
         this.sendet.set(false);
         this.erfolg.set({ text: this.texte.wiederAktiviert });
@@ -210,7 +214,7 @@ export class KontaktDetailSeite {
         }
         this.aktionFehler.set(aktionFehlerText(f, 'aktiv'));
       },
-    });
+    }));
   }
 
   protected zurueck(): void {

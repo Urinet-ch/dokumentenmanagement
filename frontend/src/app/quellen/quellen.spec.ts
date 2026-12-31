@@ -164,7 +164,22 @@ describe('Quellen-Seite', () => {
     expect(element.querySelector('input[type=password]')).not.toBeNull();
   });
 
-  it('wendet die Konfigurations- und Bemerkungsgrenzen an und behält Eingaben nach API-Fehlern', async () => {
+    it('bricht eine laufende Pflegeanfrage beim Verlassen der Seite ab', async () => {
+    const ausstehend = new Subject<Registerquelle>();
+    await starten('inhaber');
+    service.apiV1QuellenCodePatch.mockReturnValue(ausstehend);
+
+    knopf(TEXTE.quellen.bearbeiten).click();
+    fixture.detectChanges();
+    knopf(TEXTE.quellen.speichern).click();
+    expect(ausstehend.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(ausstehend.observed).toBe(false);
+  });
+
+it('wendet die Konfigurations- und Bemerkungsgrenzen an und behält Eingaben nach API-Fehlern', async () => {
     await starten('inhaber');
     knopf(TEXTE.quellen.neueQuelle).click();
     fixture.detectChanges();

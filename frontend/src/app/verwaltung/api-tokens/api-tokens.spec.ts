@@ -106,7 +106,17 @@ describe('API-Token-Übersicht', () => {
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.apiTokens.fehlerLaden);
   });
 
-  it('übernimmt nach erneutem Laden keine verspätete alte Tokenliste', async () => {
+    it('bricht eine laufende Anfrage beim Verlassen der Seite ab', async () => {
+    const antwort = new Subject<ApiToken[]>();
+    await starten([], antwort);
+    expect(antwort.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(antwort.observed).toBe(false);
+  });
+
+it('übernimmt nach erneutem Laden keine verspätete alte Tokenliste', async () => {
     const veraltet = new Subject<ApiToken[]>();
     await starten([], veraltet);
     service.apiV1ApiTokensGet.mockReturnValueOnce(of([TOKEN]));

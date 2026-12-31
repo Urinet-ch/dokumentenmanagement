@@ -210,6 +210,7 @@ export class QuellenSeite implements OnInit {
     };
     this.quellenApi
       .apiV1QuellenCodePatch(quelle.code, `"${quelle.version}"`, aenderung)
+      .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe({
         next: () => {
           this.bearbeitung.set(null);
@@ -238,7 +239,7 @@ export class QuellenSeite implements OnInit {
     this.meldung.set(null);
     this.aktionLaeuft.set(`geheimnis:${quelle.code}`);
     const anfrage: QuelleGeheimnis = { geheimnis };
-    this.quellenApi.apiV1QuellenCodeGeheimnisPut(quelle.code, anfrage).subscribe({
+    this.quellenApi.apiV1QuellenCodeGeheimnisPut(quelle.code, anfrage).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: () => {
         this.aktionLaeuft.set(null);
         this.geheimnisOffen.set(null);
@@ -262,7 +263,7 @@ export class QuellenSeite implements OnInit {
     this.meldung.set(null);
     this.aktionLaeuft.set(`lauf:${quelle.code}`);
     this.bestaetigungEcht.set(null);
-    this.quellenApi.apiV1QuellenCodeLaeufePost(quelle.code, { art }).subscribe({
+    this.quellenApi.apiV1QuellenCodeLaeufePost(quelle.code, { art }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: (lauf) => {
         this.aktionLaeuft.set(null);
         this.meldung.set(this.texte.laufGestartet(lauf.id));
@@ -314,7 +315,7 @@ export class QuellenSeite implements OnInit {
       konfiguration,
       bemerkung: formular.bemerkung.trim(),
     };
-    this.quellenApi.apiV1QuellenPost(anfrage).subscribe({
+    this.quellenApi.apiV1QuellenPost(anfrage).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: () => {
         this.aktionLaeuft.set(null);
         this.neueQuelleOffen.set(false);

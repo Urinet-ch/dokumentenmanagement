@@ -167,7 +167,20 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     expect(element.textContent).toContain(TEXTE.export.status['OFFEN']);
   });
 
-  it('meldet einen Listenfehler und ermöglicht den erneuten Abruf', async () => {
+    it('bricht eine laufende Anforderung beim Verlassen der Seite ab', async () => {
+    await starten([]);
+    const ausstehend = new Subject<ExportEintrag>();
+    service.apiV1ExportePost.mockReturnValue(ausstehend);
+
+    knopf(TEXTE.export.anfordern).click();
+    expect(ausstehend.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(ausstehend.observed).toBe(false);
+  });
+
+it('meldet einen Listenfehler und ermöglicht den erneuten Abruf', async () => {
     await starten(
       [],
       true,
