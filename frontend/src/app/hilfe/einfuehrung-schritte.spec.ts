@@ -59,7 +59,7 @@ describe('Einführung nach Rechten', () => {
       .find(({ titel }) => titel === 'Eingangskorb ansehen');
 
     expect(schritt?.text).toBe(
-      'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet.',
+      'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet. Prüfen und Bestätigen sind anderen Rollen vorbehalten.',
     );
   });
 
@@ -80,7 +80,9 @@ describe('Einführung nach Rechten', () => {
       for (const punkt of MENUE.filter(({ aktion }) => !darf(rolle, aktion))) {
         expect(text, `${rolle}: ${punkt.text}`).not.toContain(punkt.text.toLowerCase());
       }
-      if (!darf(rolle, 'A7')) expect(text).not.toMatch(/\b(?:prüfen|bestätigen)\b/);
+      // Ohne A7 nennt der Text nach design.md («Schritte der Einführung») höchstens, dass andere bestätigen.
+      const pruefen = schritte.filter(({ titel }) => titel === 'Prüfen und bestätigen');
+      expect(pruefen).toHaveLength(darf(rolle, 'A7') ? 1 : 0);
     },
   );
 
