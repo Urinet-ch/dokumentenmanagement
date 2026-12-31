@@ -239,15 +239,19 @@ Then('endet der zweite Upload erfolgreich', async function () {
 
 Then(/^sehe ich die Dateien «(.+)» in dieser Reihenfolge$/, async function (liste) {
   const erwartet = liste.split(', ');
-  let namen = [];
-  for (let versuch = 0; versuch < 20; versuch++) {
-    namen = await this.seite.locator('.datei-name').allInnerTexts();
-    if (JSON.stringify(namen) === JSON.stringify(erwartet)) {
-      break;
-    }
-    await this.seite.waitForTimeout(100);
+  try {
+    await this.seite.waitForFunction(
+      (namen) => {
+        const sichtbar = Array.from(document.querySelectorAll('.datei-name'), (element) => element.innerText);
+        return sichtbar.length === namen.length && sichtbar.every((name, index) => name === namen[index]);
+      },
+      erwartet,
+      { timeout: 2000 },
+    );
+  } catch (fehler) {
+    throw new Error('Die Dateien erschienen nicht rechtzeitig in der erwarteten Reihenfolge.', { cause: fehler });
   }
-  assert.deepEqual(namen, erwartet);
+  assert.deepEqual(await this.seite.locator('.datei-name').allInnerTexts(), erwartet);
 });
 
 Then(/^hat das Archiv einen Upload mit «(.+)» (mit|ohne) «zusammenfassen» erhalten$/, { timeout: 150_000 }, async function (liste, art) {
