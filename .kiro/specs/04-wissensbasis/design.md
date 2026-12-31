@@ -1050,6 +1050,9 @@ Der Zeitplan besteht dort aus Wochentag und Stunde; die bestehende Wissensschnit
 Cron-Ausdruck dar. `archiv.wissen.lint-budget-tokens`, `archiv.wissen.lint-zeitplan` und
 `archiv.wissen.lint-paare` haben ihre oben genannten Startwerte im Code, auch wenn sie nicht in
 `application.properties` stehen.
+Bekannte Grenze (Umsetzungsentscheid Koordination, 31.12.2026): Läuft der Worker in den 60 Sekunden nach einem
+Lint-Termin nicht, fällt dieser Termin bis zum nächsten regulären aus (Startwert: nächster Sonntag); ein Start von Hand
+(A17) ist jederzeit möglich.
 
 ### Dokumentart (Seed-Teil dieser Spec)
 **Historischer Stand:** Die nachfolgende Beschreibung des Seeds und seiner Umsetzung gilt vor Requirement 20.
