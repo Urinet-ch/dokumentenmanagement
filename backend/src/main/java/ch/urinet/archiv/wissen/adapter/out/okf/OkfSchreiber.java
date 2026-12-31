@@ -114,7 +114,7 @@ public final class OkfSchreiber {
                 throw new IllegalArgumentException("Cloud-Paket darf keine interne Kontextstufe haben");
             }
             datei(zip, "paket.yaml", yaml(paketkopf(paket, stufe)));
-            uebersicht(zip, "index.md", index(index));
+            index(zip, index);
             log(zip, log);
             zip.finish();
         }
@@ -203,20 +203,23 @@ public final class OkfSchreiber {
         return ergebnis;
     }
 
-    private static String index(Map<Seitentyp, List<Indexzeile>> gruppen) {
-        StringBuilder text = new StringBuilder(frontmatter(Map.of("okf_version", "0.2"))).append("# Index\n");
+    private static void index(PaketZip zip, Map<Seitentyp, List<Indexzeile>> gruppen)
+            throws IOException {
+        zip.beginnenOhneGrenze("index.md");
+        zip.schreiben(frontmatter(Map.of("okf_version", "0.2")));
+        zip.schreiben("# Index\n");
         for (Seitentyp typ : Seitentyp.values()) {
             List<Indexzeile> seiten = gruppen.getOrDefault(typ, List.of());
             if (!seiten.isEmpty()) {
-                text.append("\n## ").append(typ.datenbankwert()).append("\n\n");
+                zip.schreiben("\n## " + typ.datenbankwert() + "\n\n");
                 for (Indexzeile seite : seiten) {
-                    text.append("* [").append(markdownText(seite.titel())).append("](/")
-                            .append(seite.pfad()).append(".md) - ").append(markdownText(seite.beschreibung()))
-                            .append('\n');
+                    zip.schreiben("* [" + markdownText(seite.titel()) + "](/");
+                    zip.schreiben(seite.pfad());
+                    zip.schreiben(".md) - " + markdownText(seite.beschreibung()) + "\n");
                 }
             }
         }
-        return text.toString();
+        zip.ende();
     }
 
     private static void log(PaketZip zip, Iterable<Logzeile> zeilen) throws IOException, InterruptedException {
@@ -270,13 +273,6 @@ public final class OkfSchreiber {
         zip.ende();
     }
 
-    /** Index und Log wachsen mit der Wissensbasis und haben darum keine Grössengrenze (Req 17.1); Seiten behalten sie. */
-    private static void uebersicht(PaketZip zip, String name, String inhalt) throws IOException {
-        zip.beginnenOhneGrenze(name);
-        zip.schreiben(inhalt);
-        zip.ende();
-    }
-
     private static void unterbrochen() throws InterruptedException {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("OKF-Export unterbrochen");
@@ -288,6 +284,7 @@ public final class OkfSchreiber {
         private final ByteArrayOutputStream datei = new ByteArrayOutputStream();
         private String name;
         private boolean begrenzt;
+        private ZipEntry eintrag;
 
         private PaketZip(OutputStream ziel) {
             zip = new ZipOutputStream(new NichtSchliessend(ziel), StandardCharsets.UTF_8);
@@ -299,9 +296,13 @@ public final class OkfSchreiber {
             datei.reset();
         }
 
-        private void beginnenOhneGrenze(String name) {
-            beginnen(name);
+        private void beginnenOhneGrenze(String name) throws IOException {
+            this.name = name;
             begrenzt = false;
+            // Ohne Kompression bleibt das Verhältnis <= 1, und der Eintrag kann direkt fliessen.
+            zip.setLevel(Deflater.NO_COMPRESSION);
+            eintrag = new ZipEntry(name);
+            zip.putNextEntry(eintrag);
         }
 
         private void schreiben(String text) throws IOException {
@@ -309,15 +310,21 @@ public final class OkfSchreiber {
             if (begrenzt && (long) datei.size() + daten.length > MAX_DATEI) {
                 throw new IOException("Datei des Wissenspakets überschreitet die Grössengrenze");
             }
-            datei.write(daten);
+            if (begrenzt) {
+                datei.write(daten);
+            } else {
+                zip.write(daten);
+            }
         }
 
         private void ende() throws IOException {
-            byte[] daten = datei.toByteArray();
-            zip.setLevel(zuStarkKomprimiert(daten) ? Deflater.NO_COMPRESSION : Deflater.DEFAULT_COMPRESSION);
-            ZipEntry eintrag = new ZipEntry(name);
-            zip.putNextEntry(eintrag);
-            zip.write(daten);
+            if (begrenzt) {
+                byte[] daten = datei.toByteArray();
+                zip.setLevel(zuStarkKomprimiert(daten) ? Deflater.NO_COMPRESSION : Deflater.DEFAULT_COMPRESSION);
+                eintrag = new ZipEntry(name);
+                zip.putNextEntry(eintrag);
+                zip.write(daten);
+            }
             zip.closeEntry();
             if (eintrag.getSize() > eintrag.getCompressedSize() * 100) {
                 throw new IOException("Wissenspaket überschreitet das zulässige Kompressionsverhältnis");
