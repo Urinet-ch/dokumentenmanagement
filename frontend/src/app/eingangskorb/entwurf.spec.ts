@@ -178,6 +178,15 @@ describe('Entwurf', () => {
     expect(bestaetigungAus(entwurf, d).betrag).toBeNull();
   });
 
+  it('liest negative Beträge mit typografischem Tausenderapostroph und Dezimalkomma', () => {
+    const d = dokument();
+    const entwurf: Entwurf = { ...entwurfAus(d), betrag: '-1’234,50', waehrung: 'EUR' };
+
+    expect(betragGueltig(entwurf.betrag)).toBe(true);
+    expect(bestaetigungAus(entwurf, d).betrag).toBe(-1234.5);
+    expect(betragAnzeige(entwurf.betrag, entwurf.waehrung)).toBe("EUR -1'234.50");
+  });
+
   it('ordnet Fehlerfelder zu und behält ungültige Anzeigeeingaben unverändert', () => {
     expect(
       fehlerAus(

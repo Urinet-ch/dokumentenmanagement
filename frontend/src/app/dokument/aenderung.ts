@@ -273,7 +273,7 @@ function tagsAus(wert: string): string[] {
 }
 
 function betragLesen(wert: string): number | null {
-  const roh = wert.trim().replace(/'/g, '');
+  const roh = wert.trim().replace(/['’]/g, '');
   return roh === '' ? null : Number(roh.replace(',', '.'));
 }
 
@@ -396,7 +396,7 @@ export function aenderungAus(
         continue;
       }
       if (feld === 'betrag') {
-        if (!BETRAG.test(neu.betrag.trim().replace(/'/g, '')) && neu.betrag.trim() !== '') {
+        if (!BETRAG.test(neu.betrag.trim().replace(/['’]/g, '')) && neu.betrag.trim() !== '') {
           felder.push('betrag');
         } else {
           aenderung['betrag'] = betragLesen(neu.betrag);
