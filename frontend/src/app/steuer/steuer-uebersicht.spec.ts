@@ -31,6 +31,21 @@ function antwort<T extends {
 }
 
 describe('Steuerübersicht', () => {
+  it('setzt das Steuerjahr nach dem Zürcher Jahreswechsel', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T23:00:00Z'), toFake: ['Date'] });
+    try {
+      konfigurieren();
+      const http = TestBed.inject(HttpTestingController);
+      const fixture = TestBed.createComponent(SteuerUebersicht);
+      fixture.detectChanges();
+      http.expectOne(req => req.url === '/api/v1/steuer/uebersicht/2027').flush(antwort([]));
+      http.verify();
+      fixture.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('fordert eine Mappe an und öffnet den Statuslink samt authentifiziertem Download', async () => {
     const parameter = new BehaviorSubject(convertToParamMap({}));
     konfigurieren(new Set(['A32', 'A34']), 'inhaber', parameter);

@@ -24,7 +24,7 @@ describe('Vollständigkeitsseite', () => {
   let http: HttpTestingController;
   let element: HTMLElement;
 
-  function starten(rolle: 'inhaber' | 'treuhaender'): void {
+  function starten(rolle: 'inhaber' | 'treuhaender', erwartetesJahr?: string): void {
     TestBed.configureTestingModule({
       imports: [VollstaendigkeitSeite],
       providers: [
@@ -38,7 +38,11 @@ describe('Vollständigkeitsseite', () => {
     fixture = TestBed.createComponent(VollstaendigkeitSeite);
     element = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit').flush(BERICHT);
+    const anfrage = http.expectOne((req) => req.url === '/api/v1/vollstaendigkeit');
+    if (erwartetesJahr) {
+      expect(anfrage.request.params.get('geschaeftsjahr')).toBe(erwartetesJahr);
+    }
+    anfrage.flush(BERICHT);
     fixture.detectChanges();
   }
 
@@ -50,6 +54,15 @@ describe('Vollständigkeitsseite', () => {
   }
 
   afterEach(() => http.verify());
+
+  it('setzt das Geschäftsjahr nach dem Zürcher Jahreswechsel', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T23:00:00Z'), toFake: ['Date'] });
+    try {
+      starten('inhaber', '2027');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('zeigt den Bericht lesend ohne Bearbeitungsaktionen', () => {
     starten('treuhaender');

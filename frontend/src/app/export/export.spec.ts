@@ -342,4 +342,18 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     expect(weiterFragen(new HttpErrorResponse({ status: 401 }))).toBe(false);
     expect(weiterFragen(new HttpErrorResponse({ status: 403 }))).toBe(false);
   });
+
+  it('bestimmt das Standardjahr nach dem Zürcher Kalenderdatum am Jahreswechsel', () => {
+    const faelle: [string, number][] = [
+      ['2026-12-31T22:59:00Z', 2025],
+      ['2026-12-31T23:00:00Z', 2026],
+      ['2026-12-31T23:30:00Z', 2026],
+      ['2026-12-31T23:59:00Z', 2026],
+      ['2027-01-01T00:00:00Z', 2026],
+      ['2027-01-01T00:30:00Z', 2026],
+    ];
+    for (const [zeitpunkt, jahr] of faelle) {
+      expect(standardJahr(new Date(zeitpunkt)), zeitpunkt).toBe(jahr);
+    }
+  });
 });

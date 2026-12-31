@@ -11,6 +11,11 @@ export const ABFRAGE_MS = 5000;
 export const JAHR_MIN = 1900;
 export const JAHR_MAX = 2999;
 
+const JAHR_ZUERICH = new Intl.DateTimeFormat('en', {
+  timeZone: 'Europe/Zurich',
+  year: 'numeric',
+});
+
 /** Farbvariante der Status-Pille (styles.scss); ohne Eintrag neutral. */
 export const STATUS_TON: Readonly<Partial<Record<string, string>>> = {
   OFFEN: 'akzent',
@@ -20,7 +25,7 @@ export const STATUS_TON: Readonly<Partial<Record<string, string>>> = {
 
 /** Vorschlag: das zuletzt abgeschlossene Kalenderjahr (Geschäftsjahresende 31.12. bei Urinet). */
 export function standardJahr(heute: Date): number {
-  return heute.getFullYear() - 1;
+  return Number(JAHR_ZUERICH.format(heute)) - 1;
 }
 
 export function jahrGueltig(jahr: number | null): jahr is number {

@@ -362,6 +362,36 @@ describe('Wissensoberfläche', () => {
     }
   });
 
+  it('wertet das Ablaufdatum der Wissensseite nach dem Zürcher Kalendertag aus', async () => {
+    const faelle = [
+      { jetzt: '2026-12-31T22:59:00Z', datum: '2026-12-31' },
+      { jetzt: '2026-12-31T23:00:00Z', datum: '2027-01-01' },
+      { jetzt: '2026-12-31T23:30:00Z', datum: '2027-01-01' },
+      { jetzt: '2026-12-31T23:59:00Z', datum: '2027-01-01' },
+      { jetzt: '2027-01-01T00:00:00Z', datum: '2027-01-01' },
+      { jetzt: '2027-01-01T00:30:00Z', datum: '2027-01-01' },
+    ];
+    try {
+      for (const fall of faelle) {
+        vi.useFakeTimers({ now: new Date(fall.jetzt), toFake: ['Date'] });
+        const fixture = TestBed.createComponent(WissenSeite);
+        fixture.componentRef.setInput('pfad', 'konzepte/probe');
+        fixture.detectChanges();
+        http.expectOne((r) => r.url === '/api/v1/wissensseiten').flush({
+          id: 's1', titel: 'Probe', status: 'AKTIV', veraltetAb: fall.datum, quellen: [],
+        });
+        http.expectOne('/api/v1/wissensseiten/s1/eingehend').flush([]);
+        http.expectOne('/api/v1/wissensseiten/s1/versionen').flush({ versionen: [] });
+        webseitenstatus();
+        await fixture.whenStable();
+        expect(fixture.nativeElement.textContent, fall.jetzt).toContain(TEXTE.wissen.abgelaufen);
+        fixture.destroy();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('zeigt bei fehlender oder unsichtbarer Wissensseite denselben 404-Hinweis', async () => {
     const fixture = TestBed.createComponent(WissenSeite);
     fixture.componentRef.setInput('pfad', 'konzepte/fehlt');
