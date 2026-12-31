@@ -465,9 +465,24 @@ describe('MetadatenFormular (Req 10.1)', () => {
       T.fehlerPflichtfelder(`Belegdatum, ${TEXTE.eingangskorb.zusatzFeld('frist')}`),
     );
     expect(element.querySelector('#bearbeiten-datum')!.getAttribute('aria-invalid')).toBe('true');
+    expect(element.querySelector<HTMLInputElement>('#bearbeiten-datum')!.value).toBe('');
     expect(element.querySelector('#bearbeiten-zusatz-frist')!.getAttribute('aria-invalid')).toBe(
       'true',
     );
+  });
+
+  it('markiert ein Geschäftsjahr ausserhalb der API-Grenzen und behält die Eingabe', async () => {
+    await oeffnen();
+    eingeben('#bearbeiten-geschaeftsjahr', '1899');
+    eingeben('#bearbeiten-grund', 'Jahr korrigieren');
+    await speichern();
+
+    const jahr = element.querySelector<HTMLInputElement>('#bearbeiten-geschaeftsjahr')!;
+    expect(port.aufrufe).toEqual([]);
+    expect(jahr.getAttribute('aria-invalid')).toBe('true');
+    expect(jahr.getAttribute('aria-describedby')).toBe('formular-fehler');
+    expect(jahr.value).toBe('1899');
+    expect(fehler()).toContain(T.feld['geschaeftsjahr']);
   });
 
   it('meldet einen Konflikt (412) an die Ansicht, damit sie neu lädt', async () => {

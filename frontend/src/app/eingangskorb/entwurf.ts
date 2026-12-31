@@ -125,12 +125,12 @@ export function bittePruefen(dokument: Dokument, feld: EntwurfFeld): boolean {
 }
 
 export function betragGueltig(betrag: string): boolean {
-  const wert = betrag.trim().replace(/'/g, '');
+  const wert = betrag.trim().replace(/['’]/g, '');
   return wert === '' || BETRAG.test(wert);
 }
 
 function betragLesen(betrag: string): number | null {
-  const wert = betrag.trim().replace(/'/g, '');
+  const wert = betrag.trim().replace(/['’]/g, '');
   return wert === '' || !BETRAG.test(wert) ? null : Number(wert.replace(',', '.'));
 }
 

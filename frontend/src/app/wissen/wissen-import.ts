@@ -12,6 +12,8 @@ import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { WissenEntwurfZaehler } from './wissen-entwurf-zaehler';
 
+const MAX_PAKET_BYTES = 10 * 1024 * 1024;
+
 type ImportBefund = { code: string; pfad: string };
 interface ImportBericht extends Antwort2 {
   entwurfId: string; status: 'OFFEN'; paketSha256: string; anzahl: Required<Anzahl>;
@@ -50,6 +52,7 @@ export class WissenImport {
   protected readonly texte = TEXTE.wissen.import;
   protected readonly entwuerfe = TEXTE.wissen.entwuerfe;
   protected readonly datei = signal<File | null>(null);
+  protected readonly dateiFehler = signal<string | null>(null);
   protected readonly sendet = signal(false);
   protected readonly bericht = signal<ImportBericht | null>(null);
   protected readonly fehler = signal<string | null>(null);
@@ -81,10 +84,13 @@ export class WissenImport {
     this.sendet.set(false);
     this.datei.set(datei);
     this.zuruecksetzen();
+    if (datei && datei.size > MAX_PAKET_BYTES) {
+      this.dateiFehler.set(this.texte.dateiZuGross);
+    }
   }
 
   protected importieren(): void {
-    if (this.sendet()) return;
+    if (this.sendet() || this.dateiFehler()) return;
     this.zuruecksetzen();
     if (!this.anmeldung.darf('A17')) {
       this.fehler.set(this.texte.nichtErlaubt);
@@ -109,6 +115,10 @@ export class WissenImport {
         },
         error: (fehler: unknown) => {
           this.sendet.set(false);
+          if (fehler instanceof HttpErrorResponse && fehler.status === 413) {
+            this.dateiFehler.set(this.texte.dateiZuGross);
+            return;
+          }
           this.fehler.set(httpFehlerMeldung(fehler));
           const antwort: unknown = fehler instanceof HttpErrorResponse ? fehler.error : null;
           if (antwort && typeof antwort === 'object') {
@@ -127,6 +137,7 @@ export class WissenImport {
   private zuruecksetzen(): void {
     this.bericht.set(null);
     this.fehler.set(null);
+    this.dateiFehler.set(null);
     this.fehlerBefunde.set([]);
     this.vorhandenerEntwurf.set(null);
   }

@@ -9,6 +9,14 @@ describe('Anzeigeformate (product.md «Sprache und Ton»)', () => {
     expect(betrag(Number.NaN)).toBe('');
   });
 
+  it('zeigt den Nullbetrag mit zwei Dezimalstellen', () => {
+    expect(betrag(0, null)).toBe('CHF 0.00');
+  });
+
+  it('zeigt den maximalen Finanzbetrag mit Rappen genau an', () => {
+    expect(betrag(9_999_999_999.99, 'CHF')).toBe("CHF 9'999'999'999.99");
+  });
+
   it('zeigt das Belegdatum ohne Zeitzonen-Verschiebung', () => {
     expect(datum('2026-11-08')).toBe('08.11.2026');
     expect(datum('unsinn')).toBe('');

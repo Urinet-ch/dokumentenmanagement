@@ -66,6 +66,19 @@ class AnforderungsverweiseTest(unittest.TestCase):
         self.assertEqual([], self._befunde(
             "Probe.java", 'String a = "@req-9.9";\nString b = """\n    @req-9.8\n    """;\n'))
 
+    def test_repo_unter_generiertem_ordner_wird_trotzdem_geprueft(self):
+        self.root = self.root / "dist" / "repo"
+        self._spec("01-kern", {1: 1}, [])
+        self.assertEqual(
+            ["backend/Probe.java:1: Req 1.2 existiert in keiner Spec"],
+            self._befunde("Probe.java", "// Req 1.2\n"))
+
+    def test_generierte_ordner_im_repo_werden_weiterhin_ausgelassen(self):
+        datei = self.root / "backend" / "dist" / "Probe.java"
+        datei.parent.mkdir(parents=True)
+        datei.write_text("// Req 9.9\n", encoding="utf-8")
+        self.assertEqual([], pruefe_verweise(self.root))
+
 
 if __name__ == "__main__":
     unittest.main()

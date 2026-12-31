@@ -501,6 +501,7 @@
             <input
               [id]="d.id + '-titel'"
               type="text"
+              maxlength="500"
               [attr.aria-required]="pflicht('titel') || null"
               [attr.aria-invalid]="ungueltig('titel') || null"
               [value]="e.titel"

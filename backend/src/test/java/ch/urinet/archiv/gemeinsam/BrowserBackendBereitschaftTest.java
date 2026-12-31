@@ -9,6 +9,7 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -20,6 +21,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BrowserBackendBereitschaftTest {
+    @Test
+    void meldetContainerstatusUndAusfallDerDockerAbfrage() throws Exception {
+        assertThat(MinioBereitschaft.containerZustand(List.of("printf", "%s\\n",
+                "minio-test | exited | Exited (137) | 9000/tcp")))
+                .isEqualTo("minio-test | exited | Exited (137) | 9000/tcp");
+        assertThat(MinioBereitschaft.containerZustand(List.of("/nicht-vorhandener-docker-befehl")))
+                .isEqualTo("Docker-Abfrage nicht verfügbar");
+    }
+
     @Test
     void wartetBeiVerbindungssperreBisMinioErreichbarIst() throws Exception {
         int port;
@@ -92,9 +102,17 @@ class BrowserBackendBereitschaftTest {
         });
         server.start();
         try {
-            assertThatThrownBy(() -> MinioBereitschaft.warten(endpoint(server), Duration.ofMillis(400)))
+            URI adresse = URI.create("http://benutzer:geheim@127.0.0.1:" + server.getAddress().getPort()
+                    + "/pfad?token=geheim");
+            assertThatThrownBy(() -> MinioBereitschaft.warten(adresse, Duration.ofMillis(400)))
                     .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("Objektspeicher MinIO innerhalb der Frist nicht bereit")
+                    .hasMessageStartingWith("Objektspeicher MinIO innerhalb der Frist nicht bereit")
+                    .hasMessageContaining("http://127.0.0.1:" + server.getAddress().getPort())
+                    .hasMessageContaining("HTTP 503")
+                    .hasMessageContaining("Container:")
+                    .hasMessageNotContaining("benutzer")
+                    .hasMessageNotContaining("geheim")
+                    .hasMessageNotContaining("token")
                     .hasNoCause();
         } finally {
             server.stop(0);
@@ -110,7 +128,10 @@ class BrowserBackendBereitschaftTest {
         assertThatThrownBy(() -> MinioBereitschaft.warten(URI.create("http://127.0.0.1:" + port),
                 Duration.ofMillis(400)))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("Objektspeicher MinIO innerhalb der Frist nicht bereit")
+                .hasMessageStartingWith("Objektspeicher MinIO innerhalb der Frist nicht bereit")
+                .hasMessageContaining("http://127.0.0.1:" + port)
+                .hasMessageContaining("ConnectException")
+                .hasMessageContaining("Container:")
                 .hasNoCause();
     }
 
@@ -121,7 +142,7 @@ class BrowserBackendBereitschaftTest {
             assertThatThrownBy(() -> MinioBereitschaft.warten(
                     URI.create("http://127.0.0.1:" + socket.getLocalPort()), Duration.ofMillis(400)))
                     .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("Objektspeicher MinIO innerhalb der Frist nicht bereit");
+                    .hasMessageStartingWith("Objektspeicher MinIO innerhalb der Frist nicht bereit");
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
         }
     }

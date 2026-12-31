@@ -2,6 +2,7 @@ package ch.urinet.archiv.dokument.domain;
 
 import org.junit.jupiter.api.Test;
 
+import java.text.Normalizer;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,6 +27,15 @@ class DateiNameTest {
     @Test
     void wirdNachNfcNormalisiert() {
         assertThat(DateiName.aus("Rechnung Zu\u0308rich.pdf").anzeige()).isEqualTo("Rechnung Zürich.pdf");
+    }
+
+    @Test
+    void kanonischGleicheNamenWerdenMitAkzentenApostrophEmojiUndRandLeerraumGleichGespeichert() {
+        String nfc = " Élodie d'Arc 👩‍💻.pdf ";
+        String nfd = Normalizer.normalize(nfc, Normalizer.Form.NFD);
+
+        assertThat(DateiName.aus(nfd).speicherbar()).contains("Élodie d'Arc 👩‍💻.pdf")
+                .isEqualTo(DateiName.aus(nfc).speicherbar());
     }
 
     @Test
@@ -75,5 +85,9 @@ class DateiNameTest {
         DateiName lang = DateiName.aus("ä".repeat(300) + ".pdf");
         assertThat(lang.anzeige().codePointCount(0, lang.anzeige().length())).isEqualTo(DateiName.MAX_ZEICHEN);
         assertThat(lang.gueltig()).isTrue();
+
+        DateiName emoji = DateiName.aus("😀".repeat(300) + ".pdf");
+        assertThat(emoji.anzeige()).isEqualTo("😀".repeat(DateiName.MAX_ZEICHEN));
+        assertThat(emoji.anzeige().codePointCount(0, emoji.anzeige().length())).isEqualTo(DateiName.MAX_ZEICHEN);
     }
 }

@@ -59,7 +59,8 @@ public final class ExportDateiname {
         if (roh == null) {
             return Optional.empty();
         }
-        String text = roh.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
+        String text = Normalizer.normalize(roh, Normalizer.Form.NFC)
+                .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
                 .replace("Ä", "Ae").replace("Ö", "Oe").replace("Ü", "Ue").replace("ß", "ss");
         text = MARKEN.matcher(Normalizer.normalize(text, Normalizer.Form.NFKD)).replaceAll("");
         text = NICHT_ERLAUBT.matcher(text).replaceAll("-");

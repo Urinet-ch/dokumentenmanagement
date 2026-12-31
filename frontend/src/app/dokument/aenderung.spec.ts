@@ -255,6 +255,27 @@ describe('Metadaten bearbeiten: Änderung (Req 10.1)', () => {
     });
   });
 
+  it('wendet die Geschäftsjahrgrenzen aus der API an', () => {
+    const d = DOKUMENT();
+    const start = formularAus(d);
+    const grund = 'Grenzprüfung';
+    for (const geschaeftsjahr of ['1900', '2999']) {
+      expect(
+        aenderungAus(
+          d,
+          start,
+          { ...start, titel: 'Neu', geschaeftsjahr, grund },
+          kontext(),
+        ),
+      ).toHaveProperty('aenderung');
+    }
+    for (const geschaeftsjahr of ['1899', '3000']) {
+      expect(
+        aenderungAus(d, start, { ...start, geschaeftsjahr, grund }, kontext()),
+      ).toMatchObject({ pruefung: { felder: ['geschaeftsjahr'] } });
+    }
+  });
+
   it('meldet, wenn nichts geändert ist', () => {
     const d = DOKUMENT();
     const start = formularAus(d);
@@ -274,6 +295,18 @@ describe('Metadaten bearbeiten: Änderung (Req 10.1)', () => {
       kontext(),
     );
     expect(ergebnis).toEqual({ aenderung: { belegnummer: null, betrag: 1500.25, grund: 'g' } });
+  });
+
+  it('liest einen negativen Betrag mit typografischem Tausenderapostroph', () => {
+    const d = DOKUMENT();
+    const start = formularAus(d);
+    const ergebnis = aenderungAus(
+      d,
+      start,
+      { ...start, betrag: '-1’234,50', grund: 'Gutschrift' },
+      kontext(),
+    );
+    expect(ergebnis).toEqual({ aenderung: { betrag: -1234.5, grund: 'Gutschrift' } });
   });
 
   it('prüft Betrag, Währung und Geschäftsjahr vor dem Senden', () => {

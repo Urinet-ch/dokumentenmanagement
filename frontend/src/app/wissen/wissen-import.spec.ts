@@ -83,6 +83,31 @@ describe('Wissenspaket importieren', () => {
     expect(auffrischen).not.toHaveBeenCalled();
   });
 
+  it('weist ein zu grosses Paket am Dateifeld ab und behält die Auswahl', () => {
+    const file = new File(['synthetisch'], 'probe.zip', { type: 'application/zip' });
+    Object.defineProperty(file, 'size', { value: 10 * 1024 * 1024 + 1 });
+    const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: { item: () => file }, configurable: true });
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.textContent).toContain(TEXTE.wissen.import.dateiZuGross);
+    expect(fixture.nativeElement.textContent).toContain('probe.zip');
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    http.expectNone('/api/v1/wissensentwuerfe/import');
+  });
+
+  it('zeigt eine API-Ablehnung wegen Dateigrösse am Dateifeld und behält die Auswahl', async () => {
+    hochladen().flush({ detail: 'Paket zu gross.' }, { status: 413, statusText: 'Content Too Large' });
+    await fixture.whenStable();
+
+    const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(fixture.nativeElement.textContent).toContain(TEXTE.wissen.import.dateiZuGross);
+    expect(fixture.nativeElement.textContent).toContain('probe.zip');
+  });
+
   it('bricht bei Mandantenwechsel den Upload ab und entfernt die Dateiauswahl', async () => {
     const request = hochladen();
     benutzer.set({ ...benutzer(), mandant: 'vhf-gsk' });

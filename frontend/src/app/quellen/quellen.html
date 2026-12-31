@@ -82,12 +82,24 @@
             </label>
             <label>
               {{ texte.bemerkung }}
-              <textarea rows="2" [value]="bearbeitung()!.bemerkung" (input)="bearbeitungsTextAendern('bemerkung', $event)"></textarea>
+              <textarea rows="2" maxlength="1000" [value]="bearbeitung()!.bemerkung" (input)="bearbeitungsTextAendern('bemerkung', $event)"></textarea>
             </label>
             <label>
               {{ texte.konfiguration }}
-              <textarea class="json" rows="5" spellcheck="false" [value]="bearbeitung()!.konfiguration" (input)="bearbeitungsTextAendern('konfiguration', $event)"></textarea>
+              <textarea
+                id="quelle-bearbeiten-konfiguration"
+                class="json"
+                rows="5"
+                spellcheck="false"
+                [attr.aria-invalid]="konfigurationFehlerText('bearbeiten') ? 'true' : null"
+                [attr.aria-describedby]="konfigurationFehlerText('bearbeiten') ? 'quelle-bearbeiten-konfiguration-fehler' : null"
+                [value]="bearbeitung()!.konfiguration"
+                (input)="bearbeitungsTextAendern('konfiguration', $event)"
+              ></textarea>
             </label>
+            @if (konfigurationFehlerText('bearbeiten'); as text) {
+              <p id="quelle-bearbeiten-konfiguration-fehler" class="fehler">{{ text }}</p>
+            }
             <div class="aktionen">
               <button
                 mat-flat-button
@@ -234,11 +246,23 @@
       </label>
       <label>
         {{ texte.konfiguration }}
-        <textarea class="json" rows="5" spellcheck="false" [value]="formular().konfiguration" (input)="textAendern('konfiguration', $event)"></textarea>
+        <textarea
+          id="quelle-neu-konfiguration"
+          class="json"
+          rows="5"
+          spellcheck="false"
+          [attr.aria-invalid]="konfigurationFehlerText('anlegen') ? 'true' : null"
+          [attr.aria-describedby]="konfigurationFehlerText('anlegen') ? 'quelle-neu-konfiguration-fehler' : null"
+          [value]="formular().konfiguration"
+          (input)="textAendern('konfiguration', $event)"
+        ></textarea>
       </label>
+      @if (konfigurationFehlerText('anlegen'); as text) {
+        <p id="quelle-neu-konfiguration-fehler" class="fehler">{{ text }}</p>
+      }
       <label>
         {{ texte.bemerkung }}
-        <textarea rows="2" [value]="formular().bemerkung" (input)="textAendern('bemerkung', $event)"></textarea>
+        <textarea rows="2" maxlength="1000" [value]="formular().bemerkung" (input)="textAendern('bemerkung', $event)"></textarea>
       </label>
       <div class="aktionen">
         <button mat-flat-button type="submit" [disabled]="aktionLaeuft() !== null">

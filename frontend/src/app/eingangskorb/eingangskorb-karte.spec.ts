@@ -307,6 +307,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     unsicher: ['betrag'],
   });
 
+  it('begrenzt den Titel im Bestätigungsformular auf die API-Höchstlänge', async () => {
+    await zeigen(dokument());
+    await klicken(T.aendern);
+    expect(element.querySelector<HTMLInputElement>('#d1-titel')?.maxLength).toBe(500);
+  });
+
   it('bietet bei OHNE_ERGEBNIS das Zurücksetzen mit A10 an', async () => {
     await zeigen(
       dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),
@@ -465,6 +471,22 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     betrag.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]')).toBeNull();
+  });
+
+  it('behält die QR-Herkunft beim Betrag mit geradem oder typografischem Tausenderapostroph', async () => {
+    await zeigen(
+      dokument({
+        vorschlag: { art: 'LIEFERANTENRECHNUNG', betrag: 1234.5, herkunft: { betrag: 'QR' } },
+      }),
+    );
+    await klicken(T.aendern);
+    const betrag = element.querySelector<HTMLInputElement>('#d1-betrag')!;
+    for (const [wert, ausQr] of [["1'234,50", true], ['1’234,51', false], ['1’234,50', true]] as const) {
+      betrag.value = wert;
+      betrag.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]') !== null, wert).toBe(ausQr);
+    }
   });
 
   it('kennzeichnet auch einen nicht zugeordneten Partner-Vorschlag aus QR', async () => {

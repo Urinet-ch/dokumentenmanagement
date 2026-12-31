@@ -11,7 +11,7 @@
     "isomorphic-git": "1.44.18",
     "glob": "14.0.9",
     "qs": "6.16.2",
-    "ws": "8.23.2"
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@cucumber/cucumber": "13.3.0",
