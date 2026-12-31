@@ -1294,7 +1294,7 @@ describe('Verwaltung der Dokumentarten', () => {
     expect(element.textContent).not.toContain('ZUSPAET');
   });
 
-    it('bricht eine laufende Zuordnungsanfrage beim Verlassen der Seite ab', async () => {
+  it('bricht eine laufende Zuordnungsanfrage beim Verlassen der Seite ab', async () => {
     await starten();
     const ausstehend = new Subject<HttpResponse<unknown>>();
     konfigurationService.apiV1DokumentartenArtKlassifikationenGet.mockReturnValueOnce(ausstehend);
@@ -1307,7 +1307,7 @@ describe('Verwaltung der Dokumentarten', () => {
     expect(ausstehend.observed).toBe(false);
   });
 
-it('lehnt eine Konfigurationsdatei über 1 MiB ab, ohne sie zu lesen', async () => {
+  it('lehnt eine Konfigurationsdatei über 1 MiB ab, ohne sie zu lesen', async () => {
     await starten();
     const dateiFeld = element.querySelector<HTMLInputElement>('input[type=file]')!;
     const gross = new File([new Uint8Array(1024 * 1024 + 1)], 'k.json');

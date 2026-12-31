@@ -265,7 +265,8 @@ describe('Kontakte: Detail (Req 17.3, 17.4, 17.6)', () => {
       expect(port.aktionen).toHaveLength(1);
       expect((el('wieder-aktivieren') as HTMLButtonElement).disabled).toBe(true);
     });
-    it('bricht eine laufende Aktion beim Wechsel des Kontakts ab', async () => {
+
+    it('schickt eine Aktion beim Wechsel des Kontakts fertig, ohne den neuen Kontakt zu sperren oder zu ändern', async () => {
       const ausstehend = new Subject<unknown>();
       port.aktionAntwort = () => ausstehend;
       await oeffnen();
@@ -274,10 +275,14 @@ describe('Kontakte: Detail (Req 17.3, 17.4, 17.6)', () => {
       expect(ausstehend.observed).toBe(true);
 
       await harness.navigateByUrl('/kontakte/k2');
+      expect(ausstehend.observed).toBe(true);
+      await laden({ ...inaktiv, id: 'k2' });
+      expect((el('wieder-aktivieren') as HTMLButtonElement).disabled).toBe(false);
 
-      expect(ausstehend.observed).toBe(false);
+      ausstehend.next({});
+      await harness.fixture.whenStable();
+      expect(harness.routeNativeElement!.textContent).not.toContain(TEXTE.kontakte.wiederAktiviert);
     });
-
   });
 
   describe('Bearbeiten, Zusammenführen und Inaktivmarkieren', () => {

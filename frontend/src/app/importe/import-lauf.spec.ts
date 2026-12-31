@@ -249,7 +249,7 @@ describe('Import-Lauf (Aufgabe 4.4)', () => {
       expect(element.querySelector('[role=alert]')!.textContent).toContain(TEXTE.importe.fehlerVerbindung);
     });
 
-        it('bricht eine laufende Übernahme beim Verlassen der Seite ab', async () => {
+    it('schickt eine Übernahme beim Filtern und nach dem Verlassen der Seite fertig', async () => {
       await oeffnen(VORSCHAU);
       const ausstehend = new Subject<ImportLauf>();
       service.apiV1ImporteIdUebernehmenPost.mockReturnValue(ausstehend);
@@ -260,12 +260,18 @@ describe('Import-Lauf (Aufgabe 4.4)', () => {
       await stabil();
       expect(ausstehend.observed).toBe(true);
 
-      fixture.destroy();
+      element.querySelector<HTMLButtonElement>('.kachel[data-ergebnis=NEU]')!.click();
+      await stabil();
+      expect(ausstehend.observed).toBe(true);
 
-      expect(ausstehend.observed).toBe(false);
+      fixture.destroy();
+      expect(ausstehend.observed).toBe(true);
+      const abrufe = service.apiV1ImporteIdGet.mock.calls.length;
+      ausstehend.next(VORSCHAU.lauf as ImportLauf);
+      expect(service.apiV1ImporteIdGet).toHaveBeenCalledTimes(abrufe);
     });
 
-it('zeigt nach der Übernahme die Bilanz', async () => {
+    it('zeigt nach der Übernahme die Bilanz', async () => {
       await oeffnen({
         ...VORSCHAU,
         lauf: { ...VORSCHAU.lauf, status: 'UEBERNOMMEN', angelegt: 1, aktualisiert: 1, ausgelassen: 1, gekennzeichnet: 3 },

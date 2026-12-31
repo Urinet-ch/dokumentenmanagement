@@ -106,7 +106,7 @@ describe('API-Token-Übersicht', () => {
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.apiTokens.fehlerLaden);
   });
 
-    it('bricht eine laufende Anfrage beim Verlassen der Seite ab', async () => {
+  it('bricht das Laden der Tokenliste beim Verlassen der Seite ab', async () => {
     const antwort = new Subject<ApiToken[]>();
     await starten([], antwort);
     expect(antwort.observed).toBe(true);
@@ -116,7 +116,21 @@ describe('API-Token-Übersicht', () => {
     expect(antwort.observed).toBe(false);
   });
 
-it('übernimmt nach erneutem Laden keine verspätete alte Tokenliste', async () => {
+  it('schickt einen Widerruf auch nach dem Verlassen der Seite fertig', async () => {
+    await starten([TOKEN]);
+    const ausstehend = new Subject<void>();
+    service.apiV1ApiTokensTokenIdDelete.mockReturnValue(ausstehend);
+    await aktion(TEXTE.apiTokens.widerrufen);
+    fixture.detectChanges();
+    knopf(zeile(), TEXTE.apiTokens.widerrufBestaetigen).click();
+    expect(ausstehend.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(ausstehend.observed).toBe(true);
+  });
+
+  it('übernimmt nach erneutem Laden keine verspätete alte Tokenliste', async () => {
     const veraltet = new Subject<ApiToken[]>();
     await starten([], veraltet);
     service.apiV1ApiTokensGet.mockReturnValueOnce(of([TOKEN]));

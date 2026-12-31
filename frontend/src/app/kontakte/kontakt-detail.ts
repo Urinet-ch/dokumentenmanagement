@@ -17,6 +17,7 @@ import { KontaktDetail } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { zeitpunkt } from '../gemeinsam/format';
 import { Symbol } from '../gemeinsam/symbol';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { KontaktBearbeiten } from './kontakt-bearbeiten';
 import { KontaktDokumente } from './kontakt-dokumente';
@@ -101,6 +102,7 @@ export class KontaktDetailSeite {
       this.id.set(id);
       this.aktionen.unsubscribe();
       this.aktionen = new Subscription();
+      this.sendet.set(false);
       this.kontakt.set(null);
       this.erfolg.set(null);
       this.hinweis.set(false);
@@ -198,7 +200,7 @@ export class KontaktDetailSeite {
     this.aktionFehler.set(null);
     this.erfolg.set(null);
     this.hinweis.set(false);
-    this.aktionen.add(this.port.aktivieren(k.id, k.version ?? 0).subscribe({
+    this.aktionen.add(schreibanfrage(this.port.aktivieren(k.id, k.version ?? 0)).subscribe({
       next: () => {
         this.sendet.set(false);
         this.erfolg.set({ text: this.texte.wiederAktiviert });

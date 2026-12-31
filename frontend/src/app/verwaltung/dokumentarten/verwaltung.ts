@@ -28,6 +28,7 @@ import {
   zusatzPflichtfelder,
 } from './verwaltung-logik';
 import { Info } from '../../gemeinsam/info';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { DokumentKlassifikationenService } from '../../dokument/klassifikationen';
 
@@ -689,7 +690,7 @@ export class Verwaltung implements OnInit {
           body,
           'response',
         );
-    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.speichernFrage.set(null);
@@ -719,7 +720,7 @@ export class Verwaltung implements OnInit {
       return;
     }
     this.beschaeftigt.set(true);
-    this.dokumentartenService.apiV1DokumentartenCodeDelete(code, etag, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(this.dokumentartenService.apiV1DokumentartenCodeDelete(code, etag, 'response')).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -812,7 +813,7 @@ export class Verwaltung implements OnInit {
           etag,
           'response',
         );
-    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -842,7 +843,7 @@ export class Verwaltung implements OnInit {
       return;
     }
     this.beschaeftigt.set(true);
-    this.konfigurationService.apiV1KlassifikationenCodeDelete(code, etag, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(this.konfigurationService.apiV1KlassifikationenCodeDelete(code, etag, 'response')).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -916,7 +917,7 @@ export class Verwaltung implements OnInit {
             etag,
             'response',
           );
-    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -955,8 +956,7 @@ export class Verwaltung implements OnInit {
       return;
     }
     this.beschaeftigt.set(true);
-    this.konfigurationService
-      .apiV1KlassifikationenCodeWerteWertDelete(code, codeWert, etag, 'response')
+    schreibanfrage(this.konfigurationService.apiV1KlassifikationenCodeWerteWertDelete(code, codeWert, etag, 'response'))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (antwort) => {
           this.beschaeftigt.set(false);
@@ -1026,7 +1026,7 @@ export class Verwaltung implements OnInit {
             'response',
           );
     this.beschaeftigt.set(true);
-    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.nachSchreiben(antwort);
@@ -1056,8 +1056,7 @@ export class Verwaltung implements OnInit {
       return;
     }
     this.beschaeftigt.set(true);
-    this.konfigurationService
-      .apiV1DokumentartenArtKlassifikationenCodeDelete(art, code, etag, 'response')
+    schreibanfrage(this.konfigurationService.apiV1DokumentartenArtKlassifikationenCodeDelete(art, code, etag, 'response'))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (antwort) => {
           this.beschaeftigt.set(false);
@@ -1190,7 +1189,7 @@ export class Verwaltung implements OnInit {
         grund,
       };
       this.beschaeftigt.set(true);
-      this.konfigurationService.apiV1RegelnPost(etag, payload, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      schreibanfrage(this.konfigurationService.apiV1RegelnPost(etag, payload, 'response')).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: beiErfolg,
         error: beiFehler,
       });
@@ -1210,8 +1209,7 @@ export class Verwaltung implements OnInit {
       grund,
     };
     this.beschaeftigt.set(true);
-    this.konfigurationService
-      .apiV1RegelnCodePatch(bestehenderCode, etag, payload, 'response')
+    schreibanfrage(this.konfigurationService.apiV1RegelnCodePatch(bestehenderCode, etag, payload, 'response'))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: beiErfolg, error: beiFehler });
   }
 
@@ -1374,7 +1372,7 @@ export class Verwaltung implements OnInit {
       return;
     }
     this.beschaeftigt.set(true);
-    this.konfigurationService.apiV1KonfigurationPut(this.dateiInhalt, grund, 'response').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(this.konfigurationService.apiV1KonfigurationPut(this.dateiInhalt, grund, 'response')).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (antwort) => {
         this.beschaeftigt.set(false);
         this.etagAktualisieren(antwort);

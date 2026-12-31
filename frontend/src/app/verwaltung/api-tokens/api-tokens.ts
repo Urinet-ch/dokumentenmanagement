@@ -7,6 +7,7 @@ import { ApiToken, APITokensService } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { kontoverwaltungEinstiege } from '../../gemeinsam/anmeldung/kontoverwaltung';
 import { zeitpunkt } from '../../gemeinsam/format';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import {
   AusstellbarerScope,
@@ -148,7 +149,7 @@ export class ApiTokens implements OnInit {
     this.widerrufLaeuft.set(id);
     this.fehler.set(null);
     this.meldung.set(null);
-    this.apiTokens.apiV1ApiTokensTokenIdDelete(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(this.apiTokens.apiV1ApiTokensTokenIdDelete(id)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.bestaetigung.set(null);
         this.meldung.set(this.texte.widerrufErfolgreich);
@@ -253,9 +254,9 @@ export class ApiTokens implements OnInit {
     }
     this.ausstellungLaeuft.set(true);
     this.fehler.set(null);
-    this.apiTokens.apiV1ApiTokensPost({
+    schreibanfrage(this.apiTokens.apiV1ApiTokensPost({
       name, scope, gueltigBis: datum || null, umfangBestaetigt: true,
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    })).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (erstellt) => {
         this.ausstellungLaeuft.set(false);
         this.ausstellungSchliessen();
@@ -335,7 +336,7 @@ export class ApiTokens implements OnInit {
       datum === null
         ? this.apiTokens.apiV1ApiTokensTokenIdGueltigBisDelete(id)
         : this.apiTokens.apiV1ApiTokensTokenIdGueltigBisPut(id, { gueltigBis: datum });
-    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.meldung.set(
           datum === null ? this.texte.ablaufEntfernt : this.texte.ablaufGespeichert,

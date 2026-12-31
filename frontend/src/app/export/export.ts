@@ -17,6 +17,7 @@ import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Info } from '../gemeinsam/info';
 import { MandantFunktionen } from '../gemeinsam/mandant-funktionen';
 import { Symbol, SymbolName } from '../gemeinsam/symbol';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { groesse, zahl, zeit } from '../importe/import-logik';
 import {
@@ -120,7 +121,7 @@ export class Export implements OnInit {
     this.laeuft.set(true);
     this.meldung.set(null);
     this.fehler.set(null);
-    this.exporte.apiV1ExportePost({ geschaeftsjahr: jahr }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(this.exporte.apiV1ExportePost({ geschaeftsjahr: jahr })).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.laeuft.set(false);
         this.meldung.set(this.texte.angefordert);

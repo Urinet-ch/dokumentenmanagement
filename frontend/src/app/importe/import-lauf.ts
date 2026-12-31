@@ -20,6 +20,7 @@ import { Observable, Subscription } from 'rxjs';
 import { ImportLauf, ImportLaufMitZeilen, ImportZeile, ImporteService } from '../gemeinsam/api';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import {
   Entscheid,
@@ -203,7 +204,10 @@ export class ImportLaufSeite {
   private readonly statusTitel = viewChild<ElementRef<HTMLElement>>('statusTitel');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.anhalten());
+    inject(DestroyRef).onDestroy(() => {
+      this.anhalten();
+      this.sendenAnfrage?.unsubscribe();
+    });
     effect(() => {
       const id = this.id();
       untracked(() => {
@@ -334,8 +338,7 @@ export class ImportLaufSeite {
   private senden(anfrage: Observable<ImportLauf>): void {
     this.sendet.set(true);
     this.fehler.set(null);
-    this.sendenAnfrage?.unsubscribe();
-    this.sendenAnfrage = anfrage.subscribe({
+    this.sendenAnfrage = schreibanfrage(anfrage).subscribe({
       next: () => {
         this.sendet.set(false);
         this.bestaetigen.set(false);
@@ -419,6 +422,5 @@ export class ImportLaufSeite {
   private anhalten(): void {
     clearTimeout(this.abfrage);
     this.anfrage?.unsubscribe();
-    this.sendenAnfrage?.unsubscribe();
   }
 }

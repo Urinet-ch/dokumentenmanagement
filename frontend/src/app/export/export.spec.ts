@@ -167,7 +167,7 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     expect(element.textContent).toContain(TEXTE.export.status['OFFEN']);
   });
 
-    it('bricht eine laufende Anforderung beim Verlassen der Seite ab', async () => {
+  it('schickt eine Anforderung auch nach dem Verlassen der Seite fertig und wertet sie nicht mehr aus', async () => {
     await starten([]);
     const ausstehend = new Subject<ExportEintrag>();
     service.apiV1ExportePost.mockReturnValue(ausstehend);
@@ -176,11 +176,14 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     expect(ausstehend.observed).toBe(true);
 
     fixture.destroy();
+    expect(ausstehend.observed).toBe(true);
 
-    expect(ausstehend.observed).toBe(false);
+    const listen = service.apiV1ExporteGet.mock.calls.length;
+    ausstehend.next({} as ExportEintrag);
+    expect(service.apiV1ExporteGet).toHaveBeenCalledTimes(listen);
   });
 
-it('meldet einen Listenfehler und ermöglicht den erneuten Abruf', async () => {
+  it('meldet einen Listenfehler und ermöglicht den erneuten Abruf', async () => {
     await starten(
       [],
       true,
