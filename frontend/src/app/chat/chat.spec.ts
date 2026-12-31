@@ -722,6 +722,32 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(element.querySelector('.gespraech > [role=alert]')).toBeNull();
   });
 
+  it('bietet nach fehlender Berechtigung im neuen Gespräch die Analyse trotz früherer Steuerfrage wieder an', async () => {
+    await senden('Steuerfrage');
+    await ereignis({ typ: 'werkzeug', name: 'steuer_uebersicht' });
+    await ereignis({ typ: 'text', delta: 'Synthetische Steuerantwort' });
+    await ereignis({ typ: 'fertig', gespraechId: 'g1' });
+    port.fragen_.at(-1)!.strom.complete();
+    await fixture.whenStable();
+
+    port.gespraechManuell = true;
+    element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
+    await fixture.whenStable();
+    port.gespraechAntworten[0].error(new ChatFehler('NICHT_ERLAUBT'));
+    await fixture.whenStable();
+    expect(element.textContent).not.toContain('Synthetische Steuerantwort');
+
+    port.gespraechManuell = false;
+    port.verlauf.set('g3', [
+      { id: '9', rolle: 'ASSISTENT', inhalt: 'Neue Antwort', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true },
+    ]);
+    await senden('Neue Frage');
+    await ereignis({ typ: 'text', delta: 'Neue Antwort' });
+    await ereignis({ typ: 'fertig', gespraechId: 'g3', nachrichtId: '9' });
+    await fixture.whenStable();
+    expect(knopf(t.analyseVorschlagen)).not.toBeUndefined();
+  });
+
   it('verwirft die verspätete Antwort eines zuvor geöffneten Gesprächs', async () => {
     port.gespraechManuell = true;
     const gespraeche = element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]');

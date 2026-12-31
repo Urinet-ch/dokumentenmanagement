@@ -310,6 +310,8 @@ export class Chat {
           this.gespraechId.set(null);
           this.modus.set('ARCHIV');
           this.nachrichten.set([]);
+          this.steuerinteraktion.set(false);
+          this.analyseFehler.set(null);
           this.neuBeginnen.set(false);
         }
         this.fehler.set(
