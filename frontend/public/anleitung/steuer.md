@@ -20,7 +20,7 @@ Konflikt bleibt die ganze Auswahl unverändert. Die Auswahl und die gemeinsame �
 Inhaberinnen und Inhabern angezeigt. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen;
-Treuhänder im Privatmandanten mit aktiver Jahresfreigabe für das betreffende Jahr ebenfalls. Eine
+Treuhänder mit aktiver Jahresfreigabe für das betreffende Jahr ebenfalls. Eine
 Bedienfläche in der App gibt es noch nicht. Der Export enthält dieselben bestätigten und sichtbaren
 Werte wie die Übersicht und wird nicht als Datei im Archiv abgelegt. Treuhänder erhalten nur Werte
 aus Dokumenten, die sie sehen dürfen. Der Export ist auf 5'000 Zeilen begrenzt. Ist der Export zu gross, schränken Sie ihn auf eine

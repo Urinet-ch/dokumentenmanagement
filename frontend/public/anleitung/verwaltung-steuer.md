@@ -26,7 +26,7 @@ Die Steuerübersicht ist für Inhaberinnen und Inhaber sowie für Treuhänder mi
 
 ## CSV- und XLSX-Export
 
-Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen. Treuhänder im Privatmandanten können das mit einer aktiven Jahresfreigabe für das betreffende Jahr ebenfalls. Eine Export-Bedienfläche in der App gibt es noch nicht. Der Export enthält bestätigte, sichtbare Werte und wird nicht im Archiv abgelegt; Treuhänder erhalten nur Werte aus für sie sichtbaren Dokumenten. Der Export ist auf 5'000 Zeilen begrenzt.
+Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen. Treuhänder können das mit einer aktiven Jahresfreigabe für das betreffende Jahr ebenfalls. Eine Export-Bedienfläche in der App gibt es noch nicht. Der Export enthält bestätigte, sichtbare Werte und wird nicht im Archiv abgelegt; Treuhänder erhalten nur Werte aus für sie sichtbaren Dokumenten. Der Export ist auf 5'000 Zeilen begrenzt.
 
 ## PDF-Mappe und Jahresfreigabe
 
