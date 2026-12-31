@@ -1,11 +1,15 @@
 package ch.urinet.archiv.gemeinsam;
 
 import org.junit.jupiter.api.Test;
+import org.postgresql.PGProperty;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -19,6 +23,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class JdbcVerbindungszeitgrenzeTest {
+
+    private static final String SCHLUESSEL = "quarkus.datasource.jdbc.additional-jdbc-properties.";
+    /** Längste Anweisungsfrist der Anwendung (Vollexport des Mandanten). */
+    private static final int LAENGSTE_ANWEISUNG_S = 300;
+
+    @Test
+    void konfigurierteLesefristIstDemTreiberBekanntUndLiegtUeberDenAnweisungsfristen() throws IOException {
+        Properties konfiguration = new Properties();
+        try (InputStream inhalt = getClass().getResourceAsStream("/application.properties")) {
+            konfiguration.load(new InputStreamReader(inhalt, StandardCharsets.UTF_8));
+        }
+        String frist = konfiguration.getProperty(SCHLUESSEL + PGProperty.SOCKET_TIMEOUT.getName());
+
+        assertThat(frist).as("Lesefrist der JDBC-Verbindung").isNotNull();
+        assertThat(Integer.parseInt(frist)).isGreaterThan(LAENGSTE_ANWEISUNG_S);
+    }
 
     @Test
     void postgresOhneAntwortWirdDurchSocketZeitgrenzeAbgebrochen() throws Exception {
