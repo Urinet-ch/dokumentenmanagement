@@ -143,6 +143,25 @@ describe('Vollständigkeitsseite', () => {
     expect(jahr.value).toBe(String(maximum + 1));
   });
 
+  it('nimmt nach dem Jahreswechsel das neue Folgejahr an, ohne die Seite neu zu öffnen', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00Z') });
+    try {
+      starten('inhaber');
+      const jahr = element.querySelector<HTMLInputElement>('#geschaeftsjahr')!;
+      expect(jahr.max).toBe('2027');
+      vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
+      jahr.value = '2028';
+      jahr.dispatchEvent(new Event('input'));
+      knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+      fixture.detectChanges();
+      expect(jahr.getAttribute('aria-invalid')).toBeNull();
+      expect(jahr.max).toBe('2028');
+      http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('meldet einen unvollständigen API-Bericht statt einen vollständigen Stand anzuzeigen', () => {
     starten('inhaber');
     knopf(TEXTE.vollstaendigkeit.anzeigen).click();

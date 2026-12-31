@@ -126,7 +126,7 @@
           @if (geheimnisOffen() === quelle.code) {
             <div [id]="'geheimnis-bereich-' + quelle.code" class="geheimnis-eingabe">
               <label [for]="'geheimnis-' + quelle.code">{{ texte.geheimnis }}</label>
-              <input #geheimnis [id]="'geheimnis-' + quelle.code" type="password" maxlength="1000" autocomplete="new-password" />
+              <input #geheimnis [id]="'geheimnis-' + quelle.code" type="password" autocomplete="new-password" />
               <p>{{ texte.geheimnisHinweis }}</p>
               <button
                 mat-button

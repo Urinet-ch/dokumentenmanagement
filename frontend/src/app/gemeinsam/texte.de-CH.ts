@@ -1778,6 +1778,7 @@ export const TEXTE = {
     konfigurationUngueltig: 'Die Konfiguration muss ein gültiges JSON-Objekt sein.',
     konfigurationZuLang: "Die Konfiguration darf höchstens 4'000 Zeichen enthalten.",
     geheimnisFehlt: 'Bitte geben Sie ein Geheimnis ein.',
+    geheimnisZuLang: "Das Geheimnis darf höchstens 1'000 Zeichen enthalten. Es wurde nicht gespeichert.",
     geheimnisGespeichert: 'Das Geheimnis wurde verschlüsselt gespeichert.',
     laufFehler: 'Der Lauf konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
     fehlerLaden: 'Quellen und Läufe konnten nicht geladen werden.',

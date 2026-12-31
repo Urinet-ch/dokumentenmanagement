@@ -198,7 +198,7 @@ describe('Quellen-Seite', () => {
     oeffnen.click();
     fixture.detectChanges();
     const eingabe = element.querySelector<HTMLInputElement>('input[type=password]')!;
-    expect(eingabe.maxLength).toBe(1000);
+    expect(eingabe.maxLength).toBe(-1);
     eingabe.value = 'synthetischer-testwert';
     knopf(TEXTE.quellen.geheimnisSchliessen).click();
     fixture.detectChanges();
@@ -213,6 +213,22 @@ describe('Quellen-Seite', () => {
     fixture.detectChanges();
     expect(service.apiV1QuellenCodeGeheimnisPut).toHaveBeenCalledWith(QUELLE.code, { geheimnis: 'synthetischer-testwert' });
     expect(element.querySelector('input[type=password]')).toBeNull();
+  });
+
+  it('lehnt ein zu langes Geheimnis mit Meldung ab, statt es zu kürzen', async () => {
+    await starten('inhaber');
+    knopf(TEXTE.quellen.geheimnisAendern).click();
+    fixture.detectChanges();
+    const eingabe = element.querySelector<HTMLInputElement>('input[type=password]')!;
+    eingabe.value = 'x'.repeat(1001);
+    knopf(TEXTE.quellen.geheimnisSpeichern).click();
+    fixture.detectChanges();
+    expect(service.apiV1QuellenCodeGeheimnisPut).not.toHaveBeenCalled();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.quellen.geheimnisZuLang);
+
+    eingabe.value = 'x'.repeat(1000);
+    knopf(TEXTE.quellen.geheimnisSpeichern).click();
+    expect(service.apiV1QuellenCodeGeheimnisPut).toHaveBeenCalledTimes(1);
   });
 
   it('besteht die axe-Prüfung mit Pflegeaktionen', async () => {

@@ -64,6 +64,7 @@ const ZAEHLERFELDER: readonly (keyof Quellzaehler)[] = [
 ];
 
 const KONFIGURATION_MAX = 4000;
+const GEHEIMNIS_MAX = 1000;
 
 @Component({
   selector: 'app-quellen',
@@ -206,6 +207,11 @@ export class QuellenSeite implements OnInit {
   protected geheimnisSpeichern(quelle: Registerquelle, geheimnis: string): void {
     if (!this.darfPflegen() || !geheimnis.trim() || this.aktionLaeuft()) {
       if (!geheimnis.trim()) this.fehler.set(this.texte.geheimnisFehlt);
+      return;
+    }
+    // Prüfen statt maxlength: Das Feld würde einen eingefügten Wert sonst unbemerkt kürzen.
+    if (geheimnis.length > GEHEIMNIS_MAX) {
+      this.fehler.set(this.texte.geheimnisZuLang);
       return;
     }
     this.fehler.set(null);

@@ -123,7 +123,6 @@ export class VollstaendigkeitSeite implements OnInit {
   protected readonly gruppe = TEXTE.menueGruppen.bestand;
   protected readonly zeitpunkt = zeitpunkt;
   protected readonly darfBegruenden = computed(() => this.anmeldung.darf('A29'));
-  protected readonly jahrMax = zurcherJahr() + 1;
   protected readonly jahr = signal(zurcherJahr());
   protected readonly bericht = signal<Bericht | null>(null);
   protected readonly laedt = signal(false);
@@ -136,6 +135,10 @@ export class VollstaendigkeitSeite implements OnInit {
 
   ngOnInit(): void {
     this.laden();
+  }
+
+  protected get jahrMax(): number {
+    return zurcherJahr() + 1;
   }
 
   protected jahrAendern(event: Event): void {
