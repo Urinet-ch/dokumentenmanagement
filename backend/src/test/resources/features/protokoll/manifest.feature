@@ -102,6 +102,18 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Und das Prüfwerkzeug meldet für «mf-zweit» vom «10.01.2026» bis «10.01.2026» «Ergebnis: gültig» mit Exit-Code 0
     Und die Ausgabe des Prüfwerkzeugs nennt «MELDUNG 2026-01-10: Zeitstempel von zweit fehlt»
 
+  @req-15.3 @req-15.11 @infra-manifest-testaufraeumen
+  Szenario: Alternative Zeitstempelstufe
+    Angenommen der Mandant «mf-haupt» ist am «10.01.2026» angelegt
+    Und im Mandanten «mf-haupt» wurde das Dokument «D1» am «10.01.2026» um «09:15» archiviert, aufzubewahren bis «31.12.2036»
+    Und der Zeitstempeldienst «haupt» antwortet mit HTTP 503
+    Wenn der Manifest-Lauf für «mf-haupt» bis «10.01.2026» bis zum letzten Versuch läuft
+    Dann endet der Auftrag im Status «FERTIG» nach 3 Versuchen
+    Und hat «mf-haupt» genau je ein Manifest für die Tage vom «10.01.2026» bis «10.01.2026»
+    Und das Manifest «10.01.2026» von «mf-haupt» trägt nur einen Zeitstempel von «zweit»
+    Und das Prüfwerkzeug meldet für «mf-haupt» vom «10.01.2026» bis «10.01.2026» «Ergebnis: gültig» mit Exit-Code 0
+    Und die Ausgabe des Prüfwerkzeugs nennt «MELDUNG 2026-01-10: Zeitstempel von haupt fehlt»
+
   @req-15.8 @req-15.11 @req-16.5 @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Ohne jeden Zeitstempel fehlt das Manifest, und der Inhaber wird alarmiert
     Angenommen der Mandant «mf-alarm» ist am «10.01.2026» angelegt
