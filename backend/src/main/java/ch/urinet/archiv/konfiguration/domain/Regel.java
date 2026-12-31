@@ -54,7 +54,11 @@ public record Regel(String code, String art, String typ, Map<String, Object> par
     }
 
     public record Folge(String feld, boolean muster, Zeitraum zeitraum, String zeitraumFeld,
-                        int beginn) implements Parameter {
+                        int beginn, String ab) implements Parameter {
+        public Folge(String feld, boolean muster, Zeitraum zeitraum, String zeitraumFeld, int beginn) {
+            this(feld, muster, zeitraum, zeitraumFeld, beginn, null);
+        }
+
         @Override
         public List<String> felder() {
             List<String> felder = new ArrayList<>(2);
@@ -126,7 +130,7 @@ public record Regel(String code, String art, String typ, Map<String, Object> par
     }
 
     private static Folge folge(Map<String, Object> p) {
-        schluesselOptional(p, Set.of("zeitraum"), Set.of("feld", "muster", "beginn"));
+        schluesselOptional(p, Set.of("zeitraum"), Set.of("feld", "muster", "beginn", "ab"));
         boolean hatFeld = p.containsKey("feld");
         boolean hatMuster = p.containsKey("muster");
         if (hatFeld == hatMuster || hatMuster && !Boolean.TRUE.equals(p.get("muster"))) {
@@ -146,16 +150,17 @@ public record Regel(String code, String art, String typ, Map<String, Object> par
         if (beginnWert < 1) {
             throw ungueltig();
         }
+        String ab = p.containsKey("ab") ? datum(text(p.get("ab"))) : null;
         Object zeitraum = p.get("zeitraum");
         if ("GESCHAEFTSJAHR".equals(zeitraum)) {
-            return new Folge(feld, hatMuster, Zeitraum.GESCHAEFTSJAHR, null, beginnWert);
+            return new Folge(feld, hatMuster, Zeitraum.GESCHAEFTSJAHR, null, beginnWert, ab);
         }
         if ("GESAMT".equals(zeitraum)) {
-            return new Folge(feld, hatMuster, Zeitraum.GESAMT, null, beginnWert);
+            return new Folge(feld, hatMuster, Zeitraum.GESAMT, null, beginnWert, ab);
         }
         Map<String, Object> feldZeitraum = objekt(zeitraum);
         schluessel(feldZeitraum, Set.of("feld"));
-        return new Folge(feld, hatMuster, Zeitraum.FELD, text(feldZeitraum.get("feld")), beginnWert);
+        return new Folge(feld, hatMuster, Zeitraum.FELD, text(feldZeitraum.get("feld")), beginnWert, ab);
     }
 
     private static Erwartet erwartet(Map<String, Object> p) {
@@ -168,14 +173,7 @@ public record Regel(String code, String art, String typ, Map<String, Object> par
         if (!"BELEGDATUM".equals(datum) && !feldGueltig(datum)) {
             throw ungueltig();
         }
-        String ab = p.containsKey("ab") ? text(p.get("ab")) : null;
-        if (ab != null) {
-            try {
-                LocalDate.parse(ab);
-            } catch (DateTimeParseException e) {
-                throw ungueltig();
-            }
-        }
+        String ab = p.containsKey("ab") ? datum(text(p.get("ab"))) : null;
         String nurMonat = p.containsKey("nurMonat") ? text(p.get("nurMonat")) : null;
         if (nurMonat != null && (!feldGueltig(nurMonat) || !nurMonat.startsWith("zusatz."))) {
             throw ungueltig();
@@ -189,6 +187,15 @@ public record Regel(String code, String art, String typ, Map<String, Object> par
             throw ungueltig();
         }
         return new Erwartet(je, datum, ab, nurMonat, gruppe);
+    }
+
+    private static String datum(String wert) {
+        try {
+            LocalDate.parse(wert);
+            return wert;
+        } catch (DateTimeParseException e) {
+            throw ungueltig();
+        }
     }
 
     private static Map<String, Object> objekt(Object wert) {

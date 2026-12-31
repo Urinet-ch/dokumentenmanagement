@@ -30,7 +30,9 @@ class KonfigurationWissensquelleSeedTest {
         assertThat(urinet.arten()).hasSize(11).extracting(Art::code)
                 .contains("AUSGANGSRECHNUNG", "PROJEKTDOKUMENT").doesNotContain("WISSENSQUELLE");
         assertThat(urinet.einstellungen().geschaeftsjahrEnde()).isEqualTo("12-31");
-        assertThat(urinet.regeln()).hasSize(3);
+        assertThat(urinet.regeln()).extracting(regel -> regel.code()).containsExactlyInAnyOrder(
+                "ausgangsrechnung_folge", "bankbeleg_erwartet", "lohnabrechnung_erwartet",
+                "offerte_folge", "lieferantenbeleg_folge");
     }
 
     @Test

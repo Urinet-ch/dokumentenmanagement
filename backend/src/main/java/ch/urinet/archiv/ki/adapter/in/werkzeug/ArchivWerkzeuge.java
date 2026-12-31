@@ -209,7 +209,8 @@ public class ArchivWerkzeuge {
     @Tool(name = WerkzeugAuswahl.VOLLSTAENDIGKEIT, value = """
             Meldet Lücken für ein Geschäftsjahr, je Kategorie: fehlende Nummern in Belegnummern-Folgen (z. B. \
             Ausgangsrechnungen) und Monate ohne Dokument (z. B. Lohnabrechnungen je Person, Kontoauszüge je Partner), \
-            jeweils ab dem ersten Beleg und nur bis zum letzten abgeschlossenen Monat. Monate stehen als JJJJ-MM. \
+            nach dem für die Regel konfigurierten Startdatum oder, ohne Startdatum, ab dem ersten Beleg; Monate \
+            stehen als JJJJ-MM und reichen nur bis zum letzten abgeschlossenen Monat. \
             Dazu der Datenstand und unter nichtGeprueft, was dieses Werkzeug nicht prüfen kann. Der Bericht enthält \
             auch Quellen, Eingangskorb und Stapel; begründete Lücken sind als solche zu nennen. Eine Reihe ohne \
             fehlende Einträge allein bedeutet nicht, dass der gesamte Bericht vollständig ist. Gruppen werden nur \

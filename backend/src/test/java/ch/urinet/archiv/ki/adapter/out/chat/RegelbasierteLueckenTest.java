@@ -70,6 +70,57 @@ class RegelbasierteLueckenTest {
     }
 
     @Test
+    void gesamtfolgeBeginntAbDatumUndZaehltDortAuchAeltereBelege() {
+        // 5 und 11 stammen von Belegen vor «ab»: 5 liegt vor dem Beginn, 11 (Dezember, Nummer im Januar) mitten in der Folge
+        var reihe = gesamtfolge(2027, "12-31", List.of("5", "10", "11", "13"), List.of("10", "13"))
+                .kategorien().getFirst().reihen().getFirst();
+
+        assertThat(reihe.fehlend()).containsExactly("12");
+        assertThat(reihe.vorhanden()).isEqualTo(3);
+    }
+
+    @Test
+    void gesamtfolgeOhneBelegAbDatumPrueftNichts() {
+        assertThat(gesamtfolge(2027, "12-31", List.of("5", "8"), List.of()).kategorien()).singleElement()
+                .satisfies(kategorie -> assertThat(kategorie.reihen()).isEmpty());
+    }
+
+    @Test
+    void vorDemGeschaeftsjahrDesDatumsPrueftDieFolgeNichts() {
+        assertThat(gesamtfolge(2026, "12-31", List.of("10", "12"), List.of("10", "12")).kategorien()).singleElement()
+                .satisfies(kategorie -> assertThat(kategorie.reihen()).isEmpty());
+        // Endet das Geschäftsjahr am 30.06., gehört der 01.01.2027 zu 2027 und 2026 bleibt ungeprüft
+        assertThat(gesamtfolge(2026, "06-30", List.of("10", "12"), List.of("10", "12")).kategorien().getFirst().reihen())
+                .isEmpty();
+        assertThat(gesamtfolge(2027, "06-30", List.of("10", "12"), List.of("10", "12")).kategorien().getFirst().reihen())
+                .hasSize(1);
+    }
+
+    private static Lueckenbericht.Bericht gesamtfolge(int geschaeftsjahr, String geschaeftsjahrEnde, List<String> alle,
+                                                      List<String> abDatum) {
+        Regel regel = new Regel("lieferantenbeleg_folge", "LIEFERANTENBELEG", "FOLGE",
+                Map.of("feld", "zusatz.nummer", "zeitraum", "GESAMT", "ab", "2027-01-01"),
+                "WARNUNG", "Lieferantenbelegnummer fehlt", true);
+        Konfiguration.Art art = new Konfiguration.Art("LIEFERANTENBELEG", "Lieferantenbeleg", null, List.of(), List.of(),
+                null, "NORMAL", new Konfiguration.Aufbewahrung(null, "BELEGDATUM"), false, true);
+        Konfiguration config = new Konfiguration(1,
+                new Konfiguration.Einstellungen(geschaeftsjahrEnde, new Konfiguration.Kennungen(null, List.of())),
+                List.of(art), List.of(), List.of(regel));
+        WerkzeugDaten daten = (WerkzeugDaten) java.lang.reflect.Proxy.newProxyInstance(
+                RegelbasierteLueckenTest.class.getClassLoader(), new Class<?>[]{WerkzeugDaten.class},
+                (proxy, methode, args) -> switch (methode.getName()) {
+                    case "folgewerte" -> {
+                        java.time.LocalDate ab = ((WerkzeugDaten.Folgequelle) args[0]).ab();
+                        assertThat(ab).isIn(null, java.time.LocalDate.of(2027, 1, 1));
+                        yield ab == null ? alle : abDatum;
+                    }
+                    case "belege" -> (long) alle.size();
+                    default -> throw new UnsupportedOperationException(methode.getName());
+                });
+        return new KonfigurierteLuecken(daten, () -> config).erstellen(new MandantCode("urinet"), geschaeftsjahr, SICHT);
+    }
+
+    @Test
     void deaktivierteRegelnErzeugenKeineKategorie() {
         Regel regel = new Regel("aus", "RECHNUNG", "FOLGE",
                 Map.of("feld", "geschaeftsjahr", "zeitraum", "GESAMT"), "WARNUNG", "Nicht aktiv", false);

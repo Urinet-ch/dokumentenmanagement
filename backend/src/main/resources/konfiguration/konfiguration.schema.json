@@ -449,7 +449,8 @@
             { "$ref": "#/$defs/zeitraumFeld" }
           ]
         },
-        "beginn": { "type": "integer", "minimum": 1, "default": 1 }
+        "beginn": { "type": "integer", "minimum": 1, "default": 1 },
+        "ab": { "type": "string", "format": "date" }
       },
       "oneOf": [
         { "required": ["feld"], "not": { "required": ["muster"] } },
