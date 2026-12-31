@@ -87,6 +87,28 @@ class JdbcStapelAlarmSpeicherTest {
     }
 
     @Test
+    void fehlversandNachAblaufDesFenstersWirdEbenfallsWiederholt() throws Exception {
+        vorbereiten(URINET);
+        Befund befund = befund(UUID.randomUUID(), Befund.STAPEL_ENTSCHEID_UNGUELTIG);
+        speicher.bestaetigen(URINET, befund, speicher.beanspruchen(URINET, befund).orElseThrow());
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update m_urinet.alarm set gemeldet = clock_timestamp() - interval '24 hours' "
+                             + "where schluessel = ?")) {
+            aendern.setString(1, "stapel:" + befund.gegenstand() + ":" + befund.status());
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        assertThat(speicher.offeneZustellungen(URINET)).as("ohne neuen Anlass keine Zustellung").isEmpty();
+
+        var anspruch = speicher.beanspruchen(URINET, befund).orElseThrow();
+        speicher.freigeben(URINET, befund, anspruch);
+
+        assertThat(speicher.offeneZustellungen(URINET)).containsExactly(befund);
+        speicher.bestaetigen(URINET, befund, speicher.beanspruchen(URINET, befund).orElseThrow());
+        assertThat(speicher.offeneZustellungen(URINET)).isEmpty();
+    }
+
+    @Test
     void konkurrierendeAnspruecheWerdenNurEinmalErteilt() throws Exception {
         vorbereiten(URINET);
         Befund befund = befund(UUID.randomUUID(), Befund.STAPEL_ENTSCHEID_UNGUELTIG);

@@ -187,7 +187,7 @@ public class MailEingang {
                         }
                     });
             konfiguration.erfolgreich(mandant);
-                    abrufGestoert.remove(mandant);
+            abrufGestoert.remove(mandant);
             nachrichtenFehler(mandant, abruf);
             quarantaeneAlarmPruefen(mandant, abruf);
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {

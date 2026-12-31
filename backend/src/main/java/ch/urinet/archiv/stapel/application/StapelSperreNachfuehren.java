@@ -93,7 +93,13 @@ public class StapelSperreNachfuehren {
                                 befund.quelle(), mandant.wert(), e.getClass().getName());
                     }
                 } else {
-                    alarme.freigeben(mandant, befund, anspruch);
+                    try {
+                        alarme.freigeben(mandant, befund, anspruch);
+                    } catch (RuntimeException e) {
+                        // Die Dokumentänderung hängt nicht am Alarm; der Anspruch verfällt nach zehn Minuten von selbst
+                        LOG.warnf("Stapel-Alarm %s für Mandant %s nicht freigegeben; Anspruch verfällt (%s)",
+                                befund.quelle(), mandant.wert(), e.getClass().getName());
+                    }
                 }
             });
             return;

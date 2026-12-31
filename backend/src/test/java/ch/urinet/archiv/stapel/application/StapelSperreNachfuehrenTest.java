@@ -156,6 +156,20 @@ class StapelSperreNachfuehrenTest {
     }
 
     @Test
+    void gescheiterteFreigabeDesAlarmsBrichtDieDokumentaenderungNichtAb() {
+        Aufruf aufruf = new Aufruf(mitDokumenten(stand(true, LocalDate.of(2037, 12, 31),
+                LocalDate.of(2037, 12, 31), true),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, true, 2037),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.OFFEN, false, 2045)));
+        aufruf.freigabeScheitert = true;
+
+        aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+
+        assertThat(aufruf.befunde).hasSize(1);
+        assertThat(aufruf.freigegeben).isEmpty();
+    }
+
+    @Test
     void unbefristeteVorgabeVerlaengertDieSperreUndBleibtUnbefristet() {
         Aufruf aufruf = new Aufruf(stand(true, LocalDate.of(2037, 12, 31),
                 LocalDate.of(2037, 12, 31), true));
@@ -266,6 +280,7 @@ class StapelSperreNachfuehrenTest {
         private final List<Befund> freigegeben = new ArrayList<>();
         private final Set<Befund> ansprueche;
         private boolean alarmGelingt;
+        private boolean freigabeScheitert;
         private final StapelSperreNachfuehren service;
 
         private Aufruf(StapelAbschlussPort.Stand stand) {
@@ -321,6 +336,9 @@ class StapelSperreNachfuehrenTest {
                                 ? Optional.of(Instant.parse("2026-01-01T00:00:00Z")) : Optional.empty();
                         case "bestaetigen" -> null;
                         case "freigeben" -> {
+                            if (freigabeScheitert) {
+                                throw new IllegalStateException("Datenbank nicht erreichbar");
+                            }
                             Befund befund = (Befund) argumente[1];
                             ansprueche.remove(befund);
                             freigegeben.add(befund);

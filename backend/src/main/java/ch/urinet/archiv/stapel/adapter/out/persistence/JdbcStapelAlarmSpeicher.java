@@ -31,7 +31,10 @@ public class JdbcStapelAlarmSpeicher implements StapelAlarmSpeicher {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Optional<Instant> beanspruchen(MandantCode mandant, Befund befund) {
         String tabelle = mandant.schema() + ".alarm";
-        String sql = "update " + tabelle + " set anspruch_bis = clock_timestamp() + interval '10 minutes' "
+        // Ein neuer Anlass nach Ablauf des Fensters beginnt eine neue Zustellung: Ohne das Leeren von gemeldet fände der
+        // Überwachungstakt einen gescheiterten Versand nicht wieder
+        String sql = "update " + tabelle + " set anspruch_bis = clock_timestamp() + interval '10 minutes', "
+                + "gemeldet = null "
                 + "where schluessel = ? and (gemeldet is null or gemeldet <= clock_timestamp() - interval '24 hours') "
                 + "and (anspruch_bis is null or anspruch_bis < clock_timestamp()) returning anspruch_bis";
         try (Connection verbindung = datenquelle.get().getConnection();
@@ -53,8 +56,7 @@ public class JdbcStapelAlarmSpeicher implements StapelAlarmSpeicher {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void bestaetigen(MandantCode mandant, Befund befund, Instant anspruch) {
         String sql = "update " + mandant.schema() + ".alarm set gemeldet = clock_timestamp(), anspruch_bis = null "
-                + "where schluessel = ? and anspruch_bis = ? "
-                + "and (gemeldet is null or gemeldet <= clock_timestamp() - interval '24 hours')";
+                + "where schluessel = ? and anspruch_bis = ? and gemeldet is null";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement anweisung = verbindung.prepareStatement(sql)) {
             anweisung.setString(1, schluessel(befund));

@@ -417,7 +417,8 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   verändert ihn nicht. Der laufende Anspruch liegt zehn Minuten in `anspruch_bis`; ein Versandfehler gibt ihn sofort
   frei. Bei einem Absturz wird der abgelaufene Anspruch im nächsten Überwachungstakt erneut versucht. Nach
   erfolgreichem Versand liegt der Zeitpunkt in `gemeldet`; je Schlüssel gilt ein festes, nicht einstellbares
-  24-Stunden-Fenster, danach löst erst ein neues Auftreten einen Anspruch aus. Bricht der Prozess nach einer vom
+  24-Stunden-Fenster, danach löst erst ein neues Auftreten einen Anspruch aus. Dieser leert `gemeldet`, damit der
+  Überwachungstakt auch dann einen gescheiterten Versand wiederholt. Bricht der Prozess nach einer vom
   Mailserver angenommenen Mail, aber vor der erfolgreichen Rückmeldung ab, hat die Wiederholung Vorrang und eine
   doppelte Mail ist zulässig (Entscheid Fabian 31.12.2026, PR #2115). Ein fehlender Empfänger wird wie ein
   fehlgeschlagener Versand behandelt.
