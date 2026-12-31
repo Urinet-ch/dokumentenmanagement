@@ -17,6 +17,9 @@ export interface Registerquelle {
     code: string;
     name: string;
     typ: Registerquelle.TypEnum;
+    /**
+     * JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen
+     */
     konfiguration: object;
     status: Registerquelle.StatusEnum;
     bemerkung?: string | null;

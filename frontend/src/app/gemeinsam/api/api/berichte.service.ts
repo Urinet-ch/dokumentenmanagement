@@ -39,7 +39,7 @@ export class BerichteService extends BaseService {
      * Lückenbericht für ein Geschäftsjahr
      * Liefert Lücken nur für Rollen mit uneingeschränkter Sicht auf alle Vertraulichkeitsstufen.
      * @endpoint get /api/v1/berichte/luecken
-     * @param geschaeftsjahr Geschäftsjahr (2000 bis zum nächsten Kalenderjahr)
+     * @param geschaeftsjahr Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

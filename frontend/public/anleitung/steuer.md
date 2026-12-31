@@ -1,8 +1,7 @@
 Die Steuerübersicht zeigt bestätigte Steuerwerte archivierter Dokumente für das gewählte Steuerjahr.
-Sie ist nur verfügbar, wenn die Steuerfunktion für Ihren Mandanten aktiv ist. In der PWA steht die
-Übersicht derzeit nur Inhaberinnen und Inhabern zur Verfügung. Es erscheinen nur Dokumente, die
-Sie sehen dürfen.
-Treuhänder können sie auch mit einer aktiven Jahresfreigabe noch nicht in der App öffnen.
+Sie ist nur verfügbar, wenn die Steuerfunktion für Ihren Mandanten aktiv ist. Inhaberinnen und
+Inhaber können die Übersicht öffnen. Treuhänder können sie für Jahre mit aktiver Jahresfreigabe
+öffnen; für andere Jahre erscheint ein Hinweis. Es erscheinen nur Dokumente, die Sie sehen dürfen.
 Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst
 wurde; sonst prüfen Sie unter «Verwaltung» → «Einstellungen» → «Steuerkategorien» den Schalter und
 mindestens eine freigegebene Kategorie.
@@ -21,7 +20,7 @@ Konflikt bleibt die ganze Auswahl unverändert. Die Auswahl und die gemeinsame �
 Inhaberinnen und Inhabern angezeigt. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen;
-Treuhänder im Privatmandanten mit aktiver Jahresfreigabe für das betreffende Jahr ebenfalls. Eine
+Treuhänder mit aktiver Jahresfreigabe für das betreffende Jahr ebenfalls. Eine
 Bedienfläche in der App gibt es noch nicht. Der Export enthält dieselben bestätigten und sichtbaren
 Werte wie die Übersicht und wird nicht als Datei im Archiv abgelegt. Treuhänder erhalten nur Werte
 aus Dokumenten, die sie sehen dürfen. Der Export ist auf 5'000 Zeilen begrenzt. Ist der Export zu gross, schränken Sie ihn auf eine
@@ -29,8 +28,9 @@ Kategorie mit höchstens 5'000 Zeilen ein.
 
 ## PDF-Steuermappe
 
-Als Inhaberin oder Inhaber können Sie unter «PDF-Steuermappe» für das gewählte
-Steuerjahr «Mappe anfordern» wählen. Die Erstellung läuft im Hintergrund. Die Ansicht zeigt den
+Inhaberinnen und Inhaber sowie Treuhänder mit aktiver Jahresfreigabe können unter
+«PDF-Steuermappe» für das gewählte Steuerjahr «Mappe anfordern» wählen. Die Erstellung läuft im
+Hintergrund. Die Ansicht zeigt den
 Status «In Bearbeitung» und die Anzahl verarbeiteter Dokumente. Der Status wird automatisch aktualisiert.
 Mit «Status aktualisieren» fragen Sie ihn bei Bedarf erneut ab. Bei «Fehlgeschlagen» erscheint eine Fehlermeldung,
 sofern eine vorliegt. Bei «Bereit» können Sie «Mappe herunterladen» wählen.
@@ -64,9 +64,9 @@ archivierter Dokumente zählen in der Übersicht. Eine freie Bedienfläche zum m
 Ändern einzelner Markierungen ist noch nicht vorhanden.
 
 Jahresfreigaben erteilen oder widerrufen dürfen nur Inhaberinnen und Inhaber; eine Bedienfläche
-dafür gibt es derzeit nicht. Die PWA bietet Treuhändern auch keine PDF-Steuermappe. CSV-/XLSX-Exporte haben
-keine Bedienfläche in der App und werden direkt über die Schnittstelle heruntergeladen. Weitere
-Informationen zum Treuhänder-Jahresexport stehen in der Anleitung «Jahresexport».
+dafür gibt es derzeit nicht. CSV-/XLSX-Exporte haben keine Bedienfläche in der App und werden
+direkt über die Schnittstelle heruntergeladen. Weitere Informationen zum Treuhänder-Jahresexport
+stehen in der Anleitung «Jahresexport».
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nicht geladen werden
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.

@@ -9,6 +9,7 @@ import ch.urinet.archiv.dokument.application.DokumentStatusPort.Finanz;
 import ch.urinet.archiv.dokument.application.DokumentStatusPort.Vertrag;
 import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.domain.Nfc;
 import ch.urinet.archiv.dokumentart.application.DokumentartVerwaltung;
 import ch.urinet.archiv.dokumentart.domain.Aufbewahrung;
 import ch.urinet.archiv.dokumentart.domain.AufbewahrungAb;
@@ -70,8 +71,8 @@ public class DokumentAendern {
             DokumentStatus.ARCHIVIERT);
     private static final Pattern WAEHRUNG = Pattern.compile("^[A-Z]{3}$");
     private static final Set<String> RICHTUNGEN = Set.of("EINNAHME", "AUSGABE");
-    private static final int GESCHAEFTSJAHR_MIN = 1900;
-    private static final int GESCHAEFTSJAHR_MAX = 2999;
+    public static final int GESCHAEFTSJAHR_MIN = 1900;
+    public static final int GESCHAEFTSJAHR_MAX = 2999;
     private static final String FINANZ = "finanz";
     private static final String VERTRAG = "vertrag";
 
@@ -158,7 +159,7 @@ public class DokumentAendern {
         klassifikationen.dokumentKlassifikationenPruefen(artCode, dokumentKlassifikationen, alt.klassifikationen());
         gruppenPruefen(a, neueArt);
         String partnerName = !a.hat(Aenderung.PARTNER) ? alt.partnerName() : a.partnerId() == null ? null
-                : DokumentBestaetigen.partnerName(kontakte, a.partnerId(), alt.partnerId());
+                : Nfc.text(DokumentBestaetigen.partnerName(kontakte, a.partnerId(), alt.partnerId()));
 
         String zusatz = a.hat(Aenderung.ZUSATZ) ? a.zusatz() : alt.zusatz();
         if (zusatz != null && (a.hat(Aenderung.ZUSATZ) || artGewechselt)) {

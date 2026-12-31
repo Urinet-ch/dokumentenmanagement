@@ -31,7 +31,7 @@ export interface Bestaetigung {
      */
     tags?: Array<string> | null;
     /**
-     * Werte nach Klassifikations-Code
+     * Höchstens 50 Klassifikations-Codes mit höchstens 40 Zeichen, je höchstens 500 Werte zu je 40 Zeichen
      */
     klassifikationen?: { [key: string]: Array<string>; } | null;
     /**

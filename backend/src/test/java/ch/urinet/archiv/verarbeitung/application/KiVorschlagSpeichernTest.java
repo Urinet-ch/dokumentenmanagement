@@ -31,6 +31,18 @@ class KiVorschlagSpeichernTest {
     private final List<String> schritte = new ArrayList<>();
 
     @Test
+    void normalisiertSuchbareFelderImVorschlag() {
+        Vorschlag vorschlag = new Vorschlag("QUITTUNG", "Tu\u0308r", null, "Mu\u0308ller", null, null, null,
+                null, null, null, null, null, null, "INTERN", List.of("Gru\u0308n"), Map.of(), false, null);
+
+        Map<String, Object> werte = KiVorschlagSpeichern.werte(vorschlag);
+
+        assertThat(werte.get("titel")).isEqualTo("Tür");
+        assertThat(werte.get("partnerName")).isEqualTo("Müller");
+        assertThat(werte.get("tags")).isEqualTo(List.of("Grün"));
+    }
+
+    @Test
     void speichertDieHerkunftDesOnlineVorschlagsGetrenntVonFeldherkuenften() {
         Vorschlag vorschlag = new Vorschlag("QUITTUNG", null, null, null, null, null, null, null, null, null,
                 null, null, null, "INTERN", List.of(), Map.of(), false, null);

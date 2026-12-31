@@ -464,7 +464,7 @@ export class Start {
           this.branding.branding().name,
           this.texte.kopf.rollen[rolle],
           this.steuer.verfuegbar(),
-          rolle === 'inhaber',
+          this.anmeldung.darf('A34'),
         )
       : [];
   });

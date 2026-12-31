@@ -53,7 +53,7 @@ export interface DokumentAenderung {
      */
     zusatz?: object | null;
     /**
-     * Werte nach Klassifikations-Code; ersetzt die bisherigen vollständig
+     * Höchstens 50 Klassifikations-Codes mit höchstens 40 Zeichen, je höchstens 500 Werte zu je 40 Zeichen; ersetzt die bisherigen vollständig
      */
     klassifikationen?: { [key: string]: Array<string>; } | null;
     /**
