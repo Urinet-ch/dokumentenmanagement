@@ -10,9 +10,11 @@ import org.apache.sshd.client.session.ClientSession;
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.SshException;
 import org.apache.sshd.common.kex.BuiltinDHFactories;
+import org.apache.sshd.common.kex.KexProposalOption;
 import org.apache.sshd.client.ClientBuilder;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
 import org.apache.sshd.common.session.Session;
+import org.apache.sshd.common.session.SessionListener;
 import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
@@ -37,6 +39,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -902,16 +905,39 @@ class ScanEingangTest {
 
     /** Client, der als Schlüsseltausch nur {@code kex} anbietet, wie ein älteres Gerät. */
     private static ClientSession nurMit(TestEingang e, String kex) throws IOException {
-        e.client.setKeyExchangeFactories(List.of(ClientBuilder.DH2KEX.apply(BuiltinDHFactories.fromFactoryName(kex))));
-        ClientSession session = e.verbinden("scan-test");
-        session.addPublicKeyIdentity(e.scanner);
+        // Keep the client open until the server has processed the proposal and logged its rejection.
+        SessionListener serverProtokollAbwarten = new SessionListener() {
+            @Override
+            public void sessionNegotiationEnd(Session session, Map<KexProposalOption, String> client,
+                    Map<KexProposalOption, String> server, Map<KexProposalOption, String> ausgehandelt,
+                    Throwable fehler) {
+                if (session.isServerSession() || fehler == null) {
+                    return;
+                }
+                try {
+                    e.logZeile("keine Einigung");
+                } catch (InterruptedException unterbrochen) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError("Warten auf das Serverprotokoll wurde unterbrochen", unterbrochen);
+                }
+            }
+        };
+        e.client.addSessionListener(serverProtokollAbwarten);
         try {
-            session.auth().verify(TestEingang.WARTEN);
-        } catch (IOException | RuntimeException fehler) {
-            session.close(true);
-            throw fehler;
+            e.client.setKeyExchangeFactories(
+                    List.of(ClientBuilder.DH2KEX.apply(BuiltinDHFactories.fromFactoryName(kex))));
+            ClientSession session = e.verbinden("scan-test");
+            session.addPublicKeyIdentity(e.scanner);
+            try {
+                session.auth().verify(TestEingang.WARTEN);
+            } catch (IOException | RuntimeException fehler) {
+                session.close(true);
+                throw fehler;
+            }
+            return session;
+        } finally {
+            e.client.removeSessionListener(serverProtokollAbwarten);
         }
-        return session;
     }
 
     private Konfiguration konfiguration(List<String> aeltere, int maxFehlanmeldungen, Duration fehlanmeldeFenster,
