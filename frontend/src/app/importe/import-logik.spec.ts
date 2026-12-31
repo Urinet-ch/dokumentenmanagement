@@ -75,6 +75,7 @@ describe('Import-Logik (Aufgabe 4.4)', () => {
     const problem = (status: number, error: unknown) => new HttpErrorResponse({ status, error });
     expect(fehlerText(problem(0, null))).toBe(TEXTE.importe.fehlerVerbindung);
     expect(fehlerText(problem(401, null))).toBe(TEXTE.importe.fehlerSitzung);
+    expect(fehlerText(problem(403, null))).toBe(TEXTE.httpFehler.keinZugriff);
     expect(fehlerText(problem(422, { fehlercode: 'CSV_LEER' }))).toBe(TEXTE.importe.fehlercode['CSV_LEER']);
     // Der eigene Text zum Fehlercode geht vor dem allgemeinen detail des Servers (Review PR #72, S3)
     expect(fehlerText(problem(409, { fehlercode: 'STATUS_KONFLIKT', detail: 'Das Dokument steht …' }))).toBe(

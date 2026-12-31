@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -60,7 +61,7 @@ export class Trennblaetter implements OnInit {
   protected readonly max = MAX_BLAETTER;
 
   protected readonly arten = signal<readonly ArtZeile[] | null>(null);
-  protected readonly artenFehler = signal(false);
+  protected readonly artenFehler = signal<string | null>(null);
   protected readonly ohneArt = signal(0);
   protected readonly jeArt = signal<Readonly<Record<string, number>>>({});
   protected readonly deckblaetter = signal<readonly DeckblattZeile[]>([]);
@@ -109,21 +110,26 @@ export class Trennblaetter implements OnInit {
   }
 
   protected artenLaden(): void {
-    this.artenFehler.set(false);
+    this.artenFehler.set(null);
     this.artenApi
       .apiV1DokumentartenGet()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (liste) =>
+        next: (liste) => {
           this.arten.set(
             liste
               .filter((art) => art.aktiv)
               .map((art) => ({ code: art.code, name: art.name }))
               .sort((a, b) => a.name.localeCompare(b.name, 'de-CH')),
-          ),
-        error: () => {
+          );
+        },
+        error: (fehler: unknown) => {
           this.arten.set([]);
-          this.artenFehler.set(true);
+          this.artenFehler.set(
+            fehler instanceof HttpErrorResponse && fehler.status === 403
+              ? httpFehlerMeldung(fehler)
+              : this.texte.artenFehler,
+          );
         },
       });
   }
