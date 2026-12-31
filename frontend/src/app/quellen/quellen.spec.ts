@@ -1,10 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import axe from 'axe-core';
 import { mitFehlendemCanvas } from '../../../test/axe-testhilfe';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { Aktion, Rolle } from '../gemeinsam/anmeldung/rechte';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
-import { QuellenService, Quelllauf, Registerquelle } from '../gemeinsam/api';
+import { QuelleAnlegen, QuellenService, Quelllauf, Registerquelle } from '../gemeinsam/api';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { QuellenSeite } from './quellen';
 
@@ -113,6 +114,83 @@ describe('Quellen-Seite', () => {
     expect(element.querySelector('input[type=password]')).not.toBeNull();
   });
 
+  it('wendet die Konfigurations- und Bemerkungsgrenzen an und behält Eingaben nach API-Fehlern', async () => {
+    await starten('inhaber');
+    knopf(TEXTE.quellen.neueQuelle).click();
+    fixture.detectChanges();
+
+    const formular = element.querySelector<HTMLElement>('.neue-quelle')!;
+    const inputs = formular.querySelectorAll<HTMLInputElement>('input');
+    inputs[0].value = 'quelle';
+    inputs[0].dispatchEvent(new Event('input'));
+    inputs[1].value = 'Testquelle';
+    inputs[1].dispatchEvent(new Event('input'));
+    const bemerkung = formular.querySelectorAll<HTMLTextAreaElement>('textarea')[1]!;
+    expect(bemerkung.maxLength).toBe(1000);
+
+    const konfiguration = formular.querySelector<HTMLTextAreaElement>('#quelle-neu-konfiguration')!;
+    const inhalt = `{"x":"${'a'.repeat(3992)}"}`;
+    expect(inhalt.length).toBe(4000);
+    konfiguration.value = inhalt;
+    konfiguration.dispatchEvent(new Event('input'));
+    service.apiV1QuellenPost.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 400, error: { fehlercode: 'ANFRAGE_UNGUELTIG' } })),
+    );
+    knopf(TEXTE.quellen.anlegen).click();
+    fixture.detectChanges();
+
+    expect(service.apiV1QuellenPost).toHaveBeenCalledWith({
+      code: 'quelle',
+      name: 'Testquelle',
+      typ: QuelleAnlegen.TypEnum.Drive,
+      konfiguration: { x: 'a'.repeat(3992) },
+      bemerkung: '',
+    });
+    expect(konfiguration.value).toBe(inhalt);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.quellen.anlegenFehler);
+
+    const zuLang = `{"x":"${'a'.repeat(3993)}"}`;
+    konfiguration.value = zuLang;
+    konfiguration.dispatchEvent(new Event('input'));
+    knopf(TEXTE.quellen.anlegen).click();
+    fixture.detectChanges();
+    expect(service.apiV1QuellenPost).toHaveBeenCalledTimes(1);
+    expect(konfiguration.getAttribute('aria-invalid')).toBe('true');
+    expect(element.querySelector('#quelle-neu-konfiguration-fehler')?.textContent).toBe(
+      TEXTE.quellen.konfigurationZuLang,
+    );
+    expect(konfiguration.value).toBe(zuLang);
+  });
+
+  it('ordnet einen ungültigen Konfigurationswert in der Bearbeitung dem Feld zu', async () => {
+    await starten('inhaber');
+    knopf(TEXTE.quellen.bearbeiten).click();
+    fixture.detectChanges();
+
+    const konfiguration = element.querySelector<HTMLTextAreaElement>(
+      '#quelle-bearbeiten-konfiguration',
+    )!;
+    const bemerkung = [...element.querySelectorAll<HTMLTextAreaElement>('textarea')].find(
+      (feld) => feld !== konfiguration,
+    )!;
+    expect(bemerkung.maxLength).toBe(1000);
+    const inhalt = `{"x":"${'a'.repeat(3993)}"}`;
+    konfiguration.value = inhalt;
+    konfiguration.dispatchEvent(new Event('input'));
+    knopf(TEXTE.quellen.speichern).click();
+    fixture.detectChanges();
+
+    expect(service.apiV1QuellenCodePatch).not.toHaveBeenCalled();
+    expect(konfiguration.getAttribute('aria-invalid')).toBe('true');
+    expect(konfiguration.getAttribute('aria-describedby')).toBe(
+      'quelle-bearbeiten-konfiguration-fehler',
+    );
+    expect(element.querySelector('#quelle-bearbeiten-konfiguration-fehler')?.textContent).toBe(
+      TEXTE.quellen.konfigurationZuLang,
+    );
+    expect(konfiguration.value).toBe(inhalt);
+  });
+
   it('öffnet und verwirft den Geheimnisentwurf und speichert nur nach ausdrücklicher Aktion', async () => {
     await starten('inhaber');
     const oeffnen = knopf(TEXTE.quellen.geheimnisAendern);
@@ -120,6 +198,7 @@ describe('Quellen-Seite', () => {
     oeffnen.click();
     fixture.detectChanges();
     const eingabe = element.querySelector<HTMLInputElement>('input[type=password]')!;
+    expect(eingabe.maxLength).toBe(1000);
     eingabe.value = 'synthetischer-testwert';
     knopf(TEXTE.quellen.geheimnisSchliessen).click();
     fixture.detectChanges();

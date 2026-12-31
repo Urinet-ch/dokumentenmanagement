@@ -100,6 +100,12 @@ function berichtAusApi(daten: VollstaendigkeitBerichtDaten): Bericht {
   };
 }
 
+function zurcherJahr(): number {
+  return Number(new Intl.DateTimeFormat('en', {
+    timeZone: 'Europe/Zurich', year: 'numeric',
+  }).format(new Date()));
+}
+
 @Component({
   selector: 'app-vollstaendigkeit',
   imports: [MatButtonModule, MatProgressBarModule],
@@ -117,12 +123,12 @@ export class VollstaendigkeitSeite implements OnInit {
   protected readonly gruppe = TEXTE.menueGruppen.bestand;
   protected readonly zeitpunkt = zeitpunkt;
   protected readonly darfBegruenden = computed(() => this.anmeldung.darf('A29'));
-  protected readonly jahr = signal(Number(new Intl.DateTimeFormat('en', {
-    timeZone: 'Europe/Zurich', year: 'numeric',
-  }).format(new Date())));
+  protected readonly jahrMax = zurcherJahr() + 1;
+  protected readonly jahr = signal(zurcherJahr());
   protected readonly bericht = signal<Bericht | null>(null);
   protected readonly laedt = signal(false);
   protected readonly aktionLaeuft = signal(false);
+  protected readonly jahrUngueltig = signal(false);
   protected readonly fehler = signal<string | null>(null);
   protected readonly meldung = signal<string | null>(null);
   protected readonly bearbeitung = signal<Bearbeitung | null>(null);
@@ -135,6 +141,7 @@ export class VollstaendigkeitSeite implements OnInit {
   protected jahrAendern(event: Event): void {
     if (event.target instanceof HTMLInputElement) {
       this.jahr.set(event.target.valueAsNumber);
+      this.jahrUngueltig.set(false);
       this.meldung.set(null);
     }
   }
@@ -142,13 +149,12 @@ export class VollstaendigkeitSeite implements OnInit {
   protected laden(): void {
     if (this.aktionLaeuft()) return;
     const jahr = this.jahr();
-    const naechstes = Number(new Intl.DateTimeFormat('en', {
-      timeZone: 'Europe/Zurich', year: 'numeric',
-    }).format(new Date())) + 1;
-    if (!Number.isInteger(jahr) || jahr < 2000 || jahr > naechstes) {
+    if (!Number.isInteger(jahr) || jahr < 2000 || jahr > this.jahrMax) {
+      this.jahrUngueltig.set(true);
       this.fehler.set(this.texte.jahrFehler);
       return;
     }
+    this.jahrUngueltig.set(false);
     this.ladeanfrage?.unsubscribe();
     this.fehler.set(null);
     this.bericht.set(null);

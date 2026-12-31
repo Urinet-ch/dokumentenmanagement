@@ -63,6 +63,8 @@ const ZAEHLERFELDER: readonly (keyof Quellzaehler)[] = [
   'fehler',
 ];
 
+const KONFIGURATION_MAX = 4000;
+
 @Component({
   selector: 'app-quellen',
   imports: [MatButtonModule, MatProgressBarModule],
@@ -97,6 +99,10 @@ export class QuellenSeite implements OnInit {
   protected readonly aktionLaeuft = signal<string | null>(null);
   protected readonly fehler = signal<string | null>(null);
   protected readonly meldung = signal<string | null>(null);
+  protected readonly konfigurationFehler = signal<{ anlegen: string | null; bearbeiten: string | null }>({
+    anlegen: null,
+    bearbeiten: null,
+  });
 
   ngOnInit(): void {
     this.laden();
@@ -131,6 +137,7 @@ export class QuellenSeite implements OnInit {
   protected bearbeiten(quelle: Registerquelle): void {
     if (!this.darfPflegen()) return;
     this.fehler.set(null);
+    this.konfigurationFehler.update((aktuell) => ({ ...aktuell, bearbeiten: null }));
     this.bearbeitung.set({
       code: quelle.code,
       status: quelle.status,
@@ -142,11 +149,15 @@ export class QuellenSeite implements OnInit {
   protected abbrechen(): void {
     this.bearbeitung.set(null);
     this.fehler.set(null);
+    this.konfigurationFehler.update((aktuell) => ({ ...aktuell, bearbeiten: null }));
   }
 
   protected bearbeitungsTextAendern(feld: 'konfiguration' | 'bemerkung', ereignis: Event): void {
     const ziel = ereignis.target;
     if (!(ziel instanceof HTMLInputElement || ziel instanceof HTMLTextAreaElement)) return;
+    if (feld === 'konfiguration') {
+      this.konfigurationFehler.update((aktuell) => ({ ...aktuell, bearbeiten: null }));
+    }
     this.bearbeitung.update((aktuell) =>
       aktuell ? { ...aktuell, [feld]: ziel.value } : aktuell,
     );
@@ -163,9 +174,9 @@ export class QuellenSeite implements OnInit {
   protected speichern(quelle: Registerquelle): void {
     const bearbeitung = this.bearbeitung();
     if (!this.darfPflegen() || !bearbeitung || bearbeitung.code !== quelle.code || this.aktionLaeuft()) return;
-    const konfiguration = this.konfiguration(bearbeitung.konfiguration);
+    const konfiguration = this.konfiguration(bearbeitung.konfiguration, 'bearbeiten');
     if (!konfiguration) {
-      this.fehler.set(this.texte.konfigurationUngueltig);
+      this.fehler.set(this.konfigurationFehler().bearbeiten ?? this.texte.konfigurationUngueltig);
       return;
     }
     this.fehler.set(null);
@@ -245,6 +256,9 @@ export class QuellenSeite implements OnInit {
   protected textAendern(feld: 'code' | 'name' | 'konfiguration' | 'bemerkung', ereignis: Event): void {
     const ziel = ereignis.target;
     if (!(ziel instanceof HTMLInputElement || ziel instanceof HTMLTextAreaElement)) return;
+    if (feld === 'konfiguration') {
+      this.konfigurationFehler.update((aktuell) => ({ ...aktuell, anlegen: null }));
+    }
     this.formular.update((aktuell) => ({ ...aktuell, [feld]: ziel.value }));
   }
 
@@ -259,9 +273,9 @@ export class QuellenSeite implements OnInit {
     ereignis.preventDefault();
     if (!this.darfPflegen() || this.aktionLaeuft()) return;
     const formular = this.formular();
-    const konfiguration = this.konfiguration(formular.konfiguration);
+    const konfiguration = this.konfiguration(formular.konfiguration, 'anlegen');
     if (!konfiguration) {
-      this.fehler.set(this.texte.konfigurationUngueltig);
+      this.fehler.set(this.konfigurationFehler().anlegen ?? this.texte.konfigurationUngueltig);
       return;
     }
     this.fehler.set(null);
@@ -298,7 +312,12 @@ export class QuellenSeite implements OnInit {
   protected quelleHinzufuegen(): void {
     if (!this.darfPflegen()) return;
     this.fehler.set(null);
+    this.konfigurationFehler.update((aktuell) => ({ ...aktuell, anlegen: null }));
     this.neueQuelleOffen.update((offen) => !offen);
+  }
+
+  protected konfigurationFehlerText(formular: 'anlegen' | 'bearbeiten'): string | null {
+    return this.konfigurationFehler()[formular];
   }
 
   protected zaehlerLabel(feld: keyof Quellzaehler): string {
@@ -329,13 +348,27 @@ export class QuellenSeite implements OnInit {
     return this.aktionLaeuft() === aktion;
   }
 
-  private konfiguration(text: string): object | null {
+  private konfiguration(text: string, formular: 'anlegen' | 'bearbeiten'): object | null {
     try {
       const wert: unknown = JSON.parse(text);
-      return typeof wert === 'object' && wert !== null && !Array.isArray(wert) ? wert : null;
+      if (typeof wert !== 'object' || wert === null || Array.isArray(wert)) {
+        this.konfigurationFehlerSetzen(formular, this.texte.konfigurationUngueltig);
+        return null;
+      }
+      if (JSON.stringify(wert).length > KONFIGURATION_MAX) {
+        this.konfigurationFehlerSetzen(formular, this.texte.konfigurationZuLang);
+        return null;
+      }
+      this.konfigurationFehlerSetzen(formular, null);
+      return wert;
     } catch {
+      this.konfigurationFehlerSetzen(formular, this.texte.konfigurationUngueltig);
       return null;
     }
+  }
+
+  private konfigurationFehlerSetzen(formular: 'anlegen' | 'bearbeiten', meldung: string | null): void {
+    this.konfigurationFehler.update((aktuell) => ({ ...aktuell, [formular]: meldung }));
   }
 
   private fehlertext(fehler: unknown, standard: string): string {

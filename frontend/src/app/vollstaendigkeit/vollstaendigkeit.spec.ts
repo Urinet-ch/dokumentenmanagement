@@ -123,6 +123,26 @@ describe('Vollständigkeitsseite', () => {
     expect(element.textContent).not.toContain('2026-01');
   });
 
+  it('zeigt die API-Obergrenze an und sendet kein späteres Geschäftsjahr', () => {
+    starten('inhaber');
+    const jahr = element.querySelector<HTMLInputElement>('#geschaeftsjahr')!;
+    const maximum = Number(new Intl.DateTimeFormat('en', {
+      timeZone: 'Europe/Zurich', year: 'numeric',
+    }).format(new Date())) + 1;
+    expect(jahr.max).toBe(String(maximum));
+    jahr.value = String(maximum + 1);
+    jahr.dispatchEvent(new Event('input'));
+    knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+    fixture.detectChanges();
+    http.expectNone((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit');
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.vollstaendigkeit.jahrFehler,
+    );
+    expect(jahr.getAttribute('aria-invalid')).toBe('true');
+    expect(jahr.getAttribute('aria-describedby')).toBe('vollstaendigkeit-jahr-fehler');
+    expect(jahr.value).toBe(String(maximum + 1));
+  });
+
   it('meldet einen unvollständigen API-Bericht statt einen vollständigen Stand anzuzeigen', () => {
     starten('inhaber');
     knopf(TEXTE.vollstaendigkeit.anzeigen).click();

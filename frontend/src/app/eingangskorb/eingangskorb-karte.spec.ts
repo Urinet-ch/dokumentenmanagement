@@ -307,6 +307,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     unsicher: ['betrag'],
   });
 
+  it('begrenzt den Titel im Bestätigungsformular auf die API-Höchstlänge', async () => {
+    await zeigen(dokument());
+    await klicken(T.aendern);
+    expect(element.querySelector<HTMLInputElement>('#d1-titel')?.maxLength).toBe(500);
+  });
+
   it('bietet bei OHNE_ERGEBNIS das Zurücksetzen mit A10 an', async () => {
     await zeigen(
       dokument({ vertraulichkeit: 'NORMAL', lokalerKlassifizierungszustand: 'OHNE_ERGEBNIS' }),

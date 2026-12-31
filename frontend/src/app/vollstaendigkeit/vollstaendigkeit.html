@@ -5,7 +5,10 @@
 </div>
 <section class="karte auswahl">
   <label for="geschaeftsjahr">{{ texte.jahr }}</label>
-  <input id="geschaeftsjahr" type="number" min="2000" [value]="jahr()" [disabled]="aktionLaeuft()"
+  <input id="geschaeftsjahr" type="number" min="2000" [max]="jahrMax"
+    [attr.aria-invalid]="jahrUngueltig() ? 'true' : null"
+    [attr.aria-describedby]="jahrUngueltig() ? 'vollstaendigkeit-jahr-fehler' : null"
+    [value]="jahr()" [disabled]="aktionLaeuft()"
     (input)="jahrAendern($event)">
   <button mat-flat-button type="button" [disabled]="aktionLaeuft()" (click)="laden()">{{ texte.anzeigen }}</button>
 </section>
@@ -13,7 +16,9 @@
   <p role="status" aria-live="polite">{{ text }}</p>
 }
 @if (fehler(); as text) {
-  <div class="hinweis gefahr" role="alert"><p>{{ text }}</p></div>
+  <div class="hinweis gefahr" role="alert">
+    <p [id]="jahrUngueltig() ? 'vollstaendigkeit-jahr-fehler' : null">{{ text }}</p>
+  </div>
 }
 @if (laedt()) {
   <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.laden"></mat-progress-bar>
