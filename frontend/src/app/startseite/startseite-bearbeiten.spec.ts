@@ -2,6 +2,7 @@ import axe from 'axe-core';
 import { mitFehlendemCanvas } from '../../../test/axe-testhilfe';
 import { TestBed } from '@angular/core/testing';
 import { MENUE } from '../gemeinsam/navigation';
+import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { StartseiteDto } from './startseite-anpassung.service';
 import { StartseiteBearbeiten } from './startseite-bearbeiten';
 import { startseiteLayout } from './startseite-layout';
@@ -17,6 +18,25 @@ describe('StartseiteBearbeiten', () => {
       { id: 'erfassen', eingefuehrt: 'Bestand' },
     ],
   };
+
+  it('zeigt den Leerzustand, wenn keine Kachel als Favorit gesetzt ist', async () => {
+    TestBed.configureTestingModule({ imports: [StartseiteBearbeiten] });
+    const fixture = TestBed.createComponent(StartseiteBearbeiten);
+    fixture.componentRef.setInput(
+      'layout',
+      startseiteLayout(
+        [punkt('suche'), punkt('erfassen')],
+        { ...stand, elemente: [] },
+        'inhaber',
+      ),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('.leer')?.textContent).toContain(
+      TEXTE.start.anpassen.leerFavoriten,
+    );
+  });
 
   it('bietet Favorit, Ausblenden und Tastaturknöpfe zum Sortieren samt Fokusziel', async () => {
     TestBed.configureTestingModule({ imports: [StartseiteBearbeiten] });

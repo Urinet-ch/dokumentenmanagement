@@ -30,6 +30,8 @@ class ChatAttrappe extends ChatPort {
   listeAbrufe = 0;
   listeFehler = false;
   verlauf = new Map<string, GespeicherteNachricht[]>();
+  gespraechManuell = false;
+  gespraechAntworten: Subject<GespeicherteNachricht[]>[] = [];
   vorgeschlagen: string[] = [];
 
   fragen(frage: string, gespraechId: string | null): Observable<ChatEreignis> {
@@ -54,6 +56,11 @@ class ChatAttrappe extends ChatPort {
     return this.listeFehler ? throwError(() => new ChatFehler('ALLGEMEIN')) : of(this.liste);
   }
   gespraech(id: string): Observable<GespeicherteNachricht[]> {
+    if (this.gespraechManuell) {
+      const antwort = new Subject<GespeicherteNachricht[]>();
+      this.gespraechAntworten.push(antwort);
+      return antwort;
+    }
     const n = this.verlauf.get(id);
     return n ? of(n) : throwError(() => new ChatFehler('NICHT_GEFUNDEN'));
   }
@@ -133,6 +140,16 @@ describe('Chat (Req 6.1–6.3)', () => {
     port.fragen_.at(-1)!.strom.next(e);
     await fixture.whenStable();
   }
+
+  it('zeigt die leere Gesprächsliste und den neuen Gesprächszustand', async () => {
+    port.liste = [];
+    fixture.destroy();
+    await oeffnen();
+
+    expect(element.querySelector('.gespraeche')?.textContent).toContain(t.keineGespraeche);
+    expect(element.querySelectorAll('[data-test=gespraech]')).toHaveLength(0);
+    expect(element.querySelector('.anfang')?.textContent).toContain(t.leer);
+  });
 
   it('zeigt die letzten Gespräche mit Titel und Datum TT.MM.JJJJ', () => {
     const eintraege = [...element.querySelectorAll('[data-test=gespraech]')];
@@ -672,6 +689,59 @@ describe('Chat (Req 6.1–6.3)', () => {
     element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
     await fixture.whenStable();
     expect(knopf(t.analyseVorschlagen)).not.toBeUndefined();
+  });
+
+  it('leert einen alten Verlauf bei fehlender Berechtigung und erlaubt den erneuten Abruf', async () => {
+    port.verlauf.set('g1', [
+      { rolle: 'ASSISTENT', inhalt: 'Vorheriger Verlauf', quellen: [], status: 'OK', zeit: '' },
+    ]);
+    element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[0].click();
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Vorheriger Verlauf');
+
+    port.gespraechManuell = true;
+    element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
+    await fixture.whenStable();
+    expect(element.querySelector('[role=status]')?.textContent).toContain(t.gespraechLaden);
+    expect(element.textContent).toContain('Vorheriger Verlauf');
+
+    port.gespraechAntworten[0].error(new ChatFehler('NICHT_ERLAUBT'));
+    await fixture.whenStable();
+    expect(element.querySelector('.gespraech > [role=alert]')?.textContent).toBe(
+      t.fehler['NICHT_ERLAUBT'],
+    );
+    expect(element.textContent).not.toContain('Vorheriger Verlauf');
+
+    element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
+    await fixture.whenStable();
+    port.gespraechAntworten[1].next([
+      { rolle: 'ASSISTENT', inhalt: 'Erneut geladener Verlauf', quellen: [], status: 'OK', zeit: '' },
+    ]);
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Erneut geladener Verlauf');
+    expect(element.querySelector('.gespraech > [role=alert]')).toBeNull();
+  });
+
+  it('verwirft die verspätete Antwort eines zuvor geöffneten Gesprächs', async () => {
+    port.gespraechManuell = true;
+    const gespraeche = element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]');
+    gespraeche[0].click();
+    await fixture.whenStable();
+    gespraeche[1].click();
+    await fixture.whenStable();
+
+    port.gespraechAntworten[1].next([
+      { rolle: 'ASSISTENT', inhalt: 'Neuer Verlauf', quellen: [], status: 'OK', zeit: '' },
+    ]);
+    await fixture.whenStable();
+    port.gespraechAntworten[0].next([
+      { rolle: 'ASSISTENT', inhalt: 'Veralteter Verlauf', quellen: [], status: 'OK', zeit: '' },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Neuer Verlauf');
+    expect(element.textContent).not.toContain('Veralteter Verlauf');
   });
 
   it('meldet ein Gespräch, das es nicht mehr gibt', async () => {

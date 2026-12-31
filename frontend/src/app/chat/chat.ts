@@ -303,6 +303,15 @@ export class Chat {
       },
       error: (fehler: unknown) => {
         this.laedt.set(false);
+        if (
+          fehler instanceof ChatFehler &&
+          (fehler.art === 'SITZUNG' || fehler.art === 'NICHT_ERLAUBT')
+        ) {
+          this.gespraechId.set(null);
+          this.modus.set('ARCHIV');
+          this.nachrichten.set([]);
+          this.neuBeginnen.set(false);
+        }
         this.fehler.set(
           fehlerText(
             fehler instanceof ChatFehler ? fehler : new ChatFehler('ALLGEMEIN'),
