@@ -19,6 +19,7 @@ describe('Zeitraum der Chat-Auswertung', () => {
 
   it('verwendet für Chat-Zeiträume das Zürcher Datum, auch rund um UTC-Mitternacht', () => {
     const faelle: [string, string][] = [
+      ['2026-12-31T22:30:00Z', '2026-12-31'],
       ['2026-12-31T22:59:00Z', '2026-12-31'],
       ['2026-12-31T23:00:00Z', '2027-01-01'],
       ['2026-12-31T23:30:00Z', '2027-01-01'],

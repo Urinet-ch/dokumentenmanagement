@@ -34,6 +34,8 @@ class ManifestFensterTest {
     void jahreswechselTagIstInZuerichUndUtcEindeutig() {
         assertThat(ManifestFenster.bis(LocalDate.of(2026, 12, 31)))
                 .isEqualTo(Instant.parse("2026-12-31T23:00:00Z"));
+        assertThat(ManifestFenster.tag(Instant.parse("2026-12-31T22:30:00Z")))
+                .isEqualTo(LocalDate.of(2026, 12, 31));
         assertThat(ManifestFenster.tag(Instant.parse("2026-12-31T22:59:00Z")))
                 .isEqualTo(LocalDate.of(2026, 12, 31));
         for (String zeitpunkt : new String[]{

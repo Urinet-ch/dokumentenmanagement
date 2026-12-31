@@ -71,15 +71,18 @@ class JdbcMandantBudgetStandTest {
     @Test
     void tageskontingentWirdAmNaechstenZuercherTagZurueckgesetzt() throws Exception {
         sicherstellenMandanten();
-        LocalDate monat = LocalDate.of(1901, 2, 1);
+        LocalDate monat = LocalDate.of(2026, 12, 1);
         MandantCode urinet = new MandantCode("urinet");
         TestAlarme alarme = new TestAlarme();
         BigDecimal anteil = new BigDecimal("0.0333333333333333333333333333");
         JdbcMandantBudget ersterTag = budget(300, anteil,
-                Clock.fixed(Instant.parse("1901-02-02T22:59:00Z"), ZoneOffset.UTC), alarme);
+                Clock.fixed(Instant.parse("2026-12-31T22:30:00Z"), ZoneOffset.UTC), alarme);
         JdbcMandantBudget zweiterTag = budget(300, anteil,
-                Clock.fixed(Instant.parse("1901-02-02T23:00:00Z"), ZoneOffset.UTC), alarme);
+                Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), ZoneOffset.UTC), alarme);
 
+        // Echte Monate statt 1901: andere Tests rechnen mit der Systemuhr und können hier Zeilen hinterlassen
+        loeschen(monat, urinet);
+        loeschen(monat.plusMonths(1), urinet);
         try {
             ersterTag.verbrauchen(urinet, ohnePlatz(monat), 9);
             assertThat(ersterTag.reservieren(urinet).status())
@@ -88,9 +91,45 @@ class JdbcMandantBudgetStandTest {
             var reservierung = zweiterTag.reservieren(urinet);
             assertThat(reservierung.status()).isEqualTo(MandantBudget.ReservierungsStatus.RESERVIERT);
             zweiterTag.freigeben(urinet, reservierung);
-            assertThat(tagesverbrauch(monat, urinet)).isZero();
+            assertThat(tagesverbrauch(monat, urinet)).isEqualTo(9);
+            assertThat(tagesverbrauch(monat.plusMonths(1), urinet)).isZero();
         } finally {
             loeschen(monat, urinet);
+            loeschen(monat.plusMonths(1), urinet);
+        }
+    }
+
+    @Test
+    void monatsbudgetWechseltAnDerZuercherJahresgrenze() throws Exception {
+        sicherstellenMandanten();
+        LocalDate dezember = LocalDate.of(2026, 12, 1);
+        LocalDate januar = dezember.plusMonths(1);
+        MandantCode urinet = new MandantCode("urinet");
+        TestAlarme alarme = new TestAlarme();
+        JdbcMandantBudget endeDezember = budget(100, BigDecimal.ONE,
+                Clock.fixed(Instant.parse("2026-12-31T22:30:00Z"), ZoneOffset.UTC), alarme);
+        JdbcMandantBudget anfangJanuar = budget(100, BigDecimal.ONE,
+                Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), ZoneOffset.UTC), alarme);
+        JdbcMandantBudget januarFrueh = budget(100, BigDecimal.ONE,
+                Clock.fixed(Instant.parse("2027-01-01T00:30:00Z"), ZoneOffset.UTC), alarme);
+
+        // Echte Monate statt 1901: andere Tests rechnen mit der Systemuhr und können hier Zeilen hinterlassen
+        loeschen(dezember, urinet);
+        loeschen(januar, urinet);
+        try {
+            endeDezember.verbrauchen(urinet, ohnePlatz(dezember), 100);
+            assertThat(endeDezember.stand(urinet).monat()).isEqualTo(dezember);
+            assertThat(endeDezember.reservieren(urinet).status())
+                    .isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);
+
+            var reservierung = anfangJanuar.reservieren(urinet);
+            assertThat(reservierung.status()).isEqualTo(MandantBudget.ReservierungsStatus.RESERVIERT);
+            anfangJanuar.freigeben(urinet, reservierung);
+            assertThat(anfangJanuar.stand(urinet)).isEqualTo(new Stand(januar, 100, 0));
+            assertThat(januarFrueh.stand(urinet).monat()).isEqualTo(januar);
+        } finally {
+            loeschen(dezember, urinet);
+            loeschen(januar, urinet);
         }
     }
 

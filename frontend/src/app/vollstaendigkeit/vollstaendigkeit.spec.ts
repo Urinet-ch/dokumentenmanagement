@@ -24,6 +24,10 @@ describe('Vollständigkeitsseite', () => {
   let http: HttpTestingController;
   let element: HTMLElement;
 
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-11-14T10:00:00Z'), toFake: ['Date'] });
+  });
+
   function starten(rolle: 'inhaber' | 'treuhaender', erwartetesJahr?: string): void {
     TestBed.configureTestingModule({
       imports: [VollstaendigkeitSeite],
@@ -53,7 +57,10 @@ describe('Vollständigkeitsseite', () => {
     return gefunden!;
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
 
   it('zeigt Laden, Leer, Fehler und ermöglicht den erneuten Abruf', () => {
     TestBed.configureTestingModule({
@@ -125,10 +132,14 @@ describe('Vollständigkeitsseite', () => {
     expect(element.textContent).not.toContain('2026-01');
   });
 
-  it('setzt das Geschäftsjahr nach dem Zürcher Jahreswechsel', () => {
-    vi.useFakeTimers({ now: new Date('2026-12-31T23:00:00Z'), toFake: ['Date'] });
+  it.each([
+    ['2026-12-31T22:30:00Z', '2026'],
+    ['2026-12-31T23:30:00Z', '2027'],
+    ['2027-01-01T00:30:00Z', '2027'],
+  ])('setzt das Geschäftsjahr zur Zürcher Zeit (%s)', (zeitpunkt, jahr) => {
+    vi.useFakeTimers({ now: new Date(zeitpunkt), toFake: ['Date'] });
     try {
-      starten('inhaber', '2027');
+      starten('inhaber', jahr);
     } finally {
       vi.useRealTimers();
     }

@@ -38,9 +38,10 @@ class QuellLaufZuordnungJahreswechselTest {
                 neuerTagBeginn, Optional.empty());
 
         for (String jetzt : new String[]{
-                "2026-12-31T22:59:00Z", "2026-12-31T23:00:00Z", "2026-12-31T23:30:00Z",
+                "2026-12-31T22:30:00Z", "2026-12-31T22:59:00Z", "2026-12-31T23:00:00Z",
+                "2026-12-31T23:30:00Z",
                 "2026-12-31T23:59:00Z", "2027-01-01T00:00:00Z", "2027-01-01T00:30:00Z"}) {
-            boolean neuerTag = !jetzt.equals("2026-12-31T22:59:00Z");
+            boolean neuerTag = !jetzt.startsWith("2026-12-31T22:");
             AtomicInteger beendet = new AtomicInteger();
             AtomicInteger angelegt = new AtomicInteger();
             QuellenRegister register = register((proxy, methode, args) -> switch (methode.getName()) {

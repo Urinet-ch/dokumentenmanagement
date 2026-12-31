@@ -24,7 +24,8 @@ class PrueflaufZeitplanJahreswechselTest {
         Mandant mandant = new Mandant(code, "UriNet", code.schema(), "bucket", null, true);
 
         for (String zeitpunkt : new String[]{
-                "2026-12-31T22:59:00Z", "2026-12-31T23:00:00Z", "2026-12-31T23:30:00Z",
+                "2026-12-31T22:30:00Z", "2026-12-31T22:59:00Z", "2026-12-31T23:00:00Z",
+                "2026-12-31T23:30:00Z",
                 "2026-12-31T23:59:00Z", "2027-01-01T00:00:00Z", "2027-01-01T00:30:00Z"}) {
             AufzeichnenderStarten starten = new AufzeichnenderStarten();
             MandantRegister register = new MandantRegister() {

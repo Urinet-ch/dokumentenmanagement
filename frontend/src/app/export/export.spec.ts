@@ -423,6 +423,7 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
 
   it('bestimmt das Standardjahr nach dem Zürcher Kalenderdatum am Jahreswechsel', () => {
     const faelle: [string, number][] = [
+      ['2026-12-31T22:30:00Z', 2025],
       ['2026-12-31T22:59:00Z', 2025],
       ['2026-12-31T23:00:00Z', 2026],
       ['2026-12-31T23:30:00Z', 2026],

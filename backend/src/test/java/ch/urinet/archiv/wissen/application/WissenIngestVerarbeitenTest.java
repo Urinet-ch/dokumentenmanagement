@@ -46,6 +46,7 @@ class WissenIngestVerarbeitenTest {
     @Test
     void heutigesDatumFolgtDerZuercherZeitAmJahreswechsel() {
         Map<Instant, LocalDate> faelle = Map.of(
+                Instant.parse("2026-12-31T22:30:00Z"), LocalDate.of(2026, 12, 31),
                 Instant.parse("2026-12-31T22:59:00Z"), LocalDate.of(2026, 12, 31),
                 Instant.parse("2026-12-31T23:00:00Z"), LocalDate.of(2027, 1, 1),
                 Instant.parse("2026-12-31T23:30:00Z"), LocalDate.of(2027, 1, 1),
