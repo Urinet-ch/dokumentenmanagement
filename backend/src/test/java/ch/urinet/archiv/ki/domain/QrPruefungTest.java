@@ -60,6 +60,36 @@ class QrPruefungTest {
     }
 
     @Test
+    void strukturierteAdresseEuroUndFehlenderZahlungspflichtigerSindGueltig() {
+        List<String> z = zeilen(IBAN, "NON", "");
+        z.set(19, "EUR");
+        z.set(4, "S");
+        z.set(20, "");
+        z.set(21, "");
+
+        QrErgebnis ergebnis = QrPruefung.pruefen(payload(z));
+
+        assertThat(ergebnis.gueltig()).isTrue();
+        assertThat(ergebnis.waehrung()).isEqualTo("EUR");
+        assertThat(ergebnis.zahlungsempfaenger()).isEqualTo("Lieferant GmbH");
+        assertThat(ergebnis.zahlungspflichtiger()).isEmpty();
+    }
+
+    @Test
+    void optionaleZahlverfahrenMachenDenCodeNichtUngueltig() {
+        List<String> z = zeilen(IBAN, "NON", "");
+        z.add("//S1/10/42");
+        z.add("VerfahrenA:synthetisch");
+        z.add("VerfahrenB:synthetisch");
+
+        QrErgebnis ergebnis = QrPruefung.pruefen(payload(z));
+
+        assertThat(ergebnis.gueltig()).isTrue();
+        assertThat(ergebnis.rechnungsinformationen()).isEqualTo("//S1/10/42");
+        assertThat(ergebnis.zahlungspflichtiger()).isEmpty();
+    }
+
+    @Test
     void adresseDesZahlungspflichtigenVerlaesstDenLesevorgangNicht() {
         List<String> z = zeilen(IBAN, "NON", "");
         z.set(20, "S");
