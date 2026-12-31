@@ -8,6 +8,7 @@ import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { WissenEntwurfZaehler } from './wissen-entwurf-zaehler';
 import { WissenImport } from './wissen-import';
+import { WissenEntwuerfe } from './wissen-entwuerfe';
 
 describe('Wissenspaket importieren', () => {
   let http: HttpTestingController;
@@ -42,6 +43,12 @@ describe('Wissenspaket importieren', () => {
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
     fixture.detectChanges();
     return http.expectOne('/api/v1/wissensentwuerfe/import');
+  }
+
+  async function zurueckkehren() {
+    fixture = TestBed.createComponent(WissenImport);
+    fixture.detectChanges();
+    await fixture.whenStable();
   }
 
   it('sendet ein Multipart-Paket und zeigt alle Zähler und Befundpfade ohne Annahme', async () => {
@@ -124,5 +131,71 @@ describe('Wissenspaket importieren', () => {
     request.flush(bericht, { status: 201, statusText: 'Created' });
     await fixture.whenStable();
     expect(auffrischen).toHaveBeenCalledOnce();
+  });
+
+  it('führt den Upload nach dem Verlassen zu Ende und lädt die Entwurfsliste bei Rückkehr vom Server', async () => {
+    const request = hochladen();
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(false);
+    await zurueckkehren();
+    const zurueckgekehrteAnsicht = fixture.nativeElement.textContent;
+    request.flush(bericht, { status: 201, statusText: 'Created' });
+    expect(fixture.nativeElement.textContent).toBe(zurueckgekehrteAnsicht);
+    expect(fixture.nativeElement.querySelector('section[aria-labelledby="importbericht"]')).toBeNull();
+    expect(auffrischen).not.toHaveBeenCalled();
+
+    const liste = TestBed.createComponent(WissenEntwuerfe);
+    liste.detectChanges();
+    http
+      .expectOne((r) => r.url === '/api/v1/wissensentwuerfe' && r.params.get('status') === 'OFFEN')
+      .flush([{
+        entwurf: { id: 'e1', status: 'OFFEN', anlass: 'IMPORT', erstellt: '2026-12-31T18:00:00Z' },
+      }]);
+    await liste.whenStable();
+    expect(liste.nativeElement.textContent).toContain('IMPORT');
+    liste.destroy();
+  });
+
+  it('zeigt einen Fehler, der erst nach dem Verlassen eintrifft, nicht in der zurückgekehrten Ansicht', async () => {
+    const request = hochladen();
+    fixture.destroy();
+
+    expect(request.cancelled).toBe(false);
+    await zurueckkehren();
+    const vorher = fixture.nativeElement.textContent;
+    request.flush({ detail: 'Serverfehler.' }, { status: 500, statusText: 'Internal Server Error' });
+
+    expect(fixture.nativeElement.textContent).toBe(vorher);
+    expect(auffrischen).not.toHaveBeenCalled();
+  });
+
+  it('bricht den lesenden Abruf der Entwurfsliste beim Verlassen weiterhin ab', () => {
+    const liste = TestBed.createComponent(WissenEntwuerfe);
+    liste.detectChanges();
+    const request = http.expectOne((r) => r.url === '/api/v1/wissensentwuerfe' && r.params.get('status') === 'OFFEN');
+
+    liste.destroy();
+
+    expect(request.cancelled).toBe(true);
+  });
+
+  it('löst nach Rückkehr keinen alten Upload erneut aus und ignoriert doppeltes Absenden während des neuen Uploads', async () => {
+    const ersterUpload = hochladen();
+    fixture.destroy();
+    ersterUpload.flush(bericht, { status: 201, statusText: 'Created' });
+
+    await zurueckkehren();
+    http.expectNone((r) => r.method === 'POST');
+
+    const neuerUpload = hochladen();
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+    expect(http.match('/api/v1/wissensentwuerfe/import')).toHaveLength(0);
+    expect(neuerUpload.cancelled).toBe(false);
+    neuerUpload.flush({ entwurfId: 'e1', detail: 'Paket schon importiert.' },
+      { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('a[href="/wissen/entwuerfe/e1"]')).toBeTruthy();
   });
 });
