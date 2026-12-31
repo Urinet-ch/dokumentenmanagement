@@ -33,6 +33,27 @@ class ScanPdfPruefungTest {
     }
 
     @Test
+    void pdfOhneSeitenWirdSauberAbgelehntUndBleibtUnveraendert() throws Exception {
+        Path datei = arbeit.resolve("ohne-seiten.pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.save(datei.toFile());
+        }
+        byte[] original = Files.readAllBytes(datei);
+        var pruefsumme = pruefung.pruefsumme(datei);
+
+        assertThatExceptionOfType(ScanPdfPort.UngueltigesPdf.class)
+                .isThrownBy(() -> pruefung.seiten(datei, pruefsumme.groesse(), 1024 * 1024, arbeit))
+                .extracting(ScanPdfPort.UngueltigesPdf::grund).isEqualTo("SEITENZAHL");
+        assertThat(Files.readAllBytes(datei)).isEqualTo(original);
+        Path gueltig = arbeit.resolve("mit-seite.pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new PDPage());
+            pdf.save(gueltig.toFile());
+        }
+        assertThat(pruefung.seiten(gueltig, Files.size(gueltig), 1024 * 1024, arbeit)).isOne();
+    }
+
+    @Test
     void kaputtesPdfUndGrenzenWerdenAbgelehnt() throws Exception {
         Path datei = arbeit.resolve("scan.pdf");
         Files.writeString(datei, "%PDF-kaputt");
