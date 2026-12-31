@@ -1,8 +1,10 @@
 package ch.urinet.archiv.ki.domain;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,6 +20,24 @@ class RechnungsinformationenTest {
         assertThat(daten.belegdatum()).isEqualTo(LocalDate.of(2019, 5, 12));
         assertThat(daten.uid()).isEqualTo("CHE-106.017.086");
         assertThat(daten.faelligkeit()).isEqualTo(LocalDate.of(2019, 6, 11));
+    }
+
+    @Test
+    @Tag("spec-14")
+    @Tag("req-2.5")
+    void kundenreferenzUndMwstTagsWerdenNichtGespeichert() {
+        String kundenreferenz = "SYNTH-KUNDENREFERENZ";
+        String mwstDatum = "SYNTH-MWST-DATUM";
+        String mwstSatz = "SYNTH-MWST-SATZ";
+        String einfuhrsteuer = "SYNTH-EINFUHRSTEUER";
+        var daten = Rechnungsinformationen.parse("//S1/10/42/11/261101/20/" + kundenreferenz
+                + "/30/000000017/31/" + mwstDatum + "/32/" + mwstSatz + "/33/" + einfuhrsteuer
+                + "/40/0:30").orElseThrow();
+
+        assertThat(Arrays.stream(Rechnungsinformationen.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName).toList())
+                .containsExactly("belegnummer", "belegdatum", "uid", "faelligkeit");
+        assertThat(daten.toString()).doesNotContain(kundenreferenz, mwstDatum, mwstSatz, einfuhrsteuer);
     }
 
     @Test

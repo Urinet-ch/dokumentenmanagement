@@ -395,6 +395,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     );
     const uebersicht = () => element.querySelector('[data-feld="betrag"] [data-test=qr-herkunft]');
     expect(uebersicht()).not.toBeNull();
+    expect(uebersicht()?.textContent).toContain(T.qr.herkunft);
     await klicken(T.aendern);
     const betrag = element.querySelector<HTMLInputElement>('#d1-betrag')!;
     const pille = () => betrag.closest('.feld')?.querySelector('[data-test=qr-herkunft]');
@@ -495,13 +496,18 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
   it('nennt mehrere Codes auch bei einem ungültigen massgebenden Code', async () => {
     await zeigen(
       dokument({
-        vorschlag: { qr: { gueltig: false, grund: 'QR_KONTO', anzahl: 3 } },
+        vorschlag: {
+          qr: { gueltig: false, grund: 'QR_KONTO', anzahl: 3 },
+          qrReferenz: 'SYNTH-REFERENZ',
+        },
       }),
     );
-    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(T.qr.mehrere(3));
-    expect(element.querySelector('[data-test=qr-hinweis]')?.textContent).toContain(
-      T.qr.gruende['QR_KONTO'],
-    );
+    const hinweis = element.querySelector('[data-test=qr-hinweis]');
+    expect(hinweis?.getAttribute('role')).toBe('status');
+    expect(hinweis?.textContent).toContain(T.qr.mehrere(3));
+    expect(hinweis?.textContent).toContain(T.qr.gruende['QR_KONTO']);
+    expect(hinweis?.textContent).not.toContain('SYNTH-REFERENZ');
+    expect(hinweis?.textContent).not.toContain('CH9300762011623852957');
   });
 
   it('bewertet bei nicht-finanzieller Probe-Art nur passende Felder und bestätigt vollständig', async () => {

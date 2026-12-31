@@ -739,6 +739,37 @@ class VorschlagNachbearbeitungTest {
     }
 
     @Test
+    @Tag("spec-14")
+    @Tag("req-1.3")
+    void ungueltigerCodeFuelltLeereKiFelderNurMitSicherheitNull() {
+        String[] zeilen = QrDatenTest.payload("250.50").split("\n", -1);
+        zeilen[27] = "QRR";
+        zeilen[28] = "210000000003139471430009018";
+        QrDaten qr = QrDaten.parse(String.join("\n", zeilen)).orElseThrow();
+        Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
+        for (Feld feld : List.of(Feld.BETRAG, Feld.WAEHRUNG, Feld.QR_REFERENZ, Feld.PARTNER)) {
+            sicherheit.put(feld, new BigDecimal("0.9"));
+        }
+        Rohvorschlag leererKiVorschlag = new Rohvorschlag("LIEFERANTENBELEG", "Titel", "2026-11-01", null,
+                null, null, null, null, "AUSGABE", null, null, null, null, "INTERN", List.of(), sicherheit);
+
+        Vorschlag v = bearbeite(leererKiVorschlag, Optional.of(qr), FREMDER_KOPF);
+
+        assertThat(qr.gueltig()).isFalse();
+        assertThat(v.betrag()).isEqualByComparingTo("250.50");
+        assertThat(v.waehrung()).isEqualTo("CHF");
+        assertThat(v.qrReferenz()).isEqualTo("210000000003139471430009018");
+        assertThat(v.partnerName()).isEqualTo("Lieferant GmbH");
+        assertThat(v.partnerIban()).isNull();
+        assertThat(v.sicherheit()).containsEntry(Feld.BETRAG, BigDecimal.ZERO)
+                .containsEntry(Feld.WAEHRUNG, BigDecimal.ZERO)
+                .containsEntry(Feld.QR_REFERENZ, BigDecimal.ZERO)
+                .containsEntry(Feld.PARTNER, BigDecimal.ZERO);
+        assertThat(v.qr()).isEqualTo(new QrHinweis(false, QrErgebnis.Grund.QR_REFERENZ, 1));
+        assertThat(v.qrCode()).isNull();
+    }
+
+    @Test
     void laengenueberschreitungBehaeltModellwerteUndMarkiertSieAlsUnsicher() {
         Map<Feld, BigDecimal> sicherheit = new EnumMap<>(Feld.class);
         for (Feld feld : List.of(Feld.BETRAG, Feld.WAEHRUNG, Feld.QR_REFERENZ, Feld.PARTNER, Feld.TITEL)) {

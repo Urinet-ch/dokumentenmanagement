@@ -171,6 +171,12 @@ class QrPruefungTest {
         assertThat(zuLang.konto()).isNull();
         pruefeFeld(5, "x".repeat(71), QR_LAENGE);
         pruefeFeld(18, "1".repeat(13), QR_LAENGE);
+        List<String> zahlungspflichtiger = zeilen(IBAN, "NON", "");
+        zahlungspflichtiger.set(21, "x".repeat(71));
+        assertThat(QrPruefung.pruefen(payload(zahlungspflichtiger)).grund()).isEqualTo(QR_LAENGE);
+        List<String> referenz = zeilen(QR_IBAN, "QRR", QRR);
+        referenz.set(28, "0".repeat(28));
+        assertThat(QrPruefung.pruefen(payload(referenz)).grund()).isEqualTo(QR_LAENGE);
         z = zeilen(IBAN, "NON", "");
         z.set(29, "x".repeat(71));
         z.add("x".repeat(70));
