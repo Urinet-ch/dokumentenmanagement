@@ -1,7 +1,7 @@
 # QA-Backlog
 
 Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestätigte CI-Flakes,
-abgeglichen mit `origin/main`. Stand: 29.12.2026.
+abgeglichen mit `origin/main`. Stand: 31.12.2026.
 
 Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 Die Ergebnisse der Nachprüfung J vom 26.12.2026 (Claude) sind nachgeführt.
@@ -10,7 +10,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
-| Auftrag b18-werkzeugstart | `backend/src/main/resources/application.properties`; `docs/betrieb/lokale-vorschlaege-mac.md` | Gepacktes Mac-Werkzeug: Startkonfiguration und lokale Schnittstellen. | Umgesetzt; Nachprüfung offen. |
+| Auftrag b18-werkzeugstart | `backend/src/main/resources/application.properties`; `docs/betrieb/lokale-vorschlaege-mac.md` | Gepacktes Mac-Werkzeug: Startkonfiguration und lokale Schnittstellen. | Umgesetzt (#1876, #1881, #1882); nachgeprüft 30.12.2026 (#2089). |
 | Auftrag b18-probelauf | `docs/betrieb/lokale-vorschlaege-mac.md` | Start des gepackten Mac-Werkzeugs mit synthetischen Belegen und lokaler Listener-Bindung. | Am 28.12.2026 mit synthetischen Belegen nachgewiesen; einziger Listener auf `127.0.0.1`. Test mit zwei macOS-Konten offen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-01 (`tief`): Einheitliche Antwort des öffentlichen Zugangswegs. | Antwortgleichheit umgesetzt; Restpunkt der Empfehlung von Fabian am 24.12.2026 angenommen. |
 | Spec 15, 51.4 | Bericht B16 | SR-B16-05 (`Hinweis`): Nachweis Zugangsweg im Betrieb. | Offen (51.5). |
@@ -41,7 +41,7 @@ SR-B3-06, Einheitliche Antworten bei ID-Abfragen, Stufe `tief`: nachgeprüft am 
 | Spec 09, 18.18 | Bericht B18 | SR-B18-18 (`Hinweis`): Prüfung der Archivadresse im Mac-Werkzeug. | In PR #1908 abgesichert: Schema, Host und Zugangsdaten werden geprüft; lokale HTTP-Adressen bleiben für Tests zulässig. |
 | M13FLAKYAUSSTELLUNG | – | Reihenfolgeunabhängiger Feature-Lauf | Erledigt. |
 | #1903, #1928 | `backend/src/test/resources/features/integration/oeffentlicher-chat.feature`; `ChatModell.baue` | CI-Flake `@req-6.4` bei gleichzeitigen Chatfragen. | Behoben mit #1903, Client-Einstellung mit #1928 abgesichert. Die Umgehung später bei einem passenden Quarkus-Update erneut prüfen. |
-| #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: als eine gemeinsame Aufgabe die Vorschläge gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen. |
+| #1275 | `docs/betrieb/workflow-patches.md` | Drei offene Workflow-Patches: Betriebsendpunkte, Lasttests und Docker-Hub-Spiegel. | Offen: gemeinsam gegen den aktuellen Stand prüfen, Entscheid dokumentieren und bei Freigabe die vollständigen CI-Läufe nachweisen; #2023 meldet beim Betriebsendpunkte-Patch einen Konflikt. |
 | #1172 | `docs/betrieb/messprojekt-workflow.diff` | Workflow-Vorschlag für das Messprojekt vervollständigen, prüfen und separat anwenden. | Offen; nicht angewendet. |
 | #1275 | `docs/ci-optimierung/deploy-diagnose-gate.md` | Deploy-Diagnose-Gate vorbereiten und den veralteten Workflow-Patch bei Bedarf neu erstellen. | Offen; abhängig vom Gate, keine Umsetzung ohne erneute Prüfung des aktuellen Stands. |
 | Spec 13, 43.11 | Bericht B12 | SR-B12-05 (`tief`, ASVS V15): Abhängigkeitsüberwachung: weitere Ökosysteme. | Umgesetzt (#1822); Nachprüfung offen. |
@@ -241,7 +241,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1889 | `tools` | CI-Ausführung des Hilfsskript-Tests prüfen. | Umgesetzt (#1948, #1967) |
 | #1890 | `.kiro/specs/03-zweiter-mandant/design.md` | Budgetherleitung bei nächster Änderung zentralisieren und verlinken. | Bedingt offen. |
 | #1891 | `FrageBereinigung.java` | Grenze der Bereinigung im Kommentar erläutern. | Umgesetzt (#1967) |
-| #1892 | `docs/ci-optimierungen.md` | Projektion nach mehreren Läufen durch Messwerte ergänzen. | Offen. |
+| #1892 | `docs/ci-optimierungen.md` | Projektion nach mehreren Läufen durch Messwerte ergänzen. | Offen; #1969 ergänzt Messreihen, die Projektion bleibt ausdrücklich ohne Nachher-Messung. |
 | #1893 | `DriveImport.java` | Ergebnis bei Zugangsabbruch zu Beginn des Quelllaufs prüfen. | Umgesetzt (#1942) |
 | #1893 | `DriveImport.java` | Geänderte Dateien zwischen Prüfsumme und Upload prüfen. | Umgesetzt (#1942) |
 | #1895 | `KlassifizierungsZugangsprotokollGrenze.java` | Konfiguration der Protokollbegrenzung separat prüfen. | Umgesetzt (#1946). |
@@ -272,3 +272,14 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1942 | `DriveImportTest.java` | Wartezeit auf den eigenen Prozess im Signal-Test für ausgelastete Runner erhöhen. | Umgesetzt (#1967) |
 | #1943 | `OeffentlicherSuchauszugSqlTest.java` | Treffer knapp vor der Volltextgrenze als Gegenstück prüfen. | Umgesetzt (#1967) |
 | #1943 | `ProtokollZeilenSerialisierungTest.java` | Methodenname ohne Umlaut. | Umgesetzt (#1967) |
+| #2113 | `JdbcAuftragStandTest.java` | Temporäre Testzeile am Ende des Tests bereinigen. | Offen; die gemeinsame Testhilfe räumt sie vor dem nächsten Test auf. |
+| #2121 | `Suchanfrage.java`; `OeffentlicheAbfragen.java` | Auffindbarkeit bereits zerlegt gespeicherter Suchtexte prüfen. | Offen; im Review als Folgepunkt festgehalten. |
+| #2132 | `Nfc.java` | Null-Elemente der Tagliste ausdrücklich zurückweisen. | Offen; die Normalisierung lässt sie derzeit in der Liste. |
+| #2133 | PR-Beschreibung | Hinweis zum Stand von #2127 aktualisieren. | Offen; die Beschreibung nennt #2127 weiterhin als nicht auf `main`. |
+| #2134 | `QuellenResource.java` | OpenAPI-Grenze für Quellennamen bildet die Ablehnung reiner Leerzeichen nicht ab. | Offen. |
+| #2135 | `eingangskorb-karte.ts` | Änderungen über Partnerauswahl oder Entfernen ebenfalls beim Bestätigungsmarker berücksichtigen. | Offen; diese Wege lösen kein `input` oder `change` aus. |
+| #2139 | PR-Beschreibung | In der Übersicht die konkrete Lebensdauer- und Abschlusslogik je Datei benennen. | Offen. |
+| #2139 | `frontend/src/app` | Verhalten weiterer Ansichten bei schreibenden Anfragen nach dem Verlassen prüfen. | Offen; diese Ansichten waren nicht Teil der Prüfung. |
+| #2140 | `.kiro/specs/09-produktivimport/requirements.md` | Wirkung von `ab` bei einem Zeitraum mit Jahresfeld klären. | Offen; Entscheid nötig. |
+| #2141 | `docs/spikes/abfragen-zweimandanten-50000.md` | Anpassungen des Messbestands gegenüber dem Generator für eine Wiederholung knapp beschreiben. | Offen. |
+| #2142 | PR-Beschreibung | #2019 in die Liste der verhaltensändernden Commits aufnehmen. | Offen. |
