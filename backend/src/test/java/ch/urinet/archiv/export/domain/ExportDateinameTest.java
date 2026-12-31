@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -20,6 +21,14 @@ class ExportDateinameTest {
         assertThat(ExportDateiname.fuer(DATUM, "AUSGANGSRECHNUNG", "2026-003", ID, "Müller & Söhne AG", 0, "pdf"))
                 .isEqualTo("2026-03-14_AUSGANGSRECHNUNG_2026-003_Mueller-Soehne-AG.pdf")
                 .matches(ExportDateiname.MUSTER);
+    }
+
+    @Test
+    void zerlegteUmlauteWerdenWieZusammengesetzteUmlauteUmschrieben() {
+        String partner = Normalizer.normalize("Zürcher Kantonalbank", Normalizer.Form.NFD);
+
+        assertThat(ExportDateiname.fuer(DATUM, "QUITTUNG", "Q1", ID, partner, 0, "pdf"))
+                .isEqualTo("2026-03-14_QUITTUNG_Q1_Zuercher-Kantonalbank.pdf");
     }
 
     @Test
