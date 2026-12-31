@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
@@ -17,7 +18,8 @@ import java.util.regex.Pattern;
  * optional und werden mit «und» verknüpft; mehrere Tags müssen alle am Dokument stehen. Die Grenzen halten Länge und
  * Kosten der Abfrage klein; jede Verletzung ist 400 {@code ANFRAGE_UNGUELTIG} ohne Wert in Antwort oder Log (Req 16.7).
  *
- * @param begriff        Suchbegriff für {@code websearch_to_tsquery}; leer gilt als keiner
+ * @param begriff        Suchbegriff für {@code websearch_to_tsquery}; leer gilt als keiner; in NFC wie der
+ *                       gespeicherte Dateiname (Req 14.8)
  * @param art            Code der Dokumentart
  * @param partner        ID des Partners ({@code dokument.partner_id})
  * @param datumVon       Belegdatum ab (einschliesslich)
@@ -70,7 +72,8 @@ public record Suchanfrage(String begriff, String art, UUID partner, LocalDate da
     }
 
     public Suchanfrage {
-        begriff = begriff == null || begriff.isBlank() ? null : begriff.strip();
+        begriff = begriff == null || begriff.isBlank() ? null
+                : Normalizer.normalize(begriff, Normalizer.Form.NFC).strip();
         tags = tags == null ? List.of() : List.copyOf(tags);
         Map<String, List<String>> filter = new TreeMap<>();
         boolean filterGueltig = klassifikationen == null || klassifikationen.size() <= 50;

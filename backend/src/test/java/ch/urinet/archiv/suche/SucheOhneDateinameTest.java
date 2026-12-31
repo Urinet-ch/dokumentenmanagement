@@ -116,6 +116,20 @@ class SucheOhneDateinameTest {
     }
 
     /** Eigener Thread ohne Anfrage-Kontext, wie im {@link SucheLeistungTest}. */
+    @Test
+    void zerlegterUmlautImSuchbegriffFindetDenZusammengesetztGespeichertenDateinamen() throws Exception {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + new MandantCode(MANDANT).schema()
+                     + ".dokument set dateiname = ? where id = ?")) {
+            aendern.setString(1, "Geb\u00fchrenliste_Z\u00fcrich.pdf");
+            aendern.setObject(2, id);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+
+        assertThat(suchen("Geb\u00fchrenliste", true)).extracting(Suchtreffer::id).containsExactly(id);
+        assertThat(suchen("Gebu\u0308hrenliste", true)).extracting(Suchtreffer::id).containsExactly(id);
+    }
+
     private List<Suchtreffer> suchen(String begriff, boolean mitDateiname) throws Exception {
         Suchanfrage anfrage = new Suchanfrage(begriff, null, null, null, null, null, null, null, List.of(lauf),
                 null, null, null, null, 0, Suchanfrage.GROESSE_STANDARD);
