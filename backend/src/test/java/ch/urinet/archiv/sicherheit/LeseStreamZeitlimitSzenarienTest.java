@@ -23,7 +23,7 @@ public class LeseStreamZeitlimitSzenarienTest extends CucumberQuarkusTest {
     public static class KurzesLimit implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
-            return Map.of("archiv.api-token.lesen.stream-zeitlimit", "PT8S");
+            return Map.of("archiv.api-token.lesen.stream-zeitlimit", "PT3S");
         }
     }
 }
