@@ -7,14 +7,65 @@ import { einfuehrungSchritte } from './einfuehrung-schritte';
 
 describe('Einführung nach Rechten', () => {
   it.each<{ rolle: Rolle; titel: string[]; bereiche: string[] }>([
-    { rolle: 'inhaber', titel: ['Willkommen im Archiv', 'Dokumente erfassen', 'Prüfen und bestätigen', 'Finden', 'Bestand und Abschluss', 'Hilfe finden'], bereiche: ['Kontakte', 'Importe', 'Jahresexport', 'Dokumentarten', 'Zugriffsprotokoll', 'API-Tokens'] },
-    { rolle: 'mitarbeiter', titel: ['Willkommen im Archiv', 'Dokumente erfassen', 'Ihre erfassten Dokumente', 'Finden', 'Hilfe finden'], bereiche: [] },
-    { rolle: 'treuhaender', titel: ['Willkommen im Archiv', 'Eingangskorb ansehen', 'Finden', 'Bestand und Abschluss', 'Hilfe finden'], bereiche: ['Jahresexport'] },
-    { rolle: 'geschaeftsstelle', titel: ['Willkommen im Archiv', 'Dokumente erfassen', 'Prüfen und bestätigen', 'Finden', 'Bestand und Abschluss', 'Hilfe finden'], bereiche: ['Kontakte'] },
+    {
+      rolle: 'inhaber',
+      titel: [
+        'Willkommen im Archiv',
+        'Dokumente erfassen',
+        'Prüfen und bestätigen',
+        'Finden',
+        'Bestand und Abschluss',
+        'Hilfe finden',
+      ],
+      bereiche: [
+        'Kontakte',
+        'Importe',
+        'Jahresexport',
+        'Dokumentarten',
+        'Zugriffsprotokoll',
+        'API-Tokens',
+      ],
+    },
+    {
+      rolle: 'mitarbeiter',
+      titel: [
+        'Willkommen im Archiv',
+        'Dokumente erfassen',
+        'Ihre erfassten Dokumente',
+        'Finden',
+        'Hilfe finden',
+      ],
+      bereiche: [],
+    },
+    {
+      rolle: 'treuhaender',
+      titel: [
+        'Willkommen im Archiv',
+        'Eingangskorb ansehen',
+        'Finden',
+        'Bestand und Abschluss',
+        'Hilfe finden',
+      ],
+      bereiche: ['Jahresexport'],
+    },
+    {
+      rolle: 'geschaeftsstelle',
+      titel: [
+        'Willkommen im Archiv',
+        'Dokumente erfassen',
+        'Prüfen und bestätigen',
+        'Finden',
+        'Bestand und Abschluss',
+        'Hilfe finden',
+      ],
+      bereiche: ['Kontakte'],
+    },
   ])('zeigt für $rolle nur erlaubte Schritte und Bereiche', ({ rolle, titel, bereiche }) => {
     const schritte = einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle);
     expect(schritte.map((schritt) => schritt.titel)).toEqual(titel);
-    expect(schritte.flatMap((schritt) => schritt.bereiche?.map((bereich) => bereich.text) ?? [])).toEqual(bereiche);
+    expect(
+      schritte.flatMap((schritt) => schritt.bereiche?.map((bereich) => bereich.text) ?? []),
+    ).toEqual(bereiche);
     expect(schritte.length).toBeLessThanOrEqual(6);
   });
 
@@ -38,7 +89,10 @@ describe('Einführung nach Rechten', () => {
       const schritte = einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle);
 
       for (const schritt of schritte) {
-        expect(HILFE_KATALOG.some((eintrag) => eintrag.anker === schritt.anker), schritt.anker).toBe(true);
+        expect(
+          HILFE_KATALOG.some((eintrag) => eintrag.anker === schritt.anker),
+          schritt.anker,
+        ).toBe(true);
         expect(anker.has(schritt.anker), `${rolle}: ${schritt.anker}`).toBe(true);
       }
     },
@@ -47,7 +101,11 @@ describe('Einführung nach Rechten', () => {
   it.each<Rolle>(['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'])(
     'nennt bei %s ohne freigeschaltetes Wissen die Wissensbasis nicht (Spec 04, Req 22.5)',
     (rolle) => {
-      const ohne = einfuehrungSchritte((aktion) => darf(rolle, aktion) && !WISSEN_AKTIONEN.has(aktion), 'Archiv', rolle);
+      const ohne = einfuehrungSchritte(
+        (aktion) => darf(rolle, aktion) && !WISSEN_AKTIONEN.has(aktion),
+        'Archiv',
+        rolle,
+      );
       const mit = einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle);
       expect(ohne.some((schritt) => schritt.text.includes(TEXTE.einfuehrung.wissen))).toBe(false);
       expect(mit.some((schritt) => schritt.text.includes(TEXTE.einfuehrung.wissen))).toBe(true);
@@ -55,8 +113,11 @@ describe('Einführung nach Rechten', () => {
   );
 
   it('sagt Treuhändern, dass im Eingangskorb nur bestätigte Dokumente sichtbar sind', () => {
-    const schritt = einfuehrungSchritte((aktion) => darf('treuhaender', aktion), 'Archiv', 'Treuhänder')
-      .find(({ titel }) => titel === 'Eingangskorb ansehen');
+    const schritt = einfuehrungSchritte(
+      (aktion) => darf('treuhaender', aktion),
+      'Archiv',
+      'Treuhänder',
+    ).find(({ titel }) => titel === 'Eingangskorb ansehen');
 
     expect(schritt?.text).toBe(
       'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet. Prüfen und Bestätigen sind anderen Rollen vorbehalten.',
@@ -107,19 +168,21 @@ describe('Einführung nach Rechten', () => {
 
   it('zeigt die Steuerübersicht nur bei Verfügbarkeit und Recht A32', () => {
     const bereiche = (rolle: Rolle, aktiv: boolean) =>
-      einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle, aktiv)
-        .flatMap((schritt) => schritt.bereiche?.map((bereich) => bereich.text) ?? []);
+      einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle, aktiv).flatMap(
+        (schritt) => schritt.bereiche?.map((bereich) => bereich.text) ?? [],
+      );
     expect(bereiche('inhaber', true)).toContain('Steuerübersicht');
     expect(bereiche('inhaber', false)).not.toContain('Steuerübersicht');
-    expect(bereiche('treuhaender', true)).not.toContain('Steuerübersicht');
+    expect(bereiche('treuhaender', true)).toContain('Steuerübersicht');
     expect(bereiche('mitarbeiter', true)).not.toContain('Steuerübersicht');
     expect(bereiche('geschaeftsstelle', true)).not.toContain('Steuerübersicht');
   });
 
   it('erwähnt Steuerfragen in der Einführung nur bei aktiver Steuerfunktion', () => {
     const finden = (aktiv: boolean) =>
-      einfuehrungSchritte((aktion) => darf('inhaber', aktion), 'Archiv', 'Inhaber', aktiv)
-        .find(({ titel }) => titel === 'Finden')?.text ?? '';
+      einfuehrungSchritte((aktion) => darf('inhaber', aktion), 'Archiv', 'Inhaber', aktiv).find(
+        ({ titel }) => titel === 'Finden',
+      )?.text ?? '';
 
     expect(finden(false)).not.toContain('Steuerunterlagen');
     expect(finden(true)).toContain('nach bestätigten Steuerunterlagen fragen');
@@ -128,8 +191,12 @@ describe('Einführung nach Rechten', () => {
 
   it('erwähnt Steuervorschläge nur mit aktiver Funktion und Rechten zur Auswahl', () => {
     const pruefen = (aktiv: boolean, fehlendesRecht?: Aktion) =>
-      einfuehrungSchritte((aktion) => darf('inhaber', aktion) && aktion !== fehlendesRecht, 'Archiv', 'Inhaber', aktiv)
-        .find(({ titel }) => titel === 'Prüfen und bestätigen')?.text ?? '';
+      einfuehrungSchritte(
+        (aktion) => darf('inhaber', aktion) && aktion !== fehlendesRecht,
+        'Archiv',
+        'Inhaber',
+        aktiv,
+      ).find(({ titel }) => titel === 'Prüfen und bestätigen')?.text ?? '';
 
     expect(pruefen(true)).toContain('Ohne Auswahl bestätigt das Dokument keinen Steuervorschlag');
     expect(pruefen(false)).not.toContain('Steuervorschlag');
@@ -137,23 +204,35 @@ describe('Einführung nach Rechten', () => {
     expect(pruefen(true, 'A32')).not.toContain('Steuervorschlag');
   });
 
-  it('nennt die Steuermappe in der Einführung nur Inhabern mit A34 bei aktiver Steuerfunktion', () => {
-    const beschreibung = (aktiv: boolean, mappe: boolean) =>
-      einfuehrungSchritte((aktion) => darf('inhaber', aktion) && (aktion !== 'A34' || mappe), 'Archiv', 'Inhaber', aktiv, true)
+  it('nennt die Steuermappe in der Einführung nur bei A34 und aktiver Steuerfunktion', () => {
+    const beschreibung = (rolle: Rolle, aktiv: boolean, mappe: boolean) =>
+      einfuehrungSchritte(
+        (aktion) => darf(rolle, aktion) && (aktion !== 'A34' || mappe),
+        'Archiv',
+        rolle,
+        aktiv,
+        true,
+      )
         .flatMap((schritt) => schritt.bereiche ?? [])
         .find((bereich) => bereich.text === 'Steuerübersicht')?.beschreibung;
 
-    expect(beschreibung(true, true)).toContain('PDF-Steuermappe anfordern und herunterladen');
-    expect(beschreibung(true, false)).not.toContain('PDF-Steuermappe');
-    expect(beschreibung(false, true)).toBeUndefined();
-    const andereRolle = einfuehrungSchritte(() => true, 'Archiv', 'Treuhänder', true, false)
-      .flatMap((schritt) => schritt.bereiche ?? [])
-      .find((bereich) => bereich.text === 'Steuerübersicht')?.beschreibung;
-    expect(andereRolle).not.toContain('PDF-Steuermappe');
+    expect(beschreibung('inhaber', true, true)).toContain(
+      'PDF-Steuermappen anfordern und herunterladen',
+    );
+    expect(beschreibung('treuhaender', true, true)).toContain(
+      'PDF-Steuermappen anfordern und herunterladen',
+    );
+    expect(beschreibung('inhaber', true, false)).not.toContain('PDF-Steuermappe');
+    expect(beschreibung('treuhaender', false, true)).toBeUndefined();
+    expect(beschreibung('mitarbeiter', true, true)).toBeUndefined();
   });
 
   it('beschreibt für Treuhänder den Jahresexport mit Jahresfreigabe und Sichtfilter', () => {
-    const jahresexport = einfuehrungSchritte((aktion) => darf('treuhaender', aktion), 'Archiv', 'Treuhänder')
+    const jahresexport = einfuehrungSchritte(
+      (aktion) => darf('treuhaender', aktion),
+      'Archiv',
+      'Treuhänder',
+    )
       .flatMap((schritt) => schritt.bereiche ?? [])
       .find((bereich) => bereich.text === 'Jahresexport')?.beschreibung;
 

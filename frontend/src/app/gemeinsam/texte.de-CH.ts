@@ -205,7 +205,7 @@ export const TEXTE = {
     findenMitSteuer:
       'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle. Bei aktiver Steuerfunktion können Sie dort auch nach bestätigten Steuerunterlagen fragen. Wird das Steuerwerkzeug verwendet, wird der Durchgang nicht gespeichert.',
     steuerMitMappe:
-      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappe anfordern und herunterladen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
+      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappen anfordern und herunterladen. Als Treuhänder benötigen Sie dafür eine aktive Jahresfreigabe. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
     jahresexportTreuh:
       'Im Privatmandanten können Sie eigene Jahresexporte nur für Jahre mit aktiver Freigabe nutzen. Das ZIP enthält nur Dokumente, die Sie sehen dürfen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
     wissen: 'Unter «Wissen» finden Sie geprüftes Wissen aus Ihren Unterlagen.',

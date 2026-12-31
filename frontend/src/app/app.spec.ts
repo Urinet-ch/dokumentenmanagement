@@ -4,10 +4,14 @@ import { Router, provideRouter } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { Subject } from 'rxjs';
 import { App, SEITE_NEU_LADEN } from './app';
-import { UnzugeordnetFrage, WarteschlangeService } from './erfassen/handy/warteschlange/warteschlange.service';
+import {
+  UnzugeordnetFrage,
+  WarteschlangeService,
+} from './erfassen/handy/warteschlange/warteschlange.service';
 import { EingangskorbEntwurfSpeicher } from './eingangskorb/entwurf-speicher';
 import { Entwurf } from './eingangskorb/entwurf';
 import { BrandingService, STANDARD_BRANDING } from './gemeinsam/branding.service';
+import { MandantFunktionen } from './gemeinsam/mandant-funktionen';
 import {
   AnmeldungService,
   Benutzer,
@@ -30,11 +34,21 @@ class AnmeldungAttrappe {
   readonly wissen = signal(true);
   darf(aktion: Aktion) {
     const benutzer = this.benutzer();
-    return this.angemeldet() && !!benutzer?.mandant && darf(benutzer.rolle, aktion)
-      && (this.wissen() || !WISSEN_AKTIONEN.has(aktion));
+    return (
+      this.angemeldet() &&
+      !!benutzer?.mandant &&
+      darf(benutzer.rolle, aktion) &&
+      (this.wissen() || !WISSEN_AKTIONEN.has(aktion))
+    );
   }
   als(rolle: Rolle | null, mandant: string | null = 'urinet') {
-    this.benutzer.set({ id: 'u', name: 'Test Benutzer', mandant, rolle, benutzername: 'tbenutzer' });
+    this.benutzer.set({
+      id: 'u',
+      name: 'Test Benutzer',
+      mandant,
+      rolle,
+      benutzername: 'tbenutzer',
+    });
     this.zustand.set('angemeldet');
   }
 }
@@ -106,8 +120,14 @@ describe('App (Req 2.6, 8.6)', () => {
               eigeneIds: vi.fn(() => []),
               eigeneLoeschen: vi.fn(async () => undefined),
               unzugeordnetFrage: unzugeordnet,
-              unzugeordnetUebernehmen: vi.fn(async () => { unzugeordnet.set(null); return 1; }),
-              unzugeordnetAblehnen: vi.fn(async () => { unzugeordnet.set(null); return 1; }),
+              unzugeordnetUebernehmen: vi.fn(async () => {
+                unzugeordnet.set(null);
+                return 1;
+              }),
+              unzugeordnetAblehnen: vi.fn(async () => {
+                unzugeordnet.set(null);
+                return 1;
+              }),
             };
           },
         },
@@ -125,7 +145,10 @@ describe('App (Req 2.6, 8.6)', () => {
             erneutAbfragen: vi.fn(),
           },
         },
-        { provide: WissenEntwurfZaehler, useValue: { anzahl: signal(3), fehler: signal(null), auffrischen: vi.fn() } },
+        {
+          provide: WissenEntwurfZaehler,
+          useValue: { anzahl: signal(3), fehler: signal(null), auffrischen: vi.fn() },
+        },
         { provide: ONLINE, useValue: online },
         {
           provide: SwUpdate,
@@ -166,8 +189,9 @@ describe('App (Req 2.6, 8.6)', () => {
     fixture.detectChanges();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('[data-test=unzugeordnet-frage]')?.textContent)
-        .toContain(TEXTE.handy.unzugeordnetFrage(1));
+      expect(
+        fixture.nativeElement.querySelector('[data-test=unzugeordnet-frage]')?.textContent,
+      ).toContain(TEXTE.handy.unzugeordnetFrage(1));
     });
     fixture.nativeElement.querySelector('[data-test=unzugeordnet-ablehnen]').click();
     await fixture.whenStable();
@@ -202,7 +226,9 @@ describe('App (Req 2.6, 8.6)', () => {
     };
     uploadEintraege.set([eintrag]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.upload-status')?.textContent?.trim()).toBe('Wartet');
+    expect(fixture.nativeElement.querySelector('.upload-status')?.textContent?.trim()).toBe(
+      'Wartet',
+    );
 
     uploadEintraege.set([{ ...eintrag, status: 'VERARBEITUNG' }]);
     fixture.detectChanges();
@@ -214,18 +240,32 @@ describe('App (Req 2.6, 8.6)', () => {
 
   it('zeigt den Übertragungsfortschritt auch nach einem Seitenwechsel', async () => {
     const fixture = await fixtureZeigen();
-    uploadEintraege.set([{
-      schluessel: 'upload-1', datei: 'scan.pdf', status: 'UEBERTRAGUNG', prozent: 40, abfrageFehler: false,
-    }]);
+    uploadEintraege.set([
+      {
+        schluessel: 'upload-1',
+        datei: 'scan.pdf',
+        status: 'UEBERTRAGUNG',
+        prozent: 40,
+        abfrageFehler: false,
+      },
+    ]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.upload-status')?.textContent).toContain('40 %');
     await TestBed.inject(Router).navigateByUrl('/suche');
-    uploadEintraege.set([{
-      schluessel: 'upload-1', datei: 'scan.pdf', status: 'UEBERTRAGUNG', prozent: 65, abfrageFehler: false,
-    }]);
+    uploadEintraege.set([
+      {
+        schluessel: 'upload-1',
+        datei: 'scan.pdf',
+        status: 'UEBERTRAGUNG',
+        prozent: 65,
+        abfrageFehler: false,
+      },
+    ]);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.upload-status')?.textContent).toContain('65 %');
-    expect(fixture.nativeElement.querySelector('.upload-status')?.getAttribute('aria-live')).toBe('polite');
+    expect(fixture.nativeElement.querySelector('.upload-status')?.getAttribute('aria-live')).toBe(
+      'polite',
+    );
   });
 
   it.each<[Rolle, string[]]>([
@@ -243,6 +283,7 @@ describe('App (Req 2.6, 8.6)', () => {
         TEXTE.menue.wissen,
         TEXTE.wissen.entwuerfe.titel,
         TEXTE.menue.importe,
+        TEXTE.steuer.titel,
         TEXTE.menue.vollstaendigkeit,
         TEXTE.menue.export,
         TEXTE.menue.einstellungen,
@@ -283,9 +324,30 @@ describe('App (Req 2.6, 8.6)', () => {
         TEXTE.menue.quellen,
       ],
     ],
-    ['treuhaender', [TEXTE.menue.uebersicht, TEXTE.menue.eingangskorb, TEXTE.menue.suche, TEXTE.menue.chat, TEXTE.menue.stapel, TEXTE.menue.wissen, TEXTE.menue.vollstaendigkeit, TEXTE.menue.export, TEXTE.menue.quellen]],
+    [
+      'treuhaender',
+      [
+        TEXTE.menue.uebersicht,
+        TEXTE.menue.eingangskorb,
+        TEXTE.menue.suche,
+        TEXTE.menue.chat,
+        TEXTE.menue.stapel,
+        TEXTE.menue.wissen,
+        TEXTE.steuer.titel,
+        TEXTE.menue.vollstaendigkeit,
+        TEXTE.menue.export,
+        TEXTE.menue.quellen,
+      ],
+    ],
   ])('zeigt der Rolle %s nur die erlaubten Menüpunkte', async (rolle, erwartet) => {
     anmeldung.als(rolle);
+    TestBed.inject(MandantFunktionen).uebernehmen({
+      finanzVerfuegbar: false,
+      wissenVerfuegbar: false,
+      steuerVerfuegbar: true,
+      steuerjahrExportVerfuegbar: false,
+      betreiberMandant: false,
+    });
     const element = await zeigen();
     expect(menue(element)).toEqual(erwartet);
     expect(element.querySelector('[data-test=benutzer]')?.textContent).toContain('urinet');
@@ -317,7 +379,9 @@ describe('App (Req 2.6, 8.6)', () => {
     online.set(false);
     const fixture = await fixtureZeigen();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('[data-test=offline-hinweis]')?.textContent).toContain(TEXTE.offlineHinweis);
+    expect(element.querySelector('[data-test=offline-hinweis]')?.textContent).toContain(
+      TEXTE.offlineHinweis,
+    );
 
     online.set(true);
     fixture.detectChanges();
@@ -330,7 +394,9 @@ describe('App (Req 2.6, 8.6)', () => {
     const element = fixture.nativeElement as HTMLElement;
     versionUpdates.next({ type: 'VERSION_READY' });
     fixture.detectChanges();
-    expect(element.querySelector('[data-test=update-hinweis]')?.textContent).toContain(TEXTE.updateBereit);
+    expect(element.querySelector('[data-test=update-hinweis]')?.textContent).toContain(
+      TEXTE.updateBereit,
+    );
 
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.trim() === TEXTE.updateJetzt)!
@@ -355,7 +421,9 @@ describe('App (Req 2.6, 8.6)', () => {
 
     expect(activateUpdate).toHaveBeenCalledOnce();
     expect(seiteNeuLaden).not.toHaveBeenCalled();
-    expect(element.querySelector('[data-test=update-fehler]')?.textContent).toContain(TEXTE.updateFehler);
+    expect(element.querySelector('[data-test=update-fehler]')?.textContent).toContain(
+      TEXTE.updateFehler,
+    );
   });
 
   it('zeigt einen Fehler, wenn das Service-Worker-Update nicht aktiviert werden kann', async () => {
@@ -369,7 +437,9 @@ describe('App (Req 2.6, 8.6)', () => {
       .click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(element.querySelector('[data-test=update-fehler]')?.textContent).toContain(TEXTE.updateFehler);
+    expect(element.querySelector('[data-test=update-fehler]')?.textContent).toContain(
+      TEXTE.updateFehler,
+    );
   });
 
   it('zeigt angemeldet rechts nur «Hilfe» und das Benutzerelement als Link zu «Mein Konto» (Spec 06, Req 11.1, 11.2)', async () => {
@@ -379,7 +449,9 @@ describe('App (Req 2.6, 8.6)', () => {
     expect(link?.getAttribute('href')).toBe('/konto');
     // Zugänglicher Name ohne aria-label: «Mein Konto: » für Screenreader, dann der sichtbare Name (WCAG 2.5.3)
     expect(link?.hasAttribute('aria-label')).toBe(false);
-    expect(link?.querySelector('.nur-screenreader')?.textContent).toBe(TEXTE.kopf.kontoName('tbenutzer'));
+    expect(link?.querySelector('.nur-screenreader')?.textContent).toBe(
+      TEXTE.kopf.kontoName('tbenutzer'),
+    );
     expect(TEXTE.kopf.kontoName('tbenutzer')).toBe('Mein Konto (tbenutzer): ');
     expect(link?.querySelector('.wer')?.textContent).toContain('Test Benutzer');
     expect(link?.querySelector('.avatar')?.getAttribute('aria-hidden')).toBe('true');
@@ -387,9 +459,9 @@ describe('App (Req 2.6, 8.6)', () => {
     expect(element.querySelector('[data-test=farbschema]')).toBeNull();
     expect(element.querySelector('[data-test=passkey-einrichten]')).toBeNull();
     expect(element.querySelector('header a[target=_blank]')).toBeNull();
-    expect([...element.querySelectorAll('header button')].map((b) => b.textContent?.trim())).not.toContain(
-      TEXTE.anmeldung.abmelden,
-    );
+    expect(
+      [...element.querySelectorAll('header button')].map((b) => b.textContent?.trim()),
+    ).not.toContain(TEXTE.anmeldung.abmelden);
     expect(element.querySelector('[aria-controls="hilfe-leiste"]')).not.toBeNull();
   });
 
@@ -436,7 +508,12 @@ describe('App (Req 2.6, 8.6)', () => {
     entwurfSpeicher.speichern('u', 'd1', LEERER_ENTWURF, {});
     expect(window.sessionStorage.getItem('archiv.eingangskorb.entwurf.v1:u:d1')).not.toBeNull();
 
-    anmeldung.benutzer.set({ id: 'u2', name: 'Anderer Benutzer', mandant: 'urinet', rolle: 'inhaber' });
+    anmeldung.benutzer.set({
+      id: 'u2',
+      name: 'Anderer Benutzer',
+      mandant: 'urinet',
+      rolle: 'inhaber',
+    });
     fixture.detectChanges();
     await fixture.whenStable();
     expect(window.sessionStorage.getItem('archiv.eingangskorb.entwurf.v1:u:d1')).toBeNull();
@@ -525,9 +602,9 @@ describe('App (Req 2.6, 8.6)', () => {
     await TestBed.inject(Router).navigateByUrl('/wissen/entwuerfe');
     await fixture.whenStable();
     fixture.detectChanges();
-    const aktiv = [...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a[aria-current=page]')].map((a) =>
-      a.getAttribute('href'),
-    );
+    const aktiv = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('nav a[aria-current=page]'),
+    ].map((a) => a.getAttribute('href'));
     expect(aktiv).toEqual(['/wissen/entwuerfe']);
   });
 
@@ -543,8 +620,12 @@ describe('App (Req 2.6, 8.6)', () => {
 
   it('zeigt unten Version und Build der App, auch ohne Anmeldung', async () => {
     const element = await zeigen();
-    expect(element.querySelector('[data-test=stand-version]')?.textContent).toContain('Version Entwicklung');
+    expect(element.querySelector('[data-test=stand-version]')?.textContent).toContain(
+      'Version Entwicklung',
+    );
     expect(element.querySelector('[data-test=stand-build]')?.textContent).toContain('Build lokal');
-    expect(element.querySelector('footer.stand')?.getAttribute('aria-label')).toBe(TEXTE.stand.beschriftung);
+    expect(element.querySelector('footer.stand')?.getAttribute('aria-label')).toBe(
+      TEXTE.stand.beschriftung,
+    );
   });
 });

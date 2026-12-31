@@ -6,6 +6,6 @@ Im Privatmandanten kann ein Treuhänder den Jahresexport nur für eigene Exporte
 
 Der Vollständigkeitsbericht im ZIP bezieht sich weiterhin auf das Geschäftsjahr des Mandanten. Endet es nicht am 31.12., kann sein Zeitraum vom Steuerjahr und damit von der Auswahl der Belege abweichen.
 
-Die PWA bietet Treuhändern derzeit keine Steuerübersicht und keine PDF-Steuermappe. CSV-/XLSX-Exporte haben keine Bedienfläche in der App und werden direkt über die Schnittstelle heruntergeladen; bei einem Treuhänder im Privatmandanten gelten dafür ebenfalls die aktive Jahresfreigabe und die Sichtbarkeit der Dokumente.
+Die PWA bietet Treuhändern im Privatmandanten die Steuerübersicht und PDF-Steuermappe für Jahre mit aktiver Jahresfreigabe. Die Freigabe und Sichtbarkeit der Quelldokumente werden beim jeweiligen Abruf geprüft. CSV-/XLSX-Exporte haben keine Bedienfläche in der App und werden direkt über die Schnittstelle heruntergeladen; auch dafür gelten die aktive Jahresfreigabe und die Sichtbarkeit der Dokumente.
 
 Das Archiv bietet keine Steuerberatung. Prüfen Sie steuerliche Fragen mit einer dafür qualifizierten Fachperson.

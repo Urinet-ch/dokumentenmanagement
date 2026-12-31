@@ -22,7 +22,7 @@ Unter «Bestand» öffnen Sie «Steuerübersicht», wählen ein Steuerjahr und �
 
 Die Zeilen erscheinen seitenweise. Jahres- und Kategoriesummen gelten für das ganze Steuerjahr. «Vorherige Seite» und «Nächste Seite» wechseln die Seite; die Auswahl wird dabei zurückgesetzt.
 
-Die Steuerübersicht ist derzeit nur für Inhaberinnen und Inhaber verfügbar. Wählen Sie auf der aktuellen Seite bis zu 100 Markierungen aus, geben Sie ein neues Steuerjahr oder einen Kategoriecode sowie eine Begründung von höchstens 1'000 Zeichen ein und wählen Sie «Auswahl ändern». Nach der Änderung müssen die Markierungen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze Auswahl unverändert; laden Sie die Übersicht neu und prüfen Sie die Angaben.
+Die Steuerübersicht ist für Inhaberinnen und Inhaber sowie für Treuhänder mit aktiver Jahresfreigabe für das gewählte Jahr verfügbar. Wählen Sie als Inhaberin oder Inhaber auf der aktuellen Seite bis zu 100 Markierungen aus, geben Sie ein neues Steuerjahr oder einen Kategoriecode sowie eine Begründung von höchstens 1'000 Zeichen ein und wählen Sie «Auswahl ändern». Nach der Änderung müssen die Markierungen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze Auswahl unverändert; laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 ## CSV- und XLSX-Export
 
@@ -30,9 +30,9 @@ Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt her
 
 ## PDF-Mappe und Jahresfreigabe
 
-Inhaberinnen und Inhaber können in der [Steuerübersicht](#steuer) für das gewählte Steuerjahr eine PDF-Steuermappe anfordern, ihren Status aktualisieren und die fertige Mappe herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status. Der Download ist 24 Stunden verfügbar.
+Inhaberinnen und Inhaber sowie Treuhänder mit aktiver Jahresfreigabe können in der [Steuerübersicht](#steuer) für das gewählte Steuerjahr eine PDF-Steuermappe anfordern, ihren Status aktualisieren und die fertige Mappe herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status. Der Download ist 24 Stunden verfügbar.
 
-Die Steuerübersicht und die PDF-Mappe stehen in der PWA derzeit nur Inhaberinnen und Inhabern zur Verfügung. Treuhänder können diese Ansichten auch mit einer aktiven Jahresfreigabe noch nicht in der App öffnen. CSV-/XLSX-Exporte haben keine Bedienfläche in der App; sie werden direkt über die Schnittstelle heruntergeladen.
+Die Steuerübersicht und die PDF-Mappe stehen in der PWA Inhaberinnen und Inhabern sowie Treuhändern im Privatmandanten für Jahre mit aktiver Jahresfreigabe zur Verfügung. Die Freigabe und Sichtbarkeit der Quelldokumente werden bei jedem Abruf geprüft. CSV-/XLSX-Exporte haben keine Bedienfläche in der App; sie werden direkt über die Schnittstelle heruntergeladen.
 
 Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen. Eine Bedienfläche für diese Aktion gibt es derzeit nicht. Der Treuhänder-Jahresexport ist im Privatmandanten auf eigene Exporte, aktive Jahresfreigaben und sichtbare Dokumente beschränkt; mehr dazu steht in der Anleitung «Jahresexport».
 

@@ -328,7 +328,9 @@ Die Grenzen sind über `archiv.steuer.mappe.max-dokumente`, `max-seiten`, `max-e
 `backend/src/main/resources/application.properties`. Dateigrössen verwenden `MiB` als Binäreinheit:
 `100MiB` bzw. `500MiB` entsprechen jeweils der angegebenen Anzahl von 1'048'576 Byte.
 
-Die Steuerübersicht bietet Inhabern mit A32 und A34 Anforderung, Status und Download. Der Mail-Link
+Die Steuerübersicht bietet Inhabern mit A32 und A34 sowie Treuhändern mit aktiver Jahresfreigabe
+für das konkrete Jahr Anforderung, Status und Download (Requirements 8.3 und 8.5, OD-5 vom
+04.12.2026). Der Mail-Link
 `/steuer?mappe=<id>` öffnet die Ansicht nach der Anmeldung. Ein jahrunabhängiger Statusabruf ermittelt
 das Jahr aus der mandantengebundenen Mappe und prüft den Steuer-Sichtfilter; der Download verwendet
 den bestehenden jahresgebundenen Endpunkt. Solange die Mappe offen ist, wird der Status alle fünf

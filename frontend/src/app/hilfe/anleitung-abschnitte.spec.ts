@@ -619,11 +619,13 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
   it('beschreibt Steuerzugriffe und kennzeichnet fehlende Bedienflächen', () => {
     const inhaber = hilfeEintrag('verwaltung-steuer')!;
     const treuhaender = hilfeEintrag('jahresexport-steuer')!;
+    const steuer = hilfeEintrag('steuer')!;
     const chat = hilfeEintrag('chat-steuer')!;
 
     expect(sichtbar(inhaber, 'inhaber')).toBe(true);
     expect(sichtbar(inhaber, 'treuhaender')).toBe(false);
     expect(sichtbar(treuhaender, 'treuhaender')).toBe(true);
+    expect(sichtbar(steuer, 'treuhaender')).toBe(true);
     expect(lesen('public/anleitung/verwaltung-steuer.md')).toContain('keine Steuerberatung');
     const jahresexportSteuer = lesen('public/anleitung/jahresexport-steuer.md');
     expect(jahresexportSteuer).toContain('Jahresfreigabe');
@@ -635,7 +637,8 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     );
     expect(jahresexportSteuer).toContain('Steuerjahr vom 01.01. bis zum 31.12.');
     expect(jahresexportSteuer).toContain('bestätigte Markierung für dieses Steuerjahr');
-    expect(jahresexportSteuer).toContain('keine Steuerübersicht und keine PDF-Steuermappe');
+    expect(jahresexportSteuer).toContain('aktive Jahresfreigabe');
+    expect(jahresexportSteuer).toContain('Steuerübersicht und PDF-Steuermappe');
     expect(lesen('public/anleitung/jahresexport.md')).toContain('nur eigene Jahresexporte');
     expect(lesen('public/anleitung/jahresexport.md')).toContain(
       'nur Dokumente, die der Treuhänder auch sonst sehen darf',
@@ -677,7 +680,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für den Steuerschalter');
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für die Pflege');
     expect(text).toContain(
-      'Die Steuerübersicht ist derzeit nur für Inhaberinnen und Inhaber verfügbar',
+      'Die Steuerübersicht ist für Inhaberinnen und Inhaber sowie für Treuhänder mit aktiver Jahresfreigabe',
     );
     expect(text).toContain(
       'Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen',
@@ -695,13 +698,18 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     );
     expect(text).toContain('Eine Bedienfläche für diese Aktion gibt es derzeit nicht');
     const uebersicht = lesen('public/anleitung/steuer.md');
-    expect(uebersicht).toContain('Übersicht derzeit nur Inhaberinnen und Inhabern zur Verfügung');
+    expect(uebersicht.replace(/\s+/g, ' ')).toContain(
+      'Inhaberinnen und Inhaber können die Übersicht öffnen. Treuhänder können sie im Privatmandanten',
+    );
     expect(uebersicht).toContain(
       'Inhaberinnen und Inhaber können bis zu 100 Markierungen auswählen',
     );
     expect(uebersicht).toContain('CSV und XLSX über die Schnittstelle direkt herunterladen');
     expect(uebersicht).toContain('nicht als Datei im Archiv abgelegt');
-    expect(uebersicht).toContain('Als Inhaberin oder Inhaber können Sie unter «PDF-Steuermappe»');
+    expect(uebersicht).toContain(
+      'Inhaberinnen und Inhaber sowie Treuhänder mit aktiver Jahresfreigabe',
+    );
+    expect(uebersicht).toContain('«PDF-Steuermappe»');
     for (const aktion of [
       'PDF-Steuermappe',
       'Mappe anfordern',
