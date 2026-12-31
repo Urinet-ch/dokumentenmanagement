@@ -37,8 +37,11 @@ Funktionalität: Mandantenspezifische Dokumentart-Attribute
       | belegnummerMuster | [^(?<jahr>\d{4})-(?<nr>\d{3})$, ^R(?<nr>\d{4})$] |
       | fremdbelegArt     | LIEFERANTENBELEG                            |
     Und enthält die Liste der Dokumentarten «OFFERTE» mit diesen Werten:
-      | selbstAusgestellt | true                                 |
-      | belegnummerMuster | [^O-(?<jahr>\d{4})-(?<nr>\d{3})$] |
+      | selbstAusgestellt | true                                     |
+      | belegnummerMuster | [^O-(?<jahr>\d{4})-(?<nr>\d{3})$]        |
+    Und enthält die Liste der Dokumentarten «LIEFERANTENBELEG» mit diesen Werten:
+      | selbstAusgestellt | false                |
+      | belegnummerMuster | [^F(?<nr>\d{4})$]     |
 
   @req-2.6
   Szenario: Die entfallene Art WISSENSQUELLE wird zurückgewiesen
