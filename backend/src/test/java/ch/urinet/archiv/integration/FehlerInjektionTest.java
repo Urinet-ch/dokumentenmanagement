@@ -1,6 +1,8 @@
 package ch.urinet.archiv.integration;
 
 import ch.urinet.archiv.ablage.S3Stoerung;
+import ch.urinet.archiv.ablage.TestAblage;
+import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.adapter.out.s3.BypassVerbot;
 import ch.urinet.archiv.ablage.adapter.out.s3.S3Ablage;
@@ -97,6 +99,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLTransientConnectionException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -1106,6 +1109,59 @@ class FehlerInjektionTest {
             for (String token : tokens) assertThat(log.volltext()).doesNotContain(token);
         } finally {
             QuarkusMock.installMockForType(original, SuchePort.class);
+        }
+    }
+
+    @Test
+    void datenbankfehlerNachS3UploadRolltDokumentAuftragUndDateiZurueck() throws Exception {
+        String dateiname = "fehlerinjektion-" + UUID.randomUUID() + ".pdf";
+        byte[] inhalt = Testdateien.erzeugen("pdf");
+        byte[] probe = ("\n% " + MARKER + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
+        byte[] datei = new byte[inhalt.length + probe.length];
+        System.arraycopy(inhalt, 0, datei, 0, inhalt.length);
+        System.arraycopy(probe, 0, datei, inhalt.length, probe.length);
+        String sha256 = Pruefsumme.von(datei);
+        String mandant = "urinet";
+        String schema = new MandantCode(mandant).schema();
+        String funktion = "upload_fehler_" + UUID.randomUUID().toString().replace("-", "");
+        String trigger = funktion + "_trigger";
+        uploadProben.add(new UploadProbe(mandant, dateiname));
+        List<String> s3Vorher = TestAblage.versionen(mandant, "eingang/");
+
+        try (Connection c = datenbank.getConnection(); Statement ddl = c.createStatement()) {
+            ddl.execute("create function " + schema + "." + funktion
+                    + "() returns trigger language plpgsql as $$ begin "
+                    + "if new.sha256 = '" + sha256 + "' and new.s3_version is not null then "
+                    + "raise exception 'synthetic upload database interruption'; end if; "
+                    + "return new; end $$");
+            ddl.execute("create trigger " + trigger + " before update of s3_version on " + schema
+                    + ".dokument_datei for each row execute function " + schema + "." + funktion + "()");
+        }
+        try {
+            var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                    .contentType("multipart/form-data")
+                    .multiPart(new MultiPartSpecBuilder(datei).controlName("dateien").fileName(dateiname)
+                            .mimeType("application/octet-stream").build())
+                    .when().post("/api/v1/dokumente");
+
+            assertThat(ProblemDetails.pruefen(antwort, 500)).isEqualTo("INTERNER_FEHLER");
+            assertThat(dokumentAnzahl(dateiname)).isZero();
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement s = c.prepareStatement("select count(*) from " + schema
+                         + ".dokument_datei where sha256 = ?")) {
+                s.setString(1, sha256);
+                try (var zeilen = s.executeQuery()) {
+                    assertThat(zeilen.next()).isTrue();
+                    assertThat(zeilen.getLong(1)).isZero();
+                }
+            }
+            assertThat(TestAblage.versionen(mandant, "eingang/"))
+                    .containsExactlyInAnyOrderElementsOf(s3Vorher);
+        } finally {
+            try (Connection c = datenbank.getConnection(); Statement ddl = c.createStatement()) {
+                ddl.execute("drop trigger if exists " + trigger + " on " + schema + ".dokument_datei");
+                ddl.execute("drop function if exists " + schema + "." + funktion + "()");
+            }
         }
     }
 
