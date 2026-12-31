@@ -114,6 +114,33 @@ class MailErfassenGmailTest {
     }
 
     @Test
+    void nichtUnterstuetzterAnhangUndKalenderMailWerdenAlsKorrespondenzErfasst() throws IOException {
+        TestRegister register = new TestRegister();
+        TestDokumente dokumente = new TestDokumente();
+        Path winmail = datei("winmail.dat", 32);
+        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(MESSAGE_ID,
+                Optional.of("sender@example.invalid"), Optional.of("Synthetischer Betreff"), Optional.empty(),
+                Path.of("synthetische-nachricht.eml"),
+                List.of(new PostfachPort.Anhang(winmail, Optional.of("winmail.dat"))), "Synthetischer Text", true);
+        MailErfassen erfassen = new MailErfassen(register, dokumente, pfad -> Optional.empty(), textPdf());
+
+        assertThat(erfassen.erfassen(MANDANT, nachricht, Zulassungsliste.aus(List.of("sender@example.invalid"))))
+                .isEqualTo(PostfachPort.Ziel.ARCHIVIERT);
+        String kalenderId = "<calendar@example.invalid>";
+        PostfachPort.Nachricht kalender = new PostfachPort.Nachricht(kalenderId,
+                Optional.of("sender@example.invalid"), Optional.of("Synthetische Einladung"), Optional.empty(),
+                Path.of("synthetische-kalendernachricht.eml"), List.of(), "", true);
+        assertThat(erfassen.erfassen(MANDANT, kalender, Zulassungsliste.aus(List.of("sender@example.invalid"))))
+                .isEqualTo(PostfachPort.Ziel.ARCHIVIERT);
+
+        assertThat(dokumente.uploads).isEmpty();
+        assertThat(dokumente.korrespondenzQuellen).containsExactly(DokumentErfassen.QUELLE_EMAIL,
+                DokumentErfassen.QUELLE_EMAIL);
+        assertThat(register.dokumente.get(MESSAGE_ID)).containsExactly(dokumente.ids.getFirst());
+        assertThat(register.dokumente.get(kalenderId)).containsExactly(dokumente.ids.getLast());
+    }
+
+    @Test
     void abgelehnterAnhangHatEigenePositionUndGrundNebenAngenommenemAnhang() throws IOException {
         TestDokumente dokumente = new TestDokumente();
         dokumente.letztenAblehnen = true;

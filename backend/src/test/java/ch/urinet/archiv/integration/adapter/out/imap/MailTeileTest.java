@@ -282,6 +282,87 @@ class MailTeileTest {
         assertThat(Files.readAllBytes(teile.anhaenge().getFirst().datei())).isEqualTo(PDF);
     }
 
+    @Test
+    void gleicheDateinamenLeereAnhaengeUndVieleKleineWerdenGetrennt() throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(datei(PDF, "application/pdf", "gleich.pdf", Part.ATTACHMENT, null));
+        inhalt.addBodyPart(datei(PDF, "application/pdf", "gleich.pdf", Part.ATTACHMENT, null));
+        inhalt.addBodyPart(datei(new byte[0], "application/pdf", "leer.pdf", Part.ATTACHMENT, null));
+        for (int i = 0; i < 128; i++) {
+            inhalt.addBodyPart(datei(new byte[] {(byte) i}, "application/pdf", "klein-" + i + ".pdf",
+                    Part.ATTACHMENT, null));
+        }
+
+        MailTeile teile = lesen(inhalt);
+
+        assertThat(teile.anhaenge()).hasSize(131);
+        assertThat(teile.anhaenge().subList(0, 3)).extracting(Anhang::name)
+                .containsExactly(Optional.of("gleich.pdf"), Optional.of("gleich.pdf"), Optional.of("leer.pdf"));
+        assertThat(Files.readAllBytes(teile.anhaenge().get(0).datei())).isEqualTo(PDF);
+        assertThat(Files.readAllBytes(teile.anhaenge().get(1).datei())).isEqualTo(PDF);
+        assertThat(Files.size(teile.anhaenge().get(2).datei())).isZero();
+        assertThat(teile.anhaenge().subList(3, 131)).allSatisfy(anhang ->
+                assertThat(Files.size(anhang.datei())).isEqualTo(1));
+    }
+
+    @Test
+    void kalendereinladungWirdIgnoriertUndWinmailBleibtAlsNichtUnterstuetzterAnhangErhalten() throws Exception {
+        MimeBodyPart kalender = new MimeBodyPart();
+        kalender.setDataHandler(new DataHandler(new ByteArrayDataSource(
+                "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n",
+                "text/calendar; method=REQUEST; charset=UTF-8")));
+        MimeMultipart nurKalender = new MimeMultipart("mixed");
+        nurKalender.addBodyPart(kalender);
+
+        MailTeile kalenderTeile = lesen(nurKalender);
+
+        assertThat(kalenderTeile.anhaenge()).isEmpty();
+        assertThat(kalenderTeile.text()).isEmpty();
+
+        byte[] tnef = "synthetic winmail payload".getBytes(StandardCharsets.US_ASCII);
+        MimeMultipart gemischt = new MimeMultipart("mixed");
+        gemischt.addBodyPart(text("Synthetische Nachricht", "plain"));
+        gemischt.addBodyPart(datei(tnef, "application/ms-tnef", "winmail.dat", Part.ATTACHMENT, null));
+
+        MailTeile winmailTeile = lesen(gemischt);
+
+        assertThat(winmailTeile.text()).isEqualTo("Synthetische Nachricht");
+        assertThat(namen(winmailTeile)).containsExactly("winmail.dat");
+        assertThat(Files.readAllBytes(winmailTeile.anhaenge().getFirst().datei())).isEqualTo(tnef);
+    }
+
+    @Test
+    void fehlerhafterZeichensatzWirdIsoliertUndKodierterBetreffDekodiert() throws Exception {
+        String eml = """
+                From: sender@example.invalid
+                Subject: =?UTF-8?Q?Gr=C3=BCsse_f=C3=BCr_Z=C3=BCrich?=
+                MIME-Version: 1.0
+                Content-Type: multipart/mixed; boundary="synthetic-boundary"
+
+                --synthetic-boundary
+                Content-Type: text/plain; charset=x-no-such-charset
+                Content-Transfer-Encoding: 7bit
+
+                Grüsse aus Zürich
+                --synthetic-boundary
+                Content-Type: application/pdf
+                Content-Disposition: attachment; filename="synthetisch.pdf"
+                Content-Transfer-Encoding: base64
+
+                JVBERi0xLjQKJVRlc3QKJSVFT0YK
+                --synthetic-boundary--
+                """;
+        MimeMessage nachricht = new MimeMessage(SITZUNG,
+                        new ByteArrayInputStream(eml.getBytes(StandardCharsets.UTF_8)));
+
+        MailTeile teile = MailTeile.lesen(nachricht, Files.createTempDirectory(verzeichnis, "charset"),
+                SCHWELLE);
+
+        assertThat(MailTeile.betreff(nachricht)).isEqualTo("Grüsse für Zürich");
+        assertThat(teile.text()).isEqualTo("Grüsse aus Zürich");
+        assertThat(namen(teile)).containsExactly("synthetisch.pdf");
+    }
+
     private static MimeMultipart verschachtelt(int tiefe) throws Exception {
         MimeMultipart inhalt = new MimeMultipart("mixed");
         inhalt.addBodyPart(text("Synthetischer Text", "plain"));
