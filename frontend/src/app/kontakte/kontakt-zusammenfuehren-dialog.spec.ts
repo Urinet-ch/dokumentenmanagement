@@ -181,6 +181,21 @@ describe('Kontakte: Zusammenführen-Dialog (Req 17.6, 17.7, 17.17)', () => {
     ]);
   });
 
+  it('lässt das Zusammenführen nach dem Verlassen des Dialogs fertig laufen', async () => {
+    const antwort = new Subject<KontaktZusammengefuehrt>();
+    port.aktionAntwort = () => antwort;
+    await zielWaehlen();
+    await eingeben('zusammenfuehren-grund', 'Dublette');
+    await klick('weiter');
+    await klick('zusammenfuehren-ausfuehren');
+
+    fixture.destroy();
+    expect(antwort.observed).toBe(true);
+    antwort.next({ ziel: 'k2', dokumente: 1, verkaufschancen: 0, korrekturbeispiele: 0 });
+    antwort.complete();
+    expect(erledigt).toEqual([]);
+  });
+
   it('verhindert doppeltes Absenden', async () => {
     port.aktionAntwort = () => new Subject();
     await zielWaehlen();

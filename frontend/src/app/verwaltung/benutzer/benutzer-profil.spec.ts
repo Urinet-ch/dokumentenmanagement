@@ -47,6 +47,22 @@ describe('Benutzerangaben ändern', () => {
     expect(abgeschlossen).toHaveBeenCalledWith('ziel');
   });
 
+  it('lässt die Profiländerung nach dem Verlassen fertig laufen', () => {
+    const antwort = new Subject<null>();
+    api.apiV1BenutzerBenutzerIdPatch.mockReturnValue(antwort);
+    const { fixture, element } = starten();
+    const abgeschlossen = vi.fn();
+    fixture.componentInstance.abgeschlossen.subscribe(abgeschlossen);
+    setzen(element, 'email', 'neu@example.invalid');
+    senden(element);
+
+    fixture.destroy();
+    expect(antwort.observed).toBe(true);
+    antwort.next(null);
+    antwort.complete();
+    expect(abgeschlossen).not.toHaveBeenCalled();
+  });
+
   it('erhält Eingaben nach Versionskonflikt und übernimmt beim Nachladen nur unveränderte Felder', () => {
     api.apiV1BenutzerBenutzerIdPatch.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 412 })));
     const { fixture, element } = starten();

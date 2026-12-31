@@ -110,5 +110,5 @@ ArchUnit prüft: `domain` hängt von nichts ab, `application` nur von `domain`, 
 Die Muster ändern die Art nur, wenn Urinet der Aussteller ist (eine Lieferantenrechnung `2026-123` bleibt Lieferantenrechnung).
 Spec 05 ergänzt (Spec 05, Req 2.3): Die Tabelle nennt die Werte des Mandanten `urinet`; gepflegt werden sie in seiner
 Konfiguration als `belegnummer_muster` der Arten, «Aussteller» heisst dort `selbst_ausgestellt` mit `kennungen`. Die
-Ausgangsrechnung steht dort als `^(?<jahr>\d{4})-(?<nr>\d{3})$` (gleiche Treffer, mit benannten Gruppen für die Regel
-`FOLGE`).
+Ausgangsrechnung steht dort als `^(?<jahr>\d{4})-(?<nr>\d{3})$`, die Offerte als `^O-(?<jahr>\d{4})-(?<nr>\d{3})$` und
+der Lieferantenbeleg als `^F(?<nr>\d{4})$` (gleiche Treffer, mit benannten Gruppen für die Regel `FOLGE`).

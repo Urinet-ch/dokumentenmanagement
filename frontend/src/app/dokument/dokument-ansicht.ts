@@ -45,6 +45,7 @@ import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { betrag, datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { DokumentDownloadAdresse, DokumentPort, Variante } from './dokument-port';
 import { HttpDokumentService } from './http-dokument.service';
@@ -452,7 +453,7 @@ export class DokumentAnsicht {
     }
     this.steuerNachlaufLaeuft.set(true);
     this.abos.add(
-      this.steuerNachlauf.apiV1SteuerNachlaeufePost({ dokumente: [dokument.id] }).subscribe({
+      schreibanfrage(this.steuerNachlauf.apiV1SteuerNachlaeufePost({ dokumente: [dokument.id] })).subscribe({
         next: (antwort) => {
           this.steuerNachlaufLaeuft.set(false);
           const auftragId = antwort.auftraege?.[0];
@@ -503,7 +504,7 @@ export class DokumentAnsicht {
     }
     this.steuerNachlaufFortsetzenLaeuft.set(true);
     this.abos.add(
-      this.steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost(auftragId).subscribe({
+      schreibanfrage(this.steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost(auftragId)).subscribe({
         next: () => {
           this.steuerNachlaufFortsetzenLaeuft.set(false);
           this.steuerNachlaufStatusFehler.set(false);
@@ -689,7 +690,7 @@ export class DokumentAnsicht {
       ? this.wissensbasis.apiV1DokumenteIdWissensquellePost(dokument.id)
       : this.wissensbasis.apiV1DokumenteIdWissensquelleDelete(dokument.id);
     this.abos.add(
-      anfrage.subscribe({
+      schreibanfrage(anfrage).subscribe({
         next: () => {
           this.wissensquelleAktionLaeuft.set(false);
           this.wissensquelleMeldung.set(

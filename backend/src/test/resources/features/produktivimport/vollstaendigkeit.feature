@@ -6,6 +6,37 @@ Funktionalität: Vollständigkeitsbericht im Chat
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
+  @req-12.2
+  Szenario: Neue Folgen beginnen ab dem Stichtag, alte Lücken bleiben aus
+    Angenommen im Mandanten «urinet» liegen diese weiteren Dokumente für die Lückenprüfung:
+      | art                | vertraulichkeit | datum      | geschaeftsjahr | belegnummer | status     | bestaetigt |
+      | OFFERTE            | NORMAL          | 2026-12-30 | 2026           | O-2026-001  | ARCHIVIERT | ja         |
+      | OFFERTE            | NORMAL          | 2026-12-31 | 2026           | O-2026-003  | ARCHIVIERT | ja         |
+      | OFFERTE            | NORMAL          | 2027-01-02 | 2027           | O-2027-001  | ARCHIVIERT | ja         |
+      | OFFERTE            | NORMAL          | 2027-01-03 | 2027           | O-2027-003  | ARCHIVIERT | ja         |
+      | LIEFERANTENBELEG   | NORMAL          | 2026-12-30 | 2026           | F0001       | ARCHIVIERT | ja         |
+      | LIEFERANTENBELEG   | NORMAL          | 2026-12-31 | 2026           | F0003       | ARCHIVIERT | ja         |
+      | LIEFERANTENBELEG   | NORMAL          | 2027-01-01 | 2027           | F0010       | ARCHIVIERT | ja         |
+      | LIEFERANTENBELEG   | NORMAL          | 2027-01-02 | 2027           | F0014       | ARCHIVIERT | ja         |
+      | LIEFERANTENBELEG   | NORMAL          | 2026-12-20 | 2026           | F0011       | ARCHIVIERT | ja         |
+      | LIEFERANTENBELEG   | NORMAL          |            | 2027           | F0012       | ARCHIVIERT | ja         |
+    Wenn «inhaber-urinet» im Chat die Vollständigkeit für das Geschäftsjahr «2026» abfragt
+    Dann erscheint bei der Art «OFFERTE» keine Lücke
+    Und erscheint bei der Art «LIEFERANTENBELEG» keine Lücke
+    Wenn «inhaber-urinet» im Chat die Vollständigkeit für das Geschäftsjahr «2027» abfragt
+    Dann fehlt bei der Art «OFFERTE» nur die Nummer «O-2027-002»
+    Und fehlt bei der Art «LIEFERANTENBELEG» nur die Nummer «F0013»
+
+  @req-12.2
+  Szenario: Ohne Lieferantenbeleg ab dem Stichtag meldet die Folge nichts
+    Angenommen im Mandanten «urinet» liegen diese weiteren Dokumente für die Lückenprüfung:
+      | art                | vertraulichkeit | datum      | geschaeftsjahr | belegnummer | status     | bestaetigt |
+      | LIEFERANTENBELEG   | NORMAL          | 2026-12-30 | 2026           | F0001       | ARCHIVIERT | ja         |
+      | LIEFERANTENBELEG   | NORMAL          | 2026-12-31 | 2026           | F0003       | ARCHIVIERT | ja         |
+      | LIEFERANTENBELEG   | NORMAL          |            | 2027           | F0005       | ARCHIVIERT | ja         |
+    Wenn «inhaber-urinet» im Chat die Vollständigkeit für das Geschäftsjahr «2027» abfragt
+    Dann erscheint bei der Art «LIEFERANTENBELEG» keine Lücke
+
   @req-12.1 @req-12.7
   Szenario: Lücken und offene Bestandsprüfungen stehen im selben Bericht
     Angenommen im Mandanten «urinet» liegen bestätigte Ausgangsrechnungen mit den Belegnummern «2003-001, 2003-003»

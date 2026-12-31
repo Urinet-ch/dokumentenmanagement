@@ -570,6 +570,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Wie in «backend» und «gruppen»: Die Images laden, während die folgenden Schritte laufen. Ohne Vorladen zieht sie
+      # erst der Quarkus-Start; am 31.12.2026 war das echte Archiv zweimal nach 15 Minuten nicht bereit (Ursache offen)
+      - name: Devservices-Images vorladen (parallel zu den folgenden Schritten)
+        run: nohup setsid .github/scripts/lade-devservices-images.sh > /dev/null 2>&1 &
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -617,10 +621,21 @@ jobs:
           echo $! > "$RUNNER_TEMP/browser-backend.pid"
           for _ in $(seq 1 900); do
             test -f backend/target/browser-backend.json && exit 0
+            kill -0 "$(cat "$RUNNER_TEMP/browser-backend.pid")" 2> /dev/null || break
             sleep 1
           done
           echo "Echtes Archiv nicht bereit"
-          tail -n 50 "$RUNNER_TEMP/browser-backend.log"
+          # Für die Ursache: Container, Images, wartende Threads und das ganze Log (nur synthetische Testdaten)
+          docker ps --all --format '{{.Names}} | {{.Image}} | {{.Status}}' || true
+          docker images --format '{{.Repository}}:{{.Tag}} | {{.Size}}' || true
+          for pid in $(pgrep java); do
+            echo "::group::Threads von Prozess $pid"
+            timeout 20 jstack "$pid" || true
+            echo "::endgroup::"
+          done
+          echo "::group::Log des echten Archivs"
+          cat "$RUNNER_TEMP/browser-backend.log"
+          echo "::endgroup::"
           exit 1
       - name: Archiv starten
         env:

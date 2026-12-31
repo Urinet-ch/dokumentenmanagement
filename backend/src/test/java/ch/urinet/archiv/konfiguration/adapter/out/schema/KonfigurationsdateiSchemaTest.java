@@ -52,6 +52,10 @@ class KonfigurationsdateiSchemaTest {
                     "code": "protokoll_erwartet", "art": "PROTOKOLL", "typ": "ERWARTET",
                     "parameter": { "je": "MONAT", "datum": "BELEGDATUM" }, "schwere": "WARNUNG",
                     "meldung": "Ein Protokoll fehlt."
+                  }, {
+                    "code": "protokoll_folge", "art": "PROTOKOLL", "typ": "FOLGE",
+                    "parameter": { "muster": true, "zeitraum": "GESAMT", "ab": "2027-01-01" },
+                    "schwere": "WARNUNG", "meldung": "Eine Nummer fehlt."
                   }],
                   "dateinamenRegeln": [{
                     "nr": 1, "muster": "^(?<partner>.+)\\\\.pdf$", "art": "PROTOKOLL",

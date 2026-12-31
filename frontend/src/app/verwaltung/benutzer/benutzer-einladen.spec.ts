@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { BenutzerverwaltungService } from '../../gemeinsam/api';
 import { AnmeldungService, FENSTER } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
@@ -90,6 +90,22 @@ describe('Benutzer einladen', () => {
     fixture.detectChanges();
     expect(element.textContent).toContain(TEXTE.benutzerEinladen.erfolg);
     expect(element.querySelector('input[type="password"], a[href]')).toBeNull();
+  });
+
+  it('lässt die Einladung nach dem Verlassen der Seite fertig laufen', () => {
+    const antwort = new Subject<{ id: string }>();
+    api.apiV1BenutzerPost.mockReturnValue(antwort);
+    const { fixture, element } = starten();
+    const ergebnis = vi.fn();
+    fixture.componentInstance.abgeschlossen.subscribe(ergebnis);
+    ausfuellen(element);
+    element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    fixture.destroy();
+    expect(antwort.observed).toBe(true);
+    antwort.next({ id: 'neuer-benutzer' });
+    antwort.complete();
+    expect(ergebnis).not.toHaveBeenCalled();
   });
 
   it('zeigt Befunde vom Server am Feld und erhält die Eingaben', () => {

@@ -351,9 +351,15 @@ public class VollstaendigkeitSchritte {
                         zusatz.put(feld, z.get(feld));
                     }
                 }
-                einfuegen(verbindung, mandant, z.get("art"), z.get("vertraulichkeit"), LocalDate.parse(z.get("datum")),
+                String datumswert = z.get("datum");
+                LocalDate datum = datumswert == null || datumswert.isBlank() ? null : LocalDate.parse(datumswert);
+                int geschaeftsjahr = z.get("geschaeftsjahr") == null || z.get("geschaeftsjahr").isBlank()
+                        ? java.util.Objects.requireNonNull(datum, "Ohne Belegdatum muss das Geschäftsjahr angegeben sein")
+                                .getYear()
+                        : Integer.parseInt(z.get("geschaeftsjahr"));
+                einfuegen(verbindung, mandant, z.get("art"), z.get("vertraulichkeit"), datum,
                         z.get("belegnummer"), z.get("partner") == null ? null : kontakte.get(mandant + ":" + z.get("partner")),
-                        zusatz, z.get("status"), "ja".equals(z.get("bestaetigt")));
+                        zusatz, z.get("status"), "ja".equals(z.get("bestaetigt")), geschaeftsjahr);
             }
         }
     }
@@ -375,6 +381,13 @@ public class VollstaendigkeitSchritte {
     private void einfuegen(Connection verbindung, String mandant, String art, String vertraulichkeit, LocalDate datum,
                            String belegnummer, Kontakt partner, Map<String, String> zusatz, String status,
                            boolean bestaetigt) throws SQLException {
+        einfuegen(verbindung, mandant, art, vertraulichkeit, datum, belegnummer, partner, zusatz, status, bestaetigt,
+                datum.getYear());
+    }
+
+    private void einfuegen(Connection verbindung, String mandant, String art, String vertraulichkeit, LocalDate datum,
+                           String belegnummer, Kontakt partner, Map<String, String> zusatz, String status,
+                           boolean bestaetigt, int geschaeftsjahr) throws SQLException {
         UUID id = UUID.randomUUID();
         String schema = new MandantCode(mandant).schema();
         artSicherstellen(verbindung, mandant, art);
@@ -395,16 +408,17 @@ public class VollstaendigkeitSchritte {
             befehl.setString(9, status);
             befehl.setObject(10, bestaetigt ? OffsetDateTime.now() : null);
             befehl.setString(11, bestaetigt ? "probe" : null);
-            befehl.setInt(12, datum.getYear());
+            befehl.setInt(12, geschaeftsjahr);
             befehl.setString(13, json.toString());
             befehl.executeUpdate();
         }
         if (belegnummer != null) {
             try (PreparedStatement befehl = verbindung.prepareStatement("insert into " + schema + ".dokument_finanz "
-                    + "(dokument_id, belegnummer, richtung, betrag, waehrung) values (?, ?, 'EINNAHME', ?, 'CHF')")) {
+                    + "(dokument_id, belegnummer, richtung, betrag, waehrung) values (?, ?, ?, ?, 'CHF')")) {
                 befehl.setObject(1, id);
                 befehl.setString(2, belegnummer);
-                befehl.setBigDecimal(3, new BigDecimal("100.00"));
+                befehl.setString(3, "LIEFERANTENBELEG".equals(art) ? "AUSGABE" : "EINNAHME");
+                befehl.setBigDecimal(4, new BigDecimal("100.00"));
                 befehl.executeUpdate();
             }
         }
@@ -612,6 +626,27 @@ public class VollstaendigkeitSchritte {
         JsonNode reihe = reihe("AUSGANGSRECHNUNG", null);
         assertThat(fehlend(reihe)).as(antwortText).containsExactlyElementsOf(liste(erwartet));
         assertThat(reihe.path("anzahlFehlend").asInt()).isEqualTo(liste(erwartet).size());
+    }
+
+    @Dann("fehlt bei der Art «{word}» nur die Nummer «{}»")
+    public void einzigeFolgeluecke(String art, String erwartet) throws SQLException {
+        JsonNode reihe = reihe(art, null);
+        assertThat(fehlend(reihe)).as(antwortText).containsExactly(erwartet);
+        assertThat(reihe.path("anzahlFehlend").asInt()).isEqualTo(1);
+    }
+
+    @Dann("erscheint bei der Art «{word}» keine Lücke")
+    public void keineArtLuecken(String art) {
+        boolean gefunden = false;
+        for (JsonNode kategorie : antwort.path("kategorien")) {
+            if (art.equals(kategorie.path("art").asText())) {
+                gefunden = true;
+                for (JsonNode reihe : kategorie.path("reihen")) {
+                    assertThat(fehlend(reihe)).as(antwortText).isEmpty();
+                }
+            }
+        }
+        assertThat(gefunden).as("Regel für " + art).isTrue();
     }
 
     @Dann("fehlen bei den Ausgangsrechnungen keine Nummern, die höchste ist «{}»")

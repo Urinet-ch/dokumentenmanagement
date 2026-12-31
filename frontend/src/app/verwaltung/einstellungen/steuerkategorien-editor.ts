@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { Router } from '@angular/router';
 import { httpFehlerMeldung } from '../../gemeinsam/http-fehler';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 
 type Mandantenart = 'PRIVAT' | 'FIRMA';
@@ -264,9 +265,9 @@ export class SteuerkategorienEditor implements OnInit {
     this.speichert.set(true);
     this.fehler.set(null);
     const body = { ...datei, steuer };
-    this.http.put<unknown>('/api/v1/konfiguration', body, {
+    schreibanfrage(this.http.put<unknown>('/api/v1/konfiguration', body, {
       headers: new HttpHeaders({ 'X-Aenderungsgrund': 'Steuerkategorien in der App angepasst' }),
-    }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+    })).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: (antwort) => {
         this.speichert.set(false);
         const ergebnis = objekt(antwort);

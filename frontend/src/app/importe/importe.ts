@@ -9,6 +9,7 @@ import { Subscription } from 'rxjs';
 import { ImportLauf, ImporteService } from '../gemeinsam/api';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { ImportArt, MAX_GROESSE, STATUS_TON, fehlerText, groesse, zahl, zeit } from './import-logik';
 
@@ -86,7 +87,8 @@ export class Importe implements OnInit {
     this.prozent.set(0);
     this.fehler.set(null);
     const vollexport = this.art() === 'kontakt' && this.vollexport() ? 'true' : 'false';
-    this.laufend = this.importe.apiV1ImporteCrmPost(this.art(), vollexport, datei, 'events', true).subscribe({
+    this.laufend = schreibanfrage(this.importe.apiV1ImporteCrmPost(this.art(), vollexport, datei, 'events', true))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (ereignis) => {
         if (ereignis.type === HttpEventType.UploadProgress) {
           this.prozent.set(ereignis.total ? Math.round((100 * ereignis.loaded) / ereignis.total) : 0);

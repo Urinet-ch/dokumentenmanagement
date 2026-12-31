@@ -5,6 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { Subscription } from 'rxjs';
 import { BenutzerAenderung, BenutzerAnsicht, BenutzerverwaltungService } from '../../gemeinsam/api';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { benutzerAktionsfehler } from './benutzer-aktionsfehler';
 import { BenutzerFortsetzen, BenutzerFortsetzung, istStepUp } from './benutzer-fortsetzung';
 import { BenutzerFeldfehler, benutzerFeldbefunde, emailGueltig, nameGueltig } from './benutzer-formregeln';
@@ -141,7 +142,7 @@ export class BenutzerProfil {
     this.feldfehler.set(fehler);
     if (Object.keys(fehler).length) return;
     this.laufend.set(true);
-    this.anfrage = this.api.apiV1BenutzerBenutzerIdPatch(id, aenderung, `"${etag}"`)
+    this.anfrage = schreibanfrage(this.api.apiV1BenutzerBenutzerIdPatch(id, aenderung, `"${etag}"`))
       .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
         next: () => {
           this.laufend.set(false);

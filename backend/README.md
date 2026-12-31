@@ -26,6 +26,32 @@ mvn -ntp -f backend/pom.xml test -Dtest=LokaleSzenarienIT -Dquarkus.http.test-po
 Mehrere Feature-Pfade werden durch Kommas getrennt. Bei `SzenarienTest`, `SzenarienRestTest` und `SzenarienRest2Test` überschreiben die
 festen Runner-Optionen diese Filter; für einen vollständigen Shard dort den jeweiligen Runner ohne Filter starten.
 
+## Konfigurationsschlüssel
+
+Die Deklarationen und Profil-Overrides stehen in `src/main/resources/application.properties`. Verwendete Schlüssel
+werden im Code direkt über `@ConfigProperty`, als `@ConfigMapping` oder über dynamische Namen gelesen. Dynamische
+Schlüsselgruppen sind unter anderem `archiv.auftrag.zeitgrenze.<typ>`, `archiv.tsa.dienst.<kennung>.*`,
+`archiv.branding.mandanten.<code>.*`, `archiv.provisionierung.mandanten.<code>.*` und
+`archiv.mandant.<code>.*`.
+
+| Schlüsselgruppe | Verwendung |
+| --- | --- |
+| `archiv.auftrag.zeitgrenze.<typ>` | Zeitgrenze je registriertem Auftragstyp; fehlende oder nicht positive Grenzen verhindern den Start. |
+| `archiv.tsa.dienst.<kennung>.*` | Einstellungen eines Zeitstempeldienstes; Felder und Smoke-Test siehe Abschnitt «Smoke-Test Zeitstempeldienste». |
+| `archiv.branding.mandanten.<code>.*` | Mandantenspezifische Branding-Einstellungen über `BrandingKonfiguration`. |
+| `archiv.provisionierung.mandanten.<code>.verwaltungs-rollen` | Rollen für die Mandanten-Provisionierung über `MandantProvisionierungKonfiguration`. |
+| `archiv.suche.aktualitaet.mandanten.<code>.*` | Mandantenspezifische Aktualitätsgewichtung der Suche über `AktualitaetsKonfiguration`. |
+| `archiv.mandant.<code>.fristen.zusatz` | Zusatzfelder, aus denen das Fristen-Werkzeug Gültigkeiten liest. |
+| `archiv.mandant.<code>.kennzahl.*` | Dokumentarten für Einnahmen- und Ausgaben-Kennzahlen. |
+| `archiv.mandant.<code>.chat-hinweis`, `archiv.mandant.<code>.chat-aufbewahrung-tage` | Hinweistext und Aufbewahrung des öffentlichen Chats je Mandant. |
+| `archiv.benachrichtigung.empfaenger.<mandant>` | Empfänger der mandantenbezogenen Benachrichtigungen. |
+
+Die Rendergrenzen `archiv.ki.render-seiten-max`, `archiv.ki.render-pixel-max` und
+`archiv.ki.render-zeitgrenze` müssen positiv sein; der Start prüft sie gemeinsam, bevor ein Auftrag Seitenbilder
+auslassen oder wiederholt fehlschlagen kann. Weitere Grenzprüfungen liegen bei den jeweiligen Konfigurationsadaptern
+und Startprüfungen. Beim Ändern eines Schlüssels sind Codeverwendung, Dokumentation und die zugehörigen Tests
+abzugleichen.
+
 ## Lokales Modell (LM Studio)
 
 Das Profil `lokal` (ADR-012, Req 16.20–16.22, design.md «KI», Abschnitt «Profil `lokal`») ist **nur für den

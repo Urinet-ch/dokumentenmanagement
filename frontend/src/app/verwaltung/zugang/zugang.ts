@@ -16,6 +16,7 @@ import { Router } from '@angular/router';
 import { VerwaltungService, ZugangEinstellung } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { MandantFunktionen } from '../../gemeinsam/mandant-funktionen';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { ZugangBestaetigung, ZugangBestaetigungDaten } from './zugang-bestaetigung';
 
@@ -191,8 +192,7 @@ export class Zugang implements OnInit {
     this.speichert.set(true);
     this.fehler.set(null);
     this.meldung.set(null);
-    this.api
-      .apiV1VerwaltungZugangPut(daten, etag, 'response', false, { transferCache: false })
+    schreibanfrage(this.api.apiV1VerwaltungZugangPut(daten, etag, 'response', false, { transferCache: false }))
       .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe({
         next: (antwort) => this.aenderungGespeichert(antwort),

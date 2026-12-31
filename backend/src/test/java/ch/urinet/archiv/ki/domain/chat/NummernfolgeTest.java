@@ -59,6 +59,24 @@ class NummernfolgeTest {
     }
 
     @Test
+    void kleinsteNummerBeachtetMusterUndJahr() {
+        Nummernfolge.Frist frist = Nummernfolge.Frist.cpu(Duration.ofMillis(50));
+        assertThat(Nummernfolge.kleinste(Pattern.compile("^F(?<nr>\\d{4})$"), null,
+                List.of("F0012", "F0010", "X0001", "F00001"), frist)).hasValue(10);
+        assertThat(Nummernfolge.kleinste(Pattern.compile("^O-(?<jahr>\\d{4})-(?<nr>\\d{3})$"), 2027,
+                List.of("O-2026-001", "O-2027-004"), frist)).hasValue(4);
+        assertThat(Nummernfolge.kleinste(Pattern.compile("^F(?<nr>\\d{4})$"), null, List.of("X1"), frist)).isEmpty();
+    }
+
+    @Test
+    void ohneKonfiguriertenStartBleibtDieFolgeAbEinsUnveraendert() {
+        Nummernfolge.Ergebnis e = Nummernfolge.pruefen(Pattern.compile("^F(?<nr>\\d{4})$"), null,
+                List.of("F0010", "F0012"), 100);
+
+        assertThat(e.fehlend()).contains("F0001", "F0009", "F0011").hasSize(10);
+    }
+
+    @Test
     void ziffernbreiteRichtetSichNachDerKleinstenNummer() {
         Pattern variabel = Pattern.compile("^(?<jahr>\\d{4})-(?<nr>\\d{1,3})$");
         Nummernfolge.Ergebnis e = Nummernfolge.pruefen(variabel, 2026,

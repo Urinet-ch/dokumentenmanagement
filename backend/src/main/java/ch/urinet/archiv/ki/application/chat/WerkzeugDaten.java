@@ -52,7 +52,11 @@ public interface WerkzeugDaten {
     /** Werte einer Folgenregel aus bestätigten Dokumenten, gefiltert nach Art, Feld und Zeitraum. */
     List<String> folgewerte(Folgequelle quelle, Sichtregel regel, int hoechstens);
 
-    record Folgequelle(String art, String feld, boolean muster, String zeitraum, String zeitraumFeld, int periode) {
+    record Folgequelle(String art, String feld, boolean muster, String zeitraum, String zeitraumFeld, int periode,
+                       LocalDate ab) {
+        public Folgequelle(String art, String feld, boolean muster, String zeitraum, String zeitraumFeld, int periode) {
+            this(art, feld, muster, zeitraum, zeitraumFeld, periode, null);
+        }
     }
 
     /**

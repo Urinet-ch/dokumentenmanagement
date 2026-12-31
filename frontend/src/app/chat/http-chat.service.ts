@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, throwError } from 'rxjs';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { retryAfterSekunden } from '../gemeinsam/retry-after';
 import {
   ChatEreignis,
@@ -132,7 +133,7 @@ export class HttpChatService extends ChatPort {
   }
 
   anlegen(modus: ChatModus): Observable<GespraechKopf> {
-    return this.http.post<GespraechKopf>(`${PFAD}/gespraeche`, { modus }).pipe(
+    return schreibanfrage(this.http.post<GespraechKopf>(`${PFAD}/gespraeche`, { modus })).pipe(
       catchError((fehler: unknown) => throwError(() => chatFehlerAus(fehler))),
     );
   }
@@ -145,7 +146,7 @@ export class HttpChatService extends ChatPort {
   }
 
   analyseVorschlagen(nachrichtId: string): Observable<string> {
-    return this.http.post<{ id: string }>('/api/v1/wissensentwuerfe/analyse', { nachrichtId }).pipe(
+    return schreibanfrage(this.http.post<{ id: string }>('/api/v1/wissensentwuerfe/analyse', { nachrichtId })).pipe(
       map((antwort) => {
         if (typeof antwort.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(antwort.id)) {
           throw new ChatFehler('ANTWORT');

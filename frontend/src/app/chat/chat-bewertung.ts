@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { Subscription } from 'rxjs';
 import { ChatService } from '../gemeinsam/api/api/chat.service';
 import { ChatBewertung as Bewertung } from '../gemeinsam/api/model/chat-bewertung';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
 @Component({
@@ -83,7 +84,7 @@ export class ChatBewertung {
         this.fehler.set(this.texte.speichernFehler);
         return;
       }
-      this.anfrage = this.api.apiV1ChatLaeufeLaufIdBewertungPut(laufId, eingabe).subscribe({
+      this.anfrage = schreibanfrage(this.api.apiV1ChatLaeufeLaufIdBewertungPut(laufId, eingabe)).subscribe({
         next: () => {
           this.gespeichert.set(true);
           this.sendet.set(false);
@@ -98,9 +99,9 @@ export class ChatBewertung {
       this.fehler.set(this.texte.speichernFehler);
       return;
     }
-    this.anfrage = this.api.apiV1ChatNachrichtenIdBewertungPut(nachrichtId, {
+    this.anfrage = schreibanfrage(this.api.apiV1ChatNachrichtenIdBewertungPut(nachrichtId, {
       ...eingabe, freitext: this.freitext() || null,
-    }).subscribe({
+    })).subscribe({
       next: (bewertung) => {
         this.uebernehmen(bewertung);
         this.sendet.set(false);
@@ -114,7 +115,7 @@ export class ChatBewertung {
     if (!nachrichtId || !this.gespeichert() || this.sendet()) return;
     this.sendet.set(true);
     this.fehler.set(null);
-    this.anfrage = this.api.apiV1ChatNachrichtenIdBewertungDelete(nachrichtId).subscribe({
+    this.anfrage = schreibanfrage(this.api.apiV1ChatNachrichtenIdBewertungDelete(nachrichtId)).subscribe({
       next: () => {
         this.sterne.set(0);
         this.grund.set('');

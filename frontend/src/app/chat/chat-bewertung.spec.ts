@@ -53,6 +53,34 @@ describe('Chat-Bewertung', () => {
     http.verify();
   });
 
+  it('lässt das Speichern nach dem Verlassen der Bewertung fertig laufen', async () => {
+    const fixture = TestBed.createComponent(ChatBewertung);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('nachrichtId', '42');
+    await fixture.whenStable();
+    http.expectOne('/api/v1/chat/nachrichten/42/bewertung')
+      .flush({}, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelectorAll<HTMLButtonElement>('[data-test=stern]')[1].click();
+    await fixture.whenStable();
+    const auswahl = element.querySelector('select')!;
+    auswahl.value = 'FALSCH';
+    auswahl.dispatchEvent(new Event('change'));
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('Bewertung speichern'))!
+      .click();
+    const speichern = http.expectOne('/api/v1/chat/nachrichten/42/bewertung');
+
+    fixture.destroy();
+    expect(speichern.cancelled).toBe(false);
+    speichern.flush({
+      nachrichtId: '42', sterne: 2, grund: 'FALSCH', freitext: null, erstellt: '', geaendert: '',
+    });
+    http.verify();
+  });
+
   it('zeigt den Datenschutzhinweis nur, wenn die Seite ihn dieser Bewertung zuweist (Spec 02, 15.9)', async () => {
     const fixture = TestBed.createComponent(ChatBewertung);
     const http = TestBed.inject(HttpTestingController);

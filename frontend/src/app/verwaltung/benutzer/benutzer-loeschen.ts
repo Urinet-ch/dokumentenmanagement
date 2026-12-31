@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { BenutzerAnsicht, BenutzerverwaltungService } from '../../gemeinsam/api';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { benutzerAktionsfehler } from './benutzer-aktionsfehler';
 import { BenutzerFortsetzen, BenutzerFortsetzung, istStepUp } from './benutzer-fortsetzung';
 import { BenutzerLoeschdialog, BenutzerLoeschdialogDaten, Verwaltungsgrund } from './benutzer-loeschdialog';
@@ -106,7 +107,7 @@ export class BenutzerLoeschen {
   private loeschen(id: string, grund: Verwaltungsgrund): void {
     this.hinweis.set(null);
     this.meldung.set(this.texte.wirdGeloescht);
-    this.api.apiV1BenutzerBenutzerIdLoeschenPost(id, { grund }, undefined, 'response')
+    schreibanfrage(this.api.apiV1BenutzerBenutzerIdLoeschenPost(id, { grund }, undefined, 'response'))
       .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
         next: (antwort) => {
           this.meldung.set(null);

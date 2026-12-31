@@ -6,6 +6,7 @@ import { Quelle, WissensbasisService } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { zeitpunkt } from '../gemeinsam/format';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
 @Component({
@@ -74,7 +75,8 @@ export class WissenQuellen {
     this.entfernenFehler.set(null);
     this.meldung.set(null);
     this.entferntId.set(id);
-    this.api.apiV1DokumenteIdWissensquelleDelete(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    schreibanfrage(this.api.apiV1DokumenteIdWissensquelleDelete(id))
+      .pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: () => {
         this.quellen.update((liste) => liste?.filter((eintrag) => eintrag.dokumentId !== id) ?? []);
         this.entferntId.set(null);

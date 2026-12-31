@@ -183,6 +183,22 @@ describe('Zugriffsprotokoll: Seite (Aufgabe 5.1)', () => {
     expect(element.querySelector('[role=status]')!.textContent).toContain(TEXTE.protokoll.austrittErfasst('Anna Probe'));
   });
 
+  it('lässt die Austrittserfassung nach dem Verlassen der Seite fertig laufen', async () => {
+    const antwort = new Subject<void>();
+    service.apiV1ProtokollBenutzerBenutzerAustrittPost.mockReturnValue(antwort);
+    knopf(TEXTE.protokoll.austritt).click();
+    await fixture.whenStable();
+    knopf(TEXTE.protokoll.austrittBestaetigen).click();
+    const anzahlAbrufe = service.apiV1ProtokollBenutzerGet.mock.calls.length;
+
+    fixture.destroy();
+    expect(antwort.observed).toBe(true);
+    antwort.next();
+    antwort.complete();
+
+    expect(service.apiV1ProtokollBenutzerGet).toHaveBeenCalledTimes(anzahlAbrufe);
+  });
+
   it('meldet einen schon erfassten Austritt verständlich', async () => {
     service.apiV1ProtokollBenutzerBenutzerAustrittPost.mockReturnValue(
       throwError(() => new HttpErrorResponse({ status: 409, error: { fehlercode: 'STATUS_KONFLIKT' } })),

@@ -112,8 +112,29 @@ class KonfigurationMigrationSeedTest {
                     migriert.einstellungen(), migriert.arten(), migriert.klassifikationen(), migriert.regeln(), live,
                     migriert.dateinamenRegeln(), migriert.steuer())));
             JsonNode erwartet = vergleichbar(codec.schreiben(seed.lesen(new MandantCode("urinet"))));
+            ObjectNode erwarteteMigration = ((ObjectNode) erwartet).deepCopy();
+            var migrierteRegeln = json.createArrayNode();
+            erwartet.path("regeln").forEach(regel -> {
+                String code = regel.path("code").asText();
+                if (!code.equals("offerte_folge") && !code.equals("lieferantenbeleg_folge")) {
+                    migrierteRegeln.add(regel);
+                }
+            });
+            erwarteteMigration.set("regeln", migrierteRegeln);
+            assertThat(erwartet.path("regeln").findValuesAsText("code"))
+                    .contains("offerte_folge", "lieferantenbeleg_folge");
+            assertThat(migrierteRegeln.findValuesAsText("code"))
+                    .doesNotContain("offerte_folge", "lieferantenbeleg_folge");
             for (JsonNode art : erwartet.path("arten")) {
                 ((ObjectNode) art).putNull("qrReferenzMuster");
+            }
+            for (JsonNode art : erwarteteMigration.path("arten")) {
+                ((ObjectNode) art).putNull("qrReferenzMuster");
+                if ("OFFERTE".equals(art.path("code").asText())) {
+                    ((ObjectNode) art).set("belegnummerMuster", json.valueToTree(List.of("^O-\\d{4}-\\d{3}$")));
+                } else if ("LIEFERANTENBELEG".equals(art.path("code").asText())) {
+                    ((ObjectNode) art).set("belegnummerMuster", json.valueToTree(List.of("^F\\d{4}$")));
+                }
             }
             Konfiguration vorSteuermigration = new PanacheKonfigurationVersionsRepository(json).lesen(
                     wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 1 limit 1"));
@@ -137,7 +158,7 @@ class KonfigurationMigrationSeedTest {
                     select jsonb_agg(jsonb_build_object('nr', nr, 'muster', muster, 'art', art, 'felder', felder)
                         order by nr)::text from dateinamen_regel
                     """))).isEqualTo(erwartet.path("dateinamenRegeln"));
-            ObjectNode erwartetVorher = ((ObjectNode) erwartet).deepCopy();
+            ObjectNode erwartetVorher = erwarteteMigration.deepCopy();
             erwartetVorher.set("dateinamenRegeln", json.createArrayNode());
             erwartetVorher.set("steuer", json.valueToTree(SteuerKonfiguration.LEER));
             assertThat(vorher).isEqualTo(erwartetVorher);
@@ -147,7 +168,9 @@ class KonfigurationMigrationSeedTest {
             assertThat(migriert.version()).isEqualTo(vorSteuermigration.version() + 1);
             ((ObjectNode) export.path("einstellungen")).remove(List.of("branding", "chat", "webseitenChat", "wissen"));
             ((ObjectNode) erwartet.path("einstellungen")).remove(List.of("branding", "chat", "webseitenChat", "wissen"));
-            assertThat(export).isEqualTo(erwartet);
+            ((ObjectNode) erwarteteMigration.path("einstellungen"))
+                    .remove(List.of("branding", "chat", "webseitenChat", "wissen"));
+            assertThat(export).isEqualTo(erwarteteMigration);
         } finally {
             try (Connection verwaltung = verbinden(null); Statement befehl = verwaltung.createStatement()) {
                 befehl.execute("drop database if exists " + name + " with (force)");

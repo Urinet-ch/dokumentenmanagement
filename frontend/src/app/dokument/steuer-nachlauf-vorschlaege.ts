@@ -11,6 +11,7 @@ import {
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { betrag } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
 type Korrektur = {
@@ -131,7 +132,7 @@ export class SteuerNachlaufVorschlaege {
     this.meldung.set(null);
     const dokumentId = this.dokumentId();
     const dokumentVersion = this.dokumentVersion;
-    this.nachlauf.apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost(
+    schreibanfrage(this.nachlauf.apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost(
       auftrag, dokumentId, stand.position, {
         steuerjahr: Number(wert.steuerjahr),
         kategorieCode: wert.kategorieCode.trim(),
@@ -139,7 +140,7 @@ export class SteuerNachlaufVorschlaege {
         waehrung: wert.waehrung,
         begruendung: wert.begruendung.trim(),
       },
-    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    )).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (this.dokumentId() !== dokumentId || this.dokumentVersion !== dokumentVersion) return;
         this.laeuft.set(false);
@@ -168,7 +169,7 @@ export class SteuerNachlaufVorschlaege {
           dokumentId, markierung.id, etag)
       : this.steuer.apiV1DokumenteIdSteuerMarkierungenMarkierungIdAblehnenPost(
           dokumentId, markierung.id, etag);
-    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (this.dokumentId() !== dokumentId || this.dokumentVersion !== dokumentVersion) return;
         this.laeuft.set(false);

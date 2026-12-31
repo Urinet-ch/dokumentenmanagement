@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ProtokollEintrag, ProtokollService, VerzeichnisEintrag } from '../../gemeinsam/api';
 import { zeitpunkt } from '../../gemeinsam/format';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import {
   AKTIONEN,
@@ -31,6 +33,7 @@ import {
 })
 export class Protokoll implements OnInit {
   private readonly protokoll = inject(ProtokollService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly texte = TEXTE.protokoll;
   protected readonly gruppe = TEXTE.menueGruppen.verwaltung;
@@ -128,7 +131,8 @@ export class Protokoll implements OnInit {
   protected austritt(zeile: VerzeichnisEintrag): void {
     this.laeuft.set(true);
     this.verzeichnisFehler.set(null);
-    this.protokoll.apiV1ProtokollBenutzerBenutzerAustrittPost(zeile.benutzer).subscribe({
+    schreibanfrage(this.protokoll.apiV1ProtokollBenutzerBenutzerAustrittPost(zeile.benutzer))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.laeuft.set(false);
         this.austrittFuer.set(null);

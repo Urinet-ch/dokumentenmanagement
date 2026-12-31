@@ -214,6 +214,40 @@ describe('DublettenVergleich', () => {
     expect(erledigt).toEqual(['Der Dublettenentscheid wurde gespeichert.']);
   });
 
+  it('ignoriert die Antwort eines Dublettenentscheids nach dem Dokumentwechsel', async () => {
+    const fixture = await zeigen();
+    fixture.componentRef.setInput('darfEntscheiden', true);
+    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([{
+      id: 't1', dokumentId: 'd1', kandidatId: 'd2',
+      entscheidDokumentId: 'd1', entscheidKandidatId: 'd2', stufe: 'SICHER',
+    }]);
+    http.expectOne('/api/v1/dokumente/d2').flush({ ...DOKUMENT, id: 'd2', titel: 'Testkopie' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const select = element.querySelector('select')!;
+    select.value = 'HAUPTFASSUNG_WECHSELN';
+    select.dispatchEvent(new Event('change'));
+    const grund = element.querySelector('textarea')!;
+    grund.value = 'Bessere Fassung';
+    grund.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    const erledigt: string[] = [];
+    fixture.componentInstance.erledigt.subscribe((meldung) => erledigt.push(meldung));
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('Entscheid speichern'))!.click();
+    const entscheid = http.expectOne('/api/v1/dubletten/t1/entscheiden');
+
+    fixture.componentRef.setInput('dokument', { ...DOKUMENT, id: 'd3' });
+    fixture.detectChanges();
+    expect(entscheid.cancelled).toBe(false);
+    http.expectOne('/api/v1/dubletten?dokumentId=d3').flush([]);
+    entscheid.flush(null);
+    await fixture.whenStable();
+
+    expect(erledigt).toEqual([]);
+    expect(element.textContent).not.toContain('Der Dublettenentscheid wurde gespeichert.');
+  });
+
   it('bietet Verwerfen nur mit Recht und verlangt eine ausdrückliche Bestätigung', async () => {
     const fixture = await zeigen();
     fixture.componentRef.setInput('darfVerwerfen', true);

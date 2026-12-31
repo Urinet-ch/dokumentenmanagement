@@ -223,8 +223,14 @@ Jahr nur einmal vorkommt, damit Fehler beim Erfassen auffallen, ohne dass dafür
      und `FEHLER`; ergänzt 18.11.2026, entschieden von Fabian), ohne das geprüfte Dokument selbst; leere Werte zählen nicht;
    - `FOLGE`: Ein ganzzahliges Feld oder die Gruppe `nr` eines Belegnummer-Musters bildet je Art und Zeitraum
      (`GESCHAEFTSJAHR`, ein ganzzahliges Jahresfeld der Art oder `GESAMT`) über die bestätigten Dokumente eine
-     lückenlose Folge; der Bericht nach einem Import (Spec 03, 4.2) zählt zusätzlich die Dokumente dieses Imports im
-     Eingangskorb;
+     lückenlose Folge; mit dem optionalen Datum `ab` prüft die Regel nur, was ab dann entsteht
+     (Erweiterung in Spec 09, Entscheid Fabian am 31.12.2026, K11). Umsetzungsentscheid der Koordination vom
+     31.12.2026: Vor dem Geschäftsjahr von `ab` prüft die Regel nichts. Bei `GESAMT` beginnt die Folge bei der
+     kleinsten Nummer eines Belegs mit Datum ab `ab`; ab dort zählt jede vorhandene Nummer, auch von Belegen mit
+     älterem oder fehlendem Datum. Ohne Beleg ab `ab` meldet sie nichts. Ohne `ab` bleibt die bisherige Prüfung ab
+     `beginn` unverändert. Die Nummer muss im Muster als Gruppe `nr` erfasst sein;
+     bei einer Jahresnummer zusätzlich als `jahr`. Der Bericht nach einem Import (Spec 03, 4.2) zählt
+     zusätzlich die Dokumente dieses Imports im Eingangskorb;
    - `ERWARTET`: Je Zeitraum (`MONAT` oder `JAHR`) wird mindestens ein Dokument der Art erwartet, ab einem Datum
      oder ohne Datum ab dem ersten bestätigten Dokument der Art.
  Spec 09, 11.8 ergänzt dieses Kriterium für `EINDEUTIG` (freigegeben mit dem Merge von #745 am 28.11.2026): Die Regel
