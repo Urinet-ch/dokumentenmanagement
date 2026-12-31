@@ -9,11 +9,14 @@
   <div class="feld">
     <label for="wissenspaket">{{ texte.datei }}</label>
     <input #paket id="wissenspaket" type="file" accept=".zip,application/zip"
+      [attr.aria-invalid]="dateiFehler() ? 'true' : null"
+      [attr.aria-describedby]="dateiFehler() ? 'wissenspaket-fehler' : null"
       [disabled]="sendet() || !anmeldung.darf('A17')" (change)="waehlen(paket.files?.item(0) ?? null)">
   </div>
   @if (datei(); as gewaehlt) { <p class="pille mono">{{ gewaehlt.name }}</p> }
+  @if (dateiFehler(); as meldung) { <p id="wissenspaket-fehler" class="fehler" role="alert">{{ meldung }}</p> }
   <div class="knoepfe">
-    <button mat-flat-button type="submit" [disabled]="sendet() || !datei() || !anmeldung.darf('A17')">
+    <button mat-flat-button type="submit" [disabled]="sendet() || !datei() || !!dateiFehler() || !anmeldung.darf('A17')">
       <app-symbol name="importe" />{{ texte.importieren }}
     </button>
   </div>
