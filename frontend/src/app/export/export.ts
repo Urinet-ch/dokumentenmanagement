@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Subscription } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Export as ExportEintrag, ExporteService } from '../gemeinsam/api';
@@ -46,9 +47,12 @@ export class Export implements OnInit {
   private readonly anmeldung = inject(AnmeldungService);
   private readonly mandantFunktionen = inject(MandantFunktionen);
   private abfrage?: ReturnType<typeof setTimeout>;
+  private listenAnfrage?: Subscription;
+  private listeSequenz = 0;
   private beendet = false;
 
   protected readonly texte = TEXTE.export;
+  protected readonly texteNeuLaden = TEXTE.eingangskorb.neuLaden;
   protected readonly zahl = zahl;
   protected readonly zeit = zeit;
   protected readonly ton = STATUS_TON;
@@ -62,6 +66,7 @@ export class Export implements OnInit {
   protected readonly meldung = signal<string | null>(null);
   protected readonly fehler = signal<string | null>(null);
   protected readonly liste = signal<readonly ExportEintrag[] | null>(null);
+  protected readonly listeLaedt = signal(false);
   protected readonly listeFehler = signal<string | null>(null);
   protected readonly downloadFehler = signal<string | null>(null);
   /** Der Export in Arbeit (Status `OFFEN`); ohne Fortschritt in Prozent, den liefert die API nicht. */
@@ -87,6 +92,8 @@ export class Export implements OnInit {
     inject(DestroyRef).onDestroy(() => {
       this.beendet = true;
       clearTimeout(this.abfrage);
+      this.listeSequenz++;
+      this.listenAnfrage?.unsubscribe();
     });
   }
 
@@ -163,13 +170,21 @@ export class Export implements OnInit {
 
   protected laden(): void {
     clearTimeout(this.abfrage);
-    this.exporte.apiV1ExporteGet().subscribe({
+    this.listenAnfrage?.unsubscribe();
+    const sequenz = ++this.listeSequenz;
+    this.listeLaedt.set(true);
+    this.listeFehler.set(null);
+    this.listenAnfrage = this.exporte.apiV1ExporteGet().subscribe({
       next: (liste) => {
+        if (sequenz !== this.listeSequenz) return;
+        this.listeLaedt.set(false);
         this.listeFehler.set(null);
         this.liste.set(liste);
         this.weiter(inArbeit(liste));
       },
       error: (fehler: unknown) => {
+        if (sequenz !== this.listeSequenz) return;
+        this.listeLaedt.set(false);
         // die letzte Liste bleibt stehen; ein vorübergehender Fehler beendet das Nachfragen nicht
         this.listeFehler.set(fehlerText(fehler));
         if (fehler instanceof HttpErrorResponse && [403, 404].includes(fehler.status)) {

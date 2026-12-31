@@ -55,6 +55,76 @@ describe('Vollständigkeitsseite', () => {
 
   afterEach(() => http.verify());
 
+  it('zeigt Laden, Leer, Fehler und ermöglicht den erneuten Abruf', () => {
+    TestBed.configureTestingModule({
+      imports: [VollstaendigkeitSeite],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: BASE_PATH, useValue: '' },
+        { provide: AnmeldungService, useValue: { darf: () => true } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(VollstaendigkeitSeite);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    expect(element.querySelector(`mat-progress-bar[aria-label="${TEXTE.vollstaendigkeit.laden}"]`)).not.toBeNull();
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit')
+      .flush({ ...BERICHT, kategorien: [] });
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.vollstaendigkeit.keineRegeln);
+
+    knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.vollstaendigkeit.ladeFehler);
+
+    knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit')
+      .flush({ ...BERICHT, kategorien: [] });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(element.textContent).toContain(TEXTE.vollstaendigkeit.keineRegeln);
+  });
+
+  it('verwirft eine vorherige Anfrage, wenn ein anderes Geschäftsjahr geladen wird', () => {
+    TestBed.configureTestingModule({
+      imports: [VollstaendigkeitSeite],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: BASE_PATH, useValue: '' },
+        { provide: AnmeldungService, useValue: { darf: () => true } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(VollstaendigkeitSeite);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    const vorher = http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit');
+
+    const jahr = element.querySelector<HTMLInputElement>('#geschaeftsjahr')!;
+    jahr.value = '2025';
+    jahr.dispatchEvent(new Event('input'));
+    knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+    expect(vorher.cancelled).toBe(true);
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit')
+      .flush({
+        ...BERICHT,
+        geschaeftsjahr: 2025,
+        kategorien: [{
+          ...BERICHT.kategorien[0],
+          luecken: [{ ...BERICHT.kategorien[0].luecken[0], wert: '2025-01' }],
+        }],
+      });
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLInputElement>('#geschaeftsjahr')?.value).toBe('2025');
+    expect(element.textContent).toContain('2025-01');
+    expect(element.textContent).not.toContain('2026-01');
+  });
+
   it('setzt das Geschäftsjahr nach dem Zürcher Jahreswechsel', () => {
     vi.useFakeTimers({ now: new Date('2026-12-31T23:00:00Z'), toFake: ['Date'] });
     try {

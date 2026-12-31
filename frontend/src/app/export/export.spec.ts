@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Export as ExportEintrag, ExporteService } from '../gemeinsam/api';
 import { MandantFunktionen } from '../gemeinsam/mandant-funktionen';
@@ -45,9 +45,10 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     stabil = true,
     rolle: 'inhaber' | 'treuhaender' = 'treuhaender',
     steuerjahrExport = true,
+    antwortListe: Observable<ExportEintrag[]> = of(liste),
   ) {
-    service.apiV1ExporteGet.mockReset().mockReturnValue(of(liste));
-    service.apiV1ExportePost.mockReset();
+    service.apiV1ExporteGet.mockReset().mockReturnValue(antwortListe);
+    service.apiV1ExportePost.mockReset().mockReturnValue(of(FERTIG));
     service.apiV1ExporteIdGet.mockReset();
     service.apiV1ExporteIdDateiGet.mockReset();
     anmeldung.benutzer.set({ rolle });
@@ -164,6 +165,47 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     );
     expect(element.textContent).not.toContain('Sie erhalten eine E-Mail');
     expect(element.textContent).toContain(TEXTE.export.status['OFFEN']);
+  });
+
+  it('meldet einen Listenfehler und ermöglicht den erneuten Abruf', async () => {
+    await starten(
+      [],
+      true,
+      'treuhaender',
+      true,
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.export.fehlerNichtErreichbar,
+    );
+    expect(element.querySelector('[data-test=exporte-neu-laden]')).not.toBeNull();
+
+    service.apiV1ExporteGet.mockReturnValueOnce(of([]));
+    element.querySelector<HTMLButtonElement>('[data-test=exporte-neu-laden]')!.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(element.textContent).toContain(TEXTE.export.keine);
+  });
+
+  it('zeigt den Ladezustand und verwirft eine verspätete Antwort des vorherigen Abrufs', async () => {
+    const veraltet = new Subject<ExportEintrag[]>();
+    await starten([], false, 'treuhaender', true, veraltet);
+    expect(element.textContent).toContain(TEXTE.export.laden);
+
+    service.apiV1ExporteGet.mockReturnValueOnce(of([FERTIG]));
+    const eingabe = element.querySelector<HTMLInputElement>('[data-test=jahr]')!;
+    eingabe.value = '2025';
+    eingabe.dispatchEvent(new Event('input'));
+    knopf(TEXTE.export.anfordern).click();
+    await fixture.whenStable();
+
+    expect(veraltet.observed).toBe(false);
+    veraltet.next([]);
+    expect(element.querySelector('[data-test=export]')?.textContent).toContain(
+      TEXTE.export.status['FERTIG'],
+    );
+    expect(element.textContent).not.toContain(TEXTE.export.keine);
   });
 
   it('zeigt den Steuerjahr-Hinweis nur Treuhändern in Privatmandanten', async () => {
