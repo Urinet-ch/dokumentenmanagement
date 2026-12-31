@@ -1,5 +1,7 @@
 package ch.urinet.archiv.dokument.application;
 
+import ch.urinet.archiv.gemeinsam.domain.Nfc;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -59,6 +61,12 @@ public record Aenderung(Set<String> gesetzt, String art, String titel, LocalDate
         gesetzt = Set.copyOf(gesetzt);
         if (!FELDER.containsAll(gesetzt)) {
             throw new IllegalArgumentException("Unbekanntes Feld in der Änderung");
+        }
+        if (gesetzt.contains(TITEL)) {
+            titel = Nfc.text(titel);
+        }
+        if (gesetzt.contains(TAGS) && tags != null) {
+            tags = Nfc.texte(tags);
         }
         zusatzFelder = zusatzFelder == null ? Set.of() : Set.copyOf(zusatzFelder);
         klassifikationen = klassifikationen == null ? Map.of()

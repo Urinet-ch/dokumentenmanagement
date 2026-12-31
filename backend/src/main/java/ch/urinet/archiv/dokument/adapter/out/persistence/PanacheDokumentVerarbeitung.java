@@ -5,6 +5,7 @@ import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
 import ch.urinet.archiv.dokument.application.Seitenvermerke;
 import ch.urinet.archiv.konfiguration.application.DateinamenTreffer;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.domain.Nfc;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -322,7 +323,7 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 .setParameter("id", id)
                 .setParameter("erwartet", erwarteteVersion);
         if (onlineErsetzen || partnerId != null) {
-            abfrage.setParameter("partner", partnerId).setParameter("partnerName", partnerName);
+            abfrage.setParameter("partner", partnerId).setParameter("partnerName", Nfc.text(partnerName));
         }
         return abfrage.executeUpdate() == 1;
     }
