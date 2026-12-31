@@ -541,8 +541,8 @@ An `.github/workflows/` wurde nichts geändert.
 
 Ausgewertet wurden die fünf jüngsten vollständig grünen Main-Läufe; der reine Spec-Lauf
 `52509832180` ist ausgeschlossen. Gesamtlaufzeit reicht von Erstellung bis Abschluss und enthält Wartezeit.
-Jobzeiten messen `startedAt` bis `completedAt`. Die Projektion aus #1892 in Abschnitt E bleibt unverändert
-und ist weiterhin ausdrücklich keine Nachher-Messung.
+Jobzeiten messen `startedAt` bis `completedAt`. Zum Stand dieser Erhebung war die Projektion aus #1892 in
+Abschnitt E noch nicht durch eine Nachher-Messung bestätigt; die spätere Messung folgt in Abschnitt G.
 
 | Lauf | Gesamtlauf |
 | --- | ---: |
@@ -638,3 +638,71 @@ nach dieser Änderung bleibt massgeblich.
 
 Keine Prüfung wurde entfernt, keine testrelevante Datenmenge verkleinert und keine Workflow-Datei geändert. Die
 Vorschläge mit Workflow-Bezug (Runner-Wartezeit und Build-/Image-Wiederverwendung) stehen nur in der PR-Beschreibung.
+
+## G. Nachher-Messung nach #1892 und #2136 (31.12.2026)
+
+Ausgewertet wurden die 20 jüngsten erfolgreichen Erstläufe von `ci.yml` auf `main`, erstellt am 30. oder
+31.12.2026 (Ortszeit). Wiederholungen und reine Doku-Läufe sind nicht in der Zeitstichprobe. In diesen 20 Läufen
+gab es keinen reinen Doku-Lauf. Insgesamt meldete `gh run list` im Zeitraum 51 erfolgreiche Läufe, davon 5
+Wiederholungsversuche (`attempt=2`), 104 abgebrochene Läufe (`cancelled`) und einen noch laufenden Lauf. Damit
+blieben 46 erfolgreiche Erstläufe; für die Messung wurden die 20 jüngsten davon verwendet. Die übrigen 26 Erstläufe
+wurden nicht ausgewertet.
+
+Die ausgewerteten Läufe (neuester zuerst): [53006819253](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/53006819253),
+[52996004490](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52996004490),
+[52988248075](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52988248075),
+[52983203427](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52983203427),
+[52978129614](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52978129614),
+[52968990411](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52968990411),
+[52962514870](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52962514870),
+[52940524439](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52940524439),
+[52936714733](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52936714733),
+[52932689694](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52932689694),
+[52929056243](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52929056243),
+[52897519694](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52897519694),
+[52882709551](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52882709551),
+[52874452405](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52874452405),
+[52871154169](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52871154169),
+[52867475081](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52867475081),
+[52864115759](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52864115759),
+[52860262111](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52860262111),
+[52856842376](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52856842376) und
+[52852861742](https://github.com/Urinet-ch/dokumentenmanagement/actions/runs/52852861742).
+
+Die Wartezeit ist Job-`created_at` bis `started_at` und umfasst auch Abhängigkeiten (`needs`), nicht nur die
+Warteschlange des Runners. Die Laufzeit ist `started_at` bis `completed_at`. Zeiten sind Minuten und Sekunden;
+«Median» und «Maximum» beziehen sich je Job auf die Läufe, in denen er erfolgreich ausgeführt wurde.
+
+| Job | N | Wartezeit Median / Maximum | Laufzeit Median / Maximum |
+| --- | ---: | ---: | ---: |
+| Änderungsart (nur Spec?) | 20 | 0:24 / 6:29 | 0:10 / 0:13 |
+| Betriebsverweise und Regressionstest-Zuordnung | 20 | 0:28 / 18:02 | 0:51 / 1:00 |
+| Spec-Prüfungen (nur Spec) | 20 | 0:32 / 16:12 | 2:30 / 3:50 |
+| Build (Quinoa, OpenAPI, Liquibase, Drive-Import) | 20 | 0:46 / 31:23 | 3:55 / 4:59 |
+| Golden-Synthesizer (pytest) | 20 | 1:18 / 28:56 | 2:06 / 2:41 |
+| Backend-Tests (Shard 1) | 20 | 2:14 / 27:39 | 11:24 / 15:35 |
+| Backend-Tests (Shard 2) | 20 | 1:34 / 25:31 | 10:48 / 12:41 |
+| Backend-Gruppe (gruppe-1) | 20 | 2:10 / 28:39 | 18:50 / 21:58 |
+| Backend-Gruppe (gruppe-2) | 20 | 2:17 / 31:04 | 12:25 / 17:02 |
+| Backend-Gruppe (gruppe-3) | 20 | 2:32 / 18:48 | 10:34 / 15:37 |
+| Backend-Gruppe (gruppe-4) | 20 | 2:21 / 28:44 | 13:18 / 15:47 |
+| Backend-Gruppe (gruppe-5) | 20 | 1:48 / 30:30 | 15:05 / 18:47 |
+| Backend-Tests vollständig (jede Klasse genau einmal) | 20 | 0:12 / 2:36 | 0:10 / 0:15 |
+| Frontend (ng test) | 20 | 0:28 / 20:47 | 1:13 / 1:29 |
+| Browser-Szenarien (rest) | 20 | 1:15 / 8:03 | 12:41 / 16:47 |
+| Browser-Szenarien (spec-01-und-06) | 20 | 1:34 / 9:03 | 12:51 / 19:44 |
+| WordPress-Plugin (PHP 8.2) | 20 | 1:59 / 19:41 | 2:29 / 3:00 |
+| Docker-Images (nur bauen) | 20 | 1:39 / 9:46 | 0:53 / 3:46 |
+
+### Abgleich mit Projektion und Vorher-Messung
+
+Nach dem Ausgleich aus #1892 lag die gemessene Median-Laufzeit von `gruppe-4` mit 13:18 um 2:04 unter der
+Projektion von 15:22; `gruppe-5` lag mit 15:05 um 0:16 unter der Projektion von 15:21. Gegenüber den fünf
+erfolgreichen Läufen vom 29.12.2026 (Abschnitt F: `gruppe-4` 14:33, `gruppe-5` 16:33) sind die Mediane in dieser
+Stichprobe um 1:15 beziehungsweise 1:28 kürzer. Das bestätigt die Projektion als Grössenordnung, beweist aber
+keine isolierte Ursache durch die Klassenverschiebung: Die übrigen Messbedingungen und Jobzeiten streuen. Die
+`gruppe-1` ist mit 18:50 Median und 21:58 Maximum nun der langsamste Gruppenjob.
+
+Nach dem Merge von #2136 lagen zwei erfolgreiche Main-Läufe vor, davon einer als Wiederholung; ein weiterer CI-Lauf
+war bei der Abfrage noch in Arbeit. Das sind noch zu wenige Läufe, um die Wirkung des Vorladens der Images zu
+beurteilen.
