@@ -30,6 +30,9 @@ describe('anleitungMarkdown (Spec 07, Req 7.3, 7.4)', () => {
         { art: 'ul', kinder: [{ art: 'li', kinder: text('eins') }, { art: 'li', kinder: text('zwei weiter') }] },
         { art: 'ol', kinder: [{ art: 'li', kinder: text('erstens') }, { art: 'li', kinder: text('zweitens') }] },
       ]);
+      expect(teile('999999999. neunstelliger Punkt')).toEqual([
+        { art: 'ol', kinder: [{ art: 'li', kinder: text('neunstelliger Punkt') }] },
+      ]);
     });
 
     it('fett, kursiv und Code, auch verschachtelt', () => {
@@ -147,10 +150,10 @@ describe('anleitungMarkdown (Spec 07, Req 7.3, 7.4)', () => {
   });
 
   describe('Grenzen', () => {
-    it(`nimmt höchstens ${ANLEITUNG_MAX_BYTES} Bytes an, gemessen in UTF-8`, () => {
-      expect(() => lesen('a'.repeat(ANLEITUNG_MAX_BYTES))).not.toThrow();
-      expect(() => lesen('a'.repeat(ANLEITUNG_MAX_BYTES + 1))).toThrow(AnleitungZuGross);
-      expect(() => lesen('ä'.repeat(ANLEITUNG_MAX_BYTES / 2 + 1))).toThrow(AnleitungZuGross);
+    it('nimmt höchstens 32 KiB an, gemessen in UTF-8', () => {
+      expect(() => lesen('a'.repeat(32 * 1024))).not.toThrow();
+      expect(() => lesen('a'.repeat(32 * 1024 + 1))).toThrow(AnleitungZuGross);
+      expect(() => lesen('ä'.repeat(16 * 1024 + 1))).toThrow(AnleitungZuGross);
     });
 
     it('lange Zeilen mit vielen offenen Zeichen ohne Zeitüberschreitung', () => {

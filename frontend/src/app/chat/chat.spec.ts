@@ -261,6 +261,8 @@ describe('Chat (Req 6.1–6.3)', () => {
   it('sendet keine leere Frage und keine über 2000 Zeichen', async () => {
     await eingeben('   ');
     expect(sendenKnopf().disabled).toBe(true);
+    await eingeben('x'.repeat(2000));
+    expect(sendenKnopf().disabled).toBe(false);
     await eingeben('x'.repeat(2001));
     expect(sendenKnopf().disabled).toBe(true);
     await taste('Enter');
