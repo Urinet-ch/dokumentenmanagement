@@ -1010,6 +1010,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected partnerWaehlen(kontakt: Kontakt): void {
+    this.aenderungGespeichert.set(false);
     this.partnerNeuOffen.set(false);
     const name = [kontakt.vorname, kontakt.name].filter(Boolean).join(' ');
     this.entwurf.update((e) => ({ ...e, partnerId: kontakt.id ?? '', partnerName: name }));
@@ -1128,6 +1129,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected partnerEntfernen(): void {
+    this.aenderungGespeichert.set(false);
     this.entwurf.update((e) => ({ ...e, partnerId: '', partnerName: '' }));
     this.suche.next('');
     this.treffer.set(null);
