@@ -264,6 +264,37 @@ When('ich zur nächsten Kontaktseite blättere', async function () {
   await antwort;
 });
 
+When('ich die Kontaktseite neu lade und mich erneut anmelde', async function () {
+  await this.seite.reload();
+  await this.seite.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await this.seite.getByRole('link', { name: /^Mein Konto/ }).waitFor();
+  await this.seite.locator('[data-test=anzahl], [data-test=nicht-gefunden]').first().waitFor();
+});
+
+When('ich im Browser zurück navigiere', async function () {
+  await this.seite.goBack();
+});
+
+When('ich im Browser vorwärts navigiere', async function () {
+  await this.seite.goForward();
+});
+
+Then(
+  'steht die Kontaktliste mit Suche der Blätter-Kontakte auf Seite 2 in der Adresse',
+  async function () {
+    const url = new URL(this.seite.url());
+    assert.equal(url.pathname, '/kontakte');
+    assert.equal(url.searchParams.get('q'), this.blaetterPraefix);
+    assert.equal(url.searchParams.get('seite'), '1');
+  },
+);
+
+Then(/^steht die Kontaktliste mit Suche «([^»]+)» in der Adresse$/, async function (begriff) {
+  const url = new URL(this.seite.url());
+  assert.equal(url.pathname, '/kontakte');
+  assert.equal(url.searchParams.get('q'), begriff);
+});
+
 Then(/^zeigt die Liste keine Kontakte$/, async function () {
   await this.seite.locator('[data-test=keine]').waitFor();
   assert.equal(await this.seite.locator('[data-test=kontakt]').count(), 0);

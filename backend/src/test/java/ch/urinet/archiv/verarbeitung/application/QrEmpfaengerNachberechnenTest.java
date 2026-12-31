@@ -258,6 +258,19 @@ class QrEmpfaengerNachberechnenTest {
                 ocr(() -> { }), gueltigerLeser(), 3, Duration.ofMinutes(1), 1_000_000, tmp.resolve("arbeit"));
 
         assertThatThrownBy(() -> nachberechnen.ausfuehren(new MandantCode("probe"))).isInstanceOf(IOException.class);
+        assertArbeitsverzeichnisLeer();
+    }
+
+    @Test
+    void arbeitsverzeichnisWirdNachUnterbruchGeloescht() {
+        MehrereQrDaten daten = new MehrereQrDaten(List.of(kandidat(new UUID(0, 14))));
+        QrEmpfaengerNachberechnen nachberechnen = nachberechnen(daten, ocr(() -> {
+            throw new InterruptedException("synthetischer Abbruch");
+        }));
+
+        assertThatThrownBy(() -> nachberechnen.ausfuehren(new MandantCode("probe")))
+                .isInstanceOf(InterruptedException.class);
+        assertArbeitsverzeichnisLeer();
     }
 
     private static final byte[] PDFA = "synthetische PDF/A".getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -278,7 +291,7 @@ class QrEmpfaengerNachberechnenTest {
     }
 
     /** {@code vorDemLesen} wirft, um eine scheiternde Darstellung zu simulieren. */
-    private OcrPort ocr(Runnable vorDemLesen) {
+    private OcrPort ocr(VorDemLesen vorDemLesen) {
         return new OcrPort() {
             @Override
             public <T> T verarbeiten(ch.urinet.archiv.verarbeitung.domain.OcrEingabe eingabe,
@@ -294,7 +307,7 @@ class QrEmpfaengerNachberechnenTest {
             @Override
             public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung)
                     throws InterruptedException {
-                vorDemLesen.run();
+                vorDemLesen.ausfuehren();
                 try {
                     return verwertung.verwerten(List.of(tmp.resolve("synthetische-seite.png")));
                 } catch (IOException e) {
@@ -302,6 +315,19 @@ class QrEmpfaengerNachberechnenTest {
                 }
             }
         };
+    }
+
+    @FunctionalInterface
+    private interface VorDemLesen {
+        void ausfuehren() throws InterruptedException;
+    }
+
+    private void assertArbeitsverzeichnisLeer() {
+        try (var dateien = Files.list(tmp.resolve("arbeit"))) {
+            assertThat(dateien.toList()).isEmpty();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static final class MehrereQrDaten implements DokumentQrEmpfaengerPort {

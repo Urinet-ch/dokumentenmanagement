@@ -124,32 +124,36 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
         starter.environment().clear();
         starter.environment().put("LANG", "C.UTF-8");
         Process prozess = starter.start();
-        try {
-            prozess.getOutputStream().close();
-            long timeout = Math.min(seitenfrist.toNanos(), restzeit(start));
-            if (!prozess.waitFor(timeout, TimeUnit.NANOSECONDS)) {
+        try (var eingabe = prozess.getOutputStream();
+             var ausgabe = prozess.getInputStream();
+             var fehler = prozess.getErrorStream()) {
+            try {
+                eingabe.close();
+                long timeout = Math.min(seitenfrist.toNanos(), restzeit(start));
+                if (!prozess.waitFor(timeout, TimeUnit.NANOSECONDS)) {
+                    pruefeGesamtzeit(start);
+                    throw new IOException("Zeitgrenze der Seitenanalyse überschritten");
+                }
                 pruefeGesamtzeit(start);
-                throw new IOException("Zeitgrenze der Seitenanalyse überschritten");
-            }
-            pruefeGesamtzeit(start);
-            if (prozess.exitValue() != 0) {
-                String ursache = switch (prozess.exitValue()) {
-                    case SeitenAnalyseWorker.EXIT_HEAP -> "Arbeitsspeichergrenze überschritten";
-                    case SeitenAnalyseWorker.EXIT_RENDER -> "PDF-Seite konnte nicht gerendert werden";
-                    case SeitenAnalyseWorker.EXIT_PDF -> "PDF konnte nicht gelesen oder ausgewertet werden";
-                    default -> "unbekannter Workerfehler";
-                };
-                throw new IOException("Seitenanalyse fehlgeschlagen: " + ursache
-                        + " (Exit " + prozess.exitValue() + ")");
-            }
-            byte[] daten = prozess.getInputStream().readNBytes(MAX_ANTWORT + 1);
-            if (daten.length > MAX_ANTWORT) {
-                throw new IOException("Antwort der Seitenanalyse überschreitet die Grenze");
-            }
-            return lesen(daten, nummer, maxSeiten);
-        } finally {
-            if (prozess.isAlive()) {
-                beenden(prozess);
+                if (prozess.exitValue() != 0) {
+                    String ursache = switch (prozess.exitValue()) {
+                        case SeitenAnalyseWorker.EXIT_HEAP -> "Arbeitsspeichergrenze überschritten";
+                        case SeitenAnalyseWorker.EXIT_RENDER -> "PDF-Seite konnte nicht gerendert werden";
+                        case SeitenAnalyseWorker.EXIT_PDF -> "PDF konnte nicht gelesen oder ausgewertet werden";
+                        default -> "unbekannter Workerfehler";
+                    };
+                    throw new IOException("Seitenanalyse fehlgeschlagen: " + ursache
+                            + " (Exit " + prozess.exitValue() + ")");
+                }
+                byte[] daten = ausgabe.readNBytes(MAX_ANTWORT + 1);
+                if (daten.length > MAX_ANTWORT) {
+                    throw new IOException("Antwort der Seitenanalyse überschreitet die Grenze");
+                }
+                return lesen(daten, nummer, maxSeiten);
+            } finally {
+                if (prozess.isAlive()) {
+                    beenden(prozess);
+                }
             }
         }
     }

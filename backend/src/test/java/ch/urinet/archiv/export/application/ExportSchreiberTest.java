@@ -157,6 +157,99 @@ class ExportSchreiberTest {
                 .contains(Pruefsumme.von(zip.get("belegliste.csv")) + "  belegliste.csv",
                         Pruefsumme.von(zip.get("vollstaendigkeit.json")) + "  vollstaendigkeit.json",
                         Pruefsumme.von(zip.get("vollstaendigkeit.pdf")) + "  vollstaendigkeit.pdf");
+        pruefsummenPassen(zip);
+    }
+
+    @Test
+    void leereAuswahlErzeugtEinVollstaendigesZipOhneBelege() throws Exception {
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+
+        ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(List.of(), List.of()), quelle(), 10)
+                .schreiben(JAHR, aus, BERICHT);
+
+        Map<String, byte[]> zip = entpacken(aus.toByteArray());
+        assertThat(ergebnis).isEqualTo(new ExportSchreiber.Ergebnis(0, 0, 0, 0));
+        assertThat(zip.keySet()).containsExactlyInAnyOrder("belegliste.csv", "vollstaendigkeit.json",
+                "vollstaendigkeit.pdf", "pruefsummen.sha256");
+        pruefsummenPassen(zip);
+    }
+
+    @Test
+    void gleicherNameWirdEindeutigUndNurGrossKleinschreibungBleibtUnveraendert() throws Exception {
+        UUID ersteId = UUID.fromString("11111111-0000-4000-8000-000000000001");
+        UUID zweiteId = UUID.fromString("22222222-0000-4000-8000-000000000002");
+        UUID grossId = UUID.fromString("33333333-0000-4000-8000-000000000003");
+        List<ExportBelege.Beleg> alle = List.of(
+                beleg(ersteId, "Partner", "erste.pdf", "erste"),
+                beleg(zweiteId, "Partner", "zweite.pdf", "zweite"),
+                beleg(grossId, "PARTNER", "gross.pdf", "gross"));
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+
+        new ExportSchreiber(belege(alle, List.of()), quelle(), 10).schreiben(JAHR, aus, BERICHT);
+
+        Map<String, byte[]> zip = entpacken(aus.toByteArray());
+        String basis = "belege/2026-03-14_QUITTUNG_Q1_Partner.pdf";
+        assertThat(zip.get(basis)).containsExactly("erste".getBytes(StandardCharsets.UTF_8));
+        assertThat(zip.get("belege/2026-03-14_QUITTUNG_Q1_Partner-22222222.pdf"))
+                .containsExactly("zweite".getBytes(StandardCharsets.UTF_8));
+        assertThat(zip.get("belege/2026-03-14_QUITTUNG_Q1_PARTNER.pdf"))
+                .containsExactly("gross".getBytes(StandardCharsets.UTF_8));
+        assertThat(zip.keySet().stream().filter(pfad -> pfad.startsWith(ExportSchreiber.BELEGE))).hasSize(3);
+        pruefsummenPassen(zip);
+    }
+
+    @Test
+    void einzelnesDokumentOhneDatumUndPartnerVerwendetEingangsdatumUndPlatzhalter() throws Exception {
+        UUID id = UUID.fromString("44444444-0000-4000-8000-000000000004");
+        var dokument = new ExportBelege.Beleg(id, "QUITTUNG", null, Instant.parse("2026-03-14T23:30:00Z"),
+                Instant.parse("2026-03-15T00:00:00Z"), null, "Q1", "AUSGABE", new BigDecimal("1.00"), "CHF",
+                List.of(datei("archiv/2026/" + id + "/pdfa.pdf", "einzelnes Dokument")));
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+
+        ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(List.of(dokument), List.of()), quelle(), 10)
+                .schreiben(JAHR, aus, BERICHT);
+
+        Map<String, byte[]> zip = entpacken(aus.toByteArray());
+        assertThat(ergebnis.belege()).isEqualTo(1);
+        assertThat(zip).containsKey("belege/2026-03-15_QUITTUNG_Q1_ohne-partner.pdf");
+        assertThat(new String(zip.get("belegliste.csv"), StandardCharsets.UTF_8)).contains(id.toString());
+        pruefsummenPassen(zip);
+    }
+
+    @Test
+    void archivierteVersionBleibtTrotzAenderungWaerendDesExportsFest() throws Exception {
+        UUID id = UUID.fromString("55555555-0000-4000-8000-000000000005");
+        String schluessel = "archiv/2026/" + id + "/pdfa.pdf";
+        byte[] alteVersion = "Version vor der Aenderung".getBytes(StandardCharsets.UTF_8);
+        byte[] neueVersion = "Neue Version".getBytes(StandardCharsets.UTF_8);
+        objekte.put(schluessel, alteVersion);
+        var datei = new ExportBelege.Datei(schluessel, "version-alt", Pruefsumme.von(alteVersion), "pdf");
+        var dokument = new ExportBelege.Beleg(id, "QUITTUNG", LocalDate.of(2026, 3, 14),
+                Instant.parse("2026-03-14T10:00:00Z"), Instant.parse("2026-03-14T11:00:00Z"), "Partner", "Q1",
+                "AUSGABE", new BigDecimal("1.00"), "CHF", List.of(datei));
+        Map<String, byte[]> versionen = Map.of("version-alt", alteVersion, "version-neu", neueVersion);
+        String[] aktuelleVersion = {"version-alt"};
+        ExportSchreiber.Quelle versionierteQuelle = (key, version, ziel) -> {
+            aktuelleVersion[0] = "version-neu";
+            assertThat(key).isEqualTo(schluessel);
+            assertThat(version).isEqualTo("version-alt");
+            byte[] inhalt = versionen.get(version);
+            try {
+                ziel.write(inhalt);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            return new Kopie(Pruefsumme.von(inhalt), inhalt.length);
+        };
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+
+        new ExportSchreiber(belege(List.of(dokument), List.of()), versionierteQuelle, 10)
+                .schreiben(JAHR, aus, BERICHT);
+
+        Map<String, byte[]> zip = entpacken(aus.toByteArray());
+        assertThat(aktuelleVersion[0]).isEqualTo("version-neu");
+        assertThat(zip.get("belege/2026-03-14_QUITTUNG_Q1_Partner.pdf")).isEqualTo(alteVersion);
+        pruefsummenPassen(zip);
     }
 
     /** Vor Beginn des Geschäftsjahres archiviert (GJ aus dem Belegdatum): Manifeste ab dem Archivierungstag. */
@@ -339,5 +432,29 @@ class ExportSchreiberTest {
         } finally {
             Thread.interrupted();
         }
+    }
+
+    private ExportBelege.Beleg beleg(UUID id, String partner, String schluessel, String inhalt) {
+        return new ExportBelege.Beleg(id, "QUITTUNG", LocalDate.of(2026, 3, 14),
+                Instant.parse("2026-03-14T10:00:00Z"), Instant.parse("2026-03-14T11:00:00Z"), partner, "Q1",
+                "AUSGABE", new BigDecimal("1.00"), "CHF",
+                List.of(datei("archiv/2026/" + id + "/" + schluessel, inhalt)));
+    }
+
+    private static void pruefsummenPassen(Map<String, byte[]> zip) {
+        List<String> zeilen = new String(zip.get(Pruefsummen.DATEINAME), StandardCharsets.US_ASCII)
+                .lines().toList();
+        assertThat(zeilen).hasSize(zip.size() - 1);
+        List<String> dateinamen = new ArrayList<>();
+        for (String zeile : zeilen) {
+            String[] teile = zeile.split("  ", 2);
+            assertThat(teile).hasSize(2);
+            assertThat(zip).containsKey(teile[1]);
+            assertThat(Pruefsumme.von(zip.get(teile[1]))).isEqualTo(teile[0]);
+            dateinamen.add(teile[1]);
+        }
+        assertThat(dateinamen).doesNotHaveDuplicates()
+                .containsExactlyInAnyOrderElementsOf(zip.keySet().stream()
+                        .filter(name -> !Pruefsummen.DATEINAME.equals(name)).toList());
     }
 }

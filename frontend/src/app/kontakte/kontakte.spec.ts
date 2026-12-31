@@ -93,7 +93,9 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
     const blase = element.querySelector('#' + feld.getAttribute('aria-describedby'))!;
     expect(blase.getAttribute('role')).toBe('tooltip');
     expect(blase.textContent).toBe(TEXTE.kontakte.suchHinweis);
-    expect(element.querySelector(`label[for="${feld.id}"]`)!.textContent).toBe(TEXTE.kontakte.suchen);
+    expect(element.querySelector(`label[for="${feld.id}"]`)!.textContent).toBe(
+      TEXTE.kontakte.suchen,
+    );
   });
 
   it('zeigt auf dem Handy Karten mit Name, Ort, E-Mail und Kennzeichen', async () => {
@@ -302,6 +304,33 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
       true,
     );
     expect(element.querySelector('.blaettern')!.textContent).toContain('Seite 3 von 4');
+  });
+
+  it('übernimmt Filter und Seite nach Rücknavigation aus der Adresse und behält die Kontakt-ID im Ziel', async () => {
+    const adresse = '/kontakte?q=ga&status=ALLE&quelle=MANUELL&nichtImExport=true&seite=2';
+    await oeffnen(adresse);
+    await antworten(liste(80, eintrag({})));
+
+    await harness.navigateByUrl('/kontakte/k1');
+    expect(url()).toBe('/kontakte/k1');
+
+    await harness.navigateByUrl(adresse); // simuliert Browser-Zurück
+    expect(url()).toBe(adresse);
+    await harness.fixture.whenStable();
+    element = harness.routeNativeElement as HTMLElement;
+    expect(port.listeAnfragen.at(-1)).toMatchObject({
+      q: 'ga',
+      status: 'ALLE',
+      quelle: 'MANUELL',
+      nichtImExport: true,
+      seite: 2,
+    });
+    await antworten(liste(80, eintrag({})));
+    expect(element.querySelector<HTMLInputElement>('[data-test=suche]')!.value).toBe('ga');
+    expect(element.querySelector('.blaettern')!.textContent).toContain('Seite 3 von 4');
+
+    await harness.navigateByUrl('/kontakte/k1'); // simuliert Browser-Vorwärts
+    expect(url()).toBe('/kontakte/k1');
   });
 
   it('setzt jeden Filter in die Adresse und beginnt wieder auf der ersten Seite', async () => {

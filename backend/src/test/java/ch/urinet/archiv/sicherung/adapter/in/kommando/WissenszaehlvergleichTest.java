@@ -6,13 +6,18 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -79,6 +84,98 @@ class WissenszaehlvergleichTest {
         }) {
             assertThatThrownBy(() -> Wissenszaehlvergleich.lesen(inhalt, MANDANTEN))
                     .isInstanceOf(IOException.class);
+        }
+    }
+
+    @Test
+    void beendetUndSchliesstTarProzessBeiFristablaufUndUnterbruch(@TempDir Path temp) {
+        for (boolean unterbrochen : new boolean[]{false, true}) {
+            ProzessAttrappe prozess = new ProzessAttrappe(unterbrochen);
+            Wissenszaehlvergleich vergleich = new Wissenszaehlvergleich(null, argumente -> prozess);
+
+            assertThatThrownBy(() -> vergleich.soll(temp.resolve("realm.tar"), MANDANTEN))
+                    .isInstanceOf(IOException.class);
+            assertThat(prozess.zwangsweiseBeendet).isTrue();
+            assertThat(prozess.abgeholt).isTrue();
+            assertThat(prozess.stdinGeschlossen).isTrue();
+            assertThat(prozess.stdoutGeschlossen).isTrue();
+            if (unterbrochen) {
+                assertThat(Thread.interrupted()).isTrue();
+            }
+        }
+    }
+
+    private static final class ProzessAttrappe extends Process {
+        private final boolean unterbrochen;
+        private boolean zwangsweiseBeendet;
+        private boolean abgeholt;
+        private boolean stdinGeschlossen;
+        private boolean stdoutGeschlossen;
+
+        private ProzessAttrappe(boolean unterbrochen) {
+            this.unterbrochen = unterbrochen;
+        }
+
+        @Override
+        public OutputStream getOutputStream() {
+            return new ByteArrayOutputStream() {
+                @Override
+                public void close() {
+                    stdinGeschlossen = true;
+                }
+            };
+        }
+
+        @Override
+        public InputStream getInputStream() {
+            return new ByteArrayInputStream(new byte[0]) {
+                @Override
+                public void close() {
+                    stdoutGeschlossen = true;
+                }
+            };
+        }
+
+        @Override
+        public InputStream getErrorStream() {
+            return InputStream.nullInputStream();
+        }
+
+        @Override
+        public int waitFor() {
+            return 0;
+        }
+
+        @Override
+        public boolean waitFor(long timeout, TimeUnit unit) throws InterruptedException {
+            if (unterbrochen && !zwangsweiseBeendet) {
+                throw new InterruptedException();
+            }
+            if (zwangsweiseBeendet) {
+                abgeholt = true;
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public int exitValue() {
+            return 0;
+        }
+
+        @Override
+        public void destroy() {
+        }
+
+        @Override
+        public Process destroyForcibly() {
+            zwangsweiseBeendet = true;
+            return this;
+        }
+
+        @Override
+        public boolean isAlive() {
+            return !abgeholt;
         }
     }
 }

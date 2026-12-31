@@ -3,25 +3,50 @@ package ch.urinet.archiv.sicherung.adapter.in.kommando;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @ApplicationScoped
 public class Wissenszaehlvergleich {
 
     private static final int MAX_BYTES = 65536;
-    private final Wissenszaehler wissenszaehler;
+    private static final Duration FRIST = Duration.ofSeconds(30);
 
+    @FunctionalInterface
+    interface ProzessStarter {
+        Process starten(List<String> argumente) throws IOException;
+    }
+
+    private final Wissenszaehler wissenszaehler;
+    private final ProzessStarter prozessStarter;
+
+    @Inject
     public Wissenszaehlvergleich(Wissenszaehler wissenszaehler) {
+        this(wissenszaehler, argumente -> new ProcessBuilder(argumente)
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start());
+    }
+
+    Wissenszaehlvergleich(Wissenszaehler wissenszaehler, ProzessStarter prozessStarter) {
         this.wissenszaehler = wissenszaehler;
+        this.prozessStarter = prozessStarter;
     }
 
     Map<MandantCode, Wissenszaehler.Anzahl> soll(Path realm, Set<MandantCode> mandanten) throws IOException {
@@ -57,21 +82,90 @@ public class Wissenszaehlvergleich {
         return inhalt.toString();
     }
 
-    private static String tarInhalt(Path realm) throws IOException {
-        Process prozess = new ProcessBuilder("tar", "-xOf", realm.toString(), "wissenszaehler.tsv")
-                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-        try {
-            byte[] daten = prozess.getInputStream().readNBytes(MAX_BYTES + 1);
-            if (daten.length > MAX_BYTES || prozess.waitFor() != 0) {
-                throw new IOException("Wissenszähler fehlen oder sind ungültig");
+    private String tarInhalt(Path realm) throws IOException {
+        Process prozess = prozessStarter.starten(List.of("tar", "-xOf", realm.toString(), "wissenszaehler.tsv"));
+        try (InputStream ausgabe = prozess.getInputStream();
+             OutputStream eingabe = prozess.getOutputStream();
+             InputStream fehler = prozess.getErrorStream()) {
+            CompletableFuture<Ausgabe> geleseneAusgabe = new CompletableFuture<>();
+            Thread leser = Thread.ofVirtual().start(() -> {
+                try {
+                    geleseneAusgabe.complete(ausgabeLesen(ausgabe));
+                } catch (IOException e) {
+                    geleseneAusgabe.completeExceptionally(e);
+                }
+            });
+            try {
+                eingabe.close();
+                if (!prozess.waitFor(FRIST.toMillis(), TimeUnit.MILLISECONDS)) {
+                    throw new IOException("Wissenszähler nicht lesbar: Zeitgrenze überschritten");
+                }
+                Ausgabe inhalt = geleseneAusgabe.get(1, TimeUnit.SECONDS);
+                if (inhalt.zuGross() || prozess.exitValue() != 0) {
+                    throw new IOException("Wissenszähler fehlen oder sind ungültig");
+                }
+                return new String(inhalt.daten(), StandardCharsets.UTF_8);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Wissenszähler nicht lesbar", e);
+            } catch (ExecutionException | TimeoutException e) {
+                Throwable ursache = e instanceof ExecutionException ? e.getCause() : e;
+                if (ursache instanceof IOException io) {
+                    throw io;
+                }
+                throw new IOException("Wissenszähler nicht lesbar", ursache);
+            } finally {
+                if (prozess.isAlive()) {
+                    beenden(prozess);
+                }
+                if (leser.isAlive()) {
+                    leser.interrupt();
+                }
             }
-            return new String(daten, StandardCharsets.UTF_8);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Wissenszähler nicht lesbar", e);
-        } finally {
-            prozess.destroyForcibly();
         }
+    }
+
+    private static Ausgabe ausgabeLesen(InputStream ausgabe) throws IOException {
+        ByteArrayOutputStream inhalt = new ByteArrayOutputStream();
+        byte[] puffer = new byte[8192];
+        boolean zuGross = false;
+        int gelesen;
+        while ((gelesen = ausgabe.read(puffer)) != -1) {
+            int verbleibend = MAX_BYTES + 1 - inhalt.size();
+            if (verbleibend > 0) {
+                inhalt.write(puffer, 0, Math.min(gelesen, verbleibend));
+            }
+            if (gelesen > verbleibend) {
+                zuGross = true;
+            }
+        }
+        return new Ausgabe(inhalt.toByteArray(), zuGross || inhalt.size() > MAX_BYTES);
+    }
+
+    private static void beenden(Process prozess) throws IOException {
+        prozess.destroyForcibly();
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        boolean unterbrochen = false;
+        try {
+            while (prozess.isAlive()) {
+                long rest = ende - System.nanoTime();
+                if (rest <= 0) {
+                    throw new IOException("Tar-Prozess konnte nicht beendet werden");
+                }
+                try {
+                    prozess.waitFor(rest, TimeUnit.NANOSECONDS);
+                } catch (InterruptedException e) {
+                    unterbrochen = true;
+                }
+            }
+        } finally {
+            if (unterbrochen) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private record Ausgabe(byte[] daten, boolean zuGross) {
     }
 
     static Map<MandantCode, Wissenszaehler.Anzahl> lesen(String inhalt, Set<MandantCode> mandanten) throws IOException {

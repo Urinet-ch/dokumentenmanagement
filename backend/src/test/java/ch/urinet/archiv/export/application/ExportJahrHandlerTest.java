@@ -139,6 +139,25 @@ class ExportJahrHandlerTest {
     }
 
     @Test
+    void ablageausfallNachTeiluebertragungLaesstExportOffen() {
+        SpeichernStub speichern = new SpeichernStub(Optional.of(export(ExportStatus.OFFEN)));
+        ExportzielStub ziel = new ExportzielStub(80);
+        AtomicInteger mails = new AtomicInteger();
+
+        assertThatThrownBy(() -> handler(speichern, ziel(ziel).port, Stufe.B, mails)
+                .ausfuehren(auftrag(nutzlast(EXPORT_ID))))
+                .isInstanceOf(IOException.class)
+                .hasMessage("synthetischer Schreibfehler");
+
+        assertThat(ziel.strom.bytes.size()).isEqualTo(80);
+        assertThat(ziel.abgeschlossen).isFalse();
+        assertThat(ziel.geschlossen).isTrue();
+        assertThat(speichern.fertigAufrufe).isZero();
+        assertThat(speichern.fertigeDateien).isEmpty();
+        assertThat(mails).hasValue(0);
+    }
+
+    @Test
     void exportNachVoruebergehendemSpeicherfehlerErneutAusfuehrbar() throws Exception {
         SpeichernStub speichern = new SpeichernStub(Optional.of(export(ExportStatus.OFFEN)));
         ExportzielStub fehlgeschlagen = new ExportzielStub(true);
@@ -431,11 +450,19 @@ class ExportJahrHandlerTest {
         private boolean geschlossen;
 
         private ExportzielStub(boolean schreibfehler) {
-            this(schreibfehler, "v1");
+            this(schreibfehler ? 0 : -1, "v1");
+        }
+
+        private ExportzielStub(int schreibfehlerNach) {
+            this(schreibfehlerNach, "v1");
         }
 
         private ExportzielStub(boolean schreibfehler, String versionId) {
-            strom = new TestStrom(schreibfehler);
+            this(schreibfehler ? 0 : -1, versionId);
+        }
+
+        private ExportzielStub(int schreibfehlerNach, String versionId) {
+            strom = new TestStrom(schreibfehlerNach);
             this.versionId = versionId;
         }
 
@@ -460,28 +487,31 @@ class ExportJahrHandlerTest {
     }
 
     private static final class TestStrom extends OutputStream {
-        private final boolean schreibfehler;
+        private final int schreibfehlerNach;
         private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         private boolean geschlossen;
 
-        private TestStrom(boolean schreibfehler) {
-            this.schreibfehler = schreibfehler;
+        private TestStrom(int schreibfehlerNach) {
+            this.schreibfehlerNach = schreibfehlerNach;
         }
 
         @Override
         public void write(int b) throws IOException {
-            pruefen();
+            if (schreibfehlerNach >= 0 && bytes.size() >= schreibfehlerNach) {
+                throw new IOException("synthetischer Schreibfehler");
+            }
             bytes.write(b);
         }
 
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
-            pruefen();
-            bytes.write(b, off, len);
-        }
-
-        private void pruefen() throws IOException {
-            if (schreibfehler) {
+            int verbleibend = schreibfehlerNach < 0 ? len : schreibfehlerNach - bytes.size();
+            if (verbleibend <= 0) {
+                throw new IOException("synthetischer Schreibfehler");
+            }
+            int geschrieben = Math.min(len, verbleibend);
+            bytes.write(b, off, geschrieben);
+            if (geschrieben < len) {
                 throw new IOException("synthetischer Schreibfehler");
             }
         }

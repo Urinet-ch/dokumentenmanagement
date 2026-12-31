@@ -70,6 +70,9 @@ class ModellPortPruefungTest {
 
         assertThat(pruefung.gehoertDemBenutzer("http://127.0.0.1:1234/v1")).isFalse();
         assertThat(prozess.zwangsweiseBeendet()).isTrue();
+        assertThat(prozess.abgeholt()).isTrue();
+        assertThat(prozess.stdinGeschlossen()).isTrue();
+        assertThat(prozess.stdoutGeschlossen()).isTrue();
     }
 
     @Test
@@ -86,13 +89,21 @@ class ModellPortPruefungTest {
         private final int status;
         private final boolean rechtzeitigBeendet;
         private boolean zwangsweiseBeendet;
+        private boolean abgeholt;
+        private boolean stdinGeschlossen;
+        private boolean stdoutGeschlossen;
 
         private ProzessAttrappe(String ausgabe, int status) {
             this(ausgabe, status, true);
         }
 
         private ProzessAttrappe(String ausgabe, int status, boolean rechtzeitigBeendet) {
-            this.ausgabe = new ByteArrayInputStream(ausgabe.getBytes(StandardCharsets.UTF_8));
+            this.ausgabe = new ByteArrayInputStream(ausgabe.getBytes(StandardCharsets.UTF_8)) {
+                @Override
+                public void close() {
+                    stdoutGeschlossen = true;
+                }
+            };
             this.status = status;
             this.rechtzeitigBeendet = rechtzeitigBeendet;
         }
@@ -101,9 +112,26 @@ class ModellPortPruefungTest {
             return zwangsweiseBeendet;
         }
 
+        private boolean abgeholt() {
+            return abgeholt;
+        }
+
+        private boolean stdinGeschlossen() {
+            return stdinGeschlossen;
+        }
+
+        private boolean stdoutGeschlossen() {
+            return stdoutGeschlossen;
+        }
+
         @Override
         public OutputStream getOutputStream() {
-            return new ByteArrayOutputStream();
+            return new ByteArrayOutputStream() {
+                @Override
+                public void close() {
+                    stdinGeschlossen = true;
+                }
+            };
         }
 
         @Override
@@ -123,7 +151,14 @@ class ModellPortPruefungTest {
 
         @Override
         public boolean waitFor(long timeout, TimeUnit unit) {
-            return rechtzeitigBeendet;
+            if (rechtzeitigBeendet) {
+                return true;
+            }
+            if (zwangsweiseBeendet) {
+                abgeholt = true;
+                return true;
+            }
+            return false;
         }
 
         @Override
@@ -143,7 +178,7 @@ class ModellPortPruefungTest {
 
         @Override
         public boolean isAlive() {
-            return false;
+            return !rechtzeitigBeendet && !abgeholt;
         }
     }
 }

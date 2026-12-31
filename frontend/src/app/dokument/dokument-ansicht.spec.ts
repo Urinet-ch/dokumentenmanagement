@@ -746,6 +746,32 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     );
   });
 
+  it.each([403, 404, 500])(
+    'zeigt beim Originaldownload bei HTTP %i einen Fehler statt einer Datei',
+    async (status) => {
+      port.pdfa = throwError(() => new HttpErrorResponse({ status: 404 }));
+      port.adresse = (_id, variante, ansicht) =>
+        variante === 'original'
+          ? throwError(() => new HttpErrorResponse({ status }))
+          : ansicht === 'vorschau'
+            ? port.pdfa
+            : of(port.pdfaDownload());
+      await oeffnen();
+      const offen = vi.spyOn(window, 'open').mockReturnValue(null);
+
+      knopf(TEXTE.dokument.originalHerunterladen).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(element.querySelector('[data-test=datei-fehler]')?.textContent).toContain(
+        TEXTE.dokument.fehlerDatei,
+      );
+      expect(element.querySelector('[data-test=datei-bereit]')).toBeNull();
+      expect(offen).not.toHaveBeenCalled();
+      offen.mockRestore();
+    },
+  );
+
   it('ermöglicht erneutes Laden nach einem Fehler beim Dokumentabruf', async () => {
     port.dokument = throwError(() => new HttpErrorResponse({ status: 503 }));
     await oeffnen();

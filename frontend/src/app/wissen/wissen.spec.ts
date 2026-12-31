@@ -110,6 +110,36 @@ describe('Wissensoberfläche', () => {
     expect(element.textContent).toContain(TEXTE.wissenEinstellungen.versionFehlt);
   });
 
+  it('sendet eine Einstellung bei doppeltem Submit einmal und erlaubt nach Fehler den erneuten Versuch', async () => {
+    const fixture = TestBed.createComponent(WissenEinstellungenSeite);
+    http.expectOne('/api/v1/wissensbasis/einstellungen').flush({ budgetTokens: 123000 }, { headers: { ETag: '"1"' } });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const form = element.querySelector<HTMLFormElement>('form')!;
+    const eingabe = element.querySelector<HTMLInputElement>('#wissen-budget')!;
+    eingabe.value = '456000';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    const anfrage = http.expectOne('/api/v1/wissensbasis/einstellungen');
+    expect(anfrage.request.method).toBe('PUT');
+    http.expectNone('/api/v1/wissensbasis/einstellungen');
+    fixture.detectChanges();
+    const speichern = element.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    expect(speichern.disabled).toBe(true);
+
+    anfrage.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(speichern.disabled).toBe(false);
+
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    const erneut = http.expectOne('/api/v1/wissensbasis/einstellungen');
+    erneut.flush({ budgetTokens: 456000 }, { headers: { ETag: '"2"' } });
+    await fixture.whenStable();
+    expect(element.textContent).toContain(TEXTE.wissenEinstellungen.gespeichert);
+  });
+
   it('bietet bei Step-up eine erneute Anmeldung an', async () => {
     const fixture = TestBed.createComponent(WissenEinstellungenSeite);
     http.expectOne('/api/v1/wissensbasis/einstellungen').flush({}, { headers: { ETag: '"1"' } });
@@ -150,6 +180,32 @@ describe('Wissensoberfläche', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('sendet den Wissensexport bei Doppelklick einmal und erlaubt nach Fehler den erneuten Versuch', () => {
+    const fixture = TestBed.createComponent(WissenEinstellungenSeite);
+    http.expectOne('/api/v1/wissensbasis/einstellungen').flush({}, { headers: { ETag: '"1"' } });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const start = [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.includes(TEXTE.wissenEinstellungen.exportStart))!;
+    const klick = () => start.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    klick();
+    klick();
+
+    const anfrage = http.expectOne('/api/v1/wissensbasis/exporte');
+    http.expectNone('/api/v1/wissensbasis/exporte');
+    fixture.detectChanges();
+    expect(start.disabled).toBe(true);
+    anfrage.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(start.disabled).toBe(false);
+
+    klick();
+    const erneut = http.expectOne('/api/v1/wissensbasis/exporte');
+    erneut.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(start.disabled).toBe(false);
   });
 
   it('zeigt einen unvollständigen fertigen Export nicht als Download an', async () => {

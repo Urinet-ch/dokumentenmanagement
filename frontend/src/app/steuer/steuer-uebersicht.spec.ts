@@ -160,6 +160,36 @@ describe('Steuerübersicht', () => {
     }
   });
 
+  it('fordert eine Steuermappe bei Doppelklick einmal an und erlaubt nach Fehler den erneuten Versuch', () => {
+    konfigurieren(new Set(['A32', 'A34']));
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    const element = fixture.nativeElement as HTMLElement;
+    const anfordern = [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.steuer.mappeAnfordern)!;
+    const klick = () => anfordern.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    klick();
+    klick();
+
+    const anfrage = http.expectOne((req) => req.url.endsWith('/mappen'));
+    expect(anfrage.request.method).toBe('POST');
+    http.expectNone((req) => req.url.endsWith('/mappen'));
+    fixture.detectChanges();
+    expect(anfordern.disabled).toBe(true);
+    anfrage.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(anfordern.disabled).toBe(false);
+
+    klick();
+    const erneut = http.expectOne((req) => req.url.endsWith('/mappen'));
+    erneut.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(anfordern.disabled).toBe(false);
+    fixture.destroy();
+  });
+
   it('sperrt die Mappenansicht, wenn A32 oder A34 fehlt', () => {
     for (const [rolle, rechte] of [
       ['inhaber', new Set<Aktion>(['A32'])],
@@ -455,6 +485,46 @@ describe('Steuerübersicht', () => {
     );
     http.verify();
   });
+
+  it.each([403, 404, 500])(
+    'zeigt beim PDF-Download bei HTTP %i einen Fehler statt einer Datei',
+    (status) => {
+      const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
+      const parameter = new BehaviorSubject(convertToParamMap({ mappe: id }));
+      konfigurieren(new Set(['A32', 'A34']), 'inhaber', parameter);
+      const http = TestBed.inject(HttpTestingController);
+      const fixture = TestBed.createComponent(SteuerUebersicht);
+      fixture.detectChanges();
+      http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({
+        id,
+        steuerjahr: 2025,
+        status: 'FERTIG',
+      });
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const objektUrl = vi.spyOn(URL, 'createObjectURL');
+      const anklicken = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+
+      [...element.querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === TEXTE.steuer.mappeDownload)!
+        .click();
+      http
+        .expectOne('/api/v1/steuerjahre/2025/mappen/' + id + '/download')
+        .flush(null, { status, statusText: 'Download fehlgeschlagen' });
+      fixture.detectChanges();
+
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(
+        TEXTE.steuer.mappeDownloadFehler,
+      );
+      expect(objektUrl).not.toHaveBeenCalled();
+      expect(anklicken).not.toHaveBeenCalled();
+      http.verify();
+      fixture.destroy();
+      objektUrl.mockRestore();
+      anklicken.mockRestore();
+    },
+  );
 
   it('zeigt alle Mappenstatus auf Deutsch und den Fehlertext', () => {
     const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';

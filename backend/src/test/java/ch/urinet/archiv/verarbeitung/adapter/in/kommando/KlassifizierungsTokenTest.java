@@ -3,10 +3,15 @@ package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -120,10 +125,103 @@ class KlassifizierungsTokenTest {
                 .isInstanceOf(KlassifizierungsToken.Ungueltig.class);
     }
 
+    @Test
+    void beendetUndSchliesstSchluesselbundprozessBeiFristablaufUndUnterbruch() throws Exception {
+        for (boolean unterbrochen : new boolean[]{false, true}) {
+            ProzessAttrappe prozess = new ProzessAttrappe(unterbrochen);
+            if (unterbrochen) {
+                assertThatThrownBy(() -> KlassifizierungsToken.ausSchluesselbund("probe", mandant -> prozess))
+                        .isInstanceOf(KlassifizierungsToken.Ungueltig.class)
+                        .hasMessageContaining("unterbrochen");
+                assertThat(Thread.interrupted()).isTrue();
+            } else {
+                assertThat(KlassifizierungsToken.ausSchluesselbund("probe", mandant -> prozess)).isEmpty();
+            }
+            assertThat(prozess.zwangsweiseBeendet).isTrue();
+            assertThat(prozess.abgeholt).isTrue();
+            assertThat(prozess.stdinGeschlossen).isTrue();
+            assertThat(prozess.stdoutGeschlossen).isTrue();
+        }
+    }
+
     private Path datei(String inhalt, String rechte) throws Exception {
         Path datei = Files.createTempFile(tmp, "token", "");
         Files.writeString(datei, inhalt);
         Files.setPosixFilePermissions(datei, PosixFilePermissions.fromString(rechte));
         return datei;
+    }
+
+    private static final class ProzessAttrappe extends Process {
+        private final boolean unterbrochen;
+        private boolean zwangsweiseBeendet;
+        private boolean abgeholt;
+        private boolean stdinGeschlossen;
+        private boolean stdoutGeschlossen;
+
+        private ProzessAttrappe(boolean unterbrochen) {
+            this.unterbrochen = unterbrochen;
+        }
+
+        @Override
+        public OutputStream getOutputStream() {
+            return new ByteArrayOutputStream() {
+                @Override
+                public void close() {
+                    stdinGeschlossen = true;
+                }
+            };
+        }
+
+        @Override
+        public InputStream getInputStream() {
+            return new ByteArrayInputStream(new byte[0]) {
+                @Override
+                public void close() {
+                    stdoutGeschlossen = true;
+                }
+            };
+        }
+
+        @Override
+        public InputStream getErrorStream() {
+            return InputStream.nullInputStream();
+        }
+
+        @Override
+        public int waitFor() {
+            return 0;
+        }
+
+        @Override
+        public boolean waitFor(long timeout, TimeUnit unit) throws InterruptedException {
+            if (unterbrochen && !zwangsweiseBeendet) {
+                throw new InterruptedException();
+            }
+            if (zwangsweiseBeendet) {
+                abgeholt = true;
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public int exitValue() {
+            return 0;
+        }
+
+        @Override
+        public void destroy() {
+        }
+
+        @Override
+        public Process destroyForcibly() {
+            zwangsweiseBeendet = true;
+            return this;
+        }
+
+        @Override
+        public boolean isAlive() {
+            return !abgeholt;
+        }
     }
 }

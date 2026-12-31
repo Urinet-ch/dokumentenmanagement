@@ -66,6 +66,7 @@ class WerkzeugstarterTest {
         assertThat(Duration.between(start, Instant.now())).isLessThan(Duration.ofSeconds(15));
         assertBeendet(pid("eltern.pid"));
         assertBeendet(pid("kind.pid"));
+        assertKeinAusgabeLog();
     }
 
     @Test
@@ -88,6 +89,7 @@ class WerkzeugstarterTest {
         assertThat(ergebnis.get(15, TimeUnit.SECONDS)).isInstanceOf(InterruptedException.class);
         assertBeendet(pid("eltern.pid"));
         assertBeendet(pid("kind.pid"));
+        assertKeinAusgabeLog();
     }
 
     @Test
@@ -132,10 +134,11 @@ class WerkzeugstarterTest {
     }
 
     @Test
-    void nichtStartbaresWerkzeugIstUnterscheidbar() {
+    void nichtStartbaresWerkzeugIstUnterscheidbar() throws Exception {
         assertThatThrownBy(() -> direkt().ausfuehren(Befehl.von("gibt-es-nicht-1805"), lauf,
                 Instant.now().plusSeconds(10)))
                 .isInstanceOf(WerkzeugNichtErreichbar.class);
+        assertKeinAusgabeLog();
     }
 
     /** Unter Linux meldet der Vorschaltbefehl ein fehlendes Werkzeug nur über den Exit-Code. */
@@ -159,6 +162,7 @@ class WerkzeugstarterTest {
 
         assertThat(ergebnis.exitCode()).isEqualTo(3);
         assertThat(ergebnis.ausgabe()).contains("kaputt");
+        assertKeinAusgabeLog();
     }
 
     @Test
@@ -246,6 +250,12 @@ class WerkzeugstarterTest {
             Thread.sleep(50);
         }
         assertThat(lauf.resolve(datei)).exists();
+    }
+
+    private void assertKeinAusgabeLog() throws Exception {
+        try (var dateien = Files.list(lauf)) {
+            assertThat(dateien.map(p -> p.getFileName().toString())).noneMatch(n -> n.startsWith("ausgabe-"));
+        }
     }
 
     /**
