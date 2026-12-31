@@ -186,6 +186,78 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     expect(document.activeElement?.tagName).toBe('H1');
   });
 
+  it('entfernt eine bearbeitet bestätigte Karte nach erfolgreichem Neuladen trotz vorherigem Ladefehler', async () => {
+    await seite(0, [dokument('a', 'Vorher')], 1);
+    const karte = element.querySelector<HTMLElement>('app-eingangskorb-karte')!;
+    [...karte.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === T.aendern)!
+      .click();
+    await fixture.whenStable();
+    const titelEingabe = karte.querySelector<HTMLInputElement>('#a-titel')!;
+    titelEingabe.value = 'Bearbeitet';
+    titelEingabe.dispatchEvent(new Event('input'));
+    karte
+      .querySelector<HTMLFormElement>('form')!
+      .querySelector<HTMLButtonElement>('button[type=submit]')!
+      .click();
+    await fixture.whenStable();
+
+    http
+      .expectOne('/api/v1/dokumente/a/bestaetigen')
+      .flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    http
+      .expectOne('/api/v1/eingangskorb?groesse=20&seite=0')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === T.neuLaden)!
+      .click();
+    await fixture.whenStable();
+    await seite(0, [], 0);
+
+    expect(element.querySelectorAll('app-eingangskorb-karte')).toHaveLength(0);
+    expect(element.querySelector('[data-test=leer]')?.textContent).toContain(T.leer);
+  });
+
+  it('schützt einen erneut bearbeiteten Kartenentwurf nach einem Ladefehler', async () => {
+    await seite(0, [dokument('a', 'Vorher')], 1);
+    const karte = element.querySelector<HTMLElement>('app-eingangskorb-karte')!;
+    [...karte.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === T.aendern)!
+      .click();
+    await fixture.whenStable();
+    const titelEingabe = karte.querySelector<HTMLInputElement>('#a-titel')!;
+    titelEingabe.value = 'Bestätigt';
+    titelEingabe.dispatchEvent(new Event('input'));
+    karte
+      .querySelector<HTMLFormElement>('form')!
+      .querySelector<HTMLButtonElement>('button[type=submit]')!
+      .click();
+    await fixture.whenStable();
+
+    http
+      .expectOne('/api/v1/dokumente/a/bestaetigen')
+      .flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    http
+      .expectOne('/api/v1/eingangskorb?groesse=20&seite=0')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+
+    titelEingabe.value = 'Neuer Entwurf';
+    titelEingabe.dispatchEvent(new Event('input', { bubbles: true }));
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === T.neuLaden)!
+      .click();
+    await fixture.whenStable();
+    await seite(0, [], 0);
+
+    expect(element.querySelectorAll('app-eingangskorb-karte')).toHaveLength(1);
+    expect(element.querySelector<HTMLInputElement>('#a-titel')?.value).toBe('Neuer Entwurf');
+  });
+
   it('kündigt den Wechsel des lokalen Zustands zentral an', async () => {
     const ohneErgebnis = {
       ...dokument('a', 'Statusbeleg'),

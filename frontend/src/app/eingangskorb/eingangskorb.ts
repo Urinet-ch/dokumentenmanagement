@@ -67,6 +67,7 @@ export class Eingangskorb implements OnInit {
   protected readonly fehlerStapel = signal(false);
   protected readonly arten = signal<ReadonlyMap<string, Dokumentart>>(new Map());
   private seite = 0;
+  private readonly aktualisiert = new Set<string>();
 
   ngOnInit(): void {
     this.laden();
@@ -102,6 +103,7 @@ export class Eingangskorb implements OnInit {
   }
 
   protected laden(weitere = false, aktualisiertId?: string, aktionsMeldung?: string): void {
+    if (aktualisiertId) this.aktualisiert.add(aktualisiertId);
     const seite = weitere ? this.seite + 1 : 0;
     this.laedt.set(true);
     this.fehlerLaden.set(null);
@@ -118,11 +120,13 @@ export class Eingangskorb implements OnInit {
             ? new Set(
                 this.karten()
                   .filter(
-                    (karte) => karte.dokument().id !== aktualisiertId && karte.schuetztEntwurf(),
+                    (karte) =>
+                      !this.aktualisiert.has(karte.dokument().id) && karte.schuetztEntwurf(),
                   )
                   .map((karte) => karte.dokument().id),
               )
             : new Set<string>();
+          if (!weitere) this.aktualisiert.clear();
           const ansage = !weitere
             ? this.lokalerZustandswechsel(antwort.eintraege, bisherigeEintraege, geschuetzt)
             : null;
@@ -187,5 +191,9 @@ export class Eingangskorb implements OnInit {
     this.zaehler.auffrischen();
     this.laden(false, dokumentId, meldung);
     afterNextRender(() => this.ueberschrift().nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected entwurfGeaendert(dokumentId: string): void {
+    this.aktualisiert.delete(dokumentId);
   }
 }
