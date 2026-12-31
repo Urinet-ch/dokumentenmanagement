@@ -187,9 +187,7 @@ Then('gibt es den Umschalter «Volltext» nicht', async function () {
 Then(/^ist die Sortierung «(.+)» gewählt$/, async function (name) {
   await filterOeffnen(this.seite);
   const auswahl = this.seite.locator('#filterleiste [name=sortierung] option:checked');
-  for (let versuch = 0; versuch < 40 && (await auswahl.innerText()) !== name; versuch++) {
-    await this.seite.waitForTimeout(50);
-  }
+  await auswahl.filter({ hasText: name }).waitFor({ state: 'attached', timeout: 2000 });
   assert.equal(await auswahl.innerText(), name);
 });
 

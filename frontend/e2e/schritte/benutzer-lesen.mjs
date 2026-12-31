@@ -510,20 +510,20 @@ Then('zeigt die Benutzerliste «Passkey eingerichtet: Ja, 2 Passkeys» ohne Übe
 });
 
 When('ich die Benutzerliste nach «Mit Passkey» filtere', async function () {
-  // Auf die gefilterte Abfrage warten, statt auf «networkidle»: Der Filter löst die Abfrage erst nach dem Änderungsereignis aus.
-  await Promise.all([
-    this.seite.waitForRequest((anfrage) => new URL(anfrage.url()).searchParams.get('passkey') === 'ja'),
+  const [antwort] = await Promise.all([
+    this.seite.waitForResponse((antwort) => {
+      const url = new URL(antwort.url());
+      return antwort.request().method() === 'GET'
+        && url.pathname === '/api/v1/benutzer'
+        && url.searchParams.get('passkey') === 'ja';
+    }, { timeout: 5000 }),
     this.seite.locator('#benutzer-passkey-filter').selectOption({ label: 'Mit Passkey' }),
   ]);
-  await this.seite.waitForLoadState('networkidle');
+  assert.equal(antwort.status(), 200, 'Die gefilterte Benutzerliste wurde nicht erfolgreich geladen');
 });
 
 Then('wurde die Benutzerliste mit dem Filter «ja» abgefragt', async function () {
-  // Der Routenhandler trägt die Abfrage erst nach dem Anfrageereignis ein: kurz auf den Eintrag warten.
   const gefiltert = () => this.benutzerListenAbfragen.some((suche) => new URLSearchParams(suche).get('passkey') === 'ja');
-  for (let versuch = 0; versuch < 50 && !gefiltert(); versuch += 1) {
-    await new Promise((weiter) => setTimeout(weiter, 100));
-  }
   assert.ok(gefiltert(), this.benutzerListenAbfragen.join(' | '));
   await this.seite.locator('[data-test=benutzer-liste] li').first().waitFor();
 });
