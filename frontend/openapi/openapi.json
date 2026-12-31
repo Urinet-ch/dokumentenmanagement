@@ -4181,7 +4181,8 @@
           "name" : {
             "type" : "string",
             "maxLength" : 100,
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : ".*\\S.*"
           },
           "typ" : {
             "type" : "string",
@@ -4462,7 +4463,8 @@
           "name" : {
             "type" : "string",
             "maxLength" : 100,
-            "minLength" : 1
+            "minLength" : 1,
+            "pattern" : ".*\\S.*"
           },
           "typ" : {
             "type" : "string",

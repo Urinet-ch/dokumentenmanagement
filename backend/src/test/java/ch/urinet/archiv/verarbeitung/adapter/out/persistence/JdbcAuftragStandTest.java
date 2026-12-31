@@ -112,40 +112,44 @@ class JdbcAuftragStandTest {
     void zweiWorkerUeberspringenGesperrtenAuftragUndHolenDenFreienNurEinmal() throws Exception {
         long gesperrt = hilfe.rohEinreihen(URINET.wert(), KONKURRENZ, "{}");
         long frei = hilfe.rohEinreihen(URINET.wert(), KONKURRENZ, "{}");
-        try (Connection verbindung = datenbank.getConnection()) {
-            verbindung.setAutoCommit(false);
-            try (PreparedStatement sperren = verbindung.prepareStatement(
-                    "select id from public.auftrag where id = ? for update")) {
-                sperren.setLong(1, gesperrt);
-                try (var zeile = sperren.executeQuery()) {
-                    assertThat(zeile.next()).isTrue();
+        try {
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (PreparedStatement sperren = verbindung.prepareStatement(
+                        "select id from public.auftrag where id = ? for update")) {
+                    sperren.setLong(1, gesperrt);
+                    try (var zeile = sperren.executeQuery()) {
+                        assertThat(zeile.next()).isTrue();
+                    }
+                }
+                try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+                    CountDownLatch bereit = new CountDownLatch(2);
+                    CountDownLatch starten = new CountDownLatch(1);
+                    try {
+                        CompletableFuture<List<Auftrag>> erster = CompletableFuture.supplyAsync(
+                                () -> holenNachStart(bereit, starten), threads);
+                        CompletableFuture<List<Auftrag>> zweiter = CompletableFuture.supplyAsync(
+                                () -> holenNachStart(bereit, starten), threads);
+                        assertThat(bereit.await(10, TimeUnit.SECONDS)).isTrue();
+                        starten.countDown();
+                        List<Long> geholt = java.util.stream.Stream.concat(
+                                        erster.get(5, TimeUnit.SECONDS).stream(),
+                                        zweiter.get(5, TimeUnit.SECONDS).stream())
+                                .map(Auftrag::id).toList();
+                        assertThat(geholt).containsExactly(frei);
+                        assertThat(hilfe.zeile(gesperrt).status()).isEqualTo("OFFEN");
+                        assertThat(hilfe.zeile(frei).status()).isEqualTo("LAEUFT");
+                    } finally {
+                        starten.countDown();
+                        verbindung.rollback();
+                        verbindung.setAutoCommit(true);
+                    }
                 }
             }
-            try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
-                CountDownLatch bereit = new CountDownLatch(2);
-                CountDownLatch starten = new CountDownLatch(1);
-                try {
-                    CompletableFuture<List<Auftrag>> erster = CompletableFuture.supplyAsync(
-                            () -> holenNachStart(bereit, starten), threads);
-                    CompletableFuture<List<Auftrag>> zweiter = CompletableFuture.supplyAsync(
-                            () -> holenNachStart(bereit, starten), threads);
-                    assertThat(bereit.await(10, TimeUnit.SECONDS)).isTrue();
-                    starten.countDown();
-                    List<Long> geholt = java.util.stream.Stream.concat(
-                                    erster.get(5, TimeUnit.SECONDS).stream(),
-                                    zweiter.get(5, TimeUnit.SECONDS).stream())
-                            .map(Auftrag::id).toList();
-                    assertThat(geholt).containsExactly(frei);
-                    assertThat(hilfe.zeile(gesperrt).status()).isEqualTo("OFFEN");
-                    assertThat(hilfe.zeile(frei).status()).isEqualTo("LAEUFT");
-                } finally {
-                    starten.countDown();
-                    verbindung.rollback();
-                    verbindung.setAutoCommit(true);
-                }
-            }
+            assertThat(schlange.holen(Set.of(KONKURRENZ), 1)).extracting(Auftrag::id).containsExactly(gesperrt);
+        } finally {
+            hilfe.ausfuehren("delete from public.auftrag where id in (" + gesperrt + ", " + frei + ")");
         }
-        assertThat(schlange.holen(Set.of(KONKURRENZ), 1)).extracting(Auftrag::id).containsExactly(gesperrt);
     }
 
     private List<Auftrag> holenNachStart(CountDownLatch bereit, CountDownLatch starten) {

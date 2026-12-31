@@ -14,6 +14,12 @@ public final class Nfc {
 
     /** Ohne Doppel: Zwei Schreibweisen desselben Worts fallen erst nach der Normalisierung zusammen. */
     public static List<String> texte(Collection<String> werte) {
-        return werte == null ? List.of() : werte.stream().map(Nfc::text).distinct().toList();
+        if (werte == null) {
+            return List.of();
+        }
+        if (werte.stream().anyMatch(java.util.Objects::isNull)) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        return werte.stream().map(Nfc::text).distinct().toList();
     }
 }

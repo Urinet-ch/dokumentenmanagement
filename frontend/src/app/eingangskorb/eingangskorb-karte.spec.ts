@@ -2130,6 +2130,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   describe('Partnersuche (Req 8, Folge Review #117)', () => {
     const MUELLER = [{ id: 'p2', name: 'Müller' }];
+    const ANDERE_ART: Dokumentart = {
+      ...ARTEN[0],
+      code: 'ANDERE_RECHNUNG',
+      name: 'Andere Rechnung',
+      pflichtfelder: [],
+    };
     const istKontaktAbruf = (r: { url: string }) => r.url === '/api/v1/kontakte';
     const trefferliste = () => element.querySelector('[data-test=partner-treffer]');
 
@@ -2157,6 +2163,29 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       return anfrage;
     }
 
+    async function mitGespeicherterArt(partnerId?: string) {
+      await zeigen(
+        dokument({ art: ARTEN[0].code, partnerId }),
+        'inhaber',
+        [...ARTEN, ANDERE_ART],
+      );
+      await klicken(T.aendern);
+      const art = element.querySelector<HTMLSelectElement>('#d1-art')!;
+      art.value = ANDERE_ART.code;
+      art.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      await klicken(T.bestaetigen);
+      http
+        .expectOne({ method: 'PATCH', url: '/api/v1/dokumente/d1' })
+        .flush(dokument({ art: ANDERE_ART.code, version: 4 }));
+      await fixture.whenStable();
+      http.expectOne('/api/v1/dokumente/d1/bestaetigen').flush(null, {
+        status: 500,
+        statusText: 'Internal Server Error',
+      });
+      await fixture.whenStable();
+    }
+
     it('zeigt den Suchhinweis im Info-Symbol und den erkannten Partner weiterhin sichtbar', async () => {
       await zeigen(dokument({ vorschlag: { partnerName: 'Muster AG' } }));
       await klicken(T.aendern);
@@ -2172,6 +2201,51 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       info.querySelector<HTMLButtonElement>('button')!.click();
       fixture.detectChanges();
       expect(blase.classList.contains('offen')).toBe(true);
+    });
+
+    it('berücksichtigt eine Partnerauswahl nach einem fehlgeschlagenen Bestätigen beim nächsten Speichern', async () => {
+      await mitGespeicherterArt();
+      eingeben('Mü');
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      abruf('Mü').flush(MUELLER);
+      fixture.detectChanges();
+      tippen('[data-test=partner-treffer] button');
+      await klicken(T.bestaetigen);
+      http.expectOne({ method: 'PATCH', url: '/api/v1/dokumente/d1' })
+        .flush(dokument({ art: ANDERE_ART.code, version: 5 }));
+      await fixture.whenStable();
+      const bestaetigung = http.expectOne('/api/v1/dokumente/d1/bestaetigen');
+      expect(bestaetigung.request.body.partnerId).toBe('p2');
+      bestaetigung.flush(null, { status: 202, statusText: 'Accepted' });
+      await fixture.whenStable();
+    });
+
+    it('berücksichtigt das Entfernen eines Partners nach einem fehlgeschlagenen Bestätigen beim nächsten Speichern', async () => {
+      await mitGespeicherterArt('p1');
+      tippen('[data-test=partner-gewaehlt]');
+      await klicken(T.bestaetigen);
+      http
+        .expectOne({ method: 'PATCH', url: '/api/v1/dokumente/d1' })
+        .flush(dokument({ art: ANDERE_ART.code, version: 5 }));
+      await fixture.whenStable();
+      const bestaetigung = http.expectOne('/api/v1/dokumente/d1/bestaetigen');
+      expect(bestaetigung.request.body.partnerId).toBeNull();
+      bestaetigung.flush(null, { status: 202, statusText: 'Accepted' });
+      await fixture.whenStable();
+    });
+
+    it('setzt den Bestätigungsmarker nicht allein durch eine Partnersuche zurück', async () => {
+      await mitGespeicherterArt();
+      eingeben('Mü');
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      abruf('Mü').flush([]);
+      fixture.detectChanges();
+      await klicken(T.bestaetigen);
+      http.expectNone({ method: 'PATCH', url: '/api/v1/dokumente/d1' });
+      const bestaetigung = http.expectOne('/api/v1/dokumente/d1/bestaetigen');
+      expect(bestaetigung.request.body.partnerId).toBeNull();
+      bestaetigung.flush(null, { status: 202, statusText: 'Accepted' });
+      await fixture.whenStable();
     });
 
     describe('Partner auf der Karte anlegen (Req 8.14)', () => {
