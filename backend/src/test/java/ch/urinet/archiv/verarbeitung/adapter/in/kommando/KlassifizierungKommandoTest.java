@@ -359,6 +359,36 @@ class KlassifizierungKommandoTest {
     }
 
     @Test
+    void seitenLadenBegrenztAbrufeUndHaengtBeiLangenDokumentenDieLetzteSeiteAn() throws Exception {
+        UUID sperre = UUID.randomUUID();
+        ObjectNode dto = eingabe(sperre, true, 5);
+        dto.put("letzteSeiteAnhaengen", true);
+        archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
+                .willReturn(okJson(JSON.writeValueAsString(List.of(dto)))));
+        for (int nummer = 1; nummer <= 3; nummer++) {
+            archiv.stubFor(get(urlPathEqualTo(DATEN + "/" + sperre + "/seiten/" + nummer))
+                    .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "image/png").withBody(PNG)));
+        }
+        archiv.stubFor(get(urlPathEqualTo(DATEN + "/" + sperre + "/seiten/letzte"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "image/png").withBody(PNG)));
+        archiv.stubFor(put(urlPathEqualTo(DATEN + "/" + sperre + "/vorschlag"))
+                .willReturn(aResponse().withStatus(202)));
+        modellAntwort("KI_PROBE");
+
+        var aufruf = new KlassifizierungKommando.Aufruf(MANDANT,
+                KlassifizierungKommando.archivAdresse(archivBasis()), tokenDatei, true, false);
+        Ausgabe ausgabe = lauf(aufruf, modellBasis(), false, tmp.resolve("arbeit-seitenlimit"),
+                new ModellPortPruefungAttrappe(), extraktion, 3);
+
+        assertThat(ausgabe.code()).isZero();
+        for (int nummer = 1; nummer <= 3; nummer++) {
+            archiv.verify(1, getRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/seiten/" + nummer)));
+        }
+        archiv.verify(1, getRequestedFor(urlPathEqualTo(DATEN + "/" + sperre + "/seiten/letzte")));
+        archiv.verify(0, getRequestedFor(urlPathMatching(DATEN + "/" + sperre + "/seiten/[45]")));
+    }
+
+    @Test
     void mandantenabweichungBrichtVorModellaufrufAb() {
         archiv.stubFor(post(urlPathEqualTo(DATEN + "/abholen"))
                 .willReturn(problem(403, "NICHT_ERLAUBT")));
@@ -683,7 +713,7 @@ class KlassifizierungKommandoTest {
                 tmp.resolve("fehlendes-token"), true, false);
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         KlassifizierungKommando kommando = new KlassifizierungKommando(extraktion, vorschlagAuswertung, kontext,
-                modellBasis(), Duration.ofSeconds(60), Duration.ofSeconds(45), false, Duration.ofMinutes(2),
+                modellBasis(), Duration.ofSeconds(60), Duration.ofSeconds(45), 20, false, Duration.ofMinutes(2),
                 tmp.resolve("arbeit-debugger"), JSON,
                 new ModellPortPruefungAttrappe());
 
@@ -800,11 +830,16 @@ class KlassifizierungKommandoTest {
 
     private Ausgabe lauf(KlassifizierungKommando.Aufruf aufruf, String modellUrl, boolean kiStub, Path arbeit,
                          ModellPortPruefungAttrappe pruefung, MetadatenExtraktion metadaten) {
+        return lauf(aufruf, modellUrl, kiStub, arbeit, pruefung, metadaten, 20);
+    }
+
+    private Ausgabe lauf(KlassifizierungKommando.Aufruf aufruf, String modellUrl, boolean kiStub, Path arbeit,
+                         ModellPortPruefungAttrappe pruefung, MetadatenExtraktion metadaten, int renderSeitenMax) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         KlassifizierungKommando kommando = new KlassifizierungKommando(metadaten, vorschlagAuswertung, kontext,
-                modellUrl, Duration.ofSeconds(60), Duration.ofSeconds(45), kiStub, Duration.ofMinutes(2), arbeit,
-                JSON, pruefung);
+                modellUrl, Duration.ofSeconds(60), Duration.ofSeconds(45), renderSeitenMax, kiStub,
+                Duration.ofMinutes(2), arbeit, JSON, pruefung);
         int code = ausserhalbDerAnfrage(() -> kommando.ausfuehren(
                 aufruf, List.of("lokal"),
                 new PrintStream(out, true, StandardCharsets.UTF_8),

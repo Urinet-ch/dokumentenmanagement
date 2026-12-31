@@ -25,8 +25,12 @@ export interface LokaleKlassifizierungEingabe {
     schemaVersion: string;
     bildweg: boolean;
     /**
-     * Seitenzahl des PDF/A; Bildseiten werden nur über den Seiten-Endpunkt geladen
+     * Begrenzte Seitenzahl des PDF/A; Bildseiten werden nur über den Seiten-Endpunkt geladen
      */
     seiten?: number;
+    /**
+     * Die letzte Seite ist zusätzlich zu den begrenzten Seiten abrufbar
+     */
+    letzteSeiteAnhaengen: boolean;
 }
 

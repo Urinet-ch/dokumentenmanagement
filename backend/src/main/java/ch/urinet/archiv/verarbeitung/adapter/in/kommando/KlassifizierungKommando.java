@@ -68,6 +68,7 @@ public class KlassifizierungKommando {
     private final String modellUrl;
     private final Duration modellZeitgrenze;
     private final Duration renderZeitgrenze;
+    private final int renderSeitenMax;
     private final boolean kiStub;
     private final Duration intervall;
     private final Path arbeit;
@@ -81,6 +82,7 @@ public class KlassifizierungKommando {
                                   @ConfigProperty(name = "archiv.ki.basis-url") String modellUrl,
                                   @ConfigProperty(name = "archiv.ki.timeout") Duration modellZeitgrenze,
                                   @ConfigProperty(name = "archiv.ki.render-zeitgrenze") Duration renderZeitgrenze,
+                                  @ConfigProperty(name = "archiv.ki.render-seiten-max") int renderSeitenMax,
                                   @ConfigProperty(name = "archiv.ki.stub") boolean kiStub,
                                   @ConfigProperty(name = "archiv.klassifizierung.intervall",
                                           defaultValue = "PT2M") Duration intervall,
@@ -93,6 +95,10 @@ public class KlassifizierungKommando {
         this.modellUrl = modellUrl;
         this.modellZeitgrenze = modellZeitgrenze;
         this.renderZeitgrenze = renderZeitgrenze;
+        if (renderSeitenMax < 1) {
+            throw new IllegalArgumentException("Render-Seitenlimit muss positiv sein");
+        }
+        this.renderSeitenMax = renderSeitenMax;
         this.kiStub = kiStub;
         this.intervall = intervall;
         this.arbeit = arbeit;
@@ -579,9 +585,18 @@ public class KlassifizierungKommando {
                                    Path verzeichnis) throws KlassifizierungClient.ArchivFehler, InterruptedException,
             IOException {
         List<Path> seiten = new ArrayList<>();
-        for (int nr = 1; nr <= eingabe.seiten(); nr++) {
+        int anzahl = Math.min(eingabe.seiten(), renderSeitenMax);
+        for (int nr = 1; nr <= anzahl; nr++) {
             byte[] inhalt = client.seite(eingabe.sperre(), nr);
             Path seite = verzeichnis.resolve("seite-" + nr + ".png");
+            Files.createFile(seite, PosixFilePermissions.asFileAttribute(
+                    PosixFilePermissions.fromString("rw-------")));
+            Files.write(seite, inhalt, StandardOpenOption.WRITE);
+            seiten.add(seite);
+        }
+        if (eingabe.letzteSeiteAnhaengen()) {
+            byte[] inhalt = client.letzteSeite(eingabe.sperre());
+            Path seite = verzeichnis.resolve("seite-letzte.png");
             Files.createFile(seite, PosixFilePermissions.asFileAttribute(
                     PosixFilePermissions.fromString("rw-------")));
             Files.write(seite, inhalt, StandardOpenOption.WRITE);

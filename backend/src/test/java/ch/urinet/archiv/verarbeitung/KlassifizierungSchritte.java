@@ -321,11 +321,12 @@ public class KlassifizierungSchritte {
         assertThat(letzteAbholung).allSatisfy(eintrag -> {
             assertThat(eintrag.keySet()).containsExactlyInAnyOrder("sperre", "dokumentId", "dokumentVersion",
                     "laeuftAb", "sha256", "volltext", "qrDaten", "konfigurationVersion", "promptVersion",
-                    "schemaVersion", "bildweg", "seiten");
+                    "schemaVersion", "bildweg", "seiten", "letzteSeiteAnhaengen");
             assertThat(eintrag.get("volltext")).asString().startsWith("synthetischer Volltext");
             assertThat(eintrag.get("qrDaten").toString())
                     .contains("CH9300762011623852957", "Testfirma AG");
             assertThat(eintrag.get("bildweg")).isEqualTo(false);
+            assertThat(eintrag.get("letzteSeiteAnhaengen")).isEqualTo(false);
         });
         assertThat(antwort.asString()).doesNotContain("test/original", "s3_schluessel", "original");
     }

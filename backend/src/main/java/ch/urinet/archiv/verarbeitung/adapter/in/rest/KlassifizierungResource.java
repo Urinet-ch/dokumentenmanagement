@@ -30,6 +30,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.ws.rs.HeaderParam;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
@@ -57,12 +58,15 @@ public class KlassifizierungResource {
     private final KlassifizierungVerwalten klassifizierung;
     private final SecurityIdentity identitaet;
     private final ObjectMapper json;
+    private final int renderSeitenMax;
 
     public KlassifizierungResource(KlassifizierungVerwalten klassifizierung, SecurityIdentity identitaet,
-                                   ObjectMapper json) {
+                                   ObjectMapper json,
+                                   @ConfigProperty(name = "archiv.ki.render-seiten-max") int renderSeitenMax) {
         this.klassifizierung = klassifizierung;
         this.identitaet = identitaet;
         this.json = json;
+        this.renderSeitenMax = renderSeitenMax;
     }
 
     @Schema(name = "LokaleKlassifizierungEingabe", description = "Text- und QR-Eingaben, nie das Original")
@@ -79,8 +83,12 @@ public class KlassifizierungResource {
             @Schema(required = true) String promptVersion,
             @Schema(required = true) String schemaVersion,
             @Schema(required = true) boolean bildweg,
-            @Schema(description = "Seitenzahl des PDF/A; Bildseiten werden nur über den Seiten-Endpunkt geladen")
-            Integer seiten) {
+            @Schema(description = "Begrenzte Seitenzahl des PDF/A; Bildseiten werden nur über den "
+                    + "Seiten-Endpunkt geladen")
+            Integer seiten,
+            @Schema(required = true,
+                    description = "Die letzte Seite ist zusätzlich zu den begrenzten Seiten abrufbar")
+            boolean letzteSeiteAnhaengen) {
     }
 
     @Schema(name = "LokalerKlassifizierungVorschlag")
@@ -122,7 +130,8 @@ public class KlassifizierungResource {
     @ErlaubtScope(ApiTokenScope.KLASSIFIZIEREN)
     @RolesAllowed(ApiTokenScope.ROLLE_KLASSIFIZIEREN)
     @Operation(summary = "Seite für den Bildweg lesen",
-            description = "PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre.")
+            description = "PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre. "
+                    + "Der Seitenwert «letzte» lädt bei langen Dokumenten die zusätzliche letzte Seite.")
     @APIResponse(responseCode = "200", description = "PNG-Seite",
             content = @Content(mediaType = PNG, schema = @Schema(type = SchemaType.STRING, format = "binary")))
     @APIResponse(responseCode = "401", description = "Anmeldung fehlt oder Zugang nicht über das Tailnet")
@@ -133,8 +142,13 @@ public class KlassifizierungResource {
     @APIResponse(responseCode = "429", description = "ZU_VIELE_ANFRAGEN: API-Token-Prüfung begrenzt",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response seite(@PathParam("sperre") UUID sperre, @PathParam("nr") String nr) {
-        int nummer = seitenNummer(nr);
-        InputStream bild = klassifizierung.seiteLaden(tokenId(), sperre, nummer);
+        String id = tokenId();
+        InputStream bild = "letzte".equals(nr) ? klassifizierung.letzteSeiteLaden(id, sperre)
+                : klassifizierung.seiteLaden(id, sperre, seitenNummer(nr));
+        return bildAntwort(bild);
+    }
+
+    private Response bildAntwort(InputStream bild) {
         StreamingOutput ausgabe = ziel -> {
             try (bild) {
                 bild.transferTo(ziel);
@@ -195,17 +209,20 @@ public class KlassifizierungResource {
         return Response.noContent().build();
     }
 
-    private EingabeDto dto(Abholung abholung) {
+    EingabeDto dto(Abholung abholung) {
         JsonNode qr;
         try {
             qr = abholung.qrDaten() == null ? json.nullNode() : json.readTree(abholung.qrDaten());
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Gespeicherte QR-Daten sind kein gültiges JSON", e);
         }
+        boolean letzteSeiteAnhaengen = KlassifizierungVerwalten.istBildweg(abholung.mime())
+                && abholung.seiten() != null && abholung.seiten() > renderSeitenMax;
+        Integer seiten = abholung.seiten() == null ? null : Math.min(abholung.seiten(), renderSeitenMax);
         return new EingabeDto(abholung.sperre(), abholung.dokumentId(), abholung.dokumentVersion(),
                 abholung.ablauf(), abholung.sha256(), abholung.volltext(), qr, abholung.konfigurationVersion(),
                 ErfassungPrompt.VERSION, Vorschlagsdatei.FORMAT,
-                KlassifizierungVerwalten.istBildweg(abholung.mime()), abholung.seiten());
+                KlassifizierungVerwalten.istBildweg(abholung.mime()), seiten, letzteSeiteAnhaengen);
     }
 
     private String tokenId() {

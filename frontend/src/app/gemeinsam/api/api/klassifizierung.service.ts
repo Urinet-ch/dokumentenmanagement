@@ -173,7 +173,7 @@ export class KlassifizierungService extends BaseService {
 
     /**
      * Seite für den Bildweg lesen
-     * PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre.
+     * PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre. Der Seitenwert «letzte» lädt bei langen Dokumenten die zusätzliche letzte Seite.
      * @endpoint get /api/v1/klassifizierung/{sperre}/seiten/{nr}
      * @param nr 
      * @param sperre 

@@ -39,7 +39,7 @@ final class KlassifizierungClient {
 
     record Eingabe(UUID sperre, UUID dokumentId, int dokumentVersion, Instant laeuftAb, String sha256, String volltext,
                    JsonNode qrDaten, int konfigurationVersion, String promptVersion, String schemaVersion,
-                   boolean bildweg, Integer seiten) {
+                   boolean bildweg, Integer seiten, boolean letzteSeiteAnhaengen) {
     }
 
     record Antwort(int status, String code) {
@@ -76,7 +76,15 @@ final class KlassifizierungClient {
     }
 
     byte[] seite(UUID sperre, int nr) throws ArchivFehler, InterruptedException {
-        HttpResponse<byte[]> antwort = senden(anfrage(PFAD + "/" + sperre + "/seiten/" + nr).GET().build());
+        return seiteAbrufen(sperre, "/seiten/" + nr);
+    }
+
+    byte[] letzteSeite(UUID sperre) throws ArchivFehler, InterruptedException {
+        return seiteAbrufen(sperre, "/seiten/letzte");
+    }
+
+    private byte[] seiteAbrufen(UUID sperre, String seitenPfad) throws ArchivFehler, InterruptedException {
+        HttpResponse<byte[]> antwort = senden(anfrage(PFAD + "/" + sperre + seitenPfad).GET().build());
         if (antwort.statusCode() != 200) {
             throw fehler(antwort);
         }

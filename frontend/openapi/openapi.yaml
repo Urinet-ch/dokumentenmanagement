@@ -3411,6 +3411,7 @@ components:
       - promptVersion
       - schemaVersion
       - bildweg
+      - letzteSeiteAnhaengen
       properties:
         sperre:
           $ref: "#/components/schemas/UUID"
@@ -3443,8 +3444,11 @@ components:
         seiten:
           type: integer
           format: int32
-          description: Seitenzahl des PDF/A; Bildseiten werden nur über den Seiten-Endpunkt
-            geladen
+          description: Begrenzte Seitenzahl des PDF/A; Bildseiten werden nur über
+            den Seiten-Endpunkt geladen
+        letzteSeiteAnhaengen:
+          type: boolean
+          description: Die letzte Seite ist zusätzlich zu den begrenzten Seiten abrufbar
     LokalerKlassifizierungVorschlag:
       type: object
       required:
@@ -9599,7 +9603,8 @@ paths:
     get:
       summary: Seite für den Bildweg lesen
       description: "PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gü\
-        ltiger Sperre."
+        ltiger Sperre. Der Seitenwert «letzte» lädt bei langen Dokumenten die zusä\
+        tzliche letzte Seite."
       tags:
       - Klassifizierung
       parameters:

@@ -69,7 +69,8 @@ public interface DokumentVerarbeitungPort {
      * Speichert den KI-Vorschlag ({@code ki_vorschlag}, {@code ki_sicherheit} als JSON-Objekte), verknüpft bei
      * {@code partnerId} den Kontakt, wenn noch keiner verknüpft ist oder die bisherige Verknüpfung aus einem
      * KI-Vorschlag stammt. Kontakt-ID und Partnername werden gemeinsam ersetzt; {@code ki_partner_id} hält den Stand
-     * des Abgleichs fest (Req 7.7). Der Adapter setzt {@code EINGANGSKORB} (Req 7.1, 7.4). Nur bei
+     * des Abgleichs fest (Req 7.7), bleibt aber unverändert, wenn derselbe Kontakt schon von
+     * Hand gesetzt ist. Der Adapter setzt {@code EINGANGSKORB} (Req 7.1, 7.4). Nur bei
      * {@code VERARBEITUNG} oder
      * {@code EINGANGSKORB}, solange nicht bestätigt, ohne Vorschlag und mit {@code version = erwarteteVersion}; ändert
      * sonst nichts, setzt also einen Status nie zurück und überschreibt keine Änderung des Benutzers.

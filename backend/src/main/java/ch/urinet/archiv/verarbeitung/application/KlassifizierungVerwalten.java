@@ -48,6 +48,7 @@ public class KlassifizierungVerwalten {
     private final ZugriffProtokoll protokoll;
     private final KlassifizierungGrenzeKennzahl grenzKennzahl;
     private final int maxAbholungenProMinute;
+    private final int renderSeitenMax;
 
     @Inject
     public KlassifizierungVerwalten(KlassifizierungPort klassifizierung, KonfigurationLesen konfiguration,
@@ -55,9 +56,13 @@ public class KlassifizierungVerwalten {
                                     VorschlagsdateiPort vorschlagsdatei, AuftragService auftraege,
                                     ZugriffProtokoll protokoll, KlassifizierungGrenzeKennzahl grenzKennzahl,
                                     @ConfigProperty(name = "archiv.klassifizierung.abholungen-pro-minute",
-                                            defaultValue = "6") int maxAbholungenProMinute) {
+                                            defaultValue = "6") int maxAbholungenProMinute,
+                                    @ConfigProperty(name = "archiv.ki.render-seiten-max") int renderSeitenMax) {
         if (maxAbholungenProMinute < 1) {
             throw new IllegalArgumentException("Abholungslimit muss positiv sein");
+        }
+        if (renderSeitenMax < 1) {
+            throw new IllegalArgumentException("Render-Seitenlimit muss positiv sein");
         }
         this.klassifizierung = klassifizierung;
         this.konfiguration = konfiguration;
@@ -68,6 +73,7 @@ public class KlassifizierungVerwalten {
         this.protokoll = protokoll;
         this.grenzKennzahl = grenzKennzahl;
         this.maxAbholungenProMinute = maxAbholungenProMinute;
+        this.renderSeitenMax = renderSeitenMax;
     }
 
     @Transactional
@@ -111,13 +117,31 @@ public class KlassifizierungVerwalten {
     public InputStream seiteLaden(String tokenId, UUID sperreId, int nummer) {
         mandant.pruefen();
         Sperre sperre = sperreLaden(tokenId, sperreId, false);
-        if (!istBildweg(sperre.mime()) || nummer < 1 || sperre.seiten() == null || nummer > sperre.seiten()) {
+        if (!istBildweg(sperre.mime()) || !seiteZulaessig(nummer, sperre.seiten())) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
+        return vorschauLaden(tokenId, sperre, nummer);
+    }
+
+    @Transactional
+    public InputStream letzteSeiteLaden(String tokenId, UUID sperreId) {
+        mandant.pruefen();
+        Sperre sperre = sperreLaden(tokenId, sperreId, false);
+        if (!istBildweg(sperre.mime()) || sperre.seiten() == null || sperre.seiten() <= renderSeitenMax) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+        return vorschauLaden(tokenId, sperre, sperre.seiten());
+    }
+
+    private InputStream vorschauLaden(String tokenId, Sperre sperre, int nummer) {
         InputStream bild = ablage.lesenVorschau(mandant.pruefen(), sperre.dokumentId(), nummer)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         protokoll(tokenId, sperre.dokumentId(), ProtokollAktion.ANZEIGEN);
         return bild;
+    }
+
+    private boolean seiteZulaessig(int nummer, Integer seiten) {
+        return nummer > 0 && seiten != null && nummer <= Math.min(seiten, renderSeitenMax);
     }
 
     @Transactional
