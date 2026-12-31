@@ -146,6 +146,22 @@ class JdbcVerwaltungsalarmZustellungTest {
     }
 
     @Test
+    void erledigenWaehrendDesVersandsLaesstDieBestaetigungZuUndLoestKeineZweiteMailAus() throws Exception {
+        vorbereiten(URINET);
+        Befund befund = new Befund(Befund.Quelle.ZUGANG, "alarm-" + UUID.randomUUID(), Befund.ZUGANG_NOTFALL);
+        speicher.vormerken(URINET, befund);
+        try {
+            Instant anspruch = speicher.beanspruchen(URINET, befund).orElseThrow();
+            speicher.abgleichen(URINET, Befund.Quelle.ZUGANG, List.of());
+            assertThat(speicher.beanspruchen(URINET, befund)).as("Versand läuft noch").isEmpty();
+            speicher.bestaetigen(URINET, befund, anspruch);
+            assertThat(speicher.beanspruchen(URINET, befund)).isEmpty();
+        } finally {
+            alarmEntfernen(URINET, befund);
+        }
+    }
+
+    @Test
     void nachMehrerenFehlversuchenBleibtEinAlarmWiederholbar() throws Exception {
         vorbereiten(URINET);
         Befund befund = befund(Befund.Quelle.DOKUMENT);

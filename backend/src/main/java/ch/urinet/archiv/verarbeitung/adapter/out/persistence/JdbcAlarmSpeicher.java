@@ -40,9 +40,9 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
                      + "select unnest(?::text[]) on conflict (schluessel) do update set erstmals = clock_timestamp(), "
                      + "gemeldet = null, erledigt = null, anspruch_bis = null where alarm.erledigt is not null");
              PreparedStatement erledigt = verbindung.prepareStatement("update " + tabelle
-                     + " set erledigt = clock_timestamp(), anspruch_bis = null where erledigt is null "
-                     + "and starts_with(schluessel, ?) "
+                     + " set erledigt = clock_timestamp() where erledigt is null and starts_with(schluessel, ?) "
                      + "and not (schluessel = any(?::text[])) and (not ? or gemeldet is not null)")) {
+            // Erledigen lässt einen laufenden Anspruch stehen: Der andere Prozess kann seinen Versand noch bestätigen.
             // zwei Anweisungen ohne gemeinsame Transaktion: Bricht die zweite ab, holt der nächste Lauf sie nach
             neu.setArray(1, verbindung.createArrayOf("text", schluessel));
             neu.executeUpdate();
