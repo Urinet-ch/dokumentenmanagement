@@ -28,6 +28,7 @@ function karte(welt, dateiname) {
 }
 
 Given('der private Seed ist ohne KI-Freigabe', async function () {
+  this.archiv.steuerAktiv = true;
   const token = await echtesToken('inhaber', MANDANT);
   const antwort = await fetch(`${backend().api}/api/v1/konfiguration/ki-texte`, {
     headers: { authorization: `Bearer ${token}` },
