@@ -106,6 +106,31 @@ describe('API-Token-Übersicht', () => {
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.apiTokens.fehlerLaden);
   });
 
+  it('übernimmt nach erneutem Laden keine verspätete alte Tokenliste', async () => {
+    const veraltet = new Subject<ApiToken[]>();
+    await starten([], veraltet);
+    service.apiV1ApiTokensGet.mockReturnValueOnce(of([TOKEN]));
+
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    const datum = element.querySelector<HTMLInputElement>('#neuer-ablauf')!;
+    name.value = 'Probe';
+    name.dispatchEvent(new Event('input'));
+    datum.value = datum.min;
+    datum.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    knopf(element, TEXTE.apiTokens.leseTokenAusstellen).click();
+    await fixture.whenStable();
+
+    expect(zeile()).not.toBeNull();
+    veraltet.next([{ ...TOKEN, id: 'alt', name: 'Veraltete Liste' }]);
+    fixture.detectChanges();
+    expect(element.textContent).not.toContain('Veraltete Liste');
+    expect(zeile().querySelector('bdi')?.textContent).toBe(TOKEN.name);
+  });
+
   it('stellt erst mit bestätigtem Umfang ein Token aus und zeigt das Geheimnis einmal', async () => {
     await starten([]);
     const ausloeser = knopf(element, TEXTE.apiTokens.tokenAusstellen);

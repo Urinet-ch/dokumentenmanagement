@@ -76,14 +76,20 @@
     }
     @if (listeFehler()) {
       <p class="fehler" role="alert">{{ listeFehler() }}</p>
+      <button mat-button type="button" data-test="exporte-neu-laden" (click)="laden()">
+        {{ texteNeuLaden }}
+      </button>
     }
     @if (liste() === null) {
-      @if (!listeFehler()) {
+      @if (listeLaedt()) {
         <p class="nebentext">{{ texte.laden }}</p>
       }
     } @else if (liste()!.length === 0) {
       <p class="nebentext">{{ texte.keine }}</p>
     } @else {
+      @if (listeLaedt()) {
+        <p class="nebentext" role="status">{{ texte.laden }}</p>
+      }
       <ul class="liste exporte">
         @for (eintrag of liste(); track eintrag.id) {
           <li class="eintrag" data-test="export">
