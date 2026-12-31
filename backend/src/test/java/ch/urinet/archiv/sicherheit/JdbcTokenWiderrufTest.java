@@ -13,6 +13,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,6 +66,78 @@ class JdbcTokenWiderrufTest {
         } finally {
             loeschen(benutzer);
             loeschen(benutzer + "-alt");
+        }
+    }
+
+    @Test
+    void gleichzeitigesSetzenBehältDasSpaetesteWiderrufsdatum() throws Exception {
+        String benutzer = "token-widerruf-" + UUID.randomUUID();
+        Instant basis = Instant.parse("2026-12-30T12:00:00Z");
+        Instant spaeter = basis.plusSeconds(120);
+        Instant frueher = basis.plusSeconds(60);
+        try {
+            tokenWiderruf.setzen(benutzer, basis);
+            try (Connection sperre = datenquelle.getConnection()) {
+                sperre.setAutoCommit(false);
+                try (PreparedStatement zeileSperren = sperre.prepareStatement(
+                        "select benutzer from public.token_widerruf where benutzer = ? for update")) {
+                    zeileSperren.setString(1, benutzer);
+                    zeileSperren.executeQuery().close();
+                }
+                try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+                    try {
+                        CompletableFuture<Void> spaetererSchreibvorgang = CompletableFuture.runAsync(
+                                () -> tokenWiderruf.setzen(benutzer, spaeter), threads);
+                        assertThat(wartenAufUpsertWartende(1)).isTrue();
+                        CompletableFuture<Void> fruehererSchreibvorgang = CompletableFuture.runAsync(
+                                () -> tokenWiderruf.setzen(benutzer, frueher), threads);
+                        assertThat(wartenAufUpsertWartende(2)).isTrue();
+                        sperre.commit();
+                        spaetererSchreibvorgang.get(10, TimeUnit.SECONDS);
+                        fruehererSchreibvorgang.get(10, TimeUnit.SECONDS);
+                    } finally {
+                        if (!sperre.getAutoCommit()) {
+                            sperre.rollback();
+                            sperre.setAutoCommit(true);
+                        }
+                    }
+                }
+            }
+            assertThat(widerrufBis(benutzer)).isEqualTo(spaeter);
+        } finally {
+            loeschen(benutzer);
+        }
+    }
+
+    private boolean wartenAufUpsertWartende(int anzahl) throws Exception {
+        long ende = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        do {
+            try (Connection verbindung = datenquelle.getConnection();
+                 PreparedStatement abfrage = verbindung.prepareStatement("""
+                         select count(*) from pg_stat_activity
+                         where pid <> pg_backend_pid() and state = 'active' and wait_event_type = 'Lock'
+                           and query ilike '%insert into public.token_widerruf%'
+                         """);
+                 ResultSet zeile = abfrage.executeQuery()) {
+                zeile.next();
+                if (zeile.getInt(1) >= anzahl) {
+                    return true;
+                }
+            }
+            TimeUnit.MILLISECONDS.sleep(20);
+        } while (System.nanoTime() < ende);
+        return false;
+    }
+
+    private Instant widerrufBis(String benutzer) throws Exception {
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select ab from public.token_widerruf where benutzer = ?")) {
+            abfrage.setString(1, benutzer);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getObject(1, java.time.OffsetDateTime.class).toInstant();
+            }
         }
     }
 
