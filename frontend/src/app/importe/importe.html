@@ -64,6 +64,13 @@
 
 <section class="karte laeufe" aria-labelledby="laeufe-titel">
   <h2 id="laeufe-titel">{{ texte.laeufe }}</h2>
+  <p class="nur-screenreader" role="status" aria-live="polite" data-test="listen-status">
+    @if (!listeFehler() && laeufe() === null) {
+      {{ texte.laden }}
+    } @else if (!listeFehler() && laeufe()?.length === 0) {
+      {{ texte.keineLaeufe }}
+    }
+  </p>
   @if (listeFehler()) {
     <div class="hinweis gefahr" role="alert">
       <p>{{ listeFehler() }}</p>
@@ -72,9 +79,9 @@
       </button>
     </div>
   } @else if (laeufe() === null) {
-    <p class="nebentext" role="status">{{ texte.laden }}</p>
+    <p class="nebentext" aria-hidden="true">{{ texte.laden }}</p>
   } @else if (laeufe()!.length === 0) {
-    <p class="nebentext">{{ texte.keineLaeufe }}</p>
+    <p class="nebentext" aria-hidden="true">{{ texte.keineLaeufe }}</p>
   } @else {
     <div
       class="tabelle-rahmen randbuendig"

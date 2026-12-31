@@ -64,6 +64,12 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     const liste = new Subject<unknown>();
     await starten(liste);
     expect(element.textContent).toContain(TEXTE.importe.laden);
+    const status = element.querySelector<HTMLElement>('[data-test=listen-status]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    const art = element.querySelector<HTMLSelectElement>('[data-test=art]')!;
+    art.focus();
+    expect(status.textContent?.trim()).toBe(TEXTE.importe.laden);
 
     liste.error(new HttpErrorResponse({ status: 403 }));
     await fixture.whenStable();
@@ -71,18 +77,31 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     expect(element.querySelector('[role=alert]')?.textContent).toContain(
       TEXTE.httpFehler.keinZugriff,
     );
+    expect(element.querySelector('[data-test=listen-status]')).toBe(status);
+    expect(status.textContent?.trim()).toBe('');
+    expect(document.activeElement).toBe(art);
 
     const erneut = new Subject<unknown>();
     service.apiV1ImporteGet.mockReturnValue(erneut);
     element.querySelector<HTMLButtonElement>('[data-test=importe-neu-laden]')!.click();
+    art.focus();
     fixture.detectChanges();
     expect(element.textContent).toContain(TEXTE.importe.laden);
+    expect(status.textContent?.trim()).toBe(TEXTE.importe.laden);
 
     erneut.next({ eintraege: [], gesamt: 0 });
     erneut.complete();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(element.textContent).toContain(TEXTE.importe.keineLaeufe);
+    expect(element.querySelector('[data-test=listen-status]')).toBe(status);
+    expect(status.textContent?.trim()).toBe(TEXTE.importe.keineLaeufe);
+    expect(
+      [...element.querySelectorAll('[role=status]')].filter(
+        (meldung) => meldung.textContent?.trim() === TEXTE.importe.keineLaeufe,
+      ),
+    ).toHaveLength(1);
+    expect(document.activeElement).toBe(art);
     expect(element.querySelector('[role=alert]')).toBeNull();
   });
 
@@ -167,6 +186,19 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     expect(lauf.textContent).toContain(TEXTE.importe.status['VORSCHAU']);
     expect(lauf.textContent).toContain("1'234");
     expect(lauf.textContent).toContain(TEXTE.importe.vollexportMarke);
+  });
+
+  it('kennzeichnet einen Uploadfehler als Alarm', async () => {
+    await starten();
+    await waehlen(new File(['Name\nBeispiel'], 'kontakte.csv', { type: 'text/csv' }));
+    knopf(TEXTE.importe.hochladen).click();
+    fixture.detectChanges();
+
+    upload.error(new HttpErrorResponse({ status: 503 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role=alert]')?.textContent?.trim()).toBeTruthy();
   });
 
   it('lehnt Dateien über 5 MiB ab, ohne sie hochzuladen (Req 13.10)', async () => {

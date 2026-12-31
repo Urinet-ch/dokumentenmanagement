@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { BenutzerAnsicht, BenutzerverwaltungService, Rolle } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
@@ -71,8 +71,23 @@ describe('BenutzerListe', () => {
   });
 
   it('zeigt einen wiederholbaren Fehler und rendert die Liste nach erfolgreichem Retry', async () => {
-    await starten(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const antwort = new Subject<BenutzerAnsicht[]>();
+    await starten(antwort);
+    const status = element.querySelector<HTMLElement>('[data-test=listen-status]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    const suchfeld = element.querySelector<HTMLInputElement>('#benutzer-suche')!;
+    suchfeld.focus();
+    expect(status.textContent?.trim()).toBe(TEXTE.benutzer.laden);
+
+    antwort.error(new HttpErrorResponse({ status: 503 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(element.querySelector('[role=alert]')).not.toBeNull();
+    expect(element.querySelector('[role=alert]')?.textContent?.trim()).toBeTruthy();
+    expect(element.querySelector('[data-test=listen-status]')).toBe(status);
+    expect(status.textContent?.trim()).toBe('');
+    expect(document.activeElement).toBe(suchfeld);
 
     service.apiV1BenutzerGet.mockReturnValue(of([benutzer]));
     [...element.querySelectorAll<HTMLButtonElement>('button')]
@@ -84,6 +99,31 @@ describe('BenutzerListe', () => {
 
     expect(element.querySelector('[role=alert]')).toBeNull();
     expect(element.textContent).toContain('Test Person');
+  });
+
+  it('kündigt den Leerzustand einmal aus dem bestehenden Livebereich an', async () => {
+    const antwort = new Subject<BenutzerAnsicht[]>();
+    await starten(antwort);
+    const status = element.querySelector<HTMLElement>('[data-test=listen-status]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    const suchfeld = element.querySelector<HTMLInputElement>('#benutzer-suche')!;
+    suchfeld.focus();
+
+    expect(status.textContent?.trim()).toBe(TEXTE.benutzer.laden);
+    antwort.next([]);
+    antwort.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-test=listen-status]')).toBe(status);
+    expect(status.textContent?.trim()).toBe(TEXTE.benutzer.keine);
+    expect(
+      [...element.querySelectorAll('[role=status]')].filter(
+        (meldung) => meldung.textContent?.trim() === TEXTE.benutzer.keine,
+      ),
+    ).toHaveLength(1);
+    expect(document.activeElement).toBe(suchfeld);
   });
 
   it('bestellt eine überholte Listenanfrage ab und zeigt nur die neue Antwort', async () => {
@@ -102,16 +142,32 @@ describe('BenutzerListe', () => {
 
   it('zeigt beim Neuladen statt der bisherigen Liste den Ladezustand', async () => {
     await starten();
+    const status = element.querySelector<HTMLElement>('[data-test=listen-status]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    const suchfeld = element.querySelector<HTMLInputElement>('#benutzer-suche')!;
+    suchfeld.focus();
     const antwort = new Subject<BenutzerAnsicht[]>();
     service.apiV1BenutzerGet.mockReturnValue(antwort);
-    element.querySelector<HTMLFormElement>('form[role=search]')!
+    suchfeld.closest('form')!
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
 
+    expect(status.textContent?.trim()).toBe(TEXTE.benutzer.laden);
     expect(element.textContent).not.toContain('Test Person');
     expect(element.querySelector(`mat-progress-bar[aria-label="${TEXTE.benutzer.laden}"]`)).not.toBeNull();
     antwort.next([benutzer]);
+    antwort.complete();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(element.textContent).toContain('Test Person');
+    expect(element.querySelector('[data-test=listen-status]')).toBe(status);
+    expect(status.textContent?.trim()).toBe(TEXTE.benutzer.seite(1));
+    expect(
+      [...element.querySelectorAll('[role=status]')].filter(
+        (meldung) => meldung.textContent?.trim() === TEXTE.benutzer.seite(1),
+      ),
+    ).toHaveLength(1);
+    expect(document.activeElement).toBe(suchfeld);
   });
 });

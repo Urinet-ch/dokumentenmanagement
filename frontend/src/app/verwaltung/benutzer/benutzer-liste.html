@@ -36,7 +36,7 @@
     </div>
   } @else if (benutzer(); as liste) {
     @if (liste.length === 0) {
-      <p class="leer" role="status">{{ texte.keine }}</p>
+      <p class="leer" aria-hidden="true">{{ texte.keine }}</p>
     } @else {
       <ul class="karten" data-test="benutzer-liste">
         @for (person of liste; track person.id ?? $index) {
@@ -73,12 +73,21 @@
     }
     <nav class="knoepfe blaettern" [attr.aria-label]="texte.titel">
       <button mat-button type="button" [disabled]="seite() === 0" (click)="laden(seite() - 1)">{{ texte.vor }}</button>
-      <span role="status">{{ texte.seite(seite() + 1) }}</span>
+      <span aria-hidden="true">{{ texte.seite(seite() + 1) }}</span>
       <button mat-button type="button" [disabled]="!hatWeitere()" (click)="laden(seite() + 1)">{{ texte.weiter }}</button>
     </nav>
   } @else {
     <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.laden" />
   }
+  <p class="nur-screenreader" role="status" aria-live="polite" data-test="listen-status">
+    @if (benutzer() === null && !listenFehler()) {
+      {{ texte.laden }}
+    } @else if (benutzer()?.length === 0) {
+      {{ texte.keine }}
+    } @else if (benutzer()?.length) {
+      {{ texte.seite(seite() + 1) }}
+    }
+  </p>
 </div>
 
 <section aria-labelledby="antraege-titel">

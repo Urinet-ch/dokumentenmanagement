@@ -52,19 +52,26 @@
   <button #ausstellungAusloeser mat-flat-button type="button" (click)="ausstellungOeffnen()">{{ texte.tokenAusstellen }}</button>
 }
 <p class="meldung" role="status" aria-live="polite">{{ meldung() }}</p>
+<p class="nur-screenreader" role="status" aria-live="polite" data-test="listen-status">
+  @if (tokens() === null && !fehler()) {
+    {{ texte.laden }}
+  } @else if (tokens()?.length === 0) {
+    {{ texte.keine }}
+  }
+</p>
 @if (fehler()) {
   <p class="hinweis gefahr" role="alert">{{ fehler() }}</p>
 }
 @if (tokens() === null) {
   @if (!fehler()) {
-    <p role="status">{{ texte.laden }}</p>
+    <p aria-hidden="true">{{ texte.laden }}</p>
   } @else {
     <button mat-button type="button" data-test="erneut-laden" (click)="laden()">
       {{ neuLaden }}
     </button>
   }
 } @else if (tokens()!.length === 0) {
-  <p role="status">{{ texte.keine }}</p>
+  <p aria-hidden="true">{{ texte.keine }}</p>
 } @else {
   <div class="karte tabellen-karte">
     <div class="tabelle-rahmen">
