@@ -217,24 +217,26 @@ class Werkzeugstarter {
         umgebung.clear();
         umgebung.putAll(Map.of("PATH", einstellungen.pfad(), "LANG", "C.UTF-8", "OMP_THREAD_LIMIT", "1",
                 "HOME", laufverzeichnis.toString(), "TMPDIR", laufverzeichnis.toString()));
-        Process prozess = builder.start();
-        prozess.getOutputStream().close();
-        boolean fertig;
         try {
-            fertig = prozess.waitFor(rest.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            beenden(prozess);
-            throw e;
-        }
-        if (!fertig) {
-            beenden(prozess);
-            throw zeitueberschreitung(befehl);
-        }
-        long laenge = Files.size(ausgabe);
-        try (var eingabe = Files.newInputStream(ausgabe)) {
-            eingabe.skipNBytes(Math.max(0, laenge - MAX_AUSGABE));
-            return new Lauf(prozess.exitValue(), new String(eingabe.readAllBytes(), StandardCharsets.UTF_8),
-                    laenge > MAX_AUSGABE);
+            Process prozess = builder.start();
+            try {
+                prozess.getOutputStream().close();
+                if (!prozess.waitFor(rest.toMillis(), TimeUnit.MILLISECONDS)) {
+                    throw zeitueberschreitung(befehl);
+                }
+                long laenge = Files.size(ausgabe);
+                try (var ausgabeStrom = Files.newInputStream(ausgabe)) {
+                    ausgabeStrom.skipNBytes(Math.max(0, laenge - MAX_AUSGABE));
+                    return new Lauf(prozess.exitValue(),
+                            new String(ausgabeStrom.readAllBytes(), StandardCharsets.UTF_8), laenge > MAX_AUSGABE);
+                }
+            } finally {
+                if (prozess.isAlive()) {
+                    beenden(prozess);
+                }
+            }
+        } finally {
+            Files.deleteIfExists(ausgabe);
         }
     }
 

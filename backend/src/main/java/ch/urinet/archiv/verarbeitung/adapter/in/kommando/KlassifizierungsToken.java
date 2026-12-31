@@ -2,6 +2,7 @@ package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -13,6 +14,7 @@ import java.time.Duration;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /** Liest das Klassifizierungs-Token ausschliesslich aus dem Schlüsselbund oder einer geschützten Datei. */
@@ -37,6 +39,11 @@ final class KlassifizierungsToken {
     @FunctionalInterface
     interface SchluesselbundLesen {
         Optional<String> lesen(String mandant) throws Ungueltig;
+    }
+
+    @FunctionalInterface
+    interface ProzessStarter {
+        Process starten(String mandant) throws IOException;
     }
 
     private KlassifizierungsToken() {
@@ -66,19 +73,23 @@ final class KlassifizierungsToken {
         if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac")) {
             return Optional.empty();
         }
+        return ausSchluesselbund(mandant, tenant -> new ProcessBuilder("security", "find-generic-password", "-s",
+                DIENST, "-a", tenant, "-w").redirectError(ProcessBuilder.Redirect.DISCARD).start());
+    }
+
+    static Optional<String> ausSchluesselbund(String mandant, ProzessStarter starter) throws Ungueltig {
         Process prozess;
         try {
-            prozess = new ProcessBuilder("security", "find-generic-password", "-s", DIENST, "-a", mandant, "-w")
-                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            prozess = starter.starten(mandant);
         } catch (IOException e) {
             return Optional.empty();
         }
-        try (InputStream ausgabe = prozess.getInputStream()) {
-            if (!prozess.waitFor(SCHLUESSELBUND_FRIST.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)) {
-                prozess.destroyForcibly();
-                return Optional.empty();
-            }
-            if (prozess.exitValue() != 0) {
+        try (InputStream ausgabe = prozess.getInputStream();
+             OutputStream eingabe = prozess.getOutputStream();
+             InputStream fehler = prozess.getErrorStream()) {
+            eingabe.close();
+            if (!prozess.waitFor(SCHLUESSELBUND_FRIST.toMillis(), TimeUnit.MILLISECONDS)
+                    || prozess.exitValue() != 0) {
                 return Optional.empty();
             }
             byte[] bytes = ausgabe.readNBytes(MAX_GROESSE + 1);
@@ -91,6 +102,33 @@ final class KlassifizierungsToken {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new Ungueltig("Lesen des Schlüsselbunds wurde unterbrochen.");
+        } finally {
+            if (prozess.isAlive()) {
+                beenden(prozess);
+            }
+        }
+    }
+
+    private static void beenden(Process prozess) {
+        prozess.destroyForcibly();
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        boolean unterbrochen = false;
+        try {
+            while (prozess.isAlive()) {
+                long rest = ende - System.nanoTime();
+                if (rest <= 0) {
+                    break;
+                }
+                try {
+                    prozess.waitFor(rest, TimeUnit.NANOSECONDS);
+                } catch (InterruptedException e) {
+                    unterbrochen = true;
+                }
+            }
+        } finally {
+            if (unterbrochen) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

@@ -130,8 +130,11 @@ public class QrEmpfaengerNachberechnen {
             }
             return Optional.empty();
         } finally {
-            Files.deleteIfExists(pdfa);
-            Files.deleteIfExists(verzeichnis);
+            try {
+                Files.deleteIfExists(pdfa);
+            } finally {
+                Files.deleteIfExists(verzeichnis);
+            }
         }
     }
 
@@ -196,9 +199,18 @@ public class QrEmpfaengerNachberechnen {
         Files.setPosixFilePermissions(root, PosixFilePermissions.fromString(ARBEITSRECHTE));
         Path verzeichnis = Files.createTempDirectory(root, "qr-empfaenger-",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(ARBEITSRECHTE)));
-        Files.createFile(verzeichnis.resolve("pdfa.pdf"),
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(DATEIRECHTE)));
-        return verzeichnis;
+        try {
+            Files.createFile(verzeichnis.resolve("pdfa.pdf"),
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(DATEIRECHTE)));
+            return verzeichnis;
+        } catch (IOException | RuntimeException e) {
+            try {
+                Files.deleteIfExists(verzeichnis);
+            } catch (IOException cleanup) {
+                e.addSuppressed(cleanup);
+            }
+            throw e;
+        }
     }
 
     private static MessageDigest sha256() {

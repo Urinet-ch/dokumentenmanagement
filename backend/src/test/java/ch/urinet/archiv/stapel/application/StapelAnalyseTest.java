@@ -30,6 +30,7 @@ class StapelAnalyseTest {
             new Nutzlast(Map.of("stapelId", id)), 0);
     private final Speicher speicher = new Speicher();
     private int analysen;
+    private boolean analyseUnterbrechen;
     private String kopieHash = "a".repeat(64);
     private long kopieGroesse = 10;
     private MandantCode kopieMandant;
@@ -71,13 +72,23 @@ class StapelAnalyseTest {
 
     @Test
     void arbeitsdateiWirdAuchBeiFehlerAufgeraeumt() throws Exception {
-        analyse().ausfuehren(auftrag);
-        try (var dateien = Files.list(temp.resolve("stapel"))) {
-            assertThat(dateien).isEmpty();
-        }
-
         kopieHash = "b".repeat(64);
         assertThatThrownBy(() -> analyse().ausfuehren(auftrag)).isInstanceOf(IllegalStateException.class);
+        assertArbeitsverzeichnisLeer();
+
+        kopieHash = "a".repeat(64);
+        analyse().ausfuehren(auftrag);
+        assertArbeitsverzeichnisLeer();
+    }
+
+    @Test
+    void arbeitsdateiWirdNachUnterbruchGeloescht() throws Exception {
+        analyseUnterbrechen = true;
+        assertThatThrownBy(() -> analyse().ausfuehren(auftrag)).isInstanceOf(InterruptedException.class);
+        assertArbeitsverzeichnisLeer();
+    }
+
+    private void assertArbeitsverzeichnisLeer() throws Exception {
         try (var dateien = Files.list(temp.resolve("stapel"))) {
             assertThat(dateien).isEmpty();
         }
@@ -103,6 +114,9 @@ class StapelAnalyseTest {
                 });
         SeitenAnalysePort seiten = (datei, schwelle) -> {
             analysen++;
+            if (analyseUnterbrechen) {
+                throw new InterruptedException("synthetischer Abbruch");
+            }
             return List.of(new AnalysierteSeite(1, AnalysierteSeite.Typ.INHALT, null, BigDecimal.ONE));
         };
         return new StapelAnalyse(speicher, seiten, ablage, temp.toString());
