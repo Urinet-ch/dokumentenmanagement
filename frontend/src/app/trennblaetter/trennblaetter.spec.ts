@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Dokumentart, DokumentartenService, TrennblaetterService } from '../gemeinsam/api';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { Trennblaetter } from './trennblaetter';
@@ -14,10 +14,22 @@ describe('Trennblätter: Seite (Spec 09, Aufgabe 27.5)', () => {
   const api = { apiV1TrennblaetterPost: vi.fn() };
   const texte = TEXTE.trennblaetter;
 
-  async function starten(liste: Dokumentart[] | 'fehler' = [ART('QUITTUNG', 'Quittung / Spesen'), ART('BANK', 'Bank'), ART('ALT', 'Alt', false)]) {
+  async function starten(
+    liste: Dokumentart[] | 'fehler' | Subject<Dokumentart[]> = [
+      ART('QUITTUNG', 'Quittung / Spesen'),
+      ART('BANK', 'Bank'),
+      ART('ALT', 'Alt', false),
+    ],
+  ) {
     arten.apiV1DokumentartenGet
       .mockReset()
-      .mockReturnValue(liste === 'fehler' ? throwError(() => new HttpErrorResponse({ status: 500 })) : of(liste));
+      .mockReturnValue(
+        liste === 'fehler'
+          ? throwError(() => new HttpErrorResponse({ status: 500 }))
+          : liste instanceof Subject
+            ? liste
+            : of(liste),
+      );
     api.apiV1TrennblaetterPost.mockReset();
     TestBed.configureTestingModule({
       imports: [Trennblaetter],
@@ -43,8 +55,34 @@ describe('Trennblätter: Seite (Spec 09, Aufgabe 27.5)', () => {
   }
 
   const knopf = () => element.querySelector('[data-test="pdf-erstellen"]') as HTMLButtonElement;
+  const erneut = () =>
+    [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === texte.erneut,
+    )!;
 
   afterEach(() => vi.restoreAllMocks());
+
+  it('zeigt Laden, Berechtigungsfehler, Wiederholen und die leere Artenliste', async () => {
+    const anfrage = new Subject<Dokumentart[]>();
+    await starten(anfrage);
+    expect(element.textContent).toContain(texte.artenLaden);
+
+    anfrage.error(new HttpErrorResponse({ status: 403 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.httpFehler.keinZugriff,
+    );
+
+    arten.apiV1DokumentartenGet.mockReturnValue(of([]));
+    erneut().click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('.hinweis[role=alert]')).toBeNull();
+    expect(element.querySelectorAll('[data-test=trenn-art]')).toHaveLength(0);
+    expect(anzahlFeld(texte.ohneArt)).toBeDefined();
+    expect(element.textContent).toContain(texte.keineDeckblaetter);
+  });
 
   it('zeigt «Ohne Art» und nur aktive Arten, nach Namen sortiert', async () => {
     await starten();

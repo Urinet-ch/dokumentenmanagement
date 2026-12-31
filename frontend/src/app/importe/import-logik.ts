@@ -200,6 +200,9 @@ export function fehlerText(fehler: unknown): string {
   const detail = problem(fehler)['detail'];
   const code = fehlercode(fehler);
   return (
-    (code && TEXTE.importe.fehlercode[code]) || (typeof detail === 'string' && detail) || TEXTE.importe.fehlerAllgemein
+    (code && TEXTE.importe.fehlercode[code]) ||
+    (status === 403 && TEXTE.httpFehler.keinZugriff) ||
+    (typeof detail === 'string' && detail) ||
+    TEXTE.importe.fehlerAllgemein
   );
 }

@@ -367,6 +367,7 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     [429, TEXTE.httpFehler.zuViele(42)],
     [503, TEXTE.httpFehler.server],
   ] as const)('meldet HTTP %s ohne Dauerladen und bietet «Neu laden»', async (status, erwartet) => {
+    expect(element.textContent).toContain(T.laedt);
     const anfrage = http.expectOne('/api/v1/eingangskorb?groesse=20&seite=0');
     if (status === 0) {
       anfrage.error(new ProgressEvent('error'));
@@ -387,6 +388,46 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     await fixture.whenStable();
     await seite(0, [], 0);
     expect(element.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('verwirft eine verspätete Eingangskorbantwort nach einer neueren Aktion', async () => {
+    await seite(0, [dokument('a', 'Neu'), dokument('b', 'Älter')], 2);
+
+    const karten = element.querySelectorAll<HTMLElement>('app-eingangskorb-karte');
+    const bestaetigen = (karte: HTMLElement) =>
+      [...karte.querySelectorAll<HTMLButtonElement>('button')].find(
+        (button) => button.textContent?.trim() === T.bestaetigen,
+      )!;
+    bestaetigen(karten[0]).click();
+    await fixture.whenStable();
+    http.expectOne('/api/v1/dokumente/a/bestaetigen').flush(null, {
+      status: 202,
+      statusText: 'Accepted',
+    });
+    await fixture.whenStable();
+    const alteListe = http.expectOne('/api/v1/eingangskorb?groesse=20&seite=0');
+
+    bestaetigen(karten[1]).click();
+    await fixture.whenStable();
+    http.expectOne('/api/v1/dokumente/b/bestaetigen').flush(null, {
+      status: 202,
+      statusText: 'Accepted',
+    });
+    await fixture.whenStable();
+    const neueListe = http.expectOne('/api/v1/eingangskorb?groesse=20&seite=0');
+    neueListe.flush({ eintraege: [], gesamt: 0, seite: 0, groesse: 20, kiFreigegeben: true });
+    await fixture.whenStable();
+
+    alteListe.flush({
+      eintraege: [dokument('b', 'Älter')],
+      gesamt: 1,
+      seite: 0,
+      groesse: 20,
+      kiFreigegeben: true,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('[data-test=leer]')?.textContent).toContain(T.leer);
   });
 
   it('meldet auch einen Fehler beim Laden der Dokumentarten und ermöglicht das Wiederholen', async () => {

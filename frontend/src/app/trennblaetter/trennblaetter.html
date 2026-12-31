@@ -63,13 +63,11 @@
       @if (arten() === null) {
         <p class="nebentext" role="status">{{ texte.artenLaden }}</p>
       }
-      @if (artenFehler()) {
+      @if (artenFehler(); as fehler) {
         <div class="hinweis warnung" role="alert">
           <app-symbol name="warnung" />
-          <p>
-            {{ texte.artenFehler }}
-            <button mat-button type="button" (click)="artenLaden()">{{ texte.erneut }}</button>
-          </p>
+          <p>{{ fehler }}</p>
+          <button mat-button type="button" (click)="artenLaden()">{{ texte.erneut }}</button>
         </div>
       }
     </section>

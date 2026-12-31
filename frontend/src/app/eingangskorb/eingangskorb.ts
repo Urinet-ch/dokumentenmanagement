@@ -67,6 +67,7 @@ export class Eingangskorb implements OnInit {
   protected readonly fehlerStapel = signal(false);
   protected readonly arten = signal<ReadonlyMap<string, Dokumentart>>(new Map());
   private seite = 0;
+  private ladeAnfrage = 0;
 
   ngOnInit(): void {
     this.laden();
@@ -102,6 +103,7 @@ export class Eingangskorb implements OnInit {
   }
 
   protected laden(weitere = false, aktualisiertId?: string, aktionsMeldung?: string): void {
+    const anfrage = ++this.ladeAnfrage;
     const seite = weitere ? this.seite + 1 : 0;
     this.laedt.set(true);
     this.fehlerLaden.set(null);
@@ -111,6 +113,7 @@ export class Eingangskorb implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (antwort) => {
+          if (anfrage !== this.ladeAnfrage) return;
           this.seite = seite;
           this.kiFreigegeben.set(antwort.kiFreigegeben);
           const bisherigeEintraege = this.eintraege();
@@ -144,6 +147,7 @@ export class Eingangskorb implements OnInit {
           this.fehlerWeitere.set(false);
         },
         error: (fehler: unknown) => {
+          if (anfrage !== this.ladeAnfrage) return;
           this.laedt.set(false);
           this.fehlerLaden.set(httpFehlerMeldung(fehler));
         },

@@ -1,5 +1,6 @@
 import { HttpEventType } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -24,9 +25,12 @@ const SEITE = 20;
 export class Importe implements OnInit {
   private readonly importe = inject(ImporteService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private laufend?: Subscription;
+  private listenAnfrage = 0;
 
   protected readonly texte = TEXTE.importe;
+  protected readonly neuLaden = TEXTE.eingangskorb.neuLaden;
   protected readonly zahl = zahl;
   protected readonly zeit = zeit;
   protected readonly ton = STATUS_TON;
@@ -44,7 +48,7 @@ export class Importe implements OnInit {
   protected readonly listeFehler = signal<string | null>(null);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.laufend?.unsubscribe());
+    this.destroyRef.onDestroy(() => this.laufend?.unsubscribe());
   }
 
   ngOnInit(): void {
@@ -102,15 +106,24 @@ export class Importe implements OnInit {
   }
 
   protected laden(seite: number): void {
+    const anfrage = ++this.listenAnfrage;
     this.listeFehler.set(null);
-    this.importe.apiV1ImporteGet(SEITE, seite).subscribe({
-      next: (antwort) => {
-        this.laeufe.set(antwort.eintraege ?? []);
-        this.gesamt.set(antwort.gesamt ?? 0);
-        this.seite.set(seite);
-      },
-      error: (fehler: unknown) => this.listeFehler.set(fehlerText(fehler)),
-    });
+    this.laeufe.set(null);
+    this.importe
+      .apiV1ImporteGet(SEITE, seite)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (antwort) => {
+          if (anfrage !== this.listenAnfrage) return;
+          this.laeufe.set(antwort.eintraege ?? []);
+          this.gesamt.set(antwort.gesamt ?? 0);
+          this.seite.set(seite);
+        },
+        error: (fehler: unknown) => {
+          if (anfrage !== this.listenAnfrage) return;
+          this.listeFehler.set(fehlerText(fehler));
+        },
+      });
   }
 
   protected bereich(): { von: string; bis: string; gesamt: string } {
