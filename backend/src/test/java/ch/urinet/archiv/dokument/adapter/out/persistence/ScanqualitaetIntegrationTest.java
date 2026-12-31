@@ -2,9 +2,20 @@ package ch.urinet.archiv.dokument.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitungsergebnis;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.domain.Seitentext;
+import ch.urinet.archiv.integration.application.webseite.WebseiteSuche;
+import ch.urinet.archiv.integration.domain.webseite.ListenFilter;
+import ch.urinet.archiv.integration.domain.webseite.Lesezugriff;
+import ch.urinet.archiv.integration.domain.webseite.Zugriffsstufe;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.suche.application.DokumentSuche;
+import ch.urinet.archiv.suche.domain.Sortierung;
+import ch.urinet.archiv.suche.domain.Suchanfrage;
+import ch.urinet.archiv.suche.domain.Suchtreffer;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -20,6 +31,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +51,9 @@ class ScanqualitaetIntegrationTest {
     @Inject MandantKontext kontext;
     @Inject AgroalDataSource datenbank;
     @Inject Instance<EntityManager> entityManager;
+    @Inject PanacheDokumentVerarbeitung verarbeitung;
+    @Inject DokumentSuche suche;
+    @Inject WebseiteSuche webseiteSuche;
 
     @BeforeEach
     void vorbereiten() throws Exception {
@@ -137,6 +152,40 @@ class ScanqualitaetIntegrationTest {
         assertThat(gebuendelt).containsOnlyKeys(dokument, zweitesDokument);
         assertThat(gebuendelt.get(zweitesDokument)).extracting(v -> v.seite() + ":" + v.grund())
                 .containsExactly("1:AUFLOESUNG", "1:WENIG_ZEICHEN");
+    }
+
+    @Test
+    void normalisiertVolltextBeimSpeichernUndFindetIhnInBeidenSuchen() throws Exception {
+        String volltext = "Tu\u0308r im Bericht\f";
+        Verarbeitungsergebnis ergebnis = new Verarbeitungsergebnis("0".repeat(64), "synthetisch", "version",
+                false, null, 1, volltext);
+
+        ausfuehren(A, () -> {
+            QuarkusTransaction.requiringNew().run(() -> {
+                assertThat(verarbeitung.ergebnisSpeichern(dokument, ergebnis, DokumentStatus.ARCHIVIERT)).isPresent();
+                entityManager.get().createNativeQuery("""
+                        update m_urinet.dokument
+                        set bestaetigt = clock_timestamp(), bestaetigt_von = 'probe',
+                            zusatz = '{"zugriff":"oeffentlich","veroeffentlicht":true}'::jsonb
+                        where id = :id
+                        """).setParameter("id", dokument).executeUpdate();
+                String gespeichert = (String) entityManager.get().createNativeQuery(
+                        "select volltext from m_urinet.dokument where id = :id")
+                        .setParameter("id", dokument).getSingleResult();
+                assertThat(gespeichert).isEqualTo("Tür im Bericht\f");
+                assertThat(Seitentext.von(gespeichert, 1).orElseThrow().seiten())
+                        .containsExactly("Tür im Bericht");
+            });
+
+            Suchanfrage anfrage = new Suchanfrage("Tür", null, null, null, null, null, null, null, List.of(),
+                    null, null, null, Sortierung.RELEVANZ, 0, 10);
+            assertThat(QuarkusTransaction.requiringNew().call(() ->
+                    suche.suchen(new Benutzer("probe", Rolle.INHABER), anfrage).treffer()))
+                    .extracting(Suchtreffer::id).contains(dokument);
+            assertThat(webseiteSuche.suchen(new Lesezugriff("probe", Zugriffsstufe.OEFFENTLICH,
+                    Zugriffsstufe.OEFFENTLICH, Optional.empty()), "Tür", ListenFilter.OHNE).treffer())
+                    .extracting(treffer -> treffer.dokument().id()).contains(dokument);
+        });
     }
 
     private List<ch.urinet.archiv.dokument.domain.Scanqualitaet.Vermerk> vermerke(
