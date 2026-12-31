@@ -201,6 +201,34 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     expect(element.querySelector('[role=alert]')?.textContent?.trim()).toBeTruthy();
   });
 
+  it('sendet einen CRM-Import bei Doppelklick einmal und erlaubt nach Fehler den erneuten Versuch', async () => {
+    await starten();
+    await waehlen(new File(['Name\nBeispiel'], 'kontakte.csv', { type: 'text/csv' }));
+    const hochladen = knopf(TEXTE.importe.hochladen);
+    const klick = () => hochladen.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    klick();
+    klick();
+    expect(service.apiV1ImporteCrmPost).toHaveBeenCalledTimes(1);
+    fixture.detectChanges();
+    expect(hochladen.disabled).toBe(true);
+
+    upload.error(new HttpErrorResponse({ status: 503 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(hochladen.disabled).toBe(false);
+
+    upload = new Subject();
+    service.apiV1ImporteCrmPost.mockReturnValue(upload);
+    klick();
+    expect(service.apiV1ImporteCrmPost).toHaveBeenCalledTimes(2);
+    fixture.detectChanges();
+    expect(hochladen.disabled).toBe(true);
+    upload.error(new HttpErrorResponse({ status: 503 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(hochladen.disabled).toBe(false);
+  });
+
   it('lehnt Dateien über 5 MiB ab, ohne sie hochzuladen (Req 13.10)', async () => {
     await starten();
     const gross = new File(['x'], 'gross.csv', { type: 'text/csv' });
