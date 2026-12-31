@@ -150,7 +150,7 @@
       "aktiv": true,
       "selbstAusgestellt": true,
       "belegnummerMuster": [
-        "^O-\\d{4}-\\d{3}$"
+        "^O-(?<jahr>\\d{4})-(?<nr>\\d{3})$"
       ],
       "kiVorschlag": true,
       "kiFelder": [],
@@ -192,7 +192,7 @@
       "aktiv": true,
       "selbstAusgestellt": false,
       "belegnummerMuster": [
-        "^F\\d{4}$"
+        "^F(?<nr>\\d{4})$"
       ],
       "kiVorschlag": true,
       "kiFelder": [],
@@ -508,6 +508,31 @@
       },
       "schwere": "WARNUNG",
       "meldung": "Die Ausgangsrechnungsnummernfolge weist eine Lücke auf."
+    },
+    {
+      "code": "offerte_folge",
+      "art": "OFFERTE",
+      "typ": "FOLGE",
+      "parameter": {
+        "muster": true,
+        "zeitraum": "GESCHAEFTSJAHR",
+        "beginn": 1,
+        "ab": "2027-01-01"
+      },
+      "schwere": "WARNUNG",
+      "meldung": "Die Offertennummernfolge weist eine Lücke auf."
+    },
+    {
+      "code": "lieferantenbeleg_folge",
+      "art": "LIEFERANTENBELEG",
+      "typ": "FOLGE",
+      "parameter": {
+        "muster": true,
+        "zeitraum": "GESAMT",
+        "ab": "2027-01-01"
+      },
+      "schwere": "WARNUNG",
+      "meldung": "Die Lieferantenbelegnummernfolge weist eine Lücke auf."
     },
     {
       "code": "lohnabrechnung_erwartet",

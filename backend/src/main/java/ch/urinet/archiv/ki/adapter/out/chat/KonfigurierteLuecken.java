@@ -45,7 +45,7 @@ public class KonfigurierteLuecken implements Lueckenbericht.Intern {
 
     private record Folge(String art, Pattern muster, String feld, boolean musterAusArt,
                          ch.urinet.archiv.konfiguration.domain.Regel.Zeitraum zeitraum,
-                         String zeitraumFeld, int beginn) {
+                         String zeitraumFeld, int beginn, LocalDate ab) {
     }
 
     private record Monatlich(String art, String bezug, YearMonth ab, String nurMonat, String gruppe) {
@@ -158,20 +158,22 @@ public class KonfigurierteLuecken implements Lueckenbericht.Intern {
             muster = Pattern.compile("^(?<nr>[0-9]+)$");
         }
         return new Folge(art.code(), muster, regel.feld(), regel.muster(), regel.zeitraum(),
-                regel.zeitraumFeld(), regel.beginn());
+                regel.zeitraumFeld(), regel.beginn(), regel.ab() == null ? null : LocalDate.parse(regel.ab()));
     }
 
     private Kategorie folge(Folge regel, int geschaeftsjahr, Sichtregel sicht, BerichtBudget budget, String regelCode) {
         List<String> nummern = daten.folgewerte(new WerkzeugDaten.Folgequelle(regel.art(), regel.feld(),
-                regel.musterAusArt(), regel.zeitraum().name(), regel.zeitraumFeld(), geschaeftsjahr), sicht,
+                regel.musterAusArt(), regel.zeitraum().name(), regel.zeitraumFeld(), geschaeftsjahr, regel.ab()), sicht,
                 budget.verbleibend() + 1);
         budget.hinzufuegen(nummern.size(), regelCode);
         Nummernfolge.Ergebnis e;
         try {
-            e = Nummernfolge.pruefen(regel.muster(),
-                    regel.zeitraum() == ch.urinet.archiv.konfiguration.domain.Regel.Zeitraum.GESCHAEFTSJAHR
-                            && Nummernfolge.hatGruppe(regel.muster(), "jahr") ? geschaeftsjahr : null,
-                    nummern, regel.beginn(), Reihe.FEHLEND_MAX, Nummernfolge.Frist.cpu(musterZeitgrenze));
+            Integer jahr = regel.zeitraum() == ch.urinet.archiv.konfiguration.domain.Regel.Zeitraum.GESCHAEFTSJAHR
+                    && Nummernfolge.hatGruppe(regel.muster(), "jahr") ? geschaeftsjahr : null;
+            Nummernfolge.Frist frist = Nummernfolge.Frist.cpu(musterZeitgrenze);
+            e = regel.zeitraum() == ch.urinet.archiv.konfiguration.domain.Regel.Zeitraum.GESAMT && regel.ab() != null
+                    ? Nummernfolge.pruefenAbErsterVorhandener(regel.muster(), jahr, nummern, Reihe.FEHLEND_MAX, frist)
+                    : Nummernfolge.pruefen(regel.muster(), jahr, nummern, regel.beginn(), Reihe.FEHLEND_MAX, frist);
         } catch (ZeitgrenzeUeberschritten eUeberschritten) {
             LOG.warnf("Lückenbericht für Regel %s nach %s wegen Muster-Zeitgrenze abgebrochen",
                     regelCode, musterZeitgrenze);

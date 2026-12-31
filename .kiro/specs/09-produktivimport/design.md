@@ -38,7 +38,6 @@ Konfiguration des Deploys.
 | `<quelle-bank>`, `<quelle-projekt>` | weitere Quellen (Kontoauszüge, Projektdokumente als PDF, E9) | Register, Unterordner des Mac-Eingangs |
 | `<buchhaltung-downloads>` | Ordner mit den Belegen aus der Buchhaltungssoftware | Quelllauf 30.3 |
 | `<alias-startwerte>` | Aliasse Altbestand-Nummer → heutige Belegnummer | Aliasse (11.3), Aufgabe 30.3 |
-| `<startwerte-vollstaendigkeit>` | Beginn der Folgen und Startmonate (K11) | Konfiguration `urinet` (12.2) |
 | `<erwartete-luecken>` | Lücken, die beim ersten Bericht zu begründen sind (K11) | Aufgabe 30.6 |
 | `<papierbestand>` | Umfang des Papierbestands 2026 (K8) | Planung 30.5 |
 
@@ -761,7 +760,8 @@ Korrespondenz ohne Anhang ist optional.
   unbestätigte Hauptfassung offenzulegen.
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
 - Kein neuer Regeltyp: `VollstaendigkeitBericht` holt die Lücken über den bestehenden Lückenbericht (Port in `ki/application`, heute `KonfigurierteLuecken` und `LueckenberichtResource`) und ergänzt drei feste Prüfungen: Quellen (Register), Eingangskorb (leer), Stapel (keiner `ANGEHALTEN`).
-- Konfiguration `urinet`: Die neuen Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`) sowie Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` folgen mit den offenen `<startwerte-vollstaendigkeit>` als neue Konfigurationsversion (Spec 05, Aufgabe 29.8a).
+- Konfiguration `urinet` (Entscheid Fabian 31.12.2026, K11): `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`, `beginn: 1`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`) erhalten beide `ab: 2027-01-01`. Die Gesamtfolge startet bei der kleinsten Nummer ab diesem Datum, nicht bei einer vorgegebenen Nummer. Dokumente vor `ab` oder ohne Belegdatum zählen nicht; ältere Lücken erscheinen nicht und brauchen keine Begründung. Ausgangsrechnungen, Lohnabrechnungen und Bankbelege sowie andere Mandanten bleiben unverändert. Die Muster von Offerten und Lieferantenbelegen erfassen `nr`, das Offertenmuster zusätzlich `jahr`.
+- Für bestehende Archive wird die angepasste Konfiguration nicht durch ein Changeset oder einen Rollout aktiviert: aktuelle Konfiguration mit `GET /api/v1/konfiguration` exportieren, die Nummernmuster von `OFFERTE` und `LIEFERANTENBELEG` sowie die beiden neuen Regeln übernehmen und die Datei mit der aktuellen `basisVersion` über `PUT /api/v1/konfiguration` einspielen. Der Import erstellt die neue aktive Konfigurationsversion; Änderungen an anderen Mandanten sind nicht Teil dieses Vorgangs.
 - `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Die Lückenkennung wird aus Belegnummer bzw. `JJJJ-MM` und Gruppe abgeleitet.
 - PDF-Fassung mit PDFBox (Regel, Status, Lücken, Begründungen); im Jahresexport als `vollstaendigkeit.pdf` und `vollstaendigkeit.json`; Chat-Werkzeug `vollstaendigkeit` liest denselben Dienst.
 
@@ -1041,7 +1041,7 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 - E12 (entschieden von Fabian am 28.11.2026): ja, Dateinamen-Regeln dürfen Vorschlagsfelder mit Sicherheit 1.0 vorsetzen; der Mensch bestätigt wie bisher im Eingangskorb, ein Widerspruch zur OCR ergibt einen Hinweis (9.3); der Dateiname bleibt aus dem Prompt (Ergänzung zu Spec 01, 3.11 und 3.12).
 - E13 (entschieden von Fabian am 28.11.2026): Seiten verworfener Dokumente bleiben im gesperrten Stapel-Original (ADR-018); die Alternative (Original nach der Entscheidung durch die Auszüge ersetzen) entfällt.
 - Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020; Leistungsmessung 31.6 ist seit Entscheid Fabian vom 11.12.2026 kein Gate mehr). Für beide Stufen gilt gemäss dem Entscheid vom 12.12.2026 ein Budget von 3040 MiB / 1.7 CPU inklusive Werkzeug-Dienst; der API-Dienst erhält 1024 MiB. Für Stufe B gilt zusätzlich Spec 01, 16.30.
-- K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 `<startwerte-vollstaendigkeit>` und Begründungen `<erwartete-luecken>`. K10 ist mit der Bestandsaufnahme erledigt.
+- K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 Begründungen `<erwartete-luecken>` (Aufgabe 30.6). K10 ist mit der Bestandsaufnahme erledigt.
 
 ## Lokal vorbereitete Vorschläge (17.12.2026)
 

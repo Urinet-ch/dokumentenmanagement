@@ -105,6 +105,9 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
         VertraulichkeitFilter sicht = sicht(regel);
         Map<String, Object> parameter = new HashMap<>(sicht.parameter());
         parameter.put("art", quelle.art());
+        if (quelle.ab() != null) {
+            parameter.put("ab", quelle.ab());
+        }
         String wert;
         if (quelle.muster()) {
             wert = "f.belegnummer";
@@ -118,6 +121,9 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
         }
         String joins = quelle.muster() ? " join dokument_finanz f on f.dokument_id = d.id" : "";
         String bedingung = REGEL_BESTAETIGT + " and d.art = :art and " + sicht.bedingung();
+        if (quelle.ab() != null) {
+            bedingung += " and d.datum >= :ab";
+        }
         if (quelle.zeitraum().equals("GESCHAEFTSJAHR")) {
             bedingung += " and d.geschaeftsjahr = :periode";
             parameter.put("periode", quelle.periode());

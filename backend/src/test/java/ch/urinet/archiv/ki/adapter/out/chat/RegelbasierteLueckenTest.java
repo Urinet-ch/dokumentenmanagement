@@ -70,6 +70,36 @@ class RegelbasierteLueckenTest {
     }
 
     @Test
+    void gesamtfolgeUebernimmtAbUndBeginntBeiDerKleinstenNummer() {
+        Regel regel = new Regel("lieferantenbeleg_folge", "LIEFERANTENBELEG", "FOLGE",
+                Map.of("feld", "zusatz.nummer", "zeitraum", "GESAMT", "ab", "2027-01-01"),
+                "WARNUNG", "Lieferantenbelegnummer fehlt", true);
+        Konfiguration.Art art = new Konfiguration.Art("LIEFERANTENBELEG", "Lieferantenbeleg", null, List.of(), List.of(),
+                null, "NORMAL", new Konfiguration.Aufbewahrung(null, "BELEGDATUM"), false, true);
+        Konfiguration config = new Konfiguration(1,
+                new Konfiguration.Einstellungen("12-31", new Konfiguration.Kennungen(null, List.of())),
+                List.of(art), List.of(), List.of(regel));
+
+        WerkzeugDaten.Folgequelle[] aufruf = new WerkzeugDaten.Folgequelle[1];
+        WerkzeugDaten daten = (WerkzeugDaten) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{WerkzeugDaten.class}, (proxy, methode, args) -> switch (methode.getName()) {
+                    case "folgewerte" -> {
+                        aufruf[0] = (WerkzeugDaten.Folgequelle) args[0];
+                        yield List.of("10", "12");
+                    }
+                    case "belege" -> 2L;
+                    default -> throw new UnsupportedOperationException(methode.getName());
+                });
+
+        Lueckenbericht.Bericht bericht = new KonfigurierteLuecken(daten, () -> config)
+                .erstellen(new MandantCode("urinet"), 2027, SICHT);
+
+        assertThat(aufruf[0].ab()).isEqualTo(java.time.LocalDate.of(2027, 1, 1));
+        assertThat(bericht.kategorien()).singleElement()
+                .extracting(kategorie -> kategorie.reihen().getFirst().fehlend()).isEqualTo(List.of("11"));
+    }
+
+    @Test
     void deaktivierteRegelnErzeugenKeineKategorie() {
         Regel regel = new Regel("aus", "RECHNUNG", "FOLGE",
                 Map.of("feld", "geschaeftsjahr", "zeitraum", "GESAMT"), "WARNUNG", "Nicht aktiv", false);

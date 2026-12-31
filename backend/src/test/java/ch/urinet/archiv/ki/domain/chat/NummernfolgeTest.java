@@ -59,6 +59,25 @@ class NummernfolgeTest {
     }
 
     @Test
+    void startNachDatumBeginntGesamtfolgeBeiDerKleinstenNummer() {
+        Nummernfolge.Ergebnis e = Nummernfolge.pruefenAbErsterVorhandener(
+                Pattern.compile("^F(?<nr>\\d{4})$"), null, List.of("F0010", "F0012"), 100,
+                Nummernfolge.Frist.cpu(Duration.ofMillis(50)));
+
+        assertThat(e.vorhanden()).isEqualTo(2);
+        assertThat(e.hoechste()).isEqualTo("F0012");
+        assertThat(e.fehlend()).containsExactly("F0011");
+    }
+
+    @Test
+    void ohneKonfiguriertenStartBleibtDieFolgeAbEinsUnveraendert() {
+        Nummernfolge.Ergebnis e = Nummernfolge.pruefen(Pattern.compile("^F(?<nr>\\d{4})$"), null,
+                List.of("F0010", "F0012"), 100);
+
+        assertThat(e.fehlend()).contains("F0001", "F0009", "F0011").hasSize(10);
+    }
+
+    @Test
     void ziffernbreiteRichtetSichNachDerKleinstenNummer() {
         Pattern variabel = Pattern.compile("^(?<jahr>\\d{4})-(?<nr>\\d{1,3})$");
         Nummernfolge.Ergebnis e = Nummernfolge.pruefen(variabel, 2026,

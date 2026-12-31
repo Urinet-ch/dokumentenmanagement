@@ -78,8 +78,24 @@ public final class Nummernfolge {
 
     public static Ergebnis pruefen(Pattern muster, Integer jahr, Collection<String> belegnummern, int beginn,
                                    int hoechstens, Frist frist) {
+        return pruefen(muster, jahr, belegnummern, Integer.valueOf(beginn), hoechstens, frist);
+    }
+
+    /**
+     * Prüft eine Folge ab der kleinsten passenden Nummer, etwa wenn ein Startdatum die älteren Nummern ausschliesst.
+     */
+    public static Ergebnis pruefenAbErsterVorhandener(Pattern muster, Integer jahr,
+                                                       Collection<String> belegnummern, int hoechstens, Frist frist) {
+        return pruefen(muster, jahr, belegnummern, null, hoechstens, frist);
+    }
+
+    private static Ergebnis pruefen(Pattern muster, Integer jahr, Collection<String> belegnummern, Integer beginn,
+                                    int hoechstens, Frist frist) {
         if (belegnummern.size() > BELEGNUMMERN_MAX) {
             throw new IllegalArgumentException("Zu viele Belegnummern für die Folgenprüfung");
+        }
+        if (beginn != null && beginn < 1) {
+            throw new IllegalArgumentException("Folgenbeginn muss grösser als 0 sein");
         }
         long start = frist.uhr().getAsLong();
         long ende = start + frist.grenze().toNanos();
@@ -106,7 +122,7 @@ public final class Nummernfolge {
                 continue;
             }
             int wert = Integer.parseInt(nr);
-            if (wert < beginn) {
+            if (beginn != null && wert < beginn) {
                 continue;
             }
             if (nummern.isEmpty() || wert > nummern.last()) {
@@ -125,10 +141,11 @@ public final class Nummernfolge {
         if (nummern.isEmpty()) {
             return new Ergebnis(0, null, List.of(), 0);
         }
+        int folgenbeginn = beginn == null ? minimum : beginn;
         int hoechsteNr = nummern.last();
-        long fehlendGesamt = (long) hoechsteNr - beginn + 1 - nummern.tailSet(beginn).size();
+        long fehlendGesamt = (long) hoechsteNr - folgenbeginn + 1 - nummern.tailSet(folgenbeginn).size();
         List<String> fehlend = new ArrayList<>();
-        for (int n = beginn; n <= hoechsteNr && fehlend.size() < hoechstens && fehlend.size() < fehlendGesamt; n++) {
+        for (int n = folgenbeginn; n <= hoechsteNr && fehlend.size() < hoechstens && fehlend.size() < fehlendGesamt; n++) {
             if (!nummern.contains(n)) {
                 String ziffern = String.valueOf(n);
                 fehlend.add(beispiel.substring(0, von) + "0".repeat(Math.max(0, breite - ziffern.length())) + ziffern

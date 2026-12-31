@@ -23,6 +23,9 @@ class RegelTest {
         assertThat(regel("FOLGE", Map.of(
                 "muster", true, "zeitraum", Map.of("feld", "zusatz.jahr"), "beginn", 3)).typisierteParameter())
                 .isEqualTo(new Regel.Folge(null, true, Regel.Zeitraum.FELD, "zusatz.jahr", 3));
+        assertThat(regel("FOLGE", Map.of(
+                "muster", true, "zeitraum", "GESAMT", "ab", "2027-01-01")).typisierteParameter())
+                .isEqualTo(new Regel.Folge(null, true, Regel.Zeitraum.GESAMT, null, 1, "2027-01-01"));
         assertThat(regel("ERWARTET", Map.of(
                 "je", "MONAT", "datum", "BELEGDATUM", "ab", "2026-01-01",
                 "nurMonat", "zusatz.periode")).typisierteParameter())
@@ -41,6 +44,9 @@ class RegelTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> regel("FOLGE", Map.of(
                 "feld", "nummer", "zeitraum", "UNGÜLTIG")).typisierteParameter())
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> regel("FOLGE", Map.of(
+                "muster", true, "zeitraum", "GESAMT", "ab", "morgen")).typisierteParameter())
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> regel("ERWARTET", Map.of(
                 "je", "MONAT", "datum", "BELEGDATUM", "ab", "morgen")).typisierteParameter())

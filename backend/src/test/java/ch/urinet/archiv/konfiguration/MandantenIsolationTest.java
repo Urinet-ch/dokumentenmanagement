@@ -187,7 +187,9 @@ abstract class MandantenIsolationIT {
         assertThat(verband.kategorien()).extracting(Lueckenbericht.Kategorie::art)
                 .contains("VERBANDSSITZUNG").doesNotContain("AUSGANGSRECHNUNG");
         assertThat(urinet.kategorien()).extracting(Lueckenbericht.Kategorie::art)
-                .doesNotContain("VERBANDSSITZUNG");
+                .contains("OFFERTE", "LIEFERANTENBELEG").doesNotContain("VERBANDSSITZUNG");
+        assertThat(verband.kategorien()).extracting(Lueckenbericht.Kategorie::art)
+                .doesNotContain("OFFERTE", "LIEFERANTENBELEG");
     }
 
     @Test
