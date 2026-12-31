@@ -262,6 +262,81 @@ describe('Steuerübersicht', () => {
     fixture.destroy();
   });
 
+  it('bricht Laden und Blättern beim Jahreswechsel ab und sperrt das Jahr während der gemeinsamen Änderung', () => {
+    konfigurieren();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const jahrfeld = element.querySelector<HTMLInputElement>('#steuerjahr')!;
+    const jahr = jahrfeld.valueAsNumber;
+    const knopf = (text: string) =>
+      [...element.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+    const eingeben = (id: string, wert: string) => {
+      const feld = element.querySelector<HTMLInputElement>(id)!;
+      feld.value = wert;
+      feld.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const zeile = {
+      markierungId: 'm1',
+      dokumentId: 'd1',
+      version: 2,
+      datum: '2026-01-03',
+      partner: 'Partner A',
+      kategorieCode: 'TEST',
+      kategorieName: 'Test',
+      betrag: '12.34',
+      waehrung: 'CHF',
+      kategorieSumme: '12.34',
+      jahresSumme: '12.34',
+    };
+    const abfrage = (wert: number, seite = 0) =>
+      http.expectOne(`/api/v1/steuer/uebersicht/${wert}?seite=${seite}`);
+
+    // Jahreswechsel während des ersten Ladens
+    const alte = abfrage(jahr);
+    expect(jahrfeld.disabled).toBe(false);
+    eingeben('#steuerjahr', String(jahr - 1));
+    expect(alte.cancelled).toBe(true);
+    expect(element.querySelector('mat-progress-bar')).toBeNull();
+    expect(knopf(TEXTE.steuer.anzeigen).disabled).toBe(false);
+    knopf(TEXTE.steuer.anzeigen).click();
+    abfrage(jahr - 1).flush(antwort([zeile], 0, true));
+    fixture.detectChanges();
+    expect(element.textContent).toContain('CHF 12.34');
+
+    // Jahreswechsel während des Blätterns; danach beginnt das neue Jahr auf der ersten Seite
+    knopf(TEXTE.steuer.naechsteSeite).click();
+    fixture.detectChanges();
+    const naechste = abfrage(jahr - 1, 1);
+    eingeben('#steuerjahr', String(jahr));
+    expect(naechste.cancelled).toBe(true);
+    expect(element.textContent).not.toContain('CHF 12.34');
+    knopf(TEXTE.steuer.anzeigen).click();
+    abfrage(jahr).flush(antwort([zeile]));
+    fixture.detectChanges();
+
+    // Während der gemeinsamen Änderung bleibt das Jahr fest, danach lädt dasselbe Jahr neu
+    const auswahl = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    auswahl.checked = true;
+    auswahl.dispatchEvent(new Event('change'));
+    eingeben('#neue-steuerkategorie', 'NEU');
+    eingeben('#steuer-begruendung', 'Test');
+    knopf(TEXTE.steuer.gemeinsamAendern).click();
+    fixture.detectChanges();
+    const aenderung = http.expectOne(`/api/v1/steuer/uebersicht/${jahr}/mehrfach`);
+    expect(jahrfeld.disabled).toBe(true);
+    eingeben('#steuerjahr', String(jahr - 1));
+    expect(aenderung.cancelled).toBe(false);
+    aenderung.flush(null, { status: 204, statusText: 'No Content' });
+    abfrage(jahr).flush(antwort([zeile]));
+    fixture.detectChanges();
+    expect(jahrfeld.disabled).toBe(false);
+    http.verify();
+    fixture.destroy();
+  });
+
   it('zeigt Fehler beim Status und erlaubt keinen Download abgelaufener Mappen', () => {
     const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
     const parameter = new BehaviorSubject(convertToParamMap({ mappe: id }));

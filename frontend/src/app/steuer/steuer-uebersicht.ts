@@ -106,6 +106,8 @@ export class SteuerUebersicht implements OnInit {
   protected readonly seite = signal(0);
   protected readonly weitere = signal(false);
   protected readonly laedt = signal(false);
+  protected readonly speichert = signal(false);
+  private ladeAbfrage?: Subscription;
   protected readonly fehler = signal<string | null>(null);
   protected readonly ausgewaehlt = signal<ReadonlySet<string>>(new Set());
   protected readonly neuesJahr = signal('');
@@ -275,6 +277,11 @@ export class SteuerUebersicht implements OnInit {
 
   protected jahrAendern(event: Event): void {
     if (event.target instanceof HTMLInputElement) {
+      if (this.speichert()) return;
+      // Eine späte Antwort darf keine Beträge des alten Jahres unter dem neuen zeigen.
+      this.ladeAbfrage?.unsubscribe();
+      this.laedt.set(false);
+      this.fehler.set(null);
       this.jahr.set(event.target.valueAsNumber);
       this.zeilen.set(null);
       this.summen.set([]);
@@ -295,7 +302,7 @@ export class SteuerUebersicht implements OnInit {
     this.fehler.set(null);
     this.ausgewaehlt.set(new Set());
     this.laedt.set(true);
-    this.http
+    this.ladeAbfrage = this.http
       .get<Seite>(`/api/v1/steuer/uebersicht/${jahr}`, { params: { seite } })
       .pipe(
         map((stand) => {
@@ -397,6 +404,7 @@ export class SteuerUebersicht implements OnInit {
     this.fehler.set(null);
     this.meldung.set(null);
     this.laedt.set(true);
+    this.speichert.set(true);
     this.http
       .patch(`/api/v1/steuer/uebersicht/${this.jahr()}/mehrfach`, {
         markierungen: ausgewaehlt.map((z) => ({
@@ -412,6 +420,7 @@ export class SteuerUebersicht implements OnInit {
       .subscribe({
         next: () => {
           this.laedt.set(false);
+          this.speichert.set(false);
           this.neuesJahr.set('');
           this.neueKategorie.set('');
           this.begruendung.set('');
@@ -420,6 +429,7 @@ export class SteuerUebersicht implements OnInit {
         },
         error: () => {
           this.laedt.set(false);
+          this.speichert.set(false);
           this.fehler.set(this.texte.aendernFehler);
         },
       });

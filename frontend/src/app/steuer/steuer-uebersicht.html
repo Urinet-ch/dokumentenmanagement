@@ -7,7 +7,7 @@
   <div class="felder">
     <label class="feld" for="steuerjahr">
       <span>{{ texte.jahr }}</span>
-      <input id="steuerjahr" type="number" min="1" max="9999" [value]="jahr()" [disabled]="laedt()"
+      <input id="steuerjahr" type="number" min="1" max="9999" [value]="jahr()" [disabled]="speichert()"
         (input)="jahrAendern($event)">
     </label>
   </div>
