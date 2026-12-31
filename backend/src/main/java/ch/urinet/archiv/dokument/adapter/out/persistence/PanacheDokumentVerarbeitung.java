@@ -287,6 +287,11 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
      */
     private static final String PARTNER_AUS_KI = "(ki_partner_id is not null and partner_id = ki_partner_id "
             + "or ki_partner_id is null and partner_id is null and partner_name is null)";
+    /**
+     * Kontakt des Abgleichs (Req 7.7). Ist genau dieser Kontakt schon von Hand gesetzt, bleibt die Spalte unverändert:
+     * Sonst gälte die Handeingabe als KI-Partner und der nächste Vorschlag ersetzte sie.
+     */
+    private static final String KI_PARTNER = "case when partner_id = :partner then ki_partner_id else :partner end";
 
     private boolean vorschlagSpeichern(UUID id, int erwarteteVersion, Map<String, Object> vorschlag,
                                        Map<String, BigDecimal> sicherheit, UUID partnerId, String partnerName,
@@ -299,11 +304,11 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 + (onlineErsetzen
                         ? ", partner_id = case when " + PARTNER_AUS_KI + " then :partner else partner_id end, "
                                 + "partner_name = case when " + PARTNER_AUS_KI + " then :partnerName "
-                                + "else partner_name end, ki_partner_id = :partner"
+                                + "else partner_name end, ki_partner_id = " + KI_PARTNER
                         : partnerId == null ? "" : ", partner_name = case when " + PARTNER_AUS_KI
                                 + " then :partnerName else partner_name end, partner_id = case when "
                                 + PARTNER_AUS_KI + " then :partner else partner_id end, "
-                                + "ki_partner_id = :partner")
+                                + "ki_partner_id = " + KI_PARTNER)
                 + " where id = :id and status in ('VERARBEITUNG', 'EINGANGSKORB') and bestaetigt is null "
                 + (onlineErsetzen
                         ? "and (ki_vorschlag is null or (lokaler_vorschlag is not null and lokales_modell is not null "

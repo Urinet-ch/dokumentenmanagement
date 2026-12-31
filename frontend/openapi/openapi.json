@@ -3801,7 +3801,7 @@
       "LokaleKlassifizierungEingabe" : {
         "description" : "Text- und QR-Eingaben, nie das Original",
         "type" : "object",
-        "required" : [ "sperre", "dokumentId", "dokumentVersion", "laeuftAb", "sha256", "volltext", "qrDaten", "konfigurationVersion", "promptVersion", "schemaVersion", "bildweg" ],
+        "required" : [ "sperre", "dokumentId", "dokumentVersion", "laeuftAb", "sha256", "volltext", "qrDaten", "konfigurationVersion", "promptVersion", "schemaVersion", "bildweg", "letzteSeiteAnhaengen" ],
         "properties" : {
           "sperre" : {
             "$ref" : "#/components/schemas/UUID"
@@ -3847,7 +3847,11 @@
           "seiten" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "Seitenzahl des PDF/A; Bildseiten werden nur über den Seiten-Endpunkt geladen"
+            "description" : "Begrenzte Seitenzahl des PDF/A; Bildseiten werden nur über den Seiten-Endpunkt geladen"
+          },
+          "letzteSeiteAnhaengen" : {
+            "type" : "boolean",
+            "description" : "Die letzte Seite ist zusätzlich zu den begrenzten Seiten abrufbar"
           }
         }
       },
@@ -11651,7 +11655,7 @@
     "/api/v1/klassifizierung/{sperre}/seiten/{nr}" : {
       "get" : {
         "summary" : "Seite für den Bildweg lesen",
-        "description" : "PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre.",
+        "description" : "PNG einer gerenderten PDF/A-Seite, nur beim Bildweg und mit gültiger Sperre. Der Seitenwert «letzte» lädt bei langen Dokumenten die zusätzliche letzte Seite.",
         "tags" : [ "Klassifizierung" ],
         "parameters" : [ {
           "name" : "nr",

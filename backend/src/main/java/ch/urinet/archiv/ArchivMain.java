@@ -61,6 +61,10 @@ import java.util.function.BiConsumer;
 @QuarkusMain
 public class ArchivMain implements QuarkusApplication {
 
+    static {
+        System.setProperty("liquibase.analytics.enabled", "false");
+    }
+
     /**
      * Kommandos laufen neben dem Dienst im selben Container: kein HTTP-Server, kein OIDC, keine Rollen-Funktion. Logs
      * gehen auf stderr, damit {@code archiv token erstellen … > token} nur das Token in die Datei schreibt; die

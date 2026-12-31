@@ -2,6 +2,7 @@ package ch.urinet.archiv.verarbeitung.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.ki.application.VorschlagsdateiPort;
@@ -23,6 +24,8 @@ import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.AbholErgebn
 import ch.urinet.archiv.verarbeitung.application.KlassifizierungPort.Grenze;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -236,7 +239,7 @@ class KlassifizierungVerwaltenTest {
                     null, null, null, protokoll(eintraege), (gebundenerMandant, erreichteGrenze) -> {
                         assertThat(gebundenerMandant).isEqualTo(code);
                         zaehler.add(erreichteGrenze);
-                    }, 6);
+                    }, 6, 20);
 
             assertThat(verwalten.abholen("test-token", "urinet")).isEmpty();
 
@@ -253,6 +256,56 @@ class KlassifizierungVerwaltenTest {
         }
     }
 
+    @Test
+    void seitenzugriffIstAufRendergrenzeUndZusaetzlicheLetzteSeiteBegrenzt() throws Exception {
+        Port port = new Port();
+        UUID dokumentId = UUID.randomUUID();
+        port.sperre = Optional.of(new Sperre(UUID.randomUUID(), dokumentId, "OFFEN", true, 1, 1,
+                "EINGANGSKORB", false, false, "a".repeat(64), "image/jpeg", 5));
+        List<Integer> geleseneSeiten = new ArrayList<>();
+        AblagePort ablage = vorschauablage(geleseneSeiten);
+        KlassifizierungVerwalten verwalten = verwalten(port, null, protokoll(new ArrayList<>()), ablage, 3);
+
+        verwalten.seiteLaden("token", port.sperre.orElseThrow().id(), 1).close();
+        verwalten.seiteLaden("token", port.sperre.orElseThrow().id(), 3).close();
+        assertThatThrownBy(() -> verwalten.seiteLaden("token", port.sperre.orElseThrow().id(), 4))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        assertThatThrownBy(() -> verwalten.seiteLaden("token", port.sperre.orElseThrow().id(), 5))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        verwalten.letzteSeiteLaden("token", port.sperre.orElseThrow().id()).close();
+        assertThatThrownBy(() -> verwalten.seiteLaden("token", port.sperre.orElseThrow().id(), 6))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+
+        assertThat(geleseneSeiten).containsExactly(1, 3, 5);
+    }
+
+    @Test
+    void letzteSeiteIstBeiDokumentenBisZurRendergrenzeKeineZusaetzlicheSeite() throws Exception {
+        Port port = new Port();
+        UUID dokumentId = UUID.randomUUID();
+        port.sperre = Optional.of(new Sperre(UUID.randomUUID(), dokumentId, "OFFEN", true, 1, 1,
+                "EINGANGSKORB", false, false, "a".repeat(64), "image/jpeg", 2));
+        List<Integer> geleseneSeiten = new ArrayList<>();
+        KlassifizierungVerwalten verwalten = verwalten(port, null, protokoll(new ArrayList<>()),
+                vorschauablage(geleseneSeiten), 3);
+
+        verwalten.seiteLaden("token", port.sperre.orElseThrow().id(), 2).close();
+        assertThatThrownBy(() -> verwalten.letzteSeiteLaden("token", port.sperre.orElseThrow().id()))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+
+        port.sperre = Optional.of(new Sperre(UUID.randomUUID(), dokumentId, "OFFEN", true, 1, 1,
+                "EINGANGSKORB", false, false, "a".repeat(64), "image/jpeg", 3));
+        assertThatThrownBy(() -> verwalten.letzteSeiteLaden("token", port.sperre.orElseThrow().id()))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+
+        assertThat(geleseneSeiten).containsExactly(2);
+    }
+
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei) {
         return verwalten(port, datei, protokoll(new ArrayList<>()));
     }
@@ -265,11 +318,35 @@ class KlassifizierungVerwaltenTest {
     private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,
                                                        ZugriffProtokoll protokoll,
                                                        KonfigurationLesen konfiguration) {
+        return verwalten(port, datei, protokoll, konfiguration, null, 20);
+    }
+
+    private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,
+                                                       ZugriffProtokoll protokoll, AblagePort ablage,
+                                                       int renderSeitenMax) {
+        return verwalten(port, datei, protokoll, null, ablage, renderSeitenMax);
+    }
+
+    private static KlassifizierungVerwalten verwalten(Port port, VorschlagsdateiPort datei,
+                                                       ZugriffProtokoll protokoll,
+                                                       KonfigurationLesen konfiguration, AblagePort ablage,
+                                                       int renderSeitenMax) {
         MandantCode code = new MandantCode("urinet");
         MandantAufloesung mandant = new MandantAufloesung(null,
                 () -> new MandantAusAnmeldung.Gueltig(code), c -> Optional.of(c.schema()));
-        return new KlassifizierungVerwalten(port, konfiguration, mandant, null, datei, null, protokoll,
-                (mandantCode, grenze) -> { }, 6);
+        return new KlassifizierungVerwalten(port, konfiguration, mandant, ablage, datei, null, protokoll,
+                (mandantCode, grenze) -> { }, 6, renderSeitenMax);
+    }
+
+    private static AblagePort vorschauablage(List<Integer> geleseneSeiten) {
+        return (AblagePort) Proxy.newProxyInstance(AblagePort.class.getClassLoader(),
+                new Class<?>[] {AblagePort.class}, (proxy, methode, argumente) -> {
+                    if (methode.getName().equals("lesenVorschau")) {
+                        geleseneSeiten.add((Integer) argumente[2]);
+                        return Optional.of(new ByteArrayInputStream(new byte[] {1}));
+                    }
+                    throw new UnsupportedOperationException(methode.getName());
+                });
     }
 
     private static ZugriffProtokoll protokoll(List<ZugriffEintrag> eintraege) {

@@ -370,9 +370,10 @@ class VorschlagKommandoTest {
     }
 
     @Test
-    void ausfuehrenVerwendetDieJVMArgumenteDerLaufzeit() throws Exception {
+    void oeffentlicherEinstiegPrueftDieEchtenJVMArgumenteUndLaesstUnkritischeDurch() throws Exception {
         String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-        Process probe = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Process probe = new ProcessBuilder(java,
                 "-XX:+EnableDynamicAgentLoading", "-cp", classpath,
                 VorschlagKommandoArgumenteProbe.class.getName()).redirectErrorStream(true).start();
 
@@ -383,6 +384,17 @@ class VorschlagKommandoTest {
         String ausgabe = new String(probe.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(probe.exitValue()).isZero();
         assertThat(ausgabe).contains("JVM-Steueroptionen", "Exit: 1");
+
+        Process gegenprobe = new ProcessBuilder(java, "-Dbeispiel=wert", "-cp", classpath,
+                VorschlagKommandoArgumenteProbe.class.getName()).redirectErrorStream(true).start();
+        if (!gegenprobe.waitFor(10, TimeUnit.SECONDS)) {
+            gegenprobe.destroyForcibly();
+            throw new AssertionError("JVM-Argumente-Gegenprobe hat nicht beendet.");
+        }
+        String gegenprobeAusgabe = new String(gegenprobe.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertThat(gegenprobe.exitValue()).isZero();
+        assertThat(gegenprobeAusgabe).contains("Dieses Kommando braucht das gepackte JAR", "Exit: 1")
+                .doesNotContain("JVM-Steueroptionen");
     }
 
     @Test

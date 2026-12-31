@@ -1,6 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokument.adapter.out.persistence.PanacheDokumentVerarbeitung;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
@@ -38,6 +39,7 @@ class PanacheKlassifizierungTest {
     private static final AtomicInteger DATEI_NUMMER = new AtomicInteger();
     private final List<UUID> urinetDokumente = new ArrayList<>();
     private final List<UUID> vhfDokumente = new ArrayList<>();
+    private final List<UUID> urinetKontakte = new ArrayList<>();
 
     @Inject
     AgroalDataSource datenbank;
@@ -50,6 +52,9 @@ class PanacheKlassifizierungTest {
 
     @Inject
     PanacheKlassifizierung klassifizierung;
+
+    @Inject
+    PanacheDokumentVerarbeitung verarbeitung;
 
     @BeforeEach
     void mandantenSicherstellen() throws SQLException {
@@ -75,6 +80,7 @@ class PanacheKlassifizierungTest {
         sperrenLoeschen("vhf-gsk", vhfDokumente);
         Testdokumente.loeschen(datenbank, "urinet", urinetDokumente);
         Testdokumente.loeschen(datenbank, "vhf-gsk", vhfDokumente);
+        kontakteLoeschen("urinet", urinetKontakte);
     }
 
     @Test
@@ -90,6 +96,50 @@ class PanacheKlassifizierungTest {
         assertThat(imMandant("vhf-gsk", () -> klassifizierung.sperreLaden(
                 "urinet-token", urinetAbholung.getFirst().sperre(), true))).isEmpty();
         assertThat(abholen("vhf-gsk", "vhf-token")).extracting(Abholung::dokumentId).containsExactly(vhf);
+    }
+
+    @Test
+    void handgesetzterPartnerBleibtNachGleichemLokalemUndAnderemOnlineVorschlagErhalten() throws Exception {
+        UUID dokument = dokumentAnlegen("urinet", "application/pdf");
+        UUID handPartner = kontaktAnlegen("urinet", "Handgesetzter Partner");
+        UUID onlinePartner = kontaktAnlegen("urinet", "Online Partner");
+        String schema = new MandantCode("urinet").schema();
+        int version;
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement aktualisieren = verbindung.prepareStatement("update " + schema + ".dokument set "
+                     + "partner_id = ?, partner_name = ?, lokaler_vorschlag = '{}'::jsonb, "
+                     + "lokales_modell = 'synthetisches-modell' where id = ?");
+             PreparedStatement abfragen = verbindung.prepareStatement(
+                     "select version from " + schema + ".dokument where id = ?")) {
+            aktualisieren.setObject(1, handPartner);
+            aktualisieren.setString(2, "Handgesetzter Partner");
+            aktualisieren.setObject(3, dokument);
+            aktualisieren.executeUpdate();
+            abfragen.setObject(1, dokument);
+            try (ResultSet zeile = abfragen.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                version = zeile.getInt(1);
+            }
+        }
+
+        Boolean lokalGespeichert = imMandant("urinet", () -> verarbeitung.vorschlagSpeichern(dokument, version,
+                Map.of("titel", "Lokaler Vorschlag"), Map.of(), handPartner, "Handgesetzter Partner"));
+        assertThat(lokalGespeichert).isTrue();
+        Boolean onlineErsetzt = imMandant("urinet", () -> verarbeitung.onlineVorschlagErsetzen(dokument, version + 1,
+                Map.of("titel", "Online Vorschlag"), Map.of(), onlinePartner, "Online Partner"));
+        assertThat(onlineErsetzt).isTrue();
+
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfragen = verbindung.prepareStatement("select partner_id, partner_name, ki_partner_id "
+                     + "from " + schema + ".dokument where id = ?")) {
+            abfragen.setObject(1, dokument);
+            try (ResultSet zeile = abfragen.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getObject("partner_id", UUID.class)).isEqualTo(handPartner);
+                assertThat(zeile.getString("partner_name")).isEqualTo("Handgesetzter Partner");
+                assertThat(zeile.getObject("ki_partner_id", UUID.class)).isEqualTo(onlinePartner);
+            }
+        }
     }
 
     @Test
@@ -456,6 +506,35 @@ class PanacheKlassifizierungTest {
             datei.executeUpdate();
         }
         return id;
+    }
+
+    private UUID kontaktAnlegen(String mandant, String name) throws SQLException {
+        UUID id = UUID.randomUUID();
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("insert into "
+                     + new MandantCode(mandant).schema() + ".kontakt "
+                     + "(id, typ, name, name_normalisiert, quelle) values (?, 'ORGANISATION', ?, ?, 'TEST')")) {
+            einfuegen.setObject(1, id);
+            einfuegen.setString(2, name);
+            einfuegen.setString(3, name.toLowerCase());
+            einfuegen.executeUpdate();
+        }
+        if (mandant.equals("urinet")) {
+            urinetKontakte.add(id);
+        }
+        return id;
+    }
+
+    private void kontakteLoeschen(String mandant, List<UUID> kontakte) throws SQLException {
+        if (kontakte.isEmpty()) {
+            return;
+        }
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement("delete from "
+                     + new MandantCode(mandant).schema() + ".kontakt where id = any (?)")) {
+            loeschen.setArray(1, verbindung.createArrayOf("uuid", kontakte.toArray()));
+            loeschen.executeUpdate();
+        }
     }
 
     private UUID sperreAnlegen(String mandant, UUID dokument, String token, String status,
