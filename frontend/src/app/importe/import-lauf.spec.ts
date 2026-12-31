@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
-import { ImportLaufMitZeilen, ImporteService } from '../gemeinsam/api';
+import { Subject, of, throwError } from 'rxjs';
+import { ImportLauf, ImportLaufMitZeilen, ImporteService } from '../gemeinsam/api';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { ABFRAGE_MS, ABFRAGE_STOERUNG_MS, ImportLaufSeite, WARTEN_MAX_MS } from './import-lauf';
 
@@ -247,6 +247,28 @@ describe('Import-Lauf (Aufgabe 4.4)', () => {
       knopf(TEXTE.importe.jetztUebernehmen).click();
       await fixture.whenStable();
       expect(element.querySelector('[role=alert]')!.textContent).toContain(TEXTE.importe.fehlerVerbindung);
+    });
+
+    it('schickt eine Übernahme beim Filtern und nach dem Verlassen der Seite fertig', async () => {
+      await oeffnen(VORSCHAU);
+      const ausstehend = new Subject<ImportLauf>();
+      service.apiV1ImporteIdUebernehmenPost.mockReturnValue(ausstehend);
+
+      knopf(TEXTE.importe.uebernehmen).click();
+      await stabil();
+      knopf(TEXTE.importe.jetztUebernehmen).click();
+      await stabil();
+      expect(ausstehend.observed).toBe(true);
+
+      element.querySelector<HTMLButtonElement>('.kachel[data-ergebnis=NEU]')!.click();
+      await stabil();
+      expect(ausstehend.observed).toBe(true);
+
+      fixture.destroy();
+      expect(ausstehend.observed).toBe(true);
+      const abrufe = service.apiV1ImporteIdGet.mock.calls.length;
+      ausstehend.next(VORSCHAU.lauf as ImportLauf);
+      expect(service.apiV1ImporteIdGet).toHaveBeenCalledTimes(abrufe);
     });
 
     it('zeigt nach der Übernahme die Bilanz', async () => {

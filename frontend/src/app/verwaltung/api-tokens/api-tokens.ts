@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton, MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { ApiToken, APITokensService } from '../../gemeinsam/api';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { kontoverwaltungEinstiege } from '../../gemeinsam/anmeldung/kontoverwaltung';
 import { zeitpunkt } from '../../gemeinsam/format';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import {
   AusstellbarerScope,
@@ -30,6 +32,7 @@ import {
 export class ApiTokens implements OnInit {
   private readonly apiTokens = inject(APITokensService);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly ablaufdatum = viewChild<ElementRef<HTMLInputElement>>('ablaufdatum');
   private readonly ausstellungName = viewChild<ElementRef<HTMLInputElement>>('ausstellungName');
@@ -81,7 +84,7 @@ export class ApiTokens implements OnInit {
     const sequenz = ++this.ladeSequenz;
     this.fehler.set(null);
     this.tokens.set(null);
-    this.apiTokens.apiV1ApiTokensGet().subscribe({
+    this.apiTokens.apiV1ApiTokensGet().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (tokens) => {
         if (sequenz !== this.ladeSequenz) return;
         this.ablaufWerte.set({});
@@ -146,7 +149,7 @@ export class ApiTokens implements OnInit {
     this.widerrufLaeuft.set(id);
     this.fehler.set(null);
     this.meldung.set(null);
-    this.apiTokens.apiV1ApiTokensTokenIdDelete(id).subscribe({
+    schreibanfrage(this.apiTokens.apiV1ApiTokensTokenIdDelete(id)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.bestaetigung.set(null);
         this.meldung.set(this.texte.widerrufErfolgreich);
@@ -251,9 +254,9 @@ export class ApiTokens implements OnInit {
     }
     this.ausstellungLaeuft.set(true);
     this.fehler.set(null);
-    this.apiTokens.apiV1ApiTokensPost({
+    schreibanfrage(this.apiTokens.apiV1ApiTokensPost({
       name, scope, gueltigBis: datum || null, umfangBestaetigt: true,
-    }).subscribe({
+    })).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (erstellt) => {
         this.ausstellungLaeuft.set(false);
         this.ausstellungSchliessen();
@@ -333,7 +336,7 @@ export class ApiTokens implements OnInit {
       datum === null
         ? this.apiTokens.apiV1ApiTokensTokenIdGueltigBisDelete(id)
         : this.apiTokens.apiV1ApiTokensTokenIdGueltigBisPut(id, { gueltigBis: datum });
-    anfrage.subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.meldung.set(
           datum === null ? this.texte.ablaufEntfernt : this.texte.ablaufGespeichert,
