@@ -1,5 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
+import ch.urinet.archiv.sicherheit.EndpunktWaechterTest;
+import ch.urinet.archiv.sicherheit.EndpunktWaechterTest.InventarEndpunkt;
 import ch.urinet.archiv.sicherheit.application.KlassifizierungsZugangsverweigerung.Pfadklasse;
 import ch.urinet.archiv.sicherheit.application.QuellAdresse;
 import ch.urinet.archiv.sicherheit.application.TailnetIdentitaet;
@@ -272,6 +274,45 @@ class ZugangRouteFilterTest {
     }
 
     @Test
+    void jedeKlassifizierungsrouteAusDemCodeWirdVomEchtenFilterErkannt() throws Exception {
+        List<InventarEndpunkt> routen = EndpunktWaechterTest.inventarEndpunkte().stream()
+                .filter(e -> e.pfad().startsWith("/api/v1/klassifizierung/"))
+                .toList();
+        assertThat(routen).as("Klassifizierungsrouten aus dem Ressourcen-Code").isNotEmpty();
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, false)));
+
+        for (InventarEndpunkt route : routen) {
+            String pfad = route.pfad()
+                    .replace("{sperre}", "00000000-0000-0000-0000-000000000000")
+                    .replace("{nr}", "letzte");
+            HttpResponse<String> antwort = abrufen(port, route.methode(), pfad, List.of("tailnet"));
+            assertThat(antwort.statusCode()).as("%s %s", route.methode(), route.pfad()).isEqualTo(200);
+        }
+
+        assertThat(abrufen(port, "GET", "/api/v1/klassifizierung/00000000-0000-0000-0000-000000000000/"
+                + "nicht-im-filter", List.of("tailnet")).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void alleOeffentlichenWebseitenroutenAusDemCodeErreichenDieFilterausnahme() throws Exception {
+        List<InventarEndpunkt> routen = EndpunktWaechterTest.inventarEndpunkte().stream()
+                .filter(e -> e.pfad().startsWith("/public/v"))
+                .toList();
+        assertThat(routen).as("öffentliche Webseitenrouten aus dem Ressourcen-Code").isNotEmpty();
+        int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(true, true)));
+
+        for (InventarEndpunkt route : routen) {
+            String pfad = route.pfad().replaceAll("\\{[^{}]+}", "probe");
+            HttpResponse<String> extern = abrufen(port, route.methode(), pfad, List.of());
+            assertThat(extern.statusCode()).as("%s %s (extern)", route.methode(), route.pfad()).isEqualTo(200);
+
+            String intern = "/api/v1" + pfad;
+            HttpResponse<String> reroute = abrufen(port, route.methode(), intern, List.of());
+            assertThat(reroute.statusCode()).as("%s %s (intern)", route.methode(), route.pfad()).isEqualTo(200);
+        }
+    }
+
+    @Test
     void nichtKanonischeKlassifizierungspfadeWerdenImTailnetAbgewiesen() throws Exception {
         int port = starten(List.of("127.0.0.1/32"), Optional.of(einstellung(false, false)));
         List<String> pfade = List.of(
@@ -430,6 +471,14 @@ class ZugangRouteFilterTest {
     private HttpResponse<String> abrufenMitToken(int port, String pfad, List<String> merkmale, String token)
             throws Exception {
         return abrufen(port, pfad, merkmale, null, null, token);
+    }
+
+    private HttpResponse<String> abrufen(int port, String methode, String pfad, List<String> merkmale)
+            throws Exception {
+        HttpRequest.Builder anfrage = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + pfad));
+        merkmale.forEach(merkmal -> anfrage.header("X-Archiv-Zugangsweg", merkmal));
+        return client.send(anfrage.method(methode, HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> abrufen(int port, String pfad, List<String> merkmale, String realIp,

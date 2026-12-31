@@ -22,6 +22,16 @@ Funktionalität: Verarbeitung lokal vorbereiteter Vorschläge
     Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FERTIG»
     Und enthält der Auftrag keinen lokalen Vorschlag
 
+  @req-17.12 @lokaler-vorschlag
+  Szenario: Ein Upload ohne lokalen Vorschlag verwendet weiterhin den bisherigen KI-Weg
+    Angenommen die KI-Freigabe des Mandanten ist eingeschaltet
+    Und ein Beleg als digitales PDF mit «Muster Buerobedarf AG» und «Rechnung 2026-123»
+    Und das Sprachmodell schlägt «LIEFERANTENBELEG» mit Belegnummer «2026-123» und Vertraulichkeit «INTERN» vor
+    Wenn der Worker die Aufträge bearbeitet
+    Dann wurde das Sprachmodell 1-mal aufgerufen
+    Und das Dokument ist «EINGANGSKORB» mit der Art «LIEFERANTENBELEG» und der Vertraulichkeit «INTERN»
+    Und der Auftrag «KI_VORSCHLAG» des Belegs ist «FERTIG»
+
   @req-17.5 @lokaler-vorschlag
   Szenario: Der Swiss QR Code hat Vorrang vor dem lokalen Vorschlag
     Angenommen ein Beleg als gescanntes PDF mit «Lieferant GmbH» und einem Swiss QR Code über CHF 250.50

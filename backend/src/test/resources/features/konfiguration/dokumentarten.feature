@@ -96,14 +96,38 @@ Funktionalität: Mandantenspezifische Dokumentart-Attribute
     Dann antwortet die Dokumentart-Verwaltung mit Status 422 und Fehlercode «KONFIGURATION_UNGUELTIG»
 
   @req-2.7
-  Szenario: Ein reserviertes Zusatzfeld darf nicht als KI-Feld vorgeschlagen werden
+  Szenariogrundriss: Ein reserviertes Zusatzfeld darf nicht als KI-Feld vorgeschlagen werden
     Wenn «inhaber-urinet» eine Dokumentart anlegt:
       """
       {"code":"PROBE_DA_KI","name":"Probe KI","vertraulichkeit":"NORMAL","gesetzlichePflicht":false,
-       "kiFelder":["zugriff"],"zusatzSchema":{"type":"object","properties":
-       {"zugriff":{"type":"string","enum":["oeffentlich","mitglieder","vorstand"],"default":"mitglieder"}}}}
+       "kiFelder":["<feld>"],"zusatzSchema":{"type":"object","required":["zugriff","veroeffentlicht"],
+       "properties":{"zugriff":{"type":"string","enum":["oeffentlich","mitglieder","vorstand"],"default":"mitglieder"},
+       "veroeffentlicht":{"type":"boolean","default":false}}}}
       """
     Dann antwortet die Dokumentart-Verwaltung mit Status 422 und Fehlercode «KONFIGURATION_UNGUELTIG»
+
+    Beispiele:
+      | feld            |
+      | zugriff         |
+      | veroeffentlicht |
+
+  @req-2.7
+  Szenariogrundriss: Ein reserviertes Zusatzfeld muss seine feste Definition behalten
+    Wenn «inhaber-urinet» eine Dokumentart anlegt:
+      """
+      {"code":"PROBE_DA_SCHEMA","name":"Probe Schema","vertraulichkeit":"NORMAL","gesetzlichePflicht":false,
+       "zusatzSchema":{"type":"object","required":<pflicht>,"properties":{"<feld>":<schema>}}}
+      """
+    Dann antwortet die Dokumentart-Verwaltung mit Status 422 und Fehlercode «KONFIGURATION_UNGUELTIG»
+
+    Beispiele:
+      | feld            | pflicht            | schema                                                                                       |
+      | zugriff         | ["zugriff"]        | {"type":"boolean","default":false}                                                           |
+      | zugriff         | ["zugriff"]        | {"type":"string","enum":["mitglieder"],"default":"mitglieder"}                               |
+      | zugriff         | []                 | {"type":"string","enum":["oeffentlich","mitglieder","vorstand"],"default":"mitglieder"}      |
+      | veroeffentlicht | ["veroeffentlicht"]| {"type":"string","enum":["true","false"],"default":"false"}                                  |
+      | veroeffentlicht | ["veroeffentlicht"]| {"type":"boolean","default":true}                                                           |
+      | veroeffentlicht | []                 | {"type":"boolean","default":false}                                                           |
 
   @req-2.8
   Szenario: Eine Umstufung darf nicht auf eine weniger vertrauliche Art verweisen

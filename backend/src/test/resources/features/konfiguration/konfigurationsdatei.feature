@@ -36,6 +36,49 @@ Funktionalität: Konfigurationsdatei
     Dann antwortet die Konfigurationsverwaltung mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und ist die Konfigurationsversion unverändert
 
+  @req-6.2
+  Szenario: Prüfen und Vergleichen melden alle Differenzarten samt betroffenen Dokumenten ohne zu schreiben
+    Wenn «inhaber-urinet» die Konfigurationsdatei exportiert
+    Und in der Datei die Art «TEST_DIFF_BESTAND» ergänzt wird
+    Und in der Datei die Art «TEST_DIFF_AENDERUNG» ergänzt wird
+    Und in der Datei die Art «TEST_DIFF_REGEL» ergänzt wird
+    Und in der Datei die Regel «test_diff_regel» ergänzt wird
+    Und «inhaber-urinet» die geänderte Konfigurationsdatei einspielt
+    Dann antwortet die Konfigurationsverwaltung mit Status 200
+    Angenommen «inhaber-urinet» legt ein Dokument der Art «TEST_DIFF_BESTAND» an
+    Wenn «inhaber-urinet» die Konfigurationsdatei exportiert
+    Und in der Datei die Art «TEST_DIFF_NEU» ergänzt wird
+    Und in der Datei die Art «TEST_DIFF_BESTAND» fehlt
+    Und in der Datei die Art «TEST_DIFF_AENDERUNG» auf "Geänderter Testname" umbenannt wird
+    Und in der Datei die Art «TEST_DIFF_REGEL» fehlt
+    Und in der Datei die Regel «test_diff_regel» fehlt
+    Und «inhaber-urinet» die geänderte Konfigurationsdatei prüft
+    Dann antwortet die Konfigurationsverwaltung mit Status 200
+    Und nennt das Ergebnis die Änderung "arten.TEST_DIFF_NEU" mit 0 betroffenen Dokumenten
+    Und nennt das Ergebnis die Änderung "arten.TEST_DIFF_AENDERUNG.name" mit 0 betroffenen Dokumenten
+    Und nennt das Ergebnis die Änderung "arten.TEST_DIFF_BESTAND.aktiv" mit 1 betroffenen Dokument
+    Und nennt das Ergebnis die Änderung "arten.TEST_DIFF_REGEL" mit 0 betroffenen Dokumenten
+    Und nennt das Ergebnis die Änderung "regeln.test_diff_regel" mit 0 betroffenen Dokumenten
+    Und ist die Konfigurationsversion unverändert
+    Wenn «inhaber-urinet» die geänderte Konfigurationsdatei vergleicht
+    Dann antwortet die Konfigurationsverwaltung mit Status 200
+    Und nennt das Ergebnis die Änderung "arten.TEST_DIFF_NEU" mit 0 betroffenen Dokumenten
+    Und nennt das Ergebnis die Änderung "arten.TEST_DIFF_AENDERUNG.name" mit 0 betroffenen Dokumenten
+    Und nennt das Ergebnis die Änderung "arten.TEST_DIFF_BESTAND.aktiv" mit 1 betroffenen Dokument
+    Und nennt das Ergebnis die Änderung "arten.TEST_DIFF_REGEL" mit 0 betroffenen Dokumenten
+    Und nennt das Ergebnis die Änderung "regeln.test_diff_regel" mit 0 betroffenen Dokumenten
+    Und ist die Konfigurationsversion unverändert
+
+  @req-6.2
+  Szenario: Prüfen nennt alle Befunde mit Pfad und Meldung
+    Wenn «inhaber-urinet» die Konfigurationsdatei exportiert
+    Und in der Datei die unbekannten Felder «probeEins» und «probeZwei» enthalten sind
+    Und «inhaber-urinet» die geänderte Konfigurationsdatei prüft
+    Dann antwortet die Konfigurationsverwaltung mit Status 200
+    Und ist die Konfigurationsdatei ungültig
+    Und nennt die Antwort die Befunde «/probeEins» und «/probeZwei» mit Meldungen
+    Und ist die Konfigurationsversion unverändert
+
   @req-6.4
   Szenario: Eine Datei mit abweichender Basisversion wird nicht eingespielt
     Wenn «inhaber-urinet» die Konfigurationsdatei exportiert
