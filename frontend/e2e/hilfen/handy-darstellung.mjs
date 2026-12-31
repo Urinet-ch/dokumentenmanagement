@@ -41,6 +41,24 @@ async function zweiBilderAbwarten(seite) {
   );
 }
 
+async function rahmenUebergangAbwarten(seite) {
+  await seite.waitForFunction(
+    () => {
+      const rahmen = document.querySelector('mat-sidenav-container');
+      const inhalt = document.querySelector('mat-sidenav-content');
+      if (!rahmen || !inhalt) return true;
+      const rahmenRechteck = rahmen.getBoundingClientRect();
+      const inhaltRechteck = inhalt.getBoundingClientRect();
+      return (
+        Math.abs(inhaltRechteck.left - rahmenRechteck.left) <= 1 &&
+        inhaltRechteck.width >= rahmenRechteck.width - 1
+      );
+    },
+    null,
+    { timeout: 5_000 },
+  );
+}
+
 async function ansichtMessen(seite) {
   return seite.evaluate((selektor) => {
     const kennung = (element) =>
@@ -144,6 +162,7 @@ export async function handyDarstellungPruefen(seite) {
   try {
     for (const breite of BREITEN) {
       await seite.setViewportSize({ width: breite, height: 900 });
+      await rahmenUebergangAbwarten(seite);
       for (const faktor of [1, 2]) {
         if (faktor === 2) await textgroesseSetzen(seite, faktor);
         await zweiBilderAbwarten(seite);

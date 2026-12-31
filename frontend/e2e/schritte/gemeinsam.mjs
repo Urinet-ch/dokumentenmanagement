@@ -16,6 +16,7 @@ const gepruefteAnsichten = new Set();
 async function ansichtsSchluessel(seite) {
   return seite.evaluate(() => {
     const url = new URL(location.href);
+    const abfrage = [...url.searchParams.keys()].sort().join(',');
     const seiteElement = document.querySelector('main');
     const ueberschriften = [...(seiteElement?.querySelectorAll('h1, h2, h3') ?? [])]
       .map((element) => `${element.tagName}:${element.textContent.trim().length}`)
@@ -27,7 +28,7 @@ async function ansichtsSchluessel(seite) {
     const bedienzahl =
       seiteElement?.querySelectorAll('button, a, input, select, textarea, [role="button"]')
         .length ?? 0;
-    return `${url.pathname}${url.search}${url.hash}|${ueberschriften}|${testElemente}|${bedienzahl}`;
+    return `${url.pathname}?${abfrage}${url.hash}|${ueberschriften}|${testElemente}|${bedienzahl}`;
   });
 }
 const WCAG_21_A_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -122,8 +123,8 @@ After(async function ({ pickle, result }) {
     const schluessel = await ansichtsSchluessel(this.seite);
     const erzwungen = pickle?.tags?.some((tag) => tag.name === '@responsive');
     if (erzwungen || !gepruefteAnsichten.has(schluessel)) {
-      gepruefteAnsichten.add(schluessel);
       await handyDarstellungPruefen(this.seite);
+      gepruefteAnsichten.add(schluessel);
     }
   }
   await this.kontext?.close();
