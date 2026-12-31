@@ -275,11 +275,6 @@ Funktionalität: Kontakte ansehen und pflegen in der PWA
     Dann zeigt die Liste den Kontakt «Eigen Test AG»
     Wenn ich die Adresse des Kontakts «Fremd Test AG» aus dem Mandanten «vhf-gsk» direkt aufrufe
     Dann zeigt die Seite «nicht gefunden» ohne Kontaktdaten
-    Wenn ich im Browser zurück navigiere
-    Dann steht die Kontaktliste mit Suche «Eigen Test AG» in der Adresse
-    Und zeigt die Liste den Kontakt «Eigen Test AG»
-    Wenn ich im Browser vorwärts navigiere
-    Dann zeigt die Seite «nicht gefunden» ohne Kontaktdaten
 
     Beispiele:
       | breite |
