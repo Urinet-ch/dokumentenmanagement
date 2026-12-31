@@ -20,6 +20,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,6 +97,11 @@ class StartseiteResourceTest {
         Response andererMandant = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk")).get(PFAD);
         assertThat(andererMandant.statusCode()).isEqualTo(200);
         assertThat(andererMandant.getHeader("ETag")).isEqualTo("\"0\"");
+        Response mandantAusAnfrage = given().auth().oauth2(inhToken)
+                .header("X-Mandant", "vhf-gsk").queryParam("mandant", "vhf-gsk").get(PFAD);
+        assertThat(mandantAusAnfrage.statusCode()).isEqualTo(200);
+        assertThat(mandantAusAnfrage.getHeader("ETag")).isEqualTo("\"1\"");
+        assertThat(mandantAusAnfrage.<List<String>>path("elemente.id")).containsExactly("suche");
 
         assertThat(speichern(inhToken, "\"0\"", "chat").statusCode()).isEqualTo(412);
         assertThat(given().auth().oauth2(inhToken).contentType("application/json")
@@ -105,6 +115,43 @@ class StartseiteResourceTest {
         assertThat(reset.getHeader("Cache-Control")).isEqualTo("no-store");
         assertThat(anpassungen("m_urinet", sub)).isZero();
         assertThat(protokolle("m_urinet", sub)).isEqualTo(protokollVorher);
+    }
+
+    @Test
+    void gleichzeitigeSpeicherungenMitGleichemEtagErzeugenEinenKonflikt() throws Exception {
+        String token = Testanmeldung.token(INHABER);
+        CountDownLatch bereit = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Response> suche = executor.submit(() -> {
+                bereit.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Start der parallelen Anfrage fehlgeschlagen");
+                }
+                return speichern(token, "\"0\"", "suche");
+            });
+            Future<Response> chat = executor.submit(() -> {
+                bereit.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Start der parallelen Anfrage fehlgeschlagen");
+                }
+                return speichern(token, "\"0\"", "chat");
+            });
+            assertThat(bereit.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            List<Response> antworten = List.of(suche.get(20, TimeUnit.SECONDS), chat.get(20, TimeUnit.SECONDS));
+            assertThat(antworten).extracting(Response::statusCode).containsExactlyInAnyOrder(200, 412);
+
+            Response gespeichert = given().auth().oauth2(token).get(PFAD);
+            assertThat(gespeichert.getHeader("ETag")).isEqualTo("\"1\"");
+            assertThat(gespeichert.<List<String>>path("elemente.id")).hasSize(1)
+                    .containsAnyOf("suche", "chat");
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
     }
 
     @Test
@@ -173,6 +220,11 @@ class StartseiteResourceTest {
             element.setString(1, sub);
             element.executeUpdate();
         }
+
+        Response vorSpeichern = given().auth().oauth2(Testanmeldung.token(MITARBEITER)).get(PFAD);
+        assertThat(vorSpeichern.statusCode()).isEqualTo(200);
+        assertThat(vorSpeichern.<List<String>>path("katalog.id")).doesNotContain("verwaltung-benutzer");
+        assertThat(vorSpeichern.<List<String>>path("elemente.id")).doesNotContain("verwaltung-benutzer");
 
         Response gespeichert = given().auth().oauth2(Testanmeldung.token(MITARBEITER))
                 .header("If-Match", "\"1\"").contentType("application/json")
@@ -268,6 +320,12 @@ class StartseiteResourceTest {
                 assertThat(antwort.statusCode()).as(id).isEqualTo(403);
                 assertThat(antwort.<String>path("fehlercode")).isEqualTo("NICHT_ERLAUBT");
             }
+
+            wissenPort.setzen(mandant, true);
+            wissen.vergessen(mandant);
+            Response wiederSichtbar = given().auth().oauth2(token).get(PFAD);
+            assertThat(wiederSichtbar.<List<String>>path("katalog.id")).contains("wissen");
+            assertThat(wiederSichtbar.<List<String>>path("elemente.id")).contains("wissen");
         } finally {
             wissenPort.setzen(mandant, vorher);
             wissen.vergessen(mandant);
