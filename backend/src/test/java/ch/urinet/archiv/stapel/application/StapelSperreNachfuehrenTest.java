@@ -124,6 +124,8 @@ class StapelSperreNachfuehrenTest {
                 erster.aufbewahrenBis(), erster.dokumente());
         Aufruf eins = new Aufruf(erster, ansprueche);
         Aufruf zwei = new Aufruf(zweiter, ansprueche);
+        eins.alarmGelingt = true;
+        zwei.alarmGelingt = true;
 
         try (LogMitschnitt log = LogMitschnitt.starten()) {
             eins.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
@@ -134,6 +136,22 @@ class StapelSperreNachfuehrenTest {
         assertThat(eins.befunde).containsExactly(new Befund(Befund.Quelle.DOKUMENT, STAPEL_ID.toString(),
                 Befund.STAPEL_ENTSCHEID_UNGUELTIG));
         assertThat(zwei.befunde).containsExactly(new Befund(Befund.Quelle.DOKUMENT, zweiteId.toString(),
+                Befund.STAPEL_ENTSCHEID_UNGUELTIG));
+    }
+
+    @Test
+    void gescheiterteAlarmmailGibtDenAnspruchFuerDenWiederkehrendenLaufFrei() {
+        Aufruf aufruf = new Aufruf(mitDokumenten(stand(true, LocalDate.of(2037, 12, 31),
+                LocalDate.of(2037, 12, 31), true),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, true, 2037),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.OFFEN, false, 2045)));
+
+        aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+
+        assertThat(aufruf.befunde).containsExactly(new Befund(Befund.Quelle.DOKUMENT, STAPEL_ID.toString(),
+                Befund.STAPEL_ENTSCHEID_UNGUELTIG));
+        assertThat(aufruf.ansprueche).isEmpty();
+        assertThat(aufruf.freigegeben).containsExactly(new Befund(Befund.Quelle.DOKUMENT, STAPEL_ID.toString(),
                 Befund.STAPEL_ENTSCHEID_UNGUELTIG));
     }
 
@@ -245,6 +263,9 @@ class StapelSperreNachfuehrenTest {
         private final List<AbgelegteDatei> dateien = new ArrayList<>();
         private final List<List<Object>> updates = new ArrayList<>();
         private final List<Befund> befunde = new ArrayList<>();
+        private final List<Befund> freigegeben = new ArrayList<>();
+        private final Set<Befund> ansprueche;
+        private boolean alarmGelingt;
         private final StapelSperreNachfuehren service;
 
         private Aufruf(StapelAbschlussPort.Stand stand) {
@@ -252,6 +273,7 @@ class StapelSperreNachfuehrenTest {
         }
 
         private Aufruf(StapelAbschlussPort.Stand stand, Set<Befund> ansprueche) {
+            this.ansprueche = ansprueche;
             aktuell = new AtomicReference<>(stand);
             StapelAbschlussPort port = (StapelAbschlussPort) Proxy.newProxyInstance(getClass().getClassLoader(),
                     new Class<?>[]{StapelAbschlussPort.class}, (proxy, methode, argumente) -> switch (methode.getName()) {
@@ -290,10 +312,24 @@ class StapelSperreNachfuehrenTest {
                         }
                         assertThat(argumente[0]).isEqualTo(MANDANT);
                         befunde.add((Befund) argumente[1]);
-                        return false;
+                        return alarmGelingt;
+                    });
+            StapelAlarmSpeicher alarmSpeicher = (StapelAlarmSpeicher) Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[]{StapelAlarmSpeicher.class},
+                    (proxy, methode, argumente) -> switch (methode.getName()) {
+                        case "beanspruchen" -> ansprueche.add((Befund) argumente[1])
+                                ? Optional.of(Instant.parse("2026-01-01T00:00:00Z")) : Optional.empty();
+                        case "bestaetigen" -> null;
+                        case "freigeben" -> {
+                            Befund befund = (Befund) argumente[1];
+                            ansprueche.remove(befund);
+                            freigegeben.add(befund);
+                            yield null;
+                        }
+                        default -> throw new UnsupportedOperationException(methode.getName());
                     });
             service = new StapelSperreNachfuehren(port, objectStorage, benachrichtigung,
-                    (mandant, befund) -> ansprueche.add(befund),
+                    alarmSpeicher,
                     Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
         }
     }

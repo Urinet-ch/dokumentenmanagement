@@ -84,9 +84,18 @@ public class StapelSperreNachfuehren {
             LOG.errorf("Unerwarteter Entscheid für abgeschlossenen Stapel: stapel=%s", stapelId.get());
             Befund befund = new Befund(Befund.Quelle.DOKUMENT, stapelId.get().toString(),
                     Befund.STAPEL_ENTSCHEID_UNGUELTIG);
-            if (alarme.beanspruchen(mandant, befund)) {
-                benachrichtigung.alarm(mandant, befund);
-            }
+            alarme.beanspruchen(mandant, befund).ifPresent(anspruch -> {
+                if (benachrichtigung.alarm(mandant, befund)) {
+                    try {
+                        alarme.bestaetigen(mandant, befund, anspruch);
+                    } catch (RuntimeException e) {
+                        LOG.warnf("Stapel-Alarm %s für Mandant %s nicht bestätigt; nächster Lauf wiederholt (%s)",
+                                befund.quelle(), mandant.wert(), e.getClass().getName());
+                    }
+                } else {
+                    alarme.freigeben(mandant, befund, anspruch);
+                }
+            });
             return;
         }
         boolean neuePflicht = stand.gesetzlichePflicht() || entscheid.gesetzlichePflicht();

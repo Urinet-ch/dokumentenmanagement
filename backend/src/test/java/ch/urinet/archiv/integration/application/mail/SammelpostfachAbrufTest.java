@@ -260,6 +260,59 @@ class SammelpostfachAbrufTest {
         assertThat(alarm.abrufe).containsExactly(6, 6);
     }
 
+    @Test
+    void abrufalarmWirdNachVersandfehlerWiederholtUndJeStoerungEinmalGesendet() {
+        Register register = new Register();
+        PostfachTest postfach = new PostfachTest();
+        Alarm alarm = new Alarm();
+        SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
+                new Mandanten(), new Kontext(), new Schluessel(), postfach, new RecordingNachricht(), alarm, 50);
+        postfach.scheitern = true;
+        alarm.versandGelingt = false;
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        assertThat(alarm.abrufe).containsExactly(6);
+
+        alarm.versandGelingt = true;
+        abruf.abrufen();
+        abruf.abrufen();
+        assertThat(alarm.abrufe).containsExactly(6, 7);
+
+        postfach.scheitern = false;
+        abruf.abrufen();
+        postfach.scheitern = true;
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            abruf.abrufen();
+        }
+        assertThat(alarm.abrufe).containsExactly(6, 7, 6);
+    }
+
+    @Test
+    void nachrichtenalarmWirdNachVersandfehlerWiederholtUndNachErfolgNichtDoppeltGesendet() {
+        Register register = new Register();
+        PostfachTest postfach = new PostfachTest();
+        Alarm alarm = new Alarm();
+        SammelpostfachAbruf abruf = new SammelpostfachAbruf(register, new AbsenderZuordnung(register),
+                new Mandanten(), new Kontext(), new Schluessel(), postfach, new RecordingNachricht(), alarm, 50);
+        postfach.abruf = new Abruf(0, 1, 0, 1);
+        alarm.versandGelingt = false;
+        abruf.abrufen();
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).containsExactly(1, 1);
+
+        alarm.versandGelingt = true;
+        abruf.abrufen();
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).containsExactly(1, 1, 1);
+
+        postfach.abruf = new Abruf(1, 0);
+        abruf.abrufen();
+        postfach.abruf = new Abruf(0, 1, 0, 1);
+        abruf.abrufen();
+        assertThat(alarm.nachrichten).containsExactly(1, 1, 1, 1);
+    }
+
     private static Nachricht mail(String id, String absender, String betreff, boolean bestaetigt) {
         return new Nachricht(id, Optional.of(absender), Optional.of(betreff), Optional.empty(),
                 Path.of("target", "synthetisch.eml"), List.of(), "synthetisch", bestaetigt);
@@ -365,6 +418,7 @@ class SammelpostfachAbrufTest {
     private static final class Alarm implements InhaberBenachrichtigung {
         final List<Integer> abrufe = new ArrayList<>();
         final List<Integer> nachrichten = new ArrayList<>();
+        boolean versandGelingt = true;
 
         @Override public void archivierungGescheitert(MandantCode m, UUID d, UUID f) {
             throw new UnsupportedOperationException();
@@ -384,19 +438,19 @@ class SammelpostfachAbrufTest {
         }
         @Override public boolean mailAbrufGestoert(MandantCode m, int n) {
             abrufe.add(n);
-            return true;
+            return versandGelingt;
         }
         @Override public boolean mailNachrichtenGestoert(MandantCode m, int n) {
             nachrichten.add(n);
-            return true;
+            return versandGelingt;
         }
         @Override public boolean sammelpostfachGestoert(int n) {
             abrufe.add(n);
-            return true;
+            return versandGelingt;
         }
         @Override public boolean sammelpostfachNachrichtenGestoert(int n) {
             nachrichten.add(n);
-            return true;
+            return versandGelingt;
         }
     }
 

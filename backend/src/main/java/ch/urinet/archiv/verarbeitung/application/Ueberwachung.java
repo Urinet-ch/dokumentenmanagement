@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.stapel.application.StapelAlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -38,28 +39,34 @@ public class Ueberwachung {
     private final VorgangUeberwachung vorgaenge;
     private final AbgleichAlarmQuelle abgleich;
     private final PasskeyUeberwachung passkeys;
+    private final StapelAlarmSpeicher stapelAlarme;
     private final AlarmSpeicher alarme;
     private final InhaberBenachrichtigung benachrichtigung;
     private final Duration grenze;
     private final MandantCode betrieb;
     /** Ansprüche ohne zugestellte Mail, deren Freigabe gescheitert ist; der nächste Lauf gibt sie zuerst frei. */
     private final Set<Freigabe> offeneFreigaben = ConcurrentHashMap.newKeySet();
+    private final Set<StapelFreigabe> offeneStapelFreigaben = ConcurrentHashMap.newKeySet();
 
     private record Freigabe(MandantCode mandant, Befund befund, Instant anspruch) {
     }
 
+    private record StapelFreigabe(MandantCode mandant, Befund befund, Instant anspruch) {
+    }
+
     public Ueberwachung(MandantRegister register, DokumentUeberwachung dokumente, ManifestUeberwachung manifeste,
                         SicherungUeberwachung sicherung, VorgangUeberwachung vorgaenge,
-                        AbgleichAlarmQuelle abgleich, AlarmSpeicher alarme,
+                        AbgleichAlarmQuelle abgleich, StapelAlarmSpeicher stapelAlarme, AlarmSpeicher alarme,
                         InhaberBenachrichtigung benachrichtigung, Duration grenze, String betrieb) {
-        this(register, dokumente, manifeste, sicherung, vorgaenge, abgleich, m -> Optional.empty(), alarme,
-                benachrichtigung, grenze, betrieb);
+        this(register, dokumente, manifeste, sicherung, vorgaenge, abgleich, m -> Optional.empty(), stapelAlarme,
+                alarme, benachrichtigung, grenze, betrieb);
     }
 
     @Inject
     public Ueberwachung(MandantRegister register, DokumentUeberwachung dokumente, ManifestUeberwachung manifeste,
                         SicherungUeberwachung sicherung, VorgangUeberwachung vorgaenge,
-                        AbgleichAlarmQuelle abgleich, PasskeyUeberwachung passkeys, AlarmSpeicher alarme,
+                        AbgleichAlarmQuelle abgleich, PasskeyUeberwachung passkeys, StapelAlarmSpeicher stapelAlarme,
+                        AlarmSpeicher alarme,
                         InhaberBenachrichtigung benachrichtigung,
                         @ConfigProperty(name = "archiv.ueberwachung.grenze") Duration grenze,
                         @ConfigProperty(name = "archiv.ueberwachung.betrieb-mandant") String betrieb) {
@@ -71,6 +78,7 @@ public class Ueberwachung {
         this.sicherung = sicherung;
         this.vorgaenge = vorgaenge;
         this.abgleich = abgleich;
+        this.stapelAlarme = stapelAlarme;
         this.alarme = alarme;
         this.benachrichtigung = benachrichtigung;
         this.grenze = grenze;
@@ -117,6 +125,7 @@ public class Ueberwachung {
     public int pruefen() {
         List<MandantCode> mandanten = register.aktive().stream().map(Mandant::code).toList();
         offeneFreigabenNachholen();
+        offeneStapelFreigabenNachholen();
         int gemeldet = 0;
         for (MandantCode mandant : mandanten) {
             gemeldet += quelle(mandant, Befund.Quelle.DOKUMENT,
@@ -127,6 +136,7 @@ public class Ueberwachung {
             gemeldet += quelle(mandant, Befund.Quelle.VERWALTUNG, () -> Optional.of(vorgaenge.ungeklaert(mandant)));
             gemeldet += abgleichMelden(mandant);
             gemeldet += quelle(mandant, Befund.Quelle.PASSKEY, () -> passkeys.eingerichtet(mandant));
+            gemeldet += stapelAlarmeMelden(mandant);
         }
         if (mandanten.contains(betrieb)) {
             gemeldet += quelle(betrieb, Befund.Quelle.SICHERUNG, sicherung::befunde);
@@ -174,6 +184,29 @@ public class Ueberwachung {
         }
     }
 
+    private int stapelAlarmeMelden(MandantCode mandant) {
+        try {
+            int gemeldet = 0;
+            for (Befund befund : stapelAlarme.offeneZustellungen(mandant)) {
+                Optional<Instant> anspruch = stapelAlarme.beanspruchen(mandant, befund);
+                if (anspruch.isEmpty()) {
+                    continue;
+                }
+                if (benachrichtigung.alarm(mandant, befund)) {
+                    stapelAlarme.bestaetigen(mandant, befund, anspruch.get());
+                    gemeldet++;
+                } else {
+                    stapelFreigeben(new StapelFreigabe(mandant, befund, anspruch.get()));
+                }
+            }
+            return gemeldet;
+        } catch (RuntimeException e) {
+            LOG.warnf("Wiederholung von Stapelalarmen für Mandant %s fehlgeschlagen, ursache=%s",
+                    mandant.wert(), Ursachen.kette(e));
+            return 0;
+        }
+    }
+
     private int melden(MandantCode mandant, List<Befund> befunde) {
         int gemeldet = 0;
         for (Befund befund : befunde) {
@@ -195,6 +228,23 @@ public class Ueberwachung {
             offeneFreigaben.remove(f);
             freigeben(f);
         });
+    }
+
+    private void offeneStapelFreigabenNachholen() {
+        List.copyOf(offeneStapelFreigaben).forEach(f -> {
+            offeneStapelFreigaben.remove(f);
+            stapelFreigeben(f);
+        });
+    }
+
+    private void stapelFreigeben(StapelFreigabe freigabe) {
+        try {
+            stapelAlarme.freigeben(freigabe.mandant(), freigabe.befund(), freigabe.anspruch());
+        } catch (RuntimeException e) {
+            offeneStapelFreigaben.add(freigabe);
+            LOG.warnf("Stapel-Alarm %s für Mandant %s nicht freigegeben, nächster Lauf wiederholt, ursache=%s",
+                    freigabe.befund().quelle(), freigabe.mandant().wert(), Ursachen.kette(e));
+        }
     }
 
     private void freigeben(Freigabe freigabe) {

@@ -24,9 +24,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * Abruf der Postfächer aller aktiven Mandanten (Spec 02, Req 1.1; design.md «E-Mail-Eingang», «Error Handling»).
  * Ohne eingerichtetes, aktives Postfach oder ohne Datenschlüssel ruft das Archiv für den Mandanten nichts ab und sagt
  * das einmal im Log (INFO, kein Fehler, kein Alarm), bis sich der Grund ändert. Scheitert der Abruf (Verbindung, TLS,
- * Anmeldung, ein Passwort, das nicht zum Datenschlüssel passt), zählt das Archiv die Fehlschläge in Folge; beim {@value #MELDEN_NACH}. benachrichtigt es den Inhaber,
- * einen Auftrag zum Wiederholen gibt es nicht: Der nächste Takt versucht es wieder. Das Passwort entschlüsselt das
- * Archiv erst für den Abruf; es gelangt nie ins Log (Req 16.7).
+ * Anmeldung, ein Passwort, das nicht zum Datenschlüssel passt), zählt das Archiv die Fehlschläge in Folge; ab
+ * {@value #MELDEN_NACH} Fehlschlägen benachrichtigt es den Inhaber. Einen Auftrag zum Wiederholen gibt es nicht: Der
+ * nächste Takt versucht es wieder. Das Passwort entschlüsselt das Archiv erst für den Abruf; es gelangt nie ins Log
+ * (Req 16.7).
  */
 @ApplicationScoped
 public class MailEingang {
@@ -52,6 +53,7 @@ public class MailEingang {
     private final int quarantaeneAlarmMindestmenge;
     /** Je Mandant der zuletzt gemeldete Grund, warum nichts abgerufen wird. */
     private final Map<MandantCode, String> gemeldet = new ConcurrentHashMap<>();
+    private final Set<MandantCode> abrufGestoert = ConcurrentHashMap.newKeySet();
     private final Set<MandantCode> nachrichtenGestoert = ConcurrentHashMap.newKeySet();
     private final Set<MandantCode> quarantaeneAlarmAktiv = ConcurrentHashMap.newKeySet();
 
@@ -146,6 +148,7 @@ public class MailEingang {
     public Optional<PostfachPort.Abruf> abrufen(MandantCode mandant) {
         Optional<Einstellung> einstellung = konfiguration.laden(mandant).filter(Einstellung::aktiv);
         if (einstellung.isEmpty()) {
+            abrufGestoert.remove(mandant);
             nachrichtenGestoert.remove(mandant);
             einmalMelden(mandant, "kein aktives Postfach eingerichtet");
             quarantaeneAlarmAktiv.remove(mandant);
@@ -184,6 +187,7 @@ public class MailEingang {
                         }
                     });
             konfiguration.erfolgreich(mandant);
+                    abrufGestoert.remove(mandant);
             nachrichtenFehler(mandant, abruf);
             quarantaeneAlarmPruefen(mandant, abruf);
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
@@ -218,16 +222,18 @@ public class MailEingang {
         int folge = konfiguration.fehlschlagZaehlen(mandant);
         LOG.warnf("Mail-Eingang: Abruf für Mandant %s gescheitert (%d in Folge), stelle=%s, ursache=%s",
                 mandant.wert(), folge, stelle, Ursachen.ketteMitMeldung(ursache));
-        if (folge == MELDEN_NACH) {
-            benachrichtigung.mailAbrufGestoert(mandant, folge);
+        if (folge >= MELDEN_NACH && !abrufGestoert.contains(mandant)
+                && benachrichtigung.mailAbrufGestoert(mandant, folge)) {
+            abrufGestoert.add(mandant);
         }
     }
 
     private void nachrichtenFehler(MandantCode mandant, PostfachPort.Abruf abruf) {
         if (abruf.wiederholtGescheitert() > 0) {
             LOG.warnf("Mail-Eingang: Mandant %s hat erneut nicht verarbeitete Nachrichten", mandant.wert());
-            if (nachrichtenGestoert.add(mandant)) {
-                benachrichtigung.mailNachrichtenGestoert(mandant, abruf.wiederholtGescheitert());
+            if (!nachrichtenGestoert.contains(mandant)
+                    && benachrichtigung.mailNachrichtenGestoert(mandant, abruf.wiederholtGescheitert())) {
+                nachrichtenGestoert.add(mandant);
             }
         } else if (abruf.gescheitert() == 0 && abruf.zurueckgestellt() == 0) {
             nachrichtenGestoert.remove(mandant);
