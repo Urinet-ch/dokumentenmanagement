@@ -6,7 +6,7 @@ import { BehaviorSubject } from 'rxjs';
 import axe from 'axe-core';
 import { mitFehlendemCanvas } from '../../../test/axe-testhilfe';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
-import { Aktion } from '../gemeinsam/anmeldung/rechte';
+import { AKTIONEN, Aktion, darf } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { SteuerUebersicht } from './steuer-uebersicht';
 
@@ -188,6 +188,76 @@ describe('Steuerübersicht', () => {
     )?.textContent;
     expect(meldung).toContain(TEXTE.steuer.jahrNichtErlaubt);
     expect(meldung).not.toContain(TEXTE.steuer.ladeFehler);
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('zeigt Treuhändern nur freigegebene Jahre, ohne Schreibaktionen und nach Widerruf keine alten Werte', () => {
+    konfigurieren(new Set(AKTIONEN.filter((aktion) => darf('treuhaender', aktion))), 'treuhaender');
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const jahrfeld = element.querySelector<HTMLInputElement>('#steuerjahr')!;
+    const jahr = jahrfeld.valueAsNumber;
+    const anfrage = (wert: number) => http.expectOne(`/api/v1/steuer/uebersicht/${wert}?seite=0`);
+    const jahrWaehlen = (wert: number) => {
+      jahrfeld.value = String(wert);
+      jahrfeld.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const anzeigen = () => {
+      [...element.querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === TEXTE.steuer.anzeigen)!
+        .click();
+      fixture.detectChanges();
+    };
+    const zeile = {
+      markierungId: 'm1',
+      dokumentId: 'd1',
+      version: 2,
+      datum: '2026-01-03',
+      partner: 'Partner A',
+      kategorieCode: 'TEST',
+      kategorieName: 'Test',
+      betrag: '12.34',
+      waehrung: 'CHF',
+      kategorieSumme: '12.34',
+      jahresSumme: '12.34',
+    };
+    const erlaubt = (wert: number) => {
+      anfrage(wert).flush(antwort([zeile]));
+      fixture.detectChanges();
+      expect(element.textContent).toContain('CHF 12.34');
+      expect(element.querySelector('a[href="/dokument/d1"]')).not.toBeNull();
+      expect(element.textContent).not.toContain(TEXTE.steuer.jahrNichtErlaubt);
+    };
+    const verweigert = (wert: number) => {
+      anfrage(wert).flush(
+        { fehlercode: 'NICHT_ERLAUBT' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+      fixture.detectChanges();
+      expect(element.textContent).toContain(TEXTE.steuer.jahrNichtErlaubt);
+      expect(element.textContent).not.toContain('CHF 12.34');
+      expect(element.querySelector('table')).toBeNull();
+    };
+
+    erlaubt(jahr);
+    expect(element.querySelector('input[type=checkbox]')).toBeNull();
+    expect(element.querySelector('#neues-steuerjahr')).toBeNull();
+    expect(element.textContent).not.toContain(TEXTE.steuer.mehrfach);
+    expect(element.textContent).not.toContain(TEXTE.steuer.gemeinsamAendern);
+
+    jahrWaehlen(jahr - 1);
+    anzeigen();
+    verweigert(jahr - 1);
+    jahrWaehlen(jahr);
+    anzeigen();
+    erlaubt(jahr);
+    // Der Inhaber widerruft die Freigabe, während die Übersicht offen ist.
+    anzeigen();
+    verweigert(jahr);
     http.verify();
     fixture.destroy();
   });

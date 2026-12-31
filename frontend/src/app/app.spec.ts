@@ -353,6 +353,22 @@ describe('App (Req 2.6, 8.6)', () => {
     expect(element.querySelector('[data-test=benutzer]')?.textContent).toContain('urinet');
   });
 
+  it.each([true, false])(
+    'zeigt Treuhändern die Steuerübersicht nur bei aktiver Steuerfunktion (%s)',
+    async (steuerVerfuegbar) => {
+      anmeldung.als('treuhaender');
+      TestBed.inject(MandantFunktionen).uebernehmen({
+        finanzVerfuegbar: false,
+        wissenVerfuegbar: false,
+        steuerVerfuegbar,
+        steuerjahrExportVerfuegbar: false,
+        betreiberMandant: false,
+      });
+      const element = await zeigen();
+      expect(menue(element).includes(TEXTE.steuer.titel)).toBe(steuerVerfuegbar);
+    },
+  );
+
   it('zeigt ohne Mandant kein Menü', async () => {
     anmeldung.als('inhaber', null);
     expect((await zeigen()).querySelector('nav')).toBeNull();
