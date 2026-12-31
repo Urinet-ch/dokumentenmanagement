@@ -101,7 +101,8 @@ public class QuellenResource {
     @Schema(name = "Registerquelle", description = "Eintrag im Quellenregister (Spec 09, 10.1); das Geheimnis wird nie "
             + "zurückgegeben")
     public record QuelleDto(@Schema(required = true, pattern = Quelle.CODE_MUSTER) String code,
-                            @Schema(required = true, minLength = 1, maxLength = Quelle.NAME_MAX) String name,
+                            @Schema(required = true, minLength = 1, maxLength = Quelle.NAME_MAX,
+                                    pattern = ".*\\S.*") String name,
                             @Schema(required = true, enumeration = {"GENERATOR", "DRIVE", "ORDNER", "MAC_EINGANG",
                                     "GMAIL_LABEL", "CRM_CSV", "SCAN"}) String typ,
                             @Schema(required = true, type = SchemaType.OBJECT,
@@ -122,7 +123,8 @@ public class QuellenResource {
 
     @Schema(name = "QuelleAnlegen")
     public record AnlegenDto(@Schema(required = true, pattern = Quelle.CODE_MUSTER) String code,
-                             @Schema(required = true, minLength = 1, maxLength = Quelle.NAME_MAX) String name,
+                             @Schema(required = true, minLength = 1, maxLength = Quelle.NAME_MAX,
+                                     pattern = ".*\\S.*") String name,
                              @Schema(required = true, enumeration = {"GENERATOR", "DRIVE", "ORDNER", "MAC_EINGANG",
                                      "GMAIL_LABEL", "CRM_CSV", "SCAN"}) String typ,
                              @Schema(type = SchemaType.OBJECT, description = Quelle.KONFIGURATION_BESCHREIBUNG)
