@@ -8,6 +8,8 @@ export const TEXTE = {
     laden: 'Steuerübersicht wird geladen',
     jahrFehler: 'Das Steuerjahr ist ungültig. Bitte geben Sie ein Jahr von 1 bis 9999 ein.',
     ladeFehler: 'Die Steuerübersicht konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
+    jahrNichtErlaubt:
+      'Für dieses Steuerjahr fehlt Ihnen die Berechtigung. Treuhänder benötigen eine aktive Jahresfreigabe; wenden Sie sich an die Inhaberin oder den Inhaber oder wählen Sie ein anderes Jahr.',
     uebersichtZuGross:
       "Die Steuerübersicht enthält mehr als 5'000 Zeilen. Bitte wählen Sie eine Kategorie oder schränken Sie die Auswahl ein.",
     seitenhinweis: (seite: number) =>

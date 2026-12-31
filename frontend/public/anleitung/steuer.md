@@ -1,7 +1,7 @@
 Die Steuerübersicht zeigt bestätigte Steuerwerte archivierter Dokumente für das gewählte Steuerjahr.
 Sie ist nur verfügbar, wenn die Steuerfunktion für Ihren Mandanten aktiv ist. Inhaberinnen und
-Inhaber können die Übersicht öffnen. Treuhänder können sie im Privatmandanten für Jahre mit aktiver
-Jahresfreigabe öffnen. Es erscheinen nur Dokumente, die Sie sehen dürfen.
+Inhaber können die Übersicht öffnen. Treuhänder können sie für Jahre mit aktiver Jahresfreigabe
+öffnen; für andere Jahre erscheint ein Hinweis. Es erscheinen nur Dokumente, die Sie sehen dürfen.
 Bei Urinet ist die Steuerfunktion aktiv, sofern die Steuerkonfiguration nicht individuell angepasst
 wurde; sonst prüfen Sie unter «Verwaltung» → «Einstellungen» → «Steuerkategorien» den Schalter und
 mindestens eine freigegebene Kategorie.

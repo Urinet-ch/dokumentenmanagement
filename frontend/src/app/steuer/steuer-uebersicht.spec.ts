@@ -168,7 +168,26 @@ describe('Steuerübersicht', () => {
     expect(anfrage.request.method).toBe('POST');
     anfrage.flush({ fehlercode: 'NICHT_ERLAUBT' }, { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
-    expect(element.textContent).toContain(TEXTE.steuer.mappeAnfordernFehler);
+    expect(element.textContent).toContain(TEXTE.steuer.jahrNichtErlaubt);
+    expect(element.textContent).not.toContain(TEXTE.steuer.mappeAnfordernFehler);
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('erklärt Treuhändern ein Jahr ohne Freigabe, statt zum erneuten Versuch aufzufordern', () => {
+    konfigurieren(new Set(['A32', 'A34']), 'treuhaender');
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http
+      .expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/'))
+      .flush({ fehlercode: 'NICHT_ERLAUBT' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    const meldung = (fixture.nativeElement as HTMLElement).querySelector(
+      '[role=alert]',
+    )?.textContent;
+    expect(meldung).toContain(TEXTE.steuer.jahrNichtErlaubt);
+    expect(meldung).not.toContain(TEXTE.steuer.ladeFehler);
     http.verify();
     fixture.destroy();
   });

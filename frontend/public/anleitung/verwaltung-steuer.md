@@ -32,7 +32,7 @@ Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt her
 
 Inhaberinnen und Inhaber sowie Treuhänder mit aktiver Jahresfreigabe können in der [Steuerübersicht](#steuer) für das gewählte Steuerjahr eine PDF-Steuermappe anfordern, ihren Status aktualisieren und die fertige Mappe herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status. Der Download ist 24 Stunden verfügbar.
 
-Die Steuerübersicht und die PDF-Mappe stehen in der PWA Inhaberinnen und Inhabern sowie Treuhändern im Privatmandanten für Jahre mit aktiver Jahresfreigabe zur Verfügung. Die Freigabe und Sichtbarkeit der Quelldokumente werden bei jedem Abruf geprüft. CSV-/XLSX-Exporte haben keine Bedienfläche in der App; sie werden direkt über die Schnittstelle heruntergeladen.
+Die Steuerübersicht und die PDF-Mappe stehen in der PWA Inhaberinnen und Inhabern sowie Treuhändern für Jahre mit aktiver Jahresfreigabe zur Verfügung. Die Freigabe und Sichtbarkeit der Quelldokumente werden bei jedem Abruf geprüft. CSV-/XLSX-Exporte haben keine Bedienfläche in der App; sie werden direkt über die Schnittstelle heruntergeladen.
 
 Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen. Eine Bedienfläche für diese Aktion gibt es derzeit nicht. Der Treuhänder-Jahresexport ist im Privatmandanten auf eigene Exporte, aktive Jahresfreigaben und sichtbare Dokumente beschränkt; mehr dazu steht in der Anleitung «Jahresexport».
 

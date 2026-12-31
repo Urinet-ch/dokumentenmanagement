@@ -699,7 +699,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(text).toContain('Eine Bedienfläche für diese Aktion gibt es derzeit nicht');
     const uebersicht = lesen('public/anleitung/steuer.md');
     expect(uebersicht.replace(/\s+/g, ' ')).toContain(
-      'Inhaberinnen und Inhaber können die Übersicht öffnen. Treuhänder können sie im Privatmandanten',
+      'Inhaberinnen und Inhaber können die Übersicht öffnen. Treuhänder können sie für Jahre mit aktiver Jahresfreigabe öffnen',
     );
     expect(uebersicht).toContain(
       'Inhaberinnen und Inhaber können bis zu 100 Markierungen auswählen',

@@ -168,9 +168,9 @@ export class SteuerUebersicht implements OnInit {
             queryParams: { mappe: mappe.id },
           });
         },
-        error: () => {
+        error: (fehler: unknown) => {
           this.mappeLaedt.set(false);
-          this.mappeFehler.set(this.texte.mappeAnfordernFehler);
+          this.mappeFehler.set(this.fehlertext(fehler, this.texte.mappeAnfordernFehler));
         },
       });
   }
@@ -346,10 +346,17 @@ export class SteuerUebersicht implements OnInit {
               fehler.status === 413 &&
               fehler.error?.fehlercode === 'STEUER_UEBERSICHT_ZU_GROSS'
               ? this.texte.uebersichtZuGross
-              : this.texte.ladeFehler,
+              : this.fehlertext(fehler, this.texte.ladeFehler),
           );
         },
       });
+  }
+
+  /** 403 ist für Treuhänder ohne Jahresfreigabe der Normalfall (Spec 11, Req 8.3), kein vorübergehender Fehler. */
+  private fehlertext(fehler: unknown, standard: string): string {
+    return fehler instanceof HttpErrorResponse && fehler.status === 403
+      ? this.texte.jahrNichtErlaubt
+      : standard;
   }
 
   protected auswahlAendern(zeile: Zeile, event: Event): void {
