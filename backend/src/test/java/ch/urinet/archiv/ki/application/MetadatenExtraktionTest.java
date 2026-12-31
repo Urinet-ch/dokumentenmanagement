@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.application;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.dokumentart.application.ZusatzSchemaPruefer;
 import ch.urinet.archiv.konfiguration.domain.ArtKlassifikation;
@@ -522,7 +523,28 @@ class MetadatenExtraktionTest {
     }
 
     @Test
+    @Tag("req-10.3")
+    void kiLogsEnthaltenKeineBelegtexteOderPersonendaten() {
+        String belegtext = "SYNTH_STEUERBELEGTEXT_41";
+        String partner = "SYNTH_PARTNER_41";
+        String person = "SYNTH_PERSON_41";
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", person, null, partner, null, null, null, null, null,
+                null, null, null, null, null, List.of(), Map.of(), Map.of(), Map.of());
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false),
+                new java.util.ArrayList<>(), roh);
+        MetadatenExtraktion.Eingabe eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(),
+                new MandantCode("test"), belegtext, Optional.empty(), Optional.empty(), LocalDate.of(2026, 11, 18));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            extraktion.vorschlagen(eingabe);
+
+            assertThat(log.volltext()).doesNotContain(belegtext, partner, person);
+        }
+    }
+
+    @Test
     @Tag("req-2.2")
+    @Tag("req-2.3")
     void req22UngueltigeBetragsgenauigkeitWirdNichtVorgeschlagenUndTiefeSicherheitMussGeprueftWerden() {
         Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", null, null, null, null, null, null, null, null,
                 null, null, null, null, null, List.of(), Map.of(), Map.of(), Map.of(),

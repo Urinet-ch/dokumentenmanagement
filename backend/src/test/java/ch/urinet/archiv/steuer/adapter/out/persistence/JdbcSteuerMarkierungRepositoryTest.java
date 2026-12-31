@@ -279,6 +279,41 @@ class JdbcSteuerMarkierungRepositoryTest {
     }
 
     @Test
+    @Tag("req-3.10")
+    void steuerjahrAbfrageNutztSteuerjahrStattBelegkalenderjahr() {
+        UUID beleg = UUID.randomUUID();
+        weitereDokumente.add(beleg);
+        SteuerMarkierung markierung = SteuerMarkierung.neu(UUID.randomUUID(), beleg, 2026,
+                new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"),
+                new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.MANUELL, false,
+                "Synthetische Zuordnung", "inhaber", ZEIT);
+
+        im(URINET, () -> {
+            entityManager.createNativeQuery("""
+                            insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, archiviert,
+                                bestaetigt, vertraulichkeit)
+                            values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, 2026, :zeit, :zeit, 'NORMAL')
+                            """)
+                    .setParameter("id", beleg)
+                    .setParameter("datum", LocalDate.of(2025, 12, 31))
+                    .setParameter("zeit", ZEIT)
+                    .executeUpdate();
+            repository.anlegen(markierung);
+            repository.versionAnhaengen(markierung.statusSetzen(
+                    SteuerMarkierungStatus.BESTAETIGT, "inhaber", ZEIT.plusSeconds(1)), 1);
+            return null;
+        });
+
+        assertThat(im(URINET, () -> uebersicht.laden(2025, null, 0, 100))).isEmpty();
+        assertThat(im(URINET, () -> uebersicht.laden(2026, null, 0, 100)))
+                .singleElement()
+                .satisfies(zeile -> {
+                    assertThat(zeile.datum()).isEqualTo(LocalDate.of(2025, 12, 31));
+                    assertThat(zeile.betrag()).isEqualByComparingTo("12.34");
+                });
+    }
+
+    @Test
     void uebersichtBegrenztZeilenUndSetztStatementTimeout() {
         int steuerjahr = im(URINET, () -> ((Number) entityManager.createNativeQuery("""
                 select g from generate_series(2477, 9999) g
