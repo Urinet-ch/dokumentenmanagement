@@ -19,8 +19,8 @@ import java.util.Optional;
 
 /**
  * Tabelle {@code alarm} im Schema {@code m_<code>} per JDBC, Schema immer qualifiziert (läuft im Scheduler ohne
- * Mandant der Anfrage). {@link #beanspruchen} ist ein bedingtes {@code UPDATE}; bei Verwaltungsalarmen läuft der
- * Anspruch nach zehn Minuten ab, damit ein abgebrochener Worker die Zustellung nicht dauerhaft verhindert.
+ * Mandant der Anfrage). {@link #beanspruchen} ist ein bedingtes {@code UPDATE}; Ansprüche laufen nach zehn Minuten ab,
+ * damit ein abgebrochener Worker die Zustellung nicht dauerhaft verhindert.
  */
 @ApplicationScoped
 public class JdbcAlarmSpeicher implements AlarmSpeicher {
@@ -38,10 +38,11 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement neu = verbindung.prepareStatement("insert into " + tabelle + " (schluessel) "
                      + "select unnest(?::text[]) on conflict (schluessel) do update set erstmals = clock_timestamp(), "
-                     + "gemeldet = null, erledigt = null where alarm.erledigt is not null");
+                     + "gemeldet = null, erledigt = null, anspruch_bis = null where alarm.erledigt is not null");
              PreparedStatement erledigt = verbindung.prepareStatement("update " + tabelle
                      + " set erledigt = clock_timestamp() where erledigt is null and starts_with(schluessel, ?) "
                      + "and not (schluessel = any(?::text[])) and (not ? or gemeldet is not null)")) {
+            // Erledigen lässt einen laufenden Anspruch stehen: Der andere Prozess kann seinen Versand noch bestätigen.
             // zwei Anweisungen ohne gemeinsame Transaktion: Bricht die zweite ab, holt der nächste Lauf sie nach
             neu.setArray(1, verbindung.createArrayOf("text", schluessel));
             neu.executeUpdate();
@@ -68,16 +69,12 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
 
     @Override
     public Optional<Instant> beanspruchen(MandantCode mandant, Befund befund) {
-        // Ein rückgestellter Zugangsnotfall bleibt bis zur erfolgreichen Zustellung meldbar.
-        String sql = verwaltungsalarm(befund)
-                ? "update " + mandant.schema() + ".alarm set anspruch_bis = clock_timestamp() + interval '10 minutes' "
-                    + "where schluessel = ? and gemeldet is null and (erledigt is null"
-                    + (befund.quelle() == Befund.Quelle.ZUGANG
-                    ? " or " + zugangsalarmBleibtMeldbarNachRueckstellung() : "")
-                    + ") "
-                    + "and (anspruch_bis is null or anspruch_bis < clock_timestamp()) returning anspruch_bis"
-                : "update " + mandant.schema() + ".alarm set gemeldet = clock_timestamp() "
-                    + "where schluessel = ? and gemeldet is null and erledigt is null returning gemeldet";
+        String erledigungsbedingung = befund.quelle() == Befund.Quelle.ZUGANG
+                ? " or " + zugangsalarmBleibtMeldbarNachRueckstellung() : "";
+        String sql = "update " + mandant.schema() + ".alarm "
+                + "set anspruch_bis = clock_timestamp() + interval '10 minutes' "
+                + "where schluessel = ? and gemeldet is null and (erledigt is null" + erledigungsbedingung + ") "
+                + "and (anspruch_bis is null or anspruch_bis < clock_timestamp()) returning anspruch_bis";
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement aendern =
                 verbindung.prepareStatement(sql)) {
             aendern.setString(1, befund.schluessel());
@@ -92,9 +89,6 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
 
     @Override
     public void bestaetigen(MandantCode mandant, Befund befund, Instant anspruch) {
-        if (!verwaltungsalarm(befund)) {
-            return;
-        }
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement aendern =
                 verbindung.prepareStatement("update " + mandant.schema()
                         + ".alarm set gemeldet = clock_timestamp(), anspruch_bis = null, "
@@ -111,32 +105,24 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
             aendern.setString(2, befund.schluessel());
             aendern.setObject(3, anspruch.atOffset(ZoneOffset.UTC));
             if (aendern.executeUpdate() != 1) {
-                throw new IllegalStateException("Zustellung des Verwaltungsalarms nicht bestätigt");
+                throw new IllegalStateException("Alarmzustellung nicht bestätigt");
             }
         } catch (SQLException e) {
-            throw JdbcAuftragSchlange.fehler("Zustellung des Verwaltungsalarms nicht bestätigt", e);
+            throw JdbcAuftragSchlange.fehler("Alarmzustellung nicht bestätigt", e);
         }
     }
 
     @Override
     public void freigeben(MandantCode mandant, Befund befund, Instant anspruch) {
-        String spalte = verwaltungsalarm(befund) ? "anspruch_bis" : "gemeldet";
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement aendern =
-                verbindung.prepareStatement("update " + mandant.schema() + ".alarm set " + spalte + " = null "
-                        + "where schluessel = ? and " + spalte + " = ?")) {
+                verbindung.prepareStatement("update " + mandant.schema()
+                        + ".alarm set anspruch_bis = null where schluessel = ? and anspruch_bis = ?")) {
             aendern.setString(1, befund.schluessel());
             aendern.setObject(2, anspruch.atOffset(ZoneOffset.UTC));
             aendern.executeUpdate();
         } catch (SQLException e) {
             throw JdbcAuftragSchlange.fehler("Alarm nicht freigegeben", e);
         }
-    }
-
-    private static boolean verwaltungsalarm(Befund befund) {
-        return befund.quelle() == Befund.Quelle.ABGLEICH || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
-                || befund.quelle() == Befund.Quelle.SCAN || befund.quelle() == Befund.Quelle.APITOKEN
-                || befund.quelle() == Befund.Quelle.CHAT_BUDGET
-                || befund.quelle() == Befund.Quelle.ZUGANG;
     }
 
     private static String zugangsalarmBleibtMeldbarNachRueckstellung() {

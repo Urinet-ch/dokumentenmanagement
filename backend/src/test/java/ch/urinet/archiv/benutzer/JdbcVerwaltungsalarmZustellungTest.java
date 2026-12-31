@@ -20,6 +20,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -113,6 +114,70 @@ class JdbcVerwaltungsalarmZustellungTest {
     }
 
     @Test
+    void jederAlarmtypKannNachAbbruchErneutVersandtUndJeMandantEinmalBestaetigtWerden() throws Exception {
+        List<MandantCode> mandanten = List.of(URINET, VHF);
+        for (MandantCode mandant : mandanten) {
+            vorbereiten(mandant);
+        }
+        List<Befund> befunde = Arrays.stream(Befund.Quelle.values()).map(this::befund).toList();
+        try {
+            for (Befund befund : befunde) {
+                for (MandantCode mandant : mandanten) {
+                    speicher.vormerken(mandant, befund);
+                    Instant alterAnspruch = speicher.beanspruchen(mandant, befund).orElseThrow();
+
+                    anspruchAblaufenLassen(mandant, befund);
+                    Instant neuerAnspruch = speicher.beanspruchen(mandant, befund).orElseThrow();
+                    speicher.freigeben(mandant, befund, alterAnspruch);
+                    assertThat(speicher.beanspruchen(mandant, befund)).isEmpty();
+
+                    speicher.bestaetigen(mandant, befund, neuerAnspruch);
+                    anspruchAblaufenLassen(mandant, befund);
+                    assertThat(speicher.beanspruchen(mandant, befund)).isEmpty();
+                }
+            }
+        } finally {
+            for (MandantCode mandant : mandanten) {
+                for (Befund befund : befunde) {
+                    alarmEntfernen(mandant, befund);
+                }
+            }
+        }
+    }
+
+    @Test
+    void erledigenWaehrendDesVersandsLaesstDieBestaetigungZuUndLoestKeineZweiteMailAus() throws Exception {
+        vorbereiten(URINET);
+        Befund befund = new Befund(Befund.Quelle.ZUGANG, "alarm-" + UUID.randomUUID(), Befund.ZUGANG_NOTFALL);
+        speicher.vormerken(URINET, befund);
+        try {
+            Instant anspruch = speicher.beanspruchen(URINET, befund).orElseThrow();
+            speicher.abgleichen(URINET, Befund.Quelle.ZUGANG, List.of());
+            assertThat(speicher.beanspruchen(URINET, befund)).as("Versand läuft noch").isEmpty();
+            speicher.bestaetigen(URINET, befund, anspruch);
+            assertThat(speicher.beanspruchen(URINET, befund)).isEmpty();
+        } finally {
+            alarmEntfernen(URINET, befund);
+        }
+    }
+
+    @Test
+    void nachMehrerenFehlversuchenBleibtEinAlarmWiederholbar() throws Exception {
+        vorbereiten(URINET);
+        Befund befund = befund(Befund.Quelle.DOKUMENT);
+        speicher.vormerken(URINET, befund);
+        try {
+            for (int versuch = 0; versuch < 3; versuch++) {
+                Instant anspruch = speicher.beanspruchen(URINET, befund).orElseThrow();
+                speicher.freigeben(URINET, befund, anspruch);
+            }
+            assertThat(speicher.beanspruchen(URINET, befund)).isPresent();
+        } finally {
+            alarmEntfernen(URINET, befund);
+        }
+    }
+
+    @Test
     void apiStartMitOffenemZugangGeaendertLaesstAlarmMeldbar() throws Exception {
         vorbereiten(URINET);
         Befund befund = new Befund(Befund.Quelle.ZUGANG, "version-" + UUID.randomUUID(),
@@ -139,13 +204,36 @@ class JdbcVerwaltungsalarmZustellungTest {
         return speicher.beanspruchen(URINET, befund);
     }
 
+    private Befund befund(Befund.Quelle quelle) {
+        String id = "alarm-" + UUID.randomUUID();
+        if (quelle == Befund.Quelle.APITOKEN) {
+            return new Befund(quelle, id, "TEST", null,
+                    new Befund.TokenDetails(UUID.randomUUID().toString(), "lesen", Optional.empty(), "test"));
+        }
+        return new Befund(quelle, id, "TEST");
+    }
+
     private void anspruchAblaufenLassen(Befund befund) throws Exception {
+        anspruchAblaufenLassen(URINET, befund);
+    }
+
+    private void anspruchAblaufenLassen(MandantCode mandant, Befund befund) throws Exception {
         try (Connection verbindung = datenquelle.getConnection();
              PreparedStatement aendern = verbindung.prepareStatement(
-                     "update m_urinet.alarm set anspruch_bis = clock_timestamp() - interval '1 second' "
+                     "update " + mandant.schema() + ".alarm "
+                             + "set anspruch_bis = clock_timestamp() - interval '1 second' "
                              + "where schluessel = ?")) {
             aendern.setString(1, befund.schluessel());
             assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    private void alarmEntfernen(MandantCode mandant, Befund befund) throws Exception {
+        try (Connection verbindung = datenquelle.getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement(
+                     "delete from " + mandant.schema() + ".alarm where schluessel = ?")) {
+            loeschen.setString(1, befund.schluessel());
+            loeschen.executeUpdate();
         }
     }
 

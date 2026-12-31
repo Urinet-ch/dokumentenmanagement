@@ -62,7 +62,7 @@ lesende Vorprüfungen; auch sie ist kein Betriebsnachweis.
   (Quelle, Gegenstand, Status) geht genau eine Mail, auch wenn der Befund viele Läufe lang bestehen bleibt. Ist er
   behoben, wird der Alarm erledigt (ohne Mail). Wechselt ein Dokument den Status und steht wieder zu lange, ist das ein
   neuer Befund und damit eine neue Mail. Scheitert der Versand, versucht es der nächste Lauf wieder.
-- **Verwaltungsalarme nach einem Abbruch.** Ihre Versandansprüche laufen nach zehn Minuten ab. Ist die Mail bereits
+- **Alarme nach einem Abbruch.** Versandansprüche laufen bei allen Befunden nach zehn Minuten ab. Ist die Mail bereits
   versandt, aber ihre Bestätigung noch nicht gespeichert, kann sie beim Wiederanlauf nochmals verschickt werden;
   andernfalls würde ein Absturz den Alarm verlieren. Ein verschwundener Abgleichbefund bleibt bis zum Versand offen.
   Je Lauf bearbeitet die Überwachung höchstens 200 ausstehende Verwaltungsalarme pro Mandant; weitere folgen im nächsten

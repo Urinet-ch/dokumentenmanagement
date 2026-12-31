@@ -50,13 +50,29 @@ class UeberwachungTest {
     }
 
     @Test
+    void dauerhaftFehlendeMailWirdBeiJedemLaufErneutVersucht() {
+        post.zustellen = false;
+        Ueberwachung ueberwachung = ueberwachung(List.of(URINET), Optional.empty());
+
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(post.versuche).containsExactly(HAENGT, HAENGT, HAENGT);
+
+        post.zustellen = true;
+        assertThat(ueberwachung.pruefen()).isEqualTo(1);
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(post.versuche).containsExactly(HAENGT, HAENGT, HAENGT, HAENGT);
+    }
+
+    @Test
     void scheitertAuchDasFreigebenSendetDerNaechsteLauf() {
         post.zustellen = false;
         speicher.freigebenScheitert = 1;
         Ueberwachung ueberwachung = ueberwachung(List.of(URINET), Optional.empty());
 
         assertThat(ueberwachung.pruefen()).isZero();
-        assertThat(speicher.gemeldet).as("Anspruch bleibt nach gescheitertem Freigeben").isNotEmpty();
+        assertThat(speicher.ansprueche).as("Anspruch bleibt nach gescheitertem Freigeben").isNotEmpty();
         post.zustellen = true;
         assertThat(ueberwachung.pruefen()).isEqualTo(1);
         assertThat(ueberwachung.pruefen()).isZero();
@@ -423,6 +439,7 @@ class UeberwachungTest {
 
         private final Set<String> offen = new HashSet<>();
         private final Map<String, Instant> gemeldet = new HashMap<>();
+        private final Map<String, Instant> ansprueche = new HashMap<>();
         private int freigebenScheitert;
         private long uhr;
         private final List<Befund.Quelle> abgeglichen = new ArrayList<>();
@@ -436,6 +453,7 @@ class UeberwachungTest {
             offen.stream().filter(s -> s.startsWith(prefix) && !aktuelle.contains(s)).toList().forEach(s -> {
                 offen.remove(s);
                 gemeldet.remove(s);
+                ansprueche.remove(s);
             });
             befunde.forEach(b -> offen.add(mandant.wert() + "/" + b.schluessel()));
         }
@@ -448,17 +466,19 @@ class UeberwachungTest {
         @Override
         public Optional<Instant> beanspruchen(MandantCode mandant, Befund befund) {
             String schluessel = mandant.wert() + "/" + befund.schluessel();
-            if (!offen.contains(schluessel) || gemeldet.containsKey(schluessel)) {
+            if (!offen.contains(schluessel) || gemeldet.containsKey(schluessel) || ansprueche.containsKey(schluessel)) {
                 return Optional.empty();
             }
             Instant anspruch = Instant.EPOCH.plusMillis(++uhr);
-            gemeldet.put(schluessel, anspruch);
+            ansprueche.put(schluessel, anspruch);
             return Optional.of(anspruch);
         }
 
         @Override
         public void bestaetigen(MandantCode mandant, Befund befund, Instant anspruch) {
-            assertThat(gemeldet.get(mandant.wert() + "/" + befund.schluessel())).isEqualTo(anspruch);
+            String schluessel = mandant.wert() + "/" + befund.schluessel();
+            assertThat(ansprueche.remove(schluessel)).isEqualTo(anspruch);
+            gemeldet.put(schluessel, anspruch);
         }
 
         @Override
@@ -467,7 +487,7 @@ class UeberwachungTest {
                 freigebenScheitert--;
                 throw new IllegalStateException("Verbindung nicht erhalten");
             }
-            gemeldet.remove(mandant.wert() + "/" + befund.schluessel(), anspruch);
+            ansprueche.remove(mandant.wert() + "/" + befund.schluessel(), anspruch);
         }
     }
 
