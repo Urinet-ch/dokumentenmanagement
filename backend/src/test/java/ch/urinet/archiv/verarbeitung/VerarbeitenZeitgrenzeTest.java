@@ -95,6 +95,10 @@ class VerarbeitenZeitgrenzeTest {
                 "Langer Testbeleg", "Zeile mit Text fuer die Texterkennung", "Noch eine Zeile Text")));
         List<Quelle> dateien = List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf", pdf));
         UUID id = hilfe.anlegen("urinet", "SCAN", dateien);
+        String[] original = hilfe.dateien("urinet", id).get("ORIGINAL-1");
+        assertThat(original).isNotNull();
+        List<String> originalVersionen = hilfe.versionen("urinet", original[1]);
+        assertThat(originalVersionen).hasSize(1);
         long auftrag = hilfe.einreihen("urinet", id);
         auftragId = auftrag;
         Set<Path> verzeichnisseVorher = verzeichnisse();
@@ -129,6 +133,8 @@ class VerarbeitenZeitgrenzeTest {
         assertThat((String) dokument.get("fehler"))
                 .contains("Zeitgrenze überschritten")
                 .doesNotContain("nach 3 Versuchen");
+        assertThat(hilfe.dateien("urinet", id).get("ORIGINAL-1")).containsExactly(original);
+        assertThat(hilfe.versionen("urinet", original[1])).containsExactlyElementsOf(originalVersionen);
         assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.pdfaSchluessel(id))).isEmpty();
         assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.vorschauOrdner(id))).isEmpty();
         assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
