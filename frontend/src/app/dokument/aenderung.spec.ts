@@ -255,6 +255,27 @@ describe('Metadaten bearbeiten: Änderung (Req 10.1)', () => {
     });
   });
 
+  it('wendet die Geschäftsjahrgrenzen aus der API an', () => {
+    const d = DOKUMENT();
+    const start = formularAus(d);
+    const grund = 'Grenzprüfung';
+    for (const geschaeftsjahr of ['1900', '2999']) {
+      expect(
+        aenderungAus(
+          d,
+          start,
+          { ...start, titel: 'Neu', geschaeftsjahr, grund },
+          kontext(),
+        ),
+      ).toHaveProperty('aenderung');
+    }
+    for (const geschaeftsjahr of ['1899', '3000']) {
+      expect(
+        aenderungAus(d, start, { ...start, geschaeftsjahr, grund }, kontext()),
+      ).toMatchObject({ pruefung: { felder: ['geschaeftsjahr'] } });
+    }
+  });
+
   it('meldet, wenn nichts geändert ist', () => {
     const d = DOKUMENT();
     const start = formularAus(d);

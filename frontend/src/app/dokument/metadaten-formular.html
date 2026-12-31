@@ -71,6 +71,7 @@
         type="text"
         inputmode="numeric"
         maxlength="4"
+        [attr.aria-describedby]="ungueltig('geschaeftsjahr') ? 'formular-fehler' : null"
         [attr.aria-invalid]="ungueltig('geschaeftsjahr') || null"
         [value]="f.geschaeftsjahr"
         (input)="setze('geschaeftsjahr', wert($event))"

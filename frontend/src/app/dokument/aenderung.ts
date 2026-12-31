@@ -96,6 +96,8 @@ const GANZZAHL = /^-?\d{1,15}$/;
 const ZAHL = /^-?\d{1,15}([.,]\d+)?$/;
 const WAEHRUNG = /^[A-Za-z]{3}$/;
 const JAHR = /^\d{4}$/;
+const GESCHAEFTSJAHR_MIN = 1900;
+const GESCHAEFTSJAHR_MAX = 2999;
 
 const T = TEXTE.dokument.bearbeiten;
 
@@ -384,7 +386,13 @@ export function aenderungAus(
   }
   if (geaendert('geschaeftsjahr')) {
     const jahr = neu.geschaeftsjahr.trim();
-    if ((jahr === '' && archiviert) || (jahr !== '' && !JAHR.test(jahr))) {
+    if (
+      (jahr === '' && archiviert) ||
+      (jahr !== '' &&
+        (!JAHR.test(jahr) ||
+          Number(jahr) < GESCHAEFTSJAHR_MIN ||
+          Number(jahr) > GESCHAEFTSJAHR_MAX))
+    ) {
       felder.push('geschaeftsjahr');
     } else {
       aenderung['geschaeftsjahr'] = jahr === '' ? null : Number(jahr);
