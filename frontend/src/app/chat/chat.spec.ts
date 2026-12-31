@@ -49,7 +49,12 @@ class ChatAttrappe extends ChatPort {
   anlegen(modus: ChatModus): Observable<GespraechKopf> {
     this.angelegt.push(modus);
     if (this.anlegenFehler) return throwError(() => new ChatFehler('NICHT_ERLAUBT'));
-    return of({ id: 'neues-wissen', titel: 'Neues Gespräch', geaendert: '2026-11-24T00:00:00Z', modus });
+    return of({
+      id: 'neues-wissen',
+      titel: 'Neues Gespräch',
+      geaendert: '2026-11-24T00:00:00Z',
+      modus,
+    });
   }
   gespraeche(): Observable<GespraechKopf[]> {
     this.listeAbrufe++;
@@ -90,15 +95,31 @@ describe('Chat (Req 6.1–6.3)', () => {
     darfAnalyse = true;
     wissen = true;
     port.liste = [
-      { id: 'g1', titel: 'Offene Rechnungen im November', geaendert: '2026-11-13T23:30:00Z', modus: 'ARCHIV' },
+      {
+        id: 'g1',
+        titel: 'Offene Rechnungen im November',
+        geaendert: '2026-11-13T23:30:00Z',
+        modus: 'ARCHIV',
+      },
       { id: 'g2', titel: 'Fristen 2027', geaendert: '2026-11-01T08:00:00Z', modus: 'WISSEN' },
     ];
     TestBed.configureTestingModule({
       imports: [Chat],
-      providers: [provideRouter([]), { provide: ChatPort, useValue: port },
-        { provide: ChatService, useValue: { apiV1ChatNachrichtenIdBewertungGet: () =>
-          throwError(() => new HttpErrorResponse({ status: 404 })) } },
-        { provide: AnmeldungService, useValue: { darf: (a: Aktion) => darfAnalyse && (wissen || !WISSEN_AKTIONEN.has(a)) } }],
+      providers: [
+        provideRouter([]),
+        { provide: ChatPort, useValue: port },
+        {
+          provide: ChatService,
+          useValue: {
+            apiV1ChatNachrichtenIdBewertungGet: () =>
+              throwError(() => new HttpErrorResponse({ status: 404 })),
+          },
+        },
+        {
+          provide: AnmeldungService,
+          useValue: { darf: (a: Aktion) => darfAnalyse && (wissen || !WISSEN_AKTIONEN.has(a)) },
+        },
+      ],
     });
     await oeffnen();
   });
@@ -168,7 +189,9 @@ describe('Chat (Req 6.1–6.3)', () => {
     const frage = await senden('Was gilt?');
     expect(port.angelegt).toEqual(['WISSEN']);
     expect(frage.gespraechId).toBe('neues-wissen');
-    expect(element.querySelector('[data-test=aktiver-modus]')?.textContent).toContain(TEXTE.chatModus.wissen);
+    expect(element.querySelector('[data-test=aktiver-modus]')?.textContent).toContain(
+      TEXTE.chatModus.wissen,
+    );
     expect(element.querySelector('[role=group]')).toBeNull();
   });
 
@@ -195,7 +218,9 @@ describe('Chat (Req 6.1–6.3)', () => {
     port.verlauf.set('g2', []);
     element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
     await fixture.whenStable();
-    expect(element.querySelector('[data-test=aktiver-modus]')?.textContent).toContain(TEXTE.chatModus.wissen);
+    expect(element.querySelector('[data-test=aktiver-modus]')?.textContent).toContain(
+      TEXTE.chatModus.wissen,
+    );
     expect(element.querySelector('[role=group]')).toBeNull();
   });
 
@@ -227,8 +252,9 @@ describe('Chat (Req 6.1–6.3)', () => {
   });
 
   it('zeigt Modellausgaben im Strom und Verlauf ohne Bilder oder fremde Links (MF-27, MF-34)', async () => {
-    const ausgabe = '![Bild](https://example.invalid/bild) [Link](https://example.invalid/) '
-      + '<img src="https://example.invalid/bild" onerror="alert(1)"><script>alert(1)</script>';
+    const ausgabe =
+      '![Bild](https://example.invalid/bild) [Link](https://example.invalid/) ' +
+      '<img src="https://example.invalid/bild" onerror="alert(1)"><script>alert(1)</script>';
     await senden('Frage');
     await ereignis({ typ: 'text', delta: ausgabe });
     const pruefen = () => {
@@ -239,7 +265,9 @@ describe('Chat (Req 6.1–6.3)', () => {
     pruefen();
     await ereignis({ typ: 'fertig', gespraechId: 'g1' });
     port.fragen_.at(-1)!.strom.complete();
-    port.verlauf.set('g1', [{ rolle: 'ASSISTENT', inhalt: ausgabe, quellen: [], status: 'OK', zeit: '' }]);
+    port.verlauf.set('g1', [
+      { rolle: 'ASSISTENT', inhalt: ausgabe, quellen: [], status: 'OK', zeit: '' },
+    ]);
     element.querySelector<HTMLButtonElement>('[data-test=gespraech]')!.click();
     await fixture.whenStable();
     pruefen();
@@ -324,8 +352,10 @@ describe('Chat (Req 6.1–6.3)', () => {
     await ereignis({
       typ: 'quellen',
       quellen: [
-        { wissen: { titel: 'Konzept', link: '/wissen/konzepte/test' },
-          dokumente: [{ titel: 'Beleg', link: '/dokument/d1', seiten: '1–2' }] },
+        {
+          wissen: { titel: 'Konzept', link: '/wissen/konzepte/test' },
+          dokumente: [{ titel: 'Beleg', link: '/dokument/d1', seiten: '1–2' }],
+        },
         { wissen: { titel: 'Fremd', link: '/wissen/../verwaltung' }, dokumente: [] },
       ],
     });
@@ -348,7 +378,9 @@ describe('Chat (Req 6.1–6.3)', () => {
       expect(element.querySelector('[role=group]')).toBeNull();
       expect(element.querySelector('[data-test=aktiver-modus]')).toBeNull();
       expect(element.querySelectorAll('[data-test=gespraech-modus]').length).toBe(0);
-      const titel = [...element.querySelectorAll('[data-test=gespraech]')].map((g) => g.textContent ?? '');
+      const titel = [...element.querySelectorAll('[data-test=gespraech]')].map(
+        (g) => g.textContent ?? '',
+      );
       expect(titel.length).toBe(1);
       expect(titel[0]).toContain('Offene Rechnungen im November');
       expect(element.querySelector(`a[href="/wissen/entwuerfe/meine"]`)).toBeNull();
@@ -365,7 +397,10 @@ describe('Chat (Req 6.1–6.3)', () => {
       await ereignis({
         typ: 'quellen',
         quellen: [
-          { wissen: { titel: null, link: null }, dokumente: [{ titel: 'Beleg', link: '/dokument/d1' }] },
+          {
+            wissen: { titel: null, link: null },
+            dokumente: [{ titel: 'Beleg', link: '/dokument/d1' }],
+          },
           { wissen: { titel: 'Konzept', link: '/wissen/konzepte/test' }, dokumente: [] },
         ],
       });
@@ -390,6 +425,19 @@ describe('Chat (Req 6.1–6.3)', () => {
     );
     expect(antworten()).toEqual(['Teil']);
     expect((await senden('Nochmals')).gespraechId).toBe('g5');
+  });
+
+  it('stellt die Frage bei 401 wieder her und sendet sie nicht automatisch erneut', async () => {
+    const frage = await senden('Allgemeine Testfrage?');
+    frage.strom.error(new ChatFehler('SITZUNG'));
+    await fixture.whenStable();
+
+    expect(feld().value).toBe('Allgemeine Testfrage?');
+    expect(element.querySelector('.gespraech > [role=alert]')?.textContent?.trim()).toBe(
+      fehlerText(new ChatFehler('SITZUNG'), new Date()),
+    );
+    expect(element.querySelectorAll('[data-test=frage]')).toHaveLength(0);
+    expect(port.fragen_).toHaveLength(1);
   });
 
   it('zeigt bei 429 die Uhrzeit, ab der es weitergeht, und legt die Frage zurück ins Feld', async () => {
@@ -448,7 +496,9 @@ describe('Chat (Req 6.1–6.3)', () => {
       port.fragen_.at(-1)!.strom.error(new ChatFehler('ZU_VIELE', null, 'STUNDENLIMIT'));
       fixture.detectChanges();
 
-      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(t.zuVieleOhneRetryAfter);
+      expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(
+        t.zuVieleOhneRetryAfter,
+      );
       expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
         TEXTE.httpFehler.warteCountdown(5),
       );
@@ -492,7 +542,9 @@ describe('Chat (Req 6.1–6.3)', () => {
     const text = (sekunden: number | null, grund: 'STUNDENLIMIT' | 'LAEUFT' | null = null) =>
       fehlerText(new ChatFehler('ZU_VIELE', sekunden, grund), jetzt);
     // rollendes Stundenlimit kurz vor Ablauf: 30 s sind kein Zeichen einer laufenden Frage
-    expect(text(30)).toBe('Sie haben in dieser Stunde 100 Fragen gestellt. Ab 09:02 geht es weiter.');
+    expect(text(30)).toBe(
+      'Sie haben in dieser Stunde 100 Fragen gestellt. Ab 09:02 geht es weiter.',
+    );
     expect(text(5)).toBe(t.laufend);
     expect(text(90, 'LAEUFT')).toBe(t.laufend);
     expect(text(null, 'LAEUFT')).toBe(t.laufend);
@@ -589,19 +641,41 @@ describe('Chat (Req 6.1–6.3)', () => {
 
   it('bietet die Analyse nur für berechtigte und geeignete Antworten an', async () => {
     port.verlauf.set('g1', [
-      { id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true },
-      { id: '2', rolle: 'ASSISTENT', inhalt: 'Nicht geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: false },
+      {
+        id: '1',
+        rolle: 'ASSISTENT',
+        inhalt: 'Geeignet',
+        quellen: [],
+        status: 'OK',
+        zeit: '',
+        analyseMoeglich: true,
+      },
+      {
+        id: '2',
+        rolle: 'ASSISTENT',
+        inhalt: 'Nicht geeignet',
+        quellen: [],
+        status: 'OK',
+        zeit: '',
+        analyseMoeglich: false,
+      },
     ]);
     (element.querySelector('[data-test=gespraech]') as HTMLButtonElement).click();
     await fixture.whenStable();
     expect(element.querySelectorAll('button').length).toBeGreaterThan(0);
-    expect([...element.querySelectorAll('button')].filter((b) => b.textContent?.trim() === t.analyseVorschlagen))
-      .toHaveLength(1);
+    expect(
+      [...element.querySelectorAll('button')].filter(
+        (b) => b.textContent?.trim() === t.analyseVorschlagen,
+      ),
+    ).toHaveLength(1);
     knopf(t.analyseVorschlagen)!.click();
     await fixture.whenStable();
     expect(port.vorgeschlagen).toEqual(['1']);
-    expect(element.querySelector('a[href="/wissen/entwuerfe/meine/00000000-0000-0000-0000-000000000001"]'))
-      .not.toBeNull();
+    expect(
+      element.querySelector(
+        'a[href="/wissen/entwuerfe/meine/00000000-0000-0000-0000-000000000001"]',
+      ),
+    ).not.toBeNull();
     darfAnalyse = false;
     fixture.detectChanges();
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();
@@ -609,7 +683,15 @@ describe('Chat (Req 6.1–6.3)', () => {
 
   it('blendet die Analyse nach einem Steuerwerkzeugaufruf im laufenden Gespräch aus', async () => {
     port.verlauf.set('g1', [
-      { id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true },
+      {
+        id: '1',
+        rolle: 'ASSISTENT',
+        inhalt: 'Geeignet',
+        quellen: [],
+        status: 'OK',
+        zeit: '',
+        analyseMoeglich: true,
+      },
     ]);
     (element.querySelector('[data-test=gespraech]') as HTMLButtonElement).click();
     await fixture.whenStable();
@@ -632,9 +714,12 @@ describe('Chat (Req 6.1–6.3)', () => {
       laufId: '00000000-0000-4000-8000-000000000001',
     });
 
-    expect(element.querySelector('[data-test=bewertung-steuer-datenschutz]')?.textContent?.trim())
-      .toBe('Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den ' +
-        'Bewertungsexport übernommen. Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
+    expect(
+      element.querySelector('[data-test=bewertung-steuer-datenschutz]')?.textContent?.trim(),
+    ).toBe(
+      'Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den ' +
+        'Bewertungsexport übernommen. Ihre Bewertung wird ohne Frage und Antwort gespeichert.',
+    );
     expect(element.querySelector('[data-test=bewertung-datenschutz]')).toBeNull();
     expect(element.querySelector('[data-test=bewertung]')).not.toBeNull();
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();
@@ -642,7 +727,13 @@ describe('Chat (Req 6.1–6.3)', () => {
 
   it('aktualisiert ältere Analyseangebote auch bei einer Antwort ohne Nachrichten-ID', async () => {
     const geeignet: GespeicherteNachricht = {
-      id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true,
+      id: '1',
+      rolle: 'ASSISTENT',
+      inhalt: 'Geeignet',
+      quellen: [],
+      status: 'OK',
+      zeit: '',
+      analyseMoeglich: true,
     };
     port.verlauf.set('g1', [geeignet]);
     element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[0].click();
@@ -665,7 +756,13 @@ describe('Chat (Req 6.1–6.3)', () => {
 
   it('behält die Analysesperre bei fehlgeschlagenem Gesprächswechsel und setzt sie bei Erfolg zurück', async () => {
     const geeignet: GespeicherteNachricht = {
-      id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true,
+      id: '1',
+      rolle: 'ASSISTENT',
+      inhalt: 'Geeignet',
+      quellen: [],
+      status: 'OK',
+      zeit: '',
+      analyseMoeglich: true,
     };
     port.verlauf.set('g1', [geeignet]);
     element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[0].click();
@@ -681,7 +778,9 @@ describe('Chat (Req 6.1–6.3)', () => {
 
     element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
     await fixture.whenStable();
-    expect(element.querySelector('.gespraech > [role=alert]')!.textContent).toBe(t.fehler['NICHT_GEFUNDEN']);
+    expect(element.querySelector('.gespraech > [role=alert]')!.textContent).toBe(
+      t.fehler['NICHT_GEFUNDEN'],
+    );
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();
     expect(antworten()).toContain('Geeignet');
 
@@ -715,7 +814,13 @@ describe('Chat (Req 6.1–6.3)', () => {
     element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
     await fixture.whenStable();
     port.gespraechAntworten[1].next([
-      { rolle: 'ASSISTENT', inhalt: 'Erneut geladener Verlauf', quellen: [], status: 'OK', zeit: '' },
+      {
+        rolle: 'ASSISTENT',
+        inhalt: 'Erneut geladener Verlauf',
+        quellen: [],
+        status: 'OK',
+        zeit: '',
+      },
     ]);
     await fixture.whenStable();
     expect(element.textContent).toContain('Erneut geladener Verlauf');
@@ -739,7 +844,15 @@ describe('Chat (Req 6.1–6.3)', () => {
 
     port.gespraechManuell = false;
     port.verlauf.set('g3', [
-      { id: '9', rolle: 'ASSISTENT', inhalt: 'Neue Antwort', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true },
+      {
+        id: '9',
+        rolle: 'ASSISTENT',
+        inhalt: 'Neue Antwort',
+        quellen: [],
+        status: 'OK',
+        zeit: '',
+        analyseMoeglich: true,
+      },
     ]);
     await senden('Neue Frage');
     await ereignis({ typ: 'text', delta: 'Neue Antwort' });
@@ -792,7 +905,9 @@ describe('Chat (Req 6.1–6.3)', () => {
       (element.querySelectorAll('[data-test=gespraech]')[0] as HTMLButtonElement).click();
       fixture.detectChanges();
       expect(element.querySelector('[data-test="429-meldung"]')?.textContent).toBe(t.laufend);
-      expect(element.querySelectorAll('[role=alert]:not([data-test="429-meldung"])')).toHaveLength(0);
+      expect(element.querySelectorAll('[role=alert]:not([data-test="429-meldung"])')).toHaveLength(
+        0,
+      );
 
       (element.querySelectorAll('[data-test=gespraech]')[1] as HTMLButtonElement).click();
       fixture.detectChanges();
