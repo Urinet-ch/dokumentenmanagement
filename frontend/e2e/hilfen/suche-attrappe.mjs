@@ -3,6 +3,7 @@
 // Ändern (PATCH mit If-Match, Pflicht-Grund bei ARCHIVIERT, Fassung in `versionen`; Aufgabe 4.6, Req 10.1) selbst. Die Inhalte sind
 // synthetisch (keine echten Belege). Den Vertrag der echten Suche belegen die Java-Szenarien (suche/volltextsuche.feature,
 // dokument/download.feature); hier geht es um die Oberfläche. Ohne das Token der Anmeldung antwortet die Attrappe mit 401.
+import { EventEmitter } from 'node:events';
 import { basisUrl } from './keycloak-attrappe.mjs';
 
 const origin = new URL(basisUrl).origin;
@@ -209,7 +210,7 @@ export async function sucheAttrappe(welt, { nurDokumentliste = false } = {}) {
   if (welt.suche) {
     return welt.suche;
   }
-  const zustand = { rerankerAusfall: false, anfragen: [], downloads: [], abgelehnt: 0, dateiAbrufe: [], aenderungen: [], bilder: [], beziehungen: [], stand: new Map(), retryAfterNaechsteSuche: null };
+  const zustand = { rerankerAusfall: false, anfragen: [], downloads: [], abgelehnt: 0, dateiAbrufe: [], aenderungen: [], bilder: [], beziehungen: [], stand: new Map(), retryAfterNaechsteSuche: null, ereignisse: new EventEmitter() };
   welt.suche = zustand;
   const json = (route, status, body) =>
     route.fulfill({ status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
@@ -262,6 +263,7 @@ export async function sucheAttrappe(welt, { nurDokumentliste = false } = {}) {
     }
     if (pfad === '/api/v1/dokumente') {
       zustand.anfragen.push(url.searchParams);
+      zustand.ereignisse.emit('aenderung');
       if (zustand.retryAfterNaechsteSuche !== null) {
         const retryAfter = zustand.retryAfterNaechsteSuche;
         zustand.retryAfterNaechsteSuche = null;

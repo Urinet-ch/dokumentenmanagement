@@ -8,6 +8,7 @@
 // Quellen kommen aus der Such-Attrappe (synthetisch); alle Daten sind synthetisch.
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { basisUrl } from './keycloak-attrappe.mjs';
 import { DOKUMENTE, sucheAttrappe } from './suche-attrappe.mjs';
 
@@ -193,6 +194,7 @@ export async function chatAttrappe(welt) {
     halte: [],
     freigaben: 0,
     abgebrochen: 0,
+    ereignisse: new EventEmitter(),
     server: null,
     weiter() {
       (this.halte[this.freigaben] ??= deferred()).freigeben();
@@ -231,6 +233,7 @@ export async function chatAttrappe(welt) {
     antwort.on('close', () => {
       if (offen) {
         chat.abgebrochen++;
+        chat.ereignisse.emit('aenderung');
       }
       offen = false;
     });

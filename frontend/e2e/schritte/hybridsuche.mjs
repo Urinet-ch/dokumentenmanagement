@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { direktHochladen, echteDokumente, inhalt } from '../hilfen/echtes-backend.mjs';
 import { HYBRID_REIHENFOLGE, sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
+import { journalWarten } from '../hilfen/journal-warten.mjs';
 import { filterOeffnen, letzteAnfrage, suchanfragen, suchantwortAbwarten } from './suche.mjs';
 
 const KEINE_ZAHL = /\d/;
@@ -205,10 +206,8 @@ Then('hat das Archiv im Modus hybrid mit degradiert geantwortet', async function
     this.weiterleitung.anfragen
       .filter((a) => a.methode === 'GET' && a.pfad === '/api/v1/dokumente' && a.query.get('modus') === 'hybrid')
       .at(-1);
-  // Die Antwort wird im Journal asynchron ergänzt
-  for (let versuch = 0; versuch < 100 && !letzte()?.antwort; versuch++) {
-    await this.seite.waitForTimeout(50);
-  }
+  await journalWarten(this.weiterleitung.ereignisse, () => letzte()?.antwort || this.weiterleitung.fehler, 'Antwort der Hybridsuche');
+  if (this.weiterleitung.fehler) throw this.weiterleitung.fehler;
   const anfrage = letzte();
   assert.ok(anfrage, 'keine Hybridsuche');
   assert.equal(anfrage.antwort?.modus, 'hybrid');
