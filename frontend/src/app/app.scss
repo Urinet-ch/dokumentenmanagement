@@ -433,6 +433,15 @@ main {
     gap: 6px;
   }
 
+  .kopf > .knopf,
+  .kopf > .benutzer {
+    flex: 0 0 44px;
+  }
+
+  .kopf > .abstand {
+    display: none;
+  }
+
   .kopf:has(.kopfsuche) .titel {
     display: none;
   }

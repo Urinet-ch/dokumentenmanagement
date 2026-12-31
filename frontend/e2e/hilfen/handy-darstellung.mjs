@@ -139,10 +139,16 @@ async function ansichtMessen(seite) {
       zuKlein: bedienflaechen
         .map((element) => {
           const rect = element.getBoundingClientRect();
+          const umgebung = [];
+          for (let eltern = element; eltern && umgebung.length < 5; eltern = eltern.parentElement) {
+            umgebung.push(kennung(eltern));
+          }
           return {
             name: kennung(element),
             breite: rect.width,
             hoehe: rect.height,
+            minBreite: getComputedStyle(element).minWidth,
+            umgebung: umgebung.join(' > '),
           };
         })
         .filter(({ breite, hoehe }) => breite < 44 || hoehe < 44),
