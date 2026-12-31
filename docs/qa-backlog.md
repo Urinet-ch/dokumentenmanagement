@@ -275,11 +275,7 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #2113 | `JdbcAuftragStandTest.java` | Temporäre Testzeile am Ende des Tests bereinigen. | Offen; die gemeinsame Testhilfe räumt sie vor dem nächsten Test auf. |
 | #2121 | `Suchanfrage.java`; `OeffentlicheAbfragen.java` | Auffindbarkeit bereits zerlegt gespeicherter Suchtexte prüfen. | Offen; im Review als Folgepunkt festgehalten. |
 | #2132 | `Nfc.java` | Null-Elemente der Tagliste ausdrücklich zurückweisen. | Offen; die Normalisierung lässt sie derzeit in der Liste. |
-| #2133 | PR-Beschreibung | Hinweis zum Stand von #2127 aktualisieren. | Offen; die Beschreibung nennt #2127 weiterhin als nicht auf `main`. |
 | #2134 | `QuellenResource.java` | OpenAPI-Grenze für Quellennamen bildet die Ablehnung reiner Leerzeichen nicht ab. | Offen. |
 | #2135 | `eingangskorb-karte.ts` | Änderungen über Partnerauswahl oder Entfernen ebenfalls beim Bestätigungsmarker berücksichtigen. | Offen; diese Wege lösen kein `input` oder `change` aus. |
-| #2139 | PR-Beschreibung | In der Übersicht die konkrete Lebensdauer- und Abschlusslogik je Datei benennen. | Offen. |
-| #2139 | `frontend/src/app` | Verhalten weiterer Ansichten bei schreibenden Anfragen nach dem Verlassen prüfen. | Offen; diese Ansichten waren nicht Teil der Prüfung. |
-| #2140 | `.kiro/specs/09-produktivimport/requirements.md` | Wirkung von `ab` bei einem Zeitraum mit Jahresfeld klären. | Offen; Entscheid nötig. |
+| #2139 | `frontend/src/app` | Verhalten weiterer Ansichten bei schreibenden Anfragen nach dem Verlassen prüfen. | In Arbeit (#2147). |
 | #2141 | `docs/spikes/abfragen-zweimandanten-50000.md` | Anpassungen des Messbestands gegenüber dem Generator für eine Wiederholung knapp beschreiben. | Offen. |
-| #2142 | PR-Beschreibung | #2019 in die Liste der verhaltensändernden Commits aufnehmen. | Offen. |
