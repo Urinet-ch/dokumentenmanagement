@@ -31,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -129,8 +130,8 @@ public class KonfigurierteLuecken implements Lueckenbericht.Intern {
                 betroffeneArten.add(art.code());
                 if (parameter instanceof ch.urinet.archiv.konfiguration.domain.Regel.Folge folge) {
                     Folge bericht = folge(art, folge);
-                    kategorien.add(ohneGruppierung(folge(bericht, geschaeftsjahr, sicht, budget, regel.code()),
-                            regel.code()));
+                    kategorien.add(ohneGruppierung(folge(bericht, geschaeftsjahr, geschaeftsjahrEnde(konfiguration), sicht,
+                            budget, regel.code()), regel.code()));
                 } else if (parameter instanceof ch.urinet.archiv.konfiguration.domain.Regel.Erwartet erwartet) {
                     if ("MONAT".equals(erwartet.je())) {
                         kategorien.add(monatlich(new Monatlich(art.code(), bezug(erwartet.datum()),
@@ -161,19 +162,27 @@ public class KonfigurierteLuecken implements Lueckenbericht.Intern {
                 regel.zeitraumFeld(), regel.beginn(), regel.ab() == null ? null : LocalDate.parse(regel.ab()));
     }
 
-    private Kategorie folge(Folge regel, int geschaeftsjahr, Sichtregel sicht, BerichtBudget budget, String regelCode) {
-        List<String> nummern = daten.folgewerte(new WerkzeugDaten.Folgequelle(regel.art(), regel.feld(),
-                regel.musterAusArt(), regel.zeitraum().name(), regel.zeitraumFeld(), geschaeftsjahr, regel.ab()), sicht,
-                budget.verbleibend() + 1);
+    /** Mit {@code ab} prüft die Regel erst ab dessen Geschäftsjahr (Spec 05, Req 5.1). */
+    private Kategorie folge(Folge regel, int geschaeftsjahr, MonthDay ende, Sichtregel sicht, BerichtBudget budget,
+                            String regelCode) {
+        if (regel.ab() != null && geschaeftsjahr < geschaeftsjahrDes(regel.ab(), ende)) {
+            return new Kategorie(Regel.FOLGE, regel.art(), null, null, 0, null, 0, List.of());
+        }
+        List<String> nummern = daten.folgewerte(quelle(regel, geschaeftsjahr, null), sicht, budget.verbleibend() + 1);
         budget.hinzufuegen(nummern.size(), regelCode);
         Nummernfolge.Ergebnis e;
         try {
             Integer jahr = regel.zeitraum() == ch.urinet.archiv.konfiguration.domain.Regel.Zeitraum.GESCHAEFTSJAHR
                     && Nummernfolge.hatGruppe(regel.muster(), "jahr") ? geschaeftsjahr : null;
             Nummernfolge.Frist frist = Nummernfolge.Frist.cpu(musterZeitgrenze);
-            e = regel.zeitraum() == ch.urinet.archiv.konfiguration.domain.Regel.Zeitraum.GESAMT && regel.ab() != null
-                    ? Nummernfolge.pruefenAbErsterVorhandener(regel.muster(), jahr, nummern, Reihe.FEHLEND_MAX, frist)
-                    : Nummernfolge.pruefen(regel.muster(), jahr, nummern, regel.beginn(), Reihe.FEHLEND_MAX, frist);
+            OptionalInt beginn = OptionalInt.of(regel.beginn());
+            if (regel.zeitraum() == ch.urinet.archiv.konfiguration.domain.Regel.Zeitraum.GESAMT && regel.ab() != null) {
+                // Das Datum bestimmt nur den Beginn; ab dort zählt jede vorhandene Nummer, auch von älteren Belegen.
+                beginn = Nummernfolge.kleinste(regel.muster(), jahr, daten.folgewerte(
+                        quelle(regel, geschaeftsjahr, regel.ab()), sicht, Nummernfolge.BELEGNUMMERN_MAX), frist);
+            }
+            e = beginn.isEmpty() ? new Nummernfolge.Ergebnis(0, null, List.of(), 0)
+                    : Nummernfolge.pruefen(regel.muster(), jahr, nummern, beginn.getAsInt(), Reihe.FEHLEND_MAX, frist);
         } catch (ZeitgrenzeUeberschritten eUeberschritten) {
             LOG.warnf("Lückenbericht für Regel %s nach %s wegen Muster-Zeitgrenze abgebrochen",
                     regelCode, musterZeitgrenze);
@@ -182,6 +191,11 @@ public class KonfigurierteLuecken implements Lueckenbericht.Intern {
         List<Reihe> reihen = e.vorhanden() == 0 ? List.of()
                 : List.of(new Reihe(null, null, e.hoechste(), e.vorhanden(), e.fehlendGesamt(), e.fehlend()));
         return new Kategorie(Regel.FOLGE, regel.art(), null, null, nummern.size(), null, reihen.size(), reihen);
+    }
+
+    private static WerkzeugDaten.Folgequelle quelle(Folge regel, int geschaeftsjahr, LocalDate ab) {
+        return new WerkzeugDaten.Folgequelle(regel.art(), regel.feld(), regel.musterAusArt(), regel.zeitraum().name(),
+                regel.zeitraumFeld(), geschaeftsjahr, ab);
     }
 
     private KategorieIntern monatlich(Monatlich regel, Monatsluecken.Spanne spanne, YearMonth letzter, Sichtregel sicht,

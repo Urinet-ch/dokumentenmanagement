@@ -309,15 +309,16 @@ SFTP läuft weiter. Dies ist eine organisatorische Regel.
 
 - [x] 29.8a Startwerte für die Vollständigkeitsregeln [Fabian] [Backend]
   - Entscheid K11 (31.12.2026): Offerten und Lieferantenbelege im Seed `urinet` mit `ab: 2027-01-01`;
-    Ausgangsrechnungen, Lohnabrechnungen und Bankbelege bleiben unverändert. Lieferanten-GESAMT beginnt bei der
-    kleinsten Nummer ab `ab`; alte und undatierte Belege zählen nicht.
+    Ausgangsrechnungen, Lohnabrechnungen und Bankbelege bleiben unverändert. Umsetzungsentscheid der
+    Koordination (31.12.2026): Lieferanten-GESAMT beginnt bei der kleinsten Nummer eines Belegs ab `ab`, danach zählt
+    jede vorhandene Nummer; Berichte vor 2027 prüfen beide Regeln nicht.
   - `FOLGE` um optionales `ab` erweitert. Bestehende Archive aktivieren die neue Konfiguration durch Export der
     aktuellen Datei mit `GET /api/v1/konfiguration`, Übernehmen der Nummernmuster von `OFFERTE` und
     `LIEFERANTENBELEG`, Zusammenführen der neuen Regeln und Einspielen mit
     `PUT /api/v1/konfiguration` mit der aktuellen `basisVersion`; das erzeugt eine neue aktive Konfigurationsversion.
     Kein Changeset und kein Rollout in dieser Aufgabe.
   - Tests: alte Lücke bleibt aus, neue Lücke erscheint, Gesamtfolge startet bei einer Nummer ungleich 1,
-    Beleg ohne Datum zählt nicht, Regeln ohne `ab` unverändert, Konfigurationen zweier Mandanten getrennt.
+    Dezember-Beleg und Beleg ohne Datum schliessen eine Nummer, Bericht 2026 leer, noch kein Beleg ab 2027, Regeln ohne `ab` unverändert, Konfigurationen zweier Mandanten getrennt.
   - _Anforderungen: 12.2_
   - _Abhängig von: 29.8_
 

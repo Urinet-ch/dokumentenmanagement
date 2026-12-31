@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.TreeSet;
 import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
@@ -78,24 +79,8 @@ public final class Nummernfolge {
 
     public static Ergebnis pruefen(Pattern muster, Integer jahr, Collection<String> belegnummern, int beginn,
                                    int hoechstens, Frist frist) {
-        return pruefen(muster, jahr, belegnummern, Integer.valueOf(beginn), hoechstens, frist);
-    }
-
-    /**
-     * Prüft eine Folge ab der kleinsten passenden Nummer, etwa wenn ein Startdatum die älteren Nummern ausschliesst.
-     */
-    public static Ergebnis pruefenAbErsterVorhandener(Pattern muster, Integer jahr,
-                                                       Collection<String> belegnummern, int hoechstens, Frist frist) {
-        return pruefen(muster, jahr, belegnummern, null, hoechstens, frist);
-    }
-
-    private static Ergebnis pruefen(Pattern muster, Integer jahr, Collection<String> belegnummern, Integer beginn,
-                                    int hoechstens, Frist frist) {
         if (belegnummern.size() > BELEGNUMMERN_MAX) {
             throw new IllegalArgumentException("Zu viele Belegnummern für die Folgenprüfung");
-        }
-        if (beginn != null && beginn < 1) {
-            throw new IllegalArgumentException("Folgenbeginn muss grösser als 0 sein");
         }
         long start = frist.uhr().getAsLong();
         long ende = start + frist.grenze().toNanos();
@@ -107,22 +92,13 @@ public final class Nummernfolge {
         int minimum = Integer.MAX_VALUE;
         String hoechste = null;
         for (String belegnummer : belegnummern) {
-            if (belegnummer == null || belegnummer.length() > LAENGE_MAX) {
-                continue;
-            }
-            Matcher m = matcher(muster, belegnummer, frist.uhr(), ende);
+            Matcher m = passend(muster, jahr, belegnummer, frist.uhr(), ende);
             if (m == null) {
                 continue;
             }
             String nr = m.group("nr");
-            if (nr == null || nr.isEmpty() || nr.length() > ZIFFERN_MAX || !nr.chars().allMatch(Character::isDigit)) {
-                continue;
-            }
-            if (jahr != null && hatGruppe(muster, "jahr") && !String.valueOf(jahr).equals(m.group("jahr"))) {
-                continue;
-            }
             int wert = Integer.parseInt(nr);
-            if (beginn != null && wert < beginn) {
+            if (wert < beginn) {
                 continue;
             }
             if (nummern.isEmpty() || wert > nummern.last()) {
@@ -141,11 +117,10 @@ public final class Nummernfolge {
         if (nummern.isEmpty()) {
             return new Ergebnis(0, null, List.of(), 0);
         }
-        int folgenbeginn = beginn == null ? minimum : beginn;
         int hoechsteNr = nummern.last();
-        long fehlendGesamt = (long) hoechsteNr - folgenbeginn + 1 - nummern.tailSet(folgenbeginn).size();
+        long fehlendGesamt = (long) hoechsteNr - beginn + 1 - nummern.tailSet(beginn).size();
         List<String> fehlend = new ArrayList<>();
-        for (int n = folgenbeginn; n <= hoechsteNr && fehlend.size() < hoechstens && fehlend.size() < fehlendGesamt; n++) {
+        for (int n = beginn; n <= hoechsteNr && fehlend.size() < hoechstens && fehlend.size() < fehlendGesamt; n++) {
             if (!nummern.contains(n)) {
                 String ziffern = String.valueOf(n);
                 fehlend.add(beispiel.substring(0, von) + "0".repeat(Math.max(0, breite - ziffern.length())) + ziffern
@@ -153,6 +128,38 @@ public final class Nummernfolge {
             }
         }
         return new Ergebnis(nummern.size(), hoechste, fehlend, fehlendGesamt);
+    }
+
+    /** Kleinste passende Nummer, etwa als Beginn einer Folge ab einem Startdatum. */
+    public static OptionalInt kleinste(Pattern muster, Integer jahr, Collection<String> belegnummern, Frist frist) {
+        long ende = frist.uhr().getAsLong() + frist.grenze().toNanos();
+        OptionalInt kleinste = OptionalInt.empty();
+        for (String belegnummer : belegnummern) {
+            Matcher m = passend(muster, jahr, belegnummer, frist.uhr(), ende);
+            if (m != null) {
+                int wert = Integer.parseInt(m.group("nr"));
+                kleinste = OptionalInt.of(Math.min(wert, kleinste.orElse(wert)));
+            }
+        }
+        return kleinste;
+    }
+
+    /** Treffer mit gültiger Nummer und passendem Jahr, sonst null. */
+    private static Matcher passend(Pattern muster, Integer jahr, String belegnummer, LongSupplier uhr, long ende) {
+        if (belegnummer == null || belegnummer.length() > LAENGE_MAX) {
+            return null;
+        }
+        Matcher m = matcher(muster, belegnummer, uhr, ende);
+        if (m == null) {
+            return null;
+        }
+        String nr = m.group("nr");
+        if (nr == null || nr.isEmpty() || nr.length() > ZIFFERN_MAX || !nr.chars().allMatch(Character::isDigit)) {
+            return null;
+        }
+        boolean fremdesJahr = jahr != null && hatGruppe(muster, "jahr")
+                && !String.valueOf(jahr).equals(m.group("jahr"));
+        return fremdesJahr ? null : m;
     }
 
     private static Matcher matcher(Pattern muster, String belegnummer, LongSupplier uhr, long ende) {

@@ -59,14 +59,13 @@ class NummernfolgeTest {
     }
 
     @Test
-    void startNachDatumBeginntGesamtfolgeBeiDerKleinstenNummer() {
-        Nummernfolge.Ergebnis e = Nummernfolge.pruefenAbErsterVorhandener(
-                Pattern.compile("^F(?<nr>\\d{4})$"), null, List.of("F0010", "F0012"), 100,
-                Nummernfolge.Frist.cpu(Duration.ofMillis(50)));
-
-        assertThat(e.vorhanden()).isEqualTo(2);
-        assertThat(e.hoechste()).isEqualTo("F0012");
-        assertThat(e.fehlend()).containsExactly("F0011");
+    void kleinsteNummerBeachtetMusterUndJahr() {
+        Nummernfolge.Frist frist = Nummernfolge.Frist.cpu(Duration.ofMillis(50));
+        assertThat(Nummernfolge.kleinste(Pattern.compile("^F(?<nr>\\d{4})$"), null,
+                List.of("F0012", "F0010", "X0001", "F00001"), frist)).hasValue(10);
+        assertThat(Nummernfolge.kleinste(Pattern.compile("^O-(?<jahr>\\d{4})-(?<nr>\\d{3})$"), 2027,
+                List.of("O-2026-001", "O-2027-004"), frist)).hasValue(4);
+        assertThat(Nummernfolge.kleinste(Pattern.compile("^F(?<nr>\\d{4})$"), null, List.of("X1"), frist)).isEmpty();
     }
 
     @Test

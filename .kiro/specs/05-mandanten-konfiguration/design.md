@@ -402,14 +402,16 @@ fehlendem Grund mit 422 `KONFIGURATION_UNGUELTIG` samt `befunde[]`.
 | --- | --- | --- | --- |
 | `PFLICHT_WENN` | `wenn: {feld, gleich}`, `dann: [feld…]` | Hat `wenn.feld` den Wert `gleich` (bei Klassifikationen: enthält), müssen alle `dann`-Felder gesetzt sein | Bestätigen, Generator, Import, Änderung |
 | `EINDEUTIG` | `felder: [feld…]`, optional `ueberAlleArten` | Kein zweites bestätigtes Dokument mit gleichen Werten in allen Feldern (Req 5.1) | wie oben |
-| `FOLGE` | `feld` (ganzzahlig) oder `muster: true` (Gruppe `nr` des Belegnummer-Musters), `zeitraum`: `GESCHAEFTSJAHR`, `{feld}` (ganzzahliges Jahresfeld) oder `GESAMT`, `beginn` (Standard 1), optional `ab` (Belegdatum) | Fehlende Nummern ab `beginn` je Zeitraum; mit `ab` zählen nur Belege mit Datum ab `ab`. Bei `GESAMT` startet die Folge bei der kleinsten passenden Nummer ab `ab`; bei `GESCHAEFTSJAHR` ab `beginn` im Geschäftsjahr von `ab` und danach | Lückenbericht |
+| `FOLGE` | `feld` (ganzzahlig) oder `muster: true` (Gruppe `nr` des Belegnummer-Musters), `zeitraum`: `GESCHAEFTSJAHR`, `{feld}` (ganzzahliges Jahresfeld) oder `GESAMT`, `beginn` (Standard 1), optional `ab` (Belegdatum) | Fehlende Nummern zwischen `beginn` und dem Höchstwert je Zeitraum. Mit `ab` prüft die Regel erst ab dem Geschäftsjahr von `ab`; bei `GESAMT` beginnt die Folge dann bei der kleinsten Nummer eines Belegs mit Datum ab `ab` | Lückenbericht |
 | `ERWARTET` | `je: MONAT` oder `JAHR`, `datum`: `BELEGDATUM` oder ein Datumsfeld, optional `ab` (sonst ab dem ersten bestätigten Dokument der Art), `nurMonat`: `zusatz.<feld>` im Format `JJJJ-MM`, optional `gruppe` (nur `je: MONAT`): `PARTNER` oder `zusatz.<feld>` | Zeiträume bis zum letzten abgeschlossenen ohne Dokument der Art (bei `gruppe` je Gruppe) | Lückenbericht |
 
 Grundmenge von `FOLGE` und `ERWARTET` sind die bestätigten Dokumente; der Bericht im Importlauf nach Spec 03, 4.2
-zählt serverseitig zusätzlich die Dokumente dieses Laufs im Eingangskorb. Bei `FOLGE` mit `ab` zählen Dokumente
-ohne Belegdatum nicht, weil nicht festgestellt werden kann, ob sie ab diesem Datum entstanden sind. Ohne `ab` bleiben
-Dokumente ohne Belegdatum im bisherigen Verhalten. Für `GESAMT` wird der kleinste Nummernwert der gefilterten
-Belegnummern zur Startnummer; ein konfiguriertes `beginn` wird nur ohne `ab` verwendet.
+zählt serverseitig zusätzlich die Dokumente dieses Laufs im Eingangskorb. Bei `FOLGE` mit `ab`
+(Umsetzungsentscheid der Koordination, 31.12.2026) bestimmt das Belegdatum bei `GESAMT` nur, bei welcher Nummer die
+Folge beginnt; `beginn` gilt dort nur ohne `ab`. Ab dieser Nummer zählt jede vorhandene, auch von Belegen mit älterem
+oder fehlendem Datum: Ein Beleg vom Dezember, der erst im Januar eine Nummer erhält, ist keine Lücke. Gibt es noch
+keinen Beleg ab `ab`, meldet die Regel nichts. Für Geschäftsjahre vor jenem von `ab` prüft sie bei jedem Zeitraum
+nichts, sonst stünde eine neue Lücke auch in allen früheren Berichten. Ohne `ab` bleibt alles wie bisher.
 Die `FOLGE`-Auswertung verarbeitet insgesamt höchstens 10'000 Belegnummern pro Bericht und prüft je Regel innerhalb
 von `archiv.dokumentart.muster-zeitgrenze`; Belegnummern über 64 Zeichen gelten als ausserhalb des Musters. Bei
 überschrittener Grenze bricht das Werkzeug ab, statt einen unvollständigen Bericht als vollständig auszugeben.
@@ -428,7 +430,7 @@ Für `urinet` schreibt der Seed die Lücken aus Spec 02 design.md (`vollstaendig
 `gruppe: zusatz.person`) und `BANK` (`datum: zusatz.periode_bis`, `gruppe: PARTNER`). Spec 09, Req 12.2 ergänzt
 `offerte_folge` (`OFFERTE`, `GESCHAEFTSJAHR`, `beginn: 1`, `ab: 2027-01-01`) und `lieferantenbeleg_folge`
 (`LIEFERANTENBELEG`, `GESAMT`, `ab: 2027-01-01`). Für die Gesamtfolge ist keine Nummer als `beginn` festgelegt:
-der kleinste Belegnummernwert ab `ab` bildet den Anfang. Die bestehenden Ausgangsrechnungs-, Lohnabrechnungs- und
+die kleinste Nummer eines Belegs mit Datum ab `ab` bildet den Anfang. Die bestehenden Ausgangsrechnungs-, Lohnabrechnungs- und
 Bankbelegregeln bleiben unverändert. Die Muster von Offerten und Lieferantenbelegen erfassen `nr`, das Offertenmuster
 zusätzlich `jahr`, wie es `FOLGE` voraussetzt. Die Belegnummer-Eindeutigkeit eigener Arten bleibt die Tabelle
 `belegnummer_eigen` (Spec 01, 8.9), jetzt über `selbst_ausgestellt`.

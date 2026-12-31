@@ -158,7 +158,7 @@ class KonfigurationMigrationSeedTest {
                     select jsonb_agg(jsonb_build_object('nr', nr, 'muster', muster, 'art', art, 'felder', felder)
                         order by nr)::text from dateinamen_regel
                     """))).isEqualTo(erwartet.path("dateinamenRegeln"));
-            ObjectNode erwartetVorher = ((ObjectNode) erwartet).deepCopy();
+            ObjectNode erwartetVorher = erwarteteMigration.deepCopy();
             erwartetVorher.set("dateinamenRegeln", json.createArrayNode());
             erwartetVorher.set("steuer", json.valueToTree(SteuerKonfiguration.LEER));
             assertThat(vorher).isEqualTo(erwartetVorher);
