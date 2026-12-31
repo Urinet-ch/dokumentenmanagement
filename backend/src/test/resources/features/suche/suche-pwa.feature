@@ -26,6 +26,15 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Und zeigt der Treffer «Rechnung Vereinsfest Seedorf» die Belegnummer «2026-003» und den Betrag «CHF 1'234.50»
     Und steht «Seedorf» weder in der Adresse noch im Browser-Speicher
 
+  @req-14.1
+  Szenario: Lange synthetische Suchwerte bleiben bei schmaler Ansicht lesbar
+    Angenommen das Browserfenster ist 320 Pixel breit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Wenn ich nach «Darstellungstest» suche
+    Dann sehe ich genau die Treffer «Darstellungstest mit besonders langem synthetischem Dokumenttitel für kleine Bildschirme»
+    Und zeigt der lange synthetische Treffer den Betrag und alle zehn Tags
+
   @req-14.2
   Szenario: Die Filter werden kombiniert an das Archiv gesendet
     Angenommen ich bin als «treuhaender» im Mandanten «urinet» angemeldet

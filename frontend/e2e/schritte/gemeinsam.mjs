@@ -7,6 +7,7 @@ import {
   kiTextDarstellungBeobachten,
   kiTextDarstellungPruefen,
 } from '../hilfen/ki-text-darstellung.mjs';
+import { handyDarstellungPruefen } from '../hilfen/handy-darstellung.mjs';
 
 const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 const browser = new Map();
@@ -93,7 +94,14 @@ Then('bleibt die Darstellung auf Text beschränkt', async function () {
   await kiTextDarstellungPruefen(this, this.kiTextZiel);
 });
 
-After(async function () {
+After(async function ({ result }) {
+  if (
+    result?.status === 'PASSED' &&
+    this.seite &&
+    new URL(this.seite.url()).origin === new URL(basisUrl).origin
+  ) {
+    await handyDarstellungPruefen(this.seite);
+  }
   await this.kontext?.close();
   if (this.browser !== this.standardBrowser) {
     await this.browser?.close();
