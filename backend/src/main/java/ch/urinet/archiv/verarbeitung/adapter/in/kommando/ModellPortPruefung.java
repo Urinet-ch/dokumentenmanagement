@@ -56,45 +56,68 @@ public class ModellPortPruefung {
             return false;
         }
         try {
-            if (!prozess.waitFor(FRIST.toMillis(), TimeUnit.MILLISECONDS)) {
-                prozess.destroyForcibly();
-                return false;
-            }
-            if (prozess.exitValue() != 0) {
-                return false;
-            }
-            byte[] daten;
-            try (var ausgabe = prozess.getInputStream()) {
-                daten = ausgabe.readNBytes(MAX_AUSGABE + 1);
-            }
-            if (daten.length > MAX_AUSGABE) {
-                return false;
-            }
-            String benutzer = System.getProperty("user.name");
-            if (benutzer == null || benutzer.isBlank()) {
-                return false;
-            }
-            boolean gefunden = false;
-            String eigentuemer = null;
-            String erwarteterEndpunkt = "127.0.0.1:" + port;
-            for (String zeile : new String(daten, StandardCharsets.UTF_8).split("\\R")) {
-                if (zeile.startsWith("L")) {
-                    eigentuemer = zeile.substring(1);
-                } else if (zeile.startsWith("n")) {
-                    if (!benutzer.equals(eigentuemer) || !erwarteterEndpunkt.equals(zeile.substring(1))) {
-                        return false;
-                    }
-                    gefunden = true;
+            try (var eingabe = prozess.getOutputStream();
+                 var ausgabe = prozess.getInputStream();
+                 var fehler = prozess.getErrorStream()) {
+                eingabe.close();
+                if (!prozess.waitFor(FRIST.toMillis(), TimeUnit.MILLISECONDS) || prozess.exitValue() != 0) {
+                    return false;
                 }
+                byte[] daten = ausgabe.readNBytes(MAX_AUSGABE + 1);
+                if (daten.length > MAX_AUSGABE) {
+                    return false;
+                }
+                String benutzer = System.getProperty("user.name");
+                if (benutzer == null || benutzer.isBlank()) {
+                    return false;
+                }
+                boolean gefunden = false;
+                String eigentuemer = null;
+                String erwarteterEndpunkt = "127.0.0.1:" + port;
+                for (String zeile : new String(daten, StandardCharsets.UTF_8).split("\\R")) {
+                    if (zeile.startsWith("L")) {
+                        eigentuemer = zeile.substring(1);
+                    } else if (zeile.startsWith("n")) {
+                        if (!benutzer.equals(eigentuemer) || !erwarteterEndpunkt.equals(zeile.substring(1))) {
+                            return false;
+                        }
+                        gefunden = true;
+                    }
+                }
+                return gefunden;
             }
-            return gefunden;
         } catch (IOException e) {
-            prozess.destroyForcibly();
             return false;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            prozess.destroyForcibly();
             return false;
+        } finally {
+            if (prozess.isAlive()) {
+                beenden(prozess);
+            }
+        }
+    }
+
+    private static void beenden(Process prozess) {
+        prozess.destroyForcibly();
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        boolean unterbrochen = false;
+        try {
+            while (prozess.isAlive()) {
+                long rest = ende - System.nanoTime();
+                if (rest <= 0) {
+                    break;
+                }
+                try {
+                    prozess.waitFor(rest, TimeUnit.NANOSECONDS);
+                } catch (InterruptedException e) {
+                    unterbrochen = true;
+                }
+            }
+        } finally {
+            if (unterbrochen) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 }

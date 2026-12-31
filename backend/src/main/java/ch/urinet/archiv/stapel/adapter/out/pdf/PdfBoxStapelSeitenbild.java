@@ -77,28 +77,33 @@ public class PdfBoxStapelSeitenbild implements StapelSeitenbildPort {
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .start();
-            long rest = zeitgrenze - (System.nanoTime() - start);
-            if (rest <= 0 || !prozess.waitFor(rest, TimeUnit.NANOSECONDS)) {
-                beenden(prozess);
-                throw new IOException("Zeitgrenze der Seitenvorschau überschritten");
-            }
-            if (prozess.exitValue() != 0) {
-                throw switch (prozess.exitValue()) {
-                    case StapelVorschauWorker.EXIT_HEAP -> new IOException("Arbeitsspeichergrenze überschritten");
-                    case StapelVorschauWorker.EXIT_RENDER -> new IOException("PDF-Seite konnte nicht gerendert werden");
-                    default -> new IOException("Stapel-Vorschau konnte nicht erstellt werden");
-                };
-            }
-            long groesse = Files.size(ausgabe);
-            if (groesse < 8 || groesse > StapelVorschauWorker.MAX_PNG_BYTES) {
-                throw new IOException("PNG-Vorschau überschreitet die Bildgrenze");
-            }
-            try (var eingabe = Files.newInputStream(ausgabe)) {
-                byte[] png = eingabe.readNBytes((int) StapelVorschauWorker.MAX_PNG_BYTES + 1);
-                if (png.length < 8 || png.length > StapelVorschauWorker.MAX_PNG_BYTES) {
+            try (var eingabe = prozess.getOutputStream();
+                 var ausgabeStrom = prozess.getInputStream();
+                 var fehler = prozess.getErrorStream()) {
+                eingabe.close();
+                long rest = zeitgrenze - (System.nanoTime() - start);
+                if (rest <= 0 || !prozess.waitFor(rest, TimeUnit.NANOSECONDS)) {
+                    beenden(prozess);
+                    throw new IOException("Zeitgrenze der Seitenvorschau überschritten");
+                }
+                if (prozess.exitValue() != 0) {
+                    throw switch (prozess.exitValue()) {
+                        case StapelVorschauWorker.EXIT_HEAP -> new IOException("Arbeitsspeichergrenze überschritten");
+                        case StapelVorschauWorker.EXIT_RENDER -> new IOException("PDF-Seite konnte nicht gerendert werden");
+                        default -> new IOException("Stapel-Vorschau konnte nicht erstellt werden");
+                    };
+                }
+                long groesse = Files.size(ausgabe);
+                if (groesse < 8 || groesse > StapelVorschauWorker.MAX_PNG_BYTES) {
                     throw new IOException("PNG-Vorschau überschreitet die Bildgrenze");
                 }
-                return png;
+                try (var bild = Files.newInputStream(ausgabe)) {
+                    byte[] png = bild.readNBytes((int) StapelVorschauWorker.MAX_PNG_BYTES + 1);
+                    if (png.length < 8 || png.length > StapelVorschauWorker.MAX_PNG_BYTES) {
+                        throw new IOException("PNG-Vorschau überschreitet die Bildgrenze");
+                    }
+                    return png;
+                }
             }
         } finally {
             try {

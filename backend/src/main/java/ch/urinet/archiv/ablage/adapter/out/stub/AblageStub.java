@@ -588,12 +588,12 @@ public class AblageStub implements AblagePort {
                 @Override
                 public AbgelegteDatei abschliessen() throws IOException {
                     aus.close();
-                    fertig = true;
                     byte[] daten = Files.readAllBytes(datei);
                     Version v = new Version(versionId, datei, Pruefsumme.von(daten), daten.length, null, Instant.now());
                     synchronized (AblageStub.this) {
                         versionen.computeIfAbsent(mandant.wert() + "/" + key, k -> new ArrayList<>()).add(v);
                     }
+                    fertig = true;
                     return datei(key, v);
                 }
 
