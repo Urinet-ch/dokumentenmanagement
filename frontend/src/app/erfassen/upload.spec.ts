@@ -36,8 +36,14 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
       providers: [
         provideRouter([]),
         { provide: UploadPort, useValue: port },
-        { provide: AnmeldungService, useValue: { benutzer: () => ({ id: 'benutzer-1', mandant: 'urinet' }) } },
-        { provide: UploadFortschritt, useValue: { benutzerWechsel: vi.fn(), verfolgen: vi.fn((_dateien, quelle) => quelle) } },
+        {
+          provide: AnmeldungService,
+          useValue: { benutzer: () => ({ id: 'benutzer-1', mandant: 'urinet' }) },
+        },
+        {
+          provide: UploadFortschritt,
+          useValue: { benutzerWechsel: vi.fn(), verfolgen: vi.fn((_dateien, quelle) => quelle) },
+        },
       ],
     });
     fixture = TestBed.createComponent(Upload);
@@ -62,14 +68,20 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     return treffer;
   }
 
-  const namen = () => [...element.querySelectorAll('.datei-name')].map((e) => e.textContent?.trim());
-  const ergebnisse = () => [...element.querySelectorAll('[data-test=ergebnis]')].map((e) => e.textContent?.replace(/\s+/g, ' ').trim());
+  const namen = () =>
+    [...element.querySelectorAll('.datei-name')].map((e) => e.textContent?.trim());
+  const ergebnisse = () =>
+    [...element.querySelectorAll('[data-test=ergebnis]')].map((e) =>
+      e.textContent?.replace(/\s+/g, ' ').trim(),
+    );
   const checkbox = () => element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
 
   async function senden(...ereignisse: UploadEreignis[]) {
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) =>
-        new Set<string>([TEXTE.upload.hochladen, TEXTE.upload.erneutHochladen]).has(button.textContent?.trim() ?? ''),
+        new Set<string>([TEXTE.upload.hochladen, TEXTE.upload.erneutHochladen]).has(
+          button.textContent?.trim() ?? '',
+        ),
       )!
       .click();
     await fixture.whenStable();
@@ -94,7 +106,9 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     await fixture.whenStable();
     expect(ziehen.defaultPrevented).toBe(true);
     expect(zone.classList).toContain('ziehen');
-    const ablegen = Object.assign(new Event('drop', { cancelable: true }), { dataTransfer: { files: [bild('c.jpg')] } });
+    const ablegen = Object.assign(new Event('drop', { cancelable: true }), {
+      dataTransfer: { files: [bild('c.jpg')] },
+    });
     zone.dispatchEvent(ablegen);
     await fixture.whenStable();
     expect(namen()).toEqual(['c.jpg']);
@@ -116,7 +130,10 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     checkbox().click();
     await fixture.whenStable();
     await senden();
-    expect(port.aufrufe[0]).toEqual({ namen: ['seite-2.jpg', 'seite-1.jpg'], zusammenfassen: true });
+    expect(port.aufrufe[0]).toEqual({
+      namen: ['seite-2.jpg', 'seite-1.jpg'],
+      zusammenfassen: true,
+    });
   });
 
   it('erlaubt «als ein Dokument» nicht für ein PDF oder ein einzelnes Bild', async () => {
@@ -128,7 +145,13 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
 
   it('zeigt den Fortschritt und danach das Ergebnis je Datei (Req 3.5–3.7)', async () => {
     const fortschritt = TestBed.inject(UploadFortschritt);
-    await waehlen(pdf('neu.pdf'), pdf('doppelt.pdf'), pdf('gross.pdf'), pdf('kaputt.pdf'), pdf('text.txt'));
+    await waehlen(
+      pdf('neu.pdf'),
+      pdf('doppelt.pdf'),
+      pdf('gross.pdf'),
+      pdf('kaputt.pdf'),
+      pdf('text.txt'),
+    );
     await senden({ typ: 'fortschritt', prozent: 40 });
     expect(fortschritt.verfolgen).toHaveBeenCalledOnce();
     expect(element.querySelector('mat-progress-bar')?.getAttribute('aria-valuenow')).toBe('40');
@@ -140,18 +163,33 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
       ergebnisse: [
         { datei: 'neu.pdf', status: 'NEU', id: 'd-1' },
         { datei: 'doppelt.pdf', status: 'DUBLETTE', vorhandenId: 'd-0' },
-        { datei: 'gross.pdf', status: 'ABGELEHNT', fehler: { status: 413, fehlercode: 'DATEI_ZU_GROSS' } },
+        {
+          datei: 'gross.pdf',
+          status: 'ABGELEHNT',
+          fehler: { status: 413, fehlercode: 'DATEI_ZU_GROSS' },
+        },
         {
           datei: 'kaputt.pdf',
           status: 'ABGELEHNT',
-          fehler: { status: 422, fehlercode: 'DATEI_UNGUELTIG', detail: 'Die Datei ist beschädigt.' },
+          fehler: {
+            status: 422,
+            fehlercode: 'DATEI_UNGUELTIG',
+            detail: 'Die Datei ist beschädigt.',
+          },
         },
-        { datei: 'text.txt', status: 'ABGELEHNT', fehler: { status: 415, fehlercode: 'DATEITYP_UNBEKANNT' } },
+        {
+          datei: 'text.txt',
+          status: 'ABGELEHNT',
+          fehler: { status: 415, fehlercode: 'DATEITYP_UNBEKANNT' },
+        },
       ],
     });
 
     await fixture.whenStable();
-    expect(fortschritt.benutzerWechsel).toHaveBeenCalledWith({ benutzer: 'benutzer-1', mandant: 'urinet' });
+    expect(fortschritt.benutzerWechsel).toHaveBeenCalledWith({
+      benutzer: 'benutzer-1',
+      mandant: 'urinet',
+    });
 
     expect(element.querySelector('mat-progress-bar')).toBeNull();
     expect(ergebnisse()).toEqual([
@@ -176,22 +214,28 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
   it('zeigt Gesamtfehler als Meldung und behält die Dateien', async () => {
     await waehlen(pdf('a.pdf'));
     await senden({ typ: 'fehler', fehler: { status: 413, fehlercode: 'DATEI_ZU_GROSS' } });
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.upload.fehlerAnfrageZuGross);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.upload.fehlerAnfrageZuGross,
+    );
     expect(namen()).toEqual(['a.pdf']);
     expect(knopf(TEXTE.upload.erneutHochladen).disabled).toBe(false);
 
     port.antwort = new Subject();
     await senden({ typ: 'fehler', fehler: { status: 0 } });
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.httpFehler.verbindung);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.httpFehler.verbindung,
+    );
   });
 
   it('behält bei HTTP 422 Fehlercode und verständliche Upload-Meldung', async () => {
     await waehlen(pdf('ungueltig.pdf'));
     await senden();
-    port.antwort.error(new HttpErrorResponse({
-      status: 422,
-      error: { fehlercode: 'DATEI_UNGUELTIG', detail: 'Die Datei konnte nicht gelesen werden.' },
-    }));
+    port.antwort.error(
+      new HttpErrorResponse({
+        status: 422,
+        error: { fehlercode: 'DATEI_UNGUELTIG', detail: 'Die Datei konnte nicht gelesen werden.' },
+      }),
+    );
     await fixture.whenStable();
     expect(element.querySelector('[role=alert]')?.textContent).toContain(
       'Die Datei konnte nicht gelesen werden. (DATEI_UNGUELTIG)',
@@ -229,20 +273,36 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     [412, TEXTE.httpFehler.versionKonflikt, null],
     [422, TEXTE.httpFehler.eingabenUngueltig, null],
     [503, TEXTE.httpFehler.server, null],
-  ])('zeigt bei HTTP %s eine verständliche Meldung und behält die Datei', async (status, erwartet, retryAfter) => {
-    await waehlen(pdf('wiederholen.pdf'));
-    await senden({
-      typ: 'fehler',
-      fehler: { status, ...(retryAfter === null ? {} : { retryAfter }) },
-    });
+  ])(
+    'zeigt bei HTTP %s eine verständliche Meldung und behält die Datei',
+    async (status, erwartet, retryAfter) => {
+      await waehlen(pdf('wiederholen.pdf'));
+      await senden({
+        typ: 'fehler',
+        fehler: { status, ...(retryAfter === null ? {} : { retryAfter }) },
+      });
 
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(erwartet);
-    expect(namen()).toEqual(['wiederholen.pdf']);
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(erwartet);
+      expect(namen()).toEqual(['wiederholen.pdf']);
+      expect(knopf(TEXTE.upload.erneutHochladen).disabled).toBe(false);
+      knopf(TEXTE.upload.erneutHochladen).click();
+      await fixture.whenStable();
+      expect(port.aufrufe).toHaveLength(2);
+      expect(element.querySelector('[role=alert]')).toBeNull();
+    },
+  );
+
+  it('behält mehrere Dateien nach 401 und löst keinen zweiten Upload aus', async () => {
+    await waehlen(pdf('a.pdf'), pdf('b.pdf'));
+
+    await senden({ typ: 'fehler', fehler: { status: 401 } });
+
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.anmeldung.abgelaufen,
+    );
+    expect(namen()).toEqual(['a.pdf', 'b.pdf']);
+    expect(port.aufrufe).toHaveLength(1);
     expect(knopf(TEXTE.upload.erneutHochladen).disabled).toBe(false);
-    knopf(TEXTE.upload.erneutHochladen).click();
-    await fixture.whenStable();
-    expect(port.aufrufe).toHaveLength(2);
-    expect(element.querySelector('[role=alert]')).toBeNull();
   });
 
   it('wartet bei HTTP 429 die vorgegebene Retry-After-Zeit ab und behält die Datei', async () => {
@@ -261,8 +321,12 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
       expect(element.querySelector('[data-test="429-countdown"]')?.textContent).toContain(
         TEXTE.httpFehler.warteCountdown(2),
       );
-      expect(element.querySelector('[data-test="429-countdown"]')?.getAttribute('aria-hidden')).toBe('true');
-      expect(element.querySelector('[data-test="429-countdown"]')?.closest('[role=alert]')).toBeNull();
+      expect(
+        element.querySelector('[data-test="429-countdown"]')?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      expect(
+        element.querySelector('[data-test="429-countdown"]')?.closest('[role=alert]'),
+      ).toBeNull();
       expect(namen()).toEqual(['warten.pdf']);
       erneut.click();
       expect(port.aufrufe).toHaveLength(1);
@@ -280,7 +344,10 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
 
       port.antwort = new Subject();
       erneut.click();
-      port.antwort.next({ typ: 'fertig', ergebnisse: [{ datei: 'warten.pdf', status: 'NEU', id: 'd-2' }] });
+      port.antwort.next({
+        typ: 'fertig',
+        ergebnisse: [{ datei: 'warten.pdf', status: 'NEU', id: 'd-2' }],
+      });
       fixture.detectChanges();
       expect(port.aufrufe).toHaveLength(2);
       expect(element.querySelector('[data-test="429-meldung"]')).toBeNull();
@@ -348,7 +415,13 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
     await waehlen(bild('image.jpg'), bild('image.jpg'));
     await senden({
       typ: 'fertig',
-      ergebnisse: [{ datei: 'image.jpg', status: 'ABGELEHNT', fehler: { status: 422, fehlercode: 'DATEI_UNGUELTIG' } }],
+      ergebnisse: [
+        {
+          datei: 'image.jpg',
+          status: 'ABGELEHNT',
+          fehler: { status: 422, fehlercode: 'DATEI_UNGUELTIG' },
+        },
+      ],
     });
     expect(ergebnisse()).toEqual([
       `! ${TEXTE.upload.abgelehnt}: ${TEXTE.upload.fehlercode['DATEI_UNGUELTIG']} (DATEI_UNGUELTIG)`,
@@ -365,7 +438,10 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
         { datei: 'a.pdf', status: 'NEU', id: 'd-1' },
       ],
     });
-    expect(ergebnisse()).toEqual([`✓ ${TEXTE.upload.angenommen}`, `= ${TEXTE.upload.bereitsVorhanden}`]);
+    expect(ergebnisse()).toEqual([
+      `✓ ${TEXTE.upload.angenommen}`,
+      `= ${TEXTE.upload.bereitsVorhanden}`,
+    ]);
   });
 });
 
@@ -376,10 +452,15 @@ describe('Upload bei Seitenwechsel', () => {
     TestBed.configureTestingModule({
       imports: [Upload],
       providers: [
-        provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: UploadPort, useValue: port },
         { provide: DokumenteService, useValue: {} },
-        { provide: AnmeldungService, useValue: { benutzer: () => ({ id: 'benutzer-1', mandant: 'urinet' }) } },
+        {
+          provide: AnmeldungService,
+          useValue: { benutzer: () => ({ id: 'benutzer-1', mandant: 'urinet' }) },
+        },
       ],
     });
     const fixture = TestBed.createComponent(Upload);
@@ -390,12 +471,17 @@ describe('Upload bei Seitenwechsel', () => {
     eingabe.dispatchEvent(new Event('change'));
     await fixture.whenStable();
     [...element.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === TEXTE.upload.hochladen)!.click();
+      .find((button) => button.textContent?.trim() === TEXTE.upload.hochladen)!
+      .click();
     port.antwort.next({ typ: 'fortschritt', prozent: 40 });
     fixture.destroy();
     port.antwort.next({ typ: 'fortschritt', prozent: 70 });
     const fortschritt = TestBed.inject(UploadFortschritt);
-    expect(fortschritt.eintraege()[0]).toMatchObject({ datei: 'a.pdf', status: 'UEBERTRAGUNG', prozent: 70 });
+    expect(fortschritt.eintraege()[0]).toMatchObject({
+      datei: 'a.pdf',
+      status: 'UEBERTRAGUNG',
+      prozent: 70,
+    });
     port.antwort.next({ typ: 'fertig', ergebnisse: [{ datei: 'a.pdf', status: 'DUBLETTE' }] });
     expect(fortschritt.eintraege()[0].status).toBe('DUBLETTE');
     fortschritt.benutzerWechsel(null);

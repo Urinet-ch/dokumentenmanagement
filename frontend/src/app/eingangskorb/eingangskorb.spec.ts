@@ -283,6 +283,42 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     expect(element.querySelector<HTMLInputElement>('#a-titel')?.value).toBe('Neuer Entwurf');
   });
 
+  it('schützt eine geänderte Auswahl nach einem Ladefehler', async () => {
+    await seite(0, [dokument('a', 'Vorher')], 2);
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === T.aendern)!
+      .click();
+    await fixture.whenStable();
+    const karte = element.querySelector<HTMLElement>('app-eingangskorb-karte')!;
+    const vertraulichkeit = element.querySelector<HTMLSelectElement>('#a-vertraulichkeit')!;
+    vertraulichkeit.value = 'INTERN';
+    vertraulichkeit.dispatchEvent(new Event('change', { bubbles: true }));
+
+    [...karte.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === T.bestaetigen)!
+      .click();
+    await fixture.whenStable();
+    http
+      .expectOne('/api/v1/dokumente/a/bestaetigen')
+      .flush(null, { status: 202, statusText: 'Accepted' });
+    await fixture.whenStable();
+    http
+      .expectOne('/api/v1/eingangskorb?groesse=20&seite=0')
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+
+    vertraulichkeit.value = 'PERSONAL';
+    vertraulichkeit.dispatchEvent(new Event('change', { bubbles: true }));
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === T.neuLaden)!
+      .click();
+    await fixture.whenStable();
+    await seite(0, [], 0);
+
+    expect(element.querySelectorAll('app-eingangskorb-karte')).toHaveLength(1);
+    expect(element.querySelector<HTMLSelectElement>('#a-vertraulichkeit')?.value).toBe('PERSONAL');
+  });
+
   it('kündigt den Wechsel des lokalen Zustands zentral an', async () => {
     const ohneErgebnis = {
       ...dokument('a', 'Statusbeleg'),

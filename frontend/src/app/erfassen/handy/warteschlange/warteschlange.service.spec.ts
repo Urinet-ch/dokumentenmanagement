@@ -1,6 +1,10 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { AnmeldungService, Benutzer, Sitzungszustand } from '../../../gemeinsam/anmeldung/anmeldung.service';
+import {
+  AnmeldungService,
+  Benutzer,
+  Sitzungszustand,
+} from '../../../gemeinsam/anmeldung/anmeldung.service';
 import { Rolle, darf } from '../../../gemeinsam/anmeldung/rechte';
 import { ONLINE } from '../../../gemeinsam/online';
 import { TEXTE } from '../../../gemeinsam/texte.de-CH';
@@ -37,20 +41,46 @@ class UploadAttrappe {
   readonly antworten: Ausgang[] = [];
   async senden(eintrag: Eintrag): Promise<Ausgang> {
     this.gesendet.push(eintrag.id);
-    return this.antworten.shift() ?? { art: 'angenommen', ergebnisse: [{ datei: 'x', status: 'NEU', id: 'd' }] };
+    return (
+      this.antworten.shift() ?? {
+        art: 'angenommen',
+        ergebnisse: [{ datei: 'x', status: 'NEU', id: 'd' }],
+      }
+    );
   }
 }
 
 const seite = () => ({ original: jpeg(100, 100), arbeitsfassung: new Blob(['a']) });
 
 function jpeg(breite: number, hoehe: number): Blob {
-  return new Blob([
-    new Uint8Array([
-      0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08,
-      (hoehe >> 8) & 0xff, hoehe & 0xff, (breite >> 8) & 0xff, breite & 0xff,
-      0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00,
-    ]),
-  ], { type: 'image/jpeg' });
+  return new Blob(
+    [
+      new Uint8Array([
+        0xff,
+        0xd8,
+        0xff,
+        0xc0,
+        0x00,
+        0x11,
+        0x08,
+        (hoehe >> 8) & 0xff,
+        hoehe & 0xff,
+        (breite >> 8) & 0xff,
+        breite & 0xff,
+        0x03,
+        0x01,
+        0x11,
+        0x00,
+        0x02,
+        0x11,
+        0x00,
+        0x03,
+        0x11,
+        0x00,
+      ]),
+    ],
+    { type: 'image/jpeg' },
+  );
 }
 
 describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
@@ -96,14 +126,16 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
 
   it('speichert keine Erfassung oberhalb der Seiten- oder Gesamtgrössengrenze', async () => {
     await expect(
-      schlange.hinzufuegen(
-        Array.from({ length: MAX_AUFNAHME_SEITEN + 1 }, seite),
-        new Date(),
-      ),
+      schlange.hinzufuegen(Array.from({ length: MAX_AUFNAHME_SEITEN + 1 }, seite), new Date()),
     ).rejects.toThrow(new AufnahmeGrenzeFehler('seiten'));
     await expect(
       schlange.hinzufuegen(
-        [{ original: new Blob([new Uint8Array(MAX_AUFNAHME_BYTES)]), arbeitsfassung: new Blob(['x']) }],
+        [
+          {
+            original: new Blob([new Uint8Array(MAX_AUFNAHME_BYTES)]),
+            arbeitsfassung: new Blob(['x']),
+          },
+        ],
         new Date(),
       ),
     ).rejects.toThrow(new AufnahmeGrenzeFehler('groesse'));
@@ -195,7 +227,10 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
 
   it('löscht Dubletten wie übertragene Einträge', async () => {
     anmeldung.als('u1');
-    upload.antworten.push({ art: 'angenommen', ergebnisse: [{ datei: 'x', status: 'DUBLETTE', vorhandenId: 'v' }] });
+    upload.antworten.push({
+      art: 'angenommen',
+      ergebnisse: [{ datei: 'x', status: 'DUBLETTE', vorhandenId: 'v' }],
+    });
     online.set(true);
     await schlange.hinzufuegen([seite()], new Date());
     await ruhig();
@@ -260,7 +295,8 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
   it('entfernt beim Start alte fehlerhafte und fremde Einträge, aber keine eigenen wartenden', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-08T12:00:00Z'));
-    const aufgenommenVor = (tage: number) => new Date(Date.now() - tage * 24 * 60 * 60 * 1000).toISOString();
+    const aufgenommenVor = (tage: number) =>
+      new Date(Date.now() - tage * 24 * 60 * 60 * 1000).toISOString();
     const eintrag = (
       id: string,
       aufgenommen: string,
@@ -274,12 +310,29 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
       zustand,
       ...(benutzer ? { benutzer, mandant: 'urinet' } : {}),
     });
-    await speicher.speichern(eintrag('alt-fehlerhaft', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), 'u1', 'fehlerhaft'));
-    await speicher.speichern(eintrag('alt-fremd', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), 'u2'));
-    await speicher.speichern(eintrag('neu-fremd', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE - 1), 'u2'));
-    await speicher.speichern(eintrag('alt-eigen', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), 'u1'));
-    await speicher.speichern(eintrag('ohne-benutzer', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), undefined));
-    await speicher.speichern(eintrag('neu-ohne-benutzer', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE - 1), undefined));
+    await speicher.speichern(
+      eintrag(
+        'alt-fehlerhaft',
+        aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1),
+        'u1',
+        'fehlerhaft',
+      ),
+    );
+    await speicher.speichern(
+      eintrag('alt-fremd', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), 'u2'),
+    );
+    await speicher.speichern(
+      eintrag('neu-fremd', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE - 1), 'u2'),
+    );
+    await speicher.speichern(
+      eintrag('alt-eigen', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), 'u1'),
+    );
+    await speicher.speichern(
+      eintrag('ohne-benutzer', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), undefined),
+    );
+    await speicher.speichern(
+      eintrag('neu-ohne-benutzer', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE - 1), undefined),
+    );
     await speicher.speichern(eintrag('ungueltig-eigen', 'kein Datum', 'u1'));
     await speicher.speichern(eintrag('ungueltig-ohne-benutzer', 'kein Datum', undefined));
     await schlange['neuLaden']();
@@ -288,14 +341,20 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     TestBed.tick();
     await schlange.bereinigungAbwarten();
 
-    expect([...speicher.inhalt.keys()].sort()).toEqual(['alt-eigen', 'neu-fremd', 'neu-ohne-benutzer']);
+    expect([...speicher.inhalt.keys()].sort()).toEqual([
+      'alt-eigen',
+      'neu-fremd',
+      'neu-ohne-benutzer',
+    ]);
     expect(upload.gesendet).toEqual([]);
   });
 
   it('bereinigt alte Einträge ohne Benutzer bereits vor einer Anmeldung', async () => {
     const eintrag: Eintrag = {
       id: 'ohne-benutzer',
-      aufgenommen: new Date(Date.now() - (WARTESCHLANGE_MAX_ALTER_TAGE + 1) * 86_400_000).toISOString(),
+      aufgenommen: new Date(
+        Date.now() - (WARTESCHLANGE_MAX_ALTER_TAGE + 1) * 86_400_000,
+      ).toISOString(),
       seiten: [seite()],
       fehlversuche: 0,
       zustand: 'wartet',
@@ -319,8 +378,17 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
       mandant: 'urinet',
     };
     const fremderEintrag = { ...eigenerEintrag, id: 'fremd', benutzer: 'u2' };
-    const eigenerFehler = { ...eigenerEintrag, id: 'eigen-fehlerhaft', zustand: 'fehlerhaft' as const };
-    const ohneBenutzer = { ...eigenerEintrag, id: 'ohne-benutzer', benutzer: undefined, mandant: undefined };
+    const eigenerFehler = {
+      ...eigenerEintrag,
+      id: 'eigen-fehlerhaft',
+      zustand: 'fehlerhaft' as const,
+    };
+    const ohneBenutzer = {
+      ...eigenerEintrag,
+      id: 'ohne-benutzer',
+      benutzer: undefined,
+      mandant: undefined,
+    };
     await speicher.speichern(eigenerEintrag);
     await speicher.speichern(eigenerFehler);
     await speicher.speichern(fremderEintrag);
@@ -338,11 +406,29 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     await schlange.hinzufuegen([seite()], new Date());
     await ruhig();
     const entwuerfe = TestBed.inject(EingangskorbEntwurfSpeicher);
-    entwuerfe.speichern('u1', 'd1', {
-      art: '', titel: 'Entwurf', datum: '', partnerId: '', partnerName: '', projekt: '', belegnummer: '',
-      richtung: '', betrag: '', waehrung: '', faelligkeit: '', qrReferenz: '', gueltigAb: '', gueltigBis: '',
-      vertraulichkeit: '', tags: [],
-    }, {});
+    entwuerfe.speichern(
+      'u1',
+      'd1',
+      {
+        art: '',
+        titel: 'Entwurf',
+        datum: '',
+        partnerId: '',
+        partnerName: '',
+        projekt: '',
+        belegnummer: '',
+        richtung: '',
+        betrag: '',
+        waehrung: '',
+        faelligkeit: '',
+        qrReferenz: '',
+        gueltigAb: '',
+        gueltigBis: '',
+        vertraulichkeit: '',
+        tags: [],
+      },
+      {},
+    );
     expect(speicher.inhalt.size).toBe(1);
     expect(entwuerfe.lesen('u1', 'd1')).not.toBeNull();
 
@@ -392,7 +478,9 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     online.set(true);
     await ruhig();
     expect(upload.gesendet).toHaveLength(2);
-    expect(schlange.fehlerhaft()).toEqual([expect.objectContaining({ meldung: 'Zu gross.', fehlversuche: 0 })]);
+    expect(schlange.fehlerhaft()).toEqual([
+      expect.objectContaining({ meldung: 'Zu gross.', fehlversuche: 0 }),
+    ]);
     expect(speicher.inhalt.size).toBe(1);
   });
 
@@ -401,7 +489,10 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
     try {
       anmeldung.als('u1');
-      upload.antworten.push({ art: 'abgelehnt', status: 429, retryAfter: 60 }, { art: 'abgelehnt', status: 503 });
+      upload.antworten.push(
+        { art: 'abgelehnt', status: 429, retryAfter: 60 },
+        { art: 'abgelehnt', status: 503 },
+      );
       await schlange.hinzufuegen([seite()], new Date());
       await schlange.hinzufuegen([seite()], new Date());
       await schlange.hinzufuegen([seite()], new Date());
@@ -409,7 +500,11 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
       await ruhig();
       expect(upload.gesendet).toHaveLength(1);
       expect(schlange.eintraege()).toHaveLength(3);
-      expect(schlange.eintraege().every((eintrag) => eintrag.zustand === 'wartet' && eintrag.fehlversuche === 0)).toBe(true);
+      expect(
+        schlange
+          .eintraege()
+          .every((eintrag) => eintrag.zustand === 'wartet' && eintrag.fehlversuche === 0),
+      ).toBe(true);
       expect(schlange.fehlerhaft()).toEqual([]);
       await vi.advanceTimersByTimeAsync(59_000);
       await ruhig();
@@ -419,7 +514,9 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
       expect(upload.gesendet).toHaveLength(2);
       expect(schlange.wartend()).toBe(3);
       expect(schlange.fehlerhaft()).toEqual([]);
-      expect([...speicher.inhalt.values()].map((eintrag) => eintrag.fehlversuche)).toEqual([1, 0, 0]);
+      expect([...speicher.inhalt.values()].map((eintrag) => eintrag.fehlversuche)).toEqual([
+        1, 0, 0,
+      ]);
       await vi.advanceTimersByTimeAsync(28_000);
       expect(upload.gesendet).toHaveLength(2);
       await vi.advanceTimersByTimeAsync(2_000);
@@ -450,6 +547,7 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
         .every((eintrag) => eintrag.zustand === 'wartet' && eintrag.fehlversuche === 0),
     ).toBe(true);
 
+    const eintragMit401 = upload.gesendet[0];
     anmeldung.als('u2');
     await ruhig();
     expect(schlange.eintraege()).toEqual([]);
@@ -460,6 +558,8 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     await ruhig();
     expect(schlange.eintraege()).toEqual([]);
     expect(upload.gesendet).toHaveLength(3);
+    expect(upload.gesendet.filter((id) => id === eintragMit401)).toHaveLength(2);
+    expect(new Set(upload.gesendet).size).toBe(2);
     expect(speicher.inhalt.size).toBe(0);
   });
 
@@ -615,7 +715,11 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     anmeldung.als('b', 'inhaber', 'urinet');
     await ruhig();
     online.set(true);
-    for (const [id, mandant] of [['a', 'urinet'], ['b', 'urinet'], ['b', 'vhf-gsk']]) {
+    for (const [id, mandant] of [
+      ['a', 'urinet'],
+      ['b', 'urinet'],
+      ['b', 'vhf-gsk'],
+    ]) {
       anmeldung.als(id, 'inhaber', mandant);
       await ruhig();
       expect(schlange.wartend()).toBe(0);
@@ -676,7 +780,12 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     expect(upload.gesendet).toHaveLength(3);
   });
   describe('Benutzerwechsel und fehlerhafte Einträge (Req 4.10, 4.11)', () => {
-    const fremd = (id: string, benutzer = 'u1', mandant = 'urinet', zustand: Eintrag['zustand'] = 'wartet'): Eintrag => ({
+    const fremd = (
+      id: string,
+      benutzer = 'u1',
+      mandant = 'urinet',
+      zustand: Eintrag['zustand'] = 'wartet',
+    ): Eintrag => ({
       id,
       aufgenommen: new Date(Date.now() + id.length * 1000).toISOString(),
       seiten: [seite()],
@@ -757,7 +866,12 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     });
 
     it('«Löschen» entfernt nur die wartenden Einträge anderer Inhaber, eigene und fehlerhafte bleiben', async () => {
-      await ablegen(fremd('a'), fremd('bb', 'u3'), fremd('ccc', 'u1', 'urinet', 'fehlerhaft'), fremd('dddd', 'u2'));
+      await ablegen(
+        fremd('a'),
+        fremd('bb', 'u3'),
+        fremd('ccc', 'u1', 'urinet', 'fehlerhaft'),
+        fremd('dddd', 'u2'),
+      );
       anmeldung.als('u2');
       await ruhig();
       await schlange.fremdeLoeschen();
@@ -837,7 +951,10 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
 
     it('löscht einen fehlerhaften Eintrag des Inhabers samt Aufnahmen, nur diesen', async () => {
       anmeldung.als('u1');
-      await ablegen(fremd('a', 'u1', 'urinet', 'fehlerhaft'), fremd('bb', 'u1', 'urinet', 'fehlerhaft'));
+      await ablegen(
+        fremd('a', 'u1', 'urinet', 'fehlerhaft'),
+        fremd('bb', 'u1', 'urinet', 'fehlerhaft'),
+      );
       await ruhig();
       await schlange.loeschen('a');
       expect([...speicher.inhalt.keys()]).toEqual(['bb']);

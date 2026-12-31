@@ -428,6 +428,22 @@ describe('MetadatenFormular (Req 10.1)', () => {
     expect(gespeichert).toEqual([DOKUMENT]);
   });
 
+  it('meldet eine abgelaufene Sitzung beim Speichern verständlich und sendet nicht erneut', async () => {
+    port.antwort = throwError(() => new HttpErrorResponse({ status: 401 }));
+    await oeffnen();
+    eingeben('#bearbeiten-titel', 'Testtitel');
+    eingeben('#bearbeiten-grund', 'Korrekturgrund');
+
+    await speichern();
+
+    expect(port.aufrufe).toHaveLength(1);
+    expect(fehler()).toBe(TEXTE.eingangskorb.fehlerSitzung);
+    expect(element.querySelector<HTMLInputElement>('#bearbeiten-titel')!.value).toBe('Testtitel');
+    expect(element.querySelector<HTMLInputElement>('#bearbeiten-grund')!.value).toBe(
+      'Korrekturgrund',
+    );
+  });
+
   it('belegt den Titel nie mit dem Dateinamen vor und sendet ihn nicht (Req 14.10)', async () => {
     await oeffnen({ ...DOKUMENT, titel: null, dateiname: 'Scan_Brief.pdf' });
     expect(element.querySelector<HTMLInputElement>('#bearbeiten-titel')!.value).toBe('');
