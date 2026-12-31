@@ -1,10 +1,16 @@
-"""Tests für die Prüfung der Anforderungs- und Aufgabenverweise (synthetische Specs in einem Temp-Ordner)."""
+"""Tests für die Prüfung der Anforderungs- und Aufgabenverweise."""
 
 import tempfile
 import unittest
 from pathlib import Path
 
 from tools.pruefe_anforderungsverweise import pruefe_verweise
+
+
+class AnforderungsverweiseBestandTest(unittest.TestCase):
+    def test_verweise_im_repo(self):
+        befunde = pruefe_verweise()
+        self.assertEqual([], befunde, "\n".join(befunde))
 
 
 class AnforderungsverweiseTest(unittest.TestCase):
