@@ -64,8 +64,8 @@ public class DokumentBestaetigen {
 
     private static final Pattern WAEHRUNG = Pattern.compile("^[A-Z]{3}$");
     private static final Set<String> RICHTUNGEN = Set.of("EINNAHME", "AUSGABE");
-    private static final int GESCHAEFTSJAHR_MIN = 1900;
-    private static final int GESCHAEFTSJAHR_MAX = 2999;
+    private static final int GESCHAEFTSJAHR_MIN = DokumentAendern.GESCHAEFTSJAHR_MIN;
+    private static final int GESCHAEFTSJAHR_MAX = DokumentAendern.GESCHAEFTSJAHR_MAX;
 
     private final DokumentRepository repository;
     private final DublettenRepository dubletten;

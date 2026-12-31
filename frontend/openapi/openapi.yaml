@@ -610,7 +610,9 @@ components:
             type: array
             items:
               type: string
-          description: Werte nach Klassifikations-Code
+          maxProperties: 50
+          description: "Höchstens 50 Klassifikations-Codes mit höchstens 40 Zeichen,\
+            \ je höchstens 500 Werte zu je 40 Zeichen"
         probeBewertungen:
           type:
           - object
@@ -637,6 +639,8 @@ components:
           - integer
           - "null"
           format: int32
+          maximum: 2999
+          minimum: 1900
           description: "Fehlt es, schlägt das Archiv das Geschäftsjahr vor"
         belegnummer:
           type:
@@ -1395,6 +1399,8 @@ components:
           - integer
           - "null"
           format: int32
+          maximum: 2999
+          minimum: 1900
         belegnummer:
           type:
           - string
@@ -1470,7 +1476,10 @@ components:
             type: array
             items:
               type: string
-          description: Werte nach Klassifikations-Code; ersetzt die bisherigen vollständig
+          maxProperties: 50
+          description: "Höchstens 50 Klassifikations-Codes mit höchstens 40 Zeichen,\
+            \ je höchstens 500 Werte zu je 40 Zeichen; ersetzt die bisherigen vollstä\
+            ndig"
         grund:
           type:
           - string
@@ -3757,6 +3766,8 @@ components:
           type: string
           maxLength: 1000
         konfiguration:
+          description: "JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen"
+          type: object
           $ref: "#/components/schemas/JsonObjekt"
     QuelleAnlegen:
       type: object
@@ -3771,6 +3782,7 @@ components:
         name:
           type: string
           maxLength: 100
+          minLength: 1
         typ:
           type: string
           enum:
@@ -3782,6 +3794,8 @@ components:
           - CRM_CSV
           - SCAN
         konfiguration:
+          description: "JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen"
+          type: object
           $ref: "#/components/schemas/JsonObjekt"
         bemerkung:
           type: string
@@ -4041,8 +4055,11 @@ components:
       properties:
         code:
           type: string
+          pattern: "^[a-z0-9][a-z0-9-]{0,39}$"
         name:
           type: string
+          maxLength: 100
+          minLength: 1
         typ:
           type: string
           enum:
@@ -4054,6 +4071,8 @@ components:
           - CRM_CSV
           - SCAN
         konfiguration:
+          description: "JSON-Objekt, kompakt serialisiert höchstens 4000 Zeichen"
+          type: object
           $ref: "#/components/schemas/JsonObjekt"
         status:
           type: string
@@ -4066,6 +4085,7 @@ components:
           type:
           - string
           - "null"
+          maxLength: 1000
         geheimnisGesetzt:
           type: boolean
         version:
@@ -6503,13 +6523,14 @@ paths:
       tags:
       - Berichte
       parameters:
-      - description: Geschäftsjahr (2000 bis zum nächsten Kalenderjahr)
+      - description: Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1
         required: true
+        schema:
+          minimum: 2000
+          format: int32
+          type: integer
         name: geschaeftsjahr
         in: query
-        schema:
-          type: integer
-          format: int32
       responses:
         "200":
           description: Lückenbericht
@@ -11917,11 +11938,13 @@ paths:
       tags:
       - Vollständigkeit
       parameters:
-      - name: geschaeftsjahr
-        in: query
+      - description: Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1
         schema:
-          type: integer
+          minimum: 2000
           format: int32
+          type: integer
+        name: geschaeftsjahr
+        in: query
       responses:
         "200":
           description: Vollständigkeitsbericht
@@ -11947,22 +11970,26 @@ paths:
       tags:
       - Vollständigkeit
       parameters:
-      - name: jahr
-        in: path
-        required: true
+      - description: Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1
         schema:
-          type: integer
+          minimum: 2000
           format: int32
-      - name: regel
+          type: integer
+        name: jahr
         in: path
         required: true
-        schema:
+      - schema:
+          pattern: "^[a-z][a-z0-9_]{0,62}$"
           type: string
-      - name: schluessel
+        name: regel
         in: path
         required: true
-        schema:
+      - schema:
+          pattern: "^[0-9a-f]{64}$"
           type: string
+        name: schluessel
+        in: path
+        required: true
       - name: X-Real-Ip
         in: header
         schema:
@@ -11982,22 +12009,26 @@ paths:
       tags:
       - Vollständigkeit
       parameters:
-      - name: jahr
-        in: path
-        required: true
+      - description: Geschäftsjahr ab 2000 bis zum aktuellen Kalenderjahr + 1
         schema:
-          type: integer
+          minimum: 2000
           format: int32
-      - name: regel
+          type: integer
+        name: jahr
         in: path
         required: true
-        schema:
+      - schema:
+          pattern: "^[a-z][a-z0-9_]{0,62}$"
           type: string
-      - name: schluessel
+        name: regel
         in: path
         required: true
-        schema:
+      - schema:
+          pattern: "^[0-9a-f]{64}$"
           type: string
+        name: schluessel
+        in: path
+        required: true
       - name: X-Real-Ip
         in: header
         schema:

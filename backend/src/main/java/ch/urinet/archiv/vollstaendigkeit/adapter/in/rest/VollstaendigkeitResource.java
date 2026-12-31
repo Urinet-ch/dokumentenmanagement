@@ -38,6 +38,9 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -49,6 +52,11 @@ import java.util.Optional;
 @Tag(name = "Vollständigkeit")
 @Produces(MediaType.APPLICATION_JSON)
 public class VollstaendigkeitResource {
+
+    public static final String JAHR_BESCHREIBUNG = "Geschäftsjahr ab " + VollstaendigkeitAbfrage.JAHR_MIN
+            + " bis zum aktuellen Kalenderjahr + 1";
+    public static final String REGEL_MUSTER = "^[a-z][a-z0-9_]{0,62}$";
+    public static final String SCHLUESSEL_MUSTER = "^[0-9a-f]{64}$";
 
     private final VollstaendigkeitBericht bericht;
     private final WerkzeugDaten daten;
@@ -83,7 +91,10 @@ public class VollstaendigkeitResource {
     @APIResponse(responseCode = "200", description = "Vollständigkeitsbericht")
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT")
-    public VollstaendigkeitBerichtDaten abrufen(@QueryParam("geschaeftsjahr") Integer jahr) {
+    public VollstaendigkeitBerichtDaten abrufen(
+            @QueryParam("geschaeftsjahr") @Parameter(description = JAHR_BESCHREIBUNG,
+                    schema = @Schema(type = SchemaType.INTEGER, format = "int32",
+                            minimum = "" + VollstaendigkeitAbfrage.JAHR_MIN)) Integer jahr) {
         Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow();
         Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(), rolle);
         var code = mandant.pruefen();
@@ -110,8 +121,14 @@ public class VollstaendigkeitResource {
     @APIResponse(responseCode = "204", description = "Begründung gespeichert")
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT")
-    public Response begruenden(@PathParam("regel") String regel, @PathParam("jahr") Integer jahr,
-                               @PathParam("schluessel") String schluessel, BegruendungDto dto,
+    public Response begruenden(
+                               @PathParam("regel") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                                       pattern = REGEL_MUSTER)) String regel,
+                               @PathParam("jahr") @Parameter(description = JAHR_BESCHREIBUNG,
+                                       schema = @Schema(type = SchemaType.INTEGER, format = "int32",
+                                               minimum = "" + VollstaendigkeitAbfrage.JAHR_MIN)) Integer jahr,
+                               @PathParam("schluessel") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                                       pattern = SCHLUESSEL_MUSTER)) String schluessel, BegruendungDto dto,
                                @HeaderParam("X-Real-Ip") String ip) {
         eingabePruefen(regel, jahr, schluessel);
         Benutzer benutzer = benutzer();
@@ -130,8 +147,14 @@ public class VollstaendigkeitResource {
     @Operation(summary = "Begründung zurückziehen")
     @APIResponse(responseCode = "204", description = "Begründung zurückgezogen")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT")
-    public Response zurueckziehen(@PathParam("regel") String regel, @PathParam("jahr") Integer jahr,
-                                 @PathParam("schluessel") String schluessel, @HeaderParam("X-Real-Ip") String ip) {
+    public Response zurueckziehen(
+            @PathParam("regel") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                    pattern = REGEL_MUSTER)) String regel,
+            @PathParam("jahr") @Parameter(description = JAHR_BESCHREIBUNG,
+                    schema = @Schema(type = SchemaType.INTEGER, format = "int32",
+                            minimum = "" + VollstaendigkeitAbfrage.JAHR_MIN)) Integer jahr,
+            @PathParam("schluessel") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                    pattern = SCHLUESSEL_MUSTER)) String schluessel, @HeaderParam("X-Real-Ip") String ip) {
         eingabePruefen(regel, jahr, schluessel);
         Benutzer benutzer = benutzer();
         mandant.pruefen();
@@ -152,8 +175,8 @@ public class VollstaendigkeitResource {
 
     private static void eingabePruefen(String regel, Integer jahr, String schluessel) {
         jahrPruefen(jahr);
-        if (regel == null || !regel.matches("[a-z][a-z0-9_]{0,62}")
-                || schluessel == null || !schluessel.matches("[0-9a-f]{64}")) {
+        if (regel == null || !regel.matches(REGEL_MUSTER)
+                || schluessel == null || !schluessel.matches(SCHLUESSEL_MUSTER)) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
     }

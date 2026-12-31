@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.application;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.KiStand;
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
+import ch.urinet.archiv.gemeinsam.domain.Nfc;
 import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
@@ -181,9 +182,9 @@ public class KiVorschlagSpeichern {
     static Map<String, Object> werte(Vorschlag v, Optional<UUID> probeLauf, boolean online) {
         Map<String, Object> werte = new LinkedHashMap<>();
         setzen(werte, Feld.ART.schluessel(), v.art());
-        setzen(werte, Feld.TITEL.schluessel(), v.titel());
+        setzen(werte, Feld.TITEL.schluessel(), Nfc.text(v.titel()));
         setzen(werte, Feld.DATUM.schluessel(), v.datum() == null ? null : v.datum().toString());
-        setzen(werte, Feld.PARTNER.schluessel(), v.partnerName());
+        setzen(werte, Feld.PARTNER.schluessel(), Nfc.text(v.partnerName()));
         setzen(werte, "partnerUid", v.partnerUid());
         setzen(werte, "partnerIban", v.partnerIban());
         setzen(werte, "partnerEmail", v.partnerEmail());
@@ -195,7 +196,7 @@ public class KiVorschlagSpeichern {
         setzen(werte, Feld.QR_REFERENZ.schluessel(), v.qrReferenz());
         setzen(werte, Feld.VERTRAULICHKEIT.schluessel(), v.vertraulichkeit());
         if (!v.tags().isEmpty()) {
-            werte.put("tags", v.tags());
+            werte.put("tags", Nfc.texte(v.tags()));
         }
         werte.putAll(v.dynamischeWerte());
         if (!v.herkunft().isEmpty() || online) {

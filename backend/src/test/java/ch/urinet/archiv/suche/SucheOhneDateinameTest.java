@@ -1,6 +1,8 @@
 package ch.urinet.archiv.suche;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokument.application.DokumentStatusPort;
+import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -24,7 +26,10 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -46,6 +51,12 @@ class SucheOhneDateinameTest {
 
     @Inject
     SuchePort suche;
+
+    @Inject
+    DokumentStatusPort status;
+
+    @Inject
+    DokumentVerarbeitungPort verarbeitung;
 
     @Inject
     MandantKontext kontext;
@@ -115,7 +126,6 @@ class SucheOhneDateinameTest {
         assertThat(treffer.getFirst().auszug()).contains(new AuszugTeil("Zebrafink", true));
     }
 
-    /** Eigener Thread ohne Anfrage-Kontext, wie im {@link SucheLeistungTest}. */
     @Test
     void zerlegterUmlautImSuchbegriffFindetDenZusammengesetztGespeichertenDateinamen() throws Exception {
         try (Connection verbindung = datenbank.get().getConnection();
@@ -130,6 +140,83 @@ class SucheOhneDateinameTest {
         assertThat(suchen("Gebu\u0308hrenliste", true)).extracting(Suchtreffer::id).containsExactly(id);
     }
 
+    @Test
+    void zerlegteTexteImBestandSindNichtMitZusammengesetztemSuchbegriffAuffindbar() throws Exception {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + new MandantCode(MANDANT).schema()
+                     + ".dokument set titel = ?, partner_name = ?, tags = ?, volltext = ? where id = ?")) {
+            aendern.setString(1, "Tu\u0308r");
+            aendern.setString(2, "Mu\u0308ller");
+            aendern.setArray(3, verbindung.createArrayOf("text", new Object[] {lauf, "Gru\u0308n"}));
+            aendern.setString(4, "Gebu\u0308hrenliste\f");
+            aendern.setObject(5, id);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        for (String begriff : List.of("Tür", "Müller", "Grün", "Gebührenliste")) {
+            assertThat(suchen(begriff, false)).as(begriff).isEmpty();
+        }
+    }
+
+    @Test
+    void bestaetigteMetadatenSindZusammengesetztSuchbar() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            assertThat(worker.submit(() -> kontext.mit(new MandantCode(MANDANT),
+                    () -> QuarkusTransaction.requiringNew().call(() -> status.bestaetigen(id, 0, metadaten()))))
+                    .get(30, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            worker.shutdown();
+        }
+        suchbareMetadatenPruefen();
+    }
+
+    @Test
+    void generatorMetadatenSindZusammengesetztSuchbar() throws Exception {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement("update " + new MandantCode(MANDANT).schema()
+                     + ".dokument set status = 'NEU' where id = ?")) {
+            aendern.setObject(1, id);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            assertThat(worker.submit(() -> kontext.mit(new MandantCode(MANDANT),
+                    () -> QuarkusTransaction.requiringNew().call(() ->
+                            status.generatorMetadaten(id, metadaten(), null))))
+                    .get(30, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            worker.shutdown();
+        }
+        suchbareMetadatenPruefen();
+    }
+
+    @Test
+    void partnerAusDemKiAbgleichIstZusammengesetztSuchbar() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            assertThat(worker.submit(() -> kontext.mit(new MandantCode(MANDANT),
+                    () -> QuarkusTransaction.requiringNew().call(() -> verarbeitung.vorschlagSpeichern(id, 0,
+                            Map.of(), Map.of(), UUID.randomUUID(), "Mu\u0308ller"))))
+                    .get(30, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            worker.shutdown();
+        }
+        assertThat(suchen("M\u00fcller", false)).extracting(Suchtreffer::id).containsExactly(id);
+    }
+
+    private DokumentStatusPort.Bestaetigt metadaten() {
+        return new DokumentStatusPort.Bestaetigt("QUITTUNG", "Tu\u0308r", null, null, "Mu\u0308ller",
+                null, List.of(lauf, "Gru\u0308n"), "NORMAL", null, "probe", 2026,
+                LocalDate.of(2036, 12, 31), false, Optional.empty(), Optional.empty());
+    }
+
+    private void suchbareMetadatenPruefen() throws Exception {
+        for (String begriff : List.of("Tür", "Müller", "Grün")) {
+            assertThat(suchen(begriff, false)).as(begriff).extracting(Suchtreffer::id).containsExactly(id);
+        }
+    }
+
+    /** Eigener Thread ohne Anfrage-Kontext, wie im {@link SucheLeistungTest}. */
     private List<Suchtreffer> suchen(String begriff, boolean mitDateiname) throws Exception {
         Suchanfrage anfrage = new Suchanfrage(begriff, null, null, null, null, null, null, null, List.of(lauf),
                 null, null, null, null, 0, Suchanfrage.GROESSE_STANDARD);
