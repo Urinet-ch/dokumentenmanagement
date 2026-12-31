@@ -73,6 +73,13 @@ def _maskiere_zeichenkette(treffer):
     return "".join("\n" if zeichen == "\n" else " " for zeichen in treffer.group())
 
 
+def _aufgabe_existiert(aufgabe, bekannte):
+    if aufgabe in bekannte:
+        return True
+    # Buchstaben-Suffixe bezeichnen Teilaufgaben der vorhandenen Hauptaufgabe.
+    return aufgabe[-1].isalpha() and aufgabe[:-1] in bekannte
+
+
 def pruefe_verweise(root=REPO):
     root = Path(root).resolve()
     kriterien, aufgaben = _spezifikationen(root)
@@ -130,9 +137,9 @@ def pruefe_verweise(root=REPO):
                     None,
                 )
                 gueltig = (
-                    aufgabe in aufgaben.get(spec, set())
+                    _aufgabe_existiert(aufgabe, aufgaben.get(spec, set()))
                     if spec else
-                    aufgabe in alle_aufgaben
+                    _aufgabe_existiert(aufgabe, alle_aufgaben)
                 )
                 if not gueltig:
                     befund = f"{datei.relative_to(root)}:{nummer}: Aufgabe {aufgabe}"

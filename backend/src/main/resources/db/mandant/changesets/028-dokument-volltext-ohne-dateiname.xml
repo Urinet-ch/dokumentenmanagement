@@ -5,7 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <!--
-        Suche ohne Dateinamen (Spec 01, Req 3.13; Spec 02, Aufgabe 7.1, Teil a): Die Variante für Werkzeuge anderer
+        Suche ohne Dateinamen (Spec 01, Req 3.13; Spec 02, Aufgabe 7.1a): Die Variante für Werkzeuge anderer
         Sprachmodelle prüft ts_filter(volltext_tsv, '{a,b,c}') @@ q. Der GIN-Index auf volltext_tsv greift dafür nicht;
         dieser Ausdrucksindex trägt genau den Ausdruck aus PanacheDokumentSuche (OHNE_DATEINAME). ts_filter ist
         IMMUTABLE (pg_proc.provolatile = 'i'), der Index darum zulässig und für jede Anfrage gleich, auch mit

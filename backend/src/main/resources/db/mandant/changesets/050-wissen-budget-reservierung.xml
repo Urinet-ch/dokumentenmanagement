@@ -4,7 +4,7 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <!-- Spec 04, Aufgabe 14.1, Teil b: gleichzeitige Ingest-Aufträge reservieren ihr Budget atomar. -->
+    <!-- Spec 04, Aufgabe 14.1b: gleichzeitige Ingest-Aufträge reservieren ihr Budget atomar. -->
     <changeSet id="050-wissen-budget-reservierung" author="archiv">
         <sql>
             alter table ki_verbrauch add column ingest_entwurf_id uuid;
