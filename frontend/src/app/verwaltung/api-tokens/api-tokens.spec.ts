@@ -91,19 +91,64 @@ describe('API-Token-Übersicht', () => {
     await starten([]);
     expect(element.textContent).toContain(TEXTE.apiTokens.keine);
     expect(element.querySelector('[data-test=token]')).toBeNull();
+    expect(element.querySelector('[data-test=listen-status]')?.textContent?.trim()).toBe(
+      TEXTE.apiTokens.keine,
+    );
   });
 
   it('kündigt Laden und Fehler an', async () => {
     const antwort = new Subject<ApiToken[]>();
     await starten([], antwort);
+    const status = element.querySelector<HTMLElement>('[data-test=listen-status]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
     expect(
-      [...element.querySelectorAll('[role=status]')].some((status) =>
-        status.textContent?.includes(TEXTE.apiTokens.laden),
-      ),
+      status.textContent?.includes(TEXTE.apiTokens.laden),
     ).toBe(true);
+    const ausstellen = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === TEXTE.apiTokens.tokenAusstellen,
+    )!;
+    ausstellen.focus();
+
     antwort.error(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.apiTokens.fehlerLaden);
+    expect(element.querySelector('[data-test=listen-status]')).toBe(status);
+    expect(status.textContent?.trim()).toBe('');
+    expect(document.activeElement).toBe(ausstellen);
+  });
+
+  it('kündigt Laden und leeres Ergebnis je einmal im selben Livebereich an', async () => {
+    const antwort = new Subject<ApiToken[]>();
+    await starten([], antwort);
+    const status = element.querySelector<HTMLElement>('[data-test=listen-status]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    const ausstellen = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === TEXTE.apiTokens.tokenAusstellen,
+    )!;
+    ausstellen.focus();
+
+    expect(status.textContent?.trim()).toBe(TEXTE.apiTokens.laden);
+    expect(
+      [...element.querySelectorAll('[role=status]')].filter(
+        (meldung) => meldung.textContent?.trim() === TEXTE.apiTokens.laden,
+      ),
+    ).toHaveLength(1);
+
+    antwort.next([]);
+    antwort.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-test=listen-status]')).toBe(status);
+    expect(status.textContent?.trim()).toBe(TEXTE.apiTokens.keine);
+    expect(
+      [...element.querySelectorAll('[role=status]')].filter(
+        (meldung) => meldung.textContent?.trim() === TEXTE.apiTokens.keine,
+      ),
+    ).toHaveLength(1);
+    expect(document.activeElement).toBe(ausstellen);
   });
 
   it('bricht das Laden der Tokenliste beim Verlassen der Seite ab', async () => {
