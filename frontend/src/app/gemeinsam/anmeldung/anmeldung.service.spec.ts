@@ -1,6 +1,6 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MandantFunktionen } from '../mandant-funktionen';
 import { anmeldungInterceptor } from './anmeldung.interceptor';
@@ -69,10 +69,16 @@ describe('AnmeldungService (Req 2.1)', () => {
         provideHttpClientTesting(),
         // Die Funktionen des Mandanten prüft mandant-funktionen.spec.ts; hier keine zusätzliche Anfrage
         { provide: MandantFunktionen, useValue: funktionen },
-        { provide: OIDC_KONFIGURATION, useValue: { aussteller: AUSSTELLER, clientId: 'archiv-pwa' } },
+        {
+          provide: OIDC_KONFIGURATION,
+          useValue: { aussteller: AUSSTELLER, clientId: 'archiv-pwa' },
+        },
         {
           provide: FENSTER,
-          useValue: { location: { origin: ORIGIN, assign: weiterleitung }, sessionStorage: speicher },
+          useValue: {
+            location: { origin: ORIGIN, assign: weiterleitung },
+            sessionStorage: speicher,
+          },
         },
       ],
     });
@@ -112,7 +118,12 @@ describe('AnmeldungService (Req 2.1)', () => {
   });
 
   function idToken(adresse: URL, abweichend: Record<string, unknown> = {}): string {
-    return jwt({ iss: AUSSTELLER, aud: 'archiv-pwa', nonce: adresse.searchParams.get('nonce'), ...abweichend });
+    return jwt({
+      iss: AUSSTELLER,
+      aud: 'archiv-pwa',
+      nonce: adresse.searchParams.get('nonce'),
+      ...abweichend,
+    });
   }
 
   const accessToken = jwt({
@@ -157,7 +168,9 @@ describe('AnmeldungService (Req 2.1)', () => {
     const adresse = new URL(weiterleitung.mock.lastCall![0]);
     expect(adresse.searchParams.get('max_age')).toBe('0');
     expect(adresse.searchParams.get('prompt')).toBe('login');
-    expect(JSON.parse(speicher.getItem('archiv.anmeldung.vorgang')!).ziel).toBe('/verwaltung/einstellungen');
+    expect(JSON.parse(speicher.getItem('archiv.anmeldung.vorgang')!).ziel).toBe(
+      '/verwaltung/einstellungen',
+    );
   });
 
   it('gibt die Fortsetzung nur nach erfolgreichem zugehörigem Step-up-Rückruf einmal frei', async () => {
@@ -167,7 +180,9 @@ describe('AnmeldungService (Req 2.1)', () => {
     const rueckruf = dienst.rueckrufVerarbeiten(
       new URLSearchParams({ code: 'code-1', state: adresse.searchParams.get('state')! }),
     );
-    http.expectOne(TOKEN_URL).flush({ access_token: accessToken, id_token: idToken(adresse), expires_in: 300 });
+    http
+      .expectOne(TOKEN_URL)
+      .flush({ access_token: accessToken, id_token: idToken(adresse), expires_in: 300 });
     await rueckruf;
     expect(dienst.fortsetzungEntnehmen()).toBe('fortsetzung');
     expect(dienst.fortsetzungEntnehmen()).toBeNull();
@@ -176,8 +191,9 @@ describe('AnmeldungService (Req 2.1)', () => {
   it('gibt eine Fortsetzung bei ungültigem Rückruf nicht frei', async () => {
     await dienst.anmelden('/verwaltung/einstellungen', true, 'fortsetzung');
     speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
-    await expect(dienst.rueckrufVerarbeiten(new URLSearchParams({ code: 'c', state: 'fremd' })))
-      .rejects.toThrow(AnmeldungFehler);
+    await expect(
+      dienst.rueckrufVerarbeiten(new URLSearchParams({ code: 'c', state: 'fremd' })),
+    ).rejects.toThrow(AnmeldungFehler);
     expect(dienst.fortsetzungEntnehmen()).toBeNull();
     expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
   });
@@ -185,8 +201,9 @@ describe('AnmeldungService (Req 2.1)', () => {
   it('verwirft die Fortsetzung, wenn der Step-up bei Keycloak abgebrochen wird', async () => {
     await dienst.anmelden('/verwaltung/benutzer', true, 'fortsetzung');
     speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
-    await expect(dienst.rueckrufVerarbeiten(new URLSearchParams({ error: 'access_denied' })))
-      .rejects.toThrow(AnmeldungFehler);
+    await expect(
+      dienst.rueckrufVerarbeiten(new URLSearchParams({ error: 'access_denied' })),
+    ).rejects.toThrow(AnmeldungFehler);
     expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
   });
 
@@ -200,7 +217,12 @@ describe('AnmeldungService (Req 2.1)', () => {
     const felder = new URLSearchParams(anfrage.request.body as string);
     expect(felder.get('grant_type')).toBe('authorization_code');
     expect(felder.get('code_verifier')).toBe(vorgang.verifier);
-    anfrage.flush({ access_token: accessToken, id_token: idToken(adresse), refresh_token: 'r', expires_in: 300 });
+    anfrage.flush({
+      access_token: accessToken,
+      id_token: idToken(adresse),
+      refresh_token: 'r',
+      expires_in: 300,
+    });
 
     expect(await rueckruf).toBe('/erfassen');
     expect(dienst.angemeldet()).toBe(true);
@@ -229,9 +251,9 @@ describe('AnmeldungService (Req 2.1)', () => {
 
   it('lehnt einen Rückruf mit fremdem state ab', async () => {
     await anmeldungStarten();
-    await expect(dienst.rueckrufVerarbeiten(new URLSearchParams({ code: 'c', state: 'fremd' }))).rejects.toThrow(
-      AnmeldungFehler,
-    );
+    await expect(
+      dienst.rueckrufVerarbeiten(new URLSearchParams({ code: 'c', state: 'fremd' })),
+    ).rejects.toThrow(AnmeldungFehler);
     expect(speicher.length).toBe(0);
     expect(dienst.angemeldet()).toBe(false);
   });
@@ -240,7 +262,9 @@ describe('AnmeldungService (Req 2.1)', () => {
     const adresse = await anmeldungStarten();
     const state = adresse.searchParams.get('state')!;
     await expect(
-      dienst.rueckrufVerarbeiten(new URLSearchParams({ code: 'c', state, iss: 'https://fremd.test' })),
+      dienst.rueckrufVerarbeiten(
+        new URLSearchParams({ code: 'c', state, iss: 'https://fremd.test' }),
+      ),
     ).rejects.toThrow(AnmeldungFehler);
     http.expectNone(TOKEN_URL);
     expect(dienst.angemeldet()).toBe(false);
@@ -249,20 +273,32 @@ describe('AnmeldungService (Req 2.1)', () => {
   it('nimmt einen Rückruf mit dem eigenen Aussteller im Parameter iss an', async () => {
     const adresse = await anmeldungStarten();
     const rueckruf = dienst.rueckrufVerarbeiten(
-      new URLSearchParams({ code: 'c', state: adresse.searchParams.get('state')!, iss: AUSSTELLER }),
+      new URLSearchParams({
+        code: 'c',
+        state: adresse.searchParams.get('state')!,
+        iss: AUSSTELLER,
+      }),
     );
-    http.expectOne(TOKEN_URL).flush({ access_token: accessToken, id_token: idToken(adresse), expires_in: 300 });
+    http
+      .expectOne(TOKEN_URL)
+      .flush({ access_token: accessToken, id_token: idToken(adresse), expires_in: 300 });
     await rueckruf;
     expect(dienst.angemeldet()).toBe(true);
   });
 
   it('lehnt ein ID-Token mit falscher nonce oder fremdem Aussteller ab', async () => {
-    for (const falsch of [{ nonce: 'fremd' }, { iss: 'https://fremd.test' }, { aud: 'anderer-client' }]) {
+    for (const falsch of [
+      { nonce: 'fremd' },
+      { iss: 'https://fremd.test' },
+      { aud: 'anderer-client' },
+    ]) {
       const adresse = await anmeldungStarten();
       const rueckruf = dienst.rueckrufVerarbeiten(
         new URLSearchParams({ code: 'c', state: adresse.searchParams.get('state')! }),
       );
-      http.expectOne(TOKEN_URL).flush({ access_token: accessToken, id_token: idToken(adresse, falsch) });
+      http
+        .expectOne(TOKEN_URL)
+        .flush({ access_token: accessToken, id_token: idToken(adresse, falsch) });
       await expect(rueckruf).rejects.toThrow(AnmeldungFehler);
       expect(dienst.angemeldet()).toBe(false);
     }
@@ -288,7 +324,11 @@ describe('AnmeldungService (Req 2.1)', () => {
       new URLSearchParams({ code: 'c', state: adresse.searchParams.get('state')! }),
     );
     http.expectOne(TOKEN_URL).flush({
-      access_token: jwt({ sub: 'u', mandant: ['urinet', 'vhf-gsk'], realm_access: { roles: ['inhaber'] } }),
+      access_token: jwt({
+        sub: 'u',
+        mandant: ['urinet', 'vhf-gsk'],
+        realm_access: { roles: ['inhaber'] },
+      }),
       id_token: idToken(adresse),
     });
     await rueckruf;
@@ -318,20 +358,83 @@ describe('AnmeldungService (Req 2.1)', () => {
     expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
   });
 
+  it('beendet nach 401 nur die Sitzung des betroffenen Tabs', async () => {
+    const fensterErstellen = () => ({
+      location: { origin: ORIGIN, assign: vi.fn<(url: string) => void>() },
+      sessionStorage: new SpeicherAttrappe(),
+    });
+    const fensterA = fensterErstellen();
+    const fensterB = fensterErstellen();
+    const injectorA = createEnvironmentInjector(
+      [
+        { provide: AnmeldungService, useClass: AnmeldungService },
+        { provide: FENSTER, useValue: fensterA },
+      ],
+      TestBed.inject(EnvironmentInjector),
+    );
+    const injectorB = createEnvironmentInjector(
+      [
+        { provide: AnmeldungService, useClass: AnmeldungService },
+        { provide: FENSTER, useValue: fensterB },
+      ],
+      TestBed.inject(EnvironmentInjector),
+    );
+    try {
+      const tabA = injectorA.get(AnmeldungService);
+      const tabB = injectorB.get(AnmeldungService);
+      for (const [tab, fenster] of [
+        [tabA, fensterA],
+        [tabB, fensterB],
+      ] as const) {
+        await tab.anmelden('/chat');
+        const adresse = new URL(fenster.location.assign.mock.lastCall![0]);
+        const rueckruf = tab.rueckrufVerarbeiten(
+          new URLSearchParams({ code: 'code-1', state: adresse.searchParams.get('state')! }),
+        );
+        http.expectOne(TOKEN_URL).flush({
+          access_token: accessToken,
+          id_token: idToken(adresse),
+          refresh_token: 'refresh-1',
+          expires_in: 300,
+        });
+        expect(await rueckruf).toBe('/chat');
+      }
+
+      tabA.sitzungAbgelaufen();
+
+      expect(tabA.zustand()).toBe('abgelaufen');
+      expect(tabA.accessToken()).toBeNull();
+      expect(tabB.zustand()).toBe('angemeldet');
+      expect(tabB.accessToken()).toBe(accessToken);
+    } finally {
+      injectorA.destroy();
+      injectorB.destroy();
+    }
+  });
+
   it('erneuert das Token vor Ablauf und meldet «abgelaufen», wenn Keycloak ablehnt', async () => {
     vi.useFakeTimers();
     await anmelden(60);
     await vi.advanceTimersByTimeAsync(30_000);
     const erneuerung = http.expectOne(TOKEN_URL);
-    expect(new URLSearchParams(erneuerung.request.body as string).get('grant_type')).toBe('refresh_token');
-    const neu = jwt({ sub: 'u-1', mandant: 'urinet', realm_access: { roles: ['inhaber'] }, neu: true });
+    expect(new URLSearchParams(erneuerung.request.body as string).get('grant_type')).toBe(
+      'refresh_token',
+    );
+    const neu = jwt({
+      sub: 'u-1',
+      mandant: 'urinet',
+      realm_access: { roles: ['inhaber'] },
+      neu: true,
+    });
     erneuerung.flush({ access_token: neu, refresh_token: 'refresh-2', expires_in: 60 });
     await vi.advanceTimersByTimeAsync(0);
     expect(dienst.accessToken()).toBe(neu);
 
     await vi.advanceTimersByTimeAsync(30_000);
     speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
-    http.expectOne(TOKEN_URL).flush({ error: 'invalid_grant' }, { status: 400, statusText: 'Bad Request' });
+    http
+      .expectOne(TOKEN_URL)
+      .flush({ error: 'invalid_grant' }, { status: 400, statusText: 'Bad Request' });
     await vi.advanceTimersByTimeAsync(0);
     expect(dienst.zustand()).toBe('abgelaufen');
     expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
@@ -344,7 +447,12 @@ describe('AnmeldungService (Req 2.1)', () => {
     const erneuerung = http.expectOne(TOKEN_URL);
     dienst.abmelden();
     erneuerung.flush({
-      access_token: jwt({ sub: 'u-1', mandant: 'urinet', realm_access: { roles: ['inhaber'] }, neu: true }),
+      access_token: jwt({
+        sub: 'u-1',
+        mandant: 'urinet',
+        realm_access: { roles: ['inhaber'] },
+        neu: true,
+      }),
       refresh_token: 'refresh-2',
       expires_in: 60,
     });
@@ -368,7 +476,12 @@ describe('AnmeldungService (Req 2.1)', () => {
   });
 
   describe('Timer im Ruhezustand verpasst (Handy gesperrt)', () => {
-    const neu = jwt({ sub: 'u-1', mandant: 'urinet', realm_access: { roles: ['inhaber'] }, neu: true });
+    const neu = jwt({
+      sub: 'u-1',
+      mandant: 'urinet',
+      realm_access: { roles: ['inhaber'] },
+      neu: true,
+    });
 
     async function schlafen(): Promise<void> {
       vi.useFakeTimers();
@@ -380,11 +493,15 @@ describe('AnmeldungService (Req 2.1)', () => {
     it('erneuert das abgelaufene Token, bevor die API-Anfrage rausgeht', async () => {
       await schlafen();
       let antwort: unknown;
-      TestBed.inject(HttpClient).get('/api/v1/dokumente').subscribe((wert) => (antwort = wert));
+      TestBed.inject(HttpClient)
+        .get('/api/v1/dokumente')
+        .subscribe((wert) => (antwort = wert));
       await vi.advanceTimersByTimeAsync(0);
       http.expectNone('/api/v1/dokumente');
       const erneuerung = http.expectOne(TOKEN_URL);
-      expect(new URLSearchParams(erneuerung.request.body as string).get('grant_type')).toBe('refresh_token');
+      expect(new URLSearchParams(erneuerung.request.body as string).get('grant_type')).toBe(
+        'refresh_token',
+      );
       erneuerung.flush({ access_token: neu, refresh_token: 'refresh-2', expires_in: 60 });
       await vi.advanceTimersByTimeAsync(0);
 
@@ -401,7 +518,9 @@ describe('AnmeldungService (Req 2.1)', () => {
       client.get('/api/v1/a').subscribe();
       client.get('/api/v1/b').subscribe();
       await vi.advanceTimersByTimeAsync(0);
-      http.expectOne(TOKEN_URL).flush({ access_token: neu, refresh_token: 'refresh-2', expires_in: 60 });
+      http
+        .expectOne(TOKEN_URL)
+        .flush({ access_token: neu, refresh_token: 'refresh-2', expires_in: 60 });
       await vi.advanceTimersByTimeAsync(0);
       for (const pfad of ['/api/v1/a', '/api/v1/b']) {
         expect(http.expectOne(pfad).request.headers.get('Authorization')).toBe(`Bearer ${neu}`);
@@ -411,7 +530,9 @@ describe('AnmeldungService (Req 2.1)', () => {
     it('meldet «abgelaufen», wenn Keycloak nicht in der Zeitgrenze antwortet, statt API-Anfragen warten zu lassen', async () => {
       await schlafen();
       let fehler: unknown;
-      TestBed.inject(HttpClient).get('/api/v1/dokumente').subscribe({ error: (f) => (fehler = f) });
+      TestBed.inject(HttpClient)
+        .get('/api/v1/dokumente')
+        .subscribe({ error: (f) => (fehler = f) });
       await vi.advanceTimersByTimeAsync(0);
       const erneuerung = http.expectOne(TOKEN_URL);
       await vi.advanceTimersByTimeAsync(ERNEUERN_ZEITGRENZE_MS - 1);
@@ -441,7 +562,9 @@ describe('AnmeldungService (Req 2.1)', () => {
       await schlafen();
       document.dispatchEvent(new Event('visibilitychange'));
       await vi.advanceTimersByTimeAsync(0);
-      http.expectOne(TOKEN_URL).flush({ access_token: neu, refresh_token: 'refresh-2', expires_in: 60 });
+      http
+        .expectOne(TOKEN_URL)
+        .flush({ access_token: neu, refresh_token: 'refresh-2', expires_in: 60 });
       await vi.advanceTimersByTimeAsync(0);
       expect(dienst.accessToken()).toBe(neu);
     });
@@ -452,7 +575,9 @@ describe('AnmeldungService (Req 2.1)', () => {
       TestBed.inject(HttpClient).get('/api/v1/dokumente').subscribe();
       await vi.advanceTimersByTimeAsync(0);
       http.expectNone(TOKEN_URL);
-      expect(http.expectOne('/api/v1/dokumente').request.headers.get('Authorization')).toBe(`Bearer ${accessToken}`);
+      expect(http.expectOne('/api/v1/dokumente').request.headers.get('Authorization')).toBe(
+        `Bearer ${accessToken}`,
+      );
     });
   });
 
