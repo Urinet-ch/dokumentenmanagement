@@ -1,14 +1,18 @@
 package ch.urinet.archiv.dokument.application;
 
 import ch.urinet.archiv.dokument.application.DokumentStatusPort.Bestaetigt;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BestaetigtNfcTest {
 
@@ -32,6 +36,18 @@ class BestaetigtNfcTest {
         assertThat(gesetzt.tags()).containsExactly("Grün");
         assertThat(nichtGesetzt.titel()).isEqualTo("Tu\u0308r");
         assertThat(nichtGesetzt.tags()).containsExactly("Gru\u0308n");
+    }
+
+    @Test
+    void bestaetigungLehntNullElementeInDerTaglisteAlsUngueltigeAnfrageAb() {
+        assertThatThrownBy(() -> bestaetigung(Arrays.asList("Grün", null)))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+    }
+
+    private static Bestaetigung bestaetigung(List<String> tags) {
+        return new Bestaetigung("BELEG", null, null, null, null, tags, "NORMAL", null, null, null, null, null, null,
+                null, null, null, null, null, null, null, false, false);
     }
 
     private static Aenderung aenderung(Set<String> felder) {

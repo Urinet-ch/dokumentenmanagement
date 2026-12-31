@@ -58,6 +58,9 @@ public record Bestaetigung(String art, String titel, LocalDate datum, UUID partn
         art = leer(art);
         titel = leer(titel);
         projekt = leer(projekt);
+        if (tags != null && tags.stream().anyMatch(java.util.Objects::isNull)) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
         tags = tags == null ? List.of() : tags.stream().map(Bestaetigung::leer).filter(t -> t != null).distinct()
                 .toList();
         vertraulichkeit = leer(vertraulichkeit);
