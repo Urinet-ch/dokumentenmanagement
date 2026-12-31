@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { KontaktDetail, Suchergebnis } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Aktion, Rolle, darf } from '../gemeinsam/anmeldung/rechte';
@@ -264,6 +264,24 @@ describe('Kontakte: Detail (Req 17.3, 17.4, 17.6)', () => {
       await klick('wieder-aktivieren');
       expect(port.aktionen).toHaveLength(1);
       expect((el('wieder-aktivieren') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('schickt eine Aktion beim Wechsel des Kontakts fertig, ohne den neuen Kontakt zu sperren oder zu ändern', async () => {
+      const ausstehend = new Subject<unknown>();
+      port.aktionAntwort = () => ausstehend;
+      await oeffnen();
+      await laden(inaktiv);
+      await klick('wieder-aktivieren');
+      expect(ausstehend.observed).toBe(true);
+
+      await harness.navigateByUrl('/kontakte/k2');
+      expect(ausstehend.observed).toBe(true);
+      await laden({ ...inaktiv, id: 'k2' });
+      expect((el('wieder-aktivieren') as HTMLButtonElement).disabled).toBe(false);
+
+      ausstehend.next({});
+      await harness.fixture.whenStable();
+      expect(harness.routeNativeElement!.textContent).not.toContain(TEXTE.kontakte.wiederAktiviert);
     });
   });
 
