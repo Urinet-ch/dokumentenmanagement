@@ -4,6 +4,7 @@ import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.stapel.application.StapelAlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.domain.Befund;
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +36,7 @@ class UeberwachungTest {
     private static final Befund SICHERUNG = new Befund(Befund.Quelle.SICHERUNG, "db", "ZU_ALT");
 
     private final Speicher speicher = new Speicher();
+    private final Post.StapelSpeicher stapelSpeicher = new Post.StapelSpeicher();
     private final Post post = new Post();
 
     @Test
@@ -117,7 +119,7 @@ class UeberwachungTest {
             }
         };
         Ueberwachung ueberwachung = new Ueberwachung(register(List.of(URINET)), dokumente,
-                m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), speicher, post,
+                m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), stapelSpeicher, speicher, post,
                 Duration.ofHours(1), "urinet");
 
         assertThat(ueberwachung.pruefen()).isEqualTo(1);
@@ -152,7 +154,7 @@ class UeberwachungTest {
             }
         };
         Ueberwachung ueberwachung = new Ueberwachung(register(List.of(URINET)), dokumente,
-                m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), speicher, post,
+                m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), stapelSpeicher, speicher, post,
                 Duration.ofHours(1), "urinet");
 
         assertThat(ueberwachung.pruefen()).isEqualTo(1);
@@ -247,6 +249,35 @@ class UeberwachungTest {
         assertThat(ueberwachung.pruefen()).isZero();
 
         assertThat(post.versuche).filteredOn(befund::equals).containsExactly(befund, befund);
+    }
+
+    @Test
+    void gestapelarmWirdNachFehlversandImNaechstenLaufErneutGesendet() {
+        Befund befund = new Befund(Befund.Quelle.DOKUMENT, UUID.randomUUID().toString(),
+                Befund.STAPEL_ENTSCHEID_UNGUELTIG);
+        stapelSpeicher.vormerken(URINET, befund);
+        DokumentUeberwachung keine = new DokumentUeberwachung() {
+            @Override
+            public List<Befund> laengerAls(MandantCode mandant, Duration grenze) {
+                return List.of();
+            }
+
+            @Override
+            public Map<String, Long> anzahlJeStatus(MandantCode mandant) {
+                return Map.of();
+            }
+        };
+        Ueberwachung ueberwachung = new Ueberwachung(register(List.of(URINET)), keine, m -> Optional.empty(),
+                Optional::empty, m -> List.of(), m -> List.of(), stapelSpeicher, speicher, post,
+                Duration.ofHours(1), "urinet");
+        post.zustellen = false;
+
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(stapelSpeicher.offeneZustellungen(URINET)).containsExactly(befund);
+        post.zustellen = true;
+        assertThat(ueberwachung.pruefen()).isEqualTo(1);
+        assertThat(ueberwachung.pruefen()).isZero();
+        assertThat(post.versuche).containsExactly(befund, befund);
         assertThat(post.zugestellt).containsEntry(befund, URINET);
     }
 
@@ -268,8 +299,8 @@ class UeberwachungTest {
             }
         };
         Ueberwachung ueberwachung = new Ueberwachung(register(List.of(URINET, VHF)), keine, m -> Optional.empty(),
-                Optional::empty, m -> List.of(), m -> List.of(), stand::get, speicher, post, Duration.ofHours(1),
-                "urinet");
+                Optional::empty, m -> List.of(), m -> List.of(), stand::get, stapelSpeicher, speicher, post,
+                Duration.ofHours(1), "urinet");
 
         assertThat(ueberwachung.pruefen()).isEqualTo(1);
         assertThat(ueberwachung.pruefen()).isZero();
@@ -334,7 +365,7 @@ class UeberwachungTest {
             public Map<String, Long> anzahlJeStatus(MandantCode mandant) {
                 return Map.of();
             }
-        }, m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), speicher, post,
+        }, m -> Optional.empty(), Optional::empty, m -> List.of(), m -> List.of(), stapelSpeicher, speicher, post,
                 Duration.ofHours(1), "urinet");
 
         assertThat(ueberwachung.pruefen()).isEqualTo(1);
@@ -342,8 +373,8 @@ class UeberwachungTest {
 
     @Test
     void grenzeMussPositivSein() {
-        assertThatThrownBy(() -> new Ueberwachung(register(List.of()), null, null, null, null, null, speicher, post,
-                Duration.ZERO, "urinet")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Ueberwachung(register(List.of()), null, null, null, null, null, stapelSpeicher,
+                speicher, post, Duration.ZERO, "urinet")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Ueberwachung.pruefeEinstellungen(Duration.ofSeconds(-1), "urinet"))
                 .hasMessageContaining("archiv.ueberwachung.grenze");
     }
@@ -389,7 +420,7 @@ class UeberwachungTest {
             }
         };
         return new Ueberwachung(register(mandanten), dokumente, m -> Optional.empty(), () -> sicherung,
-                vorgaenge, abgleich, speicher, post,
+                vorgaenge, abgleich, stapelSpeicher, speicher, post,
                 Duration.ofHours(1), "urinet");
     }
 
@@ -406,7 +437,8 @@ class UeberwachungTest {
             }
         };
         return new Ueberwachung(register(List.of(URINET)), keine, m -> Optional.empty(), Optional::empty,
-                m -> List.of(), m -> List.of(), quelle, speicher, post, Duration.ofHours(1), "urinet");
+                m -> List.of(), m -> List.of(), quelle, stapelSpeicher, speicher, post,
+                Duration.ofHours(1), "urinet");
     }
 
     private static MandantRegister register(List<MandantCode> mandanten) {
@@ -542,6 +574,41 @@ class UeberwachungTest {
         @Override
         public boolean sammelpostfachNachrichtenGestoert(int fehlschlaege) {
             throw new UnsupportedOperationException();
+        }
+
+        private static final class StapelSpeicher implements StapelAlarmSpeicher {
+            private final Map<MandantCode, Set<Befund>> offen = new HashMap<>();
+            private final Set<String> beansprucht = new HashSet<>();
+
+            void vormerken(MandantCode mandant, Befund befund) {
+                offen.computeIfAbsent(mandant, ignoriert -> new HashSet<>()).add(befund);
+            }
+
+            @Override
+            public Optional<Instant> beanspruchen(MandantCode mandant, Befund befund) {
+                String schluessel = mandant.wert() + "/" + befund.schluessel();
+                Set<Befund> befunde = offen.get(mandant);
+                if (befunde == null || !befunde.remove(befund) || !beansprucht.add(schluessel)) {
+                    return Optional.empty();
+                }
+                return Optional.of(Instant.EPOCH);
+            }
+
+            @Override
+            public void bestaetigen(MandantCode mandant, Befund befund, Instant anspruch) {
+                beansprucht.remove(mandant.wert() + "/" + befund.schluessel());
+            }
+
+            @Override
+            public void freigeben(MandantCode mandant, Befund befund, Instant anspruch) {
+                beansprucht.remove(mandant.wert() + "/" + befund.schluessel());
+                vormerken(mandant, befund);
+            }
+
+            @Override
+            public List<Befund> offeneZustellungen(MandantCode mandant) {
+                return List.copyOf(offen.getOrDefault(mandant, Set.of()));
+            }
         }
     }
 }

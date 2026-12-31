@@ -40,6 +40,7 @@ public class SammelpostfachAbruf {
     private final SammelpostfachNachricht nachricht;
     private final InhaberBenachrichtigung benachrichtigung;
     private final AtomicInteger abrufFehler = new AtomicInteger();
+    private final AtomicBoolean abrufGestoert = new AtomicBoolean();
     private final AtomicBoolean nachrichtenGestoert = new AtomicBoolean();
     private Instant zuletztGeaendert;
     private final int maxJeAbruf;
@@ -70,6 +71,7 @@ public class SammelpostfachAbruf {
                     .filter(SammelpostfachRegister.Einstellung::aktiv);
             if (einstellung.isEmpty()) {
                 abrufFehler.set(0);
+                abrufGestoert.set(false);
                 nachrichtenGestoert.set(false);
                 zuletztGeaendert = null;
                 return;
@@ -77,6 +79,7 @@ public class SammelpostfachAbruf {
             Instant geaendert = einstellung.get().geaendert();
             if (!geaendert.equals(zuletztGeaendert)) {
                 abrufFehler.set(0);
+                abrufGestoert.set(false);
                 nachrichtenGestoert.set(false);
                 zuletztGeaendert = geaendert;
             }
@@ -120,6 +123,7 @@ public class SammelpostfachAbruf {
                         }
                     });
             abrufFehler.set(0);
+            abrufGestoert.set(false);
             nachrichtenFehler(abruf);
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
                 LOG.infof("Sammelpostfach-Abruf: verarbeitet=%d gescheitert=%d",
@@ -134,16 +138,18 @@ public class SammelpostfachAbruf {
         int folge = abrufFehler.incrementAndGet();
         LOG.warnf("Sammelpostfach-Abruf fehlgeschlagen (%d in Folge), ursache=%s",
                 folge, Ursachen.ketteMitMeldung(ursache));
-        if (folge == MailEingang.MELDEN_NACH) {
-            benachrichtigung.sammelpostfachGestoert(folge);
+        if (folge >= MailEingang.MELDEN_NACH && !abrufGestoert.get()
+                && benachrichtigung.sammelpostfachGestoert(folge)) {
+            abrufGestoert.set(true);
         }
     }
 
     private void nachrichtenFehler(PostfachPort.Abruf abruf) {
         if (abruf.wiederholtGescheitert() > 0) {
             LOG.warn("Sammelpostfach hat erneut nicht verarbeitete Nachrichten");
-            if (nachrichtenGestoert.compareAndSet(false, true)) {
-                benachrichtigung.sammelpostfachNachrichtenGestoert(abruf.wiederholtGescheitert());
+            if (!nachrichtenGestoert.get()
+                    && benachrichtigung.sammelpostfachNachrichtenGestoert(abruf.wiederholtGescheitert())) {
+                nachrichtenGestoert.set(true);
             }
         } else if (abruf.gescheitert() == 0 && abruf.zurueckgestellt() == 0) {
             nachrichtenGestoert.set(false);

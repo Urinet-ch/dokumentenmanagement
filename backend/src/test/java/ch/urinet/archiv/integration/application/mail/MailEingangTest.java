@@ -210,6 +210,53 @@ class MailEingangTest {
     }
 
     @Test
+    void abrufmeldungWirdNachVersandfehlerWiederholtUndJeStoerungEinmalGesendet() {
+        einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
+                List.of("inhaber@example.invalid"));
+        postfach.scheitern = true;
+        post.versandGelingt = false;
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            eingang.abrufen(URINET);
+        }
+        assertThat(post.meldungen).containsExactly("urinet:6");
+
+        post.versandGelingt = true;
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+        assertThat(post.meldungen).containsExactly("urinet:6", "urinet:7");
+
+        postfach.scheitern = false;
+        eingang.abrufen(URINET);
+        postfach.scheitern = true;
+        for (int i = 0; i < MailEingang.MELDEN_NACH; i++) {
+            eingang.abrufen(URINET);
+        }
+        assertThat(post.meldungen).containsExactly("urinet:6", "urinet:7", "urinet:6");
+    }
+
+    @Test
+    void nachrichtenmeldungWirdNachVersandfehlerWiederholtUndNachErfolgNichtDoppeltGesendet() {
+        einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
+                List.of("inhaber@example.invalid"));
+        postfach.abruf = new PostfachPort.Abruf(0, 1, 0, 1);
+        post.versandGelingt = false;
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1", "urinet:1");
+
+        post.versandGelingt = true;
+        eingang.abrufen(URINET);
+        eingang.abrufen(URINET);
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1", "urinet:1", "urinet:1");
+
+        postfach.abruf = new PostfachPort.Abruf(1, 0);
+        eingang.abrufen(URINET);
+        postfach.abruf = new PostfachPort.Abruf(0, 1, 0, 1);
+        eingang.abrufen(URINET);
+        assertThat(post.nachrichtenMeldungen).containsExactly("urinet:1", "urinet:1", "urinet:1", "urinet:1");
+    }
+
+    @Test
     void srA42601NachrichtenUndAbrufPhasen() {
         einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
                 List.of("inhaber@example.invalid"));
@@ -411,6 +458,7 @@ class MailEingangTest {
         final List<String> nachrichtenMeldungen = new ArrayList<>();
         final List<Integer> sammelNachrichtenMeldungen = new ArrayList<>();
         final List<String> quarantaeneMeldungen = new ArrayList<>();
+        boolean versandGelingt = true;
 
         @Override
         public void archivierungGescheitert(MandantCode mandant, UUID dokumentId, UUID fehlerId) {
@@ -438,13 +486,13 @@ class MailEingangTest {
         @Override
         public boolean mailAbrufGestoert(MandantCode mandant, int fehlschlaege) {
             meldungen.add(mandant.wert() + ":" + fehlschlaege);
-            return true;
+            return versandGelingt;
         }
 
         @Override
         public boolean mailNachrichtenGestoert(MandantCode mandant, int fehlschlaege) {
             nachrichtenMeldungen.add(mandant.wert() + ":" + fehlschlaege);
-            return true;
+            return versandGelingt;
         }
 
         @Override

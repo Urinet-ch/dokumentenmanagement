@@ -414,11 +414,14 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   getrennt von `STAPEL_ABSCHLUSS_OFFEN`. `JdbcStapelAlarmSpeicher` beansprucht ihn je Mandant, Stapel und Befund atomar
   unter `stapel:<stapelId>:<STATUS>` in der Tabelle `alarm` des Mandanten. Der Anspruch wird in einer eigenen
   Transaktion gespeichert und bleibt auch bei Rollback der Dokumentänderung bestehen; der Überwachungsabgleich
-  verändert ihn nicht. Innerhalb von 24 Stunden ab dem Anspruch erfolgt kein weiterer Versandversuch für denselben
-  Schlüssel; ab Ablauf kann ein erneutes Auftreten einen neuen Anspruch auslösen. Das Fenster ist fest im Code und
-  nicht einstellbar. Auch bei fehlendem Empfänger oder fehlgeschlagenem Versand bleibt der Anspruch für das Fenster
-  bestehen; der Mail-Adapter protokolliert den Fehler, ein erneuter Versuch erfolgt erst bei einem weiteren Auftreten
-  nach Ablauf. Ein Absturz nach dem Anspruch und vor dem Versand hat dieselbe Folge.
+  verändert ihn nicht. Der laufende Anspruch liegt zehn Minuten in `anspruch_bis`; ein Versandfehler gibt ihn sofort
+  frei. Bei einem Absturz wird der abgelaufene Anspruch im nächsten Überwachungstakt erneut versucht. Nach
+  erfolgreichem Versand liegt der Zeitpunkt in `gemeldet`; je Schlüssel gilt ein festes, nicht einstellbares
+  24-Stunden-Fenster, danach löst erst ein neues Auftreten einen Anspruch aus. Dieser leert `gemeldet`, damit der
+  Überwachungstakt auch dann einen gescheiterten Versand wiederholt. Bricht der Prozess nach einer vom
+  Mailserver angenommenen Mail, aber vor der erfolgreichen Rückmeldung ab, hat die Wiederholung Vorrang und eine
+  doppelte Mail ist zulässig (Entscheid Fabian 31.12.2026, PR #2115). Ein fehlender Empfänger wird wie ein
+  fehlgeschlagener Versand behandelt.
 - Beim Abschluss wird vor `festhalten` der Stapel in derselben Transaktion zeilengesperrt und der Entscheid aus den
   aktuellen Dokumenten erneut berechnet. Weicht er vom Entscheid der S3-Kopie ab, scheitert der Auftrag wiederholbar;
   der nächste Versuch übernimmt die Kopie und führt deren Sperre nach. Die Dokumentänderung nimmt dieselbe Zeilensperre.

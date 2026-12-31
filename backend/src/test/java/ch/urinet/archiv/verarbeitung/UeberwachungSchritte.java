@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungExportSpeicher;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
+import ch.urinet.archiv.stapel.application.StapelAlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.adapter.in.kennzahlen.MicrometerKennzahlen;
 import ch.urinet.archiv.verarbeitung.adapter.out.persistence.JdbcAlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.application.AbgleichAlarmQuelle;
@@ -77,6 +78,9 @@ public class UeberwachungSchritte {
 
     @Inject
     JdbcAlarmSpeicher alarmSpeicher;
+
+    @Inject
+    StapelAlarmSpeicher stapelAlarmSpeicher;
 
     @Inject
     InhaberBenachrichtigung inhaberBenachrichtigung;
@@ -663,8 +667,8 @@ public class UeberwachungSchritte {
             }
         };
         return new Ueberwachung(mandanten, abfrage, mandant -> Optional.empty(), Optional::empty,
-                vorgangUeberwachung::ungeklaert, abgleichAlarmQuelle::offene, alarmSpeicher, inhaberBenachrichtigung,
-                Duration.ofMinutes(1), "urinet");
+                vorgangUeberwachung::ungeklaert, abgleichAlarmQuelle::offene, stapelAlarmSpeicher, alarmSpeicher,
+                inhaberBenachrichtigung, Duration.ofMinutes(1), "urinet");
     }
 
     private AlarmZustand lokalerAlarmZustand() throws SQLException {

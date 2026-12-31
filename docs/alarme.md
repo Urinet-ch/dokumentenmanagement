@@ -91,7 +91,7 @@ wiederholt die Überwachung. Deploys ohne aktiven Notfallschalter lösen keine n
 | `Fehlgeschlagene Aufträge` | Neue endgültige Fehleraufträge je Mandant, auch `EXPORT_JAHR` nach dem letzten Fehlversuch | Höchstens eine Mail pro Stunde und Mandant; höchstens 200 Einträge pro Mail, weitere folgen nach einer Stunde | Mandant, Gesamtzahl offener Ereignisse, Auftrags-ID, Typ, Zeitpunkt und Fehler-ID | Auftragsstatus und Log anhand der Fehler-ID prüfen. Bei `EXPORT_JAHR` steuert `archiv.auftrag.zeitgrenze.EXPORT_JAHR` die Zeitgrenze. Fehlerart prüfen: `VERWAIST` = Worker hat sich nicht mehr gemeldet, `ZEITGRENZE` = Lauf hat die Zeitgrenze überschritten, `FEHLGESCHLAGEN` = anderer Fehler. Danach den Export neu anfordern |
 | `Dokument <id> hängt in <STATUS>` | Dokument steht länger als die Grenze (strikt) in `VERARBEITUNG`, `FEHLER` oder `ARCHIVIERUNG_FEHLER`; je Mandant geprüft | `archiv.ueberwachung.grenze` (Standard `1h`, muss grösser als 0 sein) | Mandant, Dokument-ID, Status | Im Eingangskorb «Wiederholen» wählen; bei `VERARBEITUNG` im Log nach der Dokument-ID suchen, ob der Auftrag noch läuft oder hängt |
 | `Dublettenprüfung für Dokument <id> fehlgeschlagen` | Die automatische Dublettenprüfung eines Dokuments ist fehlgeschlagen | Alarm-Mail bei der ersten und der letzten Nachholrunde; nach erfolgreicher Prüfung ist der Befund erledigt | Mandant und Dokument-ID | Die Bestätigung bleibt bis zur erfolgreichen Prüfung gesperrt. Den erneut eingereihten Auftrag abwarten; bleibt der Fehler bestehen, im Log nach der Dokument-ID suchen und den Betreiber benachrichtigen |
-| `Entscheid für Stapel <id> ungültig` | Ein Entscheid zu einem abgeschlossenen Stapel ist unerwartet ungültig | Höchstens eine Alarm-Mail je Stapel in 24 Stunden; danach löst erst ein neuer Anlass wieder eine aus | Mandant und Stapel-ID | Die Stapelsperre wurde nicht nachgeführt. Im Log nach der Stapel-ID suchen und den Betreiber benachrichtigen |
+| `Entscheid für Stapel <id> ungültig` | Ein Entscheid zu einem abgeschlossenen Stapel ist unerwartet ungültig | Höchstens eine Alarm-Mail je Stapel in 24 Stunden. Scheitert der Versand, gibt das Archiv den Anspruch frei und versucht es im nächsten Überwachungstakt erneut; nach erfolgreichem Versand bleibt es bei einer Meldung in diesem Zeitfenster | Mandant und Stapel-ID | Die Stapelsperre wurde nicht nachgeführt. Im Log nach der Stapel-ID suchen und den Betreiber benachrichtigen |
 | `Stapel <id> nicht abgeschlossen` | Alle Dokumente eines Stapels sind entschieden, aber das Stapel-Original bleibt länger als die Überwachungsgrenze unabgeschlossen | `archiv.ueberwachung.grenze` | Mandant und Stapel-ID | Das Stapel-Original liegt ungesperrt unter `eingang/`. Im Stapelprotokoll und Log nach der Stapel-ID und dem Auftrag `STAPEL_ABSCHLUSS` suchen; den Betreiber benachrichtigen |
 | `Verwaltungsvorgang <id> ungeklärt` | Ein Verwaltungsvorgang ist offen oder konnte nicht abschliessend geklärt werden | Eine Alarm-Mail je offenem Vorgang | Mandant und Vorgangs-ID | Weitere Verwaltungsvorgänge sind gesperrt. Den Betreiber zur Klärung benachrichtigen |
 | `Scan-Eingang <bezug> fehlgeschlagen` | Ein Scan konnte nicht in das Archiv übernommen werden | `archiv.scan.alarm-nach` (Standard 5 Fehlversuche); je Störungsphase eine Meldung | Mandant, Scan-Bezug und Status | Die Datei im Fehlerverzeichnis prüfen und nach Behebung erneut scannen |
@@ -117,13 +117,14 @@ erst, nachdem der Wert wieder unter die Schwelle gefallen ist; der Zustand liegt
 kann dieselbe Stufe also noch einmal gemeldet werden. Springt der Wert gleich auf `kritisch`, entfällt die Mail für
 `warn`.
 
-Die Mail-Eingangs-Meldungen verwenden je eine einmalige Meldung pro Störungsphase. Bei Nachrichten zählt nur ein
-erneuter tatsächlicher Verarbeitungsfehler derselben Nachricht; reine Wartetakte zählen nicht. Nach erfolgreicher
-Verarbeitung bzw. Wiederherstellung beginnt eine neue Phase. Der Ausfallzähler der Mandantenpostfächer liegt in der
-Datenbank; Nachrichtenphasen und Sammelpostfachzähler liegen im Arbeitsspeicher. Nach einem Neustart darf eine
-anhaltende Störung deshalb einmal erneut gemeldet werden, wie beim Speicher-Alarm. Die beiden Meldungen des
-Sammelpostfachs gehen an den Empfänger des Betriebs-Mandanten aus `archiv.ueberwachung.betrieb-mandant`; fehlt dieser
-Empfänger, wird nur protokolliert und der Takt läuft weiter.
+Die Mail-Eingangs-Meldungen verwenden je eine Meldung pro Störungsphase. Bei Nachrichten zählt nur ein erneuter
+tatsächlicher Verarbeitungsfehler derselben Nachricht; reine Wartetakte zählen nicht. Scheitert der Mailversand, wird
+die Meldung im nächsten Abruf-Takt erneut versucht; nach erfolgreichem Versand gibt es bis zum Ende der Störung keine
+zweite Meldung. Nach erfolgreicher Verarbeitung bzw. Wiederherstellung beginnt eine neue Phase. Der Ausfallzähler der
+Mandantenpostfächer liegt in der Datenbank; Nachrichtenphasen und Sammelpostfachzähler liegen im Arbeitsspeicher.
+Nach einem Neustart darf eine anhaltende Störung deshalb einmal erneut gemeldet werden, wie beim Speicher-Alarm. Die
+beiden Meldungen des Sammelpostfachs gehen an den Empfänger des Betriebs-Mandanten aus
+`archiv.ueberwachung.betrieb-mandant`; fehlt dieser Empfänger, wird nur protokolliert und der Takt läuft weiter.
 
 Der Quarantäne-Alarm wird einmal pro Hochphasen-Zyklus gemeldet und erst nach einem erfolgreichen Abruf mit
 Nachrichten unterhalb der Schwelle zurückgesetzt; ein leerer Abruf beendet die Phase nicht. Ein nicht zugestellter

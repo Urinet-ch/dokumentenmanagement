@@ -9,6 +9,7 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.stapel.application.StapelAlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.application.AbgleichAlarmQuelle;
 import ch.urinet.archiv.verarbeitung.application.AlarmSpeicher;
 import ch.urinet.archiv.verarbeitung.application.DokumentUeberwachung;
@@ -51,6 +52,7 @@ public class VerwaltungsabgleichSchritte {
     @Inject Abgleich abgleich;
     @Inject AbgleichAlarmQuelle quelle;
     @Inject AlarmSpeicher speicher;
+    @Inject StapelAlarmSpeicher stapelAlarmSpeicher;
 
     private AbgleichIdentitaet original;
     private UUID inhaberUrinet;
@@ -220,7 +222,8 @@ public class VerwaltungsabgleichSchritte {
             @Override public Map<String, Long> anzahlJeStatus(MandantCode m) { return Map.of(); }
         };
         Ueberwachung ueberwachung = new Ueberwachung(register, dokumente, m -> Optional.empty(),
-                Optional::empty, m -> List.of(), quelle, speicher, post, Duration.ofHours(1), URINET.wert());
+                Optional::empty, m -> List.of(), quelle, stapelAlarmSpeicher, speicher, post, Duration.ofHours(1),
+                URINET.wert());
         ueberwachung.pruefen();
         ueberwachung.pruefen();
         return gesendet;
