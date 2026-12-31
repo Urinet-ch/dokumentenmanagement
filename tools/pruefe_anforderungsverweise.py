@@ -24,6 +24,8 @@ SPEZIFISCHE_AUFGABE = re.compile(
 )
 ANFORDERUNG = re.compile(r"(?i)(?:@req-|req-|req(?:uirement)?\s+)(\d+\.\d+)\b")
 AUFGABEN_VERWEIS = re.compile(r"(?i)\bAufgabe\s+(\d+\.\d+[a-z]?)\b")
+JAVA_TEXTBLOCK = re.compile(r'"""(?:\\.|(?!""").)*?"""', re.DOTALL)
+JAVA_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
 
 
 def _spezifikationen(root):
@@ -67,68 +69,8 @@ def _dateien(root):
                 yield datei
 
 
-def _ohne_java_zeichenketten(text):
-    zeichen = list(text)
-    zustand = "code"
-    i = 0
-    while i < len(text):
-        if zustand == "zeile":
-            if text[i] == "\n":
-                zustand = "code"
-            i += 1
-            continue
-        if zustand == "block":
-            if text.startswith("*/", i):
-                zustand = "code"
-                i += 2
-            else:
-                i += 1
-            continue
-        if zustand in {"textblock", "zeichenkette", "zeichen"}:
-            ende = '"""' if zustand == "textblock" else ('"' if zustand == "zeichenkette" else "'")
-            if zustand == "textblock" and text.startswith(ende, i):
-                backslashes = len(text[:i]) - len(text[:i].rstrip("\\"))
-                if backslashes % 2 == 0:
-                    for j in range(i, i + 3):
-                        zeichen[j] = " "
-                    i += 3
-                    zustand = "code"
-                    continue
-            if zustand != "textblock" and text[i] == "\\":
-                zeichen[i] = " "
-                if i + 1 < len(text) and text[i + 1] != "\n":
-                    zeichen[i + 1] = " "
-                i += 2
-                continue
-            if zustand != "textblock" and text[i] == ende:
-                zeichen[i] = " "
-                zustand = "code"
-            elif text[i] != "\n":
-                zeichen[i] = " "
-            i += 1
-            continue
-        if text.startswith("//", i):
-            zustand = "zeile"
-            i += 2
-        elif text.startswith("/*", i):
-            zustand = "block"
-            i += 2
-        elif text.startswith('"""', i):
-            for j in range(i, i + 3):
-                zeichen[j] = " "
-            zustand = "textblock"
-            i += 3
-        elif text[i] == '"':
-            zeichen[i] = " "
-            zustand = "zeichenkette"
-            i += 1
-        elif text[i] == "'":
-            zeichen[i] = " "
-            zustand = "zeichen"
-            i += 1
-        else:
-            i += 1
-    return "".join(zeichen)
+def _maskiere_zeichenkette(treffer):
+    return "".join("\n" if zeichen == "\n" else " " for zeichen in treffer.group())
 
 
 def pruefe_verweise(root=REPO):
@@ -141,7 +83,8 @@ def pruefe_verweise(root=REPO):
     for datei in _dateien(root):
         text = datei.read_text(encoding="utf-8")
         if datei.suffix == ".java":
-            text = _ohne_java_zeichenketten(text)
+            text = JAVA_TEXTBLOCK.sub(_maskiere_zeichenkette, text)
+            text = JAVA_LITERAL.sub(_maskiere_zeichenkette, text)
         zeilen = text.splitlines()
         feature_specs = {
             spec for zeile in zeilen for spec in SPEC_TAG.findall(zeile)
