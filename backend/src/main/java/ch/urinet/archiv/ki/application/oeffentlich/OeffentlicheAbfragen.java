@@ -119,7 +119,7 @@ public class OeffentlicheAbfragen {
         boolean degradiert;
         long gesamt;
         if (ergebnis != null) {
-            treffer = belegteTreffer(ergebnis, begriff, minRelevanz).stream().map(h -> {
+            treffer = belegteTreffer(ergebnis, anfrage.begriff(), minRelevanz).stream().map(h -> {
                 if (h.fundstelle() != null) {
                     fundstellen.put(h.treffer().id(), h.fundstelle());
                 }
@@ -133,13 +133,13 @@ public class OeffentlicheAbfragen {
                 return suche.suchen(anfrage, sicht, false);
             });
             // Rückfall nach einer Ausnahme: ohne Bewertung gilt dieselbe Regel wie im degradierten Hybridergebnis
-            treffer = volltext.treffer().stream().filter(t -> exakteNummer(begriff, t)).toList();
+            treffer = volltext.treffer().stream().filter(t -> exakteNummer(anfrage.begriff(), t)).toList();
             degradiert = true;
             gesamt = treffer.size();
         }
         // zweite Schicht: jeder Treffer nochmals über den festen Filter, mit Titel, Reihe und Ausgabe
         Map<UUID, OeffentlichesDokument> sichtbar = treffer(treffer.stream().map(Suchtreffer::id).toList(),
-                zugriff, begriff);
+                zugriff, anfrage.begriff());
         List<Treffer> ergebnisse = treffer.stream().filter(t -> sichtbar.containsKey(t.id())).map(t -> {
             OeffentlichesDokument d = sichtbar.get(t.id());
             return new Treffer(null, t.id().toString(), fremd(d.titel()), fremd(d.reiheName()), fremd(d.ausgabe()),

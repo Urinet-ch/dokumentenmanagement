@@ -64,6 +64,12 @@ class SuchanfrageTest {
     }
 
     @Test
+    void begriffWirdNachNfcNormalisiertBevorDieLaengeZaehlt() {
+        assertThat(begriff("Zu\u0308rich").begriff()).isEqualTo("Z\u00fcrich");
+        assertThat(begriff("u\u0308".repeat(200)).begriff()).isEqualTo("\u00fc".repeat(200));
+    }
+
+    @Test
     void begriffHoechstens200ZeichenOhneSteuerzeichen() {
         assertThatCode(() -> begriff("a".repeat(200))).doesNotThrowAnyException();
         assertThatThrownBy(() -> begriff("a".repeat(201))).isInstanceOf(FachFehler.class);
