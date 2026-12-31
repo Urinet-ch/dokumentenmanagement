@@ -8,6 +8,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import jakarta.inject.Inject;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -48,10 +49,10 @@ public class AuftragsschlangeSchritte {
         hilfe.aendern(id(nr), "nicht_vor = now()");
     }
 
-    @Wenn("der Worker den Auftrag startet und {int} Millisekunden wartet")
+    @Wenn("der Worker den Auftrag startet und innert {int} Millisekunden ein Lebenszeichen erwartet wird")
     public void startenUndWarten(int ms) throws Exception {
         lauf = hilfe.einenStarten();
-        Thread.sleep(ms);
+        hilfe.wartenBis(id(1), AuftragTestHilfe.Zeile::lebenszeichenNachStart, Duration.ofMillis(ms));
     }
 
     @Angenommen("der Auftrag {int} läuft seit einer Stunde ohne Lebenszeichen")
