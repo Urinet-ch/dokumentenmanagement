@@ -1,6 +1,7 @@
 package ch.urinet.archiv.dokument.application;
 
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.domain.Nfc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -110,7 +111,10 @@ public interface DokumentStatusPort {
             Objects.requireNonNull(art, "art");
             Objects.requireNonNull(vertraulichkeit, "vertraulichkeit");
             Objects.requireNonNull(bestaetigtVon, "bestaetigtVon");
-            tags = tags == null ? List.of() : List.copyOf(tags);
+            titel = Nfc.text(titel);
+            partnerName = Nfc.text(partnerName);
+            tags = tags == null ? List.of() : tags.stream().map(Nfc::text).toList();
+            tags = List.copyOf(tags);
             Objects.requireNonNull(finanz, "finanz");
             Objects.requireNonNull(vertrag, "vertrag");
             klassifikationen = klassifikationen == null ? Map.of()
