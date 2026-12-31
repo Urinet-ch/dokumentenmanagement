@@ -26,9 +26,10 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -152,7 +153,7 @@ class ScanqualitaetIntegrationTest {
 
     @Test
     void normalisiertVolltextBeimSpeichernUndFindetIhnInBeidenSuchen() throws Exception {
-        String volltext = "Tu\u0308r im Bericht\f";
+        String volltext = "Tu\u0308r im Beru\u0000\u0308cht\f";
         Verarbeitungsergebnis ergebnis = new Verarbeitungsergebnis("0".repeat(64), "synthetisch", "version",
                 false, null, 1, volltext);
 
@@ -164,16 +165,16 @@ class ScanqualitaetIntegrationTest {
                     entityManager.get().createNativeQuery("""
                             update m_urinet.dokument
                             set bestaetigt = clock_timestamp(), bestaetigt_von = 'probe',
-                                archiviert = clock_timestamp(),
+                                archiviert = clock_timestamp(), vertraulichkeit = 'NORMAL',
                                 zusatz = '{"zugriff":"oeffentlich","veroeffentlicht":true}'::jsonb
                             where id = :id
                             """).setParameter("id", dokument).executeUpdate();
                     String gespeichert = (String) entityManager.get().createNativeQuery(
                             "select volltext from m_urinet.dokument where id = :id")
                             .setParameter("id", dokument).getSingleResult();
-                    assertThat(gespeichert).isEqualTo("Tür im Bericht\f");
+                    assertThat(gespeichert).isEqualTo("Tür im Berücht\f");
                     assertThat(Seitentext.von(gespeichert, 1).orElseThrow().seiten())
-                            .containsExactly("Tür im Bericht");
+                            .containsExactly("Tür im Berücht");
                 });
 
                 Suchanfrage anfrage = new Suchanfrage("Tür", null, null, null, null, null, null, null, List.of(),
@@ -188,16 +189,19 @@ class ScanqualitaetIntegrationTest {
                         .extracting(Suchtreffer::id).contains(dokument);
             });
         } finally {
-            try (Connection db = datenbank.getConnection();
-                 PreparedStatement zuruecksetzen = db.prepareStatement("""
-                         update m_urinet.dokument
-                         set status = 'VERARBEITUNG', archiviert = null, bestaetigt = null, bestaetigt_von = null,
-                             zusatz = '{}'::jsonb
-                         where id = ?
-                         """)) {
-                zuruecksetzen.setObject(1, dokument);
-                zuruecksetzen.executeUpdate();
-            }
+            // Archivierte Zeilen sind geschützt; nur für das Aufräumen setzt der Test den Schutz in dieser Transaktion aus
+            QuarkusTransaction.requiringNew().run(() -> {
+                try (Connection db = datenbank.getConnection();
+                     Statement befehl = db.createStatement();
+                     PreparedStatement zuruecksetzen = db.prepareStatement(
+                             "update m_urinet.dokument set status = 'VERARBEITUNG', archiviert = null where id = ?")) {
+                    befehl.execute("set local session_replication_role = replica");
+                    zuruecksetzen.setObject(1, dokument);
+                    zuruecksetzen.executeUpdate();
+                } catch (SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
         }
     }
 
