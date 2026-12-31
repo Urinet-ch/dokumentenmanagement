@@ -165,6 +165,20 @@ Funktionalität: Klassifikationen je Mandant
     Wenn «mitarbeiter-urinet» ergänzt den Wert «bau» mit Namen «Bau» zur Klassifikation «fachgebiet»
     Dann antwortet die Klassifikationsverwaltung mit Status 403
 
+  @req-2.7
+  Szenariogrundriss: Ein reservierter Feldname kann keine Klassifikation sein
+    Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:
+      """
+      {"code":"<code>","name":"Probe","werte":[],"mehrfach":false,
+       "kiVorschlag":false,"suchfilter":false,"oeffentlichFilter":false}
+      """
+    Dann antwortet die Klassifikationsverwaltung mit Status 422 und Fehlercode «KONFIGURATION_UNGUELTIG»
+
+    Beispiele:
+      | code            |
+      | zugriff         |
+      | veroeffentlicht |
+
   @req-3.5
   Szenario: Ein unverändert behaltener inaktiver Wert bleibt bei mehrfachen Klassifikationen erlaubt
     Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:

@@ -201,6 +201,12 @@ public class KonfigurationsVersionSchritte {
                 .body(konfigurationsdatei).when().post(KONFIGURATION + "/vergleichen");
     }
 
+    @Wenn("«{word}» die geänderte Konfigurationsdatei vergleicht")
+    public void geaenderteDateiVergleichen(String benutzer) throws IOException {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
+                .body(JSON.writeValueAsString(datei)).when().post(KONFIGURATION + "/vergleichen");
+    }
+
     @Wenn("«{word}» die exportierte Konfigurationsdatei mit Kommentar einspielt")
     public void exportierteKonfigurationMitKommentarEinspielen(String benutzer) {
         String dateiMitKommentar = konfigurationsdatei.replaceFirst("^\\{", "{\"_hinweis\":\"Probe\",");
@@ -326,6 +332,36 @@ public class KonfigurationsVersionSchritte {
         for (int i = arten.size() - 1; i >= 0; i--) {
             if (code.equals(arten.get(i).path("code").asText())) {
                 arten.remove(i);
+            }
+        }
+    }
+
+    @Wenn("in der Datei die unbekannten Felder «{word}» und «{word}» enthalten sind")
+    public void unbekannteFelder(String erstesFeld, String zweitesFeld) {
+        datei.put(erstesFeld, "Synthetische Probe");
+        datei.put(zweitesFeld, "Synthetische Probe");
+    }
+
+    @Wenn("in der Datei die Art «{word}» auf {string} umbenannt wird")
+    public void artUmbenennen(String code, String name) {
+        art(code).put("name", name);
+    }
+
+    @Wenn("in der Datei die Regel «{word}» ergänzt wird")
+    public void regelErgaenzen(String code) {
+        ObjectNode regel = JSON.createObjectNode();
+        regel.put("code", code).put("art", "TEST_DIFF_REGEL").put("typ", "EINDEUTIG")
+                .put("schwere", "WARNUNG").put("meldung", "Synthetische Testregel").put("aktiv", true);
+        regel.putObject("parameter").putArray("felder").add("titel");
+        ((ArrayNode) datei.path("regeln")).add(regel);
+    }
+
+    @Wenn("in der Datei die Regel «{word}» fehlt")
+    public void regelEntfernen(String code) {
+        ArrayNode regeln = (ArrayNode) datei.path("regeln");
+        for (int i = regeln.size() - 1; i >= 0; i--) {
+            if (code.equals(regeln.get(i).path("code").asText())) {
+                regeln.remove(i);
             }
         }
     }
@@ -738,6 +774,18 @@ public class KonfigurationsVersionSchritte {
             assertThat(befund.get("pfad")).isEqualTo(pfad);
             assertThat(befund.get("code")).isEqualTo(code);
         });
+    }
+
+    @Dann("nennt die Antwort die Befunde «{word}» und «{word}» mit Meldungen")
+    public void befundeMitMeldungen(String ersterPfad, String zweiterPfad) {
+        List<Map<String, Object>> befunde = antwort.jsonPath().getList("befunde");
+        for (String pfad : List.of(ersterPfad, zweiterPfad)) {
+            assertThat(befunde).as(antwort.asString()).anySatisfy(befund -> {
+                assertThat(befund.get("pfad")).isEqualTo(pfad);
+                assertThat(befund.get("meldung")).isInstanceOf(String.class);
+                assertThat((String) befund.get("meldung")).isNotBlank();
+            });
+        }
     }
 
     @Dann("nennt das Ergebnis die Änderung {string} mit {int} betroffenen Dokument(en)")
