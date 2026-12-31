@@ -106,6 +106,16 @@ class KennzahlSqlTest {
     }
 
     @Test
+    void fehlendeBetraegeGehoerenNichtZurSumme() {
+        KennzahlSql sql = KennzahlSql.kennzahl(anfrage(Gruppierung.KEINE),
+                Sichtregel.fuer(new Benutzer("i", Rolle.INHABER)));
+
+        assertThat(sql.zeilen()).contains("f.betrag is not null");
+        assertThat(sql.summe()).contains("f.betrag is not null")
+                .contains("coalesce(sum(f.betrag) filter (where f.waehrung = 'CHF'), 0)");
+    }
+
+    @Test
     void offenePostenMitFesterReihenfolgeUndGebundenenWerten() {
         Sichtregel sicht = Sichtregel.fuer(new Benutzer("m", Rolle.MITARBEITER));
         KennzahlSql sql = KennzahlSql.offenePosten(Richtung.AUSGABE, ARTEN, VON, BIS, sicht);

@@ -276,6 +276,18 @@ describe('Metadaten bearbeiten: Änderung (Req 10.1)', () => {
     expect(ergebnis).toEqual({ aenderung: { belegnummer: null, betrag: 1500.25, grund: 'g' } });
   });
 
+  it('liest einen negativen Betrag mit typografischem Tausenderapostroph', () => {
+    const d = DOKUMENT();
+    const start = formularAus(d);
+    const ergebnis = aenderungAus(
+      d,
+      start,
+      { ...start, betrag: '-1’234,50', grund: 'Gutschrift' },
+      kontext(),
+    );
+    expect(ergebnis).toEqual({ aenderung: { betrag: -1234.5, grund: 'Gutschrift' } });
+  });
+
   it('prüft Betrag, Währung und Geschäftsjahr vor dem Senden', () => {
     const d = DOKUMENT();
     const start = formularAus(d);
