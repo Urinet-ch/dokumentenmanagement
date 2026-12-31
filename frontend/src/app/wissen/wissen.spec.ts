@@ -173,6 +173,56 @@ describe('Wissensoberfläche', () => {
     expect(fixture.nativeElement.textContent).toContain(TEXTE.wissen.keineSeiten);
   });
 
+  it('zeigt Laden und Fehler, erlaubt Wiederholen und danach den leeren Index', async () => {
+    const fixture = TestBed.createComponent(WissenIndex);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/wissen/quellen').flush([]);
+    const index = http.expectOne((anfrage) => anfrage.url === '/api/v1/wissensseiten');
+    expect(fixture.nativeElement.querySelector('p.status[role=status]')?.textContent).toContain(
+      TEXTE.wissen.laedt,
+    );
+    index.flush({}, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.httpFehler.server,
+    );
+
+    [...fixture.nativeElement.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes(TEXTE.wissen.erneut))!
+      .click();
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/wissensseiten')
+      .flush({ gesamt: 0, gruppen: [] });
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain(TEXTE.wissen.keineSeiten);
+    expect(fixture.nativeElement.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('lässt einen späteren Indexabruf nicht von einer alten Antwort überschreiben', async () => {
+    const fixture = TestBed.createComponent(WissenIndex);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/wissen/quellen').flush([]);
+    const alt = http.expectOne((anfrage) => anfrage.url === '/api/v1/wissensseiten');
+
+    const feld = fixture.nativeElement.querySelector('#wissen-suche') as HTMLInputElement;
+    feld.value = 'neu';
+    feld.dispatchEvent(new Event('input'));
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    const neu = http.expectOne((anfrage) => anfrage.url === '/api/v1/wissensseiten');
+    neu.flush({
+      gesamt: 1,
+      gruppen: [{ typ: 'Konzept', seiten: [{ id: 'neu', pfad: 'konzepte/neu', titel: 'Neuer Eintrag' }] }],
+    });
+    await fixture.whenStable();
+    alt.flush({
+      gesamt: 1,
+      gruppen: [{ typ: 'Konzept', seiten: [{ id: 'alt', pfad: 'konzepte/alt', titel: 'Alter Eintrag' }] }],
+    });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Neuer Eintrag');
+    expect(fixture.nativeElement.textContent).not.toContain('Alter Eintrag');
+  });
+
   it('zeigt Wissensquellen mit Art, Markierungsdatum und Ingest-Status und entfernt eine Markierung', async () => {
     const fixture = TestBed.createComponent(WissenQuellen);
     fixture.detectChanges();

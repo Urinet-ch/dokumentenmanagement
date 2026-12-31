@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { forkJoin, map, of, catchError } from 'rxjs';
+import { Subscription, forkJoin, map, of, catchError } from 'rxjs';
 import {
   QuelleAnlegen,
   QuelleAendern,
@@ -76,6 +77,8 @@ const GEHEIMNIS_MAX = 1000;
 export class QuellenSeite implements OnInit {
   private readonly quellenApi = inject(QuellenService);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly zerstoert = inject(DestroyRef);
+  private ladeAnfragen = new Subscription();
 
   protected readonly texte = TEXTE.quellen;
   protected readonly gruppe = TEXTE.menueGruppen.verwaltung;
@@ -110,29 +113,46 @@ export class QuellenSeite implements OnInit {
   }
 
   protected laden(): void {
+    this.ladeAnfragen.unsubscribe();
+    const anfragen = new Subscription();
+    this.ladeAnfragen = anfragen;
     this.fehler.set(null);
     this.quellen.set(null);
     this.laeufe.set(null);
-    this.quellenApi.apiV1QuellenGet().subscribe({
-      next: (quellen) => {
-        this.quellen.set(quellen);
-        if (quellen.length === 0) {
-          this.laeufe.set({});
-          return;
-        }
-        forkJoin(
-          quellen.map((quelle) =>
-            this.quellenApi.apiV1QuellenCodeLaeufeGet(quelle.code).pipe(
-              map((laeufe) => ({ code: quelle.code, ergebnis: { laeufe, fehler: false } })),
-              catchError(() => of({ code: quelle.code, ergebnis: { laeufe: [], fehler: true } })),
-            ),
-          ),
-        ).subscribe((ergebnisse) => {
-          this.laeufe.set(Object.fromEntries(ergebnisse.map(({ code, ergebnis }) => [code, ergebnis])));
-        });
-      },
-      error: (fehler: unknown) => this.fehler.set(this.fehlertext(fehler, this.texte.fehlerLaden)),
-    });
+    anfragen.add(
+      this.quellenApi
+        .apiV1QuellenGet()
+        .pipe(takeUntilDestroyed(this.zerstoert))
+        .subscribe({
+          next: (quellen) => {
+            this.quellen.set(quellen);
+            if (quellen.length === 0) {
+              this.laeufe.set({});
+              return;
+            }
+            anfragen.add(
+              forkJoin(
+                quellen.map((quelle) =>
+                  this.quellenApi.apiV1QuellenCodeLaeufeGet(quelle.code).pipe(
+                    map((laeufe) => ({ code: quelle.code, ergebnis: { laeufe, fehler: false } })),
+                    catchError(() =>
+                      of({ code: quelle.code, ergebnis: { laeufe: [], fehler: true } }),
+                    ),
+                  ),
+                ),
+              )
+                .pipe(takeUntilDestroyed(this.zerstoert))
+                .subscribe((ergebnisse) => {
+                  this.laeufe.set(
+                    Object.fromEntries(ergebnisse.map(({ code, ergebnis }) => [code, ergebnis])),
+                  );
+                }),
+            );
+          },
+          error: (fehler: unknown) =>
+            this.fehler.set(this.fehlertext(fehler, this.texte.fehlerLaden)),
+        }),
+    );
   }
 
   protected bearbeiten(quelle: Registerquelle): void {

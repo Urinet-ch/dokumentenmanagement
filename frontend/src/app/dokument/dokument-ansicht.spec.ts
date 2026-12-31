@@ -759,6 +759,29 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(port.ansichten).toEqual(['vorschau', 'vorschau']);
   });
 
+  it('zeigt den Ladezustand und verwirft die verspätete Antwort des vorherigen Dokuments', async () => {
+    const alt = new Subject<Dokument>();
+    const neu = new Subject<Dokument>();
+    port.dokument = alt;
+    await oeffnen();
+    expect(element.querySelector('mat-progress-bar')).not.toBeNull();
+    expect(element.textContent).toContain(TEXTE.dokument.laeuft);
+
+    port.dokument = neu;
+    fixture.componentRef.setInput('id', 'd2');
+    await fixture.whenStable();
+    neu.next({ ...DOKUMENT, id: 'd2', titel: 'Neues Dokument' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    alt.next({ ...DOKUMENT, id: 'd1', titel: 'Altes Dokument' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-test=titel]')?.textContent).toContain('Neues Dokument');
+    expect(element.textContent).not.toContain('Altes Dokument');
+  });
+
   it('verlinkt keine nicht-http(s)-Adresse als PDF-Vorschau', async () => {
     port.pdfa = of({ url: 'javascript:alert(1)', gueltigBis: zukunft() });
     await oeffnen();

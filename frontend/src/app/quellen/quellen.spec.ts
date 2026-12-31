@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import axe from 'axe-core';
 import { mitFehlendemCanvas } from '../../../test/axe-testhilfe';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { Aktion, Rolle } from '../gemeinsam/anmeldung/rechte';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { QuelleAnlegen, QuellenService, Quelllauf, Registerquelle } from '../gemeinsam/api';
@@ -50,9 +50,13 @@ describe('Quellen-Seite', () => {
     apiV1QuellenPost: vi.fn(),
   };
 
-  async function starten(rolle: Rolle) {
-    service.apiV1QuellenGet.mockReset().mockReturnValue(of([QUELLE]));
-    service.apiV1QuellenCodeLaeufeGet.mockReset().mockReturnValue(of([LAUF]));
+  async function starten(
+    rolle: Rolle,
+    quellen: Observable<Registerquelle[]> = of([QUELLE]),
+    laeufe: Observable<Quelllauf[]> = of([LAUF]),
+  ) {
+    service.apiV1QuellenGet.mockReset().mockReturnValue(quellen);
+    service.apiV1QuellenCodeLaeufeGet.mockReset().mockReturnValue(laeufe);
     service.apiV1QuellenCodePatch.mockReset().mockReturnValue(of(QUELLE));
     service.apiV1QuellenCodeGeheimnisPut.mockReset().mockReturnValue(of(undefined));
     service.apiV1QuellenCodeLaeufePost.mockReset().mockReturnValue(of(LAUF));
@@ -82,6 +86,52 @@ describe('Quellen-Seite', () => {
       (eintrag) => eintrag.textContent?.trim() === text,
     )!;
   }
+
+  it('zeigt Laden, Fehler und nach erneutem Versuch den Leerzustand', async () => {
+    const anfrage = new Subject<Registerquelle[]>();
+    await starten('treuhaender', anfrage);
+    expect(element.textContent).toContain(TEXTE.quellen.laden);
+    expect(element.querySelector('mat-progress-bar')).not.toBeNull();
+
+    anfrage.error(new Error('Testfehler'));
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.quellen.fehlerLaden);
+    expect(element.querySelector('mat-progress-bar')).toBeNull();
+    service.apiV1QuellenGet.mockReturnValue(of([]));
+    knopf(TEXTE.quellen.erneut).click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.quellen.keineQuellen);
+    expect(element.textContent).not.toContain(TEXTE.quellen.fehlerLaden);
+  });
+
+  it('verwirft eine verspätete Laufantwort nach erneutem Laden', async () => {
+    const alteLaeufe = new Subject<Quelllauf[]>();
+    await starten('inhaber', of([QUELLE]), alteLaeufe);
+    expect(element.textContent).toContain(TEXTE.quellen.laeufeLaden);
+    service.apiV1QuellenCodeLaeufeGet.mockReturnValue(of([]));
+
+    knopf(TEXTE.quellen.bearbeiten).click();
+    fixture.detectChanges();
+    knopf(TEXTE.quellen.speichern).click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.quellen.keineLaeufe);
+
+    alteLaeufe.next([LAUF]);
+    alteLaeufe.complete();
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.quellen.keineLaeufe);
+    expect(element.querySelector('.tabelle-rahmen.laeufe')).toBeNull();
+  });
+
+  it('zeigt fehlende Berechtigung und erlaubt erneutes Laden', async () => {
+    await starten('treuhaender', throwError(() => new HttpErrorResponse({ status: 403 })));
+    expect(element.textContent).toContain(TEXTE.quellen.fehlerRecht);
+    service.apiV1QuellenGet.mockReturnValue(of([]));
+    knopf(TEXTE.quellen.erneut).click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.quellen.keineQuellen);
+    expect(element.textContent).not.toContain(TEXTE.quellen.fehlerRecht);
+  });
 
   it('zeigt Quellen und Laufzähler lesend mit A27', async () => {
     await starten('treuhaender');

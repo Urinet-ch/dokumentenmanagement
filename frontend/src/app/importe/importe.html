@@ -65,7 +65,12 @@
 <section class="karte laeufe" aria-labelledby="laeufe-titel">
   <h2 id="laeufe-titel">{{ texte.laeufe }}</h2>
   @if (listeFehler()) {
-    <p class="fehler" role="alert">{{ listeFehler() }}</p>
+    <div class="hinweis gefahr" role="alert">
+      <p>{{ listeFehler() }}</p>
+      <button mat-button type="button" data-test="importe-neu-laden" (click)="laden(angefragteSeite)">
+        {{ neuLaden }}
+      </button>
+    </div>
   } @else if (laeufe() === null) {
     <p class="nebentext" role="status">{{ texte.laden }}</p>
   } @else if (laeufe()!.length === 0) {

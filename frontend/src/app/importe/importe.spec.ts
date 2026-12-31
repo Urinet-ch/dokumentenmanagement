@@ -1,7 +1,7 @@
-import { HttpEventType, HttpResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpEventType, HttpResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Subject, of } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { ImporteService } from '../gemeinsam/api';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { Importe } from './importe';
@@ -16,7 +16,7 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     apiV1ImporteCrmPost: vi.fn(),
   };
 
-  beforeEach(async () => {
+  beforeEach(() => {
     upload = new Subject();
     service.apiV1ImporteGet.mockReset().mockReturnValue(
       of({
@@ -39,10 +39,16 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
       imports: [Importe],
       providers: [provideRouter([]), { provide: ImporteService, useValue: service }],
     });
+  });
+
+  async function starten(liste?: Observable<unknown>) {
+    if (liste) service.apiV1ImporteGet.mockReturnValue(liste);
     fixture = TestBed.createComponent(Importe);
     element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
     await fixture.whenStable();
-  });
+    fixture.detectChanges();
+  }
 
   async function waehlen(datei: File) {
     const eingabe = element.querySelector<HTMLInputElement>('input[type=file]')!;
@@ -54,7 +60,94 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
   const knopf = (text: string) =>
     [...element.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text)!;
 
-  it('zeigt die bisherigen Läufe mit Status und Zählern', () => {
+  it('zeigt Laden, Berechtigungsfehler, Wiederholen und danach den Leerzustand', async () => {
+    const liste = new Subject<unknown>();
+    await starten(liste);
+    expect(element.textContent).toContain(TEXTE.importe.laden);
+
+    liste.error(new HttpErrorResponse({ status: 403 }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.httpFehler.keinZugriff,
+    );
+
+    const erneut = new Subject<unknown>();
+    service.apiV1ImporteGet.mockReturnValue(erneut);
+    element.querySelector<HTMLButtonElement>('[data-test=importe-neu-laden]')!.click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.importe.laden);
+
+    erneut.next({ eintraege: [], gesamt: 0 });
+    erneut.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.importe.keineLaeufe);
+    expect(element.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('verwirft eine verspätete Antwort der vorherigen Listenauswahl', async () => {
+    const eintrag = (id: string) => ({
+      id,
+      art: 'kontakt',
+      dateiname: `${id}.csv`,
+      zeilen: 1,
+      status: 'VORSCHAU',
+      erstellt: '2026-11-11T08:00:00Z',
+    });
+    await starten(
+      of({
+        eintraege: Array.from({ length: 20 }, (_, nr) => eintrag(`seite-${nr}`)),
+        gesamt: 21,
+      }),
+    );
+
+    const alt = new Subject<unknown>();
+    const neu = new Subject<unknown>();
+    service.apiV1ImporteGet.mockReset().mockReturnValueOnce(alt).mockReturnValueOnce(neu);
+    const weiter = knopf(TEXTE.importe.weiter);
+    weiter.click();
+    weiter.click();
+    fixture.detectChanges();
+
+    neu.next({ eintraege: [eintrag('neu')], gesamt: 21 });
+    neu.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    alt.next({ eintraege: [eintrag('alt')], gesamt: 21 });
+    alt.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('neu.csv');
+    expect(element.textContent).not.toContain('alt.csv');
+  });
+
+  it('behält beim Blättern Liste und Knopf und wiederholt nach einem Fehler die gewünschte Seite', async () => {
+    const eintraege = Array.from({ length: 20 }, (_, nr) => ({
+      id: `l${nr}`,
+      art: 'kontakt',
+      dateiname: `l${nr}.csv`,
+      zeilen: 1,
+      status: 'VORSCHAU',
+      erstellt: '2026-11-11T08:00:00Z',
+    }));
+    await starten(of({ eintraege, gesamt: 21 }));
+    const zweite = new Subject<unknown>();
+    service.apiV1ImporteGet.mockReset().mockReturnValue(zweite);
+    const weiter = knopf(TEXTE.importe.weiter);
+    weiter.click();
+    fixture.detectChanges();
+    expect(weiter.isConnected).toBe(true);
+
+    zweite.error(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('[data-test=importe-neu-laden]')!.click();
+    expect(service.apiV1ImporteGet).toHaveBeenLastCalledWith(20, 1);
+  });
+
+  it('zeigt die bisherigen Läufe mit Status und Zählern', async () => {
+    await starten();
     const lauf = element.querySelector('[data-test=lauf]')!;
     expect(lauf.querySelector('a')!.getAttribute('href')).toBe('/importe/l1');
     expect(lauf.textContent).toContain(TEXTE.importe.status['VORSCHAU']);
@@ -63,6 +156,7 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
   });
 
   it('lehnt Dateien über 5 MiB ab, ohne sie hochzuladen (Req 13.10)', async () => {
+    await starten();
     const gross = new File(['x'], 'gross.csv', { type: 'text/csv' });
     Object.defineProperty(gross, 'size', { value: MAX_GROESSE + 1 });
     await waehlen(gross);
@@ -72,6 +166,7 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
   });
 
   it('lädt mit Importart und Vollexport hoch und öffnet danach den Lauf (Req 13.7)', async () => {
+    await starten();
     const router = TestBed.inject(Router);
     const navigieren = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const datei = new File(['Name\nA'], 'kontakte.csv', { type: 'text/csv' });
@@ -90,6 +185,7 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
   });
 
   it('kennt bei Verkaufschancen keinen Vollexport', async () => {
+    await starten();
     const auswahl = element.querySelector<HTMLSelectElement>('[data-test=art]')!;
     auswahl.value = 'verkaufschance';
     auswahl.dispatchEvent(new Event('change'));
