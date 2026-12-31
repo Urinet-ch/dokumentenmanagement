@@ -116,8 +116,11 @@ import java.util.UUID;
 public class DokumentResource {
 
     private static final String SICHERHEIT = "sicherheit";
-
     private static final String GRUND = "grund";
+    static final int KLASSIFIKATIONEN_MAX = 50;
+    static final int KLASSIFIKATION_CODE_MAX = 40;
+    static final int KLASSIFIKATION_WERTE_MAX = 500;
+    static final int KLASSIFIKATION_WERT_MAX = 40;
 
     private final DokumentLesen lesen;
     private final DokumentDatei datei;
@@ -199,7 +202,10 @@ public class DokumentResource {
             @Schema(nullable = true, maxItems = Bestaetigung.TAGS_MAX,
                     description = "Höchstens 100 Tags, je höchstens 100 Zeichen")
             List<String> tags,
-            @Schema(nullable = true, type = SchemaType.OBJECT, description = "Werte nach Klassifikations-Code")
+            @Schema(nullable = true, type = SchemaType.OBJECT, maxProperties = KLASSIFIKATIONEN_MAX,
+                    description = "Höchstens " + KLASSIFIKATIONEN_MAX + " Klassifikations-Codes mit höchstens "
+                            + KLASSIFIKATION_CODE_MAX + " Zeichen, je höchstens " + KLASSIFIKATION_WERTE_MAX
+                            + " Werte zu je " + KLASSIFIKATION_WERT_MAX + " Zeichen")
             Map<String, List<String>> klassifikationen,
             @Schema(nullable = true, type = SchemaType.OBJECT, description = "Ausdrückliche Probe-Bewertung je "
                     + "vorgeschlagenem Feld: UNVERAENDERT, KORRIGIERT oder NICHT_ANWENDBAR")
@@ -207,7 +213,9 @@ public class DokumentResource {
             @Schema(nullable = true, enumeration = {"NORMAL", "INTERN", "PERSONAL"},
                     description = "Fehlt sie, gilt die Standardvertraulichkeit der Art") String vertraulichkeit,
             @Schema(nullable = true) String personBenutzer,
-            @Schema(nullable = true, description = "Fehlt es, schlägt das Archiv das Geschäftsjahr vor")
+            @Schema(nullable = true, minimum = "" + DokumentAendern.GESCHAEFTSJAHR_MIN,
+                    maximum = "" + DokumentAendern.GESCHAEFTSJAHR_MAX,
+                    description = "Fehlt es, schlägt das Archiv das Geschäftsjahr vor")
             Integer geschaeftsjahr,
             @Schema(nullable = true) String belegnummer,
             @Schema(nullable = true, enumeration = {"EINNAHME", "AUSGABE"}) String richtung,
@@ -258,7 +266,9 @@ public class DokumentResource {
                     + "die ganze Änderung); nicht leer") String vertraulichkeit,
             @Schema(nullable = true, description = "Nur mit Recht A8 (sonst 403 für die ganze Änderung)")
             String personBenutzer,
-            @Schema(nullable = true) Integer geschaeftsjahr,
+            @Schema(nullable = true, minimum = "" + DokumentAendern.GESCHAEFTSJAHR_MIN,
+                    maximum = "" + DokumentAendern.GESCHAEFTSJAHR_MAX)
+            Integer geschaeftsjahr,
             @Schema(nullable = true) String belegnummer,
             @Schema(nullable = true, enumeration = {"EINNAHME", "AUSGABE"}) String richtung,
             @Schema(nullable = true) BigDecimal betrag,
@@ -272,8 +282,11 @@ public class DokumentResource {
             @Schema(nullable = true) LocalDate naechsteFrist,
             @Schema(nullable = true, type = SchemaType.OBJECT, description = "Zusatzfelder nach dem Schema der Art; "
                     + "ersetzt die bisherigen vollständig") JsonNode zusatz,
-            @Schema(nullable = true, type = SchemaType.OBJECT, description = "Werte nach Klassifikations-Code; "
-                    + "ersetzt die bisherigen vollständig") Map<String, List<String>> klassifikationen,
+            @Schema(nullable = true, type = SchemaType.OBJECT, maxProperties = KLASSIFIKATIONEN_MAX,
+                    description = "Höchstens " + KLASSIFIKATIONEN_MAX + " Klassifikations-Codes mit höchstens "
+                            + KLASSIFIKATION_CODE_MAX + " Zeichen, je höchstens " + KLASSIFIKATION_WERTE_MAX
+                            + " Werte zu je " + KLASSIFIKATION_WERT_MAX
+                            + " Zeichen; ersetzt die bisherigen vollständig") Map<String, List<String>> klassifikationen,
             @Schema(nullable = true, maxLength = DokumentAendern.GRUND_MAX,
                     description = "Grund der Änderung; bei ARCHIVIERT Pflicht (Req 10.1)") String grund) {
     }
@@ -1020,13 +1033,14 @@ public class DokumentResource {
         if (eingabe == null) {
             return Map.of();
         }
-        if (eingabe.size() > 50) {
+        if (eingabe.size() > KLASSIFIKATIONEN_MAX) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         Map<String, List<String>> kopie = new HashMap<>();
         eingabe.forEach((code, werte) -> {
-            if (code == null || code.length() > 40 || werte == null || werte.size() > 500
-                    || werte.stream().anyMatch(wert -> wert == null || wert.length() > 40)) {
+            if (code == null || code.length() > KLASSIFIKATION_CODE_MAX || werte == null
+                    || werte.size() > KLASSIFIKATION_WERTE_MAX
+                    || werte.stream().anyMatch(wert -> wert == null || wert.length() > KLASSIFIKATION_WERT_MAX)) {
                 throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
             }
             kopie.put(code, List.copyOf(werte));

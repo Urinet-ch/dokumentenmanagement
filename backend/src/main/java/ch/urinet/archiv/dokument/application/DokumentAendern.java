@@ -70,8 +70,8 @@ public class DokumentAendern {
             DokumentStatus.ARCHIVIERT);
     private static final Pattern WAEHRUNG = Pattern.compile("^[A-Z]{3}$");
     private static final Set<String> RICHTUNGEN = Set.of("EINNAHME", "AUSGABE");
-    private static final int GESCHAEFTSJAHR_MIN = 1900;
-    private static final int GESCHAEFTSJAHR_MAX = 2999;
+    public static final int GESCHAEFTSJAHR_MIN = 1900;
+    public static final int GESCHAEFTSJAHR_MAX = 2999;
     private static final String FINANZ = "finanz";
     private static final String VERTRAG = "vertrag";
 
