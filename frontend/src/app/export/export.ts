@@ -168,12 +168,15 @@ export class Export implements OnInit {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  protected laden(): void {
+  /** `still`: Nachfragen im Hintergrund, ohne alle paar Sekunden einen Ladehinweis ein- und auszublenden. */
+  protected laden(still = false): void {
     clearTimeout(this.abfrage);
     this.listenAnfrage?.unsubscribe();
     const sequenz = ++this.listeSequenz;
-    this.listeLaedt.set(true);
-    this.listeFehler.set(null);
+    if (!still) {
+      this.listeLaedt.set(true);
+      this.listeFehler.set(null);
+    }
     this.listenAnfrage = this.exporte.apiV1ExporteGet().subscribe({
       next: (liste) => {
         if (sequenz !== this.listeSequenz) return;
@@ -208,7 +211,7 @@ export class Export implements OnInit {
 
   private weiter(nochmals: boolean): void {
     if (nochmals && !this.beendet) {
-      this.abfrage = setTimeout(() => this.laden(), ABFRAGE_MS);
+      this.abfrage = setTimeout(() => this.laden(true), ABFRAGE_MS);
     }
   }
 }

@@ -256,6 +256,26 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     expect(service.apiV1ExporteGet).toHaveBeenCalledTimes(2);
   });
 
+  it('fragt im Hintergrund nach, ohne Ladehinweis und ohne eine Fehlermeldung zu unterbrechen', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await starten([{ ...FERTIG, status: 'OFFEN' }], false);
+    const erste = new Subject<ExportEintrag[]>();
+    service.apiV1ExporteGet.mockReturnValue(erste);
+    vi.advanceTimersByTime(ABFRAGE_MS);
+    fixture.detectChanges();
+    expect(service.apiV1ExporteGet).toHaveBeenCalledTimes(2);
+    expect(element.textContent).not.toContain(TEXTE.export.laden);
+
+    erste.error(new HttpErrorResponse({ status: 502 }));
+    service.apiV1ExporteGet.mockReturnValue(new Subject<ExportEintrag[]>());
+    vi.advanceTimersByTime(ABFRAGE_MS);
+    fixture.detectChanges();
+    expect(service.apiV1ExporteGet).toHaveBeenCalledTimes(3);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      TEXTE.export.fehlerNichtErreichbar,
+    );
+  });
+
   it('fragt nach einem vorübergehenden Fehler weiter nach und behält die Liste', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await starten([{ ...FERTIG, status: 'OFFEN' }], false);
