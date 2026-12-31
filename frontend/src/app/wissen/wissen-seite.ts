@@ -13,6 +13,7 @@ import { datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { Textteil, wissenText } from './wissen-text';
 
 const DATUM_ZUERICH = new Intl.DateTimeFormat('en', {
@@ -224,8 +225,8 @@ export class WissenSeite {
         if (!bestaetigt || this.inhalt()?.seite.id !== id || this.webseitenstatus() !== status) return;
         this.webseiteSendet.set(true);
         this.webseitenfehler.set(null);
-        this.http.post(`/api/v1/wissensseiten/${encodeURIComponent(id)}/webseitenfreigabe`, { freigeben },
-          { headers: { 'If-Match': status.etag } }).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        schreibanfrage(this.http.post(`/api/v1/wissensseiten/${encodeURIComponent(id)}/webseitenfreigabe`, { freigeben },
+          { headers: { 'If-Match': status.etag } })).pipe(takeUntilDestroyed(this.destroy)).subscribe({
             next: () => {
               this.webseiteSendet.set(false);
               this.webseitenstatusLaden();

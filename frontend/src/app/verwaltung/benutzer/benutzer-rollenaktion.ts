@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { BenutzerAnsicht, BenutzerverwaltungService, VerwaltungRolle } from '../../gemeinsam/api';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { benutzerAktionsfehler } from './benutzer-aktionsfehler';
 import { BenutzerFortsetzen, BenutzerFortsetzung, istStepUp } from './benutzer-fortsetzung';
 import { BenutzerRollendialog } from './benutzer-rollendialog';
@@ -90,7 +91,7 @@ export class BenutzerRollenaktion {
   }
 
   private aendern(id: string, etag: string, rolle: string, ausFortsetzung: boolean): void {
-    this.api.apiV1BenutzerBenutzerIdRollePut(id, { rolle }, `"${etag}"`, undefined, 'response')
+    schreibanfrage(this.api.apiV1BenutzerBenutzerIdRollePut(id, { rolle }, `"${etag}"`, undefined, 'response'))
       .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
         next: (antwort) => {
           this.laufend.set(false);

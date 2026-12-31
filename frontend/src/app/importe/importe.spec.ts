@@ -146,6 +146,20 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     expect(service.apiV1ImporteGet).toHaveBeenLastCalledWith(20, 1);
   });
 
+  it('lässt den CRM-Import nach dem Verlassen der Seite fertig laufen, ohne zu navigieren', async () => {
+    await starten();
+    await waehlen(new File(['Name\nBeispiel'], 'kontakte.csv', { type: 'text/csv' }));
+    const navigieren = vi.spyOn(TestBed.inject(Router), 'navigate');
+    knopf(TEXTE.importe.hochladen).click();
+
+    fixture.destroy();
+    expect(upload.observed).toBe(true);
+    upload.next(new HttpResponse({ status: 202, body: { lauf: { id: 'lauf-1' } } }));
+    upload.complete();
+
+    expect(navigieren).not.toHaveBeenCalled();
+  });
+
   it('zeigt die bisherigen Läufe mit Status und Zählern', async () => {
     await starten();
     const lauf = element.querySelector('[data-test=lauf]')!;

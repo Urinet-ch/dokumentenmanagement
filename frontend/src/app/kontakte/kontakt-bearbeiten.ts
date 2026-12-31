@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -9,9 +10,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { Subscription } from 'rxjs';
 import { KontaktDetail } from '../gemeinsam/api';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import {
   FELDER,
@@ -41,6 +44,7 @@ import { KontaktePort } from './kontakte-port';
 })
 export class KontaktBearbeiten {
   private readonly port = inject(KontaktePort);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kontakt = input.required<KontaktDetail>();
   readonly gespeichert = output<void>();
@@ -105,7 +109,8 @@ export class KontaktBearbeiten {
     }
     this.sendet.set(true);
     this.laufend?.unsubscribe();
-    this.laufend = this.port.aendern(k.id, k.version ?? 0, diff).subscribe({
+    this.laufend = schreibanfrage(this.port.aendern(k.id, k.version ?? 0, diff))
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.sendet.set(false);
         this.gespeichert.emit();

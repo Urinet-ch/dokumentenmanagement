@@ -6,10 +6,12 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -29,6 +31,7 @@ import {
 import { Dokument, DokumenteService, DubletteAktion, DubletteAntwort } from '../gemeinsam/api';
 import { anzeigeTitel, TitelAnzeige } from '../gemeinsam/anzeige-titel';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { betragAnzeige, datumAnzeige, entwurfAus } from './entwurf';
 import { DublettenVorschau } from './dubletten-vorschau';
 
@@ -70,6 +73,19 @@ export class DublettenVergleich {
   protected readonly laeuft = signal(false);
   protected readonly entscheidFehler = signal('');
   protected readonly bestaetigung = signal<string | null>(null);
+  private entscheidAnfrage = 0;
+
+  constructor() {
+    effect(() => {
+      this.dokument().id;
+      untracked(() => {
+        this.entscheidAnfrage++;
+        this.laeuft.set(false);
+        this.bestaetigung.set(null);
+        this.entscheidFehler.set('');
+      });
+    });
+  }
 
   protected entscheidDokument(dublette: DubletteAntwort): string {
     return dublette.entscheidDokumentId === this.dokument().id
@@ -152,17 +168,20 @@ export class DublettenVergleich {
   }
 
   private speichern(id: string, aktion: DubletteAktion, grund: string): void {
+    const dokumentId = this.dokument().id;
+    const anfrageNr = ++this.entscheidAnfrage;
     this.entscheidFehler.set('');
     this.laeuft.set(true);
-    this.api
-      .apiV1DublettenIdEntscheidenPost(id, { aktion, grund })
+    schreibanfrage(this.api.apiV1DublettenIdEntscheidenPost(id, { aktion, grund }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          if (anfrageNr !== this.entscheidAnfrage || this.dokument().id !== dokumentId) return;
           this.laeuft.set(false);
           this.erledigt.emit(this.texte.erfolg);
         },
         error: () => {
+          if (anfrageNr !== this.entscheidAnfrage || this.dokument().id !== dokumentId) return;
           this.laeuft.set(false);
           this.bestaetigung.set(null);
           this.entscheidFehler.set(this.texte.entscheidFehler);

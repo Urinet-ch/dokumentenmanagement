@@ -25,6 +25,7 @@ import {
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { zeitpunkt } from '../gemeinsam/format';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
@@ -178,7 +179,7 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
       aktion === 'neu-analysieren'
         ? this.api.apiV1StapelIdNeuAnalysierenPost(id)
         : this.api.apiV1StapelIdAlsEinDokumentPost(id);
-    anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    schreibanfrage(anfrage).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         if (anfrageNr !== this.aktionAnfrage || id !== this.id()) return;
         this.meldung.set(this.texte.aktionGesendet);

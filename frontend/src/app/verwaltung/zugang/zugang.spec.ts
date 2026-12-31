@@ -106,6 +106,25 @@ describe('Zugang', () => {
     });
   });
 
+  it('lässt die bestätigte Zugangseinstellung nach dem Verlassen fertig speichern', () => {
+    const ausstehend = new Subject<HttpResponse<ZugangEinstellung>>();
+    api.apiV1VerwaltungZugangPut.mockReturnValue(ausstehend);
+    const fixture = starten();
+    fixture.detectChanges();
+    schalterKlicken(fixture);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[mat-flat-button]')!
+      .click();
+    fixture.detectChanges();
+    dialogs[0].next(true);
+
+    fixture.destroy();
+    expect(ausstehend.observed).toBe(true);
+    ausstehend.next(antwort({ nurTailnet: true, ausnahmeWebseiten: true }, '"2"'));
+    ausstehend.complete();
+    expect(api.apiV1VerwaltungZugangGet).toHaveBeenCalledTimes(1);
+  });
+
   it('zeigt bei alleiniger Änderung der Webseiten-Ausnahme deren Folgen', () => {
     const fixture = starten();
     fixture.detectChanges();

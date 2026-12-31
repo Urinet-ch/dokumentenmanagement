@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Subject,
   Subscription,
@@ -23,6 +24,7 @@ import { Kontakt, KontaktDetail, KontaktVerweise, KontaktZusammengefuehrt } from
 import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { KontaktDialog } from './kontakt-dialog';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import {
   GRUND_MAX,
   ZIEL_MIN_ZEICHEN,
@@ -227,6 +229,7 @@ export interface Zusammengefuehrt {
 })
 export class KontaktZusammenfuehrenDialog {
   private readonly port = inject(KontaktePort);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kontakt = input.required<KontaktDetail>();
   readonly erledigt = output<Zusammengefuehrt>();
@@ -267,7 +270,7 @@ export class KontaktZusammenfuehrenDialog {
           liste === null ? null : liste.filter((k) => k.id !== this.kontakt().id).slice(0, 10),
         ),
       );
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       suche.unsubscribe();
       this.laufend?.unsubscribe();
     });
@@ -329,8 +332,9 @@ export class KontaktZusammenfuehrenDialog {
     }
     this.sendet.set(true);
     this.fehler.set(null);
-    this.laufend = this.port
-      .zusammenfuehren(k.id, k.version ?? 0, z.id, this.grund().trim())
+    this.laufend = schreibanfrage(this.port
+      .zusammenfuehren(k.id, k.version ?? 0, z.id, this.grund().trim()))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (zahlen) => {
           this.sendet.set(false);

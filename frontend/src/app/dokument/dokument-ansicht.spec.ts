@@ -275,6 +275,20 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufFertig);
   });
 
+  it('lässt den Steuer-Nachlauf nach dem Verlassen weiterlaufen, ohne Statusabfragen auszulösen', async () => {
+    const antwort = new Subject<{ auftraege?: number[] }>();
+    nachlaufStartAntwort = antwort;
+    await oeffnen();
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+
+    fixture.destroy();
+    expect(antwort.observed).toBe(true);
+    antwort.next({ auftraege: [42] });
+    antwort.complete();
+
+    expect(steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdGet).not.toHaveBeenCalled();
+  });
+
   it('zeigt Budgetstatus an und setzt denselben Nachlauf ausdrücklich fort', async () => {
     nachlaufStartAntwort = of({ auftraege: [73] });
     nachlaufStatusAntwort = of({

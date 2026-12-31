@@ -256,6 +256,32 @@ describe('Einstellungskatalog', () => {
     http.verify();
   });
 
+  it('lässt das Speichern von Einstellungen nach dem Verlassen fertig laufen', () => {
+    service.apiV1MandantEinstellungenGet.mockReturnValue(of(antwort([
+      { gruppe: 'CHAT', schluessel: 'chat.aufbewahrungMonate', name: 'Chat', typ: 'GANZZAHL', aktuellerWert: 12 },
+    ])));
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/konfiguration/versionen').flush([]);
+    const input = element.querySelector<HTMLInputElement>('[id="eingabe-chat.aufbewahrungMonate"]')!;
+    input.value = '6';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.einstellungen.vorschau)!.click();
+    http.expectOne('/api/v1/mandant/einstellungen/vorschau').flush({ auswirkungen: [] });
+    fixture.detectChanges();
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.einstellungen.speichern)!.click();
+    const anfrage = http.expectOne((request) => request.method === 'PATCH');
+
+    fixture.destroy();
+    expect(anfrage.cancelled).toBe(false);
+    anfrage.flush({ version: 4, geaendert: true });
+    http.expectNone((request) => request.method === 'PATCH');
+  });
+
   it('übernimmt eine frühere Version nur als Entwurf für die Vorschau', () => {
     service.apiV1MandantEinstellungenGet.mockReturnValue(of(antwort([
       { gruppe: 'CHAT', schluessel: 'chat.aufbewahrungMonate', name: 'Chat', typ: 'GANZZAHL', aktuellerWert: 12 },

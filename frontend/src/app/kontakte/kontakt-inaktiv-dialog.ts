@@ -1,15 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   input,
   output,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { Subscription } from 'rxjs';
 import { KontaktDetail } from '../gemeinsam/api';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { KontaktDialog } from './kontakt-dialog';
 import { GRUND_MAX, aktionFehlerText, fehlerArt, kontaktName } from './kontakt-logik';
@@ -71,6 +74,7 @@ import { KontaktePort } from './kontakte-port';
 })
 export class KontaktInaktivDialog {
   private readonly port = inject(KontaktePort);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly kontakt = input.required<KontaktDetail>();
   readonly erledigt = output<void>();
@@ -93,8 +97,9 @@ export class KontaktInaktivDialog {
     }
     this.sendet.set(true);
     this.fehler.set(null);
-    this.laufend = this.port
-      .inaktivMarkieren(k.id, k.version ?? 0, this.grund().trim() || null)
+    this.laufend = schreibanfrage(this.port
+      .inaktivMarkieren(k.id, k.version ?? 0, this.grund().trim() || null))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.sendet.set(false);

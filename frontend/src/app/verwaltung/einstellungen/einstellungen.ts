@@ -24,6 +24,7 @@ import { MandantFunktionen } from '../../gemeinsam/mandant-funktionen';
 import { zufall } from '../../gemeinsam/anmeldung/pkce';
 import { httpFehlerMeldung } from '../../gemeinsam/http-fehler';
 import { Info } from '../../gemeinsam/info';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { EinstellungenVerlauf } from './einstellungen-verlauf';
 import { EinstellungenEingabeFehler, einstellungenPatch } from './einstellungen-patch';
@@ -356,14 +357,13 @@ export class EinstellungenSeite implements OnInit {
       bestaetigt.length > 0
         ? new HttpParams().set('bestaetigt', bestaetigt.join(','))
         : new HttpParams();
-    this.http
-      .patch<EinstellungenErgebnis>('/api/v1/mandant/einstellungen', patch, {
+    schreibanfrage(this.http.patch<EinstellungenErgebnis>('/api/v1/mandant/einstellungen', patch, {
         headers: new HttpHeaders({
           'If-Match': etag,
           'Content-Type': 'application/merge-patch+json',
         }),
         params,
-      })
+      }))
       .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe({
         next: (antwort) => {

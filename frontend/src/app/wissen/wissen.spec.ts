@@ -59,6 +59,22 @@ describe('Wissensoberfläche', () => {
     expect(fixture.nativeElement.textContent).toContain(TEXTE.wissenEinstellungen.gespeichert);
   });
 
+  it('lässt das Speichern der Einstellungen nach dem Verlassen fertig laufen', async () => {
+    const fixture = TestBed.createComponent(WissenEinstellungenSeite);
+    http.expectOne('/api/v1/wissensbasis/einstellungen').flush({ budgetTokens: 123000 }, { headers: { ETag: '"1"' } });
+    await fixture.whenStable();
+    const eingabe = fixture.nativeElement.querySelector('#wissen-budget') as HTMLInputElement;
+    eingabe.value = '456000';
+    eingabe.dispatchEvent(new Event('input'));
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    const anfrage = http.expectOne('/api/v1/wissensbasis/einstellungen');
+
+    fixture.destroy();
+    expect(anfrage.cancelled).toBe(false);
+    anfrage.flush(anfrage.request.body, { headers: { ETag: '"2"' } });
+    http.expectNone('/api/v1/wissensbasis/einstellungen');
+  });
+
   it('verlangt eine ausdrückliche Bestätigung und zeigt die Auswirkungen', async () => {
     const fixture = TestBed.createComponent(WissenEinstellungenSeite);
     http.expectOne('/api/v1/wissensbasis/einstellungen').flush({}, { headers: { ETag: '"1"' } });
@@ -250,6 +266,25 @@ describe('Wissensoberfläche', () => {
     fixture.detectChanges();
     expect(element.textContent).toContain(TEXTE.wissen.quellenListe.entfernt);
     expect(element.textContent).toContain(TEXTE.wissen.quellenListe.keine);
+  });
+
+  it('lässt das Entfernen einer Wissensquelle nach dem Verlassen der Liste fertig laufen', async () => {
+    const fixture = TestBed.createComponent(WissenQuellen);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/wissen/quellen').flush([{
+      dokumentId: 'd1', titel: 'Synthetische Quelle', art: 'QUITTUNG',
+      markiertAm: '2026-11-23T09:00:00Z', ingestStatus: 'IN_ARBEIT',
+    }]);
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[aria-label="Wissensquelle entfernen: «Synthetische Quelle»"]')!
+      .click();
+    const anfrage = http.expectOne('/api/v1/dokumente/d1/wissensquelle');
+
+    fixture.destroy();
+    expect(anfrage.cancelled).toBe(false);
+    anfrage.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectNone('/api/v1/wissen/quellen');
   });
 
   it('zeigt die Liste ohne A16 weiter, aber ohne Entfernen-Aktion', async () => {
@@ -551,6 +586,29 @@ describe('Wissensoberfläche', () => {
     webseitenstatus(true);
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain(TEXTE.wissen.webseite.freigegeben);
+  });
+
+  it('lässt die bestätigte Webseitenfreigabe nach dem Verlassen fertig laufen', async () => {
+    const dialog = TestBed.inject(MatDialog);
+    const fixture = TestBed.createComponent(WissenSeite);
+    fixture.componentRef.setInput('pfad', 'konzepte/probe');
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/wissensseiten').flush({ id: 's1', titel: 'Probe', quellen: [] });
+    http.expectOne('/api/v1/wissensseiten/s1/eingehend').flush([]);
+    http.expectOne('/api/v1/wissensseiten/s1/versionen').flush({ versionen: [] });
+    webseitenstatus();
+    await fixture.whenStable();
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .find((button) => button.textContent?.includes(TEXTE.wissen.webseite.freigeben))!.click();
+    await fixture.whenStable();
+    dialog.openDialogs[0].close(true);
+    await vi.waitFor(() => expect(dialog.openDialogs).toHaveLength(0));
+    const anfrage = http.expectOne('/api/v1/wissensseiten/s1/webseitenfreigabe');
+
+    fixture.destroy();
+    expect(anfrage.cancelled).toBe(false);
+    anfrage.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectNone('/api/v1/wissensseiten/s1/webseitenfreigabe');
   });
 
   it('zeigt nur die vom Dokumentfilter gelieferten Seiten und setzt Paging beim Dokumentwechsel zurück', async () => {

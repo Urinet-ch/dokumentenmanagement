@@ -362,6 +362,58 @@ describe('Steuerübersicht', () => {
     fixture.destroy();
   });
 
+  it('lässt die gemeinsame Änderung nach dem Verlassen fertig laufen, ohne die neue Übersicht zu ändern', () => {
+    konfigurieren();
+    const http = TestBed.inject(HttpTestingController);
+    const alt = TestBed.createComponent(SteuerUebersicht);
+    alt.detectChanges();
+    const element = alt.nativeElement as HTMLElement;
+    const jahr = element.querySelector<HTMLInputElement>('#steuerjahr')!.value;
+    http.expectOne((req) => req.url.startsWith(`/api/v1/steuer/uebersicht/${jahr}`)).flush(antwort([{
+      markierungId: 'm1',
+      dokumentId: 'd1',
+      version: 2,
+      datum: '2026-01-03',
+      partner: 'Partner A',
+      kategorieCode: 'TEST',
+      kategorieName: 'Test',
+      betrag: '12.34',
+      waehrung: 'CHF',
+      kategorieSumme: '12.34',
+      jahresSumme: '12.34',
+    }]));
+    alt.detectChanges();
+    const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change'));
+    alt.detectChanges();
+    const kategorie = element.querySelector<HTMLInputElement>('#neue-steuerkategorie')!;
+    kategorie.value = 'NEU';
+    kategorie.dispatchEvent(new Event('input'));
+    alt.detectChanges();
+    const begruendung = element.querySelector<HTMLInputElement>('#steuer-begruendung')!;
+    begruendung.value = 'Prüfung';
+    begruendung.dispatchEvent(new Event('input'));
+    alt.detectChanges();
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!
+      .click();
+    const aenderung = http.expectOne(`/api/v1/steuer/uebersicht/${jahr}/mehrfach`);
+
+    alt.destroy();
+    expect(aenderung.cancelled).toBe(false);
+    const neu = TestBed.createComponent(SteuerUebersicht);
+    neu.detectChanges();
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    aenderung.flush(null, { status: 204, statusText: 'No Content' });
+    neu.detectChanges();
+    const neuesElement = neu.nativeElement as HTMLElement;
+    expect(neuesElement.querySelector<HTMLInputElement>('#steuerjahr')?.disabled).toBe(false);
+    expect(neuesElement.querySelector('[role=alert]')).toBeNull();
+    http.verify();
+    neu.destroy();
+  });
+
   it('zeigt Fehler beim Status und erlaubt keinen Download abgelaufener Mappen', () => {
     const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
     const parameter = new BehaviorSubject(convertToParamMap({ mappe: id }));

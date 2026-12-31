@@ -244,4 +244,26 @@ describe('Stapel', () => {
       false,
     );
   });
+
+  it('lässt einen Stapelauftrag nach dem Verlassen der Ansicht fertig laufen', async () => {
+    rolle = 'inhaber';
+    await detailLaden();
+    element.querySelector<HTMLButtonElement>('[data-test=als-ein-dokument]')!.click();
+    const aktion = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/stapel/stapel-1/als-ein-dokument',
+    });
+
+    fixture.destroy();
+    expect(aktion.cancelled).toBe(false);
+    fixture = TestBed.createComponent(Stapel);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    http.expectOne('/api/v1/stapel').flush([]);
+    aktion.flush(null);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role=status]')?.textContent).toBe('');
+  });
 });

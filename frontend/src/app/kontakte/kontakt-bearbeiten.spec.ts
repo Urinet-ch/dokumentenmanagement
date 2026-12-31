@@ -61,6 +61,19 @@ describe('Kontakte: Bearbeiten (Req 17.6)', () => {
     expect(gespeichert).toBe(1);
   });
 
+  it('lässt die Änderung nach dem Verlassen des Dialogs fertig laufen', async () => {
+    const antwort = new Subject<unknown>();
+    port.aktionAntwort = () => antwort;
+    await eingeben('ort', 'Luzern');
+    await speichern();
+
+    fixture.destroy();
+    expect(antwort.observed).toBe(true);
+    antwort.next(DETAIL);
+    antwort.complete();
+    expect(gespeichert).toBe(0);
+  });
+
   it('sendet nichts, wenn kein Feld geändert wurde', async () => {
     await speichern();
     expect(port.aktionen).toEqual([]);

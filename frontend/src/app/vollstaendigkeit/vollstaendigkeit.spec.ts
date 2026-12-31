@@ -159,6 +159,29 @@ describe('Vollständigkeitsseite', () => {
     expect(element.textContent).toContain(TEXTE.vollstaendigkeit.gespeichert);
   });
 
+  it('lässt eine Begründung nach dem Verlassen fertig speichern, ohne die neue Ansicht zu ändern', () => {
+    starten('inhaber');
+    knopf(TEXTE.vollstaendigkeit.begruenden).click();
+    fixture.detectChanges();
+    const text = element.querySelector('textarea')!;
+    text.value = 'Synthetischer Grund';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    knopf(TEXTE.vollstaendigkeit.speichern).click();
+    const schreiben = http.expectOne(`/api/v1/vollstaendigkeit/testregel/2026/luecken/${SCHLUESSEL}`);
+
+    fixture.destroy();
+    expect(schreiben.cancelled).toBe(false);
+    fixture = TestBed.createComponent(VollstaendigkeitSeite);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit').flush(BERICHT);
+    schreiben.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    expect(element.textContent).not.toContain(TEXTE.vollstaendigkeit.gespeichert);
+  });
+
   it('zieht eine Begründung erst nach Bestätigung zurück', () => {
     starten('inhaber');
     knopf(TEXTE.vollstaendigkeit.anzeigen).click();
