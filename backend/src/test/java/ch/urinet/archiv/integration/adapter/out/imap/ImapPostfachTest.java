@@ -23,7 +23,11 @@ import jakarta.mail.internet.MimeMultipart;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,6 +36,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
@@ -51,6 +56,32 @@ class ImapPostfachTest {
 
     @TempDir
     Path verzeichnis;
+
+    @Test
+    void fehlendeMessageIdWirdDurchPruefsummeDerNachrichtErsetzt() throws Exception {
+        byte[] inhalt = ("From: sender@example.invalid\r\n"
+                + "Subject: Synthetische Nachricht\r\n"
+                + "Content-Type: text/plain; charset=UTF-8\r\n\r\n"
+                + "Synthetischer Text\r\n").getBytes(StandardCharsets.US_ASCII);
+        Path eml = verzeichnis.resolve("ohne-message-id.eml");
+        Files.write(eml, inhalt);
+        MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()),
+                new ByteArrayInputStream(inhalt));
+
+        String erwarteteId = "sha256:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(inhalt));
+
+        assertThat(nachricht.getMessageID()).isNull();
+        assertThat(ImapPostfach.messageId(nachricht, eml)).isEqualTo(erwarteteId);
+        Path identischesEml = verzeichnis.resolve("identische-nachricht.eml");
+        Files.write(identischesEml, inhalt);
+        assertThat(ImapPostfach.messageId(nachricht, identischesEml)).isEqualTo(erwarteteId);
+        byte[] andererInhalt = (new String(inhalt, StandardCharsets.US_ASCII) + "Weitere Zeile\r\n")
+                .getBytes(StandardCharsets.US_ASCII);
+        Path anderesEml = verzeichnis.resolve("andere-nachricht.eml");
+        Files.write(anderesEml, andererInhalt);
+        assertThat(ImapPostfach.messageId(nachricht, anderesEml)).isNotEqualTo(erwarteteId);
+    }
 
     @Test
     void zerlegungsgrenzeFuehrtInQuarantaeneUndNaechsteNachrichtWirdVerarbeitet() throws Exception {
