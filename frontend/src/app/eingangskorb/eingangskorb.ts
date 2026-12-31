@@ -68,7 +68,10 @@ export class Eingangskorb implements OnInit {
   protected readonly arten = signal<ReadonlyMap<string, Dokumentart>>(new Map());
   private seite = 0;
   private ladeAnfrage = 0;
-  /** Seit der letzten gültigen Antwort bearbeitete Dokumente: Ihre Karten schützen keinen Entwurf mehr. */
+  /**
+   * Seit der letzten gültigen Antwort bearbeitete Dokumente: Ihre Karten schützen keinen Entwurf mehr,
+   * bis der Benutzer sie erneut ändert.
+   */
   private readonly aktualisiert = new Set<string>();
 
   ngOnInit(): void {
@@ -124,12 +127,13 @@ export class Eingangskorb implements OnInit {
             ? new Set(
                 this.karten()
                   .filter(
-                    (karte) => !this.aktualisiert.has(karte.dokument().id) && karte.schuetztEntwurf(),
+                    (karte) =>
+                      !this.aktualisiert.has(karte.dokument().id) && karte.schuetztEntwurf(),
                   )
                   .map((karte) => karte.dokument().id),
               )
             : new Set<string>();
-          this.aktualisiert.clear();
+          if (!weitere) this.aktualisiert.clear();
           const ansage = !weitere
             ? this.lokalerZustandswechsel(antwort.eintraege, bisherigeEintraege, geschuetzt)
             : null;
@@ -152,7 +156,6 @@ export class Eingangskorb implements OnInit {
         },
         error: (fehler: unknown) => {
           if (anfrage !== this.ladeAnfrage) return;
-          this.aktualisiert.clear();
           this.laedt.set(false);
           this.fehlerLaden.set(httpFehlerMeldung(fehler));
         },
@@ -196,5 +199,9 @@ export class Eingangskorb implements OnInit {
     this.zaehler.auffrischen();
     this.laden(false, dokumentId, meldung);
     afterNextRender(() => this.ueberschrift().nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected entwurfGeaendert(dokumentId: string): void {
+    this.aktualisiert.delete(dokumentId);
   }
 }

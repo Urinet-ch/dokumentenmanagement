@@ -65,6 +65,8 @@
           (erledigt)="neuLaden($event, dokument.id)"
           (dublettenEntschieden)="neuLaden($event)"
           (veraltet)="neuLaden($event, dokument.id)"
+          (input)="entwurfGeaendert(dokument.id)"
+          (change)="entwurfGeaendert(dokument.id)"
         />
       </li>
     }
