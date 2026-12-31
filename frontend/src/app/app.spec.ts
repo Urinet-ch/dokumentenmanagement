@@ -340,6 +340,24 @@ describe('App (Req 2.6, 8.6)', () => {
     expect(seiteNeuLaden).toHaveBeenCalledOnce();
   });
 
+  it('lädt bei einem nicht aktivierten Service-Worker-Update nicht neu und zeigt einen Fehler', async () => {
+    activateUpdate.mockResolvedValue(false);
+    const fixture = await fixtureZeigen();
+    const element = fixture.nativeElement as HTMLElement;
+    versionUpdates.next({ type: 'VERSION_READY' });
+    fixture.detectChanges();
+
+    [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.updateJetzt)!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(activateUpdate).toHaveBeenCalledOnce();
+    expect(seiteNeuLaden).not.toHaveBeenCalled();
+    expect(element.querySelector('[data-test=update-fehler]')?.textContent).toContain(TEXTE.updateFehler);
+  });
+
   it('zeigt einen Fehler, wenn das Service-Worker-Update nicht aktiviert werden kann', async () => {
     activateUpdate.mockRejectedValue(new Error('synthetischer Fehler'));
     const fixture = await fixtureZeigen();
