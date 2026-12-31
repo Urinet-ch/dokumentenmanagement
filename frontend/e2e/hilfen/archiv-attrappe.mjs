@@ -143,6 +143,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return json(route, 200, {
         finanzVerfuegbar: true,
         wissenVerfuegbar: !archiv.wissenAus.has(mandant),
+        steuerVerfuegbar: archiv.steuerAktiv,
         betreiberMandant: mandant === 'urinet',
       });
     }
