@@ -77,8 +77,10 @@ class AenderungFeedLogikTest {
     private final Lesezugriff vorstand = new Lesezugriff("w", Zugriffsstufe.VORSTAND, Zugriffsstufe.OEFFENTLICH,
             Optional.empty());
 
-    private void eintrag(long xid, long id, String vorher, String nachher) {
-        port.zeilen.add(new Zeile(xid, id, UUID.randomUUID(), ZEIT, "ARCHIVIERT", 1, vorher, nachher, null, null));
+    private UUID eintrag(long xid, long id, String vorher, String nachher) {
+        UUID dokumentId = UUID.randomUUID();
+        port.zeilen.add(new Zeile(xid, id, dokumentId, ZEIT, "ARCHIVIERT", 1, vorher, nachher, null, null));
+        return dokumentId;
     }
 
     @Test
@@ -139,6 +141,24 @@ class AenderungFeedLogikTest {
         FeedSeite<LeseAenderung> leer = feed.lesen(vorstand, Optional.of(drei.cursor().kodieren()), 2);
         assertThat(leer.eintraege()).isEmpty();
         assertThat(leer.cursor()).isEqualTo(drei.cursor());
+    }
+
+    @Test
+    void cursorUnterscheidetEintraegeDerGleichenTransaktionUeberSeitengrenzen() {
+        UUID idSieben = eintrag(20, 7, "oeffentlich", "oeffentlich");
+        UUID idEins = eintrag(20, 1, "oeffentlich", "oeffentlich");
+        UUID idVier = eintrag(20, 4, "oeffentlich", "oeffentlich");
+        FeedCursor cursor = FeedCursor.vor(20);
+
+        FeedSeite<LeseAenderung> erste = feed.lesen(vorstand, Optional.of(cursor.kodieren()), 1);
+        FeedSeite<LeseAenderung> zweite = feed.lesen(vorstand, Optional.of(erste.cursor().kodieren()), 1);
+        FeedSeite<LeseAenderung> dritte = feed.lesen(vorstand, Optional.of(zweite.cursor().kodieren()), 1);
+        FeedSeite<LeseAenderung> ende = feed.lesen(vorstand, Optional.of(dritte.cursor().kodieren()), 1);
+
+        assertThat(erste.eintraege()).extracting(LeseAenderung::dokumentId).containsExactly(idEins);
+        assertThat(zweite.eintraege()).extracting(LeseAenderung::dokumentId).containsExactly(idVier);
+        assertThat(dritte.eintraege()).extracting(LeseAenderung::dokumentId).containsExactly(idSieben);
+        assertThat(ende.eintraege()).isEmpty();
     }
 
     @Test
