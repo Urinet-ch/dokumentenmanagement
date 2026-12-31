@@ -4,10 +4,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { Anzahl, Antwort2, WissensbasisService } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { schreibanfrage } from '../gemeinsam/schreibanfrage';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { WissenEntwurfZaehler } from './wissen-entwurf-zaehler';
@@ -58,6 +59,7 @@ export class WissenImport {
   protected readonly fehler = signal<string | null>(null);
   protected readonly fehlerBefunde = signal<ImportBefund[]>([]);
   protected readonly vorhandenerEntwurf = signal<string | null>(null);
+  private readonly kontextwechsel = new Subject<void>();
   private readonly kontext = computed(() => {
     const benutzer = this.anmeldung.benutzer();
     return `${benutzer?.id}/${benutzer?.mandant}/${benutzer?.rolle}/${this.anmeldung.darf('A17')}`;
@@ -69,6 +71,7 @@ export class WissenImport {
     effect(() => {
       this.kontext();
       untracked(() => {
+        this.kontextwechsel.next();
         this.laufend?.unsubscribe();
         this.datei.set(null);
         const feld = this.dateiFeld();
@@ -102,7 +105,8 @@ export class WissenImport {
       return;
     }
     this.sendet.set(true);
-    this.laufend = this.api.apiV1WissensentwuerfeImportPost(datei)
+    const anfrage = this.api.apiV1WissensentwuerfeImportPost(datei).pipe(takeUntil(this.kontextwechsel));
+    this.laufend = schreibanfrage(anfrage)
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next: (antwort) => {
           this.sendet.set(false);
