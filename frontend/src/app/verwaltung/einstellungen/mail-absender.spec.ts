@@ -48,6 +48,23 @@ describe('MailAbsender', () => {
     expect(element.querySelectorAll('input')).toHaveLength(1);
   });
 
+  it('sendet eine neue Adresse bei synchronem Doppelklick nur einmal', () => {
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const feld = element.querySelector<HTMLInputElement>('input')!;
+    feld.value = 'probe@example.invalid';
+    feld.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const hinzufuegen = [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('hinzufügen'))!;
+    hinzufuegen.click();
+    hinzufuegen.click();
+    const anfrage = http.expectOne(pfad);
+    expect(anfrage.request.method).toBe('POST');
+    anfrage.flush(null);
+    http.expectOne(pfad).flush({ mandant: 'probe', sammeladresse: null, adressen: ['probe@example.invalid'] });
+  });
+
   it('verlangt eine Bestätigung vor dem Entfernen', () => {
     const fixture = starten(['probe@example.invalid']);
     const element = fixture.nativeElement as HTMLElement;

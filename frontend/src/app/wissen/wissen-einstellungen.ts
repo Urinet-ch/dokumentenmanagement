@@ -88,6 +88,7 @@ export class WissenEinstellungenSeite {
   }
 
   private absenden(eingabe: WissenEinstellungen, bestaetigt: boolean): void {
+    if (this.speichert()) return;
     if (!this.etag) {
       this.fehler.set(this.texte.versionFehlt);
       this.neuLaden.set(true);
@@ -144,6 +145,7 @@ export class WissenEinstellungenSeite {
   }
 
   protected exportStarten(): void {
+    if (this.startet()) return;
     clearTimeout(this.timer);
     this.export.set(null);
     this.exportFehler.set(null);

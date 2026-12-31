@@ -336,6 +336,38 @@ describe('API-Token-Übersicht', () => {
     expect(element.querySelector('[data-test=geheimnis]')?.textContent).toContain('synthetisches-geheimnis');
   });
 
+  it('stellt ein Token bei Doppelklick nur einmal aus und erlaubt nach Fehler den erneuten Versuch', async () => {
+    await starten([]);
+    knopf(element, TEXTE.apiTokens.tokenAusstellen).click();
+    fixture.detectChanges();
+    element.querySelector<HTMLInputElement>('input[type=radio][value=generator]')!.click();
+    const name = element.querySelector<HTMLInputElement>('#neuer-name')!;
+    name.value = 'Rechnungen';
+    name.dispatchEvent(new Event('input'));
+    element.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+
+    const ausstellen = knopf(element, TEXTE.apiTokens.generatorTokenAusstellen);
+    const ausgabe = new Subject<{ token: string }>();
+    service.apiV1ApiTokensPost.mockReturnValue(ausgabe);
+    const klick = () => ausstellen.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    klick();
+    klick();
+    expect(service.apiV1ApiTokensPost).toHaveBeenCalledTimes(1);
+    fixture.detectChanges();
+    expect(ausstellen.disabled).toBe(true);
+
+    ausgabe.error(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    expect(ausstellen.disabled).toBe(false);
+
+    service.apiV1ApiTokensPost.mockReturnValue(of({ token: 'synthetisches-geheimnis' }));
+    klick();
+    expect(service.apiV1ApiTokensPost).toHaveBeenCalledTimes(2);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-test=geheimnis]')?.textContent).toContain('synthetisches-geheimnis');
+  });
+
   it('erlaubt beim Generator-Token höchstens fünf Jahre und setzt beim Wechsel die Bestätigung zurück', async () => {
     await starten([]);
     knopf(element, TEXTE.apiTokens.tokenAusstellen).click();

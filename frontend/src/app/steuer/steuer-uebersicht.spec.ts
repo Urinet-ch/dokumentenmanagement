@@ -160,6 +160,36 @@ describe('Steuerübersicht', () => {
     }
   });
 
+  it('fordert eine Steuermappe bei Doppelklick einmal an und erlaubt nach Fehler den erneuten Versuch', () => {
+    konfigurieren(new Set(['A32', 'A34']));
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http.expectOne((req) => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    const element = fixture.nativeElement as HTMLElement;
+    const anfordern = [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === TEXTE.steuer.mappeAnfordern)!;
+    const klick = () => anfordern.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    klick();
+    klick();
+
+    const anfrage = http.expectOne((req) => req.url.endsWith('/mappen'));
+    expect(anfrage.request.method).toBe('POST');
+    http.expectNone((req) => req.url.endsWith('/mappen'));
+    fixture.detectChanges();
+    expect(anfordern.disabled).toBe(true);
+    anfrage.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(anfordern.disabled).toBe(false);
+
+    klick();
+    const erneut = http.expectOne((req) => req.url.endsWith('/mappen'));
+    erneut.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(anfordern.disabled).toBe(false);
+    fixture.destroy();
+  });
+
   it('sperrt die Mappenansicht, wenn A32 oder A34 fehlt', () => {
     for (const [rolle, rechte] of [
       ['inhaber', new Set<Aktion>(['A32'])],

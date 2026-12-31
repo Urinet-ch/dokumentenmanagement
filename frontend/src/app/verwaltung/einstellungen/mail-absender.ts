@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { httpFehlerMeldung } from '../../gemeinsam/http-fehler';
+import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 
 interface Stand {
@@ -125,10 +126,11 @@ export class MailAbsender implements OnInit {
   }
 
   private schreiben(methode: 'POST' | 'DELETE', adresse: string): void {
+    if (this.arbeitet()) return;
     this.arbeitet.set(true);
     this.fehler.set(null);
     this.ladefehler.set(false);
-    this.http.request(methode, this.pfad, { body: { adresse } })
+    schreibanfrage(this.http.request(methode, this.pfad, { body: { adresse } }))
       .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
         next: () => {
           this.arbeitet.set(false);
