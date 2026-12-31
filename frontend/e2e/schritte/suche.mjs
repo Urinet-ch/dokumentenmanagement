@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { axeBefunde } from './gemeinsam.mjs';
 import { DOKUMENTE, S3_PFAD, sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
+import { journalWarten } from '../hilfen/journal-warten.mjs';
 
 const FELDER = {
   Suchbegriff: 'q',
@@ -97,9 +98,9 @@ async function suchergebnisSichtbar(welt, erwarteteIds) {
 }
 
 export async function letzteAnfrage(welt, anzahl) {
-  for (let versuch = 0; versuch < 100 && suchanfragen(welt).length < anzahl; versuch++) {
-    await welt.seite.waitForTimeout(50);
-  }
+  const journal = welt.suche ?? welt.weiterleitung;
+  await journalWarten(journal.ereignisse, () => suchanfragen(welt).length >= anzahl || journal.fehler, 'Suchanfrage');
+  if (journal.fehler) throw journal.fehler;
   return suchanfragen(welt).at(-1);
 }
 

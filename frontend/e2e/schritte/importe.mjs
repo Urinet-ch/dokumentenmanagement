@@ -4,8 +4,10 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { axeBefunde } from './gemeinsam.mjs';
 import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
+import { journalWarten } from '../hilfen/journal-warten.mjs';
 
 const PFAD = '/api/v1/importe';
 const KANDIDATEN = { 'Muster Garage AG': randomUUID(), 'Muster Garage GmbH': randomUUID() };
@@ -103,6 +105,7 @@ async function bedienen(welt, route) {
   if (methode === 'PUT' && url.pathname === `${PFAD}/crm/zuordnung`) {
     const inhalt = anfrage.postDataJSON();
     imp.zuordnungen.push({ ...inhalt, art: url.searchParams.get('art') });
+    imp.ereignisse.emit('aenderung');
     imp.felder = inhalt.profil ? { ...imp.vorschlag, ...inhalt.felder } : inhalt.felder;
     imp.lauf.status = 'VORSCHAU_AUSSTEHEND';
     return antwort(route, 200, imp.lauf);
@@ -131,6 +134,7 @@ async function bedienen(welt, route) {
   }
   if (methode === 'POST' && url.pathname === `${PFAD}/${id}/uebernehmen`) {
     imp.uebernahmen.push(anfrage.postDataJSON());
+    imp.ereignisse.emit('aenderung');
     imp.lauf.uebernommenVon = welt.keycloak.benutzer.id;
     return antwort(route, 202, imp.lauf);
   }
@@ -258,6 +262,7 @@ Given(/^die Import-Schnittstelle ist eine Attrappe (ohne|mit) bekannter? Zuordnu
     uploads: [],
     zuordnungen: [],
     uebernahmen: [],
+    ereignisse: new EventEmitter(),
   };
   await this.seite.addInitScript(formularMitschreiben);
   await this.seite.route(
@@ -265,6 +270,7 @@ Given(/^die Import-Schnittstelle ist eine Attrappe (ohne|mit) bekannter? Zuordnu
     (route) =>
       bedienen(this, route).catch((fehler) => {
         this.importe.fehler = fehler;
+        this.importe.ereignisse.emit('aenderung');
         return route.abort('failed');
       }),
   );
@@ -391,9 +397,7 @@ Then(/^ist «(.+)» nicht mehr ausgewählt$/, async function (name) {
 
 Then(/^hat das Archiv die Zuordnung ohne Profil mit den Feldern «(.+)» erhalten$/, async function (liste) {
   const imp = attrappe(this);
-  for (let versuch = 0; versuch < 50 && imp.zuordnungen.length === 0; versuch++) {
-    await this.seite.waitForTimeout(100);
-  }
+  await journalWarten(imp.ereignisse, () => imp.zuordnungen.length > 0 || imp.fehler, 'Import-Zuordnung');
   assert.ifError(imp.fehler);
   assert.equal(imp.zuordnungen.length, 1);
   const [zuordnung] = imp.zuordnungen;
@@ -443,9 +447,7 @@ Then('hat das Archiv keinen Upload erhalten', function () {
 
 Then(/^hat das Archiv die Übernahme mit dem Entscheid «(\d+)» → «(.+)» erhalten$/, async function (nr, kontakt) {
   const imp = attrappe(this);
-  for (let versuch = 0; versuch < 50 && imp.uebernahmen.length === 0; versuch++) {
-    await this.seite.waitForTimeout(100);
-  }
+  await journalWarten(imp.ereignisse, () => imp.uebernahmen.length > 0 || imp.fehler, 'Import-Übernahme');
   assert.ifError(imp.fehler);
   assert.deepEqual(imp.uebernahmen, [{ dublettenEntscheide: { [nr]: `ZUSAMMENFUEHREN:${KANDIDATEN[kontakt]}` } }]);
 });

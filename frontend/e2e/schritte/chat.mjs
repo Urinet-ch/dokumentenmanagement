@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { axeBefunde } from './gemeinsam.mjs';
 import { SEEDORF, chatAttrappe, chatAttrappeBeenden } from '../hilfen/chat-attrappe.mjs';
+import { journalWarten } from '../hilfen/journal-warten.mjs';
 
 function attrappe(welt) {
   assert.ok(welt.chat, 'die Chat-Schnittstelle ist keine Attrappe');
@@ -311,9 +312,7 @@ Then(/^steht «(.+)» wieder im Eingabefeld$/, async function (frage) {
 
 Then('hat die PWA die Anfrage abgebrochen', async function () {
   const chat = attrappe(this);
-  for (let i = 0; i < 50 && chat.abgebrochen === 0; i++) {
-    await this.seite.waitForTimeout(100);
-  }
+  await journalWarten(chat.ereignisse, () => chat.abgebrochen > 0, 'Abbruch der Chat-Anfrage');
   assert.equal(chat.abgebrochen, 1);
   await this.seite
     .getByRole('button', { name: 'Abbrechen', exact: true })

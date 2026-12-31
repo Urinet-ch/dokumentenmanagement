@@ -1,6 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { axeBefunde } from './gemeinsam.mjs';
+import { journalWarten } from '../hilfen/journal-warten.mjs';
 
 Given('der Chat-Auswertungs-Export verlangt Step-up', function () {
   this.chat.exportStepUpNoetig = true;
@@ -129,9 +130,7 @@ Then('wird eine frische Anmeldung für den Export verlangt', async function () {
 
 When('ich mich für den Chat-Auswertungs-Export erneut anmelde', async function () {
   await this.seite.getByRole('button', { name: 'Erneut anmelden' }).click();
-  for (let versuch = 0; versuch < 50 && this.keycloak.authAnfragen.length < 2; versuch++) {
-    await this.seite.waitForTimeout(20);
-  }
+  await journalWarten(this.keycloak.ereignisse, () => this.keycloak.authAnfragen.length >= 2, 'erneute Anmeldung bei Keycloak', 1000);
   assert.ok(this.keycloak.authAnfragen.length >= 2, 'keine erneute Anmeldung bei Keycloak');
   await this.seite.getByRole('heading', { name: 'Chat-Auswertung', level: 1 }).waitFor();
 });

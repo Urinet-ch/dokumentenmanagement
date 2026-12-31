@@ -2,6 +2,7 @@
 // Sie prüft PKCE S256 wie Keycloak (code_verifier gegen code_challenge) und liefert unsignierte Tokens; die Signatur
 // prüft im Betrieb die API, nicht die PWA.
 import { createHash, randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 
 export const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 export const AUSSTELLER = 'https://archiv-auth.apps.urinet.ch/realms/urinet-archiv';
@@ -28,6 +29,7 @@ export async function keycloakAttrappe(welt) {
     erneuerungen: 0,
     abmeldungen: [],
     authAnfragen: [],
+    ereignisse: new EventEmitter(),
     tokens: [],
     get accessToken() {
       return this.tokens.findLast((t) => t.typ === 'access')?.wert;
@@ -70,6 +72,7 @@ export async function keycloakAttrappe(welt) {
 
     if (endpunkt === 'auth') {
       kc.authAnfragen.push(Object.fromEntries(p));
+      kc.ereignisse.emit('aenderung');
       const code = randomUUID();
       kc.vorgaenge.set(code, {
         challenge: p.get('code_challenge'),

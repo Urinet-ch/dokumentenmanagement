@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DOKUMENTE } from '../hilfen/suche-attrappe.mjs';
+import { journalWarten } from '../hilfen/journal-warten.mjs';
 import { axeBefunde, farbschemaSetzen, mobilesMenue } from './gemeinsam.mjs';
 
 const formular = (seite) => seite.locator('[data-test=bearbeiten-formular]');
@@ -165,9 +166,8 @@ Then(/^hat die PWA die Änderung ohne Titel und ohne den Dateinamen «(.+)» ges
   if (this.suche) {
     assert.equal(this.suche.abgelehnt, 0, 'Anfrage ohne Token');
   } else {
-    for (let versuch = 0; versuch < 50 && aenderungen[0].antwort === undefined; versuch++) {
-      await this.seite.waitForTimeout(100);
-    }
+    await journalWarten(this.weiterleitung.ereignisse, () => aenderungen[0].antwort !== undefined || this.weiterleitung.fehler, 'Antwort auf Dokumentänderung');
+    if (this.weiterleitung.fehler) throw this.weiterleitung.fehler;
     assert.equal(aenderungen[0].status, 200, JSON.stringify(aenderungen[0].antwort));
   }
 });

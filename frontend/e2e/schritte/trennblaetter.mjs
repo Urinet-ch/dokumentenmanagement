@@ -20,13 +20,8 @@ function attrappe(welt) {
 
 Given('die Trennblatt-Schnittstelle ist eine Attrappe', async function () {
   this.trennblaetter = { anfragen: [], download: null };
-  let downloadAufloesen;
-  this.trennblaetter.downloadEreignis = new Promise((resolve) => {
-    downloadAufloesen = resolve;
-  });
   this.seite.on('download', (download) => {
     this.trennblaetter.download = download;
-    downloadAufloesen(download);
   });
   await this.seite.route(
     (url) => url.origin === origin && ['/api/v1/dokumentarten', '/api/v1/trennblaetter'].includes(url.pathname),
@@ -66,22 +61,15 @@ Then(/^zeigt die Seite «Trennblätter» die Arten «(.+)»$/, async function (l
   assert.deepEqual(await zeilen.evaluateAll((z) => z.map((e) => e.getAttribute('data-art'))), liste.split(', '));
 });
 
+async function downloadAbwarten(seite, tb) {
+  if (!tb.download) {
+    await seite.waitForEvent('download', { timeout: 10_000 });
+  }
+}
+
 Then(/^hat das Archiv diese Trennblätter erhalten «(.+)»$/, async function (erwartet) {
   const tb = attrappe(this);
-  if (!tb.download) {
-    let frist;
-    const abgelaufen = new Promise((_, reject) => {
-      frist = setTimeout(
-        () => reject(new Error('Das Trennblatt-PDF wurde innerhalb von 10 Sekunden nicht heruntergeladen')),
-        10_000,
-      );
-    });
-    try {
-      await Promise.race([tb.downloadEreignis, abgelaufen]);
-    } finally {
-      clearTimeout(frist);
-    }
-  }
+  await downloadAbwarten(this.seite, tb);
   assert.ok(tb.body, 'keine Anfrage an /trennblaetter');
   const ist = tb.body.blaetter.map((b) => [b.typ, b.art ?? b.titel ?? '-', b.anzahl].join(' ')).join(', ');
   assert.equal(ist, erwartet);
@@ -89,9 +77,7 @@ Then(/^hat das Archiv diese Trennblätter erhalten «(.+)»$/, async function (e
 
 Then(/^lädt der Browser das PDF «(.+)» herunter$/, async function (name) {
   const tb = attrappe(this);
-  for (let i = 0; i < 100 && !tb.download; i++) {
-    await this.seite.waitForTimeout(100);
-  }
+  await downloadAbwarten(this.seite, tb);
   assert.ok(tb.download, 'kein Download');
   assert.equal(tb.download.suggestedFilename(), name);
 });

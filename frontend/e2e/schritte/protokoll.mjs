@@ -3,7 +3,9 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
+import { journalWarten } from '../hilfen/journal-warten.mjs';
 import { darstellungAbwarten } from './gemeinsam.mjs';
 
 const PFAD = '/api/v1/protokoll';
@@ -55,11 +57,7 @@ function protokollAbfragen(welt) {
 }
 
 async function aufAbfrage(welt, bedingung, beschreibung) {
-  const frist = Date.now() + 10_000;
-  while (!protokollAbfragen(welt).some(bedingung)) {
-    assert.ok(Date.now() < frist, `Die PWA hat nicht rechtzeitig abgefragt: ${beschreibung}`);
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
+  await journalWarten(protokoll(welt).ereignisse, () => protokollAbfragen(welt).some(bedingung), beschreibung, 10_000);
 }
 
 function filterfeld(welt, feld) {
@@ -86,6 +84,7 @@ Given('die Protokoll-Schnittstelle ist eine Attrappe', async function () {
     eintraege: [],
     verzeichnis: [],
     anfragen: [],
+    ereignisse: new EventEmitter(),
     ersteAntwortVerzoegern: false,
     ersteAntwortGestartet: null,
     ersteAntwortStart: null,
@@ -109,6 +108,7 @@ Given('die Protokoll-Schnittstelle ist eine Attrappe', async function () {
         parameter: new URLSearchParams(url.searchParams),
       };
       p.anfragen.push(protokollAnfrage);
+      p.ereignisse.emit('aenderung');
 
       if (!(await anfrage.headerValue('authorization'))?.startsWith('Bearer ')) {
         return antwort(route, 401, { fehlercode: 'NICHT_ANGEMELDET' });

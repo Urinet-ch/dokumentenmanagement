@@ -18,6 +18,7 @@ import {
   weiterleiten,
 } from '../hilfen/echtes-backend.mjs';
 import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
+import { journalWarten } from '../hilfen/journal-warten.mjs';
 
 const OHNE_NAMEN = 'ohne Namen';
 const EINGANGSKORB_TITEL = 'Rechnung Bürobedarf';
@@ -76,18 +77,12 @@ When(
 );
 
 async function weiterleitungWarten(welt, methode, pfad) {
-  for (let versuch = 0; versuch < 600; versuch++) {
-    weiterleitungPruefen(welt);
-    const anfrage = welt.weiterleitung?.anfragen.find(
-      (eintrag) =>
-        eintrag.methode === methode && eintrag.pfad === pfad && eintrag.status !== undefined,
-    );
-    if (anfrage) {
-      return anfrage;
-    }
-    await new Promise((weiter) => setTimeout(weiter, 50));
-  }
-  throw new Error(`${methode} ${pfad} wurde im echten Archiv nicht beantwortet`);
+  const finden = () => welt.weiterleitung.anfragen.find(
+    (eintrag) => eintrag.methode === methode && eintrag.pfad === pfad && eintrag.status !== undefined,
+  );
+  await journalWarten(welt.weiterleitung.ereignisse, () => finden() || welt.weiterleitung.fehler, `${methode} ${pfad} im echten Archiv`, 30_000);
+  weiterleitungPruefen(welt);
+  return finden();
 }
 
 function weiterleitungPruefen(welt) {

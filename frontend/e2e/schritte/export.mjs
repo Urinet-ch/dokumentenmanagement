@@ -128,8 +128,8 @@ Then(/^sehe ich den Export (\d+) mit Status «(.+)»$/, async function (jahr, st
 
 Then(/^lädt der Browser «(.+)» herunter$/, async function (name) {
   const exp = attrappe(this);
-  for (let i = 0; i < 100 && !exp.download; i++) {
-    await this.seite.waitForTimeout(100);
+  if (!exp.download) {
+    await this.seite.waitForEvent('download', { timeout: 10_000 });
   }
   assert.ok(exp.download, 'kein Download');
   assert.equal(exp.download.suggestedFilename(), name);

@@ -6,6 +6,7 @@
 // ../backend/target/browser-backend.json.
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'playwright';
 import { basisUrl } from './keycloak-attrappe.mjs';
@@ -378,7 +379,7 @@ export async function weiterleiten(welt, { passt = () => true, merken = async ()
   if (welt.weiterleitung) {
     return welt.weiterleitung;
   }
-  const zustand = { anfragen: [], fehler: null, sitzungAbgelaufen: false };
+  const zustand = { anfragen: [], fehler: null, sitzungAbgelaufen: false, ereignisse: new EventEmitter() };
   welt.weiterleitung = zustand;
   const eintraege = new Map();
   welt.seite.on('response', async (antwort) => {
@@ -390,6 +391,7 @@ export async function weiterleiten(welt, { passt = () => true, merken = async ()
       const headers = antwort.headers();
       const json = istJson(headers['content-type']) ? await antwort.json().catch(() => null) : null;
       Object.assign(eintrag, { status, headers, antwort: json });
+      zustand.ereignisse.emit('aenderung');
     }
   });
   const origin = new URL(basisUrl).origin;
@@ -414,6 +416,7 @@ export async function weiterleiten(welt, { passt = () => true, merken = async ()
         };
         zustand.anfragen.push(eintrag);
         eintraege.set(anfrage, eintrag);
+        zustand.ereignisse.emit('aenderung');
         if (!oeffentlichesBranding) {
           // Die PWA muss für geschützte Endpunkte das Token der Anmeldung senden; getauscht wird nur dieses.
           assert.equal(await anfrage.headerValue('authorization'), `Bearer ${welt.keycloak.accessToken}`);
@@ -423,6 +426,7 @@ export async function weiterleiten(welt, { passt = () => true, merken = async ()
         });
       } catch (fehler) {
         zustand.fehler ??= fehler;
+        zustand.ereignisse.emit('aenderung');
         return route.abort('failed');
       }
     },
