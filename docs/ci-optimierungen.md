@@ -541,8 +541,8 @@ An `.github/workflows/` wurde nichts geändert.
 
 Ausgewertet wurden die fünf jüngsten vollständig grünen Main-Läufe; der reine Spec-Lauf
 `52509832180` ist ausgeschlossen. Gesamtlaufzeit reicht von Erstellung bis Abschluss und enthält Wartezeit.
-Jobzeiten messen `startedAt` bis `completedAt`. Zum Stand dieser Erhebung war die Projektion aus #1892 in
-Abschnitt E noch nicht durch eine Nachher-Messung bestätigt; die spätere Messung folgt in Abschnitt G.
+Jobzeiten messen `startedAt` bis `completedAt`. Diese Erhebung verglich die Projektion aus #1892 in
+Abschnitt E nicht mit Messwerten; der Vergleich folgt in Abschnitt G.
 
 | Lauf | Gesamtlauf |
 | --- | ---: |
@@ -694,13 +694,16 @@ Warteschlange des Runners. Die Laufzeit ist `started_at` bis `completed_at`. Zei
 | WordPress-Plugin (PHP 8.2) | 20 | 1:59 / 19:41 | 2:29 / 3:00 |
 | Docker-Images (nur bauen) | 20 | 1:39 / 9:46 | 0:53 / 3:46 |
 
-### Abgleich mit Projektion und Vorher-Messung
+### Abgleich mit Projektion und früheren Messungen
 
-Nach dem Ausgleich aus #1892 lag die gemessene Median-Laufzeit von `gruppe-4` mit 13:18 um 2:04 unter der
-Projektion von 15:22; `gruppe-5` lag mit 15:05 um 0:16 unter der Projektion von 15:21. Gegenüber den fünf
-erfolgreichen Läufen vom 29.12.2026 (Abschnitt F: `gruppe-4` 14:33, `gruppe-5` 16:33) sind die Mediane in dieser
-Stichprobe um 1:15 beziehungsweise 1:28 kürzer. Das bestätigt die Projektion als Grössenordnung, beweist aber
-keine isolierte Ursache durch die Klassenverschiebung: Die übrigen Messbedingungen und Jobzeiten streuen. Die
+Vor dem Ausgleich aus #1892 (gemergt am 28.12.2026) lagen die Mediane bei 19:07 für `gruppe-4` und 11:36 für
+`gruppe-5` (Abschnitt E). Jetzt sind es 13:18 und 15:05. Damit liegt `gruppe-4` um 2:04 unter der Projektion von
+15:22 und `gruppe-5` um 0:16 unter der Projektion von 15:21. Die Richtung und die Grössenordnung der Projektion sind
+bestätigt; wie viel davon allein auf die verschobenen Klassen zurückgeht, zeigt die Messung nicht, weil auch die
+übrigen Jobs streuen.
+
+Die fünf Läufe vom 29.12.2026 in Abschnitt F (`gruppe-4` 14:33, `gruppe-5` 16:33) entstanden bereits nach diesem
+Merge. Der Unterschied von 1:15 beziehungsweise 1:28 zu jenen Läufen ist darum keine Wirkung von #1892. Die
 `gruppe-1` ist mit 18:50 Median und 21:58 Maximum nun der langsamste Gruppenjob.
 
 Nach dem Merge von #2136 lagen zwei erfolgreiche Main-Läufe vor, davon einer als Wiederholung; ein weiterer CI-Lauf
