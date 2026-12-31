@@ -9,6 +9,8 @@ import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,6 +76,32 @@ class AlteLinksImportTest {
     }
 
     @Test
+    void erforderlicheSpaltenDuerfenInBeliebigerReihenfolgeStehen() throws Exception {
+        Path datei = csv("dokument_id,alte_url\n" + DOKUMENT + ",/alt/umgestellt\n");
+
+        AlteLinksImport.Bericht bericht = importer.importieren(datei, true,
+                new AlteLinksImport.Anlass("synthetisch", "Importtest"));
+
+        assertThat(bericht.angelegt()).isEqualTo(1);
+        assertThat(port.zuordnungen).containsEntry("/alt/umgestellt", DOKUMENT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"unbekannt,dokument_id\nwert,DOKUMENT_ID",
+            "alte_url,alte_url\n/alt/eins,/alt/zwei"})
+    void unbekannteOderDoppelteSpaltenWerdenOhneSchreibenAbgelehnt(String csvInhalt) throws Exception {
+        Path datei = csv(csvInhalt);
+
+        assertThatThrownBy(() -> importer.importieren(datei, true,
+                new AlteLinksImport.Anlass("synthetisch", "Importtest")))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code()).isEqualTo(Fehlercode.CSV_UNGUELTIG);
+
+        assertThat(port.zuordnungen).isEmpty();
+        assertThat(protokoll).isEmpty();
+    }
+
+    @Test
     void mehrfachNormalisierteUrlsVerwerfenDieGanzeDatei() throws Exception {
         Path datei = csv("alte_url,dokument_id\n/alt//doppelt/," + DOKUMENT + "\n/alt/doppelt,"
                 + ANDERES_DOKUMENT + "\n");
@@ -86,6 +114,21 @@ class AlteLinksImportTest {
             assertThat(zeile.status()).isEqualTo(AlteLinksImport.Status.ABGELEHNT);
             assertThat(zeile.url()).isEqualTo("/alt/doppelt");
         });
+        assertThat(port.zuordnungen).isEmpty();
+        assertThat(protokoll).isEmpty();
+    }
+
+    @Test
+    void ungueltigeLetzteZeileVerhindertDenGesamtenImport() throws Exception {
+        Path datei = csv("alte_url,dokument_id\n/alt/gueltig," + DOKUMENT + "\n," + ANDERES_DOKUMENT + "\n");
+
+        AlteLinksImport.Bericht bericht = importer.importieren(datei, true,
+                new AlteLinksImport.Anlass("synthetisch", "Importtest"));
+
+        assertThat(bericht.zeilen()).extracting(AlteLinksImport.ZeilenErgebnis::zeile).containsExactly(2, 3);
+        assertThat(bericht.zeilen().get(0).grund())
+                .isEqualTo("Import abgebrochen, weil mindestens eine Zeile abgelehnt wurde");
+        assertThat(bericht.zeilen().get(1).grund()).isEqualTo("alte_url ist ungültig");
         assertThat(port.zuordnungen).isEmpty();
         assertThat(protokoll).isEmpty();
     }
