@@ -1050,6 +1050,9 @@ Der Zeitplan besteht dort aus Wochentag und Stunde; die bestehende Wissensschnit
 Cron-Ausdruck dar. `archiv.wissen.lint-budget-tokens`, `archiv.wissen.lint-zeitplan` und
 `archiv.wissen.lint-paare` haben ihre oben genannten Startwerte im Code, auch wenn sie nicht in
 `application.properties` stehen.
+Bekannte Grenze (Umsetzungsentscheid Koordination, 31.12.2026): Läuft der Worker in den 60 Sekunden nach einem
+Lint-Termin nicht, fällt dieser Termin bis zum nächsten regulären aus (Startwert: nächster Sonntag); ein Start von Hand
+(A17) ist jederzeit möglich.
 
 ### Dokumentart (Seed-Teil dieser Spec)
 **Historischer Stand:** Die nachfolgende Beschreibung des Seeds und seiner Umsetzung gilt vor Requirement 20.
@@ -1474,7 +1477,7 @@ das hier als «Spec 04 ergänzt …» beschrieben ist.
    nennen (siehe Spec 04, design.md, Open Points).
 
 ### `docs/adr/README.md`
-Zeile ergänzen: «[ADR-013](ADR-013-wissensbasis-nach-llm-wiki-muster.md) | Die Wissensbasis folgt dem LLM-Wiki-Muster
+Zeile ergänzen (siehe [ADR-013](../../../docs/adr/ADR-013-wissensbasis-nach-llm-wiki-muster.md)): «`[ADR-013](ADR-013-wissensbasis-nach-llm-wiki-muster.md)` | Die Wissensbasis folgt dem LLM-Wiki-Muster
 (OKF), liegt im Mandanten-Schema, und die KI schreibt nur Entwürfe, die ein Mensch mit Recht A17 freigibt. |
 Vorgeschlagen (Freigabe per eigenem Merge mit Spec 04)». PR #16 ist gemergt und belegt ADR-013 nicht (geprüft
 09.11.2026); vor dem Merge erneut prüfen, falls ein anderer PR einen ADR hinzufügt.
@@ -1569,10 +1572,10 @@ Abgleich der Teilanforderungen von Requirement 21.6 mit dem aktuellen Code und d
 | Entzug oder Höherstufung macht eine Quelle sofort ungültig | [JdbcOeffentlichesWissen.java:63](../../../backend/src/main/java/ch/urinet/archiv/wissen/adapter/out/persistence/JdbcOeffentlichesWissen.java#L63), [OeffentlicheFragen.java:283](../../../backend/src/main/java/ch/urinet/archiv/ki/application/oeffentlich/OeffentlicheFragen.java#L283), [OeffentlicheFragen.java:362](../../../backend/src/main/java/ch/urinet/archiv/ki/application/oeffentlich/OeffentlicheFragen.java#L362), [oeffentlicher-wissenschat.feature:104](../../../backend/src/test/resources/features/wissen/oeffentlicher-wissenschat.feature#L104), [oeffentlicher-wissenschat.feature:146](../../../backend/src/test/resources/features/wissen/oeffentlicher-wissenschat.feature#L146) | Belegt gemäss Entscheid vom 24.11.2026: Prüfung vor Modellaufruf und vor Einreihen der Antwort; bereits eingereihte SSE-Ereignisse sind nicht rückrufbar. |
 | Öffentlicher Wissenschat kennt keine Archivwerkzeuge | [OeffentlicherToolProvider.java:66](../../../backend/src/main/java/ch/urinet/archiv/ki/adapter/out/langchain4j/OeffentlicherToolProvider.java#L66), [OeffentlicheWissenWerkzeuge.java:21](../../../backend/src/main/java/ch/urinet/archiv/ki/adapter/in/werkzeug/OeffentlicheWissenWerkzeuge.java#L21), [oeffentlicher-wissenschat.feature:18](../../../backend/src/test/resources/features/wissen/oeffentlicher-wissenschat.feature#L18) | Belegt |
 | Bereinigter Gesprächsverlauf nur im Arbeitsspeicher, mit Ablaufbereinigung; kein Freitext in Log oder Datenbank | [OeffentlicheFragen.java:385](../../../backend/src/main/java/ch/urinet/archiv/ki/application/oeffentlich/OeffentlicheFragen.java#L385), [OeffentlicheGespraeche.java:108](../../../backend/src/main/java/ch/urinet/archiv/ki/application/oeffentlich/OeffentlicheGespraeche.java#L108), [OeffentlicheGespraeche.java:161](../../../backend/src/main/java/ch/urinet/archiv/ki/application/oeffentlich/OeffentlicheGespraeche.java#L161), [OeffentlicheGespraecheTest.java:139](../../../backend/src/test/java/ch/urinet/archiv/ki/application/oeffentlich/OeffentlicheGespraecheTest.java#L139), [FrageBereinigung.java:9](../../../backend/src/main/java/ch/urinet/archiv/ki/domain/oeffentlich/FrageBereinigung.java#L9) | Belegt gemäss Entscheid Fabian vom 28.11.2026; der Aufräumtakt entfernt abgelaufene Verläufe unabhängig von Folgeanfragen. |
-| Besuchende werden vor der Eingabe auf Personendaten hingewiesen | [public-v1.yaml:56](../../../docs/schnittstelle/public-v1.yaml#L56), [handbuch.md:383](../../../docs/schnittstelle/handbuch.md#L383), [PublicVertragTest.java:68](../../../backend/src/test/java/ch/urinet/archiv/integration/PublicVertragTest.java#L68) | Belegt; der Vertrag verpflichtet die Webseite zum Hinweis vor dem Eingabefeld. |
+| Besuchende werden vor der Eingabe auf Personendaten hingewiesen | [public-v1.yaml:56](../../../docs/schnittstelle/public-v1.yaml#L56), [handbuch.md, Öffentlichen Wissenschat abfragen](../../../docs/schnittstelle/handbuch.md#öffentlichen-wissenschat-abfragen), [PublicVertragTest.java:68](../../../backend/src/test/java/ch/urinet/archiv/integration/PublicVertragTest.java#L68) | Belegt; der Vertrag verpflichtet die Webseite zum Hinweis vor dem Eingabefeld. |
 | Antwort nennt Seitentitel und Quellenverweis mit Titel, Reihe und Ausgabe | [OeffentlicheFragen.java:368](../../../backend/src/main/java/ch/urinet/archiv/ki/application/oeffentlich/OeffentlicheFragen.java#L368), [OeffentlicheFragen.java:370](../../../backend/src/main/java/ch/urinet/archiv/ki/application/oeffentlich/OeffentlicheFragen.java#L370), [oeffentlicher-wissenschat.feature:18](../../../backend/src/test/resources/features/wissen/oeffentlicher-wissenschat.feature#L18) | Belegt |
 
-- **Abgrenzung:** Das zusätzliche Gate «Wissen freigeschaltet» aus Requirement 22.8 ist der Folgeaufgabe 25.2 zugeordnet ([tasks.md:312](./tasks.md#L312)) und wird hier nicht als Nachweis für 18.3 angerechnet.
+- **Abgrenzung:** Das zusätzliche Gate «Wissen freigeschaltet» aus Requirement 22.8 ist der Folgeaufgabe 25.2 zugeordnet ([tasks.md, Welle 25](./tasks.md#welle-25--wissen-je-mandant-freischalten-entscheid-fabian-28112026-requirement-22)) und wird hier nicht als Nachweis für 18.3 angerechnet.
 - Im Abschnitt zu 18.3 war kein `[offen: …]`-Marker vorhanden; andere offene Marker ausserhalb dieses Abschnitts bleiben unverändert.
 
 ### Umsetzung (Aufgabe 18.1, 23.11.2026)

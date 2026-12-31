@@ -64,7 +64,7 @@ def _dateien(root):
             if (
                 datei.is_file()
                 and datei.suffix.lower() in ENDUNGEN
-                and not GENERIERTE_ORDNER.intersection(datei.parts)
+                and not GENERIERTE_ORDNER.intersection(datei.relative_to(root).parts)
             ):
                 yield datei
 

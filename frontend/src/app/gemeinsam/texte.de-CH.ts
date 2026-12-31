@@ -500,6 +500,8 @@ export const TEXTE = {
       importieren: 'Als Entwurf importieren',
       laedt: 'Paket wird hochgeladen und geprüft …',
       dateiFehlt: 'Bitte zuerst ein Wissenspaket auswählen.',
+      dateiZuGross:
+        'Das Wissenspaket überschreitet die zulässige Dateigrösse. Bitte wählen Sie ein kleineres Paket.',
       nichtErlaubt:
         'Sie dürfen keine Wissenspakete importieren. Bitte mit einem berechtigten Benutzer anmelden.',
       berichtFehlt:
@@ -1774,7 +1776,9 @@ export const TEXTE = {
     bearbeitenFehler:
       'Die Quelle konnte nicht gespeichert werden. Bitte prüfen Sie die Angaben und versuchen Sie es erneut.',
     konfigurationUngueltig: 'Die Konfiguration muss ein gültiges JSON-Objekt sein.',
+    konfigurationZuLang: "Die Konfiguration darf höchstens 4'000 Zeichen enthalten.",
     geheimnisFehlt: 'Bitte geben Sie ein Geheimnis ein.',
+    geheimnisZuLang: "Das Geheimnis darf höchstens 1'000 Zeichen enthalten. Es wurde nicht gespeichert.",
     geheimnisGespeichert: 'Das Geheimnis wurde verschlüsselt gespeichert.',
     laufFehler: 'Der Lauf konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
     fehlerLaden: 'Quellen und Läufe konnten nicht geladen werden.',

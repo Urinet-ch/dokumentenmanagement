@@ -78,7 +78,7 @@ Entscheid Fabian (04.12.2026): A – Keine Formular- oder Ziffernzuordnung.
 **Bezug beider Optionen:** Req 1.1–1.5 und 8.6; Aufgaben 32.1, 33.1 und 33.4.
 
 - **A – Vorschlag übernehmen:** Den vollständigen Katalog in
-  [design.md, «Vorgeschlagener Kategorienkatalog»](design.md#vorgeschlagener-kategorienkatalog)
+  [design.md, «Kategorienkatalog als Startpunkt»](design.md#kategorienkatalog-als-startpunkt)
   je Mandant als Startpunkt freigeben; geringerer Entwurfsaufwand, aber mehr Kategorien mit
   möglicherweise sensiblen Aussagen und entsprechendem Prüfbedarf.
 - **B – Katalog vor Freigabe einschränken oder ändern:** Gewünschte private und betriebliche
