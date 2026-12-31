@@ -30,6 +30,18 @@ Funktionalität: Kontakte ansehen und pflegen in der PWA
     Wenn ich zur nächsten Kontaktseite blättere
     Dann zeigt die Kontaktliste auf dieser Seite 1 Einträge
     Und zeigt die Kontaktliste insgesamt 26 Kontakte
+    Wenn ich die Kontaktseite neu lade und mich erneut anmelde
+    Dann steht die Kontaktliste mit Suche der Blätter-Kontakte auf Seite 2 in der Adresse
+    Und zeigt die Kontaktliste auf dieser Seite 1 Einträge
+    Wenn ich den Kontakt «Blätter Test AG 26» öffne
+    Dann sehe ich die Kontaktdetails von «Blätter Test AG 26»
+    Wenn ich im Browser zurück navigiere
+    Dann steht die Kontaktliste mit Suche der Blätter-Kontakte auf Seite 2 in der Adresse
+    Und zeigt die Kontaktliste auf dieser Seite 1 Einträge
+    Wenn ich im Browser vorwärts navigiere
+    Dann sehe ich die Kontaktdetails von «Blätter Test AG 26»
+    Wenn ich im Browser zurück navigiere
+    Dann steht die Kontaktliste mit Suche der Blätter-Kontakte auf Seite 2 in der Adresse
     Wenn ich nach der Kennung des Kontakts «Blätter Test AG 26» suche
     Dann zeigt die Kontaktliste insgesamt 1 Kontakte
     Und zeigt die Liste den Kontakt «Blätter Test AG 26»
@@ -262,6 +274,11 @@ Funktionalität: Kontakte ansehen und pflegen in der PWA
     Wenn ich nach dem Kontakt «Eigen Test AG» suche
     Dann zeigt die Liste den Kontakt «Eigen Test AG»
     Wenn ich die Adresse des Kontakts «Fremd Test AG» aus dem Mandanten «vhf-gsk» direkt aufrufe
+    Dann zeigt die Seite «nicht gefunden» ohne Kontaktdaten
+    Wenn ich im Browser zurück navigiere
+    Dann steht die Kontaktliste mit Suche «Eigen Test AG» in der Adresse
+    Und zeigt die Liste den Kontakt «Eigen Test AG»
+    Wenn ich im Browser vorwärts navigiere
     Dann zeigt die Seite «nicht gefunden» ohne Kontaktdaten
 
     Beispiele:
