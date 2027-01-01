@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { Subject, Subscription, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil, tap } from 'rxjs';
 import { Anzahl, Antwort2, WissensbasisService } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
@@ -105,7 +105,12 @@ export class WissenImport {
       return;
     }
     this.sendet.set(true);
-    const anfrage = this.api.apiV1WissensentwuerfeImportPost(datei).pipe(takeUntil(this.kontextwechsel));
+    const anfrage = this.api.apiV1WissensentwuerfeImportPost(datei).pipe(
+      takeUntil(this.kontextwechsel),
+      tap((antwort) => {
+        if (istBericht(antwort)) this.zaehler.auffrischen();
+      }),
+    );
     this.laufend = schreibanfrage(anfrage)
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next: (antwort) => {
@@ -115,7 +120,6 @@ export class WissenImport {
             return;
           }
           this.bericht.set(antwort);
-          this.zaehler.auffrischen();
         },
         error: (fehler: unknown) => {
           this.sendet.set(false);
