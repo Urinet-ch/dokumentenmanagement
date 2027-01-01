@@ -2,6 +2,7 @@ package ch.urinet.archiv.wissen.application;
 
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.VorsignierteUrl;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -30,21 +31,30 @@ public class WissenExportVerwaltung {
     private final AuftragService auftraege;
     private final AblagePort ablage;
     private final Berechtigung berechtigung;
+    private final WiederholungsSchutz wiederholungen;
     private final Clock uhr;
 
     @Inject
     public WissenExportVerwaltung(WissenExportRepository repository, WissenExportProtokoll protokoll,
-                                 AuftragService auftraege, AblagePort ablage, Berechtigung berechtigung) {
-        this(repository, protokoll, auftraege, ablage, berechtigung, Clock.systemUTC());
+                                 AuftragService auftraege, AblagePort ablage, Berechtigung berechtigung,
+                                 WiederholungsSchutz wiederholungen) {
+        this(repository, protokoll, auftraege, ablage, berechtigung, wiederholungen, Clock.systemUTC());
     }
 
     WissenExportVerwaltung(WissenExportRepository repository, WissenExportProtokoll protokoll,
                           AuftragService auftraege, AblagePort ablage, Berechtigung berechtigung, Clock uhr) {
+        this(repository, protokoll, auftraege, ablage, berechtigung, null, uhr);
+    }
+
+    WissenExportVerwaltung(WissenExportRepository repository, WissenExportProtokoll protokoll,
+                          AuftragService auftraege, AblagePort ablage, Berechtigung berechtigung,
+                          WiederholungsSchutz wiederholungen, Clock uhr) {
         this.repository = repository;
         this.protokoll = protokoll;
         this.auftraege = auftraege;
         this.ablage = ablage;
         this.berechtigung = berechtigung;
+        this.wiederholungen = wiederholungen;
         this.uhr = uhr;
     }
 
@@ -52,6 +62,24 @@ public class WissenExportVerwaltung {
     public WissenExportRepository.Export anfordern(Benutzer benutzer) {
         berechtigung.aktion(benutzer, Aktion.A19);
         UUID id = UUID.randomUUID();
+        return exportAnlegen(benutzer, id);
+    }
+
+    @Transactional
+    public WissenExportRepository.Export anfordern(Benutzer benutzer, String person, UUID schluessel,
+                                                   byte[] anfrage) {
+        berechtigung.aktion(benutzer, Aktion.A19);
+        UUID ergebnisId = UUID.randomUUID();
+        WiederholungsSchutz.Reservierung reservierung = wiederholungen.starten(person,
+                "POST /api/v1/wissensbasis/exporte", schluessel, anfrage, ergebnisId);
+        if (!reservierung.neu()) {
+            return repository.laden(reservierung.ergebnisId())
+                    .orElseThrow(() -> new IllegalStateException("Wissensexport der Wiederholungsanfrage fehlt"));
+        }
+        return exportAnlegen(benutzer, reservierung.ergebnisId());
+    }
+
+    private WissenExportRepository.Export exportAnlegen(Benutzer benutzer, UUID id) {
         repository.anlegen(id, benutzer.id(), benutzer.rolle().name());
         protokoll.angefordert(id);
         auftraege.einreihen(WissenExportHandler.TYP, new Nutzlast(Map.of(WissenExportHandler.EXPORT_ID, id)));

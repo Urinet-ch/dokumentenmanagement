@@ -905,3 +905,10 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Gemeinsamer transaktionaler Idempotenzbaustein mit Mandantentabelle und Bereinigung nach 24 Stunden; `POST /api/v1/kontakte` und Eingangskorb senden denselben Schlüssel je logischem Versuch.
   - Szenarien für nacheinander und gleichzeitig wiederholte Aufrufe, Konflikte, Person-/Mandantengrenzen, Rollback, Ablauf, Rechteprüfung und erneute Anlage gleichen Namens; OpenAPI und Client aktualisieren.
   - _Anforderungen: 17.18_
+
+- [x] 57.3 Wissensexport und Chat-Analyseentwurf [Backend] [Frontend]
+  - Herkunft: Entscheid Fabian 01.01.2027, Requirement 17.18.
+  - Idempotenzschlüssel für `POST /api/v1/wissensbasis/exporte` und `POST /api/v1/wissensentwuerfe/analyse`; eine Wiederholung liefert dieselbe ID und startet weder zweiten Exportauftrag noch Entwurf.
+  - Rechte und Quellensichtbarkeit bei jeder Analyseanfrage erneut prüfen; bei verworfenem Entwurf den aktuellen Stand zurückgeben. Exportoberfläche hält den Schlüssel nach unklarem Fehler und erzeugt nach Erfolg einen neuen.
+  - Szenarien für nacheinander und gleichzeitig, abweichenden Inhalt, Person-/Mandantengrenzen, Fehler-Rollback, verworfenen Entwurf und neuen Schlüssel; OpenAPI und Client aktualisieren. Kein Changeset.
+  - _Anforderungen: 17.18_

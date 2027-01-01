@@ -1,5 +1,6 @@
 package ch.urinet.archiv.wissen.application;
 
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.application.chat.ChatAnalyseDaten;
@@ -15,14 +16,17 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 @ApplicationScoped
 public class ChatWissensentwurf {
     private final Berechtigung berechtigung;
+    private final WiederholungsSchutz wiederholungen;
     private final ChatAnalyseLesen chat;
     private final WissenHuelleDienst huelle;
     private final WissenLesenRepository lesen;
@@ -31,10 +35,12 @@ public class ChatWissensentwurf {
     private final FreigabeKontext kontext;
     private final DiffDienst diff;
 
-    public ChatWissensentwurf(Berechtigung berechtigung, ChatAnalyseLesen chat, WissenHuelleDienst huelle,
+    public ChatWissensentwurf(Berechtigung berechtigung, WiederholungsSchutz wiederholungen,
+                              ChatAnalyseLesen chat, WissenHuelleDienst huelle,
                               WissenLesenRepository lesen, WissenIngestPort daten, FreigabeRepository repository,
                               FreigabeKontext kontext, DiffDienst diff) {
         this.berechtigung = berechtigung;
+        this.wiederholungen = wiederholungen;
         this.chat = chat;
         this.huelle = huelle;
         this.lesen = lesen;
@@ -46,6 +52,11 @@ public class ChatWissensentwurf {
 
     @Transactional
     public UUID anlegen(Benutzer benutzer, String nachrichtId) {
+        return anlegen(benutzer, nachrichtId, null, null, null);
+    }
+
+    @Transactional
+    public UUID anlegen(Benutzer benutzer, String nachrichtId, String person, UUID schluessel, byte[] anfrage) {
         berechtigung.aktion(benutzer, Aktion.A18);
         huelle.sperren();
         ChatAnalyseLesen.Ergebnis antwort;
@@ -65,17 +76,28 @@ public class ChatWissensentwurf {
         if (lesen.dokumentKoepfe(regel, dokumente).size() != dokumente.size()) {
             nichtGefunden(benutzer);
         }
-        UUID id = UUID.randomUUID();
-        List<Quelleneintrag> eintraege = new ArrayList<>();
+        Map<String, UUID> seitenIds = new HashMap<>();
         for (ChatAnalyseDaten.Quelle quelle : quellen) {
-            UUID seiteId = null;
             if (quelle.seitenPfad() != null) {
                 var seite = lesen.seite(quelle.seitenPfad(), regel);
                 if (seite.isEmpty()) {
                     nichtGefunden(benutzer);
                 }
-                seiteId = seite.get().id();
+                seitenIds.put(quelle.seitenPfad(), seite.get().id());
             }
+        }
+        UUID id = UUID.randomUUID();
+        if (schluessel != null) {
+            WiederholungsSchutz.Reservierung reservierung = wiederholungen.starten(person,
+                    "POST /api/v1/wissensentwuerfe/analyse", schluessel, anfrage, id);
+            if (!reservierung.neu()) {
+                return reservierung.ergebnisId();
+            }
+            id = reservierung.ergebnisId();
+        }
+        List<Quelleneintrag> eintraege = new ArrayList<>();
+        for (ChatAnalyseDaten.Quelle quelle : quellen) {
+            UUID seiteId = quelle.seitenPfad() == null ? null : seitenIds.get(quelle.seitenPfad());
             eintraege.add(new Quelleneintrag("q-chat-" + id + "-" + (eintraege.size() + 1), quelle.dokumentId(),
                     null, null, null, seiteId));
         }

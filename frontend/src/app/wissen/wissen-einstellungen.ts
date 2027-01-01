@@ -24,6 +24,7 @@ export class WissenEinstellungenSeite {
   private readonly destroy = inject(DestroyRef);
   private timer: ReturnType<typeof setTimeout> | undefined;
   private etag: string | null = null;
+  private exportSchluessel: string | null = null;
   private ausstehendeEingabe: WissenEinstellungen | null = null;
   protected readonly texte = TEXTE.wissenEinstellungen;
   protected readonly cloudHinweis = TEXTE.wissen.import.cloudHinweis;
@@ -150,9 +151,13 @@ export class WissenEinstellungenSeite {
     this.export.set(null);
     this.exportFehler.set(null);
     this.startet.set(true);
-    schreibanfrage(this.api.apiV1WissensbasisExportePost()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.exportSchluessel ??= crypto.randomUUID();
+    schreibanfrage(this.api.apiV1WissensbasisExportePost(this.exportSchluessel)).pipe(
+      takeUntilDestroyed(this.destroy),
+    ).subscribe({
       next: (exportInfo) => {
         this.startet.set(false);
+        this.exportSchluessel = null;
         this.exportSetzen(exportInfo);
       },
       error: (fehler: unknown) => {

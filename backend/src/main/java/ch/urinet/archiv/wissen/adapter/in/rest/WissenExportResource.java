@@ -12,6 +12,7 @@ import ch.urinet.archiv.wissen.application.WissenExportRepository;
 import ch.urinet.archiv.wissen.application.WissenExportVerwaltung;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -23,6 +24,8 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -58,9 +61,17 @@ public class WissenExportResource {
     @Operation(summary = "OKF-Export anfordern", description = "Nur Inhaber (A19); reiht WISSEN_EXPORT ein.")
     @APIResponse(responseCode = "202", description = "Export angelegt und eingereiht",
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ExportDto.class)))
-    public Response anfordern() {
+    @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = false,
+            description = "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+            schema = @Schema(format = "uuid"))
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt")
+    public Response anfordern(@HeaderParam("Idempotency-Key") String idempotencyKey) {
         aufloesung.pruefen();
-        return Response.accepted(dto(verwaltung.anfordern(benutzer()), null)).build();
+        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        WissenExportRepository.Export export = schluessel == null ? verwaltung.anfordern(benutzer())
+                : verwaltung.anfordern(benutzer(), identitaet.getPrincipal().getName(), schluessel, new byte[0]);
+        return Response.accepted(dto(export, null)).build();
     }
 
     @GET
@@ -96,5 +107,20 @@ public class WissenExportResource {
     private Benutzer benutzer() {
         return new Benutzer(identitaet.getPrincipal().getName(), Rolle.ausRealmRollen(identitaet.getRoles())
                 .orElseThrow());
+    }
+
+    private UUID idempotenzSchluessel(String wert) {
+        if (wert == null) {
+            return null;
+        }
+        try {
+            UUID schluessel = UUID.fromString(wert);
+            if (!schluessel.toString().equalsIgnoreCase(wert)) {
+                throw new IllegalArgumentException();
+            }
+            return schluessel;
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 }
