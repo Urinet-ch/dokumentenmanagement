@@ -608,7 +608,7 @@ export class Start {
           favoriten.length + 1,
         ),
       );
-      this.fokusNachAktion.set({ id, aktion: 'verschieben', richtung: 'hoch' });
+      this.fokusNachAktion.set({ id, aktion: 'favorit' });
     }
     this.entwurf.set(normalisierePositionen(aktualisiert));
     this.bearbeitungsFehler.set(null);
