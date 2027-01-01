@@ -1,7 +1,7 @@
 # QA-Backlog
 
 Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestätigte CI-Flakes,
-abgeglichen mit `origin/main`. Stand: 31.12.2026.
+abgeglichen mit `origin/main` bis einschliesslich #2173. Stand: 01.01.2027.
 
 Die Ergebnisse der Nachprüfung 44.6 vom 20.12.2026 (Claude) sind nachgeführt.
 Die Ergebnisse der Nachprüfung J vom 26.12.2026 (Claude) sind nachgeführt.
@@ -272,10 +272,25 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #1942 | `DriveImportTest.java` | Wartezeit auf den eigenen Prozess im Signal-Test für ausgelastete Runner erhöhen. | Umgesetzt (#1967) |
 | #1943 | `OeffentlicherSuchauszugSqlTest.java` | Treffer knapp vor der Volltextgrenze als Gegenstück prüfen. | Umgesetzt (#1967) |
 | #1943 | `ProtokollZeilenSerialisierungTest.java` | Methodenname ohne Umlaut. | Umgesetzt (#1967) |
-| #2113 | `JdbcAuftragStandTest.java` | Temporäre Testzeile am Ende des Tests bereinigen. | Offen; die gemeinsame Testhilfe räumt sie vor dem nächsten Test auf. |
-| #2121 | `Suchanfrage.java`; `OeffentlicheAbfragen.java` | Auffindbarkeit bereits zerlegt gespeicherter Suchtexte prüfen. | Offen; im Review als Folgepunkt festgehalten. |
-| #2132 | `Nfc.java` | Null-Elemente der Tagliste ausdrücklich zurückweisen. | Offen; die Normalisierung lässt sie derzeit in der Liste. |
-| #2134 | `QuellenResource.java` | OpenAPI-Grenze für Quellennamen bildet die Ablehnung reiner Leerzeichen nicht ab. | Offen. |
-| #2135 | `eingangskorb-karte.ts` | Änderungen über Partnerauswahl oder Entfernen ebenfalls beim Bestätigungsmarker berücksichtigen. | Offen; diese Wege lösen kein `input` oder `change` aus. |
-| #2139 | `frontend/src/app` | Verhalten weiterer Ansichten bei schreibenden Anfragen nach dem Verlassen prüfen. | In Arbeit (#2147). |
-| #2141 | `docs/spikes/abfragen-zweimandanten-50000.md` | Anpassungen des Messbestands gegenüber dem Generator für eine Wiederholung knapp beschreiben. | Offen. |
+| #2113 | `JdbcAuftragStandTest.java` | Temporäre Testzeilen am Ende des Tests bereinigen. | Umgesetzt (#2154). |
+| #2121 | `PanacheVolltextNfc.java` | Auffindbarkeit bereits zerlegt gespeicherter Volltexte verbessern. | Umgesetzt (#2150, #2173); der einmalige Lauf im Betrieb ist nicht nachgewiesen. Weitere Felder siehe #2173 unten. |
+| #2132 | `Nfc.java` | Null-Elemente der Tagliste ausdrücklich zurückweisen. | Umgesetzt (#2154). |
+| #2134 | `QuellenResource.java` | OpenAPI-Grenze für Quellennamen bildet die Ablehnung reiner Leerzeichen nicht ab. | Umgesetzt (#2154). |
+| #2135 | `eingangskorb-karte.ts` | Änderungen über Partnerauswahl oder Entfernen ebenfalls beim Bestätigungsmarker berücksichtigen. | Umgesetzt (#2154). |
+| #2139, #2147 | `frontend/src/app` | Verhalten weiterer Ansichten bei schreibenden Anfragen nach dem Verlassen prüfen. | Umgesetzt (#2147, #2153); Folgepunkt zum Entwurfszähler siehe #2153 unten. |
+| #2141 | `docs/spikes/abfragen-zweimandanten-50000.md` | Anpassungen des Messbestands gegenüber dem Generator für eine Wiederholung knapp beschreiben. | Umgesetzt (#2154). |
+| #2153 | `wissen-import.ts` | Entwurfszähler nach einem im Hintergrund abgeschlossenen Import aktualisieren. | Offen; die Entwurfsliste lädt den Stand neu, der Zähler erst beim nächsten Auffrischen. |
+| #2156 | `benutzer-liste.html` | Statusbereiche für leere Anträge und Rollen auf Ansagbarkeit prüfen. | Offen. |
+| #2160 | `ScanPdfPruefungTest.java` | Verhalten eines PDFs ohne Seiten auch beim normalen Upload prüfen. | Offen; der Scan-Eingang ist getestet. |
+| #2160 | PDF-Verarbeitung | Übernahme von Formularwerten in den Volltext beziehungsweise Einbrennen für die Archivfassung prüfen. | Offen; Verhalten und Anforderungen gegebenenfalls entscheiden. |
+| #2164 | `frontend/e2e/schritte/kontakte.mjs` | Nicht mehr verwendeten Schritt zur Kontaktlistensuche prüfen. | Offen. |
+| #2168 | `ExportSchreiberTest.java` | Schreibfehler im Namen des Tests zur archivierten Version korrigieren. | Offen. |
+| #2168 | `ExportSchreiberTest.java` | Namen im Jahresexport prüfen, die sich nur in Gross- und Kleinschreibung unterscheiden. | Offen; das heutige Verhalten ist getestet, eine Änderung gegebenenfalls entscheiden. |
+| #2169 | `CsvImportTest.java` | Dieselbe CRM-Datei zweimal vollständig übernehmen und den Abgleich prüfen. | Offen. |
+| #2169 | `CommonsCsvLeser.java` | Bei Fehlern im Aufbau einer CSV-Datei nach Möglichkeit die Zeilennummer nennen. | Offen; Kann-Punkt, ohne Dateiinhalt in der Meldung. |
+| #2169 | `CommonsCsvLeser.java` | Unterstützung von Tabulator als Trennzeichen prüfen. | Offen; Erweiterung des Formats gegebenenfalls entscheiden. |
+| #2162, #2170 | `docs/spikes/wiederholte-anfragen.md` | Wiederholte schreibende Anfragen und deren Behandlung prüfen. | Offen; weiteres Verhalten und Umfang gegebenenfalls entscheiden. |
+| #2170 | `docs/spikes/wiederholte-anfragen.md` | Zwei ungenaue Code- und Changeset-Zeilenangaben zur Steuermappe und zu Steuermarkierungen nachführen. | Offen; die Aussagen selbst sind laut Review zutreffend. |
+| #2172 | `volltextsuche.feature`; `webseiten-lesen.feature` | Überschneidungen bei Szenarien mit leerem Suchergebnis prüfen. | Offen; bestehende Prüfungen nicht entfernen oder lockern. |
+| #2173 | `docs/betrieb/naechster-deploy.md` | Einmaligen Volltextlauf mit Verweis auf die Anleitung für den nächsten Deploy vormerken. | Offen; ein Betriebslauf ist nicht nachgewiesen. |
+| #2173 | `PanacheVolltextNfc.java` | Ältere Titel, Partnernamen, Tags und Textabschnitte der Bedeutungssuche auf zerlegte Schreibweisen prüfen. | Offen; der Lauf aus #2173 umfasst nur Volltexte, weiteres Vorgehen gegebenenfalls entscheiden. |
