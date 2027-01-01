@@ -15,7 +15,7 @@
 export interface GeneratorFinanz { 
     belegnummer?: string;
     richtung?: GeneratorFinanz.RichtungEnum;
-    betrag?: number;
+    betrag?: string;
     /**
      * Standard CHF
      */

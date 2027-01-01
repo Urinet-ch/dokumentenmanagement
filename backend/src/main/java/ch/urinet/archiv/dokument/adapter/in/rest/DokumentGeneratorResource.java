@@ -158,9 +158,8 @@ public class DokumentGeneratorResource {
     @Schema(name = "GeneratorFinanz", description = "Nur bei Arten mit der Gruppe finanz; sonst ignoriert")
     public record FinanzDto(String belegnummer,
                             @Schema(enumeration = {"EINNAHME", "AUSGABE"}) String richtung,
-                            @Schema(type = SchemaType.NUMBER, minimum = Bestaetigung.BETRAG_MIN,
-                                    maximum = Bestaetigung.BETRAG_MAX, multipleOf = 0.01, examples = "408.00")
-                            BigDecimal betrag,
+                            @Schema(type = SchemaType.STRING, pattern = "^-?\\d{1,10}(\\.\\d{1,2})?$",
+                                    examples = "408.00") BigDecimal betrag,
                             @Schema(pattern = "^[A-Z]{3}$", description = "Standard CHF") String waehrung,
                             LocalDate faelligkeit, String qrReferenz, String konto) {
     }

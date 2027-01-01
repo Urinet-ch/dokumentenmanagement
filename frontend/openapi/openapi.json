@@ -2490,11 +2490,9 @@
             "enum" : [ "EINNAHME", "AUSGABE" ]
           },
           "betrag" : {
-            "type" : "number",
-            "multipleOf" : 0.01,
-            "maximum" : 9999999999.99,
-            "minimum" : -9999999999.99,
-            "examples" : [ 408.00 ]
+            "pattern" : "^-?\\d{1,10}(\\.\\d{1,2})?$",
+            "type" : "string",
+            "examples" : [ "408.00" ]
           },
           "waehrung" : {
             "type" : "string",

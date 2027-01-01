@@ -33,7 +33,7 @@ class OpenApiGrenzenTest {
     @Test
     void betragGrenzenEntsprechenNumeric12_2() throws IOException {
         JsonNode openApi = JSON.readTree(OPENAPI.toFile());
-        for (String schemaName : new String[]{"Bestaetigung", "DokumentAenderung", "GeneratorFinanz"}) {
+        for (String schemaName : new String[]{"Bestaetigung", "DokumentAenderung"}) {
             JsonNode betrag = openApi.at("/components/schemas/" + schemaName + "/properties/betrag");
             assertThat(new BigDecimal(betrag.path("minimum").asText()))
                     .isEqualByComparingTo(Bestaetigung.BETRAG_MIN);
@@ -41,6 +41,13 @@ class OpenApiGrenzenTest {
                     .isEqualByComparingTo(Bestaetigung.BETRAG_MAX);
             assertThat(betrag.path("multipleOf").asDouble()).isEqualTo(0.01);
         }
+        // Generatoren senden den Betrag als Zeichenkette, damit er nie als Gleitkommazahl übertragen wird
+        JsonNode generator = openApi.at("/components/schemas/GeneratorFinanz/properties/betrag");
+        assertThat(generator.path("type").asText()).isEqualTo("string");
+        String muster = generator.path("pattern").asText();
+        assertThat(Bestaetigung.BETRAG_MIN).matches(muster);
+        assertThat(Bestaetigung.BETRAG_MAX).matches(muster);
+        assertThat("10000000000.00").doesNotMatch(muster);
     }
 
     @Test
