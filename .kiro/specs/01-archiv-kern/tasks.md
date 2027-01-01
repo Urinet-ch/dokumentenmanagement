@@ -910,3 +910,8 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Gemeinsamer transaktionaler Idempotenzbaustein mit Mandantentabelle und Bereinigung nach 24 Stunden; `POST /api/v1/kontakte` und Eingangskorb senden denselben Schlüssel je logischem Versuch.
   - Szenarien für nacheinander und gleichzeitig wiederholte Aufrufe, Konflikte, Person-/Mandantengrenzen, Rollback, Ablauf, Rechteprüfung und erneute Anlage gleichen Namens; OpenAPI und Client aktualisieren.
   - _Anforderungen: 17.18_
+
+- [ ] 57.4 Wiederholungsschutz für den CRM-Import [Backend] [Frontend]
+  - Upload je Versuch mit Schlüssel absichern; Datei, Lauf und Vorschau nicht doppelt anlegen.
+  - Ablauf und Bereinigung der Schlüssel sowie Fehler nach der Dateiablage nachweisen.
+  - _Anforderungen: 17.18_

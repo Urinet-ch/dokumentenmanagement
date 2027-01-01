@@ -597,6 +597,12 @@ public class KontaktePflegenSchritte {
                 .isZero();
     }
 
+    @Dann("ist für den Schlüssel «{}» im Mandanten «{word}» für «{word}» ein Wiederholungseintrag gespeichert")
+    public void wiederholungseintragVorhanden(String schluessel, String mandant, String benutzer) throws SQLException {
+        assertThat(wiederholungsEintraege(mandant, Testanmeldung.sub(benutzer), UUID.fromString(schluessel)))
+                .isOne();
+    }
+
     @Dann("antwortet die Kontaktpflege mit Status {int} und Fehlercode «{word}»")
     public void fehler(int status, String code) {
         assertThat(ProblemDetails.pruefen(antwort, status)).isEqualTo(code);
