@@ -116,6 +116,16 @@ class StapelTrennerTest {
         assertThat(ergebnis.bilanz()).isEqualTo(b(2, 1, 1, 0, 0));
     }
 
+    @Test
+    void trennblattGrenzeLiegtBeiZehnProzent() {
+        TrennblattCode code = TrennblattCode.trenn("QUITTUNG");
+
+        assertThat(SeitenAnalyse.einstufen(1, code, new BigDecimal("0.10"), new BigDecimal("0.005")).typ())
+                .isEqualTo(AnalysierteSeite.Typ.TRENN);
+        assertThat(SeitenAnalyse.einstufen(1, code, new BigDecimal("0.1001"), new BigDecimal("0.005")).typ())
+                .isEqualTo(AnalysierteSeite.Typ.INHALT);
+    }
+
     private static Arguments f(StapelTrenner.Profil p, String seiten, List<StapelTrenner.Dokument> dokumente,
                                StapelTrenner.Bilanz bilanz, StapelTrenner.Meldung... meldungen) {
         return Arguments.of(p, seiten, dokumente, bilanz, List.of(meldungen));

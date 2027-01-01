@@ -58,6 +58,23 @@ class OcrMyPdfAdapterRenderTest {
     }
 
     @Test
+    void abgelaufeneFormularfristLaesstDenBisherigenVolltextStehen() throws Exception {
+        Path eingang = arbeit.resolve("formular.pdf");
+        try (PDDocument dokument = new PDDocument()) {
+            dokument.addPage(new PDPage());
+            dokument.save(eingang.toFile());
+        }
+        Path verzeichnis = arbeit.resolve("formular-arbeit");
+        Files.createDirectories(verzeichnis);
+        assertThatThrownBy(() -> PdfFormularwerte.lesen(eingang, verzeichnis, Instant.EPOCH, Clock.systemUTC()))
+                .isInstanceOf(java.io.IOException.class);
+
+        assertThat(adapter(new Fake("Pages: 1\n"))
+                .formularwerteErgaenzen(eingang, "bisheriger Volltext", verzeichnis, Instant.EPOCH))
+                .isEqualTo("bisheriger Volltext");
+    }
+
+    @Test
     void graustufigMit300DpiBeiA4UndDieLetzteSeite() throws Exception {
         Fake starter = new Fake(info(5, A4_BREITE, A4_HOEHE));
         List<Path> seiten = adapter(starter).seitenbilder(pdf(),

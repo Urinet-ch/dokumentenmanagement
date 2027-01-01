@@ -132,6 +132,19 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
     }
 
+    String formularwerteErgaenzen(Path eingang, String volltext, Path verzeichnis, Instant frist) {
+        Instant ende = uhr.instant().plus(FORMULAR_ZEITGRENZE);
+        Instant formularFrist = ende.isBefore(frist) ? ende : frist;
+        try {
+            return FormularSeitentext.ergaenzen(volltext,
+                    PdfFormularwerte.lesen(eingang, verzeichnis, formularFrist, uhr), formularFrist, uhr);
+        } catch (IOException | RuntimeException | StackOverflowError e) {
+            // StackOverflowError: sehr tief verschachtelte Felder; ein Formular verhindert die Verarbeitung nie
+            LOG.warn("Formularwerte konnten nicht gelesen werden; der bisherige Volltext bleibt erhalten");
+            return volltext;
+        }
+    }
+
     @Override
     public String layoutText(Path pdf, Duration zeitgrenze) throws InterruptedException {
         Instant beginn = uhr.instant();
@@ -295,15 +308,7 @@ public class OcrMyPdfAdapter implements OcrPort {
             Path fassung = fehlt.isEmpty() ? pdfa : eingang;
             String volltext = text(fassung, fehlt.isEmpty());
             if (eingabe.istPdf()) {
-                Instant ende = uhr.instant().plus(FORMULAR_ZEITGRENZE);
-                Instant formularFrist = ende.isBefore(frist) ? ende : frist;
-                try {
-                    volltext = FormularSeitentext.ergaenzen(volltext,
-                            PdfFormularwerte.lesen(eingang, verzeichnis, formularFrist, uhr), formularFrist, uhr);
-                } catch (IOException | RuntimeException | StackOverflowError e) {
-                    // StackOverflowError: sehr tief verschachtelte Felder; ein Formular verhindert die Verarbeitung nie
-                    LOG.warn("Formularwerte konnten nicht gelesen werden; der bisherige Volltext bleibt erhalten");
-                }
+                volltext = formularwerteErgaenzen(eingang, volltext, verzeichnis, frist);
             }
             List<Path> vorschau = vorschau(fassung, fehlt.isEmpty());
             return new OcrErgebnis(fehlt.isEmpty() ? Optional.of(pdfa) : Optional.empty(), fehlt, volltext, vorschau,

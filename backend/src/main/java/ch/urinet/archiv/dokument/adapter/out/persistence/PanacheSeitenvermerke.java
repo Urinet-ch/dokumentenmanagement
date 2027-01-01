@@ -53,22 +53,27 @@ public class PanacheSeitenvermerke implements Seitenvermerke {
             return;
         }
         EntityManager em = entityManager.get();
-        @SuppressWarnings("unchecked")
-        List<Object[]> zeilen = em.createNativeQuery("""
-                select seite_im_dokument, typ, aufloesung_dpi
-                from stapel_seite where dokument_id = :id order by seite_im_dokument
-                """).setParameter("id", dokumentId).getResultList();
-        List<Scanqualitaet.Seite> seiten = zeilen.stream().map(z ->
-                new Scanqualitaet.Seite(((Number) z[0]).intValue(), !"LEER".equals(z[1]), (BigDecimal) z[2]))
-                .toList();
+        List<Scanqualitaet.Seite> seiten = seitenLaden(em, dokumentId);
         for (Scanqualitaet.Vermerk vermerk : Scanqualitaet.pruefen(seiten, volltext, dpiSchwelle, zeichenSchwelle)) {
-            em.createNativeQuery("""
-                    insert into dokument_seite_vermerk (dokument_id, seite, grund, wert)
-                    values (:id, :seite, :grund, :wert)
-                    """).setParameter("id", dokumentId)
-                    .setParameter("seite", vermerk.seite())
-                    .setParameter("grund", vermerk.grund().name())
-                    .setParameter("wert", vermerk.wert()).executeUpdate();
+            vermerkSpeichern(em, dokumentId, vermerk);
+        }
+    }
+
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void volltextAktualisiert(UUID dokumentId, String volltext) {
+        if (!aktiv) {
+            return;
+        }
+        EntityManager em = entityManager.get();
+        em.createNativeQuery("""
+                delete from dokument_seite_vermerk
+                where dokument_id = :id and grund = 'WENIG_ZEICHEN'
+                """).setParameter("id", dokumentId).executeUpdate();
+        for (Scanqualitaet.Vermerk vermerk : Scanqualitaet.pruefen(seitenLaden(em, dokumentId), volltext,
+                dpiSchwelle, zeichenSchwelle)) {
+            if (vermerk.grund() == Scanqualitaet.Grund.WENIG_ZEICHEN) {
+                vermerkSpeichern(em, dokumentId, vermerk);
+            }
         }
     }
 
@@ -88,4 +93,26 @@ public class PanacheSeitenvermerke implements Seitenvermerke {
                         Scanqualitaet.Grund.valueOf((String) z[2]), (BigDecimal) z[3]),
                 Collectors.toList())));
     }
+
+    private List<Scanqualitaet.Seite> seitenLaden(EntityManager em, UUID dokumentId) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = em.createNativeQuery("""
+                select seite_im_dokument, typ, aufloesung_dpi
+                from stapel_seite where dokument_id = :id order by seite_im_dokument
+                """).setParameter("id", dokumentId).getResultList();
+        return zeilen.stream().map(z ->
+                new Scanqualitaet.Seite(((Number) z[0]).intValue(), !"LEER".equals(z[1]), (BigDecimal) z[2]))
+                .toList();
+    }
+
+    private void vermerkSpeichern(EntityManager em, UUID dokumentId, Scanqualitaet.Vermerk vermerk) {
+        em.createNativeQuery("""
+                insert into dokument_seite_vermerk (dokument_id, seite, grund, wert)
+                values (:id, :seite, :grund, :wert)
+                """).setParameter("id", dokumentId)
+                .setParameter("seite", vermerk.seite())
+                .setParameter("grund", vermerk.grund().name())
+                .setParameter("wert", vermerk.wert()).executeUpdate();
+    }
+
 }
