@@ -1,10 +1,11 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 
 const SCHLUESSEL = 'archiv.eingaben.fortsetzung';
 const VERSION = 1;
 const MAX_ALTER_MS = 30 * 60 * 1000;
 const MAX_GROESSE = 16_384;
+const MAX_GROESSE_GESAMT = 8 * MAX_GROESSE;
 
 export type EingabeFormular = 'chat' | 'metadaten' | 'eingangskorb' | 'kontakt' | 'datei-upload';
 export type EingabeWert =
@@ -103,21 +104,31 @@ const ZULASSUNG: Record<EingabeFormular, readonly string[]> = {
   'datei-upload': [],
 };
 
+/**
+ * Mehrere Formulare können gleichzeitig offen sein (Karten im Eingangskorb), darum je Ansicht ein Eintrag. Einträge
+ * verschwinden nach 30 Minuten auch ohne neue Anmeldung, solange die Seite offen ist, sonst beim nächsten Öffnen.
+ */
 @Injectable({ providedIn: 'root' })
 export class EingabenFortsetzung {
   private readonly fenster = inject(DOCUMENT).defaultView;
-  private aktiveRegistrierung: EingabenRegistrierung | null = null;
+  private readonly registrierungen = new Set<EingabenRegistrierung>();
   private speichernLaufend: Promise<void> = Promise.resolve();
+  /** Zählt jedes vollständige Leeren: Ein noch laufendes Speichern schreibt danach nichts mehr. */
+  private geleert = 0;
+  private ablaufTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.veralteteLoeschen();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.ablaufTimer));
+  }
 
   registrieren(
     registrierung: EingabenRegistrierung,
     benutzer: EingabenBenutzer | null,
   ): () => void {
-    this.aktiveRegistrierung = registrierung;
+    this.registrierungen.add(registrierung);
     if (benutzer) void this.wiederherstellen(registrierung, benutzer);
-    return () => {
-      if (this.aktiveRegistrierung === registrierung) this.aktiveRegistrierung = null;
-    };
+    return () => this.registrierungen.delete(registrierung);
   }
 
   async wartetAuf(
@@ -125,57 +136,48 @@ export class EingabenFortsetzung {
     route: string,
     benutzer: EingabenBenutzer | null,
   ): Promise<boolean> {
-    const eintrag = this.lesen();
-    if (!eintrag) return false;
-    if (!(await this.passt(eintrag, route, benutzer))) {
-      this.leeren();
-      return false;
-    }
-    return eintrag.ansicht === ansicht;
+    const passende = await this.nurPassende(route, benutzer);
+    return passende.some((eintrag) => eintrag.ansicht === ansicht);
   }
 
   beiAblauf(benutzer: EingabenBenutzer | null): void {
-    const registrierung = this.aktiveRegistrierung;
-    if (!registrierung || !benutzer?.id || !benutzer.mandant) {
-      this.leeren();
-      return;
-    }
+    this.leeren();
+    if (!benutzer?.id || !benutzer.mandant) return;
 
-    const werte = this.zulassen(registrierung.formular, registrierung.erfassen());
-    const dateiAusgewaehlt = registrierung.dateiAusgewaehlt?.() ?? false;
-    if (Object.keys(werte).length === 0 && !dateiAusgewaehlt) {
-      this.leeren();
-      return;
-    }
-
-    const person = benutzer.id;
-    this.speichernLaufend = this.personKennung(person)
-      .then((kennung) => {
-        if (!kennung) {
-          this.leeren();
-          return;
-        }
-        const eintrag: Eintrag = {
-          version: VERSION,
+    const mandant = benutzer.mandant;
+    const erfasst = [...this.registrierungen].flatMap((registrierung) => {
+      const werte = this.zulassen(registrierung.formular, registrierung.erfassen());
+      const dateiAusgewaehlt = registrierung.dateiAusgewaehlt?.() ?? false;
+      // Ohne Inhalt (z. B. leere Chatfrage) gibt es nichts zu erhalten und nach der Anmeldung nichts zu melden
+      if (!Object.values(werte).some(hatInhalt) && !dateiAusgewaehlt) return [];
+      return [
+        {
           ansicht: registrierung.ansicht,
           route: normalisierteRoute(registrierung.route, this.fenster?.location.origin),
-          mandant: benutzer.mandant!,
-          person: kennung,
-          erstellt: Date.now(),
           formular: registrierung.formular,
           werte,
           dateiAusgewaehlt,
           datensatzVersion: registrierung.datensatzVersion?.() ?? null,
-        };
-        this.schreiben(eintrag);
+        },
+      ];
+    });
+    if (erfasst.length === 0) return;
+
+    const stand = this.geleert;
+    const erstellt = Date.now();
+    this.speichernLaufend = this.personKennung(benutzer.id)
+      .then((person) => {
+        if (!person || stand !== this.geleert) return;
+        this.schreiben(
+          erfasst.map((teil) => ({ version: VERSION, ...teil, mandant, person, erstellt })),
+        );
       })
       .catch(() => this.leeren());
   }
 
   async anmelden(ziel: string, benutzer: EingabenBenutzer | null): Promise<void> {
     await this.speichernLaufend;
-    const eintrag = this.lesen();
-    if (eintrag && !(await this.passt(eintrag, ziel, benutzer))) this.leeren();
+    await this.nurPassende(ziel, benutzer);
   }
 
   async speichernAbwarten(): Promise<void> {
@@ -183,6 +185,8 @@ export class EingabenFortsetzung {
   }
 
   leeren(): void {
+    this.geleert++;
+    clearTimeout(this.ablaufTimer);
     try {
       this.fenster?.sessionStorage.removeItem(SCHLUESSEL);
     } catch {
@@ -195,35 +199,43 @@ export class EingabenFortsetzung {
     benutzer: EingabenBenutzer,
   ): Promise<void> {
     await this.speichernLaufend;
-    const eintrag = this.lesen();
-    if (!eintrag) return;
-    if (!(await this.passt(eintrag, registrierung.route, benutzer))) {
-      this.leeren();
-      return;
-    }
-    if (eintrag.ansicht !== registrierung.ansicht || eintrag.formular !== registrierung.formular) {
-      this.leeren();
-      return;
-    }
+    const passende = await this.nurPassende(registrierung.route, benutzer);
+    // Inzwischen neu registriert oder geschlossen: Der Eintrag bleibt für die neue Registrierung liegen
+    if (passende.length === 0 || !this.registrierungen.has(registrierung)) return;
+    const gleicheArt = passende.filter((e) => e.formular === registrierung.formular);
+    const eigener = gleicheArt.find((e) => e.ansicht === registrierung.ansicht);
+    this.schreiben(gleicheArt.filter((e) => e !== eigener));
+    if (!eigener) return;
 
-    this.leeren();
-    if (eintrag.datensatzVersion !== (registrierung.datensatzVersion?.() ?? null)) {
+    if (eigener.datensatzVersion !== (registrierung.datensatzVersion?.() ?? null)) {
       registrierung.veraltet?.();
       return;
     }
-    if (this.aktiveRegistrierung !== registrierung) return;
-    registrierung.wiederherstellen(eintrag.werte, eintrag.dateiAusgewaehlt);
+    registrierung.wiederherstellen(eigener.werte, eigener.dateiAusgewaehlt);
   }
 
-  private async passt(
-    eintrag: Eintrag,
-    route: string,
-    benutzer: EingabenBenutzer | null,
-  ): Promise<boolean> {
-    if (!benutzer?.id || !benutzer.mandant || !this.zeitlichGueltig(eintrag)) return false;
-    if (eintrag.route !== normalisierteRoute(route, this.fenster?.location.origin)) return false;
-    const person = await this.personKennung(benutzer.id);
-    return person !== null && eintrag.mandant === benutzer.mandant && eintrag.person === person;
+  /** Löscht, was nicht zu Person, Mandant, Route oder Frist passt, und liefert den Rest. */
+  private async nurPassende(route: string, benutzer: EingabenBenutzer | null): Promise<Eintrag[]> {
+    if (this.lesen().length === 0) return [];
+    const person = benutzer?.id ? await this.personKennung(benutzer.id) : null;
+    // Erst nach dem Warten lesen: Eine andere Karte kann ihren Eintrag inzwischen entnommen haben
+    const alle = this.lesen();
+    const pfad = normalisierteRoute(route, this.fenster?.location.origin);
+    const passende = alle.filter(
+      (e) =>
+        person !== null &&
+        e.person === person &&
+        e.mandant === benutzer?.mandant &&
+        e.route === pfad &&
+        this.zeitlichGueltig(e),
+    );
+    if (passende.length < alle.length) this.schreiben(passende);
+    return passende;
+  }
+
+  private veralteteLoeschen(): void {
+    const alle = this.lesen();
+    if (alle.length > 0) this.schreiben(alle.filter((e) => this.zeitlichGueltig(e)));
   }
 
   private zeitlichGueltig(eintrag: Eintrag): boolean {
@@ -251,35 +263,38 @@ export class EingabenFortsetzung {
     return auswahl;
   }
 
-  private lesen(): Eintrag | null {
+  private lesen(): Eintrag[] {
     try {
       const json = this.fenster?.sessionStorage.getItem(SCHLUESSEL);
-      if (!json) return null;
-      if (json.length > MAX_GROESSE) {
-        this.leeren();
-        return null;
-      }
-      const wert: unknown = JSON.parse(json);
-      if (istEintrag(wert)) return wert;
-      this.leeren();
-      return null;
+      if (!json) return [];
+      const wert: unknown = json.length > MAX_GROESSE_GESAMT ? null : JSON.parse(json);
+      if (Array.isArray(wert) && wert.every(istEintrag)) return wert;
     } catch {
-      this.leeren();
-      return null;
+      // Unlesbar: wie ein ungültiger Eintrag löschen
     }
+    this.leeren();
+    return [];
   }
 
-  private schreiben(eintrag: Eintrag): void {
+  private schreiben(eintraege: readonly Eintrag[]): void {
+    const passend = eintraege.filter((e) => JSON.stringify(e).length <= MAX_GROESSE);
+    const json = JSON.stringify(passend);
+    if (passend.length === 0 || json.length > MAX_GROESSE_GESAMT) {
+      this.leeren();
+      return;
+    }
     try {
-      const json = JSON.stringify(eintrag);
-      if (json.length > MAX_GROESSE) {
-        this.leeren();
-        return;
-      }
       this.fenster?.sessionStorage.setItem(SCHLUESSEL, json);
     } catch {
       this.leeren();
+      return;
     }
+    clearTimeout(this.ablaufTimer);
+    const aeltester = Math.min(...passend.map((e) => e.erstellt));
+    this.ablaufTimer = setTimeout(
+      () => this.veralteteLoeschen(),
+      Math.max(0, aeltester + MAX_ALTER_MS + 1 - Date.now()),
+    );
   }
 
   private async personKennung(id: string): Promise<string | null> {
@@ -292,6 +307,10 @@ export class EingabenFortsetzung {
       return null;
     }
   }
+}
+
+function hatInhalt(wert: EingabeWert): boolean {
+  return typeof wert === 'string' ? wert.trim() !== '' : Object.keys(wert).length > 0;
 }
 
 function normalisierteRoute(route: string, origin: string | undefined): string {

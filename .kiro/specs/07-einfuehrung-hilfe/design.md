@@ -46,13 +46,17 @@ vorab lädt. `BrandingService` ist der bereits vom App-Rahmen verwendete gemeins
 
 ## Eingaben nach Sitzungsablauf (Requirement 4.8)
 
-Der Entscheid Fabian vom 01.01.2027 ergänzt die Hilfe-Leiste: Bei einem Sitzungsablauf wird genau die aktive,
-registrierte Ansicht erfasst, bevor die Anmeldung beginnt. `EingabenFortsetzung` unter
+Der Entscheid Fabian vom 01.01.2027 ergänzt die Hilfe-Leiste: Bei einem Sitzungsablauf werden die offenen,
+registrierten Formulare erfasst, bevor die Anmeldung beginnt; im Eingangskorb können das mehrere Karten sein, darum
+gibt es je Ansicht einen Eintrag. `EingabenFortsetzung` unter
 `frontend/src/app/gemeinsam/anmeldung/` serialisiert die festgelegten Felder in `sessionStorage`; jede Formularart hat
 eine explizite Zulassungsliste im Code. Der Personenwert ist ein SHA-256 der nicht sprechenden Benutzer-ID; Mandant,
 Ansicht, Route und Zeit werden zur Prüfung herangezogen. Die Ablage gilt nur im selben Tab und höchstens 30 Minuten.
 Nach erfolgreicher Anmeldung wird die passende Ansicht wiederhergestellt und der Eintrag entfernt; Abmelden entfernt
-ihn ebenfalls. Es gibt keinen periodischen oder tastaturereignisgesteuerten Schreibweg.
+ihn ebenfalls, auch wenn das Speichern noch läuft. Nach 30 Minuten löscht ein Zeitgeber die Einträge ohne neue
+Anmeldung; ist die App dann in diesem Tab nicht geöffnet (z. B. auf der Anmeldeseite), geschieht das erst beim
+nächsten Öffnen im selben Tab; mit dem Tab verschwindet auch der `sessionStorage`. Eine leere Chatfrage wird nicht
+gespeichert. Es gibt keinen periodischen oder tastaturereignisgesteuerten Schreibweg.
 
 Vorerst registrieren sich Chat, Metadatenformular der Dokumentansicht, Metadatenformular im Eingangskorb,
 Kontaktbearbeitung und Datei-Upload. Der Datei-Upload speichert nur, dass eine Dateiauswahl erneut nötig ist; kein

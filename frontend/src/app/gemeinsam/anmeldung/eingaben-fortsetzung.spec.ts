@@ -99,10 +99,10 @@ describe('EingabenFortsetzung (Spec 07, Req 4.8)', () => {
     instanz.beiAblauf(BENUTZER);
     await instanz.speichernAbwarten();
 
-    const eintrag = JSON.parse(speicher.getItem(SCHLUESSEL)!) as {
+    const [eintrag] = JSON.parse(speicher.getItem(SCHLUESSEL)!) as {
       person: string;
       werte: Record<string, unknown>;
-    };
+    }[];
     expect(eintrag.person).not.toBe(BENUTZER.id);
     expect(JSON.stringify(eintrag)).not.toContain(BENUTZER.id);
     expect(eintrag.werte).toEqual({ frage: 'Noch nicht gesendet' });
@@ -123,6 +123,16 @@ describe('EingabenFortsetzung (Spec 07, Req 4.8)', () => {
     expect(speicher.getItem(SCHLUESSEL)).toBeNull();
   });
 
+  it('speichert eine leere Chatfrage nicht', async () => {
+    const speicher = new SpeicherAttrappe();
+    await sichern(
+      dienst(speicher),
+      formular(() => {}, { erfassen: () => ({ frage: ' ' }) }),
+    );
+
+    expect(speicher.getItem(SCHLUESSEL)).toBeNull();
+  });
+
   it('erhält explizit zugelassene Zusatzangaben und Klassifikationen der Metadatenformulare', async () => {
     const speicher = new SpeicherAttrappe();
     const instanz = dienst(speicher);
@@ -140,7 +150,9 @@ describe('EingabenFortsetzung (Spec 07, Req 4.8)', () => {
 
     await sichern(instanz, metadaten);
 
-    const eintrag = JSON.parse(speicher.getItem(SCHLUESSEL)!) as { werte: Record<string, unknown> };
+    const [eintrag] = JSON.parse(speicher.getItem(SCHLUESSEL)!) as {
+      werte: Record<string, unknown>;
+    }[];
     expect(eintrag.werte).toEqual({
       titel: 'Noch nicht gespeichert',
       zusatz: { ausgabe: '12' },
@@ -172,13 +184,13 @@ describe('EingabenFortsetzung (Spec 07, Req 4.8)', () => {
     expect(speicher.getItem(SCHLUESSEL)).toBeNull();
   });
 
-  it('löscht einen Eintrag, wenn die registrierte Ansicht nicht übereinstimmt', async () => {
+  it('löscht einen Eintrag, wenn eine andere Art Formular offen ist', async () => {
     const speicher = new SpeicherAttrappe();
     const instanz = dienst(speicher);
     await sichern(instanz);
     await instanz.anmelden('/chat', BENUTZER);
     instanz.registrieren(
-      formular(() => {}, { ansicht: 'dokument-metadaten:doc-1' }),
+      formular(() => {}, { ansicht: 'dokument-metadaten:doc-1', formular: 'metadaten' }),
       BENUTZER,
     );
 
@@ -196,6 +208,73 @@ describe('EingabenFortsetzung (Spec 07, Req 4.8)', () => {
     expect(await tabB.wartetAuf('chat', '/chat', BENUTZER)).toBe(false);
     tabA.leeren();
     expect(speicherA.getItem(SCHLUESSEL)).toBeNull();
+  });
+
+  it('löscht einen Eintrag nach 30 Minuten auch ohne neue Anmeldung', async () => {
+    const speicher = new SpeicherAttrappe();
+    vi.useFakeTimers();
+    await sichern(dienst(speicher));
+
+    vi.advanceTimersByTime(30 * 60 * 1000);
+    expect(speicher.getItem(SCHLUESSEL)).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(speicher.getItem(SCHLUESSEL)).toBeNull();
+  });
+
+  it('löscht einen abgelaufenen Eintrag beim nächsten Öffnen der App', async () => {
+    const speicher = new SpeicherAttrappe();
+    vi.useFakeTimers();
+    await sichern(dienst(speicher));
+    const json = speicher.getItem(SCHLUESSEL)!;
+    vi.advanceTimersByTime(31 * 60 * 1000);
+    speicher.setItem(SCHLUESSEL, json);
+
+    dienst(speicher);
+
+    expect(speicher.getItem(SCHLUESSEL)).toBeNull();
+  });
+
+  it('schreibt nach dem Abmelden nichts mehr, auch wenn das Speichern noch läuft', async () => {
+    const speicher = new SpeicherAttrappe();
+    const instanz = dienst(speicher);
+    instanz.registrieren(
+      formular(() => {}),
+      BENUTZER,
+    );
+    instanz.beiAblauf(BENUTZER);
+    instanz.leeren();
+    await instanz.speichernAbwarten();
+
+    expect(speicher.getItem(SCHLUESSEL)).toBeNull();
+  });
+
+  it('erhält die Eingaben mehrerer gleichzeitig offener Karten, auch nach dem Schliessen einer davon', async () => {
+    const speicher = new SpeicherAttrappe();
+    const instanz = dienst(speicher);
+    const karte = (nr: number, aktualisieren: (werte: EingabeWerte) => void = () => {}) =>
+      formular(aktualisieren, {
+        ansicht: `eingangskorb-metadaten:doc-${nr}`,
+        route: '/eingangskorb',
+        formular: 'eingangskorb',
+        erfassen: () => ({ titel: `Karte ${nr}` }),
+      });
+    const schliessen = [1, 2, 3].map((nr) => instanz.registrieren(karte(nr), BENUTZER));
+    schliessen[2]();
+    instanz.beiAblauf(BENUTZER);
+    schliessen.forEach((beenden) => beenden());
+    await instanz.anmelden('/eingangskorb', BENUTZER);
+
+    const erhalten: EingabeWerte[] = [];
+    [1, 2, 3].forEach((nr) =>
+      instanz.registrieren(
+        karte(nr, (werte) => erhalten.push(werte)),
+        BENUTZER,
+      ),
+    );
+
+    await vi.waitFor(() => expect(erhalten).toHaveLength(2));
+    expect(erhalten).toEqual([{ titel: 'Karte 1' }, { titel: 'Karte 2' }]);
+    await vi.waitFor(() => expect(speicher.getItem(SCHLUESSEL)).toBeNull());
   });
 
   it('speichert keine Datei, sondern meldet die nötige Neuauswahl', async () => {

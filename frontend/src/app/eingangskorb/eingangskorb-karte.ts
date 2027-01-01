@@ -1266,6 +1266,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.zusatzEingaben.set(this.zusatzStart());
     this.aenderungGespeichert.set(false);
     this.vertraulichkeitGewaehlt = false;
+    this.eingabenWiederhergestellt.set(false);
     this.entwurfWiederhergestellt.set(false);
   }
 

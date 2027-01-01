@@ -429,7 +429,7 @@
           (submit)="$event.preventDefault(); bestaetigen()"
           data-test="formular"
         >
-          @if (eingabenWiederhergestellt()) {
+          @if (eingabenWiederhergestellt() && !entwurfWiederhergestellt()) {
             <p class="hinweis info" role="status" data-test="eingaben-wiederhergestellt">
               {{
                 dateiNeuWaehlen()

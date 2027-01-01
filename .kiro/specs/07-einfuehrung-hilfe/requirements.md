@@ -181,8 +181,9 @@ meine Eingaben, Aufnahmen oder mein Chatverlauf verloren gehen, damit ich mir se
    SOLLEN nicht laufend beim Tippen gespeichert werden. Ein Eintrag SOLL Ansicht, Mandant, eine nicht sprechende
    Personenkennung, Erstellungszeit, Formular und Datensatzversion (falls vorhanden) enthalten. Die Wiederherstellung
    ist nur zulässig, wenn Ansicht, Mandant und Person übereinstimmen und der Eintrag höchstens 30 Minuten alt ist;
-   andernfalls SOLL die App ihn löschen. Nach Wiederherstellung und beim Abmelden SOLL der Eintrag ebenfalls gelöscht
-   werden. Gespeichert werden ausschliesslich ausdrücklich zugelassene Textfelder je Formular; Passwörter,
+   andernfalls SOLL die App ihn löschen. Nach 30 Minuten SOLL sie ihn auch ohne neue Anmeldung löschen; ist die App
+   dann in diesem Tab nicht geöffnet, beim nächsten Öffnen im selben Tab. Nach Wiederherstellung und beim Abmelden
+   SOLL der Eintrag ebenfalls gelöscht werden. Gespeichert werden ausschliesslich ausdrücklich zugelassene Textfelder je Formular; Passwörter,
    Zugangsschlüssel, einmal angezeigte Tokens und Dateien SOLLEN nie gespeichert werden. Ausgewählte Dateien bleiben
    nicht erhalten; ein Hinweis fordert zum erneuten Auswählen auf. Wiederhergestellte Werte SOLLEN nie automatisch
    gespeichert oder abgesendet werden. Ein kurzer Statushinweis SOLL die Wiederherstellung melden. Hat sich der
