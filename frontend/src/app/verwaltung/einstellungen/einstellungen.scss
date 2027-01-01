@@ -1,5 +1,6 @@
 :host {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   max-width: 72rem;
   min-width: 0;
@@ -13,6 +14,8 @@
 
 .einstellungsinhalt:not([hidden]) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 1.5rem;
 }
 
@@ -33,12 +36,14 @@ h2 {
 
 .kartenkopf {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: .25rem;
   margin: 0 0 .75rem;
 }
 
 h3 {
+  min-width: 0;
   margin: 0;
 }
 

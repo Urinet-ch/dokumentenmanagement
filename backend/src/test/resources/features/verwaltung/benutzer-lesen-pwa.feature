@@ -3,7 +3,7 @@
 @spec-06 @browser @attrappe
 Funktionalität: Benutzer und Rechte in der PWA lesen
 
-  @req-8.1 @req-8.2 @req-8.3 @req-8.7 @infra-mandant-bericht-planung-testaufraeumen
+  @req-8.1 @req-8.2 @req-8.3 @req-8.7 @infra-mandant-bericht-planung-testaufraeumen @responsive
   Szenariogrundriss: Der Inhaber liest Benutzer, Anträge und Rechte barrierefrei
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und das Browserfenster ist <breite> Pixel breit

@@ -6,6 +6,7 @@
 @spec-01 @browser @attrappe
 Funktionalität: CSV-Import in der PWA
 
+  @responsive
   Szenario: Importliste und Vorschau in beiden Bildschirmgrössen und Farbschemata
     Angenommen die Import-Schnittstelle ist eine Attrappe mit bekannter Zuordnung
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
