@@ -9969,6 +9969,14 @@ paths:
       summary: Kontakt anlegen
       tags:
       - Kontakte
+      parameters:
+      - description: UUID je logischem Versuch; bei Wiederholung unverändert senden
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -9987,6 +9995,8 @@ paths:
                 $ref: "#/components/schemas/Kontakt"
         "400":
           description: ANFRAGE_UNGUELTIG
+        "409":
+          description: "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt"
         "401":
           description: Not Authorized
         "403":

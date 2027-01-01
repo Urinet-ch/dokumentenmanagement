@@ -884,3 +884,11 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - `@req-11.15`-Szenario mit lange gehaltener Sperre; Python-Test für 503 und Wiederholung.
   - Review-Folgepunkte: Mandant im Sperrschlüssel, gemeinsame locale-unabhängige Namensnormalform, Endpunktinventar für `@req-3.7`, Docstring in `archiv_lesen.py`, zusammengelegte Kontakt-Protokollfactory; Grenze der Namenssperre in `design.md` dokumentieren.
   - _Anforderungen: 11.15_
+
+## Welle 57 — Wiederholungsschutz
+
+- [x] 57.1 Gemeinsame Grundlage und Kontaktanlage [Backend] [Frontend]
+  - Herkunft: Entscheid Fabian 01.01.2027, Requirement 17.18; die sechs weiteren Schreibstellen folgen in eigenen Aufträgen.
+  - Gemeinsamer transaktionaler Idempotenzbaustein mit Mandantentabelle und Bereinigung nach 24 Stunden; `POST /api/v1/kontakte` und Eingangskorb senden denselben Schlüssel je logischem Versuch.
+  - Szenarien für nacheinander und gleichzeitig wiederholte Aufrufe, Konflikte, Person-/Mandantengrenzen, Rollback, Ablauf, Rechteprüfung und erneute Anlage gleichen Namens; OpenAPI und Client aktualisieren.
+  - _Anforderungen: 17.18_

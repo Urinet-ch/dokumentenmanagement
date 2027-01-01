@@ -2,9 +2,11 @@ package ch.urinet.archiv.ki.adapter.in.job;
 
 import ch.urinet.archiv.gemeinsam.adapter.in.job.TaktThread;
 import ch.urinet.archiv.gemeinsam.adapter.in.job.VorMigrationUeberspringen;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.ki.application.chat.ChatAufraeumen;
 import ch.urinet.archiv.ki.domain.chat.Aufgeraeumt;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import io.quarkus.scheduler.Scheduled;
@@ -29,12 +31,17 @@ public class ChatAufraeumer {
 
     private final MandantRegister mandanten;
     private final ChatAufraeumen aufraeumen;
+    private final WiederholungsSchutz wiederholungen;
+    private final MandantKontext kontext;
     private final boolean worker;
 
     public ChatAufraeumer(MandantRegister mandanten, ChatAufraeumen aufraeumen,
+                          WiederholungsSchutz wiederholungen, MandantKontext kontext,
                           @ConfigProperty(name = "archiv.rolle") String rolle) {
         this.mandanten = mandanten;
         this.aufraeumen = aufraeumen;
+        this.wiederholungen = wiederholungen;
+        this.kontext = kontext;
         this.worker = rolle != null && Arrays.stream(rolle.split(",")).map(String::trim).anyMatch("worker"::equals);
     }
 
@@ -68,6 +75,17 @@ public class ChatAufraeumer {
                 // der nächste tägliche Takt versucht es wieder; Klassennamen, feste Meldungen (Req 16.7)
                 LOG.warnf("Chat-Aufräumen für Mandant %s fehlgeschlagen, ursache=%s", mandant.code().wert(),
                         Ursachen.ketteMitMeldung(e));
+            }
+            try {
+                int geloescht = kontext.mit(mandant.code(),
+                        () -> wiederholungen.abgelaufeneLoeschen(Instant.now().minus(WiederholungsSchutz.AUFBEWAHRUNG)));
+                if (geloescht > 0) {
+                    LOG.infof("Abgelaufene Wiederholungsanfragen für Mandant %s gelöscht: %d",
+                            mandant.code().wert(), geloescht);
+                }
+            } catch (RuntimeException e) {
+                LOG.warnf("Wiederholungsanfragen für Mandant %s nicht bereinigt, ursache=%s",
+                        mandant.code().wert(), Ursachen.kette(e));
             }
         }
     }

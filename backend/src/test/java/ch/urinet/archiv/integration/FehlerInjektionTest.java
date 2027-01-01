@@ -1492,7 +1492,7 @@ class FehlerInjektionTest {
         }
         KontaktVerwaltung original = ClientProxy.unwrap(kontaktVerwaltung);
         AtomicInteger getroffen = new AtomicInteger();
-        QuarkusMock.installMockForType(new KontaktVerwaltung(null, null, null, null) {
+        QuarkusMock.installMockForType(new KontaktVerwaltung(null, null, null, null, null) {
             @Override
             public List<Kontakt> suchen(String text) {
                 getroffen.incrementAndGet();
@@ -1577,7 +1577,7 @@ class FehlerInjektionTest {
             }
             KontaktVerwaltung original = ClientProxy.unwrap(kontaktVerwaltung);
             AtomicInteger getroffen = new AtomicInteger();
-            QuarkusMock.installMockForType(new KontaktVerwaltung(null, null, null, null) {
+            QuarkusMock.installMockForType(new KontaktVerwaltung(null, null, null, null, null) {
                 @Override
                 public Detail detail(UUID id) {
                     getroffen.incrementAndGet();
