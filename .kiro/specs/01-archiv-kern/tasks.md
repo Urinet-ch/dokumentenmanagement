@@ -884,3 +884,10 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - `@req-11.15`-Szenario mit lange gehaltener Sperre; Python-Test für 503 und Wiederholung.
   - Review-Folgepunkte: Mandant im Sperrschlüssel, gemeinsame locale-unabhängige Namensnormalform, Endpunktinventar für `@req-3.7`, Docstring in `archiv_lesen.py`, zusammengelegte Kontakt-Protokollfactory; Grenze der Namenssperre in `design.md` dokumentieren.
   - _Anforderungen: 11.15_
+
+- [x] 55.6 Gespeicherte Volltexte nach NFC normalisieren [Backend]
+  - Herkunft: Folgeaufgabe zu PR #2150, Entscheid Fabian 01.01.2027
+  - Mandantenbezogener Prüflauf (Standard) und expliziter Schreibmodus in Batches; nur Volltext abweichender Zeilen ändern und Suchvektor automatisch neu berechnen
+  - Tests für zerlegte und zusammengesetzte Umlaute, Wiederholung, Abbruch und Fortsetzung; Suchszenario mit altem Dokument und zwei Mandanten
+  - Anleitung unter `docs/betrieb`; den operativen Lauf erst nach einem Deploy ausführen, nicht im PR
+  - _Anforderungen: 14.11_
