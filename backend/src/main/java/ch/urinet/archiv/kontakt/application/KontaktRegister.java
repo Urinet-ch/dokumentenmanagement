@@ -105,9 +105,10 @@ public interface KontaktRegister {
 
     /**
      * Abgleich des CSV-Imports (Req 13.4): alle Kontakte mit einer der {@code crmIds}, einer der {@code emails} (ohne
-     * Gross-/Kleinschreibung) oder einem der Paare {@code (namen[i], plz[i])} auf {@code (name_normalisiert, plz)},
-     * je exakt, auch inaktive (Req 17.13 wertet sie). {@code namen} und {@code plz} sind gleich lang. Nur in einer
-     * Transaktion.
+     * Gross-/Kleinschreibung) oder einem der Paare {@code (namen[i], plz[i])} auf {@code (name_normalisiert,
+     * PLZ-Vergleichsschlüssel)}, je exakt, auch inaktive (Req 17.13 wertet sie). {@code namen} und {@code plz} sind
+     * gleich lang; {@code plz} enthält den Vergleichsschlüssel nach {@link ch.urinet.archiv.gemeinsam.domain.Normalisierer#plzVergleich(String)}.
+     * Nur in einer Transaktion.
      */
     List<KontaktTreffer> mitSchluesseln(Collection<String> crmIds, Collection<String> emails, List<String> namen,
                                         List<String> plz);

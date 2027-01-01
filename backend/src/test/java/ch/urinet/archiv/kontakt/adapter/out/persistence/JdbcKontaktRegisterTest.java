@@ -119,6 +119,25 @@ class JdbcKontaktRegisterTest {
     }
 
     @Test
+    void plzSucheVergleichtAuslaendischeCodesVollstaendigUndBleibtMandantengetrennt() throws SQLException {
+        mandantenAnlegen();
+        String name = "Plz Suchprobe " + UUID.randomUUID().toString().substring(0, 8);
+        UUID britisch = anlegen(URINET, name, "SW1A 1AA");
+        UUID ziffernAltbestand = anlegen(URINET, name + " Altbestand", "11");
+        UUID fremderMandant = anlegen(ZWEITER, name, "SW1A 1AA");
+        String suchePlz = "sw1a1aa";
+        KontaktSuche suche = new KontaktSuche(suchePlz, Normalisierer.name(suchePlz),
+                Normalisierer.email(suchePlz), Normalisierer.plzVergleich(suchePlz), suchePlz,
+                new BigDecimal("0.6"), KontaktSuche.Status.ALLE, null, null, 0, 50);
+
+        assertThat(im(URINET, () -> register.liste(suche).eintraege())).extracting(Kontakt::id)
+                .containsExactly(britisch);
+        assertThat(im(ZWEITER, () -> register.liste(suche).eintraege())).extracting(Kontakt::id)
+                .containsExactly(fremderMandant);
+        assertThat(ziffernAltbestand).isNotEqualTo(britisch);
+    }
+
+    @Test
     void mitCrmIdUndAbgleichNurAktive() throws SQLException {
         mandantenAnlegen();
         UUID ruhend = anlegen(URINET, "Seeblick Ruhend AG");
@@ -192,7 +211,11 @@ class JdbcKontaktRegisterTest {
     }
 
     private UUID anlegen(MandantCode mandant, String name) {
-        KontaktAngaben angaben = new KontaktAngaben(KontaktTyp.ORGANISATION, name, null, null, "6000", "Musterort",
+        return anlegen(mandant, name, "6000");
+    }
+
+    private UUID anlegen(MandantCode mandant, String name, String plz) {
+        KontaktAngaben angaben = new KontaktAngaben(KontaktTyp.ORGANISATION, name, null, null, plz, "Musterort",
                 "info@beispiel.invalid", null, null, null, null);
         UUID id = im(mandant, () -> register.anlegen(angaben, Normalisierer.name(name), "TEST")).id();
         angelegt.add(new Angelegt(mandant, id));

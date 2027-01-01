@@ -6,7 +6,7 @@ import java.util.Objects;
 /**
  * Anfrage der Kontaktliste (Req 17.1, 17.2; design.md «Kontakte ansehen und pflegen»), schon normalisiert. Ohne
  * Suchbegriff ist {@code text} {@code null}; sonst sind {@code name} ({@code name_normalisiert}), {@code text} (klein,
- * für Vorname und Ort), {@code email}, {@code plz} und {@code crmId} je wie gespeichert normalisiert und dürfen leer
+ * für Vorname und Ort), {@code email}, {@code plz} (PLZ-Vergleichsschlüssel) und {@code crmId} je normalisiert und dürfen leer
  * sein. {@code quelle} und {@code nichtImExport} filtern nur, wenn gesetzt.
  */
 public record KontaktSuche(String text, String name, String email, String plz, String crmId, BigDecimal schwelle,

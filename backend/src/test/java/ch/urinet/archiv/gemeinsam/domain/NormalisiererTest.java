@@ -136,10 +136,20 @@ class NormalisiererTest {
     @ParameterizedTest(name = "«{0}» → «{1}»")
     @CsvSource(delimiter = '|', nullValues = "NULL", value = {
             "1234        | 1234",
-            "CH-1234     | 1234",
-            "' 1 2 3 4 ' | 1234",
+            "CH-1234     | CH-1234",
+            "' 1 2 3 4 ' | 1 2 3 4",
+            "'\u00A0SW1A 1AA\u202F' | SW1A 1AA",
             "NULL        | ''"})
     void plz(String eingabe, String erwartet) {
         assertThat(Normalisierer.plz(eingabe)).isEqualTo(erwartet);
+    }
+
+    @Test
+    void plzVergleichErhaeltAuslaendischeUnterscheidungUndBisherigeSchweizerForm() {
+        assertThat(Normalisierer.plzVergleich("SW1A 1AA"))
+                .isEqualTo(Normalisierer.plzVergleich(" sw1a1aa "))
+                .isNotEqualTo(Normalisierer.plzVergleich("S1W A1A"))
+                .isNotEqualTo(Normalisierer.plzVergleich("11"));
+        assertThat(Normalisierer.plzVergleich("CH-8000")).isEqualTo(Normalisierer.plzVergleich("8000"));
     }
 }
