@@ -783,7 +783,10 @@
             "enum" : [ "EINNAHME", "AUSGABE" ]
           },
           "betrag" : {
-            "type" : [ "number", "null" ]
+            "type" : [ "number", "null" ],
+            "multipleOf" : 0.01,
+            "maximum" : 9999999999.99,
+            "minimum" : -9999999999.99
           },
           "waehrung" : {
             "type" : [ "string", "null" ],
@@ -1549,7 +1552,10 @@
             "enum" : [ "EINNAHME", "AUSGABE" ]
           },
           "betrag" : {
-            "type" : [ "number", "null" ]
+            "type" : [ "number", "null" ],
+            "multipleOf" : 0.01,
+            "maximum" : 9999999999.99,
+            "minimum" : -9999999999.99
           },
           "waehrung" : {
             "type" : "string",
@@ -2484,9 +2490,11 @@
             "enum" : [ "EINNAHME", "AUSGABE" ]
           },
           "betrag" : {
-            "pattern" : "^-?\\d{1,10}(\\.\\d{1,2})?$",
-            "type" : "string",
-            "examples" : [ "408.00" ]
+            "type" : "number",
+            "multipleOf" : 0.01,
+            "maximum" : 9999999999.99,
+            "minimum" : -9999999999.99,
+            "examples" : [ 408.00 ]
           },
           "waehrung" : {
             "type" : "string",

@@ -657,6 +657,9 @@ components:
           type:
           - number
           - "null"
+          multipleOf: 0.01
+          maximum: 9999999999.99
+          minimum: -9999999999.99
         waehrung:
           type:
           - string
@@ -1416,6 +1419,9 @@ components:
           type:
           - number
           - "null"
+          multipleOf: 0.01
+          maximum: 9999999999.99
+          minimum: -9999999999.99
         waehrung:
           type: string
           description: ISO 4217; nicht leer
@@ -2253,10 +2259,12 @@ components:
           - EINNAHME
           - AUSGABE
         betrag:
-          pattern: "^-?\\d{1,10}(\\.\\d{1,2})?$"
-          type: string
+          type: number
+          multipleOf: 0.01
+          maximum: 9999999999.99
+          minimum: -9999999999.99
           examples:
-          - "408.00"
+          - 408.00
         waehrung:
           type: string
           pattern: "^[A-Z]{3}$"
