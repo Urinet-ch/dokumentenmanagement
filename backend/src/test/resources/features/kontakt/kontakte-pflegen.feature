@@ -609,3 +609,97 @@ Funktionalität: Kontakte ansehen und pflegen (Aufgabe 4.11)
       | "0"      | 409    | STATUS_KONFLIKT |
       | "9"      | 409    | STATUS_KONFLIKT |
       | {ohne}   | 428    | VERSION_FEHLT   |
+
+  @req-17.18
+  Szenario: Derselbe Kontaktversuch liefert nacheinander dieselbe Kontakt-ID
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Sequenz Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000001» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Sequenz Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000001» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Und die letzte Kontaktantwort hat dieselbe Kontakt-ID wie die erste
+    Und die letzte Kontaktantwort ist mit der ersten identisch
+    Und sind im Mandanten «urinet» genau 1 Kontakte mit dem Namen «Wiederholung Sequenz Probe» gespeichert
+
+  @req-17.18
+  Szenario: Gleichzeitige gleiche Kontaktversuche legen nur einen Kontakt an
+    Wenn «inhaber-urinet» legt im Mandanten «urinet» den Kontakt «Wiederholung Parallel Probe» zweimal gleichzeitig mit Idempotency-Key «00000000-0000-4000-8000-000000000002» an
+    Dann die parallelen Kontaktantworten sind beide 201 mit derselben Kontakt-ID
+    Und sind im Mandanten «urinet» genau 1 Kontakte mit dem Namen «Wiederholung Parallel Probe» gespeichert
+
+  @req-17.18
+  Szenario: Derselbe Schlüssel mit verändertem Kontaktinhalt wird abgelehnt
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Inhalt Alt» mit Idempotency-Key «00000000-0000-4000-8000-000000000003» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Inhalt Neu» mit Idempotency-Key «00000000-0000-4000-8000-000000000003» anlegt
+    Dann antwortet die Kontaktpflege mit Status 409 und Fehlercode «STATUS_KONFLIKT»
+    Und sind im Mandanten «urinet» genau 1 Kontakte mit dem Namen «Wiederholung Inhalt Alt» gespeichert
+    Und sind im Mandanten «urinet» genau 0 Kontakte mit dem Namen «Wiederholung Inhalt Neu» gespeichert
+
+  @req-17.18
+  Szenario: Derselbe Schlüssel von einer anderen Person ist ein eigener Vorgang
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Person Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000004» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Wenn «zwei-rollen-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Person Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000004» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Und die letzte Kontaktantwort hat eine andere Kontakt-ID als die erste
+    Und sind im Mandanten «urinet» genau 2 Kontakte mit dem Namen «Wiederholung Person Probe» gespeichert
+
+  @req-17.18
+  Szenario: Derselbe Schlüssel in zwei Mandanten ist unabhängig
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Mandant Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000005» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Wenn «inhaber-vhf-gsk» im Mandanten «vhf-gsk» den Kontakt «Wiederholung Mandant Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000005» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Und die letzte Kontaktantwort hat eine andere Kontakt-ID als die erste
+    Und sind im Mandanten «urinet» genau 1 Kontakte mit dem Namen «Wiederholung Mandant Probe» gespeichert
+    Und sind im Mandanten «vhf-gsk» genau 1 Kontakte mit dem Namen «Wiederholung Mandant Probe» gespeichert
+
+  @req-17.18
+  Szenario: Ein fehlgeschlagener Erstversuch hinterlässt keinen Schlüssel
+    Angenommen die Kontaktanlage im Mandanten «urinet» schlägt vorübergehend fehl
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Fehler Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000006» anlegt
+    Dann die Kontaktanlage antwortet mit Status 500
+    Und ist für den Schlüssel «00000000-0000-4000-8000-000000000006» im Mandanten «urinet» für «inhaber-urinet» kein Wiederholungseintrag gespeichert
+    Wenn die vorübergehende Störung der Kontaktanlage im Mandanten «urinet» entfernt wird
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Fehler Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000006» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Und sind im Mandanten «urinet» genau 1 Kontakte mit dem Namen «Wiederholung Fehler Probe» gespeichert
+
+  @req-17.18
+  Szenario: Abgelaufene Wiederholungsschlüssel werden bereinigt und können neu verwendet werden
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Ablauf Alt» mit Idempotency-Key «00000000-0000-4000-8000-000000000007» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Wenn der Idempotency-Key «00000000-0000-4000-8000-000000000007» im Mandanten «urinet» für «inhaber-urinet» als vor 25 Stunden erstellt markiert wird
+    Und die abgelaufenen Wiederholungsschlüssel im Mandanten «urinet» bereinigt werden
+    Und ist für den Schlüssel «00000000-0000-4000-8000-000000000007» im Mandanten «urinet» für «inhaber-urinet» kein Wiederholungseintrag gespeichert
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Ablauf Neu» mit Idempotency-Key «00000000-0000-4000-8000-000000000007» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Und die letzte Kontaktantwort hat eine andere Kontakt-ID als die erste
+
+  @req-17.18
+  Szenario: Gleicher Name mit neuem Schlüssel kann erneut angelegt werden
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Gleicher Name» mit Idempotency-Key «00000000-0000-4000-8000-000000000008» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Gleicher Name» mit Idempotency-Key «00000000-0000-4000-8000-000000000009» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Und die letzte Kontaktantwort hat eine andere Kontakt-ID als die erste
+    Und sind im Mandanten «urinet» genau 2 Kontakte mit dem Namen «Wiederholung Gleicher Name» gespeichert
+
+  @req-17.18
+  Szenario: Wiederholungsversuche prüfen die Rechte erneut
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Rechte Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000010» anlegt
+    Dann die Kontaktanlage antwortet mit Status 201
+    Wenn «mitarbeiter-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Rechte Probe» mit Idempotency-Key «00000000-0000-4000-8000-000000000010» anlegt
+    Dann antwortet die Kontaktpflege mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Und sind im Mandanten «urinet» genau 1 Kontakte mit dem Namen «Wiederholung Rechte Probe» gespeichert
+
+  @req-17.18
+  Szenario: Ein ungültiger Idempotenzschlüssel ergibt einen Eingabefehler
+    Wenn «inhaber-urinet» im Mandanten «urinet» den Kontakt «Wiederholung Ungültig Probe» mit Idempotency-Key «kein-uuid» anlegt
+    Dann antwortet die Kontaktpflege mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+
+  @req-17.18
+  Szenario: Ohne Idempotenzschlüssel bleibt die Kontaktanlage verfügbar
+    Wenn «inhaber-urinet» legt im Mandanten «urinet» den Kontakt «Wiederholung Ohne Schlüssel» ohne Idempotency-Key an
+    Dann die Kontaktanlage antwortet mit Status 201
+    Und sind im Mandanten «urinet» genau 1 Kontakte mit dem Namen «Wiederholung Ohne Schlüssel» gespeichert

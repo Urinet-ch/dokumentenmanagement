@@ -1,5 +1,36 @@
 # Design Document
 
+### Umsetzung (Wiederholungsschutz, Auftrag 1, 01.01.2027)
+
+Die gemeinsame Komponente liegt unter `gemeinsam/domain`, `gemeinsam/application` und
+`gemeinsam/adapter/out/persistence`. Im Mandantenschema speichert `wiederholungs_schutz`
+nur Person, Endpunkt, UUID-Schlüssel, SHA-256 der serialisierten Anfrage, Ergebnis-ID und
+Erstellungszeit. Ein eindeutiger Schlüssel über Person, Endpunkt und UUID trennt Versuche;
+das Mandantenschema bildet die vierte Grenze. Anfrageinhalt wird nicht gespeichert.
+
+Die Kontaktanlage reserviert die Ergebnis-ID und den Schlüssel innerhalb derselben JTA-
+Transaktion wie den Kontakt. Ein eindeutiger Datenbankschlüssel serialisiert parallele
+Versuche; ein fehlgeschlagener Kontakt-Insert rollt auch die Reservierung zurück. Ein
+abgelaufener Eintrag kann unter derselben Sperre übernommen werden, falls der tägliche
+Aufräumlauf noch nicht gelaufen ist. Der Lauf `ChatAufraeumer` bereinigt abgelaufene
+Schlüssel je aktivem Mandanten; die Speicherkomponente bleibt unabhängig von den sieben
+fachlichen Aufrufstellen. Der SHA-256 wird über die deterministisch serialisierten
+Kontaktangaben gebildet.
+
+`POST /kontakte` nimmt `Idempotency-Key` optional entgegen. Die Berechtigungsfilter laufen
+vor der Resource; bei einer Wiederholung wird die Kontakt-ID aus dem Schlüsselregister
+aufgelöst und der Kontakt erneut gelesen. Ohne Schlüssel bleibt die bisherige Anlage
+unverändert. Die Eingangskorb-Karte behält den Schlüssel bei einem nicht eindeutig
+beantworteten Netzfehler bis zur erfolgreichen Anlage oder bis die Eingaben geändert bzw.
+der Dialog abgebrochen wird. Das neue Changeset fügt ausschliesslich die Tabelle hinzu;
+es ändert keine bestehenden Spalten oder Daten und bleibt mit dem Vorgänger-Release
+kompatibel.
+
+Nachweis: `@req-17.18` (API nacheinander und parallel, anderer Inhalt, Person und Mandant,
+fehlgeschlagener Erstversuch, abgelaufener Schlüssel, gleiche Namen mit neuem Schlüssel)
+und Browser-Test für stabilen Schlüssel bei Wiederholung. Die sechs übrigen Aufrufstellen
+aus Req 17.18 werden in Folgeaufträgen ergänzt.
+
 ### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
 - Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.
 - Der Kontakt wird sofort gespeichert, seine ID aber nur im Kartenentwurf gehalten und erst mit der Dokumentbestätigung gesendet. Ein verworfener Entwurf löscht den Kontakt nicht. Nach einem nicht eindeutig beantworteten Speichern wird erneut gesucht, um eine doppelte Anlage zu vermeiden.

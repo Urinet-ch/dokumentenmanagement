@@ -87,6 +87,9 @@ public interface KontaktRegister {
     /** {@code angaben} sind bereinigt. */
     Kontakt anlegen(KontaktAngaben angaben, String nameNormalisiert, String quelle);
 
+    /** {@code id} wird für eine transaktionale Wiederholungsreservierung vorgegeben. */
+    Kontakt anlegen(UUID id, KontaktAngaben angaben, String nameNormalisiert, String quelle);
+
     /** Ändert nur bei passender Version; leer, wenn die Version nicht (mehr) passt oder es den Kontakt nicht gibt. */
     Optional<Kontakt> aendern(UUID id, int version, KontaktAngaben angaben, String nameNormalisiert);
 

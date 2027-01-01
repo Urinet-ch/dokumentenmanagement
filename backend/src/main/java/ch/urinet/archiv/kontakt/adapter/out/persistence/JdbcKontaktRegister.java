@@ -455,12 +455,17 @@ public class JdbcKontaktRegister implements KontaktRegister {
 
     @Override
     public Kontakt anlegen(KontaktAngaben angaben, String nameNormalisiert, String quelle) {
+        return anlegen(UUID.randomUUID(), angaben, nameNormalisiert, quelle);
+    }
+
+    @Override
+    public Kontakt anlegen(UUID id, KontaktAngaben angaben, String nameNormalisiert, String quelle) {
         String sql = "insert into " + tabelle() + " (id, typ, name, vorname, strasse, plz, ort, email, telefon, uid, "
                 + "iban, kategorie, name_normalisiert, quelle) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 + "returning " + SPALTEN;
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
-            einfuegen.setObject(1, UUID.randomUUID());
+            einfuegen.setObject(1, id);
             int i = felder(einfuegen, 2, angaben, nameNormalisiert);
             einfuegen.setString(i, quelle);
             try (ResultSet zeile = einfuegen.executeQuery()) {

@@ -48,6 +48,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.UriInfo;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -98,6 +99,7 @@ public class KontaktResource {
     private final SuchProtokoll suchProtokoll;
     private final Instance<HttpServerRequest> anfrage;
     private final ObjectReader leser;
+    private final ObjectMapper mapper;
 
     public KontaktResource(KontaktVerwaltung verwaltung, KontaktZusammenfuehren zusammenfuehren,
                            MandantAufloesung aufloesung, SecurityIdentity identitaet, SuchProtokoll suchProtokoll,
@@ -108,6 +110,7 @@ public class KontaktResource {
         this.identitaet = identitaet;
         this.suchProtokoll = suchProtokoll;
         this.anfrage = anfrage;
+        this.mapper = mapper;
         // unbekannte Felder, Zeichen nach dem JSON-Wert und null für Zahlen lehnt die Resource ab (400)
         this.leser = mapper.reader().with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -481,16 +484,48 @@ public class KontaktResource {
     @ErfordertAktion(Aktion.A12)
     @RolesAllowed("inhaber")
     @Operation(summary = "Kontakt anlegen")
+    @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = false,
+            description = "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+            schema = @Schema(format = "uuid"))
     @APIResponse(responseCode = "201", description = "Angelegt",
             headers = @Header(name = "ETag", description = "Version des Kontakts für If-Match"),
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = KontaktDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
-    public Response anlegen(KontaktAngabenDto neu) {
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt")
+    public Response anlegen(KontaktAngabenDto neu,
+                            @HeaderParam("Idempotency-Key") String idempotencyKey) {
         aufloesung.pruefen();
+        UUID schluessel = idempotenzSchluessel(idempotencyKey);
         if (neu == null) {
             throw new FachFehler(Fehlercode.PFLICHTFELD_FEHLT);
         }
-        return antwort(Response.status(Response.Status.CREATED), verwaltung.anlegen(neu.angaben()));
+        KontaktAngaben angaben = neu.angaben();
+        Kontakt kontakt = schluessel == null ? verwaltung.anlegen(angaben)
+                : verwaltung.anlegen(angaben, identitaet.getPrincipal().getName(), schluessel, serialisieren(neu));
+        return antwort(Response.status(Response.Status.CREATED), kontakt);
+    }
+
+    private UUID idempotenzSchluessel(String wert) {
+        if (wert == null) {
+            return null;
+        }
+        try {
+            UUID schluessel = UUID.fromString(wert);
+            if (!schluessel.toString().equalsIgnoreCase(wert)) {
+                throw new IllegalArgumentException();
+            }
+            return schluessel;
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+    }
+
+    private byte[] serialisieren(KontaktAngabenDto angaben) {
+        try {
+            return mapper.writeValueAsBytes(angaben);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Kontaktangaben nicht serialisiert", e);
+        }
     }
 
     @PATCH
