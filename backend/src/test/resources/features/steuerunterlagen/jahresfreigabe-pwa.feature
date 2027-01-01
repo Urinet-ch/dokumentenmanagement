@@ -1,3 +1,4 @@
+# language: de
 # Alle Namen, Jahreszahlen und Benutzer sind synthetisch; echte Daten bleiben ausserhalb der CI.
 @spec-11 @browser @attrappe
 Funktionalität: Jahresfreigaben in der Verwaltung
