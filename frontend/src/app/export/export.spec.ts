@@ -124,6 +124,8 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     'zeigt die Meldung für einen nicht gefundenen Export beim %s',
     async (abruf) => {
       await starten([FERTIG]);
+      const objektUrl = vi.spyOn(URL, 'createObjectURL');
+      const anklicken = vi.spyOn(HTMLAnchorElement.prototype, 'click');
       const fehler = () =>
         throwError(
           () => new HttpErrorResponse({ status: 404, error: { fehlercode: 'NICHT_GEFUNDEN' } }),
@@ -142,6 +144,34 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
       expect(element.querySelector('[role=alert]')!.textContent).toContain(
         TEXTE.export.fehlercode['NICHT_GEFUNDEN'],
       );
+      expect(objektUrl).not.toHaveBeenCalled();
+      expect(anklicken).not.toHaveBeenCalled();
+      objektUrl.mockRestore();
+      anklicken.mockRestore();
+    },
+  );
+
+  it.each([403, 500])(
+    'zeigt beim Dateiabruf bei HTTP %i einen Fehler statt einer Datei',
+    async (status) => {
+      await starten([FERTIG]);
+      service.apiV1ExporteIdGet.mockReturnValue(of({ ...FERTIG, url: '/api/v1/exporte/e1/datei' }));
+      service.apiV1ExporteIdDateiGet.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status, error: new Blob(['{}']) })),
+      );
+      const objektUrl = vi.spyOn(URL, 'createObjectURL');
+      const anklicken = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+
+      knopf(TEXTE.export.herunterladen(2025)).click();
+      await fixture.whenStable();
+
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(
+        TEXTE.export.fehlerAllgemein,
+      );
+      expect(objektUrl).not.toHaveBeenCalled();
+      expect(anklicken).not.toHaveBeenCalled();
+      objektUrl.mockRestore();
+      anklicken.mockRestore();
     },
   );
 

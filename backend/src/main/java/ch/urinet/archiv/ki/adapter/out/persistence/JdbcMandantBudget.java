@@ -407,7 +407,7 @@ public class JdbcMandantBudget implements MandantBudget {
         return LocalDate.now(uhr.withZone(ZUERICH)).withDayOfMonth(1);
     }
 
-    private LocalDate heute() {
+    LocalDate heute() {
         return LocalDate.now(uhr.withZone(ZUERICH));
     }
 }

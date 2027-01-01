@@ -1,6 +1,7 @@
 package ch.urinet.archiv.suche;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokument.adapter.in.kommando.VolltextNfcKommando;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -18,12 +19,15 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.function.Executable;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -33,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -52,13 +57,19 @@ public class SucheSchritte {
     @Inject
     Instance<AgroalDataSource> datenbank;
 
+    @Inject
+    Instance<VolltextNfcKommando> volltextNfcKommando;
+
     private static final Pattern TAGS = Pattern.compile("\\{(\\d+) Tags}");
 
     private final String lauf = "lauf" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
     private final Map<UUID, String> namen = new HashMap<>();
+    private final Map<String, String> volltexteVorher = new HashMap<>();
+    private final Map<String, List<Object>> archivmetadatenVorher = new HashMap<>();
     private Response antwort;
     private LogMitschnitt log;
+    private String volltextNfcAusgabe;
 
     @After(order = 1)
     public void aufraeumen() {
@@ -77,6 +88,8 @@ public class SucheSchritte {
                                 () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue())))));
         dokumente.clear();
         namen.clear();
+        volltexteVorher.clear();
+        archivmetadatenVorher.clear();
     }
 
     private void beziehungenLoeschen(String mandant, List<UUID> dokumentIds) throws SQLException {
@@ -114,6 +127,119 @@ public class SucheSchritte {
                 }
                 dokumente.put(zeile.get("name"), new Ort(mandant, id));
                 namen.put(id, zeile.get("name"));
+            }
+        }
+    }
+
+    @Angenommen("der gespeicherte Volltext von «{word}» in «{word}» enthält zerlegte Umlaute")
+    public void volltextZerlegen(String name, String mandant) throws SQLException {
+        Ort ort = dokumente.get(name);
+        assertThat(ort).isNotNull();
+        assertThat(ort.mandant()).isEqualTo(mandant);
+        String volltext = Normalizer.normalize("Einmalige Überprüfung", Normalizer.Form.NFD);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "update " + new MandantCode(mandant).schema() + ".dokument set volltext = ? where id = ?")) {
+            befehl.setString(1, volltext);
+            befehl.setObject(2, ort.id());
+            assertThat(befehl.executeUpdate()).isEqualTo(1);
+        }
+        volltexteVorher.put(name, volltext);
+        archivmetadatenVorher.put(name, archivmetadaten(ort));
+    }
+
+    @Wenn("der Volltext-NFC-Lauf für «{word}» im Prüflauf ausgeführt wird")
+    public void volltextNfcPruefen(String mandant) {
+        volltextNfcAusfuehren(mandant, false);
+        assertThat(volltextNfcAusgabe).containsPattern("[1-9]\\d* abweichend, 0 normalisiert\\.");
+    }
+
+    @Wenn("der Volltext-NFC-Lauf für «{word}» mit Schreiben ausgeführt wird")
+    public void volltextNfcSchreiben(String mandant) {
+        volltextNfcAusfuehren(mandant, true);
+    }
+
+    @Dann("bleiben Volltext und Archivmetadaten von «{word}» in «{word}» unverändert")
+    public void volltextUndMetadatenUnveraendert(String name, String mandant) throws SQLException {
+        Ort ort = dokumente.get(name);
+        assertThat(ort.mandant()).isEqualTo(mandant);
+        assertThat(volltextLaden(ort)).isEqualTo(volltexteVorher.get(name));
+        assertThat(archivmetadaten(ort)).isEqualTo(archivmetadatenVorher.get(name));
+    }
+
+    @Dann("ist der Volltext von «{word}» in «{word}» nach NFC gespeichert")
+    public void volltextNachNfc(String name, String mandant) throws SQLException {
+        Ort ort = dokumente.get(name);
+        assertThat(ort.mandant()).isEqualTo(mandant);
+        assertThat(volltextLaden(ort)).isEqualTo(Normalizer.normalize(volltexteVorher.get(name),
+                Normalizer.Form.NFC));
+    }
+
+    @Dann("bleiben die Archivmetadaten von «{word}» in «{word}» unverändert")
+    public void archivmetadatenUnveraendert(String name, String mandant) throws SQLException {
+        Ort ort = dokumente.get(name);
+        assertThat(ort.mandant()).isEqualTo(mandant);
+        assertThat(archivmetadaten(ort)).isEqualTo(archivmetadatenVorher.get(name));
+    }
+
+    @Dann("meldet der Volltext-NFC-Lauf keine Abweichungen")
+    public void volltextNfcKeineAbweichungen() {
+        assertThat(volltextNfcAusgabe).containsPattern("0 abweichend, 0 normalisiert\\.");
+    }
+
+    @Dann("bleibt der Volltext von «{word}» in «{word}» in zerlegter Form")
+    public void volltextBleibtZerlegt(String name, String mandant) throws SQLException {
+        Ort ort = dokumente.get(name);
+        assertThat(ort.mandant()).isEqualTo(mandant);
+        assertThat(volltextLaden(ort)).isEqualTo(volltexteVorher.get(name));
+    }
+
+    private void volltextNfcAusfuehren(String mandant, boolean schreiben) {
+        List<String> argumente = schreiben ? List.of(mandant, "--schreiben") : List.of(mandant);
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        try (PrintStream aus = new PrintStream(ausgabe, true, StandardCharsets.UTF_8);
+             PrintStream stderr = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
+            int exitCode = CompletableFuture.supplyAsync(
+                    () -> volltextNfcKommando.get().ausfuehren(argumente, aus, stderr)).join();
+            assertThat(exitCode).as(fehler.toString(StandardCharsets.UTF_8)).isZero();
+        }
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
+        volltextNfcAusgabe = ausgabe.toString(StandardCharsets.UTF_8);
+    }
+
+    private String volltextLaden(Ort ort) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "select volltext from " + new MandantCode(ort.mandant()).schema() + ".dokument where id = ?")) {
+            befehl.setObject(1, ort.id());
+            try (var ergebnis = befehl.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getString(1);
+            }
+        }
+    }
+
+    private List<Object> archivmetadaten(Ort ort) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("""
+                     select status, version, geaendert, archiviert, sperre_bis, sha256_pdfa, s3_pdfa,
+                         s3_version_pdfa,
+                         (select count(*) from %s.dokument_datei f where f.dokument_id = d.id),
+                         (select coalesce(string_agg(f.sha256, ',' order by f.rolle, f.nr), '')
+                            from %s.dokument_datei f where f.dokument_id = d.id)
+                     from %s.dokument d where id = ?
+                     """.formatted(new MandantCode(ort.mandant()).schema(),
+                             new MandantCode(ort.mandant()).schema(),
+                             new MandantCode(ort.mandant()).schema()))) {
+            befehl.setObject(1, ort.id());
+            try (var ergebnis = befehl.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                List<Object> werte = new ArrayList<>();
+                for (int spalte = 1; spalte <= 10; spalte++) {
+                    werte.add(ergebnis.getObject(spalte));
+                }
+                return werte;
             }
         }
     }
@@ -286,6 +412,7 @@ public class SucheSchritte {
             String[] werte = namenListe.length > 1 ? zeile.get("wert").split(",") : new String[] {zeile.get("wert")};
             for (int i = 0; i < namenListe.length; i++) {
                 switch (werte[i]) {
+                    case "{200 Zeichen}" -> parameter.add(new String[] {namenListe[i], "a".repeat(200)});
                     case "{201 Zeichen}" -> parameter.add(new String[] {namenListe[i], "a".repeat(201)});
                     case "{Steuerzeichen}" -> parameter.add(new String[] {namenListe[i], "Rech\u0007nung"});
                     case "{leer}" -> parameter.add(new String[] {namenListe[i], ""});

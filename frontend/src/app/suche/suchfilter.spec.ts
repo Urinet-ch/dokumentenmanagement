@@ -1,10 +1,19 @@
-import { LEERE_FILTER, Filterwerte, aktiveFilter, imModus, pruefen, wirksamerModus } from './suchfilter';
+import {
+  LEERE_FILTER,
+  Filterwerte,
+  aktiveFilter,
+  imModus,
+  pruefen,
+  wirksamerModus,
+} from './suchfilter';
 
 const mit = (werte: Partial<Filterwerte>): Filterwerte => ({ ...LEERE_FILTER, ...werte });
 
 describe('pruefen (Req 14.2, Grenzen aus Umsetzung 4.5)', () => {
   it('sendet ohne Eingaben nur Seite und Grösse, ohne Sortierung', () => {
-    expect(pruefen(LEERE_FILTER, 0)).toEqual({ anfrage: { modus: 'volltext', seite: 0, groesse: 20 } });
+    expect(pruefen(LEERE_FILTER, 0)).toEqual({
+      anfrage: { modus: 'volltext', seite: 0, groesse: 20 },
+    });
   });
 
   it('übernimmt alle Filter und sendet die Sortierung im Volltext nur mit Suchbegriff', () => {
@@ -47,6 +56,15 @@ describe('pruefen (Req 14.2, Grenzen aus Umsetzung 4.5)', () => {
     });
   });
 
+  it('übernimmt Suchzeiträume als Schweizer Kalendertage ohne UTC-Verschiebung', () => {
+    expect(
+      pruefen(mit({ datumVon: '2027-03-28', datumBis: '2027-10-31' }), 0).anfrage,
+    ).toMatchObject({
+      datumVon: '2027-03-28',
+      datumBis: '2027-10-31',
+    });
+  });
+
   it.each([
     [{ q: 'x'.repeat(201) }, 'begriff'],
     [{ q: 'a\u0007b' }, 'begriff'],
@@ -78,7 +96,9 @@ describe('pruefen (Req 14.2, Grenzen aus Umsetzung 4.5)', () => {
 
   it('zählt gesetzte Filter ohne Suchbegriff und Sortierung', () => {
     expect(aktiveFilter(mit({ q: 'x', sortierung: 'DATUM' }))).toBe(0);
-    expect(aktiveFilter(mit({ datumVon: '2026-01-01', datumBis: '2026-02-01', art: 'X', tags: ' ' }))).toBe(2);
+    expect(
+      aktiveFilter(mit({ datumVon: '2026-01-01', datumBis: '2026-02-01', art: 'X', tags: ' ' })),
+    ).toBe(2);
   });
 
   it('sendet im Modus hybrid weder Sortierung noch Seite noch Grösse, aber alle Filter', () => {
@@ -131,7 +151,9 @@ describe('imModus', () => {
   });
 
   it('wechselt in den Hybrid ohne Seite, Grösse und Sortierung', () => {
-    expect(imModus({ modus: 'volltext', q: 'a', seite: 4, groesse: 20, sortierung: 'DATUM' }, false)).toEqual({
+    expect(
+      imModus({ modus: 'volltext', q: 'a', seite: 4, groesse: 20, sortierung: 'DATUM' }, false),
+    ).toEqual({
       modus: 'hybrid',
       q: 'a',
     });

@@ -24,6 +24,7 @@ public final class ProblemDetails {
     public static String pruefen(Response antwort, int status, String... erweiterungen) {
         assertThat(antwort.statusCode()).isEqualTo(status);
         assertThat(antwort.contentType()).startsWith("application/problem+json");
+        assertThat(antwort.getHeader("Content-Disposition")).isNull();
         Map<String, Object> inhalt = antwort.jsonPath().getMap("");
         Set<String> erlaubt = new HashSet<>(Set.of("type", "title", "status", "detail", "instance", "fehlercode"));
         erlaubt.addAll(Arrays.asList(erweiterungen));

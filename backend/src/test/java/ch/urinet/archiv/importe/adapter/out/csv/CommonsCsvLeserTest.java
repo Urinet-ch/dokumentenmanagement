@@ -435,6 +435,19 @@ class CommonsCsvLeserTest {
         }
     }
 
+    @Test
+    void fehlerImLetztenDatensatzMeldetKeineTeilzeilen() {
+        String text = "Name;Ort\nMuster AG;Altdorf\nZweiter Eintrag;\"offen\n";
+        Sammler sammler = new Sammler();
+
+        assertThatThrownBy(() -> leser.lesen(schreiben(text.getBytes(StandardCharsets.UTF_8)), GRENZE, sammler))
+                .isInstanceOf(FachFehler.class)
+                .extracting(f -> ((FachFehler) f).code()).isEqualTo(Fehlercode.CSV_UNGUELTIG);
+
+        assertThat(sammler.kopf).isNull();
+        assertThat(sammler.zeilen).isEmpty();
+    }
+
     /** Gesammelte Meldungen des Lesers. */
     record Tabelle(String zeichensatz, char trennzeichen, Kopfzeile kopf, List<CsvTabelle.Zeile> zeilen) {
     }

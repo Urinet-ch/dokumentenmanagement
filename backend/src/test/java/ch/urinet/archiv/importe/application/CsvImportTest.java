@@ -2,6 +2,7 @@ package ch.urinet.archiv.importe.application;
 
 import java.util.Map;
 import java.io.InputStream;
+import ch.urinet.archiv.importe.adapter.out.csv.CommonsCsvLeser;
 import ch.urinet.archiv.importe.domain.DublettenEntscheid;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
@@ -149,6 +150,24 @@ class CsvImportTest {
         assertThatThrownBy(() -> csvImport.hochladen(ImportArt.KONTAKT, false, "k.csv", datei, "inhaber"))
                 .isInstanceOf(FachFehler.class).extracting(f -> ((FachFehler) f).code())
                 .isEqualTo(Fehlercode.CSV_LEER);
+        assertThat(repository.aktualisiert).isNull();
+    }
+
+    @Test
+    void fehlerhafterLetzterDatensatzLegtKeinenImportlaufAn() throws IOException {
+        Path datei = Files.writeString(ordner.resolve("ungueltig.csv"),
+                "Name;Ort\nMuster AG;Altdorf\nZweiter Eintrag;\"offen\n");
+        CsvImport importMitEchtemLeser = new CsvImport(new CommonsCsvLeser(), repository,
+                new ImportEinstellungen(GRENZE, 10_000), laufId -> { },
+                (laufId, dateipfad) -> pruefsumme(dateipfad), laufId -> { }, ids -> Set.of());
+
+        assertThatThrownBy(() -> importMitEchtemLeser.hochladen(ImportArt.KONTAKT, false, "ungueltig.csv", datei,
+                "inhaber"))
+                .isInstanceOf(FachFehler.class).extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(Fehlercode.CSV_UNGUELTIG);
+
+        assertThat(repository.laeufe).isEmpty();
+        assertThat(repository.gespeichert).isEmpty();
         assertThat(repository.aktualisiert).isNull();
     }
 

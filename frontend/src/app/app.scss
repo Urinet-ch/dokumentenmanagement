@@ -251,7 +251,7 @@ nav {
 .knopf,
 .kopfsuche,
 .benutzer {
-  height: 42px;
+  height: 44px;
   border: 1px solid var(--linie);
   border-radius: 12px;
   background: var(--karte);
@@ -261,7 +261,7 @@ nav {
 }
 
 .knopf {
-  min-width: 42px;
+  min-width: 44px;
   padding: 0 11px;
   color: var(--text-2);
   justify-content: center;
@@ -317,7 +317,7 @@ nav {
   gap: 10px;
   padding: 0 10px 0 4px;
   max-width: 40vw;
-  min-width: 0;
+  min-width: 44px;
   color: var(--text);
   text-decoration: none;
   box-sizing: border-box;
@@ -368,6 +368,9 @@ nav {
   pointer-events: none;
 
   a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
     pointer-events: auto;
     color: inherit;
   }
@@ -430,6 +433,8 @@ main {
     gap: 6px;
   }
 
+  // Mit Suche bekommt das Suchfeld den freien Platz; ohne Suche hält der Abstand die Knöpfe rechts
+  .kopf:has(.kopfsuche) .abstand,
   .kopf:has(.kopfsuche) .titel {
     display: none;
   }

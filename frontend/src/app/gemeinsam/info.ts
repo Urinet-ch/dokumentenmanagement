@@ -76,8 +76,18 @@ const SCHLIESSEN_NACH_MS = 200;
     .knopf:hover,
     .knopf:focus-visible,
     :host(.offen) .knopf {
-      background: var(--karte-2);
+      background-color: var(--karte-2);
       color: var(--akzent-text);
+    }
+    /* Handy und Tablet: 44 px Bedienfläche, der sichtbare Kreis und der Platz in der Zeile bleiben gleich */
+    @media (max-width: 959.98px) {
+      .knopf {
+        width: 2.75rem;
+        height: 2.75rem;
+        margin: -0.5rem;
+        padding: 0.5rem;
+        background-clip: content-box;
+      }
     }
     .blase {
       position: fixed;

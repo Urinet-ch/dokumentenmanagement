@@ -22,6 +22,9 @@ const FELDER = {
   Belegnummer: 'belegnummer',
 };
 
+const langesDarstellungsDokument = DOKUMENTE.find((d) => d.id.endsWith('0006'));
+assert.ok(langesDarstellungsDokument, 'synthetischer Darstellungstreffer fehlt');
+
 const dokumentId = (welt, titel) => {
   const echt = welt.echteDokumente?.get(titel);
   if (echt) {
@@ -258,6 +261,20 @@ Then(/^zeigt der Treffer «(.+)» die Belegnummer «(.+)» und den Betrag «(.+)
   const eintrag = this.seite.locator('[data-test=treffer]').filter({ has: this.seite.getByRole('link', { name: titel }) });
   assert.equal(await eintrag.locator('[data-test=belegnummer]').innerText(), nummer);
   assert.ok((await eintrag.innerText()).includes(betrag), await eintrag.innerText());
+});
+
+Then('zeigt der lange synthetische Treffer den Betrag und alle zehn Tags', async function () {
+  const eintrag = this.seite.locator('[data-test=treffer]').first();
+  const werte = await eintrag.evaluate((element, tags) => {
+    const angezeigteTags = [...element.querySelectorAll('.tags li')].map((tag) => tag.textContent.trim());
+    return {
+      partner: element.querySelector('.angaben')?.textContent.includes('Synthetische Darstellungsgesellschaft mit einem aussergewöhnlich langen Namen'),
+      betrag: element.querySelector('.betrag')?.textContent.trim() === "CHF 9'999'999'999.99",
+      tagAnzahl: angezeigteTags.length,
+      alleTags: angezeigteTags.every((tag) => tags.includes(tag)) && new Set(angezeigteTags).size === tags.length,
+    };
+  }, langesDarstellungsDokument.tags);
+  assert.deepEqual(werte, { partner: true, betrag: true, tagAnzahl: 10, alleTags: true });
 });
 
 const schalterWeitere = (seite) => seite.locator('#filterleiste').getByRole('button', { name: /^Weitere Filter/ });
