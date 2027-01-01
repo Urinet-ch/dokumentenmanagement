@@ -112,6 +112,14 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
     Dann antwortet das Quellenregister mit Status 200
     Und hat der Lauf die Zähler gefunden 3, neu 2, Dublette nach Prüfsumme 1, übersprungen 0, Fehler 0, und sie gehen auf
 
+  @req-10.3 @req-10.9
+  Szenario: Zähler, deren Summe überläuft, werden als ungültige Eingabe abgelehnt
+    Angenommen ein Werkzeug von «urinet» hat ein Token vom Scope «import»
+    Wenn das Werkzeug einen Lauf «TROCKEN» der Quelle «generatoren» startet
+    Dann antwortet das Quellenregister mit Status 201
+    Wenn das Werkzeug den Lauf mit überlaufenden Zählern abschliesst
+    Dann antwortet das Quellenregister mit Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
+
   @req-10.6 @req-10.9
   Szenario: Die Prüfsummen-Abfrage meldet nur vorhandene Prüfsummen, ohne IDs
     Angenommen ein Werkzeug von «urinet» hat ein Token vom Scope «import»

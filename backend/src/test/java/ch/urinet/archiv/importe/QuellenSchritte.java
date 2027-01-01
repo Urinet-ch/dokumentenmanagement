@@ -417,6 +417,12 @@ public class QuellenSchritte {
                 "dubletteFachlich", 0, "uebersprungen", 0, "fehler", fehler)));
     }
 
+    @Wenn("das Werkzeug den Lauf mit überlaufenden Zählern abschliesst")
+    public void mitUeberlaufendenZaehlernAbschliessen() {
+        antwort = abschluss(Map.of("zaehler", Map.of("gefunden", 0, "neu", Integer.MAX_VALUE,
+                "dublettePruefsumme", Integer.MAX_VALUE, "dubletteFachlich", 0, "uebersprungen", 2, "fehler", 0)));
+    }
+
     @Dann("hat der Lauf die Zähler gefunden {int}, neu {int}, Dublette nach Prüfsumme {int}, übersprungen {int}, "
             + "Fehler {int}, und sie gehen auf")
     public void zaehler(int gefunden, int neu, int dublette, int uebersprungen, int fehler) {

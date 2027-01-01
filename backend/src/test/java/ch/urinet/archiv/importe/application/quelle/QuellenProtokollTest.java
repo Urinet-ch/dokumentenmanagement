@@ -1,9 +1,16 @@
 package ch.urinet.archiv.importe.application.quelle;
 
 import ch.urinet.archiv.importe.domain.quelle.Quelle;
+import ch.urinet.archiv.importe.adapter.in.rest.QuellenResource;
 import ch.urinet.archiv.importe.adapter.out.protokoll.ZugriffQuellenAenderungsProtokoll;
+import ch.urinet.archiv.importe.domain.quelle.LaufArt;
+import ch.urinet.archiv.importe.domain.quelle.QuellLauf;
+import ch.urinet.archiv.importe.domain.quelle.QuellLaufStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
+import ch.urinet.archiv.importe.domain.quelle.Zaehler;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
@@ -17,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.net.InetAddress;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -94,10 +102,25 @@ class QuellenProtokollTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void laufabschlussMitUeberlaufendenZaehlernWirdAbgelehnt() {
+        QuellenResource resource = new QuellenResource(verwaltung(new InMemoryZugriffProtokoll(eintraege::add)),
+                null, null);
+        var zaehler = new QuellenResource.ZaehlerDto(0, Integer.MAX_VALUE, Integer.MAX_VALUE, 0, 2, 0);
+        var abschluss = new QuellenResource.AbschlussDto(zaehler, null, null, null);
+
+        assertThatThrownBy(() -> resource.laufAbschliessen(id.toString(), abschluss))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+    }
+
     private QuellenVerwaltung verwaltung(InMemoryZugriffProtokoll protokoll) {
         QuellenRegister register = (QuellenRegister) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{QuellenRegister.class}, (proxy, methode, args) -> switch (methode.getName()) {
                     case "finde" -> Optional.ofNullable(stand);
+                    case "lauf" -> Optional.of(new QuellLauf(id, id, "probe", LaufArt.TROCKEN,
+                            QuellLaufStatus.LAEUFT, Zaehler.NULL, List.of(), Optional.empty(), Instant.EPOCH,
+                            Optional.empty()));
                     case "anlegen" -> {
                         stand = new Quelle((UUID) args[0], (String) args[1], (String) args[2], (QuellenTyp) args[3],
                                 (String) args[4], QuellenStatus.OFFEN, Optional.empty(), false, Optional.empty(),

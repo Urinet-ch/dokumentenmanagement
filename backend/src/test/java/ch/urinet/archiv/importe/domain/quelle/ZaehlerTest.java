@@ -25,6 +25,14 @@ class ZaehlerTest {
     }
 
     @Test
+    void summeDarfNichtUeberlaufen() {
+        assertThat(new Zaehler(0, Integer.MAX_VALUE, Integer.MAX_VALUE, 0, 2, 0)
+                .gueltigFuer(LaufArt.TROCKEN)).isFalse();
+        assertThat(new Zaehler(Integer.MAX_VALUE, Integer.MAX_VALUE, 0, 0, 0, 0)
+                .gueltigFuer(LaufArt.TROCKEN)).isTrue();
+    }
+
+    @Test
     void quelleDesDokuments() {
         assertThat(QuellenTyp.MAC_EINGANG.dokumentQuelle()).contains("ORDNER");
         assertThat(QuellenTyp.ORDNER.dokumentQuelle()).contains("ORDNER");
