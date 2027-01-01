@@ -725,7 +725,14 @@ jobs:
           # weil ein Runner auch in der Schweiz stehen kann. Die Bereitschaft von API und Keycloak (OIDC) belegt
           # «Container gesund» über das Deploy-Kommando auf der VPS. Ohne Sperre (Notfallvariante) gelten die Erwartungen
           # wie vor Spec 16.
-          code() { curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$1"; }
+          # Ein Abruf ohne Antwort (Zeitüberschreitung, Netzfehler) ergibt 000 und wird wiederholt, statt den Schritt
+          # abzubrechen. Gemeldet wird nur der curl-Exit-Code, keine Adresse.
+          code() {
+            local ist rc=0
+            ist=$(curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$1") || rc=$?
+            if [ "$rc" -ne 0 ]; then echo "Abruf ohne Antwort (curl $rc, $(date -u +%T) UTC)" >&2; ist=000; fi
+            echo "$ist"
+          }
           gesperrt=403
           if [ "$ZUGANG_LANDSPERRE" = aus ]; then gesperrt=""; fi
           auth_gesperrt=$gesperrt
@@ -744,7 +751,11 @@ jobs:
           fehler=0
           sperre=0
           erwarte() {
-            ist=$(code "$3")
+            for _ in 1 2 3; do
+              ist=$(code "$3")
+              if [ "$ist" != 000 ]; then break; fi
+              sleep 10
+            done
             if [ "$ist" = "$1" ]; then
               echo "Prüfung erfolgreich: $ist"
             elif [ -n "$2" ] && [ "$ist" = "$2" ]; then
