@@ -91,6 +91,20 @@ export const DOKUMENTE = [
     nurMitSuchbegriff: true,
     text: 'Offerte für das Clubheim Altdorf.',
   },
+  {
+    id: '0b6f1d3e-0000-4000-8000-000000000006',
+    titel: 'Darstellungstest mit besonders langem synthetischem Dokumenttitel für kleine Bildschirme',
+    art: 'QUITTUNG',
+    datum: '2026-05-12',
+    partnerId: '0b6f1d3e-0000-4000-8000-0000000000a4',
+    partnerName: 'Synthetische Darstellungsgesellschaft mit einem aussergewöhnlich langen Namen',
+    belegnummer: 'D-2026-DARSTELLUNG-TEST',
+    betrag: 9999999999.99,
+    richtung: 'AUSGABE',
+    tags: Array.from({ length: 10 }, (_, i) => `darstellungstest-tag-${String(i + 1).padStart(2, '0')}-lang`),
+    nurMitSuchbegriff: true,
+    text: 'Darstellungstest mit langen synthetischen Werten und vielen Tags.',
+  },
 ];
 
 // Hybridsuche (Spec 02, Aufgabe 6.6): 45 Dokumente mit einem gemeinsamen Wort. Die Reihenfolge der Antwort im Modus
