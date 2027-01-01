@@ -33,6 +33,8 @@ class ChatAttrappe extends ChatPort {
   gespraechManuell = false;
   gespraechAntworten: Subject<GespeicherteNachricht[]>[] = [];
   vorgeschlagen: string[] = [];
+  analyseSchluessel: string[] = [];
+  analyseFehler = false;
 
   fragen(frage: string, gespraechId: string | null): Observable<ChatEreignis> {
     const strom = new Subject<ChatEreignis>();
@@ -69,8 +71,10 @@ class ChatAttrappe extends ChatPort {
     const n = this.verlauf.get(id);
     return n ? of(n) : throwError(() => new ChatFehler('NICHT_GEFUNDEN'));
   }
-  analyseVorschlagen(id: string): Observable<string> {
+  analyseVorschlagen(id: string, schluessel: string): Observable<string> {
     this.vorgeschlagen.push(id);
+    this.analyseSchluessel.push(schluessel);
+    if (this.analyseFehler) return throwError(() => new ChatFehler('VERBINDUNG'));
     return of('00000000-0000-0000-0000-000000000001');
   }
 }
@@ -679,6 +683,29 @@ describe('Chat (Req 6.1–6.3)', () => {
     darfAnalyse = false;
     fixture.detectChanges();
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();
+  });
+
+  it('wiederholt einen gescheiterten Analysevorschlag mit demselben Schlüssel (Spec 01, Req 17.18)', async () => {
+    const nachricht = (id: string) => ({
+      id, rolle: 'ASSISTENT' as const, inhalt: id, quellen: [], status: 'OK' as const, zeit: '', analyseMoeglich: true,
+    });
+    port.verlauf.set('g1', [nachricht('1'), nachricht('2')]);
+    (element.querySelector('[data-test=gespraech]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    const vorschlagen = async () => {
+      knopf(t.analyseVorschlagen)!.click();
+      await fixture.whenStable();
+    };
+    port.analyseFehler = true;
+    await vorschlagen();
+    port.analyseFehler = false;
+    await vorschlagen();
+    await vorschlagen();
+    expect(port.vorgeschlagen).toEqual(['1', '1', '2']);
+    const [erster, zweiter, andere] = port.analyseSchluessel;
+    expect(erster).toMatch(/^[0-9a-f-]{36}$/);
+    expect(zweiter).toBe(erster);
+    expect(andere).not.toBe(erster);
   });
 
   it('blendet die Analyse nach einem Steuerwerkzeugaufruf im laufenden Gespräch aus', async () => {

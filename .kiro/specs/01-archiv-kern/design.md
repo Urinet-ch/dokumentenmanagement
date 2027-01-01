@@ -42,6 +42,18 @@ transaktionale `WiederholungsSchutz`-Komponente und benötigen kein weiteres Cha
 die Mappenanforderung behalten ihren Schlüssel bei einem unklaren Netzfehler; Erfolg oder geänderte Eingaben erneuern
 ihn. Für andere Aufrufstellen gilt weiterhin Aufgabe 57.1 bzw. deren Folgeauftrag.
 
+### Umsetzung (Wiederholungsschutz, Auftrag 3, 01.01.2027)
+
+`POST /wissensbasis/exporte` verwendet den leeren Anfrageinhalt und den festen Endpunkt als
+Prüfsummeingabe. Eine Wiederholung liest den bestehenden Export zurück; nur eine neue
+Reservierung erzeugt Export, Protokolleintrag und Auftrag. `POST /wissensentwuerfe/analyse`
+prüft bei jedem Aufruf die Chatantwort sowie die Sichtbarkeit ihrer Dokument- und
+Wissensseitenquellen, bevor der vorhandene Entwurfsschlüssel erneut verwendet wird. Dadurch
+liefert auch ein inzwischen abgelehnter Entwurf dieselbe ID und seinen aktuellen Stand, ohne
+einen neuen Entwurf anzulegen. Die Exportseite und der Analysevorschlag im Chat (je
+Nachricht) halten ihren Schlüssel nach einem Fehler fest und löschen ihn nach erfolgreicher
+Annahme. Es ist kein Changeset nötig.
+
 ### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
 - Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.
 - Der Kontakt wird sofort gespeichert, seine ID aber nur im Kartenentwurf gehalten und erst mit der Dokumentbestätigung gesendet. Ein verworfener Entwurf löscht den Kontakt nicht. Nach einem nicht eindeutig beantworteten Speichern wird erneut gesucht, um eine doppelte Anlage zu vermeiden.
