@@ -9,6 +9,7 @@ import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDChoice;
 import org.apache.pdfbox.pdmodel.interactive.form.PDField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
@@ -17,7 +18,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -74,11 +74,15 @@ final class PdfFormularwerte {
 
             List<String> texte;
             if (feld instanceof PDTextField text && !text.isPassword()) {
-                rohwertePruefen(feld, false);
-                String wert = text.getValue();
-                texte = List.of(wert == null ? "" : wert);
+                // Gelesen wird genau der geprüfte Wert; ein Wert als Datenstrom wird nicht übernommen
+                if (!(textwert(feld, formular) instanceof COSString wert)) {
+                    continue;
+                }
+                rohwertePruefen(wert, null);
+                texte = List.of(wert.getString());
             } else if (feld instanceof PDChoice auswahl) {
-                rohwertePruefen(feld, true);
+                rohwertePruefen(feld.getCOSObject().getDictionaryObject(COSName.V),
+                        feld.getCOSObject().getDictionaryObject(COSName.OPT));
                 List<String> export = auswahl.getOptionsExportValues();
                 List<String> anzeige = auswahl.getOptionsDisplayValues();
                 if (export.size() > 100_000 || anzeige.size() > 100_000) {
@@ -122,37 +126,49 @@ final class PdfFormularwerte {
         return List.copyOf(werte);
     }
 
-    private static void rohwertePruefen(PDField feld, boolean mitOptionen) {
-        var zuPruefen = new ArrayDeque<COSBase>();
-        COSBase wert = feld.getCOSObject().getDictionaryObject(COSName.V);
-        if (wert != null) {
-            zuPruefen.add(wert);
-        }
-        if (mitOptionen) {
-            COSBase optionen = feld.getCOSObject().getDictionaryObject(COSName.OPT);
-            if (optionen != null) {
-                zuPruefen.add(optionen);
+    /** Wert eines Textfelds wie bei {@link PDTextField#getValue()}: eigener, sonst von oben geerbter Eintrag. */
+    private static COSBase textwert(PDField feld, PDAcroForm formular) {
+        for (PDField stufe = feld; stufe != null; stufe = stufe.getParent()) {
+            if (stufe.getCOSObject().containsKey(COSName.V)) {
+                return stufe.getCOSObject().getDictionaryObject(COSName.V);
             }
         }
+        return formular.getCOSObject().getDictionaryObject(COSName.V);
+    }
 
-        var besucht = new IdentityHashMap<COSBase, Boolean>();
+    /**
+     * Zählt so, wie PDFBox dekodiert: einen mehrfach verwendeten Wert bei jeder Verwendung, bei Optionen höchstens
+     * das Paar aus Export- und Anzeigewert.
+     */
+    private static void rohwertePruefen(COSBase wert, COSBase optionen) throws IOException {
         long bytes = 0;
-        while (!zuPruefen.isEmpty()) {
-            COSBase rohwert = zuPruefen.removeFirst();
-            if (rohwert instanceof COSString text) {
-                bytes += text.getBytes().length;
-                if (bytes > MAX_ROHWERTE_BYTES) {
-                    throw new FormulartextGrenzeException();
+        for (COSBase rohwert : new COSBase[] {wert, optionen}) {
+            if (rohwert instanceof COSArray liste) {
+                if (liste.size() > 100_000) {
+                    throw new IOException("Zu viele Auswahlwerte");
                 }
-            } else if (rohwert instanceof COSArray array && besucht.put(array, Boolean.TRUE) == null) {
-                for (int i = 0; i < array.size(); i++) {
-                    COSBase element = array.getObject(i);
-                    if (element != null) {
-                        zuPruefen.addLast(element);
+                for (int i = 0; i < liste.size(); i++) {
+                    COSBase element = liste.getObject(i);
+                    if (element instanceof COSArray paar) {
+                        for (int k = 0; k < Math.min(paar.size(), 2); k++) {
+                            bytes = addieren(bytes, paar.getObject(k));
+                        }
+                    } else {
+                        bytes = addieren(bytes, element);
                     }
                 }
+            } else {
+                bytes = addieren(bytes, rohwert);
             }
         }
+    }
+
+    private static long addieren(long bytes, COSBase rohwert) {
+        long summe = rohwert instanceof COSString text ? bytes + text.getBytes().length : bytes;
+        if (summe > MAX_ROHWERTE_BYTES) {
+            throw new FormulartextGrenzeException();
+        }
+        return summe;
     }
 
     /**
