@@ -42,9 +42,13 @@ Dieses Dokument vergleicht `315d75d4c` mit `origin/main` auf
 - Den Prüflauf `volltext-nfc` je Mandant zuerst ohne Schreiboption ausführen,
   das Ergebnis Fabian vorlegen und erst nach Freigabe den Schreiblauf ausführen.
   Siehe [Volltexte nach NFC normalisieren](./volltext-nfc-nachberechnen.md).
-- Die Import-Konfiguration für Offerten und Lieferantenbelege bleibt offen. Die
-  Startwerte K11 sind in [Spec 09](../../.kiro/specs/09-produktivimport/requirements.md)
-  noch nicht festgelegt.
+- K11 ist mit Entscheid vom 31.12.2026, Aufgabe 29.8a und den Seed-Regeln
+  entschieden. Für bestehende Archive beschreibt
+  [Spec 09](../../.kiro/specs/09-produktivimport/design.md) die manuelle
+  Aktivierung über `GET /api/v1/konfiguration` und `PUT /api/v1/konfiguration`.
+  Ein Repo-Nachweis, ob sie nach den Deploys erfolgt ist, liegt nicht vor; die
+  Aktivierung bzw. ihr Status ist noch zu prüfen. Es fehlen weder eine
+  K11-Entscheidung noch Startwerte.
 - Das Mac-Werkzeug auf denselben Quellstand wie das Archiv bringen und lokal
   prüfen. Siehe [Mac-Anleitung](./lokale-vorschlaege-mac.md).
 - Die Mailfilter auf die geänderten Alarm-Betreffe prüfen und nötigenfalls
