@@ -267,7 +267,7 @@ class CsvImportSpeicherTest {
             try (JsonRepository repository = new JsonRepository(json, Path.of(args[1]).resolve("zeilen.jsonl"))) {
                 CsvImport csvImport = new CsvImport(new CommonsCsvLeser(), repository,
                         new ImportEinstellungen(MAX_GROESSE, FELD_GRENZE), laufId -> { },
-                        (laufId, datei) -> pruefsumme(datei), laufId -> { }, ids -> Set.of());
+                        (laufId, datei) -> pruefsumme(datei), laufId -> { }, ids -> Set.of(), null);
                 CsvImport.Hochgeladen hochgeladen = csvImport.hochladen(ImportArt.KONTAKT, false, "messung.csv",
                         Path.of(args[0]), "inhaber");
                 String antwort = json.writeValueAsString(Map.of("kopf", hochgeladen.lauf().kopf().namen(),

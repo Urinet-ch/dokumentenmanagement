@@ -21,6 +21,7 @@ import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
@@ -30,6 +31,8 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -212,28 +215,49 @@ public class ImportResource {
             description = "Erkennt Zeichensatz und Trennzeichen und speichert den Lauf. Unbekannte oder abweichende "
                     + "Kopfzeile → 200 mit Spalten und Vorschlag (Zuordnungsdialog); bekannte → 202 "
                     + "(VORSCHAU_AUSSTEHEND). Dateien über 5 MiB → 413 (DATEI_ZU_GROSS).")
+    @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = false,
+            description = "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+            schema = @Schema(format = "uuid"))
     @APIResponse(responseCode = "200", description = "Zuordnung nötig", content = @Content(
             mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = HochgeladenDto.class)))
     @APIResponse(responseCode = "202", description = "Zuordnung bekannt, Vorschau ausstehend", content = @Content(
             mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = HochgeladenDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG: Importart, Vollexport oder Datei ungültig")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt")
     @APIResponse(responseCode = "413", description = "DATEI_ZU_GROSS: Datei über archiv.import.max-groesse (5 MiB)")
     @APIResponse(responseCode = "422", description = "CSV_UNGUELTIG oder CSV_LEER")
     public Response hochladen(@QueryParam("art") String art, @QueryParam("vollexport") String vollexport,
-                              @RestForm("datei") @Schema(type = SchemaType.STRING, format = "binary") FileUpload datei) {
+                              @RestForm("datei") @Schema(type = SchemaType.STRING, format = "binary") FileUpload datei,
+                              @HeaderParam("Idempotency-Key") String idempotencyKey) {
         aufloesung.pruefen();
+        UUID schluessel = idempotenzSchluessel(idempotencyKey);
         ImportArt importArt = art(art);
         boolean voll = vollexport(vollexport);
         if (datei == null || datei.uploadedFile() == null) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         CsvImport.Hochgeladen ergebnis = csvImport.hochladen(importArt, voll, datei.fileName(), datei.uploadedFile(),
-                benutzer());
+                benutzer(), schluessel);
         ImportLauf lauf = ergebnis.lauf();
         HochgeladenDto antwort = new HochgeladenDto(LaufDto.aus(lauf), spalten(lauf),
                 ergebnis.vorschlag().map(ZuordnungDto::aus).orElse(null));
         return Response.status(ergebnis.vorschlag().isPresent() ? Response.Status.OK : Response.Status.ACCEPTED)
                 .entity(antwort).build();
+    }
+
+    private static UUID idempotenzSchluessel(String wert) {
+        if (wert == null) {
+            return null;
+        }
+        try {
+            UUID schluessel = UUID.fromString(wert);
+            if (!schluessel.toString().equalsIgnoreCase(wert)) {
+                throw new IllegalArgumentException();
+            }
+            return schluessel;
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 
     @GET

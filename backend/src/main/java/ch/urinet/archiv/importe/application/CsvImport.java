@@ -1,6 +1,7 @@
 package ch.urinet.archiv.importe.application;
 
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.importe.domain.CsvTabelle;
@@ -25,6 +26,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -76,10 +78,11 @@ public class CsvImport {
     private final ImportAblage ablage;
     private final UebernahmeAuftraege uebernahme;
     private final InaktiveKontakte inaktive;
+    private final WiederholungsSchutz wiederholungen;
 
     public CsvImport(CsvLeser leser, ImportRepository repository, ImportEinstellungen einstellungen,
                      VorschauAuftraege vorschau, ImportAblage ablage, UebernahmeAuftraege uebernahme,
-                     InaktiveKontakte inaktive) {
+                     InaktiveKontakte inaktive, WiederholungsSchutz wiederholungen) {
         this.leser = leser;
         this.inaktive = inaktive;
         this.repository = repository;
@@ -87,6 +90,7 @@ public class CsvImport {
         this.vorschau = vorschau;
         this.ablage = ablage;
         this.uebernahme = uebernahme;
+        this.wiederholungen = wiederholungen;
     }
 
     /** Ergebnis des Uploads; {@code vorschlag} nur im Status {@code ZUORDNUNG_NOETIG} (Zuordnungsdialog, Req 13.2). */
@@ -104,6 +108,12 @@ public class CsvImport {
      */
     @Transactional
     public Hochgeladen hochladen(ImportArt art, boolean vollexport, String dateiname, Path datei, String benutzer) {
+        return hochladen(art, vollexport, dateiname, datei, benutzer, null);
+    }
+
+    @Transactional
+    public Hochgeladen hochladen(ImportArt art, boolean vollexport, String dateiname, Path datei, String benutzer,
+                                 UUID schluessel) {
         UUID id = UUID.randomUUID();
         long groesse = groesse(datei);
         String sha256 = sha256(datei);
@@ -112,6 +122,20 @@ public class CsvImport {
             LOG.infof("CSV-Import abgelehnt: lauf=%s fehlercode=%s grenze=%d", id, Fehlercode.DATEI_ZU_GROSS,
                     einstellungen.maxGroesse());
             throw new FachFehler(Fehlercode.DATEI_ZU_GROSS);
+        }
+        if (schluessel != null) {
+            String name = dateiname == null ? "-1:" : dateiname.length() + ":" + dateiname;
+            byte[] anfrage = (art.code() + "\n" + vollexport + "\n" + name + "\n" + sha256)
+                    .getBytes(StandardCharsets.UTF_8);
+            WiederholungsSchutz.Reservierung reservierung = wiederholungen.starten(benutzer,
+                    "POST /api/v1/importe/crm", schluessel, anfrage, id);
+            if (!reservierung.neu()) {
+                ImportLauf lauf = repository.lauf(reservierung.ergebnisId())
+                        .orElseThrow(() -> new IllegalStateException("Importlauf der Wiederholungsanfrage fehlt"));
+                return new Hochgeladen(lauf, lauf.status() == LaufStatus.ZUORDNUNG_NOETIG
+                        ? Optional.of(Zuordnungsvorschlag.fuer(lauf.art(), lauf.kopf())) : Optional.empty());
+            }
+            id = reservierung.ergebnisId();
         }
         Erfassung erfassung = new Erfassung(id, art, vollexport, dateiname(dateiname), sha256, benutzer);
         try {

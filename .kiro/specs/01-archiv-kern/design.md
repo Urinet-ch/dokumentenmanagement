@@ -31,11 +31,15 @@ fehlgeschlagener Erstversuch, abgelaufener Schlüssel, gleiche Namen mit neuem S
 und Browser-Test für stabilen Schlüssel bei Wiederholung. Die sechs übrigen Aufrufstellen
 aus Req 17.18 werden in Folgeaufträgen ergänzt.
 
-### Zwischenstand (Wiederholungsschutz, Auftrag 4, 01.01.2027)
+### Umsetzung (Wiederholungsschutz, Auftrag 4, 01.01.2027)
 
-Die ergänzten Szenarien prüfen die Übernahme eines abgelaufenen Schlüssels vor der
-Bereinigung und den täglichen Aufräumlauf mit abgelaufenem und gültigem Schlüssel.
-Der Wiederholungsschutz für den CRM-Import ist noch nicht umgesetzt.
+Der CRM-Upload reserviert nach Grössen- und SHA-256-Ermittlung in der Transaktion die
+Lauf-ID; die Anfrageprüfsumme umfasst Importart, Vollexport, Dateiname und Datei-SHA-256.
+Eine Wiederholung liest den aktuellen Lauf und gegebenenfalls seinen Zuordnungsvorschlag,
+ohne CSV-Verarbeitung, Ablage oder neuen Vorschauauftrag. Abgelehnte Dateien rollen die
+Reservierung zurück. Die Ablage und ihr Verhalten bei nachfolgenden Fehlern bleiben
+unverändert. Die Oberfläche behält den Schlüssel bei unveränderten Angaben bis zum Erfolg.
+Die ergänzten Szenarien prüfen ausserdem Übernahme abgelaufener Schlüssel und Bereinigung.
 
 ### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
 - Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.

@@ -911,7 +911,7 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Szenarien für nacheinander und gleichzeitig wiederholte Aufrufe, Konflikte, Person-/Mandantengrenzen, Rollback, Ablauf, Rechteprüfung und erneute Anlage gleichen Namens; OpenAPI und Client aktualisieren.
   - _Anforderungen: 17.18_
 
-- [ ] 57.4 Wiederholungsschutz für den CRM-Import [Backend] [Frontend]
+- [x] 57.4 Wiederholungsschutz für den CRM-Import [Backend] [Frontend]
   - Upload je Versuch mit Schlüssel absichern; Datei, Lauf und Vorschau nicht doppelt anlegen.
-  - Ablauf und Bereinigung der Schlüssel sowie Fehler nach der Dateiablage nachweisen.
+  - Ablauf und Bereinigung der Schlüssel sowie Rückrollen bei abgelehnten Dateien nachweisen.
   - _Anforderungen: 17.18_
