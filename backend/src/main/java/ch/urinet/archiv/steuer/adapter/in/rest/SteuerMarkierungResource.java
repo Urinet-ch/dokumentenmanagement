@@ -183,7 +183,8 @@ public class SteuerMarkierungResource {
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: Steuerfunktion nicht freigeschaltet")
     @APIResponse(responseCode = "404", description = "Dokument nicht gefunden")
-    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Dokument nicht archiviert")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Dokument nicht archiviert oder "
+            + "Schlüssel mit anderem Anfrageinhalt")
     @APIResponse(responseCode = "422", description = "Kategorie oder manuelle Begründung ungültig")
     public Response anlegen(@PathParam("id") UUID dokumentId, AngabenDto dto,
                             @HeaderParam("Idempotency-Key") String idempotencyKey) {

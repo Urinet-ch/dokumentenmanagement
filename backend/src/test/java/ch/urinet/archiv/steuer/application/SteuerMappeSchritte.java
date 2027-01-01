@@ -430,9 +430,44 @@ public class SteuerMappeSchritte {
         antwort = mappeAnfordern(benutzer, schluessel);
     }
 
+    @Wenn("«{word}» mit Idempotency-Key «{}» zweimal gleichzeitig eine Mappe für dieses Jahr anfordert")
+    public void mappeGleichzeitig(String benutzer, String schluessel) throws Exception {
+        merkeSchluessel(MANDANT, benutzer, MAPPE_WIEDERHOLUNGS_ENDPUNKT, schluessel);
+        letzterMappeSchluessel = schluessel;
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            List<CompletableFuture<Response>> laufend = List.of(1, 2).stream()
+                    .map(i -> CompletableFuture.supplyAsync(() -> {
+                        try {
+                            assertThat(start.await(10, TimeUnit.SECONDS)).isTrue();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException("Parallele Mappenanfrage unterbrochen", e);
+                        }
+                        return mappeAnfordern(benutzer, schluessel);
+                    }, pool)).toList();
+            start.countDown();
+            for (CompletableFuture<Response> anfrage : laufend) {
+                antwort = anfrage.get(30, TimeUnit.SECONDS);
+                mappeMerken(MANDANT, antwort);
+                assertThat(antwort.statusCode()).isEqualTo(202);
+                UUID id = UUID.fromString(antwort.jsonPath().getString("id"));
+                assertThat(mappeId == null || mappeId.equals(id)).isTrue();
+                mappeId = id;
+            }
+        }
+    }
+
     @Wenn("«{word}» mit demselben Idempotency-Key erneut eine Mappe für dieses Jahr anfordert")
     public void mappeMitGleichemSchluesselErneut(String benutzer) {
         antwort = mappeAnfordern(benutzer, letzterMappeSchluessel);
+    }
+
+    @Wenn("«{word}» mit demselben Idempotency-Key eine Mappe für ein anderes Jahr anfordert")
+    public void mappeAnderesJahr(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).header("Idempotency-Key", letzterMappeSchluessel)
+                .post("/api/v1/steuerjahre/" + (steuerjahr < 9999 ? steuerjahr + 1 : steuerjahr - 1) + "/mappen");
+        mappeMerken(MANDANT, antwort);
     }
 
     @Dann("wird die Mappe mit Status {int} angelegt")

@@ -45,6 +45,14 @@ Funktionalität: Wiederholungsschutz für Steuermarkierungen und Steuermappen
     Dann bleibt die Mappe dieselbe und es gibt genau einen Mappenauftrag
 
   @req-17.18
+  Szenario: Gleichzeitige Mappenanfragen mit gleichem Schlüssel legen nur eine Mappe an
+    Angenommen ein freies Steuerjahr für Mappen-Wiederholungen liegt vor
+    Wenn «inhaber-urinet» mit Idempotency-Key «20000000-0000-4000-8000-000000000005» zweimal gleichzeitig eine Mappe für dieses Jahr anfordert
+    Dann bleibt die Mappe dieselbe und es gibt genau einen Mappenauftrag
+    Wenn «inhaber-urinet» mit demselben Idempotency-Key eine Mappe für ein anderes Jahr anfordert
+    Dann antwortet die Anfrage mit Status 409 und Fehlercode «STATUS_KONFLIKT»
+
+  @req-17.18
   Szenario: Eine abgeschlossene Mappe bleibt bei Wiederholung dieselbe
     Angenommen ein freies Steuerjahr für Mappen-Wiederholungen liegt vor
     Wenn «inhaber-urinet» mit Idempotency-Key «20000000-0000-4000-8000-000000000004» eine Mappe für dieses Jahr anfordert
@@ -53,7 +61,7 @@ Funktionalität: Wiederholungsschutz für Steuermarkierungen und Steuermappen
     Und «inhaber-urinet» dieselbe Mappe mit demselben Idempotency-Key wiederholt anfordert
     Dann bleibt die Mappe dieselbe und es gibt genau einen Mappenauftrag
 
-  @req-17.18
+  @req-17.18 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
   Szenario: Eine Wiederholung prüft die Jahresfreigabe des Treuhänders erneut
     Angenommen ein freies Steuerjahr für Mappen-Wiederholungen liegt vor
     Und der Inhaber gibt dieses Jahr dem Treuhänder frei
@@ -63,7 +71,7 @@ Funktionalität: Wiederholungsschutz für Steuermarkierungen und Steuermappen
     Und «treuhaender-urinet» dieselbe Mappe mit demselben Idempotency-Key wiederholt anfordert
     Dann antwortet die Mappenanfrage mit Status 403
 
-  @req-17.18
+  @req-17.18 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
   Szenario: Schlüssel einer anderen Person und eines anderen Mandanten teilen kein Ergebnis
     Angenommen ein freies Steuerjahr für Mappen-Wiederholungen liegt vor
     Und der Inhaber gibt dieses Jahr dem Treuhänder frei

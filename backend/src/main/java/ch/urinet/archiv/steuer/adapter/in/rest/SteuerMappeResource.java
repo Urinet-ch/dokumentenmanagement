@@ -74,7 +74,8 @@ public class SteuerMappeResource {
             schema = @Schema(format = "uuid"))
     @APIResponse(responseCode = "202", description = "Asynchroner Mappe-Auftrag eingereiht")
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
-    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: bereits eine offene Mappe "
+            + "für dieses Jahr oder Schlüssel mit anderem Anfrageinhalt")
     public Response anfordern(@PathParam("jahr") int jahr,
                               @HeaderParam("Idempotency-Key") String idempotencyKey,
                               @HeaderParam("X-Real-Ip") @Parameter(hidden = true) String ip) {

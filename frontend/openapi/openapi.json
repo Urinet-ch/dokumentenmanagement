@@ -9625,7 +9625,7 @@
             "description" : "Dokument nicht gefunden"
           },
           "409" : {
-            "description" : "STATUS_KONFLIKT: Dokument nicht archiviert"
+            "description" : "STATUS_KONFLIKT: Dokument nicht archiviert oder Schlüssel mit anderem Anfrageinhalt"
           },
           "422" : {
             "description" : "Kategorie oder manuelle Begründung ungültig"
@@ -14629,7 +14629,7 @@
             "description" : "ANFRAGE_UNGUELTIG"
           },
           "409" : {
-            "description" : "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt"
+            "description" : "STATUS_KONFLIKT: bereits eine offene Mappe für dieses Jahr oder Schlüssel mit anderem Anfrageinhalt"
           },
           "401" : {
             "description" : "Not Authorized"
