@@ -133,7 +133,7 @@ describe('Wissenspaket importieren', () => {
     expect(auffrischen).toHaveBeenCalledOnce();
   });
 
-  it('führt den Upload nach dem Verlassen zu Ende und lädt die Entwurfsliste bei Rückkehr vom Server', async () => {
+  it('aktualisiert den Zähler nach abgeschlossenem Upload auch nach dem Verlassen der Ansicht', async () => {
     const request = hochladen();
     fixture.destroy();
 
@@ -143,7 +143,7 @@ describe('Wissenspaket importieren', () => {
     request.flush(bericht, { status: 201, statusText: 'Created' });
     expect(fixture.nativeElement.textContent).toBe(zurueckgekehrteAnsicht);
     expect(fixture.nativeElement.querySelector('section[aria-labelledby="importbericht"]')).toBeNull();
-    expect(auffrischen).not.toHaveBeenCalled();
+    expect(auffrischen).toHaveBeenCalledOnce();
 
     const liste = TestBed.createComponent(WissenEntwuerfe);
     liste.detectChanges();
