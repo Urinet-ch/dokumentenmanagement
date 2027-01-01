@@ -152,4 +152,16 @@ class NormalisiererTest {
                 .isNotEqualTo(Normalisierer.plzVergleich("11"));
         assertThat(Normalisierer.plzVergleich("CH-8000")).isEqualTo(Normalisierer.plzVergleich("8000"));
     }
+
+    @ParameterizedTest(name = "«{0}» → «{1}»")
+    @CsvSource(delimiter = '|', value = {
+            "ch 8000  | Z:8000",
+            "CH - 8000 | Z:8000",
+            "00-950   | Z:00950",
+            "1234-567 | Z:1234567",
+            "D-80331  | A:80331:D-80331",
+            "-        | ''"})
+    void plzVergleichOhneBuchstabenNurUeberZiffern(String eingabe, String erwartet) {
+        assertThat(Normalisierer.plzVergleich(eingabe)).isEqualTo(erwartet);
+    }
 }

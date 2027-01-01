@@ -15,6 +15,8 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -131,10 +133,23 @@ class JdbcKontaktRegisterTest {
                 new BigDecimal("0.6"), KontaktSuche.Status.ALLE, null, null, 0, 50);
 
         assertThat(im(URINET, () -> register.liste(suche).eintraege())).extracting(Kontakt::id)
-                .containsExactly(britisch);
+                .as("auch der auf Ziffern gekürzte Altwert bleibt auffindbar")
+                .containsExactly(britisch, ziffernAltbestand);
         assertThat(im(ZWEITER, () -> register.liste(suche).eintraege())).extracting(Kontakt::id)
                 .containsExactly(fremderMandant);
-        assertThat(ziffernAltbestand).isNotEqualTo(britisch);
+    }
+
+    /** Der Vergleichsschlüssel entsteht in Java und in der Abfrage; beide müssen für jede Form gleich sein. */
+    @ParameterizedTest
+    @ValueSource(strings = {"6003", "CH-6003", "ch 6003", "CH - 6003", "00-950", "1234-567", "111 22", "SW1A 1AA",
+            "1234 ab", "D-80331", "CHX 1", "AD500"})
+    void plzVergleichsschluesselIstInJavaUndDatenbankGleich(String plz) throws SQLException {
+        mandantenAnlegen();
+        String name = "Plz Gleichheit " + UUID.randomUUID().toString().substring(0, 8);
+        UUID id = anlegen(URINET, name, plz);
+
+        assertThat(im(URINET, () -> register.mitSchluesseln(List.of(), List.of(), List.of(Normalisierer.name(name)),
+                List.of(Normalisierer.plzVergleich(plz))))).extracting(t -> t.kontakt().id()).containsExactly(id);
     }
 
     @Test

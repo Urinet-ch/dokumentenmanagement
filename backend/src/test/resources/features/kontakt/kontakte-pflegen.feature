@@ -77,6 +77,7 @@ Funktionalität: Kontakte ansehen und pflegen (Aufgabe 4.11)
       | MUSTERSTADT               | 2      | K1, K2   |
       | 6004                      | 1      | K3       |
       | CH-6004                   | 1      | K3       |
+      | 6004 Beispielort          | 1      | K3       |
       | sw1a1aa                   | 1      | K5       |
       | 1234ab                    | 1      | K6       |
       | buero@HOLZBAU.example.org | 1      | K2       |

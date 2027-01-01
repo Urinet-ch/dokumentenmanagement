@@ -21,8 +21,8 @@ public final class Normalisierer {
     private static final Pattern LEERRAUM = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern RAND_LEERRAUM = Pattern.compile("^\\s+|\\s+$", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern NICHT_ZIFFER = Pattern.compile("[^0-9]");
-    private static final Pattern PLZ_NUR_ZIFFERN = Pattern.compile("^[0-9]+$");
-    private static final Pattern PLZ_CH = Pattern.compile("^CH-?[0-9]+$");
+    /** Ohne Buchstaben, abgesehen vom Länderkürzel «CH»; gleich wie {@code PLZ_NORMALFORM} in der Datenbankabfrage. */
+    private static final Pattern PLZ_OHNE_BUCHSTABEN = Pattern.compile("^(CH)?[^A-Z]*$");
     private static final Pattern UID_TRENNER = Pattern.compile("[\\s.\\-]", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern UID_ZUSATZ = Pattern.compile("(MWST|TVA|IVA|HR)$");
 
@@ -63,20 +63,23 @@ public final class Normalisierer {
     }
 
     /**
-     * Vergleichsschlüssel für Kontakt-PLZ: numerische Werte und Schweizer «CH-» schreiben sich wie bisher nur über
-     * ihre Ziffern gleich; andere Werte vergleichen zusätzlich den vollständigen, leerraumfreien Wert ohne
-     * Gross-/Kleinschreibung. So kann ein alter, auf Ziffern gekürzter Wert keine ausländische PLZ treffen.
+     * Vergleichsschlüssel für Kontakt-PLZ: Werte ohne Buchstaben («6003», «00-950») und solche mit «CH» davor gelten wie
+     * bisher über ihre Ziffern als gleich; Werte mit Buchstaben vergleichen zusätzlich den vollständigen, leerraumfreien
+     * Wert ohne Gross-/Kleinschreibung. So trifft ein alter, auf Ziffern gekürzter Wert keine PLZ mit Buchstaben. Leer
+     * ohne Ziffern und Buchstaben.
      */
     public static String plzVergleich(String plz) {
         String voll = LEERRAUM.matcher(plz(plz)).replaceAll("").toUpperCase(Locale.ROOT);
-        if (voll.isEmpty()) {
-            return "";
+        if (PLZ_OHNE_BUCHSTABEN.matcher(voll).matches()) {
+            return plzZiffern(voll);
         }
-        String ziffern = NICHT_ZIFFER.matcher(voll).replaceAll("");
-        if (PLZ_NUR_ZIFFERN.matcher(voll).matches() || PLZ_CH.matcher(voll).matches()) {
-            return "Z:" + ziffern;
-        }
-        return "A:" + ziffern + ":" + voll;
+        return "A:" + NICHT_ZIFFER.matcher(voll).replaceAll("") + ":" + voll;
+    }
+
+    /** Vergleichsschlüssel allein über die Ziffern eines Textes («6003 Luzern» findet 6003); leer ohne Ziffern. */
+    public static String plzZiffern(String text) {
+        String ziffern = text == null ? "" : NICHT_ZIFFER.matcher(text).replaceAll("");
+        return ziffern.isEmpty() ? "" : "Z:" + ziffern;
     }
 
     /** Klein und getrimmt (auch geschützte Leerzeichen am Rand). */

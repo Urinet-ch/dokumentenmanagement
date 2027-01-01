@@ -52,7 +52,7 @@ public class JdbcKontaktRegister implements KontaktRegister {
     /** Obergrenze je Abfrage des Abgleichs, nur für die laufende Transaktion. */
     private static final String ZEITGRENZE = "select set_config('statement_timeout', '30s', true)";
     private static final String PLZ_NORMALFORM = "case when upper(regexp_replace(%s, '[[:space:]]', '', 'g')) "
-            + "~ '^(CH-?[0-9]+|[0-9]+)$' then 'Z:' || regexp_replace(%s, '[^0-9]', '', 'g') "
+            + "~ '^(CH)?[^A-Z]*$' then 'Z:' || regexp_replace(%s, '[^0-9]', '', 'g') "
             + "else 'A:' || regexp_replace(%s, '[^0-9]', '', 'g') || ':' "
             + "|| upper(regexp_replace(%s, '[[:space:]]', '', 'g')) end";
 
@@ -179,9 +179,12 @@ public class JdbcKontaktRegister implements KontaktRegister {
                 teile.add("email like ? escape '\\'");
                 werte.add(enthaelt(suche.email()));
             }
-            if (!suche.plz().isEmpty()) {
+            // zusätzlich nur über die Ziffern: «6003 Luzern» und gekürzte Altwerte bleiben auffindbar
+            Set<String> plz = new LinkedHashSet<>(List.of(suche.plz(), Normalisierer.plzZiffern(suche.text())));
+            plz.remove("");
+            for (String schluessel : plz) {
                 teile.add(plzNormalform("plz") + " = ?");
-                werte.add(suche.plz());
+                werte.add(schluessel);
             }
             if (!suche.crmId().isEmpty()) {
                 teile.add("crm_id = ?");
