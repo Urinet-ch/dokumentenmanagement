@@ -3,6 +3,8 @@ package ch.urinet.archiv.export.application;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.application.Exportziel;
 import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
+import ch.urinet.archiv.ablage.domain.Kopie;
+import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.Stufe;
 import ch.urinet.archiv.export.domain.Export;
 import ch.urinet.archiv.export.domain.ExportFehlerart;
@@ -28,6 +30,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -261,6 +264,60 @@ class ExportJahrHandlerTest {
     }
 
     @Test
+    void belegOhneTagesmanifestBleibtFertigWirdProtokolliertUndJeStufeGemeldet() throws Exception {
+        for (Stufe stufe : List.of(Stufe.A, Stufe.B, Stufe.P)) {
+            ExportFixture fixture = exportFixture(false);
+            SpeichernStub speichern = new SpeichernStub(Optional.of(export(ExportStatus.OFFEN)));
+            ExportzielStub ziel = new ExportzielStub(false);
+            AtomicInteger mails = new AtomicInteger();
+
+            try (LogMitschnitt log = LogMitschnitt.starten()) {
+                handler(speichern, fixture.belege(), zielMitDaten(ziel, fixture), stufe, mails)
+                        .ausfuehren(auftrag(nutzlast(EXPORT_ID)));
+
+                List<String> meldungen = log.eintraege().stream()
+                        .filter(e -> ExportJahrHandler.class.getName().equals(e.getLoggerName()))
+                        .map(log::nachricht)
+                        .toList();
+                assertThat(meldungen).filteredOn(m -> m.contains("ohne Tages-Manifest"))
+                        .containsExactly("Export " + EXPORT_ID + ": 1 Dokumente ohne Tages-Manifest ihres "
+                                + "Archivierungstags (Manifest folgt nach Tagesende)");
+            }
+
+            assertThat(ziel.abgeschlossen).as("ZIP bei Stufe %s", stufe).isTrue();
+            assertThat(ziel.geschlossen).as("Ziel bei Stufe %s", stufe).isTrue();
+            assertThat(speichern.fertigAufrufe).as("Abschluss bei Stufe %s", stufe).isEqualTo(1);
+            assertThat(mails).as("Benachrichtigung bei Stufe %s", stufe)
+                    .hasValue(stufe == Stufe.P ? 0 : 1);
+        }
+    }
+
+    @Test
+    void vorhandenesTagesmanifestWirdExportiertOhneMeldungZuFehlendenManifesten() throws Exception {
+        ExportFixture fixture = exportFixture(true);
+        SpeichernStub speichern = new SpeichernStub(Optional.of(export(ExportStatus.OFFEN)));
+        ExportzielStub ziel = new ExportzielStub(false);
+        AtomicInteger mails = new AtomicInteger();
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            handler(speichern, fixture.belege(), zielMitDaten(ziel, fixture), Stufe.B, mails)
+                    .ausfuehren(auftrag(nutzlast(EXPORT_ID)));
+
+            List<String> meldungen = log.eintraege().stream()
+                    .filter(e -> ExportJahrHandler.class.getName().equals(e.getLoggerName()))
+                    .map(log::nachricht)
+                    .toList();
+            assertThat(meldungen).noneMatch(m -> m.contains("ohne Tages-Manifest"));
+            assertThat(meldungen).anyMatch(m -> m.contains("manifestdateien=1"));
+        }
+
+        assertThat(ziel.abgeschlossen).isTrue();
+        assertThat(ziel.geschlossen).isTrue();
+        assertThat(speichern.fertigAufrufe).isEqualTo(1);
+        assertThat(mails).hasValue(1);
+    }
+
+    @Test
     void filtertNurTreuhanderExporteImPrivatmandantenNachSichtregel() throws Exception {
         for (Rolle rolle : List.of(Rolle.INHABER, Rolle.TREUHAENDER)) {
             for (SteuerMandantenart art : List.of(SteuerMandantenart.FIRMA, SteuerMandantenart.PRIVAT)) {
@@ -323,8 +380,13 @@ class ExportJahrHandlerTest {
 
     private static ExportJahrHandler handler(SpeichernStub speichern, AblagePort ablage, Stufe stufe,
                                                AtomicInteger mails) {
+        return handler(speichern, leereBelege(), ablage, stufe, mails);
+    }
+
+    private static ExportJahrHandler handler(SpeichernStub speichern, ExportBelege belege, AblagePort ablage,
+                                               Stufe stufe, AtomicInteger mails) {
         String konfigurierteStufe = stufe == Stufe.P ? Stufe.B.name() : stufe.name();
-        ExportJahrHandler handler = new ExportJahrHandler(speichern, leereBelege(), ablage,
+        ExportJahrHandler handler = new ExportJahrHandler(speichern, belege, ablage,
                 mandant -> new MandantEinstellungen.Werte(Geschaeftsjahresende.STANDARD, Set.of()),
                 () -> new Konfiguration(1, null, List.of()),
                 (mandant, id) -> mails.incrementAndGet(),
@@ -341,6 +403,55 @@ class ExportJahrHandlerTest {
             }
         }
         return handler;
+    }
+
+    private static ExportFixture exportFixture(boolean mitManifest) {
+        byte[] belegInhalt = "synthetischer exportbeleg".getBytes(StandardCharsets.UTF_8);
+        byte[] manifestInhalt = "synthetisches tagesmanifest".getBytes(StandardCharsets.UTF_8);
+        LocalDate archiviertAm = LocalDate.of(2025, 3, 14);
+        Instant archiviert = Instant.parse("2025-03-14T11:00:00Z");
+        var dokument = new ExportBelege.Beleg(new UUID(0, 25), "QUITTUNG", archiviertAm,
+                Instant.parse("2025-03-14T10:00:00Z"), archiviert, null, null, null, null, null,
+                List.of(new ExportBelege.Datei("archiv/synthetisch/pdfa.pdf", "version-1",
+                        Pruefsumme.von(belegInhalt), "pdf")));
+        List<ExportBelege.Manifestdatei> manifeste = mitManifest
+                ? List.of(new ExportBelege.Manifestdatei(archiviertAm, "json",
+                "manifest/2025-03-14.json", "manifest-version-1", Pruefsumme.von(manifestInhalt)))
+                : List.of();
+        ExportBelege belege = new ExportBelege() {
+            @Override
+            public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl) {
+                return nach.isEmpty() ? List.of(dokument) : List.of();
+            }
+
+            @Override
+            public List<Manifestdatei> manifeste(LocalDate von, LocalDate bis) {
+                return manifeste;
+            }
+        };
+        return new ExportFixture(belege, belegInhalt, manifestInhalt);
+    }
+
+    private static AblagePort zielMitDaten(ExportzielStub ziel, ExportFixture fixture) {
+        return (AblagePort) Proxy.newProxyInstance(AblagePort.class.getClassLoader(),
+                new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> switch (methode.getName()) {
+                    case "exportSchreiben" -> ziel;
+                    case "exportLebenszyklusSichern" -> null;
+                    case "kopieren" -> kopieren(fixture.belegInhalt(), args);
+                    case "sicherungsManifestKopie" -> kopieren(fixture.manifestInhalt(), args);
+                    case "toString" -> "AblageTest";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new AssertionError("Unerwarteter Ablage-Aufruf: " + methode.getName());
+                });
+    }
+
+    private static Kopie kopieren(byte[] inhalt, Object[] args) throws IOException {
+        ((OutputStream) args[3]).write(inhalt);
+        return new Kopie(Pruefsumme.von(inhalt), inhalt.length);
+    }
+
+    private record ExportFixture(ExportBelege belege, byte[] belegInhalt, byte[] manifestInhalt) {
     }
 
     private static ExportBelege leereBelege() {
