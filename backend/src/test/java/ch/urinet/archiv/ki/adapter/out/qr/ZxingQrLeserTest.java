@@ -54,11 +54,61 @@ class ZxingQrLeserTest {
         g.setColor(Color.WHITE);
         g.fillRect(0, 0, bild.getWidth(), bild.getHeight());
         if (payload != null) {
-            BitMatrix m = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 540, 540,
-                    Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET,
-                            "UTF-8"));
-            g.drawImage(MatrixToImageWriter.toBufferedImage(m), 800, 2700, null);
+            g.drawImage(qr(payload), 800, 2700, null);
         }
+        g.dispose();
+        Path datei = ordner.resolve(name);
+        ImageIO.write(bild, "png", datei.toFile());
+        return datei;
+    }
+
+    private static Path seiteMitCodes(Path ordner, String name, String... payloads) throws Exception {
+        BufferedImage bild = new BufferedImage(2480, 3508, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = bild.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, bild.getWidth(), bild.getHeight());
+        for (int i = 0; i < payloads.length; i++) {
+            g.drawImage(qr(payloads[i]), 200 + i * 650, 2700, null);
+        }
+        g.dispose();
+        Path datei = ordner.resolve(name);
+        ImageIO.write(bild, "png", datei.toFile());
+        return datei;
+    }
+
+    private static BufferedImage qr(String payload) throws Exception {
+        BitMatrix m = new QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 540, 540,
+                Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET,
+                        "UTF-8"));
+        return MatrixToImageWriter.toBufferedImage(m);
+    }
+
+    private static Path seiteMitGedrehtemCode(Path ordner, String name, String payload) throws Exception {
+        BufferedImage bild = new BufferedImage(2480, 3508, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = bild.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, bild.getWidth(), bild.getHeight());
+        g.rotate(Math.PI / 2, 1070, 2970);
+        g.drawImage(qr(payload), 800, 2700, null);
+        g.dispose();
+        Path datei = ordner.resolve(name);
+        ImageIO.write(bild, "png", datei.toFile());
+        return datei;
+    }
+
+    private static Path seiteMitSchwachemCode(Path ordner, String name, String payload) throws Exception {
+        BufferedImage bild = new BufferedImage(2480, 3508, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = bild.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, bild.getWidth(), bild.getHeight());
+        BufferedImage code = qr(payload);
+        for (int y = 0; y < code.getHeight(); y++) {
+            for (int x = 0; x < code.getWidth(); x++) {
+                boolean dunkel = (code.getRGB(x, y) & 0xFF) < 128;
+                code.setRGB(x, y, dunkel ? 0xFF777777 : 0xFFDDDDDD);
+            }
+        }
+        g.drawImage(code, 800, 2700, null);
         g.dispose();
         Path datei = ordner.resolve(name);
         ImageIO.write(bild, "png", datei.toFile());
@@ -91,6 +141,39 @@ class ZxingQrLeserTest {
             assertThat(q.waehrung()).isEqualTo("CHF");
             assertThat(q.referenz()).isEqualTo("210000000003139471430009017");
             assertThat(q.zahlungsempfaenger()).isEqualTo("Lieferant GmbH");
+        });
+    }
+
+    @Test
+    void liestZweiCodesAufDerselbenSeite(@TempDir Path ordner) throws Exception {
+        Path seite = seiteMitCodes(ordner, "s.png", spc("250.50", "QRR", "210000000003139471430009017"),
+                spc("125.25", "NON", ""));
+
+        assertThat(LESER.lesen(DOKUMENT, List.of(seite), Instant.MAX)).hasValueSatisfying(q -> {
+            assertThat(q.anzahl()).isEqualTo(2);
+            assertThat(q.betrag()).isEqualByComparingTo("250.50");
+        });
+    }
+
+    @Test
+    void liestGedrehtenCode(@TempDir Path ordner) throws Exception {
+        Path seite = seiteMitGedrehtemCode(ordner, "gedreht.png", spc("250.50", "QRR",
+                "210000000003139471430009017"));
+
+        assertThat(LESER.lesen(DOKUMENT, List.of(seite), Instant.MAX)).hasValueSatisfying(q -> {
+            assertThat(q.gueltig()).isTrue();
+            assertThat(q.betrag()).isEqualByComparingTo("250.50");
+        });
+    }
+
+    @Test
+    void liestCodeMitSchwachemKontrast(@TempDir Path ordner) throws Exception {
+        Path seite = seiteMitSchwachemCode(ordner, "schwach.png", spc("250.50", "QRR",
+                "210000000003139471430009017"));
+
+        assertThat(LESER.lesen(DOKUMENT, List.of(seite), Instant.MAX)).hasValueSatisfying(q -> {
+            assertThat(q.gueltig()).isTrue();
+            assertThat(q.betrag()).isEqualByComparingTo("250.50");
         });
     }
 

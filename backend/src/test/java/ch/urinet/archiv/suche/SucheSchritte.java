@@ -412,6 +412,7 @@ public class SucheSchritte {
             String[] werte = namenListe.length > 1 ? zeile.get("wert").split(",") : new String[] {zeile.get("wert")};
             for (int i = 0; i < namenListe.length; i++) {
                 switch (werte[i]) {
+                    case "{200 Zeichen}" -> parameter.add(new String[] {namenListe[i], "a".repeat(200)});
                     case "{201 Zeichen}" -> parameter.add(new String[] {namenListe[i], "a".repeat(201)});
                     case "{Steuerzeichen}" -> parameter.add(new String[] {namenListe[i], "Rech\u0007nung"});
                     case "{leer}" -> parameter.add(new String[] {namenListe[i], ""});

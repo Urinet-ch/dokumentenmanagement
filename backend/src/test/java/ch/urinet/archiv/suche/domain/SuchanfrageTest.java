@@ -77,6 +77,15 @@ class SuchanfrageTest {
     }
 
     @Test
+    void sonderfaelleSindGueltigeSuchbegriffe() {
+        for (String suchbegriff : List.of("a", "!!!?", "Rechnung \"offen", "Rechnung -Trikots",
+                "2026.001/F0003", "CHF 1'234.50", "31.12.2026", "der die das", "Grüezi cafe\u0301",
+                "a".repeat(200), "a:* & !b | (c <-> d)", "x'; drop table dokument; --")) {
+            assertThatCode(() -> begriff(suchbegriff)).as(suchbegriff).doesNotThrowAnyException();
+        }
+    }
+
+    @Test
     void artNurAlsCode() {
         assertThatCode(() -> art("AUSGANGSRECHNUNG")).doesNotThrowAnyException();
         for (String falsch : List.of("ausgangsrechnung", "A", "X' or 1=1", "A".repeat(41))) {

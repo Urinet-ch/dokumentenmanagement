@@ -159,6 +159,14 @@ Funktionalität: Volltextsuche mit Filtern (Aufgabe 4.5)
       | q                 | a:* & !b \| (c <-> d)       | 200    | websearch_to_tsquery, keine tsquery |
       | q                 | ))) ((( "" -- or and not    | 200    | Websuche-Syntax ohne Fehler         |
       | q                 | der die das                 | 200    | nur Stoppwörter                     |
+      | q                 | a                           | 200    | einzelner Buchstabe         |
+      | q                 | !!!?                        | 200    | nur Satzzeichen             |
+      | q                 | Rechnung "offen             | 200    | Zitat ohne Gegenstück       |
+      | q                 | 2026.001/F0003              | 200    | Punkte und Schrägstrich     |
+      | q                 | CHF 1'234.50                | 200    | Betrag                      |
+      | q                 | 31.12.2026                  | 200    | Schweizer Datum             |
+      | q                 | Café déjà-vu                | 200    | Akzente                     |
+      | q                 | {200 Zeichen}               | 200    | maximale Suchbegriffslänge  |
       | tag               | x'] or true; --             | 200    | gebunden                            |
       | belegnummer       | 1' or '1'='1                | 200    | gebunden                            |
       | q                 | {201 Zeichen}               | 400    | Suchbegriff zu lang                 |
@@ -186,6 +194,15 @@ Funktionalität: Volltextsuche mit Filtern (Aufgabe 4.5)
     Und finden die Benutzer mit dem Suchbegriff «Rechnung» diese Dokumente:
       | benutzer       | treffer                                                                                                          | gesamt | grund               |
       | inhaber-urinet | U_RECHNUNG_A, U_RECHNUNG_B, U_LIEFERANT, U_INTERN, U_PERSONAL_JOEL, U_PERSONAL_FAB, U_OFFEN_EIGEN, U_OFFEN_FREMD | 8      | Tabelle unverändert |
+
+  @req-14.2 @req-14.5
+  Szenario: Filter und Mandantengrenze gelten auch bei leerem Suchergebnis
+    Wenn «inhaber-urinet» sucht mit:
+      | q   | Rechnung |
+      | art | OFFERTE  |
+    Dann ist die Gesamtzahl 0
+    Und die Seite enthält 0 Treffer
+    Und die Treffer enthalten «V_RECHNUNG» nicht
 
   @req-14.5
   Szenario: Der Suchbegriff erscheint nicht im Log, auch nicht bei einer ungültigen Anfrage
