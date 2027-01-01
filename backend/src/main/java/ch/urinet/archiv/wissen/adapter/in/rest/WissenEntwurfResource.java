@@ -1,8 +1,8 @@
 package ch.urinet.archiv.wissen.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
-import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
@@ -17,6 +17,8 @@ import ch.urinet.archiv.wissen.application.FreigabeAnnahme;
 import ch.urinet.archiv.wissen.application.ManuellerWissensentwurf;
 import ch.urinet.archiv.wissen.application.ChatWissensentwurf;
 import ch.urinet.archiv.wissen.application.WissenIngestStarten;
+import com.fasterxml.jackson.core.JacksonException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
@@ -31,6 +33,7 @@ import jakarta.ws.rs.core.CacheControl;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
@@ -50,10 +53,11 @@ public class WissenEntwurfResource {
     private final WissenIngestStarten ingest;
     private final MandantAufloesung mandant;
     private final SecurityIdentity identitaet;
+    private final ObjectMapper mapper;
 
     public WissenEntwurfResource(WissenEntwurfLesen lesen, FreigabeDienst freigabe, ManuellerWissensentwurf manuell,
                                  ChatWissensentwurf analyse, WissenIngestStarten ingest, MandantAufloesung mandant,
-                                 SecurityIdentity identitaet) {
+                                 SecurityIdentity identitaet, ObjectMapper mapper) {
         this.lesen = lesen;
         this.freigabe = freigabe;
         this.manuell = manuell;
@@ -61,6 +65,7 @@ public class WissenEntwurfResource {
         this.ingest = ingest;
         this.mandant = mandant;
         this.identitaet = identitaet;
+        this.mapper = mapper;
     }
 
     @GET
@@ -151,13 +156,21 @@ public class WissenEntwurfResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Eigene Chat-Antwort als Analyse vorschlagen")
     @APIResponse(responseCode = "201", description = "Analyseentwurf angelegt")
-    @APIResponse(responseCode = "400", description = "Nachrichten-ID ungültig")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt")
     @APIResponse(responseCode = "403", description = "Rolle darf keine Analyse vorschlagen")
     @APIResponse(responseCode = "404", description = "Antwort oder Quelle nicht sichtbar")
     @APIResponse(responseCode = "422", description = "Analyse aus diesem Gespräch nicht möglich")
-    public Response analyse(AnalyseDto eingabe) {
+    @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = false,
+            description = "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+            schema = @Schema(format = "uuid"))
+    public Response analyse(AnalyseDto eingabe, @HeaderParam("Idempotency-Key") String idempotencyKey) {
         mandant.pruefen();
-        UUID id = analyse.anlegen(benutzer(), eingabe == null ? null : eingabe.nachrichtId());
+        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        Benutzer benutzer = benutzer();
+        UUID id = schluessel == null ? analyse.anlegen(benutzer, eingabe == null ? null : eingabe.nachrichtId())
+                : analyse.anlegen(benutzer, eingabe == null ? null : eingabe.nachrichtId(),
+                identitaet.getPrincipal().getName(), schluessel, serialisieren(eingabe));
         return Response.status(Response.Status.CREATED).entity(java.util.Map.of("id", id)).build();
     }
 
@@ -254,5 +267,28 @@ public class WissenEntwurfResource {
         cache.setPrivate(true);
         cache.setNoStore(true);
         return Response.ok(daten).cacheControl(cache).build();
+    }
+
+    private UUID idempotenzSchluessel(String wert) {
+        if (wert == null) {
+            return null;
+        }
+        try {
+            UUID schluessel = UUID.fromString(wert);
+            if (!schluessel.toString().equalsIgnoreCase(wert)) {
+                throw new IllegalArgumentException();
+            }
+            return schluessel;
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+    }
+
+    private byte[] serialisieren(AnalyseDto eingabe) {
+        try {
+            return mapper.writeValueAsBytes(eingabe);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Analyseanfrage nicht serialisiert", e);
+        }
     }
 }
