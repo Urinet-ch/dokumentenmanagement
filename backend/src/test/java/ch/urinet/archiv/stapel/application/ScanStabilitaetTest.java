@@ -51,6 +51,34 @@ class ScanStabilitaetTest {
     }
 
     @Test
+    void beobachtungenMehrererPfadeHabenUnabhaengigeRuhezeiten() {
+        var stabilitaet = neu();
+        Path erste = Path.of("scan-a/stapel/erste.pdf");
+        Path zweite = Path.of("scan-a/stapel/zweite.pdf");
+
+        assertThat(stabilitaet.stabil(erste, 10, ZEIT, "a", START)).isFalse();
+        assertThat(stabilitaet.stabil(zweite, 10, ZEIT, "b", START.plusSeconds(10))).isFalse();
+        assertThat(stabilitaet.stabil(erste, 10, ZEIT, "a", START.plusSeconds(30))).isTrue();
+        assertThat(stabilitaet.stabil(zweite, 10, ZEIT, "b", START.plusSeconds(39))).isFalse();
+        assertThat(stabilitaet.stabil(zweite, 10, ZEIT, "b", START.plusSeconds(40))).isTrue();
+    }
+
+    @Test
+    void behaltenErhaeltVorhandeneUndVerwirftEntfernteBeobachtungen() {
+        var stabilitaet = neu();
+        Path vorhanden = Path.of("scan-a/stapel/vorhanden.pdf");
+        Path entfernt = Path.of("scan-a/stapel/entfernt.pdf");
+
+        assertThat(stabilitaet.stabil(vorhanden, 10, ZEIT, "a", START)).isFalse();
+        assertThat(stabilitaet.stabil(entfernt, 10, ZEIT, "b", START)).isFalse();
+        stabilitaet.behalten(Set.of(vorhanden));
+
+        assertThat(stabilitaet.stabil(vorhanden, 10, ZEIT, "a", START.plusSeconds(30))).isTrue();
+        assertThat(stabilitaet.stabil(entfernt, 10, ZEIT, "b", START.plusSeconds(30))).isFalse();
+        assertThat(stabilitaet.stabil(entfernt, 10, ZEIT, "b", START.plusSeconds(60))).isTrue();
+    }
+
+    @Test
     void ungueltigeRuhezeitWirdAbgelehnt() {
         assertThatIllegalArgumentException().isThrownBy(() -> new ScanStabilitaet(Duration.ZERO, Pattern.compile(".*")));
     }
