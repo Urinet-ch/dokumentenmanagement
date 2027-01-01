@@ -135,20 +135,7 @@ export async function perTabErreichen(seite, ziel) {
   await seite.evaluate(() => document.activeElement.blur());
   for (let i = 0; i < 80; i++) {
     await seite.keyboard.press('Tab');
-    // Ein Aufruf je Schritt: Fokus am Ziel und, falls ja, sichtbarer Fokus im Bild
-    const fokus = await ziel.evaluate((element) => {
-      if (element !== document.activeElement) return null;
-      const stil = getComputedStyle(element);
-      const rect = element.getBoundingClientRect();
-      return {
-        sichtbar:
-          element.matches(':focus-visible') &&
-          stil.outlineStyle !== 'none' &&
-          parseFloat(stil.outlineWidth) > 0,
-        imBild:
-          rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth,
-      };
-    });
+    const fokus = await tastaturFokus(ziel);
     if (fokus) {
       assert.deepEqual(fokus, { sichtbar: true, imBild: true });
       return;
@@ -160,21 +147,36 @@ export async function perTabErreichen(seite, ziel) {
 export async function tabBisErreichen(seite, ziel) {
   for (let i = 0; i < 80; i++) {
     await seite.keyboard.press('Tab');
-    const fokus = await ziel.evaluate((element) => {
-      if (element !== document.activeElement) return null;
-      const stil = getComputedStyle(element);
-      return (
-        element.matches(':focus-visible') &&
-        stil.outlineStyle !== 'none' &&
-        parseFloat(stil.outlineWidth) > 0
-      );
-    });
-    if (fokus !== null) {
-      assert.equal(fokus, true, 'Tastaturfokus ist nicht sichtbar');
+    const fokus = await tastaturFokus(ziel);
+    if (fokus) {
+      assert.deepEqual(fokus, { sichtbar: true, imBild: true });
       return;
     }
   }
   assert.fail('Bedienelement ist in der Tab-Reihenfolge nicht erreichbar');
+}
+
+async function tastaturFokus(ziel) {
+  return ziel.evaluate((element) => {
+    if (element !== document.activeElement) return null;
+    const rect = element.getBoundingClientRect();
+    const hatSichtbarenUmriss = (zielElement) => {
+      for (
+        let rahmen = zielElement;
+        rahmen && rahmen !== document.body;
+        rahmen = rahmen.parentElement
+      ) {
+        if (rahmen !== zielElement && !rahmen.matches(':focus-within')) continue;
+        const stil = getComputedStyle(rahmen);
+        if (stil.outlineStyle !== 'none' && parseFloat(stil.outlineWidth) > 0) return true;
+      }
+      return false;
+    };
+    return {
+      sichtbar: element.matches(':focus-visible') && hatSichtbarenUmriss(element),
+      imBild: rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth,
+    };
+  });
 }
 
 Then('lässt sich die Dateiauswahl mit sichtbarem Tastaturfokus bedienen', async function () {

@@ -133,7 +133,7 @@ When(
   async function (jahr) {
     const feld = this.seite.getByRole('spinbutton', { name: 'Geschäftsjahr', exact: true });
     await perTabErreichen(this.seite, feld);
-    await this.seite.keyboard.type(jahr);
+    await this.seite.keyboard.type(String(jahr));
     const knopf = this.seite.getByRole('button', { name: 'Export starten', exact: true });
     await tabBisErreichen(this.seite, knopf);
     await this.seite.keyboard.press('Enter');
