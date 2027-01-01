@@ -1,17 +1,25 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInputStream;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox;
 import org.apache.pdfbox.pdmodel.interactive.form.PDComboBox;
+import org.apache.pdfbox.pdmodel.interactive.form.PDNonTerminalField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -75,6 +83,208 @@ class PdfFormularwerteTest {
     }
 
     @Test
+    void grossesRealistischesFormularBleibtVollstaendigLesbar() throws Exception {
+        try (PDDocument dokument = new PDDocument()) {
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            List<String> beispielwerte = List.of("Muster AG, Musterweg 12, 6462 Seedorf",
+                    "Referenz 2026-003, Datum 08.11.2026", "Rechnungsbetrag CHF 1'234.50, Zahlungsfrist 30 Tage",
+                    "Kontakt kontakt@example.invalid, Rückfrage an Sachbearbeitung");
+            StringBuilder volltext = new StringBuilder();
+            for (int seiteNr = 0; seiteNr < 40; seiteNr++) {
+                PDPage seite = new PDPage();
+                dokument.addPage(seite);
+                volltext.append("Seite ").append(seiteNr + 1).append('\f');
+                for (int feldNr = 0; feldNr < 20; feldNr++) {
+                    String wert = beispielwerte.get(feldNr % beispielwerte.size());
+                    PDTextField feld = new PDTextField(formular);
+                    feld.setPartialName("feld" + seiteNr + "-" + feldNr);
+                    feld.getCOSObject().setString(COSName.V, wert);
+                    formular.getFields().add(feld);
+                    seite.getAnnotations().add(feld.getWidgets().getFirst());
+                }
+            }
+
+            var werte = PdfFormularwerte.lesen(dokument, Instant.now().plusSeconds(20), Clock.systemUTC());
+            String ergaenzt = FormularSeitentext.ergaenzen(volltext.toString(), werte);
+
+            assertThat(werte).hasSize(800)
+                    .contains(new PdfFormularwerte.Wert(1, beispielwerte.getFirst()),
+                            new PdfFormularwerte.Wert(40, beispielwerte.getLast()));
+            String letzteSeite = ergaenzt.substring(ergaenzt.lastIndexOf('\f', ergaenzt.length() - 2) + 1);
+            assertThat(letzteSeite).contains("Seite 40", beispielwerte.getLast());
+        }
+    }
+
+    @Test
+    void sehrLangerWertInUnsichtbaremFeldVerhindertAndereFelderNicht() throws Exception {
+        try (PDDocument dokument = new PDDocument()) {
+            PDPage seite = new PDPage();
+            dokument.addPage(seite);
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            PDTextField verborgen = new PDTextField(formular);
+            verborgen.setPartialName("verborgen");
+            verborgen.getCOSObject().setString(COSName.V, "x".repeat(
+                    2 * PdfFormularwerte.MAX_FORMULARTEXT_ZEICHEN + 1));
+            verborgen.getWidgets().getFirst().setHidden(true);
+            formular.getFields().add(verborgen);
+            seite.getAnnotations().add(verborgen.getWidgets().getFirst());
+            PDTextField sichtbar = new PDTextField(formular);
+            sichtbar.setPartialName("sichtbar");
+            sichtbar.getCOSObject().setString(COSName.V, "Sichtbarer Wert");
+            formular.getFields().add(sichtbar);
+            seite.getAnnotations().add(sichtbar.getWidgets().getFirst());
+
+            assertThat(PdfFormularwerte.lesen(dokument, Instant.now().plusSeconds(20), Clock.systemUTC()))
+                    .containsExactly(new PdfFormularwerte.Wert(1, "Sichtbarer Wert"));
+        }
+    }
+
+    @Test
+    void prueftSehrLangenRohwertVorDerDekodierung() throws Exception {
+        try (PDDocument dokument = new PDDocument()) {
+            PDPage seite = new PDPage();
+            dokument.addPage(seite);
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            PDTextField feld = new PDTextField(formular);
+            feld.setPartialName("lang");
+            feld.getCOSObject().setString(COSName.V, "x".repeat(2 * PdfFormularwerte.MAX_FORMULARTEXT_ZEICHEN + 1));
+            formular.getFields().add(feld);
+            seite.getAnnotations().add(feld.getWidgets().getFirst());
+
+            assertThatThrownBy(() -> PdfFormularwerte.lesen(dokument, Instant.now().plusSeconds(20),
+                    Clock.systemUTC()))
+                    .isInstanceOf(FormulartextGrenzeException.class)
+                    .hasMessage("Formulartext-Grenze überschritten");
+        }
+    }
+
+    @Test
+    void geerbterWertWirdGelesen() throws Exception {
+        assertThat(mitGeerbtemWert(new COSString("Geerbter Wert")))
+                .containsExactly(new PdfFormularwerte.Wert(1, "Geerbter Wert"));
+    }
+
+    @Test
+    void prueftAuchEinenGeerbtenRohwert() {
+        // 2 MiB + 1 Leerzeichen: ohne Vorprüfung fiele der Wert erst nach dem Dekodieren als leer weg
+        assertThatThrownBy(() -> mitGeerbtemWert(
+                new COSString(" ".repeat(2 * PdfFormularwerte.MAX_FORMULARTEXT_ZEICHEN + 1))))
+                .isInstanceOf(FormulartextGrenzeException.class);
+    }
+
+    @Test
+    void wertAlsDatenstromWirdNichtAusgepackt() throws Exception {
+        try (PDDocument dokument = new PDDocument()) {
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            PDPage seite = new PDPage();
+            dokument.addPage(seite);
+            COSStream strom = new COSStream() {
+                @Override
+                public String toTextString() {
+                    throw new AssertionError("Datenstrom dekodiert");
+                }
+
+                @Override
+                public COSInputStream createInputStream() {
+                    throw new AssertionError("Datenstrom dekodiert");
+                }
+            };
+            try (var ausgabe = strom.createOutputStream(COSName.FLATE_DECODE)) {
+                ausgabe.write(new byte[3 * PdfFormularwerte.MAX_FORMULARTEXT_ZEICHEN]);
+            }
+            textfeld(formular, seite, "strom", strom);
+            textfeld(formular, seite, "text", new COSString("Gewöhnlicher Wert"));
+
+            assertThat(PdfFormularwerte.lesen(dokument, Instant.now().plusSeconds(20), Clock.systemUTC()))
+                    .containsExactly(new PdfFormularwerte.Wert(1, "Gewöhnlicher Wert"));
+        }
+    }
+
+    @Test
+    void zaehltMehrfachVerwendeteAuswahlwerteBeiJederVerwendung() throws Exception {
+        try (PDDocument dokument = new PDDocument()) {
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            PDPage seite = new PDPage();
+            dokument.addPage(seite);
+            PDComboBox auswahl = new PDComboBox(formular);
+            auswahl.setPartialName("auswahl");
+            COSArray paar = new COSArray();
+            paar.add(new COSString("a"));
+            paar.add(new COSString("x".repeat(1024 * 1024)));
+            COSArray optionen = new COSArray();
+            for (int i = 0; i < 3; i++) {
+                optionen.add(paar);
+            }
+            auswahl.getCOSObject().setItem(COSName.OPT, optionen);
+            auswahl.getCOSObject().setString(COSName.V, "b");
+            formular.getFields().add(auswahl);
+            seite.getAnnotations().add(auswahl.getWidgets().getFirst());
+
+            assertThatThrownBy(() -> PdfFormularwerte.lesen(dokument, Instant.now().plusSeconds(20),
+                    Clock.systemUTC())).isInstanceOf(FormulartextGrenzeException.class);
+        }
+    }
+
+    private static List<PdfFormularwerte.Wert> mitGeerbtemWert(COSString wert) throws Exception {
+        try (PDDocument dokument = new PDDocument()) {
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            PDPage seite = new PDPage();
+            dokument.addPage(seite);
+            PDNonTerminalField gruppe = new PDNonTerminalField(formular);
+            gruppe.setPartialName("gruppe");
+            gruppe.getCOSObject().setItem(COSName.V, wert);
+            PDTextField kind = new PDTextField(formular);
+            kind.setPartialName("kind");
+            kind.getCOSObject().setItem(COSName.PARENT, gruppe);
+            gruppe.setChildren(List.of(kind));
+            formular.getFields().add(gruppe);
+            seite.getAnnotations().add(kind.getWidgets().getFirst());
+            return PdfFormularwerte.lesen(dokument, Instant.now().plusSeconds(20), Clock.systemUTC());
+        }
+    }
+
+    private static void textfeld(PDAcroForm formular, PDPage seite, String name, COSBase wert) throws Exception {
+        PDTextField feld = new PDTextField(formular);
+        feld.setPartialName(name);
+        feld.getCOSObject().setItem(COSName.V, wert);
+        formular.getFields().add(feld);
+        seite.getAnnotations().add(feld.getWidgets().getFirst());
+    }
+
+    @Test
+    void begrenztFruehVieleLangeWerteUeberVieleSeiten(@TempDir Path tempDir) throws Exception {
+        Path pdf = tempDir.resolve("formular.pdf");
+        String langerWert = "X".repeat(4096);
+        try (PDDocument dokument = new PDDocument()) {
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            for (int seiteNr = 0; seiteNr < 256; seiteNr++) {
+                PDPage seite = new PDPage();
+                dokument.addPage(seite);
+                for (int feldNr = 0; feldNr < 4; feldNr++) {
+                    PDTextField feld = new PDTextField(formular);
+                    feld.setPartialName("feld" + seiteNr + "-" + feldNr);
+                    feld.getCOSObject().setString(COSName.V, langerWert);
+                    formular.getFields().add(feld);
+                    seite.getAnnotations().add(feld.getWidgets().getFirst());
+                }
+            }
+            dokument.save(pdf.toFile());
+        }
+
+        assertThatThrownBy(() -> PdfFormularwerte.lesen(pdf, tempDir, Instant.now().plusSeconds(20),
+                Clock.systemUTC()))
+                .isInstanceOf(FormulartextGrenzeException.class)
+                .hasMessage("Formulartext-Grenze überschritten");
+    }
+
+    @Test
     void ergaenztProSeiteNormalisiertUndOhneDuplikate() {
         String text = FormularSeitentext.ergaenzen("Cafe\u0301\n\fZweite Seite\f", List.of(
                 new PdfFormularwerte.Wert(1, "Café"),
@@ -100,6 +310,17 @@ class PdfFormularwerteTest {
     @Test
     void gleicherWertInZweiFeldernWirdEinmalErgaenzt() {
         assertThat(ergaenzt("Seite\n\f", "Kunz", "Kunz")).isEqualTo("Seite\n\nKunz\n\f");
+    }
+
+    @Test
+    void formulartextGrenzeVerwirftDieGesamteErgaenzung() {
+        String volltext = "Seiteninhalt\n\f";
+        assertThatThrownBy(() -> FormularSeitentext.ergaenzen(volltext, List.of(
+                new PdfFormularwerte.Wert(1, "z".repeat(PdfFormularwerte.MAX_FORMULARTEXT_ZEICHEN - 4)),
+                new PdfFormularwerte.Wert(1, "weitere Ergänzung"))))
+                .isInstanceOf(FormulartextGrenzeException.class)
+                .hasMessage("Formulartext-Grenze überschritten");
+        assertThat(volltext).isEqualTo("Seiteninhalt\n\f");
     }
 
     @Test

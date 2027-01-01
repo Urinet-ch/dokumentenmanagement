@@ -4,10 +4,12 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDChoice;
 import org.apache.pdfbox.pdmodel.interactive.form.PDField;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
@@ -24,6 +26,9 @@ import java.util.Map;
 
 /** Liest sichtbare Formularwerte aus der Eingabe, ohne deren Formular zu verändern. */
 final class PdfFormularwerte {
+    static final int MAX_FORMULARTEXT_ZEICHEN = 1024 * 1024;
+    private static final long MAX_ROHWERTE_BYTES = 2L * MAX_FORMULARTEXT_ZEICHEN;
+
     record Wert(int seite, String text) {
     }
 
@@ -51,10 +56,33 @@ final class PdfFormularwerte {
             if (++felder > 100_000) {
                 throw new IOException("Zu viele Formularfelder");
             }
+            if (!(feld instanceof PDTextField text && !text.isPassword()) && !(feld instanceof PDChoice)) {
+                continue;
+            }
+            List<PDAnnotationWidget> widgets = feld.getWidgets();
+            boolean sichtbar = false;
+            for (PDAnnotationWidget widget : widgets) {
+                pruefen(frist, uhr);
+                if (!widget.isHidden() && !widget.isNoView() && seiteJeObjekt.containsKey(widget.getCOSObject())) {
+                    sichtbar = true;
+                    break;
+                }
+            }
+            if (!sichtbar) {
+                continue;
+            }
+
             List<String> texte;
             if (feld instanceof PDTextField text && !text.isPassword()) {
-                texte = List.of(text.getValue() == null ? "" : text.getValue());
+                // Gelesen wird genau der geprüfte Wert; ein Wert als Datenstrom wird nicht übernommen
+                if (!(textwert(feld, formular) instanceof COSString wert)) {
+                    continue;
+                }
+                rohwertePruefen(wert, null);
+                texte = List.of(wert.getString());
             } else if (feld instanceof PDChoice auswahl) {
+                rohwertePruefen(feld.getCOSObject().getDictionaryObject(COSName.V),
+                        feld.getCOSObject().getDictionaryObject(COSName.OPT));
                 List<String> export = auswahl.getOptionsExportValues();
                 List<String> anzeige = auswahl.getOptionsDisplayValues();
                 if (export.size() > 100_000 || anzeige.size() > 100_000) {
@@ -76,7 +104,7 @@ final class PdfFormularwerte {
             } else {
                 continue;
             }
-            for (PDAnnotationWidget widget : feld.getWidgets()) {
+            for (PDAnnotationWidget widget : widgets) {
                 pruefen(frist, uhr);
                 if (widget.isHidden() || widget.isNoView()) {
                     continue;
@@ -85,10 +113,10 @@ final class PdfFormularwerte {
                 if (index != null) {
                     for (String text : texte) {
                         if (text != null && !text.isBlank()) {
-                            zeichen = Math.addExact(zeichen, text.length());
-                            if (zeichen > 100 * 1024 * 1024) {
-                                throw new IOException("Formularwerte zu lang");
+                            if ((long) zeichen + text.length() > MAX_FORMULARTEXT_ZEICHEN) {
+                                throw new FormulartextGrenzeException();
                             }
+                            zeichen += text.length();
                             werte.add(new Wert(index + 1, text));
                         }
                     }
@@ -96,6 +124,51 @@ final class PdfFormularwerte {
             }
         }
         return List.copyOf(werte);
+    }
+
+    /** Wert eines Textfelds wie bei {@link PDTextField#getValue()}: eigener, sonst von oben geerbter Eintrag. */
+    private static COSBase textwert(PDField feld, PDAcroForm formular) {
+        for (PDField stufe = feld; stufe != null; stufe = stufe.getParent()) {
+            if (stufe.getCOSObject().containsKey(COSName.V)) {
+                return stufe.getCOSObject().getDictionaryObject(COSName.V);
+            }
+        }
+        return formular.getCOSObject().getDictionaryObject(COSName.V);
+    }
+
+    /**
+     * Zählt so, wie PDFBox dekodiert: einen mehrfach verwendeten Wert bei jeder Verwendung, bei Optionen höchstens
+     * das Paar aus Export- und Anzeigewert.
+     */
+    private static void rohwertePruefen(COSBase wert, COSBase optionen) throws IOException {
+        long bytes = 0;
+        for (COSBase rohwert : new COSBase[] {wert, optionen}) {
+            if (rohwert instanceof COSArray liste) {
+                if (liste.size() > 100_000) {
+                    throw new IOException("Zu viele Auswahlwerte");
+                }
+                for (int i = 0; i < liste.size(); i++) {
+                    COSBase element = liste.getObject(i);
+                    if (element instanceof COSArray paar) {
+                        for (int k = 0; k < Math.min(paar.size(), 2); k++) {
+                            bytes = addieren(bytes, paar.getObject(k));
+                        }
+                    } else {
+                        bytes = addieren(bytes, element);
+                    }
+                }
+            } else {
+                bytes = addieren(bytes, rohwert);
+            }
+        }
+    }
+
+    private static long addieren(long bytes, COSBase rohwert) {
+        long summe = rohwert instanceof COSString text ? bytes + text.getBytes().length : bytes;
+        if (summe > MAX_ROHWERTE_BYTES) {
+            throw new FormulartextGrenzeException();
+        }
+        return summe;
     }
 
     /**
