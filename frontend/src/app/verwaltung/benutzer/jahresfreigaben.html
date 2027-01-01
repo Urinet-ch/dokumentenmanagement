@@ -26,7 +26,7 @@
         <ul class="karten" data-test="jahresfreigaben">
           @for (person of liste; track person.id) {
             <li class="karte">
-              <h3><bdi>{{ personName(person) }}</bdi></h3>
+              <h3><bdi>{{ personBezeichnung(person) }}</bdi></h3>
               @if (person.benutzer; as benutzer) {
                 <p>
                   <span>{{ texte.status }}:</span>
@@ -39,7 +39,7 @@
                 }
               }
               @if (person.freigaben.length > 0) {
-                <ul class="jahre" aria-label="{{ texte.aktiveJahre(personName(person)) }}">
+                <ul class="jahre" aria-label="{{ texte.aktiveJahre(personBezeichnung(person)) }}">
                   @for (freigabe of person.freigaben; track freigabe.jahr) {
                     <li class="jahresfreigabe">
                       <div>
@@ -55,7 +55,9 @@
                         mat-button
                         class="gefahr"
                         type="button"
-                        [attr.aria-label]="texte.widerrufenJahr(freigabe.jahr)"
+                        [attr.aria-label]="
+                          texte.widerrufenJahrZiel(personBezeichnung(person), freigabe.jahr)
+                        "
                         [disabled]="aktionLaeuft()"
                         (click)="aendern(person, '' + freigabe.jahr, 'widerrufen')"
                       >

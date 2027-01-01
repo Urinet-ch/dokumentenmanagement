@@ -106,6 +106,10 @@ export class Jahresfreigaben implements OnInit {
     return person.benutzer ? this.benutzerName(person.benutzer) : this.texte.unbekanntePerson;
   }
 
+  protected personBezeichnung(person: PersonMitFreigaben): string {
+    return `${this.personName(person)} (${this.texte.benutzerId}: ${person.id})`;
+  }
+
   protected jahrGueltig(wert: string): boolean {
     if (!/^\d{1,4}$/.test(wert)) return false;
     const jahr = Number(wert);
@@ -201,7 +205,11 @@ export class Jahresfreigaben implements OnInit {
         ...person,
         freigaben: [...person.freigaben].sort((a, b) => b.jahr - a.jahr),
       }))
-      .sort((a, b) => this.personName(a).localeCompare(this.personName(b), 'de-CH'));
+      .sort(
+        (a, b) =>
+          this.personName(a).localeCompare(this.personName(b), 'de-CH') ||
+          a.id.localeCompare(b.id, 'de-CH'),
+      );
   }
 
   private alleBenutzerLaden(

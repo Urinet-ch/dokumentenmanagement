@@ -333,27 +333,50 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
 
   it('zeigt aktive Jahre mit Freigabezeitpunkt und Widerruf für Personen ohne Treuhänderrolle', async () => {
     benutzerApi.apiV1BenutzerGet.mockReturnValue(of([MITARBEITER]));
-    steuerApi.apiV1SteuerJahresfreigabenGet.mockReturnValue(of([{ ...FREIGABE, treuhaenderId: 'frueher-treu' }]));
+    steuerApi.apiV1SteuerJahresfreigabenGet.mockReturnValue(
+      of([{ ...FREIGABE, treuhaenderId: 'frueher-treu' }]),
+    );
     await starten();
 
     const eintrag = element.querySelector('[data-test=jahresfreigaben] li.karte')!;
     expect(element.textContent).toContain('Alex Beispiel');
+    expect(eintrag.querySelector('h3')?.textContent).toContain('ID: frueher-treu');
     expect(eintrag.textContent).toContain('Steuerjahr 2099');
     expect(eintrag.textContent).toContain('Freigegeben am 10.01.2026 11:00');
     expect(eintrag.querySelector('input')).toBeNull();
     expect(eintrag.querySelectorAll('button')).toHaveLength(1);
+    expect(eintrag.querySelector('button')?.getAttribute('aria-label')).toBe(
+      TEXTE.jahresfreigaben.widerrufenJahrZiel('Alex Beispiel (ID: frueher-treu)', 2099),
+    );
   });
 
-  it('zeigt einen neutralen Namen für unbekannte Personen mit aktiver Freigabe', async () => {
+  it('unterscheidet mehrere unbekannte Personen über die sichtbare ID und den Widerrufsnamen', async () => {
     benutzerApi.apiV1BenutzerGet.mockReturnValue(of([]));
-    steuerApi.apiV1SteuerJahresfreigabenGet.mockReturnValue(of([
-      { ...FREIGABE, treuhaenderId: 'unbekannt' },
-    ]));
+    steuerApi.apiV1SteuerJahresfreigabenGet.mockReturnValue(
+      of([
+        { ...FREIGABE, treuhaenderId: 'unbekannt-1' },
+        { ...FREIGABE, treuhaenderId: 'unbekannt-2' },
+      ]),
+    );
     await starten();
 
     expect(element.textContent).toContain(TEXTE.jahresfreigaben.unbekanntePerson);
+    expect(element.textContent).toContain('ID: unbekannt-1');
+    expect(element.textContent).toContain('ID: unbekannt-2');
     expect(element.textContent).toContain('Steuerjahr 2099');
-    expect(knopf(TEXTE.jahresfreigaben.widerrufenJahr(2099))).toBeDefined();
+    const widerrufNamen = [
+      ...element.querySelectorAll<HTMLButtonElement>('.jahresfreigabe button'),
+    ].map((button) => button.getAttribute('aria-label'));
+    expect(widerrufNamen).toEqual([
+      TEXTE.jahresfreigaben.widerrufenJahrZiel(
+        'Nicht mehr zugeordnete Person (ID: unbekannt-1)',
+        2099,
+      ),
+      TEXTE.jahresfreigaben.widerrufenJahrZiel(
+        'Nicht mehr zugeordnete Person (ID: unbekannt-2)',
+        2099,
+      ),
+    ]);
   });
 
   it('zeigt einen Fehler statt eines Leerzustands, wenn die Freigabeliste nicht lädt', async () => {

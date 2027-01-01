@@ -140,9 +140,18 @@ Then('ist die Jahresfreigabekarte nur für Inhaber des Tokenmandanten sichtbar',
     const karte = this.seite.getByRole('region', { name: 'Freigaben für den Treuhänder' });
     await karte.waitFor();
     const eigenePerson = mandant === 'urinet' ? 'Aline UriNet' : 'Vera VHF';
+    const eigeneId = mandant === 'urinet' ? 'treuhaender-urinet' : 'treuhaender-vhf';
     const fremdePerson = mandant === 'urinet' ? 'Vera VHF' : 'Aline UriNet';
-    await karte.getByText(eigenePerson, { exact: true }).waitFor();
-    assert.equal(await karte.getByText(fremdePerson, { exact: true }).count(), 0);
+    const fremdeId = mandant === 'urinet' ? 'treuhaender-vhf' : 'treuhaender-urinet';
+    await karte
+      .getByRole('heading', { name: `${eigenePerson} (ID: ${eigeneId})`, exact: true })
+      .waitFor();
+    assert.equal(
+      await karte
+        .getByRole('heading', { name: `${fremdePerson} (ID: ${fremdeId})`, exact: true })
+        .count(),
+      0,
+    );
     assert.ok(this.jahresfreigabe.geleseneMandanten.length > 0);
     assert.ok(
       this.jahresfreigabe.geleseneMandanten.every(
@@ -216,7 +225,7 @@ Then(
     ]);
     await this.seite
       .locator('[data-test=jahresfreigaben]')
-      .getByText('Aline UriNet', { exact: true })
+      .getByRole('heading', { name: 'Aline UriNet (ID: treuhaender-urinet)', exact: true })
       .waitFor();
     assert.equal(
       this.jahresfreigabe.geleseneMandanten.length,
@@ -247,7 +256,9 @@ Given('eine aktive Jahresfreigabe gehört einer Person ohne Treuhänderrolle', f
 
 Then('zeigt die Karte das freigegebene Jahr samt Zeitpunkt für diese Person', async function () {
   const karte = this.seite.getByRole('region', { name: 'Freigaben für den Treuhänder' });
-  const person = karte.getByRole('listitem').filter({ hasText: 'Alex Beispiel' });
+  const person = karte.getByRole('listitem').filter({
+    hasText: 'Alex Beispiel (ID: frueher-treu)',
+  });
   await person.getByText('Steuerjahr 2025', { exact: true }).waitFor();
   await person.getByText('Freigegeben am 10.01.2026 11:00', { exact: false }).waitFor();
   await person
@@ -260,7 +271,7 @@ Then('zeigt die Karte das freigegebene Jahr samt Zeitpunkt für diese Person', a
 
 When('ich die Freigabe für Steuerjahr 2025 mit der Tastatur widerrufe', async function () {
   const knopf = this.seite.getByRole('button', {
-    name: 'Jahresfreigabe für Steuerjahr 2025 widerrufen',
+    name: 'Jahresfreigabe für Nicht mehr zugeordnete Person (ID: frueher-treu), Steuerjahr 2025, widerrufen',
     exact: true,
   });
   await this.seite.evaluate(() => document.activeElement?.blur());

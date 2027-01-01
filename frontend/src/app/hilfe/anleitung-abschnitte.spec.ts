@@ -697,6 +697,8 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
       'Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen',
     );
     expect(text).toContain('Karte «Freigaben für den Treuhänder»');
+    expect(text).toContain('Neben jedem Namen steht die Treuhänder-ID');
+    expect(text).toContain('nennt für Hilfsmittel die Zielperson samt ID und Steuerjahr');
     const uebersicht = lesen('public/anleitung/steuer.md');
     expect(uebersicht.replace(/\s+/g, ' ')).toContain(
       'Inhaberinnen und Inhaber können die Übersicht öffnen. Treuhänder können sie für Jahre mit aktiver Jahresfreigabe öffnen',

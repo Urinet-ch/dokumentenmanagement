@@ -2978,6 +2978,7 @@ export const TEXTE = {
     nichtFreigabefaehig:
       'Nur ein aktiver Benutzer mit der eindeutigen Rolle «Treuhänder» kann neue Freigaben erhalten. Bestehende Freigaben bleiben sichtbar und können widerrufen werden.',
     unbekanntePerson: 'Nicht mehr zugeordnete Person',
+    benutzerId: 'ID',
     steuerjahr: 'Steuerjahr',
     freigegebenAm: 'Freigegeben am',
     jahrHinweis: 'Geben Sie eine Jahreszahl zwischen 1 und 9999 ein.',
@@ -2991,6 +2992,8 @@ export const TEXTE = {
     } as Record<string, string>,
     erteilen: 'Jahresfreigabe erteilen',
     widerrufenJahr: (jahr: number) => `Jahresfreigabe für Steuerjahr ${jahr} widerrufen`,
+    widerrufenJahrZiel: (person: string, jahr: number) =>
+      `Jahresfreigabe für ${person}, Steuerjahr ${jahr}, widerrufen`,
     rueckfrageErteilen: (person: string, jahr: number) =>
       `Möchten Sie «${person}» für das Steuerjahr ${jahr} freigeben? Die Person kann bestätigte Steuerwerte und die Steuermappe sowie nach bestehenden Dokumentrechten die zugehörigen Unterlagen einsehen. Die Freigabe verleiht keine Schreibrechte.`,
     rueckfrageWiderrufen: (person: string, jahr: number) =>

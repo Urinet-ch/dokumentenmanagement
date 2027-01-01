@@ -136,7 +136,7 @@ flowchart LR
 
 | Nr. | Datenfluss | Daten | Grenzen |
 | --- | --- | --- | --- |
-| D1 | Browser → `archiv-api`: PWA laden, REST `/api/v1` mit Bearer-Token | Dokumente, Metadaten, Uploads, Suche, Chat | G1 |
+| D1 | Browser → `archiv-api`: PWA laden, REST `/api/v1` mit Bearer-Token, darunter aktive Steuerjahresfreigaben (`GET /api/v1/steuer/jahresfreigaben`) | Dokumente, Metadaten, Uploads, Suche, Chat; Treuhänder-ID, Steuerjahr und Freigabezeitpunkt | G1 |
 | D2 | Browser → `archiv-keycloak`: Anmeldung mit PKCE, TOTP, Passkey oder Google-Anmeldung; Einladung | Zugangsdaten, Token mit Claim `mandant` und Rollen | G2 |
 | D3 | Handy → Offline-Warteschlange (IndexedDB) → Upload | Belegfotos, Metadaten | G11, G1 |
 | D4 | Webseite → `/public/v1`: Lesen, Suche, Datei, Änderungs-Feed, öffentlicher Chat und Wissens-Chat mit Lese-Schlüssel und gemeldeter Stufe (`X-Archiv-Zugriff`) | veröffentlichte Dokumente, Fragen und Antworten | G3, G8 |
@@ -202,6 +202,9 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - Protokollauskunft `POST /api/v1/protokoll/auskunft`: nur `inhaber` mit A13, genau eine Kennung im
   tokenbestimmten Schema, protokolliert und mit `Cache-Control: no-store`; Rollen-, Mandanten- und Hashschutz sind
   in `protokoll/protokoll-einsicht.feature` geprüft.
+- `GET /api/v1/steuer/jahresfreigaben`: der Mandant stammt aus dem verifizierten Token-Claim; A37 und die Rolle
+  `inhaber` sind erforderlich. Die Antwort enthält nur aktive Freigaben des eigenen Mandanten. Diese Prüfung ist in
+  `SteuerJahresfreigabeResource#aktiveFreigaben` sowie `steuerunterlagen/jahresfreigabe-rest.feature` festgehalten.
 
 ### G2 Internet → `archiv-keycloak`
 - **S** Durchprobieren von Passwort oder TOTP, weitergeleitete Einladung, Redirect-URI-Missbrauch (MF-06).
@@ -455,3 +458,4 @@ zusätzlich in `.kiro/steering/tech.md`, «Definition of Done pro Aufgabe». Spe
 | 07.12.2026 | Erste Fassung (Aufgabe 42.2) | dieser PR |
 | 17.12.2026 | MF-45 ergänzt (Spec 14, Aufgabe 47.3) | dieser PR |
 | 27.12.2026 | Aggregierte Kennzahlen und Ausfallalarm in D22, G15 und MF-48 ergänzt (Aufgabe 56.7) | dieser PR |
+| 01.01.2027 | Aktive Steuerjahresfreigaben in D1 und deren Token-Mandant, A37- und Inhaberprüfung in G1 konkretisiert | #2208 |
