@@ -18,7 +18,7 @@ public record Zaehler(int gefunden, int neu, int dublettePruefsumme, int dublett
     }
 
     public boolean gehtAuf() {
-        return gefunden == neu + dublettePruefsumme + uebersprungen + fehler && dubletteFachlich <= neu;
+        return gefunden == (long) neu + dublettePruefsumme + uebersprungen + fehler && dubletteFachlich <= neu;
     }
 
     /** Gültig als Meldung eines Werkzeugs für einen Lauf der Art {@code art}. */
