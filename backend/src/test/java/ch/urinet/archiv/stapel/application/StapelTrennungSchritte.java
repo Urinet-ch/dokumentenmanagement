@@ -55,6 +55,7 @@ public class StapelTrennungSchritte {
 
     private Path arbeitsverzeichnis;
     private Path original;
+    private byte[] originalVorher;
     private StapelSpeicher speicher;
     private UUID abschlussId;
     private int abschlussAuftraege;
@@ -71,6 +72,7 @@ public class StapelTrennungSchritte {
         arbeitsverzeichnis = Files.createTempDirectory("stapel-trennung-test-");
         original = arbeitsverzeichnis.resolve("original.pdf");
         Files.write(original, StapelRundlaufPdf.erzeugen());
+        originalVorher = Files.readAllBytes(original);
         List<AnalysierteSeite> seiten = new PdfBoxSeitenAnalyse()
                 .analysieren(original, new java.math.BigDecimal("0.005"));
         speicher = new StapelSpeicher(new StapelTrennungSpeicher.Stapel(STAPEL_ID,
@@ -184,6 +186,8 @@ public class StapelTrennungSchritte {
         new PdfBoxStapelPdfAuszug().erzeugen(original, List.of(4), qrAuszug);
         assertThat(new PdfBoxSeitenAnalyse().analysieren(qrAuszug, new java.math.BigDecimal("0.005")))
                 .singleElement().extracting(AnalysierteSeite::typ).isEqualTo(AnalysierteSeite.Typ.INHALT);
+        // Der Trennauftrag arbeitet mit einer Kopie; hier lesen die Auszüge direkt aus dem Original
+        assertThat(Files.readAllBytes(original)).isEqualTo(originalVorher);
     }
 
     @Angenommen("die zweite Dokumenterfassung schlägt fehl")

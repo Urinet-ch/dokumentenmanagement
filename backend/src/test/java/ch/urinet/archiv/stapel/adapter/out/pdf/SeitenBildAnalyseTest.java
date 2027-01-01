@@ -76,6 +76,29 @@ class SeitenBildAnalyseTest {
     }
 
     @Test
+    void schwachGedrucktesLesbaresTrennblattBleibtErkannt() throws IOException {
+        TrennblattCode code = TrennblattCode.trenn("QUITTUNG");
+        byte[] pdf = new PdfBoxTrennblattPdf().erzeugen(List.of(new TrennblattSatz(code, "Quittung", 1)));
+        try (PDDocument dokument = Loader.loadPDF(pdf)) {
+            BufferedImage bild = new PDFRenderer(dokument).renderImageWithDPI(0, 150, ImageType.GRAY);
+            var raster = bild.getRaster();
+            for (int y = 0; y < bild.getHeight(); y++) {
+                for (int x = 0; x < bild.getWidth(); x++) {
+                    if (raster.getSample(x, y, 0) < 160) {
+                        raster.setSample(x, y, 0, 159);
+                    }
+                }
+            }
+
+            var seite = SeitenBildAnalyse.analysieren(1, bild, SCHWELLE);
+
+            assertThat(seite.code()).isEqualTo(code);
+            assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.TRENN);
+            assertThat(seite.tintenanteil()).isLessThanOrEqualTo(SeitenAnalyse.MAX_TRENNBLATT_TINTENANTEIL);
+        }
+    }
+
+    @Test
     void dichtesDeckblattIstLesbar() throws IOException {
         TrennblattCode code = TrennblattCode.ordner("ẞ".repeat(60));
         byte[] pdf = new PdfBoxTrennblattPdf().erzeugen(List.of(new TrennblattSatz(code, code.titel(), 1)));
