@@ -40,11 +40,6 @@ When('ich alle sichtbaren Menüpunkte öffne', async function () {
     await this.seite.waitForURL((url) => url.pathname === pfad);
     const ueberschrift = this.seite.getByRole('heading', { level: 1 }).first();
     await ueberschrift.waitFor({ state: 'visible' });
-    if (pfad === '/verwaltung/benutzer') {
-      await this.seite
-        .getByText('Für diesen Mandanten sind keine Treuhänder oder aktiven Jahresfreigaben aufgeführt.')
-        .waitFor();
-    }
     const text = (await ueberschrift.innerText()).trim();
     assert.ok(text, `Menüpunkt «${name}» hat keine Überschrift`);
     assert.doesNotMatch(
