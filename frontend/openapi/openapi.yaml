@@ -9116,6 +9116,13 @@ paths:
         in: query
         schema:
           type: string
+      - description: UUID je logischem Versuch; bei Wiederholung unverändert senden
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
       requestBody:
         content:
           multipart/form-data:
@@ -9141,6 +9148,8 @@ paths:
                 $ref: "#/components/schemas/ImportHochgeladen"
         "400":
           description: "ANFRAGE_UNGUELTIG: Importart, Vollexport oder Datei ungültig"
+        "409":
+          description: "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt"
         "413":
           description: "DATEI_ZU_GROSS: Datei über archiv.import.max-groesse (5 MiB)"
         "422":

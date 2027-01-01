@@ -54,6 +54,16 @@ einen neuen Entwurf anzulegen. Die Exportseite und der Analysevorschlag im Chat 
 Nachricht) halten ihren Schlüssel nach einem Fehler fest und löschen ihn nach erfolgreicher
 Annahme. Es ist kein Changeset nötig.
 
+### Umsetzung (Wiederholungsschutz, Auftrag 4, 01.01.2027)
+
+Der CRM-Upload reserviert nach Grössen- und SHA-256-Ermittlung in der Transaktion die
+Lauf-ID; die Anfrageprüfsumme umfasst Importart, Vollexport, Dateiname und Datei-SHA-256.
+Eine Wiederholung liest den aktuellen Lauf und gegebenenfalls seinen Zuordnungsvorschlag,
+ohne CSV-Verarbeitung, Ablage oder neuen Vorschauauftrag. Abgelehnte Dateien rollen die
+Reservierung zurück. Die Ablage und ihr Verhalten bei nachfolgenden Fehlern bleiben
+unverändert. Die Oberfläche behält den Schlüssel bei unveränderten Angaben bis zum Erfolg.
+Die ergänzten Szenarien prüfen ausserdem Übernahme abgelaufener Schlüssel und Bereinigung.
+
 ### Umsetzung (Wiederholungsschutz Chat-Frage, Aufgabe 57.5, 01.01.2027)
 
 `POST /api/v1/chat` nutzt denselben Baustein mit dem Inhalt «Gespräch und bereinigte Frage». Geprüft wird nach Gespräch

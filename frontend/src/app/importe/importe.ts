@@ -29,6 +29,7 @@ export class Importe implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private laufend?: Subscription;
   private listenAnfrage = 0;
+  private uploadSchluessel: string | null = null;
   /** Zuletzt gewünschte Seite: «Neu laden» wiederholt sie nach einem Fehler. */
   protected angefragteSeite = 0;
 
@@ -59,15 +60,22 @@ export class Importe implements OnInit {
   }
 
   protected artWaehlen(art: string): void {
+    if (this.art() !== art) this.uploadSchluessel = null;
     this.art.set(art === 'verkaufschance' ? 'verkaufschance' : 'kontakt');
     if (art === 'verkaufschance') {
       this.vollexport.set(false);
     }
   }
 
+  protected vollexportWaehlen(vollexport: boolean): void {
+    if (this.vollexport() !== vollexport) this.uploadSchluessel = null;
+    this.vollexport.set(vollexport);
+  }
+
   protected gewaehlt(eingabe: HTMLInputElement): void {
     const datei = eingabe.files?.[0] ?? null;
     eingabe.value = '';
+    this.uploadSchluessel = null;
     this.fehler.set(null);
     // Grenze vorab prüfen, ohne die Datei zu lesen (Req 13.10); der Server prüft sie ebenfalls
     if (datei && datei.size > MAX_GROESSE) {
@@ -87,13 +95,16 @@ export class Importe implements OnInit {
     this.prozent.set(0);
     this.fehler.set(null);
     const vollexport = this.art() === 'kontakt' && this.vollexport() ? 'true' : 'false';
-    this.laufend = schreibanfrage(this.importe.apiV1ImporteCrmPost(this.art(), vollexport, datei, 'events', true))
+    const schluessel = this.uploadSchluessel ?? crypto.randomUUID();
+    this.uploadSchluessel = schluessel;
+    this.laufend = schreibanfrage(this.importe.apiV1ImporteCrmPost(this.art(), vollexport, schluessel, datei, 'events', true))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (ereignis) => {
         if (ereignis.type === HttpEventType.UploadProgress) {
           this.prozent.set(ereignis.total ? Math.round((100 * ereignis.loaded) / ereignis.total) : 0);
         } else if (ereignis.type === HttpEventType.Response) {
           this.laeuft.set(false);
+          this.uploadSchluessel = null;
           const id = ereignis.body?.lauf?.id;
           if (id) {
             void this.router.navigate(['/importe', id]);

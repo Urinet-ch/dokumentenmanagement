@@ -7,13 +7,19 @@ import ch.urinet.archiv.importe.domain.DublettenEntscheid;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsRegister;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
+import ch.urinet.archiv.gemeinsam.domain.WiederholungsAnfrage;
+import ch.urinet.archiv.gemeinsam.domain.WiederholungsEintrag;
 import ch.urinet.archiv.importe.domain.CsvTabelle;
 import ch.urinet.archiv.importe.domain.GespeicherteZuordnung;
 import ch.urinet.archiv.importe.domain.ImportArt;
+import ch.urinet.archiv.importe.domain.ImportFeld;
 import ch.urinet.archiv.importe.domain.ImportLauf;
 import ch.urinet.archiv.importe.domain.ImportZeile;
 import ch.urinet.archiv.importe.domain.Kopfzeile;
 import ch.urinet.archiv.importe.domain.LaufStatus;
+import ch.urinet.archiv.importe.domain.Zuordnung;
 import ch.urinet.archiv.importe.domain.ZeilenPruefung;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,6 +27,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -43,7 +50,7 @@ class CsvImportTest {
     private final ZaehlenderLeser leser = new ZaehlenderLeser();
     private final MerkendesRepository repository = new MerkendesRepository();
     private final CsvImport csvImport = new CsvImport(leser, repository, new ImportEinstellungen(GRENZE, 10_000),
-            laufId -> { }, (laufId, datei) -> pruefsumme(datei), laufId -> { }, ids -> Set.of());
+            laufId -> { }, (laufId, datei) -> pruefsumme(datei), laufId -> { }, ids -> Set.of(), null);
 
     @Test
     void dateiUeberDerGrenzeWirdOhneParserAbgelehnt() throws IOException {
@@ -65,6 +72,91 @@ class CsvImportTest {
 
         assertThat(leser.aufrufe).isOne();
         assertThat(ergebnis.lauf().zeilen()).isOne();
+    }
+
+    @Test
+    void wiederholungLiestWederCsvNochDateiablageUndPrueftAlleAngaben() throws IOException {
+        Path datei = Files.writeString(ordner.resolve("k.csv"), "Name\nProbe\n");
+        Path andereDatei = Files.writeString(ordner.resolve("anders.csv"), "Name\nAnders\n");
+        leser.zeilen = 1;
+        int[] ablagen = {0};
+        CsvImport importMitSchutz = new CsvImport(leser, repository, new ImportEinstellungen(GRENZE, 10_000),
+                laufId -> { }, (laufId, pfad) -> { ablagen[0]++; return pruefsumme(pfad); },
+                laufId -> { }, ids -> Set.of(), new WiederholungsSchutz(new MerkenRegister()));
+        UUID schluessel = UUID.randomUUID();
+
+        CsvImport.Hochgeladen erster = importMitSchutz.hochladen(
+                ImportArt.KONTAKT, false, "k.csv", datei, "inhaber", schluessel);
+        CsvImport.Hochgeladen wiederholung = importMitSchutz.hochladen(
+                ImportArt.KONTAKT, false, "k.csv", datei, "inhaber", schluessel);
+        assertThat(wiederholung.lauf()).isEqualTo(erster.lauf());
+        assertThat(wiederholung.vorschlag()).isEqualTo(erster.vorschlag());
+        assertThat(leser.aufrufe).isOne();
+        assertThat(ablagen[0]).isOne();
+        assertThat(repository.laeufe).hasSize(1);
+
+        assertThatThrownBy(() -> importMitSchutz.hochladen(
+                ImportArt.VERKAUFSCHANCE, false, "k.csv", datei, "inhaber", schluessel))
+                .isInstanceOf(FachFehler.class).extracting(f -> ((FachFehler) f).code())
+                .isEqualTo(Fehlercode.STATUS_KONFLIKT);
+        assertThatThrownBy(() -> importMitSchutz.hochladen(
+                ImportArt.KONTAKT, true, "k.csv", datei, "inhaber", schluessel))
+                .isInstanceOf(FachFehler.class).extracting(f -> ((FachFehler) f).code())
+                .isEqualTo(Fehlercode.STATUS_KONFLIKT);
+        assertThatThrownBy(() -> importMitSchutz.hochladen(
+                ImportArt.KONTAKT, false, "anders.csv", datei, "inhaber", schluessel))
+                .isInstanceOf(FachFehler.class).extracting(f -> ((FachFehler) f).code())
+                .isEqualTo(Fehlercode.STATUS_KONFLIKT);
+        assertThatThrownBy(() -> importMitSchutz.hochladen(
+                ImportArt.KONTAKT, false, "k.csv", andereDatei, "inhaber", schluessel))
+                .isInstanceOf(FachFehler.class).extracting(f -> ((FachFehler) f).code())
+                .isEqualTo(Fehlercode.STATUS_KONFLIKT);
+        assertThat(leser.aufrufe).isOne();
+        assertThat(ablagen[0]).isOne();
+    }
+
+    @Test
+    void wiederholungLiefertAktuellenStandOhneNeuenVorschauauftrag() throws IOException {
+        Path datei = Files.writeString(ordner.resolve("k.csv"), "Name\nProbe\n");
+        leser.zeilen = 1;
+        Kopfzeile kopf = new Kopfzeile(List.of("S0", "S1"));
+        repository.zuordnung = new GespeicherteZuordnung(ImportArt.KONTAKT,
+                new Zuordnung(null, Map.of(ImportFeld.NAME, 0)), kopf.hash(), Instant.now());
+        int[] vorschauen = {0};
+        CsvImport importMitSchutz = new CsvImport(leser, repository, new ImportEinstellungen(GRENZE, 10_000),
+                laufId -> vorschauen[0]++, (laufId, pfad) -> pruefsumme(pfad),
+                laufId -> { }, ids -> Set.of(), new WiederholungsSchutz(new MerkenRegister()));
+        UUID schluessel = UUID.randomUUID();
+
+        CsvImport.Hochgeladen erster = importMitSchutz.hochladen(
+                ImportArt.KONTAKT, false, "k.csv", datei, "inhaber", schluessel);
+        assertThat(erster.lauf().status()).isEqualTo(LaufStatus.VORSCHAU_AUSSTEHEND);
+        repository.aktualisiert = erster.lauf().mit(LaufStatus.VORSCHAU, 0, 0);
+        CsvImport.Hochgeladen wiederholung = importMitSchutz.hochladen(
+                ImportArt.KONTAKT, false, "k.csv", datei, "inhaber", schluessel);
+
+        assertThat(wiederholung.lauf().status()).isEqualTo(LaufStatus.VORSCHAU);
+        assertThat(wiederholung.vorschlag()).isEmpty();
+        assertThat(vorschauen[0]).isOne();
+        assertThat(leser.aufrufe).isOne();
+    }
+
+    private static final class MerkenRegister implements WiederholungsRegister {
+        private WiederholungsAnfrage gespeichert;
+
+        @Override
+        public WiederholungsEintrag reservieren(WiederholungsAnfrage anfrage, Instant grenze) {
+            if (gespeichert == null) {
+                gespeichert = anfrage;
+                return new WiederholungsEintrag(anfrage.inhaltSha256(), anfrage.ergebnisId(), true);
+            }
+            return new WiederholungsEintrag(gespeichert.inhaltSha256(), gespeichert.ergebnisId(), false);
+        }
+
+        @Override
+        public int abgelaufeneLoeschen(Instant grenze) {
+            return 0;
+        }
     }
 
     @Test
@@ -159,7 +251,7 @@ class CsvImportTest {
                 "Name;Ort\nMuster AG;Altdorf\nZweiter Eintrag;\"offen\n");
         CsvImport importMitEchtemLeser = new CsvImport(new CommonsCsvLeser(), repository,
                 new ImportEinstellungen(GRENZE, 10_000), laufId -> { },
-                (laufId, dateipfad) -> pruefsumme(dateipfad), laufId -> { }, ids -> Set.of());
+                (laufId, dateipfad) -> pruefsumme(dateipfad), laufId -> { }, ids -> Set.of(), null);
 
         assertThatThrownBy(() -> importMitEchtemLeser.hochladen(ImportArt.KONTAKT, false, "ungueltig.csv", datei,
                 "inhaber"))
@@ -197,6 +289,7 @@ class CsvImportTest {
         final List<Integer> bloecke = new ArrayList<>();
         final List<ImportZeile> gespeichert = new ArrayList<>();
         ImportLauf aktualisiert;
+        GespeicherteZuordnung zuordnung;
 
         @Override
         public void laufAnlegen(ImportLauf lauf) {
@@ -216,7 +309,7 @@ class CsvImportTest {
 
         @Override
         public Optional<ImportLauf> lauf(UUID id) {
-            return Optional.empty();
+            return Optional.ofNullable(aktualisiert).filter(lauf -> lauf.id().equals(id));
         }
 
         @Override
@@ -301,7 +394,7 @@ class CsvImportTest {
 
         @Override
         public Optional<GespeicherteZuordnung> zuordnung(ImportArt art) {
-            return Optional.empty();
+            return Optional.ofNullable(zuordnung);
         }
 
         @Override

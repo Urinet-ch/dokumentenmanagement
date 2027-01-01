@@ -221,12 +221,40 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     service.apiV1ImporteCrmPost.mockReturnValue(upload);
     klick();
     expect(service.apiV1ImporteCrmPost).toHaveBeenCalledTimes(2);
+    expect(service.apiV1ImporteCrmPost.mock.calls[1][2])
+      .toBe(service.apiV1ImporteCrmPost.mock.calls[0][2]);
     fixture.detectChanges();
     expect(hochladen.disabled).toBe(true);
     upload.error(new HttpErrorResponse({ status: 503 }));
     await fixture.whenStable();
     fixture.detectChanges();
     expect(hochladen.disabled).toBe(false);
+  });
+
+  it('beginnt nach geänderter Datei oder Vollexport-Auswahl einen neuen Versuch', async () => {
+    await starten();
+    await waehlen(new File(['Name\nBeispiel'], 'kontakte.csv'));
+    const hochladen = knopf(TEXTE.importe.hochladen);
+    hochladen.click();
+    const erster = service.apiV1ImporteCrmPost.mock.calls[0][2];
+    upload.error(new HttpErrorResponse({ status: 0 }));
+    fixture.detectChanges();
+
+    await waehlen(new File(['Name\nAnders'], 'kontakte.csv'));
+    upload = new Subject();
+    service.apiV1ImporteCrmPost.mockReturnValue(upload);
+    hochladen.click();
+    const zweiter = service.apiV1ImporteCrmPost.mock.calls[1][2];
+    expect(zweiter).not.toBe(erster);
+    upload.error(new HttpErrorResponse({ status: 0 }));
+    fixture.detectChanges();
+
+    element.querySelector<HTMLElement>('[data-test=vollexport] input')!.click();
+    fixture.detectChanges();
+    upload = new Subject();
+    service.apiV1ImporteCrmPost.mockReturnValue(upload);
+    hochladen.click();
+    expect(service.apiV1ImporteCrmPost.mock.calls[2][2]).not.toBe(zweiter);
   });
 
   it('lehnt Dateien über 5 MiB ab, ohne sie hochzuladen (Req 13.10)', async () => {
@@ -249,7 +277,7 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     await fixture.whenStable();
     knopf(TEXTE.importe.hochladen).click();
     await fixture.whenStable();
-    expect(service.apiV1ImporteCrmPost).toHaveBeenCalledWith('kontakt', 'true', datei, 'events', true);
+    expect(service.apiV1ImporteCrmPost).toHaveBeenCalledWith('kontakt', 'true', expect.any(String), datei, 'events', true);
 
     upload.next({ type: HttpEventType.UploadProgress, loaded: 1, total: 2 });
     await fixture.whenStable();
@@ -267,6 +295,6 @@ describe('Importe: Upload und Liste (Aufgabe 4.4)', () => {
     expect(element.querySelector('[data-test=vollexport]')).toBeNull();
     await waehlen(new File(['Titel\nA'], 'chancen.csv'));
     knopf(TEXTE.importe.hochladen).click();
-    expect(service.apiV1ImporteCrmPost).toHaveBeenCalledWith('verkaufschance', 'false', expect.any(File), 'events', true);
+    expect(service.apiV1ImporteCrmPost).toHaveBeenCalledWith('verkaufschance', 'false', expect.any(String), expect.any(File), 'events', true);
   });
 });

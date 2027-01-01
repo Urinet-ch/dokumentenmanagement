@@ -8,6 +8,8 @@ Unter «Importe» übernehmen Sie Kontakte und Verkaufschancen aus 21.CRM als CS
 5. Wählen Sie «CSV-Datei wählen» und danach «Hochladen».
 6. Die App öffnet den neuen Import. Alle Importe finden Sie später unter «Bisherige Importe», mit Datei, Importart, Zahl der Datenzeilen, Zeitpunkt und Status.
 
+Falls die Verbindung beim Hochladen abbricht, können Sie denselben Versuch mit unveränderten Angaben erneut senden. Das Archiv legt dabei keinen zweiten Import an. Wählen Sie eine andere Datei oder ändern Sie die Angaben, beginnt ein neuer Versuch.
+
 > **Hinweis:** Eine Datei darf höchstens 5 MiB gross sein und höchstens 10'000 Datenzeilen haben. Ist sie grösser, exportieren Sie in 21.CRM kleinere Teile, zum Beispiel nach Kategorie.
 
 ## Spalten zuordnen
