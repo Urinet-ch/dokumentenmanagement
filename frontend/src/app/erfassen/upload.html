@@ -1,4 +1,9 @@
 <h2>{{ texte.titel }}</h2>
+@if (eingabenWiederhergestellt()) {
+  <p class="hinweis info" role="status" data-test="eingaben-wiederhergestellt">
+    {{ texteFortsetzung.dateiErneutWaehlen }}
+  </p>
+}
 
 <section
   class="ablage"

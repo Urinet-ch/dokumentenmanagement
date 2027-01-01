@@ -200,6 +200,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Abhängig von: 35.1, 35.2_
 
 - [ ] 35.4 Bedienfläche für die Jahresfreigabe [Frontend] [QA]
+  - Entscheid Fabian 01.01.2027: Umsetzung jetzt, auch wenn die Abnahme 35.3 noch aussteht; 35.3 bleibt offen.
   - Entscheid Fabian 07.12.2026 (OD-15): erst nach dem Stichtag, nach Spec 01, Welle 31 und Spec 13,
     Wellen 42 bis 44. Stichtag neu 18.12.2026 (Entscheid 11.12.2026, bisher 01.01.2027). **Nachtrag 11.12.2026:**
     Die Aufgabe wird nicht vorgezogen; die Bedienfläche bleibt frühestens ab 01.01.2027 vorgesehen.
@@ -208,6 +209,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Widerrufen der Freigabe.
   - Karte «Freigaben für den Treuhänder» unter «Verwaltung», nur für `inhaber` (A37): je Treuhänder die freigegebenen
     Steuerjahre, Erteilen und Widerrufen mit Rückfrage, über die bestehenden Endpunkte; keine neue API, kein neues Recht.
+  - Teilstand 01.01.2027: Erteilen (nur aktive Treuhänder) und Widerrufen (auch gesperrte und deaktivierte) sind
+    umgesetzt. Offen ist die Anzeige der freigegebenen Steuerjahre: Dafür fehlt ein Lese-Endpunkt, und diese Aufgabe
+    schliesst eine neue API aus. Die Karte weist darauf hin, dass die erteilten Freigaben nicht angezeigt werden.
   - Treuhänder mit offener Einladung erscheinen ohne Freigabemöglichkeit mit Hinweis, dass die Freigabe nach der ersten
     Anmeldung möglich ist (OD-14).
   - Gestaltung nach `docs/oberflaeche/README.md`, Benutzeranleitung, Hilfe-Katalog; Szenarien mit zwei Mandanten und

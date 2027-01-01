@@ -96,6 +96,7 @@ When(/^ich im Menü «(.+)» wähle$/, async function (punkt) {
 
 When('Keycloak die Erneuerung der Sitzung ablehnt', async function () {
   this.keycloak.erneuerungAblehnen = true;
+  this.keycloak.ablaufSekunden = 300;
 });
 
 Then('hat die Anmeldung PKCE mit S256 verwendet', function () {

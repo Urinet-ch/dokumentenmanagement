@@ -349,7 +349,7 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     titel: TEXTE.hilfe.abschnitte['verwaltung'],
     datei: '/anleitung/verwaltung.md',
     gruppe: 'verwaltung',
-    bedingung: { eine: ['A11', 'A13', 'A14'] },
+    bedingung: { eine: ['A11', 'A13', 'A14', 'A37'] },
     pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'],
   },
   {

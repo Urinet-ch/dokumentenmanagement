@@ -7,6 +7,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -50,6 +51,9 @@ public class JahresfreigabeVerwaltung {
     private String pruefen(Benutzer akteur, MandantCode mandant, int jahr, String treuhaenderId) {
         if (akteur == null || akteur.rolle() != Rolle.INHABER) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
+        }
+        if (!Jahresfreigabe.benutzerkennungGueltig(akteur.id())) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         String id = treuhaenderId == null ? "" : treuhaenderId.strip();
         if (mandant == null || jahr < 1 || jahr > 9999 || !BenutzerLesen.gueltigeKennung(id)) {

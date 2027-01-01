@@ -31,6 +31,8 @@ public record Bestaetigung(String art, String titel, LocalDate datum, UUID partn
     public static final int PARTNER_MAX = 200;
     public static final int TAG_MAX = 100;
     public static final int TAGS_MAX = 100;
+    public static final String BETRAG_MIN = "-9999999999.99";
+    public static final String BETRAG_MAX = "9999999999.99";
 
     public Bestaetigung(String art, String titel, LocalDate datum, UUID partnerId, String projekt,
                         List<String> tags, String vertraulichkeit, String personBenutzer, Integer geschaeftsjahr,

@@ -148,10 +148,36 @@ public class SucheSchritte {
         archivmetadatenVorher.put(name, archivmetadaten(ort));
     }
 
+    @Angenommen("Titel, Partnername und Tags von «{word}» in «{word}» enthalten zerlegte Umlaute")
+    public void metadatenZerlegen(String name, String mandant) throws SQLException {
+        Ort ort = dokumente.get(name);
+        assertThat(ort).isNotNull();
+        assertThat(ort.mandant()).isEqualTo(mandant);
+        String zerlegt = Normalizer.normalize("Überprüfung", Normalizer.Form.NFD);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "update " + new MandantCode(mandant).schema()
+                             + ".dokument set titel = ?, partner_name = ?, tags = array_append(tags, ?) where id = ?")) {
+            befehl.setString(1, zerlegt);
+            befehl.setString(2, zerlegt);
+            befehl.setString(3, zerlegt);
+            befehl.setObject(4, ort.id());
+            assertThat(befehl.executeUpdate()).isEqualTo(1);
+        }
+        archivmetadatenVorher.put(name, archivmetadaten(ort));
+    }
+
     @Wenn("der Volltext-NFC-Lauf für «{word}» im Prüflauf ausgeführt wird")
     public void volltextNfcPruefen(String mandant) {
         volltextNfcAusfuehren(mandant, false);
         assertThat(volltextNfcAusgabe).containsPattern("[1-9]\\d* abweichend, 0 normalisiert\\.");
+    }
+
+    @Dann("zählt der Volltext-NFC-Lauf Metadaten pro Feld und gibt keine Inhalte aus")
+    public void volltextNfcMetadatenZaehlen() {
+        assertThat(volltextNfcAusgabe)
+                .contains("Metadaten abweichend: Titel 1, Partnername 1, Tags 1.")
+                .doesNotContain("Überprüfung");
     }
 
     @Wenn("der Volltext-NFC-Lauf für «{word}» mit Schreiben ausgeführt wird")
@@ -182,7 +208,7 @@ public class SucheSchritte {
         assertThat(archivmetadaten(ort)).isEqualTo(archivmetadatenVorher.get(name));
     }
 
-    @Dann("meldet der Volltext-NFC-Lauf keine Abweichungen")
+    @Dann("meldet der Volltext-NFC-Lauf keine Volltext-Abweichungen")
     public void volltextNfcKeineAbweichungen() {
         assertThat(volltextNfcAusgabe).containsPattern("0 abweichend, 0 normalisiert\\.");
     }
@@ -223,7 +249,7 @@ public class SucheSchritte {
     private List<Object> archivmetadaten(Ort ort) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement befehl = verbindung.prepareStatement("""
-                     select status, version, geaendert, archiviert, sperre_bis, sha256_pdfa, s3_pdfa,
+                     select titel, partner_name, tags::text, status, version, geaendert, archiviert, sperre_bis, sha256_pdfa, s3_pdfa,
                          s3_version_pdfa,
                          (select count(*) from %s.dokument_datei f where f.dokument_id = d.id),
                          (select coalesce(string_agg(f.sha256, ',' order by f.rolle, f.nr), '')
@@ -236,7 +262,7 @@ public class SucheSchritte {
             try (var ergebnis = befehl.executeQuery()) {
                 assertThat(ergebnis.next()).isTrue();
                 List<Object> werte = new ArrayList<>();
-                for (int spalte = 1; spalte <= 10; spalte++) {
+                for (int spalte = 1; spalte <= 13; spalte++) {
                     werte.add(ergebnis.getObject(spalte));
                 }
                 return werte;

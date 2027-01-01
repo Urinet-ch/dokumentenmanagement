@@ -7,6 +7,12 @@
   }
 </div>
 
+@if (eingabenWiederhergestellt()) {
+  <p class="hinweis info" role="status" data-test="eingaben-wiederhergestellt">
+    {{ dateiNeuWaehlen() ? texteFortsetzung.dateiErneutWaehlen : texteFortsetzung.wiederhergestellt }}
+  </p>
+}
+
 <div class="layout" [class.mobil]="mobil()">
   <aside class="gespraeche karte" aria-labelledby="gespraeche-titel">
     <div class="kopf">

@@ -165,7 +165,7 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
       steuer: { eine: ['A32'], pfade: ['/steuer'] },
       jahresexport: { eine: ['EXPORT'], pfade: ['/export'] },
       verwaltung: {
-        eine: ['A11', 'A13', 'A14'],
+        eine: ['A11', 'A13', 'A14', 'A37'],
         pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'],
       },
       'verwaltung-zugang': {
@@ -204,7 +204,7 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
       expect(eintrag?.pfade, anker).toEqual(soll.pfade);
       expect(eintrag?.abgemeldet, anker).toBeUndefined();
     }
-    // Nur der Inhaber hat heute A11 bis A14 und A12; der Jahresexport gehört Inhaber und Treuhänder (rechte.ts).
+    // Der Inhaber hat A11 bis A14 und A37; der Jahresexport gehört Inhaber und Treuhänder (rechte.ts).
     const verwaltung = HILFE_KATALOG.find((e) => e.anker === 'verwaltung');
     expect(ROLLEN.filter((rolle) => bedingungErfuellt(verwaltung?.bedingung, rolle))).toEqual([
       'inhaber',

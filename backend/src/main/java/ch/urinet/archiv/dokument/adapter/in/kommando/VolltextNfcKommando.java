@@ -1,6 +1,7 @@
 package ch.urinet.archiv.dokument.adapter.in.kommando;
 
 import ch.urinet.archiv.dokument.application.VolltextNfcNachberechnen;
+import ch.urinet.archiv.dokument.application.VolltextNfcPort;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantVerweigert;
@@ -49,6 +50,9 @@ public class VolltextNfcKommando {
                     () -> nachberechnen.ausfuehren(aufruf.schreiben()));
             aus.printf("Volltext-NFC: %d Dokumente geprüft, %d abweichend, %d normalisiert.%n",
                     ergebnis.geprueft(), ergebnis.abweichend(), ergebnis.normalisiert());
+            VolltextNfcPort.MetadatenAbweichungen metadaten = ergebnis.metadatenAbweichungen();
+            aus.printf("Metadaten abweichend: Titel %d, Partnername %d, Tags %d.%n",
+                    metadaten.titel(), metadaten.partnername(), metadaten.tags());
             return 0;
         } catch (MandantVerweigert e) {
             fehler.println("Mandant «" + aufruf.mandant().wert() + "» ist nicht angelegt oder nicht aktiv.");

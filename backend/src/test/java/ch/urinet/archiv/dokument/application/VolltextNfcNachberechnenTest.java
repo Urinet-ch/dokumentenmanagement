@@ -18,22 +18,26 @@ class VolltextNfcNachberechnenTest {
     @Test
     void prueflaufAendertNichtsUndSchreiblaufIstWiederholbar() {
         Speicher speicher = new Speicher();
+        speicher.metadatenAbweichungen = new VolltextNfcPort.MetadatenAbweichungen(1, 2, 3);
         String zerlegt = Normalizer.normalize("Überprüfung", Normalizer.Form.NFD);
         speicher.texte.put(id(1), zerlegt);
         speicher.texte.put(id(2), "Überprüfung");
         VolltextNfcNachberechnen lauf = new VolltextNfcNachberechnen(speicher);
 
         assertThat(lauf.ausfuehren(false))
-                .isEqualTo(new VolltextNfcNachberechnen.Ergebnis(2, 1, 0));
+                .isEqualTo(new VolltextNfcNachberechnen.Ergebnis(2, 1, 0,
+                        new VolltextNfcPort.MetadatenAbweichungen(1, 2, 3)));
         assertThat(speicher.texte.get(id(1))).isEqualTo(zerlegt);
 
         assertThat(lauf.ausfuehren(true))
-                .isEqualTo(new VolltextNfcNachberechnen.Ergebnis(2, 1, 1));
+                .isEqualTo(new VolltextNfcNachberechnen.Ergebnis(2, 1, 1,
+                        new VolltextNfcPort.MetadatenAbweichungen(1, 2, 3)));
         assertThat(speicher.texte.get(id(1))).isEqualTo("Überprüfung");
         assertThat(speicher.texte.get(id(2))).isEqualTo("Überprüfung");
 
         assertThat(lauf.ausfuehren(true))
-                .isEqualTo(new VolltextNfcNachberechnen.Ergebnis(2, 0, 0));
+                .isEqualTo(new VolltextNfcNachberechnen.Ergebnis(2, 0, 0,
+                        new VolltextNfcPort.MetadatenAbweichungen(1, 2, 3)));
     }
 
     @Test
@@ -50,7 +54,8 @@ class VolltextNfcNachberechnenTest {
 
         speicher.beimZweitenBatchAbbrechen = false;
         assertThat(lauf.ausfuehren(true))
-                .isEqualTo(new VolltextNfcNachberechnen.Ergebnis(101, 1, 1));
+                .isEqualTo(new VolltextNfcNachberechnen.Ergebnis(101, 1, 1,
+                        new VolltextNfcPort.MetadatenAbweichungen(0, 0, 0)));
         assertThat(speicher.normalisierteAnzahl()).isEqualTo(101);
     }
 
@@ -60,6 +65,7 @@ class VolltextNfcNachberechnenTest {
 
     private static final class Speicher implements VolltextNfcPort {
         private final Map<UUID, String> texte = new LinkedHashMap<>();
+        private MetadatenAbweichungen metadatenAbweichungen = new MetadatenAbweichungen(0, 0, 0);
         private boolean beimZweitenBatchAbbrechen;
         private int batches;
 
@@ -86,6 +92,11 @@ class VolltextNfcNachberechnenTest {
                 }
             }
             return anzahl;
+        }
+
+        @Override
+        public MetadatenAbweichungen metadatenAbweichungen() {
+            return metadatenAbweichungen;
         }
 
         private long normalisierteAnzahl() {

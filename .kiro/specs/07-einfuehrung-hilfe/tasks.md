@@ -143,3 +143,10 @@ was auf `main` umgesetzt ist (Requirement 6.4).
     Entscheid zum offenen Punkt 2.4 nachgetragen oder als offen vermerkt.
   - _Anforderungen: 9.1, 10.3_
   - _Abhängig von: 22.5, 22.6, 22.7, 23.5_
+
+- [x] 23.7 Eingaben nach abgelaufener Anmeldung erhalten [Frontend]
+  - Zulassungsliste je Formular und befristete Fortsetzung in `sessionStorage`; Chatfrage, Metadaten in Dokumentansicht
+    und Eingangskorb, Kontaktformular sowie Hinweis für neu zu wählende Dateien.
+  - Szenarien und Vitests für passende Anmeldung, andere Person und anderen Mandanten, abgelaufenen Eintrag,
+    Abmeldung, getrennte Tabs, geänderten Datensatz und fehlendes automatisches Absenden.
+  - _Anforderungen: 4.8_

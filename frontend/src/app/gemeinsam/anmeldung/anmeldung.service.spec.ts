@@ -4,6 +4,7 @@ import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular
 import { TestBed } from '@angular/core/testing';
 import { MandantFunktionen } from '../mandant-funktionen';
 import { anmeldungInterceptor } from './anmeldung.interceptor';
+import { EingabenFortsetzung } from './eingaben-fortsetzung';
 import {
   AnmeldungFehler,
   AnmeldungService,
@@ -339,6 +340,7 @@ describe('AnmeldungService (Req 2.1)', () => {
   it('meldet bei Keycloak ab und verwirft die Tokens', async () => {
     await anmelden();
     speicher.setItem(BENUTZER_FORTSETZUNG_SCHLUESSEL, 'einladung');
+    const fortsetzung = vi.spyOn(TestBed.inject(EingabenFortsetzung), 'leeren');
     dienst.abmelden();
     const adresse = new URL(weiterleitung.mock.lastCall![0]);
     expect(adresse.pathname).toBe('/realms/urinet-archiv/protocol/openid-connect/logout');
@@ -347,6 +349,7 @@ describe('AnmeldungService (Req 2.1)', () => {
     expect(dienst.zustand()).toBe('abgemeldet');
     expect(dienst.accessToken()).toBeNull();
     expect(speicher.getItem(BENUTZER_FORTSETZUNG_SCHLUESSEL)).toBeNull();
+    expect(fortsetzung).toHaveBeenCalledOnce();
   });
 
   it('beendet die Sitzung bei 401 der API', async () => {
