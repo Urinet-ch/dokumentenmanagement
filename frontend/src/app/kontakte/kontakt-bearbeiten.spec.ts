@@ -61,6 +61,32 @@ describe('Kontakte: Bearbeiten (Req 17.6)', () => {
     expect(gespeichert).toBe(1);
   });
 
+  it('übermittelt Sonderzeichenname, ausländische Adresse, UID und IBAN ohne innere Änderungen', async () => {
+    await eingeben('name', ' !? ');
+    await eingeben('strasse', ' Testweg 1 ');
+    await eingeben('plz', 'D-12345');
+    await eingeben('ort', ' Beispielstadt ');
+    await eingeben('uid', ' che 123.456.789 ');
+    await eingeben('iban', ' de12 3456 7890 1234 5678 90 ');
+    await speichern();
+
+    expect(port.aktionen).toEqual([
+      {
+        art: 'aendern',
+        id: 'k1',
+        version: 3,
+        daten: {
+          name: '!?',
+          strasse: 'Testweg 1',
+          plz: 'D-12345',
+          ort: 'Beispielstadt',
+          uid: 'che 123.456.789',
+          iban: 'de12 3456 7890 1234 5678 90',
+        },
+      },
+    ]);
+  });
+
   it('lässt die Änderung nach dem Verlassen des Dialogs fertig laufen', async () => {
     const antwort = new Subject<unknown>();
     port.aktionAntwort = () => antwort;
