@@ -106,12 +106,12 @@ Funktionalität: Eingangskorb in der PWA
   @req-8.14
   Szenario: Einen fehlenden Partner auf der Karte anlegen und bestätigen
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
-    Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
+    Und ich beim Eintrag «Rechnung Bürobedarf» «Angaben ändern» mit der Tastatur wähle
     Dann kann ich den erkannten Partner auf der Karte mit Tastatur anlegen
     Und ist die Partneranlage bei 375 und 1280 px in beiden Farbschemata bedienbar
     Wenn ich den neuen Partner speichere
     Dann ist der Partner nur im Entwurf der Karte gewählt
-    Wenn ich beim Eintrag «Rechnung Bürobedarf» auf «Bestätigen» tippe
+    Wenn ich beim Eintrag «Rechnung Bürobedarf» «Bestätigen» mit der Tastatur wähle
     Dann hat das Archiv «Rechnung Bürobedarf» bestätigt mit:
       | partnerId | k-1 |
 
@@ -125,7 +125,7 @@ Funktionalität: Eingangskorb in der PWA
   Szenario: Fehlt ein Pflichtfeld, markiert das Formular das Feld
     Angenommen das Archiv verweigert das Bestätigen, weil «betrag» fehlt
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
-    Und ich beim Eintrag «Quittung Parkhaus» auf «Bestätigen» tippe
+    Und ich beim Eintrag «Quittung Parkhaus» «Bestätigen» mit der Tastatur wähle
     Dann sehe ich die Meldung «Bitte ergänzen: Betrag.»
     Und ist beim Eintrag «Quittung Parkhaus» das Feld «Betrag» als ungültig markiert
     Und hat das Archiv nichts bestätigt

@@ -4,6 +4,7 @@ import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { axeBefunde } from './gemeinsam.mjs';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 import { SEEDORF, chatAttrappe, chatAttrappeBeenden } from '../hilfen/chat-attrappe.mjs';
 import { journalWarten } from '../hilfen/journal-warten.mjs';
 
@@ -44,33 +45,55 @@ Given('ein Chatgespräch enthält eine Wissensquelle und einen Analysevorschlag'
   gespraech.titel = 'Wissen zur Probe';
   chat.verlauf.set(gespraech.id, [
     {
-      id: '101', rolle: 'ASSISTENT', inhalt: 'Eine belegte Antwort.', status: 'OK', analyseMoeglich: true,
+      id: '101',
+      rolle: 'ASSISTENT',
+      inhalt: 'Eine belegte Antwort.',
+      status: 'OK',
+      analyseMoeglich: true,
       zeit: '2026-11-02T09:15:00Z',
-      quellen: [{
-        wissen: { titel: 'Synthetische Wissensseite', link: '/wissen/konzepte/probe',
-          stand: '2026-01-01T10:00:00Z' },
-        dokumente: [{ titel: SEEDORF.titel, link: `/dokument/${SEEDORF.id}`, seiten: '2' }],
-      }],
+      quellen: [
+        {
+          wissen: {
+            titel: 'Synthetische Wissensseite',
+            link: '/wissen/konzepte/probe',
+            stand: '2026-01-01T10:00:00Z',
+          },
+          dokumente: [{ titel: SEEDORF.titel, link: `/dokument/${SEEDORF.id}`, seiten: '2' }],
+        },
+      ],
     },
     {
-      id: '102', rolle: 'ASSISTENT', inhalt: 'Eine Kennzahl.', status: 'OK', analyseMoeglich: false,
-      zeit: '2026-11-02T09:16:00Z', quellen: [],
+      id: '102',
+      rolle: 'ASSISTENT',
+      inhalt: 'Eine Kennzahl.',
+      status: 'OK',
+      analyseMoeglich: false,
+      zeit: '2026-11-02T09:16:00Z',
+      quellen: [],
     },
   ]);
   const id = '11111111-1111-4111-8111-111111111111';
-  await this.seite.route((url) => url.pathname.startsWith('/api/v1/wissensentwuerfe'), async (route) => {
-    const anfrage = route.request();
-    if (anfrage.method() === 'POST' && new URL(anfrage.url()).pathname.endsWith('/analyse')) {
-      assert.deepEqual(anfrage.postDataJSON(), { nachrichtId: '101' });
-      await route.fulfill({ status: 201, json: { id } });
-    } else if (new URL(anfrage.url()).pathname === '/api/v1/wissensentwuerfe') {
-      await route.fulfill({ status: 200, json: [{ id, status: 'ERLEDIGT' }] });
-    } else {
-      await route.fulfill({ status: 200, json: {
-        id, status: 'ERLEDIGT', entscheidungen: [{ nr: 1, status: 'ABGELEHNT', grund: 'Synthetischer Grund' }],
-      } });
-    }
-  });
+  await this.seite.route(
+    (url) => url.pathname.startsWith('/api/v1/wissensentwuerfe'),
+    async (route) => {
+      const anfrage = route.request();
+      if (anfrage.method() === 'POST' && new URL(anfrage.url()).pathname.endsWith('/analyse')) {
+        assert.deepEqual(anfrage.postDataJSON(), { nachrichtId: '101' });
+        await route.fulfill({ status: 201, json: { id } });
+      } else if (new URL(anfrage.url()).pathname === '/api/v1/wissensentwuerfe') {
+        await route.fulfill({ status: 200, json: [{ id, status: 'ERLEDIGT' }] });
+      } else {
+        await route.fulfill({
+          status: 200,
+          json: {
+            id,
+            status: 'ERLEDIGT',
+            entscheidungen: [{ nr: 1, status: 'ABGELEHNT', grund: 'Synthetischer Grund' }],
+          },
+        });
+      }
+    },
+  );
 });
 
 Then('sind Wissensseite und Quelldokument im Chat unterscheidbar', async function () {
@@ -80,22 +103,40 @@ Then('sind Wissensseite und Quelldokument im Chat unterscheidbar', async functio
 });
 
 When('ich im Chat die Wissensquelle öffne', async function () {
-  await antworten(this.seite).first().getByRole('link', { name: 'Wissensseite: Synthetische Wissensseite' }).click();
+  await antworten(this.seite)
+    .first()
+    .getByRole('link', { name: 'Wissensseite: Synthetische Wissensseite' })
+    .click();
 });
 
 Then('sehe ich die Wissensseite «Synthetische Wissensseite»', async function () {
   await this.seite.getByRole('heading', { name: 'Synthetische Wissensseite' }).waitFor();
 });
 
-Then('gibt es nur für die zulässige Antwort die Aktion «Als Analyse vorschlagen»', async function () {
-  const knoepfe = this.seite.getByRole('button', { name: 'Als Analyse vorschlagen', exact: true });
-  await knoepfe.first().waitFor();
-  assert.equal(await knoepfe.count(), 1);
-  assert.equal(await antworten(this.seite).last().getByRole('button', { name: 'Als Analyse vorschlagen' }).count(), 0);
-});
+Then(
+  'gibt es nur für die zulässige Antwort die Aktion «Als Analyse vorschlagen»',
+  async function () {
+    const knoepfe = this.seite.getByRole('button', {
+      name: 'Als Analyse vorschlagen',
+      exact: true,
+    });
+    await knoepfe.first().waitFor();
+    assert.equal(await knoepfe.count(), 1);
+    assert.equal(
+      await antworten(this.seite)
+        .last()
+        .getByRole('button', { name: 'Als Analyse vorschlagen' })
+        .count(),
+      0,
+    );
+  },
+);
 
 When('ich die zulässige Antwort als Analyse vorschlage', async function () {
-  await antworten(this.seite).first().getByRole('button', { name: 'Als Analyse vorschlagen' }).click();
+  await antworten(this.seite)
+    .first()
+    .getByRole('button', { name: 'Als Analyse vorschlagen' })
+    .click();
 });
 
 When('ich den Status des Analysevorschlags öffne', async function () {
@@ -117,6 +158,17 @@ When(/^ich die Frage «(.+)» sende$/, async function (frage) {
   await feld.fill(frage);
   await this.seite.locator('form.eingabe button[type="submit"]:enabled').waitFor();
   await feld.press('Enter');
+});
+
+When(/^ich die Frage «(.+)» mit der Tastatur sende$/, async function (frage) {
+  const feld = this.seite.getByRole('textbox', { name: 'Frage', exact: true });
+  await perTabErreichen(this.seite, feld);
+  await this.seite.keyboard.type(frage);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.waitForFunction(
+    (element) => document.activeElement === element,
+    await feld.elementHandle(),
+  );
 });
 
 When(/^ich «(.+)» in das Eingabefeld schreibe$/, async function (text) {
@@ -160,28 +212,44 @@ When('ich wähle den Wissenschat', async function () {
 Then('ist der Wissensmodus im Gespräch und in der Liste festgehalten', async function () {
   await this.seite.locator('[data-test=aktiver-modus]').getByText('Wissen befragen').waitFor();
   await listeOeffnen(this.seite);
-  const eintrag = this.seite.locator('[data-test=gespraech]').filter({ hasText: 'Welche Regel gilt?' });
+  const eintrag = this.seite
+    .locator('[data-test=gespraech]')
+    .filter({ hasText: 'Welche Regel gilt?' });
   await eintrag.locator('[data-test=gespraech-modus]').getByText('Wissen befragen').waitFor();
   const frage = attrappe(this).fragen.at(-1);
   assert.equal(attrappe(this).gespraeche.find((g) => g.id === frage.gespraechId)?.modus, 'WISSEN');
 });
 
-Then('ist der Chat in beiden Farbschemata ohne Sichtbefund und Überlauf sichtbar', async function () {
-  for (const schema of ['light', 'dark']) {
-    await this.seite.emulateMedia({ colorScheme: schema });
-    const ergebnis = await this.seite.evaluate(() => ({
-      breite: document.documentElement.scrollWidth,
-      fenster: document.documentElement.clientWidth,
-    }));
-    assert.ok(ergebnis.breite <= ergebnis.fenster, `Horizontaler Überlauf: ${JSON.stringify(ergebnis)}`);
-    assert.deepEqual(await axeBefunde(this.seite), []);
-    if (process.env.CHAT_MODUS_BILDER) {
-      const breite = this.seite.viewportSize().width;
-      const zustand = await this.seite.locator('[data-test=aktiver-modus]').count() ? 'gespraech' : 'auswahl';
-      await this.seite.screenshot({ path: join(process.env.CHAT_MODUS_BILDER, `chat-modus-${zustand}-${breite}-${schema}.png`), fullPage: true });
+Then(
+  'ist der Chat in beiden Farbschemata ohne Sichtbefund und Überlauf sichtbar',
+  async function () {
+    for (const schema of ['light', 'dark']) {
+      await this.seite.emulateMedia({ colorScheme: schema });
+      const ergebnis = await this.seite.evaluate(() => ({
+        breite: document.documentElement.scrollWidth,
+        fenster: document.documentElement.clientWidth,
+      }));
+      assert.ok(
+        ergebnis.breite <= ergebnis.fenster,
+        `Horizontaler Überlauf: ${JSON.stringify(ergebnis)}`,
+      );
+      assert.deepEqual(await axeBefunde(this.seite), []);
+      if (process.env.CHAT_MODUS_BILDER) {
+        const breite = this.seite.viewportSize().width;
+        const zustand = (await this.seite.locator('[data-test=aktiver-modus]').count())
+          ? 'gespraech'
+          : 'auswahl';
+        await this.seite.screenshot({
+          path: join(
+            process.env.CHAT_MODUS_BILDER,
+            `chat-modus-${zustand}-${breite}-${schema}.png`,
+          ),
+          fullPage: true,
+        });
+      }
     }
-  }
-});
+  },
+);
 
 Then('sehe ich die leere Chat-Aufforderung', async function () {
   await this.seite
@@ -288,7 +356,8 @@ Then('sehe ich die Meldung, dass es in 20 Minuten weitergeht', async function ()
   const text = await meldung.innerText();
   assert.ok(
     [vorher, nachher].some(
-      (zeit) => text === `Sie haben in dieser Stunde 100 Fragen gestellt. Ab ${zeit} geht es weiter.`,
+      (zeit) =>
+        text === `Sie haben in dieser Stunde 100 Fragen gestellt. Ab ${zeit} geht es weiter.`,
     ),
     text,
   );

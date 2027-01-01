@@ -1296,6 +1296,9 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       teilbetrag: false,
       begruendung: 'Korrektur geprüft',
     });
+    expect(anfrage.headers.get('Idempotency-Key')).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
     expect(
       element.querySelectorAll('[data-test=steuer-vorschlaege] input[type=checkbox]'),
     ).toHaveLength(1);
@@ -1307,6 +1310,77 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await klicken(T.bestaetigen);
     const bestaetigung = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
     expect(bestaetigung.body.steuerMarkierungen).toEqual([{ id: 'm1', version: 1 }]);
+  });
+
+  it('wiederholt eine unklare Markierungsanlage mit demselben Schlüssel und erneuert ihn nach Eingabeänderung', async () => {
+    await zeigen(
+      dokument({
+        ...MIT_VORSCHLAG,
+        vorschlag: {
+          ...MIT_VORSCHLAG.vorschlag,
+          steuerVorschlaege: [
+            { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+          ],
+        },
+      }),
+    );
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+    const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
+    const eingaben = form.querySelectorAll<HTMLInputElement>('input');
+    for (const [index, wert] of ['2026', 'BANKZINS', '12.35', 'CHF', 'Korrektur geprüft'].entries()) {
+      eingaben[index].value = wert;
+      eingaben[index].dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+    await klicken(T.steuerKorrekturSpeichern);
+
+    const erste = http.expectOne({ method: 'POST', url: '/api/v1/dokumente/d1/steuer-markierungen' });
+    const schluessel = erste.request.headers.get('Idempotency-Key');
+    expect(schluessel).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
+    erste.flush({}, { status: 0, statusText: 'Netzwerkfehler' });
+    await fixture.whenStable();
+
+    await klicken(T.steuerKorrekturSpeichern);
+    const wiederholung = http.expectOne({ method: 'POST', url: '/api/v1/dokumente/d1/steuer-markierungen' });
+    expect(wiederholung.request.headers.get('Idempotency-Key')).toBe(schluessel);
+    wiederholung.flush({}, { status: 0, statusText: 'Netzwerkfehler' });
+    await fixture.whenStable();
+    eingaben[4].value = 'Korrektur angepasst';
+    eingaben[4].dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await klicken(T.steuerKorrekturSpeichern);
+    const geaendert = http.expectOne({ method: 'POST', url: '/api/v1/dokumente/d1/steuer-markierungen' });
+    const geaenderungsSchluessel = geaendert.request.headers.get('Idempotency-Key');
+    expect(geaenderungsSchluessel).not.toBe(schluessel);
+    expect(geaendert.request.body.begruendung).toBe('Korrektur angepasst');
+    geaendert.flush({
+      id: 'm1',
+      version: 1,
+      status: 'VORGESCHLAGEN',
+      betragQuelle: 'MANUELL',
+      steuerjahr: 2026,
+      kategorieCode: 'BANKZINS',
+      betrag: 12.35,
+      waehrung: 'CHF',
+    });
+    await fixture.whenStable();
+
+    await klicken(T.steuerKorrekturSpeichern);
+    const nachErfolg = http.expectOne({ method: 'POST', url: '/api/v1/dokumente/d1/steuer-markierungen' });
+    expect(nachErfolg.request.headers.get('Idempotency-Key')).not.toBe(geaenderungsSchluessel);
+    nachErfolg.flush({
+      id: 'm2',
+      version: 1,
+      status: 'VORGESCHLAGEN',
+      betragQuelle: 'MANUELL',
+      steuerjahr: 2026,
+      kategorieCode: 'BANKZINS',
+      betrag: 12.35,
+      waehrung: 'CHF',
+    });
+    await fixture.whenStable();
   });
 
   it.each(['0', '-12.35'])('erlaubt die Korrektur mit Betrag %s', async (betrag) => {

@@ -155,3 +155,13 @@ Funktionalität: Hilfe-Leiste ohne Verlassen der aktuellen Seite
     Dann bleibt der Fokus in der Hilfe-Leiste
     Wenn ich die Hilfe-Leiste mit Escape schliesse
     Dann ist der Knopf «Hilfe» wieder fokussiert
+
+  @req-4.5
+  Szenario: Hilfe öffnen, bedienen und mit Escape schliessen nur per Tastatur
+    Wenn ich die Seite «/» öffne
+    Und ich die Hilfe-Leiste mit der Tastatur öffne
+    Dann hat der Hilfe-Dialog den Namen «Hilfe»
+    Und liegt der Fokus auf der Überschrift der Hilfe-Leiste
+    Wenn ich in der Hilfe-Leiste weitertabbe
+    Und ich die Hilfe-Leiste mit Escape schliesse
+    Dann ist der Knopf «Hilfe» wieder fokussiert
