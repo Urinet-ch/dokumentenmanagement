@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.application.chat;
 
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
@@ -9,6 +10,7 @@ import ch.urinet.archiv.ki.domain.chat.ChatAntwort;
 import ch.urinet.archiv.ki.domain.chat.ChatAusgabe;
 import ch.urinet.archiv.ki.domain.chat.ChatDurchgang;
 import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
+import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
 import ch.urinet.archiv.ki.domain.chat.ChatStatus;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.Fragegrenze;
@@ -29,11 +31,13 @@ import jakarta.transaction.TransactionSynchronizationRegistry;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -64,8 +68,12 @@ public class ChatFragen {
     public static final int VERLAUF = 10;
     /** Wortlaut bei Ausfall des Agenten (design.md «Error Handling»). */
     public static final String NICHT_VERFUEGBAR = "Der Chat ist im Moment nicht verfügbar. Die Suche funktioniert weiterhin.";
+    /** Ende der Wiedergabe einer Antwort, die beim ersten Versuch abgebrochen wurde. */
+    public static final String ABGEBROCHEN =
+            "Die Antwort wurde abgebrochen. Bitte stellen Sie die Frage erneut, um eine neue Antwort zu erhalten.";
     /** {@code Retry-After}, wenn schon eine Frage des Benutzers oder die Höchstzahl der Instanz läuft. */
     static final long LAEUFT_SCHON_SEKUNDEN = 5;
+    private static final String ENDPUNKT = "POST /api/v1/chat";
 
     private static final Logger LOG = Logger.getLogger(ChatFragen.class);
 
@@ -77,6 +85,7 @@ public class ChatFragen {
     private final WissenschatZugang wissenschat;
     private final ChatVerlauf chatVerlauf;
     private final TransactionSynchronizationRegistry transaktionen;
+    private final WiederholungsSchutz wiederholungen;
     private final int fragenJeStunde;
     private final Clock uhr = Clock.systemUTC();
     // je Frage ein Thread; die Zahl begrenzt ChatGrenzen (archiv.chat.gleichzeitig-gesamt)
@@ -86,7 +95,7 @@ public class ChatFragen {
     @Inject
     public ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
                       MandantEinstellungen einstellungen, WissenschatZugang wissenschat, ChatVerlauf chatVerlauf,
-                      TransactionSynchronizationRegistry transaktionen,
+                      TransactionSynchronizationRegistry transaktionen, WiederholungsSchutz wiederholungen,
                       @ConfigProperty(name = "archiv.chat.fragen-je-stunde") int fragenJeStunde) {
         if (fragenJeStunde < 1) {
             throw new IllegalArgumentException("archiv.chat.fragen-je-stunde muss mindestens 1 sein");
@@ -99,12 +108,29 @@ public class ChatFragen {
         this.wissenschat = wissenschat;
         this.chatVerlauf = chatVerlauf;
         this.transaktionen = transaktionen;
+        this.wiederholungen = wiederholungen;
         this.fragenJeStunde = fragenJeStunde;
     }
 
-    /** Angenommene Frage: Gespräch, Anfrage an den Agenten und belegter Platz (bis {@link #starten} ihn freigibt). */
+    /** Ergebnis von {@link #annehmen}: neue Frage oder gespeicherter Stand eines wiederholten Versuchs. */
+    public sealed interface Aufnahme {
+    }
+
+    /**
+     * Angenommene Frage: Gespräch, Anfrage an den Agenten und belegter Platz (bis {@link #starten} ihn freigibt).
+     * {@code wiederholungId} ist {@code null} ohne Idempotenzschlüssel. Sie ist bewusst nicht die Lauf-ID: Über diese
+     * liesse sich sonst die Bewertung einer Steuerantwort länger als heute einer Person zuordnen.
+     */
     public record Annahme(UUID gespraechId, UUID laufId, Instant frageZeit, ChatAnfrage anfrage, ChatGrenzen.Platz platz,
-                          List<UUID> kontextDokumente) {
+                          List<UUID> kontextDokumente, UUID wiederholungId) implements Aufnahme {
+    }
+
+    /** Gespeicherte Antwort mit der heutigen Sicht auf ihre Quellen, wie beim Öffnen des Gesprächs. */
+    public record Wiederholung(UUID gespraechId, ChatNachricht antwort, Optional<ChatEreignis.Ende> tokens,
+                               Set<UUID> sichtbareDokumente, boolean wissen) implements Aufnahme {
+        public Wiederholung {
+            sichtbareDokumente = Set.copyOf(sichtbareDokumente);
+        }
     }
 
     /** Frage nach Trim mit 1 bis {@value #MAX_FRAGE} Zeichen, sonst 400 {@code ANFRAGE_UNGUELTIG} ohne den Wert. */
@@ -124,10 +150,14 @@ public class ChatFragen {
      * Gleichzeitigkeit. Der Modus stammt aus dem gespeicherten Gespräch, nie aus der Frage; ohne Gespräch beginnt ein
      * Gespräch im Modus {@code ARCHIV}. Der Platz wird frei, wenn die
      * Transaktion nicht festgeschrieben wird.
+     * <p>
+     * Mit {@code schluessel} (Spec 01, Req 17.18) ergibt derselbe Versuch nach der Prüfung von Gespräch und Recht, aber vor
+     * Budget und Rate-Limit, seinen gespeicherten Stand. Anderer Inhalt oder kein gespeicherter Stand ergibt 409, eine
+     * noch laufende Frage 429.
      */
     @Transactional
-    public Annahme annehmen(Benutzer benutzer, MandantCode mandant, Optional<IpAdresse> ip, String frage,
-                            Optional<UUID> gespraechId) {
+    public Aufnahme annehmen(Benutzer benutzer, MandantCode mandant, Optional<IpAdresse> ip, String frage,
+                             Optional<UUID> gespraechId, Optional<UUID> schluessel) {
         String text = frage(frage);
         speicher.benutzerSperren(benutzer.id());
         Chatmodus modus = Chatmodus.ARCHIV;
@@ -142,6 +172,17 @@ public class ChatFragen {
                 throw new FachFehler(Fehlercode.WISSEN_NICHT_FREIGESCHALTET);
             }
             wissenschat.rechtPruefen(benutzer);
+        }
+        UUID wiederholungId = null;
+        if (schluessel.isPresent()) {
+            WiederholungsSchutz.Reservierung reservierung = wiederholungen.starten(benutzer.id(), ENDPUNKT,
+                    schluessel.get(), inhalt(text, gespraechId), UUID.randomUUID());
+            if (!reservierung.neu()) {
+                return wiederholung(benutzer, mandant, reservierung.ergebnisId(), wissen);
+            }
+            wiederholungId = reservierung.ergebnisId();
+        }
+        if (modus == Chatmodus.WISSEN) {
             wissenschat.budgetPruefen();
         }
         Instant jetzt = uhr.instant();
@@ -174,7 +215,32 @@ public class ChatFragen {
         ChatAnfrage anfrage = new ChatAnfrage(mandant, benutzer, Sichtregel.fuer(benutzer), ip,
                 einstellungen.lesen(mandant).name(), text, modellVerlauf.verlauf(),
                 modellVerlauf.geseheneDokumente(), modellVerlauf.nummerierteTreffer(), modus);
-        return new Annahme(id, laufId, jetzt, anfrage, platz, modellVerlauf.kontextDokumente());
+        return new Annahme(id, laufId, jetzt, anfrage, platz, modellVerlauf.kontextDokumente(), wiederholungId);
+    }
+
+    /** Alles, was die Antwort bestimmt: Gespräch und bereinigte Frage. */
+    private static byte[] inhalt(String frage, Optional<UUID> gespraechId) {
+        return (gespraechId.map(UUID::toString).orElse("") + "\n" + frage).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private Wiederholung wiederholung(Benutzer benutzer, MandantCode mandant, UUID wiederholungId, boolean wissen) {
+        Optional<WiederholteAntwort> gespeichert = speicher.wiederholteAntwort(wiederholungId, benutzer.id());
+        if (gespeichert.isEmpty()) {
+            ChatGrenzen.Platz platz = grenzen.belegen(mandant, benutzer.id())
+                    .orElseThrow(() -> new ZuVieleAnfragen(ZuVieleAnfragen.Grund.LAEUFT, LAEUFT_SCHON_SEKUNDEN));
+            try {
+                // Mit eigenem Platz läuft die erste Frage nicht mehr; sie kann seit dem ersten Lesen gespeichert haben
+                gespeichert = speicher.wiederholteAntwort(wiederholungId, benutzer.id());
+            } finally {
+                platz.freigeben();
+            }
+        }
+        WiederholteAntwort fund = gespeichert.orElseThrow(() -> new FachFehler(Fehlercode.STATUS_KONFLIKT));
+        ChatVerlauf.SichtbarerVerlauf verlauf = chatVerlauf.gespraech(benutzer, fund.gespraechId());
+        ChatNachricht antwort = verlauf.gespraech().nachrichten().stream()
+                .filter(n -> n.id() == fund.nachrichtId()).findFirst()
+                .orElseThrow(() -> new FachFehler(Fehlercode.STATUS_KONFLIKT));
+        return new Wiederholung(fund.gespraechId(), antwort, fund.tokens(), verlauf.sichtbareDokumente(), wissen);
     }
 
     /**
@@ -248,7 +314,10 @@ public class ChatFragen {
         try {
             if (!steuer.get()) {
                 nachrichtId = speicher.durchgangSpeichern(annahme.laufId(), id, annahme.anfrage().frage(),
-                        annahme.frageZeit(), antwort, uhr.instant());
+                        annahme.frageZeit(), antwort, uhr.instant(), annahme.wiederholungId());
+            } else if (annahme.wiederholungId() != null) {
+                // auch die Prüfsumme einer Steuerfrage bleibt nicht gespeichert
+                wiederholungen.inhaltVerwerfen(annahme.wiederholungId());
             }
         } catch (RuntimeException e) {
             LOG.errorf("Antwort für Gespräch %s nicht gespeichert, ursache=%s", id, Ursachen.kette(e));

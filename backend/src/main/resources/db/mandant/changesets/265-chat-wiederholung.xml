@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Zufällige ID des Versuchs (Spec 01, Req 17.18), leer bei Fragen ohne Idempotency-Key. Keine Lauf-ID. -->
+    <changeSet id="265-chat-wiederholung" author="archiv">
+        <addColumn tableName="chat_nachricht">
+            <column name="wiederholung_id" type="uuid"/>
+        </addColumn>
+        <sql>
+            create unique index chat_nachricht_wiederholung_uq on chat_nachricht (wiederholung_id)
+                where wiederholung_id is not null;
+        </sql>
+        <rollback>
+            <sql>drop index chat_nachricht_wiederholung_uq;</sql>
+            <dropColumn tableName="chat_nachricht" columnName="wiederholung_id"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -2728,6 +2728,8 @@ export const TEXTE = {
       ANTWORT: 'Die Antwort ist unvollständig angekommen. Bitte stellen Sie die Frage erneut.',
       ANALYSE_NICHT_MOEGLICH: 'Aus diesem Gespräch kann kein Analysevorschlag entstehen.',
       NICHT_ERLAUBT: 'Sie dürfen keinen Analysevorschlag erstellen.',
+      KONFLIKT:
+        'Zu dieser Frage ist keine Antwort gespeichert. Bitte senden Sie die Frage nochmals, um eine neue Antwort zu erhalten.',
       ALLGEMEIN: 'Das hat nicht geklappt. Bitte versuchen Sie es erneut.',
     } as Record<string, string>,
     fehlerListe: 'Die letzten Gespräche konnten nicht geladen werden.',

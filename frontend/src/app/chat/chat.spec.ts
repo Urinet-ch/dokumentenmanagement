@@ -23,6 +23,7 @@ class ChatAttrappe extends ChatPort {
   fragen_: {
     frage: string;
     gespraechId: string | null;
+    schluessel: string;
     strom: Subject<ChatEreignis>;
     abgemeldet: boolean;
   }[] = [];
@@ -36,9 +37,9 @@ class ChatAttrappe extends ChatPort {
   analyseSchluessel: string[] = [];
   analyseFehler = false;
 
-  fragen(frage: string, gespraechId: string | null): Observable<ChatEreignis> {
+  fragen(frage: string, gespraechId: string | null, schluessel: string): Observable<ChatEreignis> {
     const strom = new Subject<ChatEreignis>();
-    const eintrag = { frage, gespraechId, strom, abgemeldet: false };
+    const eintrag = { frage, gespraechId, schluessel, strom, abgemeldet: false };
     this.fragen_.push(eintrag);
     return new Observable<ChatEreignis>((abonnent) => {
       const abo = strom.subscribe(abonnent);
@@ -539,6 +540,77 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(antworten()).toEqual(['Angefangen']);
     expect(element.querySelector('[data-test=antwort]')!.textContent).toContain(t.abgebrochen);
     expect(knopf(t.abbrechen)).toBeUndefined();
+  });
+
+  describe('Wiederholung mit demselben Schlüssel (Spec 01, Req 17.18)', () => {
+    const schluessel = () => port.fragen_.map((f) => f.schluessel);
+    async function scheitern(art: ConstructorParameters<typeof ChatFehler>[0]) {
+      port.fragen_.at(-1)!.strom.error(new ChatFehler(art));
+      await fixture.whenStable();
+    }
+
+    it('behält ihn nach unklarem Fehler und nimmt nach der Antwort einen neuen', async () => {
+      await senden('Frage?');
+      await scheitern('VERBINDUNG');
+      await senden('Frage?');
+      await ereignis({ typ: 'fertig', gespraechId: 'g7', nachrichtId: '2' });
+      port.fragen_.at(-1)!.strom.complete();
+      await senden('Frage?');
+      const [erster, zweiter, dritter] = schluessel();
+      expect(erster).toMatch(/^[0-9a-f-]{36}$/);
+      expect(zweiter).toBe(erster);
+      expect(dritter).not.toBe(erster);
+    });
+
+    it('nimmt für eine geänderte Frage einen neuen', async () => {
+      await senden('Frage?');
+      await scheitern('VERBINDUNG');
+      await senden('Andere Frage?');
+      expect(new Set(schluessel()).size).toBe(2);
+    });
+
+    it('nimmt nach «Neues Gespräch» einen neuen', async () => {
+      await senden('Frage?');
+      await scheitern('VERBINDUNG');
+      knopf(t.neuesGespraech)!.click();
+      await senden('Frage?');
+      expect(new Set(schluessel()).size).toBe(2);
+    });
+
+    it('legt die Frage bei 409 zurück und fragt beim nächsten Senden mit neuem Schlüssel', async () => {
+      await senden('Frage?');
+      await scheitern('VERBINDUNG');
+      await senden('Frage?');
+      await scheitern('KONFLIKT');
+      expect(feld().value).toBe('Frage?');
+      expect(element.textContent).toContain(t.fehler['KONFLIKT']);
+      await senden('Frage?');
+      const [erster, zweiter, dritter] = schluessel();
+      expect(zweiter).toBe(erster);
+      expect(dritter).not.toBe(erster);
+    });
+
+    it('ersetzt den abgerissenen Teil und bietet nach einem gespeicherten Abbruch die Frage neu an', async () => {
+      await senden('Erste?');
+      await ereignis({ typ: 'text', delta: 'Antwort eins' });
+      await ereignis({ typ: 'fertig', gespraechId: 'g7', nachrichtId: '2' });
+      port.fragen_.at(-1)!.strom.complete();
+      await senden('Zweite?');
+      await ereignis({ typ: 'text', delta: 'Bis hier' });
+      await scheitern('ANTWORT');
+      expect(antworten()).toEqual(['Antwort eins', 'Bis hier']);
+      await senden('Zweite?');
+      await ereignis({ typ: 'text', delta: 'Bis hierher' });
+      await ereignis({ typ: 'fehler', meldung: 'Abgebrochen.', gespraechId: 'g7' });
+      port.fragen_.at(-1)!.strom.complete();
+      await fixture.whenStable();
+      expect(antworten()).toEqual(['Antwort eins', 'Bis hierher']);
+      expect(feld().value).toBe('Zweite?');
+      await senden('Zweite?');
+      const alle = schluessel();
+      expect(alle[2]).toBe(alle[1]);
+      expect(alle[3]).not.toBe(alle[1]);
+    });
   });
 
   it('unterscheidet die 429 nach grund, sonst nach Retry-After bis 5 s, und rundet die Uhrzeit auf', () => {
