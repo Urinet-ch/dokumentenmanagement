@@ -497,16 +497,20 @@ export class WissensbasisService extends BaseService {
      * OKF-Export anfordern
      * Nur Inhaber (A19); reiht WISSEN_EXPORT ein.
      * @endpoint post /api/v1/wissensbasis/exporte
+     * @param idempotencyKey UUID je logischem Versuch; bei Wiederholung unverändert senden
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1WissensbasisExportePost(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<WissenExport>;
-    public apiV1WissensbasisExportePost(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<WissenExport>>;
-    public apiV1WissensbasisExportePost(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<WissenExport>>;
-    public apiV1WissensbasisExportePost(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1WissensbasisExportePost(idempotencyKey?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<WissenExport>;
+    public apiV1WissensbasisExportePost(idempotencyKey?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<WissenExport>>;
+    public apiV1WissensbasisExportePost(idempotencyKey?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<WissenExport>>;
+    public apiV1WissensbasisExportePost(idempotencyKey?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
+        if (idempotencyKey !== undefined && idempotencyKey !== null) {
+            localVarHeaders = localVarHeaders.set('Idempotency-Key', String(idempotencyKey));
+        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
@@ -632,19 +636,23 @@ export class WissensbasisService extends BaseService {
      * Eigene Chat-Antwort als Analyse vorschlagen
      * @endpoint post /api/v1/wissensentwuerfe/analyse
      * @param wissenAnalyse 
+     * @param idempotencyKey UUID je logischem Versuch; bei Wiederholung unverändert senden
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1WissensentwuerfeAnalysePost(wissenAnalyse: WissenAnalyse, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1WissensentwuerfeAnalysePost(wissenAnalyse: WissenAnalyse, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1WissensentwuerfeAnalysePost(wissenAnalyse: WissenAnalyse, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1WissensentwuerfeAnalysePost(wissenAnalyse: WissenAnalyse, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1WissensentwuerfeAnalysePost(wissenAnalyse: WissenAnalyse, idempotencyKey?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1WissensentwuerfeAnalysePost(wissenAnalyse: WissenAnalyse, idempotencyKey?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1WissensentwuerfeAnalysePost(wissenAnalyse: WissenAnalyse, idempotencyKey?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1WissensentwuerfeAnalysePost(wissenAnalyse: WissenAnalyse, idempotencyKey?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (wissenAnalyse === null || wissenAnalyse === undefined) {
             throw new Error('Required parameter wissenAnalyse was null or undefined when calling apiV1WissensentwuerfeAnalysePost.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (idempotencyKey !== undefined && idempotencyKey !== null) {
+            localVarHeaders = localVarHeaders.set('Idempotency-Key', String(idempotencyKey));
+        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');

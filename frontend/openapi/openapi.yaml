@@ -8047,6 +8047,13 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/UUID"
+      - description: UUID je logischem Versuch; bei Wiederholung unverändert senden
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -8070,7 +8077,8 @@ paths:
         "404":
           description: Dokument nicht gefunden
         "409":
-          description: "STATUS_KONFLIKT: Dokument nicht archiviert"
+          description: "STATUS_KONFLIKT: Dokument nicht archiviert oder Schlüssel\
+            \ mit anderem Anfrageinhalt"
         "422":
           description: Kategorie oder manuelle Begründung ungültig
         "401":
@@ -11791,9 +11799,21 @@ paths:
         schema:
           type: integer
           format: int32
+      - description: UUID je logischem Versuch; bei Wiederholung unverändert senden
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
       responses:
         "202":
           description: Asynchroner Mappe-Auftrag eingereiht
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "409":
+          description: "STATUS_KONFLIKT: bereits eine offene Mappe für dieses Jahr\
+            \ oder Schlüssel mit anderem Anfrageinhalt"
         "401":
           description: Not Authorized
         "403":
@@ -12217,6 +12237,14 @@ paths:
       description: Nur Inhaber (A19); reiht WISSEN_EXPORT ein.
       tags:
       - Wissensbasis
+      parameters:
+      - description: UUID je logischem Versuch; bei Wiederholung unverändert senden
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
       responses:
         "202":
           description: Export angelegt und eingereiht
@@ -12224,6 +12252,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WissenExport"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "409":
+          description: "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt"
         "401":
           description: Not Authorized
         "403":
@@ -12375,6 +12407,14 @@ paths:
       summary: Eigene Chat-Antwort als Analyse vorschlagen
       tags:
       - Wissensbasis
+      parameters:
+      - description: UUID je logischem Versuch; bei Wiederholung unverändert senden
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -12385,7 +12425,9 @@ paths:
         "201":
           description: Analyseentwurf angelegt
         "400":
-          description: Nachrichten-ID ungültig
+          description: ANFRAGE_UNGUELTIG
+        "409":
+          description: "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt"
         "403":
           description: Rolle darf keine Analyse vorschlagen
         "404":

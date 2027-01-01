@@ -65,6 +65,16 @@ Funktionalität: Chat in der PWA
       | 1280   | inhaber          |
 
   @req-6.1
+  Szenario: Eine Chatfrage mit sichtbarem Tastaturfokus senden
+    Angenommen die Chat-Schnittstelle ist eine Attrappe
+    Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Wenn ich die Seite «/chat» öffne
+    Und ich mich anmelde
+    Und ich die Frage «Welche Fristen gelten?» mit der Tastatur sende
+    Dann sehe ich die Antwort «Antwort auf «Welche Fristen gelten?».»
+    Und ist das Eingabefeld leer
+
+  @req-6.1
   Szenariogrundriss: Gespräch aus der Liste öffnen, fortsetzen und ein neues beginnen (<breite> px)
     Angenommen ein Bildschirm mit <breite> Pixel Breite
     Und Keycloak kennt mich als «<rolle>» im Mandanten «urinet»

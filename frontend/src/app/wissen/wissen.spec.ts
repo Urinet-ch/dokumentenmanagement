@@ -192,8 +192,9 @@ describe('Wissensoberfläche', () => {
     const klick = () => start.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     klick();
     klick();
-
     const anfrage = http.expectOne('/api/v1/wissensbasis/exporte');
+    const schluessel = anfrage.request.headers.get('Idempotency-Key');
+    expect(schluessel).toBeTruthy();
     http.expectNone('/api/v1/wissensbasis/exporte');
     fixture.detectChanges();
     expect(start.disabled).toBe(true);
@@ -203,9 +204,22 @@ describe('Wissensoberfläche', () => {
 
     klick();
     const erneut = http.expectOne('/api/v1/wissensbasis/exporte');
-    erneut.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    expect(erneut.request.headers.get('Idempotency-Key')).toBe(schluessel);
+    erneut.flush({
+      id: 'e1', status: 'FERTIG', url: 'https://example.invalid/export', sha256: 'a'.repeat(64),
+      gueltigBis: '2026-11-20T12:00:00Z',
+    });
     fixture.detectChanges();
     expect(start.disabled).toBe(false);
+
+    klick();
+    const neuerVersuch = http.expectOne('/api/v1/wissensbasis/exporte');
+    expect(neuerVersuch.request.headers.get('Idempotency-Key')).not.toBe(schluessel);
+    neuerVersuch.flush({
+      id: 'e2', status: 'FERTIG', url: 'https://example.invalid/export-2', sha256: 'b'.repeat(64),
+      gueltigBis: '2026-11-20T12:00:00Z',
+    });
+    fixture.destroy();
   });
 
   it('zeigt einen unvollständigen fertigen Export nicht als Download an', async () => {

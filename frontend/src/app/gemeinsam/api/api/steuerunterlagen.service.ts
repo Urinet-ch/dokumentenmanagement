@@ -537,14 +537,15 @@ export class SteuerunterlagenService extends BaseService {
      * @endpoint post /api/v1/dokumente/{id}/steuer-markierungen
      * @param id 
      * @param steuerMarkierungAngaben 
+     * @param idempotencyKey UUID je logischem Versuch; bei Wiederholung unverändert senden
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<SteuerMarkierung>;
-    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<SteuerMarkierung>>;
-    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<SteuerMarkierung>>;
-    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, idempotencyKey?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<SteuerMarkierung>;
+    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, idempotencyKey?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, idempotencyKey?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, idempotencyKey?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenPost.');
         }
@@ -553,6 +554,9 @@ export class SteuerunterlagenService extends BaseService {
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (idempotencyKey !== undefined && idempotencyKey !== null) {
+            localVarHeaders = localVarHeaders.set('Idempotency-Key', String(idempotencyKey));
+        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
@@ -1283,19 +1287,23 @@ export class SteuerunterlagenService extends BaseService {
      * PDF-Steuermappe anfordern
      * @endpoint post /api/v1/steuerjahre/{jahr}/mappen
      * @param jahr 
+     * @param idempotencyKey UUID je logischem Versuch; bei Wiederholung unverändert senden
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1SteuerjahreJahrMappenPost(jahr: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1SteuerjahreJahrMappenPost(jahr: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1SteuerjahreJahrMappenPost(jahr: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1SteuerjahreJahrMappenPost(jahr: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1SteuerjahreJahrMappenPost(jahr: number, idempotencyKey?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1SteuerjahreJahrMappenPost(jahr: number, idempotencyKey?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1SteuerjahreJahrMappenPost(jahr: number, idempotencyKey?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1SteuerjahreJahrMappenPost(jahr: number, idempotencyKey?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (jahr === null || jahr === undefined) {
             throw new Error('Required parameter jahr was null or undefined when calling apiV1SteuerjahreJahrMappenPost.');
         }
 
         let localVarHeaders = this.defaultHeaders;
+        if (idempotencyKey !== undefined && idempotencyKey !== null) {
+            localVarHeaders = localVarHeaders.set('Idempotency-Key', String(idempotencyKey));
+        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');

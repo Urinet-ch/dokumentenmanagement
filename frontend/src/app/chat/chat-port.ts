@@ -92,5 +92,6 @@ export abstract class ChatPort {
   /** Die letzten 20 eigenen Gespräche, neueste zuerst. */
   abstract gespraeche(): Observable<GespraechKopf[]>;
   abstract gespraech(id: string): Observable<GespeicherteNachricht[]>;
-  abstract analyseVorschlagen(nachrichtId: string): Observable<string>;
+  /** Derselbe `schluessel` liefert denselben Entwurf statt eines zweiten (Spec 01, Req 17.18). */
+  abstract analyseVorschlagen(nachrichtId: string, schluessel: string): Observable<string>;
 }

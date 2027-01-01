@@ -911,6 +911,20 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Szenarien für nacheinander und gleichzeitig wiederholte Aufrufe, Konflikte, Person-/Mandantengrenzen, Rollback, Ablauf, Rechteprüfung und erneute Anlage gleichen Namens; OpenAPI und Client aktualisieren.
   - _Anforderungen: 17.18_
 
+- [x] 57.2 Steuermarkierung und Steuermappe [Backend] [Frontend]
+  - Herkunft: Entscheid Fabian 01.01.2027, Requirement 17.18; gemeinsamer Wiederholungsschutz aus Aufgabe 57.1.
+  - `POST /api/v1/dokumente/{id}/steuer-markierungen` und `POST /api/v1/steuerjahre/{jahr}/mappen` mit optionalem `Idempotency-Key`; Prüfsumme schliesst Pfadwerte ein, Rechte und Dokument-/Jahressicht werden bei Wiederholung erneut geprüft. Gleichlautende Markierungen bleiben mit neuem Schlüssel möglich; die Mappe behält die offene Schranke und startet bei Wiederholung keinen zweiten Auftrag, auch nach Fehler oder Abschluss.
+  - Eingangskorb und Steuerübersicht behalten den Schlüssel bei unklarem Netzfehler; Erfolg oder geänderte Eingaben erzeugen einen neuen Schlüssel. Kein neues Changeset.
+  - Cucumber-Szenarien mit `@req-17.18` sowie UI-Tests für stabile und erneuerte Schlüssel; OpenAPI und Client mit Projektwerkzeugen aktualisieren.
+  - _Anforderungen: 17.18_
+
+- [x] 57.3 Wissensexport und Chat-Analyseentwurf [Backend] [Frontend]
+  - Herkunft: Entscheid Fabian 01.01.2027, Requirement 17.18.
+  - Idempotenzschlüssel für `POST /api/v1/wissensbasis/exporte` und `POST /api/v1/wissensentwuerfe/analyse`; eine Wiederholung liefert dieselbe ID und startet weder zweiten Exportauftrag noch Entwurf.
+  - Rechte und Quellensichtbarkeit bei jeder Analyseanfrage erneut prüfen; bei verworfenem Entwurf den aktuellen Stand zurückgeben. Exportoberfläche und Analysevorschlag im Chat halten den Schlüssel nach einem Fehler und erzeugen nach Erfolg einen neuen.
+  - Szenarien für nacheinander und gleichzeitig, abweichenden Inhalt, Person-/Mandantengrenzen, Fehler-Rollback, verworfenen Entwurf und neuen Schlüssel; OpenAPI und Client aktualisieren. Kein Changeset.
+  - _Anforderungen: 17.18_
+
 - [x] 57.5 Wiederholungsschutz für interne Chat-Fragen [Backend] [Frontend]
   - Gleiche Anfrage mit gleichem Schlüssel ohne erneuten Modellaufruf beantworten; laufende und nicht gespeicherte Steuerläufe gesondert behandeln (Changeset 265).
   - Rechte und Dokumentensicht erneut prüfen; Schlüssel je Versuch in der Oberfläche beibehalten, OpenAPI und Client aktualisieren.

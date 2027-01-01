@@ -31,6 +31,29 @@ fehlgeschlagener Erstversuch, abgelaufener Schlüssel, gleiche Namen mit neuem S
 und Browser-Test für stabilen Schlüssel bei Wiederholung. Die sechs übrigen Aufrufstellen
 aus Req 17.18 werden in Folgeaufträgen ergänzt.
 
+### Umsetzung (Wiederholungsschutz, Auftrag 2: Steuer, 01.01.2027)
+
+`POST /dokumente/{id}/steuer-markierungen` bindet die Dokument-ID in die Prüfsumme ein und liefert bei gleicher Person,
+gleichem Schlüssel und gleichem Inhalt die angelegte Markierung zurück; gleichlautende Markierungen mit neuem Schlüssel
+bleiben möglich. `POST /steuerjahre/{jahr}/mappen` bindet das Jahr ein, prüft die Jahresfreigabe vor jeder Anfrage erneut
+und liefert bei Wiederholung dieselbe Mappe auch nach Abschluss oder Fehler zurück, ohne einen zweiten Auftrag
+einzureihen. Die vorhandene Schranke für eine offene Mappe bleibt unverändert. Beide Pfade nutzen die gemeinsame
+transaktionale `WiederholungsSchutz`-Komponente und benötigen kein weiteres Changeset. Die Korrektur im Eingangskorb und
+die Mappenanforderung behalten ihren Schlüssel bei einem unklaren Netzfehler; Erfolg oder geänderte Eingaben erneuern
+ihn. Für andere Aufrufstellen gilt weiterhin Aufgabe 57.1 bzw. deren Folgeauftrag.
+
+### Umsetzung (Wiederholungsschutz, Auftrag 3, 01.01.2027)
+
+`POST /wissensbasis/exporte` verwendet den leeren Anfrageinhalt und den festen Endpunkt als
+Prüfsummeingabe. Eine Wiederholung liest den bestehenden Export zurück; nur eine neue
+Reservierung erzeugt Export, Protokolleintrag und Auftrag. `POST /wissensentwuerfe/analyse`
+prüft bei jedem Aufruf die Chatantwort sowie die Sichtbarkeit ihrer Dokument- und
+Wissensseitenquellen, bevor der vorhandene Entwurfsschlüssel erneut verwendet wird. Dadurch
+liefert auch ein inzwischen abgelehnter Entwurf dieselbe ID und seinen aktuellen Stand, ohne
+einen neuen Entwurf anzulegen. Die Exportseite und der Analysevorschlag im Chat (je
+Nachricht) halten ihren Schlüssel nach einem Fehler fest und löschen ihn nach erfolgreicher
+Annahme. Es ist kein Changeset nötig.
+
 ### Umsetzung (Wiederholungsschutz Chat-Frage, Aufgabe 57.5, 01.01.2027)
 
 `POST /api/v1/chat` nutzt denselben Baustein mit dem Inhalt «Gespräch und bereinigte Frage». Geprüft wird nach Gespräch

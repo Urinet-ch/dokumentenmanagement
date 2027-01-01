@@ -2,11 +2,13 @@ package ch.urinet.archiv.steuer.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jboss.logging.Logger;
 
@@ -25,19 +27,42 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
     private final SteuerDokumente dokumente;
     private final SteuerMarkierungRepository markierungen;
     private final SteuerkategorienAbfrage kategorien;
+    private final WiederholungsSchutz wiederholungen;
 
     public SteuerMarkierungen(SteuerDokumente dokumente, SteuerMarkierungRepository markierungen,
                               SteuerkategorienAbfrage kategorien) {
+        this(dokumente, markierungen, kategorien, null);
+    }
+
+    @Inject
+    public SteuerMarkierungen(SteuerDokumente dokumente, SteuerMarkierungRepository markierungen,
+                              SteuerkategorienAbfrage kategorien, WiederholungsSchutz wiederholungen) {
         this.dokumente = dokumente;
         this.markierungen = markierungen;
         this.kategorien = kategorien;
+        this.wiederholungen = wiederholungen;
     }
 
     @Transactional
     public SteuerMarkierung anlegen(UUID dokumentId, Angaben angaben, String benutzer) {
+        return anlegen(dokumentId, angaben, benutzer, null, null);
+    }
+
+    @Transactional
+    public SteuerMarkierung anlegen(UUID dokumentId, Angaben angaben, String benutzer,
+                                    UUID schluessel, byte[] anfrage) {
         funktionPruefen();
         angabenPruefen(angaben);
         SteuerDokumente.Stand dokument = dokumentLaden(dokumentId, true);
+        UUID markierungId = UUID.randomUUID();
+        if (schluessel != null) {
+            WiederholungsSchutz.Reservierung reservierung = wiederholungen.starten(benutzer,
+                    "POST /api/v1/dokumente/{id}/steuer-markierungen", schluessel, anfrage, markierungId);
+            if (!reservierung.neu()) {
+                return markierungDesDokuments(dokumentId, reservierung.ergebnisId(), false);
+            }
+            markierungId = reservierung.ergebnisId();
+        }
         if (!List.of("EINGANGSKORB", "ARCHIVIERT").contains(dokument.status())) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
@@ -46,7 +71,8 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         if (angaben.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        SteuerMarkierung markierung = erzeuge(() -> SteuerMarkierung.neu(UUID.randomUUID(), dokumentId,
+        UUID neueMarkierungId = markierungId;
+        SteuerMarkierung markierung = erzeuge(() -> SteuerMarkierung.neu(neueMarkierungId, dokumentId,
                 angaben.steuerjahr(), kategorie, angaben.betrag(), angaben.waehrung(), angaben.betragQuelle(),
                 angaben.teilbetrag(), angaben.begruendung(), benutzer, Instant.now()));
         markierungen.anlegen(markierung);

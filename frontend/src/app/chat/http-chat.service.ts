@@ -150,8 +150,14 @@ export class HttpChatService extends ChatPort {
     );
   }
 
-  analyseVorschlagen(nachrichtId: string): Observable<string> {
-    return schreibanfrage(this.http.post<{ id: string }>('/api/v1/wissensentwuerfe/analyse', { nachrichtId })).pipe(
+  analyseVorschlagen(nachrichtId: string, schluessel: string): Observable<string> {
+    return schreibanfrage(
+      this.http.post<{ id: string }>(
+        '/api/v1/wissensentwuerfe/analyse',
+        { nachrichtId },
+        { headers: { 'Idempotency-Key': schluessel } },
+      ),
+    ).pipe(
       map((antwort) => {
         if (typeof antwort.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(antwort.id)) {
           throw new ChatFehler('ANTWORT');

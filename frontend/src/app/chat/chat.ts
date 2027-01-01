@@ -167,6 +167,8 @@ export class Chat {
   private laden?: Subscription;
   private liste?: Subscription;
   private analyse?: Subscription;
+  /** Schlüssel je Nachricht, solange ihr Analysevorschlag nicht bestätigt ist. */
+  private readonly analyseSchluessel = new Map<string, string>();
   private analyseStatus?: Subscription;
 
   constructor() {
@@ -506,8 +508,11 @@ export class Chat {
     const id = nachricht.id;
     this.analyseFehler.set(null);
     this.analyseSendet.set(id);
-    this.analyse = this.port.analyseVorschlagen(id).subscribe({
+    const schluessel = this.analyseSchluessel.get(id) ?? crypto.randomUUID();
+    this.analyseSchluessel.set(id, schluessel);
+    this.analyse = this.port.analyseVorschlagen(id, schluessel).subscribe({
       next: (entwurfId) => {
+        this.analyseSchluessel.delete(id);
         this.nachrichten.update((liste) =>
           liste.map((n) => (n.id === id ? { ...n, entwurfId } : n)),
         );
