@@ -355,7 +355,7 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     private String anlegenIntern(String mandant, Neuanlage neu, Rolle rolle) {
         ObjectNode neuJson = json.createObjectNode()
                 .put("username", neu.benutzername())
-                .put("email", neu.email())
+                .put("email", neu.email().strip())
                 .put("firstName", neu.vorname())
                 .put("lastName", neu.nachname())
                 .put("enabled", true);
@@ -407,10 +407,11 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     public void aktualisieren(String mandant, String id, Aenderung aenderung) {
         ObjectNode benutzer = (ObjectNode) benutzerAbrufen(mandant, id);
         if (aenderung.email() != null) {
-            if (!aenderung.email().equals(benutzer.path("email").asText(null))) {
+            String email = aenderung.email().strip();
+            if (!email.equals(benutzer.path("email").asText(null))) {
                 benutzer.put("emailVerified", false);
             }
-            benutzer.put("email", aenderung.email());
+            benutzer.put("email", email);
         }
         if (aenderung.vorname() != null) {
             benutzer.put("firstName", aenderung.vorname());
