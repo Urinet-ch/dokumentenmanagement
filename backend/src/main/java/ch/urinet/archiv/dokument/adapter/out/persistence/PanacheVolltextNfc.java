@@ -16,9 +16,11 @@ import java.util.UUID;
 public class PanacheVolltextNfc implements VolltextNfcPort {
 
     private final Instance<EntityManager> entityManager;
+    private final PanacheSeitenvermerke seitenvermerke;
 
-    public PanacheVolltextNfc(Instance<EntityManager> entityManager) {
+    public PanacheVolltextNfc(Instance<EntityManager> entityManager, PanacheSeitenvermerke seitenvermerke) {
         this.entityManager = entityManager;
+        this.seitenvermerke = seitenvermerke;
     }
 
     @Override
@@ -45,7 +47,7 @@ public class PanacheVolltextNfc implements VolltextNfcPort {
         }
         int anzahl = 0;
         for (Aenderung aenderung : aenderungen) {
-            anzahl += em().createNativeQuery("""
+            int aktualisiert = em().createNativeQuery("""
                             update dokument set volltext = :nachher
                             where id = :id and volltext = :vorher
                             """)
@@ -53,6 +55,10 @@ public class PanacheVolltextNfc implements VolltextNfcPort {
                     .setParameter("id", aenderung.id())
                     .setParameter("vorher", aenderung.vorher())
                     .executeUpdate();
+            if (aktualisiert > 0) {
+                seitenvermerke.volltextAktualisiert(aenderung.id(), aenderung.nachher());
+                anzahl += aktualisiert;
+            }
         }
         return anzahl;
     }

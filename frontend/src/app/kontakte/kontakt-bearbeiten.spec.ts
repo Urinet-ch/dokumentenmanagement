@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, throwError } from 'rxjs';
+import { EingabeWerte, EingabenFortsetzung, EingabenRegistrierung } from '../gemeinsam/anmeldung/eingaben-fortsetzung';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { DETAIL, KontakteAttrappe } from './kontakte-attrappe';
 import { KontaktePort } from './kontakte-port';
@@ -15,11 +16,19 @@ describe('Kontakte: Bearbeiten (Req 17.6)', () => {
   let gespeichert: number;
   let veraltet: number;
   let abgebrochen: number;
+  let fortsetzungsRegistrierung: EingabenRegistrierung | undefined;
 
   beforeEach(async () => {
     port = new KontakteAttrappe();
     gespeichert = veraltet = abgebrochen = 0;
     TestBed.configureTestingModule({ providers: [{ provide: KontaktePort, useValue: port }] });
+    fortsetzungsRegistrierung = undefined;
+    vi.spyOn(TestBed.inject(EingabenFortsetzung), 'registrieren').mockImplementation(
+      (registrierung: EingabenRegistrierung, _benutzer) => {
+        fortsetzungsRegistrierung = registrierung;
+        return () => {};
+      },
+    );
     fixture = TestBed.createComponent(KontaktBearbeiten);
     fixture.componentRef.setInput('kontakt', DETAIL);
     fixture.componentInstance.gespeichert.subscribe(() => gespeichert++);
@@ -49,6 +58,21 @@ describe('Kontakte: Bearbeiten (Req 17.6)', () => {
     expect(feld('iban').value).toBe('CH0000000000000000000');
     expect(feld('vorname').value).toBe('');
     expect((el('feld-typ') as unknown as HTMLSelectElement).value).toBe('ORGANISATION');
+  });
+
+  it('registriert Kontaktangaben für die Fortsetzung nach erneuter Anmeldung', async () => {
+    await eingeben('ort', 'Luzern');
+
+    expect(fortsetzungsRegistrierung).toMatchObject({
+      ansicht: 'kontakt-formular:k1',
+      route: '/kontakte/k1',
+      formular: 'kontakt',
+    });
+    expect(fortsetzungsRegistrierung?.erfassen()).toMatchObject({
+      name: 'Muster Garage AG',
+      ort: 'Luzern',
+      iban: 'CH0000000000000000000',
+    } satisfies EingabeWerte);
   });
 
   it('sendet nur geänderte Felder mit If-Match der Version', async () => {
