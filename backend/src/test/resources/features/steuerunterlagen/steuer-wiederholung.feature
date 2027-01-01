@@ -38,7 +38,7 @@ Funktionalität: Wiederholungsschutz für Steuermarkierungen und Steuermappen
     Wenn «inhaber-urinet» mit Idempotency-Key «20000000-0000-4000-8000-000000000001» eine Mappe für dieses Jahr anfordert
     Dann antwortet die Mappenanfrage mit Status 409 und der Schlüssel bleibt ungespeichert
     Wenn die offene Mappe für dieses Jahr fehlschlägt
-    Und «inhaber-urinet» mit demselben Idempotency-Key eine Mappe für dieses Jahr anfordert
+    Und «inhaber-urinet» mit demselben Idempotency-Key erneut eine Mappe für dieses Jahr anfordert
     Dann wird die Mappe mit Status 202 angelegt
     Wenn die angelegte Mappe fehlschlägt
     Und «inhaber-urinet» dieselbe Mappe mit demselben Idempotency-Key wiederholt anfordert

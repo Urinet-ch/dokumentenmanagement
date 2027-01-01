@@ -430,6 +430,11 @@ public class SteuerMappeSchritte {
         antwort = mappeAnfordern(benutzer, schluessel);
     }
 
+    @Wenn("«{word}» mit demselben Idempotency-Key erneut eine Mappe für dieses Jahr anfordert")
+    public void mappeMitGleichemSchluesselErneut(String benutzer) {
+        antwort = mappeAnfordern(benutzer, letzterMappeSchluessel);
+    }
+
     @Dann("wird die Mappe mit Status {int} angelegt")
     public void mappeAngelegt(int status) {
         assertThat(antwort.statusCode()).isEqualTo(status);
