@@ -34,6 +34,6 @@ Inhaberinnen und Inhaber sowie Treuhänder mit aktiver Jahresfreigabe können in
 
 Die Steuerübersicht und die PDF-Mappe stehen in der PWA Inhaberinnen und Inhabern sowie Treuhändern für Jahre mit aktiver Jahresfreigabe zur Verfügung. Die Freigabe und Sichtbarkeit der Quelldokumente werden bei jedem Abruf geprüft. CSV-/XLSX-Exporte haben keine Bedienfläche in der App; sie werden direkt über die Schnittstelle heruntergeladen.
 
-Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen. Eine Bedienfläche für diese Aktion gibt es derzeit nicht. Der Treuhänder-Jahresexport ist im Privatmandanten auf eigene Exporte, aktive Jahresfreigaben und sichtbare Dokumente beschränkt; mehr dazu steht in der Anleitung «Jahresexport».
+Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen. Das geschieht in der «Verwaltung» unter «Benutzer», Karte «Freigaben für den Treuhänder». Der Treuhänder-Jahresexport ist im Privatmandanten auf eigene Exporte, aktive Jahresfreigaben und sichtbare Dokumente beschränkt; mehr dazu steht in der Anleitung «Jahresexport».
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Lassen Sie steuerliche Entscheidungen fachlich prüfen.

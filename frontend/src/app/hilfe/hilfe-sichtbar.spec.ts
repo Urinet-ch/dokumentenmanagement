@@ -31,7 +31,7 @@ const KATALOG: readonly HilfeEintrag[] = [
   eintrag('dokument-aendern', { eltern: 'dokument', bedingung: { eine: ['A6'] } }),
   eintrag('importe', { bedingung: { eine: ['A12'] } }),
   eintrag('jahresexport', { bedingung: { eine: ['EXPORT'] } }),
-  eintrag('verwaltung', { bedingung: { eine: ['A11', 'A13', 'A14'] } }),
+  eintrag('verwaltung', { bedingung: { eine: ['A11', 'A13', 'A14', 'A37'] } }),
   eintrag('verwaltung-protokoll', { eltern: 'verwaltung', bedingung: { eine: ['A13'] } }),
   eintrag('probleme', { abgemeldet: true }),
 ];

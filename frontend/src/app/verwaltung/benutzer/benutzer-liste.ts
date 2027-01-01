@@ -15,12 +15,13 @@ import { BenutzerFortsetzen, BenutzerFortsetzung } from './benutzer-fortsetzung'
 import { BenutzerEinladen } from './benutzer-einladen';
 import { einladungAblauf, name, rollen } from './benutzer-logik';
 import { BenutzerRechte } from './benutzer-rechte';
+import { Jahresfreigaben } from './jahresfreigaben';
 
 const SEITENGROESSE = 50;
 
 @Component({
   selector: 'app-benutzer-liste',
-  imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, BenutzerEinladen, BenutzerRechte],
+  imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, BenutzerEinladen, BenutzerRechte, Jahresfreigaben],
   templateUrl: './benutzer-liste.html',
   styleUrl: './benutzer.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

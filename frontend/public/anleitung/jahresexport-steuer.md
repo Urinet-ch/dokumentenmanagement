@@ -1,6 +1,6 @@
 ## Steuerzugriff für Treuhänder
 
-Nur Inhaberinnen und Inhaber können ein Steuerjahr für einen Treuhänder freigeben oder die Freigabe widerrufen. Eine Bedienfläche zum Erteilen oder Widerrufen einer Jahresfreigabe gibt es in der App derzeit noch nicht.
+Nur Inhaberinnen und Inhaber können ein Steuerjahr für einen Treuhänder freigeben oder die Freigabe widerrufen. Das geschieht in der «Verwaltung» unter «Benutzer», Karte «Freigaben für den Treuhänder».
 
 Im Privatmandanten kann ein Treuhänder den Jahresexport nur für eigene Exporte mit aktiver Freigabe für das betreffende Jahr nutzen. Massgeblich ist das Steuerjahr vom 01.01. bis zum 31.12. Das ZIP enthält ausschliesslich Dokumente, die der Treuhänder sehen darf und die archiviert sind und eine bestätigte Markierung für dieses Steuerjahr tragen. Die Freigabe und die Dokumentsicht werden beim Anfordern, bei Statusabfragen und beim Download geprüft; ein Widerruf sperrt auch einen bereits erstellten Export. Details stehen unter «Jahresexport».
 
