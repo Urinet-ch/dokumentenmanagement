@@ -31,6 +31,16 @@ fehlgeschlagener Erstversuch, abgelaufener Schlüssel, gleiche Namen mit neuem S
 und Browser-Test für stabilen Schlüssel bei Wiederholung. Die sechs übrigen Aufrufstellen
 aus Req 17.18 werden in Folgeaufträgen ergänzt.
 
+### Untersuchung (Wiederholungsschutz Chat-Frage, Auftrag 57.5, 01.01.2027)
+
+Der Wiederholungsschutz für die Chat-Frage ist noch nicht umgesetzt. Das Register hält eine
+UUID als Ergebnis-ID; der Chat registriert zunächst eine Lauf-ID, speichert die Antwort aber
+unter einer numerischen Nachrichten-ID und entfernt beim Speichern den Lauf-Eintrag. Für eine
+zuverlässige Wiedergabe muss die Zuordnung auch nach Abschluss und bei Fehler oder Abbruch
+erhalten bleiben; die bestehende Gesprächs-ID allein bezeichnet keine einzelne Antwort.
+Ein Steuerlauf darf dabei weiterhin keinen Frage- oder Antwortinhalt hinterlassen. Eine sichere
+Umsetzung ohne Changeset ist noch zu erarbeiten.
+
 ### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
 - Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.
 - Der Kontakt wird sofort gespeichert, seine ID aber nur im Kartenentwurf gehalten und erst mit der Dokumentbestätigung gesendet. Ein verworfener Entwurf löscht den Kontakt nicht. Nach einem nicht eindeutig beantworteten Speichern wird erneut gesucht, um eine doppelte Anlage zu vermeiden.

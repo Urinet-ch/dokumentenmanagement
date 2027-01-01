@@ -910,3 +910,9 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Gemeinsamer transaktionaler Idempotenzbaustein mit Mandantentabelle und Bereinigung nach 24 Stunden; `POST /api/v1/kontakte` und Eingangskorb senden denselben Schlüssel je logischem Versuch.
   - Szenarien für nacheinander und gleichzeitig wiederholte Aufrufe, Konflikte, Person-/Mandantengrenzen, Rollback, Ablauf, Rechteprüfung und erneute Anlage gleichen Namens; OpenAPI und Client aktualisieren.
   - _Anforderungen: 17.18_
+
+- [ ] 57.5 Wiederholungsschutz für interne Chat-Fragen [Backend] [Frontend]
+  - Gleiche Anfrage mit gleichem Schlüssel ohne erneuten Modellaufruf beantworten; laufende und nicht gespeicherte Steuerläufe gesondert behandeln.
+  - Rechte und Dokumentensicht erneut prüfen; Schlüssel je Versuch in der Oberfläche beibehalten, OpenAPI und Client aktualisieren.
+  - Szenarien für Wiederholung, Gleichzeitigkeit, Konflikte, Person-/Mandantengrenzen, fehlgeschlagenen Erstversuch und neuen Schlüssel ergänzen.
+  - _Anforderungen: 17.18_
