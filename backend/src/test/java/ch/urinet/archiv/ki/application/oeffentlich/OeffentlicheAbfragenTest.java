@@ -125,6 +125,13 @@ class OeffentlicheAbfragenTest {
                 assertThat(t.auszug()).isNull());
     }
 
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " \t\n"})
+    void zeigtFehlendenOderLeerenDokumentinhaltNichtAlsInhalt(String inhalt) {
+        assertThat(zeigenMitInhalt(inhalt).inhalt()).isNull();
+    }
+
     /** Der Suchtreffer trägt private Marker im Auszug; {@code auszug} liefert die zweite Schicht aus dem Volltext. */
     private OeffentlicheAbfragen.Antwort suchenMitAuszug(String auszug) {
         UUID id = UUID.randomUUID();
@@ -171,6 +178,45 @@ class OeffentlicheAbfragenTest {
                 Zugriffsstufe.OEFFENTLICH, Zugriffsstufe.OEFFENTLICH, Optional.empty()));
 
         return abfragen.suchen(kontext, "SRB7PARTNER", null, null);
+    }
+
+    private OeffentlicheAbfragen.Ansicht zeigenMitInhalt(String inhalt) {
+        UUID id = UUID.randomUUID();
+        OeffentlichesDokument dokument = new OeffentlichesDokument(id, "Titel", "TEST", "Test", null, 2071, null);
+        OeffentlicheDokumente dokumente = new OeffentlicheDokumente() {
+            @Override
+            public List<OeffentlichesDokument> sichtbare(Collection<UUID> ids, Lesezugriff zugriff) {
+                return List.of(dokument);
+            }
+
+            @Override
+            public List<OeffentlichesDokument> treffer(Collection<UUID> ids, Lesezugriff zugriff, String begriff) {
+                return List.of();
+            }
+
+            @Override
+            public Optional<String> inhalt(UUID dokumentId, Lesezugriff zugriff, int zeichen) {
+                return Optional.ofNullable(inhalt);
+            }
+        };
+        WerkzeugDaten daten = (WerkzeugDaten) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{WerkzeugDaten.class}, (proxy, m, args) -> {
+                    if ("nurLesend".equals(m.getName())) {
+                        return null;
+                    }
+                    throw new UnsupportedOperationException(m.getName());
+                });
+        WerkzeugTransaktion direkt = new WerkzeugTransaktion() {
+            @Override
+            public <T> T neu(Supplier<T> arbeit) {
+                return arbeit.get();
+            }
+        };
+        OeffentlicheAbfragen abfragen = new OeffentlicheAbfragen(null, null, dokumente, daten, direkt, 0.15);
+        OeffentlicherKontext kontext = new OeffentlicherKontext(new MandantCode("urinet"), new Lesezugriff("webseite",
+                Zugriffsstufe.OEFFENTLICH, Zugriffsstufe.OEFFENTLICH, Optional.empty()));
+
+        return abfragen.zeigen(kontext, id);
     }
 
     private static Hybridtreffer treffer(String belegnummer, Double relevanz) {
