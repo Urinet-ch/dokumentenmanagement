@@ -25,7 +25,7 @@ Funktionalität: Eingangskorb in der PWA
     Dann liegt der Entwurf im Gerätespeicher
     Wenn ich mich anmelde
     Und ich im Menü «Eingangskorb» wähle
-    Dann ist der lokale Entwurf wiederhergestellt
+    Dann ist der lokale Entwurf nach der Anmeldung wiederhergestellt
     Wenn ich mich unter «Mein Konto» abmelde
     Dann hat Keycloak die Abmeldung erhalten
     Und sind keine Eingangskorb-Entwürfe im Gerätespeicher

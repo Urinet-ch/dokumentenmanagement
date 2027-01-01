@@ -517,6 +517,14 @@ Then('ist der lokale Entwurf wiederhergestellt', async function () {
   assert.equal(await eintrag(this, 'Beispielbeleg').getByLabel('Titel').inputValue(), 'Lokaler Entwurf');
 });
 
+Then('ist der lokale Entwurf nach der Anmeldung wiederhergestellt', async function () {
+  const titel = eintrag(this, 'Beispielbeleg').getByLabel('Titel');
+  await titel.waitFor();
+  assert.equal(await titel.inputValue(), 'Lokaler Entwurf');
+  assert.equal(await this.seite.locator('[data-test=entwurf-wiederhergestellt]').count(), 1);
+  assert.equal(await this.seite.locator('[data-test=eingaben-wiederhergestellt]').count(), 0);
+});
+
 Then('sind keine Eingangskorb-Entwürfe im Gerätespeicher', async function () {
   assert.deepEqual(
     await this.seite.evaluate(() =>

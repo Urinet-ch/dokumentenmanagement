@@ -33,18 +33,19 @@ Funktionalität: Kontakte ansehen und pflegen in der PWA
     Wenn ich die Kontaktseite neu lade und mich erneut anmelde
     Dann steht die Kontaktliste mit Suche der Blätter-Kontakte auf Seite 2 in der Adresse
     Und zeigt die Kontaktliste auf dieser Seite 1 Einträge
-    Wenn ich den Kontakt «Blätter Test AG 26» öffne
-    Dann sehe ich die Kontaktdetails von «Blätter Test AG 26»
+    Wenn ich den einzigen Kontakt auf dieser Seite als «Kontakt auf Seite 2» merke
+    Und ich den Kontakt «Kontakt auf Seite 2» öffne
+    Dann sehe ich die Kontaktdetails von «Kontakt auf Seite 2»
     Wenn ich im Browser zurück navigiere
     Dann steht die Kontaktliste mit Suche der Blätter-Kontakte auf Seite 2 in der Adresse
     Und zeigt die Kontaktliste auf dieser Seite 1 Einträge
     Wenn ich im Browser vorwärts navigiere
-    Dann sehe ich die Kontaktdetails von «Blätter Test AG 26»
+    Dann sehe ich die Kontaktdetails von «Kontakt auf Seite 2»
     Wenn ich im Browser zurück navigiere
     Dann steht die Kontaktliste mit Suche der Blätter-Kontakte auf Seite 2 in der Adresse
-    Wenn ich nach der Kennung des Kontakts «Blätter Test AG 26» suche
+    Wenn ich nach der Kennung des Kontakts «Kontakt auf Seite 2» suche
     Dann zeigt die Kontaktliste insgesamt 1 Kontakte
-    Und zeigt die Liste den Kontakt «Blätter Test AG 26»
+    Und zeigt die Liste den Kontakt «Kontakt auf Seite 2»
 
   @req-17.5
   Szenariogrundriss: Ohne Recht A6 gibt es keinen Menüpunkt, der direkte Aufruf führt zur Startseite und das Archiv verweigert (<breite> px)

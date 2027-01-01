@@ -41,6 +41,7 @@ import {
 } from '../gemeinsam/api';
 import { anzeigeText, listeZu, zusatzFelder, zusatzGueltig } from './aenderung';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { EingabenFortsetzung } from '../gemeinsam/anmeldung/eingaben-fortsetzung';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { betrag, datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
@@ -77,7 +78,9 @@ export function sichereAdresse(url: string | null | undefined): string | null {
     const adresse = new URL(url ?? '');
     return adresse.protocol === 'https:' || adresse.protocol === 'http:'
       ? adresse.href
-      : adresse.protocol === 'blob:' && typeof location !== 'undefined' && adresse.origin === location.origin
+      : adresse.protocol === 'blob:' &&
+          typeof location !== 'undefined' &&
+          adresse.origin === location.origin
         ? adresse.href
         : null;
   } catch {
@@ -123,6 +126,7 @@ export class DokumentAnsicht {
   private readonly steuerFunktion = inject(SteuerFunktion);
   private readonly klassifikationenService = inject(DokumentKlassifikationenService);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly eingabenFortsetzung = inject(EingabenFortsetzung);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -152,12 +156,14 @@ export class DokumentAnsicht {
    */
   private readonly pdfaLaedt = signal(false);
   protected readonly pdfaHinweis = signal(false);
-  private readonly geholt = signal<{ adresse: DokumentDownloadAdresse; variante: Variante } | null>(null);
+  private readonly geholt = signal<{ adresse: DokumentDownloadAdresse; variante: Variante } | null>(
+    null,
+  );
   protected readonly geholtUrl = computed(() => sichereAdresse(this.geholt()?.adresse.url));
   protected readonly geholterDateiname = computed(() => {
     const geholt = this.geholt();
     return geholt?.adresse.url.startsWith('blob:')
-      ? geholt.adresse.dateiname ?? this.downloadDateiname(geholt.variante)
+      ? (geholt.adresse.dateiname ?? this.downloadDateiname(geholt.variante))
       : null;
   });
 
@@ -453,7 +459,9 @@ export class DokumentAnsicht {
     }
     this.steuerNachlaufLaeuft.set(true);
     this.abos.add(
-      schreibanfrage(this.steuerNachlauf.apiV1SteuerNachlaeufePost({ dokumente: [dokument.id] })).subscribe({
+      schreibanfrage(
+        this.steuerNachlauf.apiV1SteuerNachlaeufePost({ dokumente: [dokument.id] }),
+      ).subscribe({
         next: (antwort) => {
           this.steuerNachlaufLaeuft.set(false);
           const auftragId = antwort.auftraege?.[0];
@@ -504,7 +512,9 @@ export class DokumentAnsicht {
     }
     this.steuerNachlaufFortsetzenLaeuft.set(true);
     this.abos.add(
-      schreibanfrage(this.steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost(auftragId)).subscribe({
+      schreibanfrage(
+        this.steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost(auftragId),
+      ).subscribe({
         next: () => {
           this.steuerNachlaufFortsetzenLaeuft.set(false);
           this.steuerNachlaufStatusFehler.set(false);
@@ -644,6 +654,13 @@ export class DokumentAnsicht {
         next: (dokument) => {
           this.dokument.set(dokument);
           this.laden.set('ok');
+          void this.eingabenFortsetzung
+            .wartetAuf(`dokument-metadaten:${id}`, `/dokument/${id}`, this.anmeldung.benutzer())
+            .then((wartet) => {
+              if (wartet && this.dokument()?.id === id && this.darfBearbeiten()) {
+                this.bearbeitenOeffnen();
+              }
+            });
           this.vorschauLaden(id);
           this.geladenNr.update((nr) => nr + 1);
         },

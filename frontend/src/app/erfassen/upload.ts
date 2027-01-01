@@ -16,6 +16,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { EingabenFortsetzung } from '../gemeinsam/anmeldung/eingaben-fortsetzung';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { WarteSperre429 } from '../gemeinsam/retry-after';
@@ -52,6 +53,7 @@ export class Upload {
   private readonly upload = inject(UploadPort);
   private readonly uploadFortschritt = inject(UploadFortschritt);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly eingabenFortsetzung = inject(EingabenFortsetzung);
   private readonly injector = inject(Injector);
   protected readonly hilfe = inject(HilfeLeiste);
   private laufend?: Subscription;
@@ -60,6 +62,7 @@ export class Upload {
   protected readonly texte = TEXTE.upload;
   protected readonly texteHttp = TEXTE.httpFehler;
   protected readonly hilfeTexte = TEXTE.hilfe;
+  protected readonly texteFortsetzung = TEXTE.eingabenFortsetzung;
   protected readonly erlaubteTypen = ERLAUBTE_TYPEN;
 
   protected readonly dateien = signal<readonly File[]>([]);
@@ -70,11 +73,14 @@ export class Upload {
   protected readonly ergebnisse = signal<readonly UploadErgebnis[] | null>(null);
   protected readonly gesamtFehler = signal<string | null>(null);
   protected readonly ziehen = signal(false);
+  protected readonly eingabenWiederhergestellt = signal(false);
 
   protected readonly zusammenfassenMoeglich = computed(
     () => this.dateien().length >= 2 && this.dateien().every(istBild),
   );
-  protected readonly zusammenfassen = computed(() => this.zusammenfassenMoeglich() && this.zusammenfassenGewaehlt());
+  protected readonly zusammenfassen = computed(
+    () => this.zusammenfassenMoeglich() && this.zusammenfassenGewaehlt(),
+  );
   protected readonly abgeschlossen = computed(() => this.ergebnisse() !== null);
   protected readonly zeilen = computed<Zeile[]>(() => {
     const ergebnisse = this.ergebnisse();
@@ -84,13 +90,28 @@ export class Upload {
       return { datei, ...auswerten(ergebnis, !!ergebnisse) };
     });
   });
-  protected readonly hatAbgelehntenUpload = computed(() => this.zeilen().some((zeile) => zeile.ausgang === 'abgelehnt'));
+  protected readonly hatAbgelehntenUpload = computed(() =>
+    this.zeilen().some((zeile) => zeile.ausgang === 'abgelehnt'),
+  );
 
   private readonly dateiwahl = viewChild.required<ElementRef<HTMLInputElement>>('dateiwahl');
-  private readonly ergebnisUeberschrift = viewChild<ElementRef<HTMLElement>>('ergebnisUeberschrift');
+  private readonly ergebnisUeberschrift =
+    viewChild<ElementRef<HTMLElement>>('ergebnisUeberschrift');
 
   constructor() {
+    const abmelden = this.eingabenFortsetzung.registrieren(
+      {
+        ansicht: 'erfassen-datei-upload',
+        route: '/erfassen',
+        formular: 'datei-upload',
+        erfassen: () => ({}),
+        dateiAusgewaehlt: () => this.dateien().length > 0,
+        wiederherstellen: () => this.eingabenWiederhergestellt.set(true),
+      },
+      this.anmeldung.benutzer?.() ?? null,
+    );
     inject(DestroyRef).onDestroy(() => {
+      abmelden();
       this.laufend?.unsubscribe();
       this.retrySperre.stoppen();
     });
@@ -148,50 +169,56 @@ export class Upload {
     this.prozent.set(0);
     this.gesamtFehler.set(null);
     this.uploadFortschritt.benutzerWechsel(uploadInhaber(this.anmeldung.benutzer()));
-    this.laufend = this.uploadFortschritt.verfolgen(
-      this.dateien().map((datei) => datei.name),
-      this.upload.hochladen(this.dateien(), this.zusammenfassen()),
-    ).subscribe({
-      next: (ereignis) => {
-        if (ereignis.typ === 'fortschritt') {
-          this.prozent.set(ereignis.prozent);
-        } else if (ereignis.typ === 'fertig') {
-          this.ergebnisse.set(ereignis.ergebnisse);
-          this.beenden();
-        } else {
-          if (ereignis.fehler.status === 429) {
+    this.laufend = this.uploadFortschritt
+      .verfolgen(
+        this.dateien().map((datei) => datei.name),
+        this.upload.hochladen(this.dateien(), this.zusammenfassen()),
+      )
+      .subscribe({
+        next: (ereignis) => {
+          if (ereignis.typ === 'fortschritt') {
+            this.prozent.set(ereignis.prozent);
+          } else if (ereignis.typ === 'fertig') {
+            this.ergebnisse.set(ereignis.ergebnisse);
+            this.beenden();
+          } else {
+            if (ereignis.fehler.status === 429) {
+              this.gesamtFehler.set(
+                this.retrySperre.standardStarten(ereignis.fehler.retryAfter ?? null)
+                  ? null
+                  : TEXTE.httpFehler.zuViele(0),
+              );
+            } else {
+              this.gesamtFehler.set(gesamtMeldung(ereignis.fehler));
+            }
+            this.beenden();
+          }
+        },
+        error: (fehler: unknown) => {
+          const problem = uploadProblem(fehler);
+          if (problem.status === 429) {
             this.gesamtFehler.set(
-              this.retrySperre.standardStarten(ereignis.fehler.retryAfter ?? null)
+              this.retrySperre.standardStarten(problem.retryAfter ?? null)
                 ? null
                 : TEXTE.httpFehler.zuViele(0),
             );
           } else {
-            this.gesamtFehler.set(gesamtMeldung(ereignis.fehler));
+            this.gesamtFehler.set(
+              fehler instanceof UploadUnterbrochen
+                ? TEXTE.upload.fortschrittUnterbrochen
+                : gesamtMeldung(problem),
+            );
           }
           this.beenden();
-        }
-      },
-      error: (fehler: unknown) => {
-        const problem = uploadProblem(fehler);
-        if (problem.status === 429) {
-          this.gesamtFehler.set(
-            this.retrySperre.standardStarten(problem.retryAfter ?? null)
-              ? null
-              : TEXTE.httpFehler.zuViele(0),
-          );
-        } else {
-          this.gesamtFehler.set(fehler instanceof UploadUnterbrochen
-            ? TEXTE.upload.fortschrittUnterbrochen
-            : gesamtMeldung(problem));
-        }
-        this.beenden();
-      },
-    });
+        },
+      });
   }
 
   private beenden(): void {
     this.laeuft.set(false);
-    afterNextRender(() => this.ergebnisUeberschrift()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.ergebnisUeberschrift()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 
   private hinzufuegen(neue: FileList | null): void {
@@ -204,7 +231,6 @@ export class Upload {
     this.gesamtFehler.set(null);
     this.dateien.update((liste) => [...liste, ...Array.from(neue)]);
   }
-
 }
 
 function istBild(datei: File): boolean {
@@ -223,7 +249,9 @@ function zuordnen(
     return ergebnisse?.[index];
   }
   const treffer = ergebnisse.filter((e) => e.datei === name);
-  return treffer.length === 1 && dateien.filter((d) => d.name === name).length === 1 ? treffer[0] : undefined;
+  return treffer.length === 1 && dateien.filter((d) => d.name === name).length === 1
+    ? treffer[0]
+    : undefined;
 }
 
 function auswerten(
@@ -237,7 +265,11 @@ function auswerten(
     return { ausgang: 'abgelehnt', meldung: TEXTE.upload.fehlerUnbekannt };
   }
   if (ergebnis.status === 'DUBLETTE') {
-    return { ausgang: 'vorhanden', meldung: TEXTE.upload.bereitsVorhanden, vorhandenId: ergebnis.vorhandenId };
+    return {
+      ausgang: 'vorhanden',
+      meldung: TEXTE.upload.bereitsVorhanden,
+      vorhandenId: ergebnis.vorhandenId,
+    };
   }
   if (ergebnis.status === 'ABGELEHNT' || ergebnis.fehler) {
     return {

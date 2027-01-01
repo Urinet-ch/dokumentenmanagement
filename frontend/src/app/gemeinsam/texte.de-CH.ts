@@ -3076,6 +3076,12 @@ export const TEXTE = {
       `Sie sind als «${rolle}» angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.`,
     abgemeldet: 'Nach der Anmeldung sehen Sie die Anleitung für alle Bereiche Ihrer Rolle.',
   },
+  eingabenFortsetzung: {
+    wiederhergestellt:
+      'Ihre Eingaben wurden wiederhergestellt. Bitte prüfen Sie sie vor dem Speichern oder Absenden.',
+    dateiErneutWaehlen:
+      'Ihre Eingaben wurden wiederhergestellt. Bitte wählen Sie ausgewählte Dateien erneut aus; sie wurden nicht gespeichert.',
+  },
   chatModus: {
     auswahl: 'Modus für ein neues Gespräch',
     archiv: 'Archiv durchsuchen',

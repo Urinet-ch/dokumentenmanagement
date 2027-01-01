@@ -10,6 +10,7 @@ import {
   Signal,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -46,6 +47,11 @@ import {
   SteuerunterlagenService,
 } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import {
+  EingabeWert,
+  EingabeWerte,
+  EingabenFortsetzung,
+} from '../gemeinsam/anmeldung/eingaben-fortsetzung';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { httpFehlerText } from '../gemeinsam/http-fehler';
 import { WarteSperre429 } from '../gemeinsam/retry-after';
@@ -194,6 +200,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private readonly steuerApi = inject(SteuerunterlagenService);
   private readonly klassifikationenService = inject(DokumentKlassifikationenService);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly eingabenFortsetzung = inject(EingabenFortsetzung);
   private readonly entwurfSpeicher = inject(EingangskorbEntwurfSpeicher);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -211,6 +218,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
   protected readonly texte = TEXTE.eingangskorb;
   protected readonly texteHttp = TEXTE.httpFehler;
+  protected readonly texteFortsetzung = TEXTE.eingabenFortsetzung;
   protected readonly betragAnzeige = betragAnzeige;
   protected readonly richtungen = ['EINNAHME', 'AUSGABE'];
   protected readonly vertraulichkeiten = ['', 'NORMAL', 'INTERN', 'PERSONAL'];
@@ -248,6 +256,8 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly fehler = signal('');
   protected readonly konfliktNeuLaden = signal(false);
   protected readonly entwurfWiederhergestellt = signal(false);
+  protected readonly eingabenWiederhergestellt = signal(false);
+  protected readonly dateiNeuWaehlen = signal(false);
   protected readonly fehlerFelder = signal<readonly string[]>([]);
   protected readonly grund = signal('');
   protected readonly vorschauUrl = signal<string | null>(null);
@@ -779,6 +789,73 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   });
 
   constructor() {
+    effect((onCleanup) => {
+      if (this.modus() !== 'formular') return;
+      const dokument = this.dokument();
+      const abmelden = this.eingabenFortsetzung.registrieren(
+        {
+          ansicht: `eingangskorb-metadaten:${dokument.id}`,
+          route: '/eingangskorb',
+          formular: 'eingangskorb',
+          datensatzVersion: () => this.dokument().version,
+          erfassen: () => {
+            const e = this.entwurf();
+            return {
+              art: e.art,
+              titel: e.titel,
+              datum: e.datum,
+              partnerId: e.partnerId,
+              partnerName: e.partnerName,
+              projekt: e.projekt,
+              belegnummer: e.belegnummer,
+              richtung: e.richtung,
+              betrag: e.betrag,
+              waehrung: e.waehrung,
+              faelligkeit: e.faelligkeit,
+              qrReferenz: e.qrReferenz,
+              gueltigAb: e.gueltigAb,
+              gueltigBis: e.gueltigBis,
+              vertraulichkeit: e.vertraulichkeit,
+              tags: e.tags,
+              zusatz: this.zusatzEingaben(),
+              klassifikationen: this.klassifikationEingaben(),
+            };
+          },
+          wiederherstellen: (werte, dateiAusgewaehlt) => {
+            this.entwurf.update((e) => ({
+              ...e,
+              art: textWert(werte, 'art', e.art),
+              titel: textWert(werte, 'titel', e.titel),
+              datum: textWert(werte, 'datum', e.datum),
+              partnerId: textWert(werte, 'partnerId', e.partnerId),
+              partnerName: textWert(werte, 'partnerName', e.partnerName),
+              projekt: textWert(werte, 'projekt', e.projekt),
+              belegnummer: textWert(werte, 'belegnummer', e.belegnummer),
+              richtung: textWert(werte, 'richtung', e.richtung),
+              betrag: textWert(werte, 'betrag', e.betrag),
+              waehrung: textWert(werte, 'waehrung', e.waehrung),
+              faelligkeit: textWert(werte, 'faelligkeit', e.faelligkeit),
+              qrReferenz: textWert(werte, 'qrReferenz', e.qrReferenz),
+              gueltigAb: textWert(werte, 'gueltigAb', e.gueltigAb),
+              gueltigBis: textWert(werte, 'gueltigBis', e.gueltigBis),
+              vertraulichkeit: textWert(werte, 'vertraulichkeit', e.vertraulichkeit),
+              tags: stringListe(werte['tags']) ? [...werte['tags']] : e.tags,
+            }));
+            this.zusatzEingaben.set(textMappe(werte['zusatz'], this.zusatzEingaben()));
+            this.klassifikationEingaben.set(
+              listenMappe(werte['klassifikationen'], this.klassifikationEingaben()),
+            );
+            this.eingabenWiederhergestellt.set(true);
+            this.dateiNeuWaehlen.set(dateiAusgewaehlt);
+            this.vertraulichkeitGewaehlt =
+              textWert(werte, 'vertraulichkeit', this.entwurf().vertraulichkeit) !== '';
+          },
+          veraltet: () => this.veraltet.emit(TEXTE.eingangskorb.fehlercode['VERSION_KONFLIKT']),
+        },
+        this.anmeldung.benutzer(),
+      );
+      onCleanup(abmelden);
+    });
     this.suche
       .pipe(
         // Gleiches Muster wie im Bearbeiten-Formular (design.md «Umsetzung 4.6»): Abbruch vor dem Warten, damit jeder
@@ -807,6 +884,17 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
         this.vertraulichkeitGewaehlt = gespeichert.entwurf.vertraulichkeit !== '';
       }
     }
+    void this.eingabenFortsetzung
+      .wartetAuf(
+        `eingangskorb-metadaten:${dokument.id}`,
+        '/eingangskorb',
+        this.anmeldung.benutzer(),
+      )
+      .then((wartet) => {
+        if (wartet && this.dokument().id === dokument.id && this.modus() === 'ansicht') {
+          this.modus.set('formular');
+        }
+      });
     if (!dokument.seiten || dokument.seiten < 1) {
       return;
     }
@@ -1190,6 +1278,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.zusatzEingaben.set(this.zusatzStart());
     this.aenderungGespeichert.set(false);
     this.vertraulichkeitGewaehlt = false;
+    this.eingabenWiederhergestellt.set(false);
     this.entwurfWiederhergestellt.set(false);
   }
 
@@ -1437,38 +1526,40 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.laeuft.set(true);
     this.fehler.set('');
     this.konfliktNeuLaden.set(false);
-    schreibanfrage(aufruf).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.laeuft.set(false);
-        if (benutzerId) {
-          this.entwurfSpeicher.loeschen(benutzerId, this.id());
-          this.entwurfWiederhergestellt.set(false);
-        }
-        this.erledigt.emit(erfolg);
-      },
-      error: (fehler: unknown) => {
-        this.laeuft.set(false);
-        const aktionFehler = fehlerAus(fehler);
-        if (
-          aktionFehler.status === 401 &&
-          benutzerId &&
-          this.anmeldung.zustand() === 'abgelaufen'
-        ) {
-          this.entwurfSpeicher.speichern(
-            benutzerId,
-            this.id(),
-            this.entwurf(),
-            this.zusatzEingaben(),
-          );
-        }
-        this.fehlerBehandeln(aktionFehler, zusatz);
-        if (aktionFehler.status === 429) {
-          if (!this.wartenNach429(aktionFehler.retryAfter ?? null)) {
-            this.fehler.set(TEXTE.httpFehler.zuViele(0));
+    schreibanfrage(aufruf)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.laeuft.set(false);
+          if (benutzerId) {
+            this.entwurfSpeicher.loeschen(benutzerId, this.id());
+            this.entwurfWiederhergestellt.set(false);
           }
-        }
-      },
-    });
+          this.erledigt.emit(erfolg);
+        },
+        error: (fehler: unknown) => {
+          this.laeuft.set(false);
+          const aktionFehler = fehlerAus(fehler);
+          if (
+            aktionFehler.status === 401 &&
+            benutzerId &&
+            this.anmeldung.zustand() === 'abgelaufen'
+          ) {
+            this.entwurfSpeicher.speichern(
+              benutzerId,
+              this.id(),
+              this.entwurf(),
+              this.zusatzEingaben(),
+            );
+          }
+          this.fehlerBehandeln(aktionFehler, zusatz);
+          if (aktionFehler.status === 429) {
+            if (!this.wartenNach429(aktionFehler.retryAfter ?? null)) {
+              this.fehler.set(TEXTE.httpFehler.zuViele(0));
+            }
+          }
+        },
+      });
   }
 
   private wartenNach429(sekunden: number | null): boolean {
@@ -1571,6 +1662,41 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
 
 function camel(feld: string): string {
   return feld.replace(/_([a-z])/g, (_, b: string) => b.toUpperCase());
+}
+
+function textWert(werte: EingabeWerte, feld: string, standard: string): string {
+  const wert = werte[feld];
+  return typeof wert === 'string' ? wert : standard;
+}
+
+function stringListe(wert: EingabeWert | undefined): wert is readonly string[] {
+  return Array.isArray(wert) && wert.every((eintrag) => typeof eintrag === 'string');
+}
+
+function textMappe(
+  wert: EingabeWert | undefined,
+  standard: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  if (!wert || typeof wert !== 'object' || Array.isArray(wert)) return standard;
+  const eintraege: [string, string][] = [];
+  for (const [name, text] of Object.entries(wert)) {
+    if (typeof text !== 'string') return standard;
+    eintraege.push([name, text]);
+  }
+  return Object.fromEntries(eintraege);
+}
+
+function listenMappe(
+  wert: EingabeWert | undefined,
+  standard: Readonly<Record<string, readonly string[]>>,
+): Readonly<Record<string, readonly string[]>> {
+  if (!wert || typeof wert !== 'object' || Array.isArray(wert)) return standard;
+  const eintraege: [string, readonly string[]][] = [];
+  for (const [code, liste] of Object.entries(wert)) {
+    if (!Array.isArray(liste) || !liste.every((text) => typeof text === 'string')) return standard;
+    eintraege.push([code, [...liste]]);
+  }
+  return Object.fromEntries(eintraege);
 }
 
 function objekt(wert: unknown): Record<string, unknown> {
