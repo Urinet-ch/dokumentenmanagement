@@ -41,6 +41,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
@@ -393,10 +394,12 @@ public class KontaktePflegenSchritte {
     }
 
     @Wenn("die abgelaufenen Wiederholungsschlüssel im Mandanten «{word}» bereinigt werden")
-    public void abgelaufeneWiederholungsschluesselBereinigen(String mandant) {
+    public void abgelaufeneWiederholungsschluesselBereinigen(String mandant) throws Exception {
         MandantCode code = new MandantCode(mandant);
-        mandantKontext.mit(code, () -> wiederholungen.abgelaufeneLoeschen(
-                Instant.now().minus(WiederholungsSchutz.AUFBEWAHRUNG)));
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            worker.submit(() -> mandantKontext.mit(code, () -> wiederholungen.abgelaufeneLoeschen(
+                    Instant.now().minus(WiederholungsSchutz.AUFBEWAHRUNG)))).get();
+        }
     }
 
     @Angenommen("die Kontaktanlage im Mandanten «{word}» schlägt vorübergehend fehl")

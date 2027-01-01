@@ -1,9 +1,9 @@
 package ch.urinet.archiv.gemeinsam.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.application.MandantSchemaPort;
 import ch.urinet.archiv.gemeinsam.application.WiederholungsRegister;
 import ch.urinet.archiv.gemeinsam.domain.WiederholungsAnfrage;
 import ch.urinet.archiv.gemeinsam.domain.WiederholungsEintrag;
-import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -14,6 +14,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -24,11 +25,11 @@ public class JdbcWiederholungsRegister implements WiederholungsRegister {
     private static final int VERSUCHE = 3;
 
     private final Instance<AgroalDataSource> datenquelle;
-    private final MandantAufloesung aufloesung;
+    private final MandantSchemaPort mandantSchema;
 
-    public JdbcWiederholungsRegister(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung) {
+    public JdbcWiederholungsRegister(Instance<AgroalDataSource> datenquelle, MandantSchemaPort mandantSchema) {
         this.datenquelle = datenquelle;
-        this.aufloesung = aufloesung;
+        this.mandantSchema = mandantSchema;
     }
 
     @Override
@@ -67,7 +68,7 @@ public class JdbcWiederholungsRegister implements WiederholungsRegister {
                     erneuern.setString(3, anfrage.person());
                     erneuern.setString(4, anfrage.endpunkt());
                     erneuern.setObject(5, anfrage.schluessel());
-                    erneuern.setObject(6, abgelaufenVor);
+                    erneuern.setObject(6, abgelaufenVor.atOffset(ZoneOffset.UTC));
                     try (ResultSet zeile = erneuern.executeQuery()) {
                         if (zeile.next()) {
                             return eintrag(zeile, true);
@@ -97,7 +98,7 @@ public class JdbcWiederholungsRegister implements WiederholungsRegister {
         String sql = "delete from " + tabelle() + " where erstellt < ?";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement loeschen = verbindung.prepareStatement(sql)) {
-            loeschen.setObject(1, grenze);
+            loeschen.setObject(1, grenze.atOffset(ZoneOffset.UTC));
             return loeschen.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Abgelaufene Idempotenzschlüssel nicht gelöscht", e);
@@ -105,7 +106,7 @@ public class JdbcWiederholungsRegister implements WiederholungsRegister {
     }
 
     private String tabelle() {
-        String schema = aufloesung.schema();
+        String schema = mandantSchema.schema();
         if (!SCHEMA.matcher(schema).matches()) {
             throw new IllegalStateException("Idempotenzschlüssel ohne Mandantenschema");
         }
