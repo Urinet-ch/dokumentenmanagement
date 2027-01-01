@@ -88,6 +88,7 @@ export class SteuerUebersicht implements OnInit {
   protected readonly mappe = signal<Mappe | null>(null);
   protected readonly mappeLaedt = signal(false);
   protected readonly mappeFehler = signal<string | null>(null);
+  private readonly mappeSchluessel = signal<{ jahr: number; wert: string } | null>(null);
   protected readonly mappePollingBeendet = signal(false);
   protected mappeId: string | null = null;
   private statusSequenz = 0;
@@ -160,11 +161,17 @@ export class SteuerUebersicht implements OnInit {
     }
     this.mappeLaedt.set(true);
     this.mappeFehler.set(null);
-    schreibanfrage(this.http.post<Mappe>(`/api/v1/steuerjahre/${jahr}/mappen`, null))
+    const bisher = this.mappeSchluessel();
+    const schluessel = bisher?.jahr === jahr ? bisher.wert : crypto.randomUUID();
+    this.mappeSchluessel.set({ jahr, wert: schluessel });
+    schreibanfrage(this.http.post<Mappe>(`/api/v1/steuerjahre/${jahr}/mappen`, null, {
+      headers: { 'Idempotency-Key': schluessel },
+    }))
       .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe({
         next: (mappe) => {
           this.mappeLaedt.set(false);
+          this.mappeSchluessel.set(null);
           void this.router.navigate([], {
             relativeTo: this.route,
             queryParams: { mappe: mappe.id },
@@ -282,7 +289,9 @@ export class SteuerUebersicht implements OnInit {
       this.ladeAbfrage?.unsubscribe();
       this.laedt.set(false);
       this.fehler.set(null);
-      this.jahr.set(event.target.valueAsNumber);
+      const jahr = event.target.valueAsNumber;
+      this.jahr.set(jahr);
+      if (this.mappeSchluessel()?.jahr !== jahr) this.mappeSchluessel.set(null);
       this.zeilen.set(null);
       this.summen.set([]);
       this.seite.set(0);

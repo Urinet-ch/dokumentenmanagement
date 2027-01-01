@@ -9579,6 +9579,15 @@
           "schema" : {
             "$ref" : "#/components/schemas/UUID"
           }
+        }, {
+          "description" : "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -9616,7 +9625,7 @@
             "description" : "Dokument nicht gefunden"
           },
           "409" : {
-            "description" : "STATUS_KONFLIKT: Dokument nicht archiviert"
+            "description" : "STATUS_KONFLIKT: Dokument nicht archiviert oder Schlüssel mit anderem Anfrageinhalt"
           },
           "422" : {
             "description" : "Kategorie oder manuelle Begründung ungültig"
@@ -14602,10 +14611,25 @@
             "type" : "integer",
             "format" : "int32"
           }
+        }, {
+          "description" : "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
         } ],
         "responses" : {
           "202" : {
             "description" : "Asynchroner Mappe-Auftrag eingereiht"
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: bereits eine offene Mappe für dieses Jahr oder Schlüssel mit anderem Anfrageinhalt"
           },
           "401" : {
             "description" : "Not Authorized"

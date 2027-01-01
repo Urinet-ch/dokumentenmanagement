@@ -57,7 +57,13 @@ Given('ein synthetischer Kontakt und ein synthetischer Stapel sind verfügbar', 
               : {
                   stapel,
                   seiten: [
-                    { nummer: 1, typ: 'INHALT', knappLeer: true, dokumentId: stapelDokument, seiteImDokument: 1 },
+                    {
+                      nummer: 1,
+                      typ: 'INHALT',
+                      knappLeer: true,
+                      dokumentId: stapelDokument,
+                      seiteImDokument: 1,
+                    },
                     { nummer: 2, typ: 'LEER' },
                   ],
                   dokumente: [{ id: stapelDokument, von: 1, bis: 1 }],
@@ -96,7 +102,10 @@ When('ich den synthetischen Stapel öffne', async function () {
 
 Then('zeigt das Stapeldetail das synthetische Protokoll', async function () {
   await this.seite.locator('[data-test=protokoll-herunterladen]').waitFor();
-  await this.seite.locator('[data-test=stapel-meldungen]').getByText(/Seite 2/).waitFor();
+  await this.seite
+    .locator('[data-test=stapel-meldungen]')
+    .getByText(/Seite 2/)
+    .waitFor();
   await this.seite.locator('.dokumente').getByRole('link').waitFor();
 });
 
@@ -122,21 +131,33 @@ Then(/^ist das Farbschema der aktuellen Ansicht «(hell|dunkel)»$/, async funct
   await farbschemaSetzen(this.seite, schema === 'hell' ? 'light' : 'dark');
 });
 
-export async function perTabErreichen(seite, ziel) {
+// Fokus am Ziel und, falls ja, sichtbarer Fokus im Bild; ein Aufruf je Schritt. fokusrahmen: Selektor des Elements,
+// das den Fokusrahmen trägt, falls nicht das Ziel selbst
+async function tastaturFokus(ziel, fokusrahmen) {
+  return ziel.evaluate((element, rahmen) => {
+    if (element !== document.activeElement) return null;
+    const stil = getComputedStyle(rahmen ? element.closest(rahmen) : element);
+    const rect = element.getBoundingClientRect();
+    return {
+      sichtbar:
+        element.matches(':focus-visible') &&
+        stil.outlineStyle !== 'none' &&
+        parseFloat(stil.outlineWidth) > 0,
+      imBild: rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth,
+    };
+  }, fokusrahmen);
+}
+
+export async function perTabErreichen(seite, ziel, fokusrahmen = null) {
   await seite.evaluate(() => document.activeElement.blur());
+  await tabBisErreichen(seite, ziel, fokusrahmen);
+}
+
+/** Wie perTabErreichen, aber ab der aktuellen Stelle. */
+export async function tabBisErreichen(seite, ziel, fokusrahmen = null) {
   for (let i = 0; i < 80; i++) {
     await seite.keyboard.press('Tab');
-    // Ein Aufruf je Schritt: Fokus am Ziel und, falls ja, sichtbarer Fokus im Bild
-    const fokus = await ziel.evaluate((element) => {
-      if (element !== document.activeElement) return null;
-      const stil = getComputedStyle(element);
-      const rect = element.getBoundingClientRect();
-      return {
-        sichtbar: element.matches(':focus-visible') && stil.outlineStyle !== 'none'
-          && parseFloat(stil.outlineWidth) > 0,
-        imBild: rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth,
-      };
-    });
+    const fokus = await tastaturFokus(ziel, fokusrahmen);
     if (fokus) {
       assert.deepEqual(fokus, { sichtbar: true, imBild: true });
       return;
@@ -152,17 +173,26 @@ Then('lässt sich die Dateiauswahl mit sichtbarem Tastaturfokus bedienen', async
   // bis zum Schritt-Timeout (CI-Läufe 52006232058, 52016888750, 52028751621; lokal mit 6-facher CPU-Drosselung
   // nachgestellt). Der Listener steht darum vor der Tab-Schleife, deren Aufrufe ihm Zeit geben.
   const dateiwahl = this.seite.waitForEvent('filechooser', { timeout: 20_000 }).catch(async () => {
-    const fokus = await this.seite.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) ?? 'kein Fokus');
+    const fokus = await this.seite.evaluate(
+      () => document.activeElement?.outerHTML.slice(0, 120) ?? 'kein Fokus',
+    );
     throw new Error(`Enter auf «Dateien auswählen» öffnete keinen Dateidialog; Fokus: ${fokus}`);
   });
   dateiwahl.catch(() => {}); // scheitert schon die Tab-Schleife, bleibt die Ablehnung nicht unbehandelt
   await perTabErreichen(this.seite, auswahl);
   await this.seite.keyboard.press('Enter');
-  await (await dateiwahl).setFiles({
-    name: 'beispiel.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetisch'),
+  await (
+    await dateiwahl
+  ).setFiles({
+    name: 'beispiel.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('synthetisch'),
   });
   await this.seite.getByText('beispiel.txt', { exact: true }).waitFor();
-  const entfernen = this.seite.getByRole('button', { name: '«beispiel.txt» entfernen', exact: true });
+  const entfernen = this.seite.getByRole('button', {
+    name: '«beispiel.txt» entfernen',
+    exact: true,
+  });
   await perTabErreichen(this.seite, entfernen);
   await this.seite.keyboard.press('Enter');
   await this.seite.getByText('Noch keine Dateien ausgewählt.', { exact: true }).waitFor();
@@ -195,7 +225,9 @@ Then('lässt sich der Verwaltungsbereich mit sichtbarem Tastaturfokus wechseln',
   await this.seite.keyboard.press('Enter');
   await regeln.and(this.seite.locator('[aria-pressed=true]')).waitFor();
   await this.seite.locator('#regeln').waitFor();
-  const neu = this.seite.locator('#regeln').getByRole('button', { name: 'Neue Regel', exact: true });
+  const neu = this.seite
+    .locator('#regeln')
+    .getByRole('button', { name: 'Neue Regel', exact: true });
   await perTabErreichen(this.seite, neu);
   await this.seite.keyboard.press('Enter');
   const parameter = this.seite.getByLabel('Parameter (JSON)', { exact: true });
@@ -206,79 +238,113 @@ Then('lässt sich der Verwaltungsbereich mit sichtbarem Tastaturfokus wechseln',
 Then('ist der Hilfe-Dialog ohne Überlauf und axe-Befund', async function () {
   const dialog = this.seite.getByRole('dialog', { name: 'Hilfe', exact: true });
   await this.seite.locator('mat-sidenav').evaluateAll(async (elemente) => {
-    await Promise.all(elemente.flatMap((element) => element.getAnimations({ subtree: true }))
-      .map((animation) => animation.finished));
+    await Promise.all(
+      elemente
+        .flatMap((element) => element.getAnimations({ subtree: true }))
+        .map((animation) => animation.finished),
+    );
   });
   const masse = await dialog.evaluate((element) => {
     const r = element.getBoundingClientRect();
-    return { links: r.left, rechts: r.right, breite: innerWidth,
-      inhalt: element.scrollWidth, rahmen: element.clientWidth };
+    return {
+      links: r.left,
+      rechts: r.right,
+      breite: innerWidth,
+      inhalt: element.scrollWidth,
+      rahmen: element.clientWidth,
+    };
   });
-  assert.ok(masse.links >= 0 && masse.rechts <= masse.breite && masse.inhalt <= masse.rahmen,
-    `Hilfe-Dialog hat waagrechten Überlauf: ${JSON.stringify(masse)}`);
+  assert.ok(
+    masse.links >= 0 && masse.rechts <= masse.breite && masse.inhalt <= masse.rahmen,
+    `Hilfe-Dialog hat waagrechten Überlauf: ${JSON.stringify(masse)}`,
+  );
   await ohneUeberlaufUndAxe(this, 'hilfe-dialog', '');
 });
 
 Given('der Wissensindex lädt verzögert und schlägt fehl', async function () {
   this.wissenAntwort = {};
-  const warten = new Promise((resolve) => { this.wissenAntwort.freigeben = resolve; });
-  let anfragen = 0;
-  await this.seite.route((url) => url.pathname === '/api/v1/wissensseiten', async (route) => {
-    anfragen++;
-    if (anfragen === 1) {
-      await warten;
-      return route.fulfill({ status: 503, json: { fehlercode: 'INTERNER_FEHLER' } });
-    }
-    return route.fulfill({ json: { gesamt: 0, gruppen: [] } });
+  const warten = new Promise((resolve) => {
+    this.wissenAntwort.freigeben = resolve;
   });
+  let anfragen = 0;
+  await this.seite.route(
+    (url) => url.pathname === '/api/v1/wissensseiten',
+    async (route) => {
+      anfragen++;
+      if (anfragen === 1) {
+        await warten;
+        return route.fulfill({ status: 503, json: { fehlercode: 'INTERNER_FEHLER' } });
+      }
+      return route.fulfill({ json: { gesamt: 0, gruppen: [] } });
+    },
+  );
 });
 
-Then('sind Lade- und Fehlerzustand des Wissensindex zugänglich', { timeout: 60_000 }, async function () {
-  const index = this.seite.locator('app-wissen-index');
-  const laden = index.getByRole('status').filter({ hasText: 'Wissen wird geladen …' });
-  await laden.waitFor();
-  assert.ok((await laden.innerText()).trim(), 'Ladestatus ohne Text');
-  await ohneUeberlaufUndAxe(this, 'wissen-laden', '');
-  this.wissenAntwort.freigeben();
-  const fehler = index.getByRole('alert');
-  await fehler.waitFor();
-  assert.ok((await fehler.innerText()).trim(), 'Fehlermeldung ohne Text');
-  await ohneUeberlaufUndAxe(this, 'wissen-fehler', '');
-  const erneut = index.getByRole('button', { name: 'Erneut versuchen', exact: true });
-  await perTabErreichen(this.seite, erneut);
-  await this.seite.keyboard.press('Enter');
-  await fehler.waitFor({ state: 'hidden' });
-  await index.getByText('Keine Seiten gefunden.', { exact: true }).waitFor();
-});
+Then(
+  'sind Lade- und Fehlerzustand des Wissensindex zugänglich',
+  { timeout: 60_000 },
+  async function () {
+    const index = this.seite.locator('app-wissen-index');
+    const laden = index.getByRole('status').filter({ hasText: 'Wissen wird geladen …' });
+    await laden.waitFor();
+    assert.ok((await laden.innerText()).trim(), 'Ladestatus ohne Text');
+    await ohneUeberlaufUndAxe(this, 'wissen-laden', '');
+    this.wissenAntwort.freigeben();
+    const fehler = index.getByRole('alert');
+    await fehler.waitFor();
+    assert.ok((await fehler.innerText()).trim(), 'Fehlermeldung ohne Text');
+    await ohneUeberlaufUndAxe(this, 'wissen-fehler', '');
+    const erneut = index.getByRole('button', { name: 'Erneut versuchen', exact: true });
+    await perTabErreichen(this.seite, erneut);
+    await this.seite.keyboard.press('Enter');
+    await fehler.waitFor({ state: 'hidden' });
+    await index.getByText('Keine Seiten gefunden.', { exact: true }).waitFor();
+  },
+);
 
 Then('ist die Rückfrage mit Escape und Fokus bedienbar', async function () {
   const dialog = this.seite.getByRole('dialog');
   await dialog.waitFor();
-  await this.seite.waitForFunction(() => document.querySelector('[role=dialog]')?.contains(document.activeElement));
+  await this.seite.waitForFunction(() =>
+    document.querySelector('[role=dialog]')?.contains(document.activeElement),
+  );
   await ohneUeberlaufUndAxe(this, 'startseite-dialog', '');
   for (let i = 0; i < 8; i++) {
     await this.seite.keyboard.press('Tab');
-    assert.equal(await dialog.evaluate((element) => element.contains(document.activeElement)), true);
+    assert.equal(
+      await dialog.evaluate((element) => element.contains(document.activeElement)),
+      true,
+    );
   }
   await this.seite.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
-  const ausloeser = this.seite.getByRole('button', { name: 'Auf Standard zurücksetzen', exact: true }).first();
-  await this.seite.waitForFunction((element) => document.activeElement === element, await ausloeser.elementHandle());
+  const ausloeser = this.seite
+    .getByRole('button', { name: 'Auf Standard zurücksetzen', exact: true })
+    .first();
+  await this.seite.waitForFunction(
+    (element) => document.activeElement === element,
+    await ausloeser.elementHandle(),
+  );
   assert.equal(this.startseiteApi.mutationen, 0);
 });
 
-Then('ist die Anmelderückkehr in allen vier Ansichten ohne Überlauf und axe-Befund', { timeout: 120_000 }, async function () {
-  await this.seite.getByRole('alert').waitFor();
-  for (const breite of [375, 1280]) {
-    await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
-    for (const schema of ['light', 'dark']) {
-      await farbschemaSetzen(this.seite, schema);
-      const ueberlauf = await this.seite.evaluate(() =>
-        [document.documentElement, document.querySelector('mat-sidenav-content')]
-          .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
-      );
-      assert.equal(ueberlauf, false, `${breite}px, ${schema}: horizontaler Überlauf`);
-      assert.deepEqual(await axeBefunde(this.seite, null), [], `${breite}px, ${schema}`);
+Then(
+  'ist die Anmelderückkehr in allen vier Ansichten ohne Überlauf und axe-Befund',
+  { timeout: 120_000 },
+  async function () {
+    await this.seite.getByRole('alert').waitFor();
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      for (const schema of ['light', 'dark']) {
+        await farbschemaSetzen(this.seite, schema);
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')]
+            .filter(Boolean)
+            .some((element) => element.scrollWidth > element.clientWidth),
+        );
+        assert.equal(ueberlauf, false, `${breite}px, ${schema}: horizontaler Überlauf`);
+        assert.deepEqual(await axeBefunde(this.seite, null), [], `${breite}px, ${schema}`);
+      }
     }
-  }
-});
+  },
+);
