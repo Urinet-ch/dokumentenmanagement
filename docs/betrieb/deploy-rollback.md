@@ -104,6 +104,77 @@ Ein weiterer Lauf kann den Container ersetzen und damit diese Diagnose
 überschreiben. Logs ausserhalb des öffentlichen Repos sicher aufbewahren und
 nicht unverändert in einen PR oder Kommentar kopieren.
 
+## Deploy-Schritt selbst abgebrochen
+
+Der Workflow überträgt das Bundle im Schritt «Deployen» per SSH an das
+Deploy-Kommando der VPS. Durch `pipefail` wird auch ein fehlgeschlagener
+SSH-Aufruf, zum Beispiel mit Exit 255, als Fehler dieses Schritts gewertet.
+Das beweist jedoch nicht, ob der Zielhost das Kommando schon ausgeführt hat:
+Die Verbindung kann abbrechen, während der Host noch arbeitet oder nachdem er
+den neuen Stand übernommen hat.
+
+Nach einem Fehler dieses Schritts laufen «Container gesund», «Öffentliche
+Prüfung» und «Speicherabbrüche des Archivs» nicht. «Andere Apps der VPS nach
+dem Deploy» wird trotzdem ausgeführt. Die Rollback-Stufe prüft danach das
+Deploy-Log auf die Ausgabe eines Containerwechsels. Fehlt diese Ausgabe,
+meldet der Workflow, dass vor dem Umschalten abgebrochen worden sei, und ruft
+das Rollback-Kommando nicht auf. Das Log-Kriterium bestätigt den Zustand des
+Zielhosts nicht. Scheitert auch die Prüfung der anderen VPS-Apps, wird die
+Rollback-Stufe ebenfalls übersprungen. Ist die Ausgabe vorhanden, versucht der Workflow
+`rollback archiv`; bei fehlendem Vorgänger-Image oder einem Fehler dieses
+Kommandos bleibt der Rollback erfolglos. Wird ein Rollback ausgeführt, folgt
+eine Statusprüfung. Ein Image-Rollback setzt weder eine begonnene
+Datenbankmigration noch Datenänderungen zurück.
+
+Auch das VPS-Kommando kann nach dem Laden der Images und dem Umschalten der
+Image-Tags und Konfiguration bei einem Fehler von `compose up` mit Fehler
+enden; laut Kommandoausgabe bleibt dann der neue Stand übernommen. Ein
+Verbindungsabbruch oder ein roter Deploy-Schritt ist deshalb kein Nachweis,
+dass der alte Stand noch aktiv oder die Anwendung erreichbar ist.
+
+Bei einem abgebrochenen Deploy:
+
+1. In GitHub Actions den fehlgeschlagenen Lauf und die Schritte «Deployen»,
+   «Andere Apps der VPS nach dem Deploy», «Rollback» und «Zustand nach
+   Rollback prüfen» ansehen. Ein Exit 255 oder eine fehlende Rollback-Ausgabe
+   allein klärt den Zustand auf der VPS nicht.
+2. Keine weiteren Deploy- oder Rollback-Versuche starten, solange an der VPS
+   Wartungsarbeiten laufen. Nach deren ausdrücklichem Abschluss zuerst die
+   Erreichbarkeit über den öffentlichen Health-Pfad gemäss [Prüfung
+   danach](#prüfung-danach) prüfen und den Containerstatus über den
+   freigegebenen Betriebsweg mit `status archiv` feststellen. Ist die VPS
+   nicht erreichbar oder bleibt der Status unklar, den Zustand als ungeklärt
+   behandeln und den VPS-Betrieb beiziehen.
+3. Vor jedem manuellen Rollback in GitHub Actions prüfen, dass der Workflow
+   nicht bereits erfolgreich zurückgerollt hat, und mit `status archiv`
+   bestätigen, dass der neue Stand noch aktiv ist. Ist der automatische
+   Rollback erfolgreich oder der neue Stand nicht mehr aktiv, keinen weiteren
+   Rollback ausführen: Das Kommando ist nicht idempotent; ein zweiter Aufruf
+   mit der gespeicherten Konfiguration stellt den Stand vor dem ersten
+   Rollback wieder her. Bei Auslösern nach Req 16.30 auf Stufe B (OOM-Abbruch
+   eines Containers oder fehlgeschlagene Health-Prüfung einer anderen
+   VPS-App) Betrieb und Inhaber alarmieren und bis zu Fabians Entscheid weder
+   weiter deployen noch manuell zurückrollen. Für einen Rollback, der danach
+   freigegeben ist, mögliche oder teilweise ausgeführte Migrationen beurteilen
+   und nur fortfahren, wenn Vorgänger-Image und Datenbankstand zusammenpassen,
+   die VPS-Wartung abgeschlossen ist und der neue Stand nachweislich noch aktiv
+   ist. Anschliessend Status, öffentlichen Health-Pfad und Anmeldung prüfen.
+   Schlägt das Rollback fehl oder bleibt die Anwendung offline, nicht von einer
+   Wiederherstellung ausgehen; den Zustand mit dem VPS-Betrieb klären. Tritt
+   auf Stufe A das Abbruchkriterium nach Req 16.18 ein, gilt stattdessen:
+   stoppen, kein Rollback (design.md, «Rollback»).
+4. Einen neuen vollständigen Deploy-Lauf auf `main` erst starten, wenn die
+   VPS-Wartung ausdrücklich beendet und der Serverzustand geklärt ist. Bei
+   Auslösern nach Req 16.30 auf Stufe B zusätzlich Fabians Entscheid abwarten;
+   tritt auf Stufe A das Abbruchkriterium nach Req 16.18 ein, stoppen und
+   keinen weiteren Deploy starten. Ein abgebrochener Lauf darf nicht blind
+   wiederholt werden. Nicht manuell `docker compose` ausführen.
+
+Nachweis der beschriebenen Ablaufsteuerung: `.github/workflows/infomaniak-deploy.yml`,
+Schritte «Deployen», «Andere Apps der VPS nach dem Deploy», «Rollback» und
+«Zustand nach Rollback prüfen»; Verhalten des VPS-Kommandos
+`/srv/bin/deploy-app.sh`, abgeglichen mit Urinet-ch/infomaniak-vps#55.
+
 Nach einer Compose-Änderung hängt der Rückweg davon ab, ob der Zielhost den
 Infra-Stand aus Urinet-ch/infomaniak-vps#55 installiert hat und ein vorheriger
 Konfigurationsstand gespeichert ist. Mit beiden Voraussetzungen wird die
