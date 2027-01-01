@@ -33,6 +33,12 @@ Name, Benutzername oder E-Mail; mit «Nächste Seite» und «Vorherige Seite» w
 einen Benutzer, um Status, Anmeldeverfahren und seine Rechte zu sehen. Bei einem Rollenkonflikt ist die
 Rechte-Übersicht nicht verfügbar.
 
+Auf derselben Seite verwalten Sie unter «Freigaben für den Treuhänder» den Zugriff auf Steuerjahre. Wählen Sie beim
+aktiven Treuhänder ein Steuerjahr und erteilen oder widerrufen Sie die Freigabe. Die Rückfrage nennt die Person,
+das Jahr und die Folgen. Eine Einladung, die noch nicht angenommen wurde, erscheint ohne Freigabemöglichkeit; die
+Freigabe ist nach der ersten Anmeldung möglich. Die App zeigt derzeit nicht an, welche Steuerjahre bereits
+freigegeben sind. Widerrufen Sie deshalb nur ein Jahr, dessen aktive Freigabe Sie kennen.
+
 Bei offenen Einladungen zeigen Liste und Detail «Letzter Einladungsversand» sowie das gespeicherte Ablaufdatum und
 den Status «Abgelaufen» oder «Nicht abgelaufen». Das Ablaufdatum wird aus der beim Versand verwendeten Gültigkeit
 berechnet und nur nach erfolgreichem Versand gespeichert. Bei älteren Einladungen ohne gespeicherte Ablaufgrenze

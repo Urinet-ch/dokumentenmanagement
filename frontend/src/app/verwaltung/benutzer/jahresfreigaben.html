@@ -1,0 +1,87 @@
+@if (keineBerechtigung()) {
+  <p class="hinweis info" role="status">{{ texte.keineBerechtigung }}</p>
+} @else {
+  <section aria-labelledby="jahresfreigaben-titel">
+    <div class="karte">
+      <h2 id="jahresfreigaben-titel">{{ texte.titel }}</h2>
+      <p>{{ texte.einleitung }}</p>
+      <p class="hinweis warnung" role="status">{{ texte.freigabenNichtAbrufbar }}</p>
+    </div>
+    @if (erfolg(); as meldung) {
+      <p class="hinweis ok" role="status" aria-live="polite">{{ meldung }}</p>
+    }
+    @if (fehler(); as meldung) {
+      <div class="hinweis gefahr" role="alert">
+        <p>{{ meldung }}</p>
+        <button mat-button type="button" [disabled]="aktionLaeuft()" (click)="laden()">
+          {{ texte.erneut }}
+        </button>
+      </div>
+    } @else if (laedt()) {
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.laden" />
+      <p class="nur-screenreader" role="status" aria-live="polite">{{ texte.laden }}</p>
+    } @else if (treuhaender(); as personen) {
+      @if (personen.length === 0) {
+        <p class="leer" role="status">{{ texte.keineTreuhaender }}</p>
+      } @else {
+        <ul class="karten" data-test="jahresfreigaben">
+          @for (person of personen; track person.id ?? $index; let index = $index) {
+            <li class="karte">
+              <h3>
+                <bdi>{{ benutzerName(person) }}</bdi>
+              </h3>
+              <p>
+                <span>{{ texte.status }}:</span>
+                {{ texte.statusNamen[person.status ?? ''] ?? texte.unbekannt }}
+              </p>
+              @if (person.status === 'EINGELADEN') {
+                <p class="hinweis info" role="status">{{ texte.einladungOffen }}</p>
+              } @else if (!darfFreigeben(person)) {
+                <p class="hinweis info" role="status">{{ texte.nichtFreigabefaehig }}</p>
+              } @else {
+                <div class="freigabe-formular">
+                  <label for="jahresfreigabe-jahr-{{ index }}">{{ texte.steuerjahr }}</label>
+                  <input
+                    #jahr
+                    id="jahresfreigabe-jahr-{{ index }}"
+                    type="number"
+                    min="1"
+                    max="9999"
+                    step="1"
+                    inputmode="numeric"
+                    [attr.aria-describedby]="'jahresfreigabe-hinweis-' + index"
+                    [disabled]="aktionLaeuft()"
+                    [value]="jahrWert(person.id)"
+                    (input)="jahrEingeben(person.id, $any($event.target).value)"
+                  />
+                  <span class="nur-screenreader" [id]="'jahresfreigabe-hinweis-' + index">{{
+                    texte.jahrHinweis
+                  }}</span>
+                  <div class="knoepfe">
+                    <button
+                      mat-flat-button
+                      type="button"
+                      [disabled]="aktionLaeuft() || !jahrGueltig(jahrWert(person.id))"
+                      (click)="aendern(person, jahr.value, 'erteilen')"
+                    >
+                      {{ texte.erteilen }}
+                    </button>
+                    <button
+                      mat-button
+                      class="gefahr"
+                      type="button"
+                      [disabled]="aktionLaeuft() || !jahrGueltig(jahrWert(person.id))"
+                      (click)="aendern(person, jahr.value, 'widerrufen')"
+                    >
+                      {{ texte.widerrufen }}
+                    </button>
+                  </div>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+}
