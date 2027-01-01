@@ -278,6 +278,55 @@ describe('Benutzerübersicht (Spec 06, Req 8.1, 8.3, 8.7)', () => {
       .toContain(TEXTE.benutzer.keineRollen);
   });
 
+  it('kündigt leere Anträge und Rollen aus bestehenden Livebereichen an', async () => {
+    const antraege = new Subject<Ansicht[]>();
+    const rollen = new Subject<VerwaltungRolle[]>();
+    await starten(() => {
+      service.apiV1BenutzerAntraegeGet.mockReturnValueOnce(antraege);
+      service.apiV1RollenGet.mockReturnValueOnce(rollen);
+    });
+
+    const antraegeStatus = element.querySelector<HTMLElement>('[data-test=antraege-status]')!;
+    const rollenStatus = element.querySelector<HTMLElement>('[data-test=rollen-status]')!;
+    expect(antraegeStatus.getAttribute('role')).toBe('status');
+    expect(antraegeStatus.getAttribute('aria-live')).toBe('polite');
+    expect(antraegeStatus.textContent?.trim()).toBe(TEXTE.benutzer.antraegeLaden);
+    expect(rollenStatus.getAttribute('role')).toBe('status');
+    expect(rollenStatus.getAttribute('aria-live')).toBe('polite');
+    expect(rollenStatus.textContent?.trim()).toBe(TEXTE.benutzer.rollenLaden);
+
+    const suchfeld = element.querySelector<HTMLInputElement>('#benutzer-suche')!;
+    suchfeld.focus();
+    antraege.next([]);
+    antraege.complete();
+    rollen.next([]);
+    rollen.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-test=antraege-status]')).toBe(antraegeStatus);
+    expect(antraegeStatus.textContent?.trim()).toBe(TEXTE.benutzer.keineAntraege);
+    expect(element.querySelector('[data-test=rollen-status]')).toBe(rollenStatus);
+    expect(rollenStatus.textContent?.trim()).toBe(TEXTE.benutzer.keineRollen);
+    expect(
+      [...element.querySelectorAll('[role=status]')].filter(
+        (meldung) => meldung.textContent?.trim() === TEXTE.benutzer.keineAntraege,
+      ),
+    ).toHaveLength(1);
+    expect(
+      [...element.querySelectorAll('[role=status]')].filter(
+        (meldung) => meldung.textContent?.trim() === TEXTE.benutzer.keineRollen,
+      ),
+    ).toHaveLength(1);
+    expect(
+      element.querySelector('section[aria-labelledby="antraege-titel"] .leer')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(
+      element.querySelector('section[aria-labelledby="rollen-titel"] .leer')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    expect(document.activeElement).toBe(suchfeld);
+  });
+
   it('zeigt Fortschrittsbalken, solange Liste, Anträge und Rollen laden', async () => {
     await starten(() => {
       service.apiV1BenutzerGet.mockReturnValueOnce(new Subject<BenutzerAnsicht[]>());
