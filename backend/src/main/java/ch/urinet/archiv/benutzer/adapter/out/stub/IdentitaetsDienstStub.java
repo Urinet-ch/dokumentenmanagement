@@ -98,14 +98,15 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
     }
 
     private String anlegenIntern(String mandant, Neuanlage neu, Set<Rolle> rollen) {
+        String email = neu.email().strip();
         boolean vorhanden = benutzer.values().stream().map(e -> e.wert)
                 .anyMatch(b -> b.benutzername().equalsIgnoreCase(neu.benutzername())
-                        || b.email().equalsIgnoreCase(neu.email()));
+                        || b.email() != null && b.email().strip().equalsIgnoreCase(email));
         if (vorhanden) {
             throw new KonfliktException();
         }
         String id = UUID.randomUUID().toString();
-        Benutzer wert = new Benutzer(id, neu.benutzername(), neu.email(), neu.vorname(), neu.nachname(), true,
+        Benutzer wert = new Benutzer(id, neu.benutzername(), email, neu.vorname(), neu.nachname(), true,
                 rollen, Set.of(ErforderlicheAktion.VERIFY_EMAIL, ErforderlicheAktion.UPDATE_PASSWORD,
                 ErforderlicheAktion.CONFIGURE_TOTP), false, false);
         benutzer.put(id, new Eintrag(mandant, wert));
@@ -116,7 +117,14 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
     public synchronized void aktualisieren(String mandant, String id, Aenderung aenderung) {
         Eintrag e = finden(mandant, id);
         Benutzer b = e.wert;
-        e.wert = new Benutzer(id, b.benutzername(), aenderung.email() == null ? b.email() : aenderung.email(),
+        String email = aenderung.email() == null ? null : aenderung.email().strip();
+        if (email != null && benutzer.values().stream()
+                .filter(andere -> !andere.wert.id().equals(id))
+                .map(andere -> andere.wert.email())
+                .anyMatch(vorhanden -> vorhanden != null && vorhanden.strip().equalsIgnoreCase(email))) {
+            throw new KonfliktException();
+        }
+        e.wert = new Benutzer(id, b.benutzername(), email == null ? b.email() : email,
                 aenderung.vorname() == null ? b.vorname() : aenderung.vorname(),
                 aenderung.nachname() == null ? b.nachname() : aenderung.nachname(), b.aktiv(), b.rollen(),
                 b.aktionen(), b.totp(), b.google(), b.passkeys());
