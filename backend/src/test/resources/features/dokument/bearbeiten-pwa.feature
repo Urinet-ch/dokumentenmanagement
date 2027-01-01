@@ -40,14 +40,23 @@ Funktionalität: Metadaten bearbeiten und Versionen in der Dokumentansicht
     Dann sehe ich die Dokumentansicht von «Rechnung Vereinsfest Seedorf»
     Wenn ich den Knopf «Metadaten bearbeiten» mit der Tastatur wähle
     Und ich das Feld «Titel» mit der Tastatur auf «Rechnung Vereinsfest Seedorf 2026» setze
-    Und ich das Metadatenformular mit der Tastatur speichere
-    Dann verlangt das Formular einen Grund und die PWA hat nichts gesendet
-    Und fokussiert das Metadatenformular den Fehler
-    Wenn ich das Feld «Grund der Änderung» mit der Tastatur auf «Jahr im Titel ergänzt» setze
+    Und ich das Feld «Grund der Änderung» mit der Tastatur auf «Jahr im Titel ergänzt» setze
     Und ich das Metadatenformular mit der Tastatur speichere
     Dann hat die PWA nur den Titel und den Grund mit «If-Match» der Version 2 gesendet
     Und trägt die Dokumentansicht den Titel «Rechnung Vereinsfest Seedorf 2026»
     Und meldet die Dokumentansicht «Änderungen gespeichert.»
+
+  @req-10.1
+  Szenario: Metadaten ohne Änderungsgrund mit der Tastatur speichern fokussiert den Fehler
+    Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich die Suche über das Menü mit der Tastatur öffne
+    Und ich nach «Seedorf» mit der Tastatur suche
+    Und ich den Treffer «Rechnung Vereinsfest Seedorf» mit der Tastatur öffne
+    Und ich den Knopf «Metadaten bearbeiten» mit der Tastatur wähle
+    Und ich das Feld «Titel» mit der Tastatur auf «Rechnung Vereinsfest Seedorf 2026» setze
+    Und ich das Metadatenformular mit der Tastatur speichere
+    Dann verlangt das Formular einen Grund und die PWA hat nichts gesendet
+    Und fokussiert das Metadatenformular den Fehler
 
   # Hilfetexte hinter dem Info-Symbol; der Pflichthinweis zum Grund bleibt sichtbar (Req 10.1: ein Grund ist Pflicht)
   @req-10.1
