@@ -92,6 +92,11 @@ public class WissenWiederholungSchritte {
         }
     }
 
+    @Wenn("«{word}» fordert einen Wissensexport mit ungültigem Idempotency-Key «{}» an")
+    public void wissensexportMitUngueltigemSchluessel(String benutzer, String key) {
+        antwort = exportSenden(benutzer, key);
+    }
+
     @Wenn("«{word}» fordert denselben Wissensexport zweimal gleichzeitig mit Idempotency-Key «{}» an")
     public void wissensexportGleichzeitigAnfordern(String benutzer, String key) throws Exception {
         schluesselMerken("urinet", benutzer, EXPORT_ENDPUNKT, key);
@@ -111,7 +116,7 @@ public class WissenWiederholungSchritte {
         antwort = zweiteAntwort;
     }
 
-    @Wenn("der Export-Erstversuch in «urinet» vorübergehend fehlschlägt")
+    @Angenommen("der Export-Erstversuch in «urinet» schlägt vorübergehend fehl")
     public void exportFehlerAusloesen() throws SQLException {
         String schema = schema("urinet");
         ausfuehren("create or replace function " + schema + "." + EXPORT_FEHLER_TRIGGER
@@ -155,7 +160,7 @@ public class WissenWiederholungSchritte {
         assertThat(anzahlAuftraege(letzteId)).isEqualTo(1);
     }
 
-    @Dann("für beide neuen Export-IDs gibt es je einen Eintrag und Auftrag")
+    @Dann("für alle Export-IDs gibt es je einen Eintrag und Auftrag")
     public void jeEinExportUndAuftrag() throws SQLException {
         assertThat(ersteId).isNotNull();
         assertThat(letzteId).isNotNull();

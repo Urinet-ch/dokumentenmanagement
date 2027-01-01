@@ -50,7 +50,7 @@ Funktionalität: Wiederholungsschutz für die Wissensbasis
 
   @req-17.18
   Szenario: Ein ungültiger Idempotenzschlüssel verhindert den Wissensexport
-    Wenn «inhaber-urinet» fordert im Mandanten «urinet» einen Wissensexport mit Idempotency-Key «kein-uuid» an
+    Wenn «inhaber-urinet» fordert einen Wissensexport mit ungültigem Idempotency-Key «kein-uuid» an
     Dann die Wissensexportantwort hat Status 400 und Fehlercode «ANFRAGE_UNGUELTIG»
 
   @req-17.18
