@@ -141,7 +141,7 @@ Bei einem abgebrochenen Deploy:
 2. Keine weiteren Deploy- oder Rollback-Versuche starten, solange an der VPS
    Wartungsarbeiten laufen. Nach deren ausdrücklichem Abschluss zuerst die
    Erreichbarkeit über den öffentlichen Health-Pfad gemäss [Prüfung
-   danach](#pruefung-danach) prüfen und den Containerstatus über den
+   danach](#prüfung-danach) prüfen und den Containerstatus über den
    freigegebenen Betriebsweg mit `status archiv` feststellen. Ist die VPS
    nicht erreichbar oder bleibt der Status unklar, den Zustand als ungeklärt
    behandeln und den VPS-Betrieb beiziehen.
