@@ -891,3 +891,8 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Tests für zerlegte und zusammengesetzte Umlaute, Wiederholung, Abbruch und Fortsetzung; Suchszenario mit altem Dokument und zwei Mandanten
   - Anleitung unter `docs/betrieb`; den operativen Lauf erst nach einem Deploy ausführen, nicht im PR
   - _Anforderungen: 14.11_
+
+- [x] 55.7 PDF-Formularwerte in den Volltext aufnehmen [Backend]
+  - Sichtbare Text- und Auswahlwerte seitenbezogen ergänzen; Archivfassung unverändert lassen.
+  - Folgepunkt: bereits gespeicherte Dokumente werden nicht nachgerechnet.
+  - _Anforderungen: 5.11_

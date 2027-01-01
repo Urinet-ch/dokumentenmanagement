@@ -665,6 +665,29 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    void formularwerteWerdenDemBisherigenSeitentextErgaenzt() throws Exception {
+        byte[] eingabe = OcrTestdateien.formularPdf();
+        Path original = Files.createTempFile(BASIS, "formular-", ".pdf");
+        try {
+            Files.write(original, eingabe);
+            String vorher = adapter.layoutText(original, Duration.ofMinutes(1));
+            assertThat(vorher).contains("Synthetisches Formular", "Weitere Angaben", "Auswahlbegriff",
+                    "Erste Zeile", "Zweite Zeile").doesNotContain("Formularsuchwort", "Markierungswert");
+            Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, eingabe)));
+            String[] seiten = p.ergebnis.volltext().split("\f");
+            assertThat(seiten).hasSize(2);
+            assertThat(seiten[0]).contains("Formularsuchwort").doesNotContain("Auswahlbegriff", "Markierungswert");
+            assertThat(seiten[1]).contains("Auswahlbegriff", "Erste Zeile", "Zweite Zeile")
+                    .doesNotContain("Formularsuchwort", "Markierungswert");
+            assertThat(seiten[0]).containsOnlyOnce("Formularsuchwort");
+            assertThat(seiten[1]).containsOnlyOnce("Auswahlbegriff");
+            assertThat(Files.readAllBytes(original)).isEqualTo(eingabe);
+        } finally {
+            Files.deleteIfExists(original);
+        }
+    }
+
+    @Test
     @Tag("spec-01")
     @Tag("req-5.1")
     void eingebetteteDateiWirdNichtAlsSeitentextUebernommen() throws Exception {

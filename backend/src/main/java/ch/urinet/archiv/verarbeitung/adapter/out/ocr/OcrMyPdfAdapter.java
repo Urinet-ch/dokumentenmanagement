@@ -292,6 +292,14 @@ public class OcrMyPdfAdapter implements OcrPort {
             Optional<PdfaFehlt> fehlt = pdfaFehlt(ocr);
             Path fassung = fehlt.isEmpty() ? pdfa : eingang;
             String volltext = text(fassung, fehlt.isEmpty());
+            if (eingabe.istPdf()) {
+                try {
+                    volltext = FormularSeitentext.ergaenzen(volltext,
+                            PdfFormularwerte.lesen(eingang, verzeichnis, frist, uhr), frist, uhr);
+                } catch (IOException | RuntimeException e) {
+                    LOG.warn("Formularwerte konnten nicht gelesen werden; der bisherige Volltext bleibt erhalten");
+                }
+            }
             List<Path> vorschau = vorschau(fassung, fehlt.isEmpty());
             return new OcrErgebnis(fehlt.isEmpty() ? Optional.of(pdfa) : Optional.empty(), fehlt, volltext, vorschau,
                     !textebene && fehlt.isEmpty(), signaturUngueltig && fehlt.isEmpty());
