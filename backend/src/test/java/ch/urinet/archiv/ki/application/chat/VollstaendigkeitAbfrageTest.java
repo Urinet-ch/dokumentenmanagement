@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,10 @@ class VollstaendigkeitAbfrageTest {
     private List<Lueckenbericht.Kategorie> kategorien = List.of();
 
     private VollstaendigkeitAbfrage abfrage() {
+        return abfrage(HEUTE);
+    }
+
+    private VollstaendigkeitAbfrage abfrage(Clock uhr) {
         VollstaendigkeitBericht bericht = new VollstaendigkeitBericht(null, null, null, null,
                 new HmacVollstaendigkeitIdentitaet()) {
             @Override
@@ -42,7 +47,7 @@ class VollstaendigkeitAbfrageTest {
         };
         WerkzeugDaten daten = (WerkzeugDaten) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{WerkzeugDaten.class}, (proxy, methode, args) -> null);
-        return new VollstaendigkeitAbfrage(bericht, daten, new WerkzeugTransaktion(), HEUTE);
+        return new VollstaendigkeitAbfrage(bericht, daten, new WerkzeugTransaktion(), uhr);
     }
 
     private static WerkzeugKontext kontext(Rolle rolle) {
@@ -66,13 +71,29 @@ class VollstaendigkeitAbfrageTest {
     @Test
     void geschaeftsjahrInSinnvollenGrenzen() {
         WerkzeugKontext inhaber = kontext(Rolle.INHABER);
-        for (Integer jahr : new Integer[]{null, 1999, 0, -2026, 2028, 20260}) {
+        int laufendesJahr = LocalDate.now(HEUTE).getYear();
+        for (Integer jahr : new Integer[]{null, 1999, 0, -2026, laufendesJahr + 2, 20260}) {
             assertThatThrownBy(() -> abfrage().vollstaendigkeit(inhaber, jahr)).as(String.valueOf(jahr))
                     .hasMessage("ungültiger Parameter: geschaeftsjahr");
         }
         assertThat(abfrage().vollstaendigkeit(inhaber, 2000).geschaeftsjahr()).isEqualTo(2000);
-        assertThat(abfrage().vollstaendigkeit(inhaber, 2027).geschaeftsjahr()).isEqualTo(2027);
-        assertThat(aufrufe).containsExactly("urinet:2000", "urinet:2027");
+        assertThat(abfrage().vollstaendigkeit(inhaber, laufendesJahr + 1).geschaeftsjahr())
+                .isEqualTo(laufendesJahr + 1);
+        assertThat(aufrufe).containsExactly("urinet:2000", "urinet:" + (laufendesJahr + 1));
+    }
+
+    @Test
+    void geschaeftsjahrFolgtAmJahreswechselDerZuercherZeit() {
+        Clock uhr = Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), ZoneId.of("Europe/Zurich"));
+        int laufendesJahr = LocalDate.now(uhr).getYear();
+        assertThat(laufendesJahr).isEqualTo(2027);
+
+        WerkzeugKontext inhaber = kontext(Rolle.INHABER);
+        VollstaendigkeitAbfrage abfrage = abfrage(uhr);
+        assertThat(abfrage.vollstaendigkeit(inhaber, laufendesJahr + 1).geschaeftsjahr())
+                .isEqualTo(laufendesJahr + 1);
+        assertThatThrownBy(() -> abfrage.vollstaendigkeit(inhaber, laufendesJahr + 2))
+                .hasMessage("ungültiger Parameter: geschaeftsjahr");
     }
 
     @Test
