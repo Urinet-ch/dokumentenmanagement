@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="264-wiederholungs-schutz" author="archiv">
+        <createTable tableName="wiederholungs_schutz">
+            <column name="person" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="endpunkt" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="schluessel" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="inhalt_sha256" type="char(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ergebnis_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="erstellt" type="timestamptz" defaultValueComputed="clock_timestamp()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>
+            alter table wiederholungs_schutz add constraint wiederholungs_schutz_pk
+                primary key (person, endpunkt, schluessel);
+            alter table wiederholungs_schutz add constraint wiederholungs_schutz_sha256_ck
+                check (inhalt_sha256 ~ '^[0-9a-f]{64}$');
+            create index wiederholungs_schutz_erstellt_ix on wiederholungs_schutz (erstellt);
+        </sql>
+        <rollback>
+            <dropTable tableName="wiederholungs_schutz"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
