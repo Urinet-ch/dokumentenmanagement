@@ -433,15 +433,8 @@ main {
     gap: 6px;
   }
 
-  .kopf > .knopf,
-  .kopf > .benutzer {
-    flex: 0 0 44px;
-  }
-
-  .kopf > .abstand {
-    display: none;
-  }
-
+  // Mit Suche bekommt das Suchfeld den freien Platz; ohne Suche hält der Abstand die Knöpfe rechts
+  .kopf:has(.kopfsuche) .abstand,
   .kopf:has(.kopfsuche) .titel {
     display: none;
   }

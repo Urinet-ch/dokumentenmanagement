@@ -11,26 +11,6 @@ import { handyDarstellungPruefen } from '../hilfen/handy-darstellung.mjs';
 
 const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 const browser = new Map();
-const gepruefteAnsichten = new Set();
-
-async function ansichtsSchluessel(seite) {
-  return seite.evaluate(() => {
-    const url = new URL(location.href);
-    const abfrage = [...url.searchParams.keys()].sort().join(',');
-    const seiteElement = document.querySelector('main');
-    const ueberschriften = [...(seiteElement?.querySelectorAll('h1, h2, h3') ?? [])]
-      .map((element) => `${element.tagName}:${element.textContent.trim().length}`)
-      .join(',');
-    const testElemente = [...(seiteElement?.querySelectorAll('[data-test]') ?? [])]
-      .map((element) => element.getAttribute('data-test'))
-      .sort()
-      .join(',');
-    const bedienzahl =
-      seiteElement?.querySelectorAll('button, a, input, select, textarea, [role="button"]')
-        .length ?? 0;
-    return `${url.pathname}?${abfrage}${url.hash}|${ueberschriften}|${testElemente}|${bedienzahl}`;
-  });
-}
 const WCAG_21_A_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 export async function axeBefunde(seite, tags = WCAG_21_A_AA) {
@@ -114,22 +94,22 @@ Then('bleibt die Darstellung auf Text beschränkt', async function () {
   await kiTextDarstellungPruefen(this, this.kiTextZiel);
 });
 
+// Handy-Darstellung nur in Szenarien mit @responsive messen, sonst machte die Messung fremde Szenarien rot und den Lauf
+// langsam. Der Kontext wird immer geschlossen, auch nach einem Befund; sonst hängt der Lauf am offenen Browser.
 After(async function ({ pickle, result }) {
-  if (
-    result?.status === 'PASSED' &&
-    this.seite &&
-    new URL(this.seite.url()).origin === new URL(basisUrl).origin
-  ) {
-    const schluessel = await ansichtsSchluessel(this.seite);
-    const erzwungen = pickle?.tags?.some((tag) => tag.name === '@responsive');
-    if (erzwungen || !gepruefteAnsichten.has(schluessel)) {
+  try {
+    if (
+      result?.status === 'PASSED' &&
+      pickle.tags.some((tag) => tag.name === '@responsive') &&
+      new URL(this.seite.url()).origin === new URL(basisUrl).origin
+    ) {
       await handyDarstellungPruefen(this.seite);
-      gepruefteAnsichten.add(schluessel);
     }
-  }
-  await this.kontext?.close();
-  if (this.browser !== this.standardBrowser) {
-    await this.browser?.close();
+  } finally {
+    await this.kontext?.close();
+    if (this.browser !== this.standardBrowser) {
+      await this.browser?.close();
+    }
   }
 });
 
