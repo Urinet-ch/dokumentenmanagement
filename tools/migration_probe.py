@@ -29,6 +29,8 @@ MANIFEST_TABLES = (
     "dokument_beziehung",
 )
 MANIFEST_ROWS_PER_TABLE = 100_000
+CHAT_CONVERSATIONS_PER_TENANT = 1_000
+CHAT_MESSAGES_PER_TENANT = 100_000
 
 
 def repo_root() -> Path:
@@ -280,7 +282,7 @@ def prepare_database(container: str) -> None:
 
 def seed_database(
     container: str, documents_per_tenant: int, protocol_rows_per_tenant: int
-) -> dict[str, int]:
+) -> tuple[dict[str, int], dict[str, dict[str, int]]]:
     for _code, schema in TENANTS:
         psql(
             container,
@@ -304,13 +306,68 @@ def seed_database(
                 from generate_series(1, 250);
             """,
         )
-    return {
-        "dokumente": documents_per_tenant * len(TENANTS),
-        "zugriff_protokoll": protocol_rows_per_tenant * len(TENANTS),
-        "protokollzeilen_je_mandant": protocol_rows_per_tenant,
-        "stapel": 200,
-        "ki_verbrauch": 500,
-    }
+    chat_data = seed_chat_data(container)
+    return (
+        {
+            "dokumente": documents_per_tenant * len(TENANTS),
+            "zugriff_protokoll": protocol_rows_per_tenant * len(TENANTS),
+            "protokollzeilen_je_mandant": protocol_rows_per_tenant,
+            "stapel": 200,
+            "ki_verbrauch": 500,
+        },
+        chat_data,
+    )
+
+
+def seed_chat_data(container: str) -> dict[str, dict[str, int]]:
+    result: dict[str, dict[str, int]] = {}
+    for _code, schema in TENANTS:
+        psql(
+            container,
+            f"""
+                insert into {schema}.chat_gespraech
+                    (id, benutzer, titel, erstellt, geaendert)
+                select ('00000000-0000-4000-8000-' || lpad(to_hex(n), 12, '0'))::uuid,
+                       'migration-probe', 'Synthetisches Migrationsgespraech ' || n,
+                       timestamptz '2024-01-01 00:00:00+00' + n * interval '1 minute',
+                       timestamptz '2024-01-01 00:00:00+00' + n * interval '1 minute'
+                from generate_series(1, {CHAT_CONVERSATIONS_PER_TENANT}) n;
+            """,
+        )
+        psql(
+            container,
+            f"""
+                insert into {schema}.chat_nachricht
+                    (gespraech_id, rolle, inhalt, status, zeit)
+                select ('00000000-0000-4000-8000-' ||
+                        lpad(to_hex(((n - 1) / 100) + 1), 12, '0'))::uuid,
+                       case when n % 2 = 1 then 'BENUTZER' else 'ASSISTENT' end,
+                       'Synthetischer Chattext ' || n || ' (Migrationsprobe).',
+                       case when n % 2 = 1 then null else 'OK' end,
+                       timestamptz '2024-01-01 00:00:00+00' + n * interval '1 second'
+                from generate_series(1, {CHAT_MESSAGES_PER_TENANT}) n;
+            """,
+        )
+        actual = psql(
+            container,
+            f"""
+                select (select count(*) from {schema}.chat_gespraech),
+                       (select count(*) from {schema}.chat_nachricht);
+            """,
+        ).strip()
+        expected = (
+            f"{CHAT_CONVERSATIONS_PER_TENANT}|{CHAT_MESSAGES_PER_TENANT}"
+        )
+        if actual != expected:
+            raise RuntimeError(
+                f"Der synthetische Chatbestand in {schema} ist unvollständig "
+                f"(erwartet {expected}, erhalten {actual})."
+            )
+        result[schema] = {
+            "gespraeche": CHAT_CONVERSATIONS_PER_TENANT,
+            "nachrichten": CHAT_MESSAGES_PER_TENANT,
+        }
+    return result
 
 
 def seed_manifest_tables(container: str) -> dict[str, dict[str, int]]:
@@ -580,7 +637,7 @@ def counts(container: str, database: str = "archiv") -> dict[str, int]:
     for _code, schema in TENANTS:
         for table in (
             "dokument", "zugriff_protokoll", "stapel", "ki_verbrauch", "klassifizierung_sperre",
-            *MANIFEST_TABLES,
+            "chat_gespraech", "chat_nachricht", *MANIFEST_TABLES,
         ):
             if table == "klassifizierung_sperre" and psql(
                 container, f"select to_regclass('{schema}.{table}') is not null;", database
@@ -645,7 +702,7 @@ def main() -> int:
             run_liquibase_probe(baseline, "public", jdbc_url)
             prepare_database(container)
             run_liquibase_probe(baseline, "mandanten", jdbc_url)
-            prepared = seed_database(
+            prepared, chat_data = seed_database(
                 container, args.dokumente_je_mandant, args.protokollzeilen_je_mandant
             )
             manifest_rows = seed_manifest_tables(container)
@@ -723,6 +780,11 @@ def main() -> int:
                 "bestand_vor_migration": prepared,
                 "zeilen_vor_migration": before,
                 "klassifizierungssperren_je_mandant": sperren,
+                "chat_daten_je_mandant": chat_data,
+                "chat_daten_gesamt": {
+                    "gespraeche": sum(tenant["gespraeche"] for tenant in chat_data.values()),
+                    "nachrichten": sum(tenant["nachrichten"] for tenant in chat_data.values()),
+                },
                 "262_tabellenzeilen_je_mandant": manifest_rows,
                 "zeilen_nach_migration_und_rueckweg": after_migration,
                 "tabellen_mit_pruefsummen_gemeinsamer_spalten": len(checksums_after),

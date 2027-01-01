@@ -20,11 +20,17 @@ python3 tools/migration_probe.py \
 startet ausschliesslich einen kurzlebigen PostgreSQL-Container, der nur an `127.0.0.1` veröffentlicht wird. Der
 Container wird nach Erfolg oder Fehler entfernt. Die Datenbank wird zuerst vom Basisstand migriert und erhält
 synthetische Zeilen in zwei Mandantenschemas: standardmässig 10'000 Dokumente, 500'000 Zugriffsprotokolleinträge,
-100'000 Zeilen je der vier mit Changeset 262 geänderten Tabellen sowie fünf Klassifizierungssperren pro Mandant.
+pro Mandant 1'000 Chat-Gespräche mit zusammen 100'000 Nachrichten, 100'000 Zeilen je der vier mit Changeset 262
+geänderten Tabellen sowie fünf Klassifizierungssperren.
 Mit `--dokumente-je-mandant`, `--protokollzeilen-je-mandant` und `--sperren-je-mandant` lassen sich Dokumente,
 Protokolleinträge und Sperren anpassen; mindestens 10'000 Dokumente je Mandant sind erforderlich. Die vier
 Manifesttabellen erhalten jeweils 100'000 Zeilen, soweit die vorhandenen Fremdschlüssel dies zulassen; die Probe
 bricht ab, wenn diese Menge nicht erreicht wird.
+
+Gespräche und Nachrichten enthalten ausschliesslich synthetische Texte. Sie werden mit den Pflichtfeldern aus
+Changeset `027-chat` angelegt; spätere Spalten, insbesondere `wiederholung_id`, werden nicht vorausgesetzt. Die Probe
+prüft die erwarteten Chat-Mengen direkt nach dem Einfügen und nimmt beide Tabellen in die Zeilenzahlen vor und nach
+der Migration sowie nach dem Rückweg auf.
 
 Klassifizierungssperren werden nach der Baseline-Migration eingefügt, wenn Changeset 253 die Tabelle bereits
 angelegt hat. Fehlt die Tabelle noch, fügt die Probe sie nach der Vorwärtsmigration ein. So wird nur in bereits
