@@ -16,8 +16,8 @@ Funktionalität: Kontakte ansehen und pflegen (Aufgabe 4.11)
       | K2      | ORGANISATION | Probe Holzbau Nord GmbH |         | Probeweg 3 | 6000 | Musterstadt    | buero@holzbau.example.org |                  | CRM-P02 | CSV_IMPORT | false           | true  |
       | K3      | PERSON       | Beispiel                | Erika   |            | 6004 | Beispielhausen | erika@example.org         |                  |         | MANUELL    | false           | true  |
       | K4      | ORGANISATION | Ruhende Werkstatt       |         |            | 6010 | Musterstadt    |                           |                  | CRM-P04 | CSV_IMPORT | true            | false |
-      | K5      | ORGANISATION | Zeichen Probe AG        |         |            | 6020 | Andersort      | zeichen_probe@example.org |                  |         | MANUELL    | false           | true  |
-      | K6      | ORGANISATION | Crm P02 Handel          |         |            | 6030 | Andersort      |                           |                  |         | MANUELL    | false           | true  |
+      | K5      | ORGANISATION | Zeichen Probe AG        |         |            | SW1A 1AA | Andersort      | zeichen_probe@example.org |                  |         | MANUELL    | false           | true  |
+      | K6      | ORGANISATION | Crm P02 Handel          |         |            | 1234 AB  | Andersort      |                           |                  |         | MANUELL    | false           | true  |
     Und im Mandanten «vhf-gsk» gibt es diese gepflegten Kontakte:
       | kontakt | typ          | name                | plz  | ort         | email                   | crm_id  | quelle     |
       | F1      | ORGANISATION | Fremder Probeverein | 6000 | Musterstadt | info@verein.example.org | CRM-P01 | CSV_IMPORT |
@@ -77,6 +77,9 @@ Funktionalität: Kontakte ansehen und pflegen (Aufgabe 4.11)
       | MUSTERSTADT               | 2      | K1, K2   |
       | 6004                      | 1      | K3       |
       | CH-6004                   | 1      | K3       |
+      | 6004 Beispielort          | 1      | K3       |
+      | sw1a1aa                   | 1      | K5       |
+      | 1234ab                    | 1      | K6       |
       | buero@HOLZBAU.example.org | 1      | K2       |
       | CRM-P02                   | 2      | K2, K6   |
       | CRM-P01                   | 1      | K1       |
