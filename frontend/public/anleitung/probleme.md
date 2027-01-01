@@ -8,6 +8,10 @@ Die Startseite oder eine Meldung zeigt «Ihre Sitzung ist abgelaufen. Bitte meld
 1. Wählen Sie «Anmelden».
 2. Melden Sie sich wie gewohnt an.
 
+Wenn Sie sich im selben Tab erneut anmelden, bleiben die Chatfrage und die Eingaben in den Formularen für Kontakte und
+Metadaten erhalten. Prüfen Sie die Angaben und speichern oder senden Sie sie selbst. Ausgewählte Dateien wählen Sie
+erneut aus.
+
 ## Sie sind offline
 Oben erscheint «Sie sind offline. Daten aus dem Archiv lassen sich erst mit einer Verbindung laden.» Prüfen Sie WLAN oder mobile Daten. Sobald die Verbindung zurück ist, verschwindet die Meldung. Unter «Erfassen» können Sie auch ohne Verbindung Dokumente aufnehmen. Zum Hochladen müssen Sie angemeldet sein; Aufnahmen ohne Anmeldung müssen Sie zuerst übernehmen.
 

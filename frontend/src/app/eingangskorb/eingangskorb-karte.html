@@ -429,6 +429,15 @@
           (submit)="$event.preventDefault(); bestaetigen()"
           data-test="formular"
         >
+          @if (eingabenWiederhergestellt()) {
+            <p class="hinweis info" role="status" data-test="eingaben-wiederhergestellt">
+              {{
+                dateiNeuWaehlen()
+                  ? texteFortsetzung.dateiErneutWaehlen
+                  : texteFortsetzung.wiederhergestellt
+              }}
+            </p>
+          }
           @if (probe()) {
             <section class="hinweis info" data-test="probe-bewertung">
               <h3>{{ texte.probe.titel }}</h3>

@@ -1787,7 +1787,8 @@ export const TEXTE = {
     konfigurationUngueltig: 'Die Konfiguration muss ein gültiges JSON-Objekt sein.',
     konfigurationZuLang: "Die Konfiguration darf höchstens 4'000 Zeichen enthalten.",
     geheimnisFehlt: 'Bitte geben Sie ein Geheimnis ein.',
-    geheimnisZuLang: "Das Geheimnis darf höchstens 1'000 Zeichen enthalten. Es wurde nicht gespeichert.",
+    geheimnisZuLang:
+      "Das Geheimnis darf höchstens 1'000 Zeichen enthalten. Es wurde nicht gespeichert.",
     geheimnisGespeichert: 'Das Geheimnis wurde verschlüsselt gespeichert.',
     laufFehler: 'Der Lauf konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
     fehlerLaden: 'Quellen und Läufe konnten nicht geladen werden.',
@@ -3040,6 +3041,12 @@ export const TEXTE = {
     rolle: (rolle: string) =>
       `Sie sind als «${rolle}» angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.`,
     abgemeldet: 'Nach der Anmeldung sehen Sie die Anleitung für alle Bereiche Ihrer Rolle.',
+  },
+  eingabenFortsetzung: {
+    wiederhergestellt:
+      'Ihre Eingaben wurden wiederhergestellt. Bitte prüfen Sie sie vor dem Speichern oder Absenden.',
+    dateiErneutWaehlen:
+      'Ihre Eingaben wurden wiederhergestellt. Bitte wählen Sie ausgewählte Dateien erneut aus; sie wurden nicht gespeichert.',
   },
   chatModus: {
     auswahl: 'Modus für ein neues Gespräch',

@@ -15,6 +15,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, map } from 'rxjs';
 import { KontaktDetail } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { EingabenFortsetzung } from '../gemeinsam/anmeldung/eingaben-fortsetzung';
 import { zeitpunkt } from '../gemeinsam/format';
 import { Symbol } from '../gemeinsam/symbol';
 import { schreibanfrage } from '../gemeinsam/schreibanfrage';
@@ -68,6 +69,7 @@ export class KontaktDetailSeite {
   private readonly router = inject(Router);
   private readonly ort = inject(Location);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly eingabenFortsetzung = inject(EingabenFortsetzung);
 
   protected readonly texte = TEXTE.kontakte;
   protected readonly zeitpunkt = zeitpunkt;
@@ -128,6 +130,15 @@ export class KontaktDetailSeite {
       next: (k) => {
         this.kontakt.set(k);
         this.laedt.set(false);
+        void this.eingabenFortsetzung
+          .wartetAuf(
+            `kontakt-formular:${id}`,
+            `/kontakte/${id}`,
+            this.anmeldung.benutzer?.() ?? null,
+          )
+          .then((wartet) => {
+            if (wartet && this.kontakt()?.id === id) this.bearbeiten.set(true);
+          });
       },
       error: (f: unknown) => {
         this.laedt.set(false);
@@ -200,23 +211,25 @@ export class KontaktDetailSeite {
     this.aktionFehler.set(null);
     this.erfolg.set(null);
     this.hinweis.set(false);
-    this.aktionen.add(schreibanfrage(this.port.aktivieren(k.id, k.version ?? 0)).subscribe({
-      next: () => {
-        this.sendet.set(false);
-        this.erfolg.set({ text: this.texte.wiederAktiviert });
-        this.laden(false);
-        this.fokus();
-      },
-      error: (f: unknown) => {
-        this.sendet.set(false);
-        const art = fehlerArt(f);
-        if (art === 'veraltet' || art === 'versionFehlt') {
-          this.veraltet();
-          return;
-        }
-        this.aktionFehler.set(aktionFehlerText(f, 'aktiv'));
-      },
-    }));
+    this.aktionen.add(
+      schreibanfrage(this.port.aktivieren(k.id, k.version ?? 0)).subscribe({
+        next: () => {
+          this.sendet.set(false);
+          this.erfolg.set({ text: this.texte.wiederAktiviert });
+          this.laden(false);
+          this.fokus();
+        },
+        error: (f: unknown) => {
+          this.sendet.set(false);
+          const art = fehlerArt(f);
+          if (art === 'veraltet' || art === 'versionFehlt') {
+            this.veraltet();
+            return;
+          }
+          this.aktionFehler.set(aktionFehlerText(f, 'aktiv'));
+        },
+      }),
+    );
   }
 
   protected zurueck(): void {

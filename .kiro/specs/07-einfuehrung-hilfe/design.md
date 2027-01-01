@@ -44,6 +44,24 @@ flowchart LR
 Die Hilfe ergänzt keinen API-Endpunkt: Der Lader holt nur statische Dateien derselben Origin, die der Service Worker
 vorab lädt. `BrandingService` ist der bereits vom App-Rahmen verwendete gemeinsame Dienst.
 
+## Eingaben nach Sitzungsablauf (Requirement 4.8)
+
+Der Entscheid Fabian vom 01.01.2027 ergänzt die Hilfe-Leiste: Bei einem Sitzungsablauf wird genau die aktive,
+registrierte Ansicht erfasst, bevor die Anmeldung beginnt. `EingabenFortsetzung` unter
+`frontend/src/app/gemeinsam/anmeldung/` serialisiert die festgelegten Felder in `sessionStorage`; jede Formularart hat
+eine explizite Zulassungsliste im Code. Der Personenwert ist ein SHA-256 der nicht sprechenden Benutzer-ID; Mandant,
+Ansicht, Route und Zeit werden zur Prüfung herangezogen. Die Ablage gilt nur im selben Tab und höchstens 30 Minuten.
+Nach erfolgreicher Anmeldung wird die passende Ansicht wiederhergestellt und der Eintrag entfernt; Abmelden entfernt
+ihn ebenfalls. Es gibt keinen periodischen oder tastaturereignisgesteuerten Schreibweg.
+
+Vorerst registrieren sich Chat, Metadatenformular der Dokumentansicht, Metadatenformular im Eingangskorb,
+Kontaktbearbeitung und Datei-Upload. Der Datei-Upload speichert nur, dass eine Dateiauswahl erneut nötig ist; kein
+Dateiinhalt oder Dateiname wird wiederhergestellt. Die jeweils zugelassenen Formularfelder stehen in
+`eingaben-fortsetzung.ts`; andere Formulare sind nicht erfasst. Wiederherstellen setzt ausschliesslich Formularwerte
+und eine Statusmeldung. Speichern oder Absenden geschieht nur durch eine neue Handlung des Benutzers. Die
+Datensatzversion wird beim Registrieren erneut geprüft; ein Konflikt verwendet die bestehende Meldung und den
+bestehenden Neuladepfad.
+
 ## Entscheide
 
 Alle Punkte sind vorgeschlagen am 21.11.2026 und gelten als entschieden mit dem Merge dieses PR.
