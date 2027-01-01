@@ -23,8 +23,8 @@ import java.util.regex.Pattern;
  * Umlaute werden zu {@code ae}, {@code oe}, {@code ue}, {@code ss}; übrige Akzente fallen weg; jedes andere Zeichen
  * ausser {@code A–Z a–z 0–9 . -} wird zu {@code -}, Folgen zu einem. Belegnummer und Partner sind höchstens
  * {@value #MAX_TEIL} Zeichen lang. Mehrere Dateien eines Dokuments (Originale bei {@code pdfa_fehlt}) erhalten
- * {@code -<nr>} vor der Endung. Gleiche Namen im selben Export unterscheidet {@link Vergabe} mit dem Anfang der
- * Dokument-ID.
+ * {@code -<nr>} vor der Endung. Gleiche Namen im selben Export unterscheidet {@link Vergabe} ohne Beachtung der
+ * Gross- und Kleinschreibung mit dem Anfang der Dokument-ID; die ausgegebene Schreibweise bleibt erhalten.
  */
 public final class ExportDateiname {
 
@@ -78,26 +78,28 @@ public final class ExportDateiname {
     }
 
     /**
-     * Vergibt Namen eindeutig innerhalb eines Exports: Ist ein Name schon vergeben, kommt vor der Endung
-     * {@code -<erste 8 Zeichen der ID>} dazu, notfalls die ganze ID. Hält nur die Namen, nicht die Dateien.
+     * Vergibt Namen eindeutig innerhalb eines Exports, wobei Namen ohne Beachtung der Gross- und Kleinschreibung
+     * verglichen werden. Ist ein Name schon vergeben, kommt vor der Endung {@code -<erste 8 Zeichen der ID>} dazu,
+     * notfalls die ganze ID. Hält nur die Namen, nicht die Dateien; die Schreibweise jedes ausgegebenen Namens bleibt
+     * erhalten.
      */
     public static final class Vergabe {
 
         private final Set<String> vergeben = new HashSet<>();
 
         public String vergeben(String name, UUID id) {
-            if (vergeben.add(name)) {
+            if (vergeben.add(name.toLowerCase(Locale.ROOT))) {
                 return name;
             }
             int punkt = name.lastIndexOf('.');
             String stamm = name.substring(0, punkt);
             String endung = name.substring(punkt);
             String kurz = stamm + "-" + id.toString().substring(0, 8) + endung;
-            if (vergeben.add(kurz)) {
+            if (vergeben.add(kurz.toLowerCase(Locale.ROOT))) {
                 return kurz;
             }
             String lang = stamm + "-" + id + endung;
-            for (int i = 2; !vergeben.add(lang); i++) {
+            for (int i = 2; !vergeben.add(lang.toLowerCase(Locale.ROOT)); i++) {
                 lang = stamm + "-" + id + "-" + i + endung;
             }
             return lang;

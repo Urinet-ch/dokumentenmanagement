@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,5 +78,39 @@ class ExportDateinameTest {
         assertThat(vergabe.vergeben(name, andere)).isEqualTo("2026-03-14_QUITTUNG_Q1_P-a1b2c3d4.pdf");
         assertThat(vergabe.vergeben(name, andere)).isEqualTo("2026-03-14_QUITTUNG_Q1_P-" + andere + ".pdf");
         assertThat(vergabe.vergeben(name, andere)).isEqualTo("2026-03-14_QUITTUNG_Q1_P-" + andere + "-2.pdf");
+    }
+
+    @Test
+    void vergabeUnterscheidetDreiNamenNichtNurNachGrossschreibung() {
+        ExportDateiname.Vergabe vergabe = new ExportDateiname.Vergabe();
+        UUID zweiteId = UUID.fromString("a1b2c3d4-0000-4000-8000-000000000000");
+        UUID dritteId = UUID.fromString("b1c2d3e4-0000-4000-8000-000000000000");
+        String basis = "2026-03-14_QUITTUNG_Q1_Partner.pdf";
+
+        assertThat(vergabe.vergeben(basis, ID)).isEqualTo(basis);
+        assertThat(vergabe.vergeben("2026-03-14_QUITTUNG_Q1_PARTNER.pdf", zweiteId))
+                .isEqualTo("2026-03-14_QUITTUNG_Q1_PARTNER-a1b2c3d4.pdf");
+        assertThat(vergabe.vergeben("2026-03-14_QUITTUNG_Q1_pArTnEr.pdf", dritteId))
+                .isEqualTo("2026-03-14_QUITTUNG_Q1_pArTnEr-b1c2d3e4.pdf");
+        assertThat(vergabe.vergeben("2026-03-14_QUITTUNG_Q1_Partner-Co.pdf", dritteId))
+                .isEqualTo("2026-03-14_QUITTUNG_Q1_Partner-Co.pdf");
+    }
+
+    @Test
+    void vergabeErkenntBereitsVergebeneKennungsformUnabhaengigVonGrossschreibung() {
+        ExportDateiname.Vergabe vergabe = new ExportDateiname.Vergabe();
+        UUID id = UUID.fromString("a1b2c3d4-0000-4000-8000-000000000000");
+        String stamm = "2026-03-14_QUITTUNG_Q1_PARTNER";
+        String vorhandeneKennung = stamm + "-A1B2C3D4.pdf";
+        String ganzeId = stamm + "-" + id.toString().toUpperCase(Locale.ROOT) + ".pdf";
+        String zaehler = stamm + "-" + id.toString().toUpperCase(Locale.ROOT) + "-2.pdf";
+
+        assertThat(vergabe.vergeben(vorhandeneKennung, ID)).isEqualTo(vorhandeneKennung);
+        assertThat(vergabe.vergeben(ganzeId, ID)).isEqualTo(ganzeId);
+        assertThat(vergabe.vergeben(zaehler, ID)).isEqualTo(zaehler);
+        assertThat(vergabe.vergeben("2026-03-14_QUITTUNG_Q1_Partner.pdf", ID))
+                .isEqualTo("2026-03-14_QUITTUNG_Q1_Partner.pdf");
+        assertThat(vergabe.vergeben("2026-03-14_QUITTUNG_Q1_partner.pdf", id))
+                .isEqualTo("2026-03-14_QUITTUNG_Q1_partner-" + id + "-3.pdf");
     }
 }
