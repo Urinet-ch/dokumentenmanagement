@@ -55,11 +55,12 @@ export interface GespeicherteNachricht {
 
 /**
  * Fehler vor oder während des Stroms: Sitzung abgelaufen (401), Gespräch fremd oder unbekannt (404), zu viele Fragen
- * (429 mit `Retry-After` in Sekunden), Frage ungültig (400), keine Verbindung, unlesbare oder abgebrochene Antwort.
+ * (429 mit `Retry-After` in Sekunden), Frage ungültig (400), keine Verbindung, unlesbare oder abgebrochene Antwort,
+ * zum Idempotenzschlüssel keine Antwort gespeichert (409).
  */
 export type ChatFehlerArt =
   'SITZUNG' | 'NICHT_GEFUNDEN' | 'ZU_VIELE' | 'UNGUELTIG' | 'VERBINDUNG' | 'ANTWORT' | 'ALLGEMEIN'
-  | 'ANALYSE_NICHT_MOEGLICH' | 'NICHT_ERLAUBT';
+  | 'ANALYSE_NICHT_MOEGLICH' | 'NICHT_ERLAUBT' | 'KONFLIKT';
 
 /** Grund eines 429 aus dem Feld `grund` der Problem Details, sofern das Backend ihn mitschickt. */
 export type ZuVieleGrund = 'STUNDENLIMIT' | 'LAEUFT';
@@ -78,8 +79,15 @@ export class ChatFehler extends Error {
 }
 
 export abstract class ChatPort {
-  /** Stellt eine Frage; der Strom endet nach `fertig` oder `fehler`, Abmelden bricht die Anfrage ab. */
-  abstract fragen(frage: string, gespraechId: string | null): Observable<ChatEreignis>;
+  /**
+   * Stellt eine Frage; der Strom endet nach `fertig` oder `fehler`, Abmelden bricht die Anfrage ab. Derselbe `schluessel`
+   * mit derselben Frage liefert die gespeicherte Antwort statt einer zweiten (Spec 01, Req 17.18).
+   */
+  abstract fragen(
+    frage: string,
+    gespraechId: string | null,
+    schluessel: string,
+  ): Observable<ChatEreignis>;
   abstract anlegen(modus: ChatModus): Observable<GespraechKopf>;
   /** Die letzten 20 eigenen Gespräche, neueste zuerst. */
   abstract gespraeche(): Observable<GespraechKopf[]>;

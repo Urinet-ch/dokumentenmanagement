@@ -48,9 +48,15 @@ public interface ChatSpeicher {
     /** Legt eine Bewertung eines Steuerlaufs an oder ersetzt sie. */
     void steuerBewertungSpeichern(ChatSteuerBewertung bewertung);
 
-    /** Speichert einen nicht steuerlichen Durchgang atomar und ersetzt dessen Rate-Limit-Eintrag. */
+    /**
+     * Speichert einen nicht steuerlichen Durchgang atomar und ersetzt dessen Rate-Limit-Eintrag. {@code wiederholung} ist
+     * die ID des Versuchs oder {@code null} ohne Idempotenzschlüssel.
+     */
     long durchgangSpeichern(UUID lauf, UUID gespraech, String frage, Instant frageZeit, ChatAntwort antwort,
-                            Instant antwortZeit);
+                            Instant antwortZeit, UUID wiederholung);
+
+    /** Gespeicherte Antwort eines Versuchs, nur aus einem Gespräch des Benutzers. */
+    Optional<WiederholteAntwort> wiederholteAntwort(UUID wiederholung, String benutzer);
 
     void gespraechAnlegen(UUID id, String benutzer, String titel, Chatmodus modus, Instant zeit);
 

@@ -14,7 +14,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { Subscription, map, switchMap } from 'rxjs';
+import { Observable, Subscription, map, switchMap } from 'rxjs';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
@@ -25,6 +25,7 @@ import { ChatBewertung } from './chat-bewertung';
 import {
   ChatEreignis,
   ChatFehler,
+  ChatFehlerArt,
   ChatModus,
   ChatPort,
   GespraechKopf,
@@ -55,6 +56,14 @@ export interface Nachricht {
   status: NachrichtStatus | null;
   fehler: string | null;
 }
+
+/** Nach diesen Fehlern kann das Archiv die Frage schon bearbeitet haben oder noch bearbeiten. */
+const AUSGANG_UNKLAR: ReadonlySet<ChatFehlerArt> = new Set<ChatFehlerArt>([
+  'VERBINDUNG',
+  'ANTWORT',
+  'ALLGEMEIN',
+  'ZU_VIELE',
+]);
 
 /** Chip einer Quelle: Link nur auf `/dokument/<id>`, sonst ein Text ohne Link. */
 interface Chip {
@@ -150,6 +159,10 @@ export class Chat {
   );
 
   private readonly feld = viewChild<ElementRef<HTMLTextAreaElement>>('feld');
+  /** Letzter Versuch mit unklarem Ausgang: Dieselbe Frage im selben Gespräch geht mit demselben Schlüssel erneut. */
+  private versuch: { schluessel: string; frage: string; gespraechId: string | null } | null = null;
+  /** Der laufende Versuch wiederholt einen früheren mit demselben Schlüssel. */
+  private wiederholt = false;
   private frage?: Subscription;
   private laden?: Subscription;
   private liste?: Subscription;
@@ -250,22 +263,26 @@ export class Chat {
       this.neuBeginnen.set(false);
       this.nachrichten.set([]);
     }
+    const gespraechId = this.gespraechId();
+    this.wiederholt = this.versuch?.frage === frage && this.versuch.gespraechId === gespraechId;
+    if (this.wiederholt) {
+      this.gescheitertenVersuchEntfernen(frage);
+    }
     this.nachrichten.update((liste) => [
       ...liste,
       { rolle: 'BENUTZER', inhalt: frage, quellen: [], status: null, fehler: null },
       { rolle: 'ASSISTENT', inhalt: '', quellen: [], status: null, fehler: null },
     ]);
     this.laeuft.set(true);
-    const gespraechId = this.gespraechId();
     const anfrage =
       !gespraechId && this.modus() === 'WISSEN'
         ? this.port.anlegen('WISSEN').pipe(
             switchMap((kopf) => {
               this.gespraechId.set(kopf.id);
-              return this.port.fragen(frage, kopf.id);
+              return this.fragen(frage, kopf.id);
             }),
           )
-        : this.port.fragen(frage, gespraechId);
+        : this.fragen(frage, gespraechId);
     this.frage = anfrage.subscribe({
       next: (ereignis) => this.verarbeiten(ereignis),
       error: (fehler: unknown) =>
@@ -277,10 +294,26 @@ export class Chat {
     });
   }
 
+  private fragen(frage: string, gespraechId: string | null): Observable<ChatEreignis> {
+    const schluessel = (this.wiederholt && this.versuch?.schluessel) || crypto.randomUUID();
+    this.versuch = { schluessel, frage, gespraechId };
+    return this.port.fragen(frage, gespraechId, schluessel);
+  }
+
+  /** Die Wiederholung ersetzt in der Ansicht den Teil, der vom gescheiterten Versuch stehen blieb. */
+  private gescheitertenVersuchEntfernen(frage: string): void {
+    this.nachrichten.update((liste) =>
+      liste.at(-1)?.status === 'FEHLER' && liste.at(-2)?.inhalt === frage
+        ? liste.slice(0, -2)
+        : liste,
+    );
+  }
+
   protected abbrechen(): void {
     if (!this.laeuft()) {
       return;
     }
+    this.versuch = null;
     this.frage?.unsubscribe();
     this.antwortAendern((n) => ({ ...n, status: 'ABGEBROCHEN' }));
     this.beenden();
@@ -290,6 +323,7 @@ export class Chat {
     if (this.laeuft()) {
       return;
     }
+    this.versuch = null;
     this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laden?.unsubscribe();
     this.laedt.set(false);
@@ -307,6 +341,7 @@ export class Chat {
     if (this.laeuft()) {
       return;
     }
+    this.versuch = null;
     this.retrySperre.abgelaufeneMeldungLoeschen();
     this.laden?.unsubscribe();
     this.fehler.set(null);
@@ -386,6 +421,7 @@ export class Chat {
         this.antwortAendern((n) => ({ ...n, quellen: ereignis.quellen }));
         break;
       case 'fertig':
+        this.versuch = null;
         this.gespraechId.set(ereignis.gespraechId);
         this.antwortAendern((n) => ({
           ...n,
@@ -402,6 +438,11 @@ export class Chat {
           this.gespraechId.set(ereignis.gespraechId);
         }
         this.antwortAendern((n) => ({ ...n, status: 'FEHLER', fehler: ereignis.meldung }));
+        // Der gespeicherte Stand ist endgültig: Die Frage steht für einen neuen Versuch bereit
+        if (this.wiederholt && this.versuch && this.eingabe() === '') {
+          this.feldSetzen(this.versuch.frage);
+        }
+        this.versuch = null;
         break;
     }
   }
@@ -413,6 +454,9 @@ export class Chat {
   private gescheitert(frage: string, fehler: ChatFehler): void {
     const text = fehlerText(fehler, new Date());
     const begrenzt = fehler.art === 'ZU_VIELE';
+    if (!AUSGANG_UNKLAR.has(fehler.art)) {
+      this.versuch = null;
+    }
     const antwort = this.nachrichten().at(-1);
     if (antwort && antwort.inhalt === '' && antwort.quellen.length === 0) {
       this.nachrichten.update((liste) => liste.slice(0, -2));

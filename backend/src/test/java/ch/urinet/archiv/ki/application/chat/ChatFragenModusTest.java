@@ -69,14 +69,14 @@ class ChatFragenModusTest {
         ChatAgentPort agent = (anfrage, ausgabe, abbruch) -> {
             throw new AssertionError("Modell darf nicht aufgerufen werden");
         };
-        return new ChatFragen(agent, speicher, null, null, null, zugang, null, null, 100);
+        return new ChatFragen(agent, speicher, null, null, null, zugang, null, null, null, 100);
     }
 
     @Test
     void ohneA15KommtDas403VorDem429DesBudgets() {
         ChatFragen fragen = fragen(false, true);
         assertThatThrownBy(() -> fragen.annehmen(BENUTZER, new MandantCode("urinet"), Optional.empty(), "Frage?",
-                Optional.of(UUID.randomUUID())))
+                Optional.of(UUID.randomUUID()), Optional.empty()))
                 .isInstanceOfSatisfying(Verweigerung.class,
                         e -> assertThat(e.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
         assertThat(ereignisse).containsExactly("A15");
@@ -84,10 +84,20 @@ class ChatFragenModusTest {
     }
 
     @Test
+    void ohneA15KommtDas403VorDerPruefungDesIdempotenzschluessels() {
+        // ohne WiederholungsSchutz: Ein Zugriff darauf ergäbe eine andere Ausnahme
+        ChatFragen fragen = fragen(false, false);
+        assertThatThrownBy(() -> fragen.annehmen(BENUTZER, new MandantCode("urinet"), Optional.empty(), "Frage?",
+                Optional.of(UUID.randomUUID()), Optional.of(UUID.randomUUID())))
+                .isInstanceOfSatisfying(Verweigerung.class,
+                        e -> assertThat(e.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
+    }
+
+    @Test
     void mitA15UndErschoepftemBudgetKommtDas429OhneWeitereSpeicherzugriffe() {
         ChatFragen fragen = fragen(true, true);
         assertThatThrownBy(() -> fragen.annehmen(BENUTZER, new MandantCode("urinet"), Optional.empty(), "Frage?",
-                Optional.of(UUID.randomUUID())))
+                Optional.of(UUID.randomUUID()), Optional.empty()))
                 .isInstanceOfSatisfying(FachFehler.class, e -> assertThat(e.code()).isEqualTo(Fehlercode.BUDGET));
         assertThat(ereignisse).containsExactly("A15", "budget");
         assertThat(speicherAufrufe).containsExactly("benutzerSperren", "gespraechSperren");

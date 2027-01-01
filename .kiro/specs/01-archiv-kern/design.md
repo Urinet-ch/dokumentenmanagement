@@ -31,15 +31,22 @@ fehlgeschlagener Erstversuch, abgelaufener Schlüssel, gleiche Namen mit neuem S
 und Browser-Test für stabilen Schlüssel bei Wiederholung. Die sechs übrigen Aufrufstellen
 aus Req 17.18 werden in Folgeaufträgen ergänzt.
 
-### Untersuchung (Wiederholungsschutz Chat-Frage, Auftrag 57.5, 01.01.2027)
+### Umsetzung (Wiederholungsschutz Chat-Frage, Aufgabe 57.5, 01.01.2027)
 
-Der Wiederholungsschutz für die Chat-Frage ist noch nicht umgesetzt. Das Register hält eine
-UUID als Ergebnis-ID; der Chat registriert zunächst eine Lauf-ID, speichert die Antwort aber
-unter einer numerischen Nachrichten-ID und entfernt beim Speichern den Lauf-Eintrag. Für eine
-zuverlässige Wiedergabe muss die Zuordnung auch nach Abschluss und bei Fehler oder Abbruch
-erhalten bleiben; die bestehende Gesprächs-ID allein bezeichnet keine einzelne Antwort.
-Ein Steuerlauf darf dabei weiterhin keinen Frage- oder Antwortinhalt hinterlassen. Eine sichere
-Umsetzung ohne Changeset ist noch zu erarbeiten.
+`POST /api/v1/chat` nutzt denselben Baustein mit dem Inhalt «Gespräch und bereinigte Frage». Geprüft wird nach Gespräch
+und Recht, aber vor Budget und Stundenlimit; eine Wiederholung zählt für keines davon.
+
+- Changeset 265 ergänzt `chat_nachricht.wiederholung_id` (UUID, leer erlaubt, eindeutig wo gesetzt). Es ist die
+  Ergebnis-ID im Register, eine eigene zufällige ID und nie die Lauf-ID: Über diese liesse sich die Bewertung einer
+  Steuerantwort sonst bis zu 24 Stunden statt einer Stunde einer Person zuordnen. Die ID wird mit der Nachricht gelöscht.
+- Die Wiederholung liefert die gespeicherte Antwort als Stream im gewohnten Format, ohne Modellaufruf. Recht und Sicht
+  auf die Quellen gelten wie beim Öffnen des Gesprächs (`ChatVerlauf`). Eine ausgefallene oder abgebrochene Antwort endet
+  mit ihrem gespeicherten Teil und «fehler».
+- Läuft die erste Frage noch: 429 wie bisher. Anderer Inhalt oder keine gespeicherte Antwort: 409 `STATUS_KONFLIKT`.
+- Steuerläufe werden nicht gespeichert und ergeben 409. Nach dem Lauf ersetzt ein fester Platzhalter (64 Nullen) auch
+  die Prüfsumme der Frage im Register. Endet das Archiv vorher, bleibt sie höchstens bis zum Ablauf des Schlüssels.
+- Die Oberfläche behält den Schlüssel nach unklarem Fehler (Verbindung, abgerissene Antwort, 5xx, 429) für dieselbe Frage
+  im selben Gespräch. Nach einer Antwort, 409, «Abbrechen» oder Gesprächswechsel gilt ein neuer.
 
 ### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
 - Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.

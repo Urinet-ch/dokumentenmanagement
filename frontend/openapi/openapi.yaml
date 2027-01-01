@@ -6596,9 +6596,20 @@ paths:
         \ (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After\
         \ und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen\
         \ in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After höchstens\
-        \ 5 s). Nur beschreibend: der generierte Client liest den Stream nicht."
+        \ 5 s). Nur beschreibend: der generierte Client liest den Stream nicht. Mit\
+        \ demselben Idempotency-Key liefert der Stream die gespeicherte Antwort ohne\
+        \ neuen Modellaufruf; eine ausgefallene oder abgebrochene endet mit «fehler»\
+        ."
       tags:
       - Chat
+      parameters:
+      - description: UUID je logischem Versuch; bei Wiederholung unverändert senden
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -6614,6 +6625,10 @@ paths:
                 type: string
         "400":
           description: ANFRAGE_UNGUELTIG
+        "409":
+          description: "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt, oder\
+            \ zum Schlüssel ist keine Antwort gespeichert (zum Beispiel nach einem\
+            \ Steuerwerkzeug)"
         "429":
           description: Rate-Limit (grund STUNDENLIMIT) oder schon eine laufende Frage
             (grund LAEUFT)
