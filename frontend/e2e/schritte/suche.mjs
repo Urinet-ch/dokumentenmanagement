@@ -298,7 +298,7 @@ When(/^ich den Knopf «(.+)» mit der Tastatur wähle$/, async function (name) {
 });
 
 When(/^ich das Feld «(.+)» mit der Tastatur auf «(.+)» setze$/, async function (name, wert) {
-  const feld = this.seite.getByLabel(name, { exact: true });
+  const feld = this.seite.getByLabel(name, { exact: false });
   await tabBisErreichen(this.seite, feld);
   await this.seite.keyboard.press('ControlOrMeta+A');
   await this.seite.keyboard.type(wert);
