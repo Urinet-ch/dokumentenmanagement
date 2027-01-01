@@ -101,12 +101,13 @@ describe('HttpChatService (Spec 02, Aufgabe 7.4)', () => {
       id: 'g1', titel: 'Neues Gespräch', geaendert: '2026-11-24T00:00:00Z', modus: 'ARCHIV',
     });
 
-    const analyse = dienst.analyseVorschlagen('nachricht-1').subscribe();
+    const analyse = dienst.analyseVorschlagen('nachricht-1', 'schluessel-1').subscribe();
     await Promise.resolve();
     await Promise.resolve();
     const vorschlagen = http.expectOne('/api/v1/wissensentwuerfe/analyse');
     analyse.unsubscribe();
     expect(vorschlagen.cancelled).toBe(false);
+    expect(vorschlagen.request.headers.get('Idempotency-Key')).toBe('schluessel-1');
     vorschlagen.flush({ id: '00000000-0000-4000-8000-000000000001' });
   });
 

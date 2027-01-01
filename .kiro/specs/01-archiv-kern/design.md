@@ -42,6 +42,18 @@ transaktionale `WiederholungsSchutz`-Komponente und benötigen kein weiteres Cha
 die Mappenanforderung behalten ihren Schlüssel bei einem unklaren Netzfehler; Erfolg oder geänderte Eingaben erneuern
 ihn. Für andere Aufrufstellen gilt weiterhin Aufgabe 57.1 bzw. deren Folgeauftrag.
 
+### Umsetzung (Wiederholungsschutz, Auftrag 3, 01.01.2027)
+
+`POST /wissensbasis/exporte` verwendet den leeren Anfrageinhalt und den festen Endpunkt als
+Prüfsummeingabe. Eine Wiederholung liest den bestehenden Export zurück; nur eine neue
+Reservierung erzeugt Export, Protokolleintrag und Auftrag. `POST /wissensentwuerfe/analyse`
+prüft bei jedem Aufruf die Chatantwort sowie die Sichtbarkeit ihrer Dokument- und
+Wissensseitenquellen, bevor der vorhandene Entwurfsschlüssel erneut verwendet wird. Dadurch
+liefert auch ein inzwischen abgelehnter Entwurf dieselbe ID und seinen aktuellen Stand, ohne
+einen neuen Entwurf anzulegen. Die Exportseite und der Analysevorschlag im Chat (je
+Nachricht) halten ihren Schlüssel nach einem Fehler fest und löschen ihn nach erfolgreicher
+Annahme. Es ist kein Changeset nötig.
+
 ### Umsetzung (Wiederholungsschutz, Auftrag 4, 01.01.2027)
 
 Der CRM-Upload reserviert nach Grössen- und SHA-256-Ermittlung in der Transaktion die

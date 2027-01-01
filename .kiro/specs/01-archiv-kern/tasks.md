@@ -918,6 +918,13 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Cucumber-Szenarien mit `@req-17.18` sowie UI-Tests für stabile und erneuerte Schlüssel; OpenAPI und Client mit Projektwerkzeugen aktualisieren.
   - _Anforderungen: 17.18_
 
+- [x] 57.3 Wissensexport und Chat-Analyseentwurf [Backend] [Frontend]
+  - Herkunft: Entscheid Fabian 01.01.2027, Requirement 17.18.
+  - Idempotenzschlüssel für `POST /api/v1/wissensbasis/exporte` und `POST /api/v1/wissensentwuerfe/analyse`; eine Wiederholung liefert dieselbe ID und startet weder zweiten Exportauftrag noch Entwurf.
+  - Rechte und Quellensichtbarkeit bei jeder Analyseanfrage erneut prüfen; bei verworfenem Entwurf den aktuellen Stand zurückgeben. Exportoberfläche und Analysevorschlag im Chat halten den Schlüssel nach einem Fehler und erzeugen nach Erfolg einen neuen.
+  - Szenarien für nacheinander und gleichzeitig, abweichenden Inhalt, Person-/Mandantengrenzen, Fehler-Rollback, verworfenen Entwurf und neuen Schlüssel; OpenAPI und Client aktualisieren. Kein Changeset.
+  - _Anforderungen: 17.18_
+
 - [x] 57.4 Wiederholungsschutz für den CRM-Import [Backend] [Frontend]
   - Upload je Versuch mit Schlüssel absichern; Datei, Lauf und Vorschau nicht doppelt anlegen.
   - Ablauf und Bereinigung der Schlüssel sowie Rückrollen bei abgelehnten Dateien nachweisen.
