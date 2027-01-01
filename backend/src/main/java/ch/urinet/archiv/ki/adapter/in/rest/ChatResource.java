@@ -9,6 +9,7 @@ import ch.urinet.archiv.ki.application.chat.ChatFragen;
 import ch.urinet.archiv.ki.application.chat.ChatGespraecheAnlegen;
 import ch.urinet.archiv.ki.application.chat.ChatSteuerBewertungen;
 import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
+import ch.urinet.archiv.ki.domain.chat.ChatAusgabe;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
 import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
@@ -23,10 +24,13 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Multi;
@@ -37,6 +41,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -48,10 +53,12 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.sse.OutboundSseEvent;
 import jakarta.ws.rs.sse.Sse;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -60,10 +67,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Chat-Schnittstelle (Spec 02, Aufgabe 7.3, Req 3.8, 4.1, 5.4, 5.5; design.md «Vertrag Welle 7»). Den Chat nutzen alle
@@ -79,6 +88,11 @@ public class ChatResource {
     private static final String REAL_IP = "X-Real-Ip";
     private static final ObjectMapper JSON = new ObjectMapper();
     static final int BEWERTUNG_KOERPER_GRENZE = 8192;
+    private static final ObjectMapper QUELLEN_JSON = new ObjectMapper().registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .setSerializationInclusion(JsonInclude.Include.NON_NULL);
+    /** Nicht mehr sichtbares Dokument, siehe {@link #dto(Quelle, Set, boolean)}. */
+    private static final QuelleDto LEERE_QUELLE = new QuelleDto(null, null, null, null, null, null, null, null);
 
     private final ChatFragen fragen;
     private final ChatGespraecheAnlegen anlegen;
@@ -213,29 +227,89 @@ public class ChatResource {
                     + "NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After "
                     + "und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; "
                     + "LAEUFT: schon eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der "
-                    + "generierte Client liest den Stream nicht.")
+                    + "generierte Client liest den Stream nicht. Mit demselben Idempotency-Key liefert der Stream die "
+                    + "gespeicherte Antwort ohne neuen Modellaufruf; eine ausgefallene oder abgebrochene endet mit «fehler».")
+    @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = false,
+            description = "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+            schema = @Schema(format = "uuid"))
     @RequestBody(required = true, content = @Content(schema = @Schema(implementation = ChatFrageDto.class)))
     @APIResponse(responseCode = "200", description = "Stream der Ereignisse",
             content = @Content(mediaType = MediaType.SERVER_SENT_EVENTS, schema = @Schema(type = SchemaType.STRING)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt, oder zum "
+            + "Schlüssel ist keine Antwort gespeichert (zum Beispiel nach einem Steuerwerkzeug)")
     @APIResponse(responseCode = "429", description = "Rate-Limit (grund STUNDENLIMIT) oder schon eine laufende Frage (grund LAEUFT)",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
-    public Multi<OutboundSseEvent> fragen(String body, @Context Sse sse) {
+    public Multi<OutboundSseEvent> fragen(String body, @Context Sse sse,
+                                          @HeaderParam("Idempotency-Key") String idempotencyKey) {
         MandantCode mandant = aufloesung.pruefen();
         Eingabe eingabe = eingabe(body);
-        ChatFragen.Annahme annahme = fragen.annehmen(benutzer(), mandant, ip(), eingabe.frage(), eingabe.gespraechId());
+        ChatFragen.Aufnahme aufnahme = fragen.annehmen(benutzer(), mandant, ip(), eingabe.frage(), eingabe.gespraechId(),
+                idempotenzSchluessel(idempotencyKey));
+        if (aufnahme instanceof ChatFragen.Wiederholung wiederholung) {
+            return Multi.createFrom().iterable(wiedergabe(wiederholung, sse));
+        }
+        ChatFragen.Annahme annahme = (ChatFragen.Annahme) aufnahme;
         ChatAbbruch abbruch = new ChatAbbruch();
         // sofort starten und puffern, bis Quarkus abonniert: der Platz wird auch frei, wenn nie jemand abonniert
         UnicastProcessor<OutboundSseEvent> strom = UnicastProcessor.create();
         fragen.starten(annahme, ausgabe -> {
-            strom.onNext(sse.newEventBuilder().name(ausgabe.name()).mediaType(MediaType.TEXT_PLAIN_TYPE)
-                    .data(String.class, ChatJson.daten(ausgabe)).build());
+            strom.onNext(ereignis(sse, ausgabe.name(), ChatJson.daten(ausgabe)));
             if (ausgabe.letzte()) {
                 strom.onComplete();
             }
         }, abbruch);
         // Client hat den Stream geschlossen (Abmeldung des Abonnenten)
         return strom.onCancellation().invoke(abbruch::setzen);
+    }
+
+    /** Gespeicherter Stand als Stream im gewohnten Format, mit Quellen nach der heutigen Sicht wie im Verlauf. */
+    private static List<OutboundSseEvent> wiedergabe(ChatFragen.Wiederholung w, Sse sse) {
+        List<OutboundSseEvent> ereignisse = new ArrayList<>();
+        Consumer<ChatAusgabe> ausgeben = a -> ereignisse.add(ereignis(sse, a.name(), ChatJson.daten(a)));
+        ChatNachricht antwort = w.antwort();
+        if (!antwort.inhalt().isEmpty()) {
+            ausgeben.accept(new ChatAusgabe.Text(antwort.inhalt()));
+        }
+        switch (antwort.status().orElseThrow()) {
+            case OK -> {
+                List<QuelleDto> quellen = dto(antwort, w.wissen(), w.sichtbareDokumente()).quellen().stream()
+                        .filter(q -> !LEERE_QUELLE.equals(q)).toList();
+                ereignisse.add(ereignis(sse, new ChatAusgabe.Quellen(List.of()).name(), quellenJson(quellen)));
+                ausgeben.accept(new ChatAusgabe.Fertig(w.gespraechId(), antwort.id(), w.tokens().orElseThrow()));
+            }
+            case FEHLER -> ausgeben.accept(new ChatAusgabe.Fehler(ChatFragen.NICHT_VERFUEGBAR, w.gespraechId()));
+            case ABGEBROCHEN -> ausgeben.accept(new ChatAusgabe.Fehler(ChatFragen.ABGEBROCHEN, w.gespraechId()));
+        }
+        return ereignisse;
+    }
+
+    private static OutboundSseEvent ereignis(Sse sse, String name, String daten) {
+        return sse.newEventBuilder().name(name).mediaType(MediaType.TEXT_PLAIN_TYPE).data(String.class, daten).build();
+    }
+
+    private static String quellenJson(List<QuelleDto> quellen) {
+        try {
+            return QUELLEN_JSON.writeValueAsString(quellen);
+        } catch (JsonProcessingException e) {
+            // ohne Meldung: sie könnte Werte enthalten (Req 16.7)
+            throw new IllegalStateException("Chat-Quellen nicht schreibbar");
+        }
+    }
+
+    private static Optional<UUID> idempotenzSchluessel(String wert) {
+        if (wert == null) {
+            return Optional.empty();
+        }
+        try {
+            UUID schluessel = UUID.fromString(wert);
+            if (!schluessel.toString().equalsIgnoreCase(wert)) {
+                throw new IllegalArgumentException();
+            }
+            return Optional.of(schluessel);
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 
     @POST

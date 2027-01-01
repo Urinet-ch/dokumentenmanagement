@@ -5,9 +5,11 @@ import ch.urinet.archiv.ki.application.chat.ChatSpeicher;
 import ch.urinet.archiv.ki.application.chat.ChatAnalyseDaten;
 import ch.urinet.archiv.ki.application.chat.ChatAnalyseLesen;
 import ch.urinet.archiv.ki.application.chat.ChatWerkzeugDokument;
+import ch.urinet.archiv.ki.application.chat.WiederholteAntwort;
 import ch.urinet.archiv.ki.domain.chat.Aufgeraeumt;
 import ch.urinet.archiv.ki.domain.chat.ChatAntwort;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
+import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
 import ch.urinet.archiv.ki.domain.chat.ChatSteuerBewertung;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
@@ -136,13 +138,29 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public long durchgangSpeichern(UUID lauf, UUID gespraech, String frage, Instant frageZeit, ChatAntwort antwort,
-                                   Instant antwortZeit) {
+                                   Instant antwortZeit, UUID wiederholung) {
         String s = schema();
         titelSetzenWennLeer(gespraech, ch.urinet.archiv.ki.domain.chat.Gespraechstitel.aus(frage));
         frageSpeichern(gespraech, frage, frageZeit);
         long id = antwortEinfuegen(s, gespraech, antwort, antwortZeit);
+        if (wiederholung != null) {
+            aendern("update " + s + ".chat_nachricht set wiederholung_id = ? where id = ?", wiederholung, id);
+        }
         aendern("delete from " + s + ".chat_frage_limit where lauf_id = ?", lauf);
         return id;
+    }
+
+    @Override
+    public Optional<WiederholteAntwort> wiederholteAntwort(UUID wiederholung, String benutzer) {
+        String s = schema();
+        return abfragen("select g.id, n.id, n.tokens_ein, n.tokens_aus from " + s + ".chat_nachricht n join " + s
+                        + ".chat_gespraech g on g.id = n.gespraech_id where n.wiederholung_id = ? and g.benutzer = ?",
+                z -> {
+                    Integer ein = z.getObject(3, Integer.class);
+                    Integer aus = z.getObject(4, Integer.class);
+                    return new WiederholteAntwort(z.getObject(1, UUID.class), z.getLong(2),
+                            ein == null || aus == null ? Optional.empty() : Optional.of(new ChatEreignis.Ende(ein, aus)));
+                }, wiederholung, benutzer).stream().findFirst();
     }
 
     @Override

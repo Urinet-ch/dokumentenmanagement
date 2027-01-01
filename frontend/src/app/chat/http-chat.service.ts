@@ -70,7 +70,7 @@ export function chatFehlerAus(fehler: unknown): ChatFehler {
 export class HttpChatService extends ChatPort {
   private readonly http = inject(HttpClient);
 
-  fragen(frage: string, gespraechId: string | null): Observable<ChatEreignis> {
+  fragen(frage: string, gespraechId: string | null, schluessel: string): Observable<ChatEreignis> {
     const body = gespraechId ? { frage, gespraechId } : { frage };
     return new Observable<ChatEreignis>((abonnent) => {
       let zustand: SseZustand = SSE_START;
@@ -97,7 +97,7 @@ export class HttpChatService extends ChatPort {
           observe: 'events',
           reportProgress: true,
           responseType: 'text',
-          headers: { Accept: 'text/event-stream' },
+          headers: { Accept: 'text/event-stream', 'Idempotency-Key': schluessel },
         })
         .subscribe({
           next: (ereignis) => {
@@ -119,7 +119,12 @@ export class HttpChatService extends ChatPort {
               abonnent.error(chatFehlerAus(fehler));
             }
           },
-          error: (fehler: unknown) => abonnent.error(chatFehlerAus(fehler)),
+          error: (fehler: unknown) =>
+            abonnent.error(
+              fehler instanceof HttpErrorResponse && fehler.status === 409
+                ? new ChatFehler('KONFLIKT')
+                : chatFehlerAus(fehler),
+            ),
         });
       // Abmelden (Taste «Abbrechen», Seite verlassen) bricht die Anfrage ab (AbortController im Fetch-Backend)
       return () => anfrage.unsubscribe();
