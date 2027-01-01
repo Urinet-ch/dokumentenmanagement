@@ -1,5 +1,6 @@
 package ch.urinet.archiv.wissen.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Idempotenzkopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
@@ -68,7 +69,7 @@ public class WissenExportResource {
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt")
     public Response anfordern(@HeaderParam("Idempotency-Key") String idempotencyKey) {
         aufloesung.pruefen();
-        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        UUID schluessel = Idempotenzkopf.schluessel(idempotencyKey);
         WissenExportRepository.Export export = schluessel == null ? verwaltung.anfordern(benutzer())
                 : verwaltung.anfordern(benutzer(), identitaet.getPrincipal().getName(), schluessel, new byte[0]);
         return Response.accepted(dto(export, null)).build();
@@ -107,20 +108,5 @@ public class WissenExportResource {
     private Benutzer benutzer() {
         return new Benutzer(identitaet.getPrincipal().getName(), Rolle.ausRealmRollen(identitaet.getRoles())
                 .orElseThrow());
-    }
-
-    private UUID idempotenzSchluessel(String wert) {
-        if (wert == null) {
-            return null;
-        }
-        try {
-            UUID schluessel = UUID.fromString(wert);
-            if (!schluessel.toString().equalsIgnoreCase(wert)) {
-                throw new IllegalArgumentException();
-            }
-            return schluessel;
-        } catch (IllegalArgumentException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
     }
 }

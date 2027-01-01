@@ -2,6 +2,7 @@ package ch.urinet.archiv.steuer.adapter.in.rest;
 
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.Kopie;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Idempotenzkopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
@@ -81,28 +82,13 @@ public class SteuerMappeResource {
                               @HeaderParam("X-Real-Ip") @Parameter(hidden = true) String ip) {
         aufloesung.pruefen();
         Benutzer benutzer = benutzer();
-        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        UUID schluessel = Idempotenzkopf.schluessel(idempotencyKey);
         byte[] anfrage = Integer.toString(jahr).getBytes(StandardCharsets.UTF_8);
         SteuerMappe mappe = schluessel == null ? verwaltung.anfordern(benutzer, jahr)
                 : verwaltung.anfordern(benutzer, jahr, schluessel, anfrage);
         protokoll.schreiben(benutzer, jahr, mappe.id(), ProtokollAktion.EXPORTIEREN, "ANGEFORDERT",
                 List.of(), IpAdresse.aus(ip));
         return Response.status(Response.Status.ACCEPTED).entity(dto(mappe)).build();
-    }
-
-    private UUID idempotenzSchluessel(String wert) {
-        if (wert == null) {
-            return null;
-        }
-        try {
-            UUID schluessel = UUID.fromString(wert);
-            if (!schluessel.toString().equalsIgnoreCase(wert)) {
-                throw new IllegalArgumentException();
-            }
-            return schluessel;
-        } catch (IllegalArgumentException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
     }
 
     @GET

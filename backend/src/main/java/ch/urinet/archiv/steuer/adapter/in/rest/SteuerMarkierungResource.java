@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Idempotenzkopf;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -192,28 +193,13 @@ public class SteuerMarkierungResource {
         if (dto == null) {
             throw new FachFehler(Fehlercode.PFLICHTFELD_FEHLT);
         }
-        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        UUID schluessel = Idempotenzkopf.schluessel(idempotencyKey);
         SteuerMarkierung markierung = schluessel == null
                 ? steuerMarkierungen.anlegen(dokumentId, dto.angaben(), benutzer())
                 : steuerMarkierungen.anlegen(dokumentId, dto.angaben(), benutzer(), schluessel,
                         serialisieren(dokumentId, dto));
         protokollieren(ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN, markierung);
         return antwort(Response.status(Response.Status.CREATED), markierung);
-    }
-
-    private UUID idempotenzSchluessel(String wert) {
-        if (wert == null) {
-            return null;
-        }
-        try {
-            UUID schluessel = UUID.fromString(wert);
-            if (!schluessel.toString().equalsIgnoreCase(wert)) {
-                throw new IllegalArgumentException();
-            }
-            return schluessel;
-        } catch (IllegalArgumentException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
     }
 
     private byte[] serialisieren(UUID dokumentId, AngabenDto angaben) {

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.importe.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Idempotenzkopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.importe.application.CsvImport;
@@ -230,7 +231,7 @@ public class ImportResource {
                               @RestForm("datei") @Schema(type = SchemaType.STRING, format = "binary") FileUpload datei,
                               @HeaderParam("Idempotency-Key") String idempotencyKey) {
         aufloesung.pruefen();
-        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        UUID schluessel = Idempotenzkopf.schluessel(idempotencyKey);
         ImportArt importArt = art(art);
         boolean voll = vollexport(vollexport);
         if (datei == null || datei.uploadedFile() == null) {
@@ -243,21 +244,6 @@ public class ImportResource {
                 ergebnis.vorschlag().map(ZuordnungDto::aus).orElse(null));
         return Response.status(ergebnis.vorschlag().isPresent() ? Response.Status.OK : Response.Status.ACCEPTED)
                 .entity(antwort).build();
-    }
-
-    private static UUID idempotenzSchluessel(String wert) {
-        if (wert == null) {
-            return null;
-        }
-        try {
-            UUID schluessel = UUID.fromString(wert);
-            if (!schluessel.toString().equalsIgnoreCase(wert)) {
-                throw new IllegalArgumentException();
-            }
-            return schluessel;
-        } catch (IllegalArgumentException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
     }
 
     @GET

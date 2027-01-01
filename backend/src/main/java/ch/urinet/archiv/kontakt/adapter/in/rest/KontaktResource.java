@@ -1,5 +1,6 @@
 package ch.urinet.archiv.kontakt.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Idempotenzkopf;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -495,7 +496,7 @@ public class KontaktResource {
     public Response anlegen(KontaktAngabenDto neu,
                             @HeaderParam("Idempotency-Key") String idempotencyKey) {
         aufloesung.pruefen();
-        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        UUID schluessel = Idempotenzkopf.schluessel(idempotencyKey);
         if (neu == null) {
             throw new FachFehler(Fehlercode.PFLICHTFELD_FEHLT);
         }
@@ -503,21 +504,6 @@ public class KontaktResource {
         Kontakt kontakt = schluessel == null ? verwaltung.anlegen(angaben)
                 : verwaltung.anlegen(angaben, identitaet.getPrincipal().getName(), schluessel, serialisieren(neu));
         return antwort(Response.status(Response.Status.CREATED), kontakt);
-    }
-
-    private UUID idempotenzSchluessel(String wert) {
-        if (wert == null) {
-            return null;
-        }
-        try {
-            UUID schluessel = UUID.fromString(wert);
-            if (!schluessel.toString().equalsIgnoreCase(wert)) {
-                throw new IllegalArgumentException();
-            }
-            return schluessel;
-        } catch (IllegalArgumentException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
     }
 
     private byte[] serialisieren(KontaktAngabenDto angaben) {

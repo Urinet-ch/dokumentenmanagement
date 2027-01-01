@@ -1,5 +1,6 @@
 package ch.urinet.archiv.wissen.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Idempotenzkopf;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -166,7 +167,7 @@ public class WissenEntwurfResource {
             schema = @Schema(format = "uuid"))
     public Response analyse(AnalyseDto eingabe, @HeaderParam("Idempotency-Key") String idempotencyKey) {
         mandant.pruefen();
-        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        UUID schluessel = Idempotenzkopf.schluessel(idempotencyKey);
         Benutzer benutzer = benutzer();
         UUID id = schluessel == null ? analyse.anlegen(benutzer, eingabe == null ? null : eingabe.nachrichtId())
                 : analyse.anlegen(benutzer, eingabe == null ? null : eingabe.nachrichtId(),
@@ -267,21 +268,6 @@ public class WissenEntwurfResource {
         cache.setPrivate(true);
         cache.setNoStore(true);
         return Response.ok(daten).cacheControl(cache).build();
-    }
-
-    private UUID idempotenzSchluessel(String wert) {
-        if (wert == null) {
-            return null;
-        }
-        try {
-            UUID schluessel = UUID.fromString(wert);
-            if (!schluessel.toString().equalsIgnoreCase(wert)) {
-                throw new IllegalArgumentException();
-            }
-            return schluessel;
-        } catch (IllegalArgumentException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
     }
 
     private byte[] serialisieren(AnalyseDto eingabe) {
