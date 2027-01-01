@@ -36,7 +36,7 @@ Funktionalität: Hilfe-Leiste ohne Verlassen der aktuellen Seite
     Und ich die Hilfe-Leiste öffne
     Dann ist die Hilfe-Leiste 375 Pixel breit
 
-  @req-9.2
+  @req-9.2 @responsive
   Szenario: Die Gruppen beider Inhaltsverzeichnisse sind auf dem Handy gut bedienbar
     Angenommen ein Bildschirm mit 375 Pixel Breite
     Wenn ich die Seite «/hilfe» öffne

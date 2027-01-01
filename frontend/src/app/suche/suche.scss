@@ -317,7 +317,9 @@ small,
   gap: 0.375rem;
 }
 
-// Lange Partnernamen brechen um, damit die Zeile bei 375 px nicht seitlich scrollt
+// Lange Partnernamen und grosse Beträge brechen um, damit die Zeile auf dem Handy nicht seitlich scrollt, auch bei
+// doppelter Schriftgrösse
+.zeile-kopf .betrag,
 .angaben .pille {
   white-space: normal;
 }

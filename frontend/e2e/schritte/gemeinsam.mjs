@@ -7,6 +7,7 @@ import {
   kiTextDarstellungBeobachten,
   kiTextDarstellungPruefen,
 } from '../hilfen/ki-text-darstellung.mjs';
+import { handyDarstellungPruefen } from '../hilfen/handy-darstellung.mjs';
 
 const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 const browser = new Map();
@@ -93,10 +94,22 @@ Then('bleibt die Darstellung auf Text beschränkt', async function () {
   await kiTextDarstellungPruefen(this, this.kiTextZiel);
 });
 
-After(async function () {
-  await this.kontext?.close();
-  if (this.browser !== this.standardBrowser) {
-    await this.browser?.close();
+// Handy-Darstellung nur in Szenarien mit @responsive messen, sonst machte die Messung fremde Szenarien rot und den Lauf
+// langsam. Der Kontext wird immer geschlossen, auch nach einem Befund; sonst hängt der Lauf am offenen Browser.
+After(async function ({ pickle, result }) {
+  try {
+    if (
+      result?.status === 'PASSED' &&
+      pickle.tags.some((tag) => tag.name === '@responsive') &&
+      new URL(this.seite.url()).origin === new URL(basisUrl).origin
+    ) {
+      await handyDarstellungPruefen(this.seite);
+    }
+  } finally {
+    await this.kontext?.close();
+    if (this.browser !== this.standardBrowser) {
+      await this.browser?.close();
+    }
   }
 });
 
