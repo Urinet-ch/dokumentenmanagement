@@ -258,6 +258,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly partnerNeuTyp = signal<'' | 'PERSON' | 'ORGANISATION'>('');
   protected readonly partnerNeuTreffer = signal<readonly Kontakt[] | null>(null);
   protected readonly partnerNeuGeprueft = signal('');
+  private readonly partnerNeuSchluessel = signal<string | null>(null);
   protected readonly partnerNeuLaeuft = signal(false);
   protected readonly partnerNeuFehler = signal('');
   private zusatz: Zusatz = {};
@@ -1026,6 +1027,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.partnerNeuTyp.set('');
     this.partnerNeuTreffer.set(null);
     this.partnerNeuGeprueft.set('');
+    this.partnerNeuSchluessel.set(null);
     this.partnerNeuFehler.set('');
     this.partnerNeuOffen.set(true);
     this.fokus('[data-test="partner-neu-name"]');
@@ -1035,11 +1037,16 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.partnerNeuName.set(name);
     this.partnerNeuTreffer.set(null);
     this.partnerNeuGeprueft.set('');
+    this.partnerNeuSchluessel.set(null);
     this.partnerNeuFehler.set('');
   }
 
   protected partnerNeuTypSetzen(typ: string): void {
-    this.partnerNeuTyp.set(typ === 'PERSON' || typ === 'ORGANISATION' ? typ : '');
+    const neuerTyp = typ === 'PERSON' || typ === 'ORGANISATION' ? typ : '';
+    if (neuerTyp !== this.partnerNeuTyp()) {
+      this.partnerNeuSchluessel.set(null);
+    }
+    this.partnerNeuTyp.set(neuerTyp);
   }
 
   protected partnerNeuPruefen(): void {
@@ -1077,7 +1084,9 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     if (this.partnerNeuLaeuft() || !typ || !name || name !== this.partnerNeuGeprueft()) return;
     this.partnerNeuLaeuft.set(true);
     this.partnerNeuFehler.set('');
-    schreibanfrage(this.kontakte.apiV1KontaktePost({ name, typ }))
+    const schluessel = this.partnerNeuSchluessel() ?? crypto.randomUUID();
+    this.partnerNeuSchluessel.set(schluessel);
+    schreibanfrage(this.kontakte.apiV1KontaktePost({ name, typ }, schluessel))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (kontakt) => {
@@ -1087,6 +1096,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
             this.partnerNeuFehler.set(this.texte.partnerNeuAntwortFehler);
             return;
           }
+          this.partnerNeuSchluessel.set(null);
           this.partnerNeuOffen.set(false);
           this.partnerWaehlen(kontakt);
         },
@@ -1110,11 +1120,13 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected partnerNeuAuswaehlen(kontakt: Kontakt): void {
+    this.partnerNeuSchluessel.set(null);
     this.partnerNeuOffen.set(false);
     this.partnerWaehlen(kontakt);
   }
 
   protected partnerNeuAbbrechen(): void {
+    this.partnerNeuSchluessel.set(null);
     this.partnerNeuOffen.set(false);
     this.fokus('[data-test="partner-neu-oeffnen"]');
   }

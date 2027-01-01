@@ -347,6 +347,11 @@ class CsvVorschauHandlerTest {
         }
 
         @Override
+        public Kontakt anlegen(UUID id, KontaktAngaben angaben, String nameNormalisiert, String quelle) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<Kontakt> aendern(UUID id, int version,
                 KontaktAngaben angaben, String nameNormalisiert) {
             throw new UnsupportedOperationException();

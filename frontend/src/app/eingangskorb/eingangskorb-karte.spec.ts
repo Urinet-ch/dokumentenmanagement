@@ -2277,6 +2277,9 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         await klicken(T.partnerNeuSpeichern);
         const anlage = http.expectOne({ method: 'POST', url: '/api/v1/kontakte' });
         expect(anlage.request.body).toEqual({ name: 'Muster AG', typ: 'ORGANISATION' });
+        expect(anlage.request.headers.get('Idempotency-Key')).toMatch(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+        );
         http.expectNone((r) => r.url.startsWith('/api/v1/dokumente/d1'));
         anlage.flush({ id: 'k-neu', name: 'Muster AG', typ: 'ORGANISATION' });
         await fixture.whenStable();
@@ -2288,6 +2291,26 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         });
         expect(bestaetigung.request.body.partnerId).toBe('k-neu');
         bestaetigung.flush(dokument());
+        await fixture.whenStable();
+      });
+
+      it('sendet bei Wiederholung nach Netzfehler denselben Idempotency-Key', async () => {
+        await starten();
+        await pruefen();
+        await klicken(T.partnerNeuSpeichern);
+        const ersteAnlage = http.expectOne({ method: 'POST', url: '/api/v1/kontakte' });
+        const schluessel = ersteAnlage.request.headers.get('Idempotency-Key');
+        expect(schluessel).toMatch(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+        );
+        ersteAnlage.flush({}, { status: 0, statusText: 'Netzwerkfehler' });
+        await fixture.whenStable();
+
+        await pruefen();
+        await klicken(T.partnerNeuSpeichern);
+        const wiederholung = http.expectOne({ method: 'POST', url: '/api/v1/kontakte' });
+        expect(wiederholung.request.headers.get('Idempotency-Key')).toBe(schluessel);
+        wiederholung.flush({ id: 'k-neu', name: 'Muster AG', typ: 'ORGANISATION' });
         await fixture.whenStable();
       });
 

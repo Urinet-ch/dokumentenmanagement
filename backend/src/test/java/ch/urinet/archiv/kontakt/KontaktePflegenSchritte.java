@@ -3,7 +3,9 @@ package ch.urinet.archiv.kontakt;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,6 +29,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,6 +41,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
@@ -53,16 +57,30 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 public class KontaktePflegenSchritte {
 
     private static final String KONTAKTE = "/api/v1/kontakte";
+    private static final String KONTAKTE_ANLEGEN = "POST /api/v1/kontakte";
     private static final String GRUND = "Doppelt erfasst (Probe)";
     private static final String AUSLOESER = "kontakt_pflegen_probe_fehler";
+    private static final String WIEDERHOLUNG_AUSLOESER = "kontakt_wiederholung_probe_fehler";
 
     @Inject
     Instance<AgroalDataSource> datenbank;
 
+    @Inject
+    WiederholungsSchutz wiederholungen;
+
+    @Inject
+    MandantKontext mandantKontext;
+
     private record Ort(String mandant, UUID id) {
     }
 
+    private record SchluesselOrt(String mandant, UUID schluessel) {
+    }
+
     private record Ergebnis(int status, String fehlercode) {
+    }
+
+    private record KontaktAntwort(int status, String id, String etag, String body, String fehlercode) {
     }
 
     private record ApiFehler(String type, String title, String detail, String fehlercode) {
@@ -73,6 +91,8 @@ public class KontaktePflegenSchritte {
     private final Map<String, Integer> gemerkteVersionen = new HashMap<>();
     private final List<String> werte = new ArrayList<>();
     private final List<String> ausloeser = new ArrayList<>();
+    private final List<String> kontaktFehlerAusloeser = new ArrayList<>();
+    private final List<SchluesselOrt> wiederholungsSchluessel = new ArrayList<>();
     private final List<String> eingaben = new ArrayList<>();
     private LogMitschnitt mitschnitt;
     private Map<String, Object> stand;
@@ -81,6 +101,14 @@ public class KontaktePflegenSchritte {
     private String letzterUnbekannterPfad;
     private Duration dauer;
     private List<Ergebnis> gleichzeitig;
+    private List<KontaktAntwort> kontaktGleichzeitig;
+    private String ersteWiederholungsId;
+    private String letzteWiederholungsId;
+    private String ersteWiederholungsAntwort;
+    private String letzteWiederholungsAntwort;
+    private String ersteWiederholungsEtag;
+    private String letzteWiederholungsEtag;
+    private int wiederholungsKontaktZaehler;
     private CompletableFuture<Void> sperre;
     private CountDownLatch freigeben;
 
@@ -327,6 +355,70 @@ public class KontaktePflegenSchritte {
         antwort = anfrage(benutzer).queryParam("q", text).when().get(KONTAKTE);
     }
 
+    @Wenn("«{word}» im Mandanten «{word}» den Kontakt «{}» mit Idempotency-Key «{}» anlegt")
+    public void kontaktMitWiederholungsschutz(String benutzer, String mandant, String name, String schluessel) {
+        antwort = kontaktAnlegen(benutzer, mandant, name, schluessel);
+    }
+
+    @Wenn("«{word}» legt im Mandanten «{word}» den Kontakt «{}» ohne Idempotency-Key an")
+    public void kontaktOhneWiederholungsschutz(String benutzer, String mandant, String name) {
+        antwort = kontaktAnlegen(benutzer, mandant, name, null);
+    }
+
+    @Wenn("«{word}» legt im Mandanten «{word}» den Kontakt «{}» zweimal gleichzeitig mit Idempotency-Key «{}» an")
+    public void kontakteGleichzeitigMitWiederholungsschutz(String benutzer, String mandant, String name,
+                                                           String schluessel) throws Exception {
+        UUID uuid = UUID.fromString(schluessel);
+        wiederholungsSchluessel.add(new SchluesselOrt(mandant, uuid));
+        String token = Testanmeldung.token(benutzer);
+        CountDownLatch start = new CountDownLatch(1);
+        CompletableFuture<Response> erster = CompletableFuture.supplyAsync(
+                () -> kontaktSenden(start, token, name, schluessel));
+        CompletableFuture<Response> zweiter = CompletableFuture.supplyAsync(
+                () -> kontaktSenden(start, token, name, schluessel));
+        start.countDown();
+        Response ersteAntwort = erster.get(30, TimeUnit.SECONDS);
+        Response zweiteAntwort = zweiter.get(30, TimeUnit.SECONDS);
+        kontaktMerken(mandant, ersteAntwort);
+        kontaktMerken(mandant, zweiteAntwort);
+        kontaktGleichzeitig = List.of(kontaktAntwort(ersteAntwort), kontaktAntwort(zweiteAntwort));
+    }
+
+    @Wenn("der Idempotency-Key «{}» im Mandanten «{word}» für «{word}» als vor 25 Stunden erstellt markiert wird")
+    public void wiederholungAlsAbgelaufenMarkieren(String schluessel, String mandant, String benutzer)
+            throws SQLException {
+        UUID uuid = UUID.fromString(schluessel);
+        ausfuehren("update " + schema(mandant) + ".wiederholungs_schutz set erstellt = now() - interval '25 hours' "
+                + "where person = ? and endpunkt = ? and schluessel = ?", Testanmeldung.sub(benutzer),
+                KONTAKTE_ANLEGEN, uuid);
+    }
+
+    @Wenn("die abgelaufenen Wiederholungsschlüssel im Mandanten «{word}» bereinigt werden")
+    public void abgelaufeneWiederholungsschluesselBereinigen(String mandant) throws Exception {
+        MandantCode code = new MandantCode(mandant);
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            worker.submit(() -> mandantKontext.mit(code, () -> wiederholungen.abgelaufeneLoeschen(
+                    Instant.now().minus(WiederholungsSchutz.AUFBEWAHRUNG)))).get();
+        }
+    }
+
+    @Angenommen("die Kontaktanlage im Mandanten «{word}» schlägt vorübergehend fehl")
+    public void kontaktAnlageVoruebergehendFehlschlaegt(String mandant) throws SQLException {
+        String schema = schema(mandant);
+        ausfuehren("create or replace function " + schema + "." + WIEDERHOLUNG_AUSLOESER
+                + "() returns trigger language plpgsql as $$ begin raise exception 'Probe: Kontaktanlage'; end $$");
+        ausfuehren("create trigger " + WIEDERHOLUNG_AUSLOESER + " before insert on " + schema
+                + ".kontakt for each row execute function " + schema + "." + WIEDERHOLUNG_AUSLOESER + "()");
+        kontaktFehlerAusloeser.add(mandant);
+    }
+
+    @Wenn("die vorübergehende Störung der Kontaktanlage im Mandanten «{word}» entfernt wird")
+    public void kontaktAnlageStoerungEntfernen(String mandant) throws SQLException {
+        String schema = schema(mandant);
+        ausfuehren("drop trigger if exists " + WIEDERHOLUNG_AUSLOESER + " on " + schema + ".kontakt");
+        ausfuehren("drop function if exists " + schema + "." + WIEDERHOLUNG_AUSLOESER + "()");
+    }
+
     @Wenn("«{word}» den Kontakt {word} in den Kontakt {word} zusammenführt")
     public void zusammenfuehren(String benutzer, String quelle, String ziel) throws SQLException {
         zusammenfuehren(benutzer, quelle, "\"" + version(quelle) + "\"",
@@ -461,6 +553,48 @@ public class KontaktePflegenSchritte {
     @Dann("antwortet die Kontaktpflege mit Status {int}")
     public void status(int status) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
+    }
+
+    @Dann("die Kontaktanlage antwortet mit Status {int}")
+    public void kontaktAnlageStatus(int status) {
+        status(status);
+    }
+
+    @Dann("die letzte Kontaktantwort hat dieselbe Kontakt-ID wie die erste")
+    public void gleicheKontaktId() {
+        assertThat(letzteWiederholungsId).isEqualTo(ersteWiederholungsId);
+    }
+
+    @Dann("die letzte Kontaktantwort ist mit der ersten identisch")
+    public void gleicheKontaktAntwort() {
+        assertThat(letzteWiederholungsAntwort).isEqualTo(ersteWiederholungsAntwort);
+        assertThat(letzteWiederholungsEtag).isEqualTo(ersteWiederholungsEtag);
+    }
+
+    @Dann("die letzte Kontaktantwort hat eine andere Kontakt-ID als die erste")
+    public void andereKontaktId() {
+        assertThat(letzteWiederholungsId).isNotEqualTo(ersteWiederholungsId);
+    }
+
+    @Dann("die parallelen Kontaktantworten sind beide 201 mit derselben Kontakt-ID")
+    public void paralleleKontaktantworten() {
+        assertThat(kontaktGleichzeitig).hasSize(2)
+                .allSatisfy(r -> assertThat(r.status()).isEqualTo(201));
+        assertThat(kontaktGleichzeitig.getFirst().id()).isEqualTo(kontaktGleichzeitig.getLast().id());
+        assertThat(kontaktGleichzeitig.getFirst().body()).isEqualTo(kontaktGleichzeitig.getLast().body());
+        assertThat(kontaktGleichzeitig.getFirst().etag()).isEqualTo(kontaktGleichzeitig.getLast().etag());
+    }
+
+    @Dann("sind im Mandanten «{word}» genau {int} Kontakte mit dem Namen «{}» gespeichert")
+    public void kontaktAnzahlPruefen(String mandant, int anzahl, String name) throws SQLException {
+        assertThat(zahl("select count(*) from " + schema(mandant) + ".kontakt where name = ?", name))
+                .isEqualTo(anzahl);
+    }
+
+    @Dann("ist für den Schlüssel «{}» im Mandanten «{word}» für «{word}» kein Wiederholungseintrag gespeichert")
+    public void keinWiederholungseintrag(String schluessel, String mandant, String benutzer) throws SQLException {
+        assertThat(wiederholungsEintraege(mandant, Testanmeldung.sub(benutzer), UUID.fromString(schluessel)))
+                .isZero();
     }
 
     @Dann("antwortet die Kontaktpflege mit Status {int} und Fehlercode «{word}»")
@@ -718,6 +852,18 @@ public class KontaktePflegenSchritte {
                                 () -> ausfuehren("drop trigger if exists " + AUSLOESER
                                         + " on " + schema(mandant) + ".zugriff_protokoll"),
                                 () -> ausfuehren("drop function if exists " + schema(mandant) + "." + AUSLOESER + "()")))),
+                () -> assertAll("Kontaktstörungen entfernen",
+                        kontaktFehlerAusloeser.stream().distinct().<Executable>map(mandant -> () ->
+                                assertAll("Kontaktstörung zurücksetzen",
+                                        () -> ausfuehren("drop trigger if exists " + WIEDERHOLUNG_AUSLOESER
+                                                + " on " + schema(mandant) + ".kontakt"),
+                                        () -> ausfuehren("drop function if exists " + schema(mandant) + "."
+                                                + WIEDERHOLUNG_AUSLOESER + "()")))),
+                () -> assertAll("Wiederholungsschlüssel entfernen",
+                        wiederholungsSchluessel.stream().distinct().<Executable>map(s -> () ->
+                                ausfuehren("delete from " + schema(s.mandant()) + ".wiederholungs_schutz "
+                                        + "where schluessel = ? and endpunkt = ?", s.schluessel(),
+                                        KONTAKTE_ANLEGEN))),
                 () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
                         Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()))),
                 () -> assertAll("Kontakte entfernen", kontakteJeMandant.entrySet().stream().<Executable>map(e -> () -> {
@@ -830,6 +976,64 @@ public class KontaktePflegenSchritte {
                 return z.getObject(1);
             }
         }
+    }
+
+    private Response kontaktAnlegen(String benutzer, String mandant, String name, String schluessel) {
+        if (schluessel != null) {
+            try {
+                wiederholungsSchluessel.add(new SchluesselOrt(mandant, UUID.fromString(schluessel)));
+            } catch (IllegalArgumentException e) {
+                // Ungültige Schlüssel können keinen Datenbankeintrag erzeugen.
+            }
+        }
+        RequestSpecification req = anfrage(benutzer).body(Map.of("name", name, "typ", "ORGANISATION"));
+        if (schluessel != null) {
+            req.header("Idempotency-Key", schluessel);
+        }
+        Response ergebnis = req.when().post(KONTAKTE);
+        kontaktMerken(mandant, ergebnis);
+        if (ergebnis.statusCode() == 201) {
+            letzteWiederholungsId = ergebnis.path("id");
+            if (ersteWiederholungsId == null) {
+                ersteWiederholungsId = letzteWiederholungsId;
+                ersteWiederholungsAntwort = ergebnis.asString();
+                ersteWiederholungsEtag = ergebnis.header("ETag");
+            }
+            letzteWiederholungsAntwort = ergebnis.asString();
+            letzteWiederholungsEtag = ergebnis.header("ETag");
+        }
+        return ergebnis;
+    }
+
+    private Response kontaktSenden(CountDownLatch start, String token, String name, String schluessel) {
+        try {
+            start.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+        return given().auth().oauth2(token).contentType(ContentType.JSON)
+                .header("Idempotency-Key", schluessel).body(Map.of("name", name, "typ", "ORGANISATION"))
+                .when().post(KONTAKTE);
+    }
+
+    private void kontaktMerken(String mandant, Response ergebnis) {
+        if (ergebnis.statusCode() == 201) {
+            UUID id = UUID.fromString(ergebnis.path("id"));
+            kontakte.put("W" + ++wiederholungsKontaktZaehler, new Ort(mandant, id));
+        }
+    }
+
+    private static KontaktAntwort kontaktAntwort(Response ergebnis) {
+        return new KontaktAntwort(ergebnis.statusCode(), ergebnis.statusCode() == 201 ? ergebnis.path("id") : null,
+                ergebnis.header("ETag"), ergebnis.asString(),
+                ergebnis.statusCode() == 201 ? null : ergebnis.path("fehlercode"));
+    }
+
+    private long wiederholungsEintraege(String mandant, String person, UUID schluessel) throws SQLException {
+        return zahl("select count(*) from " + schema(mandant)
+                + ".wiederholungs_schutz where person = ? and endpunkt = ? and schluessel = ?",
+                person, KONTAKTE_ANLEGEN, schluessel);
     }
 
     private int version(String kennung) throws SQLException {
