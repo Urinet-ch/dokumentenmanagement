@@ -2993,7 +2993,7 @@ export const TEXTE = {
     erteilen: 'Jahresfreigabe erteilen',
     widerrufenJahr: (jahr: number) => `Jahresfreigabe für Steuerjahr ${jahr} widerrufen`,
     widerrufenJahrZiel: (person: string, jahr: number) =>
-      `Jahresfreigabe für ${person}, Steuerjahr ${jahr}, widerrufen`,
+      `Jahresfreigabe für Steuerjahr ${jahr} widerrufen; Zielperson: ${person}`,
     rueckfrageErteilen: (person: string, jahr: number) =>
       `Möchten Sie «${person}» für das Steuerjahr ${jahr} freigeben? Die Person kann bestätigte Steuerwerte und die Steuermappe sowie nach bestehenden Dokumentrechten die zugehörigen Unterlagen einsehen. Die Freigabe verleiht keine Schreibrechte.`,
     rueckfrageWiderrufen: (person: string, jahr: number) =>

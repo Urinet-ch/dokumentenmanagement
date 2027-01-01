@@ -348,6 +348,9 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     expect(eintrag.querySelector('button')?.getAttribute('aria-label')).toBe(
       TEXTE.jahresfreigaben.widerrufenJahrZiel('Alex Beispiel (ID: frueher-treu)', 2099),
     );
+    expect(eintrag.querySelector('button')?.getAttribute('aria-label')).toContain(
+      TEXTE.jahresfreigaben.widerrufenJahr(2099),
+    );
   });
 
   it('unterscheidet mehrere unbekannte Personen über die sichtbare ID und den Widerrufsnamen', async () => {
