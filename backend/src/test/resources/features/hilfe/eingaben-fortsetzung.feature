@@ -6,8 +6,9 @@ Funktionalität: Formulareingaben nach abgelaufener Anmeldung
   Szenario: Eine Chatfrage bleibt nach erneuter Anmeldung im selben Tab erhalten und wird nicht gesendet
     Angenommen die Chat-Schnittstelle ist eine Attrappe
     Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
-    Und Keycloak stellt Tokens mit 1 Sekunden Gültigkeit aus
+    Und Keycloak stellt Tokens mit 300 Sekunden Gültigkeit aus
     Wenn ich die Seite «/chat» öffne
+    Und die Uhr der Anmeldung ist steuerbar
     Und ich mich anmelde
     Und ich «Welche Fristen gelten?» in das Eingabefeld schreibe
     Und Keycloak die Erneuerung der Sitzung ablehnt

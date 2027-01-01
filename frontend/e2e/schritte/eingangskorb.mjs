@@ -513,6 +513,11 @@ Then('liegt der Entwurf im Gerätespeicher', async function () {
 });
 
 Then('ist der lokale Entwurf wiederhergestellt', async function () {
+  await eintrag(this, 'Beispielbeleg').getByRole('button', { name: 'Angaben ändern', exact: true }).click();
+  assert.equal(await eintrag(this, 'Beispielbeleg').getByLabel('Titel').inputValue(), 'Lokaler Entwurf');
+});
+
+Then('ist der lokale Entwurf nach der Anmeldung wiederhergestellt', async function () {
   const titel = eintrag(this, 'Beispielbeleg').getByLabel('Titel');
   await titel.waitFor();
   assert.equal(await titel.inputValue(), 'Lokaler Entwurf');
