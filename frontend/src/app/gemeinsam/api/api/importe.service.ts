@@ -51,15 +51,16 @@ export class ImporteService extends BaseService {
      * @endpoint post /api/v1/importe/crm
      * @param art 
      * @param vollexport 
+     * @param idempotencyKey UUID je logischem Versuch; bei Wiederholung unverändert senden
      * @param datei 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1ImporteCrmPost(art?: string, vollexport?: string, datei?: Blob, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ImportHochgeladen>;
-    public apiV1ImporteCrmPost(art?: string, vollexport?: string, datei?: Blob, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ImportHochgeladen>>;
-    public apiV1ImporteCrmPost(art?: string, vollexport?: string, datei?: Blob, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ImportHochgeladen>>;
-    public apiV1ImporteCrmPost(art?: string, vollexport?: string, datei?: Blob, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1ImporteCrmPost(art?: string, vollexport?: string, idempotencyKey?: string, datei?: Blob, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<ImportHochgeladen>;
+    public apiV1ImporteCrmPost(art?: string, vollexport?: string, idempotencyKey?: string, datei?: Blob, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<ImportHochgeladen>>;
+    public apiV1ImporteCrmPost(art?: string, vollexport?: string, idempotencyKey?: string, datei?: Blob, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<ImportHochgeladen>>;
+    public apiV1ImporteCrmPost(art?: string, vollexport?: string, idempotencyKey?: string, datei?: Blob, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
@@ -82,6 +83,9 @@ export class ImporteService extends BaseService {
 
 
         let localVarHeaders = this.defaultHeaders;
+        if (idempotencyKey !== undefined && idempotencyKey !== null) {
+            localVarHeaders = localVarHeaders.set('Idempotency-Key', String(idempotencyKey));
+        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
