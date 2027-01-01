@@ -104,6 +104,65 @@ Ein weiterer Lauf kann den Container ersetzen und damit diese Diagnose
 überschreiben. Logs ausserhalb des öffentlichen Repos sicher aufbewahren und
 nicht unverändert in einen PR oder Kommentar kopieren.
 
+## Deploy-Schritt selbst abgebrochen
+
+Der Workflow überträgt das Bundle im Schritt «Deployen» per SSH an das
+Deploy-Kommando der VPS. Durch `pipefail` wird auch ein fehlgeschlagener
+SSH-Aufruf, zum Beispiel mit Exit 255, als Fehler dieses Schritts gewertet.
+Das beweist jedoch nicht, ob der Zielhost das Kommando schon ausgeführt hat:
+Die Verbindung kann abbrechen, während der Host noch arbeitet oder nachdem er
+den neuen Stand übernommen hat.
+
+Nach einem Fehler dieses Schritts laufen «Container gesund», «Öffentliche
+Prüfung» und «Speicherabbrüche des Archivs» nicht. «Andere Apps der VPS nach
+dem Deploy» wird trotzdem ausgeführt. Die Rollback-Stufe prüft danach das
+Deploy-Log auf die Ausgabe eines Containerwechsels. Fehlt diese Ausgabe,
+meldet der Workflow, dass vor dem Umschalten abgebrochen worden sei, und ruft
+das Rollback-Kommando nicht auf. Das Log-Kriterium bestätigt den Zustand des
+Zielhosts nicht. Scheitert auch die Prüfung der anderen VPS-Apps, wird die
+Rollback-Stufe ebenfalls übersprungen. Ist die Ausgabe vorhanden, versucht der Workflow
+`rollback archiv`; bei fehlendem Vorgänger-Image oder einem Fehler dieses
+Kommandos bleibt der Rollback erfolglos. Wird ein Rollback ausgeführt, folgt
+eine Statusprüfung. Ein Image-Rollback setzt weder eine begonnene
+Datenbankmigration noch Datenänderungen zurück.
+
+Auch das VPS-Kommando kann nach dem Laden der Images und dem Umschalten der
+Image-Tags und Konfiguration bei einem Fehler von `compose up` mit Fehler
+enden; laut Kommandoausgabe bleibt dann der neue Stand übernommen. Ein
+Verbindungsabbruch oder ein roter Deploy-Schritt ist deshalb kein Nachweis,
+dass der alte Stand noch aktiv oder die Anwendung erreichbar ist.
+
+Bei einem abgebrochenen Deploy:
+
+1. In GitHub Actions den fehlgeschlagenen Lauf und die Schritte «Deployen»,
+   «Andere Apps der VPS nach dem Deploy», «Rollback» und «Zustand nach
+   Rollback prüfen» ansehen. Ein Exit 255 oder eine fehlende Rollback-Ausgabe
+   allein klärt den Zustand auf der VPS nicht.
+2. Keine weiteren Deploy- oder Rollback-Versuche starten, solange an der VPS
+   Wartungsarbeiten laufen. Nach deren ausdrücklichem Abschluss zuerst die
+   Erreichbarkeit über den öffentlichen Health-Pfad gemäss [Prüfung
+   danach](#pruefung-danach) prüfen und den Containerstatus über den
+   freigegebenen Betriebsweg mit `status archiv` feststellen. Ist die VPS
+   nicht erreichbar oder bleibt der Status unklar, den Zustand als ungeklärt
+   behandeln und den VPS-Betrieb beiziehen.
+3. Ist die Anwendung nicht gesund, vor einem Rollback den tatsächlich aktiven
+   Stand sowie mögliche oder teilweise ausgeführte Migrationen beurteilen.
+   Nur wenn der Vorgängerstand und der Datenbankstand zusammenpassen, die
+   VPS-Wartung abgeschlossen ist und das Vorgänger-Image vorhanden ist, das
+   Rollback über den freigegebenen Betriebsweg ausführen. Anschliessend
+   Status, öffentlichen Health-Pfad und Anmeldung prüfen. Schlägt das
+   Rollback fehl oder bleibt die Anwendung offline, nicht von einer
+   Wiederherstellung ausgehen; den Zustand mit dem VPS-Betrieb klären.
+4. Ist kein Rollback nötig und ein neuer Deploy vertretbar, erst nach
+   bestätigtem Ende der VPS-Wartung und geklärtem Serverzustand einen neuen
+   vollständigen Deploy-Lauf auf `main` starten. Ein abgebrochener Lauf darf
+   nicht blind wiederholt werden. Nicht manuell `docker compose` ausführen.
+
+Nachweis der beschriebenen Ablaufsteuerung: `.github/workflows/infomaniak-deploy.yml`,
+Schritte «Deployen», «Andere Apps der VPS nach dem Deploy», «Rollback» und
+«Zustand nach Rollback prüfen»; Verhalten des VPS-Kommandos
+`/srv/bin/deploy-app.sh`, abgeglichen mit Urinet-ch/infomaniak-vps#55.
+
 Nach einer Compose-Änderung hängt der Rückweg davon ab, ob der Zielhost den
 Infra-Stand aus Urinet-ch/infomaniak-vps#55 installiert hat und ein vorheriger
 Konfigurationsstand gespeichert ist. Mit beiden Voraussetzungen wird die
