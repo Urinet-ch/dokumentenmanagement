@@ -1,17 +1,97 @@
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 from tools.migration_probe import (
+    CHAT_CONVERSATIONS_PER_TENANT,
+    CHAT_MESSAGES_PER_TENANT,
+    TENANTS,
     changelog_lock_mode,
+    counts,
     parse_metrics,
     parse_noop_metrics,
     run,
+    seed_chat_data,
     sql_lock_mode,
 )
 
 
 class MigrationProbeBerichtTest(unittest.TestCase):
+    @patch("tools.migration_probe.psql")
+    def test_chatbestand_nutzt_basisspalten_und_prueft_mengen(self, psql_mock):
+        psql_mock.side_effect = [
+            None,
+            None,
+            f"{CHAT_CONVERSATIONS_PER_TENANT}|{CHAT_MESSAGES_PER_TENANT}\n",
+            None,
+            None,
+            f"{CHAT_CONVERSATIONS_PER_TENANT}|{CHAT_MESSAGES_PER_TENANT}\n",
+        ]
+
+        chat_daten = seed_chat_data("probe")
+
+        self.assertEqual(
+            chat_daten,
+            {
+                schema: {
+                    "gespraeche": CHAT_CONVERSATIONS_PER_TENANT,
+                    "nachrichten": CHAT_MESSAGES_PER_TENANT,
+                }
+                for _code, schema in TENANTS
+            },
+        )
+        statements = [entry.args[1] for entry in psql_mock.call_args_list]
+        self.assertIn(
+            f"from generate_series(1, {CHAT_CONVERSATIONS_PER_TENANT})",
+            statements[0],
+        )
+        self.assertIn(
+            f"from generate_series(1, {CHAT_MESSAGES_PER_TENANT})",
+            statements[1],
+        )
+        self.assertIn(
+            f"from generate_series(1, {CHAT_CONVERSATIONS_PER_TENANT})",
+            statements[3],
+        )
+        self.assertIn(
+            f"from generate_series(1, {CHAT_MESSAGES_PER_TENANT})",
+            statements[4],
+        )
+        self.assertIn(
+            "(id, benutzer, titel, erstellt, geaendert)",
+            statements[0],
+        )
+        self.assertIn(
+            "(gespraech_id, rolle, inhalt, status, zeit)",
+            statements[1],
+        )
+        self.assertNotIn("wiederholung_id", "\n".join(statements))
+        self.assertEqual(len(psql_mock.call_args_list), 6)
+        self.assertIn("chat_gespraech", statements[2])
+        self.assertIn("chat_nachricht", statements[2])
+        self.assertIn("chat_gespraech", statements[5])
+        self.assertIn("chat_nachricht", statements[5])
+
+    @patch("tools.migration_probe.psql")
+    def test_unvollstaendiger_chatbestand_beendet_seed(self, psql_mock):
+        psql_mock.side_effect = [None, None, "999|100000\n"]
+
+        with self.assertRaisesRegex(RuntimeError, "Chatbestand.*unvollständig"):
+            seed_chat_data("probe")
+
+    @patch("tools.migration_probe.psql")
+    def test_chat_tabellen_sind_im_zeilenvergleich(self, psql_mock):
+        psql_mock.side_effect = lambda _container, sql, database="archiv": (
+            "t" if "to_regclass" in sql else "0"
+        )
+
+        zeilen = counts("probe")
+
+        for _code, schema in TENANTS:
+            self.assertIn(f"{schema}.chat_gespraech", zeilen)
+            self.assertIn(f"{schema}.chat_nachricht", zeilen)
+
     def test_parse_liquibase_und_sperrenmessungen(self):
         zeile = (
             "MIGRATION_PROBE_CHANGESET|m_probe_a|253-lokale-klassifizierung-sperre|"
