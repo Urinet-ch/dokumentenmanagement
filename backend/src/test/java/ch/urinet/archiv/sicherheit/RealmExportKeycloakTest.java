@@ -3,10 +3,14 @@ package ch.urinet.archiv.sicherheit;
 import ch.urinet.archiv.benutzer.adapter.out.keycloak.KeycloakAdminAdapter;
 import ch.urinet.archiv.benutzer.application.DienstkontoAlarm;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst.Aenderung;
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst.KonfliktException;
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst.Neuanlage;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.MandantBucketAttrappe;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -55,6 +59,7 @@ import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Req 2.1 gegen den in Keycloak importierten Realm-Export (Stufe A und B): ohne Passkey oder TOTP kein Token über
@@ -691,6 +696,46 @@ class RealmExportKeycloakTest {
                     widerrufLoeschen.setString(1, id);
                     widerrufLoeschen.executeUpdate();
                 }
+            }
+        }
+    }
+
+    @Test
+    @Order(11)
+    void keycloakLehntRealmweitVergebeneEmailAuchMitAndererSchreibweiseAb() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String fremderName = "mail-fremd-" + suffix;
+        String zielName = "mail-ziel-" + suffix;
+        String email = "belegt." + suffix + "@example.invalid";
+        String zielEmail = "ziel." + suffix + "@example.invalid";
+        String fremderId = null;
+        String zielId = null;
+        try {
+            fremderId = benutzerMitEmail(fremderName, email, "vhf-gsk");
+            String zielBenutzerId = benutzerMitEmail(zielName, zielEmail, "urinet");
+            zielId = zielBenutzerId;
+            KeycloakAdminAdapter verwaltung = keycloakAdminAdapter();
+            for (int i = 0; i < 2; i++) {
+                String variante = i == 0 ? email.toUpperCase(java.util.Locale.ROOT) : " " + email + " ";
+                String neuerName = "mail-neu-" + suffix + "-" + i;
+                assertThatThrownBy(() -> verwaltung.anlegen("urinet",
+                        new Neuanlage(neuerName, variante, "Probe", "Person"), Rolle.MITARBEITER))
+                        .isInstanceOf(KonfliktException.class);
+                List<Object> neuAngelegt = adminGet(REALM + "/users?exact=true&username={name}", neuerName)
+                        .jsonPath().getList("$");
+                assertThat(neuAngelegt).isEmpty();
+
+                assertThatThrownBy(() -> verwaltung.aktualisieren("urinet", zielBenutzerId,
+                        new Aenderung(variante, null, null))).isInstanceOf(KonfliktException.class);
+                String emailNachher = adminGet(REALM + "/users/{id}", zielBenutzerId).path("email");
+                assertThat(emailNachher).isEqualTo(zielEmail);
+            }
+        } finally {
+            if (fremderId != null) {
+                loeschenFallsVorhanden("/users/" + fremderId);
+            }
+            if (zielId != null) {
+                loeschenFallsVorhanden("/users/" + zielId);
             }
         }
     }
@@ -1415,6 +1460,15 @@ class RealmExportKeycloakTest {
         return Map.of("username", name, "enabled", true, "email", name + "@example.invalid", "emailVerified", true,
                 "firstName", "Probe", "lastName", name, "attributes", Map.of("mandant", List.of("urinet")),
                 "requiredActions", List.of(), "credentials", zugang);
+    }
+
+    private String benutzerMitEmail(String name, String email, String mandant) {
+        Map<String, Object> benutzer = new HashMap<>(benutzer(name, false));
+        benutzer.put("email", email);
+        benutzer.put("attributes", Map.of("mandant", List.of(mandant)));
+        given().auth().oauth2(admin).contentType(ContentType.JSON).body(benutzer)
+                .post(ExportKeycloak.basisUrl + REALM + "/users").then().statusCode(201);
+        return adminGet(REALM + "/users?exact=true&username={name}", name).path("[0].id");
     }
 
     private static Map<String, Object> passwort(String wert) {

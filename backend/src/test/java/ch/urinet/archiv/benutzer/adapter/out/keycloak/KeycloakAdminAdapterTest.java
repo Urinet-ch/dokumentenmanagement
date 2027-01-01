@@ -115,6 +115,47 @@ class KeycloakAdminAdapterTest {
     }
 
     @Test
+    void anlegenNormalisiertRandLeerzeichenVorDemKeycloakKonflikt() {
+        tokenAntwort();
+        server.stubFor(post(urlPathEqualTo(USERS)).willReturn(aResponse().withStatus(409)));
+        var adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+        String email = "belegt@example.invalid";
+
+        for (String variante : List.of(email, email.toUpperCase(java.util.Locale.ROOT), " " + email + " ")) {
+            assertThatThrownBy(() -> adapter.anlegen("urinet",
+                    new Neuanlage("synthetic-user", variante, "Ada", "Muster"), Rolle.MITARBEITER))
+                    .isInstanceOf(KonfliktException.class);
+        }
+        server.verify(2, postRequestedFor(urlPathEqualTo(USERS))
+                .withRequestBody(matchingJsonPath("$.email", equalTo(email))));
+        server.verify(1, postRequestedFor(urlPathEqualTo(USERS))
+                .withRequestBody(matchingJsonPath("$.email", equalTo(email.toUpperCase(java.util.Locale.ROOT)))));
+        server.verify(0, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/execute-actions-email")));
+    }
+
+    @Test
+    void emailAendernNormalisiertRandLeerzeichenVorDemKeycloakKonflikt() {
+        tokenAntwort();
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1"))
+                .willReturn(okJson("""
+                        {"id":"benutzer-1","email":"alt@example.invalid",
+                         "attributes":{"mandant":["urinet"]}}
+                        """)));
+        server.stubFor(put(urlPathEqualTo(USERS + "/benutzer-1")).willReturn(aResponse().withStatus(409)));
+        var adapter = adapter(Duration.ofSeconds(2), Duration.ofSeconds(1));
+        String email = "belegt@example.invalid";
+
+        for (String variante : List.of(email, email.toUpperCase(java.util.Locale.ROOT), " " + email + " ")) {
+            assertThatThrownBy(() -> adapter.aktualisieren("urinet", "benutzer-1",
+                    new Aenderung(variante, null, null))).isInstanceOf(KonfliktException.class);
+        }
+        server.verify(2, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.email", equalTo(email))));
+        server.verify(1, putRequestedFor(urlPathEqualTo(USERS + "/benutzer-1"))
+                .withRequestBody(matchingJsonPath("$.email", equalTo(email.toUpperCase(java.util.Locale.ROOT)))));
+    }
+
+    @Test
     void anmeldesperreWirdMandantengeprueftUndOhneIpVerarbeitet() {
         tokenAntwort();
         server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1"))

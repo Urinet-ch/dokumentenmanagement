@@ -7813,8 +7813,18 @@
     "/api/v1/chat" : {
       "post" : {
         "summary" : "Frage an den Chat",
-        "description" : "Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig» {gespraechId, nachrichtId?, laufId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug fehlt die nachrichtId und wird stattdessen die laufId ausgegeben, da der Durchgang nicht gespeichert wird. «fehler» {meldung, gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream nicht.",
+        "description" : "Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig» {gespraechId, nachrichtId?, laufId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug fehlt die nachrichtId und wird stattdessen die laufId ausgegeben, da der Durchgang nicht gespeichert wird. «fehler» {meldung, gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream nicht. Mit demselben Idempotency-Key liefert der Stream die gespeicherte Antwort ohne neuen Modellaufruf; eine ausgefallene oder abgebrochene endet mit «fehler».",
         "tags" : [ "Chat" ],
+        "parameters" : [ {
+          "description" : "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7838,6 +7848,9 @@
           },
           "400" : {
             "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt, oder zum Schlüssel ist keine Antwort gespeichert (zum Beispiel nach einem Steuerwerkzeug)"
           },
           "429" : {
             "description" : "Rate-Limit (grund STUNDENLIMIT) oder schon eine laufende Frage (grund LAEUFT)",

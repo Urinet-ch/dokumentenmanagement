@@ -105,6 +105,19 @@ public class JdbcWiederholungsRegister implements WiederholungsRegister {
         }
     }
 
+    @Override
+    public void inhaltErsetzen(UUID ergebnisId, String inhaltSha256) {
+        String sql = "update " + tabelle() + " set inhalt_sha256 = ? where ergebnis_id = ?";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(sql)) {
+            aendern.setString(1, inhaltSha256);
+            aendern.setObject(2, ergebnisId);
+            aendern.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Prüfsumme des Idempotenzschlüssels nicht ersetzt", e);
+        }
+    }
+
     private String tabelle() {
         String schema = mandantSchema.schema();
         if (!SCHEMA.matcher(schema).matches()) {

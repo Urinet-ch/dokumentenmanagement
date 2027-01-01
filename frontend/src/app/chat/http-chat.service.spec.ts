@@ -47,7 +47,7 @@ describe('HttpChatService (Spec 02, Aufgabe 7.4)', () => {
   async function fragen(gespraechId: string | null = null) {
     const ereignisse: ChatEreignis[] = [];
     const ende: { fehler?: ChatFehler; fertig: boolean } = { fertig: false };
-    const abo = dienst.fragen('Welche Rechnungen sind offen?', gespraechId).subscribe({
+    const abo = dienst.fragen('Welche Rechnungen sind offen?', gespraechId, 'schluessel-1').subscribe({
       next: (e) => ereignisse.push(e),
       error: (f: ChatFehler) => (ende.fehler = f),
       complete: () => (ende.fertig = true),
@@ -76,6 +76,7 @@ describe('HttpChatService (Spec 02, Aufgabe 7.4)', () => {
     expect(anfrage.request.body).toEqual({ frage: 'Welche Rechnungen sind offen?' });
     expect(anfrage.request.headers.get('Authorization')).toBe('Bearer token-1');
     expect(anfrage.request.headers.get('Accept')).toBe('text/event-stream');
+    expect(anfrage.request.headers.get('Idempotency-Key')).toBe('schluessel-1');
     expect(anfrage.request.responseType).toBe('text');
     expect(anfrage.request.reportProgress).toBe(true);
     anfrage.flush('event: fertig\ndata: {"gespraechId":"g1","tokens":1}\n\n');
@@ -88,6 +89,12 @@ describe('HttpChatService (Spec 02, Aufgabe 7.4)', () => {
       gespraechId: 'g7',
     });
     anfrage.flush('event: fertig\ndata: {"gespraechId":"g7","tokens":1}\n\n');
+  });
+
+  it('meldet 409 als Konflikt', async () => {
+    const { ende, anfrage } = await fragen();
+    anfrage.flush('{}', { status: 409, statusText: 'Conflict' });
+    expect(ende.fehler?.art).toBe('KONFLIKT');
   });
 
   it('lässt das Anlegen eines Gesprächs und einer Analyse nach dem Abbestellen fertig laufen', async () => {

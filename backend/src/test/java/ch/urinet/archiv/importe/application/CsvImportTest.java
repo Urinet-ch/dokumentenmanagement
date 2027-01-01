@@ -157,6 +157,11 @@ class CsvImportTest {
         public int abgelaufeneLoeschen(Instant grenze) {
             return 0;
         }
+
+        @Override
+        public void inhaltErsetzen(UUID ergebnisId, String inhaltSha256) {
+            throw new AssertionError("nicht erwartet");
+        }
     }
 
     @Test

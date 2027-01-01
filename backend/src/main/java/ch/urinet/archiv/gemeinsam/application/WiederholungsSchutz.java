@@ -18,6 +18,9 @@ public class WiederholungsSchutz {
 
     public static final Duration AUFBEWAHRUNG = Duration.ofHours(24);
 
+    /** Fester Platzhalter (64 Nullen) im Format der Prüfsumme; kein bekannter Inhalt ergibt ihn. */
+    private static final String INHALT_VERWORFEN = "0".repeat(64);
+
     public record Reservierung(UUID ergebnisId, boolean neu) {
     }
 
@@ -36,6 +39,14 @@ public class WiederholungsSchutz {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         return new Reservierung(eintrag.ergebnisId(), eintrag.neu());
+    }
+
+    /**
+     * Entfernt die Prüfsumme des Inhalts, wenn auch sie nicht gespeichert bleiben darf. Der Schlüssel bleibt belegt, jede
+     * Wiederholung ergibt danach 409.
+     */
+    public void inhaltVerwerfen(UUID ergebnisId) {
+        register.inhaltErsetzen(ergebnisId, INHALT_VERWORFEN);
     }
 
     public int abgelaufeneLoeschen(Instant grenze) {
