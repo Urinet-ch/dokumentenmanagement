@@ -222,7 +222,7 @@ class ExportSchreiberTest {
     }
 
     @Test
-    void archivierteVersionBleibtTrotzAenderungWaerendDesExportsFest() throws Exception {
+    void archivierteVersionBleibtTrotzAenderungWaehrendDesExportsFest() throws Exception {
         UUID id = UUID.fromString("55555555-0000-4000-8000-000000000005");
         String schluessel = "archiv/2026/" + id + "/pdfa.pdf";
         byte[] alteVersion = "Version vor der Aenderung".getBytes(StandardCharsets.UTF_8);
