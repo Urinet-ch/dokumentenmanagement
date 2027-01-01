@@ -2,12 +2,15 @@ package ch.urinet.archiv.stapel.adapter.out.pdf;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import ch.urinet.archiv.dokument.domain.Dateipruefung;
+import ch.urinet.archiv.dokument.domain.Dateityp;
 import ch.urinet.archiv.stapel.application.ScanPdfPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -51,6 +54,22 @@ class ScanPdfPruefungTest {
             pdf.save(gueltig.toFile());
         }
         assertThat(pruefung.seiten(gueltig, Files.size(gueltig), 1024 * 1024, arbeit)).isOne();
+    }
+
+    @Test
+    void pdfOhneSeitenBestehtDieGrobeStrukturpruefungDesNormalenUploads() throws Exception {
+        Path datei = arbeit.resolve("ohne-seiten-normal.pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.save(datei.toFile());
+        }
+        byte[] inhalt = Files.readAllBytes(datei);
+        int kopfLaenge = Math.min(Dateipruefung.KOPF, inhalt.length);
+        int endeLaenge = Math.min(Dateipruefung.ENDE, inhalt.length);
+
+        assertThat(Dateipruefung.ausKopf(Arrays.copyOf(inhalt, kopfLaenge), inhalt.length))
+                .contains(Dateityp.PDF);
+        assertThat(Dateipruefung.lesbar(Dateityp.PDF, Arrays.copyOf(inhalt, kopfLaenge),
+                Arrays.copyOfRange(inhalt, inhalt.length - endeLaenge, inhalt.length), inhalt.length)).isTrue();
     }
 
     @Test
