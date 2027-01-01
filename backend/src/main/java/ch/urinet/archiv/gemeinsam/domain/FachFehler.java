@@ -24,4 +24,12 @@ public class FachFehler extends RuntimeException {
     public Fehlercode code() {
         return code;
     }
+
+    /**
+     * Optionaler, bereinigter Detailtext für Problem Details. Standardmässig bleibt die feste Meldung des Fehlercodes
+     * massgeblich; Unterklassen dürfen nur einen Text ohne Eingabewerte liefern.
+     */
+    public String problemDetail() {
+        return null;
+    }
 }

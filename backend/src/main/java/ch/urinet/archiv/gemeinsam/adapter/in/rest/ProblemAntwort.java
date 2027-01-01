@@ -13,9 +13,10 @@ import java.util.UUID;
 
 /**
  * Problem Details nach RFC 9457 (design.md «Error Handling»): {@code type}, {@code title}, {@code status},
- * {@code detail}, {@code instance} und {@code fehlercode}. Titel und Detail sind die festen Texte des
- * {@link Fehlercode}s; Eingabewerte, Inhalte und Stacktraces gelangen weder in die Antwort noch ins Log, Klassennamen
- * nicht in die Antwort (Req 16.7). {@code instance} trägt eine Kennung, die auch im Log steht; Anmeldefehler haben
+ * {@code detail}, {@code instance} und {@code fehlercode}. Titel und Standarddetail sind die festen Texte des
+ * {@link Fehlercode}s; ein ausdrücklich bereitgestelltes, bereinigtes Detail darf sie ergänzen. Eingabewerte, Inhalte
+ * und Stacktraces gelangen weder in die Antwort noch ins Log, Klassennamen nicht in die Antwort (Req 16.7).
+ * {@code instance} trägt eine Kennung, die auch im Log steht; Anmeldefehler haben
  * zusätzlich eine eigene Ereignis-ID. Mit einer Ursache
  * dazu nur die Klassennamen der Ursachen-Kette und bei einer {@link SQLException} der SQLState, nie Meldungen (die
  * Werte wie «Key (code)=(…)» oder Token enthalten). Log-Stufe: 5xx {@code ERROR}, abgelehnte Anmeldung mit Ursache {@code INFO} (z. B. Keycloak
@@ -47,6 +48,11 @@ public record ProblemAntwort(String fehlerId, int status, Fehlercode code, Strin
     /** Mit einer Erweiterung nach RFC 9457, Abschnitt 3.2 (z. B. {@code ergebnisse} des Uploads). */
     public static ProblemAntwort mitErweiterung(Fehlercode code, String name, Object wert) {
         return fuer(code, code.status(), null, Map.of(name, wert));
+    }
+
+    /** Mit einem bereinigten, dynamischen Detailtext; Status und Fehlercode bleiben die des Fehlercodes. */
+    public static ProblemAntwort mitDetail(Fehlercode code, String detail) {
+        return fuer(code, code.status(), null, Map.of("detail", detail));
     }
 
     private static ProblemAntwort fuer(Fehlercode code, int status, Throwable ursache) {

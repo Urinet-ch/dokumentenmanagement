@@ -3,6 +3,7 @@ package ch.urinet.archiv.importe.adapter.out.csv;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.importe.application.CsvLeser;
+import ch.urinet.archiv.importe.domain.CsvFormatFehler;
 import ch.urinet.archiv.importe.domain.CsvTabelle;
 import ch.urinet.archiv.importe.domain.Kopfzeile;
 import com.ibm.icu.text.CharsetDetector;
@@ -538,13 +539,13 @@ public class CommonsCsvLeser implements CsvLeser {
                 erkennung.bom()), PUFFER), erkennung.trennzeichen(), feldGrenze);
              CSVParser parser = CSVParser.builder().setReader(leser).setFormat(format).get()) {
             Iterator<CSVRecord> datensaetze = parser.iterator();
-            CSVRecord kopf = naechster(datensaetze);
+            CSVRecord kopf = naechster(datensaetze, parser);
             if (kopf == null) {
                 throw new FachFehler(Fehlercode.CSV_LEER);
             }
             empfaenger.kopf(erkennung.zeichensatz(), erkennung.trennzeichen(), new Kopfzeile(kopf.toList()));
             int zeilen = 0;
-            for (CSVRecord datensatz; (datensatz = naechster(datensaetze)) != null; ) {
+            for (CSVRecord datensatz; (datensatz = naechster(datensaetze, parser)) != null; ) {
                 if (++zeilen > CsvTabelle.MAX_ZEILEN) {
                     throw new FachFehler(Fehlercode.CSV_UNGUELTIG);
                 }
@@ -557,10 +558,14 @@ public class CommonsCsvLeser implements CsvLeser {
         }
     }
 
-    private static CSVRecord naechster(Iterator<CSVRecord> datensaetze) {
+    private static CSVRecord naechster(Iterator<CSVRecord> datensaetze, CSVParser parser) {
         try {
             return datensaetze.hasNext() ? datensaetze.next() : null;
         } catch (UncheckedIOException | IllegalStateException e) {
+            long zeile = parser.getCurrentLineNumber();
+            if (zeile > 0) {
+                throw new CsvFormatFehler(zeile);
+            }
             throw new FachFehler(Fehlercode.CSV_UNGUELTIG);
         }
     }
