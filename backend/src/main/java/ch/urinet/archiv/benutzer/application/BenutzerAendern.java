@@ -109,7 +109,8 @@ public class BenutzerAendern {
                     BenutzerFormregeln.pruefeNamen(vorname, nachname);
                     if (email != null) {
                         BenutzerFormregeln.pruefeEmail(email);
-                        if (benutzer.email() == null || benutzer.email().isBlank() || email.equals(benutzer.email())) {
+                        if (benutzer.email() == null || benutzer.email().isBlank()
+                                || email.strip().equals(benutzer.email())) {
                             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
                         }
                     }

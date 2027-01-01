@@ -650,7 +650,11 @@ class VerwaltungCacheHttpTest {
         };
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String email = "belegt." + suffix + "@example.invalid";
-        String ziel = dienst.anlegen("urinet", person("ziel." + suffix), Rolle.MITARBEITER);
+        // Je Schreibweise ein eigenes Ziel: die Grenze «E-Mails je Ziel» lässt nur eine Adressänderung pro Tag zu
+        List<String> ziele = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            ziele.add(dienst.anlegen("urinet", person("ziel" + i + "." + suffix), Rolle.MITARBEITER));
+        }
         dienst.anlegen("vhf-gsk", new IdentitaetsDienst.Neuanlage("fremd." + suffix, email, "Test", "Person"),
                 Rolle.MITARBEITER);
         QuarkusMock.installMockForType(dienst, IdentitaetsDienst.class);
@@ -662,15 +666,12 @@ class VerwaltungCacheHttpTest {
         }), BenutzerMitteilung.class);
 
         String token = Testanmeldung.token("inhaber-urinet");
-        String pfad = "/api/v1/benutzer/" + ziel;
-        String etag = given().auth().oauth2(token).get(pfad).then().statusCode(200).extract().header("ETag");
         long urinetVorher = dienst.benutzerZaehlen("urinet");
         long vhfVorher = dienst.benutzerZaehlen("vhf-gsk");
         List<String> varianten = List.of(email, email.toUpperCase(java.util.Locale.ROOT), " " + email + " ");
         Response exakt = null;
-        for (String variante : varianten) {
-            Response antwort = given().auth().oauth2(token).contentType("application/json").header("If-Match", etag)
-                    .body(Map.of("email", variante)).patch(pfad);
+        for (int i = 0; i < varianten.size(); i++) {
+            Response antwort = emailAendern(token, ziele.get(i), varianten.get(i));
             assertThat(antwort.statusCode()).isEqualTo(409);
             assertThat(antwort.<String>path("fehlercode")).isEqualTo("BENUTZER_EXISTIERT");
             if (exakt == null) {
@@ -681,11 +682,25 @@ class VerwaltungCacheHttpTest {
             }
             assertThat(antwort.asString()).doesNotContain(email, "vhf-gsk", suffix);
         }
-        assertThat(dienst.benutzerLesen("urinet", ziel).email()).isEqualTo("ziel." + suffix + "@example.invalid");
+        // Die eigene Adresse mit Leerzeichen am Rand ist keine Änderung und löst keine Einladung aus
+        Response eigene = emailAendern(token, ziele.get(3), " ziel3." + suffix + "@example.invalid ");
+        assertThat(eigene.statusCode()).isEqualTo(409);
+        assertThat(eigene.<String>path("fehlercode")).isEqualTo("STATUS_KONFLIKT");
+        for (int i = 0; i < ziele.size(); i++) {
+            assertThat(dienst.benutzerLesen("urinet", ziele.get(i)).email())
+                    .isEqualTo("ziel" + i + "." + suffix + "@example.invalid");
+        }
         assertThat(dienst.benutzerZaehlen("urinet")).isEqualTo(urinetVorher);
         assertThat(dienst.benutzerZaehlen("vhf-gsk")).isEqualTo(vhfVorher);
         assertThat(einladungen[0]).isZero();
         assertThat(mitteilungen).isEmpty();
+    }
+
+    private static Response emailAendern(String token, String ziel, String email) {
+        String pfad = "/api/v1/benutzer/" + ziel;
+        String etag = given().auth().oauth2(token).get(pfad).then().statusCode(200).extract().header("ETag");
+        return given().auth().oauth2(token).contentType("application/json").header("If-Match", etag)
+                .body(Map.of("email", email)).patch(pfad);
     }
 
     @Test
