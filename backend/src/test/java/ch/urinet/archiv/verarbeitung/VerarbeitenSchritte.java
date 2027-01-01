@@ -65,6 +65,22 @@ public class VerarbeitenSchritte {
                 OcrTestdateien.textPdf(text, kennung()))));
     }
 
+    @Angenommen("ein Dokument mit einem ausgefüllten PDF-Formular")
+    public void formularPdf() throws Exception {
+        anlegen("UPLOAD", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
+                OcrTestdateien.formularPdf())));
+    }
+
+    @Dann("die Formularwerte stehen nur auf ihren jeweiligen Seiten")
+    public void formularseiten() throws Exception {
+        String text = (String) hilfe.dokument(MANDANT, id).get("volltext");
+        String[] seiten = text.split("\f");
+        assertThat(seiten).hasSize(2);
+        assertThat(seiten[0]).contains("Formularsuchwort").doesNotContain("Auswahlbegriff", "Markierungswert");
+        assertThat(seiten[1]).contains("Auswahlbegriff", "Erste Zeile", "Zweite Zeile")
+                .doesNotContain("Formularsuchwort", "Markierungswert");
+    }
+
     @Angenommen("ein Dokument mit einem signierten PDF")
     public void signiert() throws Exception {
         anlegen("UPLOAD", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
