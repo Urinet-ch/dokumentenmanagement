@@ -3,6 +3,7 @@ package ch.urinet.archiv.kontakt.application;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.kontakt.domain.Kontakt;
 import ch.urinet.archiv.kontakt.domain.KontaktAngaben;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -36,13 +37,16 @@ public class KontaktVerwaltung {
     private final KontaktRegister register;
     private final KontaktVerweise verweise;
     private final KontaktProtokoll protokoll;
+    private final WiederholungsSchutz wiederholungen;
     private final BigDecimal schwelle;
 
     public KontaktVerwaltung(KontaktRegister register, KontaktVerweise verweise, KontaktProtokoll protokoll,
+                             WiederholungsSchutz wiederholungen,
                              @ConfigProperty(name = "archiv.abgleich.aehnlichkeit") BigDecimal schwelle) {
         this.register = register;
         this.verweise = verweise;
         this.protokoll = protokoll;
+        this.wiederholungen = wiederholungen;
         this.schwelle = schwelle;
     }
 
@@ -136,6 +140,22 @@ public class KontaktVerwaltung {
     @Transactional
     public Kontakt anlegen(KontaktAngaben angaben) {
         return anlegen(angaben, Kontakt.QUELLE_MANUELL);
+    }
+
+    @Transactional
+    public Kontakt anlegen(KontaktAngaben angaben, String person, UUID schluessel, byte[] anfrage) {
+        UUID ergebnisId = UUID.randomUUID();
+        WiederholungsSchutz.Reservierung reservierung = wiederholungen.starten(person, "POST /api/v1/kontakte",
+                schluessel, anfrage, ergebnisId);
+        if (!reservierung.neu()) {
+            return register.finden(reservierung.ergebnisId())
+                    .orElseThrow(() -> new IllegalStateException("Kontakt der Wiederholungsanfrage fehlt"));
+        }
+        KontaktAngaben bereinigt = angaben.bereinigt();
+        Kontakt kontakt = register.anlegen(reservierung.ergebnisId(), bereinigt, bereinigt.nameNormalisiert(),
+                Kontakt.QUELLE_MANUELL);
+        LOG.infof("Kontakt %s angelegt", kontakt.id());
+        return kontakt;
     }
 
     @Transactional
