@@ -10,8 +10,14 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,6 +43,41 @@ class SchemaBereitschaftCheckTest {
         bereitschaft.melden();
         assertThat(check.call().getStatus()).isEqualTo(HealthCheckResponse.Status.UP);
         assertThat(gefeuert).hasSize(1);
+    }
+
+    @Test
+    void paralleleMeldungenFeuernNurEinEreignis() throws Exception {
+        int anzahl = 16;
+        List<SchemasBereit> gefeuert = Collections.synchronizedList(new ArrayList<>());
+        SchemaBereitschaft bereitschaft = new SchemaBereitschaft(new Ereignis(gefeuert));
+        CountDownLatch wartend = new CountDownLatch(anzahl);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(anzahl);
+        try {
+            List<Future<?>> meldungen = new ArrayList<>();
+            for (int i = 0; i < anzahl; i++) {
+                meldungen.add(threads.submit(() -> {
+                    wartend.countDown();
+                    if (!start.await(10, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Startsignal fehlt");
+                    }
+                    bereitschaft.melden();
+                    return null;
+                }));
+            }
+            assertThat(wartend.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(bereitschaft.bereit()).isFalse();
+            start.countDown();
+            for (Future<?> meldung : meldungen) {
+                meldung.get(10, TimeUnit.SECONDS);
+            }
+            assertThat(bereitschaft.bereit()).isTrue();
+            assertThat(gefeuert).hasSize(1);
+        } finally {
+            start.countDown();
+            threads.shutdownNow();
+            assertThat(threads.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
     }
 
     /** Hält gefeuerte Ereignisse fest; nur {@code fire} wird gebraucht. */
