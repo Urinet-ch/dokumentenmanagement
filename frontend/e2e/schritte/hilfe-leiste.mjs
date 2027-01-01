@@ -35,6 +35,8 @@ When('ich die Hilfe-Leiste öffne', async function () {
 });
 
 When('ich die Hilfe-Leiste mit der Tastatur öffne', async function () {
+  // Erst wenn die erste Ansicht steht: Ein Seitenwechsel schliesst die Leiste
+  await this.seite.locator('main h1').first().waitFor();
   const knopf = this.seite.getByRole('button', { name: 'Hilfe', exact: true });
   await perTabErreichen(this.seite, knopf);
   await this.seite.keyboard.press('Enter');

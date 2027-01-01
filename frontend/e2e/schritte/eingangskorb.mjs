@@ -229,9 +229,9 @@ Then(/^kann ich den erkannten Partner auf der Karte mit Tastatur anlegen$/, asyn
     () => document.activeElement?.getAttribute('data-test') === 'partner-neu-name',
   );
   const typ = karte.locator('[data-test=partner-neu-typ]');
-  await tabBisErreichen(this.seite, typ);
-  await this.seite.keyboard.press('ArrowDown');
-  await this.seite.keyboard.press('Enter');
+  await this.seite.keyboard.press('Tab');
+  assert.equal(await typ.evaluate((feld) => feld === document.activeElement), true);
+  await this.seite.keyboard.type('Org');
   assert.equal(await typ.inputValue(), 'ORGANISATION');
   const pruefen = karte.locator('[data-test=partner-neu-pruefen]');
   await tabBisErreichen(this.seite, pruefen);

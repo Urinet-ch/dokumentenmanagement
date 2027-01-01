@@ -166,7 +166,7 @@ When(/^ich nach «(.+)» mit der Tastatur suche$/, async function (begriff) {
   await sucheBereit(this);
   const suchbegriff = this.echteTitel?.get(begriff) ?? begriff;
   const feld = this.seite.getByRole('searchbox', { name: 'Suchbegriff' });
-  await perTabErreichen(this.seite, feld);
+  await perTabErreichen(this.seite, feld, '.suchfeld');
   await this.seite.keyboard.type(suchbegriff);
   const antwort = suchantwortAbwarten(this, { q: [suchbegriff] });
   await this.seite.keyboard.press('Enter');
@@ -298,7 +298,7 @@ When(/^ich den Knopf «(.+)» mit der Tastatur wähle$/, async function (name) {
 });
 
 When(/^ich das Feld «(.+)» mit der Tastatur auf «(.+)» setze$/, async function (name, wert) {
-  const feld = this.seite.getByLabel(name, { exact: true });
+  const feld = this.seite.getByRole('textbox', { name, exact: true });
   await tabBisErreichen(this.seite, feld);
   await this.seite.keyboard.press('ControlOrMeta+A');
   await this.seite.keyboard.type(wert);
