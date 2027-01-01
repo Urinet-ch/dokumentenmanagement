@@ -145,18 +145,30 @@ Bei einem abgebrochenen Deploy:
    freigegebenen Betriebsweg mit `status archiv` feststellen. Ist die VPS
    nicht erreichbar oder bleibt der Status unklar, den Zustand als ungeklärt
    behandeln und den VPS-Betrieb beiziehen.
-3. Ist die Anwendung nicht gesund, vor einem Rollback den tatsächlich aktiven
-   Stand sowie mögliche oder teilweise ausgeführte Migrationen beurteilen.
-   Nur wenn der Vorgängerstand und der Datenbankstand zusammenpassen, die
-   VPS-Wartung abgeschlossen ist und das Vorgänger-Image vorhanden ist, das
-   Rollback über den freigegebenen Betriebsweg ausführen. Anschliessend
-   Status, öffentlichen Health-Pfad und Anmeldung prüfen. Schlägt das
-   Rollback fehl oder bleibt die Anwendung offline, nicht von einer
-   Wiederherstellung ausgehen; den Zustand mit dem VPS-Betrieb klären.
-4. Ist kein Rollback nötig und ein neuer Deploy vertretbar, erst nach
-   bestätigtem Ende der VPS-Wartung und geklärtem Serverzustand einen neuen
-   vollständigen Deploy-Lauf auf `main` starten. Ein abgebrochener Lauf darf
-   nicht blind wiederholt werden. Nicht manuell `docker compose` ausführen.
+3. Vor jedem manuellen Rollback in GitHub Actions prüfen, dass der Workflow
+   nicht bereits erfolgreich zurückgerollt hat, und mit `status archiv`
+   bestätigen, dass der neue Stand noch aktiv ist. Ist der automatische
+   Rollback erfolgreich oder der neue Stand nicht mehr aktiv, keinen weiteren
+   Rollback ausführen: Das Kommando ist nicht idempotent; ein zweiter Aufruf
+   mit der gespeicherten Konfiguration stellt den Stand vor dem ersten
+   Rollback wieder her. Bei Auslösern nach Req 16.30 auf Stufe B (OOM-Abbruch
+   eines Containers oder fehlgeschlagene Health-Prüfung einer anderen
+   VPS-App) Betrieb und Inhaber alarmieren und bis zu Fabians Entscheid weder
+   weiter deployen noch manuell zurückrollen. Für einen Rollback, der danach
+   freigegeben ist, mögliche oder teilweise ausgeführte Migrationen beurteilen
+   und nur fortfahren, wenn Vorgänger-Image und Datenbankstand zusammenpassen,
+   die VPS-Wartung abgeschlossen ist und der neue Stand nachweislich noch aktiv
+   ist. Anschliessend Status, öffentlichen Health-Pfad und Anmeldung prüfen.
+   Schlägt das Rollback fehl oder bleibt die Anwendung offline, nicht von einer
+   Wiederherstellung ausgehen; den Zustand mit dem VPS-Betrieb klären. Tritt
+   auf Stufe A das Abbruchkriterium nach Req 16.18 ein, gilt stattdessen:
+   stoppen, kein Rollback (design.md, «Rollback»).
+4. Einen neuen vollständigen Deploy-Lauf auf `main` erst starten, wenn die
+   VPS-Wartung ausdrücklich beendet und der Serverzustand geklärt ist. Bei
+   Auslösern nach Req 16.30 auf Stufe B zusätzlich Fabians Entscheid abwarten;
+   tritt auf Stufe A das Abbruchkriterium nach Req 16.18 ein, stoppen und
+   keinen weiteren Deploy starten. Ein abgebrochener Lauf darf nicht blind
+   wiederholt werden. Nicht manuell `docker compose` ausführen.
 
 Nachweis der beschriebenen Ablaufsteuerung: `.github/workflows/infomaniak-deploy.yml`,
 Schritte «Deployen», «Andere Apps der VPS nach dem Deploy», «Rollback» und
