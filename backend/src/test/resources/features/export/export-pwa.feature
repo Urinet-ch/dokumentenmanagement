@@ -35,6 +35,15 @@ Funktionalität: Jahresexport in der PWA
       | 375    | inhaber     |
       | 1280   | treuhaender |
 
+  @req-7.1 @req-7.2
+  Szenario: Jahresexport mit sichtbarem Tastaturfokus anfordern
+    Angenommen die Export-Schnittstelle ist eine Attrappe
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich den Jahresexport über das Menü mit der Tastatur öffne
+    Und ich den Export für das Geschäftsjahr «2025» mit der Tastatur anfordere
+    Dann hat das Archiv die Anforderung für das Geschäftsjahr 2025 erhalten
+    Und sehe ich den Export 2025 mit Status «In Arbeit»
+
   @req-7.5
   Szenario: Ohne Recht auf den Export zeigt die PWA weder Menüpunkt noch Seite
     Angenommen die Export-Schnittstelle ist eine Attrappe
