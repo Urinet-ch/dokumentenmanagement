@@ -7,8 +7,9 @@ Funktionalität: Jahresfreigaben in der Verwaltung
   Szenariogrundriss: Die Karte ist nur für Inhaber des jeweiligen Mandanten sichtbar
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und die Jahresfreigaben liefern mandantengebundene synthetische Daten
-    Und ich bin als «<rolle>» im Mandanten «<mandant>» angemeldet
-    Wenn ich die Seite «/verwaltung/benutzer» öffne
+    Und Keycloak kennt mich als «<rolle>» im Mandanten «<mandant>»
+    Und ich öffne die Seite «/verwaltung/benutzer» vor der Anmeldung
+    Wenn ich mich anmelde
     Dann ist die Jahresfreigabekarte nur für Inhaber des Tokenmandanten sichtbar
 
     Beispiele:
@@ -27,8 +28,9 @@ Funktionalität: Jahresfreigaben in der Verwaltung
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und die Jahresfreigaben liefern mandantengebundene synthetische Daten
     Und das Browserfenster ist 320 Pixel breit
-    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
-    Wenn ich die Seite «/verwaltung/benutzer» öffne
+    Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Und ich öffne die Seite «/verwaltung/benutzer» vor der Anmeldung
+    Wenn ich mich anmelde
     Und ich die Jahresfreigabe für 2025 mit der Tastatur erteile
     Dann wird die Jahresfreigabe nach Bestätigung einmalig und mandantengebunden gespeichert
     Und ist die Jahresfreigabekarte bei 320 Pixeln ohne Überlauf und axe-Befund
