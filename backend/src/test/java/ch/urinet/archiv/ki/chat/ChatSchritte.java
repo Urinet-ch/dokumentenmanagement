@@ -675,6 +675,13 @@ public class ChatSchritte {
         antwort = fragenMit(benutzer, koerper(frage, UUID.randomUUID()));
     }
 
+    @Wenn("«{word}» in einem gelöschten Gespräch «{word}» die Frage «{}» stellt")
+    public void imGeloeschten(String benutzer, String name, String frage) throws Exception {
+        letzterBenutzer = benutzer;
+        letzteFrage = frage;
+        antwort = fragenMit(benutzer, koerper(frage, gespraeche.get(name)));
+    }
+
     @Wenn("«{word}» den Chat mit dem Körper «{}» aufruft")
     public void mitKoerper(String benutzer, String koerper) throws Exception {
         letzterKoerper = koerper;
