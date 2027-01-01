@@ -4,6 +4,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -16,6 +17,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -24,6 +26,9 @@ import java.util.Map;
 
 /** Liest sichtbare Formularwerte aus der Eingabe, ohne deren Formular zu verändern. */
 final class PdfFormularwerte {
+    static final int MAX_FORMULARTEXT_ZEICHEN = 1024 * 1024;
+    private static final long MAX_ROHWERTE_BYTES = 2L * MAX_FORMULARTEXT_ZEICHEN;
+
     record Wert(int seite, String text) {
     }
 
@@ -51,10 +56,29 @@ final class PdfFormularwerte {
             if (++felder > 100_000) {
                 throw new IOException("Zu viele Formularfelder");
             }
+            if (!(feld instanceof PDTextField text && !text.isPassword()) && !(feld instanceof PDChoice)) {
+                continue;
+            }
+            List<PDAnnotationWidget> widgets = feld.getWidgets();
+            boolean sichtbar = false;
+            for (PDAnnotationWidget widget : widgets) {
+                pruefen(frist, uhr);
+                if (!widget.isHidden() && !widget.isNoView() && seiteJeObjekt.containsKey(widget.getCOSObject())) {
+                    sichtbar = true;
+                    break;
+                }
+            }
+            if (!sichtbar) {
+                continue;
+            }
+
             List<String> texte;
             if (feld instanceof PDTextField text && !text.isPassword()) {
-                texte = List.of(text.getValue() == null ? "" : text.getValue());
+                rohwertePruefen(feld, false);
+                String wert = text.getValue();
+                texte = List.of(wert == null ? "" : wert);
             } else if (feld instanceof PDChoice auswahl) {
+                rohwertePruefen(feld, true);
                 List<String> export = auswahl.getOptionsExportValues();
                 List<String> anzeige = auswahl.getOptionsDisplayValues();
                 if (export.size() > 100_000 || anzeige.size() > 100_000) {
@@ -76,7 +100,7 @@ final class PdfFormularwerte {
             } else {
                 continue;
             }
-            for (PDAnnotationWidget widget : feld.getWidgets()) {
+            for (PDAnnotationWidget widget : widgets) {
                 pruefen(frist, uhr);
                 if (widget.isHidden() || widget.isNoView()) {
                     continue;
@@ -85,10 +109,10 @@ final class PdfFormularwerte {
                 if (index != null) {
                     for (String text : texte) {
                         if (text != null && !text.isBlank()) {
-                            zeichen = Math.addExact(zeichen, text.length());
-                            if (zeichen > 100 * 1024 * 1024) {
-                                throw new IOException("Formularwerte zu lang");
+                            if ((long) zeichen + text.length() > MAX_FORMULARTEXT_ZEICHEN) {
+                                throw new FormulartextGrenzeException();
                             }
+                            zeichen += text.length();
                             werte.add(new Wert(index + 1, text));
                         }
                     }
@@ -96,6 +120,39 @@ final class PdfFormularwerte {
             }
         }
         return List.copyOf(werte);
+    }
+
+    private static void rohwertePruefen(PDField feld, boolean mitOptionen) {
+        var zuPruefen = new ArrayDeque<COSBase>();
+        COSBase wert = feld.getCOSObject().getDictionaryObject(COSName.V);
+        if (wert != null) {
+            zuPruefen.add(wert);
+        }
+        if (mitOptionen) {
+            COSBase optionen = feld.getCOSObject().getDictionaryObject(COSName.OPT);
+            if (optionen != null) {
+                zuPruefen.add(optionen);
+            }
+        }
+
+        var besucht = new IdentityHashMap<COSBase, Boolean>();
+        long bytes = 0;
+        while (!zuPruefen.isEmpty()) {
+            COSBase rohwert = zuPruefen.removeFirst();
+            if (rohwert instanceof COSString text) {
+                bytes += text.getBytes().length;
+                if (bytes > MAX_ROHWERTE_BYTES) {
+                    throw new FormulartextGrenzeException();
+                }
+            } else if (rohwert instanceof COSArray array && besucht.put(array, Boolean.TRUE) == null) {
+                for (int i = 0; i < array.size(); i++) {
+                    COSBase element = array.getObject(i);
+                    if (element != null) {
+                        zuPruefen.addLast(element);
+                    }
+                }
+            }
+        }
     }
 
     /**

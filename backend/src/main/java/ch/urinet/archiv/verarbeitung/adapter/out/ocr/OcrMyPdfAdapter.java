@@ -300,6 +300,8 @@ public class OcrMyPdfAdapter implements OcrPort {
                 try {
                     volltext = FormularSeitentext.ergaenzen(volltext,
                             PdfFormularwerte.lesen(eingang, verzeichnis, formularFrist, uhr), formularFrist, uhr);
+                } catch (FormulartextGrenzeException e) {
+                    LOG.warn("Formulartext überschreitet die Speichergrenze; der bisherige Volltext bleibt erhalten");
                 } catch (IOException | RuntimeException | StackOverflowError e) {
                     // StackOverflowError: sehr tief verschachtelte Felder; ein Formular verhindert die Verarbeitung nie
                     LOG.warn("Formularwerte konnten nicht gelesen werden; der bisherige Volltext bleibt erhalten");
