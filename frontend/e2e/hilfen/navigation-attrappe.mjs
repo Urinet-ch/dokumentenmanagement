@@ -78,6 +78,7 @@ export async function navigationAttrappe(welt) {
       if (
         pfad === '/api/v1/benutzer' ||
         pfad === '/api/v1/rollen' ||
+        pfad === '/api/v1/steuer/jahresfreigaben' ||
         pfad === '/api/v1/benutzer/antraege'
       ) {
         return json(route, []);
