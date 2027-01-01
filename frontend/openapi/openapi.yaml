@@ -125,6 +125,25 @@ components:
       - A35
       - A36
       - A37
+    AktiveJahresfreigabeDto:
+      type: object
+      required:
+      - treuhaenderId
+      - jahr
+      - freigegebenAm
+      properties:
+        treuhaenderId:
+          type: string
+          maxLength: 255
+          minLength: 1
+        jahr:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1
+        freigegebenAm:
+          type: string
+          $ref: "#/components/schemas/Instant"
     Anfrage:
       type: object
       properties:
@@ -11577,6 +11596,26 @@ paths:
         "401":
           description: Not Authorized
       summary: Freigeben
+      security:
+      - SecurityScheme:
+        - inhaber
+    get:
+      tags:
+      - Steuerunterlagen
+      responses:
+        "200":
+          description: Aktive Jahresfreigaben des eigenen Mandanten
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AktiveJahresfreigabeDto"
+        "403":
+          description: Nur der Inhaber darf Jahresfreigaben lesen
+        "401":
+          description: Not Authorized
+      summary: Aktive Freigaben
       security:
       - SecurityScheme:
         - inhaber

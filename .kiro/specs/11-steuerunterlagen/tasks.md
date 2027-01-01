@@ -199,7 +199,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 4.1–4.4, 5.1–5.5, 6.1–6.5, 7.1–7.5, 12.1–12.3_
   - _Abhängig von: 35.1, 35.2_
 
-- [ ] 35.4 Bedienfläche für die Jahresfreigabe [Frontend] [QA]
+- [x] 35.4 Bedienfläche für die Jahresfreigabe [Frontend] [QA]
   - Entscheid Fabian 01.01.2027: Umsetzung jetzt, auch wenn die Abnahme 35.3 noch aussteht; 35.3 bleibt offen.
   - Entscheid Fabian 07.12.2026 (OD-15): erst nach dem Stichtag, nach Spec 01, Welle 31 und Spec 13,
     Wellen 42 bis 44. Stichtag neu 18.12.2026 (Entscheid 11.12.2026, bisher 01.01.2027). **Nachtrag 11.12.2026:**
@@ -207,14 +207,21 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - Entscheid Fabian 31.12.2026: Die Steuerübersicht samt PDF-Mappe ist für Treuhänder mit Jahresfreigabe jetzt in
     der App sichtbar, nicht erst mit dieser Aufgabe (#2125). Offen bleibt hier die Bedienfläche zum Erteilen und
     Widerrufen der Freigabe.
-  - Karte «Freigaben für den Treuhänder» unter «Verwaltung», nur für `inhaber` (A37): je Treuhänder die freigegebenen
-    Steuerjahre, Erteilen und Widerrufen mit Rückfrage, über die bestehenden Endpunkte; keine neue API, kein neues Recht.
-  - Teilstand 01.01.2027: Erteilen (nur aktive Treuhänder) und Widerrufen (auch gesperrte und deaktivierte) sind
-    umgesetzt. Offen ist die Anzeige der freigegebenen Steuerjahre: Dafür fehlt ein Lese-Endpunkt, und diese Aufgabe
-    schliesst eine neue API aus. Die Karte weist darauf hin, dass die erteilten Freigaben nicht angezeigt werden.
+  - Entscheid Fabian 01.01.2027: Die Karte zeigt die aktiven Freigaben je Person mit Steuerjahr und Freigabezeitpunkt.
+    Dafür ist eine reine Leseabfrage des jeweils letzten Stands pro Treuhänder und Jahr im eigenen Mandanten erlaubt;
+    nur Inhaber mit A37 dürfen sie abrufen. Es entsteht kein neues Recht.
+  - Karte «Freigaben für den Treuhänder» unter «Verwaltung», nur für `inhaber` (A37): Erteilen nur an aktive
+    Treuhänder; aktive Freigaben direkt am Jahr mit der bestehenden Rückfrage widerrufen. Nach Erteilen und Widerrufen
+    werden Benutzer und Freigaben neu geladen. Aktive Freigaben bleiben auch sichtbar und widerrufbar, wenn die Person
+    nicht mehr als Treuhänder geführt wird; bei unbekannter Person eine neutrale Bezeichnung zeigen.
+  - Umsetzung: Die Leseabfrage liefert aktive letzte Stände und zeigt bei einem Fehler eine Meldung mit
+    Wiederholungsmöglichkeit statt eines Leerzustands.
   - Treuhänder mit offener Einladung erscheinen ohne Freigabemöglichkeit mit Hinweis, dass die Freigabe nach der ersten
     Anmeldung möglich ist (OD-14).
-  - Gestaltung nach `docs/oberflaeche/README.md`, Benutzeranleitung, Hilfe-Katalog; Szenarien mit zwei Mandanten und
-    allen Rollen.
+  - Die fertige Steuermappe bleibt nach einer geänderten oder abgelehnten Markierung bis zum Ablauf (höchstens
+    24 Stunden) abrufbar; beim Download gelten weiterhin die aktuelle Jahresfreigabe und Sichtbarkeit der Quelldokumente.
+  - Gestaltung nach `docs/oberflaeche/README.md`, Benutzeranleitung, Hilfe-Katalog; Szenarien mit zwei Mandanten,
+    allen Rollen, erneuter Freigabe, Widerruf und Person ohne Treuhänderrolle; Browserprüfung bei 320 Pixeln und per
+    Tastatur. Aufgabe 35.3 bleibt offen.
   - _Anforderungen: 8.3, 8.5_
   - _Abhängig von: 33.3_

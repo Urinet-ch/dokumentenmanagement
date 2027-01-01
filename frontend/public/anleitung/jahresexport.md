@@ -36,7 +36,7 @@ Der Export enthält nur Belege, die bereits archiviert sind. Noch nicht bestäti
 
 Im Privatmandanten wählt ein Treuhänder beim Jahresexport das Steuerjahr (01.01. bis 31.12.). Das ZIP enthält nur Dokumente, die der Treuhänder auch sonst sehen darf, die archiviert sind und eine bestätigte Steuermarkierung für dieses Jahr tragen, unabhängig vom Geschäftsjahr des Belegs. Sind mehrere Steuerjahre bestätigt, müssen alle freigegeben sein. Der Treuhänder kann nur eigene Jahresexporte mit aktiver Jahresfreigabe sehen und herunterladen. Das Archiv prüft die Freigabe beim Anfordern, bei jeder Statusabfrage und beim Download erneut. Wird sie widerrufen, ist auch ein bereits erstellter Export nicht mehr zugänglich. Für Inhaber und Firmenmandanten gilt weiterhin das Geschäftsjahr.
 
-Die Liste enthält für Treuhänder keine Exporte anderer Personen. Eine Jahresfreigabe können nur Inhaberinnen und Inhaber erteilen oder widerrufen, in der «Verwaltung» unter «Benutzer», Karte «Freigaben für den Treuhänder». Mehr zum Steuerzugriff steht unter «Steuerzugriff für Treuhänder».
+Die Liste enthält für Treuhänder keine Exporte anderer Personen. Eine Jahresfreigabe können nur Inhaberinnen und Inhaber erteilen oder widerrufen, in der «Verwaltung» unter «Benutzer», Karte «Freigaben für den Treuhänder». Dort stehen die aktiven Steuerjahre samt Freigabezeitpunkt; aktive Jahre lassen sich einzeln widerrufen. Mehr zum Steuerzugriff steht unter «Steuerzugriff für Treuhänder».
 
 ## Häufige Meldungen
 - «Es läuft bereits ein Export. Bitte warten Sie, bis er fertig ist.»: Warten Sie, bis der laufende Export «Bereit» oder «Fehlgeschlagen» zeigt.

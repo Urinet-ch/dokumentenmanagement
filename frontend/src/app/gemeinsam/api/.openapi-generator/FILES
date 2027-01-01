@@ -32,6 +32,7 @@ index.ts
 model/abschnittsfehler.ts
 model/aenderung.ts
 model/aktion.ts
+model/aktive-jahresfreigabe-dto.ts
 model/anfrage.ts
 model/ansicht.ts
 model/antwort.ts

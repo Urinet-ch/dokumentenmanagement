@@ -34,3 +34,17 @@ Funktionalität: Jahresfreigaben in der Verwaltung
     Und ich die Jahresfreigabe für 2025 mit der Tastatur erteile
     Dann wird die Jahresfreigabe nach Bestätigung einmalig und mandantengebunden gespeichert
     Und ist die Jahresfreigabekarte bei 320 Pixeln ohne Überlauf und axe-Befund
+
+  @req-8.5 @responsive
+  Szenario: Eine alte Freigabe ist bei 320 Pixeln per Tastatur widerrufbar
+    Angenommen die Benutzerverwaltung liefert synthetische Daten
+    Und die Jahresfreigaben liefern mandantengebundene synthetische Daten
+    Und eine aktive Jahresfreigabe gehört einer Person ohne Treuhänderrolle
+    Und das Browserfenster ist 320 Pixel breit
+    Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Und ich öffne die Seite «/verwaltung/benutzer» vor der Anmeldung
+    Wenn ich mich anmelde
+    Dann zeigt die Karte das freigegebene Jahr samt Zeitpunkt für diese Person
+    Wenn ich die Freigabe für Steuerjahr 2025 mit der Tastatur widerrufe
+    Dann wird die Freigabe für Steuerjahr 2025 nach dem Widerruf nicht mehr angezeigt
+    Und ist die Jahresfreigabekarte bei 320 Pixeln ohne Überlauf und axe-Befund

@@ -46,6 +46,12 @@ Given('die Benutzerverwaltung liefert synthetische Daten', async function () {
   this.benutzerPerson = PERSON;
   this.benutzerRollen = [ROLLE];
   this.benutzerVerlangt = {};
+  await this.seite.route(
+    (url) => url.pathname === '/api/v1/steuer/jahresfreigaben',
+    (route) => route.request().method() === 'GET'
+      ? route.fulfill({ json: [] })
+      : route.fallback(),
+  );
   await this.seite.route((url) => url.pathname === '/api/v1/rollen'
     || url.pathname === '/api/v1/benutzer' || url.pathname.startsWith('/api/v1/benutzer/'), async (route) => {
     const url = new URL(route.request().url());
@@ -394,6 +400,7 @@ async function pruefen(welt, name) {
 
 Then('zeigt die Benutzerverwaltung Liste, Anträge und Rollen ohne Überlauf und Sichtbefund', async function () {
   await this.seite.getByRole('link', { name: 'Alex Beispiel' }).waitFor();
+  await this.seite.getByText('Für diesen Mandanten sind keine Treuhänder oder aktiven Jahresfreigaben aufgeführt.').waitFor();
   await this.seite.getByText('Rolle Inhaber vergeben').waitFor();
   await this.seite.getByText('25.11.2026 21:00').waitFor();
   await this.seite.locator('app-benutzer-liste summary').click();

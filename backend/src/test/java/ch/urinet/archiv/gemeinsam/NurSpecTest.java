@@ -475,6 +475,8 @@ class NurSpecTest {
                     "`produktivimport/trennblaetter.feature (@req-6.1)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dubletten/{id}/entscheiden"),
                     "`produktivimport/dubletten.feature (@req-11.6)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/steuer/jahresfreigaben"),
+                    "`steuerunterlagen/jahresfreigabe-rest.feature (@req-8.3)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/steuer/jahresfreigaben"),
                     "`steuerunterlagen/jahresfreigabe-rest.feature (@req-8.3)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen"),

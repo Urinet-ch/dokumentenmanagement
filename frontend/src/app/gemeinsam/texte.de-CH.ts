@@ -2969,15 +2969,18 @@ export const TEXTE = {
   jahresfreigaben: {
     titel: 'Freigaben für den Treuhänder',
     einleitung: 'Erteilen oder widerrufen Sie eine Freigabe für ein bestimmtes Steuerjahr.',
-    freigabenNichtAbrufbar:
-      'Die erteilten Freigaben werden hier nicht angezeigt. Prüfen Sie vor einem Widerruf, ob für dieses Steuerjahr eine aktive Freigabe besteht.',
-    laden: 'Treuhänder werden geladen …',
-    keineTreuhaender: 'Für diesen Mandanten ist kein Treuhänder aufgeführt.',
+    keineJahre: 'Kein Steuerjahr freigegeben.',
+    aktiveJahre: (person: string) => `Aktive Jahresfreigaben für ${person}`,
+    laden: 'Treuhänder und Jahresfreigaben werden geladen …',
+    keineTreuhaender: 'Für diesen Mandanten sind keine Treuhänder oder aktiven Jahresfreigaben aufgeführt.',
     keineBerechtigung: 'Sie haben keine Berechtigung, Jahresfreigaben zu verwalten.',
     einladungOffen: 'Die Freigabe ist nach der ersten Anmeldung möglich.',
     nichtFreigabefaehig:
-      'Nur ein aktiver Benutzer mit der eindeutigen Rolle «Treuhänder» kann eine Freigabe erhalten. Bestehende Freigaben können Sie widerrufen.',
+      'Nur ein aktiver Benutzer mit der eindeutigen Rolle «Treuhänder» kann neue Freigaben erhalten. Bestehende Freigaben bleiben sichtbar und können widerrufen werden.',
+    unbekanntePerson: 'Nicht mehr zugeordnete Person',
+    benutzerId: 'ID',
     steuerjahr: 'Steuerjahr',
+    freigegebenAm: 'Freigegeben am',
     jahrHinweis: 'Geben Sie eine Jahreszahl zwischen 1 und 9999 ein.',
     status: 'Status',
     statusNamen: {
@@ -2988,7 +2991,9 @@ export const TEXTE = {
       GELOESCHT: 'Gelöscht',
     } as Record<string, string>,
     erteilen: 'Jahresfreigabe erteilen',
-    widerrufen: 'Jahresfreigabe widerrufen',
+    widerrufenJahr: (jahr: number) => `Jahresfreigabe für Steuerjahr ${jahr} widerrufen`,
+    widerrufenJahrZiel: (person: string, jahr: number) =>
+      `Jahresfreigabe für Steuerjahr ${jahr} widerrufen; Zielperson: ${person}`,
     rueckfrageErteilen: (person: string, jahr: number) =>
       `Möchten Sie «${person}» für das Steuerjahr ${jahr} freigeben? Die Person kann bestätigte Steuerwerte und die Steuermappe sowie nach bestehenden Dokumentrechten die zugehörigen Unterlagen einsehen. Die Freigabe verleiht keine Schreibrechte.`,
     rueckfrageWiderrufen: (person: string, jahr: number) =>
@@ -2996,7 +3001,8 @@ export const TEXTE = {
     erfolgreich: (art: string, person: string, jahr: number) =>
       `Jahresfreigabe für «${person}», Steuerjahr ${jahr}: ${art === 'erteilen' ? 'erteilt' : 'widerrufen'}.`,
     aktionFehler: (fehler: string) => `Die Jahresfreigabe konnte nicht geändert werden. ${fehler}`,
-    ladeFehler: (fehler: string) => `Die Treuhänder konnten nicht geladen werden. ${fehler}`,
+    ladeFehler: (fehler: string) =>
+      `Treuhänder und Jahresfreigaben konnten nicht geladen werden. ${fehler}`,
     erneut: 'Erneut versuchen',
     unbekannt: 'Nicht bekannt',
   },

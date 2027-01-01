@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -119,6 +120,30 @@ class JahresfreigabeVerwaltungTest {
     }
 
     @Test
+    void aktiveFreigabenSindNurFuerInhaberUndDenMandantenAbrufbar() {
+        Aufzeichnung repository = new Aufzeichnung();
+        Jahresfreigabe freigabe = new Jahresfreigabe("urinet", 2025, TREUHAENDER,
+                "synthetischer-inhaber", Instant.EPOCH, null, null);
+        repository.aktive = List.of(freigabe);
+        JahresfreigabeVerwaltung verwaltung = verwaltung(repository, BenutzerStatus.AKTIV,
+                Set.of(Rolle.TREUHAENDER), false);
+
+        assertThat(verwaltung.aktiveFreigaben(
+                new Benutzer("synthetischer-inhaber", Rolle.INHABER), MANDANT)).containsExactly(freigabe);
+        assertThat(repository.mandant).isEqualTo(MANDANT);
+        assertThatThrownBy(() -> verwaltung.aktiveFreigaben(
+                new Benutzer("mitarbeiter", Rolle.MITARBEITER), MANDANT))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(Fehlercode.NICHT_ERLAUBT);
+        assertThatThrownBy(() -> verwaltung.aktiveFreigaben(
+                new Benutzer("synthetischer-inhaber", Rolle.INHABER), null))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG);
+    }
+
+    @Test
     void zuLangeAkteurKennungWirdVorDemDatenbankzugriffAbgelehnt() {
         Aufzeichnung repository = new Aufzeichnung();
         JahresfreigabeVerwaltung verwaltung = verwaltung(repository, BenutzerStatus.AKTIV,
@@ -169,10 +194,18 @@ class JahresfreigabeVerwaltungTest {
         private boolean freigegeben;
         private int widerrufe;
         private String treuhaender;
+        private MandantCode mandant;
+        private List<Jahresfreigabe> aktive = List.of();
 
         @Override
         public Optional<Jahresfreigabe> letzterStand(int jahr, String treuhaenderId) {
             return Optional.empty();
+        }
+
+        @Override
+        public List<Jahresfreigabe> aktiveFreigaben(MandantCode code) {
+            mandant = code;
+            return aktive;
         }
 
         @Override

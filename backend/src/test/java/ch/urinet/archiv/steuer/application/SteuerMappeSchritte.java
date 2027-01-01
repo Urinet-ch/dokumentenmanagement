@@ -733,6 +733,39 @@ public class SteuerMappeSchritte {
         markierungZuruecksetzen();
     }
 
+    @Und("die Steuermarkierung der fertigen Mappe wird geändert und abgelehnt")
+    public void mappeMarkierungAendernUndAblehnen() throws SQLException {
+        UUID markierungId = markierungen.getFirst();
+        int geaendert = ausfuehren("""
+                insert into m_urinet.steuer_markierung_version
+                    (markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich,
+                     status, status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                     begruendung, konfigurationsversion, geaendert_von, zeit_utc)
+                select markierung_id, version + 1, steuerjahr, kategorie_code, 'Geänderte synthetische Kategorie',
+                       kategorie_bereich, status, status, 2.00, waehrung, betrag_quelle, teilbetrag,
+                       begruendung, konfigurationsversion, 'inhaber-urinet', clock_timestamp()
+                from m_urinet.steuer_markierung_version
+                where markierung_id = ?
+                order by version desc
+                limit 1
+                """, markierungId);
+        assertThat(geaendert).isEqualTo(1);
+        int abgelehnt = ausfuehren("""
+                insert into m_urinet.steuer_markierung_version
+                    (markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich,
+                     status, status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                     begruendung, konfigurationsversion, geaendert_von, zeit_utc)
+                select markierung_id, version + 1, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich,
+                       'ABGELEHNT', status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                       begruendung, konfigurationsversion, 'inhaber-urinet', clock_timestamp()
+                from m_urinet.steuer_markierung_version
+                where markierung_id = ?
+                order by version desc
+                limit 1
+                """, markierungId);
+        assertThat(abgelehnt).isEqualTo(1);
+    }
+
     private void markierungZuruecksetzen() throws SQLException {
         UUID markierungId = markierungen.getFirst();
         int angehaengt = ausfuehren("""
@@ -1064,6 +1097,18 @@ public class SteuerMappeSchritte {
     public void treuhaenderDownloadVersuchen() {
         antwort = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
                 .when().get(downloadPfad(mappeId, steuerjahr));
+    }
+
+    @Wenn("der Treuhänder die fertige Mappe herunterlädt")
+    public void treuhaenderMappeHerunterladen() {
+        antwort = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
+                .when().get(downloadPfad(mappeId, steuerjahr));
+    }
+
+    @Dann("ist die Mappe für den Treuhänder mit Jahresfreigabe weiterhin abrufbar")
+    public void mappeMitJahresfreigabeWeiterhinAbrufbar() {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.header("Content-Type")).startsWith("application/pdf");
     }
 
     @Dann("wird die Mappe für den Treuhänder ohne PDF verweigert")

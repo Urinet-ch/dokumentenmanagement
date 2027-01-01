@@ -124,6 +124,27 @@
         "type" : "string",
         "enum" : [ "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22", "A23", "A24", "A25", "A26", "A27", "A28", "A29", "A30", "A31", "A32", "A33", "A34", "A35", "A36", "A37" ]
       },
+      "AktiveJahresfreigabeDto" : {
+        "type" : "object",
+        "required" : [ "treuhaenderId", "jahr", "freigegebenAm" ],
+        "properties" : {
+          "treuhaenderId" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          },
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 9999,
+            "minimum" : 1
+          },
+          "freigegebenAm" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
+      },
       "Anfrage" : {
         "type" : "object",
         "properties" : {
@@ -14333,6 +14354,34 @@
           }
         },
         "summary" : "Freigeben",
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "get" : {
+        "tags" : [ "Steuerunterlagen" ],
+        "responses" : {
+          "200" : {
+            "description" : "Aktive Jahresfreigaben des eigenen Mandanten",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AktiveJahresfreigabeDto"
+                  }
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Nur der Inhaber darf Jahresfreigaben lesen"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "summary" : "Aktive Freigaben",
         "security" : [ {
           "SecurityScheme" : [ "inhaber" ]
         } ]

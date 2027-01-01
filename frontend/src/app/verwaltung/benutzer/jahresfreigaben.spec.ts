@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import {
+  AktiveJahresfreigabeDto,
   BenutzerAnsicht,
   BenutzerverwaltungService,
   SteuerunterlagenService,
@@ -24,10 +25,23 @@ const EINLADUNG: BenutzerAnsicht = {
   rollen: new Set(['TREUHAENDER']),
   status: 'EINGELADEN',
 };
+const MITARBEITER: BenutzerAnsicht = {
+  id: 'frueher-treu',
+  vorname: 'Alex',
+  nachname: 'Beispiel',
+  rollen: new Set(['MITARBEITER']),
+  status: 'AKTIV',
+};
+const FREIGABE: AktiveJahresfreigabeDto = {
+  treuhaenderId: 'treu-1',
+  jahr: 2099,
+  freigegebenAm: '2026-01-10T10:00:00Z',
+};
 
 const anmeldung = { darf: vi.fn() };
 const benutzerApi = { apiV1BenutzerGet: vi.fn() };
 const steuerApi = {
+  apiV1SteuerJahresfreigabenGet: vi.fn(),
   apiV1SteuerJahresfreigabenPost: vi.fn(),
   apiV1SteuerJahresfreigabenJahrTreuhaenderIdWiderrufenPost: vi.fn(),
 };
@@ -39,6 +53,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
   beforeEach(() => {
     anmeldung.darf.mockReset().mockReturnValue(true);
     benutzerApi.apiV1BenutzerGet.mockReset().mockReturnValue(of([TREUHAENDER, EINLADUNG]));
+    steuerApi.apiV1SteuerJahresfreigabenGet.mockReset().mockReturnValue(of([]));
     steuerApi.apiV1SteuerJahresfreigabenPost.mockReset().mockReturnValue(of(undefined));
     steuerApi.apiV1SteuerJahresfreigabenJahrTreuhaenderIdWiderrufenPost
       .mockReset()
@@ -73,7 +88,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
   }
 
   function jahrEingeben(wert: string): void {
-    const feld = element.querySelector<HTMLInputElement>('#jahresfreigabe-jahr-0')!;
+    const feld = element.querySelector<HTMLInputElement>('#jahresfreigabe-jahr-treu-1')!;
     feld.value = wert;
     feld.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
@@ -84,6 +99,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     await starten();
 
     expect(benutzerApi.apiV1BenutzerGet).not.toHaveBeenCalled();
+    expect(steuerApi.apiV1SteuerJahresfreigabenGet).not.toHaveBeenCalled();
     expect(element.textContent).toContain(TEXTE.jahresfreigaben.keineBerechtigung);
     expect(element.querySelector('section[aria-labelledby="jahresfreigaben-titel"]')).toBeNull();
   });
@@ -101,6 +117,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
       hatA37,
     );
     expect(benutzerApi.apiV1BenutzerGet).toHaveBeenCalledTimes(hatA37 ? 1 : 0);
+    expect(steuerApi.apiV1SteuerJahresfreigabenGet).toHaveBeenCalledTimes(hatA37 ? 1 : 0);
   });
 
   it('zeigt alle Treuhänder und lässt eine offene Einladung ohne Freigabemöglichkeit stehen', async () => {
@@ -120,12 +137,13 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     );
     expect(element.textContent).toContain('Beni Beispiel');
     expect(element.textContent).toContain(TEXTE.jahresfreigaben.einladungOffen);
+    expect(element.textContent).toContain(TEXTE.jahresfreigaben.keineJahre);
     const einladung = [...element.querySelectorAll('li.karte')].find((karte) =>
       karte.textContent?.includes('Beni Beispiel'),
     )!;
     expect(einladung.querySelector('input')).toBeNull();
     expect(einladung.querySelector('button')).toBeNull();
-    expect(element.textContent).toContain(TEXTE.jahresfreigaben.freigabenNichtAbrufbar);
+    expect(element.textContent).not.toContain('werden hier nicht angezeigt');
   });
 
   it('lädt weitere Benutzerseiten, bevor die Treuhänderliste als leer gilt', async () => {
@@ -143,6 +161,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     await starten();
 
     expect(benutzerApi.apiV1BenutzerGet).toHaveBeenCalledTimes(2);
+    expect(steuerApi.apiV1SteuerJahresfreigabenGet).toHaveBeenCalledOnce();
     expect(benutzerApi.apiV1BenutzerGet).toHaveBeenLastCalledWith(
       50,
       undefined,
@@ -191,6 +210,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
       treuhaenderId: 'treu-1',
     });
     expect(benutzerApi.apiV1BenutzerGet).toHaveBeenCalledTimes(2);
+    expect(steuerApi.apiV1SteuerJahresfreigabenGet).toHaveBeenCalledTimes(2);
     expect(element.textContent).toContain(
       TEXTE.jahresfreigaben.erfolgreich('erteilen', 'Aline Muster', 2098),
     );
@@ -198,9 +218,11 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
 
   it('widerruft nach eigener Rückfrage und nennt Person, Jahr und Folgen', async () => {
     const bestaetigen = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    steuerApi.apiV1SteuerJahresfreigabenGet
+      .mockReturnValueOnce(of([FREIGABE]))
+      .mockReturnValueOnce(of([]));
     await starten();
-    jahrEingeben('2099');
-    knopf(TEXTE.jahresfreigaben.widerrufen).click();
+    knopf(TEXTE.jahresfreigaben.widerrufenJahr(2099)).click();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -211,19 +233,21 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
       steuerApi.apiV1SteuerJahresfreigabenJahrTreuhaenderIdWiderrufenPost,
     ).toHaveBeenCalledWith(2099, 'treu-1');
     expect(benutzerApi.apiV1BenutzerGet).toHaveBeenCalledTimes(2);
+    expect(steuerApi.apiV1SteuerJahresfreigabenGet).toHaveBeenCalledTimes(2);
+    expect(element.querySelector('.jahresfreigabe')).toBeNull();
   });
 
   it.each(['GESPERRT', 'DEAKTIVIERT'])(
     'erlaubt bei einem Treuhänder im Status %s nur den Widerruf',
     async (status) => {
       benutzerApi.apiV1BenutzerGet.mockReturnValue(of([{ ...TREUHAENDER, status }]));
+      steuerApi.apiV1SteuerJahresfreigabenGet.mockReturnValue(of([FREIGABE]));
       vi.spyOn(window, 'confirm').mockReturnValue(true);
       await starten();
 
       expect(knopf(TEXTE.jahresfreigaben.erteilen)).toBeUndefined();
       expect(element.textContent).toContain(TEXTE.jahresfreigaben.nichtFreigabefaehig);
-      jahrEingeben('2099');
-      knopf(TEXTE.jahresfreigaben.widerrufen).click();
+      knopf(TEXTE.jahresfreigaben.widerrufenJahr(2099)).click();
       await fixture.whenStable();
 
       expect(
@@ -265,6 +289,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
   it('sperrt beide Aktionen während eines Schreibvorgangs und verhindert doppelte Anfragen', async () => {
     const schreibantwort = new Subject<void>();
     steuerApi.apiV1SteuerJahresfreigabenPost.mockReturnValue(schreibantwort);
+    steuerApi.apiV1SteuerJahresfreigabenGet.mockReturnValue(of([FREIGABE]));
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     await starten();
     jahrEingeben('2098');
@@ -272,7 +297,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     fixture.detectChanges();
 
     expect(knopf(TEXTE.jahresfreigaben.erteilen).disabled).toBe(true);
-    expect(knopf(TEXTE.jahresfreigaben.widerrufen).disabled).toBe(true);
+    expect(knopf(TEXTE.jahresfreigaben.widerrufenJahr(2099)).disabled).toBe(true);
     expect(steuerApi.apiV1SteuerJahresfreigabenPost).toHaveBeenCalledOnce();
     schreibantwort.next();
     schreibantwort.complete();
@@ -280,6 +305,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     fixture.detectChanges();
 
     expect(benutzerApi.apiV1BenutzerGet).toHaveBeenCalledTimes(2);
+    expect(steuerApi.apiV1SteuerJahresfreigabenGet).toHaveBeenCalledTimes(2);
   });
 
   it('zeigt den Ladezustand, solange die Serverabfrage offen ist', async () => {
@@ -303,5 +329,76 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(element.textContent).toContain('Aline Muster');
+  });
+
+  it('zeigt aktive Jahre mit Freigabezeitpunkt und Widerruf für Personen ohne Treuhänderrolle', async () => {
+    benutzerApi.apiV1BenutzerGet.mockReturnValue(of([MITARBEITER]));
+    steuerApi.apiV1SteuerJahresfreigabenGet.mockReturnValue(
+      of([{ ...FREIGABE, treuhaenderId: 'frueher-treu' }]),
+    );
+    await starten();
+
+    const eintrag = element.querySelector('[data-test=jahresfreigaben] li.karte')!;
+    expect(element.textContent).toContain('Alex Beispiel');
+    expect(eintrag.querySelector('h3')?.textContent).toContain('ID: frueher-treu');
+    expect(eintrag.textContent).toContain('Steuerjahr 2099');
+    expect(eintrag.textContent).toContain('Freigegeben am 10.01.2026 11:00');
+    expect(eintrag.querySelector('input')).toBeNull();
+    expect(eintrag.querySelectorAll('button')).toHaveLength(1);
+    expect(eintrag.querySelector('button')?.getAttribute('aria-label')).toBe(
+      TEXTE.jahresfreigaben.widerrufenJahrZiel('Alex Beispiel (ID: frueher-treu)', 2099),
+    );
+    expect(eintrag.querySelector('button')?.getAttribute('aria-label')).toContain(
+      TEXTE.jahresfreigaben.widerrufenJahr(2099),
+    );
+  });
+
+  it('unterscheidet mehrere unbekannte Personen über die sichtbare ID und den Widerrufsnamen', async () => {
+    benutzerApi.apiV1BenutzerGet.mockReturnValue(of([]));
+    steuerApi.apiV1SteuerJahresfreigabenGet.mockReturnValue(
+      of([
+        { ...FREIGABE, treuhaenderId: 'unbekannt-1' },
+        { ...FREIGABE, treuhaenderId: 'unbekannt-2' },
+      ]),
+    );
+    await starten();
+
+    expect(element.textContent).toContain(TEXTE.jahresfreigaben.unbekanntePerson);
+    expect(element.textContent).toContain('ID: unbekannt-1');
+    expect(element.textContent).toContain('ID: unbekannt-2');
+    expect(element.textContent).toContain('Steuerjahr 2099');
+    const widerrufNamen = [
+      ...element.querySelectorAll<HTMLButtonElement>('.jahresfreigabe button'),
+    ].map((button) => button.getAttribute('aria-label'));
+    expect(widerrufNamen).toEqual([
+      TEXTE.jahresfreigaben.widerrufenJahrZiel(
+        'Nicht mehr zugeordnete Person (ID: unbekannt-1)',
+        2099,
+      ),
+      TEXTE.jahresfreigaben.widerrufenJahrZiel(
+        'Nicht mehr zugeordnete Person (ID: unbekannt-2)',
+        2099,
+      ),
+    ]);
+  });
+
+  it('zeigt einen Fehler statt eines Leerzustands, wenn die Freigabeliste nicht lädt', async () => {
+    benutzerApi.apiV1BenutzerGet.mockReturnValue(of([]));
+    steuerApi.apiV1SteuerJahresfreigabenGet
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of([]));
+    await starten();
+
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.httpFehler.server);
+    expect(element.querySelector('.leer')).toBeNull();
+    expect(element.querySelector('[data-test=jahresfreigaben]')).toBeNull();
+    knopf(TEXTE.jahresfreigaben.erneut).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(steuerApi.apiV1SteuerJahresfreigabenGet).toHaveBeenCalledTimes(2);
+    expect(element.querySelector('.leer')?.textContent).toContain(
+      TEXTE.jahresfreigaben.keineTreuhaender,
+    );
   });
 });

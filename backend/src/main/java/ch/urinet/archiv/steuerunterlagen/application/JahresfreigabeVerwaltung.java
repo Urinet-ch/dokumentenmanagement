@@ -14,6 +14,7 @@ import jakarta.transaction.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 
 /** Erteilen und Widerrufen einer Jahresfreigabe; Dokument- und Schreibrechte bleiben unberührt. */
@@ -36,6 +37,15 @@ public class JahresfreigabeVerwaltung {
     }
 
     @Transactional
+    public List<Jahresfreigabe> aktiveFreigaben(Benutzer akteur, MandantCode mandant) {
+        akteurPruefen(akteur);
+        if (mandant == null) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        return repository.aktiveFreigaben(mandant);
+    }
+
+    @Transactional
     public void freigeben(Benutzer akteur, MandantCode mandant, int jahr, String treuhaenderId) {
         String id = pruefen(akteur, mandant, jahr, treuhaenderId);
         zielPruefen(id);
@@ -49,17 +59,21 @@ public class JahresfreigabeVerwaltung {
     }
 
     private String pruefen(Benutzer akteur, MandantCode mandant, int jahr, String treuhaenderId) {
+        akteurPruefen(akteur);
+        String id = treuhaenderId == null ? "" : treuhaenderId.strip();
+        if (mandant == null || jahr < 1 || jahr > 9999 || !BenutzerLesen.gueltigeKennung(id)) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        return id;
+    }
+
+    private static void akteurPruefen(Benutzer akteur) {
         if (akteur == null || akteur.rolle() != Rolle.INHABER) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
         if (!Jahresfreigabe.benutzerkennungGueltig(akteur.id())) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        String id = treuhaenderId == null ? "" : treuhaenderId.strip();
-        if (mandant == null || jahr < 1 || jahr > 9999 || !BenutzerLesen.gueltigeKennung(id)) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
-        return id;
     }
 
     private void zielPruefen(String id) {

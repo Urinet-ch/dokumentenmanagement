@@ -11,19 +11,27 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Observable, concatMap, of } from 'rxjs';
+import { Observable, concatMap, forkJoin, of } from 'rxjs';
 import {
+  AktiveJahresfreigabeDto,
   BenutzerAnsicht,
   BenutzerverwaltungService,
   SteuerunterlagenService,
 } from '../../gemeinsam/api';
 import { httpFehlerMeldung } from '../../gemeinsam/http-fehler';
+import { zeitpunkt } from '../../gemeinsam/format';
 import { schreibanfrage } from '../../gemeinsam/schreibanfrage';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { name } from './benutzer-logik';
 
 const SEITENGROESSE = 50;
+
+type PersonMitFreigaben = {
+  id: string;
+  benutzer?: BenutzerAnsicht;
+  freigaben: AktiveJahresfreigabeDto[];
+};
 
 @Component({
   selector: 'app-jahresfreigaben',
@@ -41,7 +49,8 @@ export class Jahresfreigaben implements OnInit {
 
   protected readonly texte = TEXTE.jahresfreigaben;
   protected readonly benutzerName = name;
-  protected readonly treuhaender = signal<readonly BenutzerAnsicht[] | null>(null);
+  protected readonly zeitpunkt = zeitpunkt;
+  protected readonly personen = signal<readonly PersonMitFreigaben[] | null>(null);
   protected readonly laedt = signal(false);
   protected readonly aktionLaeuft = signal(false);
   protected readonly fehler = signal<string | null>(null);
@@ -56,21 +65,24 @@ export class Jahresfreigaben implements OnInit {
   protected laden(): void {
     if (!this.anmeldung.darf('A37')) {
       this.keineBerechtigung.set(true);
-      this.treuhaender.set(null);
+      this.personen.set(null);
       return;
     }
 
     this.keineBerechtigung.set(false);
     this.fehler.set(null);
-    this.treuhaender.set(null);
+    this.personen.set(null);
     this.laedt.set(true);
-    this.alleBenutzerLaden(0, [])
+    forkJoin({
+      benutzer: this.alleBenutzerLaden(0, []),
+      freigaben: this.steuerApi.apiV1SteuerJahresfreigabenGet('body', false, {
+        transferCache: false,
+      }),
+    })
       .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe({
-        next: (benutzer) => {
-          this.treuhaender.set(
-            benutzer.filter((person) => Array.from(person.rollen ?? []).includes('TREUHAENDER')),
-          );
+        next: ({ benutzer, freigaben }) => {
+          this.personen.set(this.gruppieren(benutzer, freigaben));
           this.laedt.set(false);
           this.aktionLaeuft.set(false);
         },
@@ -78,20 +90,24 @@ export class Jahresfreigaben implements OnInit {
       });
   }
 
-  protected darfFreigeben(person: BenutzerAnsicht): boolean {
-    const rollen = Array.from(person.rollen ?? []);
+  protected darfFreigeben(person: PersonMitFreigaben): boolean {
+    const benutzer = person.benutzer;
+    const rollen = Array.from(benutzer?.rollen ?? []);
     return (
-      person.status === 'AKTIV' &&
-      person.rollenkonflikt !== true &&
-      Boolean(person.id) &&
+      Boolean(benutzer?.id) &&
+      benutzer?.status === 'AKTIV' &&
+      benutzer.rollenkonflikt !== true &&
       rollen.length === 1 &&
       rollen[0] === 'TREUHAENDER'
     );
   }
 
-  /** Widerrufen nimmt nur Rechte weg und geht darum auch bei gesperrten Treuhändern; sonst gälte die Freigabe weiter. */
-  protected darfWiderrufen(person: BenutzerAnsicht): boolean {
-    return person.status !== 'EINGELADEN' && Boolean(person.id);
+  protected personName(person: PersonMitFreigaben): string {
+    return person.benutzer ? this.benutzerName(person.benutzer) : this.texte.unbekanntePerson;
+  }
+
+  protected personBezeichnung(person: PersonMitFreigaben): string {
+    return `${this.personName(person)} (${this.texte.benutzerId}: ${person.id})`;
   }
 
   protected jahrGueltig(wert: string): boolean {
@@ -100,30 +116,29 @@ export class Jahresfreigaben implements OnInit {
     return Number.isInteger(jahr) && jahr >= 1 && jahr <= 9999;
   }
 
-  protected jahrWert(benutzerId: string | undefined): string {
-    return benutzerId ? (this.jahre()[benutzerId] ?? '') : '';
+  protected jahrWert(benutzerId: string): string {
+    return this.jahre()[benutzerId] ?? '';
   }
 
-  protected jahrEingeben(benutzerId: string | undefined, wert: string): void {
-    if (!benutzerId) return;
+  protected jahrEingeben(benutzerId: string, wert: string): void {
     this.jahre.update((jahre) => ({ ...jahre, [benutzerId]: wert }));
   }
 
   protected aendern(
-    person: BenutzerAnsicht,
+    person: PersonMitFreigaben,
     jahrText: string,
     art: 'erteilen' | 'widerrufen',
   ): void {
     if (
       !this.anmeldung.darf('A37') ||
       this.aktionLaeuft() ||
-      !(art === 'erteilen' ? this.darfFreigeben(person) : this.darfWiderrufen(person)) ||
       !person.id ||
+      (art === 'erteilen' && !this.darfFreigeben(person)) ||
       !this.jahrGueltig(jahrText)
     )
       return;
     const jahr = Number(jahrText);
-    const personName = this.benutzerName(person);
+    const personName = this.personName(person);
     const rueckfrage =
       art === 'erteilen'
         ? this.texte.rueckfrageErteilen(personName, jahr)
@@ -135,8 +150,14 @@ export class Jahresfreigaben implements OnInit {
     this.aktionLaeuft.set(true);
     const anfrage =
       art === 'erteilen'
-        ? this.steuerApi.apiV1SteuerJahresfreigabenPost({ jahr, treuhaenderId: person.id })
-        : this.steuerApi.apiV1SteuerJahresfreigabenJahrTreuhaenderIdWiderrufenPost(jahr, person.id);
+        ? this.steuerApi.apiV1SteuerJahresfreigabenPost({
+            jahr,
+            treuhaenderId: person.id,
+          })
+        : this.steuerApi.apiV1SteuerJahresfreigabenJahrTreuhaenderIdWiderrufenPost(
+            jahr,
+            person.id,
+          );
     schreibanfrage(anfrage)
       .pipe(takeUntilDestroyed(this.zerstoert))
       .subscribe({
@@ -148,12 +169,47 @@ export class Jahresfreigaben implements OnInit {
           this.aktionLaeuft.set(false);
           if (fehler instanceof HttpErrorResponse && fehler.status === 403) {
             this.keineBerechtigung.set(true);
-            this.treuhaender.set(null);
+            this.personen.set(null);
           } else {
             this.fehler.set(this.texte.aktionFehler(httpFehlerMeldung(fehler)));
           }
         },
       });
+  }
+
+  private gruppieren(
+    benutzer: readonly BenutzerAnsicht[],
+    freigaben: readonly AktiveJahresfreigabeDto[],
+  ): readonly PersonMitFreigaben[] {
+    const personen = new Map<string, PersonMitFreigaben>();
+    for (const person of benutzer) {
+      if (person.id) {
+        personen.set(person.id, { id: person.id, benutzer: person, freigaben: [] });
+      }
+    }
+    for (const freigabe of freigaben) {
+      const person = personen.get(freigabe.treuhaenderId) ?? {
+        id: freigabe.treuhaenderId,
+        freigaben: [],
+      };
+      person.freigaben.push(freigabe);
+      personen.set(person.id, person);
+    }
+    return [...personen.values()]
+      .filter(
+        (person) =>
+          person.freigaben.length > 0 ||
+          Array.from(person.benutzer?.rollen ?? []).includes('TREUHAENDER'),
+      )
+      .map((person) => ({
+        ...person,
+        freigaben: [...person.freigaben].sort((a, b) => b.jahr - a.jahr),
+      }))
+      .sort(
+        (a, b) =>
+          this.personName(a).localeCompare(this.personName(b), 'de-CH') ||
+          a.id.localeCompare(b.id, 'de-CH'),
+      );
   }
 
   private alleBenutzerLaden(
@@ -178,7 +234,7 @@ export class Jahresfreigaben implements OnInit {
     this.aktionLaeuft.set(false);
     if (fehler instanceof HttpErrorResponse && fehler.status === 403) {
       this.keineBerechtigung.set(true);
-      this.treuhaender.set(null);
+      this.personen.set(null);
     } else {
       this.fehler.set(this.texte.ladeFehler(httpFehlerMeldung(fehler)));
     }

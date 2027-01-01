@@ -125,8 +125,11 @@ Funktionalität: Wissenschat und Archivchat (Requirement 21, Aufgabe 18.1)
     Wenn ein Archivwerkzeug im Wissenskontext aufgerufen wird
     Dann antwortet das Archivwerkzeug mit «Werkzeug nicht verfügbar» und das Wissenswerkzeug mit der Seite
 
-  @req-21.3
+  @req-21.3 @infra-jahresfreigabe-testidentitaeten
   Szenario: Der Archivchat bleibt unverändert: mit und ohne angelegtes Gespräch alle Archivwerkzeuge und der Archivprompt
+    Angenommen eine synthetische Jahresfreigabe für das Jahr 2025
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 204
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art  | inhalt     | argumente | tokens |
       | 1       | text | Guten Tag. |           | 5/2    |
@@ -137,8 +140,11 @@ Funktionalität: Wissenschat und Archivchat (Requirement 21, Aufgabe 18.1)
     Und hat die Antwort im Gespräch die Systemprompt-Version «chat-v1-[0-9a-f]{12}»
     Und sind in «urinet» 1 Einträge mit dem Zweck «CHAT» in ki_verbrauch, in «vhf-gsk» keiner
 
-  @req-21.3 @req-21.5
+  @req-21.3 @req-21.5 @infra-jahresfreigabe-testidentitaeten
   Szenario: Ein Client ohne Modus fragt wie bisher und führt ein Gespräch im Modus ARCHIV
+    Angenommen eine synthetische Jahresfreigabe für das Jahr 2025
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 204
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art  | inhalt     | argumente | tokens |
       | 1       | text | Guten Tag. |           | 5/2    |
