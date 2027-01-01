@@ -114,6 +114,9 @@ describe('Steuerübersicht', () => {
     const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
     const post = http.expectOne('/api/v1/steuerjahre/2025/mappen');
     expect(post.request.method).toBe('POST');
+    expect(post.request.headers.get('Idempotency-Key')).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
     post.flush({ id });
     expect(navigation).toHaveBeenCalledWith(
       [],
@@ -160,8 +163,9 @@ describe('Steuerübersicht', () => {
     }
   });
 
-  it('fordert eine Steuermappe bei Doppelklick einmal an und erlaubt nach Fehler den erneuten Versuch', () => {
+  it('verwendet den Schlüssel bei unklarem Fehler erneut und erneuert ihn nach Erfolg oder Jahreswechsel', () => {
     konfigurieren(new Set(['A32', 'A34']));
+    const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
@@ -175,6 +179,10 @@ describe('Steuerübersicht', () => {
 
     const anfrage = http.expectOne((req) => req.url.endsWith('/mappen'));
     expect(anfrage.request.method).toBe('POST');
+    const schluessel = anfrage.request.headers.get('Idempotency-Key');
+    expect(schluessel).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
     http.expectNone((req) => req.url.endsWith('/mappen'));
     fixture.detectChanges();
     expect(anfordern.disabled).toBe(true);
@@ -184,7 +192,25 @@ describe('Steuerübersicht', () => {
 
     klick();
     const erneut = http.expectOne((req) => req.url.endsWith('/mappen'));
-    erneut.flush({ fehlercode: 'STATUS_KONFLIKT' }, { status: 503, statusText: 'Service Unavailable' });
+    expect(erneut.request.headers.get('Idempotency-Key')).toBe(schluessel);
+    const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
+    erneut.flush({ id });
+    expect(navigation).toHaveBeenCalled();
+
+    klick();
+    const nachErfolg = http.expectOne((req) => req.url.endsWith('/mappen'));
+    const neuerSchluessel = nachErfolg.request.headers.get('Idempotency-Key');
+    expect(neuerSchluessel).not.toBe(schluessel);
+    nachErfolg.flush({ id: '788f8fb7-43dd-45d5-a040-9a9d8b8b8506' });
+
+    const jahr = element.querySelector<HTMLInputElement>('#steuerjahr')!;
+    jahr.value = '2026';
+    jahr.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    klick();
+    const neuesJahr = http.expectOne('/api/v1/steuerjahre/2026/mappen');
+    expect(neuesJahr.request.headers.get('Idempotency-Key')).not.toBe(neuerSchluessel);
+    neuesJahr.flush({ id: '788f8fb7-43dd-45d5-a040-9a9d8b8b8506' });
     fixture.detectChanges();
     expect(anfordern.disabled).toBe(false);
     fixture.destroy();

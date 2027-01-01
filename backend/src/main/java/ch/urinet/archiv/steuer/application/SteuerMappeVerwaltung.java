@@ -2,6 +2,7 @@ package ch.urinet.archiv.steuer.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.application.WiederholungsSchutz;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -30,29 +31,57 @@ public class SteuerMappeVerwaltung {
     private final SteuerkategorienAbfrage kategorien;
     private final AuftragService auftraege;
     private final Berechtigung berechtigung;
+    private final WiederholungsSchutz wiederholungen;
     private final Clock uhr;
 
     @Inject
     public SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter,
                                  SteuerkategorienAbfrage kategorien, AuftragService auftraege,
-                                 Berechtigung berechtigung) {
-        this(repository, sichtfilter, kategorien, auftraege, berechtigung, Clock.systemUTC());
+                                 Berechtigung berechtigung, WiederholungsSchutz wiederholungen) {
+        this(repository, sichtfilter, kategorien, auftraege, berechtigung, wiederholungen, Clock.systemUTC());
     }
 
     SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter, SteuerkategorienAbfrage kategorien,
                           AuftragService auftraege, Berechtigung berechtigung, Clock uhr) {
+        this(repository, sichtfilter, kategorien, auftraege, berechtigung, null, uhr);
+    }
+
+    SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter,
+                          SteuerkategorienAbfrage kategorien, AuftragService auftraege, Berechtigung berechtigung,
+                          WiederholungsSchutz wiederholungen, Clock uhr) {
         this.repository = repository;
         this.sichtfilter = sichtfilter;
         this.kategorien = kategorien;
         this.auftraege = auftraege;
         this.berechtigung = berechtigung;
+        this.wiederholungen = wiederholungen;
         this.uhr = uhr;
     }
 
     @Transactional
     public SteuerMappe anfordern(Benutzer benutzer, int steuerjahr) {
         pruefen(benutzer, steuerjahr);
+        return anlegen(benutzer, steuerjahr, null, null);
+    }
+
+    @Transactional
+    public SteuerMappe anfordern(Benutzer benutzer, int steuerjahr, UUID schluessel, byte[] anfrage) {
+        pruefen(benutzer, steuerjahr);
+        return anlegen(benutzer, steuerjahr, schluessel, anfrage);
+    }
+
+    private SteuerMappe anlegen(Benutzer benutzer, int steuerjahr, UUID schluessel, byte[] anfrage) {
         UUID id = UUID.randomUUID();
+        if (schluessel != null) {
+            WiederholungsSchutz.Reservierung reservierung = wiederholungen.starten(benutzer.id(),
+                    "POST /api/v1/steuerjahre/{jahr}/mappen", schluessel, anfrage, id);
+            if (!reservierung.neu()) {
+                return repository.laden(reservierung.ergebnisId())
+                        .filter(mappe -> mappe.steuerjahr() == steuerjahr)
+                        .orElseThrow(() -> new IllegalStateException("Steuermappe der Wiederholungsanfrage fehlt"));
+            }
+            id = reservierung.ergebnisId();
+        }
         if (!repository.anlegen(id, steuerjahr, benutzer.id(), benutzer.rolle().name())) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }

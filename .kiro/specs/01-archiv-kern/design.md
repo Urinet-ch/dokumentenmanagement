@@ -31,6 +31,17 @@ fehlgeschlagener Erstversuch, abgelaufener Schlüssel, gleiche Namen mit neuem S
 und Browser-Test für stabilen Schlüssel bei Wiederholung. Die sechs übrigen Aufrufstellen
 aus Req 17.18 werden in Folgeaufträgen ergänzt.
 
+### Umsetzung (Wiederholungsschutz, Auftrag 2: Steuer, 01.01.2027)
+
+`POST /dokumente/{id}/steuer-markierungen` bindet die Dokument-ID in die Prüfsumme ein und liefert bei gleicher Person,
+gleichem Schlüssel und gleichem Inhalt die angelegte Markierung zurück; gleichlautende Markierungen mit neuem Schlüssel
+bleiben möglich. `POST /steuerjahre/{jahr}/mappen` bindet das Jahr ein, prüft die Jahresfreigabe vor jeder Anfrage erneut
+und liefert bei Wiederholung dieselbe Mappe auch nach Abschluss oder Fehler zurück, ohne einen zweiten Auftrag
+einzureihen. Die vorhandene Schranke für eine offene Mappe bleibt unverändert. Beide Pfade nutzen die gemeinsame
+transaktionale `WiederholungsSchutz`-Komponente und benötigen kein weiteres Changeset. Die Korrektur im Eingangskorb und
+die Mappenanforderung behalten ihren Schlüssel bei einem unklaren Netzfehler; Erfolg oder geänderte Eingaben erneuern
+ihn. Für andere Aufrufstellen gilt weiterhin Aufgabe 57.1 bzw. deren Folgeauftrag.
+
 ### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
 - Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.
 - Der Kontakt wird sofort gespeichert, seine ID aber nur im Kartenentwurf gehalten und erst mit der Dokumentbestätigung gesendet. Ein verworfener Entwurf löscht den Kontakt nicht. Nach einem nicht eindeutig beantworteten Speichern wird erneut gesucht, um eine doppelte Anlage zu vermeiden.

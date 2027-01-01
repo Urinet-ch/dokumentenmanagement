@@ -3,6 +3,8 @@ package ch.urinet.archiv.steuer.adapter.in.rest;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import com.fasterxml.jackson.core.JacksonException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
@@ -63,14 +65,17 @@ public class SteuerMarkierungResource {
     private final SecurityIdentity identitaet;
     private final ZugriffProtokoll protokoll;
     private final HttpServerRequest anfrage;
+    private final ObjectMapper mapper;
 
     public SteuerMarkierungResource(SteuerMarkierungen steuerMarkierungen, MandantAufloesung mandant,
-                                    SecurityIdentity identitaet, ZugriffProtokoll protokoll, HttpServerRequest anfrage) {
+                                    SecurityIdentity identitaet, ZugriffProtokoll protokoll, HttpServerRequest anfrage,
+                                    ObjectMapper mapper) {
         this.steuerMarkierungen = steuerMarkierungen;
         this.mandant = mandant;
         this.identitaet = identitaet;
         this.protokoll = protokoll;
         this.anfrage = anfrage;
+        this.mapper = mapper;
     }
 
     @Schema(name = "SteuerMarkierungAngaben", description = "Vollständiger Stand für Anlegen oder Ändern. "
@@ -169,22 +174,57 @@ public class SteuerMarkierungResource {
     @Operation(summary = "Steuermarkierung als Vorschlag anlegen",
             description = "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Im Eingangskorb kann "
                     + "ein unvollständiger KI-Vorschlag korrigiert werden; manuelle Beträge benötigen eine Begründung.")
+    @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = false,
+            description = "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+            schema = @Schema(format = "uuid"))
     @APIResponse(responseCode = "201", description = "Vorschlag angelegt",
             headers = @Header(name = "ETag", description = "Version für If-Match"),
             content = @Content(schema = @Schema(implementation = MarkierungDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: Steuerfunktion nicht freigeschaltet")
     @APIResponse(responseCode = "404", description = "Dokument nicht gefunden")
-    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Dokument nicht archiviert")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Dokument nicht archiviert oder "
+            + "Schlüssel mit anderem Anfrageinhalt")
     @APIResponse(responseCode = "422", description = "Kategorie oder manuelle Begründung ungültig")
-    public Response anlegen(@PathParam("id") UUID dokumentId, AngabenDto dto) {
+    public Response anlegen(@PathParam("id") UUID dokumentId, AngabenDto dto,
+                            @HeaderParam("Idempotency-Key") String idempotencyKey) {
         mandant.pruefen();
         if (dto == null) {
             throw new FachFehler(Fehlercode.PFLICHTFELD_FEHLT);
         }
-        SteuerMarkierung markierung = steuerMarkierungen.anlegen(dokumentId, dto.angaben(), benutzer());
+        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        SteuerMarkierung markierung = schluessel == null
+                ? steuerMarkierungen.anlegen(dokumentId, dto.angaben(), benutzer())
+                : steuerMarkierungen.anlegen(dokumentId, dto.angaben(), benutzer(), schluessel,
+                        serialisieren(dokumentId, dto));
         protokollieren(ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN, markierung);
         return antwort(Response.status(Response.Status.CREATED), markierung);
+    }
+
+    private UUID idempotenzSchluessel(String wert) {
+        if (wert == null) {
+            return null;
+        }
+        try {
+            UUID schluessel = UUID.fromString(wert);
+            if (!schluessel.toString().equalsIgnoreCase(wert)) {
+                throw new IllegalArgumentException();
+            }
+            return schluessel;
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+    }
+
+    private byte[] serialisieren(UUID dokumentId, AngabenDto angaben) {
+        try {
+            return mapper.writeValueAsBytes(new AnlegeAnfrage(dokumentId, angaben));
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Steuermarkierungsanfrage nicht serialisiert", e);
+        }
+    }
+
+    private record AnlegeAnfrage(UUID dokumentId, AngabenDto angaben) {
     }
 
     @GET
