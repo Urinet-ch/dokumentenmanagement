@@ -22,8 +22,10 @@ Reproduzierbarkeit standardmässig `1970-01-01T00:00:00Z`; mit `--erzeugt-am 202
 kann die tatsächliche Erstellungszeit ausdrücklich angegeben werden. Ein vorhandener Paketkopf behält
 seine eigene Zeit.
 
-Der Bericht enthält Codes und Paketpfade, keine Seiteninhalte; `--json` liefert `befunde`, `hinweise`
-und `prozesshinweis`. Exit-Code 0 bedeutet keinen offline feststellbaren sperrenden Befund, 1 einen
+Befunde und Hinweise nennen relative Pfade im Paket, keine lokalen absoluten Pfade oder Seiteninhalte.
+Steuerzeichen in Pfaden werden in der Textausgabe als `\uXXXX` dargestellt. Die Textausgabe zeigt pro
+Kategorie höchstens 20 Meldungen und zählt weitere; `--json` bleibt vollständig und liefert unverändert
+`befunde`, `hinweise` und `prozesshinweis`. Exit-Code 0 bedeutet keinen offline feststellbaren sperrenden Befund, 1 einen
 Befund oder Bedienungs-/Dateifehler. Der Import prüft jedes Paket erneut und ist massgeblich: Ob eine
 Quelle im richtigen Mandanten archiviert und sichtbar ist, die Dokumentseiten stimmen, ein Pfad schon
 vergeben ist und welche Stufe die Hülle hat, lässt sich offline nicht bestimmen.

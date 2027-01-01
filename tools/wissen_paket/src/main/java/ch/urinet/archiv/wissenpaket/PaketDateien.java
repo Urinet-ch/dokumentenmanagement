@@ -65,9 +65,11 @@ final class PaketDateien {
         boolean kopfErgaenzt = !dateien.containsKey("paket.yaml");
         if (kopfErgaenzt) dateien.put("paket.yaml", kopf);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
+        String letzterPfad = "";
         try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
             for (var eintrag : dateien.entrySet()) {
                 ZipEntry e = new ZipEntry(eintrag.getKey());
+                letzterPfad = e.getName();
                 e.setTimeLocal(java.time.LocalDateTime.of(1980, 1, 1, 0, 0));
                 byte[] daten = eintrag.getValue();
                 boolean hochKomprimierbar = daten.length > komprimierteGroesse(daten) * (long) G.verhaeltnis();
@@ -82,11 +84,13 @@ final class PaketDateien {
                     zip.write(daten);
                 }
                 zip.closeEntry();
-                if (out.size() > G.zipBytes()) throw new WissensPaketException(WissensPaketException.Code.DATEI_ZU_GROSS, "");
+                if (out.size() > G.zipBytes())
+                    throw new WissensPaketException(WissensPaketException.Code.DATEI_ZU_GROSS, letzterPfad);
             }
         }
         byte[] daten = out.toByteArray();
-        if (daten.length > G.zipBytes()) throw new WissensPaketException(WissensPaketException.Code.DATEI_ZU_GROSS, "");
+        if (daten.length > G.zipBytes())
+            throw new WissensPaketException(WissensPaketException.Code.DATEI_ZU_GROSS, letzterPfad);
         return new OrdnerPaket(daten, kopfErgaenzt);
     }
 
