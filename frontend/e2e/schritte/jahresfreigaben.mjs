@@ -271,7 +271,7 @@ Then('zeigt die Karte das freigegebene Jahr samt Zeitpunkt für diese Person', a
 
 When('ich die Freigabe für Steuerjahr 2025 mit der Tastatur widerrufe', async function () {
   const knopf = this.seite.getByRole('button', {
-    name: 'Jahresfreigabe für Steuerjahr 2025 widerrufen; Zielperson: Nicht mehr zugeordnete Person (ID: frueher-treu)',
+    name: 'Jahresfreigabe für Steuerjahr 2025 widerrufen; Zielperson: Alex Beispiel (ID: frueher-treu)',
     exact: true,
   });
   await this.seite.evaluate(() => document.activeElement?.blur());
