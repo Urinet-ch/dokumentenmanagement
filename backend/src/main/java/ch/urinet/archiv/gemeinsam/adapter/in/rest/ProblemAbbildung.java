@@ -89,6 +89,10 @@ public class ProblemAbbildung {
             return builder(ProblemAntwort.mitErweiterung(fehler.code(), "grund", zuViele.grund().name()))
                     .header(HttpHeaders.RETRY_AFTER, Long.toString(zuViele.wartezeitSekunden())).build();
         }
+        String problemDetail = fehler.problemDetail();
+        if (problemDetail != null) {
+            return builder(ProblemAntwort.mitDetail(fehler.code(), problemDetail)).build();
+        }
         if (fehler.code() == Fehlercode.NICHT_ANGEMELDET) {
             return nichtAngemeldet();
         }

@@ -82,6 +82,7 @@ public class CsvImportSchritte {
     private final Map<String, UUID> kontakte = new LinkedHashMap<>();
     private final Map<String, List<UUID>> importSchluessel = new HashMap<>();
     private final List<Response> wiederholungsAntworten = new ArrayList<>();
+    private final List<Response> crmImportAntworten = new ArrayList<>();
     private Duration dauer;
     private CountDownLatch freigeben;
     private CompletableFuture<Void> sperre;
@@ -343,6 +344,11 @@ public class CsvImportSchritte {
         assertThat(mitschnitt.volltext()).doesNotContain(a).doesNotContain(b);
     }
 
+    @Dann("enthält die Antwort den CSV-Wert «{}» nicht")
+    public void antwortOhneCsvWert(String wert) {
+        assertThat(antwort.asString()).doesNotContain(wert);
+    }
+
     @Angenommen("der CSV-Import schneidet das Log mit")
     public void logMitschneiden() {
         mitschnitt = LogMitschnitt.starten();
@@ -371,6 +377,22 @@ public class CsvImportSchritte {
     public void textHochladen(String benutzer, String text) {
         hochladen(benutzer, "kontakt", "false", "kontakte.csv",
                 text.replace("{RIESIG}", "x".repeat(10_001)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Wenn("«{word}» im Mandanten «{word}» diese Kontakt-CSV mit Schlüssel «{}» hochlädt:")
+    public void textMitSchluesselHochladen(String benutzer, String mandant, String schluessel, String text) {
+        benutzt = true;
+        importSchluessel.computeIfAbsent(mandant, ignoriert -> new ArrayList<>()).add(UUID.fromString(schluessel));
+        hochgeladen = text.getBytes(StandardCharsets.UTF_8);
+        Response ergebnis = given().auth().oauth2(Testanmeldung.token(benutzer)).header("Idempotency-Key", schluessel)
+                .queryParam("art", "kontakt").queryParam("vollexport", "false")
+                .multiPart("datei", "kontakte.csv", hochgeladen, "text/csv").when().post(UPLOAD);
+        crmImportAntworten.add(ergebnis);
+        antwort = ergebnis;
+        if (ergebnis.statusCode() == 200 || ergebnis.statusCode() == 202) {
+            laufId = ergebnis.path("lauf.id");
+            vorschlag = ergebnis.path("vorschlagZuordnung");
+        }
     }
 
     /**
@@ -554,6 +576,15 @@ public class CsvImportSchritte {
         Response zwei = wiederholungsAntworten.getLast();
         assertThat(eins.statusCode()).isEqualTo(200);
         assertThat(zwei.statusCode()).isEqualTo(200);
+        assertThat(eins.<String>path("lauf.id")).isNotNull().isNotEqualTo(zwei.path("lauf.id"));
+    }
+
+    @Dann("sind die letzten beiden CRM-CSV-Uploads verschiedene Läufe")
+    public void verschiedeneCrmLaeufe() {
+        Response eins = crmImportAntworten.get(crmImportAntworten.size() - 2);
+        Response zwei = crmImportAntworten.getLast();
+        assertThat(eins.statusCode()).isIn(200, 202);
+        assertThat(zwei.statusCode()).isIn(200, 202);
         assertThat(eins.<String>path("lauf.id")).isNotNull().isNotEqualTo(zwei.path("lauf.id"));
     }
 
