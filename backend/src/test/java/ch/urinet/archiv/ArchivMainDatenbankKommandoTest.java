@@ -1,5 +1,6 @@
 package ch.urinet.archiv;
 
+import ch.urinet.archiv.dokument.adapter.in.kommando.VolltextNfcKommando;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,6 +49,13 @@ class ArchivMainDatenbankKommandoTest {
     }
 
     @Test
+    void volltextNfcKommandoErfordertEinenGueltigenMandanten() {
+        assertThat(ArchivMain.aufrufPruefen("volltext-nfc", "urinet")).isEmpty();
+        assertThat(ArchivMain.aufrufPruefen("volltext-nfc", "urinet", "--schreiben")).isEmpty();
+        assertThat(ArchivMain.aufrufPruefen("volltext-nfc", "../fremd")).contains(VolltextNfcKommando.AUFRUF);
+    }
+
+    @Test
     void betriebskommandosNutzenEigentuemerNurFuerMandantenanlageUndAbbau() {
         for (String[] kommando : new String[][]{
                 {"token", "erstellen", "probe", "test", "import"},
@@ -70,6 +78,8 @@ class ArchivMainDatenbankKommandoTest {
                 {"manifest", "pruefen", "2026-01-01", "--mandant", "probe"},
                 {"manifest", "pruefen", "2026-01-01", "--mandant", "probe", "--ohne-datenbank"},
                 {"sicherung", "inventar", "--mandant", "probe"},
+                {"volltext-nfc", "probe"},
+                {"volltext-nfc", "probe", "--schreiben"},
         }) {
             assertThat(ArchivMain.brauchtEigentuemer(kommando))
                     .as(String.join(" ", kommando)).isFalse();
