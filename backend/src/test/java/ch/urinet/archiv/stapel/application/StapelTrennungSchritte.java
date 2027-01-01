@@ -55,6 +55,7 @@ public class StapelTrennungSchritte {
 
     private Path arbeitsverzeichnis;
     private Path original;
+    private byte[] originalVorher;
     private StapelSpeicher speicher;
     private UUID abschlussId;
     private int abschlussAuftraege;
@@ -71,6 +72,7 @@ public class StapelTrennungSchritte {
         arbeitsverzeichnis = Files.createTempDirectory("stapel-trennung-test-");
         original = arbeitsverzeichnis.resolve("original.pdf");
         Files.write(original, StapelRundlaufPdf.erzeugen());
+        originalVorher = Files.readAllBytes(original);
         List<AnalysierteSeite> seiten = new PdfBoxSeitenAnalyse()
                 .analysieren(original, new java.math.BigDecimal("0.005"));
         speicher = new StapelSpeicher(new StapelTrennungSpeicher.Stapel(STAPEL_ID,
@@ -174,6 +176,7 @@ public class StapelTrennungSchritte {
             assertThat(pdf.getNumberOfPages()).isEqualTo(7);
             assertThat(pdf.getPage(0).getRotation()).isEqualTo(90);
         }
+        assertThat(Files.readAllBytes(original)).isEqualTo(originalVorher);
         Path gedrehterAuszug = arbeitsverzeichnis.resolve("gedreht.pdf");
         new PdfBoxStapelPdfAuszug().erzeugen(original, List.of(1), gedrehterAuszug);
         try (PDDocument pdf = Loader.loadPDF(gedrehterAuszug.toFile())) {
