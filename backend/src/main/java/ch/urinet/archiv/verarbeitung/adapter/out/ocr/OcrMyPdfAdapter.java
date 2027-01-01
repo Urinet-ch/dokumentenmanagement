@@ -90,6 +90,8 @@ public class OcrMyPdfAdapter implements OcrPort {
     private static final Pattern SEITE = Pattern.compile("seite-(\\d+)\\.(?:tif|ppm)");
     /** Auflösung des Golden-Laufs ({@code pdftoppm -r 300}). */
     static final int RENDER_DPI = 300;
+    /** Eigene kurze Grenze: Ein grosses Formular darf die Frist der ganzen Verarbeitung nicht aufbrauchen (Req 5.11). */
+    private static final Duration FORMULAR_ZEITGRENZE = Duration.ofSeconds(20);
     private static final int VORSCHAU_DPI = 72;
     static final int MIN_DPI = 10;
     private static final long MAX_SEITENINHALT_BYTES = 16L * 1024 * 1024;
@@ -293,10 +295,13 @@ public class OcrMyPdfAdapter implements OcrPort {
             Path fassung = fehlt.isEmpty() ? pdfa : eingang;
             String volltext = text(fassung, fehlt.isEmpty());
             if (eingabe.istPdf()) {
+                Instant ende = uhr.instant().plus(FORMULAR_ZEITGRENZE);
+                Instant formularFrist = ende.isBefore(frist) ? ende : frist;
                 try {
                     volltext = FormularSeitentext.ergaenzen(volltext,
-                            PdfFormularwerte.lesen(eingang, verzeichnis, frist, uhr), frist, uhr);
-                } catch (IOException | RuntimeException e) {
+                            PdfFormularwerte.lesen(eingang, verzeichnis, formularFrist, uhr), formularFrist, uhr);
+                } catch (IOException | RuntimeException | StackOverflowError e) {
+                    // StackOverflowError: sehr tief verschachtelte Felder; ein Formular verhindert die Verarbeitung nie
                     LOG.warn("Formularwerte konnten nicht gelesen werden; der bisherige Volltext bleibt erhalten");
                 }
             }

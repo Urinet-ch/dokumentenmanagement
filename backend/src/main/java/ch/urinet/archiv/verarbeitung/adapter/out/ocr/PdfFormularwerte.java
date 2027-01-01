@@ -1,6 +1,9 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -15,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -38,6 +42,7 @@ final class PdfFormularwerte {
         if (formular == null || formular.hasXFA() && formular.xfaIsDynamic()) {
             return List.of();
         }
+        Map<COSBase, Integer> seiteJeObjekt = seitenZuordnen(dokument, frist, uhr);
         List<Wert> werte = new ArrayList<>();
         int zeichen = 0;
         int felder = 0;
@@ -76,19 +81,8 @@ final class PdfFormularwerte {
                 if (widget.isHidden() || widget.isNoView()) {
                     continue;
                 }
-                PDPage seite = widget.getPage();
-                int index = seite == null ? -1 : dokument.getPages().indexOf(seite);
-                if (index < 0) {
-                    for (int i = 0; i < dokument.getNumberOfPages(); i++) {
-                        pruefen(frist, uhr);
-                        if (dokument.getPage(i).getAnnotations().stream()
-                                .anyMatch(a -> a.getCOSObject().equals(widget.getCOSObject()))) {
-                            index = i;
-                            break;
-                        }
-                    }
-                }
-                if (index >= 0) {
+                Integer index = seiteJeObjekt.get(widget.getCOSObject());
+                if (index != null) {
                     for (String text : texte) {
                         if (text != null && !text.isBlank()) {
                             zeichen = Math.addExact(zeichen, text.length());
@@ -102,6 +96,28 @@ final class PdfFormularwerte {
             }
         }
         return List.copyOf(werte);
+    }
+
+    /**
+     * Seitenindex je Anmerkung, einmal vorab: Sonst suchte jedes Feld alle Seiten ab. Massgebend ist die
+     * Anmerkungsliste der Seite; ein Feld, das dort fehlt, wird auch nicht angezeigt.
+     */
+    private static Map<COSBase, Integer> seitenZuordnen(PDDocument dokument, Instant frist, Clock uhr)
+            throws IOException {
+        Map<COSBase, Integer> zuordnung = new IdentityHashMap<>();
+        int index = 0;
+        for (PDPage seite : dokument.getPages()) {
+            pruefen(frist, uhr);
+            COSArray anmerkungen = seite.getCOSObject().getCOSArray(COSName.ANNOTS);
+            for (int i = 0; anmerkungen != null && i < anmerkungen.size(); i++) {
+                COSBase anmerkung = anmerkungen.getObject(i);
+                if (anmerkung != null) {
+                    zuordnung.putIfAbsent(anmerkung, index);
+                }
+            }
+            index++;
+        }
+        return zuordnung;
     }
 
     private static void pruefen(Instant frist, Clock uhr) throws IOException {

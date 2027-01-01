@@ -7,9 +7,16 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
-/** Ergänzt nur fehlende Werte auf der zugehörigen Seite. */
+/**
+ * Ergänzt nur fehlende Werte auf der zugehörigen Seite. Abstände und Zeilenumbrüche zählen beim Vergleich nicht, weil
+ * {@code pdftotext -layout} sie anders setzt als das Formular. Steht der Wert nur als Teil eines längeren Worts da
+ * («Kunz» in «Kunzmann»), fehlt er: Die Volltextsuche fände ihn sonst nicht.
+ */
 final class FormularSeitentext {
+    private static final Pattern ABSTAND = Pattern.compile("[\\s\\u00a0]+");
+
     static String ergaenzen(String volltext, List<PdfFormularwerte.Wert> werte) {
         return ergaenzen(volltext, werte, Instant.MAX, Clock.systemUTC());
     }
@@ -22,6 +29,7 @@ final class FormularSeitentext {
         }
         List<StringBuilder> seiten = new ArrayList<>();
         text.orElseThrow().seiten().forEach(seite -> seiten.add(new StringBuilder(seite)));
+        List<String> vergleich = new ArrayList<>(seiten.stream().map(seite -> einzeilig(seite.toString())).toList());
         long laenge = normal.length();
         for (var wert : werte) {
             if (Thread.currentThread().isInterrupted() || !uhr.instant().isBefore(frist)) {
@@ -30,17 +38,46 @@ final class FormularSeitentext {
             if (wert.seite() < 1 || wert.seite() > seiten.size()) {
                 continue;
             }
-            String inhalt = Nfc.text(wert.text()).replace('\f', ' ').replace('\u0000', ' ').strip();
+            String inhalt = Nfc.text(wert.text()).replace('\f', ' ').replace('\u0000', ' ')
+                    .replace("\r\n", "\n").replace('\r', '\n').strip();
             int index = wert.seite() - 1;
-            if (!inhalt.isEmpty() && seiten.get(index).indexOf(inhalt) < 0) {
+            String gesucht = einzeilig(inhalt);
+            if (!gesucht.isEmpty() && !enthaelt(vergleich.get(index), gesucht)) {
                 laenge += inhalt.length() + 2L;
                 if (laenge > 100L * 1024 * 1024) {
                     throw new IllegalStateException("Volltext mit Formularwerten zu lang");
                 }
                 seiten.get(index).append('\n').append(inhalt).append('\n');
+                vergleich.set(index, vergleich.get(index) + " " + gesucht);
             }
         }
         return String.join("\f", seiten) + "\f";
+    }
+
+    private static String einzeilig(String text) {
+        return ABSTAND.matcher(text).replaceAll(" ").strip();
+    }
+
+    private static boolean enthaelt(String seite, String wert) {
+        for (int von = seite.indexOf(wert); von >= 0; von = seite.indexOf(wert, von + 1)) {
+            if (wortgrenze(seite, von - 1, -1) && wortgrenze(seite, von + wert.length(), 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Satzzeichen zwischen Buchstaben oder Ziffern («1250.00», «Meier-Kunz») gehören zum Wort. */
+    private static boolean wortgrenze(String text, int stelle, int richtung) {
+        if (!istWortzeichen(text, stelle)) {
+            return stelle < 0 || stelle >= text.length() || Character.isWhitespace(text.charAt(stelle))
+                    || !istWortzeichen(text, stelle + richtung);
+        }
+        return false;
+    }
+
+    private static boolean istWortzeichen(String text, int stelle) {
+        return stelle >= 0 && stelle < text.length() && Character.isLetterOrDigit(text.charAt(stelle));
     }
 
     private FormularSeitentext() {

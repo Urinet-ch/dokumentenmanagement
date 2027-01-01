@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -81,6 +82,67 @@ class PdfFormularwerteTest {
                 new PdfFormularwerte.Wert(2, "Erste\fZweite"),
                 new PdfFormularwerte.Wert(3, "ausserhalb")));
         assertThat(text).isEqualTo("Café\n\fZweite Seite\nCafé\n\nErste Zweite\n\f");
+    }
+
+    @Test
+    void wertImLaengerenWortWirdErgaenzt() {
+        assertThat(ergaenzt("Kunzmann AG, Jahr 2012, Betrag 1250.00\n\f", "Kunz", "12", "1250", "AG", "1250.00"))
+                .isEqualTo("Kunzmann AG, Jahr 2012, Betrag 1250.00\n\nKunz\n\n12\n\n1250\n\f");
+    }
+
+    @Test
+    void andereAbstaendeUndZeilenumbruecheGeltenAlsVorhanden() {
+        String seite = "Erste Zeile\n      Zweite   Zeile\n\f";
+        assertThat(ergaenzt(seite, "Erste Zeile\nZweite Zeile", "Erste Zeile\rZweite Zeile", "Zweite Zeile"))
+                .isEqualTo(seite);
+    }
+
+    @Test
+    void gleicherWertInZweiFeldernWirdEinmalErgaenzt() {
+        assertThat(ergaenzt("Seite\n\f", "Kunz", "Kunz")).isEqualTo("Seite\n\nKunz\n\f");
+    }
+
+    @Test
+    void vieleFelderAufVielenSeitenBleibenInDerZeit() throws Exception {
+        try (PDDocument dokument = new PDDocument()) {
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            for (int i = 0; i < 3000; i++) {
+                PDPage seite = new PDPage();
+                dokument.addPage(seite);
+                PDTextField feld = new PDTextField(formular);
+                feld.setPartialName("feld" + i);
+                feld.getCOSObject().setString(COSName.V, "Wert" + i);
+                formular.getFields().add(feld);
+                seite.getAnnotations().add(feld.getWidgets().getFirst());
+            }
+
+            var werte = PdfFormularwerte.lesen(dokument, Instant.now().plusSeconds(20), Clock.systemUTC());
+
+            assertThat(werte).hasSize(3000).last().isEqualTo(new PdfFormularwerte.Wert(3000, "Wert2999"));
+        }
+    }
+
+    private static String ergaenzt(String seiten, String... werte) {
+        return FormularSeitentext.ergaenzen(seiten,
+                Stream.of(werte).map(wert -> new PdfFormularwerte.Wert(1, wert)).toList());
+    }
+
+    @Test
+    void feldOhneEintragInDerSeiteWirdNichtAngezeigtUndFehltImText() throws Exception {
+        try (PDDocument dokument = new PDDocument()) {
+            PDPage seite = new PDPage();
+            dokument.addPage(seite);
+            PDAcroForm formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            PDTextField feld = new PDTextField(formular);
+            feld.setPartialName("verwaist");
+            feld.getCOSObject().setString(COSName.V, "Verwaist");
+            feld.getWidgets().getFirst().setPage(seite);
+            formular.getFields().add(feld);
+
+            assertThat(PdfFormularwerte.lesen(dokument, Instant.now().plusSeconds(10), Clock.systemUTC())).isEmpty();
+        }
     }
 
     @Test
