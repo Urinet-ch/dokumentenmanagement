@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,6 +28,26 @@ class OpenApiGrenzenTest {
             assertThat(jahr.path("minimum").asInt()).isEqualTo(DokumentAendern.GESCHAEFTSJAHR_MIN);
             assertThat(jahr.path("maximum").asInt()).isEqualTo(DokumentAendern.GESCHAEFTSJAHR_MAX);
         }
+    }
+
+    @Test
+    void betragGrenzenEntsprechenNumeric12_2() throws IOException {
+        JsonNode openApi = JSON.readTree(OPENAPI.toFile());
+        for (String schemaName : new String[]{"Bestaetigung", "DokumentAenderung"}) {
+            JsonNode betrag = openApi.at("/components/schemas/" + schemaName + "/properties/betrag");
+            assertThat(new BigDecimal(betrag.path("minimum").asText()))
+                    .isEqualByComparingTo(Bestaetigung.BETRAG_MIN);
+            assertThat(new BigDecimal(betrag.path("maximum").asText()))
+                    .isEqualByComparingTo(Bestaetigung.BETRAG_MAX);
+            assertThat(betrag.path("multipleOf").asDouble()).isEqualTo(0.01);
+        }
+        // Generatoren senden den Betrag als Zeichenkette, damit er nie als Gleitkommazahl übertragen wird
+        JsonNode generator = openApi.at("/components/schemas/GeneratorFinanz/properties/betrag");
+        assertThat(generator.path("type").asText()).isEqualTo("string");
+        String muster = generator.path("pattern").asText();
+        assertThat(Bestaetigung.BETRAG_MIN).matches(muster);
+        assertThat(Bestaetigung.BETRAG_MAX).matches(muster);
+        assertThat("10000000000.00").doesNotMatch(muster);
     }
 
     @Test

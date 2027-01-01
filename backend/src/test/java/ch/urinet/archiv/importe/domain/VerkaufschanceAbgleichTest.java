@@ -34,6 +34,17 @@ class VerkaufschanceAbgleichTest {
     }
 
     @Test
+    void betragEntsprichtNumeric12_2() {
+        assertThat(VerkaufschanceAbgleich.betrag("9999999999.99"))
+                .contains(new BigDecimal("9999999999.99"));
+        assertThat(VerkaufschanceAbgleich.betrag("-9999999999.99"))
+                .contains(new BigDecimal("-9999999999.99"));
+        assertThat(VerkaufschanceAbgleich.betrag("10000000000.00")).isEmpty();
+        assertThat(VerkaufschanceAbgleich.betrag("-10000000000.00")).isEmpty();
+        assertThat(VerkaufschanceAbgleich.betrag("1.001")).isEmpty();
+    }
+
+    @Test
     void datumSchweizerischOderIso() {
         assertThat(VerkaufschanceAbgleich.datum("8.11.26")).contains(LocalDate.of(2026, 11, 8));
         assertThat(VerkaufschanceAbgleich.datum("08.11.2026 14:30")).contains(LocalDate.of(2026, 11, 8));
