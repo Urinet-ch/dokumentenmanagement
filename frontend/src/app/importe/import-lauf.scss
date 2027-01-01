@@ -76,6 +76,7 @@ p {
 }
 
 select {
+  box-sizing: border-box;
   font: inherit;
   font-size: 0.875rem;
   color: var(--text);
@@ -83,6 +84,7 @@ select {
   border: 1px solid var(--linie-stark);
   border-radius: var(--radius-klein);
   min-height: 2.75rem;
+  min-width: 0;
   padding: 0 0.625rem;
   width: 100%;
   max-width: 28rem;
@@ -110,7 +112,7 @@ select {
 // Kennzahlen als Kacheln (Baustein button.kachel), zugleich Filter
 .zaehler {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
   gap: 0.625rem;
   margin: 0.5rem 0 1rem;
 }

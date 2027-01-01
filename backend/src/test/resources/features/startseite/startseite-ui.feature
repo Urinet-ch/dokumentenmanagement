@@ -121,7 +121,7 @@ Funktionalität: Persönliche Startseite im Browser
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Dann zeigt «Kontakte» die Pille «Neu»
 
-  @req-9.3 @req-9.4
+  @req-9.3 @req-9.4 @responsive
   Szenario: Die Startseite bleibt barrierefrei bei verschiedenen Ansichten
     Angenommen die persönliche Startseiten-API ist bereit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet

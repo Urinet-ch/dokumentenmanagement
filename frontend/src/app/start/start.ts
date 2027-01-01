@@ -335,9 +335,15 @@ import { StartseiteZuruecksetzenDialog } from '../startseite/startseite-zuruecks
     }
     .text {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 2px;
       min-width: 0;
       flex: 1;
+      overflow-wrap: anywhere;
+      > * {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
       b {
         font-weight: 600;
       }

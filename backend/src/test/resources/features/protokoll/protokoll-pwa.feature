@@ -22,7 +22,7 @@ Funktionalität: Zugriffsprotokoll in der PWA
       | 375    |
       | 1280   |
 
-  @req-10.5
+  @req-10.5 @responsive
   Szenario: Filter werden erst nach «Anzeigen» gesendet und schliessen den «Bis»-Tag ein
     Angenommen die Protokoll-Schnittstelle ist eine Attrappe
     Und das Zugriffsprotokoll enthält einen Eintrag am Ende des «Bis»-Tages und einen am Folgetag

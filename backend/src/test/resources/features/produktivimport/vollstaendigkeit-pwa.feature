@@ -3,7 +3,7 @@
 Funktionalität: Vollständigkeitsbericht in der PWA
   Die Browserprobe verwendet ausschliesslich synthetische Daten.
 
-  @teilnachweis-12.5
+  @teilnachweis-12.5 @responsive
   Szenariogrundriss: Lücke auf verschiedenen Bildschirmen bearbeiten (<breite> px, <schema>)
     Angenommen das Browserfenster ist <breite> Pixel breit
     Und das Farbschema ist «<schema>»

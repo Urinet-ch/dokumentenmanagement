@@ -383,6 +383,7 @@ mat-sidenav-content {
 
 main {
   flex: 1 0 auto;
+  min-width: 0;
   padding: 4px 20px 40px;
   outline: none;
 }
