@@ -6,6 +6,11 @@
   data-test="bearbeiten-formular"
 >
   <h2 id="bearbeiten-titel" tabindex="-1" #titel>{{ texte.bearbeitenTitel }}</h2>
+  @if (eingabenWiederhergestellt()) {
+    <p class="hinweis info" role="status" data-test="eingaben-wiederhergestellt">
+      {{ dateiNeuWaehlen() ? texteFortsetzung.dateiErneutWaehlen : texteFortsetzung.wiederhergestellt }}
+    </p>
+  }
 
   <label class="feld">
     <span>{{ texte.felder.typ }} · {{ texte.pflicht }}</span>

@@ -175,6 +175,22 @@ meine Eingaben, Aufnahmen oder mein Chatverlauf verloren gehen, damit ich mir se
 7. Das Inhaltsverzeichnis der Hilfe-Leiste SOLL kompakt sein (Abschnitte nebeneinander) und sich auf- und zuklappen
    lassen (Knopf «Abschnitte» mit dem gewählten Abschnitt und `aria-expanded`); beim Öffnen der Leiste mit einem Abschnitt ist es
    zugeklappt, damit der Text den Platz bekommt; ohne Abschnitt ist es aufgeklappt. Aufgenommen am 26.11.2026 nach der Abnahme (Fabian).
+8. **Entscheid Fabian 01.01.2027:** Läuft die Anmeldung ab, SOLL die App die zulässigen Texteingaben im Formular und die
+   Chatfrage im selben Tab erhalten, bis die Anmeldung abgeschlossen ist. Die App SOLL dafür ausschliesslich
+   `sessionStorage` verwenden und erst speichern, wenn die Sitzung abläuft und zur Anmeldung gewechselt wird; Eingaben
+   SOLLEN nicht laufend beim Tippen gespeichert werden. Ein Eintrag SOLL Ansicht, Mandant, eine nicht sprechende
+   Personenkennung, Erstellungszeit, Formular und Datensatzversion (falls vorhanden) enthalten. Die Wiederherstellung
+   ist nur zulässig, wenn Ansicht, Mandant und Person übereinstimmen und der Eintrag höchstens 30 Minuten alt ist;
+   andernfalls SOLL die App ihn löschen. Nach 30 Minuten SOLL sie ihn auch ohne neue Anmeldung löschen; ist die App
+   dann in diesem Tab nicht geöffnet, beim nächsten Öffnen im selben Tab. Nach Wiederherstellung und beim Abmelden
+   SOLL der Eintrag ebenfalls gelöscht werden. Gespeichert werden ausschliesslich ausdrücklich zugelassene Textfelder je Formular; Passwörter,
+   Zugangsschlüssel, einmal angezeigte Tokens und Dateien SOLLEN nie gespeichert werden. Ausgewählte Dateien bleiben
+   nicht erhalten; ein Hinweis fordert zum erneuten Auswählen auf. Wiederhergestellte Werte SOLLEN nie automatisch
+   gespeichert oder abgesendet werden. Ein kurzer Statushinweis SOLL die Wiederherstellung melden. Hat sich der
+   Datensatz geändert, gilt die bestehende Regel für gleichzeitige Änderungen. Der erste Umfang umfasst Chatfrage,
+   Metadaten im Eingangskorb und in der Dokumentansicht sowie das Kontaktformular; weitere Formulare sind im PR
+   aufzulisten. Nachweis: Vitest und Browser-Szenario `@req-4.8` mit Gegenproben für andere Person, anderen Mandanten,
+   abgelaufenen Eintrag, Abmelden, zwei Tabs und fehlendes automatisches Absenden.
 
 ### Requirement 5: Seite `/hilfe` – die ganze Anleitung (ohne Konzept-ID)
 **User Story:** Als Benutzer möchte ich die ganze Anleitung für meine Rolle an einem Ort lesen und gezielt zu einem Bereich

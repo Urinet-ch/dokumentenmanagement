@@ -482,22 +482,27 @@ Then('fehlt der Menüpunkt Benutzer und es wurde kein Benutzer abgefragt', async
   assert.deepEqual(this.benutzerAnfragen, []);
 });
 
-Then('sind Laden, Fehler und Wiederholen der Benutzerliste zugänglich', { timeout: 60_000 }, async function () {
-  const laden = this.seite.getByRole('progressbar', { name: 'Benutzer werden geladen …' });
-  await laden.waitFor();
-  await pruefen(this, 'benutzer-laden');
-  this.benutzerListenLadezustand.freigeben();
-  const fehler = this.seite.getByRole('alert');
-  await fehler.waitFor();
-  assert.ok((await fehler.innerText()).trim());
-  await pruefen(this, 'benutzer-fehler');
-  const erneut = fehler.getByRole('button', { name: 'Erneut versuchen', exact: true });
-  await perTabErreichen(this.seite, erneut);
-  await this.seite.keyboard.press('Enter');
-  await this.seite.getByRole('link', { name: 'Alex Beispiel' }).waitFor();
-  assert.equal(this.benutzerListenLadezustand.anfragen, 2);
-  await pruefen(this, 'benutzer-wiederholung');
-});
+Then(
+  'sind Laden, Fehler und Wiederholen der Benutzerliste zugänglich',
+  { timeout: 60_000 },
+  async function () {
+    const laden = this.seite.getByRole('progressbar', { name: 'Benutzer werden geladen …' });
+    await laden.waitFor();
+    await pruefen(this, 'benutzer-laden');
+    this.benutzerListenLadezustand.freigeben();
+    const fehler = this.seite.locator('app-benutzer-liste').getByRole('alert');
+    await fehler.waitFor();
+    assert.equal(await this.seite.getByRole('link', { name: 'Alex Beispiel' }).count(), 0);
+    assert.ok((await fehler.innerText()).trim());
+    await pruefen(this, 'benutzer-fehler');
+    const erneut = fehler.getByRole('button', { name: 'Erneut versuchen', exact: true });
+    await perTabErreichen(this.seite, erneut);
+    await this.seite.keyboard.press('Enter');
+    await this.seite.getByRole('link', { name: 'Alex Beispiel' }).waitFor();
+    assert.equal(this.benutzerListenLadezustand.anfragen, 3);
+    await pruefen(this, 'benutzer-wiederholung');
+  },
+);
 
 const GERAETEDATEN = /webauthn|credential|schlüsselkennung|userlabel|authenticator-id/i;
 

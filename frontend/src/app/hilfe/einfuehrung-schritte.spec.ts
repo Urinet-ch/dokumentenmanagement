@@ -239,6 +239,6 @@ describe('Einführung nach Rechten', () => {
     expect(jahresexport).toContain('eigene Jahresexporte nur für Jahre mit aktiver Freigabe');
     expect(jahresexport).toContain('nur Dokumente, die Sie sehen dürfen');
     expect(jahresexport).toContain('nur der Inhaber');
-    expect(jahresexport).toContain('eine Bedienfläche dafür gibt es derzeit nicht');
+    expect(jahresexport).not.toContain('Benutzer');
   });
 });

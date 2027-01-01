@@ -47,6 +47,13 @@ Funktionalität: Benutzer des eigenen Mandanten verwalten
     Wenn beide Inhaber gleichzeitig die Rolle des anderen ändern
     Dann wird ein Vorgang gesperrt und mindestens ein Inhaber bleibt aktiv
 
+  @req-4.7
+  Szenario: Zwei Inhaber können nicht gleichzeitig dasselbe Konto ändern
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und zwei aktive Inhaber bestehen
+    Wenn beide Inhaber gleichzeitig dieselbe Person bearbeiten
+    Dann wird nur eine Änderung wirksam und der zweite Vorgang wird abgewiesen
+
   @req-3.2 @req-6.1 @req-6.2 @req-6.3 @req-6.4 @req-9.5
   Szenario: Ein neuer Benutzer wird eingeladen und die Anlage protokolliert
     Angenommen die frische Anmeldung ist für den Test bestätigt
@@ -257,6 +264,12 @@ Funktionalität: Benutzer des eigenen Mandanten verwalten
     Und in zwei Mandanten gibt es je einen synthetischen Benutzer
     Wenn der Inhaber ungültige und bereits vergebene Angaben zur Anlage sendet
     Dann werden Formfehler und Konflikt ohne die fremden Angaben gemeldet
+
+  @req-3.4
+  Szenario: Eine schon verwendete E-Mail-Adresse wird nicht erneut eingeladen
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Wenn der Inhaber eine Einladung mit einer schon verwendeten E-Mail-Adresse anlegt
+    Dann wird die Einladung neutral als bereits vergeben abgewiesen
 
   @req-3.4
   Szenario: Ein Benutzername bleibt nach vollständigem Mandantenabbau gesperrt

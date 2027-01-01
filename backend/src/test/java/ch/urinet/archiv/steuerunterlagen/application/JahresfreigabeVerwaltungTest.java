@@ -118,6 +118,25 @@ class JahresfreigabeVerwaltungTest {
         assertThat(repository.widerrufe).isZero();
     }
 
+    @Test
+    void zuLangeAkteurKennungWirdVorDemDatenbankzugriffAbgelehnt() {
+        Aufzeichnung repository = new Aufzeichnung();
+        JahresfreigabeVerwaltung verwaltung = verwaltung(repository, BenutzerStatus.AKTIV,
+                Set.of(Rolle.TREUHAENDER), false);
+        Benutzer inhaber = new Benutzer("x".repeat(256), Rolle.INHABER);
+
+        assertThatThrownBy(() -> verwaltung.freigeben(inhaber, MANDANT, 2025, TREUHAENDER))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG);
+        assertThatThrownBy(() -> verwaltung.widerrufen(inhaber, MANDANT, 2025, TREUHAENDER))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG);
+        assertThat(repository.freigegeben).isFalse();
+        assertThat(repository.widerrufe).isZero();
+    }
+
     private static void pruefeWiderruf(JahresfreigabeVerwaltung verwaltung, Aufzeichnung repository) {
         Benutzer inhaber = new Benutzer("synthetischer-inhaber", Rolle.INHABER);
         verwaltung.widerrufen(inhaber, MANDANT, 2025, " " + TREUHAENDER + " ");

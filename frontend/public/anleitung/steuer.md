@@ -63,8 +63,8 @@ oder «Markierung ablehnen»; beim Ablehnen bestätigen Sie die Rückfrage. Nur 
 archivierter Dokumente zählen in der Übersicht. Eine freie Bedienfläche zum manuellen Anlegen oder
 Ändern einzelner Markierungen ist noch nicht vorhanden.
 
-Jahresfreigaben erteilen oder widerrufen dürfen nur Inhaberinnen und Inhaber; eine Bedienfläche
-dafür gibt es derzeit nicht. CSV-/XLSX-Exporte haben keine Bedienfläche in der App und werden
+Jahresfreigaben erteilen oder widerrufen dürfen nur Inhaberinnen und Inhaber, in der «Verwaltung» unter
+«Benutzer», Karte «Freigaben für den Treuhänder». CSV-/XLSX-Exporte haben keine Bedienfläche in der App und werden
 direkt über die Schnittstelle heruntergeladen. Weitere Informationen zum Treuhänder-Jahresexport
 stehen in der Anleitung «Jahresexport».
 

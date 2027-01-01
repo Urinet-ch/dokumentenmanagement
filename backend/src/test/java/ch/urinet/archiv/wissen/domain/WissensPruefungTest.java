@@ -81,6 +81,17 @@ class WissensPruefungTest {
     }
 
     @Test
+    void seitentitelMitUmlautenUndSonderzeichenIstGueltig() {
+        Wissensseite seite = new Wissensseite(null, "konzepte/gebuehren", Seitentyp.KONZEPT,
+                "Gebühren & Beiträge – Zürich (ÖV) 100 %", "Ein synthetischer Satz.", List.of(),
+                Wissensseite.Status.AKTIV, null, List.of(), Wissensseite.Vertraulichkeit.NORMAL, "", 1,
+                null, null, null, null, false, false, null);
+
+        assertThat(codes(pruefen(seite, WissensPruefung.Kontext.leer())))
+                .doesNotContain(WissensPruefung.Code.FELD_FEHLT);
+    }
+
+    @Test
     void seitenpfadEinerQuelleMussZumDokumentmonatPassen() {
         Wissensseite falscherMonat = new Wissensseite(null, "quellen/2026-04-handbuch", Seitentyp.QUELLE,
                 "Titel", "Beschreibung", List.of(), Wissensseite.Status.AKTIV, null, List.of(),
@@ -189,6 +200,18 @@ class WissensPruefungTest {
         assertThat(pruefen(ohneAbschnitte, WissensPruefung.Kontext.leer()).hinweise())
                 .extracting(WissensPruefung.Hinweis::code)
                 .contains(WissensPruefung.Hinweiscode.ABSCHNITT_FEHLT);
+    }
+
+    @Test
+    void seiteninhaltAnDerZweihunderttausendZeichenGrenzeWirdNichtZuGross() {
+        int grenze = WissensMarkdown.MAX_EINGABE_ZEICHEN;
+        WissensPruefung.Kontext kontext = new WissensPruefung.Kontext(grenze, null, Set.of(), Map.of(), Set.of(),
+                Set.of(), Set.of(), Set.of(), false, false, false, null, null);
+
+        assertThat(codes(pruefen(seite("konzepte/grenze", Seitentyp.KONZEPT, "x".repeat(grenze), List.of()),
+                kontext))).doesNotContain(WissensPruefung.Code.ZU_GROSS);
+        assertThat(codes(pruefen(seite("konzepte/grenze", Seitentyp.KONZEPT, "x".repeat(grenze + 1), List.of()),
+                kontext))).contains(WissensPruefung.Code.ZU_GROSS);
     }
 
     @Test

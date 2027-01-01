@@ -244,15 +244,18 @@ Funktionalität: Volltextsuche mit Filtern (Aufgabe 4.5)
   Szenario: Gespeicherte Volltexte werden im Prüflauf nicht geändert und je Mandant wiederaufnehmbar normalisiert
     Angenommen der gespeicherte Volltext von «U_RECHNUNG_A» in «urinet» enthält zerlegte Umlaute
     Und der gespeicherte Volltext von «V_RECHNUNG» in «vhf-gsk» enthält zerlegte Umlaute
+    Und Titel, Partnername und Tags von «U_RECHNUNG_A» in «urinet» enthalten zerlegte Umlaute
     Wenn der Volltext-NFC-Lauf für «urinet» im Prüflauf ausgeführt wird
+    Dann zählt der Volltext-NFC-Lauf Metadaten pro Feld und gibt keine Inhalte aus
     Dann bleiben Volltext und Archivmetadaten von «U_RECHNUNG_A» in «urinet» unverändert
     Wenn der Volltext-NFC-Lauf für «urinet» mit Schreiben ausgeführt wird
+    Dann zählt der Volltext-NFC-Lauf Metadaten pro Feld und gibt keine Inhalte aus
     Dann ist der Volltext von «U_RECHNUNG_A» in «urinet» nach NFC gespeichert
     Und bleiben die Archivmetadaten von «U_RECHNUNG_A» in «urinet» unverändert
     Wenn «inhaber-urinet» sucht mit:
       | q            | Überprüfung |
     Dann lauten die Treffer der Reihe nach «U_RECHNUNG_A»
     Wenn der Volltext-NFC-Lauf für «urinet» mit Schreiben ausgeführt wird
-    Dann meldet der Volltext-NFC-Lauf keine Abweichungen
+    Dann meldet der Volltext-NFC-Lauf keine Volltext-Abweichungen
     Und bleiben die Archivmetadaten von «U_RECHNUNG_A» in «urinet» unverändert
     Und bleibt der Volltext von «V_RECHNUNG» in «vhf-gsk» in zerlegter Form

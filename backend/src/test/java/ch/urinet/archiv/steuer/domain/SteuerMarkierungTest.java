@@ -76,6 +76,16 @@ class SteuerMarkierungTest {
     }
 
     @Test
+    void rappenNullUndNegativeBetraegeBleibenPraezise() {
+        assertThat(markierung(1, 2026, new BigDecimal("0.05"), "inhaber").betrag())
+                .isEqualByComparingTo("0.05");
+        assertThat(markierung(1, 2026, new BigDecimal("0.00"), "inhaber").betrag())
+                .isEqualByComparingTo("0.00");
+        assertThat(markierung(1, 2026, new BigDecimal("-12.34"), "inhaber").betrag())
+                .isEqualByComparingTo("-12.34");
+    }
+
+    @Test
     void benutzerkennungDarfNichtNurAusLeerzeichenBestehen() {
         assertThatThrownBy(() -> markierung(1, 2026, new BigDecimal("1.00"), " "))
                 .isInstanceOf(IllegalArgumentException.class);

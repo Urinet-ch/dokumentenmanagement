@@ -180,7 +180,7 @@ const SOLL: readonly Soll[] = [
   {
     anker: 'verwaltung',
     titel: 'Verwaltung',
-    eine: ['A11', 'A13', 'A14'],
+    eine: ['A11', 'A13', 'A14', 'A37'],
     pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'],
   },
   {
@@ -630,7 +630,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     const jahresexportSteuer = lesen('public/anleitung/jahresexport-steuer.md');
     expect(jahresexportSteuer).toContain('Jahresfreigabe');
     expect(jahresexportSteuer).toContain('Nur Inhaberinnen und Inhaber können ein Steuerjahr');
-    expect(jahresexportSteuer).toContain('Bedienfläche zum Erteilen oder Widerrufen');
+    expect(jahresexportSteuer).toContain('Karte «Freigaben für den Treuhänder»');
     expect(jahresexportSteuer).toContain('mit aktiver Freigabe für das betreffende Jahr');
     expect(jahresexportSteuer).toContain(
       'ausschliesslich Dokumente, die der Treuhänder sehen darf',
@@ -696,7 +696,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(text).toContain(
       'Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen',
     );
-    expect(text).toContain('Eine Bedienfläche für diese Aktion gibt es derzeit nicht');
+    expect(text).toContain('Karte «Freigaben für den Treuhänder»');
     const uebersicht = lesen('public/anleitung/steuer.md');
     expect(uebersicht.replace(/\s+/g, ' ')).toContain(
       'Inhaberinnen und Inhaber können die Übersicht öffnen. Treuhänder können sie für Jahre mit aktiver Jahresfreigabe öffnen',

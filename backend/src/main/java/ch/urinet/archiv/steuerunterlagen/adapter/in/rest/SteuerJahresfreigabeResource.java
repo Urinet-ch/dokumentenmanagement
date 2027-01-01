@@ -20,6 +20,8 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -41,7 +43,8 @@ public class SteuerJahresfreigabeResource {
     }
 
     @Schema(name = "SteuerJahresfreigabe")
-    public record FreigabeDto(int jahr, String treuhaenderId) {
+    public record FreigabeDto(@Schema(minimum = "1", maximum = "9999") int jahr,
+                              @Schema(minLength = 1, maxLength = 200) String treuhaenderId) {
     }
 
     @POST
@@ -69,7 +72,13 @@ public class SteuerJahresfreigabeResource {
     @APIResponse(responseCode = "204", description = "Jahresfreigabe widerrufen")
     @APIResponse(responseCode = "400", description = "Jahr oder Treuhänder-Kennung ungültig")
     @APIResponse(responseCode = "403", description = "Nur der Inhaber darf Jahresfreigaben widerrufen")
-    public Response widerrufen(@PathParam("jahr") int jahr, @PathParam("treuhaenderId") String treuhaenderId) {
+    public Response widerrufen(
+            @Parameter(name = "jahr", in = ParameterIn.PATH, required = true,
+                    schema = @Schema(minimum = "1", maximum = "9999"))
+            @PathParam("jahr") int jahr,
+            @Parameter(name = "treuhaenderId", in = ParameterIn.PATH, required = true,
+                    schema = @Schema(minLength = 1, maxLength = 200))
+            @PathParam("treuhaenderId") String treuhaenderId) {
         verwaltung.widerrufen(akteur(), mandant.pruefen(), jahr, treuhaenderId);
         return Response.noContent().build();
     }

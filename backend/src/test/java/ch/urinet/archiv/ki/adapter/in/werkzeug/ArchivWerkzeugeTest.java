@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.math.BigDecimal;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -162,7 +163,8 @@ class ArchivWerkzeugeTest {
         assertThat(werkzeuge.vollstaendigkeit("lauf", null)).isEqualTo(fehler("geschaeftsjahr"));
         assertThat(werkzeuge.vollstaendigkeit("lauf", 1999)).isEqualTo(fehler("geschaeftsjahr"));
         assertThat(werkzeuge.vollstaendigkeit("lauf", 20260)).isEqualTo(fehler("geschaeftsjahr"));
-        assertThat(werkzeuge.vollstaendigkeit("lauf", java.time.Year.now().getValue() + 2))
+        assertThat(werkzeuge.vollstaendigkeit("lauf",
+                java.time.Year.now(ZoneId.of("Europe/Zurich")).getValue() + 2))
                 .isEqualTo(fehler("geschaeftsjahr"));
     }
 

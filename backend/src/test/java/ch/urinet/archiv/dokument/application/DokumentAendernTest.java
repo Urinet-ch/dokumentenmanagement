@@ -1,9 +1,12 @@
 package ch.urinet.archiv.dokument.application;
 
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
+import ch.urinet.archiv.ablage.domain.Sperrfrist;
+import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
 import ch.urinet.archiv.dokument.application.DokumentAenderungPort.Metadaten;
 import ch.urinet.archiv.dokument.application.DokumentStatusPort.Finanz;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.dokumentart.domain.Aufbewahrung;
 import ch.urinet.archiv.dokumentart.domain.AufbewahrungAb;
 import ch.urinet.archiv.dokumentart.domain.Aufbewahrungsregel;
 import ch.urinet.archiv.dokumentart.domain.Dokumentart;
@@ -14,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.MonthDay;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -64,6 +68,20 @@ class DokumentAendernTest {
                 new SperrAenderung("archiv/c", "3", SperrAenderung.Ergebnis.KONFLIKT, Optional.empty()));
         assertThat(DokumentAendern.letzterTag(ergebnis)).contains(LocalDate.of(2036, 12, 31));
         assertThat(DokumentAendern.letzterTag(List.of())).isEmpty();
+    }
+
+    @Test
+    void datenbankfristUndAblagesperreEndenAmGleichenZuercherTag() {
+        Aufbewahrung aufbewahrung = Aufbewahrung.berechne(new Aufbewahrungsregel(10, AufbewahrungAb.GESCHAEFTSJAHR),
+                LocalDate.of(2026, 12, 31), null, 2026, null, MonthDay.of(12, 31), LocalDate.of(2026, 11, 10));
+        Instant sperre = Sperrfrist.retainUntil(new Sperrvorgabe(true, aufbewahrung.bis(),
+                aufbewahrung.fristAbgelaufen()), Instant.parse("2026-11-10T09:15:30.250Z"), Optional.empty())
+                .orElseThrow();
+
+        assertThat(aufbewahrung.bis()).isEqualTo(LocalDate.of(2036, 12, 31));
+        assertThat(sperre).isEqualTo(Instant.parse("2036-12-31T23:00:00Z"));
+        assertThat(DokumentAendern.letzterTag(List.of(new SperrAenderung("archiv/a", "1",
+                SperrAenderung.Ergebnis.GESETZT, Optional.of(sperre))))).contains(aufbewahrung.bis());
     }
 
     @Test

@@ -264,6 +264,15 @@ When('ich zur nächsten Kontaktseite blättere', async function () {
   await antwort;
 });
 
+When(/^ich den einzigen Kontakt auf dieser Seite als «([^»]+)» merke$/, async function (name) {
+  const links = this.seite.locator('[data-test=kontakt] a[href^="/kontakte/"]');
+  const id = (await links.first().getAttribute('href')).split('/').pop();
+  assert.equal(await this.seite.locator('[data-test=kontakt]').count(), 1);
+  const gefunden = [...kontakte(this).values()].find((k) => k.id === id);
+  assert.ok(gefunden, 'auf der Seite steht ein fremder Kontakt');
+  kontakte(this).set(name, gefunden);
+});
+
 When('ich die Kontaktseite neu lade und mich erneut anmelde', async function () {
   await this.seite.reload();
   await this.seite.getByRole('button', { name: 'Anmelden', exact: true }).click();

@@ -69,6 +69,29 @@ class StapelTrennerTest {
     }
 
     @Test
+    void leereRueckseitenUndTrennblattAmEndeErzeugenKeinLeeresDokument() {
+        StapelTrenner.Ergebnis ergebnis = StapelTrenner.trennen(STAPEL, 7, seiten("ILITLLT"), ARTEN);
+
+        assertThat(ergebnis.dokumente()).containsExactly(d("1,3", null, null, true));
+        assertThat(ergebnis.dokumente()).flatExtracting(StapelTrenner.Dokument::seiten)
+                .containsExactly(1, 3);
+        assertThat(ergebnis.bilanz()).isEqualTo(b(7, 2, 2, 0, 3));
+        assertThat(ergebnis.meldungen()).containsExactly(m(NUR_LEERSEITEN, 5));
+    }
+
+    @Test
+    void trenntHundertSeitenOhneSeitenverlustOderDuplikate() {
+        StapelTrenner.Ergebnis ergebnis = StapelTrenner.trennen(STAPEL, 100, seiten("I".repeat(100)), ARTEN);
+
+        assertThat(ergebnis.dokumente()).singleElement().satisfies(dokument -> {
+            assertThat(dokument.seiten()).containsExactlyElementsOf(
+                    java.util.stream.IntStream.rangeClosed(1, 100).boxed().toList());
+            assertThat(dokument.ohneTrennblatt()).isTrue();
+        });
+        assertThat(ergebnis.bilanz()).isEqualTo(b(100, 100, 0, 0, 0));
+    }
+
+    @Test
     void alsEinDokumentUebernimmtAuchTrennUndLeerseitenOhneSieZuVerlieren() {
         List<AnalysierteSeite> eingabe = seiten("ITOLI");
 

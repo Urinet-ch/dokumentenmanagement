@@ -200,6 +200,14 @@ class AufbewahrungTest {
                 .isEqualTo(erwartet);
     }
 
+    @Test
+    void zukuenftigesBelegdatumVerwendetDasZukuenftigeGeschaeftsjahr() {
+        Aufbewahrung ergebnis = Aufbewahrung.berechne(ZEHN_GJ, LocalDate.of(2027, 7, 1), null, null, null,
+                ende("06-30"), HEUTE);
+
+        assertThat(ergebnis).isEqualTo(new Aufbewahrung(LocalDate.of(2038, 6, 30), false));
+    }
+
     @ParameterizedTest
     @CsvSource({"2026-12-31T23:30:00Z,2037-01-01", "2026-06-30T22:30:00Z,2036-07-01"})
     void belegdatumFehltDannEingangsdatumInZuerich(Instant eingang, LocalDate erwartet) {
