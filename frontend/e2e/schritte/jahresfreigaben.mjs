@@ -313,5 +313,5 @@ Then('ist die Jahresfreigabekarte bei 320 Pixeln ohne Überlauf und axe-Befund',
   );
   assert.equal(ueberlauf, false, 'horizontaler Überlauf bei 320 Pixeln');
   assert.deepEqual(await axeBefunde(this.seite), []);
-  assert.ok(await this.seite.getByLabel('Steuerjahr').getAttribute('aria-describedby'));
+  assert.ok(await this.seite.getByRole('spinbutton', { name: 'Steuerjahr', exact: true }).getAttribute('aria-describedby'));
 });
