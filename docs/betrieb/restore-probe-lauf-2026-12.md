@@ -7,7 +7,8 @@ separat nach dem Probelauf mit echten Belegen.
 
 Die Deploy-Vorprobe mit synthetischen Daten war bestanden (#1482 gemergt; Folge-PR #1492);
 sie ist keine Restore-Probe. Die Vorprobe zum dritten Deploy und die Wiederherstellungskorrektur
-#1486 sind abgeschlossen; #1490 ist gemergt, aber noch nicht deployt.
+#1486 sind abgeschlossen. Zum Stand dieses Berichts war #1490 gemergt, aber noch nicht deployt;
+der Stand wurde mit dem erfolgreichen Deploy auf `315d75d4c` am 01.01.2027 ausgerollt.
 
 Dieses Dokument hält den begrenzten Systemnachweis und den lokalen Teststand fest. Für den freigegebenen Ablauf gilt
 [Restore-Probe: Diagnose](./restore-probe-diagnose.md).
@@ -52,7 +53,7 @@ je einen Passkey eingerichtet (Bestätigung Fabian, 17.12.).
 
 Nicht belegt sind die Wiederherstellung von im Betrieb seither gelöschten Versionen (nur durch Tests
 geprüft), grosse Bestände, der Wiederanlauf auf einem neuen Server sowie 31.9 nach dem Probelauf mit
-echten Belegen. #1490 ist gemergt, aber noch nicht deployt.
+echten Belegen. Diese Einschränkungen beziehen sich auf den dokumentierten Systemlauf vom 17.12.2026.
 
 Vor echten Belegen bleiben die Zustellung einer Auftragsalarm-Mail, die Prüfliste Betrieb, die
 Bedingungen zu 44.7 und die Freigabe des Abschlussberichts offen. Die vollständigen Nachweise und
