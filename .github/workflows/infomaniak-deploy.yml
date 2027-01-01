@@ -1,4 +1,4 @@
-# Deploy auf die Infomaniak-VPS, Stufe A (Aufgabe 1.9; Req 16.1, 16.9, 16.10, 16.11, 16.18; design.md «Betrieb auf
+# Deploy auf die Infomaniak-VPS, produktiv (Aufgabe 1.9; Req 16.1, 16.9, 16.10, 16.11, 16.18; design.md «Betrieb auf
 # der VPS»). Einziger Weg auf den Server: Bundle (image.tar, compose.yml, bundle/secrets/) per SSH an den Forced Command
 # deploy-app.sh der VPS, danach Health-Prüfung; schlägt sie fehl, Rollback auf den Vorgänger-Stand.
 # Kein Server-Zugriff aus Sitzungen, kein manuelles «docker compose up» auf dem Server (CLAUDE.md, Arbeitsweise 8).
@@ -23,7 +23,7 @@ env:
   APP: archiv
   HOST_ARCHIV: archiv.apps.urinet.ch
   HOST_AUTH: archiv-auth.apps.urinet.ch
-  # Speicherbudget Stufe A aus tech.md (3040 MiB / 1.7 CPU, Entscheid Fabian 12.12.2026); Compose-Spitze entspricht dem Budget,
+  # Speicherbudget dieser VPS aus tech.md (3040 MiB / 1.7 CPU, Entscheid Fabian 12.12.2026); Compose-Spitze entspricht dem Budget,
   # gilt Req 16.18 (kein Deploy bei Budgetüberschreitung)
   BUDGET_MEM_MIB: '3040'
   BUDGET_CPUS: '1.7'
@@ -129,7 +129,7 @@ jobs:
           compression-level: 1
 
   deploy:
-    name: Deploy Stufe A
+    name: Deploy Produktion
     # Läuft nur nach erfolgreichem «bauen»; dessen Bedingung (Schalter, main) gilt damit auch hier
     needs: bauen
     runs-on: ubuntu-24.04
@@ -279,7 +279,7 @@ jobs:
             exit 1
           fi
 
-      - name: Speicherbudget Stufe A (Req 16.18)
+      - name: Speicherbudget (Req 16.18)
         env:
           ARCHIV_SFTP_ALLOWED_CIDRS: ${{ secrets.ARCHIV_SFTP_ALLOWED_CIDRS }}
           ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ secrets.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
