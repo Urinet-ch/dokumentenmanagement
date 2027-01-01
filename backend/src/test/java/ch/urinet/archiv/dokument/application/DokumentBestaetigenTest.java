@@ -131,6 +131,17 @@ class DokumentBestaetigenTest {
                 .doesNotThrowAnyException();
     }
 
+    @Test
+    void betragEntsprichtNumeric12_2() {
+        assertThatCode(() -> DokumentBestaetigen.werte(bestaetigungMitWerten(null, null,
+                new BigDecimal(Bestaetigung.BETRAG_MIN), null))).doesNotThrowAnyException();
+        assertThatCode(() -> DokumentBestaetigen.werte(bestaetigungMitWerten(null, null,
+                new BigDecimal(Bestaetigung.BETRAG_MAX), null))).doesNotThrowAnyException();
+        assertUngueltig(bestaetigungMitWerten(null, null, new BigDecimal("-10000000000.00"), null));
+        assertUngueltig(bestaetigungMitWerten(null, null, new BigDecimal("10000000000.00"), null));
+        assertUngueltig(bestaetigungMitWerten(null, null, new BigDecimal("0.001"), null));
+    }
+
     private static void assertUngueltig(Bestaetigung eingabe) {
         assertThatThrownBy(() -> DokumentBestaetigen.werte(eingabe))
                 .isInstanceOfSatisfying(FachFehler.class,

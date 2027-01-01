@@ -9,8 +9,11 @@ public record Jahresfreigabe(String mandant, int jahr, String treuhaenderId, Str
 
     public Jahresfreigabe {
         Objects.requireNonNull(mandant, "mandant");
-        if (mandant.isBlank() || jahr < 1 || jahr > 9999 || leer(treuhaenderId) || leer(freigegebenVon)
-                || freigegebenAm == null || (widerrufenVon == null) != (widerrufenAm == null)) {
+        if (!textGueltig(mandant, 40) || jahr < 1 || jahr > 9999
+                || !benutzerkennungGueltig(treuhaenderId) || !benutzerkennungGueltig(freigegebenVon)
+                || freigegebenAm == null
+                || widerrufenVon != null && !benutzerkennungGueltig(widerrufenVon)
+                || (widerrufenVon == null) != (widerrufenAm == null)) {
             throw new IllegalArgumentException("Ungültige Jahresfreigabe");
         }
     }
@@ -19,7 +22,15 @@ public record Jahresfreigabe(String mandant, int jahr, String treuhaenderId, Str
         return widerrufenAm == null;
     }
 
-    private static boolean leer(String text) {
-        return text == null || text.isBlank();
+    public static boolean benutzerkennungGueltig(String text) {
+        return textGueltig(text, 255);
+    }
+
+    private static boolean textGueltig(String text, int maxZeichen) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        String bereinigt = text.strip();
+        return bereinigt.codePointCount(0, bereinigt.length()) <= maxZeichen;
     }
 }

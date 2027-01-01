@@ -1,10 +1,21 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { DOCUMENT, DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  DOCUMENT,
+  DestroyRef,
+  Injectable,
+  InjectionToken,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
 import { UMGEBUNG } from '../../../umgebung/umgebung';
 import { codeChallengeS256, jwtNutzlast, zufall } from './pkce';
 import { MandantFunktionen, funktionenSchluessel } from '../mandant-funktionen';
 import { Aktion, Rolle, WISSEN_AKTIONEN, darf, rolleAusRealmRollen } from './rechte';
+import { EingabenFortsetzung } from './eingaben-fortsetzung';
 
 export interface OidcKonfiguration {
   aussteller: string;
@@ -82,6 +93,7 @@ export class AnmeldungService {
   private readonly funktionen = inject(MandantFunktionen);
   private readonly konfiguration = inject(OIDC_KONFIGURATION);
   private readonly fenster = inject(FENSTER);
+  private readonly eingabenFortsetzung = inject(EingabenFortsetzung);
 
   private readonly tokens = signal<Tokens | null>(null);
   private readonly zustandIntern = signal<Sitzungszustand>('abgemeldet');
@@ -135,8 +147,12 @@ export class AnmeldungService {
    */
   darf(aktion: Aktion): boolean {
     const benutzer = this.benutzer();
-    return this.angemeldet() && !!benutzer?.mandant && darf(benutzer.rolle, aktion)
-      && (!WISSEN_AKTIONEN.has(aktion) || this.funktionen.wissenVerfuegbar());
+    return (
+      this.angemeldet() &&
+      !!benutzer?.mandant &&
+      darf(benutzer.rolle, aktion) &&
+      (!WISSEN_AKTIONEN.has(aktion) || this.funktionen.wissenVerfuegbar())
+    );
   }
 
   accessToken(): string | null {
@@ -156,9 +172,20 @@ export class AnmeldungService {
     if (this.angemeldet()) await this.erneuern();
   }
 
-  async anmelden(ziel = '/', neuAuthentifizieren = false, fortsetzung?: string, acr?: string): Promise<void> {
-    const vorgang: Vorgang = { state: zufall(), nonce: zufall(), verifier: zufall(48), ziel: sicheresZiel(ziel),
-      fortsetzung: neuAuthentifizieren ? fortsetzung : undefined };
+  async anmelden(
+    ziel = '/',
+    neuAuthentifizieren = false,
+    fortsetzung?: string,
+    acr?: string,
+  ): Promise<void> {
+    await this.eingabenFortsetzung.speichernAbwarten();
+    const vorgang: Vorgang = {
+      state: zufall(),
+      nonce: zufall(),
+      verifier: zufall(48),
+      ziel: sicheresZiel(ziel),
+      fortsetzung: neuAuthentifizieren ? fortsetzung : undefined,
+    };
     this.abgeschlosseneFortsetzung = null;
     this.fenster.sessionStorage.setItem(VORGANG_SCHLUESSEL, JSON.stringify(vorgang));
     const parameter = new URLSearchParams({
@@ -190,8 +217,15 @@ export class AnmeldungService {
       const vorgang = gespeichert ? (JSON.parse(gespeichert) as Vorgang) : null;
       const code = parameter.get('code');
       // RFC 9207: Schickt der Aussteller `iss` mit, muss er unserer sein (Schutz vor Mix-up)
-      const fremderAussteller = parameter.has('iss') && parameter.get('iss') !== this.konfiguration.aussteller;
-      if (parameter.has('error') || fremderAussteller || !vorgang || !code || parameter.get('state') !== vorgang.state) {
+      const fremderAussteller =
+        parameter.has('iss') && parameter.get('iss') !== this.konfiguration.aussteller;
+      if (
+        parameter.has('error') ||
+        fremderAussteller ||
+        !vorgang ||
+        !code ||
+        parameter.get('state') !== vorgang.state
+      ) {
         throw new AnmeldungFehler('Rückruf ungültig');
       }
       const antwort = await this.tokenAnfrage({
@@ -206,10 +240,16 @@ export class AnmeldungService {
       const fuerUns = Array.isArray(zielgruppe)
         ? zielgruppe.includes(this.konfiguration.clientId)
         : zielgruppe === this.konfiguration.clientId;
-      if (!antwort.access_token || id?.['nonce'] !== vorgang.nonce || id?.['iss'] !== this.konfiguration.aussteller || !fuerUns) {
+      if (
+        !antwort.access_token ||
+        id?.['nonce'] !== vorgang.nonce ||
+        id?.['iss'] !== this.konfiguration.aussteller ||
+        !fuerUns
+      ) {
         throw new AnmeldungFehler('Token ungültig');
       }
       this.uebernehmen(antwort);
+      await this.eingabenFortsetzung.anmelden(vorgang.ziel, this.benutzer());
       this.abgeschlosseneFortsetzung = vorgang.fortsetzung ?? null;
       return vorgang.ziel;
     } catch (fehler: unknown) {
@@ -226,6 +266,7 @@ export class AnmeldungService {
 
   abmelden(): void {
     const idToken = this.tokens()?.idToken;
+    this.eingabenFortsetzung.leeren();
     this.verwerfen('abgemeldet');
     const parameter = new URLSearchParams({
       client_id: this.konfiguration.clientId,
@@ -240,6 +281,7 @@ export class AnmeldungService {
   /** Die API hat 401 geantwortet oder die Erneuerung ist gescheitert: Tokens verwerfen, neu anmelden lassen. */
   sitzungAbgelaufen(): void {
     if (this.zustandIntern() === 'angemeldet') {
+      this.eingabenFortsetzung.beiAblauf(this.benutzer());
       this.verwerfen('abgelaufen');
     } else {
       this.fortsetzungVerwerfen();
@@ -270,7 +312,9 @@ export class AnmeldungService {
 
   /** Höchstens eine Erneuerung gleichzeitig (Timer, Rückkehr in den Vordergrund und API-Anfragen teilen sie). */
   private erneuern(): Promise<void> {
-    this.laufendeErneuerung ??= this.erneuernEinmal().finally(() => (this.laufendeErneuerung = null));
+    this.laufendeErneuerung ??= this.erneuernEinmal().finally(
+      () => (this.laufendeErneuerung = null),
+    );
     return this.laufendeErneuerung;
   }
 
@@ -318,11 +362,20 @@ export class AnmeldungService {
     this.fenster.sessionStorage.removeItem(BENUTZER_FORTSETZUNG_SCHLUESSEL);
   }
 
-  private tokenAnfrage(felder: Record<string, string>, zeitgrenzeMs = Infinity): Promise<TokenAntwort> {
-    const anfrage = this.http.post<TokenAntwort>(this.endpunkt('token'), new URLSearchParams(felder).toString(), {
-      headers: new HttpHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }),
-    });
-    return firstValueFrom(Number.isFinite(zeitgrenzeMs) ? anfrage.pipe(timeout(zeitgrenzeMs)) : anfrage);
+  private tokenAnfrage(
+    felder: Record<string, string>,
+    zeitgrenzeMs = Infinity,
+  ): Promise<TokenAntwort> {
+    const anfrage = this.http.post<TokenAntwort>(
+      this.endpunkt('token'),
+      new URLSearchParams(felder).toString(),
+      {
+        headers: new HttpHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }),
+      },
+    );
+    return firstValueFrom(
+      Number.isFinite(zeitgrenzeMs) ? anfrage.pipe(timeout(zeitgrenzeMs)) : anfrage,
+    );
   }
 
   private endpunkt(name: 'auth' | 'token' | 'logout'): string {
@@ -345,5 +398,7 @@ function mandantAusClaim(wert: unknown): string | null {
 
 /** Nur Pfade innerhalb der App, nie fremde Adressen (kein offener Redirect). */
 export function sicheresZiel(ziel: string | null | undefined): string {
-  return ziel && ziel.startsWith('/') && !ziel.startsWith('//') && !ziel.startsWith('/\\') ? ziel : '/';
+  return ziel && ziel.startsWith('/') && !ziel.startsWith('//') && !ziel.startsWith('/\\')
+    ? ziel
+    : '/';
 }

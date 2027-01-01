@@ -18,6 +18,7 @@ import { Subscription, map, switchMap } from 'rxjs';
 import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { EingabenFortsetzung } from '../gemeinsam/anmeldung/eingaben-fortsetzung';
 import { WarteSperre429 } from '../gemeinsam/retry-after';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { ChatBewertung } from './chat-bewertung';
@@ -76,8 +77,10 @@ interface Chip {
 export class Chat {
   private readonly port = inject(ChatPort);
   protected readonly anmeldung = inject(AnmeldungService);
+  private readonly eingabenFortsetzung = inject(EingabenFortsetzung);
 
   protected readonly texte = TEXTE.chat;
+  protected readonly texteFortsetzung = TEXTE.eingabenFortsetzung;
   protected readonly texteHttp = TEXTE.httpFehler;
   protected readonly modusTexte = TEXTE.chatModus;
   protected readonly neuLadenText = TEXTE.eingangskorb.neuLaden;
@@ -98,7 +101,9 @@ export class Chat {
   protected readonly wissen = computed(() => this.anmeldung.darf('A15'));
   protected readonly sichtbareGespraeche = computed(() => {
     const liste = this.gespraeche();
-    return liste === null || this.wissen() ? liste : liste.filter((kopf) => kopf.modus !== 'WISSEN');
+    return liste === null || this.wissen()
+      ? liste
+      : liste.filter((kopf) => kopf.modus !== 'WISSEN');
   });
   protected readonly listeFehler = signal(false);
   protected readonly gespraechId = signal<string | null>(null);
@@ -106,12 +111,16 @@ export class Chat {
   protected readonly nachrichten = signal<Nachricht[]>([]);
   /** Erste bewertbare Antwort: Nur dort steht der Datenschutzhinweis (Spec 02, 15.9, Entscheid Fabian 29.11.2026). */
   protected readonly ersteBewertung = computed(
-    () => this.nachrichten().find((n) => n.rolle === 'ASSISTENT' && n.status === 'OK' && n.id)?.id ?? null,
+    () =>
+      this.nachrichten().find((n) => n.rolle === 'ASSISTENT' && n.status === 'OK' && n.id)?.id ??
+      null,
   );
   protected readonly laedt = signal(false);
   protected readonly laeuft = signal(false);
   protected readonly hinweis = signal<string | null>(null);
   protected readonly eingabe = signal('');
+  protected readonly eingabenWiederhergestellt = signal(false);
+  protected readonly dateiNeuWaehlen = signal(false);
   protected readonly fehler = signal<string | null>(null);
   protected readonly retrySperre = new WarteSperre429();
   protected readonly retryNach = this.retrySperre.restzeit;
@@ -126,11 +135,13 @@ export class Chat {
 
   protected readonly sendenMoeglich = computed(() => {
     const frage = this.eingabe().trim();
-    return this.retryNach() === null
-      && !this.laeuft()
-      && !this.laedt()
-      && frage.length > 0
-      && frage.length <= FRAGE_MAX;
+    return (
+      this.retryNach() === null &&
+      !this.laeuft() &&
+      !this.laedt() &&
+      frage.length > 0 &&
+      frage.length <= FRAGE_MAX
+    );
   });
   /** Noch kein Text und kein Werkzeug-Hinweis: «Antwort wird vorbereitet …». */
   protected readonly wartet = computed(
@@ -146,8 +157,23 @@ export class Chat {
   private analyseStatus?: Subscription;
 
   constructor() {
+    const abmelden = this.eingabenFortsetzung.registrieren(
+      {
+        ansicht: 'chat',
+        route: '/chat',
+        formular: 'chat',
+        erfassen: () => ({ frage: this.eingabe() }),
+        wiederherstellen: (werte, dateiAusgewaehlt) => {
+          this.eingabe.set(typeof werte['frage'] === 'string' ? werte['frage'] : '');
+          this.eingabenWiederhergestellt.set(true);
+          this.dateiNeuWaehlen.set(dateiAusgewaehlt);
+        },
+      },
+      this.anmeldung.benutzer?.() ?? null,
+    );
     // Seite verlassen bricht eine laufende Frage ab (die Anfrage wird beendet)
     inject(DestroyRef).onDestroy(() => {
+      abmelden();
       this.frage?.unsubscribe();
       this.laden?.unsubscribe();
       this.liste?.unsubscribe();
@@ -172,9 +198,10 @@ export class Chat {
       if (istDatenstand(q)) return [{ text: datenstandText(q), link: null, art: 'datenstand' }];
       if ('wissen' in q) {
         // Ohne Freischaltung (Spec 04, Req 22.7) liefert das Archiv die Wissensseite ohne Titel und Link: nur die Quelldokumente
-        const seite: Chip[] = this.wissen() && q.wissen.titel && q.wissen.link
-          ? [{ text: q.wissen.titel, link: wissenLink(q.wissen.link), art: 'wissen' }]
-          : [];
+        const seite: Chip[] =
+          this.wissen() && q.wissen.titel && q.wissen.link
+            ? [{ text: q.wissen.titel, link: wissenLink(q.wissen.link), art: 'wissen' }]
+            : [];
         return [
           ...seite,
           ...q.dokumente.map((d): Chip => ({
@@ -230,12 +257,15 @@ export class Chat {
     ]);
     this.laeuft.set(true);
     const gespraechId = this.gespraechId();
-    const anfrage = !gespraechId && this.modus() === 'WISSEN'
-      ? this.port.anlegen('WISSEN').pipe(switchMap((kopf) => {
-          this.gespraechId.set(kopf.id);
-          return this.port.fragen(frage, kopf.id);
-        }))
-      : this.port.fragen(frage, gespraechId);
+    const anfrage =
+      !gespraechId && this.modus() === 'WISSEN'
+        ? this.port.anlegen('WISSEN').pipe(
+            switchMap((kopf) => {
+              this.gespraechId.set(kopf.id);
+              return this.port.fragen(frage, kopf.id);
+            }),
+          )
+        : this.port.fragen(frage, gespraechId);
     this.frage = anfrage.subscribe({
       next: (ereignis) => this.verarbeiten(ereignis),
       error: (fehler: unknown) =>
@@ -328,8 +358,13 @@ export class Chat {
   }
 
   protected modusWaehlen(modus: ChatModus): void {
-    if (this.wissen() && !this.gespraechId() && !this.laeuft() && !this.laedt()
-        && this.nachrichten().length === 0) {
+    if (
+      this.wissen() &&
+      !this.gespraechId() &&
+      !this.laeuft() &&
+      !this.laedt() &&
+      this.nachrichten().length === 0
+    ) {
       this.modus.set(modus);
     }
   }
@@ -417,18 +452,31 @@ export class Chat {
   }
 
   protected vorschlagen(nachricht: Nachricht): void {
-    if (this.steuerinteraktion() || !nachricht.id || !nachricht.analyseMoeglich || this.analyseSendet()) return;
+    if (
+      this.steuerinteraktion() ||
+      !nachricht.id ||
+      !nachricht.analyseMoeglich ||
+      this.analyseSendet()
+    )
+      return;
     const id = nachricht.id;
     this.analyseFehler.set(null);
     this.analyseSendet.set(id);
     this.analyse = this.port.analyseVorschlagen(id).subscribe({
       next: (entwurfId) => {
-        this.nachrichten.update((liste) => liste.map((n) => n.id === id ? { ...n, entwurfId } : n));
+        this.nachrichten.update((liste) =>
+          liste.map((n) => (n.id === id ? { ...n, entwurfId } : n)),
+        );
         this.analyseSendet.set(null);
       },
       error: (fehler: unknown) => {
         this.analyseSendet.set(null);
-        this.analyseFehler.set(fehlerText(fehler instanceof ChatFehler ? fehler : new ChatFehler('ALLGEMEIN'), new Date()));
+        this.analyseFehler.set(
+          fehlerText(
+            fehler instanceof ChatFehler ? fehler : new ChatFehler('ALLGEMEIN'),
+            new Date(),
+          ),
+        );
       },
     });
   }
@@ -439,8 +487,11 @@ export class Chat {
       next: (gespeichert) => {
         if (this.gespraechId() !== gespraechId) return;
         const status = new Map(gespeichert.map((n) => [n.id, n.analyseMoeglich === true]));
-        this.nachrichten.update((liste) => liste.map((n) =>
-          n.id && status.has(n.id) ? { ...n, analyseMoeglich: status.get(n.id) } : n));
+        this.nachrichten.update((liste) =>
+          liste.map((n) =>
+            n.id && status.has(n.id) ? { ...n, analyseMoeglich: status.get(n.id) } : n,
+          ),
+        );
       },
       error: () => this.analyseFehler.set(this.texte.analyseStatusFehler),
     });

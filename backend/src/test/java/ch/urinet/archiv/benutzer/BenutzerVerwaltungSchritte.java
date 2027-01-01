@@ -64,6 +64,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -111,6 +112,7 @@ public class BenutzerVerwaltungSchritte {
     private String akteurName;
     private String zweiterAkteurId;
     private String zweiterAkteurName;
+    private String gleichzeitigesZiel;
     private boolean loeschungMitKeycloak;
     private CountDownLatch loeschungBegonnen;
     private CountDownLatch loeschungFortsetzen;
@@ -155,6 +157,7 @@ public class BenutzerVerwaltungSchritte {
         }
         name = "probe." + UUID.randomUUID().toString().substring(0, 8);
         abgebauterMandant = null;
+        gleichzeitigesZiel = null;
         String realmUrl = ConfigProvider.getConfig().getValue("quarkus.oidc.auth-server-url", String.class);
         URI realm = URI.create(realmUrl);
         if (!"http".equals(realm.getScheme()) || !List.of("localhost", "127.0.0.1").contains(realm.getHost())) {
@@ -268,6 +271,7 @@ public class BenutzerVerwaltungSchritte {
                         Testdokumente.loeschen(datenbank.get(), MANDANT, List.of(loeschDokument));
                     }
                 },
+                () -> { if (gleichzeitigesZiel != null) tokenWiderrufZeileLoeschen(gleichzeitigesZiel); },
                 () -> { if (eigeneId != null) tokenWiderrufZeileLoeschen(eigeneId); },
                 () -> assertAll("Verwaltungsschlüssel widerrufen", verwaltungsSchluessel.stream()
                         .<Executable>map(token -> () ->
@@ -1291,10 +1295,73 @@ public class BenutzerVerwaltungSchritte {
         antworten.add(erster.get(20, TimeUnit.SECONDS));
     }
 
+    @Wenn("beide Inhaber gleichzeitig dieselbe Person bearbeiten")
+    public void gleichzeitigeAenderungenAmGleichenKonto() throws Exception {
+        String ersterToken = Testanmeldung.token(akteurName);
+        String zweiterToken = Testanmeldung.token(zweiterAkteurName);
+        gleichzeitigesZiel = UUID.randomUUID().toString();
+        urspruenglicheIdentitaet = ClientProxy.unwrap(identitaet);
+        CountDownLatch begonnen = new CountDownLatch(1);
+        CountDownLatch fortsetzen = new CountDownLatch(1);
+        AtomicBoolean ersterAufruf = new AtomicBoolean(true);
+        IdentitaetsDienstStub stub = new IdentitaetsDienstStub() {
+            @Override
+            public void rolleSetzen(String mandant, String id, Rolle rolle) {
+                if (ersterAufruf.compareAndSet(true, false)) {
+                    begonnen.countDown();
+                    try {
+                        if (!fortsetzen.await(10, TimeUnit.SECONDS)) {
+                            throw new IllegalStateException("Zweiter Aufruf ist ausgeblieben");
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("Test unterbrochen", e);
+                    }
+                }
+                super.rolleSetzen(mandant, id, rolle);
+            }
+        };
+        stub.testBenutzerSetzen(MANDANT, new IdentitaetsDienst.Benutzer(
+                akteurId, akteurName, akteurName + "@example.invalid", "Test", "Person", true,
+                Set.of(Rolle.INHABER), Set.of(), true, false));
+        stub.testBenutzerSetzen(MANDANT, new IdentitaetsDienst.Benutzer(
+                zweiterAkteurId, zweiterAkteurName, zweiterAkteurName + "@example.invalid", "Test", "Person", true,
+                Set.of(Rolle.INHABER), Set.of(), true, false));
+        stub.testBenutzerSetzen(MANDANT, new IdentitaetsDienst.Benutzer(
+                gleichzeitigesZiel, "ziel", "ziel@example.invalid", "Test", "Person", true,
+                Set.of(Rolle.MITARBEITER), Set.of(), false, false));
+        QuarkusMock.installMockForType(stub, IdentitaetsDienst.class);
+
+        String pfad = PFAD + "/" + gleichzeitigesZiel;
+        String etag = given().auth().oauth2(ersterToken).get(pfad).then()
+                .statusCode(200).extract().header("ETag");
+        assertThat(given().auth().oauth2(zweiterToken).get(pfad).then()
+                .statusCode(200).extract().header("ETag")).isEqualTo(etag);
+        CompletableFuture<Response> erster = CompletableFuture.supplyAsync(() -> given()
+                .auth().oauth2(ersterToken).contentType("application/json").header("If-Match", etag)
+                .body(Map.of("rolle", "treuhaender")).put(pfad + "/rolle"));
+        try {
+            assertThat(begonnen.await(10, TimeUnit.SECONDS)).isTrue();
+            antworten.add(given().auth().oauth2(zweiterToken).contentType("application/json")
+                    .header("If-Match", etag).body(Map.of("rolle", "treuhaender")).put(pfad + "/rolle"));
+        } finally {
+            fortsetzen.countDown();
+        }
+        antworten.add(erster.get(20, TimeUnit.SECONDS));
+    }
+
     @Dann("wird ein Vorgang gesperrt und mindestens ein Inhaber bleibt aktiv")
     public void einInhaberBleibt() {
         assertThat(antworten).extracting(Response::statusCode).containsExactly(409, 204);
         assertThat(gleichzeitigeRollen.values().stream().filter(rolle -> rolle == Rolle.INHABER)).hasSize(1);
+    }
+
+    @Dann("wird nur eine Änderung wirksam und der zweite Vorgang wird abgewiesen")
+    public void gleichzeitigeAenderungAbgewiesen() {
+        assertThat(antworten).extracting(Response::statusCode).containsExactly(409, 204);
+        assertThat(antworten.getFirst().<String>path("fehlercode")).isEqualTo("STATUS_KONFLIKT");
+        assertThat(identitaet.benutzerLesen(MANDANT, gleichzeitigesZiel).rollen())
+                .containsExactly(Rolle.TREUHAENDER);
     }
 
     @Wenn("der Inhaber den Mitarbeiter sperrt und wieder entsperrt")
@@ -1655,6 +1722,28 @@ public class BenutzerVerwaltungSchritte {
         antworten.add(anfrage().contentType("application/json").body(Map.of(
                 "benutzername", "fremd." + name, "email", "anders@example.invalid",
                 "vorname", "Test", "nachname", "Person", "rolle", "mitarbeiter")).post(PFAD));
+    }
+
+    @Wenn("der Inhaber eine Einladung mit einer schon verwendeten E-Mail-Adresse anlegt")
+    public void einladungMitVergebenerEmail() {
+        String emailBenutzer = "email." + name;
+        IdentitaetsDienstStub stub = (IdentitaetsDienstStub) ClientProxy.unwrap(identitaet);
+        String id = UUID.randomUUID().toString();
+        stub.testBenutzerSetzen(MANDANT, new IdentitaetsDienst.Benutzer(id, emailBenutzer,
+                emailBenutzer + "@example.invalid", "Test", "Person", true, Set.of(Rolle.MITARBEITER),
+                Set.of(), false, false));
+        benutzer.add(Map.entry(MANDANT, id));
+        antworten.add(anfrage().contentType("application/json").body(Map.of(
+                "benutzername", "neu." + name, "email", emailBenutzer + "@example.invalid",
+                "vorname", "Test", "nachname", "Person", "rolle", "mitarbeiter")).post(PFAD));
+    }
+
+    @Dann("wird die Einladung neutral als bereits vergeben abgewiesen")
+    public void emailKonfliktNeutral() {
+        String email = "email." + name + "@example.invalid";
+        assertThat(antworten.getLast().statusCode()).isEqualTo(409);
+        assertThat(antworten.getLast().<String>path("fehlercode")).isEqualTo("BENUTZER_EXISTIERT");
+        assertThat(antworten.getLast().asString()).doesNotContain(email);
     }
 
     @Dann("werden Formfehler und Konflikt ohne die fremden Angaben gemeldet")

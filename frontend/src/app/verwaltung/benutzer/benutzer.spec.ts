@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
-import { Ansicht, BenutzerAnsicht, BenutzerverwaltungService, VerwaltungRolle } from '../../gemeinsam/api';
+import { Ansicht, BenutzerAnsicht, BenutzerverwaltungService, SteuerunterlagenService, VerwaltungRolle } from '../../gemeinsam/api';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { BenutzerDetail } from './benutzer-detail';
 import { BenutzerListe } from './benutzer-liste';
@@ -39,6 +39,10 @@ describe('Benutzerübersicht (Spec 06, Req 8.1, 8.3, 8.7)', () => {
     apiV1BenutzerBenutzerIdGet: vi.fn(),
     apiV1BenutzerBenutzerIdRechteGet: vi.fn(),
   };
+  const steuerService = {
+    apiV1SteuerJahresfreigabenPost: vi.fn(),
+    apiV1SteuerJahresfreigabenJahrTreuhaenderIdWiderrufenPost: vi.fn(),
+  };
   let fixture: ComponentFixture<BenutzerListe>;
   let element: HTMLElement;
 
@@ -56,6 +60,7 @@ describe('Benutzerübersicht (Spec 06, Req 8.1, 8.3, 8.7)', () => {
       providers: [
         provideRouter([]),
         { provide: BenutzerverwaltungService, useValue: service },
+        { provide: SteuerunterlagenService, useValue: steuerService },
         { provide: AnmeldungService, useValue: anmeldung },
       ],
     });

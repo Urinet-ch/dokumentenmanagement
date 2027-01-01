@@ -2,6 +2,7 @@ package ch.urinet.archiv.export.application;
 
 import ch.urinet.archiv.ablage.domain.Kopie;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
+import ch.urinet.archiv.export.domain.Belegliste;
 import ch.urinet.archiv.export.domain.Pruefsummen;
 import ch.urinet.archiv.export.domain.Geschaeftsjahr;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -175,26 +176,30 @@ class ExportSchreiberTest {
     }
 
     @Test
-    void gleicherNameWirdEindeutigUndNurGrossKleinschreibungBleibtUnveraendert() throws Exception {
+    void beleglistePruefsummenUndZipVerwendenDieselbenNamenBeiGrossKleinschreibung() throws Exception {
         UUID ersteId = UUID.fromString("11111111-0000-4000-8000-000000000001");
         UUID zweiteId = UUID.fromString("22222222-0000-4000-8000-000000000002");
         UUID grossId = UUID.fromString("33333333-0000-4000-8000-000000000003");
         List<ExportBelege.Beleg> alle = List.of(
                 beleg(ersteId, "Partner", "erste.pdf", "erste"),
                 beleg(zweiteId, "Partner", "zweite.pdf", "zweite"),
-                beleg(grossId, "PARTNER", "gross.pdf", "gross"));
+                beleg(grossId, "pArTnEr", "gross.pdf", "gross"));
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
 
         new ExportSchreiber(belege(alle, List.of()), quelle(), 10).schreiben(JAHR, aus, BERICHT);
 
         Map<String, byte[]> zip = entpacken(aus.toByteArray());
         String basis = "belege/2026-03-14_QUITTUNG_Q1_Partner.pdf";
+        String kurz = "belege/2026-03-14_QUITTUNG_Q1_Partner-22222222.pdf";
+        String lang = "belege/2026-03-14_QUITTUNG_Q1_pArTnEr-33333333.pdf";
         assertThat(zip.get(basis)).containsExactly("erste".getBytes(StandardCharsets.UTF_8));
-        assertThat(zip.get("belege/2026-03-14_QUITTUNG_Q1_Partner-22222222.pdf"))
-                .containsExactly("zweite".getBytes(StandardCharsets.UTF_8));
-        assertThat(zip.get("belege/2026-03-14_QUITTUNG_Q1_PARTNER.pdf"))
-                .containsExactly("gross".getBytes(StandardCharsets.UTF_8));
+        assertThat(zip.get(kurz)).containsExactly("zweite".getBytes(StandardCharsets.UTF_8));
+        assertThat(zip.get(lang)).containsExactly("gross".getBytes(StandardCharsets.UTF_8));
         assertThat(zip.keySet().stream().filter(pfad -> pfad.startsWith(ExportSchreiber.BELEGE))).hasSize(3);
+        String belegliste = new String(zip.get(Belegliste.DATEINAME), StandardCharsets.UTF_8);
+        assertThat(belegliste).contains(basis, kurz, lang);
+        String pruefsummen = new String(zip.get(Pruefsummen.DATEINAME), StandardCharsets.US_ASCII);
+        assertThat(pruefsummen).contains(basis, kurz, lang);
         pruefsummenPassen(zip);
     }
 

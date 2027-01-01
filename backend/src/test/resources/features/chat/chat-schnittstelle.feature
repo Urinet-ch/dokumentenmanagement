@@ -56,6 +56,9 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
     Und im Mandanten «vhf-gsk» hat «inhaber-vhf-gsk» das Gespräch «JUNG» mit Nachrichten vor 11 Monaten
     Wenn der Chat-Aufräumer läuft
     Dann gibt es das Gespräch «ALT» nicht mehr
+    Wenn «inhaber-urinet» in einem gelöschten Gespräch «ALT» die Frage «Noch offen?» stellt
+    Dann lehnt das Archiv die Anfrage mit 404 «NICHT_GEFUNDEN» ab
+    Und ist die Chat-Ablehnung wie bei einer unbekannten Gesprächs-ID
     Und hat das Gespräch «GEMISCHT» nur noch die 2 Nachrichten vor 11 Monaten
     Und gibt es das Gespräch «FREMD» nicht mehr
     Und hat das Gespräch «JUNG» nur noch die 2 Nachrichten vor 11 Monaten
@@ -147,11 +150,16 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
     Und meldet «fehler» «Der Chat ist im Moment nicht verfügbar. Die Suche funktioniert weiterhin.» mit der ID des Gesprächs
     Und ist die Antwort im Mandanten «urinet» mit Status «FEHLER» und dem Inhalt «Die Einnahmen betragen» gespeichert
 
+  @req-5.4
   Szenario: Schliesst der Client den Stream, wird die Teilantwort als ABGEBROCHEN gespeichert
     Angenommen der Testagent wartet nach dem Text «Teilantwort» auf den Abbruch
     Wenn «inhaber-urinet» die Frage «Eine lange Frage» stellt und den Stream nach dem ersten «text» schliesst
     Dann bemerkt der Testagent den Abbruch
     Und ist die Antwort im Mandanten «urinet» mit Status «ABGEBROCHEN» und dem Inhalt «Teilantwort» gespeichert
+    Und der Testagent antwortet anhand des Kontexts
+    Wenn «inhaber-urinet» die Frage «Neue Frage nach dem Abbruch» stellt
+    Dann zeigt der Stream die Ereignisse «text, quellen, fertig»
+    Und ist die Antwort im Mandanten «urinet» mit Status «OK» und dem Inhalt «Unabhängig» gespeichert
     Und sind alle Plätze für laufende Fragen wieder frei
 
   Szenariogrundriss: Alle vier Rollen dürfen fragen

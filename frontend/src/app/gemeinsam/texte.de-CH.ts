@@ -207,9 +207,9 @@ export const TEXTE = {
     findenMitSteuer:
       'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle. Bei aktiver Steuerfunktion können Sie dort auch nach bestätigten Steuerunterlagen fragen. Wird das Steuerwerkzeug verwendet, wird der Durchgang nicht gespeichert.',
     steuerMitMappe:
-      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappen anfordern und herunterladen. Als Treuhänder benötigen Sie dafür eine aktive Jahresfreigabe. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
+      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappen anfordern und herunterladen. Als Treuhänder benötigen Sie dafür eine aktive Jahresfreigabe. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen.',
     jahresexportTreuh:
-      'Im Privatmandanten können Sie eigene Jahresexporte nur für Jahre mit aktiver Freigabe nutzen. Das ZIP enthält nur Dokumente, die Sie sehen dürfen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
+      'Im Privatmandanten können Sie eigene Jahresexporte nur für Jahre mit aktiver Freigabe nutzen. Das ZIP enthält nur Dokumente, die Sie sehen dürfen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen.',
     wissen: 'Unter «Wissen» finden Sie geprüftes Wissen aus Ihren Unterlagen.',
     hilfe:
       'Über «Hilfe» oben rechts öffnen Sie jederzeit die Anleitung zur Seite, auf der Sie gerade sind. Dort können Sie auch diese Einführung erneut ansehen.',
@@ -1787,7 +1787,8 @@ export const TEXTE = {
     konfigurationUngueltig: 'Die Konfiguration muss ein gültiges JSON-Objekt sein.',
     konfigurationZuLang: "Die Konfiguration darf höchstens 4'000 Zeichen enthalten.",
     geheimnisFehlt: 'Bitte geben Sie ein Geheimnis ein.',
-    geheimnisZuLang: "Das Geheimnis darf höchstens 1'000 Zeichen enthalten. Es wurde nicht gespeichert.",
+    geheimnisZuLang:
+      "Das Geheimnis darf höchstens 1'000 Zeichen enthalten. Es wurde nicht gespeichert.",
     geheimnisGespeichert: 'Das Geheimnis wurde verschlüsselt gespeichert.',
     laufFehler: 'Der Lauf konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
     fehlerLaden: 'Quellen und Läufe konnten nicht geladen werden.',
@@ -2963,6 +2964,40 @@ export const TEXTE = {
       verwalten: 'Verwalten',
     },
   },
+  jahresfreigaben: {
+    titel: 'Freigaben für den Treuhänder',
+    einleitung: 'Erteilen oder widerrufen Sie eine Freigabe für ein bestimmtes Steuerjahr.',
+    freigabenNichtAbrufbar:
+      'Die erteilten Freigaben werden hier nicht angezeigt. Prüfen Sie vor einem Widerruf, ob für dieses Steuerjahr eine aktive Freigabe besteht.',
+    laden: 'Treuhänder werden geladen …',
+    keineTreuhaender: 'Für diesen Mandanten ist kein Treuhänder aufgeführt.',
+    keineBerechtigung: 'Sie haben keine Berechtigung, Jahresfreigaben zu verwalten.',
+    einladungOffen: 'Die Freigabe ist nach der ersten Anmeldung möglich.',
+    nichtFreigabefaehig:
+      'Nur ein aktiver Benutzer mit der eindeutigen Rolle «Treuhänder» kann eine Freigabe erhalten. Bestehende Freigaben können Sie widerrufen.',
+    steuerjahr: 'Steuerjahr',
+    jahrHinweis: 'Geben Sie eine Jahreszahl zwischen 1 und 9999 ein.',
+    status: 'Status',
+    statusNamen: {
+      EINGELADEN: 'Einladung offen',
+      AKTIV: 'Aktiv',
+      GESPERRT: 'Gesperrt',
+      DEAKTIVIERT: 'Deaktiviert',
+      GELOESCHT: 'Gelöscht',
+    } as Record<string, string>,
+    erteilen: 'Jahresfreigabe erteilen',
+    widerrufen: 'Jahresfreigabe widerrufen',
+    rueckfrageErteilen: (person: string, jahr: number) =>
+      `Möchten Sie «${person}» für das Steuerjahr ${jahr} freigeben? Die Person kann bestätigte Steuerwerte und die Steuermappe sowie nach bestehenden Dokumentrechten die zugehörigen Unterlagen einsehen. Die Freigabe verleiht keine Schreibrechte.`,
+    rueckfrageWiderrufen: (person: string, jahr: number) =>
+      `Möchten Sie die Jahresfreigabe für «${person}» für das Steuerjahr ${jahr} widerrufen? Damit verliert die Person den Zugriff auf die Steuerwerte und Steuermappe dieses Jahres sowie, falls zutreffend, auf zugehörige Dokumente und den Jahresexport.`,
+    erfolgreich: (art: string, person: string, jahr: number) =>
+      `Jahresfreigabe für «${person}», Steuerjahr ${jahr}: ${art === 'erteilen' ? 'erteilt' : 'widerrufen'}.`,
+    aktionFehler: (fehler: string) => `Die Jahresfreigabe konnte nicht geändert werden. ${fehler}`,
+    ladeFehler: (fehler: string) => `Die Treuhänder konnten nicht geladen werden. ${fehler}`,
+    erneut: 'Erneut versuchen',
+    unbekannt: 'Nicht bekannt',
+  },
   // Benutzeranleitung und Hilfe (Spec 07, Aufgabe 22.1); Titel der Abschnitte je Anker des Hilfe-Katalogs
   hilfe: {
     soFunktioniertEs: 'So funktioniert es',
@@ -3040,6 +3075,12 @@ export const TEXTE = {
     rolle: (rolle: string) =>
       `Sie sind als «${rolle}» angemeldet. Diese Anleitung zeigt die Bereiche, die Ihre Rolle nutzen darf.`,
     abgemeldet: 'Nach der Anmeldung sehen Sie die Anleitung für alle Bereiche Ihrer Rolle.',
+  },
+  eingabenFortsetzung: {
+    wiederhergestellt:
+      'Ihre Eingaben wurden wiederhergestellt. Bitte prüfen Sie sie vor dem Speichern oder Absenden.',
+    dateiErneutWaehlen:
+      'Ihre Eingaben wurden wiederhergestellt. Bitte wählen Sie ausgewählte Dateien erneut aus; sie wurden nicht gespeichert.',
   },
   chatModus: {
     auswahl: 'Modus für ein neues Gespräch',

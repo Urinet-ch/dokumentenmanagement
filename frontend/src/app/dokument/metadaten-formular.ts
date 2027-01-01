@@ -6,6 +6,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -29,6 +30,7 @@ import {
 } from 'rxjs';
 import { Dokument, Dokumentart, Kontakt } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { EingabeWerte, EingabenFortsetzung } from '../gemeinsam/anmeldung/eingaben-fortsetzung';
 import { anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -94,6 +96,7 @@ export class MetadatenFormular {
   private readonly port = inject(DokumentPort);
   private readonly klassifikationenService = inject(DokumentKlassifikationenService);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly eingabenFortsetzung = inject(EingabenFortsetzung);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -116,6 +119,9 @@ export class MetadatenFormular {
   protected readonly richtungen = ['EINNAHME', 'AUSGABE'];
   protected readonly vertraulichkeiten = ['NORMAL', 'INTERN', 'PERSONAL'];
   protected readonly grundMax = GRUND_MAX;
+  protected readonly texteFortsetzung = TEXTE.eingabenFortsetzung;
+  protected readonly eingabenWiederhergestellt = signal(false);
+  protected readonly dateiNeuWaehlen = signal(false);
   protected readonly feldText = feldText;
   protected readonly istListe = istListe;
 
@@ -224,6 +230,78 @@ export class MetadatenFormular {
   ]);
 
   constructor() {
+    effect((onCleanup) => {
+      const dokument = this.dokument();
+      const abmelden = this.eingabenFortsetzung.registrieren(
+        {
+          ansicht: `dokument-metadaten:${dokument.id}`,
+          route: `/dokument/${dokument.id}`,
+          formular: 'metadaten',
+          datensatzVersion: () => this.dokument().version,
+          erfassen: () => {
+            const f = this.formular();
+            return {
+              art: f.art,
+              titel: f.titel,
+              datum: f.datum,
+              partnerId: f.partnerId,
+              partnerName: f.partnerName,
+              projekt: f.projekt,
+              tags: f.tags,
+              vertraulichkeit: f.vertraulichkeit,
+              geschaeftsjahr: f.geschaeftsjahr,
+              belegnummer: f.belegnummer,
+              richtung: f.richtung,
+              betrag: f.betrag,
+              waehrung: f.waehrung,
+              faelligkeit: f.faelligkeit,
+              qrReferenz: f.qrReferenz,
+              konto: f.konto,
+              gueltigAb: f.gueltigAb,
+              gueltigBis: f.gueltigBis,
+              kuendigungsfrist: f.kuendigungsfrist,
+              naechsteFrist: f.naechsteFrist,
+              grund: f.grund,
+              zusatz: f.zusatz,
+              klassifikationen: f.klassifikationen,
+            };
+          },
+          wiederherstellen: (werte, dateiAusgewaehlt) => {
+            this.formular.update((f) => ({
+              ...f,
+              art: textWert(werte, 'art', f.art),
+              titel: textWert(werte, 'titel', f.titel),
+              datum: textWert(werte, 'datum', f.datum),
+              partnerId: textWert(werte, 'partnerId', f.partnerId),
+              partnerName: textWert(werte, 'partnerName', f.partnerName),
+              projekt: textWert(werte, 'projekt', f.projekt),
+              tags: textWert(werte, 'tags', f.tags),
+              vertraulichkeit: textWert(werte, 'vertraulichkeit', f.vertraulichkeit),
+              geschaeftsjahr: textWert(werte, 'geschaeftsjahr', f.geschaeftsjahr),
+              belegnummer: textWert(werte, 'belegnummer', f.belegnummer),
+              richtung: textWert(werte, 'richtung', f.richtung),
+              betrag: textWert(werte, 'betrag', f.betrag),
+              waehrung: textWert(werte, 'waehrung', f.waehrung),
+              faelligkeit: textWert(werte, 'faelligkeit', f.faelligkeit),
+              qrReferenz: textWert(werte, 'qrReferenz', f.qrReferenz),
+              konto: textWert(werte, 'konto', f.konto),
+              gueltigAb: textWert(werte, 'gueltigAb', f.gueltigAb),
+              gueltigBis: textWert(werte, 'gueltigBis', f.gueltigBis),
+              kuendigungsfrist: textWert(werte, 'kuendigungsfrist', f.kuendigungsfrist),
+              naechsteFrist: textWert(werte, 'naechsteFrist', f.naechsteFrist),
+              grund: textWert(werte, 'grund', f.grund),
+              zusatz: textMappe(werte, 'zusatz', f.zusatz),
+              klassifikationen: listenMappe(werte, 'klassifikationen', f.klassifikationen),
+            }));
+            this.eingabenWiederhergestellt.set(true);
+            this.dateiNeuWaehlen.set(dateiAusgewaehlt);
+          },
+          veraltet: () => this.veraltet.emit(TEXTE.eingangskorb.fehlercode['VERSION_KONFLIKT']),
+        },
+        this.anmeldung.benutzer?.() ?? null,
+      );
+      onCleanup(abmelden);
+    });
     this.suche
       .pipe(
         // Abbruch vor dem Warten: Jeder neue Begriff (auch '' nach «Wählen»/«Entfernen») verwirft sofort einen
@@ -385,4 +463,39 @@ export class MetadatenFormular {
       injector: this.injector,
     });
   }
+}
+
+function textWert(werte: EingabeWerte, feld: string, standard: string): string {
+  const wert = werte[feld];
+  return typeof wert === 'string' ? wert : standard;
+}
+
+function textMappe(
+  werte: EingabeWerte,
+  feld: string,
+  standard: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  const wert = werte[feld];
+  if (!wert || typeof wert !== 'object' || Array.isArray(wert)) return standard;
+  const eintraege: [string, string][] = [];
+  for (const [name, text] of Object.entries(wert)) {
+    if (typeof text !== 'string') return standard;
+    eintraege.push([name, text]);
+  }
+  return Object.fromEntries(eintraege);
+}
+
+function listenMappe(
+  werte: EingabeWerte,
+  feld: string,
+  standard: Readonly<Record<string, readonly string[]>>,
+): Readonly<Record<string, readonly string[]>> {
+  const wert = werte[feld];
+  if (!wert || typeof wert !== 'object' || Array.isArray(wert)) return standard;
+  const eintraege: [string, readonly string[]][] = [];
+  for (const [code, liste] of Object.entries(wert)) {
+    if (!Array.isArray(liste) || !liste.every((text) => typeof text === 'string')) return standard;
+    eintraege.push([code, [...liste]]);
+  }
+  return Object.fromEntries(eintraege);
 }

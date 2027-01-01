@@ -25,7 +25,7 @@ Funktionalität: Eingangskorb in der PWA
     Dann liegt der Entwurf im Gerätespeicher
     Wenn ich mich anmelde
     Und ich im Menü «Eingangskorb» wähle
-    Dann ist der lokale Entwurf wiederhergestellt
+    Dann ist der lokale Entwurf nach der Anmeldung wiederhergestellt
     Wenn ich mich unter «Mein Konto» abmelde
     Dann hat Keycloak die Abmeldung erhalten
     Und sind keine Eingangskorb-Entwürfe im Gerätespeicher
@@ -50,7 +50,7 @@ Funktionalität: Eingangskorb in der PWA
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann lässt sich bei «Verarbeitung Fehler» das Original und bei «Ablage Fehler» die PDF/A-Fassung öffnen
 
-  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen @responsive
   Szenario: Der Eingangskorb zeigt Vorschaubild, Vorschläge und unsichere Felder
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Eingangskorb 2 Einträge

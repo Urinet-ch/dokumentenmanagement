@@ -20,6 +20,12 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDCheckBox;
+import org.apache.pdfbox.pdmodel.interactive.form.PDComboBox;
+import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.jcajce.JcaCertStore;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
@@ -198,6 +204,54 @@ public final class OcrTestdateien {
         try (PDDocument dok = new PDDocument()) {
             textSeite(dok, zeilen);
             return speichern(dok);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Zwei synthetische Seiten mit ausgefüllten Formularfeldern; ein Erscheinungsbild ist leer. */
+    public static byte[] formularPdf() {
+        try (PDDocument dokument = new PDDocument()) {
+            textSeite(dokument, "Synthetisches Formular");
+            textSeite(dokument, "Weitere Angaben");
+            var formular = new PDAcroForm(dokument);
+            dokument.getDocumentCatalog().setAcroForm(formular);
+            var ressourcen = new PDResources();
+            ressourcen.put(COSName.getPDFName("Helv"), new PDType1Font(Standard14Fonts.FontName.HELVETICA));
+            formular.setDefaultResources(ressourcen);
+            formular.setDefaultAppearance("/Helv 12 Tf 0 g");
+            var text = new PDTextField(formular);
+            text.setPartialName("text");
+            text.getCOSObject().setString(COSName.V, "Formularsuchwort");
+            formular.getFields().add(text);
+            text.getWidgets().getFirst().setRectangle(new PDRectangle(72, 650, 200, 25));
+            var leer = new PDAppearanceStream(dokument);
+            leer.setBBox(new PDRectangle(200, 25));
+            var erscheinung = new PDAppearanceDictionary();
+            erscheinung.setNormalAppearance(leer);
+            text.getWidgets().getFirst().setAppearance(erscheinung);
+            dokument.getPage(0).getAnnotations().add(text.getWidgets().getFirst());
+            var mehrzeilig = new PDTextField(formular);
+            mehrzeilig.setPartialName("mehrzeilig");
+            mehrzeilig.setMultiline(true);
+            mehrzeilig.getCOSObject().setString(COSName.V, "Erste Zeile\nZweite Zeile");
+            formular.getFields().add(mehrzeilig);
+            mehrzeilig.getWidgets().getFirst().setRectangle(new PDRectangle(72, 620, 200, 50));
+            dokument.getPage(1).getAnnotations().add(mehrzeilig.getWidgets().getFirst());
+            var auswahl = new PDComboBox(formular);
+            auswahl.setPartialName("auswahl");
+            auswahl.setOptions(List.of("wert"), List.of("Auswahlbegriff"));
+            auswahl.getCOSObject().setString(COSName.V, "wert");
+            formular.getFields().add(auswahl);
+            auswahl.getWidgets().getFirst().setRectangle(new PDRectangle(72, 570, 200, 25));
+            dokument.getPage(1).getAnnotations().add(auswahl.getWidgets().getFirst());
+            var box = new PDCheckBox(formular);
+            box.setPartialName("box");
+            box.getCOSObject().setName(COSName.V, "Markierungswert");
+            formular.getFields().add(box);
+            box.getWidgets().getFirst().setRectangle(new PDRectangle(72, 600, 20, 20));
+            dokument.getPage(0).getAnnotations().add(box.getWidgets().getFirst());
+            return speichern(dokument);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

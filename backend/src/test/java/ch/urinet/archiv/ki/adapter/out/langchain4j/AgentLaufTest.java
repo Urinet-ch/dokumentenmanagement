@@ -82,6 +82,15 @@ class AgentLaufTest {
     }
 
     @Test
+    void sehrLangerVerlaufBehaeltNurDasKontextfenster() {
+        List<ChatMessage> nachrichten = lauf(verlauf(100_000), 10).speicher().messages();
+
+        assertThat(nachrichten).hasSize(10);
+        assertThat(((UserMessage) nachrichten.getFirst()).singleText()).isEqualTo("N99990");
+        assertThat(((AiMessage) nachrichten.getLast()).text()).isEqualTo("N99999");
+    }
+
+    @Test
     void endeMeldetDieSummeUndNurEinmal() {
         AgentLauf lauf = lauf(List.of(), 10);
         lauf.tokens(100, 20);
