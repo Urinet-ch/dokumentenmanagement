@@ -179,7 +179,9 @@ wechselt von `3.5.4` auf `3.6.0`.
 
 1. Den Erfolg des Migration-Dienstes und den API-Start prüfen; bei einem Fehler die
    Migrationsdiagnose nach [Deploy und Rollback](./deploy-rollback.md) sichern, bevor ein weiterer
-   Lauf sie überschreibt.
+   Lauf sie überschreibt. Danach je Mandant den einmaligen Lauf `archiv volltext-nfc <mandant>`
+   zuerst ohne `--schreiben` ausführen und das Ergebnis Fabian vorlegen; `--schreiben` für den
+   jeweiligen Mandanten erst danach ausführen.
 2. Nach dem ersten Manifestlauf prüfen, dass das Manifest den Altbestand der durch Changeset 262
    neu geschützten Tabellen einmalig enthält (#1866).
 3. Readiness und die fachlich betroffenen Funktionen prüfen: Eingangskorb, lokale
