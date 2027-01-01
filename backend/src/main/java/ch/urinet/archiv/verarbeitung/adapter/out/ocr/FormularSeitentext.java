@@ -31,6 +31,7 @@ final class FormularSeitentext {
         text.orElseThrow().seiten().forEach(seite -> seiten.add(new StringBuilder(seite)));
         List<String> vergleich = new ArrayList<>(seiten.stream().map(seite -> einzeilig(seite.toString())).toList());
         long laenge = normal.length();
+        long formularZeichen = 0;
         for (var wert : werte) {
             if (Thread.currentThread().isInterrupted() || !uhr.instant().isBefore(frist)) {
                 throw new IllegalStateException("Zeitgrenze der Formularprüfung erreicht");
@@ -38,12 +39,20 @@ final class FormularSeitentext {
             if (wert.seite() < 1 || wert.seite() > seiten.size()) {
                 continue;
             }
+            if (wert.text().length() > PdfFormularwerte.MAX_FORMULARTEXT_ZEICHEN) {
+                throw new FormulartextGrenzeException();
+            }
             String inhalt = Nfc.text(wert.text()).replace('\f', ' ').replace('\u0000', ' ')
                     .replace("\r\n", "\n").replace('\r', '\n').strip();
             int index = wert.seite() - 1;
             String gesucht = einzeilig(inhalt);
             if (!gesucht.isEmpty() && !enthaelt(vergleich.get(index), gesucht)) {
-                laenge += inhalt.length() + 2L;
+                long hinzu = inhalt.length() + 2L;
+                formularZeichen += hinzu;
+                if (formularZeichen > PdfFormularwerte.MAX_FORMULARTEXT_ZEICHEN) {
+                    throw new FormulartextGrenzeException();
+                }
+                laenge += hinzu;
                 if (laenge > 100L * 1024 * 1024) {
                     throw new IllegalStateException("Volltext mit Formularwerten zu lang");
                 }

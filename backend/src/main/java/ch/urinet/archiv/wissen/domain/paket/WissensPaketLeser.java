@@ -121,29 +121,34 @@ public final class WissensPaketLeser {
             if (pos + 46 > ende || u32(b, pos) != 0x02014b50L) throw fehler(Code.ZIP_UNGUELTIG, "");
             int flags = u16(b, pos + 8), methode = u16(b, pos + 10);
             int n = u16(b, pos + 28), extra = u16(b, pos + 30), comment = u16(b, pos + 32);
-            if ((long) pos + 46 + n + extra + comment > ende || u16(b, pos + 34) != 0)
-                throw fehler(Code.ZIP_UNGUELTIG, "");
-            if ((flags & (1 | 64 | 8192)) != 0) throw fehler(Code.VERSCHLUESSELT, "");
-            if (methode != 0 && methode != 8) throw fehler(Code.ZIP_UNGUELTIG, "");
-            String name = text(Arrays.copyOfRange(b, pos + 46, pos + 46 + n), "");
+            if ((long) pos + 46 + n + extra + comment > ende) throw fehler(Code.ZIP_UNGUELTIG, "");
+            byte[] namensBytes = Arrays.copyOfRange(b, pos + 46, pos + 46 + n);
+            String berichtspfad = berichtspfad(new String(namensBytes, StandardCharsets.UTF_8));
+            if (u16(b, pos + 34) != 0) throw fehler(Code.ZIP_UNGUELTIG, berichtspfad);
+            if ((flags & (1 | 64 | 8192)) != 0) throw fehler(Code.VERSCHLUESSELT, berichtspfad);
+            if (methode != 0 && methode != 8) throw fehler(Code.ZIP_UNGUELTIG, berichtspfad);
+            String name = text(namensBytes, "");
             boolean dir = name.endsWith("/");
             String pfad = Normalizer.normalize(dir ? name.substring(0, name.length() - 1) : name,
                     Normalizer.Form.NFC);
-            if (!namen.add(pfad)) throw fehler(Code.DUPLIKAT, "");
+            if (!namen.add(pfad)) throw fehler(Code.DUPLIKAT, berichtspfad);
             int system = (int) (u16(b, pos + 4) >>> 8);
             long attr = u32(b, pos + 38);
             int typ = (int) ((attr >>> 16) & 0170000);
             if (typ == 0120000 || system == 3 && typ != 0 && typ != 0100000 && typ != 0040000)
-                throw fehler(Code.SYMLINK, "");
-            if (system == 3 && typ != 0 && (typ == 0040000) != dir) throw fehler(Code.ZIP_UNGUELTIG, "");
+                throw fehler(Code.SYMLINK, berichtspfad);
+            if (system == 3 && typ != 0 && (typ == 0040000) != dir)
+                throw fehler(Code.ZIP_UNGUELTIG, berichtspfad);
             long packed = u32(b, pos + 20), unpacked = u32(b, pos + 24), offset = u32(b, pos + 42);
             if (packed == 0xffffffffL || unpacked == 0xffffffffL || offset >= start)
-                throw fehler(Code.ZIP_UNGUELTIG, "");
+                throw fehler(Code.ZIP_UNGUELTIG, berichtspfad);
             alle.add(new Metadaten(name, pfad, dir, unpacked, packed, u32(b, pos + 16), (int) offset, flags, methode));
             pos += 46 + n + extra + comment;
         }
         if (pos != ende) throw fehler(Code.ZIP_UNGUELTIG, "");
-        for (Metadaten m : alle) pfad(m.name(), m.verzeichnis());
+        List<String> unzulaessig = alle.stream().filter(m -> !pfadZulaessig(m.name(), m.verzeichnis()))
+                .map(m -> berichtspfad(m.name())).toList();
+        if (!unzulaessig.isEmpty()) throw new WissensPaketException(Code.PFAD, unzulaessig);
         alle.sort(Comparator.comparingInt(Metadaten::offset));
         long next = 0;
         for (Metadaten m : alle) {
@@ -170,21 +175,31 @@ public final class WissensPaketLeser {
         return alle;
     }
 
-    private String pfad(String name, boolean dir) {
+    private boolean pfadZulaessig(String name, boolean dir) {
         String s = Normalizer.normalize(name, Normalizer.Form.NFC);
         if (dir) s = s.substring(0, s.length() - 1);
         if (s.length() > MAX_PFAD || s.isEmpty() || s.split("/", -1).length > grenzen.pfadEbenen()
                 || !(dir ? s.matches("[a-z0-9-]+(?:/[a-z0-9-]+)*+")
                         : s.equals("paket.yaml") || s.matches("[a-z0-9-]+(?:/[a-z0-9-]+)*+\\.md")))
-            throw fehler(Code.PFAD, "");
+            return false;
         if (!s.equals("paket.yaml")) {
             String ohneEndung = dir ? s : s.substring(0, s.length() - 3);
             for (String segment : ohneEndung.split("/"))
-                if (!segment.matches("[a-z0-9]+(?:-[a-z0-9]+)*+")) throw fehler(Code.PFAD, "");
+                if (!segment.matches("[a-z0-9]+(?:-[a-z0-9]+)*+"))
+                    return false;
         }
-        if (!dir && !s.equals("paket.yaml") && !s.equals("index.md") && !s.equals("log.md")
-                && !gueltigerSeitenverweis("/" + s)) throw fehler(Code.PFAD, "");
-        return s;
+        return dir || s.equals("paket.yaml") || s.equals("index.md") || s.equals("log.md")
+                || gueltigerSeitenverweis("/" + s);
+    }
+
+    private static String berichtspfad(String name) {
+        String relativ = name.replace('\\', '/');
+        if (relativ.startsWith("/") || relativ.matches("^[A-Za-z]:.*")
+                || Arrays.stream(relativ.split("/", -1)).anyMatch(segment -> segment.equals(".") || segment.equals("..")))
+            return "<ungueltiger-paketpfad>";
+        if (relativ.endsWith("/")) relativ = relativ.substring(0, relativ.length() - 1);
+        // ein ZIP-Name darf 64 KiB lang sein, der Befund nicht
+        return relativ.length() > MAX_PFAD ? relativ.substring(0, MAX_PFAD) + "…" : relativ;
     }
 
     private static int u16(byte[] b, int p) { return (b[p] & 255) | ((b[p + 1] & 255) << 8); }
