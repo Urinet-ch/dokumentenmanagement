@@ -355,6 +355,12 @@ class ExportVerwaltungTest {
             }
 
             @Override
+            public List<Jahresfreigabe> aktiveFreigaben(
+                    ch.urinet.archiv.mandant.domain.MandantCode mandant) {
+                return List.of();
+            }
+
+            @Override
             public void freigeben(ch.urinet.archiv.mandant.domain.MandantCode mandant, int jahr,
                                   String treuhaenderId, String akteur, Instant zeit) {
                 throw new AssertionError("Unerwarteter Aufruf");

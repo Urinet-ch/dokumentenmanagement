@@ -8,6 +8,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuerunterlagen.application.JahresfreigabeRepository;
+import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -176,6 +177,46 @@ class JdbcExportRepositoryTest {
     }
 
     @Test
+    void aktiveFreigabenGebenNurDenLetztenAktivenStandDesMandantenZurueck() throws Exception {
+        MandantCode vhfGsk = new MandantCode("vhf-gsk");
+        mandantVorhanden();
+        mandantVorhanden(vhfGsk);
+        String benutzer = "probe-" + UUID.randomUUID();
+        int jahr = 8431;
+        Instant erteilt = BASIS.plusSeconds(10);
+        try {
+            imMandanten(() -> {
+                freigaben.freigeben(MANDANT, jahr, benutzer, "probe-inhaber", BASIS);
+                freigaben.widerrufen(MANDANT, jahr, benutzer, "probe-inhaber", BASIS.plusSeconds(1));
+                freigaben.freigeben(MANDANT, jahr, benutzer, "probe-inhaber", erteilt);
+                return null;
+            });
+            imMandanten(vhfGsk, () -> {
+                freigaben.freigeben(vhfGsk, jahr, benutzer, "probe-inhaber", BASIS);
+                return null;
+            });
+
+            List<Jahresfreigabe> urinet = imMandanten(() -> freigaben.aktiveFreigaben(MANDANT));
+            List<Jahresfreigabe> vhf = imMandanten(vhfGsk, () -> freigaben.aktiveFreigaben(vhfGsk));
+
+            assertThat(urinet).singleElement().satisfies(freigabe -> {
+                assertThat(freigabe.mandant()).isEqualTo(MANDANT.wert());
+                assertThat(freigabe.jahr()).isEqualTo(jahr);
+                assertThat(freigabe.treuhaenderId()).isEqualTo(benutzer);
+                assertThat(freigabe.freigegebenAm()).isEqualTo(erteilt);
+                assertThat(freigabe.aktiv()).isTrue();
+            });
+            assertThat(vhf).singleElement().satisfies(freigabe -> {
+                assertThat(freigabe.mandant()).isEqualTo(vhfGsk.wert());
+                assertThat(freigabe.treuhaenderId()).isEqualTo(benutzer);
+            });
+        } finally {
+            freigabenEntfernen(MANDANT, jahr, benutzer);
+            freigabenEntfernen(vhfGsk, jahr, benutzer);
+        }
+    }
+
+    @Test
     void fehlerzeilenVorDerFehlerartLassenSichLadenUndLeseneKeineArtVor() throws Exception {
         mandantVorhanden();
         UUID ohneAlles = new UUID(0xE001, 1);
@@ -231,8 +272,32 @@ class JdbcExportRepositoryTest {
     }
 
     private <T> T imMandanten(java.util.concurrent.Callable<T> arbeit) throws Exception {
-        return thread.submit(() -> kontext.mit(MANDANT, () -> QuarkusTransaction.requiringNew().call(arbeit)))
+        return imMandanten(MANDANT, arbeit);
+    }
+
+    private <T> T imMandanten(MandantCode mandant, java.util.concurrent.Callable<T> arbeit) throws Exception {
+        return thread.submit(() -> kontext.mit(mandant, () -> QuarkusTransaction.requiringNew().call(arbeit)))
                 .get(30, TimeUnit.SECONDS);
+    }
+
+    private void freigabenEntfernen(MandantCode mandant, int jahr, String benutzer) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from " + mandant.schema()
+                                + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ?")) {
+                    loeschen.setInt(1, jahr);
+                    loeschen.setString(2, benutzer);
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            }
+        }
     }
 
     private void fehlerzeile(UUID id, UUID fehlerId, String art) throws SQLException {
@@ -301,15 +366,19 @@ class JdbcExportRepositoryTest {
     }
 
     private void mandantVorhanden() throws SQLException {
+        mandantVorhanden(MANDANT);
+    }
+
+    private void mandantVorhanden(MandantCode mandant) throws SQLException {
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement("select 1 from public.mandant where code = ?")) {
-            abfrage.setString(1, MANDANT.wert());
+            abfrage.setString(1, mandant.wert());
             try (ResultSet zeile = abfrage.executeQuery()) {
                 if (zeile.next()) {
                     return;
                 }
             }
         }
-        provisionierung.anlegen(MANDANT.wert(), null, null);
+        provisionierung.anlegen(mandant.wert(), null, null);
     }
 }

@@ -2,6 +2,7 @@
   display: grid;
   gap: 0.75rem;
   max-width: 24rem;
+  margin-top: 1rem;
 }
 
 .freigabe-formular input {
@@ -18,4 +19,26 @@
 button.gefahr {
   --mat-button-text-label-text-color: var(--gefahr);
   --mat-button-text-state-layer-color: var(--gefahr);
+}
+
+.jahre {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jahresfreigabe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--linie);
+}
+
+.jahresfreigabe p {
+  margin: 0.25rem 0 0;
 }

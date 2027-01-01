@@ -44,6 +44,11 @@ public class SteuerSichtfilterSchritte {
         }
 
         @Override
+        public List<Jahresfreigabe> aktiveFreigaben(MandantCode mandant) {
+            return freigaben.values().stream().filter(Jahresfreigabe::aktiv).toList();
+        }
+
+        @Override
         public void freigeben(MandantCode mandant, int jahr, String treuhaenderId, String akteur, Instant zeit) {
             freigaben.put(schluessel(jahr, treuhaenderId),
                     new Jahresfreigabe(mandant.wert(), jahr, treuhaenderId, akteur, zeit, null, null));

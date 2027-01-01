@@ -49,5 +49,45 @@ Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
     Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
 
+  @req-8.3 @jahresfreigabe-zielpruefung @infra-jahresfreigabe-zielpruefung
+  Szenario: Aktive Jahresfreigaben darf nur ein Inhaber des eigenen Mandanten lesen
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 204
+    Wenn «inhaber-urinet» die aktiven Jahresfreigaben abfragt
+    Dann enthält die Antwort die aktive Freigabe für das Jahr 2025
+    Wenn «mitarbeiter-urinet» die aktiven Jahresfreigaben abfragt
+    Dann antwortet die Jahresfreigabe mit HTTP 403
+    Wenn «treuhaender-urinet» die aktiven Jahresfreigaben abfragt
+    Dann antwortet die Jahresfreigabe mit HTTP 403
+    Wenn «geschaeftsstelle-vhf-gsk» die aktiven Jahresfreigaben abfragt
+    Dann antwortet die Jahresfreigabe mit HTTP 403
+    Wenn ohne Anmeldung die aktiven Jahresfreigaben abgefragt werden
+    Dann antwortet die Jahresfreigabe mit HTTP 401
+
+  @req-8.3 @jahresfreigabe-zielpruefung @infra-jahresfreigabe-zielpruefung
+  Szenario: Die aktive Jahresfreigabeliste bleibt zwischen Mandanten getrennt
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 204
+    Angenommen der synthetische Treuhänder aus «vhf-gsk» ist das Freigabeziel
+    Wenn «inhaber-vhf-gsk» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 204
+    Angenommen der synthetische Treuhänder aus «urinet» ist das Freigabeziel
+    Wenn «inhaber-urinet» die aktiven Jahresfreigaben abfragt
+    Dann enthält die Antwort die aktive Freigabe für das Jahr 2025
+    Angenommen der synthetische Treuhänder aus «vhf-gsk» ist das Freigabeziel
+    Und die Antwort enthält keine aktive Freigabe für das Jahr 2025
+    Wenn «inhaber-vhf-gsk» die aktiven Jahresfreigaben abfragt
+    Dann enthält die Antwort die aktive Freigabe für das Jahr 2025
+    Angenommen der synthetische Treuhänder aus «urinet» ist das Freigabeziel
+    Und die Antwort enthält keine aktive Freigabe für das Jahr 2025
+
+  @req-8.3 @jahresfreigabe-zielpruefung @infra-jahresfreigabe-zielpruefung
+  Szenario: Eine Freigabe bleibt nach Verlust der Treuhänderrolle sichtbar
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 204
+    Wenn der synthetische Treuhänder seine Treuhänderrolle verliert
+    Und «inhaber-urinet» die aktiven Jahresfreigaben abfragt
+    Dann enthält die Antwort die aktive Freigabe für das Jahr 2025
+
   # Allgemeine Dokumentzugriffe im Privatmandanten werden mit der Jahresfreigabe unter Spec 01,
   # Req 2.32 geprüft; dieses Feature belegt die REST-Verwaltung und Mandantentrennung.

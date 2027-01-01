@@ -332,6 +332,11 @@ class SteuerSichtfilterDatenbankTest {
             }
 
             @Override
+            public List<Jahresfreigabe> aktiveFreigaben(MandantCode mandant) {
+                return List.of();
+            }
+
+            @Override
             public void freigeben(MandantCode mandant, int jahr, String treuhaenderId, String akteur, Instant zeit) {
                 throw new UnsupportedOperationException();
             }

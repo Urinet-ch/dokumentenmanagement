@@ -84,6 +84,15 @@ Funktionalität: Asynchrone PDF-Mappe
     Wenn der Inhaber die fertige Mappe herunterlädt
     Dann erhält der Inhaber die Mappe mit der Quelle
 
+  @req-6.5 @req-8.3 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  @infra-steuermappe-freigabe-test
+  Szenario: Eine fertige Mappe bleibt nach geänderter und abgelehnter Markierung abrufbar
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
+    Und der Inhaber hat dem Treuhänder das isolierte Steuerjahr freigegeben
+    Und die Steuermarkierung der fertigen Mappe wird geändert und abgelehnt
+    Wenn der Treuhänder die fertige Mappe herunterlädt
+    Dann ist die Mappe für den Treuhänder mit Jahresfreigabe weiterhin abrufbar
+
   @req-6.5 @req-8.3 @infra-steuermappe-freigabe-test
   Szenario: Treuhänder ohne Jahresfreigabe erhält bei Status und Download 404
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert

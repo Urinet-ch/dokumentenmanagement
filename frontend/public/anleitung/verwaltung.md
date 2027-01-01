@@ -35,10 +35,11 @@ Rechte-Übersicht nicht verfügbar.
 
 Auf derselben Seite verwalten Sie unter «Freigaben für den Treuhänder» den Zugriff auf Steuerjahre. Wählen Sie beim
 aktiven Treuhänder ein Steuerjahr und erteilen oder widerrufen Sie die Freigabe. Die Rückfrage nennt die Person,
-das Jahr und die Folgen. Eine Einladung, die noch nicht angenommen wurde, erscheint ohne Freigabemöglichkeit; die
-Freigabe ist nach der ersten Anmeldung möglich. Bei einem gesperrten oder deaktivierten Treuhänder
-können Sie eine Freigabe nur widerrufen. Die App zeigt derzeit nicht an, welche Steuerjahre bereits freigegeben sind.
-Widerrufen Sie deshalb nur ein Jahr, dessen aktive Freigabe Sie kennen.
+das Jahr und die Folgen. Die Karte zeigt aktive Freigaben mit Steuerjahr und Zeitpunkt. Sie können jede davon direkt
+am Jahr widerrufen. Aktive Freigaben bleiben auch dann sichtbar, wenn eine Person nicht mehr als Treuhänder geführt
+wird; bei unbekannten Personen steht «Nicht mehr zugeordnete Person». Eine Einladung, die noch nicht angenommen
+wurde, erscheint ohne Freigabemöglichkeit; die Freigabe ist nach der ersten Anmeldung möglich. Bei einem gesperrten
+oder deaktivierten Treuhänder können Sie neue Freigaben nicht erteilen, bestehende aber widerrufen.
 
 Bei offenen Einladungen zeigen Liste und Detail «Letzter Einladungsversand» sowie das gespeicherte Ablaufdatum und
 den Status «Abgelaufen» oder «Nicht abgelaufen». Das Ablaufdatum wird aus der beim Versand verwendeten Gültigkeit

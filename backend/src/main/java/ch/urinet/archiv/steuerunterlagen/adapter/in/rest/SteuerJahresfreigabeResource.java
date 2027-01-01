@@ -11,9 +11,11 @@ import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuerunterlagen.application.JahresfreigabeVerwaltung;
+import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -25,6 +27,9 @@ import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+
+import java.time.Instant;
+import java.util.List;
 
 @Path("/steuer/jahresfreigaben")
 @Tag(name = "Steuerunterlagen")
@@ -45,6 +50,28 @@ public class SteuerJahresfreigabeResource {
     @Schema(name = "SteuerJahresfreigabe")
     public record FreigabeDto(@Schema(minimum = "1", maximum = "9999") int jahr,
                               @Schema(minLength = 1, maxLength = 200) String treuhaenderId) {
+    }
+
+    @Schema(name = "AktiveJahresfreigabeDto")
+    public record AktiveJahresfreigabeDto(
+            @Schema(required = true, minLength = 1, maxLength = 255) String treuhaenderId,
+            @Schema(required = true, minimum = "1", maximum = "9999") int jahr,
+            @Schema(required = true, format = "date-time") Instant freigegebenAm) {
+        static AktiveJahresfreigabeDto aus(Jahresfreigabe freigabe) {
+            return new AktiveJahresfreigabeDto(
+                    freigabe.treuhaenderId(), freigabe.jahr(), freigabe.freigegebenAm());
+        }
+    }
+
+    @GET
+    @ErfordertAktion(Aktion.A37)
+    @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
+    @RolesAllowed("inhaber")
+    @APIResponse(responseCode = "200", description = "Aktive Jahresfreigaben des eigenen Mandanten")
+    @APIResponse(responseCode = "403", description = "Nur der Inhaber darf Jahresfreigaben lesen")
+    public List<AktiveJahresfreigabeDto> aktiveFreigaben() {
+        return verwaltung.aktiveFreigaben(akteur(), mandant.pruefen()).stream()
+                .map(AktiveJahresfreigabeDto::aus).toList();
     }
 
     @POST

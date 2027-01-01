@@ -38,9 +38,22 @@ const TREUHAENDER = {
     },
   ],
 };
+const MITARBEITER = {
+  id: 'frueher-treu',
+  vorname: 'Alex',
+  nachname: 'Beispiel',
+  rollen: ['MITARBEITER'],
+  status: 'AKTIV',
+};
 
 Given('die Jahresfreigaben liefern mandantengebundene synthetische Daten', async function () {
-  this.jahresfreigabe = { geleseneMandanten: [], aenderungen: [], rueckfrage: null };
+  this.jahresfreigabe = {
+    geleseneMandanten: [],
+    freigabenGelesen: [],
+    aenderungen: [],
+    aktive: { urinet: [], 'vhf-gsk': [] },
+    rueckfrage: null,
+  };
   await this.seite.route(
     (url) =>
       url.origin === origin &&
@@ -63,7 +76,23 @@ Given('die Jahresfreigaben liefern mandantengebundene synthetische Daten', async
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(TREUHAENDER[mandant]),
+          body: JSON.stringify([...TREUHAENDER[mandant], MITARBEITER]),
+        });
+      }
+      if (anfrage.method() === 'GET' && url.pathname === '/api/v1/steuer/jahresfreigaben') {
+        const token = anfrage.headers().authorization?.replace(/^Bearer /, '');
+        assert.ok(token, 'Jahresfreigabeliste ohne Anmeldungstoken');
+        const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+        const mandant = payload.mandant;
+        assert.ok(this.jahresfreigabe.aktive[mandant], `unerwarteter Testmandant: ${mandant}`);
+        this.jahresfreigabe.freigabenGelesen.push({
+          mandant,
+          mandantParameter: url.searchParams.has('mandant'),
+        });
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(this.jahresfreigabe.aktive[mandant]),
         });
       }
       if (
@@ -80,6 +109,24 @@ Given('die Jahresfreigaben liefern mandantengebundene synthetische Daten', async
           pfad: url.pathname,
           koerper: anfrage.postDataJSON(),
         });
+        if (url.pathname === '/api/v1/steuer/jahresfreigaben') {
+          const freigabe = anfrage.postDataJSON();
+          this.jahresfreigabe.aktive[payload.mandant].push({
+            treuhaenderId: freigabe.treuhaenderId,
+            jahr: freigabe.jahr,
+            freigegebenAm: '2026-01-10T10:00:00Z',
+          });
+        } else {
+          const widerruf = /^\/api\/v1\/steuer\/jahresfreigaben\/(\d{1,4})\/([^/]+)\/widerrufen$/.exec(
+            url.pathname,
+          );
+          this.jahresfreigabe.aktive[payload.mandant] = this.jahresfreigabe.aktive[
+            payload.mandant
+          ].filter(
+            (freigabe) =>
+              freigabe.jahr !== Number(widerruf[1]) || freigabe.treuhaenderId !== widerruf[2],
+          );
+        }
         return route.fulfill({ status: 204 });
       }
       return route.fallback();
@@ -102,6 +149,12 @@ Then('ist die Jahresfreigabekarte nur für Inhaber des Tokenmandanten sichtbar',
         (eintrag) => eintrag.mandant === mandant && !eintrag.mandantParameter,
       ),
     );
+    assert.ok(this.jahresfreigabe.freigabenGelesen.length > 0);
+    assert.ok(
+      this.jahresfreigabe.freigabenGelesen.every(
+        (eintrag) => eintrag.mandant === mandant && !eintrag.mandantParameter,
+      ),
+    );
     const einladung = karte
       .getByRole('listitem')
       .filter({ hasText: mandant === 'urinet' ? 'Beni UriNet' : 'Willi VHF' });
@@ -114,6 +167,7 @@ Then('ist die Jahresfreigabekarte nur für Inhaber des Tokenmandanten sichtbar',
       0,
     );
     assert.deepEqual(this.jahresfreigabe.geleseneMandanten, []);
+    assert.deepEqual(this.jahresfreigabe.freigabenGelesen, []);
   }
 });
 
@@ -122,6 +176,7 @@ When('ich die Jahresfreigabe für 2025 mit der Tastatur erteile', async function
   // Erst zählen, wenn die Karte geladen ist: Liste und Karte rufen beim Öffnen je einmal die Benutzer ab
   await feld.waitFor();
   this.jahresfreigabe.abrufeVorSchreiben = this.jahresfreigabe.geleseneMandanten.length;
+  this.jahresfreigabe.freigabenVorSchreiben = this.jahresfreigabe.freigabenGelesen.length;
   await feld.focus();
   await feld.fill('2025');
   await feld.press('Tab');
@@ -172,8 +227,82 @@ Then(
         (eintrag) => eintrag.mandant === 'urinet' && !eintrag.mandantParameter,
       ),
     );
+    assert.ok(
+      this.jahresfreigabe.freigabenGelesen.some(
+        (eintrag) => eintrag.mandant === 'urinet' && !eintrag.mandantParameter,
+      ),
+    );
+    assert.equal(
+      this.jahresfreigabe.freigabenGelesen.length,
+      this.jahresfreigabe.freigabenVorSchreiben + 1,
+    );
   },
 );
+
+Given('eine aktive Jahresfreigabe gehört einer Person ohne Treuhänderrolle', function () {
+  this.jahresfreigabe.aktive.urinet = [
+    { treuhaenderId: MITARBEITER.id, jahr: 2025, freigegebenAm: '2026-01-10T10:00:00Z' },
+  ];
+});
+
+Then('zeigt die Karte das freigegebene Jahr samt Zeitpunkt für diese Person', async function () {
+  const karte = this.seite.getByRole('region', { name: 'Freigaben für den Treuhänder' });
+  const person = karte.getByRole('listitem').filter({ hasText: 'Alex Beispiel' });
+  await person.getByText('Steuerjahr 2025', { exact: true }).waitFor();
+  await person.getByText('Freigegeben am 10.01.2026 11:00', { exact: false }).waitFor();
+  await person
+    .getByText(
+      'Nur ein aktiver Benutzer mit der eindeutigen Rolle «Treuhänder» kann neue Freigaben erhalten. Bestehende Freigaben bleiben sichtbar und können widerrufen werden.',
+      { exact: true },
+    )
+    .waitFor();
+});
+
+When('ich die Freigabe für Steuerjahr 2025 mit der Tastatur widerrufe', async function () {
+  const knopf = this.seite.getByRole('button', {
+    name: 'Jahresfreigabe für Steuerjahr 2025 widerrufen',
+    exact: true,
+  });
+  await this.seite.evaluate(() => document.activeElement?.blur());
+  for (let versuch = 0; versuch < 80; versuch++) {
+    await this.seite.keyboard.press('Tab');
+    if (await knopf.evaluate((element) => document.activeElement === element)) break;
+    if (versuch === 79) assert.fail('Widerruf ist mit Tab nicht erreichbar');
+  }
+  assert.equal(await knopf.evaluate((element) => element.matches(':focus-visible')), true);
+  this.jahresfreigabe.freigabenVorWiderruf = this.jahresfreigabe.freigabenGelesen.length;
+  this.seite.once('dialog', async (dialog) => {
+    this.jahresfreigabe.rueckfrage = dialog.message();
+    await dialog.accept();
+  });
+  const antwort = this.seite.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      /\/api\/v1\/steuer\/jahresfreigaben\/2025\/[^/]+\/widerrufen$/.test(
+        new URL(response.url()).pathname,
+      ),
+  );
+  await this.seite.keyboard.press('Enter');
+  assert.equal((await antwort).status(), 204);
+});
+
+Then('wird die Freigabe für Steuerjahr 2025 nach dem Widerruf nicht mehr angezeigt', async function () {
+  assert.match(this.jahresfreigabe.rueckfrage, /Alex Beispiel.*Steuerjahr 2025/s);
+  const karte = this.seite.getByRole('region', { name: 'Freigaben für den Treuhänder' });
+  await karte.getByText('Jahresfreigabe für «Alex Beispiel», Steuerjahr 2025: widerrufen.').waitFor();
+  assert.equal(await karte.getByText('Steuerjahr 2025', { exact: true }).count(), 0);
+  assert.equal(
+    this.jahresfreigabe.freigabenGelesen.length,
+    this.jahresfreigabe.freigabenVorWiderruf + 1,
+  );
+  assert.ok(
+    this.jahresfreigabe.aenderungen.some(
+      (eintrag) =>
+        eintrag.mandant === 'urinet' &&
+        eintrag.pfad === `/api/v1/steuer/jahresfreigaben/2025/${MITARBEITER.id}/widerrufen`,
+    ),
+  );
+});
 
 Then('ist die Jahresfreigabekarte bei 320 Pixeln ohne Überlauf und axe-Befund', async function () {
   await darstellungAbwarten(this.seite);
