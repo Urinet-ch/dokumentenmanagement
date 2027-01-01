@@ -1,5 +1,6 @@
 import { Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
+import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
 import { verzeichnisOeffnen } from '../hilfen/hilfe-verzeichnis.mjs';
 
 const dialog = (seite) => seite.getByRole('dialog', { name: 'Hilfe', exact: true });
@@ -29,6 +30,14 @@ Then(
 
 When('ich die Hilfe-Leiste öffne', async function () {
   await this.seite.getByRole('button', { name: 'Hilfe', exact: true }).click();
+  await dialog(this.seite).waitFor();
+  await this.seite.waitForFunction(() => document.activeElement?.id === 'hilfe-leiste-titel');
+});
+
+When('ich die Hilfe-Leiste mit der Tastatur öffne', async function () {
+  const knopf = this.seite.getByRole('button', { name: 'Hilfe', exact: true });
+  await perTabErreichen(this.seite, knopf);
+  await this.seite.keyboard.press('Enter');
   await dialog(this.seite).waitFor();
   await this.seite.waitForFunction(() => document.activeElement?.id === 'hilfe-leiste-titel');
 });
@@ -86,7 +95,10 @@ Then(/^ist der Knopf «(.+)» mit seinem zugänglichen Namen sichtbar$/, async f
 });
 
 Then(/^zeigt der Knopf das Symbol «(.+)»$/, async function (symbol) {
-  await this.seite.getByRole('button', { name: 'Hilfe', exact: true }).locator(`app-symbol[name="${symbol}"]`).waitFor();
+  await this.seite
+    .getByRole('button', { name: 'Hilfe', exact: true })
+    .locator(`app-symbol[name="${symbol}"]`)
+    .waitFor();
 });
 
 Then(/^ist der Hilfetext (sichtbar|verborgen)$/, async function (status) {
@@ -105,7 +117,9 @@ Then(/^zeigt die Hilfe-Leiste den Abschnitt «(.+)»$/, async function (titel) {
 Then(/^zeigt die Hilfe-Leiste ihr Inhaltsverzeichnis «(.+)»$/, async function (name) {
   // Das Verzeichnis ist mit einem gewählten Abschnitt zugeklappt (Req 4.7): aufklappen, dann sichtbar prüfen.
   await verzeichnisOeffnen(dialog(this.seite));
-  await dialog(this.seite).getByRole('navigation', { name, exact: true }).waitFor({ state: 'visible' });
+  await dialog(this.seite)
+    .getByRole('navigation', { name, exact: true })
+    .waitFor({ state: 'visible' });
 });
 
 Then('zeigt die Hilfe-Leiste keinen ausgewählten Abschnitt', async function () {
@@ -117,18 +131,20 @@ Then(/^hat der Hilfe-Dialog den Namen «(.+)»$/, async function (name) {
 });
 
 Then('liegt der Fokus auf der Überschrift der Hilfe-Leiste', async function () {
-  await this.seite.waitForFunction(
-    () => document.activeElement?.id === 'hilfe-leiste-titel',
-  );
+  await this.seite.waitForFunction(() => document.activeElement?.id === 'hilfe-leiste-titel');
 });
 
 Then('bleibt der Fokus in der Hilfe-Leiste', async function () {
-  assert.equal(await dialog(this.seite).evaluate((element) => element.contains(document.activeElement)), true);
+  assert.equal(
+    await dialog(this.seite).evaluate((element) => element.contains(document.activeElement)),
+    true,
+  );
 });
 
 Then(/^ist der Knopf «(.+)» wieder fokussiert$/, async function (name) {
   await this.seite.waitForFunction(
-    (text) => document.activeElement?.matches('button[aria-label]') &&
+    (text) =>
+      document.activeElement?.matches('button[aria-label]') &&
       document.activeElement.getAttribute('aria-label') === text,
     name,
   );
@@ -138,11 +154,13 @@ Then('ist die Hilfe-Leiste geschlossen', async function () {
   await dialog(this.seite).waitFor({ state: 'detached' });
 });
 
-const leistenBreite = (seite) => dialog(seite).evaluate((element) => element.closest('mat-sidenav').getBoundingClientRect().width);
+const leistenBreite = (seite) =>
+  dialog(seite).evaluate((element) => element.closest('mat-sidenav').getBoundingClientRect().width);
 
 Then(/^ist die Hilfe-Leiste (\d+) Pixel breit$/, async function (breite) {
   await this.seite.waitForFunction(
-    (soll) => Math.round(document.querySelector('#hilfe-leiste').getBoundingClientRect().width) === soll,
+    (soll) =>
+      Math.round(document.querySelector('#hilfe-leiste').getBoundingClientRect().width) === soll,
     Number(breite),
   );
   assert.equal(Math.round(await leistenBreite(this.seite)), Number(breite));
@@ -161,7 +179,10 @@ Then(/^ist die Hilfe-Leiste zwischen (\d+) und (\d+) Pixel breit$/, async functi
 Then('ist das Inhaltsverzeichnis der Hilfe-Leiste zugeklappt', async function () {
   const knopf = dialog(this.seite).getByRole('button', { name: /^Abschnitte/ });
   assert.equal(await knopf.getAttribute('aria-expanded'), 'false');
-  assert.equal(await dialog(this.seite).getByRole('navigation', { name: 'Inhalt der Anleitung' }).count(), 0);
+  assert.equal(
+    await dialog(this.seite).getByRole('navigation', { name: 'Inhalt der Anleitung' }).count(),
+    0,
+  );
 });
 
 When('ich das Inhaltsverzeichnis der Hilfe-Leiste aufklappe', async function () {
@@ -200,10 +221,15 @@ Then(
 Then('ist das Inhaltsverzeichnis der Hilfe-Leiste aufgeklappt', async function () {
   const knopf = dialog(this.seite).getByRole('button', { name: /^Abschnitte/ });
   assert.equal(await knopf.getAttribute('aria-expanded'), 'true');
-  await dialog(this.seite).getByRole('navigation', { name: 'Inhalt der Anleitung' }).waitFor({ state: 'visible' });
+  await dialog(this.seite)
+    .getByRole('navigation', { name: 'Inhalt der Anleitung' })
+    .waitFor({ state: 'visible' });
 });
 
-Then(/^enthält das Inhaltsverzeichnis der Hilfe-Leiste den Abschnitt «(.+)» nicht$/, async function (titel) {
-  const verzeichnis = await verzeichnisOeffnen(dialog(this.seite));
-  assert.equal(await verzeichnis.getByRole('link', { name: titel, exact: true }).count(), 0);
-});
+Then(
+  /^enthält das Inhaltsverzeichnis der Hilfe-Leiste den Abschnitt «(.+)» nicht$/,
+  async function (titel) {
+    const verzeichnis = await verzeichnisOeffnen(dialog(this.seite));
+    assert.equal(await verzeichnis.getByRole('link', { name: titel, exact: true }).count(), 0);
+  },
+);

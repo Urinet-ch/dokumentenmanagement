@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { axeBefunde, farbschemaSetzen, mobilesMenue } from './gemeinsam.mjs';
-import { perTabErreichen } from './barrierefreiheit-ergaenzung.mjs';
+import { perTabErreichen, tabBisErreichen } from './barrierefreiheit-ergaenzung.mjs';
 import { basisUrl, benutzer, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 import { archivAttrappe, dokumentAus } from '../hilfen/archiv-attrappe.mjs';
 import { direktLesen, echteDokumente } from '../hilfen/echtes-backend.mjs';
@@ -220,7 +220,7 @@ Then(/^sehe ich den echten Eingangskorb-Eintrag «(.+)»$/, async function (tite
 Then(/^kann ich den erkannten Partner auf der Karte mit Tastatur anlegen$/, async function () {
   const karte = eintrag(this, 'Rechnung Bürobedarf');
   const knopf = karte.locator('[data-test=partner-neu-oeffnen]');
-  await knopf.focus();
+  await perTabErreichen(this.seite, knopf);
   await this.seite.keyboard.press('Enter');
   const name = karte.locator('[data-test=partner-neu-name]');
   await name.waitFor();
@@ -228,15 +228,13 @@ Then(/^kann ich den erkannten Partner auf der Karte mit Tastatur anlegen$/, asyn
   await this.seite.waitForFunction(
     () => document.activeElement?.getAttribute('data-test') === 'partner-neu-name',
   );
-  await this.seite.keyboard.press('Tab');
-  assert.equal(
-    await karte
-      .locator('[data-test=partner-neu-typ]')
-      .evaluate((feld) => feld === document.activeElement),
-    true,
-  );
-  await karte.locator('[data-test=partner-neu-typ]').selectOption('ORGANISATION');
-  await karte.locator('[data-test=partner-neu-pruefen]').focus();
+  const typ = karte.locator('[data-test=partner-neu-typ]');
+  await tabBisErreichen(this.seite, typ);
+  await this.seite.keyboard.press('ArrowDown');
+  await this.seite.keyboard.press('Enter');
+  assert.equal(await typ.inputValue(), 'ORGANISATION');
+  const pruefen = karte.locator('[data-test=partner-neu-pruefen]');
+  await tabBisErreichen(this.seite, pruefen);
   await this.seite.keyboard.press('Enter');
   await karte.getByText('Keine ähnlichen Kontakte gefunden.').waitFor();
   assert.equal(this.archiv.kontakte.length, 0);
@@ -286,7 +284,11 @@ Then(
 );
 
 When(/^ich den neuen Partner speichere$/, async function () {
-  await eintrag(this, 'Rechnung Bürobedarf').locator('[data-test=partner-neu-speichern]').click();
+  const speichern = eintrag(this, 'Rechnung Bürobedarf').locator(
+    '[data-test=partner-neu-speichern]',
+  );
+  await perTabErreichen(this.seite, speichern);
+  await this.seite.keyboard.press('Enter');
 });
 
 Then(/^ist der Partner nur im Entwurf der Karte gewählt$/, async function () {
@@ -490,31 +492,53 @@ Given(/^der Eingangskorb enthält:$/, function (tabelle) {
 When('ein Entwurf liegt im Gerätespeicher', async function () {
   const benutzer = this.keycloak.benutzer.id;
   await this.seite.evaluate((id) => {
-    const entwurf = Object.fromEntries([
-      'art', 'titel', 'datum', 'partnerId', 'partnerName', 'projekt', 'belegnummer',
-      'richtung', 'betrag', 'waehrung', 'faelligkeit', 'qrReferenz', 'gueltigAb',
-      'gueltigBis', 'vertraulichkeit',
-    ].map((feld) => [feld, '']));
+    const entwurf = Object.fromEntries(
+      [
+        'art',
+        'titel',
+        'datum',
+        'partnerId',
+        'partnerName',
+        'projekt',
+        'belegnummer',
+        'richtung',
+        'betrag',
+        'waehrung',
+        'faelligkeit',
+        'qrReferenz',
+        'gueltigAb',
+        'gueltigBis',
+        'vertraulichkeit',
+      ].map((feld) => [feld, '']),
+    );
     entwurf.titel = 'Lokaler Entwurf';
     entwurf.tags = [];
     sessionStorage.setItem('archiv.eingangskorb.entwurf.benutzer', id);
-    sessionStorage.setItem(`archiv.eingangskorb.entwurf.v1:${encodeURIComponent(id)}:d-1`,
-      JSON.stringify({ version: 1, entwurf, zusatz: {} }));
+    sessionStorage.setItem(
+      `archiv.eingangskorb.entwurf.v1:${encodeURIComponent(id)}:d-1`,
+      JSON.stringify({ version: 1, entwurf, zusatz: {} }),
+    );
   }, benutzer);
 });
 
 Then('liegt der Entwurf im Gerätespeicher', async function () {
   await this.seite.waitForFunction(() =>
-    Object.keys(sessionStorage).some((key) =>
-      key.startsWith('archiv.eingangskorb.entwurf.v1:') &&
-      sessionStorage.getItem(key)?.includes('Lokaler Entwurf'),
+    Object.keys(sessionStorage).some(
+      (key) =>
+        key.startsWith('archiv.eingangskorb.entwurf.v1:') &&
+        sessionStorage.getItem(key)?.includes('Lokaler Entwurf'),
     ),
   );
 });
 
 Then('ist der lokale Entwurf wiederhergestellt', async function () {
-  await eintrag(this, 'Beispielbeleg').getByRole('button', { name: 'Angaben ändern', exact: true }).click();
-  assert.equal(await eintrag(this, 'Beispielbeleg').getByLabel('Titel').inputValue(), 'Lokaler Entwurf');
+  await eintrag(this, 'Beispielbeleg')
+    .getByRole('button', { name: 'Angaben ändern', exact: true })
+    .click();
+  assert.equal(
+    await eintrag(this, 'Beispielbeleg').getByLabel('Titel').inputValue(),
+    'Lokaler Entwurf',
+  );
 });
 
 Then('sind keine Eingangskorb-Entwürfe im Gerätespeicher', async function () {
@@ -529,9 +553,12 @@ Then('sind keine Eingangskorb-Entwürfe im Gerätespeicher', async function () {
 Then('sieht der zweite Benutzer keinen lokalen Entwurf', async function () {
   await this.seite.locator('[data-test=anzahl], [data-test=leer]').first().waitFor();
   assert.equal(await this.seite.getByText('Lokaler Entwurf', { exact: true }).count(), 0);
-  assert.equal(await this.seite.locator('input').evaluateAll(
-    (felder) => felder.some((feld) => feld.value === 'Lokaler Entwurf'),
-  ), false);
+  assert.equal(
+    await this.seite
+      .locator('input')
+      .evaluateAll((felder) => felder.some((feld) => feld.value === 'Lokaler Entwurf')),
+    false,
+  );
 });
 
 const PROBE_FELDER = [
@@ -1137,10 +1164,9 @@ async function aktionPruefen(welt, titel, was, felder = {}) {
   const erfolg = {
     bestätigt: `«${titel}» bestätigt, wird archiviert.`,
     verworfen: `«${titel}» verworfen.`,
-    wiederholt:
-      archivierungFehler
-        ? `Archivierung von «${titel}» wird wiederholt.`
-        : `«${titel}» wird erneut verarbeitet.`,
+    wiederholt: archivierungFehler
+      ? `Archivierung von «${titel}» wird wiederholt.`
+      : `«${titel}» wird erneut verarbeitet.`,
   }[was];
   await welt.seite.locator('[data-test=meldung]').getByText(erfolg, { exact: true }).waitFor();
   const treffer = () =>
@@ -1158,7 +1184,8 @@ Then(/^hat das Archiv «([^»]+)» (bestätigt|verworfen|wiederholt)$/, async fu
 });
 
 Then(/^hat das Archiv «([^»]+)» neu angefordert$/, async function (titel) {
-  await this.seite.locator('[data-test=meldung]')
+  await this.seite
+    .locator('[data-test=meldung]')
     .getByText(`Für «${titel}» wird ein Online-Vorschlag angefordert.`, { exact: true })
     .waitFor();
   await warten(
@@ -1287,7 +1314,11 @@ Then(/^sehe ich die Meldung «(.+)» mit isoliertem Dateinamen$/, async function
 
 Then('kündigt die Eingangskorb-Statusmeldung die Online-Anforderung an', async function () {
   const meldung = this.seite.locator('[data-test=meldung]');
-  await meldung.getByText('Für «Ohne lokale Klassierung» wird ein Online-Vorschlag angefordert.', { exact: true }).waitFor();
+  await meldung
+    .getByText('Für «Ohne lokale Klassierung» wird ein Online-Vorschlag angefordert.', {
+      exact: true,
+    })
+    .waitFor();
   assert.equal(await meldung.getAttribute('role'), 'status');
   for (const schema of ['light', 'dark']) {
     await this.seite.setViewportSize({ width: 320, height: 800 });
@@ -1406,7 +1437,8 @@ Then(
 Then(
   /^hat das Archiv für «([^»]+)» die Zusatzangabe «([^»]+)» als Liste «([^»]+)» gespeichert und bestätigt$/,
   async function (titel, feld, werte) {
-    await this.seite.locator('[data-test=meldung]')
+    await this.seite
+      .locator('[data-test=meldung]')
       .getByText(`«${titel}» bestätigt, wird archiviert.`, { exact: true })
       .waitFor();
     const aktion = (name) => () =>
