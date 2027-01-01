@@ -68,7 +68,7 @@ public final class KontaktAbgleich {
         felder.put(ImportFeld.NAME, String::strip);
         felder.put(ImportFeld.VORNAME, String::strip);
         felder.put(ImportFeld.STRASSE, String::strip);
-        felder.put(ImportFeld.PLZ, Normalisierer::plz);
+        felder.put(ImportFeld.PLZ, Normalisierer::plzVergleich);
         felder.put(ImportFeld.ORT, String::strip);
         felder.put(ImportFeld.EMAIL, Normalisierer::email);
         felder.put(ImportFeld.TELEFON, String::strip);
@@ -79,8 +79,8 @@ public final class KontaktAbgleich {
     }
 
     /**
-     * Feldwerte einer Zeile (aus {@link Zuordnung#werte}), normalisiert wie {@code kontakt} sie speichert (E-Mail klein,
-     * PLZ nur Ziffern, UID und IBAN ohne Trenner); leere Werte fehlen.
+     * Feldwerte einer Zeile (aus {@link Zuordnung#werte}) in ihrer Vergleichsform; PLZ erhalten für den Abgleich
+     * denselben Schlüssel wie gespeicherte Werte, während Kontaktangaben selbst unverändert bleiben.
      */
     public static Map<String, String> vergleichswerte(Map<String, String> werte) {
         Map<String, String> ergebnis = new LinkedHashMap<>();

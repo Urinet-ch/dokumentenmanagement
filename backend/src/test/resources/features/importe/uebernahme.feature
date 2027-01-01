@@ -51,6 +51,33 @@ Funktionalität: CSV-Import aus 21.CRM – Übernahme und Protokoll (Aufgabe 4.3
       | CRM-T20 | CRM-T20 | Neue Werkstatt GmbH | 6430 | Schwyz  | werkstatt@neu.test   | CSV_IMPORT | false           |
     Und enthält das Log keinen der Werte «Probe» und «werkstatt@neu.test»
 
+  @req-13.4 @req-13.6
+  Szenario: Wiederholter Import ändert den Kontakt nicht nur wegen der Schreibweise der ausländischen PLZ
+    Wenn «inhaber-urinet» diese Kontakt-CSV hochlädt:
+      """
+      ID;Name;PLZ
+      CRM-T99;Bristol Probe Ltd;SW1A 1AA
+      """
+    Und «inhaber-urinet» den Vorschlag für den Lauf bestätigt
+    Und der Worker alle fälligen Aufträge bearbeitet
+    Und «inhaber-urinet» den Lauf abfragt
+    Dann zeigt die Vorschau 1 neu, 0 geändert, 0 unverändert, 0 mögliche Dubletten, 0 fehlerhaft und 0 übersprungen
+    Wenn «inhaber-urinet» den Lauf übernimmt
+    Und der Worker alle fälligen Aufträge bearbeitet
+    Und «inhaber-urinet» den Lauf abfragt
+    Dann ist der Lauf von «inhaber-urinet» übernommen mit 1 angelegt, 0 aktualisiert, 0 ausgelassen und 0 gekennzeichnet
+    Wenn «inhaber-urinet» diese Kontakt-CSV hochlädt:
+      """
+      ID;Name;PLZ
+      CRM-T99;Bristol Probe Ltd;sw1a1aa
+      """
+    Und der Worker alle fälligen Aufträge bearbeitet
+    Und «inhaber-urinet» den Lauf abfragt
+    Dann zeigt die Vorschau 0 neu, 0 geändert, 1 unverändert, 0 mögliche Dubletten, 0 fehlerhaft und 0 übersprungen
+    Und hat der Mandant «urinet» diese Kontakte:
+      | kontakt | crm_id  | name              | plz      | ort | email | quelle     | nicht_im_export |
+      | CRM-T99 | CRM-T99 | Bristol Probe Ltd | SW1A 1AA |     |       | CSV_IMPORT | false           |
+
   @req-13.6
   Szenario: Eine Dublette wird nur nach Auswahl angelegt; ohne Entscheid lässt die Übernahme sie aus
     Wenn «inhaber-urinet» diese Kontakt-CSV hochlädt:

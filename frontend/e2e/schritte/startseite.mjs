@@ -503,9 +503,23 @@ When('ich bestätige «Auf Standard zurücksetzen» im Dialog', async function (
 
 When(/^ich «(.+) als Favorit» per Tastatur wähle$/, async function (element) {
   const favorit = this.seite.getByRole('button', { name: `${element} als Favorit`, exact: true });
+  const vorher = await favorit.getAttribute('aria-pressed');
+  assert.ok(vorher === 'true' || vorher === 'false');
   this.adresseVorFavorit = this.seite.url();
   await favorit.focus();
   await favorit.press('Enter');
+  const erwartet = vorher === 'true' ? 'false' : 'true';
+  await this.seite.waitForFunction(
+    ({ name, zustand }) =>
+      [...document.querySelectorAll('button[data-aktion="favorit"]')].some(
+        (knopf) =>
+          knopf.getAttribute('aria-label') === name &&
+          knopf.getAttribute('aria-pressed') === zustand,
+      ),
+    { name: `${element} als Favorit`, zustand: erwartet },
+    { timeout: 5000 },
+  );
+  assert.equal(await favorit.evaluate((knopf) => document.activeElement === knopf), true);
   assert.equal(this.seite.url(), this.adresseVorFavorit);
 });
 

@@ -484,6 +484,12 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Browser-Szenarien, gezielte Tests und Anleitung nachgeführt.
   - _Anforderungen: 8.13_
 
+- [x] 4.14 Ausländische Kontakt-PLZ unverändert speichern [Backend]
+  - Herkunft: Entscheid Fabian 01.01.2027; PLZ in Kontaktpflege, CSV-Import einschliesslich 21.CRM-Profil, Generator und Eingangskorb nur am Rand trimmen und sonst erhalten
+  - Kontaktabgleich, Änderungsvergleich beim Import und Kontaktlistensuche mit derselben Vergleichsform umstellen; ausländische PLZ auch vollständig vergleichen, damit ein gekürzter Altbestand kein falscher exakter Treffer ist
+  - Szenarien: Schweizer, britische und niederländische PLZ, Schreibweisen-Wiederholung beim Import, gekürzter Altbestand und zwei Mandanten; keine Migration und kein neuer Index
+  - _Anforderungen: 13.4, 13.6, 17.1_
+
 ## Welle 5 — GeBüV, Betrieb, Abnahme Phase 1 (Voraussetzung: Entscheide aus 4.9)
 
 - [x] 5.1 Zugriffsprotokoll vollständig [Backend] [Frontend]
