@@ -273,7 +273,8 @@ describe('EingabenFortsetzung (Spec 07, Req 4.8)', () => {
     );
 
     await vi.waitFor(() => expect(erhalten).toHaveLength(2));
-    expect(erhalten).toEqual([{ titel: 'Karte 1' }, { titel: 'Karte 2' }]);
+    // Je Karte läuft eine eigene asynchrone Prüfsumme, die Reihenfolge der Wiederherstellung ist darum offen
+    expect(erhalten.map((werte) => werte['titel']).sort()).toEqual(['Karte 1', 'Karte 2']);
     await vi.waitFor(() => expect(speicher.getItem(SCHLUESSEL)).toBeNull());
   });
 
