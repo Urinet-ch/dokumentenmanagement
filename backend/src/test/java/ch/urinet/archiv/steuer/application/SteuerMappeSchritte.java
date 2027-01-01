@@ -522,7 +522,7 @@ public class SteuerMappeSchritte {
         jahresfreigabeErteilen();
     }
 
-    @Wenn("der Inhaber diese Jahresfreigabe widerruft")
+    @Wenn("der Inhaber die Testfreigabe für diese Wiederholungsprobe widerruft")
     public void treuhaenderWiederholungsfreigabeWiderrufen() {
         jahresfreigabeWiderrufen(steuerjahr);
         jahresfreigabeAktiv = false;

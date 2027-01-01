@@ -59,7 +59,7 @@ Funktionalität: Wiederholungsschutz für Steuermarkierungen und Steuermappen
     Und der Inhaber gibt dieses Jahr dem Treuhänder frei
     Wenn «treuhaender-urinet» mit Idempotency-Key «20000000-0000-4000-8000-000000000002» eine Mappe für dieses Jahr anfordert
     Dann wird die Mappe mit Status 202 angelegt
-    Wenn der Inhaber diese Jahresfreigabe widerruft
+    Wenn der Inhaber die Testfreigabe für diese Wiederholungsprobe widerruft
     Und «treuhaender-urinet» dieselbe Mappe mit demselben Idempotency-Key wiederholt anfordert
     Dann antwortet die Mappenanfrage mit Status 403
 
