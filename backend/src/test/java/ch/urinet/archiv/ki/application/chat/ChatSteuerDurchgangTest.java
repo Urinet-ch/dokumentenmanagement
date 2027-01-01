@@ -125,11 +125,11 @@ class ChatSteuerDurchgangTest {
             }
         };
         ChatGrenzen grenzen = new ChatGrenzen(1, 1);
-        ChatFragen fragen = new ChatFragen(agent, speicher, grenzen, kontext, null, null, null, null, 100);
+        ChatFragen fragen = new ChatFragen(agent, speicher, grenzen, kontext, null, null, null, null, null, 100);
         ChatAnfrage anfrage = new ChatAnfrage(MANDANT, BENUTZER, Sichtregel.fuer(BENUTZER), Optional.empty(),
                 "Test", "Synthetische Frage", List.of());
         var annahme = new ChatFragen.Annahme(UUID.randomUUID(), UUID.randomUUID(), Instant.now(), anfrage,
-                grenzen.belegen(MANDANT, BENUTZER.id()).orElseThrow(), List.of());
+                grenzen.belegen(MANDANT, BENUTZER.id()).orElseThrow(), List.of(), null);
         List<ChatAusgabe> ausgaben = new ArrayList<>();
         CompletableFuture<Void> fertig = new CompletableFuture<>();
         try {

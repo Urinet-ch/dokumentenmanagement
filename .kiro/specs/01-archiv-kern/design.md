@@ -64,6 +64,23 @@ Reservierung zurück. Die Ablage und ihr Verhalten bei nachfolgenden Fehlern ble
 unverändert. Die Oberfläche behält den Schlüssel bei unveränderten Angaben bis zum Erfolg.
 Die ergänzten Szenarien prüfen ausserdem Übernahme abgelaufener Schlüssel und Bereinigung.
 
+### Umsetzung (Wiederholungsschutz Chat-Frage, Aufgabe 57.5, 01.01.2027)
+
+`POST /api/v1/chat` nutzt denselben Baustein mit dem Inhalt «Gespräch und bereinigte Frage». Geprüft wird nach Gespräch
+und Recht, aber vor Budget und Stundenlimit; eine Wiederholung zählt für keines davon.
+
+- Changeset 265 ergänzt `chat_nachricht.wiederholung_id` (UUID, leer erlaubt, eindeutig wo gesetzt). Es ist die
+  Ergebnis-ID im Register, eine eigene zufällige ID und nie die Lauf-ID: Über diese liesse sich die Bewertung einer
+  Steuerantwort sonst bis zu 24 Stunden statt einer Stunde einer Person zuordnen. Die ID wird mit der Nachricht gelöscht.
+- Die Wiederholung liefert die gespeicherte Antwort als Stream im gewohnten Format, ohne Modellaufruf. Recht und Sicht
+  auf die Quellen gelten wie beim Öffnen des Gesprächs (`ChatVerlauf`). Eine ausgefallene oder abgebrochene Antwort endet
+  mit ihrem gespeicherten Teil und «fehler».
+- Läuft die erste Frage noch: 429 wie bisher. Anderer Inhalt oder keine gespeicherte Antwort: 409 `STATUS_KONFLIKT`.
+- Steuerläufe werden nicht gespeichert und ergeben 409. Nach dem Lauf ersetzt ein fester Platzhalter (64 Nullen) auch
+  die Prüfsumme der Frage im Register. Endet das Archiv vorher, bleibt sie höchstens bis zum Ablauf des Schlüssels.
+- Die Oberfläche behält den Schlüssel nach unklarem Fehler (Verbindung, abgerissene Antwort, 5xx, 429) für dieselbe Frage
+  im selben Gespräch. Nach einer Antwort, 409, «Abbrechen» oder Gesprächswechsel gilt ein neuer.
+
 ### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
 - Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.
 - Der Kontakt wird sofort gespeichert, seine ID aber nur im Kartenentwurf gehalten und erst mit der Dokumentbestätigung gesendet. Ein verworfener Entwurf löscht den Kontakt nicht. Nach einem nicht eindeutig beantworteten Speichern wird erneut gesucht, um eine doppelte Anlage zu vermeiden.

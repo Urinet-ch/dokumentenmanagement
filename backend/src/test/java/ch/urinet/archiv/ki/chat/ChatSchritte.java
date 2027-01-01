@@ -126,9 +126,15 @@ public class ChatSchritte {
     private UUID frischerNormalerLauf;
     private long wissensentwuerfeVorher;
     private io.restassured.response.Response analyseAntwort;
+    private final Map<String, UUID> idempotenzSchluessel = new HashMap<>();
+    private String idempotenzKopf;
+    private Antwort gemerkteAntwort;
 
     @Before
     public void vorbereiten() {
+        idempotenzSchluessel.clear();
+        idempotenzKopf = null;
+        gemerkteAntwort = null;
         agent.zuruecksetzen();
         dokumente.clear();
         testDokumentMandanten.clear();
@@ -161,6 +167,13 @@ public class ChatSchritte {
                                                         + ".chat_steuer_bewertung where lauf_id = ?", lauf),
                                                 () -> ausfuehren("delete from " + schema(mandant)
                                                         + ".chat_frage_limit where lauf_id = ?", lauf))))));
+                    }
+                },
+                () -> {
+                    if (!idempotenzSchluessel.isEmpty()) {
+                        assertAll("Idempotenzschlüssel entfernen", MANDANTEN.stream().<Executable>map(mandant -> () ->
+                                ausfuehren("delete from " + schema(mandant)
+                                        + ".wiederholungs_schutz where endpunkt = 'POST /api/v1/chat'")));
                     }
                 },
                 () -> {
@@ -1200,6 +1213,78 @@ public class ChatSchritte {
         assertThat(log).doesNotContain(a, b, c);
     }
 
+    // ---- Wiederholungsschutz (Spec 01, Req 17.18)
+
+    @Wenn("die nächsten Chat-Fragen den Idempotenzschlüssel «{word}» tragen")
+    public void mitSchluessel(String name) {
+        idempotenzKopf = idempotenzSchluessel.computeIfAbsent(name, n -> UUID.randomUUID()).toString();
+    }
+
+    @Wenn("die nächsten Chat-Fragen den ungültigen Idempotency-Key «{}» tragen")
+    public void mitUngueltigemSchluessel(String wert) {
+        idempotenzKopf = wert;
+    }
+
+    @Dann("lief der Testagent insgesamt {int} Mal")
+    public void anzahlLaeufe(int anzahl) {
+        assertThat(agent.laeufe()).hasSize(anzahl);
+    }
+
+    @Dann("sind im Mandanten «{word}» für «{word}» {int} Chat-Nachrichten gespeichert")
+    public void anzahlNachrichten(String mandant, String benutzer, int anzahl) throws SQLException {
+        String s = schema(mandant);
+        assertThat(zahl("select count(*) from " + s + ".chat_nachricht n join " + s + ".chat_gespraech g "
+                + "on g.id = n.gespraech_id where g.benutzer = ?", Testanmeldung.sub(benutzer))).isEqualTo(anzahl);
+    }
+
+    @Dann("wird die Chat-Antwort für den Vergleich gemerkt")
+    public void antwortMerken() {
+        gemerkteAntwort = antwort;
+    }
+
+    @Dann("entspricht die Chat-Antwort der gemerkten")
+    public void wieGemerkt() {
+        assertThat(antwort.status()).isEqualTo(200);
+        assertThat(streamTexte(antwort)).isEqualTo(streamTexte(gemerkteAntwort)).isNotEmpty();
+        for (String name : List.of("quellen", "fertig")) {
+            List<JsonNode> erste = daten(gemerkteAntwort, name);
+            assertThat(erste).hasSize(1);
+            assertThat(daten(antwort, name)).isEqualTo(erste);
+        }
+    }
+
+    @Dann("enthält die Chat-Antwort nur den Hinweis auf die ausgeblendete Antwort und keine Dokumentquelle")
+    public void wiederholungAusgeblendet() {
+        assertThat(streamTexte(antwort)).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
+        assertThat(ereignis("quellen").daten()).isEmpty();
+    }
+
+    @Dann("endet die Chat-Antwort nach dem Text «{}» mit dem Hinweis auf den Abbruch")
+    public void wiederholungAbgebrochen(String text) {
+        assertThat(streamTexte(antwort)).isEqualTo(text);
+        assertThat(ereignis("fehler").daten().path("meldung").asText()).isEqualTo(ChatFragen.ABGEBROCHEN);
+    }
+
+    @Dann("bleiben zum Idempotenzschlüssel «{word}» im Mandanten «{word}» weder Prüfsumme noch Lauf-ID gespeichert")
+    public void schluesselOhneInhalt(String name, String mandant) throws SQLException {
+        List<Map<String, Object>> eintraege = zeilen("select inhalt_sha256, ergebnis_id from " + schema(mandant)
+                + ".wiederholungs_schutz where schluessel = ?", idempotenzSchluessel.get(name));
+        assertThat(steuerLaeufe).isNotEmpty();
+        assertThat(eintraege).singleElement().satisfies(e -> {
+            assertThat(e).containsEntry("inhalt_sha256", "0".repeat(64));
+            assertThat(steuerLaeufe).doesNotContain((UUID) e.get("ergebnis_id"));
+        });
+    }
+
+    private static String streamTexte(Antwort antwort) {
+        return daten(antwort, "text").stream().map(d -> d.path("delta").asText())
+                .collect(java.util.stream.Collectors.joining());
+    }
+
+    private static List<JsonNode> daten(Antwort antwort, String name) {
+        return antwort.ereignisse().stream().filter(e -> e.name().equals(name)).map(Ereignis::daten).toList();
+    }
+
     // ---- Hilfen
 
     private Antwort fragenMit(String benutzer, String koerper) throws Exception {
@@ -1213,11 +1298,14 @@ public class ChatSchritte {
     private Antwort lesen(String benutzer, String koerper, java.util.function.Predicate<Ereignis> weiter)
             throws Exception {
         benutzt = true;
-        HttpRequest anfrage = HttpRequest.newBuilder(URI.create("http://localhost:" + RestAssured.port + "/api/v1/chat"))
+        HttpRequest.Builder anfrage = HttpRequest.newBuilder(URI.create("http://localhost:" + RestAssured.port + "/api/v1/chat"))
                 .header("Authorization", "Bearer " + Testanmeldung.token(benutzer))
                 .header("Content-Type", "application/json").header("Accept", "text/event-stream")
-                .timeout(GEDULD).POST(HttpRequest.BodyPublishers.ofString(koerper, StandardCharsets.UTF_8)).build();
-        HttpResponse<InputStream> r = client.send(anfrage, HttpResponse.BodyHandlers.ofInputStream());
+                .timeout(GEDULD).POST(HttpRequest.BodyPublishers.ofString(koerper, StandardCharsets.UTF_8));
+        if (idempotenzKopf != null) {
+            anfrage.header("Idempotency-Key", idempotenzKopf);
+        }
+        HttpResponse<InputStream> r = client.send(anfrage.build(), HttpResponse.BodyHandlers.ofInputStream());
         List<Ereignis> ereignisse = new ArrayList<>();
         if (r.statusCode() != 200) {
             try (InputStream rumpf = r.body()) {
