@@ -18,7 +18,7 @@
       <mat-checkbox
         [checked]="vollexport()"
         [disabled]="laeuft()"
-        (change)="vollexport.set($event.checked)"
+        (change)="vollexportWaehlen($event.checked)"
         aria-describedby="vollexport-hinweis"
         data-test="vollexport"
       >

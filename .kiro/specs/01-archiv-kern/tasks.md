@@ -484,6 +484,12 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Browser-Szenarien, gezielte Tests und Anleitung nachgeführt.
   - _Anforderungen: 8.13_
 
+- [x] 4.14 Ausländische Kontakt-PLZ unverändert speichern [Backend]
+  - Herkunft: Entscheid Fabian 01.01.2027; PLZ in Kontaktpflege, CSV-Import einschliesslich 21.CRM-Profil, Generator und Eingangskorb nur am Rand trimmen und sonst erhalten
+  - Kontaktabgleich, Änderungsvergleich beim Import und Kontaktlistensuche mit derselben Vergleichsform umstellen; ausländische PLZ auch vollständig vergleichen, damit ein gekürzter Altbestand kein falscher exakter Treffer ist
+  - Szenarien: Schweizer, britische und niederländische PLZ, Schreibweisen-Wiederholung beim Import, gekürzter Altbestand und zwei Mandanten; keine Migration und kein neuer Index
+  - _Anforderungen: 13.4, 13.6, 17.1_
+
 ## Welle 5 — GeBüV, Betrieb, Abnahme Phase 1 (Voraussetzung: Entscheide aus 4.9)
 
 - [x] 5.1 Zugriffsprotokoll vollständig [Backend] [Frontend]
@@ -923,4 +929,9 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Idempotenzschlüssel für `POST /api/v1/wissensbasis/exporte` und `POST /api/v1/wissensentwuerfe/analyse`; eine Wiederholung liefert dieselbe ID und startet weder zweiten Exportauftrag noch Entwurf.
   - Rechte und Quellensichtbarkeit bei jeder Analyseanfrage erneut prüfen; bei verworfenem Entwurf den aktuellen Stand zurückgeben. Exportoberfläche und Analysevorschlag im Chat halten den Schlüssel nach einem Fehler und erzeugen nach Erfolg einen neuen.
   - Szenarien für nacheinander und gleichzeitig, abweichenden Inhalt, Person-/Mandantengrenzen, Fehler-Rollback, verworfenen Entwurf und neuen Schlüssel; OpenAPI und Client aktualisieren. Kein Changeset.
+  - _Anforderungen: 17.18_
+
+- [x] 57.4 Wiederholungsschutz für den CRM-Import [Backend] [Frontend]
+  - Upload je Versuch mit Schlüssel absichern; Datei, Lauf und Vorschau nicht doppelt anlegen.
+  - Ablauf und Bereinigung der Schlüssel sowie Rückrollen bei abgelehnten Dateien nachweisen.
   - _Anforderungen: 17.18_

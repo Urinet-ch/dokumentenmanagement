@@ -80,6 +80,8 @@ public class CsvImportSchritte {
     private boolean benutzt;
     private int erwarteteZeilen;
     private final Map<String, UUID> kontakte = new LinkedHashMap<>();
+    private final Map<String, List<UUID>> importSchluessel = new HashMap<>();
+    private final List<Response> wiederholungsAntworten = new ArrayList<>();
     private Duration dauer;
     private CountDownLatch freigeben;
     private CompletableFuture<Void> sperre;
@@ -94,8 +96,28 @@ public class CsvImportSchritte {
                         mitschnitt = null;
                     }
                 },
+                this::importSchluesselEntfernen,
                 () -> { if (benutzt) importdatenEntfernen(); },
                 () -> { if (benutzt) kontakte.clear(); });
+    }
+
+    private void importSchluesselEntfernen() throws SQLException {
+        if (importSchluessel.isEmpty()) {
+            return;
+        }
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            for (var eintrag : importSchluessel.entrySet()) {
+                String schema = new MandantCode(eintrag.getKey()).schema();
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from " + schema + ".wiederholungs_schutz where endpunkt = ? and schluessel = ?")) {
+                    for (UUID schluessel : eintrag.getValue()) {
+                        loeschen.setString(1, "POST /api/v1/importe/crm");
+                        loeschen.setObject(2, schluessel);
+                        loeschen.executeUpdate();
+                    }
+                }
+            }
+        }
     }
 
     private void importdatenEntfernen() throws SQLException {
@@ -458,6 +480,99 @@ public class CsvImportSchritte {
         if (antwort.statusCode() == 200 || antwort.statusCode() == 202) {
             laufId = antwort.path("lauf.id");
             vorschlag = antwort.path("vorschlagZuordnung");
+        }
+    }
+
+    @Wenn("«{word}» im Mandanten «{word}» die CSV-Probe «{word}» mit Schlüssel «{}» hochlädt")
+    public void csvMitSchluessel(String benutzer, String mandant, String probe, String schluessel) {
+        benutzt = true;
+        try {
+            importSchluessel.computeIfAbsent(mandant, ignoriert -> new ArrayList<>()).add(UUID.fromString(schluessel));
+        } catch (IllegalArgumentException ignoriert) {
+            // Ein ungültiger Schlüssel wird vom Endpunkt geprüft.
+        }
+        Response ergebnis = csvSenden(Testanmeldung.token(benutzer), probe, schluessel);
+        wiederholungsAntworten.add(ergebnis);
+        antwort = ergebnis;
+        if (ergebnis.statusCode() == 200 || ergebnis.statusCode() == 202) {
+            laufId = ergebnis.path("lauf.id");
+            vorschlag = ergebnis.path("vorschlagZuordnung");
+        }
+    }
+
+    @Wenn("«{word}» im Mandanten «{word}» die CSV-Probe gleichzeitig mit Schlüssel «{}» hochlädt")
+    public void csvGleichzeitig(String benutzer, String mandant, String schluessel) throws Exception {
+        benutzt = true;
+        importSchluessel.computeIfAbsent(mandant, ignoriert -> new ArrayList<>()).add(UUID.fromString(schluessel));
+        String token = Testanmeldung.token(benutzer);
+        CountDownLatch start = new CountDownLatch(1);
+        CompletableFuture<Response> eins = CompletableFuture.supplyAsync(() -> csvNachStart(start, token, schluessel));
+        CompletableFuture<Response> zwei = CompletableFuture.supplyAsync(() -> csvNachStart(start, token, schluessel));
+        start.countDown();
+        wiederholungsAntworten.add(eins.get(30, TimeUnit.SECONDS));
+        wiederholungsAntworten.add(zwei.get(30, TimeUnit.SECONDS));
+    }
+
+    private static Response csvNachStart(CountDownLatch start, String token, String schluessel) {
+        try {
+            if (!start.await(30, TimeUnit.SECONDS)) throw new IllegalStateException("Startzeit überschritten");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+        return csvSenden(token, "gueltig", schluessel);
+    }
+
+    private static Response csvSenden(String token, String probe, String schluessel) {
+        byte[] daten = switch (probe) {
+            case "gueltig" -> "Name\nProbe\n".getBytes(StandardCharsets.UTF_8);
+            case "anders" -> "Name\nAndere Probe\n".getBytes(StandardCharsets.UTF_8);
+            case "leer" -> "Name\n".getBytes(StandardCharsets.UTF_8);
+            case "ungueltig" -> "Name\n\"offen\n".getBytes(StandardCharsets.UTF_8);
+            case "gross" -> new byte[Math.toIntExact(grenze()) + 1];
+            default -> throw new IllegalArgumentException("Unbekannte CSV-Probe");
+        };
+        return given().auth().oauth2(token).header("Idempotency-Key", schluessel)
+                .queryParam("art", "kontakt").queryParam("vollexport", "false")
+                .multiPart("datei", "probe.csv", daten, "text/csv").when().post(UPLOAD);
+    }
+
+    @Dann("liefern die letzten beiden CSV-Proben denselben Lauf mit Zuordnungsvorschlag")
+    public void selberCsvLauf() {
+        Response eins = wiederholungsAntworten.get(wiederholungsAntworten.size() - 2);
+        Response zwei = wiederholungsAntworten.getLast();
+        assertThat(eins.statusCode()).isEqualTo(200);
+        assertThat(zwei.statusCode()).isEqualTo(200);
+        assertThat(eins.<String>path("lauf.id")).isNotNull().isEqualTo(zwei.path("lauf.id"));
+        assertThat(eins.<Map<String, Object>>path("vorschlagZuordnung")).isNotNull()
+                .isEqualTo(zwei.path("vorschlagZuordnung"));
+    }
+
+    @Dann("liefern die letzten beiden CSV-Proben verschiedene Läufe")
+    public void verschiedeneCsvLaeufe() {
+        Response eins = wiederholungsAntworten.get(wiederholungsAntworten.size() - 2);
+        Response zwei = wiederholungsAntworten.getLast();
+        assertThat(eins.statusCode()).isEqualTo(200);
+        assertThat(zwei.statusCode()).isEqualTo(200);
+        assertThat(eins.<String>path("lauf.id")).isNotNull().isNotEqualTo(zwei.path("lauf.id"));
+    }
+
+    @Dann("die letzte CSV-Probe antwortet mit Status {int}")
+    public void csvProbeStatus(int status) {
+        assertThat(wiederholungsAntworten.getLast().statusCode()).isEqualTo(status);
+    }
+
+    @Dann("im Mandanten «{word}» besteht genau ein CSV-Probelauf")
+    public void einCsvProbelauf(String mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + new MandantCode(mandant).schema()
+                             + ".import_lauf where dateiname = ?")) {
+            abfrage.setString(1, "probe.csv");
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                assertThat(ergebnis.getInt(1)).isEqualTo(1);
+            }
         }
     }
 

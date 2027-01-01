@@ -51,6 +51,10 @@ public class JdbcKontaktRegister implements KontaktRegister {
             + "kategorie, quelle, nicht_im_export, erstellt, geaendert, version, aktiv, inaktiv_seit, zusammengefuehrt_in";
     /** Obergrenze je Abfrage des Abgleichs, nur für die laufende Transaktion. */
     private static final String ZEITGRENZE = "select set_config('statement_timeout', '30s', true)";
+    private static final String PLZ_NORMALFORM = "case when upper(regexp_replace(%s, '[[:space:]]', '', 'g')) "
+            + "~ '^(CH)?[^A-Z]*$' then 'Z:' || regexp_replace(%s, '[^0-9]', '', 'g') "
+            + "else 'A:' || regexp_replace(%s, '[^0-9]', '', 'g') || ':' "
+            + "|| upper(regexp_replace(%s, '[[:space:]]', '', 'g')) end";
 
     /** lock_not_available: {@code lock_timeout} abgelaufen. */
     private static final String SPERRE_BELEGT = "55P03";
@@ -175,9 +179,12 @@ public class JdbcKontaktRegister implements KontaktRegister {
                 teile.add("email like ? escape '\\'");
                 werte.add(enthaelt(suche.email()));
             }
-            if (!suche.plz().isEmpty()) {
-                teile.add("plz = ?");
-                werte.add(suche.plz());
+            // zusätzlich nur über die Ziffern: «6003 Luzern» und gekürzte Altwerte bleiben auffindbar
+            Set<String> plz = new LinkedHashSet<>(List.of(suche.plz(), Normalisierer.plzZiffern(suche.text())));
+            plz.remove("");
+            for (String schluessel : plz) {
+                teile.add(plzNormalform("plz") + " = ?");
+                werte.add(schluessel);
             }
             if (!suche.crmId().isEmpty()) {
                 teile.add("crm_id = ?");
@@ -560,7 +567,7 @@ public class JdbcKontaktRegister implements KontaktRegister {
                 + "select id from " + tabelle + " where crm_id = any(?) "
                 + "union select id from " + tabelle + " where lower(email) = any(?) "
                 + "union select k.id from " + tabelle + " k join unnest(?::text[], ?::text[]) s(n, p) "
-                + "on k.name_normalisiert = s.n and k.plz = s.p) order by id";
+                + "on k.name_normalisiert = s.n and " + plzNormalform("k.plz") + " = s.p) order by id";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement zeitgrenze = verbindung.prepareStatement(ZEITGRENZE);
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
@@ -678,5 +685,9 @@ public class JdbcKontaktRegister implements KontaktRegister {
     /** Muster für {@code like … escape '\\'}: enthält {@code text}, mit maskierten Sonderzeichen. */
     static String enthaelt(String text) {
         return "%" + text.replaceAll("([\\\\%_])", "\\\\$1") + "%";
+    }
+
+    private static String plzNormalform(String spalte) {
+        return PLZ_NORMALFORM.formatted(spalte, spalte, spalte, spalte);
     }
 }

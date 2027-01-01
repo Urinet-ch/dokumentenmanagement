@@ -35,7 +35,15 @@ class KontaktAngabenSonderfaelleTest {
         assertThat(kontakt.name()).isEqualTo("!?");
         assertThat(kontakt.nameNormalisiert()).isEmpty();
         assertThat(kontakt.strasse()).isEqualTo("Testweg 1");
-        assertThat(kontakt.plz()).isEqualTo("12345");
+        assertThat(kontakt.plz()).isEqualTo("D-12345");
         assertThat(kontakt.ort()).isEqualTo("Beispielstadt");
+    }
+
+    @Test
+    void auslaendischePlzBleibtBisAufRandLeerraumUnveraendert() {
+        KontaktAngaben kontakt = new KontaktAngaben(KontaktTyp.ORGANISATION, "Probe GmbH", null, null,
+                "\u00A0SW1A 1AA\u202F", null, null, null, null, null, null).bereinigt();
+
+        assertThat(kontakt.plz()).isEqualTo("SW1A 1AA");
     }
 }

@@ -65,7 +65,7 @@ public class KontaktVerwaltung {
         KontaktSuche suche = t == null || t.isEmpty()
                 ? new KontaktSuche(null, null, null, null, null, null, status, quelle, nichtImExport, seite, groesse)
                 : new KontaktSuche(t.toLowerCase(Locale.ROOT), Normalisierer.name(t), Normalisierer.email(t),
-                Normalisierer.plz(t), t, schwelle, status, quelle, nichtImExport, seite, groesse);
+                Normalisierer.plzVergleich(t), t, schwelle, status, quelle, nichtImExport, seite, groesse);
         return register.liste(suche);
     }
 

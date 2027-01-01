@@ -5,8 +5,8 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.Normalisierer;
 
 /**
- * Pflegbare Felder eines Kontakts. {@link #bereinigt()} trimmt, normalisiert E-Mail, UID, IBAN und PLZ (design.md
- * «Normalisierung») und macht leere Felder zu {@code null}; der Name ist Pflicht.
+ * Pflegbare Felder eines Kontakts. {@link #bereinigt()} trimmt, normalisiert E-Mail, UID und IBAN, bewahrt die PLZ
+ * bis auf Rand-Leerraum und macht leere Felder zu {@code null}; der Name ist Pflicht.
  */
 public record KontaktAngaben(KontaktTyp typ, String name, String vorname, String strasse, String plz, String ort,
                              String email, String telefon, String uid, String iban, String kategorie) {

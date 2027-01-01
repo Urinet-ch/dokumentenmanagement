@@ -15,6 +15,8 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -119,6 +121,38 @@ class JdbcKontaktRegisterTest {
     }
 
     @Test
+    void plzSucheVergleichtAuslaendischeCodesVollstaendigUndBleibtMandantengetrennt() throws SQLException {
+        mandantenAnlegen();
+        String name = "Plz Suchprobe " + UUID.randomUUID().toString().substring(0, 8);
+        UUID britisch = anlegen(URINET, name, "SW1A 1AA");
+        UUID ziffernAltbestand = anlegen(URINET, name + " Altbestand", "11");
+        UUID fremderMandant = anlegen(ZWEITER, name, "SW1A 1AA");
+        String suchePlz = "sw1a1aa";
+        KontaktSuche suche = new KontaktSuche(suchePlz, Normalisierer.name(suchePlz),
+                Normalisierer.email(suchePlz), Normalisierer.plzVergleich(suchePlz), suchePlz,
+                new BigDecimal("0.6"), KontaktSuche.Status.ALLE, null, null, 0, 50);
+
+        assertThat(im(URINET, () -> register.liste(suche).eintraege())).extracting(Kontakt::id)
+                .as("auch der auf Ziffern gekürzte Altwert bleibt auffindbar")
+                .containsExactly(britisch, ziffernAltbestand);
+        assertThat(im(ZWEITER, () -> register.liste(suche).eintraege())).extracting(Kontakt::id)
+                .containsExactly(fremderMandant);
+    }
+
+    /** Der Vergleichsschlüssel entsteht in Java und in der Abfrage; beide müssen für jede Form gleich sein. */
+    @ParameterizedTest
+    @ValueSource(strings = {"6003", "CH-6003", "ch 6003", "CH - 6003", "00-950", "1234-567", "111 22", "SW1A 1AA",
+            "1234 ab", "D-80331", "CHX 1", "AD500"})
+    void plzVergleichsschluesselIstInJavaUndDatenbankGleich(String plz) throws SQLException {
+        mandantenAnlegen();
+        String name = "Plz Gleichheit " + UUID.randomUUID().toString().substring(0, 8);
+        UUID id = anlegen(URINET, name, plz);
+
+        assertThat(im(URINET, () -> register.mitSchluesseln(List.of(), List.of(), List.of(Normalisierer.name(name)),
+                List.of(Normalisierer.plzVergleich(plz))))).extracting(t -> t.kontakt().id()).containsExactly(id);
+    }
+
+    @Test
     void mitCrmIdUndAbgleichNurAktive() throws SQLException {
         mandantenAnlegen();
         UUID ruhend = anlegen(URINET, "Seeblick Ruhend AG");
@@ -192,7 +226,11 @@ class JdbcKontaktRegisterTest {
     }
 
     private UUID anlegen(MandantCode mandant, String name) {
-        KontaktAngaben angaben = new KontaktAngaben(KontaktTyp.ORGANISATION, name, null, null, "6000", "Musterort",
+        return anlegen(mandant, name, "6000");
+    }
+
+    private UUID anlegen(MandantCode mandant, String name, String plz) {
+        KontaktAngaben angaben = new KontaktAngaben(KontaktTyp.ORGANISATION, name, null, null, plz, "Musterort",
                 "info@beispiel.invalid", null, null, null, null);
         UUID id = im(mandant, () -> register.anlegen(angaben, Normalisierer.name(name), "TEST")).id();
         angelegt.add(new Angelegt(mandant, id));

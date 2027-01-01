@@ -110,6 +110,48 @@ Funktionalität: CSV-Import aus 21.CRM – Vorschau und Abgleich (Aufgabe 4.2)
       | 2  | GEAENDERT |         | K1      |            |
       | 3  | GEAENDERT |         | K2      |            |
 
+  @req-13.4
+  Szenario: Schweizer, britische und niederländische PLZ vergleichen vollständig und ohne Schreibweise
+    Angenommen im Mandanten «urinet» gibt es diese Kontakte für den Abgleich:
+      | kontakt | typ          | vorname | name                | plz      | email |
+      | K5      | ORGANISATION |         | London Probe Ltd    | SW1A 1AA |       |
+      | K6      | ORGANISATION |         | London Probe Ltd    | S1W A1A  |       |
+      | K7      | ORGANISATION |         | Nederland Probe BV  | 1234 AB  |       |
+      | K8      | ORGANISATION |         | Altbestand Probe AG | 11       |       |
+    Wenn «inhaber-urinet» diese Kontakt-CSV hochlädt:
+      """
+      Name;Vorname;PLZ
+      London Probe Ltd;;sw1a1aa
+      Nederland Probe BV;;1234ab
+      Beispiel;Erika;CH-6004
+      Altbestand Probe AG;;SW1A 1AA
+      """
+    Und «inhaber-urinet» den Vorschlag für den Lauf bestätigt
+    Und der Worker alle fälligen Aufträge bearbeitet
+    Und «inhaber-urinet» den Lauf abfragt
+    Dann zeigt die Vorschau 0 neu, 0 geändert, 3 unverändert, 1 mögliche Dubletten, 0 fehlerhaft und 0 übersprungen
+    Und zeigt die Vorschau diese Zeilen:
+      | nr | ergebnis     | meldung        | kontakt | kandidaten |
+      | 2  | UNVERAENDERT |                | K5      |            |
+      | 3  | UNVERAENDERT |                | K7      |            |
+      | 4  | UNVERAENDERT |                | K3      |            |
+      | 5  | DUBLETTE     | ähnlicher Name |         | K8         |
+
+  @req-13.4 @req-1.2
+  Szenario: Ein Treffer aus einem anderen Mandanten wird nicht für den PLZ-Abgleich verwendet
+    Wenn «inhaber-urinet» diese Kontakt-CSV hochlädt:
+      """
+      Name;PLZ
+      Fremd Verband;6000
+      """
+    Und «inhaber-urinet» den Vorschlag für den Lauf bestätigt
+    Und der Worker alle fälligen Aufträge bearbeitet
+    Und «inhaber-urinet» den Lauf abfragt
+    Dann zeigt die Vorschau 1 neu, 0 geändert, 0 unverändert, 0 mögliche Dubletten, 0 fehlerhaft und 0 übersprungen
+    Und zeigt die Vorschau diese Zeilen:
+      | nr | ergebnis | meldung | kontakt | kandidaten |
+      | 2  | NEU      |         |         |            |
+
   @req-13.3
   Szenario: Die Zeilen der Vorschau kommen seitenweise; andere Mandanten sehen den Lauf nicht
     Wenn «inhaber-urinet» diese Kontakt-CSV hochlädt:
