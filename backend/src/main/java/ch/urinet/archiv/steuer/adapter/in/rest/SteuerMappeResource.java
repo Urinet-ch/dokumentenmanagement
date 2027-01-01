@@ -30,11 +30,14 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -66,15 +69,39 @@ public class SteuerMappeResource {
     @Transactional
     @Protokolliert(aktion = ProtokollAktion.EXPORTIEREN, manuell = true)
     @Operation(summary = "PDF-Steuermappe anfordern")
+    @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER,
+            required = false, description = "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+            schema = @Schema(format = "uuid"))
     @APIResponse(responseCode = "202", description = "Asynchroner Mappe-Auftrag eingereiht")
+    @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
+    @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt")
     public Response anfordern(@PathParam("jahr") int jahr,
+                              @HeaderParam("Idempotency-Key") String idempotencyKey,
                               @HeaderParam("X-Real-Ip") @Parameter(hidden = true) String ip) {
         aufloesung.pruefen();
         Benutzer benutzer = benutzer();
-        SteuerMappe mappe = verwaltung.anfordern(benutzer, jahr);
+        UUID schluessel = idempotenzSchluessel(idempotencyKey);
+        byte[] anfrage = Integer.toString(jahr).getBytes(StandardCharsets.UTF_8);
+        SteuerMappe mappe = schluessel == null ? verwaltung.anfordern(benutzer, jahr)
+                : verwaltung.anfordern(benutzer, jahr, schluessel, anfrage);
         protokoll.schreiben(benutzer, jahr, mappe.id(), ProtokollAktion.EXPORTIEREN, "ANGEFORDERT",
                 List.of(), IpAdresse.aus(ip));
         return Response.status(Response.Status.ACCEPTED).entity(dto(mappe)).build();
+    }
+
+    private UUID idempotenzSchluessel(String wert) {
+        if (wert == null) {
+            return null;
+        }
+        try {
+            UUID schluessel = UUID.fromString(wert);
+            if (!schluessel.toString().equalsIgnoreCase(wert)) {
+                throw new IllegalArgumentException();
+            }
+            return schluessel;
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 
     @GET

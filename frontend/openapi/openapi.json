@@ -9569,6 +9569,15 @@
           "schema" : {
             "$ref" : "#/components/schemas/UUID"
           }
+        }, {
+          "description" : "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -14588,10 +14597,25 @@
             "type" : "integer",
             "format" : "int32"
           }
+        }, {
+          "description" : "UUID je logischem Versuch; bei Wiederholung unverändert senden",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
         } ],
         "responses" : {
           "202" : {
             "description" : "Asynchroner Mappe-Auftrag eingereiht"
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Schlüssel mit anderem Anfrageinhalt"
           },
           "401" : {
             "description" : "Not Authorized"

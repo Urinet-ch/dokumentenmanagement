@@ -14,6 +14,8 @@ import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.steuer.domain.SteuerMappeGrenzen;
+import ch.urinet.archiv.steuer.domain.SteuerBereich;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandlerVerzeichnis;
@@ -57,6 +59,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
@@ -66,6 +71,12 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 /** Ende-zu-Ende-Szenarien der asynchronen Mappe mit synthetischen PDF-Dateien. */
 public class SteuerMappeSchritte {
     private static final String MANDANT = "urinet";
+    private static final String MAPPE_WIEDERHOLUNGS_ENDPUNKT = "POST /api/v1/steuerjahre/{jahr}/mappen";
+    private static final String MARKIERUNGS_WIEDERHOLUNGS_ENDPUNKT =
+            "POST /api/v1/dokumente/{id}/steuer-markierungen";
+
+    private record Wiederholungsschluessel(String mandant, String benutzer, String endpunkt, UUID schluessel) { }
+    private record MappeEintrag(String mandant, UUID id) { }
     private record Problem(String type, String title, String detail, String fehlercode) { }
 
     @Inject
@@ -101,13 +112,22 @@ public class SteuerMappeSchritte {
     private final Map<String, UUID> dokumente = new HashMap<>();
     private final Map<UUID, Integer> dokumentjahre = new HashMap<>();
     private final List<UUID> markierungen = new ArrayList<>();
-    private final List<UUID> mappen = new ArrayList<>();
+    private final List<MappeEintrag> mappen = new ArrayList<>();
+    private final List<Wiederholungsschluessel> wiederholungsSchluessel = new ArrayList<>();
     private int steuerjahr;
     private boolean jahresfreigabeAktiv;
     private Integer weiteresFreigabejahr;
     private boolean weitereJahresfreigabeAktiv;
     private Integer privateKonfigurationsversion;
     private UUID mappeId;
+    private UUID mappeVergleichId;
+    private String letzterMappeMandant;
+    private UUID markierungsDokument;
+    private UUID weiteresMarkierungsDokument;
+    private UUID ersteWiederholungsMarkierung;
+    private String markierungsSchluessel;
+    private String letzterMappeSchluessel;
+    private List<Response> markierungsAntworten = List.of();
     private Long andererAuftrag;
     private Response antwort;
     private List<Response> treuhaenderMappeAntworten = List.of();
@@ -122,12 +142,21 @@ public class SteuerMappeSchritte {
         dokumentjahre.clear();
         markierungen.clear();
         mappen.clear();
+        wiederholungsSchluessel.clear();
         steuerjahr = 0;
         jahresfreigabeAktiv = false;
         weiteresFreigabejahr = null;
         weitereJahresfreigabeAktiv = false;
         privateKonfigurationsversion = null;
         mappeId = null;
+        mappeVergleichId = null;
+        letzterMappeMandant = MANDANT;
+        markierungsDokument = null;
+        weiteresMarkierungsDokument = null;
+        ersteWiederholungsMarkierung = null;
+        markierungsSchluessel = null;
+        letzterMappeSchluessel = null;
+        markierungsAntworten = List.of();
         andererAuftrag = null;
         antwort = null;
         treuhaenderMappeAntworten = List.of();
@@ -168,7 +197,7 @@ public class SteuerMappeSchritte {
         String token = Testanmeldung.token("treuhaender-urinet");
         Response anforderung = given().auth().oauth2(token)
                 .when().post("/api/v1/steuerjahre/" + steuerjahr + "/mappen");
-        mappen.add(UUID.fromString(anforderung.jsonPath().getString("id")));
+        mappeMerken(MANDANT, anforderung);
         int anderesJahr = steuerjahr < 9999 ? steuerjahr + 1 : steuerjahr - 1;
         treuhaenderMappeAntworten = List.of(anforderung,
                 given().auth().oauth2(token).when().get("/api/v1/steuerjahre/" + steuerjahr + "/mappen/" + mappeId),
@@ -270,11 +299,244 @@ public class SteuerMappeSchritte {
             }
 
             @Override
+            public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return "WIEDERHOLUNG_TEST".equals(code)
+                        ? Optional.of(new SteuerKategorie(code, "Wiederholungsprobe", SteuerBereich.PRIVAT,
+                                "synthetic-v1"))
+                        : Optional.empty();
+            }
+
+            @Override
             public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
                 return Set.of("A", "A1", "B", "C", "D", "FREMD", "PERSONAL_TEST", "Z").contains(code)
                         ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
             }
         }, SteuerkategorienAbfrageKonfiguration.class);
+    }
+
+    @Angenommen("zwei freie Dokumente für Markierungs-Wiederholungen liegen vor")
+    public void markierungsDokumenteAnlegen() throws Exception {
+        steuerjahr = freiesSteuerjahr();
+        markierungsDokument = dokumentAnlegen("wiederholung-markierung-eins", "ARCHIVIERT",
+                LocalDate.of(steuerjahr, 3, 1), steuerjahr);
+        weiteresMarkierungsDokument = dokumentAnlegen("wiederholung-markierung-zwei", "ARCHIVIERT",
+                LocalDate.of(steuerjahr, 3, 2), steuerjahr);
+    }
+
+    @Wenn("«{word}» die Markierung am ersten Dokument zweimal mit Idempotency-Key «{}» anlegt")
+    public void markierungZweimal(String benutzer, String schluessel) {
+        markierungsSchluessel = schluessel;
+        merkeSchluessel(MANDANT, benutzer, MARKIERUNGS_WIEDERHOLUNGS_ENDPUNKT, schluessel);
+        Response erste = markierungAnfordern(benutzer, markierungsDokument, schluessel, "12.34");
+        markierungMerken(erste);
+        ersteWiederholungsMarkierung = UUID.fromString(erste.jsonPath().getString("id"));
+        Response zweite = markierungAnfordern(benutzer, markierungsDokument, schluessel, "12.34");
+        markierungMerken(zweite);
+        markierungsAntworten = List.of(erste, zweite);
+    }
+
+    @Wenn("«{word}» die Markierung am ersten Dokument zweimal gleichzeitig mit Idempotency-Key «{}» anlegt")
+    public void markierungGleichzeitig(String benutzer, String schluessel) throws Exception {
+        markierungsSchluessel = schluessel;
+        merkeSchluessel(MANDANT, benutzer, MARKIERUNGS_WIEDERHOLUNGS_ENDPUNKT, schluessel);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            CompletableFuture<Response> erste = CompletableFuture.supplyAsync(
+                    () -> markierungNachStart(start, benutzer, schluessel), pool);
+            CompletableFuture<Response> zweite = CompletableFuture.supplyAsync(
+                    () -> markierungNachStart(start, benutzer, schluessel), pool);
+            start.countDown();
+            Response ersteAntwort = erste.get(30, TimeUnit.SECONDS);
+            Response zweiteAntwort = zweite.get(30, TimeUnit.SECONDS);
+            markierungMerken(ersteAntwort);
+            markierungMerken(zweiteAntwort);
+            markierungsAntworten = List.of(ersteAntwort, zweiteAntwort);
+            ersteWiederholungsMarkierung = UUID.fromString(ersteAntwort.jsonPath().getString("id"));
+        }
+    }
+
+    @Dann("liefern beide Markierungsanfragen dieselbe ID und es gibt genau eine Markierung")
+    public void markierungWiederholt() throws SQLException {
+        assertThat(markierungsAntworten).hasSize(2).allSatisfy(r -> assertThat(r.statusCode()).isEqualTo(201));
+        assertThat(markierungsAntworten.get(0).jsonPath().getString("id"))
+                .isEqualTo(markierungsAntworten.get(1).jsonPath().getString("id"));
+        assertThat(anzahl("select count(*) from m_urinet.steuer_markierung where dokument_id = ?",
+                markierungsDokument)).isEqualTo(1);
+    }
+
+    @Wenn("«{word}» dieselbe Markierung mit geändertem Inhalt und demselben Schlüssel anlegt")
+    public void markierungGeaenderterInhalt(String benutzer) {
+        markierungsAntworten = List.of(markierungAnfordern(benutzer, markierungsDokument, markierungsSchluessel,
+                "13.34"));
+    }
+
+    @Wenn("«{word}» dieselbe Markierung am zweiten Dokument mit demselben Schlüssel anlegt")
+    public void markierungAnderesDokument(String benutzer) {
+        markierungsAntworten = List.of(markierungAnfordern(benutzer, weiteresMarkierungsDokument,
+                markierungsSchluessel, "12.34"));
+    }
+
+    @Wenn("«{word}» eine Markierung am ersten Dokument mit Idempotency-Key «{}» anlegt")
+    public void markierungMitUngueltigemSchluessel(String benutzer, String schluessel) {
+        antwort = markierungAnfordern(benutzer, markierungsDokument, schluessel, "12.34");
+    }
+
+    @Dann("antwortet die Markierungsanfrage mit 409 und Fehlercode «{word}»")
+    public void markierungKonflikt(String fehlercode) {
+        assertThat(markierungsAntworten).singleElement().satisfies(r -> {
+            assertThat(r.statusCode()).isEqualTo(409);
+            assertThat(r.jsonPath().getString("fehlercode")).isEqualTo(fehlercode);
+        });
+    }
+
+    @Wenn("«{word}» dieselbe Markierung mit einem neuen Idempotency-Key «{}» anlegt")
+    public void markierungNeuerSchluessel(String benutzer, String schluessel) {
+        markierungsSchluessel = schluessel;
+        merkeSchluessel(MANDANT, benutzer, MARKIERUNGS_WIEDERHOLUNGS_ENDPUNKT, schluessel);
+        Response antwort = markierungAnfordern(benutzer, markierungsDokument, schluessel, "12.34");
+        markierungMerken(antwort);
+        markierungsAntworten = List.of(antwort);
+    }
+
+    @Dann("entsteht eine zweite Markierung")
+    public void zweiteMarkierung() throws SQLException {
+        assertThat(markierungsAntworten).singleElement().satisfies(r -> assertThat(r.statusCode()).isEqualTo(201));
+        assertThat(markierungsAntworten.getFirst().jsonPath().getString("id"))
+                .isNotEqualTo(ersteWiederholungsMarkierung.toString());
+        assertThat(anzahl("select count(*) from m_urinet.steuer_markierung where dokument_id = ?",
+                markierungsDokument)).isEqualTo(2);
+    }
+
+    @Angenommen("ein freies Steuerjahr für Mappen-Wiederholungen liegt vor")
+    public void mappeWiederholungsjahr() throws SQLException {
+        steuerjahr = freiesSteuerjahr();
+    }
+
+    @Wenn("«{word}» eine Mappe ohne Idempotency-Key anfordert")
+    public void mappeOhneSchluessel(String benutzer) {
+        antwort = mappeAnfordern(benutzer, null);
+    }
+
+    @Wenn("«{word}» eine Mappe mit Idempotency-Key «{}» anfordert")
+    public void mappeMitUngueltigemSchluessel(String benutzer, String schluessel) {
+        antwort = mappeAnfordern(benutzer, schluessel);
+    }
+
+    @Wenn("«{word}» mit Idempotency-Key «{}» eine Mappe für dieses Jahr anfordert")
+    public void mappeMitSchluessel(String benutzer, String schluessel) {
+        merkeSchluessel(MANDANT, benutzer, MAPPE_WIEDERHOLUNGS_ENDPUNKT, schluessel);
+        letzterMappeSchluessel = schluessel;
+        letzterMappeMandant = MANDANT;
+        antwort = mappeAnfordern(benutzer, schluessel);
+    }
+
+    @Dann("wird die Mappe mit Status {int} angelegt")
+    public void mappeAngelegt(int status) {
+        assertThat(antwort.statusCode()).isEqualTo(status);
+        if (status == 202) {
+            mappeId = UUID.fromString(antwort.jsonPath().getString("id"));
+            mappeMerken(letzterMappeMandant, antwort);
+        }
+    }
+
+    @Dann("antwortet die Mappenanfrage mit Status 409 und der Schlüssel bleibt ungespeichert")
+    public void mappeKonfliktOhneSchluessel() throws SQLException {
+        assertThat(antwort.statusCode()).isEqualTo(409);
+        assertThat(wiederholungsEintragAnzahl(MANDANT, "inhaber-urinet", MAPPE_WIEDERHOLUNGS_ENDPUNKT,
+                UUID.fromString(letzterMappeSchluessel))).isZero();
+    }
+
+    @Wenn("die offene Mappe für dieses Jahr fehlschlägt")
+    public void offeneMappeFehlschlaegt() throws SQLException {
+        mappeFehlschlagen(mappeId);
+    }
+
+    @Wenn("die angelegte Mappe fehlschlägt")
+    public void angelegteMappeFehlschlaegt() throws SQLException {
+        mappeFehlschlagen(mappeId);
+    }
+
+    @Wenn("die angelegte Mappe abgeschlossen ist")
+    public void angelegteMappeAbschliessen() throws SQLException {
+        assertThat(ausfuehren("update " + new MandantCode(MANDANT).schema()
+                        + ".steuer_mappe set status = 'FERTIG', fertig = clock_timestamp(), "
+                        + "gueltig_bis = clock_timestamp() + interval '1 day', s3_schluessel = 'synthetisch', "
+                        + "s3_version = 'synthetisch', sha256 = repeat('a', 64), groesse = 0, fehlermeldung = null "
+                        + "where id = ?", mappeId))
+                .isEqualTo(1);
+    }
+
+    @Wenn("«{word}» dieselbe Mappe mit demselben Idempotency-Key wiederholt anfordert")
+    public void mappeWiederholen(String benutzer) {
+        UUID erwarteteId = mappeId;
+        antwort = mappeAnfordern(benutzer, letzterMappeSchluessel);
+        if (antwort.statusCode() == 202) {
+            assertThat(antwort.jsonPath().getString("id")).isEqualTo(erwarteteId.toString());
+        }
+    }
+
+    @Wenn("«{word}» im Mandanten «{word}» dieselbe Mappe mit Idempotency-Key «{}» anfordert")
+    public void mappeMitGrenzueberschreitendemSchluessel(String benutzer, String mandant, String schluessel) {
+        mappeVergleichId = mappeId;
+        letzterMappeMandant = mandant;
+        letzterMappeSchluessel = schluessel;
+        merkeSchluessel(mandant, benutzer, MAPPE_WIEDERHOLUNGS_ENDPUNKT, schluessel);
+        antwort = mappeAnfordern(benutzer, schluessel);
+    }
+
+    @Dann("erhält eine andere Person eine neue Mappe mit demselben Schlüssel")
+    public void mappeAnderePerson() throws SQLException {
+        neueMappeAnGrenzePruefen();
+        assertThat(wiederholungsEintragAnzahl(MANDANT, "inhaber-urinet", MAPPE_WIEDERHOLUNGS_ENDPUNKT,
+                UUID.fromString(letzterMappeSchluessel))).isEqualTo(1);
+        assertThat(wiederholungsEintragAnzahl(MANDANT, "treuhaender-urinet", MAPPE_WIEDERHOLUNGS_ENDPUNKT,
+                UUID.fromString(letzterMappeSchluessel))).isEqualTo(1);
+    }
+
+    @Dann("erhält ein anderer Mandant eine neue Mappe mit demselben Schlüssel")
+    public void mappeAndererMandant() throws SQLException {
+        neueMappeAnGrenzePruefen();
+        assertThat(wiederholungsEintragAnzahl("vhf-gsk", "inhaber-vhf-gsk", MAPPE_WIEDERHOLUNGS_ENDPUNKT,
+                UUID.fromString(letzterMappeSchluessel))).isEqualTo(1);
+    }
+
+    private void neueMappeAnGrenzePruefen() throws SQLException {
+        assertThat(antwort.statusCode()).isEqualTo(202);
+        UUID neueId = UUID.fromString(antwort.jsonPath().getString("id"));
+        assertThat(neueId).isNotEqualTo(mappeVergleichId);
+        mappeId = neueId;
+        mappeMerken(letzterMappeMandant, antwort);
+    }
+
+    @Dann("bleibt die Mappe dieselbe und es gibt genau einen Mappenauftrag")
+    public void mappeEinAuftrag() throws SQLException {
+        assertThat(antwort.statusCode()).isEqualTo(202);
+        assertThat(antwort.jsonPath().getString("id")).isEqualTo(mappeId.toString());
+        assertThat(anzahl("select count(*) from public.auftrag where mandant = ? and typ = 'STEUER_MAPPE' "
+                        + "and nutzlast->>'mappeId' = ?", MANDANT, mappeId.toString()))
+                .isEqualTo(1);
+    }
+
+    @Angenommen("der Inhaber gibt dieses Jahr dem Treuhänder frei")
+    public void treuhaenderWiederholungsfreigabe() {
+        jahresfreigabeErteilen();
+    }
+
+    @Wenn("der Inhaber diese Jahresfreigabe widerruft")
+    public void treuhaenderWiederholungsfreigabeWiderrufen() {
+        jahresfreigabeWiderrufen(steuerjahr);
+        jahresfreigabeAktiv = false;
+    }
+
+    @Dann("antwortet die Mappenanfrage mit Status 403")
+    public void mappeNichtFreigegeben() {
+        assertThat(antwort.statusCode()).isEqualTo(403);
+    }
+
+    @Dann("antwortet die Anfrage mit Status {int} und Fehlercode «{word}»")
+    public void steuerAnfrageFehler(int status, String fehlercode) {
+        assertThat(antwort.statusCode()).isEqualTo(status);
+        assertThat(antwort.jsonPath().getString("fehlercode")).isEqualTo(fehlercode);
     }
 
     @After("@infra-steuermappe-freigabe-test")
@@ -306,12 +568,20 @@ public class SteuerMappeSchritte {
                     }
                 },
                 () -> assertAll("Mappen entfernen", mappen.stream()
-                        .<Executable>map(id -> () ->
+                        .<Executable>map(mappe -> () ->
                                 assertAll("Mappe entfernen",
                                         () -> ausfuehren("delete from public.auftrag where typ = 'STEUER_MAPPE'"
-                                                + " and nutzlast->>'mappeId' = ?", id.toString()),
-                                        () -> ausfuehren("delete from " + schema + ".steuer_mappe where id = ?", id),
-                                        () -> TestAblage.loeschen(MANDANT, "steuer-mappen/" + id + ".pdf", k -> true)))),
+                                                + " and nutzlast->>'mappeId' = ?", mappe.id().toString()),
+                                        () -> ausfuehren("delete from "
+                                                        + new MandantCode(mappe.mandant()).schema()
+                                                        + ".steuer_mappe where id = ?", mappe.id()),
+                                        () -> TestAblage.loeschen(mappe.mandant(),
+                                                "steuer-mappen/" + mappe.id() + ".pdf", k -> true)))),
+                () -> assertAll("Wiederholungsschlüssel entfernen", wiederholungsSchluessel.stream()
+                        .<Executable>map(eintrag -> () -> ausfuehren("delete from "
+                                        + new MandantCode(eintrag.mandant()).schema()
+                                        + ".wiederholungs_schutz where person = ? and endpunkt = ? and schluessel = ?",
+                                Testanmeldung.sub(eintrag.benutzer()), eintrag.endpunkt(), eintrag.schluessel()))),
                 () -> {
                     if (andererAuftrag != null) {
                         ausfuehren("delete from public.auftrag where id = ?", andererAuftrag);
@@ -920,7 +1190,7 @@ public class SteuerMappeSchritte {
                 .when().post("/api/v1/steuerjahre/" + jahr + "/mappen");
         assertThat(anforderung.statusCode()).isEqualTo(202);
         mappeId = UUID.fromString(anforderung.jsonPath().getString("id"));
-        mappen.add(mappeId);
+        mappeMerken("vhf-gsk", anforderung);
         AuftragHandlerVerzeichnis verzeichnis = new AuftragHandlerVerzeichnis(handler, config) {
             @Override
             public Set<AuftragTyp> typen() {
@@ -952,6 +1222,7 @@ public class SteuerMappeSchritte {
                 + "where not exists (select 1 from " + schema + ".steuer_markierung_version v "
                 + "where v.steuerjahr = jahre.jahr) and not exists (select 1 from " + schema
                 + ".steuer_jahresfreigabe f where f.jahr = jahre.jahr) and not exists (select 1 from " + schema
+                + ".steuer_mappe m where m.steuerjahr = jahre.jahr) and not exists (select 1 from m_vhf_gsk"
                 + ".steuer_mappe m where m.steuerjahr = jahre.jahr) order by jahre.jahr limit 1";
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql);
@@ -1009,6 +1280,82 @@ public class SteuerMappeSchritte {
 
     private static String downloadPfad(UUID id, int jahr) {
         return "/api/v1/steuerjahre/" + jahr + "/mappen/" + id + "/download";
+    }
+
+    private Response markierungAnfordern(String benutzer, UUID dokumentId, String schluessel, String betrag) {
+        var anfrage = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .contentType(io.restassured.http.ContentType.JSON)
+                .body(Map.of("steuerjahr", steuerjahr, "kategorieCode", "WIEDERHOLUNG_TEST",
+                        "betrag", new java.math.BigDecimal(betrag), "waehrung", "CHF",
+                        "betragQuelle", "MANUELL", "teilbetrag", false, "begruendung", "Wiederholungsprobe"));
+        if (schluessel != null) {
+            anfrage.header("Idempotency-Key", schluessel);
+        }
+        return anfrage.post("/api/v1/dokumente/" + dokumentId + "/steuer-markierungen");
+    }
+
+    private Response markierungNachStart(CountDownLatch start, String benutzer, String schluessel) {
+        try {
+            if (!start.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Start der parallelen Markierungsanfragen abgelaufen");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Parallele Markierungsanfrage unterbrochen", e);
+        }
+        return markierungAnfordern(benutzer, markierungsDokument, schluessel, "12.34");
+    }
+
+    private void markierungMerken(Response ergebnis) {
+        if (ergebnis.statusCode() == 201) {
+            UUID id = UUID.fromString(ergebnis.jsonPath().getString("id"));
+            if (!markierungen.contains(id)) markierungen.add(id);
+        }
+    }
+
+    private Response mappeAnfordern(String benutzer, String schluessel) {
+        var anfrage = given().auth().oauth2(Testanmeldung.token(benutzer));
+        if (schluessel != null) {
+            anfrage.header("Idempotency-Key", schluessel);
+        }
+        return anfrage.post("/api/v1/steuerjahre/" + steuerjahr + "/mappen");
+    }
+
+    private void mappeMerken(String mandant, Response ergebnis) {
+        if (ergebnis.statusCode() == 202) {
+            MappeEintrag eintrag = new MappeEintrag(mandant, UUID.fromString(ergebnis.jsonPath().getString("id")));
+            if (!mappen.contains(eintrag)) mappen.add(eintrag);
+        }
+    }
+
+    private void mappeFehlschlagen(UUID id) throws SQLException {
+        assertThat(ausfuehren("update " + new MandantCode(MANDANT).schema()
+                        + ".steuer_mappe set status = 'FEHLER', fehlermeldung = 'Probe fehlgeschlagen' where id = ?", id))
+                .isEqualTo(1);
+    }
+
+    private void merkeSchluessel(String mandant, String benutzer, String endpunkt, String wert) {
+        wiederholungsSchluessel.add(new Wiederholungsschluessel(mandant, benutzer, endpunkt, UUID.fromString(wert)));
+    }
+
+    private long wiederholungsEintragAnzahl(String mandant, String benutzer, String endpunkt, UUID schluessel)
+            throws SQLException {
+        return anzahl("select count(*) from " + new MandantCode(mandant).schema()
+                        + ".wiederholungs_schutz where person = ? and endpunkt = ? and schluessel = ?",
+                Testanmeldung.sub(benutzer), endpunkt, schluessel);
+    }
+
+    private long anzahl(String sql, Object... parameter) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            for (int i = 0; i < parameter.length; i++) {
+                abfrage.setObject(i + 1, parameter[i]);
+            }
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getLong(1);
+            }
+        }
     }
 
     private void ausgabeUeberschreiten() throws Exception {

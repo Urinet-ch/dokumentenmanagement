@@ -352,6 +352,11 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     this.probe();
     return {};
   });
+  private readonly steuerKorrekturSchluessel = linkedSignal<Record<number, string>>(() => {
+    this.id();
+    this.probe();
+    return {};
+  });
   private readonly steuerKorrekturenLokal = linkedSignal(() => {
     this.dokument();
     return [] as SteuerMarkierung[];
@@ -416,6 +421,13 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     ereignis: Event,
   ): void {
     const wert = (ereignis.target as HTMLInputElement).value;
+    if (this.steuerKorrektur(index)[feld] !== wert) {
+      this.steuerKorrekturSchluessel.update((bisher) => {
+        const neu = { ...bisher };
+        delete neu[index];
+        return neu;
+      });
+    }
     this.steuerKorrekturen.update((bisher) => ({
       ...bisher,
       [index]: { ...this.steuerKorrektur(index), [feld]: wert },
@@ -446,11 +458,18 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       begruendung: korrektur.begruendung.trim(),
     };
     this.steuerKorrekturLaeuft.set(index);
-    schreibanfrage(this.steuerApi.apiV1DokumenteIdSteuerMarkierungenPost(this.id(), angaben))
+    const schluessel = this.steuerKorrekturSchluessel()[index] ?? crypto.randomUUID();
+    this.steuerKorrekturSchluessel.update((bisher) => ({ ...bisher, [index]: schluessel }));
+    schreibanfrage(this.steuerApi.apiV1DokumenteIdSteuerMarkierungenPost(this.id(), angaben, schluessel))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (markierung) => {
           this.steuerKorrekturenLokal.update((bisher) => [...bisher, markierung]);
+          this.steuerKorrekturSchluessel.update((bisher) => {
+            const neu = { ...bisher };
+            delete neu[index];
+            return neu;
+          });
           this.steuerKorrekturLaeuft.set(null);
           this.erledigt.emit(this.texte.steuerKorrekturGespeichert);
         },

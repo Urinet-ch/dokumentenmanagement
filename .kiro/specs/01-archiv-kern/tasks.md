@@ -899,3 +899,10 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Gemeinsamer transaktionaler Idempotenzbaustein mit Mandantentabelle und Bereinigung nach 24 Stunden; `POST /api/v1/kontakte` und Eingangskorb senden denselben Schlüssel je logischem Versuch.
   - Szenarien für nacheinander und gleichzeitig wiederholte Aufrufe, Konflikte, Person-/Mandantengrenzen, Rollback, Ablauf, Rechteprüfung und erneute Anlage gleichen Namens; OpenAPI und Client aktualisieren.
   - _Anforderungen: 17.18_
+
+- [x] 57.2 Steuermarkierung und Steuermappe [Backend] [Frontend]
+  - Herkunft: Entscheid Fabian 01.01.2027, Requirement 17.18; gemeinsamer Wiederholungsschutz aus Aufgabe 57.1.
+  - `POST /api/v1/dokumente/{id}/steuer-markierungen` und `POST /api/v1/steuerjahre/{jahr}/mappen` mit optionalem `Idempotency-Key`; Prüfsumme schliesst Pfadwerte ein, Rechte und Dokument-/Jahressicht werden bei Wiederholung erneut geprüft. Gleichlautende Markierungen bleiben mit neuem Schlüssel möglich; die Mappe behält die offene Schranke und startet bei Wiederholung keinen zweiten Auftrag, auch nach Fehler oder Abschluss.
+  - Eingangskorb und Steuerübersicht behalten den Schlüssel bei unklarem Netzfehler; Erfolg oder geänderte Eingaben erzeugen einen neuen Schlüssel. Kein neues Changeset.
+  - Cucumber-Szenarien mit `@req-17.18` sowie UI-Tests für stabile und erneuerte Schlüssel; OpenAPI und Client mit Projektwerkzeugen aktualisieren.
+  - _Anforderungen: 17.18_
