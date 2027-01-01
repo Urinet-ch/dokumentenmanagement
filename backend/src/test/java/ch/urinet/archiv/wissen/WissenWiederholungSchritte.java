@@ -58,7 +58,7 @@ public class WissenWiederholungSchritte {
     private long andereMitarbeiterNachricht;
     private long inhaberNachricht;
 
-    @Before("@req-17.18 and (@wissen-export or @wissen-analyse)")
+    @Before("@infra-wissen-wiederholung-testsetup")
     public void mandantenBereitstellen() throws SQLException {
         for (String code : List.of("urinet", "vhf-gsk")) {
             try (Connection c = datenbank.get().getConnection();
@@ -73,7 +73,7 @@ public class WissenWiederholungSchritte {
         }
     }
 
-    @After("@req-17.18 and (@wissen-export or @wissen-analyse)")
+    @After("@infra-wissen-wiederholung-testaufraeumen")
     public void aufraeumen() {
         assertAll("Wiederholungsproben zurücksetzen",
                 this::exporteLoeschen,

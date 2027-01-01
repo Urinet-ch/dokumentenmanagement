@@ -1,5 +1,5 @@
 # language: de
-@spec-01 @wissen-export @wissen-analyse
+@spec-01 @wissen-export @wissen-analyse @infra-wissen-wiederholung-testsetup @infra-wissen-wiederholung-testaufraeumen
 Funktionalität: Wiederholungsschutz für die Wissensbasis
 
   @req-17.18
