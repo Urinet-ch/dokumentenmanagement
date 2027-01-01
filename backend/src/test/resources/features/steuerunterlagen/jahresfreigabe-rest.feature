@@ -75,11 +75,21 @@ Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
     Wenn «inhaber-urinet» die aktiven Jahresfreigaben abfragt
     Dann enthält die Antwort die aktive Freigabe für das Jahr 2025
     Angenommen der synthetische Treuhänder aus «vhf-gsk» ist das Freigabeziel
-    Und die Antwort enthält keine aktive Freigabe für das Jahr 2025
+    Dann enthält die Antwort keine aktive Freigabe für das Jahr 2025
     Wenn «inhaber-vhf-gsk» die aktiven Jahresfreigaben abfragt
     Dann enthält die Antwort die aktive Freigabe für das Jahr 2025
     Angenommen der synthetische Treuhänder aus «urinet» ist das Freigabeziel
-    Und die Antwort enthält keine aktive Freigabe für das Jahr 2025
+    Dann enthält die Antwort keine aktive Freigabe für das Jahr 2025
+
+  @req-8.3 @jahresfreigabe-zielpruefung @infra-jahresfreigabe-zielpruefung
+  Szenario: Die Liste folgt Widerruf und erneuter Freigabe
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Und «inhaber-urinet» die Jahresfreigabe für das Jahr 2025 widerruft
+    Und «inhaber-urinet» die aktiven Jahresfreigaben abfragt
+    Dann enthält die Antwort keine aktive Freigabe für das Jahr 2025
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Und «inhaber-urinet» die aktiven Jahresfreigaben abfragt
+    Dann enthält die Antwort die aktive Freigabe für das Jahr 2025
 
   @req-8.3 @jahresfreigabe-zielpruefung @infra-jahresfreigabe-zielpruefung
   Szenario: Eine Freigabe bleibt nach Verlust der Treuhänderrolle sichtbar
@@ -88,6 +98,10 @@ Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
     Wenn der synthetische Treuhänder seine Treuhänderrolle verliert
     Und «inhaber-urinet» die aktiven Jahresfreigaben abfragt
     Dann enthält die Antwort die aktive Freigabe für das Jahr 2025
+    Wenn «inhaber-urinet» die Jahresfreigabe für das Jahr 2025 widerruft
+    Dann antwortet die Jahresfreigabe mit HTTP 204
+    Wenn «inhaber-urinet» die aktiven Jahresfreigaben abfragt
+    Dann enthält die Antwort keine aktive Freigabe für das Jahr 2025
 
   # Allgemeine Dokumentzugriffe im Privatmandanten werden mit der Jahresfreigabe unter Spec 01,
   # Req 2.32 geprüft; dieses Feature belegt die REST-Verwaltung und Mandantentrennung.

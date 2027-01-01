@@ -64,6 +64,8 @@
                     </li>
                   }
                 </ul>
+              } @else {
+                <p class="nebentext">{{ texte.keineJahre }}</p>
               }
               @if (darfFreigeben(person)) {
                 <div class="freigabe-formular">

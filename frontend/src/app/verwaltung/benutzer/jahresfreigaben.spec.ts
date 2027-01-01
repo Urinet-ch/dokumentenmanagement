@@ -137,6 +137,7 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     );
     expect(element.textContent).toContain('Beni Beispiel');
     expect(element.textContent).toContain(TEXTE.jahresfreigaben.einladungOffen);
+    expect(element.textContent).toContain(TEXTE.jahresfreigaben.keineJahre);
     const einladung = [...element.querySelectorAll('li.karte')].find((karte) =>
       karte.textContent?.includes('Beni Beispiel'),
     )!;

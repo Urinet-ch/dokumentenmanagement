@@ -196,8 +196,8 @@ class JdbcExportRepositoryTest {
                 return null;
             });
 
-            List<Jahresfreigabe> urinet = imMandanten(() -> freigaben.aktiveFreigaben(MANDANT));
-            List<Jahresfreigabe> vhf = imMandanten(vhfGsk, () -> freigaben.aktiveFreigaben(vhfGsk));
+            List<Jahresfreigabe> urinet = nurVon(benutzer, imMandanten(() -> freigaben.aktiveFreigaben(MANDANT)));
+            List<Jahresfreigabe> vhf = nurVon(benutzer, imMandanten(vhfGsk, () -> freigaben.aktiveFreigaben(vhfGsk)));
 
             assertThat(urinet).singleElement().satisfies(freigabe -> {
                 assertThat(freigabe.mandant()).isEqualTo(MANDANT.wert());
@@ -278,6 +278,11 @@ class JdbcExportRepositoryTest {
     private <T> T imMandanten(MandantCode mandant, java.util.concurrent.Callable<T> arbeit) throws Exception {
         return thread.submit(() -> kontext.mit(mandant, () -> QuarkusTransaction.requiringNew().call(arbeit)))
                 .get(30, TimeUnit.SECONDS);
+    }
+
+    /** Die Tabelle ist append-only, andere Tests lassen darum eigene Freigaben stehen. */
+    private static List<Jahresfreigabe> nurVon(String benutzer, List<Jahresfreigabe> freigaben) {
+        return freigaben.stream().filter(f -> f.treuhaenderId().equals(benutzer)).toList();
     }
 
     private void freigabenEntfernen(MandantCode mandant, int jahr, String benutzer) throws SQLException {

@@ -2967,6 +2967,7 @@ export const TEXTE = {
   jahresfreigaben: {
     titel: 'Freigaben für den Treuhänder',
     einleitung: 'Erteilen oder widerrufen Sie eine Freigabe für ein bestimmtes Steuerjahr.',
+    keineJahre: 'Kein Steuerjahr freigegeben.',
     aktiveJahre: (person: string) => `Aktive Jahresfreigaben für ${person}`,
     laden: 'Treuhänder und Jahresfreigaben werden geladen …',
     keineTreuhaender: 'Für diesen Mandanten sind keine Treuhänder oder aktiven Jahresfreigaben aufgeführt.',
