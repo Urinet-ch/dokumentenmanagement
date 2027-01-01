@@ -163,19 +163,30 @@ class OeffentlichePruefungTest(unittest.TestCase):
         "/q/health/ready": "404", "/q/openapi": "404", "/admin/": "404",
     }
 
-    def lauf(self, antworten, **werte):
+    def lauf(self, antworten, curl_fehler_bis=None, **werte):
         with tempfile.TemporaryDirectory() as temp:
             bin_ = Path(temp)
             (bin_ / "antworten.json").write_text(json.dumps(antworten))
+            (bin_ / "curl-fehler.json").write_text(json.dumps(curl_fehler_bis or {}))
             (bin_ / "curl").write_text(textwrap.dedent(f"""\
                 #!/usr/bin/env python3
                 import json, sys
-                url = sys.argv[-1]
-                antworten = json.load(open({str(bin_ / "antworten.json")!r}))
-                if "/realms/master/" in url:
+                from pathlib import Path
+                from urllib.parse import urlsplit
+                pfad = urlsplit(sys.argv[-1]).path
+                antworten = json.loads(Path({str(bin_ / "antworten.json")!r}).read_text())
+                fehler_bis = json.loads(Path({str(bin_ / "curl-fehler.json")!r}).read_text())
+                zaehler_datei = Path({str(bin_ / "curl-aufrufe.json")!r})
+                zaehler = json.loads(zaehler_datei.read_text()) if zaehler_datei.exists() else {{}}
+                zaehler[pfad] = zaehler.get(pfad, 0) + 1
+                zaehler_datei.write_text(json.dumps(zaehler))
+                if zaehler[pfad] <= fehler_bis.get(pfad, 0):
+                    print("000", end="")
+                    sys.exit(7)
+                if "/realms/master/" in pfad:
                     print(antworten.get("master", "404"), end="")
                 else:
-                    print(next((c for p, c in antworten.items() if url.endswith(p)), "000"), end="")
+                    print(next((c for p, c in antworten.items() if pfad.endswith(p)), "000"), end="")
                 """))
             (bin_ / "sleep").write_text("#!/bin/sh\nexit 0\n")
             for datei in ("curl", "sleep"):
@@ -199,6 +210,22 @@ class OeffentlichePruefungTest(unittest.TestCase):
         ergebnis = self.lauf(self.ANTWORTEN_SCHWEIZ)
         self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
         self.assertIn("::notice::Kein Archiv-Pfad lieferte dem Runner 403", ergebnis.stdout)
+
+    def test_curl_fehler_wird_wiederholt_und_spaetere_antwort_akzeptiert(self):
+        ergebnis = self.lauf(self.ANTWORTEN_SCHWEIZ, {"/q/health/live": 1})
+        self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
+        self.assertEqual(1, ergebnis.stderr.count("Abruf ohne Antwort (curl 7,"))
+        self.assertIn("Prüfung erfolgreich: 401", ergebnis.stdout)
+        self.assertNotIn("archiv.beispiel.invalid", ergebnis.stdout + ergebnis.stderr)
+        self.assertNotIn("auth.beispiel.invalid", ergebnis.stdout + ergebnis.stderr)
+
+    def test_erschoepfte_curl_versuche_melden_exit_code_ohne_adresse(self):
+        ergebnis = self.lauf(self.ANTWORTEN_SCHWEIZ, {"/api/v1/api-tokens": 3})
+        self.assertEqual(1, ergebnis.returncode)
+        self.assertEqual(3, ergebnis.stderr.count("Abruf ohne Antwort (curl 7,"))
+        self.assertIn("::error::Prüfung: 000, erwartet 401", ergebnis.stdout)
+        self.assertNotIn("archiv.beispiel.invalid", ergebnis.stdout + ergebnis.stderr)
+        self.assertNotIn("auth.beispiel.invalid", ergebnis.stdout + ergebnis.stderr)
 
     def test_oeffentlicher_interner_pfad_bleibt_fehler(self):
         ergebnis = self.lauf({**self.gesperrt(), "/q/openapi": "200"})
