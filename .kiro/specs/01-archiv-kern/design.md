@@ -20,7 +20,9 @@ Kontaktangaben gebildet.
 `POST /kontakte` nimmt `Idempotency-Key` optional entgegen. Die Berechtigungsfilter laufen
 vor der Resource; bei einer Wiederholung wird die Kontakt-ID aus dem Schlüsselregister
 aufgelöst und der Kontakt erneut gelesen. Ohne Schlüssel bleibt die bisherige Anlage
-unverändert. Die Eingangskorb-Karte behält den Schlüssel bei einem nicht eindeutig
+unverändert. Alle sieben Aufrufstellen lesen den Kopf über `Idempotenzkopf`: Nur die
+vollständige UUID-Schreibweise gilt, sonst folgt 400 `ANFRAGE_UNGUELTIG`. Die
+Eingangskorb-Karte behält den Schlüssel bei einem nicht eindeutig
 beantworteten Netzfehler bis zur erfolgreichen Anlage oder bis die Eingaben geändert bzw.
 der Dialog abgebrochen wird. Das neue Changeset fügt ausschliesslich die Tabelle hinzu;
 es ändert keine bestehenden Spalten oder Daten und bleibt mit dem Vorgänger-Release

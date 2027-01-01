@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Idempotenzkopf;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.adapter.json.ChatJson;
@@ -245,7 +246,7 @@ public class ChatResource {
         MandantCode mandant = aufloesung.pruefen();
         Eingabe eingabe = eingabe(body);
         ChatFragen.Aufnahme aufnahme = fragen.annehmen(benutzer(), mandant, ip(), eingabe.frage(), eingabe.gespraechId(),
-                idempotenzSchluessel(idempotencyKey));
+                Optional.ofNullable(Idempotenzkopf.schluessel(idempotencyKey)));
         if (aufnahme instanceof ChatFragen.Wiederholung wiederholung) {
             return Multi.createFrom().iterable(wiedergabe(wiederholung, sse));
         }
@@ -294,21 +295,6 @@ public class ChatResource {
         } catch (JsonProcessingException e) {
             // ohne Meldung: sie könnte Werte enthalten (Req 16.7)
             throw new IllegalStateException("Chat-Quellen nicht schreibbar");
-        }
-    }
-
-    private static Optional<UUID> idempotenzSchluessel(String wert) {
-        if (wert == null) {
-            return Optional.empty();
-        }
-        try {
-            UUID schluessel = UUID.fromString(wert);
-            if (!schluessel.toString().equalsIgnoreCase(wert)) {
-                throw new IllegalArgumentException();
-            }
-            return Optional.of(schluessel);
-        } catch (IllegalArgumentException e) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
     }
 
