@@ -72,7 +72,8 @@ public final class WissenPaketCli implements Callable<Integer> {
                 ausgeben(spec.commandLine().getOut(), json, bericht.befunde(), hinweise);
                 return bericht.gueltig() ? 0 : 1;
             } catch (WissensPaketException ex) {
-                ausgeben(spec.commandLine().getOut(), json, List.of(new OfflinePruefung.Meldung(ex.code().name(), ex.pfad())), List.of());
+                ausgeben(spec.commandLine().getOut(), json, ex.pfade().stream()
+                        .map(pfad -> new OfflinePruefung.Meldung(ex.code().name(), pfad)).toList(), List.of());
             } catch (IOException | RuntimeException ex) {
                 ausgeben(spec.commandLine().getOut(), json, List.of(new OfflinePruefung.Meldung("EINGABE_AUSGABE_FEHLER", "")), List.of());
             }

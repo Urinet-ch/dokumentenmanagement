@@ -23,6 +23,7 @@ kann die tatsächliche Erstellungszeit ausdrücklich angegeben werden. Ein vorha
 seine eigene Zeit.
 
 Befunde und Hinweise nennen relative Pfade im Paket, keine lokalen absoluten Pfade oder Seiteninhalte.
+Unzulässige Pfade (`PFAD`) erscheinen alle auf einmal, sehr lange gekürzt.
 Steuerzeichen in Pfaden werden in der Textausgabe als `\uXXXX` dargestellt. Die Textausgabe zeigt pro
 Kategorie höchstens 20 Meldungen und zählt weitere; `--json` bleibt vollständig und liefert unverändert
 `befunde`, `hinweise` und `prozesshinweis`. Exit-Code 0 bedeutet keinen offline feststellbaren sperrenden Befund, 1 einen

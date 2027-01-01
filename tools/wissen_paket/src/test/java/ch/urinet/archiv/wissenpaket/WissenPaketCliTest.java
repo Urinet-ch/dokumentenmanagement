@@ -87,6 +87,25 @@ class WissenPaketCliTest {
                 .doesNotContain(eingabe.toAbsolutePath().toString());
     }
 
+    @Test void nenntAlleUnzulaessigenPfadeUndKuerztSehrLange() throws Exception {
+        String seite = Files.readString(eingabe.resolve("konzepte/test.md"));
+        for (String name : List.of("Erste.md", "zweite seite.md", "bild.PNG")) Files.writeString(eingabe.resolve("konzepte").resolve(name), seite);
+
+        assertThat(aufruf("validate", eingabe.toString())).isEqualTo(1);
+        assertThat(text.toString()).contains("BEFUND PFAD konzepte/Erste.md", "BEFUND PFAD konzepte/zweite seite.md",
+                "BEFUND PFAD konzepte/bild.PNG").doesNotContain("konzepte/test.md");
+
+        Path zip = arbeit.resolve("lang.zip");
+        try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("x".repeat(5000)));
+            out.closeEntry();
+        }
+        text = new StringWriter();
+        assertThat(aufruf("validate", zip.toString())).isEqualTo(1);
+        assertThat(text.toString().lines().filter(z -> z.startsWith("BEFUND PFAD x"))).singleElement()
+                .satisfies(z -> assertThat(z.length()).isLessThan(600));
+    }
+
     @Test void steuerzeichenImPaketpfadWerdenSichtbarEscaped() throws Exception {
         Path seite = eingabe.resolve("konzepte/te\nst.md");
         Files.writeString(seite, Files.readString(eingabe.resolve("konzepte/test.md")));
