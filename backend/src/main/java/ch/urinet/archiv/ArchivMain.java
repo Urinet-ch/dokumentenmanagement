@@ -30,6 +30,7 @@ import ch.urinet.archiv.verarbeitung.adapter.in.kommando.KlassifizierungKommando
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.AlarmTestKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.QrEmpfaengerNachberechnenKommando;
+import ch.urinet.archiv.dokument.adapter.in.kommando.VolltextNfcKommando;
 import ch.urinet.archiv.wissen.adapter.in.kommando.WissenFreischaltungKommando;
 import io.quarkus.runtime.ApplicationLifecycleManager;
 import io.quarkus.runtime.Quarkus;
@@ -193,6 +194,9 @@ public class ArchivMain implements QuarkusApplication {
 
     @Inject
     QrEmpfaengerNachberechnenKommando qrEmpfaengerNachberechnen;
+
+    @Inject
+    VolltextNfcKommando volltextNfc;
 
     @Inject
     WissenFreischaltungKommando wissen;
@@ -380,6 +384,8 @@ public class ArchivMain implements QuarkusApplication {
                     : Optional.of(KlassifizierungKommando.AUFRUF);
             case "qr-empfaenger" -> QrEmpfaengerNachberechnenKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(QrEmpfaengerNachberechnenKommando.AUFRUF);
+            case "volltext-nfc" -> VolltextNfcKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(VolltextNfcKommando.AUFRUF);
             default -> Optional.of("Unbekanntes Kommando. " + MandantKommando.AUFRUF + System.lineSeparator()
                     + TokenKommando.AUFRUF + System.lineSeparator() + WebseitenSchluesselKommando.AUFRUF
                     + System.lineSeparator() + DatenschluesselKommando.AUFRUF
@@ -393,6 +399,7 @@ public class ArchivMain implements QuarkusApplication {
                     + VorschlagKommando.AUFRUF + System.lineSeparator()
                     + KlassifizierungKommando.AUFRUF + System.lineSeparator()
                     + QrEmpfaengerNachberechnenKommando.AUFRUF + System.lineSeparator()
+                    + VolltextNfcKommando.AUFRUF + System.lineSeparator()
                     + "archiv datenbank migrieren" + System.lineSeparator()
                     + BenutzerAbgleichenKommando.AUFRUF + System.lineSeparator()
                     + BestehendenInhaberKommando.AUFRUF + System.lineSeparator()
@@ -482,6 +489,7 @@ public class ArchivMain implements QuarkusApplication {
             case "vorschlag" -> vorschlag.ausfuehren(rest, ergebnis, System.err);
             case "klassifizierung" -> klassifizierung.ausfuehren(rest, ergebnis, System.err);
             case "qr-empfaenger" -> qrEmpfaengerNachberechnen.ausfuehren(rest, ergebnis, System.err);
+            case "volltext-nfc" -> volltextNfc.ausfuehren(rest, ergebnis, System.err);
             case "mandant" -> !rest.isEmpty() && rest.getFirst().equals("ki-probelauf")
                     ? kiProbelauf.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err)
                     : !rest.isEmpty() && rest.getFirst().equals("konfiguration")
