@@ -24,10 +24,11 @@ public class VolltextNfcNachberechnen {
         long geprueft = 0;
         long abweichend = 0;
         long normalisiert = 0;
+        VolltextNfcPort.MetadatenAbweichungen metadatenAbweichungen = port.metadatenAbweichungen();
         while (true) {
             List<VolltextNfcPort.Kandidat> kandidaten = port.kandidaten(nachId, BATCH_GROESSE);
             if (kandidaten.isEmpty()) {
-                return new Ergebnis(geprueft, abweichend, normalisiert);
+                return new Ergebnis(geprueft, abweichend, normalisiert, metadatenAbweichungen);
             }
             nachId = kandidaten.getLast().id();
             geprueft += kandidaten.size();
@@ -42,6 +43,7 @@ public class VolltextNfcNachberechnen {
         }
     }
 
-    public record Ergebnis(long geprueft, long abweichend, long normalisiert) {
+    public record Ergebnis(long geprueft, long abweichend, long normalisiert,
+            VolltextNfcPort.MetadatenAbweichungen metadatenAbweichungen) {
     }
 }

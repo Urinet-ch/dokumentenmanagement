@@ -57,6 +57,22 @@ public class PanacheVolltextNfc implements VolltextNfcPort {
         return anzahl;
     }
 
+    @Override
+    public MetadatenAbweichungen metadatenAbweichungen() {
+        Object[] zaehler = (Object[]) em().createNativeQuery("""
+                        select count(*) filter (where normalize(titel, NFC) is distinct from titel),
+                               count(*) filter (where normalize(partner_name, NFC) is distinct from partner_name),
+                               count(*) filter (where exists (
+                                   select 1 from unnest(tags) as tag(wert)
+                                   where normalize(wert, NFC) is distinct from wert
+                               ))
+                        from dokument
+                        """)
+                .getSingleResult();
+        return new MetadatenAbweichungen(((Number) zaehler[0]).longValue(),
+                ((Number) zaehler[1]).longValue(), ((Number) zaehler[2]).longValue());
+    }
+
     private EntityManager em() {
         return entityManager.get();
     }

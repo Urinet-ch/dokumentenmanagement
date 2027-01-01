@@ -891,3 +891,9 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Tests für zerlegte und zusammengesetzte Umlaute, Wiederholung, Abbruch und Fortsetzung; Suchszenario mit altem Dokument und zwei Mandanten
   - Anleitung unter `docs/betrieb`; den operativen Lauf erst nach einem Deploy ausführen, nicht im PR
   - _Anforderungen: 14.11_
+
+- [x] 55.7 NFC-Abweichungen in Metadaten zählen [Backend]
+  - Ergänzung zu Aufgabe 55.6, Entscheid Fabian 01.01.2027
+  - Prüflauf zählt abweichende Dokumente separat für Titel, Partnername und Tags; `--schreiben` ändert diese Felder nicht
+  - Datenbankszenario prüft Zähler, keine Inhaltsausgabe und unveränderte Metadaten im Schreibmodus; Betriebsanleitung für den nächsten Deploy
+  - _Anforderungen: 14.11_
