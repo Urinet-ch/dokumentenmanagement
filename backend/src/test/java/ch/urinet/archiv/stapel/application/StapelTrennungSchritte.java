@@ -176,7 +176,6 @@ public class StapelTrennungSchritte {
             assertThat(pdf.getNumberOfPages()).isEqualTo(7);
             assertThat(pdf.getPage(0).getRotation()).isEqualTo(90);
         }
-        assertThat(Files.readAllBytes(original)).isEqualTo(originalVorher);
         Path gedrehterAuszug = arbeitsverzeichnis.resolve("gedreht.pdf");
         new PdfBoxStapelPdfAuszug().erzeugen(original, List.of(1), gedrehterAuszug);
         try (PDDocument pdf = Loader.loadPDF(gedrehterAuszug.toFile())) {
@@ -187,6 +186,8 @@ public class StapelTrennungSchritte {
         new PdfBoxStapelPdfAuszug().erzeugen(original, List.of(4), qrAuszug);
         assertThat(new PdfBoxSeitenAnalyse().analysieren(qrAuszug, new java.math.BigDecimal("0.005")))
                 .singleElement().extracting(AnalysierteSeite::typ).isEqualTo(AnalysierteSeite.Typ.INHALT);
+        // Der Trennauftrag arbeitet mit einer Kopie; hier lesen die Auszüge direkt aus dem Original
+        assertThat(Files.readAllBytes(original)).isEqualTo(originalVorher);
     }
 
     @Angenommen("die zweite Dokumenterfassung schlägt fehl")
