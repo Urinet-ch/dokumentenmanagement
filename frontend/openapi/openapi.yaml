@@ -4391,8 +4391,12 @@ components:
         jahr:
           type: integer
           format: int32
+          maximum: 9999
+          minimum: 1
         treuhaenderId:
           type: string
+          maxLength: 200
+          minLength: 1
     SteuerMarkierung:
       type: object
       properties:
@@ -11533,17 +11537,21 @@ paths:
       tags:
       - Steuerunterlagen
       parameters:
-      - name: jahr
-        in: path
+      - in: path
+        name: jahr
         required: true
         schema:
           type: integer
           format: int32
-      - name: treuhaenderId
-        in: path
+          maximum: 9999
+          minimum: 1
+      - in: path
+        name: treuhaenderId
         required: true
         schema:
           type: string
+          maxLength: 200
+          minLength: 1
       responses:
         "204":
           description: Jahresfreigabe widerrufen
