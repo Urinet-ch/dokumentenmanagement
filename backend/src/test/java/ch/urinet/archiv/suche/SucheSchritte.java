@@ -37,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -199,7 +200,9 @@ public class SucheSchritte {
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
         try (PrintStream aus = new PrintStream(ausgabe, true, StandardCharsets.UTF_8);
              PrintStream stderr = new PrintStream(fehler, true, StandardCharsets.UTF_8)) {
-            assertThat(volltextNfcKommando.get().ausfuehren(argumente, aus, stderr)).isZero();
+            int exitCode = CompletableFuture.supplyAsync(
+                    () -> volltextNfcKommando.get().ausfuehren(argumente, aus, stderr)).join();
+            assertThat(exitCode).as(fehler.toString(StandardCharsets.UTF_8)).isZero();
         }
         assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
         volltextNfcAusgabe = ausgabe.toString(StandardCharsets.UTF_8);
