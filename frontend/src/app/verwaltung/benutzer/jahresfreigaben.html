@@ -36,9 +36,10 @@
               </p>
               @if (person.status === 'EINGELADEN') {
                 <p class="hinweis info" role="status">{{ texte.einladungOffen }}</p>
-              } @else if (!darfFreigeben(person)) {
-                <p class="hinweis info" role="status">{{ texte.nichtFreigabefaehig }}</p>
-              } @else {
+              } @else if (darfWiderrufen(person)) {
+                @if (!darfFreigeben(person)) {
+                  <p class="hinweis info" role="status">{{ texte.nichtFreigabefaehig }}</p>
+                }
                 <div class="freigabe-formular">
                   <label for="jahresfreigabe-jahr-{{ index }}">{{ texte.steuerjahr }}</label>
                   <input
@@ -58,14 +59,16 @@
                     texte.jahrHinweis
                   }}</span>
                   <div class="knoepfe">
-                    <button
-                      mat-flat-button
-                      type="button"
-                      [disabled]="aktionLaeuft() || !jahrGueltig(jahrWert(person.id))"
-                      (click)="aendern(person, jahr.value, 'erteilen')"
-                    >
-                      {{ texte.erteilen }}
-                    </button>
+                    @if (darfFreigeben(person)) {
+                      <button
+                        mat-flat-button
+                        type="button"
+                        [disabled]="aktionLaeuft() || !jahrGueltig(jahrWert(person.id))"
+                        (click)="aendern(person, jahr.value, 'erteilen')"
+                      >
+                        {{ texte.erteilen }}
+                      </button>
+                    }
                     <button
                       mat-button
                       class="gefahr"

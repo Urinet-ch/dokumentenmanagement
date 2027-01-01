@@ -213,6 +213,26 @@ describe('Freigaben für den Treuhänder (Spec 11, Aufgabe 35.4)', () => {
     expect(benutzerApi.apiV1BenutzerGet).toHaveBeenCalledTimes(2);
   });
 
+  it.each(['GESPERRT', 'DEAKTIVIERT'])(
+    'erlaubt bei einem Treuhänder im Status %s nur den Widerruf',
+    async (status) => {
+      benutzerApi.apiV1BenutzerGet.mockReturnValue(of([{ ...TREUHAENDER, status }]));
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await starten();
+
+      expect(knopf(TEXTE.jahresfreigaben.erteilen)).toBeUndefined();
+      expect(element.textContent).toContain(TEXTE.jahresfreigaben.nichtFreigabefaehig);
+      jahrEingeben('2099');
+      knopf(TEXTE.jahresfreigaben.widerrufen).click();
+      await fixture.whenStable();
+
+      expect(
+        steuerApi.apiV1SteuerJahresfreigabenJahrTreuhaenderIdWiderrufenPost,
+      ).toHaveBeenCalledWith(2099, 'treu-1');
+      expect(steuerApi.apiV1SteuerJahresfreigabenPost).not.toHaveBeenCalled();
+    },
+  );
+
   it('bricht bei abgelehnter Rückfrage ohne Schreibanfrage ab', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     await starten();

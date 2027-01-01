@@ -118,8 +118,10 @@ Then('ist die Jahresfreigabekarte nur für Inhaber des Tokenmandanten sichtbar',
 });
 
 When('ich die Jahresfreigabe für 2025 mit der Tastatur erteile', async function () {
-  this.jahresfreigabe.abrufeVorSchreiben = this.jahresfreigabe.geleseneMandanten.length;
   const feld = this.seite.getByLabel('Steuerjahr', { exact: true });
+  // Erst zählen, wenn die Karte geladen ist: Liste und Karte rufen beim Öffnen je einmal die Benutzer ab
+  await feld.waitFor();
+  this.jahresfreigabe.abrufeVorSchreiben = this.jahresfreigabe.geleseneMandanten.length;
   await feld.focus();
   await feld.fill('2025');
   await feld.press('Tab');

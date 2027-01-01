@@ -2968,13 +2968,13 @@ export const TEXTE = {
     titel: 'Freigaben für den Treuhänder',
     einleitung: 'Erteilen oder widerrufen Sie eine Freigabe für ein bestimmtes Steuerjahr.',
     freigabenNichtAbrufbar:
-      'Die bereits erteilten Freigabejahre können derzeit nicht abgerufen werden. Prüfen Sie vor einem Widerruf, ob für dieses Steuerjahr eine aktive Freigabe besteht.',
+      'Die erteilten Freigaben werden hier nicht angezeigt. Prüfen Sie vor einem Widerruf, ob für dieses Steuerjahr eine aktive Freigabe besteht.',
     laden: 'Treuhänder werden geladen …',
     keineTreuhaender: 'Für diesen Mandanten ist kein Treuhänder aufgeführt.',
     keineBerechtigung: 'Sie haben keine Berechtigung, Jahresfreigaben zu verwalten.',
     einladungOffen: 'Die Freigabe ist nach der ersten Anmeldung möglich.',
     nichtFreigabefaehig:
-      'Nur ein aktiver Benutzer mit der eindeutigen Rolle «Treuhänder» kann eine Freigabe erhalten.',
+      'Nur ein aktiver Benutzer mit der eindeutigen Rolle «Treuhänder» kann eine Freigabe erhalten. Bestehende Freigaben können Sie widerrufen.',
     steuerjahr: 'Steuerjahr',
     jahrHinweis: 'Geben Sie eine Jahreszahl zwischen 1 und 9999 ein.',
     status: 'Status',

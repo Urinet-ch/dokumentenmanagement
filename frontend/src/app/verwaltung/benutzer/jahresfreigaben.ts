@@ -89,6 +89,11 @@ export class Jahresfreigaben implements OnInit {
     );
   }
 
+  /** Widerrufen nimmt nur Rechte weg und geht darum auch bei gesperrten Treuhändern; sonst gälte die Freigabe weiter. */
+  protected darfWiderrufen(person: BenutzerAnsicht): boolean {
+    return person.status !== 'EINGELADEN' && Boolean(person.id);
+  }
+
   protected jahrGueltig(wert: string): boolean {
     if (!/^\d{1,4}$/.test(wert)) return false;
     const jahr = Number(wert);
@@ -112,7 +117,7 @@ export class Jahresfreigaben implements OnInit {
     if (
       !this.anmeldung.darf('A37') ||
       this.aktionLaeuft() ||
-      !this.darfFreigeben(person) ||
+      !(art === 'erteilen' ? this.darfFreigeben(person) : this.darfWiderrufen(person)) ||
       !person.id ||
       !this.jahrGueltig(jahrText)
     )
