@@ -67,6 +67,17 @@ async function ansichtMessen(seite) {
       const rect = element.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0 && getComputedStyle(element).visibility !== 'hidden';
     };
+    const klickeffektOhneText = (element) =>
+      element.matches('.mat-ripple, .mat-mdc-button-ripple') && !element.textContent?.trim();
+    const sichtbareRechteKante = (element) => {
+      let rechts = element.getBoundingClientRect().right;
+      for (let eltern = element.parentElement; eltern; eltern = eltern.parentElement) {
+        if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(eltern).overflowX)) {
+          rechts = Math.min(rechts, eltern.getBoundingClientRect().right);
+        }
+      }
+      return rechts;
+    };
     const bedienflaechen = [...document.querySelectorAll(selektor)].filter(sichtbar);
     const footerLinks = [...document.querySelectorAll('.stand a')].filter(sichtbar);
     const kopf = bedienflaechen.filter((element) => element.closest('header.kopf'));
@@ -97,8 +108,9 @@ async function ansichtMessen(seite) {
     const ausserhalb = [...document.body.querySelectorAll('*')]
       .filter((element) => {
         if (element.closest('mat-sidenav, .nur-screenreader, [aria-hidden="true"]')) return false;
+        if (klickeffektOhneText(element)) return false;
         const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0 && rect.right > innerWidth + 1;
+        return rect.width > 0 && rect.height > 0 && sichtbareRechteKante(element) > innerWidth + 1;
       })
       .map((element) => {
         const rect = element.getBoundingClientRect();
@@ -118,6 +130,7 @@ async function ansichtMessen(seite) {
         ) {
           return false;
         }
+        if (klickeffektOhneText(element)) return false;
         const rect = element.getBoundingClientRect();
         if (rect.width <= 1 || rect.height <= 1) return false;
         const stil = getComputedStyle(element);
