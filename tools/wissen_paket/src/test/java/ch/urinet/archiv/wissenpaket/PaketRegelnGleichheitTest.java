@@ -29,8 +29,12 @@ class PaketRegelnGleichheitTest {
             Path zip = arbeit.resolve("eingabe.zip");
             Files.write(zip, beispiel.zip());
             String readerCode = null;
+            String readerPfad = null;
             try { new WissensPaketLeser().lesen(beispiel.zip()); }
-            catch (WissensPaketException e) { readerCode = e.code().name(); }
+            catch (WissensPaketException e) {
+                readerCode = e.code().name();
+                readerPfad = e.pfad();
+            }
             assertThat(readerCode).as(beispiel.name()).isEqualTo(beispiel.readerCode());
             StringWriter ausgabe = new StringWriter();
             int status = WissenPaketCli.command(new PrintWriter(ausgabe, true), new PrintWriter(new StringWriter()))
@@ -40,6 +44,9 @@ class PaketRegelnGleichheitTest {
             bericht.get("befunde").forEach(b -> codes.add(b.get("code").asText()));
             List<String> erwartet = readerCode == null ? beispiel.befunde() : List.of(readerCode);
             assertThat(codes).as(beispiel.name()).containsExactlyInAnyOrderElementsOf(erwartet);
+            if (readerCode != null)
+                assertThat(bericht.get("befunde").get(0).get("pfad").asText())
+                        .as(beispiel.name()).isEqualTo(readerPfad);
             if (readerCode == null && !erwartet.isEmpty()) {
                 bericht.get("befunde").forEach(b -> assertThat(b.get("pfad").asText()).isEqualTo("konzepte/test"));
             }

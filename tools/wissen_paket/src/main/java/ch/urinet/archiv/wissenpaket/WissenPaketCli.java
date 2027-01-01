@@ -15,6 +15,8 @@ import java.util.concurrent.Callable;
 @Command(name = "wissen_paket", mixinStandardHelpOptions = true, subcommands = {
         WissenPaketCli.Validate.class, WissenPaketCli.Bauen.class })
 public final class WissenPaketCli implements Callable<Integer> {
+    private static final int MAX_TEXTMELDUNGEN = 20;
+
     @Spec CommandLine.Model.CommandSpec spec;
     static final String REGEL = "Cloud-Modelle: nur NORMAL ohne Personendaten, auf Verantwortung des Inhabers; "
             + "INTERN, PERSONAL und daraus Abgeleitetes nie. Lokal: keine Personendaten und kein PERSONAL.";
@@ -70,7 +72,8 @@ public final class WissenPaketCli implements Callable<Integer> {
                 ausgeben(spec.commandLine().getOut(), json, bericht.befunde(), hinweise);
                 return bericht.gueltig() ? 0 : 1;
             } catch (WissensPaketException ex) {
-                ausgeben(spec.commandLine().getOut(), json, List.of(new OfflinePruefung.Meldung(ex.code().name(), ex.pfad())), List.of());
+                ausgeben(spec.commandLine().getOut(), json, ex.pfade().stream()
+                        .map(pfad -> new OfflinePruefung.Meldung(ex.code().name(), pfad)).toList(), List.of());
             } catch (IOException | RuntimeException ex) {
                 ausgeben(spec.commandLine().getOut(), json, List.of(new OfflinePruefung.Meldung("EINGABE_AUSGABE_FEHLER", "")), List.of());
             }
@@ -148,16 +151,31 @@ public final class WissenPaketCli implements Callable<Integer> {
                         "prozesshinweis", REGEL)));
             } catch (IOException ex) { throw new IllegalStateException(ex); }
         } else {
-            befunde.forEach(b -> out.println("BEFUND " + b.code() + " " + sicher(b.pfad())));
-            hinweise.forEach(h -> out.println("HINWEIS " + h.code() + " " + sicher(h.pfad())));
+            ausgebenText(out, "BEFUND", befunde);
+            ausgebenText(out, "HINWEIS", hinweise);
             out.println("PROZESSHINWEIS " + REGEL);
         }
         out.flush();
     }
 
+    private static void ausgebenText(PrintWriter out, String art, List<OfflinePruefung.Meldung> meldungen) {
+        meldungen.stream().limit(MAX_TEXTMELDUNGEN)
+                .forEach(m -> out.println(art + " " + m.code() + " " + sicher(m.pfad())));
+        if (meldungen.size() > MAX_TEXTMELDUNGEN)
+            out.println("WEITERE_" + (art.equals("BEFUND") ? "BEFUNDE" : "HINWEISE") + " "
+                    + (meldungen.size() - MAX_TEXTMELDUNGEN));
+    }
+
     private static String sicher(String pfad) {
         return pfad.codePoints().collect(StringBuilder::new,
-                (s, c) -> { if (!Character.isISOControl(c)) s.appendCodePoint(c); },
+                (s, c) -> {
+                    if (c == '\\') s.append("\\\\");
+                    else if (Character.isISOControl(c)) {
+                        s.append("\\u");
+                        for (int shift = 12; shift >= 0; shift -= 4)
+                            s.append(Character.forDigit((c >>> shift) & 0xf, 16));
+                    } else s.appendCodePoint(c);
+                },
                 StringBuilder::append).toString();
     }
 }

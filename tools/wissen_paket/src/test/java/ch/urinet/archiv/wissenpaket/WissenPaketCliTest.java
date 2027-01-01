@@ -78,6 +78,58 @@ class WissenPaketCliTest {
         assertThat(text.toString()).contains("Lokal: keine Personendaten und kein PERSONAL");
     }
 
+    @Test void pfadbefundNenntRelativenPaketpfad() throws Exception {
+        Path seite = eingabe.resolve("konzepte/Beispiel.md");
+        Files.writeString(seite, Files.readString(eingabe.resolve("konzepte/test.md")));
+
+        assertThat(aufruf("validate", eingabe.toString())).isEqualTo(1);
+        assertThat(text.toString()).contains("BEFUND PFAD konzepte/Beispiel.md")
+                .doesNotContain(eingabe.toAbsolutePath().toString());
+    }
+
+    @Test void nenntAlleUnzulaessigenPfadeUndKuerztSehrLange() throws Exception {
+        String seite = Files.readString(eingabe.resolve("konzepte/test.md"));
+        for (String name : List.of("Erste.md", "zweite seite.md", "bild.PNG")) Files.writeString(eingabe.resolve("konzepte").resolve(name), seite);
+
+        assertThat(aufruf("validate", eingabe.toString())).isEqualTo(1);
+        assertThat(text.toString()).contains("BEFUND PFAD konzepte/Erste.md", "BEFUND PFAD konzepte/zweite seite.md",
+                "BEFUND PFAD konzepte/bild.PNG").doesNotContain("konzepte/test.md");
+
+        Path zip = arbeit.resolve("lang.zip");
+        try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("x".repeat(5000)));
+            out.closeEntry();
+        }
+        text = new StringWriter();
+        assertThat(aufruf("validate", zip.toString())).isEqualTo(1);
+        assertThat(text.toString().lines().filter(z -> z.startsWith("BEFUND PFAD x"))).singleElement()
+                .satisfies(z -> assertThat(z.length()).isLessThan(600));
+    }
+
+    @Test void steuerzeichenImPaketpfadWerdenSichtbarEscaped() throws Exception {
+        Path seite = eingabe.resolve("konzepte/te\nst.md");
+        Files.writeString(seite, Files.readString(eingabe.resolve("konzepte/test.md")));
+
+        assertThat(aufruf("validate", eingabe.toString())).isEqualTo(1);
+        assertThat(text.toString()).contains("BEFUND PFAD konzepte/te\\u000ast.md")
+                .doesNotContain("konzepte/te\nst.md");
+    }
+
+    @Test void textausgabeBegrenztMeldungenUndZaehltWeitereJsonBleibtVollstaendig() throws Exception {
+        List<OfflinePruefung.Meldung> befunde = new ArrayList<>();
+        for (int i = 0; i < 25; i++) befunde.add(new OfflinePruefung.Meldung("PFAD", "konzepte/seite-" + i));
+
+        WissenPaketCli.ausgeben(new PrintWriter(text, true), false, befunde, List.of());
+        assertThat(text.toString().lines().filter(line -> line.startsWith("BEFUND "))).hasSize(20);
+        assertThat(text.toString()).contains("WEITERE_BEFUNDE 5");
+
+        text = new StringWriter();
+        WissenPaketCli.ausgeben(new PrintWriter(text, true), true, befunde, List.of());
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper().readTree(text.toString())
+                .get("befunde")).hasSize(25);
+        assertThat(text.toString()).doesNotContain("WEITERE_BEFUNDE");
+    }
+
     @Test void fehlerhafteGrenzenUndCloudStufeErzeugenKeinZip() throws Exception {
         Path seite = eingabe.resolve("konzepte/test.md");
         Files.writeString(seite, "x".repeat(131_073));
