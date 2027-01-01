@@ -282,15 +282,15 @@ Sicherheitsrelevante Hinweise stehen nur in Kurzform; ihre unabhängige Nachprü
 | #2153 | `wissen-import.ts` | Entwurfszähler nach einem im Hintergrund abgeschlossenen Import aktualisieren. | Offen; die Entwurfsliste lädt den Stand neu, der Zähler erst beim nächsten Auffrischen. |
 | #2156 | `benutzer-liste.html` | Statusbereiche für leere Anträge und Rollen auf Ansagbarkeit prüfen. | Offen. |
 | #2160 | `ScanPdfPruefungTest.java` | Verhalten eines PDFs ohne Seiten auch beim normalen Upload prüfen. | Offen; der Scan-Eingang ist getestet. |
-| #2160 | PDF-Verarbeitung | Übernahme von Formularwerten in den Volltext beziehungsweise Einbrennen für die Archivfassung prüfen. | Offen; Verhalten und Anforderungen gegebenenfalls entscheiden. |
+| #2160 | PDF-Verarbeitung | Übernahme von Formularwerten in den Volltext beziehungsweise Einbrennen für die Archivfassung prüfen. | In Arbeit (#2177); Entscheid Fabian 01.01.2027: Werte in den Volltext. Die Archivfassung bleibt dabei unverändert. |
 | #2164 | `frontend/e2e/schritte/kontakte.mjs` | Nicht mehr verwendeten Schritt zur Kontaktlistensuche prüfen. | Offen. |
 | #2168 | `ExportSchreiberTest.java` | Schreibfehler im Namen des Tests zur archivierten Version korrigieren. | Offen. |
-| #2168 | `ExportSchreiberTest.java` | Namen im Jahresexport prüfen, die sich nur in Gross- und Kleinschreibung unterscheiden. | Offen; das heutige Verhalten ist getestet, eine Änderung gegebenenfalls entscheiden. |
+| #2168 | `ExportSchreiberTest.java` | Namen im Jahresexport prüfen, die sich nur in Gross- und Kleinschreibung unterscheiden. | In Arbeit (#2184); die Regel für gleiche Namen gilt auch hier. |
 | #2169 | `CsvImportTest.java` | Dieselbe CRM-Datei zweimal vollständig übernehmen und den Abgleich prüfen. | Offen. |
 | #2169 | `CommonsCsvLeser.java` | Bei Fehlern im Aufbau einer CSV-Datei nach Möglichkeit die Zeilennummer nennen. | Offen; Kann-Punkt, ohne Dateiinhalt in der Meldung. |
 | #2169 | `CommonsCsvLeser.java` | Unterstützung von Tabulator als Trennzeichen prüfen. | Offen; Erweiterung des Formats gegebenenfalls entscheiden. |
-| #2162, #2170 | `docs/spikes/wiederholte-anfragen.md` | Wiederholte schreibende Anfragen und deren Behandlung prüfen. | Offen; weiteres Verhalten und Umfang gegebenenfalls entscheiden. |
+| #2162, #2170 | `docs/spikes/wiederholte-anfragen.md` | Wiederholte schreibende Anfragen und deren Behandlung prüfen. | In Arbeit (#2174, Teil 1); Entscheid Fabian 01.01.2027: Schutz an allen sieben Stellen. |
 | #2170 | `docs/spikes/wiederholte-anfragen.md` | Zwei ungenaue Code- und Changeset-Zeilenangaben zur Steuermappe und zu Steuermarkierungen nachführen. | Offen; die Aussagen selbst sind laut Review zutreffend. |
 | #2172 | `volltextsuche.feature`; `webseiten-lesen.feature` | Überschneidungen bei Szenarien mit leerem Suchergebnis prüfen. | Offen; bestehende Prüfungen nicht entfernen oder lockern. |
-| #2173 | `docs/betrieb/naechster-deploy.md` | Einmaligen Volltextlauf mit Verweis auf die Anleitung für den nächsten Deploy vormerken. | Offen; ein Betriebslauf ist nicht nachgewiesen. |
-| #2173 | `PanacheVolltextNfc.java` | Ältere Titel, Partnernamen, Tags und Textabschnitte der Bedeutungssuche auf zerlegte Schreibweisen prüfen. | Offen; der Lauf aus #2173 umfasst nur Volltexte, weiteres Vorgehen gegebenenfalls entscheiden. |
+| #2173 | `docs/betrieb/naechster-deploy.md` | Einmaligen Volltextlauf mit Verweis auf die Anleitung für den nächsten Deploy vormerken. | In Arbeit (#2187); ein Betriebslauf ist nicht nachgewiesen. |
+| #2173 | `PanacheVolltextNfc.java` | Ältere Titel, Partnernamen, Tags und Textabschnitte der Bedeutungssuche auf zerlegte Schreibweisen prüfen. | In Arbeit (#2187); Entscheid Fabian 01.01.2027: Titel, Partnernamen und Tags zuerst nur zählen. Textabschnitte der Bedeutungssuche: offen. |
