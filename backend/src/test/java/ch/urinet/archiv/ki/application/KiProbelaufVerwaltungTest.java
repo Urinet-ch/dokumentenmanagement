@@ -1,6 +1,7 @@
 package ch.urinet.archiv.ki.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.domain.ArtKlassifikation;
 import ch.urinet.archiv.konfiguration.domain.Klassifikation;
@@ -17,6 +18,90 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class KiProbelaufVerwaltungTest {
+
+    @Test
+    void beendenLehntUngueltigeLaufIdAbOhneDenPortAufzurufen() {
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+        var verwaltung = new KiProbelaufVerwaltung(port, konfiguration(false));
+
+        assertThatThrownBy(() -> verwaltung.beenden(null, "betreiber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
+    }
+
+    @Test
+    void beendenLehntUngueltigeBetreiberAbOhneDenPortAufzurufen() {
+        UUID laufId = UUID.randomUUID();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+        var verwaltung = new KiProbelaufVerwaltung(port, konfiguration(false));
+
+        for (String wer : new String[]{null, "", "  ", "😀".repeat(81), "betreiber\n"}) {
+            assertThatThrownBy(() -> verwaltung.beenden(laufId, wer))
+                    .as("Ungültiger Betreiberwert")
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
+        }
+    }
+
+    @Test
+    void beendenLeitetGueltigeWerteBisZurGrenzlaengeUnveraendertWeiter() {
+        UUID laufId = UUID.randomUUID();
+        String wer = "😀".repeat(80);
+        List<Object[]> gespeichert = new ArrayList<>();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("beenden")) {
+                        gespeichert.add(args);
+                        return true;
+                    }
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+
+        assertThat(new KiProbelaufVerwaltung(port, konfiguration(false)).beenden(laufId, wer)).isTrue();
+        assertThat(gespeichert).hasSize(1);
+        assertThat(gespeichert.getFirst()).containsExactly(laufId, wer);
+    }
+
+    @Test
+    void auswertenLehntUngueltigeLaufIdAbOhneDenPortAufzurufen() {
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+
+        assertThatThrownBy(() -> new KiProbelaufVerwaltung(port, konfiguration(false)).auswerten(null))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
+    }
+
+    @Test
+    void auswertenLeitetLaufIdUndAktuelleKonfigurationsversionUnveraendertWeiter() {
+        UUID laufId = UUID.randomUUID();
+        var erwarteteAuswertung = new ch.urinet.archiv.ki.domain.KiProbelauf.Auswertung(laufId,
+                ch.urinet.archiv.ki.domain.KiProbelauf.Status.ABGEBROCHEN, 20, 20, 0, 0, true,
+                false, false, true, List.of());
+        List<Object[]> aufrufe = new ArrayList<>();
+        KiProbelaufPort port = (KiProbelaufPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{KiProbelaufPort.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("auswerten")) {
+                        aufrufe.add(args);
+                        return erwarteteAuswertung;
+                    }
+                    throw new AssertionError("Unerwarteter Aufruf: " + methode.getName());
+                });
+        Konfiguration abbild = new Konfiguration(42, null, List.of(), List.of(), List.of(),
+                new Konfiguration.KiTexte("", "", false));
+
+        assertThat(new KiProbelaufVerwaltung(port, () -> abbild).auswerten(laufId)).isSameAs(erwarteteAuswertung);
+        assertThat(aufrufe).hasSize(1);
+        assertThat(aufrufe.getFirst()).containsExactly(laufId, 42);
+    }
 
     @Test
     void erlaubtNurDieDokumentgrenzenUndEineZukuenftigeFristWennKiNichtFreigegebenIst() {
