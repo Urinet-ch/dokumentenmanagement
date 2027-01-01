@@ -101,7 +101,7 @@
     </div>
   } @else if (antraege(); as offene) {
     @if (offene.length === 0) {
-      <p class="leer" role="status">{{ texte.keineAntraege }}</p>
+      <p class="leer" aria-hidden="true">{{ texte.keineAntraege }}</p>
     } @else {
       <ul class="karten">
         @for (antrag of offene; track antrag.id ?? $index) {
@@ -120,6 +120,13 @@
   } @else {
     <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.antraegeLaden" />
   }
+  <p class="nur-screenreader" role="status" aria-live="polite" data-test="antraege-status">
+    @if (antraege() === null && !antraegeFehler()) {
+      {{ texte.antraegeLaden }}
+    } @else if (antraege()?.length === 0) {
+      {{ texte.keineAntraege }}
+    }
+  </p>
 </section>
 
 <section aria-labelledby="rollen-titel">
@@ -131,7 +138,7 @@
     </div>
   } @else if (rollenListe(); as rollen) {
     @if (rollen.length === 0) {
-      <p class="leer" role="status">{{ texte.keineRollen }}</p>
+      <p class="leer" aria-hidden="true">{{ texte.keineRollen }}</p>
     } @else {
       <div class="karten">
         @for (rolle of rollen; track rolle.code) {
@@ -145,4 +152,11 @@
   } @else {
     <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.rollenLaden" />
   }
+  <p class="nur-screenreader" role="status" aria-live="polite" data-test="rollen-status">
+    @if (rollenListe() === null && !rollenFehler()) {
+      {{ texte.rollenLaden }}
+    } @else if (rollenListe()?.length === 0) {
+      {{ texte.keineRollen }}
+    }
+  </p>
 </section>
