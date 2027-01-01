@@ -60,4 +60,9 @@ class ChatGrenzenTest {
         assertThatThrownBy(() -> ChatFragen.frage("😀".repeat(2001)))
                 .isInstanceOf(FachFehler.class);
     }
+
+    @Test
+    void frageNurAusEmojisIstNichtLeer() {
+        assertThat(ChatFragen.frage("😀🧪")).isEqualTo("😀🧪");
+    }
 }

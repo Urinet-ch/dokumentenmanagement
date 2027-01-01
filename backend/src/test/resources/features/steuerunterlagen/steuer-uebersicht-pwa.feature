@@ -3,7 +3,7 @@
 Funktionalität: Steuerübersicht in der PWA
   Die Browserprobe verwendet synthetische Antworten; Rechte, Summen und Historie prüft das Backend.
 
-  @teilnachweis-4.1 @teilnachweis-4.2
+  @teilnachweis-4.1 @teilnachweis-4.2 @responsive
   Szenariogrundriss: Übersicht mit Quellen auf verschiedenen Bildschirmen (<breite> px, <schema>)
     Angenommen das Browserfenster ist <breite> Pixel breit
     Und das Farbschema ist «<schema>»

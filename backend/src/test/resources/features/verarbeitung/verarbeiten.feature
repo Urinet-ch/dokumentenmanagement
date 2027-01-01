@@ -39,6 +39,16 @@ Funktionalität: Verarbeitung eines Dokuments (VERARBEITEN)
     Und die PDF/A-Fassung ist gültiges PDF/A-2b und stimmt mit der gespeicherten Prüfsumme überein
     Und der Volltext enthält «Textebene vorhanden»
 
+  @req-5.11
+  Szenario: Werte eines ausgefüllten Formulars werden auf ihren Seiten durchsuchbar
+    Angenommen ein Dokument mit einem ausgefüllten PDF-Formular
+    Wenn der Worker die Aufträge bearbeitet
+    Dann ist das Dokument «EINGANGSKORB» mit 2 Seiten
+    Und die Formularwerte stehen nur auf ihren jeweiligen Seiten
+    Und die deutsche Volltextsuche nach «Formularsuchwort» findet das Dokument
+    Und die deutsche Volltextsuche nach «Auswahlbegriff» findet das Dokument
+    Und die Dateien aus dem Eingang sind unverändert
+
   @req-5.4
   Szenario: Nach drei Fehlversuchen ist das Dokument FEHLER mit Fehlertext, das Original bleibt
     Angenommen ein Dokument mit einem schiefen Foto «Beleg mit falscher Prüfsumme»

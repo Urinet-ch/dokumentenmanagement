@@ -50,7 +50,7 @@ Funktionalität: Eingangskorb in der PWA
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann lässt sich bei «Verarbeitung Fehler» das Original und bei «Ablage Fehler» die PDF/A-Fassung öffnen
 
-  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen @responsive
   Szenario: Der Eingangskorb zeigt Vorschaubild, Vorschläge und unsichere Felder
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Eingangskorb 2 Einträge

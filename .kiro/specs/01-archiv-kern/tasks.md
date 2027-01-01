@@ -898,6 +898,11 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Datenbankszenario prüft Zähler, keine Inhaltsausgabe und unveränderte Metadaten im Schreibmodus; Betriebsanleitung für den nächsten Deploy
   - _Anforderungen: 14.11_
 
+- [x] 55.8 PDF-Formularwerte in den Volltext aufnehmen [Backend]
+  - Sichtbare Text- und Auswahlwerte seitenbezogen ergänzen; Archivfassung unverändert lassen.
+  - Folgepunkt: bereits gespeicherte Dokumente werden nicht nachgerechnet.
+  - _Anforderungen: 5.11_
+
 ## Welle 57 — Wiederholungsschutz
 
 - [x] 57.1 Gemeinsame Grundlage und Kontaktanlage [Backend] [Frontend]

@@ -279,9 +279,15 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
     }
     .text {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 2px;
       min-width: 0;
       flex: 1;
+      overflow-wrap: anywhere;
+    }
+    .text > * {
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
     .text b {
       font-weight: 600;
