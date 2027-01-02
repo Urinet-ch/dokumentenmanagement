@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -164,6 +165,35 @@ class HybridSucheTest {
         assertThat(reranker.texte).hasSize(30);
         assertThat(reranker.topN).isEqualTo(30);
         assertThat(ergebnis.treffer()).hasSize(10);
+    }
+
+    @Test
+    void kAnDerGueltigenUntergrenzeLiefertEinenTreffer() {
+        UUID erster = dokument("Erster");
+        UUID zweiter = dokument("Zweiter");
+        volltext.treffer = List.of(treffer(erster, null), treffer(zweiter, null));
+        vektor.abschnitte = List.of(abschnitt(erster, 1, 1, 1), abschnitt(zweiter, 1, 1, 1));
+
+        Hybridergebnis ergebnis = suche.suchen(anfrage("Versicherung"), REGEL, false, 1);
+
+        assertThat(ergebnis.treffer()).hasSize(1);
+        assertThat(reranker.texte).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0, HybridSuche.RERANKER + 1})
+    void kAusserhalbDerGrenzenWirftOhneExternePortsAufzurufen(int k) {
+        assertThatThrownBy(() -> suche.suchen(anfrage("Versicherung"), REGEL, false, k))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(volltext.aufrufe).isZero();
+        assertThat(vektor.naechsteAufrufe).isZero();
+        assertThat(vektor.texteAufrufe).isZero();
+        assertThat(vektor.detailsAufrufe).isZero();
+        assertThat(embedding.aufrufe).isZero();
+        assertThat(reranker.aufrufe).isZero();
+        assertThat(transaktion.anzahl).isZero();
+        assertThat(verbrauch.zeilen).isEmpty();
     }
 
     static Stream<Arguments> rueckfall() {
@@ -387,10 +417,12 @@ class HybridSucheTest {
         List<Suchtreffer> treffer = List.of();
         Suchanfrage anfrage;
         boolean fehler;
+        int aufrufe;
 
         @Override
         public Suchergebnis suchen(Suchanfrage a, Sichtregel regel, boolean mitDateiname) {
             assertThat(transaktion.offen).isTrue();
+            aufrufe++;
             if (fehler) {
                 throw new IllegalStateException("Volltext");
             }
@@ -403,6 +435,9 @@ class HybridSucheTest {
         List<Abschnitttreffer> abschnitte = List.of();
         List<UUID> nachgeladen = List.of();
         int anzahl;
+        int naechsteAufrufe;
+        int texteAufrufe;
+        int detailsAufrufe;
         boolean fehler;
         boolean textFehler;
         boolean detailsFehler;
@@ -410,6 +445,7 @@ class HybridSucheTest {
         @Override
         public List<Abschnitttreffer> naechste(float[] v, Suchanfrage a, Sichtregel regel, int n) {
             assertThat(transaktion.offen).isTrue();
+            naechsteAufrufe++;
             if (fehler) {
                 throw new IllegalStateException("Datenbank");
             }
@@ -421,6 +457,7 @@ class HybridSucheTest {
         @Override
         public Map<UUID, String> texte(Collection<UUID> ids, Suchanfrage a, Sichtregel regel, int zeichen) {
             assertThat(transaktion.offen).isTrue();
+            texteAufrufe++;
             if (textFehler) {
                 throw new IllegalStateException("Texte");
             }
@@ -434,6 +471,7 @@ class HybridSucheTest {
         public List<Suchtreffer> details(List<Abschnitttreffer> liste, Suchanfrage a, Sichtregel regel,
                                          boolean mitDateiname) {
             assertThat(transaktion.offen).isTrue();
+            detailsAufrufe++;
             if (detailsFehler) {
                 throw new IllegalStateException("Details");
             }
