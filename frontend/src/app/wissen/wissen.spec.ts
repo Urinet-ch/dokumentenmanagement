@@ -96,6 +96,34 @@ describe('Wissensoberfläche', () => {
     expect(element.textContent).toContain(TEXTE.wissenEinstellungen.gespeichert);
   });
 
+  it('verwirft eine ausstehende Bestätigung bei Änderung der Eingabe', async () => {
+    const fixture = TestBed.createComponent(WissenEinstellungenSeite);
+    http.expectOne('/api/v1/wissensbasis/einstellungen').flush({}, { headers: { ETag: '"1"' } });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const form = element.querySelector('form')!;
+    const budget = element.querySelector<HTMLInputElement>('#wissen-budget')!;
+    budget.value = '100';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    http.expectOne('/api/v1/wissensbasis/einstellungen').flush({
+      fehlercode: 'BESTAETIGUNG_NOETIG', auswirkung: [{ text: 'Budget geändert' }],
+    }, { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Budget geändert');
+
+    budget.value = '200';
+    budget.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    expect(element.textContent).not.toContain('Budget geändert');
+    expect([...element.querySelectorAll('button')]
+      .some((button) => button.textContent?.includes(TEXTE.wissenEinstellungen.bestaetigen))).toBe(false);
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    const erneut = http.expectOne('/api/v1/wissensbasis/einstellungen');
+    expect(erneut.request.params.has('bestaetigt')).toBe(false);
+    expect(erneut.request.body.budgetTokens).toBe(200);
+    erneut.flush({}, { headers: { ETag: '"2"' } });
+  });
+
   it('verhindert Speichern ohne Version und bietet bei Konflikt erneutes Laden an', async () => {
     const fixture = TestBed.createComponent(WissenEinstellungenSeite);
     http.expectOne('/api/v1/wissensbasis/einstellungen').flush({}, { headers: { ETag: '"1"' } });
@@ -598,6 +626,32 @@ describe('Wissensoberfläche', () => {
     await fixture.whenStable();
     expect(element.textContent).toContain(TEXTE.httpFehler.nichtGefunden);
     expect(element.textContent).not.toContain('Frühere Fassung');
+  });
+
+  it('verwirft verspätete Antworten älterer Versionsanfragen', async () => {
+    const fixture = TestBed.createComponent(WissenSeite);
+    fixture.componentRef.setInput('pfad', 'konzepte/probe');
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/wissensseiten')
+      .flush({ id: 's1', titel: 'Probe', quellen: [] });
+    http.expectOne('/api/v1/wissensseiten/s1/eingehend').flush([]);
+    http.expectOne('/api/v1/wissensseiten/s1/versionen').flush({ versionen: [
+      { nummer: 2, zeit: '2026-01-01T10:00:00Z' },
+      { nummer: 3, zeit: '2026-01-02T10:00:00Z' },
+    ] });
+    webseitenstatus();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const buttons = [...element.querySelectorAll('button')];
+    buttons.find((b) => b.textContent?.includes('Version 2'))!.click();
+    const alt = http.expectOne('/api/v1/wissensseiten/s1/versionen/2');
+    buttons.find((b) => b.textContent?.includes('Version 3'))!.click();
+    http.expectOne('/api/v1/wissensseiten/s1/versionen/3')
+      .flush({ nummer: 3, inhaltHtml: '<p>Neuere Fassung</p>' });
+    alt.flush({ nummer: 2, inhaltHtml: '<p>Ältere Fassung</p>' });
+    await fixture.whenStable();
+    expect(element.querySelector('.fruehere')?.textContent).toContain('Neuere Fassung');
+    expect(element.querySelector('.fruehere')?.textContent).not.toContain('Ältere Fassung');
   });
 
   it('zeigt Quellenstufe und verhindert Freigabe bei ungeeigneten Quellen', async () => {
