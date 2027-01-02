@@ -488,7 +488,7 @@ describe('API-Token-Übersicht', () => {
   });
 
   it('entfernt ein Ablaufdatum erst durch die ausdrückliche Aktion', async () => {
-    await starten([{ ...TOKEN, gueltigBis: '2027-01-02T00:00:00Z' }]);
+    await starten([{ ...TOKEN, gueltigBis: new Date(Date.now() + 86400000).toISOString() }]);
     await aktion(TEXTE.apiTokens.ablaufAendern);
     knopf(zeile(), TEXTE.apiTokens.ablaufEntfernen).click();
     await fixture.whenStable();
@@ -512,7 +512,7 @@ describe('API-Token-Übersicht', () => {
   });
 
   it('ordnet 409 API_TOKEN_ABGELAUFEN einer eigenen Meldung zu und lädt neu', async () => {
-    await starten([{ ...TOKEN, gueltigBis: '2027-01-02T00:00:00Z' }]);
+    await starten([{ ...TOKEN, gueltigBis: new Date(Date.now() + 86400000).toISOString() }]);
     service.apiV1ApiTokensTokenIdGueltigBisDelete.mockReturnValue(
       throwError(
         () => new HttpErrorResponse({ status: 409, error: { fehlercode: 'API_TOKEN_ABGELAUFEN' } }),
