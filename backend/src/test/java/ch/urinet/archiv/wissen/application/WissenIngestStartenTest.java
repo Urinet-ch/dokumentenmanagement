@@ -361,6 +361,21 @@ class WissenIngestStartenTest {
     }
 
     @Test
+    void abschnittWiederholenBrichtOhneHandlerOhneFortschrittsaenderungAb() {
+        Speicher speicher = wiederholungsSpeicher(wiederholungsQuelle("NORMAL", null, null), "OFFEN", 0, 0);
+        Fortschritt fortschrittVorher = speicher.lauf.fortschritt();
+        Auftraege auftraege = new Auftraege(false);
+
+        assertThatThrownBy(() -> wiederholungsStarten(speicher, auftraege, 1))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STATUS_KONFLIKT));
+
+        assertThat(speicher.lauf.fortschritt()).isEqualTo(fortschrittVorher);
+        assertThat(speicher.wiederholungAufgerufen).isFalse();
+        assertThat(auftraege.eingereiht).isEmpty();
+    }
+
+    @Test
     void abschnittWiederholenLehntUmEinenTokenUeberschrittenesIngestBudgetAb() {
         long schaetzung = wiederholungsSchaetzung();
         int bisher = 17;
