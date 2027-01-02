@@ -23,7 +23,9 @@ public class AbsenderZuordnung {
     }
 
     public Optional<String> normalisieren(Optional<String> absender) {
-        Optional<String> sauber = MailKopf.wert(absender.filter(a -> a.chars().allMatch(c -> c < 128)),
+        Optional<String> sauber = MailKopf.wert(absender
+                        .filter(a -> a.codePointCount(0, a.length()) <= MailKopf.MAX_ABSENDER)
+                        .filter(a -> a.chars().allMatch(c -> c < 128)),
                 MailKopf.MAX_ABSENDER);
         if (sauber.isEmpty()) {
             return Optional.empty();
