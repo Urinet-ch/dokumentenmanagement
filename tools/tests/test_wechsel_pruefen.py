@@ -102,6 +102,18 @@ class WechselPruefenTest(unittest.TestCase):
         for sql in (wp.ARCHIV_SQL, wp.KEYCLOAK_SQL):
             self.assertIn("REPEATABLE READ READ ONLY", sql)
 
+    def test_cli_erfolgreicher_abgleich_beendet_mit_null(self):
+        soll, archiv, keycloak = bestand()
+        with patch("sys.argv", ["wechsel_pruefen.py", "--archiv-service", "a", "--keycloak-service", "k",
+                                "--soll", "bestand.json"]), \
+             patch.object(wp.Path, "open", return_value=io.StringIO(json.dumps(soll))), \
+             patch.object(wp, "lesen", side_effect=[archiv, keycloak]), \
+             patch("sys.stdout", new_callable=io.StringIO) as ausgabe, \
+             patch("sys.stderr", new_callable=io.StringIO) as fehler:
+            self.assertEqual(0, wp.main())
+        self.assertIn("Bestand entspricht dem Soll", ausgabe.getvalue())
+        self.assertEqual("", fehler.getvalue())
+
     def test_cli_bei_datenbankausfall_nicht_erfolgreich(self):
         soll, _, _ = bestand()
         with patch("sys.argv", ["wechsel_pruefen.py", "--archiv-service", "a", "--keycloak-service", "k",
