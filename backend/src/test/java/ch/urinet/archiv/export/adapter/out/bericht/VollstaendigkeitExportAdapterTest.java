@@ -9,12 +9,16 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBestand;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitPdfPort;
 import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -82,6 +86,63 @@ class VollstaendigkeitExportAdapterTest {
         }
         assertThatThrownBy(() -> adapter.erstellen(new MandantCode("urinet"), export("MITARBEITER")))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void pdfWriterFehlerLoeschtArbeitsdatei() throws Exception {
+        var dateien = adapterMit((datenstand, ziel) -> {
+            assertThat(ziel).exists();
+            throw new IllegalStateException("synthetischer PDF-Fehler");
+        }).erstellen(new MandantCode("urinet"), export("INHABER"));
+
+        assertThatThrownBy(() -> dateien.pdf().schreiben(OutputStream.nullOutputStream()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("synthetischer PDF-Fehler");
+        assertArbeitsverzeichnisLeer();
+    }
+
+    @Test
+    void zielstreamFehlerLoeschtArbeitsdatei() throws Exception {
+        var dateien = adapterMit((datenstand, ziel) -> {
+            try {
+                Files.writeString(ziel, "synthetisches PDF");
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }).erstellen(new MandantCode("urinet"), export("INHABER"));
+        OutputStream ziel = new OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+                throw new IOException("synthetischer Zielstromfehler");
+            }
+        };
+
+        assertThatThrownBy(() -> dateien.pdf().schreiben(ziel))
+                .isInstanceOf(IOException.class)
+                .hasMessage("synthetischer Zielstromfehler");
+        assertArbeitsverzeichnisLeer();
+    }
+
+    private VollstaendigkeitExportAdapter adapterMit(
+            VollstaendigkeitPdfPort pdf) {
+        VollstaendigkeitBericht bericht = new VollstaendigkeitBericht(null, null, null, null,
+                new HmacVollstaendigkeitIdentitaet()) {
+            @Override
+            public VollstaendigkeitBerichtDaten erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
+                return new VollstaendigkeitBerichtDaten(jahr, new VollstaendigkeitBestand.Stand(0, 0, true, 0),
+                        false, false, List.of());
+            }
+        };
+        WerkzeugDaten daten = (WerkzeugDaten) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{WerkzeugDaten.class}, (proxy, methode, args) -> null);
+        return new VollstaendigkeitExportAdapter(bericht, pdf, new ObjectMapper(), daten,
+                new WerkzeugTransaktion(), arbeit);
+    }
+
+    private void assertArbeitsverzeichnisLeer() throws IOException {
+        try (var dateiliste = Files.list(arbeit)) {
+            assertThat(dateiliste).isEmpty();
+        }
     }
 
     private static Export export(String rolle) {
