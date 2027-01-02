@@ -47,6 +47,7 @@ class StapelAbschlussTest {
     private RuntimeException ablageFehler;
     private Sperrvorgabe vorgabe;
     private String kopieSha = SHA;
+    private boolean nachKopieUnterbrechen;
 
     @Test
     void stapelOriginalLiegtUnterDemEingangsschluessel() {
@@ -130,6 +131,42 @@ class StapelAbschlussTest {
         assertThatThrownBy(() -> handler().ausfuehren(auftrag())).isSameAs(ablageFehler);
         assertThat(schritte).containsExactly("sperren", "laden", "beginnen " + ARCHIV, "archivieren " + ARCHIV,
                 "freigeben");
+    }
+
+    @Test
+    void unterbrechungVorDerKopieBleibtSichtbarUndVerhindertDenAbschluss() {
+        boolean vorherUnterbrochen = Thread.interrupted();
+        try {
+            Thread.currentThread().interrupt();
+
+            assertThatThrownBy(() -> handler().ausfuehren(auftrag())).isInstanceOf(InterruptedException.class);
+
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            assertThat(schritte).containsExactly("sperren", "laden", "beginnen " + ARCHIV, "freigeben");
+        } finally {
+            Thread.interrupted();
+            if (vorherUnterbrochen) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    @Test
+    void unterbrechungNachDerKopieBleibtSichtbarUndVerhindertFesthaltenUndLoeschen() {
+        nachKopieUnterbrechen = true;
+        boolean vorherUnterbrochen = Thread.interrupted();
+        try {
+            assertThatThrownBy(() -> handler().ausfuehren(auftrag())).isInstanceOf(InterruptedException.class);
+
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            assertThat(schritte).containsExactly("sperren", "laden", "beginnen " + ARCHIV, "archivieren " + ARCHIV,
+                    "freigeben");
+        } finally {
+            Thread.interrupted();
+            if (vorherUnterbrochen) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
     @Test
@@ -262,6 +299,9 @@ class StapelAbschlussTest {
                         vorgabe = (Sperrvorgabe) argumente[4];
                         if (ablageFehler != null) {
                             throw ablageFehler;
+                        }
+                        if (nachKopieUnterbrechen) {
+                            Thread.currentThread().interrupt();
                         }
                         yield new AbgelegteDatei(schluessel.archiv(), "v-archiv", kopieSha, 10, Optional.of(SPERRE));
                     }
