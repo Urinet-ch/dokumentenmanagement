@@ -1,8 +1,12 @@
 package ch.urinet.archiv.sicherheit.domain;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Sichtregel je Rolle aus der Rechtematrix (A2–A5, A7; Req 2.3, 2.8–2.10, 2.21, 2.24). */
 class SichtregelTest {
@@ -44,7 +48,8 @@ class SichtregelTest {
 
     @Test
     void webseitenSichtSiehtNurNormalBestaetigtMitDenStufenOhneEingangskorb() {
-        Sichtregel regel = Sichtregel.fuerWebseite(new Sichtregel.Webseite(java.util.List.of("oeffentlich", "mitglieder"), null, null));
+        Sichtregel regel = Sichtregel.fuerWebseite(
+                new Sichtregel.Webseite(List.of("oeffentlich", "mitglieder"), null, null));
         assertThat(regel.webseite().stufen()).containsExactly("oeffentlich", "mitglieder");
         assertThat(regel.normal()).isTrue();
         assertThat(regel.intern()).isFalse();
@@ -54,8 +59,39 @@ class SichtregelTest {
     }
 
     @Test
-    void webseitenSichtOhneStufenIstVerboten() {
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new Sichtregel.Webseite(java.util.List.of(), null, null))
+    void webseitenStufenSindEineUnveraenderlicheKopie() {
+        List<String> stufen = new ArrayList<>(List.of("oeffentlich", "mitglieder"));
+        Sichtregel.Webseite webseite = new Sichtregel.Webseite(stufen, null, null);
+
+        stufen.add("vorstand");
+
+        assertThat(webseite.stufen()).containsExactly("oeffentlich", "mitglieder");
+        assertThatThrownBy(() -> webseite.stufen().add("vorstand"))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void leseUndErfassungssichtSindGetrennt() {
+        Sichtregel lesen = Sichtregel.fuerWebseite(
+                new Sichtregel.Webseite(List.of("oeffentlich"), null, null));
+        Sichtregel erfassen = Sichtregel.fuerWebseitenErfassung("web-a");
+
+        assertThat(lesen.webseite()).isNotNull();
+        assertThat(lesen.erfassung()).isNull();
+        assertThat(lesen.unbestaetigt()).isEqualTo(Sichtregel.Unbestaetigt.KEINE);
+        assertThat(erfassen.webseite()).isNull();
+        assertThat(erfassen.erfassung()).isEqualTo(new Sichtregel.Erfassung("web-a"));
+        assertThat(erfassen.unbestaetigt()).isEqualTo(Sichtregel.Unbestaetigt.ALLE);
+        assertThatThrownBy(() -> new Sichtregel("webseite", Sichtregel.Unbestaetigt.KEINE, true, false,
+                Sichtregel.Personal.KEINE, false, lesen.webseite(), false, erfassen.erfassung()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void webseitenSichtenMitLeerenEingabenSindVerboten() {
+        assertThatThrownBy(() -> new Sichtregel.Webseite(List.of(), null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Sichtregel.fuerWebseitenErfassung(""))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
