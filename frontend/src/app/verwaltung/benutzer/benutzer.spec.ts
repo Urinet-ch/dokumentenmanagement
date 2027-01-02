@@ -477,6 +477,28 @@ describe('Benutzerdetail (Spec 06, Req 8.7)', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Alex Beispiel');
   });
 
+  it('verwirft ausstehende Detail- und Rechteanfragen beim Benutzerwechsel', async () => {
+    const alteRechte = new Subject<VerwaltungRolle>();
+    const altePerson = new Subject<BenutzerAnsicht>();
+    const fixture = await starten(PERSON, () => {
+      service.apiV1BenutzerBenutzerIdRechteGet.mockReturnValueOnce(alteRechte);
+    });
+    service.apiV1BenutzerBenutzerIdGet.mockReturnValueOnce(altePerson);
+    parameter.next(convertToParamMap({ id: 'zweite' }));
+    expect(alteRechte.observed).toBe(false);
+    expect(altePerson.observed).toBe(true);
+
+    service.apiV1BenutzerBenutzerIdGet.mockReturnValueOnce(of({ ...PERSON, id: 'dritte', vorname: 'Robin' }));
+    parameter.next(convertToParamMap({ id: 'dritte' }));
+    expect(altePerson.observed).toBe(false);
+    altePerson.next({ ...PERSON, id: 'zweite', vorname: 'Veraltet' });
+    alteRechte.next(ROLLE);
+    fixture.detectChanges();
+    expect(service.apiV1BenutzerBenutzerIdRechteGet).toHaveBeenLastCalledWith('dritte');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Robin Beispiel');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Veraltet');
+  });
+
   it('zeigt einen Rechtefehler getrennt vom Benutzerdetail und erlaubt erneutes Laden', async () => {
     const fixture = await starten(PERSON, () => service.apiV1BenutzerBenutzerIdRechteGet.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 503 })),

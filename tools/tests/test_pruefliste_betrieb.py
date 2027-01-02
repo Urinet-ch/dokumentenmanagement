@@ -265,6 +265,17 @@ class PrueflisteBetriebTest(unittest.TestCase):
         self.assertIn("A02 VON HAND", ausgabe.getvalue())
         self.assertIn("B13-P9 NICHT PRÜFBAR", ausgabe.getvalue())
 
+    def test_abweichung_einer_hilfspruefung_fuehrt_zu_exitcode_eins(self):
+        with tempfile.TemporaryDirectory() as temp, \
+             patch("sys.argv", ["pruefliste_betrieb.py", "--sicherungsverzeichnis", temp]), \
+             patch.object(pb, "status_hilfspruefung", return_value=("ABWEICHUNG", "synthetisch")), \
+             patch.object(pb, "container_pruefen", return_value=[]), \
+             patch.object(pb.pr, "pruefen", return_value=[]), \
+             patch.object(pb.pc, "sicherungsartefakte", return_value=(0, 0, 0)), \
+             patch("sys.stdout", new_callable=io.StringIO) as ausgabe:
+            self.assertEqual(1, pb.main())
+        self.assertIn("ABWEICHUNG", ausgabe.getvalue())
+
     def test_ausgabe_zeigt_keine_docker_daten_und_ordnungen_pro_datei(self):
         soll, ist = fixture()
         with tempfile.TemporaryDirectory() as temp:
