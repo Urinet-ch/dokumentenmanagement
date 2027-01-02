@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 class DateinamenErkennungTest {
@@ -47,6 +48,18 @@ class DateinamenErkennungTest {
                         List.of()), Duration.ofMillis(100));
 
         assertThat(erkennung.erkennen("synthetisch.pdf")).isEmpty();
+    }
+
+    @Test
+    void leereDateinamenLesenKeineKonfiguration() {
+        DateinamenErkennung erkennung = new DateinamenErkennung(() -> {
+            throw new AssertionError("Die Konfiguration darf bei leerem Dateinamen nicht gelesen werden");
+        }, Duration.ofMillis(100));
+
+        assertAll(
+                () -> assertThat(erkennung.erkennen(null)).isEmpty(),
+                () -> assertThat(erkennung.erkennen("")).isEmpty(),
+                () -> assertThat(erkennung.erkennen(" \t\n")).isEmpty());
     }
 
     @Test
