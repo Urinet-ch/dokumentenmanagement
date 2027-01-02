@@ -761,8 +761,6 @@ export const TEXTE = {
     anmelden: 'Anmelden',
     abmelden: 'Abmelden',
     hinweis: 'Bitte melden Sie sich an, um das Archiv zu verwenden.',
-    angemeldetAls: (name: string, mandant: string) =>
-      `Angemeldet als ${name} (Mandant «${mandant}»)`,
     laeuft: 'Anmeldung läuft …',
     abgelaufen: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
     abgemeldet: 'Sie haben sich abgemeldet.',
@@ -1336,7 +1334,6 @@ export const TEXTE = {
     partnerNeuAntwortFehler:
       'Der Partner konnte nicht zugeordnet werden. Er wurde möglicherweise bereits angelegt. Prüfen Sie die Kontakte erneut.',
     partnerEntfernen: 'Partner entfernen',
-    partnerGewaehlt: (name: string) => `Partner «${name}» gewählt`,
     artWaehlen: 'Bitte Art wählen',
     betragHinweis: 'z. B. 1234.50',
     betragUngueltig:
@@ -1561,8 +1558,6 @@ export const TEXTE = {
     vorschauLaeuft: 'Vorschau wird geladen …',
     vorschauFehlt:
       'Für dieses Dokument gibt es noch keine PDF/A-Fassung. Sie entsteht bei der Archivierung; das Original lässt sich herunterladen.',
-    vorschauErsatz:
-      'Ihr Browser zeigt PDF-Dateien hier nicht an. Laden Sie die PDF/A-Fassung mit dem Knopf «PDF/A herunterladen» herunter.',
     pdfOeffnen: 'PDF öffnen',
     herunterladen: 'PDF/A herunterladen',
     originalHerunterladen: 'Original herunterladen',
@@ -1654,7 +1649,6 @@ export const TEXTE = {
     alsWissensquelleMarkieren: 'Als Wissensquelle verwenden',
     wissensquelleEntfernen: 'Wissensquelle entfernen',
     wissensquelleWirdGeladen: 'Wissensquellenstatus wird geladen …',
-    wissensquelleLadenFehler: 'Der Wissensquellenstatus konnte nicht geladen werden.',
     wissensquelleErneutLaden: 'Status erneut laden',
     wissensquelleMarkiert: 'Wissensquelle markiert. Der Ingest wurde eingereiht.',
     wissensquelleEntfernt: 'Markierung entfernt. Bestehende Wissensseiten bleiben erhalten.',
@@ -1808,7 +1802,6 @@ export const TEXTE = {
     quelleAnlegen: 'Neue Quelle',
     name: 'Name',
     anlegen: 'Quelle anlegen',
-    typAuswaehlen: 'Typ wählen',
     quelleAngelegt: 'Die Quelle wurde angelegt.',
     anlegenFehler: 'Die Quelle konnte nicht angelegt werden. Bitte prüfen Sie die Angaben.',
   },
@@ -2351,9 +2344,7 @@ export const TEXTE = {
     speichern: 'Änderungen speichern',
     erneutLaden: 'Neu laden',
     keineEintraege: 'Keine Einträge vorhanden.',
-    keineAuswahl: 'Wählen Sie einen Eintrag aus oder legen Sie einen neuen an.',
     aenderungsgrund: 'Änderungsgrund',
-    aenderungsgrundHinweis: 'Optional; höchstens 1000 Zeichen. Der Grund wird protokolliert.',
     wirkungWarnung:
       'Änderungen können bestehende Dokumente betreffen. Prüfen Sie die Auswirkungen vor dem Speichern.',
     fehlerKonflikt:
@@ -2562,7 +2553,6 @@ export const TEXTE = {
         'Der Änderungsgrund enthält Zeichen, die nicht übertragen werden können (z. B. «–» oder «€»). Bitte ersetzen Sie sie.',
       exportFehler: 'Die Konfiguration konnte nicht exportiert werden.',
       fehlerLaden: 'Die Vorschau konnte nicht erstellt werden. Ihre Datei bleibt erhalten.',
-      fehlerEinspielen: 'Die Datei konnte nicht eingespielt werden. Ihre Eingabe bleibt erhalten.',
       fehlerVeraltet:
         'Die Datei beruht auf einer veralteten Konfigurationsversion. Prüfen und vergleichen Sie sie erneut; sie wurde nicht eingespielt.',
     },
@@ -3369,6 +3359,5 @@ export const TEXTE = {
       anzahl === 1
         ? '1 Stapel wurde angehalten und wartet auf eine Prüfung.'
         : `${anzahl} Stapel wurden angehalten und warten auf eine Prüfung.`,
-    zumStapel: 'Stapel prüfen',
   },
 } as const;
