@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -47,11 +48,74 @@ class SteuerUebersichtTest {
     void ungueltigeSeitenWerdenVorDerAbfrageAbgelehnt() {
         SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien(true),
                 new SteuerAbfrageStub(jahr -> { throw new AssertionError("Abfrage darf nicht laufen"); }), null);
-        for (int seite : List.of(-1, Integer.MAX_VALUE)) {
+        int letzteSeite = (Integer.MAX_VALUE - SteuerUebersicht.SEITENGROESSE)
+                / SteuerUebersicht.SEITENGROESSE;
+        for (int seite : List.of(-1, letzteSeite + 1, Integer.MAX_VALUE)) {
             assertThatThrownBy(() -> service.seite(2026, seite))
                     .isInstanceOfSatisfying(FachFehler.class,
                             fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
         }
+    }
+
+    @Test
+    void letzteGueltigeSeiteUebergibtUeberlaufsicherenOffsetUndLimit() {
+        int letzteSeite = (Integer.MAX_VALUE - SteuerUebersicht.SEITENGROESSE)
+                / SteuerUebersicht.SEITENGROESSE;
+        AtomicReference<List<Integer>> angefragteParameter = new AtomicReference<>();
+        SteuerUebersichtAbfrage abfrage = new SteuerUebersichtAbfrage() {
+            @Override
+            public List<SteuerUebersichtAbfrage.Zeile> laden(int jahr, String kategorie, int offset, int limit) {
+                throw new AssertionError("Exportabfrage darf nicht laufen");
+            }
+
+            @Override
+            public List<SteuerUebersichtAbfrage.Zeile> auswahl(int jahr, List<UUID> markierungen) {
+                throw new AssertionError("Auswahlabfrage darf nicht laufen");
+            }
+
+            @Override
+            public SteuerUebersichtAbfrage.Seite seite(int jahr, int offset, int limit) {
+                angefragteParameter.set(List.of(jahr, offset, limit));
+                return new SteuerUebersichtAbfrage.Seite(List.of(), List.of());
+            }
+        };
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien(true), abfrage, null);
+
+        var ergebnis = service.seite(2026, letzteSeite);
+
+        assertThat(ergebnis.seite()).isEqualTo(letzteSeite);
+        assertThat(angefragteParameter).hasValue(List.of(2026, letzteSeite * SteuerUebersicht.SEITENGROESSE,
+                SteuerUebersicht.SEITENGROESSE + 1));
+    }
+
+    @Test
+    void jahresgrenzenSindInklusivUndUngueltigeJahreErreichenKeinePorts() {
+        List<Integer> abgefragteJahre = new java.util.ArrayList<>();
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> {
+            if (jahr < 1 || jahr > 9999) {
+                throw new AssertionError("Sichtfilter darf fuer ein ungueltiges Jahr nicht laufen");
+            }
+        }, kategorien(true), new SteuerAbfrageStub(jahr -> {
+            if (jahr < 1 || jahr > 9999) {
+                throw new AssertionError("Abfrage darf fuer ein ungueltiges Jahr nicht laufen");
+            }
+            abgefragteJahre.add(jahr);
+            return List.of();
+        }), null);
+
+        for (int jahr : List.of(0, 10_000)) {
+            assertThatThrownBy(() -> service.seite(jahr, 0))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+            assertThatThrownBy(() -> service.exportieren(jahr, null))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        }
+
+        service.seite(1, 0);
+        service.exportieren(9999, null);
+
+        assertThat(abgefragteJahre).containsExactly(1, 9999);
     }
 
     @Test
