@@ -39,7 +39,9 @@ class MailEingangTest {
     private final MailEinrichten einrichten = new MailEinrichten(new Register(), konfiguration, schluessel);
 
     @Test
-    void abrufgrenzeDarfDieVorgeseheneNachrichtenmengeNichtUeberschreiten() {
+    void abrufgrenzenAkzeptierenRandwerteUndLehnenUngueltigeNachrichtenmengenAb() {
+        assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, post, 0)).hasMessageContaining("zwischen 1 und 50");
         assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
                 null, post, 51)).hasMessageContaining("zwischen 1 und 50");
         assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
@@ -54,6 +56,20 @@ class MailEingangTest {
                 null, null, null, post, 50, 10, 50, 0)).hasMessageContaining("alarm-mindestmenge");
         assertThatThrownBy(() -> new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
                 null, null, null, post, 50, 10, 50, 101)).hasMessageContaining("alarm-mindestmenge");
+
+        einrichten.einrichten("urinet", "imap.example.invalid", 993, "archiv@example.invalid", "pw",
+                List.of("inhaber@example.invalid"));
+        MailEingang untereGrenze = new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, null, post, 1, 1, 1, 1);
+        assertThat(untereGrenze.abrufen(URINET)).isPresent();
+        assertThat(postfach.max).isOne();
+        assertThat(postfach.maxQuarantaene).isOne();
+
+        MailEingang obereGrenze = new MailEingang(new Register(), null, konfiguration, schluessel, postfach,
+                null, null, null, post, 50, 50, 100, 100);
+        assertThat(obereGrenze.abrufen(URINET)).isPresent();
+        assertThat(postfach.max).isEqualTo(50);
+        assertThat(postfach.maxQuarantaene).isEqualTo(50);
     }
 
     @Test
