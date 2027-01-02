@@ -20,7 +20,7 @@ Funktionalität: Lesende Endpunkte der Webseiten-Schnittstelle (Aufgabe 11.2)
       | name | art         | ausgabe | jahr | datum      | zugriff     | seiten | text                                  |
       | b1   | WEBTEST_BUL | 1       | 2024 | 2024-03-01 | oeffentlich | 12     | Der Zitronenkuchen im Verbandsheft    |
       | b2   | WEBTEST_BUL | 2       | 2024 | 2024-06-01 | oeffentlich | 8      | Ein Bericht über die Wanderwege       |
-      | b3   | WEBTEST_BUL | 1       | 2025 | 2025-03-01 | mitglieder  | 10     | Zitronenkuchen nur für Mitglieder     |
+      | b3   | WEBTEST_BUL | 1       | 2025 | 2025-03-01 | mitglieder  | 10     | Zitronenkuchen nur für Mitglieder Sperrprobe |
       | m1   | WEBTEST_MER | -       | 2025 | -          | oeffentlich | 2      | Merkblatt zum Zitronenkuchen          |
       | v1   | WEBTEST_VOR | 7       | 2025 | 2025-09-01 | vorstand    | 4      | Zitronenkuchen im Vorstandsprotokoll  |
       | a1   | WEBTEST_ALT | 3       | 2020 | 2020-01-01 | oeffentlich | 6      | Altes Heft vom Zitronenkuchen         |
@@ -466,6 +466,10 @@ Funktionalität: Lesende Endpunkte der Webseiten-Schnittstelle (Aufgabe 11.2)
     Dann nennt die Antwort genau die Dokumente «b1,b2,m1,a1»
     Wenn der Webseiten-Lesezugang «oeffentlich» «/public/v1/suche?q=Zitronenkuchen» mit der Stufe «oeffentlich» aufruft
     Dann nennt die Antwort genau die Dokumente «b1,m1,a1»
+    Wenn der Webseiten-Lesezugang «oeffentlich» «/public/v1/suche?q=Sperrprobe» mit der Stufe «oeffentlich» aufruft
+    Dann nennt die Antwort genau die Dokumente «»
+    Wenn der Webseiten-Lesezugang «mitglieder» «/public/v1/suche?q=Sperrprobe» mit der Stufe «mitglieder» aufruft
+    Dann nennt die Antwort genau die Dokumente «b3»
     Wenn der Webseiten-Lesezugang «oeffentlich» «/public/v1/filter» mit der Stufe «oeffentlich» aufruft
     Dann nennt die Antwort genau die Reihen «WEBTEST_BUL,WEBTEST_MER»
     Wenn der Webseiten-Lesezugang «oeffentlich» das Dokument «b3» mit der Stufe «oeffentlich» abruft
