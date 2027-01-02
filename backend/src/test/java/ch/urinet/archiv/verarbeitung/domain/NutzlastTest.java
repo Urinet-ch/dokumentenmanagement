@@ -52,4 +52,25 @@ class NutzlastTest {
 
         assertThat(new Nutzlast(Map.of(schluessel, true)).schalter(schluessel)).contains(true);
     }
+
+    @Test
+    void kopiertEingabemapUndNormalisiertGanzzahlen() {
+        Map<String, Object> eingabe = new HashMap<>();
+        eingabe.put("seite", 3);
+
+        Nutzlast nutzlast = new Nutzlast(eingabe);
+        eingabe.put("seite", 4);
+        eingabe.put("neu", true);
+
+        assertThat(nutzlast.werte()).isEqualTo(Map.of("seite", 3L));
+        assertThat(nutzlast.werte().get("seite")).isInstanceOf(Long.class);
+    }
+
+    @Test
+    void ergebnismapIstNichtVeraenderbar() {
+        Nutzlast nutzlast = new Nutzlast(Map.of("seite", 3));
+
+        assertThatThrownBy(() -> nutzlast.werte().put("neu", true))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
 }
