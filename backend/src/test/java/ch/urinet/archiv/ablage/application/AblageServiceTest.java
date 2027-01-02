@@ -86,11 +86,27 @@ class AblageServiceTest {
         assertThat(speicher.ereignisse).containsExactly("archivieren");
     }
 
+    @Test
+    void fehlerBeimLoeschenDesEingangsBleibtNachFesthaltenSichtbar() {
+        TestSpeicher speicher = new TestSpeicher();
+        var fehler = new IllegalStateException("Eingang konnte nicht gelöscht werden");
+        speicher.loeschFehler = fehler;
+
+        assertThatThrownBy(() -> new AblageService(speicher.port()).archivieren(
+                MANDANT, List.of(ORIGINAL), Sperrvorgabe.ohnePflicht(), d -> speicher.ereignisse.add("festhalten")))
+                .isSameAs(fehler);
+
+        assertThat(speicher.ereignisse).containsExactly("archivieren", "festhalten", "loeschen");
+        assertThat(speicher.archivArgumente).containsExactly(MANDANT, List.of(ORIGINAL), Sperrvorgabe.ohnePflicht());
+        assertThat(speicher.loeschArgumente).containsExactly(MANDANT, JAHR, DOKUMENT);
+    }
+
     private static final class TestSpeicher {
         final List<String> ereignisse = new ArrayList<>();
         List<Object> archivArgumente;
         List<Object> loeschArgumente;
         RuntimeException archivFehler;
+        RuntimeException loeschFehler;
 
         AblagePort port() {
             return (AblagePort) Proxy.newProxyInstance(AblagePort.class.getClassLoader(), new Class<?>[]{AblagePort.class},
@@ -106,6 +122,9 @@ class AblageServiceTest {
                         case "loeschenEingang" -> {
                             ereignisse.add("loeschen");
                             loeschArgumente = List.of(argumente);
+                            if (loeschFehler != null) {
+                                throw loeschFehler;
+                            }
                             yield null;
                         }
                         default -> throw new AssertionError("Unerwarteter Speicheraufruf: " + methode.getName());
