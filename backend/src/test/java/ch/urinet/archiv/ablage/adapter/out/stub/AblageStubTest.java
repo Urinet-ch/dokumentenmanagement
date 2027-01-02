@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -63,10 +64,10 @@ class AblageStubTest {
     @Test
     void abbauLoeschtNurEigeneUngelesperrteVersionen() throws Exception {
         AblageStub stub = new AblageStub();
-        Instant jetzt = Instant.parse("2026-01-01T00:00:00Z");
+        Instant jetzt = Instant.now();
         LocalDate datum = LocalDate.of(2026, 1, 1);
         stub.ablegenManifest(MANDANT, datum, ManifestTeil.JSON, "{\"tenant\":\"urinet\"}"
-                .getBytes(StandardCharsets.UTF_8), Optional.of(LocalDate.of(2027, 1, 1)));
+                .getBytes(StandardCharsets.UTF_8), Optional.of(jetzt.atZone(ZoneOffset.UTC).toLocalDate().plusYears(1)));
         MandantCode andererMandant = new MandantCode("vhf-gsk");
         stub.ablegenManifest(andererMandant, datum, ManifestTeil.JSON, "{\"tenant\":\"vhf-gsk\"}"
                 .getBytes(StandardCharsets.UTF_8), Optional.empty());
